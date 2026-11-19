@@ -5,7 +5,7 @@
 // it is. No Windows or Steam types here: tests/native/link/protocol_test.cpp checks this file on the build machine.
 //
 // The handshake reads the same in every protocol version, so a mismatch is always answered, never silently dropped:
-//   SBC hello <protocol> <mod version> <game build>, then SBC accept, or SBC reject <reason>.
+//   SBC hello <protocol> <mod version> <game build> [<SBO peer proof>], then SBC accept, or SBC reject <reason>.
 // Every other message carries the protocol number and is dropped by a peer that runs another one:
 //   SBC<protocol> ping <seq> <ms>, SBC<protocol> pong <seq> <ms>,
 //   SBC<protocol> photo <0|1|s|c> <both|notice> (the synced photo mode: ours, and whether she may pause our game for
@@ -106,11 +106,13 @@ constexpr int kProtocol = 23; // Bump on any wire change. 1 was the first link (
                               // protocol-22 peer would count invalid; a protocol-22 game would also leave a lobby of
                               // 3; 23 also adds the cycle line (each game's New Game+ count and difficulty) and the
                               // bike line on channel 0 (where each player's parked bike stands), which a protocol-22
-                              // peer would count invalid. An older peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0, 10: stage
-                              // 2's builds, 11: v0.4.0-beta.1, 12: v0.5.0-beta.1, 13: v0.6.0-beta.1 to beta.3, 14:
-                              // v0.7.0-beta.1, 17: a v0.7.5 test build, 18: v0.7.5, 19: v0.8.0 to v0.10.0, 20:
-                              // v0.11.0; 15, 16, 21 and 22 were never released) is told why: the lobby tag, then the
-                              // hello's reject, name both.
+                              // peer would count invalid. 23 also adds the joiner's SBO peer proof as the hello's sixth
+                              // field and the host's in the lobby key sbo_proof, both in Public lobbies only; a
+                              // protocol-22 game never reads either, since the lobby tag turns it away first. An older
+                              // peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0, 10: stage 2's builds, 11: v0.4.0-beta.1, 12:
+                              // v0.5.0-beta.1, 13: v0.6.0-beta.1 to beta.3, 14: v0.7.0-beta.1, 17: a v0.7.5 test build,
+                              // 18: v0.7.5, 19: v0.8.0 to v0.10.0, 20: v0.11.0; 15, 16, 21 and 22 were never released)
+                              // is told why: the lobby tag, then the hello's reject, name both.
 constexpr char kLobbyKey[] = "stellarcoop";
 constexpr size_t kMaxMessage = 512; // Longer messages are junk.
 constexpr size_t kMaxName = 64, kMaxToken = 40, kMaxReason = 200;
@@ -157,6 +159,22 @@ constexpr char kPingKey[] = "sbo_ping", kRulesKey[] = "sbo_rules", kAskKey[] = "
 // A map segment takes up to 32 bytes: the Great Desert's, e05_greatdesert_p, is already 17. A camp alias takes 24: the
 // longest of online/group/travel.lua's table, ATL_Camp_Maelstrom, is 18.
 constexpr size_t kRowName = 48, kMaxPlace = 32, kMaxCamp = 24, kMaxRules = 32, kMaxPingText = 1023;
+// The host's SBO peer proof in a Public online session or a Public match lobby (online/auth/ checks it in the glue).
+// Steam takes a lobby data value of up to k_cubChatMetadataMax bytes: 8192 in SDK 1.59's isteamfriends.h, as
+// Steamworks.NET copies it in CodeGen/steam/ at commit 078ed3c7c9b767a42be555b75ea5fb014c067132.
+constexpr char kProofKey[] = "sbo_proof";
+// "SBC hello 23 ", a 40-byte mod token, a 10-digit build, two spaces and 440 bytes make 505, within kMaxMessage.
+constexpr size_t kMaxProof = 440;
+// A proof as the hello and kProofKey carry it: 1 to kMaxProof bytes of A-Z a-z 0-9 - _ . (a JWT's base64url parts
+// and their dots). Any SBO client can write it, so the reader checks it first.
+inline bool proof_text(std::string_view p) {
+  if (p.empty() || p.size() > kMaxProof)
+    return false;
+  for (char c : p)
+    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_' && c != '.')
+      return false;
+  return true;
+}
 
 // Untrusted text made safe for one line of our status file: no control bytes, bounded, never cut inside a UTF-8
 // character.
@@ -316,10 +334,13 @@ struct Message {
   std::string map;           // start: the map.
   std::vector<uint64_t> ids; // start: the players' SteamIDs, 1 to kMatchMembers, distinct, none 0, host first. let:
                              // the members let in, 1 to kMaxRemote, distinct, none 0, the pair among them.
+  std::string proof;         // hello: the joiner's SBO peer proof, proof_text(), or empty.
 };
 
-inline std::string hello(int protocol, const std::string &mod, uint32_t build) {
-  return "SBC hello " + std::to_string(protocol) + " " + token(mod) + " " + std::to_string(build);
+// The proof goes as a sixth field only when proof_text() takes it.
+inline std::string hello(int protocol, const std::string &mod, uint32_t build, const std::string &proof = "") {
+  return "SBC hello " + std::to_string(protocol) + " " + token(mod) + " " + std::to_string(build) +
+         (proof_text(proof) ? " " + proof : std::string());
 }
 inline std::string accept() { return "SBC accept"; }
 inline std::string reject(const std::string &reason) {
@@ -632,10 +653,12 @@ inline Message parse(const char *data, size_t size) {
   } else if (split(text, f, 2, &rest) && f[0] == "SBC" && f[1] == "reject") {
     m.kind = Kind::reject;
     m.text = clean(rest, kMaxReason);
-  } else if (split(text, f, 5, nullptr) && f[0] == "SBC" && f[1] == "hello") {
+  } else if ((split(text, f, 5, nullptr) || (split(text, f, 6, nullptr) && proof_text(f[5]))) && f[0] == "SBC" &&
+             f[1] == "hello") {
     if (number(f[2], m.a) && number(f[4], m.b)) {
       m.kind = Kind::hello;
       m.text = token(f[3]);
+      m.proof = f[5]; // Empty after a 5-field hello: no split above this one fills more than 2 fields.
     }
   } else if (split(text, f, 4, nullptr) && f[0] == versioned_tag && (f[1] == "ping" || f[1] == "pong")) {
     if (number(f[2], m.a) && number(f[3], m.b))

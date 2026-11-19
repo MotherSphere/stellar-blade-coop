@@ -41,6 +41,27 @@ int main() {
   m = parse_text(hello(kProtocol, "", 5));
   assert(m.kind == Kind::hello && m.text == "dev");
 
+  // The joiner's SBO peer proof rides as the hello's sixth field; junk there makes the whole hello invalid.
+  {
+    assert(hello(23, "v1", 26123051) == "SBC hello 23 v1 26123051");
+    assert(hello(23, "v1", 26123051, "a.b-_.c") == "SBC hello 23 v1 26123051 a.b-_.c");
+    assert(hello(23, "v1", 26123051, "a=b") == "SBC hello 23 v1 26123051");
+    const std::string withp = hello(23, "v1", 26123051, "a.b-_.c");
+    Message h = parse(withp.data(), withp.size());
+    assert(h.kind == Kind::hello && h.a == 23 && h.b == 26123051 && h.text == "v1" && h.proof == "a.b-_.c");
+    const std::string plain = hello(23, "v1", 26123051);
+    assert(parse(plain.data(), plain.size()).proof.empty());
+    for (const std::string &bad : std::vector<std::string>{"a=b", "a+b", "a/b", "a b", std::string(kMaxProof + 1, 'a'),
+                                                          std::string("a\0b", 3)}) {
+      const std::string line = "SBC hello 23 v1 26123051 " + bad;
+      assert(parse(line.data(), line.size()).kind == Kind::invalid);
+    }
+    const std::string edge = "SBC hello 23 v1 26123051 " + std::string(kMaxProof, 'a');
+    assert(parse(edge.data(), edge.size()).kind == Kind::hello);
+    assert(hello(kProtocol, std::string(40, 'v'), 4294967295u, std::string(kMaxProof, 'a')).size() <= kMaxMessage);
+    assert(std::string(kProofKey) == "sbo_proof" && kMaxProof == 440);
+  }
+
   // Other kinds carry the protocol: ours round-trips, another protocol's is dropped.
   m = parse_text(ping(3, 123456));
   assert(m.kind == Kind::ping && m.a == 3 && m.b == 123456);
@@ -404,9 +425,9 @@ int main() {
         p + " ping 1 2x", p + " ping -1 2", p + " ping 99999999999999999999 1", p + "  ping 1 2",
         std::string("SBC hello"), std::string("SBC hello 2 v1"), std::string("SBC hello x v1 3"),
         std::string("SBC hello 2  3"), std::string("SBC accept now"), std::string("sbc accept"),
-        std::string("SBC hello 2 v1 3 extra"), p + " photo", p + " photo 1", p + " photo 2 both", p + " photo S both",
-        p + " photo 1 Both", p + " photo 1 off", p + " photo 1 both now", p + " photo 01 both", p + " photo  1 both",
-        p + " photo 1 both ", p + " photo s"})
+        std::string("SBC hello 2 v1 3 extra words"), std::string("SBC hello 2 v1 3 "), p + " photo", p + " photo 1",
+        p + " photo 2 both", p + " photo S both", p + " photo 1 Both", p + " photo 1 off", p + " photo 1 both now",
+        p + " photo 01 both", p + " photo  1 both", p + " photo 1 both ", p + " photo s"})
     assert(parse_text(bad).kind == Kind::invalid);
   const char zero[] = {'S', 'B', 'C', ' ', 'a', 'c', 'c', 'e', 'p', 't', '\0'};
   assert(parse(zero, sizeof zero).kind == Kind::invalid); // An embedded NUL is junk, not an end.
@@ -418,7 +439,8 @@ int main() {
                                pak_line({"~mods/lily_hair_p", 1024, 0xfedcba9876543210ull}), night_line(host_line),
                                mark_line(9, "é ok"), start_line("ffa", "NK_Boss_Scarlet", 7, {1001, 2002}),
                                count_line(5), end_line(), dlc_line(3564740, "Twin Expansion Pack"), dlcs_line(),
-                               cycle_line(3, 1), let_line(2002, {2002, 4003}, 4), wait_line(120)};
+                               cycle_line(3, 1), let_line(2002, {2002, 4003}, 4), wait_line(120),
+                               hello(kProtocol, "v1", 24463856, "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln")};
   for (int round = 0; round < 200000; ++round) {
     std::string text;
     if (round % 2) {
@@ -431,6 +453,8 @@ int main() {
         text[rng() % text.size()] = static_cast<char>(rng());
     }
     Message f = parse(text.data(), text.size());
+    if (f.kind == Kind::hello) // A proof only as proof_text() takes it.
+      assert(f.proof.empty() || proof_text(f.proof));
     if (f.kind == Kind::photo) // Only a state and a mode, whatever the bytes.
       assert((f.a == '0' || f.a == '1' || f.a == 's' || f.a == 'c') && f.b <= 1 && text == photo_line(char(f.a), f.b));
     if (f.kind == Kind::say) // Cleaned, never empty.
