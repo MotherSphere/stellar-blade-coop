@@ -43,6 +43,20 @@ private:
         leave("incompatible player", false);
         return;
       }
+      // The host of a Public lobby checks a joiner's SBO peer proof at her first hello only: a running session is never
+      // checked again. A wait leaves this hello unanswered: ours goes again each kHelloAgainMs while hers is missing,
+      // and her answer to it is checked then.
+      if (host_ && proofs_ && first)
+        switch (check_proof(peer.id, message.proof)) {
+        case ProofCheck::fail:
+          ++proof_counts_.players;
+          return refuse(peer.id, "this public session needs a valid SBO sign-in", "");
+        case ProofCheck::wait:
+          peer.hello_received = false;
+          return;
+        case ProofCheck::pass:
+          break;
+        }
       peer.compatible = true;
       peer.photo_sent.clear(); // Her session may be new: our photo and let lines go again once she accepts.
       peer.let_sent.clear();
@@ -56,8 +70,8 @@ private:
       // Ours may have been lost with that session. A repeated hello once ours was accepted may come from a guest who
       // rejoined before her leave showed here, so her new peer never had ours: it gets ours again, but only
       // kHelloAgainMs after our last, so the two hellos each side sends in a handshake never ping-pong.
-      if (!peer.accepted || (!first && now_ >= peer.next_hello)) {
-        send(peer, hello(kProtocol, mod_, build_), kReliable);
+      if ((!peer.accepted || (!first && now_ >= peer.next_hello)) && !holds_hello(peer)) {
+        send(peer, my_hello(peer), kReliable);
         peer.next_hello = now_ + kHelloAgainMs;
       }
       if (first)
