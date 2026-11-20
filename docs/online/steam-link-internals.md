@@ -68,6 +68,9 @@ as `hotel`) and the version of the hall lobby pak `zSBO_Lobby` (its `.utoc` and 
 without the pak). Lua's `online/lobby/sbo.lua` picks both words (`lobby_words()`): the lobby map the player stands in,
 or one drawn at random outside it, and the pak's version. Every member reads both keys each pass, keeps a word only when
 it holds letters, digits and `_` and is 40 bytes at most, and the status shows them after `owner=` on its `link=` line.
+The owner of a Public match lobby also writes her SBO peer proof in `sbo_proof` (see
+[SBO sign-in](auth.md#what-other-players-see)). A new owner writes hers. Search leaves a lobby whose owner's proof fails
+the check and searches again.
 
 - `match search <mode> <room> <hall>` is the quick match. It asks Steam for lobbies whose `stellarcoop` equals this
   game's tag, `sbo_mode` the mode, `sbo_state` `open` and `sbo_hall` the hall word, with a free slot, at Steam's default
@@ -138,6 +141,7 @@ writes these lobby keys beside `stellarcoop` with `SetLobbyData`, each only when
 | `sbo_rules` | The word of Lua's `rules <word>`: the session rules that are on | At create, at each `rules` |
 | `sbo_ping` | Her ping location, from Steam's `ConvertPingLocationToString` | At create (again every 5 s while Steam does not know it yet), then every 5 minutes when it changed |
 | `sbo_ask` | `1` on any online session whose Steam friends wait for her answer too (`host ... ask`) | At create |
+| `sbo_proof` | Her SBO peer proof, on a Public session only, 440 bytes at most (see [SBO sign-in](auth.md)); empty while she has none | At create, at each new proof |
 
 An Invitation or Private session writes none of these keys but `sbo_ask`. `where` and `rules` take words of letters,
 digits and `_`, 32 bytes at most (24 for the camp alias). The game keeps the last ones for the next session it hosts. The log has one line for
@@ -159,7 +163,8 @@ printable ASCII without spaces, 1023 bytes at most.
 - Either search keeps its rows and joins none of them. A row is hidden when the lobby runs another version, is a match
   lobby (`sbo_mode`), has no `sbo_owner` (an Invitation or Private session), is the player's own, is full by its
   `sbo_players`, or when the player blocked its host on Steam (`GetFriendRelationship` Blocked, Ignored or
-  IgnoredFriend) or with `coop block`. Each row's ping is Steam's estimate from the host's `sbo_ping`
+  IgnoredFriend) or with `coop block`. The Public tab also hides a row whose `sbo_proof` does not pass the SBO proof
+  check for the SteamID in its `sbo_owner`. Each row's ping is Steam's estimate from the host's `sbo_ping`
   (`EstimatePingTimeFromLocalHost`). Once the search ends, the rows go best ping first, those without one last. The
   log line reads `list public done: <n> shown, <n> hidden`.
 - A row's Steam friend mark takes Steam's word, not the row's: the SteamID in `sbo_owner` is the player's Steam friend
@@ -328,7 +333,7 @@ there:
 Once both games are in the lobby, they exchange a hello on channel 0:
 
 ```
-SBC hello <protocol> <mod version> <game build>
+SBC hello <protocol> <mod version> <game build> [<SBO peer proof>]
 SBC accept
 SBC reject <reason>
 ```
@@ -338,6 +343,13 @@ peer whose protocol or game build differs from yours is rejected, with both vers
 the lobby. The side that rejects shows `Version mismatch with <name>: ...`, the other `<name> refused the link: ...`.
 The mod version is reported but does not have to match. In a match lobby only the owner rejects, and it keeps the
 lobby (see [In a match lobby](#in-a-match-lobby)).
+
+In a Public online session or a Public match lobby, a joiner's hello to the host carries her SBO peer proof as a sixth
+field: 1 to 440 bytes of letters, digits, `-`, `_` and `.`. A hello with a sixth field of any other text is invalid. The
+joiner holds her hello until she has a proof of her own and the host's proof in `sbo_proof` passes. The host checks the
+joiner's proof at her first hello only. A proof that fails gets `SBC reject this public session needs a valid SBO
+sign-in`. A proof whose key the host lacks leaves the hello unanswered until the host has fetched the server's keys
+again. Other lobbies send hellos of five fields. See [SBO sign-in](auth.md#what-other-players-see).
 
 A friend who passed the handshake both ways is linked (`peer linked: poses and tables go over Steam` in
 `coop-link.log`) while the native pose path is on (`engine=on`) and no loopback or replay runs. The ghost turns on with
@@ -690,7 +702,7 @@ is refused instead of misread:
 | 20 | The PvP test's pvp line on channel 2: a drop of the attacker's stand-in for the victim, applied to the victim's EVE in her game, and the match lobbies' start, count and end lines on channel 0 |
 | 21 | Never released: development builds of the shared world's `SBW` lines on channel 2 and of the dlc and dlcs lines on channel 0 used it (see [Shared world: how it works](../world/objects-internals.md)) |
 | 22 | Never released: development builds of story together's `SBS` lines on channel 2 (the host's story scenes and story trips, followed in the guest's game; see [Story together: how it works](../story/together-internals.md)) and of the guest's `SBQ22 step` line (a quest step she made first, made in the host's game) used it |
-| 23 | Online sessions of up to 4 players: the host's `let` and `wait` lines on channel 0, which a protocol-22 peer would count invalid; a protocol-22 game would also leave a lobby of 3. The cycle line (each game's New Game+ count and difficulty) and the bike line (where each player's parked bike stands) on channel 0 (this version) |
+| 23 | Online sessions of up to 4 players: the host's `let` and `wait` lines on channel 0, which a protocol-22 peer would count invalid; a protocol-22 game would also leave a lobby of 3. The cycle line (each game's New Game+ count and difficulty) and the bike line (where each player's parked bike stands) on channel 0. In Public lobbies only, the joiner's SBO peer proof as the hello's sixth field and the host's in the lobby key `sbo_proof`; a protocol-22 game never reads either, since the lobby tag turns it away first (this version) |
 
 ## Link health in the log
 

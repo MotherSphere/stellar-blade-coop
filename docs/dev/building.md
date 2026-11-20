@@ -115,6 +115,13 @@ raises the minor version and a `fix` the patch version. On 0.x a `!` raises the 
 `bump-minor-pre-major` in `release-please-config.json`. For 1.0.0, push a commit to `main` whose message ends with
 the footer `Release-As: 1.0.0`.
 
+Before step 1, copy the SBO server's current key into the mod (see [SBO sign-in](../online/auth.md)). Read
+`https://auth.stellarbladeonline.com/.well-known/jwks.json`: the first key of `keys` is the current one. During a key
+change the previous key follows it. Copy that key's `kid`, `x` and `y` into `kFallbackKid`, `kFallbackX` and
+`kFallbackY` in `native/src/online/auth/keys.h`, then commit it to `dev`. These are public values. The mod checks proofs
+with the keys of the JWKS it fetches at each sign-in, plus this built-in key. While the slot is empty, a sign-in whose
+JWKS fetch fails cannot check its own proof: it counts as no answer from the server, so public play stays closed.
+
 A release goes through these steps, in order:
 
 1. Merge `dev` into `main` and push `main`. Release Please opens or updates the release pull request.

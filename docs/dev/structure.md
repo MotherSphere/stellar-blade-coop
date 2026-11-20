@@ -38,6 +38,7 @@ category folders (`online/`, `online/modes/`, `fight/`, `world/`, `world/maps/`,
 | `world.daynight` | Day and night | `world/daynight/` | `world/daynight/` | [Day and night](../world/daynight-internals.md) | |
 | `cutmenus` | Cut menus | `cutmenus/` | `cutmenus/` (`items.h` and its part) | [Cut menus and the mailbox](../cutmenus/menus.md) | |
 | `online.saves` | Co-op saves | `online/saves/` | `online/saves/` | [Saves](../players/saves.md) | |
+| `online.auth` | SBO sign-in | `online/auth/` | `online/auth/` (headers only; its Windows part is in the shared `glue/auth.h` and `glue/steam.cpp`) | [SBO sign-in](../online/auth.md) | |
 
 ## Shared pieces
 
