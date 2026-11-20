@@ -54,9 +54,10 @@ While you stay in public play (in a Public online session or a Public match lobb
 request waiting), the mod signs in again 30 min before the proof ends. Outside public play it does not renew.
 
 The mod checks its own proof before it uses it: the signature must verify with the server's keys. The keys come from the
-JWKS fetched at each sign-in, plus a slot for one key built into the mod. The slot is empty in this version, so a
-sign-in whose JWKS fetch fails cannot check its proof (see [Building: Releases](../dev/building.md#releases)). A proof
-that does not verify counts as no answer from the server.
+JWKS fetched at each sign-in. A slot holds one key built into the mod, used only while no JWKS fetch of this game run
+gave a key. Once one did, a key the server took out of its JWKS is trusted no more, the built-in one included. The slot
+is empty in this version, so a sign-in whose JWKS fetch fails cannot check its proof (see [Building:
+Releases](../dev/building.md#releases)). A proof that does not verify counts as no answer from the server.
 
 Proofs are judged on the server's clock: the PC's clock plus the difference between the issue time (`iat`) of your own
 proof and the PC's clock when it came. A PC clock hours off still accepts valid proofs. A proof is valid from 60 s

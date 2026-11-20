@@ -544,7 +544,8 @@ stays in memory, never the server's. Run it again only to change a vector.
   base64url (`json.h`);
 - `online_auth_jwt_test`: the proof's parts and claims, junk refused (8 KB, a NUL byte, padding, spaces), the time
   window with its 60 s leeway, the CNG key blob, a JWKS with members and keys the mod does not use, `check()` over a
-  fake verifier, a key id our keys lack, the key ring with a fallback key (`jwt.h`, `keys.h`);
+  fake verifier, a key id our keys lack, the key ring, which takes the fallback key only while no JWKS fetch gave a
+  key (`jwt.h`, `keys.h`);
 - `online_auth_login_test`: the server's answers, the requests the gate holds and the ones that drop a held one, the
   login's states, the renewal and retry waits, a ban, a PC clock hours off, the newest public ask held and the status
   line (`login.h`);
