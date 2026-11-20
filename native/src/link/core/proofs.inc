@@ -4,8 +4,9 @@
 // Part of link/core.h, inside class Link (see there).
 // The SBO peer proofs of Public lobbies (a Public online session, a Public match lobby): the host writes hers in
 // kProofKey, a joiner checks it before her first hello to the host and sends her own in that hello, the host checks
-// it at that first hello. The link carries proofs as opaque text: the glue's checker judges them. A running session is
-// never checked again (design: the check is at join).
+// it at that first hello. In a Public match lobby every guest greets every member: each of her hellos carries her proof
+// and she checks another guest's at that guest's first hello. The link carries proofs as opaque text: the glue's
+// checker judges them. A running session is never checked again (design: the check is at join).
 public:
   // The glue's checker. Null or never set: every proof fails. wait: the glue fetches the key the proof's kid names;
   // the link asks again at a later pass.
@@ -35,11 +36,13 @@ private:
   ProofCheck check_proof(uint64_t id, const std::string &proof) const {
     return proof_check_ ? proof_check_(id, proof) : ProofCheck::fail;
   }
-  // A guest of a proof lobby holds her hellos to the host until its proof passed (check_host()).
-  bool holds_hello(const Peer &peer) const { return proofs_ && !host_ && !host_checked_ && peer.id == host_id_; }
-  // Our hello to her: with our proof to the host of a proof lobby, else with none.
+  // Whom a guest of a proof lobby proves herself to: the host; in a Public match lobby, every member.
+  bool proves_to(const Peer &peer) const { return proofs_ && !host_ && (match() || peer.id == host_id_); }
+  // She holds those hellos until the host's proof passed (check_host()), which needs a proof of hers.
+  bool holds_hello(const Peer &peer) const { return proves_to(peer) && !host_checked_; }
+  // Our hello to her: with our proof where we prove ourselves, else with none.
   std::string my_hello(const Peer &peer) const {
-    return hello(kProtocol, mod_, build_, proofs_ && !host_ && peer.id == host_id_ ? proof_ : std::string());
+    return hello(kProtocol, mod_, build_, proves_to(peer) ? proof_ : std::string());
   }
   // A guest of a proof lobby with a proof of ours checks the host's kProofKey (raw: the checker refuses junk). A fail
   // leaves the lobby (a Public match lobby: requeue() searches again) and counts her; a wait asks again next pass.

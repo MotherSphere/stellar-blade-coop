@@ -113,7 +113,8 @@ private:
   // back in for 60 s. A guest greets only the host and the members the host's let line names (held()); one the host
   // no longer names loses her link with us. In a match lobby, Steam's owner is the host: an owner change ends the
   // round (owner_changed()); a guest no longer listed leaves with no rejoin. In a Public lobby a guest checks the
-  // host's SBO peer proof before her first hello to the host (check_host()).
+  // host's SBO peer proof before her first hello to the host (check_host()); in a Public match lobby her hellos to the
+  // other guests wait for that check too (holds_hello()).
   void poll_members() {
     if (!read_mode() || !check_host())
       return;

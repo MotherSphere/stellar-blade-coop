@@ -72,6 +72,9 @@ before its `iat` to 60 s after its end.
 - The joiner sends her own proof in that first message, the hello. The host checks it with the joiner's SteamID. A
   joiner whose proof fails is refused. She sees `<host> refused the link: this public session needs a valid SBO
   sign-in`.
+- In a Public match lobby every guest greets every member. Each of her hellos carries her proof. She sends none of them
+  before the host's proof passed. A guest checks another guest's proof at that guest's first hello. A guest whose proof
+  fails is refused: that guest never links with her while the lobby lasts.
 - The Public tab hides a session whose `sbo_proof` does not pass the check for the SteamID in its `sbo_owner`. The
   Friends tab checks none.
 - A running online session or match is never checked again. A proof that ends or a ban that lands while you play
@@ -156,8 +159,9 @@ auth=<state> <asks refused> <bad hosts> <players refused>[ <ban reason>]
 
 The state is `off`, `signing`, `ok`, `banned`, `unreachable` or `expired`. The first count is the public requests
 refused, plus the joins left because the sign-in failed. The second is the hosts left because their proof failed, the
-third the joiners this game refused as host. The ban reason follows `banned` only, cleaned and cut to 60 bytes.
-`online/auth/auth.lua` reads the line every 250 ms and shows a notice for each change.
+third the joiners this game refused as host, plus the other guests of a Public match lobby whose proof failed. The ban
+reason follows `banned` only, cleaned and cut to 60 bytes. `online/auth/auth.lua` reads the line every 250 ms and shows
+a notice for each change.
 
 `coop-link.log` names each step without the ticket, the token or the proof: `signed in until <UTC time>`,
 `sign-in failed: <cause>` (the server's error word cut to 40 bytes, `http <status>`, `no answer`,

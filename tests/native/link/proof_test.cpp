@@ -290,5 +290,53 @@ int main() {
     assert(m[2].lobby() == L && hellos(kPlayer[2], kPlayer[0]).empty() && m[2].proof_counts().hosts == 0);
   }
 
+  // match_guests_check_each_other: in a Public match lobby every guest greets every member. A third member with no
+  // valid proof (a patched game that never greets the host) greets the honest guest: she is refused and counted, never
+  // answered or linked. The honest guest's hello to her carries her proof.
+  reset();
+  {
+    Mesh m(2);
+    m.tick(0, "match search ffa xion xion");
+    advance(m, 200);
+    const uint64_t L = m[0].lobby();
+    m.tick(1, "match search ffa xion xion");
+    advance(m, 200);
+    assert(m[1].lobby() == L && m.settle(2));
+    F.members[L].push_back(kPlayer[2]);
+    advance(m, 200);
+    const Texts mine = hellos(kPlayer[1], kPlayer[2]);
+    assert(!mine.empty() && fields(mine[0]) == 6 && mine[0].find(fake_proof(kPlayer[1])) != std::string::npos);
+    inbox(1, kChannel).push_back({kPlayer[2], hello(kProtocol, "v1.2-dev", kBuild)});
+    inbox(1, kChannel).push_back({kPlayer[2], accept()});
+    advance(m, 2000);
+    assert(std::none_of(F.sent.begin(), F.sent.end(), [](const Sent &s) {
+      return s.from == kPlayer[1] && s.to == kPlayer[2] && s.text == accept();
+    }));
+    assert(!linked_to(m, 1, kPlayer[2]) && m[1].proof_counts().players == 1 && m[1].lobby() == L);
+    assert(saw("P2: refused P3 (" + id(kPlayer[2]) + "): this public session needs a valid SBO sign-in"));
+    assert(linked_to(m, 1, kPlayer[0]) && linked_to(m, 0, kPlayer[1]) && m[0].proof_counts().players == 0);
+  }
+
+  // match_guest_waits_for_proof: a guest of a Public match lobby with no proof yet greets nobody, the other guests
+  // included. Once her login brings one, all three link, each guest checking the other's proof.
+  reset();
+  {
+    Mesh m(3);
+    m[2].set_proof("");
+    m.tick(0, "match search ffa xion xion");
+    advance(m, 200);
+    const uint64_t L = m[0].lobby();
+    m.tick(1, "match search ffa xion xion");
+    advance(m, 200);
+    m.tick(2, "match search ffa xion xion");
+    advance(m, 2000);
+    assert(m[1].lobby() == L && m[2].lobby() == L && m[2].waits_proof() && hellos(kPlayer[2]).empty());
+    assert(!linked_to(m, 1, kPlayer[2]) && !linked_to(m, 0, kPlayer[2]));
+    m[2].set_proof(fake_proof(kPlayer[2]));
+    assert(m.settle(3) && m[1].proof_counts().players == 0 && m[2].proof_counts().players == 0);
+    const Texts theirs = hellos(kPlayer[2], kPlayer[1]);
+    assert(!theirs.empty() && fields(theirs[0]) == 6);
+  }
+
   std::puts("link_proof_test: ok");
 }

@@ -140,7 +140,8 @@ constexpr size_t kModsLine = 400, kModsLog = 300;
 // The glue's answer for an SBO peer proof (online/auth/ in glue/auth.h): fail, pass, or wait while the glue fetches the
 // key its kid names (asked again at a later pass).
 enum class ProofCheck : uint8_t { fail, pass, wait };
-// Players kept out by the proof check: hosts whose proof failed before our hello, joiners we refused as host.
+// Players kept out by the proof check: hosts whose proof failed before our hello, joiners we refused as host or, in a
+// Public match lobby, as a guest.
 struct ProofCounts {
   uint32_t hosts = 0, players = 0;
 };

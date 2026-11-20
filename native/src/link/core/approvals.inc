@@ -48,7 +48,7 @@ private:
 
   // Why a non-peer's messages are ignored, for the log.
   const char *outsider(uint64_t id) const {
-    return refused_.count(id) ? (host_ ? "refused by the host" : "refused for a flood")
+    return refused_.count(id) ? (host_ ? "refused by the host" : "refused for a flood or a failed SBO sign-in")
            : barred(id)       ? "on the block list"
            : closed()         ? "our session is private"
            : std::any_of(peers_.begin(), peers_.end(), [id](const Peer &p) { return p.id == id && p.no_relay; })

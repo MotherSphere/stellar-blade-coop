@@ -349,7 +349,10 @@ field: 1 to 440 bytes of letters, digits, `-`, `_` and `.`. A hello with a sixth
 joiner holds her hello until she has a proof of her own and the host's proof in `sbo_proof` passes. The host checks the
 joiner's proof at her first hello only. A proof that fails gets `SBC reject this public session needs a valid SBO
 sign-in`. A proof whose key the host lacks leaves the hello unanswered until the host has fetched the server's keys
-again. Other lobbies send hellos of five fields. See [SBO sign-in](auth.md#what-other-players-see).
+again. In a Public match lobby every guest greets every member: each of her hellos carries her proof and waits for the
+host's check. A guest checks another guest's proof at that guest's first hello the same way. One that fails gets the
+same reject, which her game counts as junk. She stays out of every link with that guest while the lobby lasts. Other
+lobbies send hellos of five fields. See [SBO sign-in](auth.md#what-other-players-see).
 
 A friend who passed the handshake both ways is linked (`peer linked: poses and tables go over Steam` in
 `coop-link.log`) while the native pose path is on (`engine=on`) and no loopback or replay runs. The ghost turns on with

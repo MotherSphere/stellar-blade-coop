@@ -527,7 +527,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   one, then leaves once if the login ends without one; a running session is never checked again; the Public tab hides
   a row whose proof fails or is missing; quick match skips a Public match lobby whose owner's proof fails; a new owner
   writes her proof; a host whose proof lapses keeps her session while new joiners leave; a proof signed with a key we
-  lack waits, unanswered and uncounted;
+  lack waits, unanswered and uncounted; in a Public match lobby, a member with no valid proof who greets a guest and
+  never the host is refused by that guest and counted, never answered or linked; a match guest with no proof yet greets
+  no member, then links with all once her login brings one;
 
 ### SBO sign-in
 
