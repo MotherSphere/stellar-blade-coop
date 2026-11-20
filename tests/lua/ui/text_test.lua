@@ -22,8 +22,8 @@
 -- Game+ notice (T.cycle) within 200 bytes with every count word and difficulty on both sides; its English; the bike's
 -- refusals with each side word and a six-digit distance or another map's 32-byte name, the paid fetch's offer after
 -- them with the longest key name and betacrystal, the fetch's other lines with a 32-byte money name, within 200 bytes;
--- the 19 module names in every table; the notice of a module that failed to load with the longest of them within
--- 200 bytes.
+-- the 20 module names in every table; the notice of a module that failed to load with the longest of them within
+-- 200 bytes; the SBO sign-in's notices within 200 bytes, banned with a 60-byte reason and with no_reason.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
 local R=require('online.modes.nightop.recruiter_text')
@@ -52,11 +52,11 @@ for name,t in pairs(T) do
     end
 end
 assert(T.fr and next(T.fr),'French stays complete')
--- The modules' names for the off notice: exactly T.en's 19 keys in every table (tests/tools/modules_test.py checks
+-- The modules' names for the off notice: exactly T.en's 20 keys in every table (tests/tools/modules_test.py checks
 -- them against main.lua's MODULES).
 local MODULE_KEYS=0
 for _ in pairs(T.en.modules) do MODULE_KEYS=MODULE_KEYS+1 end
-assert(MODULE_KEYS==19,'T.en.modules: '..MODULE_KEYS..' names')
+assert(MODULE_KEYS==20,'T.en.modules: '..MODULE_KEYS..' names')
 for name,t in pairs(T) do
     if type(t)=='table' and next(t) then
         local n=0
@@ -396,4 +396,16 @@ assert(T.cycle(T.en,'Kaanta',{count=1,difficulty=2},{count=0,difficulty=0})=='Ka
     ..'on your first playthrough (Normal).'..CYCLE_TAIL)
 assert(T.cycle(T.en,'Kaanta',{count=0,difficulty=1},{count=12,difficulty=1})=='Kaanta is on their first playthrough '
     ..'(Story); you are on New Game+ 12 (Story).'..CYCLE_TAIL)
+-- The SBO sign-in's notices (online/auth/wiring.lua) within the feed's 200 bytes in every language: banned with a
+-- reason of online/auth/login.h's kMaxBanReason (60 bytes) and with no_reason, every other word as it is.
+local REASON=('r'):rep(60)
+for name in pairs(R.TEXT) do
+    local a=T.pick(name).auth
+    local lines={a.banned:format(REASON),a.banned:format(a.no_reason)}
+    for k,text in pairs(a) do if k~='banned' then lines[#lines+1]=text end end
+    for _,line in ipairs(lines) do
+        assert(#line<=200 and Chat.clean(line)==line,name..'.auth: '..#line..' bytes: '..line)
+    end
+end
+assert(T.en.auth.banned:format(T.en.auth.no_reason)=='SBO has banned this account from public play: no reason given')
 print('ui_text_test ok')

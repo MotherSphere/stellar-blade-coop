@@ -127,7 +127,7 @@ return {
         ['online.session']='Nettøkter',['online.photo']='Fotosynkronisering',['fight.enemies']='Delte fiender',
         ['story.quests']='Delte oppdrag',['world.objects']='Delt verden',['story.together']='Delt historie',
         ['online.lobby']='SBO-lobbyen',['vehicles.bike']='Motorsykkelen',['world.daynight']='Dag og natt',
-        ['cutmenus']='Fjernede menyer',['online.saves']='Co-op-lagringer'},
+        ['cutmenus']='Fjernede menyer',['online.saves']='Co-op-lagringer',['online.auth']='SBO-innlogging'},
     fight={on='Delte fiender slått på: %d fiender koblet sammen.',one='Delte fiender slått på: 1 fiende koblet sammen.',
         scale='Fiende-HP %d %%, balanse %d %% (vertens innstilling).',
         off='Delte fiender slått av. coop-link.log sier hvorfor.',
@@ -286,4 +286,17 @@ return {
             closed='Ingen kan bli med, heller ikke med en invitasjon eller en kode.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='Spillet ble stående på pause, så co-op-menyen åpnet seg ikke.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Logger inn på SBO for offentlig spill.',
+        ok='Logget inn på SBO: offentlig spill er åpent.',
+        banned='SBO har utestengt denne kontoen fra offentlig spill: %s',
+        no_reason='ingen grunn oppgitt',
+        unreachable='SBO-serveren svarer ikke: offentlig spill er stengt til den svarer. Økter med Bare venner og '
+            ..'Invitasjon virker fortsatt.',
+        expired='SBO-innloggingen din har utløpt: offentlig spill er stengt til serveren svarer. Økter med Bare '
+            ..'venner og Invitasjon virker fortsatt.',
+        host_bad='Kunne ikke bli med: verten for den offentlige økten har ingen gyldig SBO-innlogging.',
+        player_refused='En spiller uten gyldig SBO-innlogging ble avvist.'},
 }

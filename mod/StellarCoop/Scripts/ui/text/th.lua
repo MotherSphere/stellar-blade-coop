@@ -116,7 +116,7 @@ return {
         ['online.session']='เซสชันออนไลน์',['online.photo']='ซิงค์โหมดถ่ายภาพ',['fight.enemies']='ศัตรูร่วม',
         ['story.quests']='แชร์เควสต์',['world.objects']='แชร์โลก',['story.together']='แชร์เนื้อเรื่อง',
         ['online.lobby']='ล็อบบี้ SBO',['vehicles.bike']='มอเตอร์ไซค์',['world.daynight']='กลางวันและกลางคืน',
-        ['cutmenus']='เมนูที่ถูกตัด',['online.saves']='เซฟ co-op'},
+        ['cutmenus']='เมนูที่ถูกตัด',['online.saves']='เซฟ co-op',['online.auth']='ล็อกอิน SBO'},
     fight={on='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู %d ตัว',one='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู 1 ตัว',
         scale='HP ศัตรู %d%% บาลานซ์ %d%% (ค่าของโฮสต์)',
         off='ปิดศัตรูร่วมแล้ว ดูสาเหตุใน coop-link.log',
@@ -260,4 +260,15 @@ return {
             closed='ไม่มีใครเข้าร่วมได้ แม้จะมีคำเชิญหรือโค้ด'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='ออนไลน์',stuck='เกมยังหยุดชั่วคราวอยู่ เมนู co-op จึงไม่เปิด'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='กำลังล็อกอิน SBO เพื่อเล่นแบบสาธารณะ',
+        ok='ล็อกอิน SBO แล้ว: เปิดเล่นแบบสาธารณะได้',
+        banned='SBO แบนบัญชีนี้จากการเล่นแบบสาธารณะ: %s',
+        no_reason='ไม่ระบุเหตุผล',
+        unreachable='SBO ไม่ตอบ: ปิดเล่นสาธารณะชั่วคราว เพื่อนเท่านั้นและคำเชิญยังเล่นได้',
+        expired='ล็อกอิน SBO หมดอายุ: ปิดเล่นสาธารณะ เพื่อนเท่านั้นและคำเชิญยังเล่นได้',
+        host_bad='เข้าร่วมไม่ได้: โฮสต์ของเซสชันสาธารณะนี้ไม่มีล็อกอิน SBO ที่ใช้ได้',
+        player_refused='ปฏิเสธผู้เล่นที่ไม่มีล็อกอิน SBO ที่ใช้ได้'},
 }

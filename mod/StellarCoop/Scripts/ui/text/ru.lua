@@ -126,7 +126,7 @@ return {
         ['online.session']='Онлайн-сессии',['online.photo']='Синхронный фоторежим',['fight.enemies']='Общие враги',
         ['story.quests']='Общие задания',['world.objects']='Общий мир',['story.together']='Общий сюжет',
         ['online.lobby']='Лобби SBO',['vehicles.bike']='Мотоцикл',['world.daynight']='День и ночь',
-        ['cutmenus']='Вырезанные меню',['online.saves']='Кооперативные сохранения'},
+        ['cutmenus']='Вырезанные меню',['online.saves']='Кооперативные сохранения',['online.auth']='Вход в SBO'},
     fight={on='Общие враги включены. Связано врагов: %d.',one='Общие враги включены. Связан 1 враг.',
         scale='ОЗ врагов %d%%, устойчивость %d%% (настройка хоста).',
         off='Общие враги выключены. Причина в coop-link.log.',
@@ -287,4 +287,17 @@ return {
             closed='Никто не может присоединиться, даже по приглашению или коду.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Онлайн',stuck='Игра осталась на паузе, поэтому меню кооператива не открылось.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Вход в SBO для открытых сессий.',
+        ok='Вход в SBO выполнен: открытые сессии доступны.',
+        banned='SBO закрыл этому аккаунту доступ к открытым сессиям: %s',
+        no_reason='причина не указана',
+        unreachable='Сервер SBO не отвечает: открытые сессии закрыты до его ответа. «Только друзья» и «По '
+            ..'приглашению» работают.',
+        expired='Ваш вход в SBO истёк: открытые сессии закрыты до ответа сервера. «Только друзья» и «По приглашению» '
+            ..'работают.',
+        host_bad='Не удалось присоединиться: у хоста этой открытой сессии нет действующего входа в SBO.',
+        player_refused='Игрок без действующего входа в SBO отклонён.'},
 }

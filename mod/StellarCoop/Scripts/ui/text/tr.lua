@@ -128,7 +128,7 @@ return {
         ['online.photo']='Fotoğraf modu eşitleme',['fight.enemies']='Ortak düşmanlar',['story.quests']='Ortak görevler',
         ['world.objects']='Ortak dünya',['story.together']='Ortak hikâye',['online.lobby']='SBO lobisi',
         ['vehicles.bike']='Motosiklet',['world.daynight']='Gündüz ve gece',['cutmenus']='Kesilmiş menüler',
-        ['online.saves']='Co-op kayıtları'},
+        ['online.saves']='Co-op kayıtları',['online.auth']='SBO girişi'},
     fight={on='Ortak düşmanlar açık: %d düşman bağlandı.',one='Ortak düşmanlar açık: 1 düşman bağlandı.',
         scale='Düşman canı %%%d, denge %%%d (ev sahibinin ayarı).',
         off='Ortak düşmanlar kapandı. Nedeni coop-link.log dosyasında.',
@@ -293,4 +293,17 @@ return {
             closed='Davet ya da kodla bile kimse katılamaz.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Çevrimiçi',stuck='Oyun duraklatılmış kaldığı için co-op menüsü açılmadı.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing="Herkese açık oyun için SBO'ya giriş yapılıyor.",
+        ok="SBO'ya giriş yapıldı: herkese açık oyun kullanılabilir.",
+        banned='SBO bu hesabı herkese açık oyundan yasakladı: %s',
+        no_reason='sebep belirtilmedi',
+        unreachable='SBO sunucusu yanıt vermiyor: herkese açık oyun, sunucu yanıt verene kadar kapalı. Yalnızca '
+            ..'arkadaşlar ve Davet oturumları çalışmaya devam ediyor.',
+        expired='SBO girişinin süresi doldu: herkese açık oyun, sunucu yanıt verene kadar kapalı. Yalnızca arkadaşlar '
+            ..'ve Davet oturumları çalışmaya devam ediyor.',
+        host_bad='Katılınamadı: o herkese açık oturumun ev sahibinin geçerli bir SBO girişi yok.',
+        player_refused='Geçerli SBO girişi olmayan bir oyuncu reddedildi.'},
 }

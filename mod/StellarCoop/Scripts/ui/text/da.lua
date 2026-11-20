@@ -125,7 +125,7 @@ return {
         ['online.photo']='Fotosynkronisering',['fight.enemies']='Delte fjender',['story.quests']='Delte quests',
         ['world.objects']='Delt verden',['story.together']='Delt historie',['online.lobby']='SBO-lobbyen',
         ['vehicles.bike']='Motorcyklen',['world.daynight']='Dag og nat',['cutmenus']='Fjernede menuer',
-        ['online.saves']='Gemte co-op-spil'},
+        ['online.saves']='Gemte co-op-spil',['online.auth']='SBO-login'},
     fight={on='Delte fjender slået til: %d fjender forbundet.',one='Delte fjender slået til: 1 fjende forbundet.',
         scale='Fjendernes HP %d %%, balance %d %% (værtens indstilling).',
         off='Delte fjender slået fra. coop-link.log forklarer hvorfor.',
@@ -284,4 +284,17 @@ return {
             closed='Ingen kan deltage, heller ikke med en invitation eller en kode.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='Spillet blev på pause, så co-op-menuen åbnede ikke.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Logger ind på SBO til offentligt spil.',
+        ok='Logget ind på SBO: offentligt spil er åbent.',
+        banned='SBO har udelukket denne konto fra offentligt spil: %s',
+        no_reason='ingen grund angivet',
+        unreachable='SBO-serveren svarer ikke: offentligt spil forbliver lukket, indtil den svarer. Sessioner med Kun '
+            ..'venner og Invitation virker stadig.',
+        expired='Dit SBO-login er udløbet: offentligt spil forbliver lukket, indtil serveren svarer. Sessioner med '
+            ..'Kun venner og Invitation virker stadig.',
+        host_bad='Kunne ikke deltage: værten for den offentlige session har ikke et gyldigt SBO-login.',
+        player_refused='En spiller uden et gyldigt SBO-login blev afvist.'},
 }

@@ -123,7 +123,7 @@ return {
         ['online.photo']='Synkat fotoläge',['fight.enemies']='Delade fiender',['story.quests']='Delade uppdrag',
         ['world.objects']='Delad värld',['story.together']='Delad berättelse',['online.lobby']='SBO-lobbyn',
         ['vehicles.bike']='Motorcykeln',['world.daynight']='Dag och natt',['cutmenus']='Borttagna menyer',
-        ['online.saves']='Sparfiler för co-op'},
+        ['online.saves']='Sparfiler för co-op',['online.auth']='SBO-inloggning'},
     fight={on='Delade fiender på: %d fiender länkade.',one='Delade fiender på: 1 fiende länkad.',
         scale='Fiendernas hälsa %d %%, balans %d %% (värdens inställning).',
         off='Delade fiender av. coop-link.log säger varför.',
@@ -283,4 +283,17 @@ return {
             closed='Ingen kan gå med, inte ens med en inbjudan eller en kod.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='Spelet förblev pausat, så co-op-menyn öppnades inte.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Loggar in på SBO för offentligt spel.',
+        ok='Inloggad på SBO: offentligt spel är öppet.',
+        banned='SBO har stängt av det här kontot från offentligt spel: %s',
+        no_reason='ingen anledning angiven',
+        unreachable='SBO-servern svarar inte: offentligt spel förblir stängt tills den svarar. Sessioner med Bara '
+            ..'vänner och Inbjudan fungerar fortfarande.',
+        expired='Din SBO-inloggning har gått ut: offentligt spel förblir stängt tills servern svarar. Sessioner med '
+            ..'Bara vänner och Inbjudan fungerar fortfarande.',
+        host_bad='Kunde inte gå med: värden för den offentliga sessionen har ingen giltig SBO-inloggning.',
+        player_refused='En spelare utan giltig SBO-inloggning nekades.'},
 }

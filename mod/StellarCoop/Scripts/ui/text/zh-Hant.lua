@@ -107,7 +107,7 @@ return {
         ['world.maps.matrix13']='Matrix XIII',['online.session']='線上房間',['online.photo']='相片同步',
         ['fight.enemies']='共享敵人',['story.quests']='共享任務',['world.objects']='共享世界',['story.together']='共享劇情',
         ['online.lobby']='SBO大廳',['vehicles.bike']='機車',['world.daynight']='晝夜交替',['cutmenus']='刪減的選單',
-        ['online.saves']='合作存檔'},
+        ['online.saves']='合作存檔',['online.auth']='SBO登入'},
     fight={on='共享敵人已開啟：已連結%d個敵人。',one='共享敵人已開啟：已連結1個敵人。',
         scale='敵人生命值%d%%，平衡%d%%（主機設定）。',
         off='共享敵人已關閉。原因請見coop-link.log。',
@@ -225,4 +225,15 @@ return {
             closed='任何人都無法加入，即使有邀請或代碼。'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='線上',stuck='遊戲仍處於暫停狀態，因此合作選單沒有開啟。'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='正在登入SBO以進行公開遊戲。',
+        ok='已登入SBO：公開遊戲已開放。',
+        banned='SBO已禁止此帳號進行公開遊戲：%s',
+        no_reason='未說明原因',
+        unreachable='SBO伺服器無回應：在其回應前公開遊戲保持關閉。「僅限好友」和「邀請」房間仍可使用。',
+        expired='你的SBO登入已過期：在伺服器回應前公開遊戲保持關閉。「僅限好友」和「邀請」房間仍可使用。',
+        host_bad='無法加入：該公開房間的房主沒有有效的SBO登入。',
+        player_refused='已拒絕一名沒有有效SBO登入的玩家。'},
 }

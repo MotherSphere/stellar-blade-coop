@@ -127,7 +127,8 @@ return {
         ['world.maps.matrix13']='Matrix XIII',['online.session']='Onlinesessies',['online.photo']='Fotosynchronisatie',
         ['fight.enemies']='Gedeelde vijanden',['story.quests']='Gedeelde quests',['world.objects']='Gedeelde wereld',
         ['story.together']='Gedeeld verhaal',['online.lobby']='De SBO-lobby',['vehicles.bike']='De motor',
-        ['world.daynight']='Dag en nacht',['cutmenus']="Geschrapte menu's",['online.saves']='Opgeslagen co-opgames'},
+        ['world.daynight']='Dag en nacht',['cutmenus']="Geschrapte menu's",['online.saves']='Opgeslagen co-opgames',
+        ['online.auth']='SBO-aanmelding'},
     fight={on='Gedeelde vijanden aan: %d vijanden gekoppeld.',one='Gedeelde vijanden aan: 1 vijand gekoppeld.',
         scale='HP vijanden %d %%, balans %d %% (instelling van de host).',
         off='Gedeelde vijanden uit. coop-link.log zegt waarom.',
@@ -292,4 +293,17 @@ return {
             closed='Niemand kan meedoen, ook niet met een uitnodiging of een code.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='De game bleef gepauzeerd, dus het co-opmenu ging niet open.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Aanmelden bij SBO voor openbaar spel.',
+        ok='Aangemeld bij SBO: openbaar spel is open.',
+        banned='SBO heeft dit account uitgesloten van openbaar spel: %s',
+        no_reason='geen reden opgegeven',
+        unreachable='De SBO-server antwoordt niet: openbaar spel blijft dicht tot hij antwoordt. Sessies met Alleen '
+            ..'vrienden en Uitnodiging werken nog.',
+        expired='Je SBO-aanmelding is verlopen: openbaar spel blijft dicht tot de server antwoordt. Sessies met '
+            ..'Alleen vrienden en Uitnodiging werken nog.',
+        host_bad='Deelnemen mislukt: de host van die openbare sessie heeft geen geldige SBO-aanmelding.',
+        player_refused='Een speler zonder geldige SBO-aanmelding is geweigerd.'},
 }

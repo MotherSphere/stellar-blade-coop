@@ -114,7 +114,7 @@ return {
         ['world.maps.matrix13']='Matrix XIII',['online.session']='온라인 세션',['online.photo']='포토 모드 동기화',
         ['fight.enemies']='적 공유',['story.quests']='퀘스트 공유',['world.objects']='월드 공유',['story.together']='스토리 공유',
         ['online.lobby']='SBO 로비',['vehicles.bike']='바이크',['world.daynight']='낮과 밤',['cutmenus']='삭제된 메뉴',
-        ['online.saves']='코옵 세이브'},
+        ['online.saves']='코옵 세이브',['online.auth']='SBO 로그인'},
     fight={on='적 공유 켜짐: 적 %d마리 연결.',one='적 공유 켜짐: 적 1마리 연결.',
         scale='적 생명력 %d%%, 균형 %d%%(호스트 설정).',
         off='적 공유 꺼짐. 이유는 coop-link.log 참고.',
@@ -249,4 +249,15 @@ return {
             closed='초대나 코드가 있어도 아무도 참가할 수 없습니다.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='온라인',stuck='게임이 일시 정지된 상태라 코옵 메뉴가 열리지 않았습니다.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='공개 플레이를 위해 SBO에 로그인하는 중입니다.',
+        ok='SBO에 로그인했습니다: 공개 플레이를 사용할 수 있습니다.',
+        banned='SBO가 이 계정의 공개 플레이를 금지했습니다: %s',
+        no_reason='사유 없음',
+        unreachable='SBO 서버가 응답하지 않습니다: 응답할 때까지 공개 플레이를 할 수 없습니다. 친구만, 초대 세션은 계속 됩니다.',
+        expired='SBO 로그인이 만료되었습니다: 서버가 응답할 때까지 공개 플레이를 할 수 없습니다. 친구만, 초대 세션은 계속 됩니다.',
+        host_bad='참가할 수 없습니다: 그 공개 세션의 호스트에게 유효한 SBO 로그인이 없습니다.',
+        player_refused='유효한 SBO 로그인이 없는 플레이어를 거부했습니다.'},
 }

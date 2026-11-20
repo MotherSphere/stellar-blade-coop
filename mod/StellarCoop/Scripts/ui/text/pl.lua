@@ -125,7 +125,7 @@ return {
         ['online.photo']='Wspólny tryb fotograficzny',['fight.enemies']='Wspólni wrogowie',
         ['story.quests']='Wspólne zadania',['world.objects']='Wspólny świat',['story.together']='Wspólna fabuła',
         ['online.lobby']='Lobby SBO',['vehicles.bike']='Motocykl',['world.daynight']='Dzień i noc',
-        ['cutmenus']='Wycięte menu',['online.saves']='Zapisy co-op'},
+        ['cutmenus']='Wycięte menu',['online.saves']='Zapisy co-op',['online.auth']='Logowanie do SBO'},
     fight={on='Wspólni wrogowie: włączono, połączono %d wrogów.',one='Wspólni wrogowie: włączono, połączono 1 wroga.',
         scale='PŻ wrogów %d%%, równowaga %d%% (ustawienie hosta).',
         off='Wspólni wrogowie: wyłączono. coop-link.log podaje powód.',
@@ -286,4 +286,17 @@ return {
             closed='Nikt nie może dołączyć, nawet z zaproszeniem lub kodem.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='Gra pozostała wstrzymana, więc menu co-op się nie otworzyło.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Logowanie do SBO na potrzeby gry publicznej.',
+        ok='Zalogowano do SBO: gra publiczna jest otwarta.',
+        banned='SBO zablokowało to konto w grze publicznej: %s',
+        no_reason='nie podano powodu',
+        unreachable='Serwer SBO nie odpowiada: gra publiczna pozostaje zamknięta, dopóki nie odpowie. Sesje Tylko '
+            ..'znajomi i Zaproszenie nadal działają.',
+        expired='Twoje logowanie do SBO wygasło: gra publiczna pozostaje zamknięta, dopóki serwer nie odpowie. Sesje '
+            ..'Tylko znajomi i Zaproszenie nadal działają.',
+        host_bad='Nie można dołączyć: host tej sesji publicznej nie ma ważnego logowania do SBO.',
+        player_refused='Odrzucono gracza bez ważnego logowania do SBO.'},
 }

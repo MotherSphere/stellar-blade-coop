@@ -127,7 +127,7 @@ return {
         ['fight.enemies']='Inimigos compartilhados',['story.quests']='Missões compartilhadas',
         ['world.objects']='Mundo compartilhado',['story.together']='História compartilhada',
         ['online.lobby']='O lobby SBO',['vehicles.bike']='A moto',['world.daynight']='Dia e noite',
-        ['cutmenus']='Menus cortados',['online.saves']='Jogos salvos co-op'},
+        ['cutmenus']='Menus cortados',['online.saves']='Jogos salvos co-op',['online.auth']='Login no SBO'},
     fight={on='Inimigos compartilhados ativados: %d inimigos vinculados.',
         one='Inimigos compartilhados ativados: 1 inimigo vinculado.',
         scale='PV dos inimigos %d %%, equilíbrio %d %% (configuração do anfitrião).',
@@ -294,4 +294,17 @@ return {
             closed='Ninguém pode entrar, nem com convite nem com código.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='O jogo continuou pausado, então o menu co-op não abriu.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Entrando no SBO para o jogo público.',
+        ok='Conectado ao SBO: o jogo público está aberto.',
+        banned='O SBO baniu esta conta do jogo público: %s',
+        no_reason='nenhum motivo informado',
+        unreachable='O servidor do SBO não responde: o jogo público fica fechado até ele responder. Sessões Só amigos '
+            ..'e Convite continuam funcionando.',
+        expired='Seu login no SBO expirou: o jogo público fica fechado até o servidor responder. Sessões Só amigos e '
+            ..'Convite continuam funcionando.',
+        host_bad='Não foi possível entrar: o anfitrião dessa sessão pública não tem um login válido no SBO.',
+        player_refused='Um jogador sem um login válido no SBO foi recusado.'},
 }

@@ -132,7 +132,8 @@ return {
         ['online.session']='Online-Sitzungen',['online.photo']='Synchroner Fotomodus',
         ['fight.enemies']='Gemeinsame Gegner',['story.quests']='Gemeinsame Quests',['world.objects']='Gemeinsame Welt',
         ['story.together']='Gemeinsame Story',['online.lobby']='Die SBO-Lobby',['vehicles.bike']='Das Motorrad',
-        ['world.daynight']='Tag und Nacht',['cutmenus']='Entfernte Menüs',['online.saves']='Koop-Speicherstände'},
+        ['world.daynight']='Tag und Nacht',['cutmenus']='Entfernte Menüs',['online.saves']='Koop-Speicherstände',
+        ['online.auth']='SBO-Anmeldung'},
     fight={on='Gemeinsame Gegner aktiv: %d Gegner verbunden.',one='Gemeinsame Gegner aktiv: 1 Gegner verbunden.',
         scale='LP der Gegner %d %%, Gleichgewicht %d %% (Einstellung des Hosts).',
         off='Gemeinsame Gegner aus. Der Grund steht in coop-link.log.',
@@ -306,4 +307,17 @@ return {
             closed='Niemand kann beitreten, auch nicht mit Einladung oder Code.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='Das Spiel blieb pausiert, daher hat sich das Koop-Menü nicht geöffnet.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Anmeldung bei SBO für das öffentliche Spiel.',
+        ok='Bei SBO angemeldet: Das öffentliche Spiel ist offen.',
+        banned='SBO hat dieses Konto vom öffentlichen Spiel ausgeschlossen: %s',
+        no_reason='kein Grund angegeben',
+        unreachable='Der SBO-Server antwortet nicht: Das öffentliche Spiel bleibt geschlossen, bis er antwortet. '
+            ..'Sitzungen mit Nur Freunde und Einladung laufen weiter.',
+        expired='Deine SBO-Anmeldung ist abgelaufen: Das öffentliche Spiel bleibt geschlossen, bis der Server '
+            ..'antwortet. Sitzungen mit Nur Freunde und Einladung laufen weiter.',
+        host_bad='Beitritt nicht möglich: Der Host dieser öffentlichen Sitzung hat keine gültige SBO-Anmeldung.',
+        player_refused='Ein Spieler ohne gültige SBO-Anmeldung wurde abgelehnt.'},
 }

@@ -119,7 +119,8 @@ return {
         ['online.session']='الجلسات عبر الإنترنت',['online.photo']='مزامنة وضع الصور',
         ['fight.enemies']='مشاركة الأعداء',['story.quests']='مشاركة المهام',['world.objects']='مشاركة العالم',
         ['story.together']='مشاركة القصة',['online.lobby']='ردهة SBO',['vehicles.bike']='الدراجة النارية',
-        ['world.daynight']='النهار والليل',['cutmenus']='القوائم المحذوفة',['online.saves']='ملفات الحفظ التعاونية'},
+        ['world.daynight']='النهار والليل',['cutmenus']='القوائم المحذوفة',['online.saves']='ملفات الحفظ التعاونية',
+        ['online.auth']='تسجيل الدخول إلى SBO'},
     fight={on='مشاركة الأعداء مفعّلة: تم ربط %d من الأعداء.',one='مشاركة الأعداء مفعّلة: تم ربط عدو واحد.',
         scale='نقاط صحة الأعداء %d%%، والتوازن %d%% (إعداد المضيف).',
         off='توقفت مشاركة الأعداء. يذكر coop-link.log السبب.',
@@ -273,4 +274,16 @@ return {
             closed='لا يمكن لأحد الانضمام، ولا حتى بدعوة أو برمز.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='أونلاين',stuck='بقيت اللعبة متوقفة مؤقتًا، فلم تُفتح قائمة اللعب التعاوني.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='جارٍ تسجيل الدخول إلى SBO للعب العام.',
+        ok='تم تسجيل الدخول إلى SBO: اللعب العام متاح.',
+        banned='حظر SBO هذا الحساب من اللعب العام: %s',
+        no_reason='لم يُذكر سبب',
+        unreachable='خادم SBO لا يستجيب: اللعب العام مغلق حتى يستجيب. جلسات الأصدقاء فقط وبدعوة ما زالت تعمل.',
+        expired='انتهى تسجيل دخولك إلى SBO: اللعب العام مغلق حتى يستجيب الخادم. جلسات الأصدقاء فقط وبدعوة ما زالت '
+            ..'تعمل.',
+        host_bad='تعذر الانضمام: مضيف هذه الجلسة العامة ليس لديه تسجيل دخول صالح إلى SBO.',
+        player_refused='تم رفض لاعب ليس لديه تسجيل دخول صالح إلى SBO.'},
 }

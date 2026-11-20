@@ -117,7 +117,7 @@ return {
         ['world.maps.matrix13']='Matrix XIII',['online.session']='オンラインセッション',['online.photo']='フォトモード同期',
         ['fight.enemies']='敵の共有',['story.quests']='クエスト共有',['world.objects']='ワールド共有',['story.together']='ストーリー共有',
         ['online.lobby']='SBOロビー',['vehicles.bike']='バイク',['world.daynight']='昼と夜',['cutmenus']='カットされたメニュー',
-        ['online.saves']='協力プレイ用セーブ'},
+        ['online.saves']='協力プレイ用セーブ',['online.auth']='SBOサインイン'},
     fight={on='敵の共有：オン。%d体の敵をリンク中。',one='敵の共有：オン。1体の敵をリンク中。',
         scale='敵のHP%d%%、バランス%d%%（ホストの設定）。',
         off='敵の共有：オフ。理由はcoop-link.logにあります。',
@@ -251,4 +251,15 @@ return {
             closed='招待やコードがあっても、誰も参加できません。'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='オンライン',stuck='ゲームが一時停止したままのため、協力プレイメニューを開けませんでした。'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='公開プレイのためSBOにサインインしています。',
+        ok='SBOにサインインしました：公開プレイが使えます。',
+        banned='SBOはこのアカウントの公開プレイを禁止しました：%s',
+        no_reason='理由は示されていません',
+        unreachable='SBOサーバーが応答しません：応答まで公開プレイは使えません。「フレンドのみ」と「招待」のセッションは使えます。',
+        expired='SBOのサインインが期限切れです：サーバーの応答まで公開プレイは使えません。「フレンドのみ」と「招待」のセッションは使えます。',
+        host_bad='参加できません：その公開セッションのホストには有効なSBOサインインがありません。',
+        player_refused='有効なSBOサインインのないプレイヤーを拒否しました。'},
 }

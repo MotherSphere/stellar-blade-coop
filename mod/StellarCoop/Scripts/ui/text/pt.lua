@@ -128,7 +128,7 @@ return {
         ['fight.enemies']='Inimigos partilhados',['story.quests']='Missões partilhadas',
         ['world.objects']='Mundo partilhado',['story.together']='História partilhada',['online.lobby']='O lobby SBO',
         ['vehicles.bike']='A mota',['world.daynight']='Dia e noite',['cutmenus']='Menus cortados',
-        ['online.saves']='Dados guardados co-op'},
+        ['online.saves']='Dados guardados co-op',['online.auth']='Início de sessão no SBO'},
     fight={on='Inimigos partilhados ativados: %d inimigos ligados.',
         one='Inimigos partilhados ativados: 1 inimigo ligado.',
         scale='PV dos inimigos %d %%, equilíbrio %d %% (definição do anfitrião).',
@@ -294,4 +294,17 @@ return {
             closed='Ninguém pode entrar, nem com um convite nem com um código.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='O jogo ficou em pausa, por isso o menu co-op não abriu.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='A iniciar sessão no SBO para o jogo público.',
+        ok='Sessão iniciada no SBO: o jogo público está aberto.',
+        banned='O SBO baniu esta conta do jogo público: %s',
+        no_reason='nenhum motivo indicado',
+        unreachable='O servidor do SBO não responde: o jogo público fica fechado até responder. As sessões Só amigos '
+            ..'e Convite continuam a funcionar.',
+        expired='O teu início de sessão no SBO expirou: o jogo público fica fechado até o servidor responder. As '
+            ..'sessões Só amigos e Convite continuam a funcionar.',
+        host_bad='Não foi possível entrar: o anfitrião dessa sessão pública não tem um início de sessão válido no SBO.',
+        player_refused='Um jogador sem um início de sessão válido no SBO foi recusado.'},
 }

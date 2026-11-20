@@ -80,6 +80,7 @@ if M.link then
         M.guarded('paks',M.paks_notice)
         M.guarded('dlcs',M.dlcs_notice)
         M.guarded('cycle',M.cycle_notice)
+        M.guarded('auth',M.auth_notice)
         if not cns_said and M.link.cns() then
             cns_said=true
             log(M.link.cns())

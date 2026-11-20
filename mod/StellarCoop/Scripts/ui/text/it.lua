@@ -129,7 +129,8 @@ return {
         ['online.session']='Sessioni online',['online.photo']='Modalità foto sincronizzata',
         ['fight.enemies']='Nemici condivisi',['story.quests']='Missioni condivise',['world.objects']='Mondo condiviso',
         ['story.together']='Storia condivisa',['online.lobby']='La lobby SBO',['vehicles.bike']='La moto',
-        ['world.daynight']='Giorno e notte',['cutmenus']='Menu tagliati',['online.saves']='Salvataggi co-op'},
+        ['world.daynight']='Giorno e notte',['cutmenus']='Menu tagliati',['online.saves']='Salvataggi co-op',
+        ['online.auth']='Accesso a SBO'},
     fight={on='Nemici condivisi attivi: %d nemici collegati.',one='Nemici condivisi attivi: 1 nemico collegato.',
         scale="PS dei nemici %d %%, equilibrio %d %% (impostazione dell'host).",
         off='Nemici condivisi disattivati. Il motivo è in coop-link.log.',
@@ -298,4 +299,17 @@ return {
             closed='Nessuno può unirsi, nemmeno con un invito o un codice.'}},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
     pause_tab={tab='Online',stuck='Il gioco è rimasto in pausa, quindi il menu co-op non si è aperto.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Accesso in corso a SBO per il gioco pubblico.',
+        ok='Accesso a SBO riuscito: il gioco pubblico è aperto.',
+        banned='SBO ha bandito questo account dal gioco pubblico: %s',
+        no_reason='nessun motivo indicato',
+        unreachable='Il server SBO non risponde: il gioco pubblico resta chiuso finché non risponde. Le sessioni Solo '
+            ..'amici e Invito funzionano ancora.',
+        expired='Il tuo accesso a SBO è scaduto: il gioco pubblico resta chiuso finché il server non risponde. Le '
+            ..'sessioni Solo amici e Invito funzionano ancora.',
+        host_bad="Impossibile unirsi: l'host di quella sessione pubblica non ha un accesso a SBO valido.",
+        player_refused='Un giocatore senza un accesso a SBO valido è stato rifiutato.'},
 }
