@@ -113,8 +113,11 @@ signs with the same key.
 
 The test build never ships. `--zip` refuses `--auth-local`. `tools/release.py` builds a release only through
 `install.py --zip`. `tests/tools/auth_local_scan_test.py` fails when a file under `.github/`, a file under `tools/`
-other than `install.py` or a file at the repository's root names the option. Reinstall without `--auth-local` before
-playing with others.
+other than `install.py` or a file at the repository's root names the option. clang-cl also reads the `CL` and `_CL_`
+environment variables. CMake reads `CXXFLAGS` at a first configure. Any of them can define `SBO_AUTH_LOCAL` behind
+the option. So every run without `--auth-local`, `--zip` included, reads the built DLL. When it holds
+`LOCAL TEST BUILD` or `127.0.0.1` the run stops before the install or the zip. Reinstall without `--auth-local`
+before playing with others.
 
 ## UE4SS
 

@@ -47,6 +47,8 @@ JOBS = int(os.environ.get('STELLAR_JOBS') or 0) or max(1, len(getattr(os, 'sched
     os.cpu_count() or 1))(0)) // 2)
 # Native tests built and run a second time with these defines: each checks a compile-time option of the DLL both ways.
 TWICE = {'online/auth/endpoint_test.cpp': ('-DSBO_AUTH_LOCAL',)}
+# Bytes only the DLL of the local sign-in test build holds: its load line and its host (online/auth/login.h).
+LOCAL_MARKS = (b'LOCAL TEST BUILD', b'127.0.0.1')
 
 
 def running_game():
@@ -141,12 +143,16 @@ def sanitizers():
     return []
 
 
-def package(ver, dll):
-    """Every file the mod folder gets, as {relative path: content}."""
+def package(ver, dll, local=False):
+    """Every file the mod folder gets, as {relative path: content}. Without local (--auth-local), the DLL of the local
+    sign-in test build stops it: a CL, _CL_ or CXXFLAGS variable can define SBO_AUTH_LOCAL behind the CMake option."""
     mod = ROOT / 'mod/StellarCoop'
     files = {p.relative_to(mod).as_posix(): p.read_bytes() for p in sorted(mod.rglob('*')) if p.is_file()}
     files['Scripts/version.lua'] = f"return '{ver}'\n".encode()
     files['StellarCoop.dll'] = dll.read_bytes()
+    if not local and any(mark in files['StellarCoop.dll'] for mark in LOCAL_MARKS):
+        sys.exit(f'{dll} is the local sign-in test build. A CL, _CL_ or CXXFLAGS variable may have defined '
+                 f'SBO_AUTH_LOCAL: unset it, remove {dll.parent}, then run this again.')
     return files
 
 
@@ -386,7 +392,7 @@ def main(argv=None):
                     f'-DSBO_AUTH_LOCAL={"ON" if args.auth_local else "OFF"}'],
                    check=True, stdout=subprocess.DEVNULL)
     subprocess.run(['cmake', '--build', build], check=True)
-    files = package(ver, build / 'StellarCoop.dll')
+    files = package(ver, build / 'StellarCoop.dll', args.auth_local)
     if args.zip:
         path = ROOT / f'build/StellarCoop-{ver}.zip' if args.zip is True else Path(args.zip)
         when = int(git('log', '-1', '--format=%ct'))

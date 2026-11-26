@@ -182,6 +182,16 @@ with tempfile.TemporaryDirectory() as tmp:
     dll = tmp / 'StellarCoop.dll'
     dll.write_bytes(b'dll')
     files = install.package('v', dll)
+    # A DLL whose bytes hold the local sign-in test build's load line or host stops a package made without local: a CL,
+    # _CL_ or CXXFLAGS variable can define SBO_AUTH_LOCAL behind the CMake option. With local (--auth-local) it goes in.
+    local_dll = tmp / 'local/StellarCoop.dll'
+    local_dll.parent.mkdir()
+    for mark in (b'LOCAL TEST BUILD', b'127.0.0.1'):
+        local_dll.write_bytes(b'dll ' + mark + b' dll')
+        assert run(install.package, 'v', local_dll) == (
+            f'{local_dll} is the local sign-in test build. A CL, _CL_ or CXXFLAGS variable may have defined '
+            f'SBO_AUTH_LOCAL: unset it, remove {local_dll.parent}, then run this again.', '')
+        assert install.package('v', local_dll, True)['StellarCoop.dll'] == b'dll ' + mark + b' dll'
     docs = {'INSTALL.md', 'LICENSE', 'NOTICE', 'EXCLUDED-PARTIES.md', 'CHANGELOG.md', 'SHA256SUMS.txt'}
     shipped = {'enabled.txt', 'StellarCoop.dll', *docs,
                'Assets/MotherSphere.png', 'Scripts/online/modes/race/match/tracks/xion_eight.txt',
@@ -445,7 +455,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert pak(tmp / 'empty') == (f'No {", ".join(install.PAK)} in {tmp / "empty"}', '')
         install.subprocess = types.SimpleNamespace(run=lambda *args, **kwargs: None, DEVNULL=None)
         install.sanitizers, install.version = (lambda: []), (lambda: 'v')
-        install.package = lambda ver, dll: {'enabled.txt': b''}
+        install.package = lambda ver, dll, local: {'enabled.txt': b''}
         assert pak(src, '--dry-run') == (None, f'Version: v\nDry run: would install 1 files into {target2}\n'
                                                f'Dry run: would install 3 pak files into {lobby2}\n')
         assert not target2.exists() and not lobby2.exists()
@@ -558,7 +568,7 @@ with tempfile.TemporaryDirectory() as tmp:
             'SB', 'SB/Binaries', 'SB/Binaries/Win64', 'SB/Binaries/Win64/SB-Win64-Shipping.exe']
         install.subprocess = types.SimpleNamespace(run=lambda *args, **kwargs: None, DEVNULL=None)
         install.sanitizers, install.version = (lambda: []), (lambda: 'v')
-        install.package = lambda ver, dll: {'enabled.txt': b''}
+        install.package = lambda ver, dll, local: {'enabled.txt': b''}
         packaged = []
         real_package, install.ue4ss.package = install.ue4ss.package, lambda path: packaged.append(path) or ue4ss_files
         try:
@@ -578,7 +588,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # 22. --auth-local: never with --zip, refused before the tests. It configures build/windows-auth-local with
     # -DSBO_AUTH_LOCAL=ON and says so; every other run configures build/windows with OFF. Each run builds the native
-    # endpoint test twice: as it is, then with -DSBO_AUTH_LOCAL under a name that ends in _SBO_AUTH_LOCAL.
+    # endpoint test twice: as it is, then with -DSBO_AUTH_LOCAL under a name that ends in _SBO_AUTH_LOCAL. package()
+    # gets local only with --auth-local: every other run refuses a DLL of the local test build (part 11).
     saved = install.subprocess, install.sanitizers, install.version, install.package
     install.subprocess = types.SimpleNamespace(run=tests_ran)
     try:
@@ -589,13 +600,16 @@ with tempfile.TemporaryDirectory() as tmp:
         install.subprocess = types.SimpleNamespace(run=lambda argv, **kwargs: calls.append([str(a) for a in argv]),
                                                    DEVNULL=None)
         install.sanitizers, install.version = (lambda: []), (lambda: 'v')
-        install.package = lambda ver, dll: {'enabled.txt': b''}
+        locals_ = []
+        install.package = lambda ver, dll, local: locals_.append(local) or {'enabled.txt': b''}
         endpoint = install.ROOT / 'tests/native/online/auth/endpoint_test.cpp'
         for extra, folder, value in (([], 'build/windows', 'OFF'),
                                      (['--auth-local'], 'build/windows-auth-local', 'ON')):
             calls.clear()
+            locals_.clear()
             code, out = run(install.main, [*extra, '--dry-run', '--game', str(game2)])
             assert code is None and out.startswith('Version: v\n'), (code, out)
+            assert locals_ == [bool(extra)], locals_  # package() checks the DLL unless --auth-local.
             said = 'Local test build: the SBO sign-in goes to http://127.0.0.1:8787\n' in out
             assert said == bool(extra), out
             configure = [c for c in calls if c[:2] == ['cmake', '-S']]
