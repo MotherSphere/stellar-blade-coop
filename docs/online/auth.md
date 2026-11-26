@@ -2,8 +2,9 @@
 
 Public play in Stellar Blade Online needs a sign-in with the SBO server, `auth.stellarbladeonline.com`. Public play is
 a Public online session, the Public tab of Find a session, a Public match lobby and Search in the
-[SBO lobby](lobby.md#search). Solo play never contacts the server. Neither do Friends only, Invitation and Private
-online sessions, the Friends tab's search or a private match.
+[SBO lobby](lobby.md#search), whichever mode it searches. Solo play never contacts the server. Neither do Friends
+only, Invitation and Private online sessions, the Friends tab's search or a Private match (one that only a join code
+opens).
 
 No game has signed in yet: the in-game test waits for the server to go online.
 
@@ -17,7 +18,8 @@ The mod signs in when you do one of these without a valid sign-in:
 - open the Public tab of [Find a session](../players/playing-with-a-friend.md#finding-a-session), or run
   `coop list public`;
 - join a Public online session or a Public match lobby, from a row, a Steam invite, the Friends tab or `coop join`;
-- start Search in the SBO lobby (`coop match search`).
+- start Search in the SBO lobby with free-for-all, score attack or Doro race picked, or run
+  `coop match search <mode>`.
 
 The notice `Signing in to SBO for public play.` shows. The request waits for the sign-in, then goes on: the session is
 hosted, the list searches or Search starts. Only the newest public request waits: a later host, join, list, match or
@@ -73,9 +75,12 @@ before its `iat` to 60 s after its end.
 - The joiner sends her own proof in that first message, the hello. The host checks it with the joiner's SteamID. A
   joiner whose proof fails is refused. She sees `<host> refused the link: this public session needs a valid SBO
   sign-in`.
-- In a Public match lobby every guest greets every member. Each of her hellos carries her proof. She sends none of them
-  before the host's proof passed. A guest checks another guest's proof at that guest's first hello. A guest whose proof
-  fails is refused: that guest never links with her while the lobby lasts.
+- A Public online session holds up to 4 players. Each guest proves herself to the host only. The host's `let` line
+  names the members it let in, all of them past its check, so guests greet each other with hellos of five fields and
+  check no proof.
+- A Public match lobby holds up to 8 players. Every guest greets every member. Each of her hellos carries her proof.
+  She sends none of them before the host's proof passed. A guest checks another guest's proof at that guest's first
+  hello. A guest whose proof fails is refused: that guest never links with her while the lobby lasts.
 - The Public tab hides a session whose `sbo_proof` does not pass the check for the SteamID in its `sbo_owner`. The
   Friends tab checks none.
 - A running online session or match is never checked again. A proof that ends or a ban that lands while you play

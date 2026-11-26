@@ -361,8 +361,10 @@ joiner's proof at her first hello only. A proof that fails gets `SBC reject this
 sign-in`. A proof whose key the host lacks leaves the hello unanswered until the host has fetched the server's keys
 again. In a Public match lobby every guest greets every member: each of her hellos carries her proof and waits for the
 host's check. A guest checks another guest's proof at that guest's first hello the same way. One that fails gets the
-same reject, which her game counts as junk. She stays out of every link with that guest while the lobby lasts. Other
-lobbies send hellos of five fields. See [SBO sign-in](auth.md#what-other-players-see).
+same reject, which her game counts as junk. She stays out of every link with that guest while the lobby lasts. In a
+Public online session the guests' hellos to each other carry no proof and are not checked: the host's let line names
+only members whose proof passed at the host. Other lobbies send hellos of five fields. See
+[SBO sign-in](auth.md#what-other-players-see).
 
 A friend who passed the handshake both ways is linked (`peer linked: poses and tables go over Steam` in
 `coop-link.log`) while the native pose path is on (`engine=on`) and no loopback or replay runs. The ghost turns on with
