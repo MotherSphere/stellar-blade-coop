@@ -150,8 +150,8 @@ The module is `online.auth` (see [Structure](../dev/structure.md)):
 | `native/src/online/auth/json.h` | The JSON reader for the server's answers and base64url, with a 64 KiB cap |
 | `native/src/online/auth/jwt.h` | The proof's parser and claim checks, the JWKS reader, the key id lookup |
 | `native/src/online/auth/keys.h` | The built-in key slot and the key ring |
-| `native/src/online/auth/login.h` | The login's state, renewal and retry waits, the server's answers, the gate on public requests, the status line |
-| `native/src/glue/auth.h` | WinHTTP on a thread of its own for each job, the ES256 check with CNG (bcrypt) |
+| `native/src/online/auth/login.h` | The endpoint, the login's state, renewal and retry waits, the server's answers, the gate on public requests with the release of a held one, the wait for an unknown kid, the status line |
+| `native/src/glue/auth.h` | WinHTTP on a thread of its own for each job (no redirect followed, 60 s of reads at most), the ES256 check with CNG (bcrypt) |
 | `native/src/glue/steam.cpp` | The login's pass on the Steam worker (run right before the link's tick) with the link's proof checker |
 | `native/src/link/core/proofs.inc` | The proofs in the link: `sbo_proof`, the hello's proof, the hold of a joiner's hello |
 | `mod/StellarCoop/Scripts/online/auth/` | The status line turned into notices |
