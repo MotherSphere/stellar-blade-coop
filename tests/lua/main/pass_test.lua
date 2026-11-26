@@ -6,7 +6,7 @@
 -- 250 ms pass still says the link's notices, starts the ghost, writes the state and runs the kit's slow pass, the focus
 -- watchdog and the menu's slow pass. Then each other export the loops call raises in turn: quests_asks, world_asks,
 -- scenes_asks, puppet.active, ghost_start, race.armed (in the pass and in the frame), sbo.active (before and after
--- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause and puppet.rebuild.
+-- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause, puppet.rebuild and auth_notice.
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
 local M -- main.lua's state table, as main.lua hands it to the loader.
@@ -51,7 +51,7 @@ local CASES={{M,'quests_asks','quests'},{M,'world_asks','world'},{M,'scenes_asks
     {M.puppet,'active','ghost',ghost_session},{M,'ghost_start','ghost',ghost_session},{M.race,'armed','race'},
     {M.race,'armed','race',nil,loops[1].f},{M.sbo,'active','sbo',solid},{M.group,'photo','revive'},
     {M.group,'cut','revive'},{M.booth,'near','booth'},{M.hud,'marking','hud'},{M,'photo_pause','photo'},
-    {M.puppet,'rebuild','ghost',shared_changed}}
+    {M.puppet,'rebuild','ghost',shared_changed},{M,'auth_notice','auth'}}
 for i,c in ipairs(CASES) do
     local t,key,name,before,loop=c[1],c[2],c[3],c[4],c[5] or quarter
     local was,message=t[key],key..' boom '..i
