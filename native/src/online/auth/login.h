@@ -19,8 +19,26 @@
 
 namespace coop::auth {
 
-constexpr char kServerHost[] = "auth.stellarbladeonline.com", kLoginPath[] = "/v1/login",
-               kJwksPath[] = "/.well-known/jwks.json";
+// Where the sign-in connects. glue/auth.h reads kEndpoint and nothing else: no setting, file, environment variable or
+// command changes it at run time. A release talks TLS to auth.stellarbladeonline.com on port 443. The owner's test
+// build (CMake option SBO_AUTH_LOCAL, tools/install.py --auth-local, which --zip refuses) talks plain HTTP to her own
+// sbo-api on 127.0.0.1:8787. It sends X-Forwarded-Proto: https itself, standing in for the proxy in front of the
+// server. It skips Windows' proxy settings, so the ticket never leaves her PC.
+struct Endpoint {
+  const char *host;
+  uint16_t port;
+  bool tls;             // HTTPS; false: plain HTTP.
+  bool forwarded_proto; // The client adds X-Forwarded-Proto: https.
+  bool system_proxy;    // Windows' proxy settings apply; false: always a direct connection.
+};
+#ifdef SBO_AUTH_LOCAL
+constexpr bool kLocalTest = true;
+#else
+constexpr bool kLocalTest = false;
+#endif
+constexpr Endpoint kEndpoint = kLocalTest ? Endpoint{"127.0.0.1", 8787, false, true, false}
+                                          : Endpoint{"auth.stellarbladeonline.com", 443, true, false, true};
+constexpr char kLoginPath[] = "/v1/login", kJwksPath[] = "/.well-known/jwks.json";
 constexpr int64_t kRenewBeforeS = 1800;
 // kKeysAgainMs: the least time between two JWKS fetches for a kid our keys lack.
 constexpr uint64_t kFirstRetryMs = 30000, kMaxRetryMs = 900000, kTicketMs = 10000, kKeysAgainMs = 600000;
@@ -65,6 +83,26 @@ inline Answer parse_answer(int http_status, std::string_view body) {
 }
 
 inline std::string login_body(const std::string &ticket_hex) { return R"({"ticket":")" + ticket_hex + R"("})"; }
+
+// The endpoint as a URL without a path: https://auth.stellarbladeonline.com, http://127.0.0.1:8787.
+inline std::string origin(const Endpoint &e) {
+  const bool usual = e.port == (e.tls ? 443 : 80);
+  return std::string(e.tls ? "https://" : "http://") + e.host + (usual ? "" : ":" + std::to_string(e.port));
+}
+
+// The headers a request adds, each ending in CRLF: the JSON body's type, then X-Forwarded-Proto when e asks for it.
+// "" for a GET to the release endpoint.
+inline std::string request_headers(const Endpoint &e, bool json_body) {
+  return std::string(json_body ? "Content-Type: application/json\r\n" : "") +
+         (e.forwarded_proto ? "X-Forwarded-Proto: https\r\n" : "");
+}
+
+// The line coop-link.log gets when the DLL loads, so nobody mistakes the test build for a release. "" in a release.
+inline std::string test_build_line() {
+  return kLocalTest ? "auth: LOCAL TEST BUILD: the SBO sign-in goes to " + origin(kEndpoint) +
+                          ", never to the SBO server"
+                    : std::string();
+}
 
 class Login {
 public:
@@ -155,10 +193,10 @@ inline Ask take(std::string &request, std::string &held, const Login &l, uint64_
 }
 
 // auth=<state> <asks refused> <bad hosts> <players refused>, plus the ban reason (cleaned to kMaxBanReason) for
-// banned. No line end.
+// banned. The test build writes auth=local <state> ... No line end.
 inline std::string status_line(State s, uint32_t asks, uint32_t hosts, uint32_t players, const std::string &reason) {
-  std::string line = std::string("auth=") + word(s) + " " + std::to_string(asks) + " " + std::to_string(hosts) + " " +
-                     std::to_string(players);
+  std::string line = std::string(kLocalTest ? "auth=local " : "auth=") + word(s) + " " + std::to_string(asks) + " " +
+                     std::to_string(hosts) + " " + std::to_string(players);
   if (const std::string why = clean(reason, kMaxBanReason); s == State::banned && !why.empty())
     line += " " + why;
   return line;

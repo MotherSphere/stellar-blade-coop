@@ -9,10 +9,12 @@ local STATES={off=true,signing=true,ok=true,banned=true,unreachable=true,expired
 -- The outcomes a rise of the refused asks says again: public play stays closed in each.
 local CLOSED={banned=true,unreachable=true,expired=true}
 -- {state=,asks=,hosts=,players=,reason=} from the first auth= line of a status text, or nil: no line, an unknown state
--- word or a count that is not digits.
+-- word or a count that is not digits. The owner's local test build (tools/install.py --auth-local) writes
+-- auth=local <state> ...: the same fields follow the word.
 function Auth.read(text)
     local line=('\n'..(text or '')):match('\nauth=([^\r\n]*)')
     if not line then return nil end
+    line=line:match('^local (.*)$') or line
     local state,asks,hosts,players,rest=line:match('^(%a+) (%d+) (%d+) (%d+)(.*)$')
     if not STATES[state] or rest~='' and rest:sub(1,1)~=' ' then return nil end
     local reason=rest:sub(2)

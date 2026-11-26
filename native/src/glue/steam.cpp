@@ -273,6 +273,8 @@ void write_header() {
       "loaded xinput1_3.dll=" + module_path(L"xinput1_3.dll") + " dinput8.dll=" + module_path(L"dinput8.dll") +
           " dwmapi.dll=" + module_path(L"dwmapi.dll") + " steam_api64.dll=" + module_path(L"steam_api64.dll"),
   };
+  if (std::string local = coop::auth::test_build_line(); !local.empty()) // The test build says so, in coop report too.
+    header_lines.push_back(std::move(local));
   for (auto &line : header_lines)
     append(utc_stamp() + " " + line);
 }
@@ -603,7 +605,7 @@ coop::auth::Cancel cancel_ticket = nullptr; // Resolved with the ticket call.
 coop::net::Job job, keys_job;
 std::string keys_kid;
 uint64_t keys_at = 0;
-std::string auth_status = "auth=off 0 0 0";
+std::string auth_status = coop::auth::status_line(coop::auth::State::off, 0, 0, 0, "");
 
 // The co-op saves (game/twins.h): this account's file functions once the SteamID is known, and the requests and
 // passes, against the game as glue/tick.cpp reads it.

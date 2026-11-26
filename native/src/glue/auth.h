@@ -1,10 +1,11 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// The SBO login's Windows side, for glue/steam.cpp's worker (online/auth/ holds its logic). HTTPS to
-// auth.stellarbladeonline.com goes through WinHTTP on a thread of its own per job. CNG (bcrypt) checks the ES256
-// signature of a proof. Windows only. Nothing here writes a file or a log line: the Web API ticket, the API token and the
-// proof stay in memory.
+// The SBO login's Windows side, for glue/steam.cpp's worker (online/auth/ holds its logic). Each job's requests go
+// through WinHTTP on a thread of its own, to online/auth/login.h's kEndpoint only: HTTPS to
+// auth.stellarbladeonline.com, or plain HTTP to 127.0.0.1:8787 in the owner's test build. CNG (bcrypt) checks the
+// ES256 signature of a proof. Windows only. Nothing here writes a file or a log line: the Web API ticket, the API token
+// and the proof stay in memory.
 // Every Windows fact is from xwin's SDK 10.0.26100 headers: sdk/include/shared/bcrypt.h and sdk/include/um/winhttp.h.
 #pragma once
 
@@ -21,7 +22,7 @@
 #include <string_view>
 
 #include "online/auth/json.h"  // kMaxJson
-#include "online/auth/login.h" // kServerHost, kLoginPath, kJwksPath, login_body
+#include "online/auth/login.h" // kEndpoint, kLoginPath, kJwksPath, login_body, request_headers
 
 #ifndef STELLARCOOP_VERSION
 #define STELLARCOOP_VERSION "dev"
@@ -79,15 +80,17 @@ inline std::wstring wide(const char *ascii) {
 // One request on connection: GET without a body, POST with a JSON body.
 inline Http request(HINTERNET connection, const wchar_t *verb, const char *path, const std::string &body) {
   Http out;
-  // WINHTTP_FLAG_SECURE 0x00800000: TLS; WINHTTP_NO_REFERER and WINHTTP_DEFAULT_ACCEPT_TYPES are NULL.
+  // WINHTTP_FLAG_SECURE 0x00800000: TLS, 0 plain HTTP; WINHTTP_NO_REFERER and WINHTTP_DEFAULT_ACCEPT_TYPES are NULL.
   HINTERNET r = WinHttpOpenRequest(connection, verb, wide(path).c_str(), nullptr, WINHTTP_NO_REFERER,
-                                   WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+                                   WINHTTP_DEFAULT_ACCEPT_TYPES, coop::auth::kEndpoint.tls ? WINHTTP_FLAG_SECURE : 0);
   if (!r)
     return out;
   // A headers length of -1: the text ends at its NUL.
-  const wchar_t *headers = body.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : L"Content-Type: application/json\r\n";
+  const std::string extra = coop::auth::request_headers(coop::auth::kEndpoint, !body.empty());
+  const std::wstring headers = wide(extra.c_str());
   DWORD status = 0, size = sizeof status;
-  bool ok = WinHttpSendRequest(r, headers, body.empty() ? 0 : DWORD(-1),
+  bool ok = WinHttpSendRequest(r, extra.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str(),
+                               extra.empty() ? 0 : DWORD(-1),
                                body.empty() ? WINHTTP_NO_REQUEST_DATA : const_cast<char *>(body.data()),
                                DWORD(body.size()), DWORD(body.size()), 0) &&
             WinHttpReceiveResponse(r, nullptr) &&
@@ -118,17 +121,20 @@ inline Http request(HINTERNET connection, const wchar_t *verb, const char *path,
   return out;
 }
 
-// GET kJwksPath, then POST kLoginPath when there is a ticket, on one connection to kServerHost:443.
+// GET kJwksPath, then POST kLoginPath when there is a ticket, on one connection to kEndpoint's host and port.
 inline void work(Job &job) {
-  // WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY 4: Windows' proxy settings; WINHTTP_NO_PROXY_NAME and _BYPASS are NULL.
-  HINTERNET session = WinHttpOpen(L"StellarCoop/" STELLARCOOP_VERSION, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+  using coop::auth::kEndpoint;
+  // WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY 4: Windows' proxy settings; WINHTTP_ACCESS_TYPE_NO_PROXY 1: a direct
+  // connection. WINHTTP_NO_PROXY_NAME and _BYPASS are NULL.
+  HINTERNET session = WinHttpOpen(L"StellarCoop/" STELLARCOOP_VERSION,
+                                  kEndpoint.system_proxy ? WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+                                                         : WINHTTP_ACCESS_TYPE_NO_PROXY,
                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
   if (!session)
     return;
-  // Resolve, connect, send and receive timeouts in ms; INTERNET_DEFAULT_HTTPS_PORT 443.
+  // Resolve, connect, send and receive timeouts in ms; the port is an INTERNET_PORT (WORD).
   HINTERNET connection = WinHttpSetTimeouts(session, 10000, 10000, 10000, 15000)
-                             ? WinHttpConnect(session, wide(coop::auth::kServerHost).c_str(),
-                                              INTERNET_DEFAULT_HTTPS_PORT, 0)
+                             ? WinHttpConnect(session, wide(kEndpoint.host).c_str(), kEndpoint.port, 0)
                              : nullptr;
   if (connection) {
     job.jwks = request(connection, L"GET", coop::auth::kJwksPath, std::string());

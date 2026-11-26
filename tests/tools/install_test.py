@@ -576,6 +576,36 @@ with tempfile.TemporaryDirectory() as tmp:
                                 'ue4ss/Mods/StellarCoop/enabled.txt': b'',
                                 f'ue4ss/Mods/StellarCoop/{install.MANIFEST}': b'enabled.txt\n'}
 
+    # 22. --auth-local: never with --zip, refused before the tests. It configures build/windows-auth-local with
+    # -DSBO_AUTH_LOCAL=ON and says so; every other run configures build/windows with OFF. Each run builds the native
+    # endpoint test twice: as it is, then with -DSBO_AUTH_LOCAL under a name that ends in _SBO_AUTH_LOCAL.
+    saved = install.subprocess, install.sanitizers, install.version, install.package
+    install.subprocess = types.SimpleNamespace(run=tests_ran)
+    try:
+        code, out = run(install.main, ['--auth-local', '--zip', '--game', str(game2)])
+        assert code == 2 and ('argument --auth-local: not allowed with --zip: a release never carries the local '
+                              'sign-in') in out, (code, out)
+        calls = []
+        install.subprocess = types.SimpleNamespace(run=lambda argv, **kwargs: calls.append([str(a) for a in argv]),
+                                                   DEVNULL=None)
+        install.sanitizers, install.version = (lambda: []), (lambda: 'v')
+        install.package = lambda ver, dll: {'enabled.txt': b''}
+        endpoint = install.ROOT / 'tests/native/online/auth/endpoint_test.cpp'
+        for extra, folder, value in (([], 'build/windows', 'OFF'),
+                                     (['--auth-local'], 'build/windows-auth-local', 'ON')):
+            calls.clear()
+            code, out = run(install.main, [*extra, '--dry-run', '--game', str(game2)])
+            assert code is None and out.startswith('Version: v\n'), (code, out)
+            said = 'Local test build: the SBO sign-in goes to http://127.0.0.1:8787\n' in out
+            assert said == bool(extra), out
+            configure = [c for c in calls if c[:2] == ['cmake', '-S']]
+            assert len(configure) == 1 and configure[0][configure[0].index('-B') + 1] == str(install.ROOT / folder)
+            assert [a for a in configure[0] if 'AUTH_LOCAL' in a] == [f'-DSBO_AUTH_LOCAL={value}'], configure
+            built = [c for c in calls if c[0] == 'c++' and '-o' in c and Path(c[c.index('-o') - 1]) == endpoint]
+            assert sorted(('-DSBO_AUTH_LOCAL' in c, c[-1].endswith('_SBO_AUTH_LOCAL')) for c in built) == [
+                (False, False), (True, True)], built
+    finally: install.subprocess, install.sanitizers, install.version, install.package = saved
+
 # 13. CHANGELOG.md: features and fixes from the commit subjects, newest first; other types and empty sections left out.
 # The subjects are those after the last GPL-3.0 commit: none of 0.9.0's history.
 head = '# StellarCoop v1\n\nBuilt from the commit of 2025-10-09; generated from the commits after 0.9.0.\n'

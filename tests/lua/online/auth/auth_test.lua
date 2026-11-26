@@ -1,14 +1,20 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- online/auth/auth.lua and its wiring: the native auth= line read (a bad line gives nil), the tracker's notices for
--- each change of state and each rise of a count, nothing old after a Lua reload, a ban without a reason in T.en's words.
+-- online/auth/auth.lua and its wiring: the native auth= line read (a bad line gives nil, the local test build's word
+-- is skipped), the tracker's notices for each change of state and each rise of a count, nothing old after a Lua
+-- reload, a ban without a reason in T.en's words.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Auth=require('online.auth.auth')
 local r=Auth.read('mod=x\nauth=ok 0 0 0\nlast=y\n')
 assert(r.state=='ok' and r.asks==0 and r.hosts==0 and r.players==0 and r.reason==nil)
 assert(Auth.read('auth=banned 1 0 0 cheating in races\n').reason=='cheating in races')
-for _,bad in ipairs({'auth=nope 0 0 0\n','auth=ok 0 0\n','auth=ok a 0 0\n','mod=x\n',''}) do
+-- The local test build's word before the state
+r=Auth.read('auth=local ok 2 1 0\n')
+assert(r.state=='ok' and r.asks==2 and r.hosts==1 and r.players==0 and r.reason==nil)
+assert(Auth.read('auth=local banned 1 0 0 cheating\n').reason=='cheating')
+for _,bad in ipairs({'auth=nope 0 0 0\n','auth=ok 0 0\n','auth=ok a 0 0\n','mod=x\n','','auth=local\n',
+        'auth=local local ok 0 0 0\n'}) do
     assert(Auth.read(bad)==nil,bad)
 end
 assert(Auth.read(nil)==nil)

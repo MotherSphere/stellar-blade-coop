@@ -31,7 +31,7 @@ int main() {
          parse_answer(429, R"({"error":"rate_limited"})").outcome == Outcome::unreachable);
   assert(parse_answer(400, R"({"error":"a\nb"})").code == "a?b");
   assert(parse_answer(400, R"({"error":")" + std::string(80, 'e') + R"("})").code.size() == kMaxCode);
-  assert(login_body("0a") == R"({"ticket":"0a"})" && std::string(kServerHost) == "auth.stellarbladeonline.com");
+  assert(login_body("0a") == R"({"ticket":"0a"})");
   // gate words
   assert(gated(parse_request("host public")) && gated(parse_request("list public")));
   assert(gated(parse_request("match search ffa xion xion")));
