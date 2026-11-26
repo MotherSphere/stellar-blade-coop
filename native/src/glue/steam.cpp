@@ -747,16 +747,9 @@ void names_pass(bool linked) {
 coop::ProofCheck peer_proof(uint64_t id, const std::string &jwt) {
   if (coop::auth::check(jwt, id, login.server_time(time(nullptr)), auth_keys, coop::net::es256_verify))
     return coop::ProofCheck::pass;
-  const std::string kid = coop::auth::unknown_kid(jwt, auth_keys);
-  if (kid.empty())
-    return coop::ProofCheck::fail;
-  if (kid == keys_kid)
-    return coop::ProofCheck::wait;
-  if (keys_kid.empty() && (!keys_at || GetTickCount64() >= keys_at + coop::auth::kKeysAgainMs)) {
-    keys_kid = kid;
-    return coop::ProofCheck::wait;
-  }
-  return coop::ProofCheck::fail;
+  return coop::auth::kid_waits(coop::auth::unknown_kid(jwt, auth_keys), keys_kid, keys_at, GetTickCount64())
+             ? coop::ProofCheck::wait
+             : coop::ProofCheck::fail;
 }
 
 // UTC of a Unix time, for the log.
@@ -901,18 +894,12 @@ void auth_pass(std::string &request, uint64_t now_ms) {
       end_login(now_ms, now);
     keys_pass(now_ms);
     link->set_proof(login.proof(now));
-    if (!held_ask.empty() && !login.running()) {
-      if (login.proof(now).empty()) {
-        ++asks_refused;
-        event(std::string("public request refused: ") + coop::auth::word(login.state(now, true)));
-        held_ask.clear();
-      } else if (request.empty()) { // Else it waits one more pass.
-        request = std::move(held_ask);
-        held_ask.clear();
-      }
+    if (coop::auth::release(request, held_ask, login, now) == coop::auth::Ask::refuse) {
+      ++asks_refused;
+      event(std::string("public request refused: ") + coop::auth::word(login.state(now, true)));
     }
   }
-  if (link->waits_proof() && !login.running() && !login.due(true, now_ms, now) && link->proof_failed())
+  if (link->waits_proof() && coop::auth::gives_up(login, now_ms, now) && link->proof_failed())
     ++asks_refused;
   const coop::ProofCounts counts = link->proof_counts();
   auth_status =

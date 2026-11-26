@@ -199,6 +199,46 @@ inline Ask take(std::string &request, std::string &held, const Login &l, uint64_
   return a;
 }
 
+// The held ask after the login's pass. It waits while the login runs (hold). With no login running and no proof it is
+// dropped (refuse). With a proof it becomes Lua's request when Lua sent none this pass (pass), else it waits one more
+// pass (hold). pass too when nothing is held.
+inline Ask release(std::string &request, std::string &held, const Login &l, int64_t unix_s) {
+  if (held.empty())
+    return Ask::pass;
+  if (l.running())
+    return Ask::hold;
+  if (l.proof(unix_s).empty()) {
+    held.clear();
+    return Ask::refuse;
+  }
+  if (!request.empty())
+    return Ask::hold;
+  request = std::move(held);
+  held.clear();
+  return Ask::pass;
+}
+
+// A guest who waits for a proof of ours (link/core/proofs.inc's waits_proof()) stops waiting when no login runs and
+// none is due: the last one failed and its retry wait runs.
+inline bool gives_up(const Login &l, uint64_t now_ms, int64_t unix_s) {
+  return !l.running() && !l.due(true, now_ms, unix_s);
+}
+
+// Whether a peer's proof that fails with our keys waits for a JWKS fetch (true) or fails (false). kid: the kid it
+// names that our keys lack, "" for none. fetching: the kid of the fetch that is due or runs, "" for none. A new fetch
+// is asked (fetching = kid) when none is due or runs and kKeysAgainMs passed since the last one began (last_ms; 0:
+// never).
+inline bool kid_waits(const std::string &kid, std::string &fetching, uint64_t last_ms, uint64_t now_ms) {
+  if (kid.empty())
+    return false;
+  if (kid == fetching)
+    return true;
+  if (!fetching.empty() || (last_ms && now_ms < last_ms + kKeysAgainMs))
+    return false;
+  fetching = kid;
+  return true;
+}
+
 // auth=<state> <asks refused> <bad hosts> <players refused>, plus the ban reason (cleaned to kMaxBanReason) for
 // banned. The test build writes auth=local <state> ... No line end.
 inline std::string status_line(State s, uint32_t asks, uint32_t hosts, uint32_t players, const std::string &reason) {

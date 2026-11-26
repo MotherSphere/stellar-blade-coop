@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // online/auth/login.h: the server's answers, the gated and dropping requests, the login's states, renewal and retry
-// waits, a ban, a PC clock hours off, the held public ask and the status line. u0 is a local time 400 s behind the
-// server.
+// waits, a ban, a PC clock hours off, the held public ask, its release, the guest who gives up, the wait for an unknown
+// kid and the status line. u0 is a local time 400 s behind the server.
 #include "online/auth/login.h"
 #include "vectors.h"
 
@@ -115,6 +115,44 @@ int main() {
   req.clear();
   assert(take(req, held, h, 40, u0) == Ask::pass && held.empty());
   assert(h.running() && !h.due(true, 40, u0)); // only one login runs
+  // release(): after the login's pass a held ask waits while the login runs. It goes back as Lua's request once we
+  // hold a proof and Lua sent nothing this pass, else it waits a pass beside Lua's request. It is dropped (refuse)
+  // when the login ended with no proof.
+  Login r;
+  std::string lua, kept = "host public";
+  assert(release(lua, held, r, u0) == Ask::pass && lua.empty() && held.empty()); // nothing held
+  r.start(0);
+  assert(release(lua, kept, r, u0) == Ask::hold && lua.empty() && kept == "host public");
+  r.end_ok(kGood, kApiToken, 1795046400, 1795089600, u0);
+  lua = "rules ewq_r150";
+  assert(release(lua, kept, r, u0) == Ask::hold && lua == "rules ewq_r150" && kept == "host public");
+  lua.clear();
+  assert(release(lua, kept, r, u0) == Ask::pass && lua == "host public" && kept.empty());
+  lua.clear();
+  kept = "list public";
+  assert(release(lua, kept, r, 1795089600 - 400) == Ask::refuse && lua.empty() && kept.empty()); // lapsed
+  Login f;
+  f.start(0);
+  f.end_failed(Outcome::unreachable, "", 0, u0);
+  kept = "match search ffa xion xion";
+  assert(release(lua, kept, f, u0) == Ask::refuse && lua.empty() && kept.empty());
+  // gives_up(): a guest who waits for a proof stops when no login runs and none is due.
+  Login w;
+  assert(!gives_up(w, 0, u0)); // a first login is due
+  w.start(0);
+  assert(!gives_up(w, 10, u0));
+  w.end_failed(Outcome::unreachable, "", 10, u0);
+  assert(gives_up(w, 20, u0) && gives_up(w, 30009, u0) && !gives_up(w, 30010, u0)); // the retry is due at 30010
+  // kid_waits(): a proof whose kid our keys lack waits while the JWKS fetch for that kid is due or runs. A new fetch
+  // starts when none is due or runs and kKeysAgainMs passed since the last one began. Else it fails.
+  std::string fetching;
+  assert(!kid_waits("", fetching, 0, 0) && fetching.empty()); // no unknown kid
+  assert(kid_waits("k2", fetching, 0, 5) && fetching == "k2"); // never fetched: ask one
+  assert(kid_waits("k2", fetching, 5, 6) && fetching == "k2"); // the same kid waits for it
+  assert(!kid_waits("k3", fetching, 5, 7) && fetching == "k2"); // another kid fails meanwhile
+  fetching.clear();                                             // the fetch that began at 5 ended
+  assert(!kid_waits("k3", fetching, 5, 5 + kKeysAgainMs - 1) && fetching.empty());
+  assert(kid_waits("k3", fetching, 5, 5 + kKeysAgainMs) && fetching == "k3");
   // status line
   assert(status_line(State::ok, 0, 0, 0, "x") == "auth=ok 0 0 0");
   assert(status_line(State::banned, 2, 1, 0, "cheating\nnow") == "auth=banned 2 1 0 cheating?now");
