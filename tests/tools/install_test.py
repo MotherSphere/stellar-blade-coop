@@ -251,7 +251,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/session/booth', 'online/session/chat',
                               'online/group/group', 'online/lobby/halls_rows', 'world/teamshop/rows',
                               'online/session/join',
-                              'online/saves/saves', 'online/lobby/sbo',
+                              'online/saves/saves', 'online/lobby/sbo', 'online/auth/auth',
                               'online/lobby/arrival', 'online/lobby/sbo_maps', 'online/group/travel',
                               'world/daynight/daynight', 'world/daynight/rule',
                               'story/together/snapshot',
@@ -308,7 +308,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'online/saves', 'world/teamshop',
                                                                    'fight/gunmode', 'online/modes/scoreattack',
                                                                    'online/modes/fishing', 'online/modes/photohunt',
-                                                                   'world/maps/sboxion')),
+                                                                   'world/maps/sboxion', 'online/auth')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files

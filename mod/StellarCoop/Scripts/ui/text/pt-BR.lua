@@ -144,7 +144,7 @@ return {
         ['cutmenus']='Menus cortados',['online.saves']='Jogos salvos co-op',
         ['world.teamshop']='Loja da equipe',['fight.gunmode']='Modo fuzil',
         ['online.modes.scoreattack']='Corrida por pontos',['online.modes.fishing']='Torneio de pesca',
-        ['online.modes.photohunt']='Caça fotográfica',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.photohunt']='Caça fotográfica',['world.maps.sboxion']='SBO Xion',['online.auth']='Login no SBO'},
     fight={on='Inimigos compartilhados ativados: %d inimigos vinculados.',
         one='Inimigos compartilhados ativados: 1 inimigo vinculado.',
         scale='PV dos inimigos %d %%, equilíbrio %d %% (configuração do anfitrião).',
@@ -461,4 +461,17 @@ return {
         mann='Mann',nier='Máquina de NieR',orcal='Protótipo de Orcal',enya='Protótipo de Enya'}},
     xion={says='%s: %s',repairer='Reparador',
         repairer_hello='Se zumbir ou soltar faíscas, traga para mim. Quase sempre consigo fazer funcionar de novo.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Entrando no SBO para o jogo público.',
+        ok='Conectado ao SBO: o jogo público está aberto.',
+        banned='O SBO baniu esta conta do jogo público: %s',
+        no_reason='nenhum motivo informado',
+        unreachable='O servidor do SBO não responde: o jogo público fica fechado até ele responder. Sessões Só amigos '
+            ..'e Convite continuam funcionando.',
+        expired='Seu login no SBO expirou: o jogo público fica fechado até o servidor responder. Sessões Só amigos e '
+            ..'Convite continuam funcionando.',
+        host_bad='Não foi possível entrar: o anfitrião dessa sessão pública não tem um login válido no SBO.',
+        player_refused='Um jogador sem um login válido no SBO foi recusado.'},
 }

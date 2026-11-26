@@ -30,7 +30,8 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`, `flight`,
 `glide`, `off`, `wear`;
 `cutmenus/`: `devmenu`, `mailbox`, `off`; `story/scenes/`: `lines`, `off`, `scene`; `fight/enemies/`: `off`, `wiring`,
-`wiring_notices`; `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
+`wiring_notices`; `online/auth/`: `auth`, `off`; `online/group/`: `group`, `off`, `region_tabs`, `travel`;
+`online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
 `scoreattack`, `session_ui`, `settings`;
@@ -1117,6 +1118,36 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   block`, our own) and its order by ping; the Friends tab's walk (a lobby read only once Steam answered, dropped after 5
   s with no answer); the list search's refusals and a match search ending it; the row cleaner; `sbo_ping` waiting for
   Steam's ping location; a new Steam name reaching `sbo_host` within 5 s;
+- `link_proof_test`: the SBO peer proofs ([SBO sign-in](../online/auth.md#what-other-players-see)) through the same
+  fake Steam, with a fake checker: the host of a Public online session writes her proof in `sbo_proof` and again when it
+  changes; Friends only and Invitation sessions carry none; the joiner's first hello to the host ends with her proof;
+  a joiner whose proof fails, or any proof with no checker set, is refused with the reason and counted; a host whose
+  proof fails is left before any hello and counted; a joiner with no proof yet holds her hello until her login brings
+  one, then leaves once if the login ends without one; a running session is never checked again; the Public tab hides
+  a row whose proof fails or is missing; quick match skips a Public match lobby whose owner's proof fails; a new owner
+  writes her proof; a host whose proof lapses keeps her session while new joiners leave; a proof signed with a key we
+  lack waits, unanswered and uncounted; in a Public match lobby, a member with no valid proof who greets a guest and
+  never the host is refused by that guest and counted, never answered or linked; a match guest with no proof yet greets
+  no member, then links with all once her login brings one;
+
+### SBO sign-in
+
+The headers of `native/src/online/auth/` ([SBO sign-in](../online/auth.md)). The ES256 vectors in
+`tests/native/online/auth/vectors.h` were made once with
+`node tests/native/online/auth/make_vectors.mjs > tests/native/online/auth/vectors.h`, from a throwaway P-256 key that
+stays in memory, never the server's. Run it again only to change a vector.
+
+- `online_auth_ticket_test`: the Web API ticket's Steam facts (`ticket.h`), its hex and its length kept within the
+  array;
+- `online_auth_json_test`: object members, array elements, string escapes, the size and depth caps, integers and
+  base64url (`json.h`);
+- `online_auth_jwt_test`: the proof's parts and claims, junk refused (8 KB, a NUL byte, padding, spaces), the time
+  window with its 60 s leeway, the CNG key blob, a JWKS with members and keys the mod does not use, `check()` over a
+  fake verifier, a key id our keys lack, the key ring, which takes the fallback key only while no JWKS fetch gave a
+  key (`jwt.h`, `keys.h`);
+- `online_auth_login_test`: the server's answers, the requests the gate holds and the ones that drop a held one, the
+  login's states, the renewal and retry waits, a ban, a PC clock hours off, the newest public ask held and the status
+  line (`login.h`);
 
 ### Poses
 
@@ -1935,6 +1966,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   and gives the address read in Ghidra (FText constructor 0x142862fc0, GNatives 0x146f17900, GUObjectArray
   0x146ddd240). A PC without that file skips this part and says so. A port points `EXE` at the new build's copy (see
   [Porting](porting.md#the-port-step-by-step) and [SBO UE4SS](ue4ss.md#adding-a-build));
+- `auth_secrets_scan_test.py`: a scan of `native/src/glue/steam.cpp`, `native/src/glue/auth.h` and
+  `native/src/online/auth/` that fails when a call to `event(`, `append(`, `write_text(` or `notice(` names the SBO
+  login's Web API ticket, its API token or a peer proof. It first runs on a planted bad line and a planted good line;
 - `release_test.py`: `tools/release.py`'s build, upload and publish steps and its refusals, with git, gh and
   `tools/install.py` faked;
 - `save_read_test.py`: `tools/save_read.py` on GVAS bodies built in the test (the header, values, containers, the EVAS

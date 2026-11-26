@@ -133,7 +133,8 @@ return {
         ['online.lobby']='SBOロビー',['vehicles.bike']='バイク',['world.daynight']='昼と夜',['cutmenus']='カットされたメニュー',
         ['online.saves']='協力プレイ用セーブ',
         ['world.teamshop']='チームショップ',['fight.gunmode']='ライフルモード',['online.modes.scoreattack']='スコアアタック',
-        ['online.modes.fishing']='釣り大会',['online.modes.photohunt']='フォトハント',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.fishing']='釣り大会',['online.modes.photohunt']='フォトハント',['world.maps.sboxion']='SBO Xion',
+        ['online.auth']='SBOサインイン'},
     fight={on='敵の共有：オン。%d体の敵をリンク中。',one='敵の共有：オン。1体の敵をリンク中。',
         scale='敵のHP%d%%、バランス%d%%（ホストの設定）。',
         off='敵の共有：オフ。理由はcoop-link.logにあります。',
@@ -394,4 +395,15 @@ return {
         enya='Enyaの試作'}},
     xion={says='%s：%s',repairer='修理屋',
         repairer_hello='うなったり火花を散らしたりするなら持ってきな。たいていはまた動くようにしてやれる。'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='公開プレイのためSBOにサインインしています。',
+        ok='SBOにサインインしました：公開プレイが使えます。',
+        banned='SBOはこのアカウントの公開プレイを禁止しました：%s',
+        no_reason='理由は示されていません',
+        unreachable='SBOサーバーが応答しません：応答まで公開プレイは使えません。「フレンドのみ」と「招待」のセッションは使えます。',
+        expired='SBOのサインインが期限切れです：サーバーの応答まで公開プレイは使えません。「フレンドのみ」と「招待」のセッションは使えます。',
+        host_bad='参加できません：その公開セッションのホストには有効なSBOサインインがありません。',
+        player_refused='有効なSBOサインインのないプレイヤーを拒否しました。'},
 }

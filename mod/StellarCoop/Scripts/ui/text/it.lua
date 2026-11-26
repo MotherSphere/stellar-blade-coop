@@ -146,7 +146,8 @@ return {
         ['world.daynight']='Giorno e notte',['cutmenus']='Menu tagliati',['online.saves']='Salvataggi co-op',
         ['world.teamshop']='Negozio della squadra',['fight.gunmode']='Modalità fucile',
         ['online.modes.scoreattack']='Caccia ai punti',['online.modes.fishing']='Torneo di pesca',
-        ['online.modes.photohunt']='Caccia alle foto',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.photohunt']='Caccia alle foto',['world.maps.sboxion']='SBO Xion',
+        ['online.auth']='Accesso a SBO'},
     fight={on='Nemici condivisi attivi: %d nemici collegati.',one='Nemici condivisi attivi: 1 nemico collegato.',
         scale="PS dei nemici %d %%, equilibrio %d %% (impostazione dell'host).",
         off='Nemici condivisi disattivati. Il motivo è in coop-link.log.',
@@ -465,4 +466,17 @@ return {
         tendril='Tendril',mann='Mann',nier='Macchina di NieR',orcal='Prototipo di Orcal',enya='Prototipo di Enya'}},
     xion={says='%s: %s',repairer='Riparatore',
         repairer_hello='Se ronza o fa scintille, portamelo. Di solito riesco a rimetterlo in funzione.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Accesso in corso a SBO per il gioco pubblico.',
+        ok='Accesso a SBO riuscito: il gioco pubblico è aperto.',
+        banned='SBO ha bandito questo account dal gioco pubblico: %s',
+        no_reason='nessun motivo indicato',
+        unreachable='Il server SBO non risponde: il gioco pubblico resta chiuso finché non risponde. Le sessioni Solo '
+            ..'amici e Invito funzionano ancora.',
+        expired='Il tuo accesso a SBO è scaduto: il gioco pubblico resta chiuso finché il server non risponde. Le '
+            ..'sessioni Solo amici e Invito funzionano ancora.',
+        host_bad="Impossibile unirsi: l'host di quella sessione pubblica non ha un accesso a SBO valido.",
+        player_refused='Un giocatore senza un accesso a SBO valido è stato rifiutato.'},
 }

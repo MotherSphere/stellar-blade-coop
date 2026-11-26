@@ -128,13 +128,16 @@ static void drop_member(uint64_t lobby, uint64_t id) {
   in.erase(std::remove(in.begin(), in.end(), id), in.end());
 }
 
-// A lobby another game made: one member who owns it, room for 8, its ELobbyType and data.
+// A lobby another game made: one member who owns it, room for 8, its ELobbyType and data. An open Public match lobby
+// (one with sbo_state) also carries its owner's SBO peer proof, as her game writes it.
 static void lobby_of(uint64_t id, uint64_t owner, int type, const std::map<std::string, std::string> &data) {
   F.members[id] = {owner};
   F.owner[id] = owner;
   F.type[id] = type;
   F.limit[id] = kMatchMembers;
   F.data[id] = data;
+  if (data.count(kStateKey))
+    F.data[id].emplace(kProofKey, fake_proof(owner));
 }
 
 // Whether the lines hold this one, exactly.
@@ -332,7 +335,7 @@ int main() {
     assert(has_op("create 1001 2 8") && has_op("limit " + std::to_string(L) + " 8"));
     assert((F.data[L] == std::map<std::string, std::string>{{kLobbyKey, lobby_tag(kBuild)}, {kModeKey, "ffa"},
                                                              {kStateKey, "open"}, {kRoomKey, "xion"},
-                                                             {kHallKey, "xion"}}));
+                                                             {kHallKey, "xion"}, {kProofKey, fake_proof(kPlayer[0])}}));
     assert(noticed(m.status(0), "No ffa match found (SBO protocol " + std::to_string(kProtocol) +
                                     ", build 24463856): hosting one.") &&
            noticed(m.status(0), "Hosting a ffa match: waiting for players."));
@@ -693,7 +696,7 @@ int main() {
     m.tick(0, "match search ffa xion xion");
     advance(m, 1000);
     F.members[m[0].lobby()].push_back(kStranger);
-    inbox(0, kChannel).push_back({kStranger, hello(kProtocol, "x", kBuild)});
+    inbox(0, kChannel).push_back({kStranger, hello(kProtocol, "x", kBuild, fake_proof(kStranger))});
     advance(m, 1000);
     assert(saw("P1: hello from ") && left_s(m.status(0)) == -1 && !saw("P1: countdown started"));
   }

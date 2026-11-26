@@ -136,7 +136,7 @@ return {
         ['world.daynight']='النهار والليل',['cutmenus']='القوائم المحذوفة',['online.saves']='ملفات الحفظ التعاونية',
         ['world.teamshop']='متجر الفريق',['fight.gunmode']='وضع البندقية',['online.modes.scoreattack']='سباق النقاط',
         ['online.modes.fishing']='بطولة صيد السمك',['online.modes.photohunt']='صيد الصور',
-        ['world.maps.sboxion']='SBO Xion'},
+        ['world.maps.sboxion']='SBO Xion',['online.auth']='تسجيل الدخول إلى SBO'},
     fight={on='مشاركة الأعداء مفعّلة: تم ربط %d من الأعداء.',one='مشاركة الأعداء مفعّلة: تم ربط عدو واحد.',
         scale='نقاط صحة الأعداء %d%%، والتوازن %d%% (إعداد المضيف).',
         off='توقفت مشاركة الأعداء. يذكر coop-link.log السبب.',
@@ -433,4 +433,16 @@ return {
         nier='آلة NieR',orcal='نموذج Orcal الأولي',enya='نموذج Enya الأولي'}},
     xion={says='%s: %s',repairer='المصلّح',
         repairer_hello='إذا كان يطنّ أو يُطلق شررًا فأحضره إليّ. في الغالب أستطيع تشغيله من جديد.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='جارٍ تسجيل الدخول إلى SBO للعب العام.',
+        ok='تم تسجيل الدخول إلى SBO: اللعب العام متاح.',
+        banned='حظر SBO هذا الحساب من اللعب العام: %s',
+        no_reason='لم يُذكر سبب',
+        unreachable='خادم SBO لا يستجيب: اللعب العام مغلق حتى يستجيب. جلسات الأصدقاء فقط وبدعوة ما زالت تعمل.',
+        expired='انتهى تسجيل دخولك إلى SBO: اللعب العام مغلق حتى يستجيب الخادم. جلسات الأصدقاء فقط وبدعوة ما زالت '
+            ..'تعمل.',
+        host_bad='تعذر الانضمام: مضيف هذه الجلسة العامة ليس لديه تسجيل دخول صالح إلى SBO.',
+        player_refused='تم رفض لاعب ليس لديه تسجيل دخول صالح إلى SBO.'},
 }

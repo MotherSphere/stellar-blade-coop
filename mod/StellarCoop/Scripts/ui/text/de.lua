@@ -149,7 +149,7 @@ return {
         ['world.daynight']='Tag und Nacht',['cutmenus']='Entfernte Menüs',['online.saves']='Koop-Speicherstände',
         ['world.teamshop']='Team-Shop',['fight.gunmode']='Gewehrmodus',['online.modes.scoreattack']='Punktejagd',
         ['online.modes.fishing']='Angelturnier',['online.modes.photohunt']='Fotojagd',
-        ['world.maps.sboxion']='SBO Xion'},
+        ['world.maps.sboxion']='SBO Xion',['online.auth']='SBO-Anmeldung'},
     fight={on='Gemeinsame Gegner aktiv: %d Gegner verbunden.',one='Gemeinsame Gegner aktiv: 1 Gegner verbunden.',
         scale='LP der Gegner %d %%, Gleichgewicht %d %% (Einstellung des Hosts).',
         off='Gemeinsame Gegner aus. Der Grund steht in coop-link.log.',
@@ -474,4 +474,17 @@ return {
         mann='Mann',nier='NieR-Maschine',orcal='Orcal-Prototyp',enya='Enya-Prototyp'}},
     xion={says='%s: %s',repairer='Reparateur',
         repairer_hello='Wenn es brummt oder Funken sprüht, bring es her. Meistens kriege ich es wieder zum Laufen.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Anmeldung bei SBO für das öffentliche Spiel.',
+        ok='Bei SBO angemeldet: Das öffentliche Spiel ist offen.',
+        banned='SBO hat dieses Konto vom öffentlichen Spiel ausgeschlossen: %s',
+        no_reason='kein Grund angegeben',
+        unreachable='Der SBO-Server antwortet nicht: Das öffentliche Spiel bleibt geschlossen, bis er antwortet. '
+            ..'Sitzungen mit Nur Freunde und Einladung laufen weiter.',
+        expired='Deine SBO-Anmeldung ist abgelaufen: Das öffentliche Spiel bleibt geschlossen, bis der Server '
+            ..'antwortet. Sitzungen mit Nur Freunde und Einladung laufen weiter.',
+        host_bad='Beitritt nicht möglich: Der Host dieser öffentlichen Sitzung hat keine gültige SBO-Anmeldung.',
+        player_refused='Ein Spieler ohne gültige SBO-Anmeldung wurde abgelehnt.'},
 }

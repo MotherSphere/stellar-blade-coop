@@ -143,7 +143,7 @@ return {
         ['cutmenus']='Вырезанные меню',['online.saves']='Кооперативные сохранения',
         ['world.teamshop']='Магазин команды',['fight.gunmode']='Режим винтовки',
         ['online.modes.scoreattack']='Погоня за очками',['online.modes.fishing']='Рыболовный турнир',
-        ['online.modes.photohunt']='Фотоохота',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.photohunt']='Фотоохота',['world.maps.sboxion']='SBO Xion',['online.auth']='Вход в SBO'},
     fight={on='Общие враги включены. Связано врагов: %d.',one='Общие враги включены. Связан 1 враг.',
         scale='ОЗ врагов %d%%, устойчивость %d%% (настройка хоста).',
         off='Общие враги выключены. Причина в coop-link.log.',
@@ -450,4 +450,17 @@ return {
         tendril='Tendril',mann='Mann',nier='Машина NieR',orcal='Прототип Оркала',enya='Прототип Энии'}},
     xion={says='%s: %s',repairer='Мастер',
         repairer_hello='Если что-то гудит или искрит, неси сюда. Обычно я могу это снова запустить.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Вход в SBO для открытых сессий.',
+        ok='Вход в SBO выполнен: открытые сессии доступны.',
+        banned='SBO закрыл этому аккаунту доступ к открытым сессиям: %s',
+        no_reason='причина не указана',
+        unreachable='Сервер SBO не отвечает: открытые сессии закрыты до его ответа. «Только друзья» и «По '
+            ..'приглашению» работают.',
+        expired='Ваш вход в SBO истёк: открытые сессии закрыты до ответа сервера. «Только друзья» и «По приглашению» '
+            ..'работают.',
+        host_bad='Не удалось присоединиться: у хоста этой открытой сессии нет действующего входа в SBO.',
+        player_refused='Игрок без действующего входа в SBO отклонён.'},
 }

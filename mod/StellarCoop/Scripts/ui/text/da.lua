@@ -142,7 +142,7 @@ return {
         ['online.saves']='Gemte co-op-spil',
         ['world.teamshop']='Holdets butik',['fight.gunmode']='Geværtilstand',
         ['online.modes.scoreattack']='Pointjagt',['online.modes.fishing']='Fiskekonkurrence',
-        ['online.modes.photohunt']='Fotojagt',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.photohunt']='Fotojagt',['world.maps.sboxion']='SBO Xion',['online.auth']='SBO-login'},
     fight={on='Delte fjender slået til: %d fjender forbundet.',one='Delte fjender slået til: 1 fjende forbundet.',
         scale='Fjendernes HP %d %%, balance %d %% (værtens indstilling).',
         off='Delte fjender slået fra. coop-link.log forklarer hvorfor.',
@@ -448,4 +448,17 @@ return {
         nier='NieR-maskine',orcal='Orcal-prototype',enya='Enya-prototype'}},
     xion={says='%s: %s',repairer='Reparatør',
         repairer_hello='Hvis den summer eller slår gnister, så kom med den. Jeg får den som regel i gang igen.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Logger ind på SBO til offentligt spil.',
+        ok='Logget ind på SBO: offentligt spil er åbent.',
+        banned='SBO har udelukket denne konto fra offentligt spil: %s',
+        no_reason='ingen grund angivet',
+        unreachable='SBO-serveren svarer ikke: offentligt spil forbliver lukket, indtil den svarer. Sessioner med Kun '
+            ..'venner og Invitation virker stadig.',
+        expired='Dit SBO-login er udløbet: offentligt spil forbliver lukket, indtil serveren svarer. Sessioner med '
+            ..'Kun venner og Invitation virker stadig.',
+        host_bad='Kunne ikke deltage: værten for den offentlige session har ikke et gyldigt SBO-login.',
+        player_refused='En spiller uden et gyldigt SBO-login blev afvist.'},
 }

@@ -17,6 +17,8 @@
 // makes the co-op save copies at the title and switches the game's save name to them on request (game/twins.h), and
 // puts our join code on the clipboard on the copy request (glue/clipboard.h). The follow's camps lines go through the
 // link (link/core.h), its travel request to the game thread (glue/tick.cpp).
+// The SBO sign-in for public play (online/auth/, glue/auth.h) runs its HTTPS on a thread of its own; its Web API
+// ticket, its API token and its peer proof never reach a file, a log line or Lua.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX // std::min in game/table.h.
 #include <windows.h>
@@ -24,12 +26,14 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <ctime>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "link/pak_list.h"
+#include "glue/auth.h"
 #include "glue/clipboard.h"
 #include "glue/tick.h"
 #include "link/core.h"
@@ -40,6 +44,9 @@
 #include "game/shortcut_load.h" // kSlot
 #include "game/slot.h"
 #include "game/twins.h"
+#include "online/auth/keys.h"
+#include "online/auth/login.h"
+#include "online/auth/ticket.h"
 #include "online/saves/watch.h"
 
 #ifndef STELLARCOOP_VERSION
@@ -123,6 +130,21 @@ Listener on_session(
       ++cb1251;
     },
     sizeof(coop::Identity));
+// The SBO login's Web API ticket: copied once, for the handle the worker waits for (web_wait), then web_came is set.
+// The worker stores the handle right after the call returns; the callback comes after a round trip to Steam's servers.
+std::atomic<uint32_t> web_wait{0};
+std::atomic<bool> web_came{false};
+coop::auth::WebTicket web_ticket; // Written before web_came, read by the worker after it.
+Listener on_ticket(
+    coop::auth::kWebTicketId,
+    [](const void *p) {
+      const auto *t = static_cast<const coop::auth::WebTicket *>(p);
+      if (t->handle && t->handle == web_wait.load() && !web_came.load()) {
+        web_ticket = *t;
+        web_came.store(true);
+      }
+    },
+    sizeof(coop::auth::WebTicket));
 
 std::string utf8(const std::wstring &text) {
   if (text.empty())
@@ -568,6 +590,21 @@ std::wstring command_line;
 bool loaded = false, streaming = false; // streaming: the loopback, a recording, a replay or a friend: a pass each 5 ms.
 std::string written;
 
+// The SBO login (online/auth/), on the worker only: its state, the server's keys, the public ask held while it runs and
+// the asks refused, the Web API ticket's handle and when it was asked, the login's HTTPS job, the JWKS fetch for a kid
+// our keys lack (keys_kid, started at keys_at) and the status line.
+coop::auth::Login login;
+std::vector<coop::auth::Key> auth_keys;
+std::string held_ask;
+uint32_t asks_refused = 0;
+uint32_t ticket_handle = 0;
+uint64_t ticket_at = 0;
+coop::auth::Cancel cancel_ticket = nullptr; // Resolved with the ticket call.
+coop::net::Job job, keys_job;
+std::string keys_kid;
+uint64_t keys_at = 0;
+std::string auth_status = "auth=off 0 0 0";
+
 // The co-op saves (game/twins.h): this account's file functions once the SteamID is known, and the requests and
 // passes, against the game as glue/tick.cpp reads it.
 std::unique_ptr<WinFs> account;
@@ -617,6 +654,7 @@ std::string status_text() {
   std::string head = link ? link->status(coop::Counters{cb333.load(), cb505.load(), cb506.load(), cb1251.load()})
                           : "mod=" + coop::token(STELLARCOOP_VERSION) + " proto=" +
                                 std::to_string(coop::kProtocol) + " steam=waiting\n";
+  head += auth_status + "\n";
   const std::string camps = coop::pose::camps_status();
   const std::string camp_text = coop::pose::camp_text_status();
   const std::string uidev = coop::pose::uidev_status();
@@ -702,6 +740,183 @@ void names_pass(bool linked) {
   }
 }
 
+// The link's check of a peer's proof (link/core/proofs.inc): pass when it verifies with our keys on server time; wait
+// while the JWKS fetch for its unknown kid is due or runs (one each kKeysAgainMs at most); else fail.
+coop::ProofCheck peer_proof(uint64_t id, const std::string &jwt) {
+  if (coop::auth::check(jwt, id, login.server_time(time(nullptr)), auth_keys, coop::net::es256_verify))
+    return coop::ProofCheck::pass;
+  const std::string kid = coop::auth::unknown_kid(jwt, auth_keys);
+  if (kid.empty())
+    return coop::ProofCheck::fail;
+  if (kid == keys_kid)
+    return coop::ProofCheck::wait;
+  if (keys_kid.empty() && (!keys_at || GetTickCount64() >= keys_at + coop::auth::kKeysAgainMs)) {
+    keys_kid = kid;
+    return coop::ProofCheck::wait;
+  }
+  return coop::ProofCheck::fail;
+}
+
+// UTC of a Unix time, for the log.
+std::string utc_of(int64_t unix_s) {
+  const time_t t = static_cast<time_t>(unix_s);
+  std::tm parts{};
+  char text[24] = "?";
+  if (gmtime_s(&parts, &t) == 0)
+    strftime(text, sizeof text, "%Y-%m-%dT%H:%M:%SZ", &parts);
+  return text;
+}
+
+// The Web API ticket's handle cancelled (once) and forgotten.
+void drop_ticket() {
+  if (ticket_handle && cancel_ticket)
+    cancel_ticket(api.user(), ticket_handle);
+  ticket_handle = 0;
+}
+
+// A login due: the Web API ticket asked from Steam (its callback comes later); a refusal ends the login as unreachable.
+void start_login(uint64_t now_ms, int64_t now) {
+  HMODULE dll = GetModuleHandleW(L"steam_api64.dll");
+  const auto get_web =
+      dll ? reinterpret_cast<coop::auth::GetWeb>(GetProcAddress(dll, coop::auth::kGetWebName)) : nullptr;
+  cancel_ticket = dll ? reinterpret_cast<coop::auth::Cancel>(GetProcAddress(dll, coop::auth::kCancelName)) : nullptr;
+  if (!get_web || !cancel_ticket) {
+    login.end_failed(coop::auth::Outcome::unreachable, "", now_ms, now);
+    event("sign-in refused: steam_api64.dll lacks the ticket calls");
+    return;
+  }
+  web_wait.store(0); // No copy from here on; a flag already set is dropped.
+  web_came.store(false);
+  const uint32_t handle = get_web(api.user(), coop::auth::kIdentity);
+  if (!handle) { // Steam refused: no callback will come.
+    login.end_failed(coop::auth::Outcome::unreachable, "", now_ms, now);
+    event("sign-in failed: Steam gave no ticket handle");
+    return;
+  }
+  login.start(now_ms);
+  ticket_handle = handle;
+  web_wait.store(handle);
+  ticket_at = now_ms;
+}
+
+// The ticket's callback for our handle: result 1 starts the HTTPS job. Another result, no thread or no callback within
+// kTicketMs cancels the handle and ends the login as unreachable.
+void ticket_pass(uint64_t now_ms, int64_t now) {
+  const uint32_t waiting = web_wait.load();
+  if (!waiting)
+    return;
+  std::string why;
+  if (web_came.load() && web_ticket.handle == waiting) {
+    web_wait.store(0);
+    const size_t size = coop::auth::web_size(web_ticket);
+    if (web_ticket.result == 1 && size) {
+      job.ticket_hex = coop::auth::hex(web_ticket.bytes, size);
+      if (coop::net::start(job)) {
+        web_came.store(false);
+        return;
+      }
+      job.ticket_hex.clear();
+      why = "no thread for the sign-in";
+    } else {
+      why = "Steam refused the ticket (result " + std::to_string(web_ticket.result) + ")";
+    }
+    web_came.store(false);
+  } else if (now_ms >= ticket_at + coop::auth::kTicketMs) {
+    web_wait.store(0);
+    why = "no ticket from Steam within 10 s";
+  } else {
+    return;
+  }
+  drop_ticket();
+  login.end_failed(coop::auth::Outcome::unreachable, "", now_ms, now);
+  event("sign-in failed: " + why);
+}
+
+// The login's HTTPS job done: the keys from its JWKS, then the answer. Ok needs our own proof to verify with them.
+void end_login(uint64_t now_ms, int64_t now) {
+  drop_ticket();
+  auth_keys = coop::auth::keyring(job.jwks.status, job.jwks.body, auth_keys, coop::auth::fallback_key());
+  const coop::auth::Answer answer = coop::auth::parse_answer(job.login.status, job.login.body);
+  coop::auth::Proof proof;
+  if (answer.outcome == coop::auth::Outcome::ok && coop::auth::parse_proof(answer.proof, proof) &&
+      coop::auth::check(answer.proof, link->me(), proof.iat, auth_keys, coop::net::es256_verify)) {
+    login.end_ok(answer.proof, answer.token, proof.iat, proof.exp, time(nullptr));
+    event("signed in until " + utc_of(proof.exp));
+  } else if (answer.outcome == coop::auth::Outcome::banned) {
+    login.end_failed(coop::auth::Outcome::banned, answer.reason, now_ms, now);
+    event("sign-in refused: banned");
+  } else {
+    const std::string code = answer.outcome == coop::auth::Outcome::ok ? "proof did not verify" : answer.code;
+    login.end_failed(coop::auth::Outcome::unreachable, code, now_ms, now);
+    event("sign-in failed: " + code);
+  }
+  job.ticket_hex.clear();
+  job.jwks = coop::net::Http{};
+  job.login = coop::net::Http{};
+  job.phase.store(0, std::memory_order_relaxed);
+}
+
+// The JWKS fetch for a kid our keys lack: started once peer_proof() asked for it, taken once done.
+void keys_pass(uint64_t now_ms) {
+  if (!keys_kid.empty() && keys_job.phase.load(std::memory_order_acquire) == 0) {
+    keys_at = now_ms;
+    if (!coop::net::start(keys_job))
+      keys_kid.clear();
+  }
+  if (keys_job.phase.load(std::memory_order_acquire) != 2)
+    return;
+  const int status = keys_job.jwks.status;
+  auth_keys = coop::auth::keyring(status, keys_job.jwks.body, auth_keys, coop::auth::fallback_key());
+  event(status == 200 ? "keys fetched again: " + std::to_string(auth_keys.size()) + " keys"
+                      : "keys not fetched: http " + std::to_string(status));
+  keys_kid.clear();
+  keys_job.jwks = coop::net::Http{};
+  keys_job.phase.store(0, std::memory_order_relaxed);
+}
+
+// The SBO login's pass, right before link->tick() with the same now_ms: Lua's public request held, passed or refused
+// (online/auth/login.h's take()), a login started when due, its ticket and its job taken, the JWKS fetch for an
+// unknown kid, our proof given to the link, the held ask let go, a guest who waits for a proof let go, the status line.
+void auth_pass(std::string &request, uint64_t now_ms) {
+  const int64_t now = time(nullptr);
+  bool wanted = false;
+  if (switched_off) { // coop off: nothing starts again until the game restarts.
+    held_ask.clear();
+    keys_kid.clear();
+  } else {
+    const bool held = !held_ask.empty();
+    if (coop::auth::take(request, held_ask, login, now_ms, now) == coop::auth::Ask::refuse) {
+      ++asks_refused;
+      event(std::string("public request refused: ") + coop::auth::word(login.state(now, true)));
+    }
+    if (held && held_ask.empty())
+      event("held public request dropped");
+    wanted = !held_ask.empty() || link->public_play();
+    if (!login.running() && login.due(wanted, now_ms, now))
+      start_login(now_ms, now);
+    ticket_pass(now_ms, now);
+    if (job.phase.load(std::memory_order_acquire) == 2)
+      end_login(now_ms, now);
+    keys_pass(now_ms);
+    link->set_proof(login.proof(now));
+    if (!held_ask.empty() && !login.running()) {
+      if (login.proof(now).empty()) {
+        ++asks_refused;
+        event(std::string("public request refused: ") + coop::auth::word(login.state(now, true)));
+        held_ask.clear();
+      } else if (request.empty()) { // Else it waits one more pass.
+        request = std::move(held_ask);
+        held_ask.clear();
+      }
+    }
+  }
+  if (link->waits_proof() && !login.running() && !login.due(true, now_ms, now) && link->proof_failed())
+    ++asks_refused;
+  const coop::ProofCounts counts = link->proof_counts();
+  auth_status =
+      coop::auth::status_line(login.state(now, wanted), asks_refused, counts.hosts, counts.players, login.reason());
+}
+
 // One pass of the worker; false stops it for good.
 bool step() {
   try {
@@ -719,6 +934,7 @@ bool step() {
       link = std::make_unique<coop::Link>(
           api, STELLARCOOP_VERSION, event,
           [](size_t slot, const uint8_t *d, size_t n) { coop::pose::peer_receive(slot, d, n); });
+      link->set_proof_check(peer_proof);
       link->paks(game_paks.count, game_paks.hash, game_mods);
       bool exists = false; // The block list, kept across game runs; no file yet is an empty list.
       const std::wstring blocked = folder + L"coop-blocked.txt";
@@ -985,11 +1201,12 @@ bool step() {
     if (loaded) {
       if (ready == coop::Link::Ready::now) {
         // Known race, accepted: steam_api inserts into its callback map without a lock while the game's Steam thread
-        // may be dispatching. Four inserts, once per run; never register or unregister anywhere else.
+        // may be dispatching. Five inserts, once per run; never register or unregister anywhere else.
         api.register_callback(&on_join, coop::kJoinRequestedId);
         api.register_callback(&on_data, coop::kDataUpdateId);
         api.register_callback(&on_chat, coop::kChatUpdateId);
         api.register_callback(&on_session, coop::kSessionRequestId);
+        api.register_callback(&on_ticket, coop::auth::kWebTicketId);
         // Pinned: a call in flight while the game shuts Steam down at exit then returns into mapped code.
         HMODULE pinned = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN, L"steam_api64.dll", &pinned);
@@ -1001,7 +1218,9 @@ bool step() {
           join = session = 0;
         if (uint64_t user = chat_user.exchange(0))
           link->member_update({chat_lobby.load(), user, 0, chat_state.load()});
-        link->tick(GetTickCount64(), request, join, session);
+        const uint64_t now_ms = GetTickCount64();
+        auth_pass(request, now_ms); // Holds, passes or refuses Lua's public requests.
+        link->tick(now_ms, request, join, session);
         if (link->take_report())
           write_report();
         if (const std::string blocks = link->take_blocks(); !blocks.empty()) {

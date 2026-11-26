@@ -145,7 +145,8 @@ return {
         ['online.saves']='Partidas co-op',
         ['world.teamshop']='Tienda del equipo',['fight.gunmode']='Modo fusil',
         ['online.modes.scoreattack']='Ataque de puntos',['online.modes.fishing']='Torneo de pesca',
-        ['online.modes.photohunt']='Caza de fotos',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.photohunt']='Caza de fotos',['world.maps.sboxion']='SBO Xion',
+        ['online.auth']='Inicio de sesión en SBO'},
     fight={on='Enemigos compartidos activados: %d enemigos vinculados.',
         one='Enemigos compartidos activados: 1 enemigo vinculado.',
         scale='PS de enemigos %d %%, equilibrio %d %% (ajuste del anfitrión).',
@@ -462,4 +463,17 @@ return {
         mann='Mann',nier='Máquina de NieR',orcal='Prototipo de Orcal',enya='Prototipo de Enya'}},
     xion={says='%s: %s',repairer='Reparador',
         repairer_hello='Si zumba o echa chispas, tráemelo. Casi siempre consigo que vuelva a funcionar.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Iniciando sesión en SBO para el juego público.',
+        ok='Sesión iniciada en SBO: el juego público está abierto.',
+        banned='SBO ha vetado esta cuenta en el juego público: %s',
+        no_reason='sin motivo indicado',
+        unreachable='El servidor de SBO no responde: el juego público sigue cerrado hasta que responda. Las sesiones '
+            ..'Solo amigos e Invitación siguen funcionando.',
+        expired='Tu inicio de sesión en SBO ha caducado: el juego público sigue cerrado hasta que el servidor '
+            ..'responda. Las sesiones Solo amigos e Invitación siguen funcionando.',
+        host_bad='No se pudo entrar: el anfitrión de esa sesión pública no tiene un inicio de sesión válido en SBO.',
+        player_refused='Se rechazó a un jugador sin un inicio de sesión válido en SBO.'},
 }

@@ -130,7 +130,8 @@ return {
         ['online.lobby']='SBO 로비',['vehicles.bike']='바이크',['world.daynight']='낮과 밤',['cutmenus']='삭제된 메뉴',
         ['online.saves']='코옵 세이브',
         ['world.teamshop']='팀 상점',['fight.gunmode']='소총 모드',['online.modes.scoreattack']='스코어 어택',
-        ['online.modes.fishing']='낚시 대회',['online.modes.photohunt']='포토 헌트',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.fishing']='낚시 대회',['online.modes.photohunt']='포토 헌트',['world.maps.sboxion']='SBO Xion',
+        ['online.auth']='SBO 로그인'},
     fight={on='적 공유 켜짐: 적 %d마리 연결.',one='적 공유 켜짐: 적 1마리 연결.',
         scale='적 생명력 %d%%, 균형 %d%%(호스트 설정).',
         off='적 공유 꺼짐. 이유는 coop-link.log 참고.',
@@ -394,4 +395,15 @@ return {
         enya='Enya 시제품'}},
     xion={says='%s: %s',repairer='수리공',
         repairer_hello='웅웅거리거나 불꽃이 튀면 가져와. 웬만하면 다시 돌아가게 해 줄 수 있어.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='공개 플레이를 위해 SBO에 로그인하는 중입니다.',
+        ok='SBO에 로그인했습니다: 공개 플레이를 사용할 수 있습니다.',
+        banned='SBO가 이 계정의 공개 플레이를 금지했습니다: %s',
+        no_reason='사유 없음',
+        unreachable='SBO 서버가 응답하지 않습니다: 응답할 때까지 공개 플레이를 할 수 없습니다. 친구만, 초대 세션은 계속 됩니다.',
+        expired='SBO 로그인이 만료되었습니다: 서버가 응답할 때까지 공개 플레이를 할 수 없습니다. 친구만, 초대 세션은 계속 됩니다.',
+        host_bad='참가할 수 없습니다: 그 공개 세션의 호스트에게 유효한 SBO 로그인이 없습니다.',
+        player_refused='유효한 SBO 로그인이 없는 플레이어를 거부했습니다.'},
 }

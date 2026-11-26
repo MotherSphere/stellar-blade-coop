@@ -145,7 +145,8 @@ return {
         ['online.saves']='Dados guardados co-op',
         ['world.teamshop']='Loja da equipa',['fight.gunmode']='Modo espingarda',
         ['online.modes.scoreattack']='Corrida aos pontos',['online.modes.fishing']='Torneio de pesca',
-        ['online.modes.photohunt']='Caça fotográfica',['world.maps.sboxion']='SBO Xion'},
+        ['online.modes.photohunt']='Caça fotográfica',['world.maps.sboxion']='SBO Xion',
+        ['online.auth']='Início de sessão no SBO'},
     fight={on='Inimigos partilhados ativados: %d inimigos ligados.',
         one='Inimigos partilhados ativados: 1 inimigo ligado.',
         scale='PV dos inimigos %d %%, equilíbrio %d %% (definição do anfitrião).',
@@ -460,4 +461,17 @@ return {
         mann='Mann',nier='Máquina de NieR',orcal='Protótipo de Orcal',enya='Protótipo de Enya'}},
     xion={says='%s: %s',repairer='Reparador',
         repairer_hello='Se zumbir ou deitar faíscas, traz-mo cá. Normalmente consigo pô-lo a funcionar outra vez.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='A iniciar sessão no SBO para o jogo público.',
+        ok='Sessão iniciada no SBO: o jogo público está aberto.',
+        banned='O SBO baniu esta conta do jogo público: %s',
+        no_reason='nenhum motivo indicado',
+        unreachable='O servidor do SBO não responde: o jogo público fica fechado até responder. As sessões Só amigos '
+            ..'e Convite continuam a funcionar.',
+        expired='O teu início de sessão no SBO expirou: o jogo público fica fechado até o servidor responder. As '
+            ..'sessões Só amigos e Convite continuam a funcionar.',
+        host_bad='Não foi possível entrar: o anfitrião dessa sessão pública não tem um início de sessão válido no SBO.',
+        player_refused='Um jogador sem um início de sessão válido no SBO foi recusado.'},
 }
