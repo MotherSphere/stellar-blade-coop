@@ -5,7 +5,7 @@
 // host of a Public online session or a Public match lobby writes her proof in sbo_proof, a joiner checks it before her
 // first hello and sends her own in that hello, the host refuses a joiner whose proof fails and leaves a hello whose
 // check waits unanswered, the Public tab hides rows whose proof fails, Friends and Invitation sessions carry no proof,
-// and a running session is never checked again.
+// a running session is never checked again and a guest who left checks the next host again.
 #include "fake_steam.h"
 
 namespace {
@@ -267,6 +267,44 @@ int main() {
     advance(m, 2000);
     assert(m[2].lobby() == 0 && m[2].proof_counts().hosts == 1 && hellos(kPlayer[2], kPlayer[0]).empty());
     assert(m[1].lobby() == L && linked_to(m, 0, kPlayer[1]) && linked_to(m, 1, kPlayer[0]));
+  }
+
+  // next_host_checked: leave() forgets that a host's proof passed. A guest who linked with the host of a Public online
+  // session, then left, checks the next host she joins: one whose proof fails is left before any hello, and counted.
+  reset();
+  {
+    Mesh m(3);
+    const uint64_t A = host(m, 0, "public");
+    m.tick(1, "join " + id(A));
+    assert(m.settle(2) && m[1].proof_counts().hosts == 0);
+    m.tick(1, "leave");
+    m.round();
+    const uint64_t B = host(m, 2, "public");
+    F.data[B][kProofKey] = "bad";
+    m.tick(1, "join " + id(B));
+    advance(m, 2000);
+    assert(m[1].lobby() == 0 && m[1].proof_counts().hosts == 1 && hellos(kPlayer[1], kPlayer[2]).empty());
+    assert(!linked_to(m, 1, kPlayer[2]) && m[2].proof_counts().players == 0);
+  }
+  // The same in a Public match lobby: a guest who linked, left, then found the lobby again once its host's proof
+  // failed leaves it before any new hello and searches again (requeue()).
+  reset();
+  {
+    Mesh m(2);
+    m.tick(0, "match search ffa xion xion");
+    advance(m, 200);
+    const uint64_t L = m[0].lobby();
+    m.tick(1, "match search ffa xion xion");
+    advance(m, 200);
+    assert(m[1].lobby() == L && m.settle(2) && m[1].proof_counts().hosts == 0);
+    m.tick(1, "leave");
+    advance(m, 200);
+    F.data[L][kProofKey] = "bad";
+    const size_t greeted = hellos(kPlayer[1], kPlayer[0]).size();
+    m.tick(1, "match search ffa xion xion");
+    advance(m, 500);
+    assert(m[1].lobby() != L && m[1].proof_counts().hosts == 1 && hellos(kPlayer[1], kPlayer[0]).size() == greeted);
+    assert(!linked_to(m, 1, kPlayer[0]) && !linked_to(m, 0, kPlayer[1]));
   }
 
   // unknown_kid_waits: a proof signed with a key we do not have yet waits. The host leaves that hello unanswered, with
