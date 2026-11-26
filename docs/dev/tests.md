@@ -1148,6 +1148,11 @@ stays in memory, never the server's. Run it again only to change a vector.
 - `online_auth_login_test`: the server's answers, the requests the gate holds and the ones that drop a held one, the
   login's states, the renewal and retry waits, a ban, a PC clock hours off, the newest public ask held and the status
   line (`login.h`);
+- `online_auth_endpoint_test` and `online_auth_endpoint_test_SBO_AUTH_LOCAL`: one test, built twice by
+  `tools/install.py`, the second time with `-DSBO_AUTH_LOCAL` (see
+  [Local sign-in test build](building.md#local-sign-in-test-build)). Each checks `kEndpoint` (host, port, TLS, the
+  `X-Forwarded-Proto` header, the proxy choice), the headers a request adds, the line `coop-link.log` gets at load and
+  the status line's `local` word for its own build (`login.h`);
 
 ### Poses
 
@@ -1828,7 +1833,9 @@ stays in memory, never the server's. Run it again only to change a vector.
   build, on a `UE4SS.dll` of other bytes and on a cached zip of other bytes. Its dry run and its install say the mod's
   lines, then the UE4SS lines. The tests it runs side by side write their output in their own order and stop at the
   first failure. A native test is built again only when its source, a file it includes, the flags or the compiler
-  changed;
+  changed. `main` refuses `--auth-local` with `--zip` before the tests. A dry run configures `build/windows` with
+  `-DSBO_AUTH_LOCAL=OFF`, or `build/windows-auth-local` with `ON` under `--auth-local`, which it says. Either way the
+  endpoint test is built twice, the second time with `-DSBO_AUTH_LOCAL`;
 - `ue4ss_test.py`: the files under `ue4ss/`. Each build set is named after its executable. The set's signature scripts
   run under `lua5.4` on made-up matches and, when this PC has Ghidra's copy of build 26123051, on its executable. Its
   `VTableLayout.ini` gives the offsets read in Ghidra. Its `MemberVariableLayout.ini` holds only values read there.
@@ -1969,6 +1976,9 @@ stays in memory, never the server's. Run it again only to change a vector.
 - `auth_secrets_scan_test.py`: a scan of `native/src/glue/steam.cpp`, `native/src/glue/auth.h` and
   `native/src/online/auth/` that fails when a call to `event(`, `append(`, `write_text(` or `notice(` names the SBO
   login's Web API ticket, its API token or a peer proof. It first runs on a planted bad line and a planted good line;
+- `auth_local_scan_test.py`: no release path can make the local sign-in test build. It fails when a file under
+  `.github/`, a file under `tools/` other than `install.py` or a file at the repository's root names `auth-local`,
+  `auth_local` or `SBO_AUTH_LOCAL`, in any case. It first runs on a planted tree with a bad file and a good one;
 - `release_test.py`: `tools/release.py`'s build, upload and publish steps and its refusals, with git, gh and
   `tools/install.py` faked;
 - `save_read_test.py`: `tools/save_read.py` on GVAS bodies built in the test (the header, values, containers, the EVAS
