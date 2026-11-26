@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // online/auth/login.h's kEndpoint and what glue/auth.h builds from it: host, port, TLS, the added headers, the proxy
-// choice, the load line and the status word. tools/install.py builds and runs this test twice: as a release builds
-// it, then with -DSBO_AUTH_LOCAL as the owner's test build does (build/host/online_auth_endpoint_test_SBO_AUTH_LOCAL).
+// choice, the redirect policy, the job's deadline, the load line and the status word. tools/install.py builds and runs
+// this test twice: as a release builds it, then with -DSBO_AUTH_LOCAL as the owner's test build does
+// (build/host/online_auth_endpoint_test_SBO_AUTH_LOCAL).
 #include "online/auth/login.h"
 
 #include <cassert>
@@ -36,6 +37,10 @@ int main() {
   assert(status_line(State::ok, 0, 0, 0, "") == "auth=ok 0 0 0");
   std::puts("endpoint_test ok");
 #endif
+  // Both builds never follow a redirect: WINHTTP_OPTION_REDIRECT_POLICY_NEVER, 0 in winhttp.h.
+  static_assert(kRedirectPolicy == 0);
+  // A sign-in or JWKS job starts no read past 60 s.
+  static_assert(kJobMs == 60000);
   // origin() names a port only when it is not the scheme's own.
   assert(origin(Endpoint{"a.b", 443, true, false, true}) == "https://a.b");
   assert(origin(Endpoint{"a.b", 80, false, false, true}) == "http://a.b");

@@ -3,9 +3,9 @@
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // The SBO login's Windows side, for glue/steam.cpp's worker (online/auth/ holds its logic). Each job's requests go
 // through WinHTTP on a thread of its own, to online/auth/login.h's kEndpoint only: HTTPS to
-// auth.stellarbladeonline.com, or plain HTTP to 127.0.0.1:8787 in the owner's test build. CNG (bcrypt) checks the
-// ES256 signature of a proof. Windows only. Nothing here writes a file or a log line: the Web API ticket, the API token
-// and the proof stay in memory.
+// auth.stellarbladeonline.com, or plain HTTP to 127.0.0.1:8787 in the owner's test build. They never follow a redirect
+// and read for login.h's kJobMs at most. CNG (bcrypt) checks the ES256 signature of a proof. Windows only. Nothing here
+// writes a file or a log line: the Web API ticket, the API token and the proof stay in memory.
 // Every Windows fact is from xwin's SDK 10.0.26100 headers: sdk/include/shared/bcrypt.h and sdk/include/um/winhttp.h.
 #pragma once
 
@@ -22,7 +22,7 @@
 #include <string_view>
 
 #include "online/auth/json.h"  // kMaxJson
-#include "online/auth/login.h" // kEndpoint, kLoginPath, kJwksPath, login_body, request_headers
+#include "online/auth/login.h" // kEndpoint, kLoginPath, kJwksPath, kRedirectPolicy, kJobMs, login_body, request_headers
 
 #ifndef STELLARCOOP_VERSION
 #define STELLARCOOP_VERSION "dev"
@@ -73,12 +73,16 @@ struct Job {
 
 namespace auth_detail {
 
+static_assert(coop::auth::kRedirectPolicy == WINHTTP_OPTION_REDIRECT_POLICY_NEVER, "a job never follows a redirect");
+
 inline std::wstring wide(const char *ascii) {
   return std::wstring(ascii, ascii + std::char_traits<char>::length(ascii));
 }
 
-// One request on connection: GET without a body, POST with a JSON body.
-inline Http request(HINTERNET connection, const wchar_t *verb, const char *path, const std::string &body) {
+// One request on connection: GET without a body, POST with a JSON body. Its body is read until end_ms (GetTickCount64
+// time) at most: a read that starts later ends it with no answer.
+inline Http request(HINTERNET connection, const wchar_t *verb, const char *path, const std::string &body,
+                    uint64_t end_ms) {
   Http out;
   // WINHTTP_FLAG_SECURE 0x00800000: TLS, 0 plain HTTP; WINHTTP_NO_REFERER and WINHTTP_DEFAULT_ACCEPT_TYPES are NULL.
   HINTERNET r = WinHttpOpenRequest(connection, verb, wide(path).c_str(), nullptr, WINHTTP_NO_REFERER,
@@ -99,6 +103,10 @@ inline Http request(HINTERNET connection, const wchar_t *verb, const char *path,
                                 &status, &size, WINHTTP_NO_HEADER_INDEX);
   std::string text;
   while (ok) {
+    if (GetTickCount64() >= end_ms) {
+      ok = false; // Past the job's kJobMs counts as no answer.
+      break;
+    }
     DWORD n = 0;
     ok = WinHttpQueryDataAvailable(r, &n);
     if (!ok || !n) // n 0: the body ended.
@@ -121,9 +129,12 @@ inline Http request(HINTERNET connection, const wchar_t *verb, const char *path,
   return out;
 }
 
-// GET kJwksPath, then POST kLoginPath when there is a ticket, on one connection to kEndpoint's host and port.
+// GET kJwksPath, then POST kLoginPath when there is a ticket, on one connection to kEndpoint's host and port. No read
+// of a body starts once kJobMs has passed, so the last one ends within the 15 s receive timeout. WinHTTP's own wait
+// for the headers comes on top. The POST starts only before kJobMs.
 inline void work(Job &job) {
   using coop::auth::kEndpoint;
+  const uint64_t end_ms = GetTickCount64() + coop::auth::kJobMs;
   // WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY 4: Windows' proxy settings; WINHTTP_ACCESS_TYPE_NO_PROXY 1: a direct
   // connection. WINHTTP_NO_PROXY_NAME and _BYPASS are NULL.
   HINTERNET session = WinHttpOpen(L"StellarCoop/" STELLARCOOP_VERSION,
@@ -132,14 +143,20 @@ inline void work(Job &job) {
                                   WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
   if (!session)
     return;
-  // Resolve, connect, send and receive timeouts in ms; the port is an INTERNET_PORT (WORD).
-  HINTERNET connection = WinHttpSetTimeouts(session, 10000, 10000, 10000, 15000)
-                             ? WinHttpConnect(session, wide(kEndpoint.host).c_str(), kEndpoint.port, 0)
-                             : nullptr;
+  // WINHTTP_OPTION_REDIRECT_POLICY 88 set on the session holds for its requests: never follow a redirect. When it
+  // cannot be set, no request starts. Resolve, connect, send and receive timeouts in ms; the port is an INTERNET_PORT
+  // (WORD).
+  DWORD redirects = coop::auth::kRedirectPolicy;
+  HINTERNET connection =
+      WinHttpSetOption(session, WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof redirects) &&
+              WinHttpSetTimeouts(session, 10000, 10000, 10000, 15000)
+          ? WinHttpConnect(session, wide(kEndpoint.host).c_str(), kEndpoint.port, 0)
+          : nullptr;
   if (connection) {
-    job.jwks = request(connection, L"GET", coop::auth::kJwksPath, std::string());
-    if (!job.ticket_hex.empty())
-      job.login = request(connection, L"POST", coop::auth::kLoginPath, coop::auth::login_body(job.ticket_hex));
+    job.jwks = request(connection, L"GET", coop::auth::kJwksPath, std::string(), end_ms);
+    if (!job.ticket_hex.empty() && GetTickCount64() < end_ms)
+      job.login =
+          request(connection, L"POST", coop::auth::kLoginPath, coop::auth::login_body(job.ticket_hex), end_ms);
     WinHttpCloseHandle(connection);
   }
   WinHttpCloseHandle(session);

@@ -115,6 +115,9 @@ the Friends tab's search and Friends only, Invitation and Private online session
 These count as no answer: no connection, a timeout, an answer over 64 KiB, an answer the mod cannot read, any HTTP
 status other than 200 or the ban, a proof that does not verify, no ticket from Steam within 10 s or a ticket Steam
 refused. WinHTTP's timeouts are 10 s to resolve the name, 10 s to connect, 10 s to send and 15 s to receive.
+The mod never follows a redirect: a 3xx answer counts as no answer, so the ticket never goes to another host. A
+sign-in or a fetch of the keys starts no read of an answer 60 s after it began: an answer still coming in by then
+counts as no answer.
 
 After a failure the next sign-in waits 30 s. Each further failure doubles the wait, up to 15 min. A sign-in that works
 resets it. A public request made during the wait without a valid proof is refused with the notice of the last outcome.

@@ -39,6 +39,13 @@ constexpr bool kLocalTest = false;
 constexpr Endpoint kEndpoint = kLocalTest ? Endpoint{"127.0.0.1", 8787, false, true, false}
                                           : Endpoint{"auth.stellarbladeonline.com", 443, true, false, true};
 constexpr char kLoginPath[] = "/v1/login", kJwksPath[] = "/.well-known/jwks.json";
+// WinHTTP's redirect policy for every job: WINHTTP_OPTION_REDIRECT_POLICY_NEVER (0; glue/auth.h checks it against
+// winhttp.h). WinHTTP's default follows HTTPS to any other HTTPS host and sends a POST body again on 307 and 308. With
+// this policy a 3xx comes back as it is and counts as unreachable: the ticket never goes to another host.
+constexpr uint32_t kRedirectPolicy = 0;
+// kJobMs: how long a sign-in or JWKS job may read. Past it the job stops at its next read with no answer, so a server
+// that sends its body one byte at a time cannot hold the login for days.
+constexpr uint64_t kJobMs = 60000;
 constexpr int64_t kRenewBeforeS = 1800;
 // kKeysAgainMs: the least time between two JWKS fetches for a kid our keys lack.
 constexpr uint64_t kFirstRetryMs = 30000, kMaxRetryMs = 900000, kTicketMs = 10000, kKeysAgainMs = 600000;
