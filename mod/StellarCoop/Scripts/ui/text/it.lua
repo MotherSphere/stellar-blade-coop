@@ -148,7 +148,7 @@ return {
         ['world.teamshop']='Negozio della squadra',['fight.gunmode']='Modalità fucile',
         ['online.modes.scoreattack']='Caccia ai punti',['online.modes.fishing']='Torneo di pesca',
         ['online.modes.photohunt']='Caccia alle foto',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet'},
+        ['closet']='Stellar Closet',['online.modes.sp']='Survival Protocol'},
     fight={on='Nemici condivisi attivi: %d nemici collegati.',one='Nemici condivisi attivi: 1 nemico collegato.',
         scale="PS dei nemici %d %%, equilibrio %d %% (impostazione dell'host).",
         off='Nemici condivisi disattivati. Il motivo è in coop-link.log.',

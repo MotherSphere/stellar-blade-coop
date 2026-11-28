@@ -81,6 +81,7 @@ Both games run the same pipeline in both directions, so each player sees the oth
 | `online/modes/scoreattack/commands.lua` | `coop scoreattack`: the round's state line and the host's challenge pick ([Score attack](../online/modes/scoreattack.md)) |
 | `online/modes/fishing/commands.lua` | `coop fish`: the tournament's state line, the host's start and stop ([Fishing tournament](../online/modes/fishing.md)) |
 | `online/modes/photohunt/commands.lua` | `coop photohunt`: the round's state line, the host's start and stop, the `try` alone ([Photo hunt](../online/modes/photohunt.md)) |
+| `online/modes/sp/commands.lua` | `coop sp`: the link role and protocol version, a 2-player host, join, leave and invite ([Survival Protocol](../online/modes/sp.md)) |
 | `fight/enemies/commands.lua` | `coop fight` (its pilot and spawn probe included) and `coop pvp`: their lines for the native part |
 | `story/quests/commands.lua` | `coop quests`: its lines for the native part |
 | `fight/bosses/commands.lua` | `coop leviathan` and the other viewer commands (`gardener`, `tendril`, `mann`, `nier`, `orcal`, `enya`), with the co-op save check before `show` and before `cam` turns the camera on; `coop lion`, with the co-op save check before the words that spawn; `coop gardener fight`, handed to `fight/bosses/gardener.lua` with the co-op save check and the viewer's display put away before the words that spawn; `coop tendril fight`, handed to `fight/bosses/tendril.lua` the same way |

@@ -81,6 +81,9 @@ if M.link then
         -- The photo hunt's round and photo checks, after the inbox, which keeps its mode lines apart: it logs its own
         -- lines.
         if not M.off then M.guarded('photohunt',M.photohunt.tick) end
+        -- Survival Protocol's bridge (online/modes/sp/coop.lua), after the inbox keeps its mode lines apart.
+        -- It logs its own lines. Idle lines go out while a partner is linked.
+        if not M.off then M.guarded('sp',M.sp.tick) end
         -- One of ours for the native part, two a second at most; never logged. Alone in the lobby it stays on our
         -- screen only, with one notice until someone is linked.
         local typed=M.guarded('chat',M.chat.take,M.chat_clock)

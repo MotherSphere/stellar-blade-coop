@@ -51,6 +51,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/modes/race/ui/`: `hud`; `online/modes/scoreattack/`: `board`, `challenges`, `game`, `model`, `off`, `round`,
 `run`, `scoreattack`, `waves`; `online/modes/fishing/`: `board`, `fishing`, `game`, `model`, `off`, `records`, `round`;
 `online/modes/photohunt/`: `board`, `game`, `model`, `off`, `photohunt`, `records`, `round`, `targets`;
+`online/modes/sp/`: `coop`, `off`, `sp`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
 `world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
@@ -728,6 +729,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   each pass, hidden on the title screen), a valid photo in the engine line making the host's claim and board, the photo
   words after the selfie mode, a fault answer's notice, the `coop off` stop with no line and the ask taken back, the
   guard on the pass line, `photohunt=off` and a save that is not a co-op one refusing the start;
+- `online/modes/sp/coop_test` covers the host line and the guest line (version `016`), a version that differs,
+  a host and guest run on two fake links (ask, bosses, follow, refuse, the link dropping) and a listed join target.
+  `online/modes/sp/sp_test` covers `coop sp` including a public host with `friends_ask=on`;
 - `online/modes/nightop/recruiter_test` also covers the auto spawn at each Xion load (waits while the spawn point is not
   loaded or EVE is too far, one spawn a load, a guard kept after a Lua reload, none after `coop recruiter off`). It
   checks the arm call right after the spawn and at a guard already there, before any check. It runs the looks every 3 s
