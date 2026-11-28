@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.1](https://github.com/Project-Colony/stellar-blade-online/compare/v0.12.0...v0.12.1) (2026-11-28)
+
+
+### Features
+
+* the Online tab of the pause menu opens a page of its own, laid out like the game's Settings: host, find or join an online session, the settings, the guide and the bug report.
+
+### Bug Fixes
+
+* Esc on the Online page no longer crashes the game.
+* the Nexus upload runs from the repository's new home, Project-Colony/stellar-blade-online.
+
 ## [0.12.0](https://github.com/Project-Colony/stellar-blade-online/compare/v0.11.0...v0.12.0) (2026-11-28)
 
 
