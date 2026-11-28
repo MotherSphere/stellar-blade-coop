@@ -162,6 +162,7 @@ assert(step(1)==nil and #published==3,'Nothing changed: nothing published')
 raw[hair].SkeletalMesh=mesh('/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01.EVE_HR_01') -- A new outfit.
 ok,message=step(1)
 assert(ok and message:find('^Capture 100002: ') and published[4]:find('^generation 100002\n'),tostring(message))
+assert(message:find('; parts %+SBHair=EVE_HR_01 %-SBHair=%S+$'),'The part that changed is named: '..message)
 assert(published[4]:find(' SBHair /Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01.EVE_HR_01\n',1,true))
 
 -- Another map: lowercased and made safe; a level change brings a new EVE, withdrawn at once, captured 2 s later.
