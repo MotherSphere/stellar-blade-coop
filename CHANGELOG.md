@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/Project-Colony/stellar-blade-online/compare/v0.12.0...v0.12.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **ci:** send the zip to Nexus from the repository's new home ([80482f6](https://github.com/Project-Colony/stellar-blade-online/commit/80482f60174debbe0685be56a622cb256e228ff5))
+
 ## [0.12.0](https://github.com/Project-Colony/stellar-blade-online/compare/v0.11.0...v0.12.0) (2026-11-28)
 
 
