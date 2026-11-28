@@ -27,6 +27,9 @@ Ghosts stay `online.partner`. Revive stays `online.group`. Shared enemies stay `
 The lobby menu lists Survival Protocol. Search and Private match ask for mode `sp`. That lobby holds 2 players.
 Mode lines are refused inside a match lobby.
 
+The CO-OP menu's Survival Protocol row shows while this module is on and no session is open.
+Select sets Players to 2. It then runs `coop sp host` with Who can join.
+
 ## How it works
 
 `coop.lua` encodes host lines and guest lines (`h sp …` / `g sp …`, version `016`).

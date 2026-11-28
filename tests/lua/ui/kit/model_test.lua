@@ -38,6 +38,16 @@ assert(ids(menu,HOST)=='head:session leave invite chat head:settings options hea
 assert(ids(menu,{mode='host'})=='head:session leave invite head:settings options head:help guide report close',
     'Hosting with no friend linked yet: no chat')
 assert(ids(menu,GUEST)=='head:session leave chat head:settings options head:help guide report close')
+-- Survival Protocol (online.modes.sp): a MODES row while it is on and no session is open. Select returns sp.
+local sp_menu=M.new()
+local SP={mode='none',sp=true}
+assert(ids(sp_menu,SP)=='head:session host find join_code head:modes sp head:settings options head:help guide '
+    ..'report close',ids(sp_menu,SP))
+assert(not ids(sp_menu,{mode='host',sp=true}):find(' sp ',1,true),'No row once a session is open')
+assert(not ids(sp_menu,NONE):find('modes',1,true),'No row while the module is off')
+assert(sp_menu.select(SP,0)=='host')
+sp_menu.move(SP,1); sp_menu.move(SP,1); sp_menu.move(SP,1)
+assert(sp_menu.current(SP).id=='sp' and sp_menu.select(SP,0)=='sp')
 
 -- The cursor: the first row that is not a header, then down and up over headers, wrapping both ways.
 assert(menu.current(NONE).id=='host')

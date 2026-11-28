@@ -42,10 +42,11 @@ key('F5')
 assert(kit_said('show true') and kit_said('input true') and kit_sounds[#kit_sounds]=='open')
 assert(lv.o.blocked()==true,'coop leviathan\'s free camera reads no key while the menu is open')
 assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\n'
+    ..'MODES||disabled\nSurvival Protocol||normal\n'
     ..'SETTINGS||disabled\n'
     ..'Options||normal\nTEST TOOLS||disabled\nEVE\'s cut moves||normal\nDeveloper menu||normal\nCut models||normal\n'
     ..'HELP||disabled\nGuide||normal\n'
-    ..'Write a bug report||normal\nClose||normal',screen())
+    ..'Write a bug report||normal',screen())
 assert(menu_view.title.s=='CO-OP' and menu_view.status.s=='Co-op: not in a session.' and menu_view.note.s==''
     and menu_view.hints[1].s=='Move' and menu_view.hints[3].s=='Back')
 assert(menu_view.hints.keys=='move enter escape','The menu moves on W, A, S, D (Z, Q on AZERTY) and the arrows')
@@ -79,6 +80,18 @@ loops[1].f(); assert(#kit_calls==n,'Once')
 key('DOWN_ARROW'); assert(#kit_calls==n,'Closed: the navigation keys do nothing')
 local asks=input_asks
 quarter(); assert(input_asks==asks+1,'Closed: asked again each 250 ms (still due after a map change)')
+-- Survival Protocol: the MODES row sets Players to 2 and hosts with Who can join (public here).
+key('F5')
+key('S'); key('S'); key('S')
+assert(focus()=='Survival Protocol',tostring(focus()))
+key('RETURN')
+assert(asked[#asked]=='host public 2',asked[#asked])
+assert(settings_text:find('max_players=2',1,true),settings_text)
+-- Put Players back to 4. The rest of this test hosts with that default.
+key('F5'); to('Options'); key('RETURN'); to('Players')
+key('RIGHT_ARROW'); key('RIGHT_ARROW')
+assert(select(2,focus())=='4',select(2,focus()))
+key('ESCAPE'); key('ESCAPE')
 -- Hosting: Leave asks for a second Select within 3 s; Invite closes it; F5 and Esc close it too.
 link_mode='host'
 key('F5'); assert(focus()=='Leave the session' and screen():find('Invite a friend (Steam)|',1,true))
