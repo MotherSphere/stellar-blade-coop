@@ -12,7 +12,7 @@ return {
     row={closet_key='فتح Stellar Closet',
         emote_key='مفتاح عجلة الإيماءات',emote_pad='عجلة الإيماءات على وحدة التحكم',
         scoreattack='سباق النقاط',fishing='بطولة صيد السمك',race_match='سباق دورو',
-        photohunt='صيد الصور',
+        photohunt='صيد الصور',sp='Survival Protocol',
         host='استضافة جلسة',leave='مغادرة الجلسة',invite='دعوة صديق عبر Steam',find='البحث عن جلسة',
         copy='نسخ رمز الانضمام',remove='إزالة %s',join_code='الانضمام برمز',
         chat='الدردشة',options='الخيارات',report='كتابة تقرير خطأ',close='إغلاق',
@@ -309,8 +309,9 @@ return {
             leave='تعذرت العودة إلى زيون. عُد إلى القائمة الرئيسية: يُستعاد الحفظ التعاوني هناك.'}},
     lobby={sub='ردهة PvP · SBO',page='الردهة · SBO',mode={race='سباق دورو',
             scoreattack='سباق النقاط',
-            ffa='الكل ضد الكل'},
+            ffa='الكل ضد الكل',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='من 2 إلى 8 لاعبين يتسابقون في هيئة دورو على المسار نفسه. يفوز صاحب أقصر وقت.',
             scoreattack='من 2 إلى 8 لاعبين يلعبون التحدي نفسه في الوقت نفسه. يفوز صاحب أعلى نقاط، ثم صاحب أقصر وقت.',
             ffa='من 2 إلى 8 لاعبين. الفائز أول من يصل إلى 20 عملية قتل، أو صاحب أعلى نقاط بعد 10 دقائق. تعود إلى '
@@ -336,7 +337,7 @@ return {
             ranking='أعلى نقاط، ثم أقصر وقت',
             damage='لا يوجد',host_pick='اختيار المضيف',
             random='عشوائية',
-            players='من 2 إلى 8',
+            players='من 2 إلى 8',sp_players='2',
             finish='20 عملية قتل أو 10 د',tie='موت مفاجئ، 60 ث كحد أقصى',respawn='4 ث',
             protection='6 ث، تنتهي عند هجومك',difficulty='الوضع العادي للجميع',equipment='نفسها للجميع',
             start='10 ث من لاعبَين، 5 ث عند الامتلاء',public='عامة',private='خاصة، الرمز %s',

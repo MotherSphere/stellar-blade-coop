@@ -12,7 +12,7 @@ return {
     row={closet_key='Abrir o Stellar Closet',
         emote_key='Tecla da roda de gestos',emote_pad='Roda de gestos no comando',
         scoreattack='Corrida aos pontos',fishing='Torneio de pesca',race_match='Corrida de Doro',
-        photohunt='Caça fotográfica',
+        photohunt='Caça fotográfica',sp='Survival Protocol',
         host='Criar uma sessão',leave='Sair da sessão',invite='Convidar um amigo (Steam)',
         find='Procurar uma sessão',copy='Copiar o meu código',remove='Remover %s',join_code='Entrar com um código',
         chat='Chat',options='Opções',report='Escrever relatório de erro',close='Fechar',
@@ -330,8 +330,9 @@ return {
                 ..'são restaurados aí.'}},
     lobby={sub='LOBBY PvP · SBO',page='LOBBY · SBO',mode={race='Corrida de Doro',
             scoreattack='Corrida aos pontos',
-            ffa='Todos contra todos'},
+            ffa='Todos contra todos',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='De 2 a 8 jogadores correm como Doro no mesmo percurso. Ganha o tempo mais curto.',
             scoreattack='De 2 a 8 jogadores jogam o mesmo desafio ao mesmo tempo. Ganha a melhor pontuação, depois o '
                 ..'tempo mais curto.',
@@ -360,7 +361,7 @@ return {
             ranking='Melhor pontuação, depois menor tempo',
             damage='Nenhum',host_pick='Escolha do anfitrião',
             random='Aleatório',
-            players='2 a 8',finish='20 eliminações ou 10 min',
+            players='2 a 8',sp_players='2',finish='20 eliminações ou 10 min',
             tie='Morte súbita, 60 s no máximo',respawn='4 s',protection='6 s, acaba se atacares',
             difficulty='Modo normal para todos',equipment='O mesmo para todos',
             start='10 s com 2 jogadores, 5 s se cheio',public='Público',private='Privado, código %s',

@@ -11,7 +11,7 @@ return {
     row={closet_key='Avaa Stellar Closet',
         emote_key='Eleympyrän näppäin',emote_pad='Eleympyrä ohjaimella',
         scoreattack='Pistejahti',fishing='Kalastuskilpailu',race_match='Doro-kilpa',
-        photohunt='Valokuvajahti',
+        photohunt='Valokuvajahti',sp='Survival Protocol',
         host='Isännöi istuntoa',leave='Poistu istunnosta',invite='Kutsu kaveri (Steam)',find='Etsi istunto',
         copy='Kopioi koodini',remove='Poista %s',join_code='Liity koodilla',
         chat='Keskustelu',options='Asetukset',report='Kirjoita virheraportti',close='Sulje',
@@ -332,8 +332,9 @@ return {
             leave='Xioniin ei voitu palata. Palaa päävalikkoon: co-op-tallennus palautetaan siellä.'}},
     lobby={sub='PvP-AULA · SBO',page='AULA · SBO',mode={race='Doro-kilpa',
             scoreattack='Pistejahti',
-            ffa='Jokainen itselleen'},
+            ffa='Jokainen itselleen',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='2–8 pelaajaa kilpailee Doroina samalla radalla. Lyhin aika voittaa.',
             scoreattack='2–8 pelaajaa pelaa samaa haastetta yhtä aikaa. Paras pistemäärä voittaa, sitten lyhin aika.',
             ffa='2–8 pelaajaa. Ensimmäinen 20 tappoon voittaa, muuten paras pistemäärä 10 minuutin jälkeen. Palaat '
@@ -361,7 +362,7 @@ return {
             ranking='Paras pistemäärä, sitten lyhin aika',
             damage='Ei mitään',host_pick='Isännän valinta',
             random='Satunnainen',
-            players='2–8',finish='20 tappoa tai 10 min',tie='Äkkikuolema, enintään 60 s',
+            players='2–8',sp_players='2',finish='20 tappoa tai 10 min',tie='Äkkikuolema, enintään 60 s',
             respawn='4 s',protection='6 s, päättyy kun hyökkäät',difficulty='Normaali tila kaikille',
             equipment='Sama kaikille',start='10 s 2 pelaajasta, 5 s kun täynnä',public='Julkinen',
             private='Yksityinen, koodi %s',version='%s, protokolla %d'},pop={leave_title='POISTU AULASTA',

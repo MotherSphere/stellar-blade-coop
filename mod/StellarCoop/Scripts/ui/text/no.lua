@@ -11,7 +11,7 @@ return {
     row={closet_key='Åpne Stellar Closet',
         emote_key='Tast for emote-hjulet',emote_pad='Emote-hjul på kontroller',
         scoreattack='Poengjakt',fishing='Fiskekonkurranse',race_match='Doro-løp',
-        photohunt='Fotojakt',
+        photohunt='Fotojakt',sp='Survival Protocol',
         host='Vær vert for en økt',leave='Forlat økten',invite='Inviter en venn (Steam)',
         find='Finn en økt',copy='Kopier koden min',remove='Fjern %s',join_code='Bli med via kode',
         chat='Chat',options='Alternativer',report='Skriv en feilrapport',close='Lukk',
@@ -324,8 +324,9 @@ return {
             leave='Kunne ikke dra tilbake til Xion. Gå til hovedmenyen: der gjenopprettes co-op-lagringen.'}},
     lobby={sub='PvP-LOBBY · SBO',page='LOBBY · SBO',mode={race='Doro-løp',
             scoreattack='Poengjakt',
-            ffa='Alle mot alle'},
+            ffa='Alle mot alle',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='2 til 8 spillere kjører som Doro i den samme løypa. Korteste tid vinner.',
             scoreattack='2 til 8 spillere spiller den samme utfordringen samtidig. Beste poengsum vinner, deretter '
                 ..'korteste tid.',
@@ -352,7 +353,7 @@ return {
             race_ranking='Korteste tid, likt innenfor 0,01 s',
             ranking='Beste poengsum, deretter korteste tid',
             damage='Ingen',host_pick='Vertens valg',
-            random='Tilfeldig',players='2 til 8',finish='20 drap eller 10 min',
+            random='Tilfeldig',players='2 til 8',sp_players='2',finish='20 drap eller 10 min',
             tie='Sudden death, maks 60 s',respawn='4 s',protection='6 s, slutter når du angriper',
             difficulty='Normal modus for alle',equipment='Det samme for alle',start='10 s fra 2 spillere, 5 s når full',
             public='Offentlig',private='Privat, kode %s',version='%s, protokoll %d'},pop={leave_title='FORLAT LOBBYEN',

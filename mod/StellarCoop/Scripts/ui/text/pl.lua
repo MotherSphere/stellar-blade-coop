@@ -12,7 +12,7 @@ return {
     row={closet_key='Otwórz Stellar Closet',
         emote_key='Klawisz koła emotek',emote_pad='Koło emotek na padzie',
         scoreattack='Pogoń za punktami',fishing='Turniej wędkarski',race_match='Wyścig Doro',
-        photohunt='Polowanie na zdjęcia',
+        photohunt='Polowanie na zdjęcia',sp='Survival Protocol',
         host='Utwórz sesję',leave='Opuść sesję',invite='Zaproś znajomego (Steam)',find='Znajdź sesję',
         copy='Kopiuj mój kod',remove='Wyrzuć: %s',join_code='Dołącz za pomocą kodu',
         chat='Czat',options='Opcje',report='Zapisz raport o błędzie',close='Zamknij',
@@ -322,8 +322,9 @@ return {
             leave='Nie udało się wrócić do Xion. Wyjdź do menu głównego: tam zapis co-op zostanie przywrócony.'}},
     lobby={sub='LOBBY PvP · SBO',page='LOBBY · SBO',mode={race='Wyścig Doro',
             scoreattack='Pogoń za punktami',
-            ffa='Każdy na każdego'},
+            ffa='Każdy na każdego',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='Od 2 do 8 graczy ściga się jako Doro na tej samej trasie. Wygrywa najkrótszy czas.',
             scoreattack='Od 2 do 8 graczy gra jednocześnie w to samo wyzwanie. Wygrywa najlepszy wynik, potem '
                 ..'najkrótszy czas.',
@@ -351,7 +352,7 @@ return {
             race_ranking='Najkrótszy czas, remis do 0,01 s',
             ranking='Najlepszy wynik, potem najkrótszy czas',
             damage='Brak',host_pick='Wybór hosta',
-            random='Losowa',players='Od 2 do 8',finish='20 zabójstw lub 10 min',
+            random='Losowa',players='Od 2 do 8',sp_players='2',finish='20 zabójstw lub 10 min',
             tie='Nagła śmierć, maks. 60 s',respawn='4 s',protection='6 s, kończy się, gdy atakujesz',
             difficulty='Tryb normalny dla wszystkich',equipment='Takie samo dla wszystkich',
             start='10 s od 2 graczy, 5 s przy komplecie',public='Publiczne',private='Prywatne, kod %s',

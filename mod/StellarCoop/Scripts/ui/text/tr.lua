@@ -12,7 +12,7 @@ return {
     row={closet_key='Stellar Closet menüsünü aç',
         emote_key='İfade çarkı tuşu',emote_pad='Kumandada ifade çarkı',
         scoreattack='Skor avı',fishing='Balıkçılık turnuvası',race_match='Doro yarışı',
-        photohunt='Fotoğraf avı',
+        photohunt='Fotoğraf avı',sp='Survival Protocol',
         host='Oturum kur',leave='Oturumdan ayrıl',invite='Arkadaş davet et (Steam)',find='Oturum bul',
         copy='Kodumu kopyala',remove='Çıkar: %s',join_code='Kodla katıl',
         chat='Sohbet',options='Seçenekler',report='Hata raporu yaz',close='Kapat',
@@ -330,8 +330,9 @@ return {
             leave="Xion'a dönülemedi. Ana menüye dön: co-op kaydı orada geri yüklenir."}},
     lobby={sub='PvP LOBİSİ · SBO',page='LOBİ · SBO',mode={race='Doro yarışı',
             scoreattack='Skor avı',
-            ffa='Herkes tek başına'},
+            ffa='Herkes tek başına',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='2 ila 8 oyuncu aynı parkurda Doro olarak yarışır. En kısa süre kazanır.',
             scoreattack='2 ila 8 oyuncu aynı meydan okumayı aynı anda oynar. En yüksek puan kazanır, ardından en kısa '
                 ..'süre.',
@@ -358,7 +359,7 @@ return {
             ranking='En yüksek puan, sonra en kısa süre',
             damage='Yok',host_pick='Ev sahibinin seçimi',
             random='Rastgele',
-            players='2 ila 8',
+            players='2 ila 8',sp_players='2',
             finish='20 öldürme ya da 10 dk',tie='Ani ölüm, en fazla 60 sn',respawn='4 sn',
             protection='6 sn, saldırınca biter',difficulty='Herkes için Normal Mod',equipment='Herkes için aynı',
             start='2 oyuncuyla 10 sn, dolunca 5 sn',public='Herkese açık',private='Özel, kod %s',

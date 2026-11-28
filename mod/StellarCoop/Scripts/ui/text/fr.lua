@@ -11,7 +11,7 @@ return {
     row={closet_key='Ouvrir Stellar Closet',
         emote_key='Touche de la roue des emotes',emote_pad='Roue des emotes à la manette',
         scoreattack='Course au score',fishing='Tournoi de pêche',race_match='Course de Doro',
-        photohunt='Chasse aux photos',
+        photohunt='Chasse aux photos',sp='Survival Protocol',
         host='Héberger une session',leave='Quitter la session',invite='Inviter un ami (Steam)',
         find='Trouver une session',copy='Copier mon code',remove='Retirer %s',join_code='Rejoindre avec un code',
         chat='Discussion',options='Options',report='Écrire un rapport de bug',close='Fermer',
@@ -336,8 +336,9 @@ return {
             leave='Retour à Xion impossible. Revenez au titre : la sauvegarde coop y est restaurée.'}},
     lobby={sub='LOBBY JcJ · SBO',page='LOBBY · SBO',mode={race='Course de Doro',
             scoreattack='Course au score',
-            ffa='Chacun pour soi'},
+            ffa='Chacun pour soi',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='De 2 à 8 joueurs font la course en Doro sur le même circuit. Le meilleur temps gagne.',
             scoreattack='De 2 à 8 joueurs jouent le même défi en même temps. Le meilleur score gagne, puis le temps '
                 ..'le plus court.',
@@ -365,7 +366,7 @@ return {
             ranking='Meilleur score, puis temps le plus court',
             damage='Aucun',host_pick="Choix de l'hôte",
             random='Aléatoire',
-            players='2 à 8',finish='20 éliminations ou 10 min',tie='Mort subite, 60 s au plus',
+            players='2 à 8',sp_players='2',finish='20 éliminations ou 10 min',tie='Mort subite, 60 s au plus',
             respawn='4 s',protection='6 s, finit si vous attaquez',difficulty='Normal pour tous',
             equipment='Le même pour tous',start='10 s dès 2 joueurs, 5 s si plein',public='Public',
             private='Privé, code %s',version='%s, protocole %d'},pop={leave_title='QUITTER LE LOBBY',

@@ -12,7 +12,7 @@ return {
     row={closet_key='Öppna Stellar Closet',
         emote_key='Tangent för emote-hjulet',emote_pad='Emote-hjul på handkontroll',
         scoreattack='Poängjakt',fishing='Fisketävling',race_match='Dorolopp',
-        photohunt='Fotojakt',
+        photohunt='Fotojakt',sp='Survival Protocol',
         host='Bli värd för en session',leave='Lämna sessionen',invite='Bjud in en vän (Steam)',
         find='Hitta en session',copy='Kopiera min kod',remove='Ta bort %s',join_code='Gå med via kod',
         chat='Chatt',options='Alternativ',report='Skriv en felrapport',close='Stäng',
@@ -321,8 +321,9 @@ return {
             leave='Det gick inte att återvända till Xion. Avsluta till huvudmenyn: där återställs co-op-sparfilen.'}},
     lobby={sub='PvP-LOBBY · SBO',page='LOBBY · SBO',mode={race='Dorolopp',
             scoreattack='Poängjakt',
-            ffa='Alla mot alla'},
+            ffa='Alla mot alla',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='2 till 8 spelare kör som Doro på samma bana. Kortaste tid vinner.',
             scoreattack='2 till 8 spelare spelar samma utmaning samtidigt. Bästa poäng vinner, sedan kortaste tid.',
             ffa='2 till 8 spelare. Först till 20 elimineringar, annars bästa poäng efter 10 minuter. Du återuppstår '
@@ -349,7 +350,7 @@ return {
             ranking='Bästa poäng, sedan kortaste tid',
             damage='Ingen',host_pick='Värdens val',
             random='Slumpmässig',
-            players='2 till 8',finish='20 elimineringar eller 10 min',
+            players='2 till 8',sp_players='2',finish='20 elimineringar eller 10 min',
             tie='Sudden death, högst 60 s',respawn='4 s',protection='6 s, slutar när du anfaller',
             difficulty='Vanligt läge för alla',equipment='Samma för alla',start='10 s från 2 spelare, 5 s när full',
             public='Offentlig',private='Privat, kod %s',version='%s, protokoll %d'},pop={leave_title='LÄMNA LOBBYN',

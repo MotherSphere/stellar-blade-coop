@@ -11,7 +11,7 @@ return {
     row={closet_key='Stellar Closet openen',
         emote_key='Toets van het emotewiel',emote_pad='Emotewiel op een controller',
         scoreattack='Scorejacht',fishing='Viswedstrijd',race_match='Dororace',
-        photohunt='Fotojacht',
+        photohunt='Fotojacht',sp='Survival Protocol',
         host='Een sessie hosten',leave='Sessie verlaten',invite='Vriend uitnodigen (Steam)',
         find='Een sessie zoeken',copy='Mijn code kopiëren',remove='%s verwijderen',
         join_code='Meedoen met een code',chat='Chat',options='Opties',report='Bugrapport schrijven',close='Sluiten',
@@ -330,8 +330,9 @@ return {
             leave='Terug naar Xion lukte niet. Ga naar het hoofdmenu: daar wordt de opgeslagen co-opgame hersteld.'}},
     lobby={sub='PvP-LOBBY · SBO',page='LOBBY · SBO',mode={race='Dororace',
             scoreattack='Scorejacht',
-            ffa='Ieder voor zich'},
+            ffa='Ieder voor zich',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='2 tot 8 spelers racen als Doro over dezelfde route. De kortste tijd wint.',
             scoreattack='2 tot 8 spelers spelen tegelijk dezelfde uitdaging. De beste score wint, daarna de kortste '
                 ..'tijd.',
@@ -359,7 +360,7 @@ return {
             ranking='Beste score, dan kortste tijd',
             damage='Geen',host_pick='Keuze van de host',
             random='Willekeurig',
-            players='2 tot 8',finish='20 kills of 10 min',tie='Sudden death, maximaal 60 s',
+            players='2 tot 8',sp_players='2',finish='20 kills of 10 min',tie='Sudden death, maximaal 60 s',
             respawn='4 s',protection='6 s, stopt als je aanvalt',difficulty='Normale modus voor iedereen',
             equipment='Voor iedereen gelijk',start='10 s vanaf 2 spelers, 5 s als vol',public='Openbaar',
             private='Privé, code %s',version='%s, protocol %d'},pop={leave_title='LOBBY VERLATEN',

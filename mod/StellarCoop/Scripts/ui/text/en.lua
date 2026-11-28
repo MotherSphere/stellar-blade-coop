@@ -11,7 +11,7 @@ return {
     row={closet_key='Open Stellar Closet',
         emote_key='Emote wheel key',emote_pad='Emote wheel on a controller',
         scoreattack='Score attack',fishing='Fishing tournament',race_match='Doro race',
-        photohunt='Photo hunt',
+        photohunt='Photo hunt',sp='Survival Protocol',
         host='Host a session',leave='Leave the session',invite='Invite a friend (Steam)',find='Find a session',
         copy='Copy my code',remove='Remove %s',join_code='Join with a code',
         chat='Chat',options='Options',report='Write a bug report',close='Close',
@@ -402,8 +402,9 @@ return {
     -- there.
     lobby={sub='PvP LOBBY · SBO',page='LOBBY · SBO',mode={race='Doro race',
             scoreattack='Score attack',
-            ffa='Free-for-all'},
+            ffa='Free-for-all',sp='Survival Protocol'},
         desc={
+            sp='2 players. The match plays in the lobby room.',
             race='2 to 8 players race as Doros on the same track. The shortest time wins.',
             scoreattack='2 to 8 players play the same challenge at once. The best score wins, then the shortest time.',
             ffa='2 to 8 players. First to 20 kills, or the best score after 10 minutes. You respawn after 4 s.',
@@ -428,7 +429,7 @@ return {
             ranking='Best score, then shortest time',
             damage='None',host_pick="Host's pick",
             random='Random',
-            players='2 to 8',finish='20 kills or 10 min',
+            players='2 to 8',sp_players='2',finish='20 kills or 10 min',
             tie='Sudden death, 60 s at most',respawn='4 s',protection='6 s, ends when you attack',
             difficulty='Normal for everyone',equipment='The same for everyone',
             start='10 s from 2 players, 5 s when full',public='Public',private='Private, code %s',

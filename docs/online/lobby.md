@@ -64,7 +64,7 @@ The menu opens by itself at each arrival. Waiting room closes it so you can walk
 | Free-for-all | A mode. Its line gives the rules planned for it: 2 to 8 players, first to 20 kills or the best score after 10 minutes, a respawn after 4 s. No round plays them yet |
 | Score attack | A mode: every player plays the same challenge at once, the best score first (see [Score attack](modes/scoreattack.md)). Locked while `scoreattack=off` |
 | Doro race | A mode: every player races the same track at once as a Doro, the shortest time first (see [Races in a match](modes/race.md#races-in-a-match)). Locked while `race_match=off` |
-| More modes | Locked, marked soon |
+| Survival Protocol | A mode for 2 players. The match plays in the lobby room (see [Survival Protocol](modes/sp.md)). Locked while `online.modes.sp` is off |
 | Search | A quick match: see [Search](#search) |
 | Private match | Host a match lobby that only a join code opens: see [Private match](#private-match) |
 | Join with a code | Type a match lobby's join code |
@@ -72,8 +72,8 @@ The menu opens by itself at each arrival. Waiting room closes it so you can walk
 | Settings | The match's rules and the lobby's settings |
 | Leave | `Go back to Xion? You return where you talked to the recruiter.` |
 
-Select on Free-for-all, Score attack or Doro race picks that mode for Search and Private match, marked `picked`, until
-the mod reloads. Score attack is picked at first while it can play. In a score attack match lobby the mode rows are
+Select on Free-for-all, Score attack, Doro race or Survival Protocol picks that mode for Search and Private match,
+marked `picked`, until the mod reloads. Score attack is picked at first while it can play. In a score attack match lobby the mode rows are
 Score attack (locked), Challenge and More modes. The host's Challenge row picks the round's challenge or Random. A
 guest's reads `Host's pick` (see [Starting a round](modes/scoreattack.md#starting-a-round)). In a Doro race match lobby
 they are Doro race (locked), Track and More modes, with the host's track on the Track row the same way (see

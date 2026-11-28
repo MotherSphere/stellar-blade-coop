@@ -24,8 +24,8 @@ The Survival Protocol menu, arenas, waves, modifiers and hazards are not in this
 A match lobby's start line for `sp` does not launch a run.
 Ghosts stay `online.partner`. Revive stays `online.group`. Shared enemies stay `fight.enemies`.
 
-The CO-OP menu's Survival Protocol row (while this module is on, outside a session) sets Players to 2.
-It then runs `coop sp host` with Who can join.
+The lobby menu lists Survival Protocol. Search and Private match ask for mode `sp`. That lobby holds 2 players.
+Mode lines are refused inside a match lobby.
 
 ## How it works
 

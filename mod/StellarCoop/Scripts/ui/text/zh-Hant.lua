@@ -11,7 +11,7 @@ return {
     row={closet_key='開啟Stellar Closet',
         emote_key='表情輪盤按鍵',emote_pad='手把表情輪盤',
         scoreattack='得分挑戰',fishing='釣魚大賽',race_match='DORO競速',
-        photohunt='拍照尋寶',
+        photohunt='拍照尋寶',sp='Survival Protocol',
         host='建立房間',leave='離開房間',invite='邀請好友（Steam）',find='尋找房間',copy='複製我的代碼',
         remove='移除%s',join_code='用代碼加入',chat='聊天',options='選項',report='撰寫錯誤報告',close='關閉',
         menu_key='開啟此選單',host_key='立即建立房間',status_key='顯示狀態',leave_key='離開房間',
@@ -258,7 +258,8 @@ return {
         fail={save='遊戲未能儲存。沒有任何變更。',warp='大廳讀取失敗。沒有任何變更。',leave='無法返回曦安。請回主選單：合作存檔會在那裡還原。'}},
     lobby={sub='PvP大廳 · SBO',page='大廳 · SBO',mode={race='DORO競速',
             scoreattack='得分挑戰',
-            ffa='自由混戰'},desc={
+            ffa='自由混戰',sp='Survival Protocol'},desc={
+            sp='2 players. The match plays in the lobby room.',
             race='2至8名玩家化身DORO在同一賽道上競速。用時最短者獲勝。',
             scoreattack='2至8名玩家同時挑戰同一項目。得分最高者獲勝，得分相同時用時最短者獲勝。',
             ffa='2至8名玩家。先達到20次擊殺者獲勝，否則10分鐘後得分最高者獲勝。被擊敗4秒後復活。',
@@ -280,7 +281,7 @@ return {
             ranking='得分優先，其次用時',
             damage='無',host_pick='由房主選擇',
             random='隨機',
-            players='2至8',finish='20次擊殺或10分鐘',tie='突然死亡，最長60秒',respawn='4秒',protection='6秒，攻擊時結束',
+            players='2至8',sp_players='2',finish='20次擊殺或10分鐘',tie='突然死亡，最長60秒',respawn='4秒',protection='6秒，攻擊時結束',
             difficulty='全員普通模式',equipment='所有人相同',start='2人起10秒，滿員5秒',public='公開',private='私人，代碼 %s',
             version='%s，協定 %d'},pop={leave_title='離開大廳',leave='返回曦安嗎？你會回到與募兵官交談的地方。'}},
     sessions={ask='申請加入',refresh='重新整理',empty='沒有開放的房間。',failed='搜尋失敗。請重新整理後再試。',idle='按重新整理開始搜尋。',wait='%d秒後可再次搜尋。',
