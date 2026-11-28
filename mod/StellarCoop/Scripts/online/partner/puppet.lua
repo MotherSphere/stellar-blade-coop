@@ -326,7 +326,16 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
     local doro_top=nil -- While a race drives: its top speed (cm/s), for her Doro's dash, play rate and tilt.
     -- Whose ghost: a friend's Steam name, else where her table comes from ('loopback', 'replay').
     local function whose() return source=='peer' and files.friend() or tostring(source) end
+    -- The last ghost kept on screen while the next one builds (a new table: her drone, a weapon drawn, an outfit): its
+    -- actor stands still where it was, as the native part no longer drives a ghost of another generation (glue/tick's
+    -- rebuild). Destroyed once the new ghost is drawn, or with it by clear().
+    local held
+    local function drop_held()
+        if held and valid(held) then held:K2_DestroyActor() end
+        held=nil
+    end
     local function clear(why)
+        drop_held()
         local g=ghost
         ghost=nil
         if not g then return nil end
@@ -1017,6 +1026,7 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
             end
             local published,why=files.display(table.concat(lines,'\n')..'\n')
             g.built=true
+            drop_held()
             -- Her sounds (and her effects' events): what her game names, loaded for the native part to play.
             if files.names and (look.sounds or look.effects) then
                 assets=assets or Assets.new(sentinel,function(path) return files.mod_assets()[path]~=nil end)
@@ -1114,6 +1124,14 @@ function Puppet.new(link,capture,say,name_tag,look,words,sentinel,solo,slot)
             return said_value()
         end
         remote,failed,tries,hidden_pair=t,nil,0,nil
+        local g=ghost
+        if g and g.built and valid(g.actor) and not g.hidden then -- On screen: kept until the new one is drawn.
+            drop_held()
+            held,ghost=g.actor,nil
+            if assets then assets.unwatch(slot) end
+            return true,string.format('Ghost %d kept on screen until %d is built (a new table).',g.generation,
+                t.generation)
+        end
         local message=clear('a new table')
         return message and true,message
     end
