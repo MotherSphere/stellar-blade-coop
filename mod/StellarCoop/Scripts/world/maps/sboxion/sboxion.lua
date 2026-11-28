@@ -11,9 +11,10 @@
 -- The rows (native/src/world/maps/sboxion/sboxion_rows.h's sboxion batch, world/maps/sboxion/data.lua): one world row
 -- and one type-5 zone row, asked at the title while the game uses the co-op save files (core/enemy.lua's title_batch,
 -- from main/pass.lua), then read back. A refusal is logged once a Lua load.
--- coop xion [city|gate]: on a co-op save, solo, with the pak and the rows in, the request "sboxion enter <zone FName
--- index> <x> <y> <z> <yaw>" for the native part (native/src/world/maps/sboxion/sboxion.h), which runs its guards and
--- SB's URL warp in one frame and puts EVE at one of data.lua's two points. The zone is of type 5 (Boss Challenge): SB
+-- coop xion [city|gate]: on a co-op save, solo or in an online session (each player warps alone, the ghosts meet
+-- there), with the pak and the rows in, the request "sboxion enter <zone FName index> <x> <y> <z> <yaw>" for the
+-- native part (native/src/world/maps/sboxion/sboxion.h), which runs its guards and SB's URL warp in one frame and
+-- puts EVE at one of data.lua's two points. The zone is of type 5 (Boss Challenge): SB
 -- keeps it as the arrival's zone with no zone volume in the level. SB's in-game save queues nothing in it. EVE inside
 -- is the EVE SB builds for a Boss Challenge zone, from the newest save of the list.
 -- Arrival, once a load of SBO Xion: the day table (41 bActiveVolume values of E04_ENV_VOL's volumes, matched by level
@@ -77,9 +78,9 @@ local function place(at) return string.format('(%.0f, %.0f, %.0f)',at.X,at.Y,at.
 local function round(v) return math.floor(v+0.5) end
 
 -- o: log(m), status() the native status text, ask(line) its request (ok, why), paks (SB/Content/Paks, or nil) and
--- read (core/link.lua's files.read) for the pak gate; slot(command) the co-op save check (ok, why), mode() the link's
--- mode ('none' alone), me() our EVE as core/where.lua last read her ({at=, map=}, or nil), photo() main/base.lua's
--- photo_state (optional), world, the engine reads (world/maps/sboxion/engine.lua; a fake in the tests),
+-- read (core/link.lua's files.read) for the pak gate; slot(command) the co-op save check (ok, why), me() our EVE as
+-- core/where.lua last read her ({at=, map=}, or nil), photo() main/base.lua's photo_state (optional), world, the
+-- engine reads (world/maps/sboxion/engine.lua; a fake in the tests),
 -- rooms_store, core/link.lua's store for the rooms' hidden rows (optional), npcs_store, its store for the NPC bodies'
 -- actor paths (optional) and say(name), which shows an NPC's line (optional).
 function Xion.new(o)
@@ -388,19 +389,11 @@ function Xion.new(o)
                 ..'): coop-link.log says why')
         end
     end
-    local function alone(command)
-        local ok,why=o.slot(command)
-        if not ok then return false,why end
-        local mode=o.mode()
-        if mode==nil then return false,command..': the Steam link is not ready yet: try again in a moment' end
-        if mode~='none' then return false,command..' is solo only: leave the session first (coop leave)' end
-        return true
-    end
     -- coop xion [city|gate]: the checks, the rows (asked when they are not in yet), then the native request.
     function self.enter(name)
         local at=D.ARRIVALS[name]
         if not at then return false,'coop xion: no arrival point '..tostring(name) end
-        local ok,why=alone('coop xion')
+        local ok,why=o.slot('coop xion')
         if not ok then return false,why end
         local version,none=self.gate()
         if not version then
@@ -430,7 +423,7 @@ function Xion.new(o)
     end
     -- coop xion leave: the native part reloads the co-op save only from SBO Xion and refuses with zone elsewhere.
     function self.leave()
-        local ok,why=alone('coop xion leave')
+        local ok,why=o.slot('coop xion leave')
         if not ok then return false,why end
         local index=guarded('zone name',world.zone_index,D.ZONE)
         if not index then

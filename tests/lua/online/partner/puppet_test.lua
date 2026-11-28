@@ -2690,6 +2690,28 @@ do
     assert(actor.hidden==false,'Back at the next stamp')
     ghost.toggle()
 end
+-- SBO Xion: its zone row is of type 5 for SB's arrival rules, a solo area's type. Both players on its map see each
+-- other.
+do
+    local kept=world.GetFullName
+    world.GetFullName=function() return 'World /Game/SBO_World/Xion_P.Xion_P' end
+    ghost=new(nil,nil,nil,nil,function() return true end)
+    ghost.toggle()
+    send(970,her_parts(),nil,'/game/sbo_world/xion_p')
+    ghost.tick()
+    clock=clock+2
+    ok,message=build()
+    assert(ok and message:find('^Ghost 970 built'),message)
+    actor=spawned[#spawned]
+    box=actor.mailbox
+    box.RelativeRotation={Pitch=0,Yaw=0,Roll=0}
+    pose_at(50,{X=100,Y=0,Z=30})
+    assert(actor.hidden==false,'Shown in SBO Xion while her zone type is 5')
+    local _,text=ghost.tick()
+    assert(text~='Ghost hidden: she is in a solo area.',tostring(text))
+    ghost.toggle()
+    world.GetFullName=kept
+end
 
 -- Each fake method refuses a coroutine: an object's own, one added, one replaced, one given in fields, the controller.
 local part=cloth_part(object('Owner'))

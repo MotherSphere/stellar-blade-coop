@@ -18,8 +18,8 @@ into each of them through an open doorway. [The underground district](#the-under
 lower street. EVE walks down to it from the gate G18. [The Tetrapod's door](#the-tetrapods-door) leads into SB's own
 Tetrapod interior. [The NPCs](#the-npcs) are display bodies in those rooms and in the district: eleven today. The
 commands are left out of the usage line.
-They run only alone (not in a session) on a [co-op save](../../players/playing-with-a-friend.md#co-op-saves). Their
-lines go to `UE4SS.log` as `[StellarCoop][SX]` and the native part's to `coop-link.log`.
+They run on a [co-op save](../../players/playing-with-a-friend.md#co-op-saves), alone or in an online session. In a
+session each player enters with `coop xion` and sees the other's ghost there. Their lines go to `UE4SS.log` as `[StellarCoop][SX]` and the native part's to `coop-link.log`.
 
 ## The test pak
 
@@ -95,7 +95,7 @@ changes](#what-the-ninth-build-changes)). The module works with it as with the e
 | `coop xion tetrapod probe`, `probe <n>` or `probe only <n>` | Inside SBO Xion: puts EVE inside the Tetrapod with no part solid, then makes its parts solid one each pass, from part 1, from part n or part n alone, until she dies ([The probe](#the-probe)). A test tool: its lines go to `UE4SS.log` |
 | `coop xion npc`, `coop xion npc <n>` or `coop xion npc turn <degrees>` | Inside SBO Xion: the clip, by its number, or the turn of the mesh, -180 to 180, of [the NPC](#the-npcs) nearest to EVE, on its body at once and until the mod reloads. Alone, it prints that NPC's state and its clips |
 
-`coop xion` refuses with nothing asked when the save is not a co-op save, when a session is open, without the pak,
+`coop xion` refuses with nothing asked when the save is not a co-op save, without the pak,
 when the rows were refused and when EVE is already in SBO Xion. The native part then refuses the warp during a
 cutscene or talk, in photo mode, during a warp, a camp request or a reload, in a zone of type 3, 5 or 6 and after
 `coop off`. Its refusal is one word in `coop-link.log` and in the `sboxionwarp=` line of `coop-status.txt`.

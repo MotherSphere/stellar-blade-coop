@@ -222,13 +222,7 @@ local ok,why=x.enter('city')
 assert(not ok and why=='coop xion runs only on a co-op save',why)
 ok,why=x.leave()
 assert(not ok and why=='coop xion leave runs only on a co-op save',why)
-slot_ok,mode=true,'host'
-ok,why=x.enter('city')
-assert(not ok and why=='coop xion is solo only: leave the session first (coop leave)',why)
-mode=nil
-ok,why=x.enter('city')
-assert(not ok and why:find('the Steam link is not ready yet',1,true),why)
-mode='none'
+slot_ok=true
 ok,why=x.enter('roof')
 assert(not ok and why=='coop xion: no arrival point roof',why)
 pak(false)
