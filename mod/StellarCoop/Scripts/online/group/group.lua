@@ -468,13 +468,15 @@ function G.new(o)
         log('return: '..(ok and 'the warp next to '..r.name..' asked' or 'no warp, '..tostring(text)))
     end
     -- Each other member's stay in a solo area, from her vitals' zone type: said once on the way in, back once a public
-    -- type (1) reads after it; no vitals and type 0 keep the last state.
+    -- type (1) reads after it; no vitals and type 0 keep the last state. Nothing is said while we stand in SBO Xion
+    -- (world/maps/sboxion/data.lua's D.ZONE): its type 5 is for SB's arrival rules, and both players meet there.
     local function stays()
         local seen={}
+        local xion=select(2,link.zone())=='Zone_SBO_Xion'
         for _,m in ipairs(mates()) do
             seen[m.id]=true
             local t=m.vit and m.vit.zone
-            if Link.solo(t) and not solos[m.id] then
+            if Link.solo(t) and not solos[m.id] and not xion then
                 solos[m.id]=true
                 o.tell(function(w) return w.group.solo:format(o.name(w,m.name),w.group.places[PLACE[t]]) end)
             elseif t==1 and solos[m.id] then

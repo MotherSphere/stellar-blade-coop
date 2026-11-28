@@ -851,6 +851,10 @@ assert(W.said[#W.said]=='Kaanta is in a Boss Challenge. Online play waits until 
 local n=#W.said; local m=W.mate; W.mate=nil; run(g,3); W.mate=m; run(g,0.5); assert(#W.said==n)
 W.mate.zone=1; run(g,0.25); assert(W.said[#W.said]=='Kaanta is back.')
 W.zonetype=2; run(g,0.5); assert(W.said[#W.said]=='Kaanta is back.','Our own stay says nothing to us')
+-- In SBO Xion both players stand in its type-5 zone: no notice.
+W.zonetype,W.area=5,'Zone_SBO_Xion'; n=#W.said
+W.mate.zone=5; run(g,0.5); assert(#W.said==n,'No Boss Challenge notice in SBO Xion')
+W.zonetype,W.area,W.mate.zone=nil,nil,1; run(g,0.25)
 -- The revive and the cutscene wait leave a member in a solo area out.
 g=world(function(w) w.mate.zone=6 end); run(g,4); assert(#W.calls==0 and logged('revive waits: friend in a solo area'))
 g=world(function(w) w.zonetype=3 end); run(g,4); assert(#W.calls==0 and logged('revive waits: solo area'))
