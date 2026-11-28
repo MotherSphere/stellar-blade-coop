@@ -3,10 +3,12 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The Steam link's Lua side: requests reach the native part whole, and each status line is reported once.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
-local files,renames={},0
+local files,renames,refuse={},0,nil
 local fs={
     read=function(path,limit,offset)
+        if refuse and refuse>0 then refuse=refuse-1; return nil,'Permission denied',13 end
         local text=files[path]
+        if text==nil then return nil,path..': No such file or directory',2 end
         if text and offset then text=text:sub(offset+1) end
         if text and limit then text=text:sub(1,limit) end
         return text
@@ -125,6 +127,25 @@ files[STATUS]='mod=v proto=8 steam=ready steamid=7 appid=1\nfriend=1 0 x slot=co
 link.changes()
 sv=link.saves()
 assert(sv.slot==nil and sv.saves==nil and sv.convert==nil and sv.steamid=='7','Never from a Steam name')
+-- A read refused for a moment (under Proton, the native part's rename of the next status) is tried again at once, then
+-- keeps the last state: no ghost removed, no session forgotten. Said once. Past 8 refusals in a row, or with the file
+-- gone, nothing is known.
+refuse=1
+assert(#link.changes()==0 and refuse==0 and link.saves().steamid=='7','Tried again at once')
+refuse=2
+local said=link.changes()
+assert(link.saves().steamid=='7','Refused twice: the last state stays')
+assert(said[1]:find('^coop%-status%.txt read refused for a moment %(Permission denied, code 13%)'),tostring(said[1]))
+refuse=14
+for _=1,7 do assert(#link.changes()==0) end
+assert(link.saves().steamid=='7' and refuse==0,'8 refused passes in a row still keep it')
+refuse=2
+link.changes()
+assert(next(link.saves())==nil,'A 9th: nothing known')
+refuse=nil
+files[STATUS]='mod=v proto=8 steam=ready steamid=7 appid=1\n'
+link.changes()
+assert(link.saves().steamid=='7')
 files[STATUS]=nil
 link.changes()
 assert(next(link.saves())==nil,'Nothing read: nothing known')

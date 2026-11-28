@@ -649,6 +649,11 @@ function Link.new(folder,fs)
     fs=fs or Link.files
     local function path(name) return folder..'\\'..name end
     local status_path=path('coop-status.txt')
+    -- coop-status.txt reads refused in a row while the last one worked. Under Proton a read can meet the native part's
+    -- rename of the next status and fail: each failed read is tried again at once. Up to MISSED refusals in a row (an
+    -- error other than ENOENT, 2) keep the last state (ghost, session, bike); past that, or with the file gone, all is
+    -- reset.
+    local missed,MISSED,read_once,said_refused=0,8,false,nil
     local seen,remote,engine={},{},'' -- engine: the pose path's line as of the last changes() (remote(k)).
     -- As of the last changes(); dead: the worker stopped for good (a fault or another Steamworks build); held: an
     -- invite waits for a save; rejoin: the tries started to get back into a lost game; shown: the last notice number
@@ -927,7 +932,19 @@ function Link.new(folder,fs)
     function self.changes()
         send()
         self.race_flush()
-        local text,now,new=fs.read(status_path),{},{}
+        local text,why,errno=fs.read(status_path)
+        if not text then text,why,errno=fs.read(status_path) end -- Once more at once, whatever the error.
+        local now,new={},{}
+        if not text and errno~=2 and read_once and missed<MISSED then
+            missed=missed+1
+            if said_refused==nil then -- Once a Lua load: the error a test needs to see.
+                said_refused=tostring(why)
+                new[1]='coop-status.txt read refused for a moment ('..said_refused..', code '..tostring(errno)
+                    ..'): the last state stays'
+            end
+            return new
+        end
+        missed,read_once=0,text~=nil
         pass=text
         -- From the pose path's line only: a peer line before it carries a Steam name the other player chooses.
         engine=('\n'..(text or '')):match('\nengine=[^\r\n]*') or ''
