@@ -61,4 +61,36 @@ assert(laser_at(3,true)==0.13,'layer: the laser 0.12 s after the aim starts with
 assert(turned==0,'layer: the rifle is not turned')
 assert(laser_at(39,true)==0.61,'layer: the laser after 0.6 s with the barrel 39 degrees off')
 assert(laser_at(3,false)==0.13 and turned>0,'pak: the laser after 0.12 s and the rifle turned onto the line')
+-- Put away, the rifle is hidden and kept, then taken again at the next draw on the same pawn: one component for her
+-- capture, shown and hidden in place, never a new part. Gun mode's hide pass still sees it as ours. Another pawn
+-- gets a new one.
+do
+    local added,destroyed,shown=0,0,nil
+    local function component()
+        added=added+1
+        return obj({SetCollisionEnabled=nop,SetSkeletalMesh=nop,K2_AttachToComponent=nop,K2_SetRelativeTransform=nop,
+            SetCastShadow=nop,SetLightingChannels=nop,GetAddress=function(o) return o end,
+            SetVisibility=function(_,v) shown=v end,K2_DestroyComponent=function(o) destroyed=destroyed+1; o.dead=true end})
+    end
+    local function pawn_at(addr)
+        return obj({Mesh=obj({CastShadow=true,LightingChannels={}}),GetAddress=function() return addr end,
+            AddComponentByClass=component,FinishAddComponent=nop})
+    end
+    local holder=obj({Pawn=pawn_at(7)})
+    local rl=Rifle.new(function() return function() end,function() end end,nil)
+    local first=rl.start(holder,function() return false end,function() return nil end)
+    assert(added==1 and shown==true)
+    rl.stop()
+    assert(shown==false and destroyed==0 and not first.dead,'Put away: hidden, not destroyed')
+    assert(rl.owns(first),'Gun mode\'s hide pass leaves the put-away rifle alone')
+    local again=rl.start(holder,function() return false end,function() return nil end)
+    assert(again==first and added==1 and shown==true,'The next draw on the same pawn takes it again')
+    rl.stop()
+    holder.Pawn=pawn_at(8)
+    local other=rl.start(holder,function() return false end,function() return nil end)
+    assert(other~=first and added==2,'Another pawn: a new rifle')
+    rl.stop()
+    rl.release()
+    assert(other.dead and not rl.owns(other),'Gun mode stopped for good: the rifle put away is destroyed')
+end
 print('gunmode rifle_frame_test ok')

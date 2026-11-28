@@ -779,6 +779,7 @@ function GunMode.new(env)
     -- Everything back, SB's rows too: a start that failed (67ea7e8c L2), or coop off (now: SB's held fields at once).
     local function give_all_back(now)
         put_away()
+        pcall(single.release) -- The rifle put away goes too (fight/gunmode/rifle.lua), whatever the stance now.
         pcall(data.put_back,now); s.native_taken=false; aim.row=nil; s.aim_hold=false
     end
 

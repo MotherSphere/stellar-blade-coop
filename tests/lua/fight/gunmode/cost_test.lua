@@ -316,7 +316,8 @@ do
     w.n.load={}
     for _=1,2 do out(gun); frames(gun,30); clock=clock+1; gun.toggle_now(); frames(gun,60) end
     assert((w.n.load[Rifle.WEAPON] or 0)==0,'the rifle loaded '..tostring(w.n.load[Rifle.WEAPON])..' times')
-    assert(#w.rifles()==0,'the rifle taken off')
+    -- Put away twice: one rifle kept on her (hidden, taken again at the next draw), never one more each time.
+    assert(#w.rifles()==1,'one rifle kept, not '..#w.rifles())
     w.done()
 end
 

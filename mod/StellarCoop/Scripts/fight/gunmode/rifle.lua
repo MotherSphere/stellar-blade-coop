@@ -34,6 +34,11 @@ function Rifle.new(laser,trace,grip,loaded)
     local function crumb(t) if trace then trace('crumb '..t) end end
     local self={single=true}
     local st -- the running state: {pawn, src, gun, held, target, beam, finish, reload...}
+    -- The rifle put away: hidden on her pawn, not destroyed. The next start on the same pawn takes it again. A new
+    -- component at each draw was a new part of her capture each time, so her partner's ghost was built again each time
+    -- (online/partner/capture.lua's new generation). A part hidden and shown again is applied to the ghost in place.
+    -- release() destroys it when gun mode stops for good.
+    local parked -- {gun, addr}
     local mathlib=StaticFindObject('/Script/Engine.Default__KismetMathLibrary')
     local GRIP=grip or Rifle.GRIP
 
@@ -44,10 +49,14 @@ function Rifle.new(laser,trace,grip,loaded)
         assert(valid(src),'no body mesh')
         local weapon=assert(loaded and loaded(Rifle.WEAPON) or LoadAsset(Rifle.WEAPON))
         local id={Rotation={X=0,Y=0,Z=0,W=1},Translation={X=0,Y=0,Z=0},Scale3D={X=1,Y=1,Z=1}}
-        local gun=pawn:AddComponentByClass(StaticFindObject('/Script/Engine.SkeletalMeshComponent'),true,id,true)
-        assert(valid(gun),'rifle component')
-        gun:SetCollisionEnabled(0)
-        pawn:FinishAddComponent(gun,true,id)
+        local gun=parked and parked.addr==pawn:GetAddress() and valid(parked.gun) and parked.gun or nil
+        parked=nil
+        if not gun then
+            gun=pawn:AddComponentByClass(StaticFindObject('/Script/Engine.SkeletalMeshComponent'),true,id,true)
+            assert(valid(gun),'rifle component')
+            gun:SetCollisionEnabled(0)
+            pawn:FinishAddComponent(gun,true,id)
+        end
         gun:SetSkeletalMesh(weapon,true)
         pcall(function() gun.bPerBoneMotionBlur=false end)
         pcall(function() gun:SetCastShadow(src.CastShadow) end)
@@ -62,16 +71,28 @@ function Rifle.new(laser,trace,grip,loaded)
     function self.stop()
         if not st then return end
         if st.finish then pcall(st.finish) end
-        if valid(st.gun) then pcall(function() st.gun:K2_DestroyComponent(st.gun) end) end
+        local gun=st.gun
+        if valid(gun) and valid(st.pawn) and pcall(function() gun:SetVisibility(false,false) end) then
+            parked={gun=gun,addr=st.addr}
+        elseif valid(gun) then pcall(function() gun:K2_DestroyComponent(gun) end) end
         st=nil
     end
     function self.running() return st~=nil end
+    function self.release()
+        local gun=parked and parked.gun
+        parked=nil
+        if valid(gun) then pcall(function() gun:K2_DestroyComponent(gun) end) end
+    end
     -- the morph (fight/gunmode/morph.lua through mode.lua): the rifle's scale k and an extra spin (deg about its up axis);
     -- nil puts it back to normal. While k<1 the laser stays off.
     function self.morph(k,spin) if st then st.mk,st.mspin=k,spin end end
     -- the grip of the clip on the layer (Rifle.GRIPS name); unknown names keep the current grip
     function self.grip(name) GRIP=Rifle.GRIPS[name] or GRIP end
-    function self.owns(c) return st~=nil and valid(c) and valid(st.gun) and c:GetAddress()==st.gun:GetAddress() end
+    -- Ours: the rifle out, or the rifle put away (gun mode's hide pass leaves both alone).
+    function self.owns(c)
+        local gun=st and st.gun or parked and parked.gun
+        return gun~=nil and valid(c) and valid(gun) and c:GetAddress()==gun:GetAddress()
+    end
     function self.copy() return true end
     function self.body() return nil end
 
