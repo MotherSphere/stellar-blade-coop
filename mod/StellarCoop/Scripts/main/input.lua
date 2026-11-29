@@ -169,8 +169,8 @@ function M.pad_event(what)
         if what~='menu' then return screen.nav(what) end
         if screen==M.menu and M.menu.capturing() then return end
         log('pad: menu')
-        -- On the closet menu View held is its Preview picture (the keyboard's P): B closes it.
-        if screen==M.closet_menu then return screen.nav('picture') end
+        -- On the SBO menu's Closet tab View held is its Preview picture (the keyboard's P): B closes it.
+        if screen==M.menu and M.menu.tab()=='closet' then return screen.nav('picture') end
         return screen.close()
     end
     if what=='tab_left' or what=='tab_right' or what=='refresh' then

@@ -669,29 +669,49 @@ end)()
     assert(table.concat(c.words,' ')=='tab_right tab_left refresh select up up right',table.concat(c.words,' '))
     c.words={}; key('ESCAPE')
     assert(c.words[1]=='back','Esc is back')
-    -- the_camera_keys_reach_the_closet_menu (closet/ui/camera.lua through the menu's nav), only while it is open
-    c.words={}
+    -- the_camera_keys_reach_the_closet_menu (closet/ui/camera.lua through the SBO menu's nav to its Closet tab), only
+    -- while the SBO menu is open on the Closet tab.
+    local real_menu=M.menu
+    local hub={up=true,tab='closet',words={},closes=0}
+    M.menu={is_open=function() return hub.up end,tab=function() return hub.tab end,
+        nav=function(w) hub.words[#hub.words+1]=w end,close=function() hub.closes=hub.closes+1 end,stop=function() end,
+        capturing=function() return false end,capture=function() return false end}
     for _,k in ipairs({'J','L','I','K','U','O','C','BACKSPACE'}) do key(k) end
-    assert(table.concat(c.words,' ')=='cam_left cam_right cam_up cam_down cam_in cam_out cam_mode cam_reset',
-        table.concat(c.words,' '))
+    assert(table.concat(hub.words,' ')=='cam_left cam_right cam_up cam_down cam_in cam_out cam_mode cam_reset',
+        table.concat(hub.words,' '))
     -- the_light_keys_reach_the_closet_menu: V the next preset, Shift+U and Shift+O the intensity; a plain U or O that
     -- UE4SS may also call for the same press (within 0.2 s) is dropped, a later one zooms.
-    c.words={}
+    hub.words={}
     key('V'); key('U','SHIFT'); key('O','SHIFT')
-    assert(table.concat(c.words,' ')=='light_next light_down light_up',table.concat(c.words,' '))
-    c.words={}
+    assert(table.concat(hub.words,' ')=='light_next light_down light_up',table.concat(hub.words,' '))
+    hub.words={}
     key('U','SHIFT'); key('U')
-    assert(table.concat(c.words,' ')=='light_down','the plain U of a Shift+U: dropped')
+    assert(table.concat(hub.words,' ')=='light_down','the plain U of a Shift+U: dropped')
     clock=clock+0.3; key('U')
-    assert(table.concat(c.words,' ')=='light_down cam_in','a later U zooms')
-    c.words={}
+    assert(table.concat(hub.words,' ')=='light_down cam_in','a later U zooms')
+    hub.words={}
     key('P')
-    assert(c.words[1]=='picture','P: the preview picture') c.words={}
-    c.up=false
+    assert(table.concat(hub.words,' ')=='picture','P: the preview picture') hub.words={}
+    -- View held on the pad: the Closet tab's preview picture; on another tab it closes the SBO menu.
+    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
+    pad(7)
+    assert(table.concat(hub.words,' ')=='picture' and hub.closes==0,'View held on the Closet tab: the picture')
+    hub.words={}
+    hub.tab='online'
+    pad(7)
+    assert(#hub.words==0 and hub.closes==1,'View held on another tab: the SBO menu closes')
+    hub.closes=0
+    -- Another tab: the camera keys do nothing.
+    clock=clock+0.3
     for _,k in ipairs({'J','L','I','K','U','O','C','BACKSPACE','V','P'}) do key(k) end
     key('U','SHIFT'); key('O','SHIFT')
-    assert(#c.words==0,'closed: the camera keys do nothing')
-    c.up=true
+    assert(#hub.words==0,'another tab: the camera keys do nothing')
+    hub.up,hub.tab=false,nil
+    clock=clock+0.3
+    for _,k in ipairs({'J','L','I','K','U','O','C','BACKSPACE','V','P'}) do key(k) end
+    key('U','SHIFT'); key('O','SHIFT')
+    assert(#hub.words==0,'closed: the camera keys do nothing')
+    M.menu=real_menu
     -- ui_reset_closes_the_closet_menu
     c.up=true; M.ui_reset()
     assert(c.closes==1 and not c.up,'coop ui reset closes the closet menu')

@@ -23,7 +23,7 @@ end
 local function rig(o)
     o = o or {}
     local r = {told = {}, log = {}, reverted = 0, confirmed = 0, offs = 0, previews = {}, previewing = false, t = 0,
-        world = true, photo = '0', status = 'mod=1 theater=none', kit = F.kit(), dev = o.uidev}
+        world = true, photo = '0', status = 'mod=1 theater=none', kit = F.kit(), dev = o.uidev, adult = o.adult}
     r.kit.held = 'sbo_menu' -- The SBO menu's input (ui/kit/hub.lua), which holds it for the closet tab.
     if o.before then o.before(r) end
     package.loaded['closet.ui.menu'], package.loaded['closet.ui.view'] = nil, nil
@@ -222,17 +222,66 @@ local function fake_camera()
     return c
 end
 
--- Menu words at time t (s after the open at 0), as the SBO menu sends them: a 'close' asks the tab to leave.
+-- The inner strip has the focus: its hints Back, Change, Move and no row lit.
+local function on_strip(r)
+    local h = menu_hints(r)
+    if #h ~= 3 or h[2][1] ~= T.en.closet.hints.change then return false end
+    for _, class in ipairs({F.OPTION, F.SLIDER}) do
+        for _, rec in ipairs(r.kit.live(class)) do if rec.look == 'focus' then return false end end
+    end
+    return true
+end
+-- Menu words at time t (s after the open at 0), as the SBO menu sends them: a 'close' asks the tab to leave. The
+-- old tab keys' words go through the inner strip: tab_right is up, right, down. Each tab change focuses row 1, so
+-- they are sent from row 1 only (the up must reach the strip), unless the tab is not entered or a popup asks.
+local STRIP = {tab_right = {'up', 'right', 'down'}, tab_left = {'up', 'left', 'down'}}
 local function at(r, t, ...)
     r.t = t
-    for _, word in ipairs({...}) do
+    local function send(word)
         if r.menu.nav(word) == 'close' then
             r.menu.leave(function(ok) if ok then r.left = (r.left or 0) + 1 end end, false)
         end
     end
+    for _, word in ipairs({...}) do
+        local words = STRIP[word] or {word}
+        local checked = STRIP[word] and r.menu.is_open() and #r.kit.live(F.POPUP) == 0
+        for i, one in ipairs(words) do
+            send(one)
+            if checked and i == 1 then ok(on_strip(r), word .. ': up from row 1 reaches the inner strip') end
+        end
+    end
 end
+-- From row n of the rows to the inner strip: n ups.
+local function to_strip(r, t, n) for _ = 1, n do at(r, t, 'up') end ok(on_strip(r), 'on the inner strip') end
 -- A tick at time t.
 local function tick(r, t) r.t = t; r.menu.tick() end
+-- The focused tab's index among all the tabs: the live tab part whose last focus call is FocusTabButton, found by
+-- its label.
+local function tab_focused(r)
+    for _, rec in ipairs(r.kit.live(F.TAB)) do
+        local last
+        for _, c in ipairs(rec.o.calls) do
+            if c[1] == 'FocusTabButton' or c[1] == 'DefocusTabButton' then last = c[1] end
+        end
+        if last == 'FocusTabButton' then
+            local n = 0
+            for _, menu in ipairs(Slots.MENUS) do
+                if r.adult or not menu[2] then
+                    n = n + 1
+                    if tab_label(menu[1]) == rec.o.TextValue.text then return n end
+                end
+            end
+        end
+    end
+end
+-- Shown row i's (in screen order) last EventNotification look.
+local function last_look(r, i)
+    local rows = r.kit.live(F.OPTION)
+    table.sort(rows, function(a, b) return a.y < b.y end)
+    local look
+    for _, c in ipairs(rows[i].o.calls) do if c[1] == 'EventNotification' then look = c[2] end end
+    return look
+end
 -- The detail panel's title and description now.
 local function detail(r)
     local d = r.kit.live(F.DETAIL)[1].o
@@ -376,6 +425,7 @@ local tests = {
             ok(F.called(tabs[i].o, 'RefreshDesign'), 'tab RefreshDesign ' .. i)
             ok(F.called(tabs[i].o, i == 1 and 'FocusTabButton' or 'DefocusTabButton'), 'tab focus ' .. i)
             eq(tabs[i].x, 160 + (i - 1) * 266, 'tab x ' .. i)
+            eq(tabs[i].y, 250, 'tab y ' .. i)
         end
         -- The Full tab's rows: one an outfit by name, then Reset Stellar Closet, Kunoichi Shadow focused; the hints
         -- Back, Whole outfit, Move.
@@ -390,14 +440,14 @@ local tests = {
             for _, c in ipairs(h.o.calls) do if c[1] == call then return c[2].text or c[2] end end
         end
         local hints = r.kit.live(F.HINT)
-        eq(#hints, 5, 'Full tab hints')
-        eq(said(hints[4], 'SetText'), T.en.closet.hints.whole, 'Whole outfit hint')
+        eq(#hints, 3, "Full tab hints: the frame's strip shows LB and RB")
+        eq(said(hints[2], 'SetText'), T.en.closet.hints.whole, 'Whole outfit hint')
         -- The torso tab's rows (three tabs right), on Bra (row 5): its grid.
         at(r, 0.05, 'tab_right', 'tab_right', 'tab_right', 'down', 'down', 'down', 'down')
-        -- The torso rows in a window of 10: a soon row locked, Bra focused with Leotard worn nowhere (None).
+        -- The torso rows in a window of 9: a soon row locked, Bra focused with Leotard worn nowhere (None).
         rows = r.kit.live(F.OPTION) -- Remade on the tab change: in screen order.
         table.sort(rows, function(a, b) return a.y < b.y end)
-        eq(#rows, 10, 'rows')
+        eq(#rows, 9, 'rows')
         eq(rows[1].o.Text_TitleValue.text, 'Chest tattoo', 'row 1')
         eq(rows[1].o.Text_ItemValue.text, T.en.closet.row.soon, 'row 1 value')
         eq(rows[1].o.bLockItem, true, 'row 1 locked')
@@ -409,15 +459,16 @@ local tests = {
         for _, c in ipairs(rows[4].o.calls) do if c[1] == 'EventNotification' then looks[#looks + 1] = c[2] end end
         eq(looks[#looks], 'StateNormal', 'row 4 left: not focused')
         -- A transparent kit row over each slot row takes the mouse; it shows nothing while the part is there.
-        eq(#g.zones, 19, 'zones: 10 rows, 5 hint chips, 4 camera hint chips')
+        eq(#g.zones, 18, 'zones: 9 rows, 5 hint chips, 4 camera hint chips')
         for i, z in ipairs(g.zones) do
             eq(z.label, '', 'zone label ' .. i)
-            if i <= 10 then eq(z.y, rows[i].y + 27, 'zone y ' .. i) end
+            if i <= 9 then eq(z.y, rows[i].y + 27, 'zone y ' .. i) end
         end
         -- The grid: the hair salon's TileView, cleared, then the None tile and Ocean Maid's leotard, None selected.
         local grids = r.kit.live(F.GRID)
         eq(#grids, 1, 'grid')
-        same({grids[1].x, grids[1].y, grids[1].w, grids[1].h}, {1161, 300, 1000, 820}, 'grid place: left-aligned with the detail panel')
+        same({grids[1].x, grids[1].y, grids[1].w, grids[1].h}, {1161, 430, 1000, 690},
+            'grid place: left-aligned with the detail panel')
         ok(F.called(grids[1].o, 'Set Goods'), 'Set Goods')
         local tv = grids[1].o.TileView_ItemList
         eq(tv.entry_w, 200, 'entry width: 5 columns') eq(tv.entry_h, 270, 'entry height: 3 rows')
@@ -442,13 +493,14 @@ local tests = {
         eq(d.CraftState, 0, 'craft state')
         ok(F.called(d, 'EventNotification', 'Refresh'), 'detail Refresh')
         ok(F.called(d.WB_Common_HoldButton, 'SetVisibility', 1), 'hold button hidden')
-        -- The tab keys' icons at both ends of the tab row (86, after the 7th tab), then the menu hints right to left
-        -- from x 2112 at y 1990: Back, Wear on a row with pieces, Move.
+        -- No tab keys' icons (the frame's strip shows LB and RB), then the menu hints right to left from x 2112 at
+        -- y 1990: Back, Wear on a row with pieces, Move.
         hints = r.kit.live(F.HINT)
-        eq(#hints, 5, 'hints')
-        eq(said(hints[1], 'SetResourceAction'), 'UI_LeftShoulder', 'left tab key') eq(said(hints[1], 'SetText'), '', 'no label')
-        eq(said(hints[2], 'SetResourceAction'), 'UI_RightShoulder', 'right tab key')
-        eq(hints[1].x, 86, 'left tab key x') eq(hints[2].x, 160 + 7 * 266, 'right tab key x')
+        eq(#hints, 3, 'hints')
+        for _, h in ipairs(hints) do
+            local icon = said(h, 'SetResourceAction')
+            ok(icon ~= 'UI_LeftShoulder' and icon ~= 'UI_RightShoulder', 'no tab key icon: ' .. tostring(icon))
+        end
         local place = {}
         for _, h in ipairs(hints) do place[said(h, 'SetText')] = h end
         same({place[T.en.hint.back].x, place[T.en.hint.back].y}, {2112 - 400, 1990}, 'Back hint place')
@@ -530,7 +582,7 @@ local tests = {
                 r.menu.enter()
                 if broken then
                     local shown = {}
-                    for i = 1, 10 do shown[i] = r.kit.groups.closet_menu.zones[i].value end
+                    for i = 1, 9 do shown[i] = r.kit.groups.closet_menu.zones[i].value end
                     ok(table.concat(shown, '|'):find('LKE_SF6_...', 1, true), 'the kit row: ' .. table.concat(shown, '|'))
                 else
                     eq(row_value(r, 'Long'), 'LKE_SF6_...', 'the SB row')
@@ -564,8 +616,8 @@ local tests = {
         local r = rig()
         r.menu.enter()
         local tv = r.kit.live(F.GRID)[1].o.TileView_ItemList
-        -- The Full tab: 7 tabs, 2 outfit rows, the Reset row, the grid, the detail, 2 tab keys and 3 hints.
-        eq(#r.kit.made, 17, 'parts made')
+        -- The Full tab: 7 tabs, 2 outfit rows, the Reset row, the grid, the detail and 3 hints (no tab keys).
+        eq(#r.kit.made, 15, 'parts made')
         local good = r.menu.finish('revert')
         ok(good, 'close')
         all_gone(r)
@@ -581,7 +633,7 @@ local tests = {
         eq(r.reverted, 1, 'keep does not revert')
         -- Back closes with a revert.
         r.menu.enter()
-        r.menu.nav('tab_right')
+        at(r, r.t, 'tab_right')
         r.menu.nav('up')
         eq(r.menu.is_open(), true, 'up leaves it open')
         at(r, r.t, 'back')
@@ -649,9 +701,11 @@ local tests = {
     tabs_rows_and_grid_move_with_their_keys = function()
         local r = rig()
         r.menu.enter()
-        -- Tabs: E and Q change the tab, its first row focused, with the change sound.
-        at(r, 0.1, 'tab_right', 'tab_right', 'tab_right', 'tab_right')
+        -- Tabs: up on the first row enters the inner strip, left and right change the tab with the change sound, down
+        -- focuses its first row.
+        at(r, 0.1, 'up', 'right', 'right', 'right', 'right')
         eq(r.kit.sounds[#r.kit.sounds], 'change', 'tab sound')
+        at(r, 0.1, 'down')
         eq((detail(r)), 'Upper arm tattoo', 'arms tab, first row')
         ok(F.called(r.kit.live(F.TAB)[5].o, 'FocusTabButton'), 'arms tab focused')
         at(r, 0.1, 'tab_left')
@@ -686,11 +740,15 @@ local tests = {
         ok(r.menu.is_open(), 'back in the grid keeps the menu')
         at(r, 0.4, 'down')
         eq((detail(r)), 'Cape', 'back to the rows')
-        -- Up on the first row wraps to the last, down on the last back to the first.
-        at(r, 0.4, 'tab_left', 'tab_right')
+        -- Up on the first row enters the inner strip, down returns; down on the last row wraps to the first.
+        to_strip(r, 0.4, 8) -- From Cape.
+        at(r, 0.4, 'left', 'right', 'down')
         eq((detail(r)), 'Chest tattoo', 'the first row')
-        at(r, 0.4, 'up')
-        eq((detail(r)), 'Navel piercing', 'up on the first row wraps to the last')
+        at(r, 0.4, 'up', 'down')
+        eq((detail(r)), 'Chest tattoo', 'up on the first row: the strip, down: the first row again')
+        at(r, 0.4, 'up', 'left', 'right', 'down')
+        for _ = 1, 13 do at(r, 0.4, 'down') end -- The torso tab's 14 rows.
+        eq((detail(r)), 'Navel piercing', 'the last row')
         at(r, 0.4, 'down')
         eq((detail(r)), 'Chest tattoo', 'down on the last row wraps to the first')
         -- The mouse: a click on a tab, on a row; a tile picked in the TileView.
@@ -704,7 +762,7 @@ local tests = {
         at(r, 0.4, 'click')
         zones[2].hover = false
         eq((detail(r)), 'Lower back tattoo', 'a click on row 2')
-        at(r, 0.4, 'tab_left', 'tab_left')
+        at(r, 0.4, 'up', 'tab_left', 'tab_left')
         zones[6].hover = true
         at(r, 0.4, 'click')
         zones[6].hover = false
@@ -787,8 +845,8 @@ local tests = {
         at(r, 0.5, 'right', 'right', 'right') -- Kunoichi top focused in the grid: Back, Wear, Whole outfit, Move.
         r.previews = {}
         local zones = r.kit.groups.closet_menu.zones
-        local chips = {} -- The chip zones follow the 10 row zones, right to left from the menu's edge.
-        for i = 1, 4 do chips[i] = zones[10 + i] end
+        local chips = {} -- The chip zones follow the 9 row zones, right to left from the menu's edge.
+        for i = 1, 4 do chips[i] = zones[9 + i] end
         eq(chips[1].x, 2112 - 400, 'first chip place') eq(chips[1].y, 1990, 'chip row')
         chips[3].hover = true -- The third hint: Whole outfit (refresh).
         at(r, 0.6, 'click')
@@ -843,7 +901,8 @@ local tests = {
         at(r, 2, 'down')
         eq((detail(r)), 'Jacket', 'select went back to the rows')
         -- A soon row and a locked whole outfit: refresh wears nothing.
-        at(r, 2, 'tab_left')
+        to_strip(r, 2, 7) -- From Jacket.
+        at(r, 2, 'left', 'down')
         at(r, 2, 'refresh')
         at(r, 2, 'tab_left', 'tab_left', 'refresh') -- Colour, then Full outfit: Kunoichi Shadow first by name.
         eq(#r.previews, 0, 'soon row, locked outfit')
@@ -933,7 +992,8 @@ local tests = {
         at(r, 2, 'back', 'refresh')
         same(r.previews[2], {{fit = KUNOICHI}}, 'the worn tile outfit in the rows')
         -- The Full tab: the row's outfit.
-        at(r, 2, 'tab_left', 'tab_left', 'tab_left')
+        to_strip(r, 2, 6) -- From Top.
+        at(r, 2, 'left', 'down', 'tab_left', 'tab_left')
         local title = detail(r)
         eq(title, 'Kunoichi Shadow', 'the Full tab')
         at(r, 2, 'refresh', 'down', 'refresh')
@@ -968,7 +1028,9 @@ local tests = {
         at(r, 0.5, 'right')
         same(shown(), {back, wear, whole, move}, 'a piece tile: Back, Wear, Whole outfit (refresh), Move')
         eq(tostring(icon[whole]), 'UI_FaceButton_Top', 'refresh shows the top face button')
-        at(r, 0.5, 'back', 'tab_left', 'tab_left', 'tab_left')
+        at(r, 0.5, 'back')
+        to_strip(r, 0.5, 6) -- From Top.
+        at(r, 0.5, 'left', 'down', 'tab_left', 'tab_left')
         eq((detail(r)), 'Kunoichi Shadow', 'the Full tab')
         same(shown(), {back, whole, move}, 'the Full tab: Back, Whole outfit, Move')
         at(r, 0.5, 'select')
@@ -1026,6 +1088,62 @@ local tests = {
         local got
         r.menu.leave(function(ok) got = ok end, false)
         eq(got, true) all_gone(r) eq(r.reverted, 1)
+    end,
+
+    up_on_the_first_row_enters_the_inner_strip = function()
+        local r = rig({adult = true}) -- 10 tabs.
+        r.menu.enter()
+        at(r, 0.4, 'up')
+        eq((detail(r)), 'Kunoichi Shadow', 'the row stays the detail')
+        eq(last_look(r, 1), 'StateNormal', 'row 1 unlit')
+        same(menu_hints(r)[2], {T.en.closet.hints.change, 'UI_DPad_Left', 'UI_DPad_Right'}, 'Change on the strip')
+        same(menu_hints(r)[3], {T.en.hint.move, 'UI_DPad_Up', 'UI_DPad_Down'}, 'then Move')
+        eq(#menu_hints(r), 3, 'Back, Change, Move')
+        at(r, 0.4, 'right')
+        eq(tab_focused(r), 2, 'Colour tab')
+        at(r, 0.4, 'left', 'left')
+        eq(tab_focused(r), 10, 'left wraps')
+        at(r, 0.4, 'down')
+        eq(last_look(r, 1), 'StateFocus', 'row 1 lit again')
+        eq(r.menu.nav('back'), 'close', 'back on the rows')
+    end,
+
+    the_strip_back_closes_and_select_returns = function()
+        local r = rig()
+        r.menu.enter()
+        at(r, 0.4, 'up', 'select')
+        eq((detail(r)), 'Kunoichi Shadow', 'select on the strip: row 1 again')
+        eq(last_look(r, 1), 'StateFocus', 'row 1 lit')
+        same(menu_hints(r)[2], {T.en.closet.hints.whole, 'Positive', 'None'}, "the rows' hints again: Whole outfit")
+        eq(#r.previews, 0, 'select on the strip wears nothing')
+        at(r, 0.4, 'up')
+        eq(r.menu.nav('refresh'), nil, 'refresh on the strip')
+        eq(#r.previews, 0, 'refresh on the strip wears nothing')
+        eq(r.menu.nav('back'), 'close', 'back on the strip asks the frame to close')
+        ok(r.menu.is_open(), 'nav alone never closes')
+    end,
+
+    a_click_on_an_inner_tab_still_changes_it = function()
+        local r = rig()
+        r.menu.enter()
+        local tabs = r.kit.live(F.TAB)
+        tabs[2].o.Button_Action.hover = true
+        at(r, 0.4, 'click')
+        tabs[2].o.Button_Action.hover = false
+        eq(tab_focused(r), 2, 'a click on tab 2 from the rows')
+        at(r, 0.4, 'up')
+        tabs = r.kit.live(F.TAB)
+        tabs[3].o.Button_Action.hover = true
+        at(r, 0.4, 'click')
+        tabs[3].o.Button_Action.hover = false
+        eq(tab_focused(r), 3, 'a click on tab 3 from the strip')
+    end,
+
+    back_on_a_tab_that_failed_to_enter_asks_the_frame_to_close = function()
+        local r = rig({before = function(r) r.kit.fail[F.DETAIL] = true end})
+        eq(r.menu.enter(), 'ui', 'a draw that raises: not entered, no refusal')
+        eq(r.menu.nav('back'), 'close', 'Back asks the frame to close')
+        eq(r.menu.nav('down'), nil, 'other words: nothing')
     end,
 
     back_in_the_grid_or_popup_is_held = function()
@@ -1101,10 +1219,10 @@ local tests = {
         eq(#r.kit.inputs, 0, 'no input held by the closet') eq(r.kit.shown.closet_menu, false)
     end,
 
-    -- Back on a refusal (the tab not entered) asks the SBO menu to close; on a closed tab without one it does nothing.
+    -- Back on a refusal (the tab not entered) asks the SBO menu to close, as on a closed tab without one.
     back_on_the_refusal_asks_the_frame_to_close = function()
         local r = rig()
-        eq(r.menu.nav('back'), nil, 'closed, no refusal: nothing')
+        eq(r.menu.nav('back'), 'close', 'closed, no refusal: Back asks the frame to close')
         r.busy = 'bike'
         eq(r.menu.enter(), 'bike')
         eq(r.menu.nav('back'), 'close', 'Back on the refusal') eq(r.menu.nav('down'), nil, 'other words: nothing')
@@ -1611,7 +1729,7 @@ local tests = {
             eq(tv.items[1].IconAssetPath, F.path('full_outfit'), 'no picture, no texture: the glyph')
             local function preview()
                 for _, i in ipairs(r.kit.groups.closet_menu.images) do
-                    if i.h == 820 and i.w == 656 then return i end
+                    if i.h == 690 and i.w == 552 then return i end
                 end
             end
             ok(preview() and not preview().shown, 'no picture: no preview')
@@ -1620,7 +1738,7 @@ local tests = {
             eq(#grid(r).items, 0, 'a picture: no tile')
             ok(preview().shown and preview().texture, 'its whole picture large, above the detail')
             eq(F.made.full.file, Thumbs.file('F', MAID, 'full'), 'from full.png')
-            same({preview().x, preview().y}, {1308, 300}, 'centred between the detail panel\'s left and the edge')
+            same({preview().x, preview().y}, {1360, 430}, 'centred between the detail panel\'s left and the edge')
             at(r, 0.05, 'down')
             eq(#grid(r).items, 0, 'the Reset row: no tile')
             -- Select on an outfit row still wears it whole (the tile is only its picture).
@@ -2002,7 +2120,7 @@ local tests = {
         local View = require('closet.ui.view')
         local bar = slider(r, child(1, O.channels.r))
         ok(bar, 'Secondary\'s Red slider row')
-        local zone = r.kit.groups.closet_menu.zones[(bar.y - 300) // 130 + 1]
+        local zone = r.kit.groups.closet_menu.zones[(bar.y - 430) // 130 + 1]
         r.kit.pointer = function() return View.SLIDER_X0 + (View.SLIDER_X1 - View.SLIDER_X0) * 0.2, bar.y + 60 end
         zone.hover = true
         at(r, 0.55, 'click')
@@ -2312,8 +2430,9 @@ local tests = {
         -- kit's root, where the game ignores keys.
         local r = rig()
         on_top(r)
+        to_strip(r, 0.5, 6) -- From Top.
         local n = r.kit.refocused
-        at(r, 0.5, 'tab_right')
+        at(r, 0.5, 'right')
         eq(r.kit.refocused, n + 1, 'the tab change refills the grid: focus back at once')
         tick(r, 0.51)
         eq(r.kit.refocused, n + 2, 'each tick while open')
@@ -2488,7 +2607,7 @@ local tests = {
             -- A click on a slider's bar sets the value at that place (View.SLIDER_X0 to View.SLIDER_X1); a click on
             -- the row elsewhere runs Select as on any row.
             local View = require('closet.ui.view')
-            local zone = r.kit.groups.closet_menu.zones[(red.y - 300) // 130 + 1]
+            local zone = r.kit.groups.closet_menu.zones[(red.y - 430) // 130 + 1]
             r.kit.pointer = function() return View.SLIDER_X0 + (View.SLIDER_X1 - View.SLIDER_X0) * 0.2, red.y + 60 end
             zone.hover = true
             at(r, 1.05, 'click')
@@ -2700,7 +2819,8 @@ local tests = {
         at(r, 1, 'tab_right', 'tab_right', 'tab_right', 'down', 'down', 'down', 'down', 'down') -- Torso, Top.
         tick(r, 1.1)
         eq(cam.ticks[#cam.ticks].region, 'torso', 'Top: torso')
-        at(r, 1.2, 'tab_right', 'down', 'down') -- Arms, Hand tattoo.
+        to_strip(r, 1.2, 6) -- From Top.
+        at(r, 1.2, 'right', 'down', 'down', 'down') -- Arms, Hand tattoo.
         tick(r, 1.3)
         eq(cam.ticks[#cam.ticks].region, 'hands', 'Hand tattoo: hands')
         at(r, 1.4, 'up', 'up', 'up') -- The tabs: the tab's region.
@@ -2757,20 +2877,20 @@ local tests = {
             {x = 1672, text = w.camera.reset_hint, icon = 'UI_RightThumbstick'}}, 'camera hints')
         -- A click on a camera chip runs its word: the mode's, the reset's, then the light's zone.
         local zones = r.kit.groups.closet_menu.zones
-        eq(#zones, 19, 'ten rows, five menu hints, four camera chips')
-        same({zones[16].x, zones[16].y, zones[16].w}, {1162, 1890, 420}, 'the mode chip zone')
-        same({zones[17].x, zones[17].y, zones[17].w}, {1672, 1890, 440}, 'the reset chip zone')
-        same({zones[18].x, zones[18].y, zones[18].w}, {600, 1890, 560}, 'the light chip zone')
-        zones[16].hover = true
+        eq(#zones, 18, 'nine rows, five menu hints, four camera chips')
+        same({zones[15].x, zones[15].y, zones[15].w}, {1162, 1890, 420}, 'the mode chip zone')
+        same({zones[16].x, zones[16].y, zones[16].w}, {1672, 1890, 440}, 'the reset chip zone')
+        same({zones[17].x, zones[17].y, zones[17].w}, {600, 1890, 560}, 'the light chip zone')
+        zones[15].hover = true
         at(r, 0.5, 'click')
         eq(cam.calls[#cam.calls], 'cam_mode', 'the mode chip')
-        zones[16].hover, zones[17].hover = false, true
+        zones[15].hover, zones[16].hover = false, true
         at(r, 0.6, 'click')
         eq(cam.calls[#cam.calls], 'cam_reset', 'the reset chip')
-        zones[17].hover, zones[18].hover = false, true
+        zones[16].hover, zones[17].hover = false, true
         at(r, 0.65, 'click')
         eq(cam.calls[#cam.calls], 'light_next', 'the light chip')
-        zones[18].hover = false
+        zones[17].hover = false
         -- The pad's X switched the mode inside the camera: the next tick shows it.
         cam.now = 'free'
         tick(r, 0.7)
@@ -2817,10 +2937,10 @@ local tests = {
             end
             -- A click on a chip still runs its word.
             local zones = r.kit.groups.closet_menu.zones
-            zones[18].hover = true
+            zones[17].hover = true
             at(r, 0.5, 'click')
             eq(cam.calls[#cam.calls], 'light_next', dev .. ': the light chip')
-            zones[18].hover = false
+            zones[17].hover = false
             -- The camera stopped: the row shows nothing.
             cam.on = false
             tick(r, 0.6)
@@ -2880,7 +3000,7 @@ local tests = {
         local r = rig({camera = fake_camera(), uidev = 1})
         r.menu.enter()
         local zones = r.kit.groups.closet_menu.zones
-        local slots = {light = zones[18], mode = zones[16], reset = zones[17], picture = zones[19]}
+        local slots = {light = zones[17], mode = zones[15], reset = zones[16], picture = zones[18]}
         ok(slots.picture.x + slots.picture.w <= slots.light.x, 'picture zone before light zone')
         ok(slots.light.x + slots.light.w <= slots.mode.x, 'light zone before mode zone')
         ok(slots.mode.x + slots.mode.w <= slots.reset.x, 'mode zone before reset zone')
@@ -2927,7 +3047,8 @@ local tests = {
         -- and the detail's camera line are the device's. No SB part's label names a keyboard key. On the keyboard each
         -- SB part is one whose action SB maps to the closet's own key (Back, Select, F, the D-pad, Q / E).
         local MAPPED = {Negative = true, Positive = true, UI_FaceButton_Top = true, UI_DPad_Up = true,
-            UI_DPad_Down = true, UI_LeftShoulder = true, UI_RightShoulder = true}
+            UI_DPad_Down = true, UI_DPad_Left = true, UI_DPad_Right = true, UI_LeftShoulder = true,
+            UI_RightShoulder = true}
         local CAMERA = {UI_LeftThumbstick = true, UI_FaceButton_Left = true, UI_RightThumbstick = true,
             UI_Scan = true}
         -- Some of the actions with an entry in SB's /Game/Art/UI/TextureStyleSet/SBCommonBrush, where the hint widget
@@ -2989,7 +3110,8 @@ local tests = {
                     at(r, 0.05, 'left', 'left') check('tab ' .. t .. ' row ' .. i .. ' left')
                 end
                 cam.now = cam.now == 'region' and 'free' or 'region' -- Both modes' lines.
-                at(r, 0.05, 'tab_right') check('tab ' .. t)
+                for _ = 1, 20 do at(r, 0.05, 'up') end -- The inner strip, then the next tab.
+                at(r, 0.05, 'right', 'down') check('tab ' .. t)
             end
             -- The Keep popup (a piece worn, then Back), then the Reset popup.
             -- A new menu (its first open shows the Full tab): a top worn on the torso tab, then Back.
@@ -3002,7 +3124,8 @@ local tests = {
             r.t = 1
             r.menu.enter()
             -- The Full tab's Reset row.
-            at(r, 1.5, 'tab_left', 'tab_left', 'tab_left', 'down', 'down', 'select')
+            to_strip(r, 1.5, 6) -- From Top.
+            at(r, 1.5, 'left', 'down', 'tab_left', 'tab_left', 'down', 'down', 'select')
             eq(popups(r), 1, dev .. ': Reset Stellar Closet?') check('reset popup')
             ok(steps > 100, dev .. ': every step checked')
         end

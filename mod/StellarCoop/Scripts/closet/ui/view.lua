@@ -3,7 +3,8 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet's menu screen (closet/ui/menu.lua draws it): Stellar Blade's own widget parts in the kit group
 -- closet_menu, inside x 86 to EDGE (the left 55%: x EDGE to 3840 stays clear for EVE). A window of TABS tab buttons
--- between the tab keys' icons; the tab's slot rows (ui/kit/parts.lua kind option) in a window of 10, a transparent kit
+-- one row under the SBO menu's strip (no tab keys' icons: LB and RB are the SBO menu's); the tab's slot rows
+-- (ui/kit/parts.lua kind option) in a window of WINDOW, a transparent kit
 -- row over each for the mouse, as the lobby does; the hair salon's grid of the focused slot's pieces, COLUMNS a row
 -- (its TileView fed with data objects, as closet probe test 1 did); the NanoSuit detail panel; two rows of key hints
 -- (menu, camera); the popup. Each part is made on the first draw after an open and filled again only when what it
@@ -26,7 +27,8 @@
 -- once. reread() drops the imported pictures: the next draws import them again (a capture may have made them anew).
 -- v.draw(s), s: {tabs={labels}, tab=focused index, tab_top=the first tab shown (1 when nil), rows={{title, value,
 -- locked, header=drawn as SB's settings category header with its title, swatch={R, G, B} shown right of the row}},
--- row=focused index, grid=true while the grid has the focus (the row then drawn normal), show=nil or a row index
+-- row=focused index, grid=true while the grid has the focus (the row then drawn normal), strip=true while the inner
+-- strip has it (the row drawn normal too), show=nil or a row index
 -- brought into the window too while row stays in it, tiles=nil or {{name,
 -- equipped, locked, picture=a PNG file or nil, image=an object path or nil, icon=its glyph or nil}}, tile=selected
 -- index or nil,
@@ -101,15 +103,18 @@ local VISIBLE,COLLAPSED=0,1 -- ESlateVisibility.
 -- 0x1461eede0, FUN_143d4cd50).
 local SINGLE=1 -- ESelectionMode Single (None is 0).
 -- The builder's layout in kit units.
-local TAB_X,TAB_Y,TAB_STEP=160,120,266 -- TABS tabs from 160, a tab key's icon at each end (the lobby's settings tabs).
-local TAB_ICON_X=86 -- The left tab key's icon (UI_LeftShoulder: Q, the pad's LB); the right one after the last tab.
+View.TAB_Y=250 -- The inner strip one row under the frame's (ui/kit/hub_view.lua TAB_Y 120).
+local TAB_X,TAB_Y,TAB_STEP=160,View.TAB_Y,266 -- TABS tabs from 160.
+-- The left tab key's icon of the old strip (UI_LeftShoulder): the shade's width keeps its margin.
+local TAB_ICON_X=86
 -- The flat shade's right edge: past the right tab key's icon art by the left one's margin. Measured on Schizo's
 -- screenshot of 27 Nov 2026 (2000x1123): a tab key's art starts 6 units right of its hint's x and is 42 wide, so the
 -- left art starts at x 92 and the right art (hint at 2022) ends at x 2070.
 local KEY_ART_X,KEY_ART_W=6,42
 local SHADE_W=TAB_X+View.TABS*TAB_STEP+KEY_ART_X+KEY_ART_W+TAB_ICON_X+KEY_ART_X
 local FADE_W=400 -- The lobby's left gradient after it, ending at x 2562, left of EVE (framed at NDC 0.55).
-local ROW_X,ROW_Y,ROW_W,ROW_H,PITCH,WINDOW=160,300,900,130,130,10 -- Slot rows: a window of 10.
+View.ROW_Y,View.WINDOW=430,9 -- Slot rows: a window of 9 under the inner strip, ending at y 1600 (NOTICE_Y 1640).
+local ROW_X,ROW_Y,ROW_W,ROW_H,PITCH,WINDOW=160,View.ROW_Y,900,130,130,View.WINDOW
 -- The settings menu's slider slot (WB_Setting_Slider_Slot) is laid out for 1640-unit rows: its root SizeBox_0 1640,
 -- the title's SizeBox_3 580 and the slider's SizeBox_1 960 (widget JSON). In a ROW_W row the slider bar had no room
 -- (in game, 27 Nov 2026), so each slider row gets ROW_W, SLIDER_TITLE and SLIDER_BAR (SetWidthOverride).
@@ -137,7 +142,7 @@ local SWATCH_X,SWATCH_W,SWATCH_H=View.ROW_RIGHT+8,28,76
 local NOTICE_Y=1640 -- The notice's top: under the rows' window (it ends at y 1600), above the hints.
 -- The grid starts where the detail panel does, right of a colour row's swatch: at x 1100 the Full tab's tile sat on the
 -- value box's copy icon (Schizo's screenshots, 27 Nov 2026).
-local GRID_X,GRID_Y,GRID_W,GRID_H=SWATCH_X+SWATCH_W+4,300,1000,820
+local GRID_X,GRID_Y,GRID_W,GRID_H=SWATCH_X+SWATCH_W+4,430,1000,690
 -- The TileView's entry size: 5 columns of 200 in GRID_W, 3 rows of 270 in GRID_H. SetEntryWidth and SetEntryHeight
 -- (one float each) are in /Script/UMG.TileView's native table 0x1461ff110 (registered by FUN_143d66670), execs
 -- 0x143d66330 and 0x143d66440 (Ghidra, build 26123051, 26 Nov 2026).
@@ -150,10 +155,10 @@ local DETAIL_X,DETAIL_Y=SWATCH_X+SWATCH_W+4,1160
 local BADGE=48
 local BADGE_X,BADGE_Y=View.EDGE-BADGE,DETAIL_Y+8
 -- An outfit row's preview picture (closet/thumbs.lua's snap: SNAP_W x SNAP_H, 0.8 as wide as tall) in the space
--- between the tabs and the detail panel (y 300 to DETAIL_Y, x DETAIL_X to EDGE), as tall as it fits, centred.
-local PREVIEW_H=DETAIL_Y-40-300
+-- between the tabs and the detail panel (y ROW_Y to DETAIL_Y, x DETAIL_X to EDGE), as tall as it fits, centred.
+local PREVIEW_H=DETAIL_Y-40-ROW_Y
 local PREVIEW_W=math.floor(PREVIEW_H*0.8)
-local PREVIEW_X,PREVIEW_Y=math.floor(DETAIL_X+(View.EDGE-DETAIL_X-PREVIEW_W)/2),300
+local PREVIEW_X,PREVIEW_Y=math.floor(DETAIL_X+(View.EDGE-DETAIL_X-PREVIEW_W)/2),ROW_Y
 -- Key hints, right to left from EDGE: the menu's row. Five (an outfit's row shows Back, Whole outfit, Options,
 -- Favourite, Move) at the lobby's step of 420 would start at x 12, at the screen's edge: 400 starts them at x 112,
 -- right of the left tab key's icon (TAB_ICON_X).
@@ -254,7 +259,7 @@ function View.new(kit,log)
     end)
     -- What is made and what it shows. top: the rows above the window; count: the rows of the last draw; tab_top: the
     -- first tab shown; camera: the camera's hint row.
-    local tabs,tabs_sig,focus,rows,top,hints,count,keys={},nil,nil,{},0,{},0,{}
+    local tabs,tabs_sig,focus,rows,top,hints,count={},nil,nil,{},0,{},0
     local tab_top,camera=1,{}
     -- The word each hint chip runs as last drawn: the menu's (s.hints[i].word), then the camera's (s.camera_hints).
     local words={}
@@ -357,10 +362,6 @@ function View.new(kit,log)
             end
         end
         tab_top=first
-        -- The tab keys' icons, as online/lobby/ui/lobby.lua shows them beside its settings tabs; the hint shows the
-        -- keyboard's key or the pad's button, whichever was used last.
-        sync(keys,View.GROUP,{Parts.hint(TAB_ICON_X,TAB_Y,'','UI_LeftShoulder'),
-            Parts.hint(TAB_X+#shown*TAB_STEP,TAB_Y,'','UI_RightShoulder')},2)
         if focus==s.tab then return end
         focus=s.tab
         for i,rec in ipairs(tabs) do
@@ -405,8 +406,9 @@ function View.new(kit,log)
         sync(rows,View.GROUP,specs,WINDOW)
         for i=1,WINDOW do
             local rec,row=rows[i],s.rows[top+i]
-            -- While the grid has the focus (s.grid) the focused tile is the only highlight: the row goes normal.
-            local lit=top+i==s.row and not s.grid
+            -- While the grid has the focus (s.grid) the focused tile is the only highlight: the row goes normal, as
+            -- while the inner strip has it (s.strip).
+            local lit=top+i==s.row and not s.grid and not s.strip
             if rec and not (row and row.header) then look(rec,lit and 'focus' or 'normal') end
             -- A slider's place, on change only: CurrentPercent (its value text's) and UpdatePercentOffset (its bar).
             local sl=rec and row and row.slider
@@ -877,7 +879,7 @@ function View.new(kit,log)
     end
     -- false once a part made since the open is gone.
     function v.alive()
-        for _,set in ipairs({tabs,rows,hints,keys,camera}) do
+        for _,set in ipairs({tabs,rows,hints,camera}) do
             for i=1,math.max(#set,WINDOW) do if set[i] and not kit.alive(set[i]) then return false end end
         end
         for _,rec in ipairs({grid or false,detail or false,popup or false}) do
@@ -892,11 +894,10 @@ function View.new(kit,log)
         for _,rec in ipairs(tabs) do kit.drop(rec) end
         for i=1,WINDOW do kit.drop(rows[i]) end
         for i=1,HINTS do kit.drop(hints[i]); kit.drop(camera[i]) end
-        for i=1,2 do kit.drop(keys[i]) end
         kit.drop(grid)
         kit.drop(detail)
         kit.drop(popup)
-        tabs,tabs_sig,focus,rows,top,hints,count,keys={},nil,nil,{},0,{},0,{}
+        tabs,tabs_sig,focus,rows,top,hints,count={},nil,nil,{},0,{},0
         tab_top,camera,words=1,{},{}
         grid,tiles_sig,selected,detail,detail_sig,popup=nil,nil,nil,nil,nil,nil
         tile_items,equip_sig={},nil

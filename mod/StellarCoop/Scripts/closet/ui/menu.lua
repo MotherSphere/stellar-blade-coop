@@ -15,24 +15,27 @@
 -- is, finish('stop') (coop off) does neither. A revert that fails at the finish (no EVE during a map change) is asked
 -- again each RETRY s while closed and not paused until it works; an enter or coop off drops it. A draw that raises
 -- finishes the tab with a revert and one log line. nav(word) returns 'close' to ask the SBO menu to close (the Back of
--- the rows level, also on the refusal), 'held' for a Back it handles itself (the popup, the grid, the options page, a
--- held right mouse), else nil. A right mouse release taken as Back that asks to close calls o.close_menu.
--- Focus: the tabs, the rows or the grid (col). E and Q change the tab; the window of View.TABS tabs follows the
--- focused tab. Up and down walk the rows and wrap past either end. Right or select on a row of pieces goes
--- into its grid; left and right walk its tiles, up and down its rows of View.COLUMNS tiles (down to a shorter last row
--- stops on its last tile; up on the first row and down on the last stay); left on the first tile or back returns to the
--- rows. A tile focused for PREVIEW s is worn as a preview (dress.preview); select wears it at once and returns to the
--- rows; refresh wears the whole outfit of the focused tile (the worn one in the rows) or of the Full tab's row, which
--- select wears too. Locked tiles and soon or empty rows never wear. The hints:
+-- the rows and the inner strip, also while not entered), 'held' for a Back it handles itself (the popup, the grid, the
+-- options page, a held right mouse), else nil. A right mouse release taken as Back that asks to close calls
+-- o.close_menu.
+-- Focus: the inner strip of tabs under the SBO menu's strip, the rows or the grid (col). LB and RB are the SBO menu's
+-- (its tabs). Up on the first row (not on an options page) enters the inner strip: left and right change the tab
+-- (wrapping), down or select go back to its first row; the window of View.TABS tabs follows the focused tab. A click on
+-- an inner tab changes it from any level. Up and down walk the rows; down wraps past the last. Right or select on a row
+-- of pieces goes into its grid; left and right walk its tiles, up and down its rows of View.COLUMNS tiles (down to a
+-- shorter last row stops on its last tile; up on the first row and down on the last stay); left on the first tile or
+-- back returns to the rows. A tile focused for PREVIEW s is worn as a preview (dress.preview); select wears it at once
+-- and returns to the rows; refresh wears the whole outfit of the focused tile (the worn one in the rows) or of the Full
+-- tab's row, which select wears too. Locked tiles and soon or empty rows never wear. The hints:
 -- Back, then Wear on a row of pieces or Whole outfit on the Full tab's row (both on Select's icon), then Whole outfit
--- on the top face button's icon when refresh has an outfit to wear. Back in the rows or the tabs asks the SBO menu to
--- close, which asks the tab to leave: with nothing changed since the enter it finishes with a revert. Else the popup
--- asks "Keep this look?": Yes confirms (dress.confirm), No reverts, both then let the SBO menu go on (done(true)); Back
--- stays (done(false)). A forced leave (map change, coop ui reset, combat, a cutscene, photo mode, a pause) reverts at
--- once with no popup. For the keyboard and the pad, Select is Yes and refresh (F, the pad's Y) is No. Select does
--- nothing for ARM s after the enter: the console's Enter that typed coop closet menu reaches our Enter bind too
--- (main/base.lua's M.typed_at note). The None tile on the last piece worn previews her own look; when the tab entered
--- on her own look, it reverts instead: nothing changed since the enter.
+-- on the top face button's icon when refresh has an outfit to wear; on the inner strip: Back, Change, Move. Back in the
+-- rows or the inner strip asks the SBO menu to close, which asks the tab to leave: with nothing changed since the enter
+-- it finishes with a revert. Else the popup asks "Keep this look?": Yes confirms (dress.confirm), No reverts, both then
+-- let the SBO menu go on (done(true)); Back stays (done(false)). A forced leave (map change, coop ui reset, combat, a
+-- cutscene, photo mode, a pause) reverts at once with no popup. For the keyboard and the pad, Select is Yes and refresh
+-- (F, the pad's Y) is No. Select does nothing for ARM s after the enter: the console's Enter that typed coop closet
+-- menu reaches our Enter bind too (main/base.lua's M.typed_at note). The None tile on the last piece worn previews her
+-- own look; when the tab entered on her own look, it reverts instead: nothing changed since the enter.
 -- Mouse: a click on a hint chip runs that hint's word (view.hint_hovered); a tile a left click picked is worn at once,
 -- a tile the grid picked otherwise (hover, focus) once it stayed picked PREVIEW s.
 -- The Body tab's Body row (BaseBody) lists None (the body rule picks the body) then each outfit with skin: its tile
@@ -392,6 +395,7 @@ function Menu.new(o)
         row=math.max(1,math.min(row,#shown_rows))
         s.row=#shown_rows>0 and row or nil
         s.grid=col=='grid' -- The grid has the focus: the row lets go of its highlight (closet/ui/view.lua).
+        s.strip=col=='tabs' -- The inner strip has the focus: the row lets go of its highlight too.
         local choices=dress.choices() or {}
         local plan=dress.plan() -- The look on EVE now: its body and notice.
         local v=page and o.options.variant(page.fit)
@@ -621,6 +625,8 @@ function Menu.new(o)
             local line=w.camera.title:format(w.camera.moves[camera.mode()][s.pad and 'pad' or 'key'])
             s.detail.desc=s.detail.desc~='' and s.detail.desc..'\n'..line or line
         end
+        -- On the inner strip: Back, then Change on the D-pad's left and right icons.
+        if s.strip then s.hints={s.hints[1],{w.hints.change,'UI_DPad_Left','UI_DPad_Right',word='right'}} end
         -- Move last, on the D-pad's up and down icons, as the lobby shows it (the keyboard's keys or the pad's buttons).
         s.hints[#s.hints+1]={t.hint.move,'UI_DPad_Up','UI_DPad_Down'}
         -- The plan's body switch and clip warning, shown as long as the look on EVE has them.
@@ -940,12 +946,13 @@ function Menu.new(o)
         end
         kit.sound('change')
     end
-    -- A menu word from main/keys.lua: up, down, left, right, select, back, tab_left, tab_right, refresh, a camera or
-    -- light word, or click (a left click: the tab, row, hint chip or popup button under the mouse). yes and no answer
-    -- the popup too; refresh is its No. Returns 'close' when the SBO menu should close (Back at the rows level, or on
-    -- the refusal), 'held' for a Back the tab took (the popup, the grid, the options page, a held right mouse).
+    -- A menu word from the SBO menu: up, down, left, right, select, back, refresh, a camera or light word, picture, or
+    -- click (a left click: the tab, row, hint chip or popup button under the mouse). yes and no answer the popup too;
+    -- refresh is its No. Returns 'close' when the SBO menu should close (Back on the rows or the inner strip, or while
+    -- not entered: the refusal or a failed enter), 'held' for a Back the tab took (the popup, the grid, the options
+    -- page, a held right mouse).
     function self.nav(word)
-        if not open then return refusal and word=='back' and 'close' or nil end
+        if not open then return word=='back' and 'close' or nil end
         if camera_word(word) then return cam_word(word) end
         if word=='picture' then return snapshot() end
         -- A right press may start a camera drag: its Back waits for the release (self.tick, camera.take_back).
@@ -988,9 +995,14 @@ function Menu.new(o)
                 end
             end
         end
+        if col=='tabs' then -- The inner strip: left and right change the tab, down or select go back to the rows.
+            if word=='left' or word=='right' then set_tab(tab+(word=='left' and -1 or 1))
+            elseif word=='down' or word=='select' then col='rows'; kit.sound('move') end
+            redraw()
+            return word=='back' and 'close' or nil
+        end
         local item,tiles,at=focused()
-        if word=='tab_left' or word=='tab_right' then set_tab(tab+(word=='tab_left' and -1 or 1))
-        elseif word=='select' and col=='rows' and item and item.reset then asking='reset'
+        if word=='select' and col=='rows' and item and item.reset then asking='reset'
         elseif word=='select' and col=='rows' and item and item.clear_thumbs then asking='clear'
         elseif word=='refresh' and page then
             if resettable(item) then reset_row(item) end
@@ -1043,9 +1055,6 @@ function Menu.new(o)
             else row,page=from_row,nil end
             kit.sound('move')
         elseif word=='back' then return 'close' -- The SBO menu asks the tab to leave (self.leave).
-        elseif col=='tabs' then
-            if word=='left' or word=='right' then set_tab(tab+(word=='left' and -1 or 1))
-            elseif word=='down' then col='rows'; kit.sound('move') end
         elseif item and item.role and item.c and (word=='left' or word=='right') then -- A channel steps.
             local role,ch=item.role,item.c
             o.colour.step(role,ch,word=='left' and -1 or 1)
@@ -1073,9 +1082,10 @@ function Menu.new(o)
             change(item,word)
         elseif word=='up' or word=='down' then
             local n=#list()
-            -- Past either end the focus wraps to the other: Up on the first row takes the last (Make preview pictures
-            -- and Reset are one press away on a long list). Q and E change the tab.
-            row=n>0 and (row-1+(word=='up' and -1 or 1))%n+1 or 1
+            -- Up on the first row enters the inner strip (an options page wraps to its last row). Else past either
+            -- end the focus wraps to the other.
+            if word=='up' and row==1 and not page then col='tabs'
+            else row=n>0 and (row-1+(word=='up' and -1 or 1))%n+1 or 1 end
             kit.sound('move')
         elseif (word=='right' or word=='select' and is_eyes(item)) and has_options(item) then
             -- The outfit's (a head row: its piece's) page, first setting.
