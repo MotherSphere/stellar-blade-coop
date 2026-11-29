@@ -34,7 +34,7 @@ The keys work with or without the console. They need the native part (`StellarCo
 | D-pad Left held 0.3 s, on a controller | Open the emote wheel. Point with the right stick and release D-pad Left to play. A tap of D-pad Left opens chat | `coop emote <name>` |
 | Left and Right arrows; D-pad or left stick left and right | While you watch a friend after a fall in a shared boss fight ([spectate](fight/enemies.md#down-in-a-boss-fight-spectate)) and no menu, screen or box is open, watch the previous or next member alive on your map | (none) |
 | Enter | During a session or in the SBO lobby, open the [chat](players/interface.md#session-chat) box, then send a line; Esc closes the box | (none) |
-| none | Host a session at once, or open the Steam invite dialog again while you host (`host_key`) | `coop host` |
+| none | Host a session at once (`host_key`) | `coop host` |
 
 You can change F1, F2, F3, F4, F5, F6, F7, F8 and F9 on the SBO menu's Settings tab or in
 [coop-settings.txt](players/settings.md#coop-settingstxt). The same page turns the D-pad Left hold off (`emote_pad`).
@@ -174,7 +174,7 @@ Every command starts with `coop`. Each answer goes to `UE4SS.log` as a `[Stellar
 
 - `coop host` works like the menu's Host a session row: it opens the Create a session screen, whose Start hosts. The
   screen opens in a world while you are in no lobby. Anywhere else `coop host` asks the native part at once: while you
-  host, it opens the invite dialog again, as `coop invite` does, or says `Nobody can join a private session.` in a
+  host, it says `Invite a friend from the Online tab.`, or says `Nobody can join a private session.` in a
   Private session. A guest's host request is refused. With a word (`coop host closed`) it hosts at once with that word
   in place of `who_can_join`; any other word is refused. While you host, a word (the one typed, else `who_can_join`)
   other than your session's is refused with the notice `You already host a session: leave it first to host with

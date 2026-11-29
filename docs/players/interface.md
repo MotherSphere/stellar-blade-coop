@@ -1018,7 +1018,7 @@ a Steam name or a chat line shows as `?`.
 | Event | Notice |
 | --- | --- |
 | Hosting a Public session | `Hosting a public session: other players can find it in Find a session.` |
-| Hosting a Friends only session | `Hosting: invite a friend from the Steam overlay (Shift+Tab).` |
+| Hosting a Friends only session, or `coop host` while you host | `Invite a friend from the Online tab.` |
 | Hosting an Invitation session | `Hosting. Your join code is <code>.` |
 | Hosting a Private session | `Hosting a private session: nobody can join it.` |
 | `coop host` or `coop invite` while you host a Private session | `Nobody can join a private session.` |

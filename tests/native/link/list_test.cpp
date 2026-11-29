@@ -98,8 +98,8 @@ int main() {
            saw("P3: already hosting a public lobby: host invitation refused") &&
            saw("P3: already hosting a public lobby: host friends refused") &&
            noticed(m.status(2), "You already host a session: leave it first to host with another Who can join."));
-    m.tick(2, "host public"); // The same word: the invite dialog, as before.
-    assert(F.invites == 1 && saw("P3: already hosting: invite dialog opened"));
+    m.tick(2, "host public"); // The same word: the Online tab's notice, no invite dialog.
+    assert(F.invites == 0 && saw("P3: already hosting: invite from the Online tab"));
     // The list stays as it is until list stop, which empties it; a second stop has nothing to stop.
     m.round();
     assert(lines(m.status(3), "session=").size() == 1);

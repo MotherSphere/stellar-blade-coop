@@ -63,6 +63,8 @@ constexpr int kCreatedId = 513, kEnterId = 504, kJoinRequestedId = 333, kDataUpd
 // Match lobbies: ELobbyType Public, LobbyMatchList_t and LobbyChatUpdate_t's IDs, ELobbyComparison Equal,
 // ELobbyDistanceFilter Default.
 constexpr int kPublic = 2, kMatchListId = 510, kChatUpdateId = 506, kLobbyEqual = 0, kDistanceDefault = 1;
+// The friend picker: EPersonaState Offline and Invisible (isteamfriends.h), the two states it leaves out.
+constexpr int kPersonaOffline = 0, kPersonaInvisible = 7;
 // The SteamID in a SessionRequest's identity, or 0. Read in place: the callback thread must not call Steam.
 inline uint64_t steam_id_of(const Identity &who) {
   if (who.type != kIdentitySteamId)
@@ -135,6 +137,9 @@ struct Api {
   void (*ping_text)(void *, const PingLocation *, char *, int);
   bool (*parse_ping)(void *, const char *, PingLocation *);
   int (*estimate_ping)(void *, const PingLocation *);
+  // The friend picker's.
+  int (*friend_state)(void *, uint64_t);
+  bool (*invite_user)(void *, uint64_t lobby, uint64_t user);
 };
 
 // Fills the table through resolve(name); returns the first missing name, or nothing.
@@ -205,6 +210,8 @@ template <class Resolve> std::string load(Api &api, Resolve resolve) {
   get(api.ping_text, "SteamAPI_ISteamNetworkingUtils_ConvertPingLocationToString");
   get(api.parse_ping, "SteamAPI_ISteamNetworkingUtils_ParsePingLocationString");
   get(api.estimate_ping, "SteamAPI_ISteamNetworkingUtils_EstimatePingTimeFromLocalHost");
+  get(api.friend_state, "SteamAPI_ISteamFriends_GetFriendPersonaState");
+  get(api.invite_user, "SteamAPI_ISteamMatchmaking_InviteUserToLobby");
   return missing;
 }
 

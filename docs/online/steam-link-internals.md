@@ -18,10 +18,14 @@ runs a pass every 50 ms, or every 5 ms while poses flow (the loopback, a recordi
   - `public`: a Public lobby (Steam's `ELobbyType` 2) carrying the session list's rows with `sbo_list=1`, so the
     Public tab of Find a session lists it (see [The session list](#the-session-list)). No invite dialog opens; the
     request `invite` opens it.
-  - `friends`, or `host` alone: a friends-only lobby (type 1) carrying the rows without `sbo_list`. Steam's invite
-    dialog opens.
-  - `invitation`: an invisible lobby (type 3) with a join code. Steam's invite dialog opens too. `code` and
+  - `friends`, or `host` alone: a friends-only lobby (type 1) carrying the rows without `sbo_list`. No invite dialog
+    opens: the notice says `Invite a friend from the Online tab.` `host` again while hosting says it again.
+  - `invitation`: an invisible lobby (type 3) with a join code. No invite dialog opens either. `code` and
     `private`, the words older settings files hold, mean the same.
+- `invite` opens Steam's invite overlay (the fallback). `invite <SteamID>` invites that friend to our lobby with
+  `ISteamMatchmaking::InviteUserToLobby`, with no overlay. `friends` puts the online Steam friends on the status
+  (`pals=<n>`, then `pal=<SteamID> <EPersonaState 1 to 6> <name>` each, in Steam's order, 100 at most; Offline and
+  Invisible are left out) until `friends stop`.
   - `closed` (Private in the menus): an invisible lobby the host shuts to joins at once (`SetLobbyJoinable`). It has
     no code and no rows. No invite dialog opens. Asked again, or with `invite`, the game says
     `Nobody can join a private session.` A join gets Steam's refusal. The mod reads response 3 as

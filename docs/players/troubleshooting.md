@@ -165,8 +165,8 @@ For the host:
 - `Could not copy the join code <code>.`: the Windows clipboard was busy. Select Copy my code again, or read the code
   from that row. On Linux, if the code does not paste outside the game, read it from the row too: no test has yet
   checked that Proton passes it on to the desktop's clipboard.
-- `Hosting without a join code (unexpected lobby id): ...`: Steam gave the lobby an id that a code cannot hold. The
-  invite dialog opens instead; invite the player from it.
+- `Hosting without a join code (unexpected lobby id). ...`: Steam gave the lobby an id that a code cannot hold.
+  Invite the player from the Online tab instead.
 
 ## The ghost and its looks
 

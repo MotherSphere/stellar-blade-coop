@@ -12,9 +12,9 @@ included ([More than 2 players](#more-than-2-players)); the match lobbies of up 
    - Public (the default): the online session shows in Find a session for every player of your version, with your
      Steam name, region and nearest camp. No dialog opens. A player who is not your Steam friend asks to join and
      waits for your answer (see [Asking to join](#asking-to-join)).
-   - Friends only: the Steam invite dialog opens. Pick your friend there. Your Steam friends who have the mod can also
+   - Friends only: invite your friend from the Online tab. Your Steam friends who have the mod can also
      join from Find a session, from their friends list or with `coop join`.
-   - Invitation: the Steam invite dialog opens and a notice gives your [join code](#join-codes). The session shows in
+   - Invitation: a notice gives your [join code](#join-codes). Invite friends from the Online tab. The session shows in
      no list: only the friends you invite and the players you give the code to can join.
    - Private: nobody can join, not even with an invite or a code (`Hosting a private session: nobody can join it.`).
 
@@ -130,7 +130,7 @@ reads the same list: `coop list public` or `coop list friends` searches, `coop l
 ## Join codes
 
 With Who can join set to Invitation (`who_can_join=invitation`; `code` and `private` from 0.11 and older read the same),
-Start on the Create a session screen creates a lobby that shows in no list and opens the Steam invite dialog. The
+Start on the Create a session screen creates a lobby that shows in no list. The
 notice `Hosting. Your join code is CCS-CBMH.` gives its 7-character code. The menu's Copy my code row shows it too.
 Selecting it puts the code on the clipboard (`Join code CCS-CBMH copied.`). Send it to the other player, for example
 in Discord. Each new lobby gets a new code.
