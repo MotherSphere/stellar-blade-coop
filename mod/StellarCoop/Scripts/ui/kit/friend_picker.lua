@@ -9,6 +9,8 @@
 -- With no link, or no pals= line WAIT s after the open, the one row is the Steam overlay's invite (the fallback).
 -- The note "Invite sent to <name>." shows when Lua asks, before Steam answers: a refusal comes back only as the
 -- native part's English notice ("Could not invite: Steam refused."). Not proven in game yet.
+-- The focus follows its friend (her SteamID) when a new list reorders the rows, so a press or a click after the 5 s
+-- refresh still invites the friend shown.
 -- Picker.new{link=function() -> core/link.lua's link or nil, words=function() -> ui/text words}.
 local Join=require('core.line')
 local Picker={WAIT=3,SHOWN=10,AGAIN=5}
@@ -24,12 +26,15 @@ function Picker.new(o)
     local p={}
     local focus,top,count=1,0,1
     local live,opened,asked=false,nil,nil -- Open; when open() ran and when "friends" was last sent.
+    local last,held={},nil -- The rows items() gave last; the focused row's key (a friend's SteamID, else its id).
+    local function key(item) return item and (item.pal and item.pal.id or item.id) end
+    local function hold() held=key(last[focus]) end
     local function ask(line)
         local link=o.link()
         if link then link.request(line) end
     end
     function p.open(now)
-        live,opened,asked,focus,top=true,now,now,1,0
+        live,opened,asked,focus,top,last,held=true,now,now,1,0,{},nil
         ask('friends')
     end
     -- The rows now (now: the clock, or nil to read without asking again).
@@ -59,14 +64,22 @@ function Picker.new(o)
                 end)
             end
         end
-        count=#list
+        for i,item in ipairs(list) do if held~=nil and key(item)==held then focus=i end end
+        count,last=#list,list
         focus=math.max(1,math.min(focus,count))
+        hold()
         return list
     end
-    function p.move(dir) focus=(focus-1+dir)%count+1 end
-    -- The focus, set to i first when i is given (the mouse).
+    function p.move(dir) focus=(focus-1+dir)%count+1; hold() end
+    -- The focus, set first when i is given (the mouse): a row number of the last items(), or a row (its friend's
+    -- place in them).
     function p.focus(i)
-        if i then focus=math.max(1,math.min(i,count)) end
+        if type(i)=='table' then
+            local want=key(i)
+            i=nil
+            for n,item in ipairs(last) do if key(item)==want then i=n end end
+        end
+        if i then focus=math.max(1,math.min(i,count)); hold() end
         return focus
     end
     -- The first row shown less 1, for a window of n rows: the focus kept in view.

@@ -109,4 +109,74 @@ local left; tab.leave(function(ok) left=ok end); assert(left==true)
 assert(tab.nav('back')=='close' and tab.hints()==nil)
 local n=dropped; tab.drop(); assert(dropped==n+1)
 tab.tick(O.HOVER); tab.tick(O.HOVER) -- a dropped tab does not look at the mouse
+
+-- Pad audit: every row of each state reached with up and down alone (no mouse), each select answering with a sound
+-- or an answer; the picker's rows each selected, then back. The mouse: a click on each row's slot does the same.
+do
+    local heard={}
+    local m,chat_on,lobby_on='none',false,false
+    local pl={{id='9001',state=1,name='Ann'},{id='9002',state=1,name='Cy'}}
+    local lk={mode=function() return m end,friend=function() return nil end,others=function() return 0 end,
+        members=function() return {} end,summary=function() return '' end,request=function() end,
+        pals=function() return pl end}
+    local function cx() return {mode=m,chat=chat_on,code='0CS-CBMH',stranger={id='9',name='S'},values={}} end
+    local acts={act=function() return true end,away=function() end}
+    local t=O.new{rows=rows,link=lk,words=function() return T.en end,ctx=cx,actions=acts,chat=nil,
+        booth=function() return nil end,lobby_menu={shown=function() return lobby_on end,open=function() end},
+        close=function() end,sound=function(n) heard[#heard+1]=n end,log=function() end}
+    local function labels(list)
+        local out={}
+        for _,r in ipairs(list) do if not r.head then out[#out+1]=r.id=='lobby_menu' and T.en.hub.lobby_menu
+            or T.en.row[r.id]:gsub('%%s','S') end end
+        return out
+    end
+    for _,state in ipairs({{'none',false,true},{'host',true,true},{'guest',true,false}}) do
+        m,chat_on,lobby_on=state[1],state[2],state[3]
+        local want=labels(O.list(cx(),{lobby=lobby_on}))
+        for _,how in ipairs({'pad','mouse'}) do
+            t.enter()
+            for i,label in ipairs(want) do
+                t.draw()
+                local at=0
+                for k,sp in ipairs(got.s) do if sp.label==label then at=k end end
+                if how=='pad' then assert(got.s[got.f].label==label,m..' '..i..': '..tostring(got.s[got.f].label)) end
+                local n=#heard
+                if how=='pad' then t.nav('select') else hover=at; t.nav('click'); hover=nil end
+                assert(#heard>n,m..' '..how..': '..label..' has no answer')
+                t.draw()
+                if got.s[1].label==T.en.picker.title then -- The picker: each friend selected, then back.
+                    for f=2,#got.s do
+                        n=#heard
+                        if how=='pad' then t.nav('select'); t.nav('down') else hover=f; t.nav('click'); hover=nil end
+                        assert(heard[n+1]=='select',how..' picker row '..f..': '..tostring(heard[n+1]))
+                    end
+                    t.nav('back'); t.draw(); assert(got.s[1].label=='SESSION',how..': back from the picker')
+                end
+                if how=='pad' then t.nav('down') end
+            end
+        end
+    end
+
+    -- Carried from review: the friend list reorders between the draw and the press (a friend who came online sorts
+    -- above): select and a click invite the friend shown. A note row (reading, none online) gives the refusal sound,
+    -- as the pause page does.
+    local sent={}
+    lk.request=function(l) sent[#sent+1]=l end
+    m,chat_on,lobby_on='host',false,false
+    t.enter(); t.nav('down'); t.nav('select') -- Invite a friend.
+    t.nav('down'); t.draw(); assert(got.s[got.f].label=='Cy')
+    table.insert(pl,1,{id='9000',state=1,name='Abe'})
+    t.nav('select'); assert(sent[#sent]=='invite 9002','Select: Cy, the friend shown, not '..sent[#sent])
+    t.draw(); assert(got.s[got.f].label=='Cy','The focus stayed on Cy')
+    table.remove(pl,1) -- Abe went before the click on Ann's slot (drawn at slot 3).
+    hover=3; t.nav('click'); hover=nil
+    assert(sent[#sent]=='invite 9001','A click: Ann, the friend drawn under the mouse, not '..sent[#sent])
+    t.nav('back')
+    pl={}
+    t.nav('select'); t.draw(); assert(got.s[2].label==T.en.picker.empty)
+    local n=#sent
+    t.nav('select'); assert(heard[#heard]=='refuse' and #sent==n,'A note row: refused, nothing sent')
+    hover=2; t.nav('click'); hover=nil; assert(heard[#heard]=='refuse' and #sent==n,'A click on it too')
+    t.nav('back')
+end
 print('ok')

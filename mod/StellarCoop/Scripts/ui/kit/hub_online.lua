@@ -75,6 +75,7 @@ function HubOnline.new(o)
     local model,focus,note=Model.new(),1,nil
     local hover,acc,active=false,0,false -- hover: the slot under the mouse at the last look (false: none looked at yet).
     local picking=nil -- The friend picker while it shows, or nil.
+    local shown=nil -- The picker's rows and first row less 1 at the last draw: a click presses the friend drawn there.
     local function shut() if picking then picking.close(); picking=nil end end
     local function close() shut(); o.close() end -- Every way the tab closes the menu.
     -- The picker while it may show: Invite a friend shows while we host only (the session ended: closed).
@@ -113,6 +114,7 @@ function HubOnline.new(o)
         local words=o.words()
         if live() then
             local items,top=picked()
+            shown={items=items,top=top}
             local specs={{kind='header',label=words.picker.title}}
             for i=top+1,math.min(#items,top+Picker.SHOWN) do
                 specs[#specs+1]={kind='option',label=items[i].text,value=items[i].value or ''}
@@ -153,10 +155,11 @@ function HubOnline.new(o)
             note=select(2,o.actions.act(action,key,text,ctx))
         end
     end
-    -- The picker's row under the focus pressed: a friend invited (her note), the overlay row through actions.away.
-    local function pick()
-        local items=picked()
-        local _,text,how=picking.press(items[picking.focus()])
+    -- The picker's row under the focus pressed (item: the row clicked): a friend invited (her note), the overlay row
+    -- through actions.away; a note row (reading, none online) refused with SB's refusal sound, as the pause page does.
+    local function pick(item)
+        local ok,text,how=picking.press(item or picked()[picking.focus()])
+        sound(ok and 'select' or 'refuse')
         if how=='overlay' then
             close()
             o.actions.away('invite')
@@ -170,14 +173,14 @@ function HubOnline.new(o)
             picking.move(word=='up' and -1 or 1)
             note=nil
             sound('move')
-        elseif word=='select' then sound('select'); pick()
+        elseif word=='select' then pick()
         elseif word=='click' then
             local slot=o.rows.hovered()
-            local items,top=picked()
-            if slot and slot>1 and items[top+slot-1] then
-                picking.focus(top+slot-1)
-                sound('select')
-                pick()
+            local item=slot and slot>1 and shown and shown.items[shown.top+slot-1]
+            if item then
+                picked()
+                picking.focus(item)
+                pick(item)
             end
         end
     end
