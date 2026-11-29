@@ -1806,7 +1806,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   with up's repeat going on, a disconnect, the event queue), which XInput slots each poll asks, `PadKeys` (a held
   button in every read until its release, a press and release inside one poll counted once, a repeat ignored, two
   controllers ORed, the stick pushed furthest, clamped values, unknown keys and ids outside 0 to 7 ignored, `clear()`,
-  the events from `PadKeys` as from XInput), Slate's handler slots pinned to the vtable and the Online tab's event
+  the events from `PadKeys` as from XInput), `PadFocus` (the hooks read with another window in front, a View hold there
+  giving the menu, a hold across a change of focus forgotten either way, XInput read only in front), Slate's handler slots pinned to the vtable and the Online tab's event
   posted into the queue in order with the pad's, a full queue dropping the newest; the emote wheel's reads: the right
   stick's sector (0 inside half its range, 1 to 72 clockwise from up), D-pad Left held 300 ms making event 13 once a
   hold (not at 299 ms, again after a release, forgotten with no pad), the right stick from XInput's slots and from

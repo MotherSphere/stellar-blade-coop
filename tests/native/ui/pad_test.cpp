@@ -4,7 +4,7 @@
 // The pad's events for the co-op menu, checked on the build machine (no Windows, no XInput): edges, the held
 // direction's repeats (up and down only), diagonals, the stick's thresholds, the View hold, LB, RB and Y, a disconnect,
 // the ring and the Online tab's event posted into it, the slots asked at each poll and PadKeys (the game's
-// controller events as one read); the emote wheel's D-pad Left hold, right stick sector and held buttons; the closet's
+// controller events as one read), PadFocus (the focus rule of pad_game.inc's poll_pad); the emote wheel's D-pad Left hold, right stick sector and held buttons; the closet's
 // D-pad Left tap (with Lua's closet on) and the X, L3, R3 and trigger reads (closet/keys.h hands them to Lua).
 #include "ui/pad.h"
 
@@ -463,6 +463,60 @@ int main() {
     keys.press(key(PadKeys::kView), 0, false);
     pad.step(keys.state(), 48), pad.step(keys.state(), 1048);
     assert(drain(pad) == V{Pad::kMenu});
+  }
+  { // PadFocus (pad_game.inc's poll_pad): the hooks are read with another window in front; XInput is not; each change
+    // of focus forgets the holds once.
+    const auto key = [](PadKeys::Key k) { return uint64_t(1000 + k); };
+    PadKeys keys;
+    for (int i = 0; i < PadKeys::kKeys; ++i)
+      keys.names[i] = key(PadKeys::Key(i));
+    Pad pad;
+    coop::PadFocus focus;
+    const auto poll = [&](bool slate, bool in_front, uint64_t now) {
+      if (focus.poll(slate, in_front, pad, keys, now))
+        pad.step(keys.state(), now);
+    };
+    // The hooks, the game in front, then behind another window: the focus change reads nothing, the next poll does.
+    poll(true, true, 0);
+    poll(true, false, 16);
+    keys.press(key(PadKeys::kA), 0, false);
+    poll(true, false, 32);
+    assert(drain(pad) == V{Pad::kSelect});
+    keys.release(key(PadKeys::kA), 0);
+    poll(true, false, 48);
+    // A View hold behind the other window still gives the menu.
+    keys.press(key(PadKeys::kView), 0, false);
+    poll(true, false, 64), poll(true, false, 1064);
+    assert(drain(pad) == V{Pad::kMenu});
+    keys.release(key(PadKeys::kView), 0);
+    poll(true, false, 1080);
+    // A View hold across a focus change (its release never delivered) gives no menu.
+    keys.press(key(PadKeys::kView), 0, false);
+    poll(true, false, 1096);
+    poll(true, true, 1112); // Focus back: the hold forgotten.
+    for (uint64_t t = 1128; t < 3000; t += 16)
+      poll(true, true, t);
+    assert(drain(pad).empty());
+    // A press once the focus came back counts.
+    keys.press(key(PadKeys::kB), 0, false);
+    poll(true, true, 3000);
+    assert(drain(pad) == V{Pad::kBack});
+    keys.release(key(PadKeys::kB), 0);
+    poll(true, true, 3016);
+    // Losing the focus forgets a hold too.
+    keys.press(key(PadKeys::kView), 0, false);
+    poll(true, true, 3032);
+    poll(true, false, 3048);
+    for (uint64_t t = 3064; t < 5000; t += 16)
+      poll(true, false, t);
+    assert(drain(pad).empty());
+    // XInput: read with the game in front only.
+    coop::PadFocus x;
+    assert(x.poll(false, true, pad, keys, 5000));
+    assert(!x.poll(false, false, pad, keys, 5016));
+    assert(!x.poll(false, false, pad, keys, 5032));
+    assert(!x.poll(false, true, pad, keys, 5048)); // The change itself reads nothing.
+    assert(x.poll(false, true, pad, keys, 5064));
   }
   { // The Online tab's event goes in the ring in order with the pad's, and a full ring drops the newest.
     Pad pad;

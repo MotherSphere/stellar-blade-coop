@@ -387,6 +387,30 @@ private:
   std::array<std::atomic<uint8_t>, kIds> lt_{}, rt_{};
 };
 
+// coop_pad's focus rule (ui/pad_game.inc), one call a poll; true when the source is read this poll. The hooks' events
+// are the game's own, so they are read whether or not SB's window is in front, as the game reads the pad. XInput answers
+// whatever window is in front: with another program's there, nothing is read and the held state counts as released (a
+// disconnect for Pad). Slate may never deliver the release of a button held across an alt-tab, so each change of focus
+// (lost or gained) forgets every hold in PadKeys and Pad once.
+class PadFocus {
+public:
+  bool poll(bool slate, bool in_front, Pad &pad, PadKeys &keys, uint64_t now_ms) {
+    if (in_front != in_front_) {
+      in_front_ = in_front;
+      keys.clear();
+      pad.step(PadState{}, now_ms);
+      return false;
+    }
+    if (slate || in_front)
+      return true;
+    pad.step(PadState{}, now_ms);
+    return false;
+  }
+
+private:
+  bool in_front_ = true;
+};
+
 // Slate's message handler on the pinned build (26123051): the application global, the handler inside it (its vtable at
 // +0x118, which the ctor FUN_142cc87e0 writes) and the handler's controller slots: analog +0x88, button pressed +0x90
 // and released +0x98, which the engine's XInput poll and SB's DualSense module both call. The originals take the key's

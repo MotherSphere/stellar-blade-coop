@@ -498,9 +498,11 @@ from the game.
 - `coop_pad` runs on the game thread. At most once per 8 ms it reads `PadKeys` while the hooks are the source, else
   XInput's slots 0 to 3: their buttons ORed and the first connected controller's left stick. A slot with no controller
   is asked again only after 2 s and only one such slot per read, since asking an empty slot can cost milliseconds.
-  While another process's window is in front nothing is read and the held state counts as released: XInput answers
-  whatever window has the focus. Slate may never deliver the release of a button held across an alt-tab, so `PadKeys`
-  forgets its holds then.
+  The hooks are read whether or not one of SB's windows is in front: their events are the game's own and come only
+  while the game takes the pad, as SB keeps reading the controller behind another window. XInput is read only while
+  one of SB's windows is in front: it answers whatever window has the focus. Behind another window the held state
+  counts as released. Slate may never deliver the release of a button held across an alt-tab, so each change of focus
+  (lost or gained) makes `PadKeys` and `ui/pad.h` forget their holds once (`PadFocus`).
 - `ui/pad.h` turns the reads into events: up, down, left and right from the D-pad or the left stick (pressed at 50 % of
   its range, released under 30 %), a D-pad diagonal read as up or down and the stick along its main axis (up or down
   when both are equal; an axis already pressed stays until the other is more than 10 % larger, so a stick held near 45
