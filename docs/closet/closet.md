@@ -12,7 +12,7 @@ together. A full-body outfit overrides the body slots. It leaves the head, the h
 | `coop closet wear <fit>[:<Slot>,...] ...` | Wears pieces of one or more outfits by fit map. A fit alone wears the outfit as its pack shows it by default |
 | `coop closet off` | Gives EVE her own look back |
 | `coop closet fits` | Lists the fit maps and the slots of their pieces |
-| `coop closet menu` | Opens the closet menu. When it is open, closes it and gives back the look worn before |
+| `coop closet menu` | Opens the [SBO menu](../players/interface.md#sbo-menu) on its Closet tab |
 | `coop closet thumbs [redo] [<fit>]` | Makes a picture of each piece of every installed outfit with a fit map (or of one fit) for the menu's tiles: the ones not cached yet, or all of them again with `redo`. The menu's Make preview pictures row runs it without `redo`. See [Preview pictures](#preview-pictures) |
 | `coop closet probe <1-8|off>` | Runs one in-game test of the game's widget parts for the closet menu (1-5), of the reads for its camera and fit (6), of the live read of the stock hair tables (7) or of the reads for the remaining Head rows (8)\|off>` | Runs one in-game test of the game's widget parts for the closet menu (1-5), of the reads for its camera and fit (6) or of the live read of the stock hair tables (7). It writes `probe:` PASS/FAIL lines to UE4SS.log. `off` ends it |
 | `coop closet body <auto\|shoes\|first\|<fit>>` | Sets the body rule of the next wears until the next Lua load: `auto` (the default, below), `shoes` (the outfit that supplies the shoes, else the first), `first` (the first outfit) or a fit id with skin, which forces that body |
@@ -106,17 +106,17 @@ The files in `mod/StellarCoop/Scripts/closet/head/` make the Head tab's pieces. 
 | `head/wear.lua` | The dress's head part: the Hair and Ponytail fits on EVE's own head components, the ponytail rule, field 6 of `coop-closet.txt`, its own watchdog |
 | `head/made.lua` | The components the closet makes for Glasses, Headwear and Mask: made, put on the head socket or master-posed to her body, destroyed, an earlier Lua load's swept |
 
-The files in `mod/StellarCoop/Scripts/closet/ui/` make the closet menu, its HUD entry and the parts probe.
+The files in `mod/StellarCoop/Scripts/closet/ui/` make the closet menu and the parts probe. The HUD entry is the SBO
+menu's now (`ui/kit/menu_hud.lua`).
 
 | File | Holds |
 | --- | --- |
 | `ui/model.lua` | What the menu lists: its tabs, each tab's rows, each slot's tiles (the None tile first) and the choice edits |
-| `ui/menu.lua` | `coop closet menu`: the guards that keep it shut, open, draw and close |
+| `ui/menu.lua` | The SBO menu's Closet tab (`closet_tab`): the guards that keep it shut, enter, draw and leave |
 | `ui/view.lua` | The menu's screen, made of the game's widget parts |
 | `ui/camera.lua` | The menu's camera: region and free modes, its pose kept in `coop-closet-camera.txt` |
 | `ui/lights.lua` | The preview lights on the menu's camera: the presets, their intensity and places |
 | `ui/probe.lua` | `coop closet probe` |
-| `ui/hud.lua` | The closet's entry in SB's HUD item column, at the start of gun mode's row: the hanger icon, then the closet key's icon with an arrow on the keyboard (none for a key with Shift, Ctrl or Alt) or the D-pad Left glyph on a controller |
 
 `wiring.lua` builds `dress.lua` as `M.closet`, `options.lua` as `M.closet_options`, `presets.lua` as
 `M.closet_presets`, `colour.lua` as `M.closet_colour`, `shape.lua` as `M.closet_shape`, `thumbs.lua` as
@@ -133,18 +133,17 @@ options, colour, shape, probe, thumbs and menu ticks each frame. The HUD entry t
 
 ## The closet menu
 
-F1 (`closet_key`, which you can change in the co-op menu's Options page or in
-[coop-settings.txt](../players/settings.md#coop-settingstxt)), D-pad Left tapped alone on a controller and
-`coop closet menu` open the menu in the game world, the SBO lobby world included. A tap is a press let go before 0.3 s
-with no other D-pad direction held. Holding D-pad Left for 0.3 s still opens the emote wheel. The tap opens the closet
-only while the closet module is on. The tap is ignored while spectate watches, where D-pad Left switches the watched
-member. A refusal on a controller (combat, a cutscene and so on) is only logged, because D-pad Left is tapped often in
-play. Pressed while the menu is open, F1 goes back as Esc does. On a controller, B closes the menu. It needs the Steam
-link (the kit needs it). It does not
-open while the UI is not up, outside the game world, while another SBO screen holds the input, while the game is
-paused or shows one of its screens, in photo mode, during a cutscene, in combat, in Tachy Mode, while EVE rides the
-bike, with the Doro look on, with the rifle out, while an emote plays or while a `coop wear` suit is on. One notice
-says why.
+The closet menu is the Closet tab of the [SBO menu](../players/interface.md#sbo-menu). F1 (`closet_key`) and D-pad
+Left tapped alone on a controller open the SBO menu on the tab you used last. `coop closet menu` opens it on the
+Closet tab. The SBO menu's own refusals (outside the game world, while the game is paused or shows one of its screens,
+in photo mode, during a cutscene, in combat, while another SBO screen holds the input) keep it shut. With the Closet
+module off the SBO menu has no Closet tab. It needs the Steam link (the kit needs it).
+
+The Closet tab itself does not enter in Tachy Mode, while EVE rides the bike, with the Doro look on, with the rifle
+out, while an emote plays or while a `coop wear` suit is on. The tab then shows why in its body and the camera stays
+off. One of these that starts while the tab shows reverts the preview and shows its refusal the same way: the SBO
+menu stays open. A guard that closes the tab while it shows (a map change, photo mode, a cutscene, combat, the input
+lost) closes the whole SBO menu.
 
 The menu covers the left 55% of the screen. The rest stays clear for EVE. It is made of the game's own
 widget parts in the kit group `closet_menu`:
@@ -157,9 +156,11 @@ widget parts in the kit group `closet_menu`:
 | Detail | `WB_NanoSuit_Detail` with its hold button hidden. The origin badge (the Original or Custom glyph) sits right of it, by its title |
 | Key hints | `WB_Common_IndicatorBtnDefault` |
 
-The tab shown is kept until the next Lua load. The first open shows the first tab, Full outfit. Closing the
-menu leaves the tab where it was. While the menu is open it holds the input with the mouse cursor. Q and E
-(LB and RB) change the tab. Up and down walk the rows. Right or Select on a row of pieces goes into its grid. A tile
+The closet's own tabs sit on a second row under the SBO menu's strip. Q and E (LB and RB) change the SBO menu's tab.
+Up on the first row enters the closet's row of tabs, where left and right change the closet's tab and Down goes back
+to the rows. A click on one of its tabs works too. The closet tab shown is kept until the next Lua load. The first
+open shows the first tab, Full outfit. Leaving the Closet tab keeps the closet tab where it was. While the SBO menu is
+open it holds the input with the mouse cursor. Up and down walk the rows. Right or Select on a row of pieces goes into its grid. A tile
 focused for 250 ms is worn on EVE as a live preview. Select or a left click on the tile wears it at once.
 F (the pad's Y) wears the whole outfit of the focused piece. Each grid starts with a None tile that takes that slot's
 piece off; on the last piece worn EVE shows her own look. On the Full outfit tab, Select or F wears the row's outfit.
@@ -183,10 +184,11 @@ is deleted), sets every body shape value back to 0 (`coop-closet-shape.txt` is d
 pack's options back (`coop-closet-options.txt` is deleted) and clears the camera file.
 From then on the closet changes nothing until a look is worn again.
 
-Back with nothing changed since the open closes the menu and gives back the look worn before. After a change, Back asks
+Back with nothing changed since the open closes the SBO menu and gives back the look worn before. After a change,
+leaving the Closet tab (Back, another tab, F1 or F5) asks
 "Keep this look?" with the game's Yes/No popup. Yes keeps the look: it is saved and survives a reload. No gives back
 the look worn before and closes. Back on the popup stays in the menu. With the keyboard and the pad, Select is Yes and
-F (the pad's Y) is No. `coop closet menu` typed while it is open closes it with the look worn before. A map change,
+F (the pad's Y) is No. `coop closet menu` typed while the SBO menu is open switches it to the Closet tab. A map change,
 photo mode, a cutscene, combat, `coop ui reset` or `coop ui off` closes it without saving. When EVE cannot wear the
 look from before at that moment (no EVE during the map change), the closet tries again each second until she wears it.
 It waits while a loading screen shows. A `coop closet wear` or `coop closet off` typed during a preview closes it and
@@ -198,7 +200,7 @@ the look you were trying. When the game takes the input back on its own (a windo
 and controller), the menu takes it again within half a second. The other SBO screens leave the input to the game then.
 
 The closet's keys (J, L, I, K, U, O, C, Backspace, V, P, Shift+U and Shift+O) are bound when the mod loads, for every
-player, since UE4SS cannot take a bind back. They act only while the closet menu is the open screen. Anywhere else a
+player, since UE4SS cannot take a bind back. They act only while the SBO menu shows its Closet tab. Anywhere else a
 press of them does nothing in SBO.
 
 Every close removes every game part first: the game holds EVE still while one of its widgets is up. The game gets its
@@ -607,9 +609,7 @@ The Lua tests are in `tests/lua/closet/`. All but `off_test.lua` and `closet_tes
   close path and the preview lights on the camera.
 - `lights_test.lua` runs the preview lights on a fake camera actor: each preset's lights, the preset cycle, the
   intensity steps and limits, a saved preset read back and the lights' end with the camera.
-- `hud_test.lua` runs the HUD entry over a fake UMG: the D-pad Left twin of the pad glyph the game shows or the
-  closet key's keyboard icon and its arrow, the hanger icon, the place at the start of gun mode's row with the room it
-  leaves gun mode (`lead`) and an earlier Lua load's widgets taken again.
+- The HUD entry's test moved with the entry to `tests/lua/ui/kit/menu_hud_test.lua`: the SBO menu owns the entry now.
 - `probe_test.lua` runs `coop closet probe` over a fake kit and fake widgets: the runner, its console words and the
   tests of the game's parts.
 - `pin_test.lua` runs the hairpin band (`pin.lua`) over fake UE4SS objects: a worn body with no `SC_HairACC` socket

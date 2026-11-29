@@ -547,16 +547,16 @@ assert(action=='run' and row==X)
 assert(menu.back()==nil and menu.current(tools).page==A)
 assert(menu.back()=='close')
 
--- docs/players/interface.md's Options paragraph names the Controls rows in the model's order: the bike's key, its
+-- docs/players/interface.md's Settings tab paragraph names the Controls rows in the model's order: the bike's key, its
 -- riding pose, gun mode's key, the Online tab, then Reset all keys.
 local f=assert(io.open('docs/players/interface.md','rb'))
-local doc=f:read('a'):gsub('\r\n','\n'):match('### Options\n(.-)\n### ') -- LF ends: a Windows checkout may have CRLF.
+local doc=f:read('a'):gsub('\r\n','\n'):match('### Settings tab\n(.-)\n### ') -- LF ends: a Windows checkout may have CRLF.
 f:close()
 local bike,tab=doc:find('off, its key',1,true),doc:find(require('ui.text').en.row.pause_tab,1,true)
 local pose=doc:find('its riding pose test',1,true)
 local gun=doc:find('[gun mode](../fight/gunmode.md) on or off and its key',1,true)
 local reset=doc:find('then Reset all keys)',1,true)
 assert(bike and pose and gun and tab and reset and bike<pose and pose<gun and gun<tab and tab<reset,
-    'docs/players/interface.md: the Options Controls rows out of order')
+    'docs/players/interface.md: the Settings tab Controls rows out of order')
 
 print('ui_model_test ok')

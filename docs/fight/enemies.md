@@ -44,8 +44,8 @@ state ends, or after 6 seconds anyway. When the guest's hit is the kill, the hos
 
 Shared flinches and stagger resistance are experimental, on by default and not tested in game yet. Two settings of
 the host turn them on or off for every game of the fight pair: `hit_reactions` (shared flinches) and `stagger_resist`
-(stagger resistance), in [coop-settings.txt](../players/settings.md#coop-settingstxt) and on two Options rows of the
-[co-op menu](../players/interface.md#options) next to Same place. How they work is in
+(stagger resistance), in [coop-settings.txt](../players/settings.md#coop-settingstxt) and on two Settings rows of the
+[SBO menu](../players/interface.md#settings-tab) next to Same place. How they work is in
 [fight/enemies-internals.md](enemies-internals.md#flinches-and-stagger-resistance).
 
 The game that runs a copy decides each reaction with Stellar Blade's own rule: a hit staggers an enemy only when the
@@ -144,7 +144,7 @@ How the two screens compare during slow motion has not been tested in game yet.
 
 ### Turning it on and off
 
-It is on by default. Options > Combat > Shared enemies (experimental) in the [co-op menu](../players/interface.md#options) shows On, and a
+It is on by default. Settings > Combat > Shared enemies (experimental) in the [SBO menu](../players/interface.md#settings-tab) shows On. A
 new [coop-settings.txt](../players/settings.md#coop-settingstxt) has `shared_enemies=on`; a file with no `shared_enemies` line counts as on
 too. A file from version 0.2 says `shared_enemies=off` and keeps it off until you turn the row on. It starts by itself
 once you are linked and both play a [co-op save](../players/playing-with-a-friend.md#co-op-saves), and changes no enemy on your own save. Enemies get

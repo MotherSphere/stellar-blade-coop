@@ -1,30 +1,57 @@
-# The co-op menu, chat and HUD
+# The SBO menu, chat and HUD
 
-The keys and console commands are in [Keys and commands](../usage.md), and the settings file that the Options pages write
+The keys and console commands are in [Keys and commands](../usage.md). The settings file that the Settings tab writes
 is in [Settings](settings.md). How the menu takes the game's input is in
 [Architecture](../dev/architecture.md#the-co-op-uis-input).
 
-## Co-op menu
+## SBO menu
 
-F5 opens the co-op menu on the left of the screen. View held for 1 s on a [controller](#controller) opens it too. It
-is the menu for admins and debugging: the [test tools](#test-tools) and the developer pages are there. Players host,
-find and join an online session, change the settings, read the guide and write a bug report on the
-[Online page](#pause-menu) of the game's pause menu. F5 keeps every row, so everything is still there with the Online
-tab off (`pause_tab=off`). The menu opens in a world only: not on the title screen, not while the game is paused or
-shows the mouse cursor for one of its own screens, and not during your own photo mode. While the menu is open, the
-game ignores its own keys and controller buttons, so EVE stands still.
+The SBO menu opens on the left of the screen, in the closet's style: a strip of tabs at the top, the tab's rows under
+it, EVE visible on the right. Its tabs are Online, Closet, Shop, Settings and Help, in that order. A tab whose module
+is off is not in the strip (the Closet tab with the Stellar Closet module off, the Shop tab with no shop module on).
+The [Online page](#pause-menu) of the game's pause menu stays as it was.
 
-| Key | In the menu |
-| --- | --- |
-| Up arrow, W or Z | Up |
-| Down arrow or S | Down |
-| Left arrow, A or Q | Previous value of a setting |
-| Right arrow or D | Next value of a setting |
-| Enter or Space | Select |
-| Esc | Back, then close |
-| F5 | Close |
+| Opener | Keyboard | Controller |
+| --- | --- | --- |
+| The SBO menu on the tab you used last | F1 (`closet_key`, the Settings row "SBO menu") | A tap of D-pad Left (let go within 0.3 s, no other D-pad direction held) |
+| The SBO menu on its Online tab | F5 (`menu_key`, the Settings row "Online menu") | (none) |
+| [Chat](#session-chat) on its quick-reply strip | Enter opens the box without the strip | View held 1 s (Create on a DualSense) |
 
-The main page shows the rows that fit your session:
+Within 3 m of a camp phone booth every opener of the menu opens the Online tab ([Co-op line](#co-op-line)). In the
+[SBO lobby](../online/lobby.md#the-lobby-menu) world F5 opens the lobby menu. There View held sits EVE down on a hall
+seat within 1.5 m that has no chair, or stands her up. Elsewhere in that world View held opens chat. Pressed while the
+menu is open, F1 or F5 closes it from any tab.
+
+The menu opens in a world only. It does not open on the title screen, while a map loads, while the game is paused or
+shows the mouse cursor for one of its own screens, in photo mode, during a cutscene, in combat or while another screen
+of the mod holds the input. A notice says why. It opens on the bike and with the rifle out. While it is open, the game
+ignores its own keys and controller buttons, so EVE stands still. Combat (read once a second), a cutscene, photo mode,
+a map change or a pause closes it from any tab. On the Closet tab the outfit preview is reverted first. The game gets
+its input back 0.15 s after the menu closes, so the key that closed it never reaches the game.
+
+| Key | Controller | In the menu |
+| --- | --- | --- |
+| Q (A on an AZERTY keyboard), E, or a click on a tab | LB, RB | The previous or next tab; the strip wraps around |
+| Up arrow, W or Z | D-pad or left stick up | Up |
+| Down arrow or S | D-pad or left stick down | Down |
+| Left arrow, A or Q | D-pad or left stick left | The previous value of a setting |
+| Right arrow or D | D-pad or left stick right | The next value of a setting |
+| Enter or Space | A | Select |
+| Esc, or a right click | B | Back inside the tab, then close |
+| F1, F5 | View held 1 s | Close. View held on the Closet tab takes the preview picture. On another tab it closes the menu and opens chat |
+
+A switch of tab or a close first asks the tab to leave: on the Closet tab with a look not kept, the Keep this look?
+popup asks first. The key hints at the bottom of the menu (Move, Select, Back) are the game's own hint widget
+(`WB_Common_IndicatorBtnDefault`, as on the Sessions screen), with the icons of the device you used last. On a keyboard
+the icons are the keys the game's own key map gives those actions. If that widget cannot be made, the menu shows its
+own key images instead and `UE4SS.log` says that the part is left out until the mod reloads.
+
+The HUD's item column shows the menu's entry: a menu glyph (three stacked bars), then the D-pad Left glyph on a
+controller or F1's key cell on a keyboard. The entry shows with the Stellar Closet module on or off.
+
+### Online tab
+
+The Online tab shows the session rows that fit your session, then the chat rows, each group under its header:
 
 | Row | Shown | What it does |
 | --- | --- | --- |
@@ -35,33 +62,44 @@ The main page shows the rows that fit your session:
 | Remove <name> | While a player who is not your Steam friend is in the session you host | Runs `coop remove <SteamID>` when you select it a second time within 3 s. The player goes on your [block list](playing-with-a-friend.md#block-list) too. |
 | Find a session | Outside a session | Closes the menu and opens the [Sessions screen](#sessions-screen) |
 | Join with a code | Outside a session | Closes the menu and opens the [code box](playing-with-a-friend.md#join-codes) |
+| Lobby menu | In the SBO lobby world | Closes the menu and opens the [lobby menu](../online/lobby.md#the-lobby-menu) |
 | Chat | During a session, with chat on | Closes the menu and opens the [chat](#session-chat) box |
-| Options | Always | Opens the settings, below |
-| EVE's cut moves, Developer menu, Cut models | Under TEST TOOLS, each while its module is on | Opens that page of [test tools](#test-tools) |
-| Guide | Always | Closes the menu and opens the [guide](#guide) on its first page |
-| Write a bug report | Always | Runs `coop report` |
-| Close | Always | Closes the menu |
+| Quick replies | During a session, with chat on | Closes the menu and opens the chat box on its quick-reply strip |
 
-Under the rows, a status line shows the F6 text and the ping of the player it names, once that player is linked
-(with more than 2 players: the host on a guest, the pair or the guest standing in for her on the host). Below it the
-menu shows its own messages, such as `Select again within 3 s to leave.`, or, while it covers the
-[feed](#session-chat), the newest notice under 8 s old (for example a join that Steam refused). If the session ends or
-the player leaves in the 3 s between the two selects of Leave the session or Remove <name>, the second select runs
-nothing. The menu closes by itself
-when the game pauses or shows the mouse cursor for one of its own screens.
+The focus skips the headers. Under the rows, the detail line shows the row's message, such as
+`Select again within 3 s to leave.`. With no such message it shows the newest chat notice under 8 s old (for example a
+join that Steam refused). With none of them it shows the F6 text and the ping of the player it names, once that player
+is linked (with more than 2 players: the host on a guest, the pair or the guest standing in for her on the host). If
+the session ends or the player leaves in the 3 s between the two selects of Leave the session or Remove <name>, the
+second select runs nothing.
 
-The key hints at the bottom of the menu (Move, Select, Back) are the game's own hint widget
-(`WB_Common_IndicatorBtnDefault`, as on the Sessions screen), with the icons of the device you used last. On a keyboard
-the icons are the keys the game's own key map gives those actions. If that widget cannot be made, the menu shows its
-own key images instead and `UE4SS.log` says
-`[StellarCoop] menu: part WB_Common_IndicatorBtnDefault_C: <why>; left out until the mod reloads` once. The game's
-hints in the menu and the guide have not been tested in game yet.
+### Closet tab
+
+The Closet tab is the [Stellar Closet](../closet/closet.md#the-closet-menu) menu. Its own tabs (Full, Colour, Head and
+the others) sit on a second row under the SBO menu's strip. Up on the first row enters that row. Left and right then
+change the closet's tab. Down goes back to the rows. A click on one of its tabs works too. The closet camera, the
+preview lights and the outfit preview run only while the Closet tab is active. When the closet refuses (EVE on the
+bike, in a Tachy look and the like), the tab shows why in its body and the camera stays off.
+`coop closet menu` opens the SBO menu on this tab.
+
+### Shop tab
+
+The Shop tab lists the [team shop](../world/teamshop.md) and Night Operation's shop. Outside a
+[co-op save](playing-with-a-friend.md#co-op-saves) both rows read `Co-op save only`. Select then only shows that word.
+On a co-op save, Select closes the menu. The shop opens once the menu has given the game its input back. If the shop
+refuses (the game is paused or shows one of its screens, for example), a notice says why.
+
+### Help tab
+
+The Help tab shows Guide (the menu closes, then the [guide](#guide) opens on its first page), Write a bug report (runs
+`coop report`, its message in the detail line) and one row for each page of [test tools](#test-tools) whose module is
+on. Its status line shows the mod's version.
 
 ### Test tools
 
-Under TEST TOOLS, three pages run test commands without the console. Each row runs its command as the console does:
-`UE4SS.log` gets the same `OK:` or `STOP:` line. A refusal shows under the rows. Esc or B goes back to the main
-page. No row runs `coop off`.
+Three pages of the Help tab run test commands without the console. Each row runs its command as the console does:
+`UE4SS.log` gets the same `OK:` or `STOP:` line. A refusal shows under the rows. Esc or B goes back to the Help tab's
+rows. No row runs `coop off`.
 
 | Page | Rows |
 | --- | --- |
@@ -76,36 +114,29 @@ yet.
 
 ### Co-op line
 
-The camp phone booths open a short page of the menu, the co-op line. The booths are the phone booth of every full camp,
-Xion's five booths and the warp phones of the Wasteland and the Great Desert. Tetrapods are not booths here. Within 3 m
-of a booth, a hint at the bottom centre of the screen shows the menu key's name and `Co-op line`, and the menu key opens
-the line instead of the main page. The hint hides while the menu is open or the game is paused or shows the mouse
-cursor. It also hides while the chat box, the code box, a [join popup](#join-popups), the co-op saves' question, the
-Sessions screen or the Create a session screen is open. The hint and the line use the menu's language.
+The camp phone booths are the co-op line. The booths are the phone booth of every full camp, Xion's five booths and the
+warp phones of the Wasteland and the Great Desert. Tetrapods are not booths here. Within 3 m of a booth, a hint at the
+bottom centre of the screen shows `Co-op line` with F1's name on a keyboard, or the D-pad Left glyph on a controller.
+Every opener of the SBO menu then opens its Online tab. The hint hides while the menu is open or the game is paused or
+shows the mouse cursor. It also hides while the chat box, the code box, a [join popup](#join-popups), the co-op saves'
+question, the Sessions screen or the Create a session screen is open. The hint and the line use the menu's language.
 
-The line has a CO-OP LINE header, the main page's session rows that fit your session, then Co-op menu and Hang up.
-Under them are the status line and a sentence about the line:
+While the Online tab is active near a booth, its status line says the line's state:
 
-| Session | Session rows | Sentence |
-| --- | --- | --- |
-| None | Host a session, Find a session, Join with a code | `The line is free. Host a session or join a friend.` |
-| You host | Invite a friend (Steam), Copy my code and Remove <name> when the main page shows them, Leave the session | `Your session is open. Invite a friend from here.`, or `On the line with <name>.` while a guest is linked |
-| You joined | Leave the session | `On the line with <name>.` while you are linked, none while connecting or after a connection loss |
-| Steam not ready yet | none | none |
+| Session | Status line |
+| --- | --- |
+| None | `The line is free. Host a session or join a friend.` |
+| You host | `Your session is open. Invite a friend from here.`, or `On the line with <name>.` while a guest is linked |
+| You joined | `On the line with <name>.` while you are linked, none while connecting or after a connection loss |
+| Steam not ready yet | none |
 
-The session rows work as on the main page: Host a session opens the [Create a session screen](#create-a-session-screen)
-and Invite a friend closes the line first. Find a session opens the [Sessions screen](#sessions-screen) and Join with a
-code opens the code box. Leave the session and Remove <name> run
-on a second Select within 3 s. Co-op menu switches to the main page, where Chat, Options and the bug report are. Hang
-up, Esc and the menu key close the line. A message of the menu, such as `Select again within 3 s to leave.`, or a notice
-under 8 s old shows in place of the sentence. With more than one other member linked, the name reads `<name> +<n>`:
-the host on a guest, the pair on the host (or the first guest linked while there is no pair), then how many others
-are linked.
+With more than one other member linked, the name reads `<name> +<n>`: the host on a guest, the pair on the host (or the
+first guest linked while there is no pair), then how many others are linked.
 
-The booth keeps its own interaction: the game's Fast travel prompt still shows, and using the booth with the game's key
+The booth keeps its own interaction: the game's Fast travel prompt still shows. Using the booth with the game's key
 travels and saves as it does without the mod. The line works on any save, as the menu does, and changes nothing in the
-game. Away from a booth, the menu key opens the main page as before. Each time the line opens, `UE4SS.log` names the
-booth, for example `line: booth Xion_10_EnvS_016 (Env_Camp_TeleportMachine_C) at 1.8 m`.
+game. Each time the menu opens on the Online tab near a booth, `UE4SS.log` names the booth, for example
+`line: booth Xion_10_EnvS_016 (Env_Camp_TeleportMachine_C) at 1.8 m`.
 
 ### Create a session screen
 
@@ -118,13 +149,13 @@ and key hints. `coop host` typed alone opens it too. Nothing is hosted until you
 | Friends join without asking | Under Public and Invitation | On lets your Steam friends in at once. Off makes them wait for your answer like other players (`friends_ask=on`). |
 | Players | Always | 2 to 4: the players the session holds, you included (`max_players`) |
 | Shared enemies | Always, under SESSION RULES | [Shared enemies](../fight/enemies.md) on or off |
-| Same place, Same spawns, Extra enemies, Shared bosses, Enemy HP, Boss HP, Enemies attack | While Shared enemies is On | The same values as on the Options page |
+| Same place, Same spawns, Extra enemies, Shared bosses, Enemy HP, Boss HP, Enemies attack | While Shared enemies is On | The same values as on the Settings tab |
 | Shared world, Story together, Shared quests, Friend can revive me | Always | On or Off |
 | Start | Always | Closes the screen and hosts with the Who can join value shown |
 | Back | Always | Closes the screen without hosting |
 
-Each setting row is the Options page's own setting. A change rewrites that setting's line in `coop-settings.txt` and
-applies as it does from the Options page, so the screen opens on the values in effect and the Options page shows the
+Each setting row is the Settings tab's own setting. A change rewrites that setting's line in `coop-settings.txt` and
+applies as it does from the Settings tab, so the screen opens on the values in effect and the Settings tab shows the
 same values. The right pane names the focused row. On Who can join it also says in one sentence who can join with that
 value. What each value does once you host is in [Playing with a friend](playing-with-a-friend.md).
 
@@ -143,7 +174,7 @@ change that cannot be written (a read-only file, a full disk) plays no sound, ke
 The row you move the mouse onto takes the focus, a left click on a row does what Enter does and a right click closes
 the screen.
 
-The screen opens where the co-op menu would (in a world, the game not paused) and only while you are in no lobby. Where
+The screen opens where the SBO menu would (in a world, the game not paused) and only while you are in no lobby. Where
 it cannot open, `coop host` hosts at once with `who_can_join` as before. While you host, it opens the Steam invite
 dialog again, or says `Nobody can join a private session.` in a Private one. `coop host public` (or `friends`,
 `invitation`, `closed`) and `host_key` always host at once. While you host, a host request whose word (the one typed,
@@ -249,7 +280,7 @@ focus, so a stray Enter or A declines. A direction less than 0.5 s after the las
 D-pad held to run or fight (it repeats every 0.12 s) moves the focus once at most. The mouse over a button does not
 move the focus. The highlight stays on the focused button, which Enter and A answer. W, S and Space never answer a
 popup. While a popup is open the mouse cursor shows (as it does for the game's own popups) and the game ignores its own
-keys and controller. A popup opens in a world only and closes the co-op menu as it opens. It waits while the game is
+keys and controller. A popup opens in a world only and closes the SBO menu as it opens (on its Closet tab the menu stays open under it). It waits while the game is
 paused or the chat box is open.
 
 If the game's popup cannot be made, a panel of the mod in the middle of the screen shows the same words with Accept
@@ -260,20 +291,21 @@ yet.
 
 ### Controller
 
-A controller drives the co-op menu, the [join popups](#join-popups) and the
-[co-op saves' question](playing-with-a-friend.md#co-op-saves). Hold View (Back on an Xbox 360
-pad) for 1 s to open the menu, in a world with the game's HUD shown, and hold it again to close the menu. View is also
-the game's Scan button, and the game still gets the press that opens the menu. The controller in the menu has not been
-tested in game yet. Outside the menu, D-pad Right held for 1 s puts EVE on the [bike](../vehicles/bike.md) or takes her off it, in
+A controller drives the SBO menu, the [chat](#session-chat) box, the [join popups](#join-popups) and the
+[co-op saves' question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left opens the SBO menu on the tab you
+used last, in a world with the game's HUD shown. Hold View (Back on an Xbox 360 pad, Create on a DualSense) for 1 s to
+open chat on its quick-reply strip. View is also the game's Scan button: the game still gets the press. The
+controller in the menu has not been tested in game yet. Outside the menu, D-pad Right held for 1 s puts EVE on the [bike](../vehicles/bike.md) or takes her off it, in
 a world with none of the mod's screens or the game's menus open; the game still gets the press as D-pad Right.
 
 | Button | In the menu |
 | --- | --- |
 | D-pad or left stick, up or down | Up or down; held, it repeats after 0.4 s, then every 0.12 s |
 | D-pad or left stick, left or right | Previous or next value of a setting, once a press |
+| LB, RB | Previous or next tab |
 | A | Select |
 | B | Back, then close |
-| View held 1 s | Close |
+| View held 1 s | On the Closet tab, the preview picture; on another tab, close the menu and open chat |
 
 - A D-pad diagonal counts as up or down. The stick counts along the axis it is pushed further on (up or down when both
   are equal), as pressed past half of its range and as released under 30 %. Once an axis counts, it keeps counting
@@ -282,8 +314,9 @@ a world with none of the mod's screens or the game's menus open; the game still 
   front counts as released.
 - While a key row waits for a key, only A and B act: A puts back that key's default and B stops the wait. A new key
   has to come from the keyboard.
-- B closes the [chat](#session-chat) box and the [code box](playing-with-a-friend.md#join-codes) as Esc does: nothing is typed or sent. A
-  controller cannot type in them.
+- In the [chat](#session-chat) box the controller drives the quick-reply strip and the on-screen keyboard. B closes
+  the [code box](playing-with-a-friend.md#join-codes) as Esc does: nothing is typed. A controller cannot type in the
+  code box.
 - The [join popups](#join-popups) take the D-pad, the left stick, A and B. A is Jump and the D-pad uses heal and
   utility items in a fight, so a popup ignores every button for 1 s after it shows and opens with Decline focused: a
   stray A declines. To let a player in with the controller, move to Accept, then press A.
@@ -306,7 +339,7 @@ it sees: `pad: XInput pads connected: 0` (the slots, 0 to 3), `pad: no XInput pa
 `pad: no XInput in System32: the controller works only through Slate's handler`. At coop off the mod gives the game's
 input back and reads XInput: `pad: Slate's handler given back (coop off); XInput instead`. The `engine=` line of
 `coop-status.txt` says which one it reads, `pad=slate` or `pad=xinput`. `UE4SS.log`
-says `[StellarCoop] pad: menu` each time a View hold asks to open or close the menu; `[StellarCoop] pad: bike` each
+says `[StellarCoop] pad: menu` each time a View hold reaches an open screen of the mod; `[StellarCoop] pad: bike` each
 time a D-pad Right hold asks for the bike; `[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the
 [emote wheel](#emote-wheel), or `pad: wheel ignored: <why>`. With an older `StellarCoop.dll`
 it says `Native pad unavailable (no controller in the co-op menu): <why>` once, and the keyboard works as before.
@@ -320,11 +353,12 @@ chest. It keeps that direction while she moves. It gives way to the camera of a 
 
 ### Mouse
 
-While the menu is open, it shows the mouse cursor. The row you move the mouse onto takes the focus (the mouse is read
+While the SBO menu is open, it shows the mouse cursor. A click on a tab of the strip shows that tab. The row you move
+the mouse onto takes the focus (the mouse is read
 every 100 ms, and a mouse at rest never takes the focus back from the keys). A left click selects the row under the
 mouse, as Enter does: Leave the session, Remove <name> and Reset all keys still need a second click within 3 s. A right click goes
-back, then closes the menu. A click on a heading or on no row does nothing. On the Options page, the mouse on the first
-or last row shown scrolls the page by one row. While a key row waits for a key, the mouse moves nothing. The mouse in
+back, then closes the menu. A click on a heading or on no row does nothing. On the Settings tab, a click on a section on the left shows its
+rows. While a key row waits for a key, the mouse moves nothing. The mouse in
 the menu has not been tested in game yet.
 
 The cursor goes when the menu closes, and also after `coop ui reset`, `coop off` and a Ctrl+R with the menu open. While
@@ -332,10 +366,15 @@ the menu is closed, the mouse buttons are the game's. The middle and side button
 open; a click with one of them can take the focus from the menu, which the [focus watchdog](#focus-watchdog) then
 closes.
 
-### Options
+### Settings tab
 
-Each row of the Options page is a setting of [coop-settings.txt](settings.md#coop-settingstxt), except Reset all keys.
-The rows are in groups: Controls (the menu, status, leave, travel and race checkpoint keys, the [bike](../vehicles/bike.md) on or
+The Settings tab shows the sections on the left and the rows of the focused section on the right, with the focused
+row's description under them, in the layout of the game's Settings page. Select or right on a section goes into its
+rows. Back in the rows goes back to the sections. Back on the sections closes the menu.
+
+Each row of the Settings tab is a setting of [coop-settings.txt](settings.md#coop-settingstxt), except Reset all keys.
+The rows are in groups: Controls (the SBO menu and Online menu keys, the status, leave, travel and race checkpoint
+keys, the [bike](../vehicles/bike.md) on or
 off, its key and its riding pose test, [gun mode](../fight/gunmode.md) on or off and its key (read when the mod loads), the [emote wheel](#emote-wheel)'s
 key and its D-pad Left hold, the [Online tab in the pause menu](#pause-menu), then Reset all keys), Photo mode, Partner (the name
 tag and the [partner HUD](#partner-hud)), Ghost (the looks: cloth, dyes, effects, her drone, her sounds, her face and
@@ -381,7 +420,7 @@ To change a key, select its row, then press the new key: `F1` to `F12` except `F
 A key that another action already holds is refused: the menu names that action. Esc stops waiting. Enter (or Space)
 puts back that key's default; while the row waits, the Enter key hint reads Default. The default is refused the same
 way when another action holds it. Reset all keys, the last row of Controls, puts every key back to its default on a
-second Select within 3 s: `F5` for the menu, `F6` for the status, `F8` to leave, `F7` to travel, `F9` for race
+second Select within 3 s: `F1` for the SBO menu, `F5` for the Online menu, `F6` for the status, `F8` to leave, `F7` to travel, `F9` for race
 checkpoints, `F3` for the bike and `none` for `host_key`, which has no row. The new keys work at once. The console command
 `coop keys reset` does the same.
 
@@ -397,10 +436,10 @@ ghost's notices and the notices of a join Steam refused
 example) and `UE4SS.log` stay in English. So do the error messages from the coop commands, shown in the menu or the code
 box.
 
-If the menu or the chat box ever leaves the game without its own keys, open the console (F10 or `~`) and type
+If the SBO menu or the chat box ever leaves the game without its own keys, open the console (F10 or `~`) and type
 `coop ui reset`: the menu, the Sessions and Create a session screens and the boxes close, an open
 [host's question](playing-with-a-friend.md#asking-to-join) is answered with Deny, a joiner's wait popup hides (the
-player still waits in the lobby) and the game gets its keys back. `coop ui off` removes the co-op menu, the Sessions and
+player still waits in the lobby) and the game gets its keys back. `coop ui off` removes the SBO menu, the Sessions and
 Create a session screens, the chat box, the code box, the join popups, the feed, the partner HUD, Night Operation's card
 and result panel, score attack's card, board and result panel, the fishing tournament's corner board and result panel,
 the photo hunt's card and result panel and the co-op saves' question until the mod reloads
@@ -439,8 +478,8 @@ The watchdog has not been tested in game yet.
 Hold F2 to open the emote wheel at the centre of the screen, in the look of the game's own item wheel. Point at an
 emote with the mouse and release F2: EVE plays it, as `coop emote <name>` does. On a controller, hold D-pad Left for
 0.3 s, point with the right stick and release D-pad Left. The game keeps running and the camera stays still while the
-wheel is open. While the Stellar Closet module is on, a tap of D-pad Left (let go before 0.3 s) opens the
-[Stellar Closet](../closet/closet.md#the-closet-menu) menu. With the module off, a tap of D-pad Left stays the game's.
+wheel is open. A tap of D-pad Left (let go before 0.3 s) opens the [SBO menu](#sbo-menu) on the tab you used last,
+with the Stellar Closet module on or off.
 
 | Input | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -464,9 +503,9 @@ wheel is open. While the Stellar Closet module is on, a tap of D-pad Left (let g
 - It needs the `StellarCoop.dll` of this version. With an older one, `UE4SS.log` says
   `Native emote wheel reads unavailable (no emote wheel): <why>` once and the wheel does not open.
 - If the wheel itself fails to build, `UE4SS.log` says `wheel: off until the mod reloads: <why>`. The wheel does not
-  open. The co-op menu, the keys and `coop emote` work as before.
+  open. The SBO menu, the keys and `coop emote` work as before.
 
-The wheel has not been tested in game yet. A tap of D-pad Left is still the game's; what the game does with a 0.3 s
+The wheel has not been tested in game yet. What the game does with a 0.3 s
 hold and whether a hit always closes the wheel are part of its game test ([Tests](../dev/tests.md)).
 
 ## Session chat
@@ -482,7 +521,33 @@ it.
 | Key | In the chat box |
 | --- | --- |
 | Enter | Send the line; on an empty line, close the box |
-| Esc, or B on a [controller](#controller) | Close the box; what you typed is lost |
+| Esc | Close the box; what you typed is lost |
+
+### Chat on a controller
+
+View held 1 s (Create on a DualSense) opens the box on its quick-reply strip, as the Online tab's Quick replies row
+does. The mouse cursor shows, so the chips take clicks too. The box opened by Enter shows no strip until a controller
+button is pressed.
+
+The strip is a grid of 3 rows of 3 chips: the 8 quick replies (Follow me, Wait here, Ready, Thanks!, Nice!, Need help,
+Heading to camp, Be right back) and Keyboard. The D-pad picks a chip (left and right wrap over the 9). A sends the
+reply and keeps the box open. A on Keyboard, or Down on the last row, opens the on-screen keyboard. B closes the box.
+A quick reply goes out as its number with the English line. Each player sees it in their own menu language, also
+after a later change of language. A player on an older version sees a box glyph, the number and the English line.
+
+| Button | On the on-screen keyboard |
+| --- | --- |
+| D-pad or left stick | Move between the keys |
+| A | Type the focused key; on Send, send the line as Enter does; on Replies, go back to the strip |
+| B | Delete the last character; on an empty line, close the box |
+| Y | Type a space |
+| LB | Shift |
+| RB | The accents and symbols page |
+
+The keyboard has the digits, the QWERTY letters, an apostrophe, a comma, a period and a question mark, then Shift,
+the accents page, Space, Delete, Send and Replies. Shift gives the capitals and symbols. The accents page holds accented
+letters, ¡ and ¿. It types at the end of the line only, in the same box the physical keyboard types in, which
+keeps working. Other scripts than the Latin one need the keyboard and the input methods of Windows.
 
 - Any keyboard layout works, with accents: the game's own text box turns your keys into characters. A line holds at
   most 200 bytes (200 letters, fewer with accents or emoji), and the rest is cut. From 160 bytes, a counter at the
@@ -491,7 +556,7 @@ it.
   not be sent turns red and ends with `(not sent)`. At most two lines a second are sent. When four lines are waiting,
   the line you typed stays in the box: press Enter again.
 - While the box is closed, the feed shows the lines of the last 8 s, at most 6 rows. While it is open, the feed shows
-  the last 12 rows. The feed hides while the co-op menu is open, and the menu shows the newest notice instead.
+  the last 12 rows. The feed hides while the SBO menu is open. Its Online tab shows the newest notice instead.
 - A sound plays when a line from your friend arrives (unless `ui_sounds=off`).
 - In the PvP lobby, your lines go to every player of your match lobby who has finished connecting. With nobody
   connected, they stay on your screen only, and the first one adds a grey notice:
@@ -500,8 +565,8 @@ it.
   the lines typed before. With nobody connected, leaving the lobby world clears the history as the end of a session
   does, and a warp to another hall, the hop to an arena or the return to Xion each leave it.
 - Outside a session and the PvP lobby, Enter shows `Chat needs a session or the PvP lobby.`, at most once every 10 s.
-- `chat=off` in [coop-settings.txt](settings.md#coop-settingstxt), or Options > Chat, hides your friend's lines and sends none.
-  Enter then shows `Chat is off (Options > Chat).`
+- `chat=off` in [coop-settings.txt](settings.md#coop-settingstxt), or the Chat section of the Settings tab, hides your
+  friend's lines and sends none. Enter then shows `Chat is off (SBO menu, Settings, Chat).`
 - The history is kept in memory only, 50 lines at most. It is cleared when the session ends, at `coop off` and when
   the mod reloads (game start or Ctrl+R). Chat text never goes into a log, a report or the console, and its two files
   exist for a moment only (see [Files in the mod folder](settings.md#files-in-the-mod-folder)). A crash or a forced kill can leave
@@ -546,14 +611,14 @@ no arrow; the card says where they are. The card, the marker and the arrow stay 
 and `ui_scale`. From `ui_scale=125` the card covers the top line of the chat while the chat box is open.
 
 The gauges move over 300 ms. They run up to about 0.65 s behind your friend's own screen, plus the network delay. The
-game's alert sound plays when your friend goes down and when the connection is lost (unless `ui_sounds=off`). Options >
+game's alert sound plays when your friend goes down and when the connection is lost (unless `ui_sounds=off`). Settings >
 Partner turns each part on or off at once: `partner_bar` (the marker), `partner_arrow`, `partner_card` and
 `card_details`. The card, the marker and the arrow hide while the game is paused or shows one of its own screens (a
 shop, a dialogue choice). Your own photo mode hides them too, like the rest of the mod's screen.
 
 ### Status strip above the card
 
-Options > Display > Status line (`status_overlay`) adds a status strip above the card: Off, Compact (the default) or
+Settings > Display > Status line (`status_overlay`) adds a status strip above the card: Off, Compact (the default) or
 Detailed. Each player's setting is their own, and a change shows at once. The strip shows whenever the
 [status line](../usage.md#the-status-key-f6) says something other than `not in a session` or `waiting for Steam`: while you host
 (alone too), while a friend connects or you play in their game, while an invite is held or you rejoin, and after the
@@ -574,7 +639,7 @@ included) or shows one of its own screens, and in your own photo mode.
 
 The guide has nine pages on what the mod adds, with the Mother Sphere art by timediffer24 on the left. At the mod's
 first run it opens on the title screen once the on-screen UI has loaded, and the [co-op saves](playing-with-a-friend.md#co-op-saves) question
-waits until it closes. You can open it again from the co-op menu's Guide row or with `coop guide`, on the title screen
+waits until it closes. You can open it again from the Guide row of the SBO menu's Help tab or with `coop guide`, on the title screen
 or in the world, but not while the game is paused or shows one of its own screens, and not while the co-op saves'
 question, the host's question, the chat box or the code box is open.
 
@@ -594,7 +659,7 @@ exists the guide does not open by itself. Delete it to see the guide at the next
 guide closes, so a controller the mod cannot read does not keep you on it. If the art does not load, `UE4SS.log` says
 why and the guide shows without it.
 
-The key hints under the rows (Move, Select, Close) are the game's own hint widget, as in the co-op menu: the icons of
+The key hints under the rows (Move, Select, Close) are the game's own hint widget, as in the SBO menu: the icons of
 the device you used last, on a keyboard the keys of the game's own key map. If that widget cannot be made, the guide
 shows its own key images and `UE4SS.log` says
 `[StellarCoop] guide: part WB_Common_IndicatorBtnDefault_C: <why>; left out until the mod reloads` once.
@@ -604,12 +669,11 @@ shows its own key images and `UE4SS.log` says
 The game's pause menu gets an Online tab after Settings. The tab opens the Online page inside the pause menu, laid
 out like the game's Settings page: a list of categories on the left, the rows of the chosen category with their
 values in the middle, the name of the focused row on the right. Its rows change a value or run as the game's
-Settings rows do. The page and the co-op menu run the same code: a value changed on one shows on the other, written on
+Settings rows do. The page and the SBO menu's Settings tab run the same code: a value changed on one shows on the other, written on
 the same line of [coop-settings.txt](settings.md#coop-settingstxt). Host a session, Invite a friend and Write a bug
 report run with the pause menu open. Find a session, Join with a code and Guide open their own rows on the page
 ([below](#find-a-session-join-with-a-code-and-guide)). Only Chat still closes the pause menu first, then opens the chat
-box once the game runs. The page has no test tools: they stay in the [co-op menu](#co-op-menu) (F5), the menu for
-admins and debugging.
+box once the game runs. The page has no test tools: they are on the Help tab of the [SBO menu](#sbo-menu).
 
 ### Opening the page
 
@@ -625,18 +689,18 @@ without the key path the mod watches.
 ### What the page shows
 
 The left list depends on the state. With no online session: Session, Shared world, Combat, Game modes, Controls,
-Display, Other players, Photo mode, Saves and Help. A host sets her rules before she hosts, as on the co-op menu's
-Options page. In an online session the list also has Players, second. Each category has sections with a header, as in
+Display, Other players, Photo mode, Saves and Help. A host sets her rules before she hosts, as on the SBO menu's
+Settings tab. In an online session the list also has Players, second. Each category has sections with a header, as in
 the game's Settings page. With no online session, Session starts with Play online: Host a session, Find a session and
 Join with a code. In an online session it starts with This session: Invite a friend, Copy my code, Chat and Leave the
-session. Each row shows its value as the co-op menu shows it: On or Off, a choice, a number, a key name. The pane on the
+session. Each row shows its value as the SBO menu shows it: On or Off, a choice, a number, a key name. The pane on the
 right shows the name of the focused row, or of the category while you are in the list. Under the name it shows what the
-last press asked or why it was refused: the question of a row that asks twice, which keys a key row takes, the co-op
+last press asked or why it was refused: the question of a row that asks twice, which keys a key row takes, the SBO
 menu's note when a value could not be saved. A move clears it. No row has a picture.
 
 The page is made of the game's own Settings parts: the list item, the section header, the action row, the row with
 a choice, the slider row and the description pane. A part that cannot be made outside the game's Settings page is
-drawn in the co-op menu's style instead. `UE4SS.log` says which for each part.
+drawn in the SBO menu's style instead. `UE4SS.log` says which for each part.
 
 | Key | On the page |
 | --- | --- |
@@ -658,19 +722,19 @@ In the rows, up and down skip the headers and wrap around. A long category scrol
 | --- | --- | --- | --- |
 | A choice or On and Off (Who can join, HP marker) | The previous or next value; the end wraps to the start | The next value | Settings select |
 | A number (Players, Enemy HP, Menu size) | One step down or up, held at both ends | One step up | Settings select; the refusal beep at an end |
-| A key (Open this menu, Show the status) | Nothing | The row reads Press a key. The next F-key, with Shift, Ctrl or Alt if you like, is checked against your other keys as in the co-op menu. Enter (A) puts back its default; Esc (B) stops waiting | Settings confirm; Settings select when the key is taken, the refusal beep when it is refused |
+| A key (Open this menu, Show the status) | Nothing | The row reads Press a key. The next F-key, with Shift, Ctrl or Alt if you like, is checked against your other keys as in the SBO menu. Enter (A) puts back its default; Esc (B) stops waiting | Settings confirm; Settings select when the key is taken, the refusal beep when it is refused |
 | Copy my code | Nothing | Copies the code | Settings confirm |
 | Invite a friend | Nothing | Opens Steam's invite overlay, as `coop invite`. The pause menu stays open | Settings confirm |
 | Write a bug report | Nothing | Runs `coop report`. The pane names `coop-report.txt`. The pause menu stays open | Settings confirm |
 | Host a session | Nothing | Asks first. A second Enter within 3 s on the same row hosts with the Who can join value set on the page, the request that Start sends on the Create a session screen. The pause menu stays open. A refusal shows in the pane | Settings confirm |
-| Leave the session, Remove a player, Reset all keys | Nothing | Asks first; a second Enter within 3 s on the same row runs it, as in the co-op menu | Settings confirm |
+| Leave the session, Remove a player, Reset all keys | Nothing | Asks first; a second Enter within 3 s on the same row runs it, as in the SBO menu | Settings confirm |
 | Mute a player | Mute or unmute | Mute or unmute | Settings select |
 | Find a session, Join with a code, Guide | Nothing | Shows its own rows in place of the category's ([below](#find-a-session-join-with-a-code-and-guide)) | Settings focus |
 | Chat | Nothing | Closes the pause menu, then opens the chat box once the game runs | Settings confirm |
 
-A press the co-op menu would refuse changes nothing and plays the refusal beep of the game's Settings rows
+A press the SBO menu would refuse changes nothing and plays the refusal beep of the game's Settings rows
 (`ui_beep`): a number at its end, a row that is no longer shown (the session ended, the code went), a key another
-action holds, a value that could not be saved, a row the co-op menu could not run. Online tab in the pause menu set to
+action holds, a value that could not be saved, a row the SBO menu could not run. Online tab in the pause menu set to
 Off on the page closes the pause menu; the next pause menu has no Online tab.
 
 Chat waits for the game to run after the pause menu closed. If the game stays paused for 2 s, the chat box does not
@@ -685,9 +749,9 @@ A value changed plays the select sound of its rows (`UI_Setting_Select_Cue`), a 
 (`UI_Setting_Confirm_Cue`). Entering the page plays `ui_move` too. The mouse arriving on the Online tab plays
 `UI_Common_Hover_Cue`. These last two are picks: the cues the game plays for its own tab row are not read yet.
 
-F5 opens the co-op menu with every row it has, the test tools included.
+F5 opens the SBO menu on its Online tab. Its Help tab holds the test tools.
 
-`pause_tab=off` in [coop-settings.txt](settings.md#coop-settingstxt) or Online tab in the pause menu (Options,
+`pause_tab=off` in [coop-settings.txt](settings.md#coop-settingstxt) or Online tab in the pause menu (Settings,
 Controls) removes the tab from the next pause menu. RB on Settings then goes to Equipment as in the game. LB on
 Equipment goes to Settings.
 
@@ -712,7 +776,7 @@ Join with a code has seven places, one for each character of the code, then Join
 the 32 characters a code is made of (the digits and the letters without I, L, O and U). From an empty place, right
 gives 0 and left gives Z. Join shows the code the places make. Enter on it checks the code as the code box does. With a
 place left empty it plays the refusal beep. The pane says what a code looks like. A code that passes asks to join and
-closes the pause menu. The places are empty each time you open it. Typing or pasting a code stays in the co-op menu's
+closes the pause menu. The places are empty each time you open it. Typing or pasting a code stays in the
 code box (F5, Join with a code): a text field inside the game's pause menu needs native work.
 
 Guide shows one row a page of the [guide](#guide), with the page's title. The pane shows the page's text. Enter on a
@@ -721,8 +785,8 @@ page does nothing.
 ### When the page cannot open
 
 Then the Online tab does what it did before the page. A click on it, RB on Settings or LB on the first tab closes the
-pause menu through the game's own close (the one Back uses). The co-op menu opens once the game is no longer paused. If
-the game stays paused for 2 s after the pause menu closed, the co-op menu does not open: a notice says so. This happens
+pause menu through the game's own close (the one Back uses). The SBO menu opens on its Online tab once the game is no longer paused. If
+the game stays paused for 2 s after the pause menu closed, the SBO menu does not open: a notice says so. This happens
 when:
 
 - the page could not load or be made (`UE4SS.log` says why once);
@@ -732,7 +796,7 @@ When the native part answers off (not the game build it knows, after `coop off`,
 A click on the tab stops the tab with the `[PT] STOP` line, as before the page. RB on Settings goes to Equipment. LB
 on Equipment goes to Settings.
 
-If the page fails while it shows, it hides. The pause menu closes and the co-op menu opens. At `coop off` the page
+If the page fails while it shows, it hides. The pause menu closes and the SBO menu opens on its Online tab. At `coop off` the page
 hides and the pause menu closes as Back closes it.
 
 ### Testing the page in the game
