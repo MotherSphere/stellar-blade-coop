@@ -250,7 +250,13 @@ int main() {
            saw("invite sent to 9001") && F.invites == dialogs); // No overlay dialog for a picked friend.
     F.invite_ok = false; w.tick("invite 9003");
     assert(saw("Steam refused the invite to 9003"));
-    w.tick("friends stop"); assert(w.status().find("pals=") == std::string::npos); }
+    w.tick("friends stop"); assert(w.status().find("pals=") == std::string::npos);
+    // No friends request for 15 s (Lua asks again each 5 s while its picker is open): the list stops by itself.
+    w.tick("friends"); w.tick("", 0, 0, 14000); assert(w.status().find("pals=2\n") != std::string::npos);
+    w.tick("friends"); w.tick("", 0, 0, 14900); assert(w.status().find("pals=2\n") != std::string::npos);
+    w.tick("", 0, 0, 100); // 15 s after the last friends.
+    assert(w.status().find("pals=") == std::string::npos && saw("friend list stopped: no friends request for 15 s"));
+  }
   reset();
   { World w; w.tick("invite 9001"); assert(F.invited.empty() && saw("not in a lobby: use coop host first")); }
 

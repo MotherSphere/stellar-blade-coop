@@ -271,7 +271,8 @@ M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,
         local ok,note=M.menu.away(action)
         if action=='report' and note then M.say(note,ok and T.en.report or note) end
     end,
-    ask=function(line) return M.ask(line)() end,close=M.pause_close,enter=M.pause_enter,tab=M.pause_page})
+    ask=function(line) return M.ask(line)() end,close=M.pause_close,enter=M.pause_enter,tab=M.pause_page,
+    asked=M.pause_asked})
 RegisterConsoleCommandHandler('coop',function(_,parameters)
     M.typed_at=os.clock()
     -- A seventh word too, so a command that takes six (coop leviathan show) refuses one more.

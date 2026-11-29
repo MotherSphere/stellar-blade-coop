@@ -1144,11 +1144,14 @@ nk={bits=0,missing=false}
 -- The native part's pause menu close (coop_pause_close): each call hands back answer of its three arguments (1 closed,
 -- 2 no pause menu, 3 off); calls: how often it was called; missing: an older DLL without it.
 pc={answer=1,calls=0,missing=false}
--- The native part's Online page entry (coop_pause_enter) and tab read (coop_pause_page): each call hands back answer of
--- its 5 or 12 arguments (enter: 1 entered to 5 off; page: 1 to 9 the tab, 10 other, 11 no pause menu, 12 off); calls:
--- how often it was called; missing: an older DLL without it.
+-- The native part's Online and Shop page entries (coop_pause_enter, coop_pause_enter_shop), tab read (coop_pause_page)
+-- and asked tab (coop_pause_asked): each call hands back answer of its 5, 5, 13 or 10 arguments (enter: 1 entered to 5
+-- off; page: 1 to 10 the tab, 11 other, 12 no pause menu, 13 off; asked: 9 or 10, 0 none); calls: how often it was
+-- called; missing: an older DLL without it.
 pe={answer=1,calls=0,missing=false}
-pp={answer=11,calls=0,missing=false}
+ps={answer=1,calls=0,missing=false}
+pp={answer=12,calls=0,missing=false}
+pa={answer=9,calls=0,missing=false}
 -- source: the chunk name main.lua gets instead of its path in the repository, as UE4SS gives it ('@<path>'), which sets
 -- the mod folder.
 function load_main(with_native,no_folder,source)
@@ -1164,8 +1167,10 @@ function load_main(with_native,no_folder,source)
                 return table.unpack({...},1,pc.answer)
             end
         end
-        if name=='coop_pause_enter' or name=='coop_pause_page' then
-            local fake,most=name=='coop_pause_enter' and pe or pp,name=='coop_pause_enter' and 5 or 12
+        local pause_fakes={coop_pause_enter={pe,5},coop_pause_enter_shop={ps,5},coop_pause_page={pp,13},
+            coop_pause_asked={pa,10}}
+        if pause_fakes[name] then
+            local fake,most=table.unpack(pause_fakes[name])
             if fake.missing then return nil,'not exported' end
             return function(...)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
@@ -1223,7 +1228,7 @@ function load_main(with_native,no_folder,source)
         return true
     end
     pd.q,pd.calls,pc.calls,kit_lost={},0,0,nil
-    pe.calls,pp.calls=0,0
+    pe.calls,pp.calls,ps.calls,pa.calls=0,0,0,0
     wh.stick,wh.held,wh.fkey,wh.mouse,wh.centred=0,0,0,{1920,1080},0
     pr.bits,pr.levels,pr.calls=0,{1+32,1+65+32,1+130,1+195},0 -- At rest: the sticks centred, the triggers let go.
     kh.bits=0

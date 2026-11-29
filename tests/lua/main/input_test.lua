@@ -497,11 +497,17 @@ end)()
 -- not build logs one line, the tab gets none and the keys work on.
 ;(function()
     local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
     settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
     load_main(true)
+    Loader.run=run
     kit_ready=true; quarter()
     assert(type(pt.o.page)=='table' and pt.o.page.shown()==false and pt.o.enter and pt.o.tab,'The page, built')
     assert(pt.o.shop_word()=='Shop')
+    assert(pt.o.asked~=nil and pt.o.asked==M.pause_asked,'The tab the last RB or LB asked for: the native read')
     key('F5'); assert(kit_shown.sbo_menu)
     pt.page=true
     pad(1,5,6,3,4,2)

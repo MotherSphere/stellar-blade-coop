@@ -92,33 +92,50 @@ function M.pause_close()
     if n==2 then return false,'the game has no pause menu open' end
     return false,'the native part refused the close (not the pinned game build, or after its fault)',true
 end
--- The pause menu's Online page (ui/kit/online_page.lua), run by the native part on the game thread (ui/pause_tab.h).
--- coop_pause_enter runs the shown SB page's deactivate and makes SBO's page the open tab: how many of five arguments it
--- hands back is its answer. coop_pause_page reads the open menu's tab the same way out of twelve. An older DLL without
--- one: nil and why. The Online tab then opens the co-op menu as before.
-local ENTER,TAB={'entered','shown','none','locked','off'},{[10]='other',[11]='none',[12]='off'}
+-- The pause menu's Online page (tab 9, ui/kit/online_page.lua) and Shop page (tab 10), run by the native part on the
+-- game thread (ui/pause_tab.h). coop_pause_enter (tab 9) and coop_pause_enter_shop (tab 10) run the shown SB page's
+-- deactivate and make SBO's page the open tab: how many of five arguments they hand back is the answer.
+-- coop_pause_page reads the open menu's tab the same way out of thirteen, coop_pause_asked the tab the last RB or LB
+-- asked for out of ten. An older DLL without one: nil and why. The Online tab then opens the co-op menu as before.
+local ENTER,TAB={'entered','shown','none','locked','off'},{[11]='other',[12]='none',[13]='off'}
 local native_enter,enter_why,native_page,page_why=nil,why,nil,why
+local native_shop,shop_why,native_asked,asked_why=nil,why,nil,why
 if loaded then
     native_enter,enter_why=package.loadlib(M.folder..'\\StellarCoop.dll','coop_pause_enter')
+    native_shop,shop_why=package.loadlib(M.folder..'\\StellarCoop.dll','coop_pause_enter_shop')
     native_page,page_why=package.loadlib(M.folder..'\\StellarCoop.dll','coop_pause_page')
+    native_asked,asked_why=package.loadlib(M.folder..'\\StellarCoop.dll','coop_pause_asked')
 end
--- 'entered' (SB's page left, SBO's tab now open), 'shown' (it was already), 'none' (SB has no pause menu open),
--- 'locked' (SB's tab lock is on: nothing changed), 'off' (not the pinned game build, coop off, or after its fault).
-function M.pause_enter()
-    if type(native_enter)~='function' then
-        return nil,'the native part has no coop_pause_enter ('..tostring(enter_why)..')'
+-- Enters tab (10: the Shop page, else the Online page): 'entered' (SB's page left, SBO's tab now open), 'shown' (it
+-- was already), 'none' (SB has no pause menu open), 'locked' (SB's tab lock is on: nothing changed), 'off' (not the
+-- pinned game build, coop off, or after its fault).
+function M.pause_enter(tab)
+    local f,name,f_why=native_enter,'coop_pause_enter',enter_why
+    if tab==10 then f,name,f_why=native_shop,'coop_pause_enter_shop',shop_why end
+    if type(f)~='function' then
+        return nil,'the native part has no '..name..' ('..tostring(f_why)..')'
     end
-    local n=select('#',native_enter(0,0,0,0,0))
+    local n=select('#',f(0,0,0,0,0))
     if ENTER[n] then return ENTER[n] end
-    return nil,'coop_pause_enter answered '..n
+    return nil,name..' answered '..n
 end
--- 1 to 9 (the open menu's tab; 9: the Online page), 'other' (another number), 'none' (no pause menu open) or 'off'.
+-- The tab the last RB or LB asked for: 9 (Online) or 10 (Shop), else nil (and why when the export is missing).
+function M.pause_asked()
+    if type(native_asked)~='function' then
+        return nil,'the native part has no coop_pause_asked ('..tostring(asked_why)..')'
+    end
+    local n=select('#',native_asked(0,0,0,0,0,0,0,0,0,0))
+    if n==9 or n==10 then return n end
+    return nil
+end
+-- 1 to 10 (the open menu's tab; 9: the Online page, 10: the Shop page), 'other' (another number), 'none' (no pause
+-- menu open) or 'off'.
 function M.pause_page()
     if type(native_page)~='function' then
         return nil,'the native part has no coop_pause_page ('..tostring(page_why)..')'
     end
-    local n=select('#',native_page(0,0,0,0,0,0,0,0,0,0,0,0))
-    if n>=1 and n<=9 then return n end
+    local n=select('#',native_page(0,0,0,0,0,0,0,0,0,0,0,0,0))
+    if n>=1 and n<=10 then return n end
     if TAB[n] then return TAB[n] end
     return nil,'coop_pause_page answered '..n
 end

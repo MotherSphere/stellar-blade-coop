@@ -200,15 +200,16 @@ assert(rt.o.ready()==true,'A link and a player controller: the teleport tabs may
 cv.pc=nil; assert(rt.o.ready()==false,'No player controller yet'); cv.pc=cv.stale
 assert(rt.o.ready()==false,'Another object at the old address'); cv.pc=cv.PC
 assert(pt.o.ready()==true and pt.o.enabled()==true,'The pause menu\'s Online tab: as the teleport tabs, on by default')
--- The Online page's two native reads (main/boot.lua), handed to the tab: how many of 5 (coop_pause_enter) or 12
--- (coop_pause_page) arguments come back is the answer, as a word or a tab; any other count is nil and why.
+-- The Online and Shop pages' native reads (main/boot.lua), handed to the tab: how many of 5 (coop_pause_enter,
+-- coop_pause_enter_shop), 13 (coop_pause_page) or 10 (coop_pause_asked) arguments come back is the answer, as a word or
+-- a tab; any other count is nil and why.
 for n,word in ipairs({'entered','shown','none','locked','off'}) do
     pe.answer=n
     local got=pt.o.enter()
     assert(got==word,'coop_pause_enter '..n..': '..tostring(got))
 end
-for n=1,9 do pp.answer=n; assert(pt.o.tab()==n,'coop_pause_page '..n) end
-for n,word in pairs({[10]='other',[11]='none',[12]='off'}) do
+for n=1,10 do pp.answer=n; assert(pt.o.tab()==n,'coop_pause_page '..n) end
+for n,word in pairs({[11]='other',[12]='none',[13]='off'}) do
     pp.answer=n; assert(pt.o.tab()==word,'coop_pause_page '..n)
 end
 pe.answer,pp.answer=0,0
@@ -216,8 +217,13 @@ local no_word,no_why=pt.o.enter()
 assert(no_word==nil and no_why=='coop_pause_enter answered 0')
 no_word,no_why=pt.o.tab()
 assert(no_word==nil and no_why=='coop_pause_page answered 0')
-assert(pe.calls==6 and pp.calls==13,pe.calls..' '..pp.calls)
-pe.answer,pp.answer=1,11
+assert(pe.calls==6 and pp.calls==14,pe.calls..' '..pp.calls)
+pe.answer,pp.answer=1,12
+assert(pt.o.enter(10)=='entered' and ps.calls==1 and pe.calls==6,'Tab 10: the Shop entry')
+pa.answer=10; assert(pt.o.asked()==10)
+pa.answer=9; assert(pt.o.asked()==9)
+pa.answer=0; assert(pt.o.asked()==nil)
+pa.answer=9
 assert(ra.steers==2 and ra.steered_at==1,'The driving each frame, before the native tick: the pose has its yaw')
 -- coop race: its words to online/modes/race/run.lua (record, cp, save, cancel, quit on any slot), its start on the
 -- co-op save slot only; race.new got the [DR] logger, the link, the ghost, the Doro look, the notices, Night
@@ -1320,16 +1326,20 @@ assert(logged('ghost: K2_DestroyActor: no world') and notice_stops==stops+1 and 
 toggle_raise,active=nil,false
 status_text='mod=v proto=3 steam=ready\nlink=none lobby=0\nlast=#1 ready\n'
 -- An older DLL without the Online page's exports: each read gives nil and the loadlib reason. Nothing is called.
-pe.missing,pp.missing=true,true
+pe.missing,pp.missing,ps.missing,pa.missing=true,true,true,true
 load_main(true)
 do
     local word,why=pt.o.enter()
     assert(word==nil and why=='the native part has no coop_pause_enter (not exported)',tostring(why))
+    word,why=pt.o.enter(10)
+    assert(word==nil and why=='the native part has no coop_pause_enter_shop (not exported)',tostring(why))
     word,why=pt.o.tab()
     assert(word==nil and why=='the native part has no coop_pause_page (not exported)',tostring(why))
-    assert(pe.calls==0 and pp.calls==0)
+    word,why=pt.o.asked()
+    assert(word==nil and why=='the native part has no coop_pause_asked (not exported)',tostring(why))
+    assert(pe.calls==0 and pp.calls==0 and ps.calls==0 and pa.calls==0)
 end
-pe.missing,pp.missing=false,false
+pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
 
 -- the_sbo_menu_keys: closet_key (F1 unless set) opens the function wheel at its F-key, or closes the SBO menu while it
 -- is open; menu_key (F5 unless set) toggles the SBO menu on its Online tab, or runs the lobby's key in the SBO lobby.

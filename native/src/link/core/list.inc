@@ -52,7 +52,7 @@ private:
   // in Steam's order, for the status until friends stop. Any time, in a lobby or not: the picker invites from it.
   void ask_pals(const Request &r) {
     pals_.clear();
-    pals_on_ = !r.off;
+    pals_on_ = !r.off, pals_at_ = now_;
     if (r.off)
       return event("friend list stopped");
     const int n = api_.friend_count(friends_, kImmediateFriends);
