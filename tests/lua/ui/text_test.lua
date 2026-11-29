@@ -478,6 +478,7 @@ for name in pairs(R.TEXT) do
     -- columns, so Thai's marks count as nothing), the notice when the game stays paused within the feed's 200 bytes.
     local pt=w.pause_tab
     fits(name..'.pause_tab.tab',pt.tab,16)
+    fits(name..'.hub.tabs.shop',w.hub.tabs.shop,16) -- The 10th tab button copies the 16-column TextWidthValue.
     assert(Chat.clean(pt.stuck)==pt.stuck,name..'.pause_tab.stuck: '..#pt.stuck..' bytes or a control')
     -- Stellar Closet's menu (closet/ui/view.lua): a tab's word within the game's tab button (16 columns, as the
     -- Online tab's), a key hint within the menu's hint cell (HINT).

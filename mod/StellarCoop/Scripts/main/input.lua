@@ -248,7 +248,8 @@ M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,
     sound=function(name) if M.kit then M.kit.sound(name) end end,
     ready=function() return M.link~=nil and require('core.unreal').controller()~=nil end,
     enabled=function() return M.settings~=nil and M.settings.pause_tab==true end,
-    word=function() return M.words().pause_tab.tab end,paused=function() return M.kit~=nil and M.kit.paused(true) end,
+    word=function() return M.words().pause_tab.tab end,shop_word=function() return M.words().hub.tabs.shop end,
+    paused=function() return M.kit~=nil and M.kit.paused(true) end,
     open=open_menu,notice=function() M.say(M.words().pause_tab.stuck,T.en.pause_tab.stuck) end,
     -- A row of the Online page that needs the game world, once SB closed the pause menu: the co-op menu's own run of
     -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows.

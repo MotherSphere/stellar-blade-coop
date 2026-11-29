@@ -501,6 +501,7 @@ end)()
     load_main(true)
     kit_ready=true; quarter()
     assert(type(pt.o.page)=='table' and pt.o.page.shown()==false and pt.o.enter and pt.o.tab,'The page, built')
+    assert(pt.o.shop_word()=='Shop')
     key('F5'); assert(kit_shown.sbo_menu)
     pt.page=true
     pad(1,5,6,3,4,2)

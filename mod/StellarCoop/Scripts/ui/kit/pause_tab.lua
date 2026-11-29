@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The pause menu's Online tab and its page. SB's pause menu (WB_GameMenu_Master) has 8 tabs; this adds a 9th button
--- after them. SB's GameMenu logic maps tabs 1 to 8 to its own pages in code, so the Online page is SBO's own widget in
--- the master (ui/kit/online_page.lua). The button and its Button_Action take the mouse as SB's last button's do (their
+-- after them. A 10th button (o.shop_word) follows it: a layout probe that has no page yet, to see in game whether the
+-- tab strip has room for it. SB's GameMenu logic maps tabs 1 to 8 to its own pages in code, so the Online page is
+-- SBO's own widget in the master (ui/kit/online_page.lua). The button and its Button_Action take the mouse as SB's last button's do (their
 -- visibilities copied): the class binds that Button's OnHovered and OnUnhovered to its Hover and UnHover animations
 -- (WB_Common_Tab_Btn's ComponentDelegateBinding), so the hover look plays as on SB's tabs. SB binds each tab's click
 -- once, at its GameMenu logic's init (FUN_141d90210, vtable 0x145c266f8 slot 7, calls FUN_141d929b0 -> FUN_141d7f2f0 ->
@@ -69,6 +70,7 @@ function Tab.new(o)
     -- closed_at: the clock of our close; pending: the step that runs once the game is unpaused, {what=, run=}.
     local master,button,closed_at,pending=nil,nil,nil,nil
     local named=nil -- Our button's full name, read when it was made.
+    local shop_button,shop_named=nil,nil -- The 10th button and its full name.
     local asked,refused=nil,nil -- The last ask written (true: on); the last refusal logged.
     -- The page shown by us; when to log SB's pages again; a click to report at the next tick; a refused tab look said.
     local showing,look_at,clicked,look_said=false,nil,false,false
@@ -79,7 +81,26 @@ function Tab.new(o)
         failed=true
         log('STOP: '..tostring(e)..'; the pause menu keeps its 8 tabs until the mod reloads')
     end
-    -- Ours after SB's buttons, unless it is already the last one. No half-made button stays.
+    -- A tab button with word, styled from the button before it. No half-made button stays.
+    local function make(tabs,row,style,word)
+        local made=assert(U.valid(tabs:CreateDynamicChildUserWidget(tabs.TabButtonClass,row)),'no tab button')
+        local ok,e=pcall(function()
+            for _,k in ipairs(STYLE) do made[k]=style[k] end
+            made.TextValue=FText(word)
+            assert(U.valid(made.TextBlock),'the tab button has no TextBlock'):SetText(FText(word))
+            made:RefreshDesign()
+            -- Ours takes the mouse as SB's buttons do: the button and its Button_Action as SB's last one has them.
+            made:SetVisibility(style:GetVisibility())
+            local sb=assert(U.valid(style.Button_Action),"SB's last tab button has no Button_Action")
+            assert(U.valid(made.Button_Action),'the tab button has no Button_Action'):SetVisibility(sb:GetVisibility())
+        end)
+        if not ok then
+            pcall(row.RemoveChild,row,made)
+            error(e,0)
+        end
+        return made,U.text(made:GetFullName())
+    end
+    -- Ours after SB's buttons, the Online tab then the Shop probe, unless they are already the last ones.
     local function add()
         local tabs=assert(U.valid(master.WB_Tap_Set),'the pause menu has no WB_Tap_Set')
         tabs=assert(U.valid(tabs.WB_Common_Tabs),'WB_Tap_Set has no WB_Common_Tabs')
@@ -87,33 +108,27 @@ function Tab.new(o)
         local n=row:GetChildrenCount()
         assert(n>0,'the tab row is empty')
         local last=assert(U.valid(row:GetChildAt(n-1)),'the tab row has no last button')
-        if button and U.address(last)==U.address(button) then return end
-        local made=assert(U.valid(tabs:CreateDynamicChildUserWidget(tabs.TabButtonClass,row)),'no tab button')
-        local ok,e=pcall(function()
-            for _,k in ipairs(STYLE) do made[k]=last[k] end
-            local word=o.word()
-            made.TextValue=FText(word)
-            assert(U.valid(made.TextBlock),'the tab button has no TextBlock'):SetText(FText(word))
-            made:RefreshDesign()
-            -- Ours takes the mouse as SB's buttons do: the button and its Button_Action as SB's last one has them.
-            made:SetVisibility(last:GetVisibility())
-            local sb=assert(U.valid(last.Button_Action),"SB's last tab button has no Button_Action")
-            assert(U.valid(made.Button_Action),'the tab button has no Button_Action'):SetVisibility(sb:GetVisibility())
-        end)
-        if not ok then
-            pcall(row.RemoveChild,row,made)
-            error(e,0)
+        local function is(b) return b and U.address(last)==U.address(b) end
+        if is(shop_button) or is(button) and not o.shop_word then return end
+        if not is(button) then
+            button,named=make(tabs,row,last,o.word())
+            last=button
         end
-        button,named=made,U.text(made:GetFullName())
+        if o.shop_word then shop_button,shop_named=make(tabs,row,last,o.shop_word()) end
     end
     -- Our button while SB still has it and its pause menu, else nil with the kept one dropped. SB frees both after
     -- a close and frees the buttons when it rebuilds the tab row. A call on a freed widget crashed the game inside
     -- UE4SS, where no pcall reaches (25 November 2026). The kept objects themselves are asked, the button with its
     -- name as ui/kit/kit.lua's alive does: a child read off a freed button would read as valid.
-    local function ours()
-        local b=U.valid(master) and U.valid(button)
-        if b and U.text(b:GetFullName())==named then return b end
-        button=nil
+    local function ours(b,name)
+        local w=U.valid(master) and U.valid(b)
+        if w and U.text(w:GetFullName())==name then return w end
+    end
+    -- Our Online button if it lives, else nil with it dropped.
+    local function online()
+        local b=ours(button,named)
+        if not b then button=nil end
+        return b
     end
     local function on_construct(ctx)
         if failed or stopped or not o.enabled() then return end
@@ -156,7 +171,9 @@ function Tab.new(o)
             local row=master.WB_Tap_Set.WB_Common_Tabs.TabButtonContainer
             if t>row:GetChildrenCount()-1 then return nil end
             local x=U.valid(row:GetChildAt(t-1))
-            if x and button and U.address(x)==U.address(button) then return nil end
+            for _,mine in ipairs({button or false,shop_button or false}) do
+                if mine and x and U.address(x)==U.address(mine) then return nil end
+            end
             return x
         end)
         return ok and b or nil
@@ -242,7 +259,7 @@ function Tab.new(o)
         -- shortcut: the kit's move cue (UI_Common_Hover_Cue); SB's own tab hover cue is native and not read yet.
         if not showing and now>=over_at and self.armed() and o.paused() then
             over_at=now -- Each frame: SB's own tabs answer the mouse at once.
-            local b=ours()
+            local b=online()
             local ok,on=pcall(function() return b.Button_Action:IsHovered()==true end)
             on=b~=nil and ok and on
             if on and not over then sound('move') end
@@ -313,7 +330,7 @@ function Tab.new(o)
     -- RB on Settings or LB on the first tab (coop_pad's event 12): the page entered. With the tab on, no button made
     -- (no Construct seen yet) and no close waiting, one line each time: the native part took the press.
     function self.event(now)
-        if self.armed() and ours() then return enter(now,'LB or RB') end
+        if self.armed() and online() then return enter(now,'LB or RB') end
         if not (failed or stopped or closed_at) and o.enabled() then
             log('pause tab: LB or RB at an end of the tab row with no Online tab shown; nothing opened')
         end
@@ -328,7 +345,7 @@ function Tab.new(o)
             if page.off() then return fault(now) end
             return answer(now,a,b)
         end
-        local b=ours()
+        local b=online()
         if not b then return end
         local ok,over=pcall(function()
             return assert(U.valid(b.Button_Action),'the tab button lost its Button_Action'):IsHovered()==true

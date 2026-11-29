@@ -109,9 +109,10 @@ local function menu(no_tap_set,no_action)
             local made=object(looks({refreshed=0,
                 TextBlock=object({SetText=function(self,t) self.text=t end}),
                 Button_Action=not no_action and object({SetVisibility=function(self,v) self.visibility=v end,
+                    GetVisibility=function(self) return self.visibility end,
                     IsHovered=function() return hovered end}) or nil,
                 RefreshDesign=function(self) self.refreshed=self.refreshed+1 end,
-                SetVisibility=function(self,v) self.visibility=v end,
+                SetVisibility=function(self,v) self.visibility=v end,GetVisibility=function(self) return self.visibility end,
                 IsHovered=function() if widget_hovered=='raise' then error('refused') end return widget_hovered end,
                 GetCachedGeometry=function() error('the cached geometry was read') end}))
             buttons[#buttons+1]=made
@@ -134,6 +135,7 @@ local function new(page)
         enter=page and function() s.enters=s.enters+1; return s.entry end or nil,
         tab=page and function() s.tabs=s.tabs+1; return s.now end or nil,
         enabled=function() return s.enabled end,word=function() return 'Online' end,
+        shop_word=function() return 'Shop' end,
         paused=function() return s.paused end,open=function(p) s.opens,s.opened=s.opens+1,p end,
         away=function(id) s.aways[#s.aways+1]=id; if s.away_raise then error(s.away_raise) end end,
         notice=function() s.notices=s.notices+1 end,
@@ -165,23 +167,29 @@ assert(#hooks==1 and hooks[1].path==MASTER..'_C:Construct' and #logs==1 and logs
 local m,buttons=menu()
 construct(m)
 local ours=buttons[9]
-assert(#buttons==9 and ours.TextValue=='Online' and ours.TextBlock.text=='Online','Our button after SB\'s 8')
+assert(#buttons==10 and ours.TextValue=='Online' and ours.TextBlock.text=='Online' and buttons[10].TextValue=='Shop'
+    and buttons[10].TextBlock.text=='Shop','Our button after SB\'s 8')
 for _,k in ipairs({'TextWidthValue','MinTextMargin','TextColor','TextFont','TextShadowColor'}) do
     assert(ours[k]==buttons[8][k],'Style copied from SB\'s last button: '..k)
 end
 assert(ours.refreshed==1 and ours.visibility==4 and ours.Button_Action.visibility==0,
     'RefreshDesign once; ours and its Button_Action take the mouse as SB\'s last button and its Button_Action')
 construct(m)
-assert(#buttons==9,'A second Construct of that pause menu adds none')
+assert(#buttons==10,'A second Construct of that pause menu adds none')
 -- The asks: pausetab on at the first slow, none while nothing changes.
 s.tab.slow(); s.tab.slow()
 assert(#s.asks==1 and s.asks[1]=='pausetab on','Asked on once')
 -- A row rebuilt to SB's 8 gets ours again as the 9th at the next slow while paused.
-table.remove(buttons)
+table.remove(buttons); table.remove(buttons)
 s.paused=false; s.tab.slow()
 assert(#buttons==8,'Not paused: the row is left alone')
 s.paused=true; s.tab.slow()
-assert(#buttons==9 and buttons[9]~=ours and buttons[9].TextValue=='Online','Added again')
+assert(#buttons==10 and buttons[9]~=ours and buttons[9].TextValue=='Online' and buttons[10].TextValue=='Shop',
+    'Added again')
+-- Only the Shop button dropped: only it is made again.
+local online_before=buttons[9]
+table.remove(buttons); s.tab.slow()
+assert(#buttons==10 and buttons[9]==online_before and buttons[10].TextValue=='Shop','Only the Shop button made again')
 
 -- A click: over the Button (its IsHovered; the button's own answers no, as in the game) closes the pause menu once;
 -- elsewhere nothing.
@@ -227,7 +235,7 @@ assert(logs[#logs]=='STOP: the native part has no coop_pause_close (not exported
     ..'until the mod reloads' and not s.tab.armed(),logs[#logs])
 s.tab.slow(); assert(s.asks[#s.asks]=='pausetab off','Stopped: off asked')
 local m10,b10=menu(); construct(m10)
-assert(#b9==9 and #b10==8 and m9.closes==0,'Stopped: no more buttons')
+assert(#b9==10 and #b10==8 and m9.closes==0,'Stopped: no more buttons')
 
 -- pause_tab off: no button, RB and a click do nothing, pausetab off asked at the next slow.
 reset()
@@ -262,7 +270,7 @@ assert(s.tab.armed())
 s.tab.stop()
 assert(not s.tab.armed())
 local m6,b6=menu(); construct(m6)
-assert(#b5==9 and #b6==8,'Stopped: no more buttons')
+assert(#b5==10 and #b6==8,'Stopped: no more buttons')
 -- The keep: the class wanted when the tab is made; while the keep has not settled the hook waits (hooked stays false:
 -- no hook, no load); once settled it installs from the keep's class, with no lookup and no LoadAsset.
 do
@@ -504,11 +512,11 @@ assert(touched==0 and s.closes==0 and not s.tab.armed(),'LB or RB: '..touched..'
 assert(logs[#logs]=='pause tab: LB or RB at an end of the tab row with no Online tab shown; nothing opened',logs[#logs])
 -- Only the button freed (SB rebuilt the tab row): the same, then ours again at the next slow.
 local m23,b23=menu(); construct(m23)
-free(b23[9]); table.remove(b23)
+free(b23[9]); table.remove(b23); table.remove(b23)
 s.tab.tick(8)
 assert(touched==0 and not s.tab.armed(),'A rebuilt row: '..touched..' reads of a freed widget')
 s.tab.slow()
-assert(#b23==9 and s.tab.armed(),'Added again')
+assert(#b23==10 and s.tab.armed(),'Added again')
 -- The kept button's address given to another widget: it lives under another name. It is not ours: no call on it.
 local asks=0
 b23[9].Button_Action.IsHovered=function() asks=asks+1; return true end
