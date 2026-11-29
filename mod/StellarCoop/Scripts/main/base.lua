@@ -28,9 +28,11 @@ end
 -- gives the view back to EVE with the room's overlay, as Back does. With why (the watchdog's): it is logged. A co-op
 -- saves pass under way is kept.
 function M.ui_reset(why)
-    -- The menu closed forced (its stop): a tab's waiting leave (the closet's Keep popup) never outlives the reset.
+    -- The closet tab finished first (its preview turned down), then the menu closed forced (its stop): a tab's waiting
+    -- leave (the closet's Keep popup) never outlives the reset.
+    M.closet_menu.finish('revert')
     M.menu.stop(); M.box.close(); M.code_box.close(); M.approval.close(); M.saves_ui.close(why~=nil); M.wheel.close()
-    M.sessions.close(); M.create.close(); M.closet_menu.close()
+    M.sessions.close(); M.create.close()
     local was=M.lobby.is_open()
     M.lobby.close()
     if was and M.sbo.in_lobby() then M.sbo.to_room(); M.lobby.room(true) end

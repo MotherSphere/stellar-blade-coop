@@ -6,13 +6,13 @@
 -- (closet/fits.lua), probe (closet/ui/probe.lua's), menu (a function giving closet/ui/menu.lua's, nil without the
 -- Steam link: main/ui.lua builds it later), thumbs (closet/thumbs.lua's), colour (closet/colour.lua's), shape
 -- (closet/shape.lua's), packs (closet/packs.lua's loader), options (closet/options.lua's), presets
--- (closet/presets.lua's).
+-- (closet/presets.lua's), open_menu (function(id) opening the SBO menu on tab id -> ok, line).
 --   coop closet [status]                              what is worn
 --   coop closet wear <fit>[:<Slot>,<Slot>...] ...     pieces of one or more outfits by fit map; a fit alone wears
 --                                                      every piece its pack shows by default (the outfit as is)
 --   coop closet off                                   her own look back
 --   coop closet fits                                  the fit maps and their pieces' slots
---   coop closet menu                                  opens the closet menu, or closes it with the look undone
+--   coop closet menu                                  opens the SBO menu on its Closet tab
 --   coop closet thumbs [redo] [<fit>]                 a picture of each piece of every installed outfit (or one),
 --                                                      the ones not cached yet, or all again with redo
 --   coop closet probe <1-10|off>                      one in-game test of the game's widget parts or reads (UE4SS.log)
@@ -79,8 +79,7 @@ function Commands.new(o)
             if extra then return false,Commands.USE end
             local menu=o.menu and o.menu()
             if not menu then return false,'closet menu: the UI is not up (it needs the Steam link)' end
-            if menu.is_open() then return menu.close('revert') end
-            return menu.open()
+            return o.open_menu('closet') -- The SBO menu on its Closet tab (closet/wiring.lua).
         elseif sub=='thumbs' then
             local redo=(...)=='redo'
             local fit=select(redo and 2 or 1,...)

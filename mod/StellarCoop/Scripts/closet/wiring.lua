@@ -179,7 +179,13 @@ M.closet.stop=function()
 end
 return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'),probe=probe,thumbs=thumbs,
     menu=function() return M.closet_menu end,colour=colour,shape=shape,packs=M.closet_packs,options=options,
-    presets=M.closet_presets})
+    presets=M.closet_presets,
+    -- coop closet menu: the SBO menu (M.menu, read when the command runs) on its Closet tab.
+    open_menu=function(id)
+        local ok,why=M.menu.open(id)
+        if ok then return true,'closet menu: the SBO menu opens on its Closet tab' end
+        return false,why
+    end})
 end,
 build={
 -- coop closet menu (closet/ui/menu.lua) on the kit: its group added before the first slow. Its camera
@@ -201,12 +207,13 @@ menu=function(M,Ui)
         world=function() return M.hud_shown end,photo=M.photo_state,status=function() return M.link and M.link.status() end,
         camera=camera,folder=M.folder,thumbs=M.closet_thumbs,colour=M.closet_colour,shape=M.closet_shape,
         options=M.closet_options,presets=M.closet_presets,uidev=M.link.uidev,head=head,
-        nav_held=function() return M.nav_held and M.nav_held() end,busy=function() return busy_of(M) end})
-    -- The first open (the closet key's too: it calls the field) reads every pack once, under a guard of its own.
-    local open=M.closet_menu.open
-    M.closet_menu.open=function(...)
+        nav_held=function() return M.nav_held and M.nav_held() end,busy=function() return busy_of(M) end,
+        close_menu=function() if M.menu then M.menu.close() end end})
+    -- The first enter (the SBO menu calls the field) reads every pack once, under a guard of its own.
+    local enter=M.closet_menu.enter
+    M.closet_menu.enter=function(...)
         M.closet_packs.once()
-        return open(...)
+        return enter(...)
     end
 end,
 },

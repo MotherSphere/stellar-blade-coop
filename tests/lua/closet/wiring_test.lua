@@ -25,7 +25,7 @@ local function wire(raising)
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.ui.camera'] = {FILE = 'cam', new = function() return {} end},
-        ['closet.ui.menu'] = {new = function(o) given.menu = o; return {open = function() end} end},
+        ['closet.ui.menu'] = {new = function(o) given.menu = o; return {enter = function() end} end},
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', new = function() return {} end},
         ['closet.colour'] = {FILE = 'c', new = function() return part('colour') end},

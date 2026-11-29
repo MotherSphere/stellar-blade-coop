@@ -869,6 +869,12 @@ function View.new(kit,log)
     end
     -- The imported pictures dropped: imported again as next drawn (the menu's open).
     function v.reread() pics,reads={},reads+1 end
+    -- A refused enter: every part gone, text (closet.refused.<key>, nil: none) alone in the notice's place.
+    function v.refusal(text)
+        v.drop_all()
+        local view=kit.view(View.GROUP)
+        if view then view.notice.set(text or '') end
+    end
     -- false once a part made since the open is gone.
     function v.alive()
         for _,set in ipairs({tabs,rows,hints,keys,camera}) do

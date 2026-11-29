@@ -1,21 +1,22 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Stellar Closet's menu (coop closet menu): opens, draws its screen (closet/ui/view.lua) and closes. The tabs, rows and
--- tiles are closet/ui/model.lua's over closet/fits.lua, with what is worn read from the dress (closet/dress.lua's
--- choices). It opens out of combat in the game world, the SBO lobby world included; it refuses on the first guard that
--- fails, with one notice. o.busy (closet/wiring.lua) names SBO's own state that holds EVE's body (the bike ride, the
--- Doro look, the rifle out, an emote, a coop wear suit) as a key of closet.refused, or nil. Open, it holds the kit's
--- input as closet_menu with the mouse cursor, taken again when the game takes it back (the kit's again) or another
--- holder gave it to the game (the host's question, answered). The tab shown is kept
--- across opens; the first open shows the first tab, Full outfit. Each close drops every game part first (the
--- game holds EVE still while one is up) and hides the group. The input comes back BACK s after the close, so the key
--- that closed it (Esc would open the pause menu) never reaches the game. It is asked again each tick while closed until
--- the kit has given it (no player controller at the close); an open before then takes it on. close('revert') wears the
--- confirmed look again (dress.revert), close('keep') leaves the look as it is, close('stop') (coop off) does neither,
--- plays no sound and gives the input back at once. A revert that fails at the close (no EVE during a map change) is
--- asked again each RETRY s while closed and not paused until it works; an open or coop off drops it. A draw that
--- raises closes the menu with a revert and one log line.
+-- Stellar Closet's menu (coop closet menu), a tab of the SBO menu (ui/kit/hub.lua's tab contract): enter() draws its
+-- screen (closet/ui/view.lua), leave(done, forced) asks before it goes, finish(how, why) takes it down. The tabs, rows
+-- and tiles are closet/ui/model.lua's over closet/fits.lua, with what is worn read from the dress (closet/dress.lua's
+-- choices). It enters out of combat in the game world, the SBO lobby world included; on the first guard that fails
+-- enter() returns its key of closet.refused and shows its line in the body (view.refusal), tried again each GUARD s
+-- while it stays refused. o.busy (closet/wiring.lua) names SBO's own state that holds EVE's body (the bike ride, the
+-- Doro look, the rifle out, an emote, a coop wear suit) as a key of closet.refused, or nil. The SBO menu holds the
+-- kit's input as Menu.HOLDER and plays the open and close sounds; the closet takes that input again when another
+-- holder gave it to the game (the host's question, answered). The tab shown is kept across enters; the first shows
+-- the first tab, Full outfit. Each finish drops every game part first (the game holds EVE still while one is up) and
+-- hides the group. finish('revert') wears the confirmed look again (dress.revert), finish('keep') leaves the look as it
+-- is, finish('stop') (coop off) does neither. A revert that fails at the finish (no EVE during a map change) is asked
+-- again each RETRY s while closed and not paused until it works; an enter or coop off drops it. A draw that raises
+-- finishes the tab with a revert and one log line. nav(word) returns 'close' to ask the SBO menu to close (the Back of
+-- the rows level, also on the refusal), 'held' for a Back it handles itself (the popup, the grid, the options page, a
+-- held right mouse), else nil. A right mouse release taken as Back that asks to close calls o.close_menu.
 -- Focus: the tabs, the rows or the grid (col). E and Q change the tab; the window of View.TABS tabs follows the
 -- focused tab. Up and down walk the rows and wrap past either end. Right or select on a row of pieces goes
 -- into its grid; left and right walk its tiles, up and down its rows of View.COLUMNS tiles (down to a shorter last row
@@ -24,12 +25,14 @@
 -- rows; refresh wears the whole outfit of the focused tile (the worn one in the rows) or of the Full tab's row, which
 -- select wears too. Locked tiles and soon or empty rows never wear. The hints:
 -- Back, then Wear on a row of pieces or Whole outfit on the Full tab's row (both on Select's icon), then Whole outfit
--- on the top face button's icon when refresh has an outfit to wear. Back in the rows or the tabs closes
--- with a revert when nothing changed since the open. Else the popup asks "Keep this look?": Yes confirms
--- (dress.confirm), No reverts, Back stays. For the keyboard and the pad, Select is Yes and refresh (F, the pad's Y) is
--- No. Select does nothing for ARM s after the open: the console's Enter that typed coop closet menu reaches our Enter
--- bind too (main/base.lua's M.typed_at note). The None tile on the last piece worn previews her own look; when the menu
--- opened on her own look, it reverts instead: nothing changed since the open.
+-- on the top face button's icon when refresh has an outfit to wear. Back in the rows or the tabs asks the SBO menu to
+-- close, which asks the tab to leave: with nothing changed since the enter it finishes with a revert. Else the popup
+-- asks "Keep this look?": Yes confirms (dress.confirm), No reverts, both then let the SBO menu go on (done(true)); Back
+-- stays (done(false)). A forced leave (map change, coop ui reset, combat, a cutscene, photo mode, a pause) reverts at
+-- once with no popup. For the keyboard and the pad, Select is Yes and refresh (F, the pad's Y) is No. Select does
+-- nothing for ARM s after the enter: the console's Enter that typed coop closet menu reaches our Enter bind too
+-- (main/base.lua's M.typed_at note). The None tile on the last piece worn previews her own look; when the tab entered
+-- on her own look, it reverts instead: nothing changed since the enter.
 -- Mouse: a click on a hint chip runs that hint's word (view.hint_hovered); a tile a left click picked is worn at once,
 -- a tile the grid picked otherwise (hover, focus) once it stayed picked PREVIEW s.
 -- The Body tab's Body row (BaseBody) lists None (the body rule picks the body) then each outfit with skin: its tile
@@ -50,8 +53,8 @@
 -- once until that changes. The menu shows the same lines under its rows as long as the look on EVE has them (the
 -- chat feed draws under the menu's shade). The Full tab's last row, Reset Stellar Closet (hint Select), asks with the
 -- game's Yes/No popup: Yes runs coop closet off (dress.off), turns every colour off (colour.off: its file cleared),
--- sets every shape value to 0 (shape.off: its file cleared), tells closet.reset_done, closes without the Keep popup or
--- a revert and has the camera forget its mode and pose (its file cleared); No and Back stay.
+-- sets every shape value to 0 (shape.off: its file cleared), tells closet.reset_done, finishes without the Keep popup
+-- or a revert, has the camera forget its mode and pose (its file cleared) and enters again; No and Back stay.
 -- The Colour tab (after Full outfit) has a row for each role of closet/colour.lua; its value is On or Off. Left, right
 -- and Select (a click on the row too) turn it on or off (colour.turn). A role that is on has a Red, a Green and a Blue
 -- slider row below it (its colour in 0-255): left and right step it (colour.step), a click on the bar sets it there
@@ -79,8 +82,8 @@
 -- opens them as rows below it (a colour with a kit swatch right of the row, a Custom colour's channels, a finish, a
 -- number), brought into the window as far as the focused piece stays in it; left and right still turn the piece. F (refresh, UI_FaceButton_Top) gives the focused row its pack value
 -- back; Select on Reset this outfit gives every one. Back closes an open piece's controls (the focus on the piece),
--- then the page: the focus goes back to the outfit's row. Up stops on the page's header row. A tab change or an open
--- drops the page; the undo of closet_key keeps it. The page's hints: Back, Change on UI_DPad_Left and UI_DPad_Right,
+-- then the page: the focus goes back to the outfit's row. Up stops on the page's header row. A tab change or an enter
+-- drops the page. The page's hints: Back, Change on UI_DPad_Left and UI_DPad_Right,
 -- Reset on UI_FaceButton_Top (Select instead on a piece with controls), Move. The detail's open line and help follow
 -- the device: a device switch draws them again at the next tick.
 -- With presets (o.presets, closet/presets.lua) the Full tab starts with Save look as preset (Select saves the worn
@@ -90,11 +93,12 @@
 -- not wear) and the filter row (right and Select turn All, Favourites, Original, Custom, left turns back, kept for this
 -- Lua load). On an outfit's row F then marks it as a favourite or not (its hint Favourite or Unfavourite) instead of
 -- wearing it.
--- Each GUARD s while open: a map change, photo mode, a cutscene or the input given back (coop ui reset) closes it with
--- a revert and a closet.closed notice; combat is read each COMBAT s. A preview ended by a typed coop closet wear or off
--- closes it without a revert.
--- The camera (closet/ui/camera.lua, when given): opened after a good open, closed on every close path (stopped by coop
--- off, also while the menu is closed), ticked each frame with the region of the focused slot (of the tab on the tab
+-- Each GUARD s while entered: a map change, photo mode, a cutscene or the input given back (coop ui reset) finishes it
+-- with a revert and a closet.closed notice; combat is read each COMBAT s. A busy state (o.busy, a Tachy look) that
+-- starts finishes it with a revert and shows its closet.refused line in the body. A preview ended by a typed coop
+-- closet wear or off finishes it without a revert and enters again.
+-- The camera (closet/ui/camera.lua, when given): opened after a good enter, closed on every finish (stopped by coop
+-- off, also while the tab is closed), ticked each frame with the region of the focused slot (of the tab on the tab
 -- row or a row with no slot; nil while closed). The camera words (cam_left, cam_right, cam_up, cam_down, cam_in,
 -- cam_out, cam_mode, cam_reset) and the light words (light_next, light_up, light_down) go to it; while it runs, the
 -- camera hint row shows the light preset on V (the pad's L3), its mode on C (the pad's X) and Reset on Backspace (the
@@ -115,7 +119,7 @@
 -- on another skeleton than EVE's: their tile's detail shows closet.head.face_rig; none known without it),
 -- uidev=function() SB's input device byte or nil
 -- (core/link.lua's uidev; nil: the keyboard), nav_held=function() the up and down keys held (main/boot.lua's
--- nav_held: 1 up, 2 down, 0 none) or nil}.
+-- nav_held: 1 up, 2 down, 0 none) or nil, close_menu=function() asks the SBO menu to close (M.menu.close) or nil}.
 local U=require('core.unreal')
 local UE=require('UEHelpers')
 local Player=require('core.player')
@@ -130,7 +134,7 @@ local T=require('ui.text')
 local Menu={}
 Menu.NEAR=3000 -- cm: an engaged enemy that near is combat (online/lobby/wiring.lua's fight check; no source).
 Menu.PREVIEW,Menu.ARM,Menu.GUARD,Menu.COMBAT=0.25,0.3,0.25,1 -- s.
-Menu.BACK=0.15 -- s before the game's input comes back after a close (ui/kit/menu.lua's BACK).
+Menu.HOLDER='sbo_menu' -- ui/kit/hub.lua's input holder.
 Menu.RETRY=1 -- s between two asks of a failed close revert (the dress watchdog's pace).
 -- s: a held up or down key repeats its move after REPEAT_DELAY, then every REPEAT_EVERY (ui/pad.h's kPadRepeatDelayMs
 -- and kPadRepeatEveryMs, the D-pad's repeat).
@@ -164,13 +168,11 @@ function Menu.new(o)
     -- (nil: none waits); opened, guard_at, combat_at: times in s; bare: the menu opened on her own look (nothing worn,
     -- no preview going); said: the body switch and clips last told since the open.
     local col,tile,asking,changed,due,opened,guard_at,combat_at,bare,said='rows',1,false,false,nil,0,0,0,false,nil
-    -- back_at: when the input is given back after a close; owed: the kit still holds it for us since a close;
-    -- unreverted: a close's revert failed (no EVE during a map change), asked again each RETRY s while closed.
-    local back_at,owed,unreverted=nil,false,false
-    -- frame: ticks so far; undo: the focus before the last tab_left while only left followed it ({tab, row, col, tile,
-    -- tab_top, at=the frame of the last of them}), for closet_key (self.toggle); stepped: a left on a Colour or
-    -- shape row ({at=its frame, back=what puts the swatch or value back}), given back by closet_key.
-    local frame,undo,stepped=0,nil,nil
+    -- unreverted: a finish's revert failed (no EVE during a map change), asked again each RETRY s while closed;
+    -- refusal: the closet.refused key the body shows while not entered; leaving: the SBO menu's done while the Keep
+    -- popup asks.
+    local unreverted,refusal,leaving=false,nil,nil
+    local frame=0 -- Ticks so far.
     local listed -- closet/shape.lua's rows as of the last draw: new ones are drawn at the next tick.
     -- page: the options page shown ({fit=<UniqueFitID>, open=<a piece's controls shown, none yet>}) or nil; from_row:
     -- the outfit's row it opened from.
@@ -214,7 +216,7 @@ function Menu.new(o)
     local function refused()
         if not (kit and kit.ready() and not kit.off()) then return 'ui' end
         if not o.world() then return 'loading' end
-        if kit.holding() and not kit.holding(View.GROUP) then return 'panel' end -- Still ours since a close: none.
+        if kit.holding() and not kit.holding(Menu.HOLDER) then return 'panel' end
         if kit.paused(true) then return 'screen' end
         if o.photo()~='0' then return 'photo' end
         local eve=U.her(UE.GetPlayer())
@@ -230,14 +232,30 @@ function Menu.new(o)
         local eve=U.her(UE.GetPlayer())
         if cutscene(eve) then return 'cutscene' end
         -- Another holder took the input over the menu and gave it to the game (the host's question, answered): taken
-        -- again, as at the open. coop ui reset closes the menu itself.
-        if not kit.holding() then kit.input(true,View.GROUP,true,true) end
+        -- again for the SBO menu, as it takes it. coop ui reset closes the menu itself.
+        if not kit.holding() then kit.input(true,Menu.HOLDER,true,true) end
         if not kit.holding() then return 'input' end
         if t>=combat_at then
             combat_at=t+Menu.COMBAT
             if combat(eve) then return 'combat' end
         end
         return nil
+    end
+    -- At a leave: the key of the first guard that makes it forced (no popup), or nil. Combat read now.
+    local function forced_key()
+        if not (kit.ready() and o.world()) then return 'map' end
+        if kit.paused(true) then return 'screen' end
+        if o.photo()~='0' then return 'photo' end
+        local eve=U.her(UE.GetPlayer())
+        if cutscene(eve) then return 'cutscene' end
+        if combat(eve) then return 'combat' end
+        return nil
+    end
+    -- Not entered: the body shows why (closet.refused.<key>).
+    local function refuse(key)
+        refusal=key
+        kit.show(View.GROUP,true)
+        view.refusal(words().closet.refused[key])
     end
 
     -- The rows shown: the options page's (the open piece's controls, a Custom colour's channels), else the tab's.
@@ -620,9 +638,10 @@ function Menu.new(o)
         return s
     end
 
-    -- Every part dropped first, then the group hidden and the input given back; how: 'revert' (default), 'keep',
-    -- 'stop', 'reset' (after coop closet off: as keep); why: the guard that closed it, for the log.
-    function self.close(how,why)
+    -- Every part dropped first, then the group hidden; how: 'revert' (default), 'keep', 'stop', 'reset' (after coop
+    -- closet off: as keep); why: the guard that finished it, for the log. A leave the Keep popup still waits on is
+    -- answered: the SBO menu goes on (done(true)).
+    function self.finish(how,why)
         how=how or 'revert'
         if not open then return true,'closet menu: not open' end
         open,asking,due=false,false,nil
@@ -630,9 +649,6 @@ function Menu.new(o)
         local dropped,fault=pcall(view.drop_all)
         if not dropped then log('menu: drop failed: '..tostring(fault)) end
         kit.show(View.GROUP,false)
-        if how=='stop' then kit.input(false,View.GROUP); back_at,owed=nil,false
-        else back_at,owed=now()+Menu.BACK,true end
-        if how~='stop' then kit.sound('close') end
         if how=='revert' or how=='stop' then -- A preset's preview turned down: its outfit's options as before.
             for i=#unwear,1,-1 do
                 local ran,why=pcall(unwear[i])
@@ -648,42 +664,45 @@ function Menu.new(o)
         else unreverted=false end
         guard_at=now()+Menu.GUARD
         log('menu: closed ('..how..(why and ', '..why or '')..')')
+        local done=leaving
+        leaving=nil
+        if done then done(true) end
         return true,'closet menu: closed'
     end
 
-    -- Draws the state; a draw that raises closes the menu with a revert.
+    -- Draws the state; a draw that raises finishes the tab with a revert.
     local function redraw()
         if not open then return end
         local drawn,why=pcall(function() view.draw(state()) end)
         if not drawn then
             log('menu: draw failed: '..tostring(why))
-            self.close('revert')
+            self.finish('revert')
         end
         return drawn
     end
 
-    function self.open()
-        if open then return true,'closet menu: open' end
+    -- The SBO menu shows the tab: nil once entered, else the closet.refused key the body shows ('ui' unshown).
+    function self.enter()
+        if open then return nil end
         local read,key=pcall(refused)
         if not read then
             log('menu: a guard could not be read: '..tostring(key))
-            return false,'closet menu: not opened (UE4SS.log says why)'
+            return 'ui'
         end
         if key then
-            o.tell(function(t) return t.closet.refused[key] end)
-            return false,T.en.closet.refused[key]
+            refuse(key)
+            return key
         end
+        refusal=nil
         if not tab then tab,row=1,1 end
-        if page then row,page=from_row,nil end -- Each open shows the tab: an options page opens from its row.
-        col,tile,asking,changed,due,said,undo='rows',1,false,false,nil,nil,nil
+        if page then row,page=from_row,nil end -- Each enter shows the tab: an options page opens from its row.
+        col,tile,asking,changed,due,said='rows',1,false,false,nil,nil
         bare=not dress.previewing() and #(dress.choices() or {})==0
-        back_at,owed,unreverted=nil,false,false -- An owed revert: Back or No on this open reverts.
+        unreverted=false -- An owed revert: Back or No on this enter reverts.
         opened=now()
         guard_at,combat_at=opened+Menu.GUARD,opened+Menu.COMBAT
         there={} -- The pictures read again: coop closet thumbs may have made some since.
         view.reread()
-        kit.input(true,View.GROUP,true,true) -- Taken again when the game takes it back (ui/kit/kit.lua's tick).
-        kit.sound('open')
         kit.show(View.GROUP,true)
         open=true
         log('menu: open')
@@ -692,8 +711,26 @@ function Menu.new(o)
             camera.open()
             drawn=redraw()
         end
-        if not drawn then return false,'closet menu: closed, it could not draw (UE4SS.log says why)' end
-        return true,'closet menu: open'
+        if not drawn then return 'ui' end
+        return nil
+    end
+    -- The SBO menu leaves the tab: done(true) once it may go, done(false) when the player stays (the Keep popup's
+    -- Back). Forced, at a guard that fails or with nothing changed: a revert at once, no popup.
+    function self.leave(done,forced)
+        if not open then
+            refusal=nil
+            view.refusal(nil)
+            kit.show(View.GROUP,false)
+            return done(true)
+        end
+        local read,key=pcall(forced_key)
+        if not read then key='guard unread' end
+        if forced==true or key or not changed then
+            self.finish('revert',key or (forced==true and 'forced' or nil))
+            return done(true)
+        end
+        asking,leaving=true,done
+        redraw()
     end
 
     -- choices worn as a preview; a failure is told and logged, so is the plan's body switch or skin under a piece.
@@ -802,44 +839,29 @@ function Menu.new(o)
             local ran,why=pcall(dress.off)
             if not ran then
                 log('menu: reset failed: '..tostring(why))
-                return self.close('revert')
+                return self.finish('revert')
             end
             if o.colour then o.colour.off() end
             if o.shape then o.shape.off() end
             if o.options then o.options.off() end
             o.tell(function(t) return t.closet.reset_done end)
-            self.close('reset')
-            if camera then camera.forget() end -- After its close, which writes the camera file.
+            self.finish('reset')
+            if camera then camera.forget() end -- After its finish, which writes the camera file.
+            self.enter()
             return
         end
-        if not yes then return self.close('revert') end
+        -- Keep this look? (the leave waits on it): Yes keeps, No reverts; finish answers the leave (done(true)).
+        if not yes then return self.finish('revert') end
         local good,why=dress.confirm()
         if not good then
             log('menu: confirm failed: '..tostring(why))
-            return self.close('revert')
+            return self.finish('revert')
         end
         o.tell(function(t) return t.closet.saved end)
-        self.close('keep')
+        self.finish('keep')
     end
 
     function self.is_open() return open end
-    -- closet_key (main/keys.lua): closed, open(); open, the Back of the rows level (the popup when the look changed, a
-    -- revert close when not; on the popup, its Back). The controller's D-pad Left tap (main/input.lua's closet) only
-    -- opens the menu. On the open menu it does nothing beyond its normal left. B closes the menu. On the keyboard, a
-    -- tab_left, then a left and this toggle in one frame first put the focus back as it was before the tab_left, so
-    -- the toggle leaves the tab and row as they were. A swatch or shape value that left took on a Colour or shape row
-    -- (saved at once) is put back, so the palette and the shape stay as they were. Q, then F1 in a later frame, keeps
-    -- Q's tab.
-    function self.toggle()
-        if not open then return self.open() end
-        if undo and undo.at==frame then
-            tab,row,col,tile,tab_top,page,from_row=table.unpack(undo,1,7)
-            if stepped and stepped.at==frame then stepped.back() end
-            stepped=nil
-        end
-        if col=='grid' then col,due='rows',nil end -- As the grid's Back: a tile preview due is dropped.
-        return self.nav('back')
-    end
     -- A camera or light word to the camera, then drawn again (the mode's and the preset's hints).
     local function cam_word(word)
         if camera then camera.word(word) end
@@ -866,14 +888,13 @@ function Menu.new(o)
         options.set(fit,v,key,value)
     end
     -- steps left or right (select: right) past variants whose mesh does not load (dress.loads), a section turns all its
-    -- pieces off when every one shows, else on, a piece turns. A left keeps what puts it back for closet_key.
+    -- pieces off when every one shows, else on, a piece turns.
     -- A colour takes the choice after or before (closet/options.lua's cycle: Pack colour, the swatches, Custom), a
     -- channel, a number or a shape key steps (options.step), a finish takes the next option whose texture loads.
     local function change(item,word)
         local fit,options=page.fit,o.options
         local v=options.variant(fit)
         local key,dir=key_of(item),word=='left' and -1 or 1
-        local back
         if key then
             local was=options.get(fit,v,key)
             if item.colour then options.cycle(fit,v,item.colour,dir)
@@ -884,7 +905,6 @@ function Menu.new(o)
                 local to=at and list[(at-1+dir)%#list+1] or list[dir>0 and 1 or #list]
                 if to then options.set(fit,v,key,to) end
             else options.step(fit,v,key,dir) end
-            back=function() options.set(fit,v,key,was) end
         elseif item.variant then
             local all=Fits.get(fit).Variants
             local dir=word=='left' and -1 or 1
@@ -892,7 +912,6 @@ function Menu.new(o)
                 local to=(v-1+dir*k)%#all+1
                 if dress.loads(all[to].Mesh) then
                     options.set_variant(fit,to)
-                    back=function() options.set_variant(fit,v) end
                     break
                 end
             end
@@ -903,9 +922,7 @@ function Menu.new(o)
                 all=all and was[index]
             end
             for index in pairs(was) do options.set(fit,v,'toggle:'..index,not all) end
-            back=function() for index,on in pairs(was) do options.set(fit,v,'toggle:'..index,on) end end
         end
-        if word=='left' and back then stepped={at=frame,back=back} end
         kit.sound('change')
     end
     -- F (refresh) on an options row: its pack value back (Variant: the first, when its mesh loads; a section: each
@@ -925,25 +942,28 @@ function Menu.new(o)
     end
     -- A menu word from main/keys.lua: up, down, left, right, select, back, tab_left, tab_right, refresh, a camera or
     -- light word, or click (a left click: the tab, row, hint chip or popup button under the mouse). yes and no answer
-    -- the popup too; refresh is its No.
+    -- the popup too; refresh is its No. Returns 'close' when the SBO menu should close (Back at the rows level, or on
+    -- the refusal), 'held' for a Back the tab took (the popup, the grid, the options page, a held right mouse).
     function self.nav(word)
-        if not open then return end
+        if not open then return refusal and word=='back' and 'close' or nil end
         if camera_word(word) then return cam_word(word) end
         if word=='picture' then return snapshot() end
         -- A right press may start a camera drag: its Back waits for the release (self.tick, camera.take_back).
-        if word=='back' and camera and camera.hold_back() then return end
+        if word=='back' and camera and camera.hold_back() then return 'held' end
         -- A menu move: the mouse wheel is the menu's again until the camera moves another way (Schizo, 27 Nov 2026).
         if camera and camera.menu_used then camera.menu_used() end
-        if word=='tab_left' then undo={tab,row,col,tile,tab_top,page,from_row,at=frame} -- For closet_key (self.toggle).
-        elseif word=='left' and undo then undo.at=frame
-        else undo=nil end
         if word=='select' and now()<opened+Menu.ARM then return end
         if asking then
             if word=='click' then word=view.popup_hit() end
             if word=='select' or word=='yes' then answer(true)
             elseif word=='no' or word=='refresh' then answer(false)
-            elseif word=='back' then asking=false; redraw() end
-            return
+            elseif word=='back' then -- The popup goes; Keep this look?'s leave is cancelled (done(false)).
+                local done=leaving
+                asking,leaving=false,nil
+                redraw()
+                if done then done(false) end
+            end
+            return word=='back' and 'held' or nil
         end
         if word=='click' then -- The row under the mouse takes the focus and Select runs, as in the lobby.
             clicked=frame -- A tile the click picks is worn at once (self.tick).
@@ -1022,33 +1042,25 @@ function Menu.new(o)
                 for i,one in ipairs(list()) do if one.toggle==open then row=i end end
             else row,page=from_row,nil end
             kit.sound('move')
-        elseif word=='back' then
-            if not changed then return self.close('revert') end
-            asking=true
+        elseif word=='back' then return 'close' -- The SBO menu asks the tab to leave (self.leave).
         elseif col=='tabs' then
             if word=='left' or word=='right' then set_tab(tab+(word=='left' and -1 or 1))
             elseif word=='down' then col='rows'; kit.sound('move') end
         elseif item and item.role and item.c and (word=='left' or word=='right') then -- A channel steps.
             local role,ch=item.role,item.c
-            local _,was=o.colour.get(role)
             o.colour.step(role,ch,word=='left' and -1 or 1)
-            -- For closet_key (self.toggle).
-            if word=='left' then stepped={at=frame,back=function() o.colour.channel(role,ch,was[ch:upper()]) end} end
             kit.sound('change')
         elseif item and item.role and not item.c and (word=='left' or word=='right' or word=='select') then
             if o.colour then
                 local role=item.role
                 local on=o.colour.get(role)
                 o.colour.turn(role,not on)
-                -- For closet_key (self.toggle).
-                if word=='left' then stepped={at=frame,back=function() o.colour.turn(role,on) end} end
                 kit.sound('change')
             end
         elseif item and item.morph and (word=='left' or word=='right' or word=='select') then
             local name,was=item.morph,o.shape.get(item.morph)
             if word=='select' then o.shape.set(name,was>=100 and 0 or was+Shape.STEP)
             else o.shape.step(name,word=='left' and -1 or 1) end
-            if word=='left' then stepped={at=frame,back=function() o.shape.set(name,was) end} end -- For closet_key.
             kit.sound('change')
         elseif page and item and item.reset_fit and word=='select' then -- Reset this outfit.
             o.options.reset(page.fit)
@@ -1080,20 +1092,24 @@ function Menu.new(o)
             kit.sound('move')
         elseif (word=='right' or word=='select') and tiles then col,tile='grid',at end
         redraw()
+        if word=='back' then return 'held' end -- The grid's or the options page's Back.
     end
-    -- Each frame (closet/wiring.lua, through main/frame.lua's guard): closed, the input given back once due and asked
-    -- again until the kit has given it; open, the guards each GUARD s, a preview ended by a typed coop closet wear or
-    -- off, a tile the mouse picked, the focused tile worn once due.
+    -- Each frame (closet/wiring.lua, through main/frame.lua's guard), entered or not: closed, a refused enter tried
+    -- again each GUARD s and an owed revert asked again; entered, the guards each GUARD s, a busy state, a preview
+    -- ended by a typed coop closet wear or off, a tile the mouse picked, the focused tile worn once due.
     function self.tick()
         local t=now()
         frame=frame+1
         if camera then camera.tick(t-(ticked or t),open and region or nil) end
         ticked=t
-        if camera and camera.take_back() then self.nav('back') end -- A right click with no drag.
+        -- A right click with no drag: its Back, which may ask the SBO menu to close.
+        if camera and camera.take_back() and self.nav('back')=='close' and o.close_menu then o.close_menu() end
         if not open then
-            -- Owed while the kit still holds it for us (no player controller at the give-back); a panel that took it
-            -- meanwhile has it, nothing is owed.
-            if owed and t>=back_at then kit.input(false,View.GROUP); owed=kit.holding(View.GROUP) end
+            -- The refusal shown (the SBO menu on this tab): entered once the guards let it.
+            if refusal and t>=guard_at then
+                guard_at=t+Menu.GUARD
+                self.enter()
+            end
             -- Like the dress's restore, it waits while the game is paused or shows a screen (a loading screen).
             if unreverted and t>=guard_at and not kit.paused(true) then
                 guard_at=t+Menu.RETRY
@@ -1105,7 +1121,7 @@ function Menu.new(o)
         end
         -- A held up or down key repeats its move (UE4SS's binds see the press only); the press moved once already. Not
         -- while another holder has the input over the menu (the host's question takes those keys).
-        local held=kit.holding(View.GROUP) and o.nav_held and o.nav_held()
+        local held=kit.holding(Menu.HOLDER) and o.nav_held and o.nav_held()
         local dir=held==1 and 'up' or held==2 and 'down' or nil
         if dir~=held_dir then held_dir,repeat_at=dir,t+Menu.REPEAT_DELAY
         elseif dir and t>=repeat_at then
@@ -1118,16 +1134,32 @@ function Menu.new(o)
         view.tick(t) -- The shown tiles' glyphs after a fill.
         if t>=guard_at then
             guard_at=t+Menu.GUARD
-            local read,key=pcall(closing,t)
+            -- busy: SBO's own state that holds EVE's body or a Tachy look, started on the tab (closet.refused.<key>).
+            local read,key,busy=pcall(function()
+                local k=closing(t)
+                if k then return k end
+                return nil,dress.game_look()~=nil and 'tachy' or o.busy and o.busy() or nil
+            end)
             if not read then
                 log('menu: a guard could not be read: '..tostring(key))
-                return self.close('revert','guard unread')
+                return self.finish('revert','guard unread')
             end
             if key then
                 o.tell(function(w) return w.closet.closed[key] end)
-                return self.close('revert',key)
+                return self.finish('revert',key)
             end
-            if changed and not dress.previewing() then return self.close('keep') end
+            -- A leave the Keep popup waits on is answered by the finish: the SBO menu has left the tab then.
+            local asked=leaving~=nil
+            if busy then
+                self.finish('revert',busy)
+                if not asked then refuse(busy) end
+                return
+            end
+            if changed and not dress.previewing() then
+                self.finish('keep')
+                if not asked then self.enter() end
+                return
+            end
         end
         -- The camera's mode or light preset changed by the pad, or the camera stopped: its hints drawn again.
         if camera and camera_shown()~=hinted then redraw()
@@ -1150,11 +1182,24 @@ function Menu.new(o)
             redraw()
         end
     end
-    -- coop off: closed without a revert (the dress gives EVE her own look back), the input given back at once.
+    -- The SBO menu draws the tab: entered, its screen; refused, its line in the body.
+    function self.draw()
+        if open then return redraw() end
+        if refusal then refuse(refusal) end
+    end
+    -- The SBO menu left the tab or closed: every part gone, the group hidden, no refusal tried again.
+    function self.drop()
+        refusal=nil
+        pcall(view.drop_all)
+        kit.show(View.GROUP,false)
+    end
+    -- coop off: finished without a revert (the dress gives EVE her own look back), a refusal's body dropped; nothing
+    -- tried again after it.
     function self.stop()
-        self.close('stop')
+        self.finish('stop')
         if camera then camera.stop() end -- Closed before: a camera still blending out goes at once.
-        back_at,owed,unreverted=nil,false,false -- kit.stop gives the input back; coop off ends the look.
+        unreverted=false -- coop off ends the look.
+        self.drop()
     end
     return self
 end

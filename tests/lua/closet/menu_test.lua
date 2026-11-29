@@ -24,6 +24,7 @@ local function rig(o)
     o = o or {}
     local r = {told = {}, log = {}, reverted = 0, confirmed = 0, offs = 0, previews = {}, previewing = false, t = 0,
         world = true, photo = '0', status = 'mod=1 theater=none', kit = F.kit(), dev = o.uidev}
+    r.kit.held = 'sbo_menu' -- The SBO menu's input (ui/kit/hub.lua), which holds it for the closet tab.
     if o.before then o.before(r) end
     package.loaded['closet.ui.menu'], package.loaded['closet.ui.view'] = nil, nil
     local Menu = require('closet.ui.menu')
@@ -43,7 +44,8 @@ local function rig(o)
         status = function() return r.status end, now = function() return r.t end, adult = o.adult,
         camera = o.camera, folder = o.folder, thumbs = o.thumbs, colour = o.colour, shape = o.shape,
         options = o.options, presets = o.presets, uidev = function() return r.dev end, head = o.head,
-        nav_held = function() return r.held end, busy = function() return r.busy, r.busy and 'busy: ' .. r.busy end})
+        nav_held = function() return r.held end, busy = function() return r.busy, r.busy and 'busy: ' .. r.busy end,
+        close_menu = function() r.menu.leave(function(ok) if ok then r.left = (r.left or 0) + 1 end end, false) end})
     return r
 end
 -- A pack suit named Aria (first by name on the Full tab) with two variants, the second's mesh missing when the rig
@@ -220,10 +222,14 @@ local function fake_camera()
     return c
 end
 
--- Menu words at time t (s after the open at 0).
+-- Menu words at time t (s after the open at 0), as the SBO menu sends them: a 'close' asks the tab to leave.
 local function at(r, t, ...)
     r.t = t
-    for _, word in ipairs({...}) do r.menu.nav(word) end
+    for _, word in ipairs({...}) do
+        if r.menu.nav(word) == 'close' then
+            r.menu.leave(function(ok) if ok then r.left = (r.left or 0) + 1 end end, false)
+        end
+    end
 end
 -- A tick at time t.
 local function tick(r, t) r.t = t; r.menu.tick() end
@@ -266,7 +272,7 @@ end
 -- (Kunoichi Shadow).
 local MAID, KUNOICHI = 'AiK_CH27_14595', 'AiK_CH46_xSH_14462'
 local function on_top(r)
-    r.menu.open()
+    r.menu.enter()
     at(r, 0.05, 'tab_right', 'tab_right', 'tab_right', 'down', 'down', 'down', 'down', 'down')
     eq((detail(r)), 'Top', 'on the Top row')
 end
@@ -299,29 +305,20 @@ local function heads(choices, extra)
 end
 -- The Hair row (the 2nd) of the Head tab (the 3rd), open.
 local function on_hair(r)
-    r.menu.open()
+    r.menu.enter()
     at(r, 0.05, 'tab_right', 'tab_right', 'down')
     eq((detail(r)), 'Hair', 'on the Hair row')
 end
 
--- Every part dropped, the group hidden, the menu closed; the input given back by a tick 150 ms later.
+-- Every part dropped, the group hidden, the menu closed (the SBO menu gives the input back: Hub.BACK).
 local function all_gone(r)
     eq(r.kit.dropped, #r.kit.made, 'parts dropped')
     eq(r.kit.shown.closet_menu, false, 'group shown')
     eq(r.menu.is_open(), false, 'is_open')
-    tick(r, r.t + 0.15)
-    eq(r.kit.held, nil, 'input held')
-    eq(r.kit.inputs[#r.kit.inputs][1], false, 'last input call')
 end
--- A kit with no player controller while r.kit.no_pc: its give-back is refused, the input stays held (ui/kit/kit.lua's
--- input_mode returns before it changes anything).
-local function no_pc(r)
-    local input = r.kit.input
-    r.kit.no_pc = true
-    r.kit.input = function(on, who, mouse, again)
-        if not on and r.kit.no_pc then r.kit.inputs[#r.kit.inputs + 1] = {on, who, mouse, again}; return end
-        input(on, who, mouse, again)
-    end
+-- The notice text under the rows (closet/ui/view.lua's kit text at y 1640), where a refusal shows too.
+local function notice_text(r)
+    for _, t in ipairs(r.kit.groups.closet_menu.texts) do if t.y == 1640 then return t.s end end
 end
 -- The camera row as drawn now, left to right: its SB hint parts at y 1890 ({x, text, icon}) and its kit texts at
 -- y 1899 that show something ({x, s}).
@@ -354,11 +351,10 @@ local SB_ICON = 62 -- The SB hint part's icon and gap before its label (hints.md
 local tests = {
     opens_and_draws_the_parts = function()
         local r = rig()
-        local good, line = r.menu.open()
-        ok(good, line)
+        eq(r.menu.enter(), nil, 'entered')
         eq(r.menu.is_open(), true, 'is_open')
-        same(r.kit.inputs[1], {true, 'closet_menu', true, true}, 'input: the cursor shown, taken again (again)')
-        eq(r.kit.sounds[1], 'open', 'sound')
+        eq(#r.kit.inputs, 0, 'no input taken: the SBO menu holds it')
+        eq(#r.kit.sounds, 0, 'no sound: the SBO menu plays it')
         eq(r.kit.shown.closet_menu, true, 'group shown')
         local g = r.kit.groups.closet_menu
         same(g.place, {x = 0, y = 0, w = 3840, h = 2160, fixed = true, hit = true}, 'group place')
@@ -468,7 +464,7 @@ local tests = {
         -- kit.part makes a part HitTestInvisible unless hit: Slate then keeps its whole subtree out of the hit test, so
         -- no tab hover and no tile click would reach them (closet/ui/probe.lua tests 1 and 3 made them with hit).
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.05, 'tab_right', 'tab_right', 'tab_right', 'down', 'down', 'down', 'down')
         local tabs, grids = r.kit.live(F.TAB), r.kit.live(F.GRID)
         eq(#tabs, 7, 'tabs') eq(#grids, 1, 'grid')
@@ -503,7 +499,7 @@ local tests = {
         eq(View.fit(e .. 't' .. e .. ' tenue longue'), e .. 't' .. e .. ' tenu...', 'not UTF-8: cut by bytes')
         eq(View.fit(''), '', 'empty')
         with_presets(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'down', 'down') -- Aria: Back, Whole outfit, Options, Favourite, Move.
             eq((detail(r)), 'Aria', 'on Aria')
             local hints = {}
@@ -531,7 +527,7 @@ local tests = {
         local good, why = pcall(function()
             for _, broken in ipairs({false, true}) do
                 local r = rig({before = function(r) r.kit.fail[F.OPTION] = broken end})
-                r.menu.open()
+                r.menu.enter()
                 if broken then
                     local shown = {}
                     for i = 1, 10 do shown[i] = r.kit.groups.closet_menu.zones[i].value end
@@ -545,61 +541,53 @@ local tests = {
         ok(good, why)
     end,
 
-    typed_menu_toggles = function()
+    typed_menu_opens_the_closet_tab = function()
         local r = rig()
-        local Cmd = require('closet.commands').new({dress = r.dress, fits = Fits, probe = {},
-            menu = function() return r.menu end})
+        local Commands = require('closet.commands')
+        local asked = {}
+        local Cmd = Commands.new({dress = r.dress, fits = Fits, probe = {}, menu = function() return r.menu end,
+            open_menu = function(id) asked[#asked + 1] = id; return true, 'menu: open' end})
         local good, line = Cmd.closet('menu')
-        ok(good and r.menu.is_open(), line)
-        good, line = Cmd.closet('menu')
-        ok(good and not r.menu.is_open(), line)
-        eq(r.reverted, 1, 'closed with a revert')
-        all_gone(r)
+        eq(good, true, 'opened') eq(line, 'menu: open', "the SBO menu's line")
+        same(asked, {'closet'}, 'the SBO menu opened on its Closet tab')
         good, line = Cmd.closet('menu', 'now')
-        eq(good, false, 'extra word') eq(line, require('closet.commands').USE, 'use line')
+        eq(good, false, 'extra word') eq(line, Commands.USE, 'use line')
         ok(line:find('|menu|', 1, true), 'use line names menu')
         -- Without the menu (no Steam link): refused.
-        good = require('closet.commands').new({dress = r.dress, fits = Fits, probe = {},
-            menu = function() return nil end}).closet('menu')
+        good = Commands.new({dress = r.dress, fits = Fits, probe = {}, menu = function() return nil end,
+            open_menu = function(id) asked[#asked + 1] = id; return true, 'menu: open' end}).closet('menu')
         eq(good, false, 'no menu')
-        -- The UI not up: refused with one notice, nothing made, no input taken.
-        r.kit.up = false
-        local made = #r.kit.made
-        good = Cmd.closet('menu')
-        eq(good, false, 'refused')
-        same(r.told, {T.en.closet.refused.ui}, 'notice')
-        eq(#r.kit.made, made, 'nothing made') eq(r.kit.held, nil, 'no input')
+        same(asked, {'closet'}, 'no menu: the SBO menu not asked')
     end,
 
-    close_drops_every_part_and_gives_input_back = function()
+    finish_drops_every_part = function()
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         local tv = r.kit.live(F.GRID)[1].o.TileView_ItemList
         -- The Full tab: 7 tabs, 2 outfit rows, the Reset row, the grid, the detail, 2 tab keys and 3 hints.
         eq(#r.kit.made, 17, 'parts made')
-        local good = r.menu.close()
+        local good = r.menu.finish('revert')
         ok(good, 'close')
         all_gone(r)
         eq(r.reverted, 1, 'reverted')
-        eq(r.kit.sounds[#r.kit.sounds], 'close', 'close sound')
         eq(tv.cleared, 2, 'grid cleared on close')
         local first_drop
         for i, e in ipairs(r.kit.events) do if e == 'drop' then first_drop = first_drop or i end end
         eq(r.kit.events[first_drop - 1], 'clear', 'cleared before the first drop')
         -- keep: dropped, no revert. The next open draws the same tab again.
-        r.menu.open()
-        r.menu.close('keep')
+        r.menu.enter()
+        r.menu.finish('keep')
         all_gone(r)
         eq(r.reverted, 1, 'keep does not revert')
         -- Back closes with a revert.
-        r.menu.open()
+        r.menu.enter()
         r.menu.nav('tab_right')
         r.menu.nav('up')
         eq(r.menu.is_open(), true, 'up leaves it open')
-        r.menu.nav('back')
+        at(r, r.t, 'back')
         all_gone(r)
         eq(r.reverted, 2, 'back reverts')
-        r.menu.open()
+        r.menu.enter()
         ok(F.called(r.kit.live(F.TAB)[2].o, 'FocusTabButton'), 'last tab again')
         -- The popup part goes too.
         local View = require('closet.ui.view')
@@ -614,63 +602,12 @@ local tests = {
         eq(k.dropped, #k.made, 'view parts dropped')
     end,
 
-    input_comes_back_150_ms_after_a_close = function()
-        local r = rig()
-        r.menu.open()
-        at(r, 1, 'back')
-        eq(r.menu.is_open(), false, 'closed')
-        eq(r.kit.held, 'closet_menu', 'the Esc that closed it does not reach the game')
-        tick(r, 1.1)
-        eq(r.kit.held, 'closet_menu', 'still held before 150 ms')
-        tick(r, 1.15)
-        eq(r.kit.held, nil, 'given back after 150 ms')
-        -- An open before the give-back cancels it.
-        at(r, 2, 'back')
-        r.t = 2.05
-        ok(r.menu.open(), 'open again at once')
-        tick(r, 2.3)
-        eq(r.kit.held, 'closet_menu', 'the open menu keeps the input')
-        ok(r.menu.is_open(), 'still open')
-    end,
-
-    a_refused_give_back_is_asked_again = function()
-        local r = rig()
-        no_pc(r)
-        r.menu.open()
-        at(r, 1, 'back')
-        tick(r, 1.2)
-        eq(r.kit.held, 'closet_menu', 'refused: no player controller')
-        local calls = #r.kit.inputs
-        tick(r, 1.3)
-        eq(#r.kit.inputs, calls + 1, 'asked again on the next tick')
-        r.kit.no_pc = false
-        tick(r, 1.4)
-        eq(r.kit.held, nil, 'given back once the kit can')
-        calls = #r.kit.inputs
-        tick(r, 1.5)
-        eq(#r.kit.inputs, calls, 'not asked after that')
-    end,
-
-    open_after_a_refused_give_back_is_not_refused = function()
-        local r = rig()
-        no_pc(r)
-        r.menu.open()
-        at(r, 1, 'back')
-        tick(r, 1.2)
-        eq(r.kit.held, 'closet_menu', 'still held for the closet')
-        r.t = 2
-        local good, line = r.menu.open()
-        ok(good, line)
-        ok(r.menu.is_open(), 'open')
-        same(r.told, {}, 'no another-menu notice')
-    end,
-
     stop_drops_without_revert = function()
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         local sounds = #r.kit.sounds
         r.menu.stop()
-        eq(r.kit.held, nil, 'coop off gives the input back at once')
+        eq(#r.kit.inputs, 0, "the input is the SBO menu's: untouched")
         all_gone(r)
         eq(r.reverted, 0, 'no revert')
         eq(#r.kit.sounds, sounds, 'no sound')
@@ -680,9 +617,7 @@ local tests = {
 
     a_draw_error_closes_and_drops = function()
         local r = rig({before = function(r) r.kit.fail[F.DETAIL] = true end})
-        local good, line = r.menu.open()
-        eq(good, false, 'open')
-        ok(line:find('UE4SS.log', 1, true), line)
+        eq(r.menu.enter(), 'ui', 'a draw that raises: not entered')
         ok(#r.kit.made > 0, 'parts made before the error')
         all_gone(r)
         has(r.log, 'draw failed', 'log')
@@ -697,7 +632,7 @@ local tests = {
             return construct(...)
         end
         local good, why = pcall(function()
-            r.menu.open()
+            r.menu.enter()
             local tv = grid(r)
             eq(#tv.items, 0, 'the first fill failed')
             local cleared = tv.cleared
@@ -713,7 +648,7 @@ local tests = {
 
     tabs_rows_and_grid_move_with_their_keys = function()
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         -- Tabs: E and Q change the tab, its first row focused, with the change sound.
         at(r, 0.1, 'tab_right', 'tab_right', 'tab_right', 'tab_right')
         eq(r.kit.sounds[#r.kit.sounds], 'change', 'tab sound')
@@ -874,7 +809,7 @@ local tests = {
     a_click_on_a_chip_never_hits_a_row = function()
         -- The torso tab has 14 rows: chip zone 12 (Move, no word) must not read as row 12.
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.1, 'tab_right', 'tab_right', 'tab_right')
         eq((detail(r)), 'Chest tattoo', 'the torso tab, row 1')
         local before = #r.previews
@@ -929,7 +864,7 @@ local tests = {
         local good, why = pcall(function()
             local asked = {}
             local r = rig({installed = function(fit) asked[fit] = (asked[fit] or 0) + 1; return true end})
-            r.menu.open()
+            r.menu.enter()
             tick(r, 0.1)
             at(r, 0.2, 'down')
             tick(r, 0.3)
@@ -1076,175 +1011,152 @@ local tests = {
         eq(r.reverted + r.confirmed, 0, 'no answer')
     end,
 
-    -- closet_key (main/keys.lua): closed, it opens; open, it is the Back of the rows level, from the grid too.
-    closet_key_toggles_like_back = function()
+    -- The SBO menu (ui/kit/hub.lua) owns the input, the sounds and the close: the tab enters, asks to close and leaves.
+    enter_takes_no_input_and_plays_no_sound = function()
         local r = rig()
-        r.menu.toggle()
-        ok(r.menu.is_open(), 'toggle opens')
-        at(r, 0.05, 'tab_right', 'tab_right', 'tab_right', 'down', 'down', 'down', 'down', 'down', 'right', 'right')
-        tick(r, 1)
-        eq(#r.previews, 1, 'the focused tile previewed')
-        r.menu.toggle()
-        ok(r.menu.is_open(), 'still open')
-        eq(popups(r), 1, 'a preview: toggle in the grid asks Keep this look?')
-        eq(r.reverted + r.confirmed, 0, 'no answer')
-        r.menu.toggle()
-        eq(popups(r), 0, 'toggle on the popup is its Back')
-        ok(r.menu.is_open(), 'open after the popup Back')
-        -- A tile preview due when toggle leaves the grid: dropped, as the grid's Back drops it.
-        r = rig()
-        r.menu.toggle()
-        at(r, 0.05, 'tab_right', 'tab_right', 'tab_right', 'down', 'down', 'down', 'down', 'down', 'right', 'right')
-        tick(r, 1)
-        at(r, 1.1, 'right')
-        r.t = 1.2
-        r.menu.toggle()
-        eq(popups(r), 1, 'toggle with a tile due asks')
-        r.menu.toggle()
-        tick(r, 2)
-        eq(#r.previews, 1, 'the tile left by toggle is not worn after the popup Back')
-        -- No preview: toggle closes with a revert, no popup.
-        r = rig()
-        r.menu.toggle()
-        at(r, 0.5, 'right')
-        r.menu.toggle()
-        eq(r.reverted, 1, 'closed with a revert')
-        for _, rec in ipairs(r.kit.made) do ok(rec.class ~= F.POPUP, 'no popup made') end
-        all_gone(r)
+        eq(r.menu.enter(), nil)
+        eq(#r.kit.inputs, 0, 'the frame holds it') eq(#r.kit.sounds, 0, 'the frame sounds')
+        eq(r.kit.shown.closet_menu, true)
     end,
 
-    -- The pad chord LB + D-pad Left (main/input.lua's closet): LB's press reaches the open menu first as tab_left;
-    -- frames later D-pad Left's press comes as left, then the toggle, in one frame (native pad.h: kCloset after its
-    -- kLeft). The close leaves the tab, the row and the focus where they were; Q then F1 (closet_key) keeps Q's move.
-    the_pad_chord_that_closes_keeps_the_tab = function()
+    back_at_the_rows_asks_the_frame_to_close = function()
         local r = rig()
-        r.menu.open()
-        at(r, 0.4, 'tab_right', 'tab_right', 'tab_right', 'down', 'down')
-        local title = detail(r)
-        local function chord(t)
-            at(r, t, 'tab_left') -- LB down.
-            tick(r, t + 0.1) -- LB held.
-            r.t = t + 0.2
-            r.menu.nav('left') -- D-pad Left: left, then closet, before the next frame.
-            r.menu.toggle()
+        on_top(r)
+        eq(r.menu.nav('back'), 'close') ok(r.menu.is_open(), 'nav alone never closes')
+        local got
+        r.menu.leave(function(ok) got = ok end, false)
+        eq(got, true) all_gone(r) eq(r.reverted, 1)
+    end,
+
+    back_in_the_grid_or_popup_is_held = function()
+        local r = rig()
+        on_top(r)
+        r.t = 0.5
+        r.menu.nav('right')
+        eq(r.menu.nav('back'), 'held')
+    end,
+
+    leave_with_changes_waits_for_the_answer = function()
+        for _, case in ipairs({{'select', true, 1, 0}, {'no', true, 0, 1}, {'back', false, 0, 0}}) do
+            local r = rig()
+            on_top(r)
+            at(r, 0.5, 'right', 'right', 'select')
+            local got = {}
+            r.menu.leave(function(ok) got[#got + 1] = ok end, false)
+            eq(#got, 0, case[1] .. ': waits for the answer') eq(popups(r), 1, case[1] .. ': Keep this look?')
+            at(r, 0.6, case[1])
+            eq(#got, 1, case[1] .. ': done once') eq(got[1], case[2], case[1] .. ': done(true) or done(false)')
+            eq(r.confirmed, case[3], case[1] .. ': confirmed') eq(r.reverted, case[4], case[1] .. ': reverted')
+            if case[2] then all_gone(r) else
+                eq(popups(r), 0, 'Back: no popup') ok(r.menu.is_open(), 'Back: the tab stays')
+            end
         end
-        chord(0.5)
-        all_gone(r)
-        r.t = 1
-        r.menu.open()
-        eq((detail(r)), title, 'the same tab and row after a reopen')
-        ok(F.called(r.kit.live(F.TAB)[4].o, 'FocusTabButton'), 'the torso tab focused')
-        -- Again from the rows (up wraps to the last row, so the tab row is the mouse's and Q / E's): the chord keeps
-        -- the tab and the row.
-        chord(1.5)
-        all_gone(r)
-        r.t = 2
-        r.menu.open()
-        eq((detail(r)), title, 'the torso tab again, the same row')
-        at(r, 2.1, 'up', 'up', 'up', 'down', 'down', 'down')
-        eq((detail(r)), title, 'three up and three down across the wrap: the same row')
-        at(r, 2.2, 'tab_left', 'tab_right')
-        eq((detail(r)), 'Chest tattoo', 'a tab change starts on its first row')
-        -- In the grid with a preview: the chord's Back asks Keep this look? on the same tab and tile.
-        at(r, 2.4, 'down', 'down', 'down', 'down', 'down', 'right', 'right', 'select', 'right')
-        eq((detail(r)), 'Maid top', 'on the worn tile')
-        chord(2.5)
-        eq(popups(r), 1, 'the chord asks')
-        at(r, 2.7, 'back')
-        eq((detail(r)), 'Top', 'the popup Back: the Top row of the torso tab')
-        -- Q, then F1 a frame later: the tab Q chose stays.
-        at(r, 3, 'tab_left')
-        tick(r, 3.1)
-        r.menu.toggle()
-        at(r, 3.1, 'no')
-        all_gone(r)
-        r.t = 4
-        r.menu.open()
-        eq((detail(r)), 'Face', 'Q then F1: the head tab')
-        -- left and F1 in other frames: no chord either.
-        at(r, 4.4, 'tab_right', 'tab_left')
-        tick(r, 4.5)
-        at(r, 4.5, 'left')
-        tick(r, 4.6)
-        r.menu.toggle()
-        all_gone(r)
-        r.t = 5
-        r.menu.open()
-        eq((detail(r)), 'Face', 'Q, left, then F1: the head tab')
-        -- LB and D-pad Left pressed in one poll: left, tab_left, then closet (pad.h's event order).
-        at(r, 5.4, 'tab_right')
-        at(r, 5.5, 'left', 'tab_left')
-        r.menu.toggle()
-        all_gone(r)
-        r.t = 6
-        r.menu.open()
-        eq((detail(r)), 'Chest tattoo', 'one poll: the torso tab kept')
-        -- On a Colour row the chord's left turns the role on or off (colour.turn, saved at once): the close turns it
-        -- back, so the palette and coop-closet-colour.txt stay as they were. From the Head tab, LB lands on the Colour
-        -- tab's Primary row: the frames-later left turns it.
-        local col = fake_colour()
-        r = rig({colour = col})
-        r.menu.open()
-        at(r, 0.4, 'tab_right', 'tab_right') -- Full, Colour, Head.
-        title = detail(r)
-        chord(0.5)
-        all_gone(r)
-        same(col.steps, {'primary on', 'primary off'}, 'from the Head tab: the left turned it on, the close back off')
-        eq((col.get('primary')), false, 'from the Head tab: the palette as it was')
-        r.t = 1
-        r.menu.open()
-        eq((detail(r)), title, 'the Head tab kept')
-        -- On the Colour tab, both pressed in one poll: left, tab_left, then closet.
-        col.palette.primary = {on = true, R = 0.5, G = 0, B = 0}
-        at(r, 1.4, 'tab_left') -- Head, Colour.
-        tick(r, 1.45)
-        eq((detail(r)), T.en.closet.colour.roles.primary, 'on the Primary row')
-        at(r, 1.5, 'left', 'tab_left')
-        r.menu.toggle()
-        all_gone(r)
-        eq((col.get('primary')), true, 'one poll on the Colour tab: the palette as it was')
-        r.t = 2
-        r.menu.open()
-        eq((detail(r)), T.en.closet.colour.roles.primary, 'the Colour tab kept')
-        -- left, then F1 a frame later: no chord, the step stays.
-        at(r, 2.4, 'left')
-        tick(r, 2.5)
-        r.menu.toggle()
-        all_gone(r)
-        eq((col.get('primary')), false, 'left, then F1: the left turned it off')
-        -- On a channel row the chord's left steps it down; the close puts it back.
-        col.palette.primary = {on = true, R = 0.5, G = 0, B = 0}
-        r.t = 3
-        r.menu.open()
-        tick(r, 3.05)
-        at(r, 3.1, 'down') -- Primary's Red row.
-        eq((detail(r)), T.en.closet.options.channels.r, 'on the Red row')
-        at(r, 3.2, 'left', 'tab_left')
-        r.menu.toggle()
-        all_gone(r)
-        eq(col.palette.primary.R, 0.5, 'one poll on a channel row: Red as it was')
-        col.palette.primary = nil
-        -- On a shape row of the Body tab, both pressed in one poll: the chord's left stepped the value down (saved at
-        -- once); the close sets it back, so the shape and coop-closet-shape.txt stay as they were.
-        local sh = fake_shape({'Butt'})
-        sh.values.Butt = 50
-        r = rig({shape = sh})
-        r.menu.open()
-        at(r, 0.4, 'tab_left', 'tab_left', 'down') -- Weapon, Body; the Butt row.
-        eq((detail(r)), 'Butt', 'on the Butt row')
-        at(r, 0.5, 'left', 'tab_left')
-        r.menu.toggle()
-        all_gone(r)
-        eq(sh.get('Butt'), 50, 'one poll on a shape row: the value as it was')
-        r.t = 1
-        r.menu.open()
-        eq((detail(r)), 'Butt', 'the Butt row kept')
-        -- left, then F1 a frame later: no chord, the step stays.
-        at(r, 1.4, 'left')
-        tick(r, 1.5)
-        r.menu.toggle()
-        all_gone(r)
-        eq(sh.get('Butt'), 40, 'left, then F1: one step down')
+    end,
+
+    leave_forced_reverts_without_asking = function()
+        local eve = {IsA = function() return true end, IsBattle = function() return false end,
+            IsAttachedToLevelSequenceWithoutPlayable = function() return false end}
+        package.loaded.UEHelpers.GetPlayer = function() return eve end
+        for _, case in ipairs({{'forced', function() end, true},
+                {'combat', function() eve.IsBattle = function() return true end end},
+                {'photo', function(r) r.photo = '1' end}, {'screen', function(r) r.kit.paused_now = true end},
+                {'map', function(r) r.world = false end}}) do
+            eve.IsBattle = function() return false end
+            local cam = fake_camera()
+            local r = rig({camera = cam})
+            on_top(r)
+            at(r, 0.5, 'right', 'right', 'select')
+            case[2](r)
+            local got = {}
+            r.menu.leave(function(ok) got[#got + 1] = ok end, case[3] == true)
+            eq(#got, 1, case[1]) eq(got[1], true, case[1]) eq(popups(r), 0, case[1] .. ': no popup')
+            eq(r.reverted, 1, case[1] .. ': reverted') eq(r.menu.is_open(), false, case[1])
+            eq(cam.calls[#cam.calls], 'close', case[1] .. ': camera gives the view back')
+        end
+        package.loaded.UEHelpers.GetPlayer = function() return nil end
+    end,
+
+    a_busy_state_on_the_tab_reverts_and_shows_why = function()
+        local cam = fake_camera()
+        local r = rig({camera = cam})
+        on_top(r)
+        at(r, 0.5, 'right', 'right', 'select')
+        r.busy = 'emote'
+        tick(r, 0.75)
+        eq(r.reverted, 1) eq(r.menu.is_open(), false) eq(popups(r), 0) same(r.told, {})
+        eq(cam.calls[#cam.calls], 'close') eq(r.kit.shown.closet_menu, true)
+        eq(notice_text(r), T.en.closet.refused.emote)
+        r.busy = nil
+        tick(r, 1.0)
+        eq(r.menu.is_open(), true) eq(cam.calls[#cam.calls], 'open')
+    end,
+
+    stop_on_the_tab_finishes_with_stop = function()
+        local cam = fake_camera()
+        local r = rig({camera = cam})
+        on_top(r)
+        at(r, 0.5, 'right', 'right', 'select')
+        r.menu.stop()
+        eq(cam.calls[#cam.calls], 'stop', "the camera stops, SB's view back") eq(r.menu.is_open(), false)
+        eq(#r.kit.inputs, 0, 'no input held by the closet') eq(r.kit.shown.closet_menu, false)
+    end,
+
+    -- Back on a refusal (the tab not entered) asks the SBO menu to close; on a closed tab without one it does nothing.
+    back_on_the_refusal_asks_the_frame_to_close = function()
+        local r = rig()
+        eq(r.menu.nav('back'), nil, 'closed, no refusal: nothing')
+        r.busy = 'bike'
+        eq(r.menu.enter(), 'bike')
+        eq(r.menu.nav('back'), 'close', 'Back on the refusal') eq(r.menu.nav('down'), nil, 'other words: nothing')
+        local got
+        r.menu.leave(function(ok) got = ok end, false)
+        eq(got, true, 'left at once') eq(r.kit.shown.closet_menu, false, 'the body hidden')
+        eq(notice_text(r), '', 'the refusal line cleared')
+    end,
+
+    -- A finish while the Keep popup asks (a guard, a typed wear, a busy state) answers the leave with done(true): the
+    -- SBO menu goes on, and the tab is neither entered again nor refused over the next tab.
+    a_finish_while_keep_asks_answers_the_leave = function()
+        local cases = {{'photo', function(r) r.photo = '1' end, 1, 0}, {'typed', function(r) r.previewing = false end, 0, 0},
+            {'busy', function(r) r.busy = 'emote' end, 1, 0}}
+        for _, case in ipairs(cases) do
+            local r = rig()
+            on_top(r)
+            at(r, 0.5, 'right', 'right', 'select')
+            local got = {}
+            r.menu.leave(function(ok) got[#got + 1] = ok end, false)
+            eq(popups(r), 1, case[1] .. ': Keep this look?')
+            case[2](r)
+            tick(r, 0.75)
+            same(got, {true}, case[1] .. ': the SBO menu goes on')
+            eq(r.reverted, case[3], case[1] .. ': reverted') eq(r.confirmed, case[4], case[1] .. ': confirmed')
+            all_gone(r)
+            eq(notice_text(r), '', case[1] .. ': no refusal line')
+            tick(r, 1) tick(r, 1.5)
+            eq(r.menu.is_open(), false, case[1] .. ': not entered again')
+        end
+    end,
+
+    -- After coop off (stop) or the SBO menu's drop of a refused tab, the SBO menu still ticks its stale tab list while
+    -- closed (ui/kit/hub.lua's tick): the tick never enters again, opens the camera or wears a look.
+    nothing_after_stop_or_drop = function()
+        for _, how in ipairs({'stop', 'drop'}) do
+            local cam = fake_camera()
+            local r = rig({camera = cam})
+            on_top(r)
+            at(r, 0.5, 'right', 'right', 'select')
+            r.busy = 'emote'
+            tick(r, 0.75)
+            eq(notice_text(r), T.en.closet.refused.emote, how .. ': refused on the tab')
+            r.menu[how]()
+            r.busy = nil
+            local calls, previews, reverted = #cam.calls, #r.previews, r.reverted
+            tick(r, 1) tick(r, 1.5) tick(r, 3)
+            eq(r.menu.is_open(), false, how .. ': not entered again')
+            eq(#cam.calls, calls, how .. ': the camera left alone') ok(cam.calls[#cam.calls] ~= 'open', how)
+            eq(#r.previews, previews, how .. ': nothing worn') eq(r.reverted, reverted, how .. ': nothing reverted')
+            eq(r.kit.shown.closet_menu, false, how .. ': the body hidden')
+        end
     end,
 
     popup_yes_keeps_and_saves = function()
@@ -1257,7 +1169,7 @@ local tests = {
         all_gone(r)
         -- The yes word too.
         r.t = 1
-        r.menu.open()
+        r.menu.enter()
         at(r, 1.5, 'right', 'right', 'select', 'back', 'yes')
         eq(r.confirmed, 2, 'yes')
         all_gone(r)
@@ -1273,7 +1185,7 @@ local tests = {
         all_gone(r)
         -- refresh (F, the pad's Y) is No for the keyboard and the pad: select is Yes and back stays.
         r.t = 1
-        r.menu.open()
+        r.menu.enter()
         at(r, 1.5, 'right', 'right', 'select', 'back', 'refresh')
         eq(r.reverted, 2, 'refresh reverts')
         eq(r.confirmed, 0, 'refresh does not confirm')
@@ -1310,14 +1222,16 @@ local tests = {
         end
     end,
 
-    -- Reset Stellar Closet, the Full tab's last row: the game's Yes/No popup; Yes runs coop closet off and closes the
-    -- menu without the Keep popup or a revert, so nothing of the closet stays on EVE for its watchdog.
+    -- Reset Stellar Closet, the Full tab's last row: the game's Yes/No popup; Yes runs coop closet off and finishes the
+    -- tab without the Keep popup or a revert, so nothing of the closet stays on EVE for its watchdog, then enters it
+    -- again.
     reset_row_clears_and_stops_the_watchdog = function()
-        local col, sh = fake_colour(), fake_shape({'Butt'})
+        local col, sh, cam = fake_colour(), fake_shape({'Butt'}), fake_camera()
+        cam.running = function() return false end -- Its calls only: no camera lines in the detail.
         col.palette.primary = {on = true, R = 0.5, G = 0, B = 0}
         sh.values.Butt = 50
-        local r = rig({colour = col, shape = sh, before = function(r) r.choices = {{fit = MAID}} end})
-        r.menu.open()
+        local r = rig({colour = col, shape = sh, camera = cam, before = function(r) r.choices = {{fit = MAID}} end})
+        r.menu.enter()
         at(r, 0.5, 'down', 'down')
         local title, desc = detail(r)
         eq(title, T.en.closet.row.reset, 'the last row of the Full tab')
@@ -1347,8 +1261,9 @@ local tests = {
             if rec.class == F.POPUP then eq(rec.o.TitleText.text, T.en.closet.popup.reset_title, 'no Keep popup') end
         end
         has(r.log, 'closed (reset)', 'log')
-        eq(r.kit.sounds[#r.kit.sounds], 'close', 'the close sound')
-        all_gone(r)
+        ok(r.menu.is_open(), 'entered again')
+        same({cam.calls[#cam.calls - 1], cam.calls[#cam.calls]}, {'forget', 'open'},
+            'the camera forgets its mode and pose, then opens again')
         tick(r, 2) tick(r, 3)
         eq(r.reverted, 0, 'no revert owed after it')
     end,
@@ -1358,7 +1273,7 @@ local tests = {
     held_keys_repeat_the_move = function()
         local Menu = require('closet.ui.menu')
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         tick(r, 0.5)
         local first = detail(r)
         r.held = 2
@@ -1394,7 +1309,7 @@ local tests = {
         th.run = function() return true end
         th.clear = function() th.cleared = th.cleared + 1; return table.unpack(th.answer) end
         local r = rig({thumbs = th})
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.5, 'down', 'down')
         local title, desc = detail(r)
         eq(title, T.en.closet.row.clear_thumbs, 'the row after the outfits')
@@ -1423,7 +1338,7 @@ local tests = {
         local custom = T.en.closet.origin.custom:format('AiK')
         eq(custom, 'Custom: AiK', 'the custom origin names the pack')
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         local title, desc = detail(r)
         ok(desc:find(custom, 1, true), 'a Full outfit row: ' .. desc)
         eq(badge(r), 'custom', 'the custom badge beside the origin line')
@@ -1503,16 +1418,16 @@ local tests = {
         ok(file:find('^mod/StellarCoop/Scripts/closet[\\/]ui[\\/]icons[\\/]none%.png$'), file)
         same(held(r), {'bra', 'custom', 'full_outfit', 'none', 'top'}, 'held')
         at(r, 0.5, 'up', 'down', 'up', 'down')
-        r.menu.close()
-        r.menu.open()
+        r.menu.finish('revert')
+        r.menu.enter()
         eq((detail(r)), 'Top', 'the Top row again')
         same(F.imported(from), {'full_outfit', 'custom', 'none', 'bra', 'top'}, 'kept: never imported again')
         -- A root built again (a map change) has new holders; a texture the engine freed meanwhile is imported again,
         -- the others are held by the new build as they are drawn.
-        r.menu.close()
+        r.menu.finish('revert')
         F.made.top.valid = false
         r.kit.groups.closet_menu.view, r.kit.groups.closet_menu.images = nil, {}
-        r.menu.open()
+        r.menu.enter()
         same(F.imported(from), {'full_outfit', 'custom', 'none', 'bra', 'top', 'top'}, 'only the freed one again')
         eq(grid(r).items[2].IconAssetPath, F.path('top'), 'the tiles name the new texture')
         same(held(r), {'none', 'top'}, 'held by the new build')
@@ -1604,7 +1519,7 @@ local tests = {
         eq(said, 1, 'said once')
         -- A grid with no glyph to show (the Reset row's, empty): never looked at.
         r = rig()
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.05, 'down', 'down')
         eq(#grid(r).items, 0, 'the Reset row has no tile')
         tick(r, 1)
@@ -1689,7 +1604,7 @@ local tests = {
         Thumbs.fs.exists = function(p) return p == Thumbs.file('F', MAID, Thumbs.FULL) end
         local good, why = pcall(function()
             local r = rig({folder = 'F'})
-            r.menu.open()
+            r.menu.enter()
             local tv = grid(r)
             eq(#tv.items, 1, 'one tile')
             eq(tv.items[1].ItemName.text, 'Kunoichi Shadow', 'the first outfit by name')
@@ -1721,7 +1636,7 @@ local tests = {
     -- it and show it; with pieces or nothing worn they tell why; a failed snap tells it failed.
     head_rows_read_in_order_with_earrings = function()
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.05, 'tab_right', 'tab_right')
             local rows = r.kit.live(F.OPTION)
             table.sort(rows, function(a, c) return a.y < c.y end)
@@ -1817,7 +1732,7 @@ local tests = {
                 return table.unpack(answer)
             end
             local r = rig({folder = 'F', thumbs = th})
-            r.menu.open()
+            r.menu.enter()
             local P = T.en.closet.picture
             r.choices = {{fit = MAID}}
             at(r, 0.5, 'picture')
@@ -1853,13 +1768,13 @@ local tests = {
             files[Thumbs.file('F', MAID, 'Chest')] = true
             at(r, 0.5, 'up', 'down')
             eq(grid(r).items[2].IconAssetPath, F.path('top'), 'not read again while open')
-            r.menu.close()
-            r.menu.open()
+            r.menu.finish('revert')
+            r.menu.enter()
             eq((detail(r)), 'Top', 'the Top row again')
             local first = F.path('Chest')
             eq(grid(r).items[2].IconAssetPath, first, 'the picture at the next open')
-            r.menu.close()
-            r.menu.open()
+            r.menu.finish('revert')
+            r.menu.enter()
             ok(grid(r).items[2].IconAssetPath ~= first, 'imported again at the next open')
             eq(grid(r).items[2].IconAssetPath, F.path('Chest'), 'the new import')
         end)
@@ -1894,7 +1809,7 @@ local tests = {
         local r = rig()
         local preview = r.dress.preview
         r.dress.preview = function(c) preview(c); r.plan = r.next; return true, 'closet: previewing', r.plan end
-        r.menu.open()
+        r.menu.enter()
         local text = r.kit.groups.closet_menu.texts[1]
         ok(text and text.x >= 0 and text.x + text.o.wrap <= 2112, 'the notice inside the menu, left of x 2112')
         eq(text.s, '', 'no look: no notice')
@@ -1933,7 +1848,7 @@ local tests = {
 
     select_is_ignored_right_after_open = function()
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.1, 'select')
         eq(#r.previews, 0, 'the console Enter did not wear the Full tab outfit')
         at(r, 0.31, 'select')
@@ -1946,7 +1861,7 @@ local tests = {
         eq(m.tabs()[1], 'full', 'the first tab')
         -- The first open shows it on its first outfit, even with rows of pieces in other tabs.
         local r = rig()
-        r.menu.open()
+        r.menu.enter()
         ok(F.called(r.kit.live(F.TAB)[1].o, 'FocusTabButton'), 'Full outfit focused')
         eq(r.kit.live(F.TAB)[1].o.TextValue.text, T.en.closet.tabs.full, 'its label')
         eq((detail(r)), 'Kunoichi Shadow', 'its first outfit by name')
@@ -1955,7 +1870,7 @@ local tests = {
     -- Colour right after Full outfit; Torso..Body and Intimate labelled through closet.beta, the others plain.
     fitting_tabs_carry_beta = function()
         local r = rig({adult = true})
-        r.menu.open()
+        r.menu.enter()
         local ids = {'full', 'colour', 'head', 'torso', 'arms', 'hips', 'intimate', 'legs', 'body', 'weapon'}
         local seen = {}
         for i = 1, #ids do
@@ -1973,7 +1888,7 @@ local tests = {
 
     the_tab_window_follows_the_focus = function()
         local r = rig({adult = true})
-        r.menu.open()
+        r.menu.enter()
         local function labels()
             local out = {}
             for i, rec in ipairs(r.kit.live(F.TAB)) do out[i] = rec.o.TextValue.text end
@@ -2012,7 +1927,7 @@ local tests = {
     the_colour_tab_turns_roles_on_with_rgb_sliders = function()
         local col, cam = fake_colour(), fake_camera()
         local r = rig({colour = col, camera = cam})
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.5, 'tab_right') -- Full, Colour.
         local function rows()
             local out = r.kit.live(F.OPTION)
@@ -2103,7 +2018,7 @@ local tests = {
         eq(col.palette.secondary.on, true, 'the palette stays: it is saved apart from the look')
         -- Without a colour layer the rows show Off and pick nothing.
         r = rig()
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.5, 'tab_right', 'right', 'select')
         same(rows(), {w.roles.primary .. '=Off', w.roles.secondary .. '=Off', w.roles.accent .. '=Off',
             w.roles.glow .. '=Off'}, 'no layer: Off')
@@ -2115,7 +2030,7 @@ local tests = {
     the_body_tab_lists_the_shape_rows = function()
         local sh = fake_shape({'Butt', 'Hips'})
         local r = rig({shape = sh})
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.5, 'tab_left', 'tab_left') -- Full, Weapon, Body.
         local function rows()
             local out = r.kit.live(F.OPTION)
@@ -2166,7 +2081,7 @@ local tests = {
         eq(sh.values.Hips, 10, 'the shape stays: it is saved apart from the look')
         -- Without a shape layer: no shape row.
         r = rig()
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.5, 'tab_left', 'tab_left')
         eq(rows()[2]:match('^[^=]+'), w.slots.SkinSuit, 'no layer: no shape row')
     end,
@@ -2214,7 +2129,8 @@ local tests = {
         ok(good, why)
     end,
 
-    refused_opens_make_nothing = function()
+    -- A refused enter shows its closet.refused line in the tab's body (the SBO menu draws no notice for it).
+    refused_enters_show_why_in_the_body = function()
         local eve = {IsA = function() return true end}
         local cases = {
             {'ui', function(r) r.kit.up = false end},
@@ -2240,42 +2156,19 @@ local tests = {
             local r = rig()
             case[2](r)
             local held = r.kit.held
-            local good, line = r.menu.open()
-            eq(good, false, case[1])
+            eq(r.menu.enter(), case[1], case[1])
             eq(type(T.en.closet.refused[case[1]]), 'string', case[1] .. ': its text')
-            eq(line, T.en.closet.refused[case[1]], case[1] .. ' line')
-            same(r.told, {T.en.closet.refused[case[1]]}, case[1] .. ' notice')
+            same(r.told, {}, case[1] .. ': no notice')
             eq(#r.kit.made, 0, case[1] .. ': nothing made')
             eq(#r.kit.inputs, 0, case[1] .. ': no input taken')
             eq(r.kit.held, held, case[1] .. ': input untouched')
             eq(r.menu.is_open(), false, case[1] .. ': closed')
+            if case[1] ~= 'ui' then
+                eq(notice_text(r), T.en.closet.refused[case[1]], case[1] .. ': its line in the body')
+                eq(r.kit.shown.closet_menu, true, case[1] .. ': the body shown')
+            end
         end
         package.loaded.UEHelpers.GetPlayer = function() return nil end
-    end,
-
-    -- Another panel that takes the input within BACK after a close (F5 twice: the co-op menu) has it: the closet's
-    -- give-back owes nothing then, so its open refuses on the panel guard, before BACK and after it.
-    a_panel_that_took_the_input_after_a_close_refuses_the_open = function()
-        local r = rig()
-        r.menu.open()
-        r.menu.close('revert')
-        ok(r.kit.holding('closet_menu'), 'still ours for BACK s')
-        r.kit.input(true, 'menu')
-        local good, line = r.menu.open()
-        eq(good, false, 'refused before BACK') eq(line, T.en.closet.refused.panel, 'the panel line')
-        tick(r, 0.2)
-        eq(r.kit.held, 'menu', 'the give-back leaves the other panel\'s input')
-        local asked = #r.kit.inputs
-        tick(r, 0.4)
-        eq(#r.kit.inputs, asked, 'nothing owed: the give-back is not asked again')
-        good, line = r.menu.open()
-        eq(good, false, 'refused after BACK') eq(line, T.en.closet.refused.panel, 'the panel line again')
-        eq(r.menu.is_open(), false, 'closed')
-        -- Still ours at the close (no other panel): the next open takes it on.
-        r = rig()
-        r.menu.open()
-        r.menu.close('revert')
-        ok(r.menu.open(), 'an open while it is still ours')
     end,
 
     -- The host's question opens over the menu (its own holder, drawn over the closet, main/ui.lua) and gives the input
@@ -2293,8 +2186,8 @@ local tests = {
         r.held = nil
         r.kit.input(false, 'ask')
         tick(r, 2)
-        ok(r.menu.is_open(), 'still open') eq(r.kit.held, 'closet_menu', 'taken again')
-        same(r.kit.inputs[#r.kit.inputs], {true, 'closet_menu', true, true}, 'as at the open')
+        ok(r.menu.is_open(), 'still open') eq(r.kit.held, 'sbo_menu', 'taken again')
+        same(r.kit.inputs[#r.kit.inputs], {true, 'sbo_menu', true, true}, 'as at the open')
         eq(r.reverted, 0, 'nothing reverted') same(r.told, {}, 'no notice')
     end,
 
@@ -2358,9 +2251,7 @@ local tests = {
         eq(r.reverted, 1, 'part gone reverted')
         eq(r.kit.dropped, #r.kit.made - 1, 'the others dropped')
         eq(r.menu.is_open(), false, 'closed')
-        eq(r.kit.held, 'closet_menu', 'input kept 150 ms')
-        tick(r, 0.4)
-        eq(r.kit.held, nil, 'input back')
+        eq(#r.kit.inputs, 0, "the input is the SBO menu's: untouched")
         package.loaded.UEHelpers.GetPlayer = function() return nil end
     end,
 
@@ -2408,7 +2299,7 @@ local tests = {
             r.world = false
             tick(r, 0.75)
             r.world = true
-            if how == 'stop' then r.menu.stop() else r.t = 0.8; ok(r.menu.open(), 'reopened') end
+            if how == 'stop' then r.menu.stop() else r.t = 0.8; eq(r.menu.enter(), nil, 'reopened') end
             tick(r, 1.0)
             if how == 'open' then ok(r.menu.is_open(), 'open') end
             eq(r.reverted, 1, how .. ': no revert asked after it')
@@ -2426,13 +2317,14 @@ local tests = {
         eq(r.kit.refocused, n + 1, 'the tab change refills the grid: focus back at once')
         tick(r, 0.51)
         eq(r.kit.refocused, n + 2, 'each tick while open')
-        r.menu.close()
+        r.menu.finish('revert')
         n = r.kit.refocused
         tick(r, 0.6) tick(r, 0.7)
         eq(r.kit.refocused, n, 'never while closed')
     end,
 
-    a_typed_wear_closes_the_menu_without_revert = function()
+    -- A preview ended by a typed coop closet wear: the tab drawn again on the new look, nothing reverted or kept.
+    a_typed_wear_redraws_the_tab_without_revert = function()
         local r = rig()
         on_top(r)
         tick(r, 0.25)
@@ -2442,19 +2334,19 @@ local tests = {
         ok(r.menu.is_open(), 'previewing')
         r.previewing = false -- coop closet wear typed in the console.
         tick(r, 1)
+        ok(r.menu.is_open(), 'entered again')
         eq(r.reverted, 0, 'no revert')
         eq(r.confirmed, 0, 'no confirm')
         same(r.told, {}, 'no notice')
-        all_gone(r)
     end,
 
     -- Right on a pack outfit's row opens its options page (Select still wears it); Back closes the page, the focus back
-    -- on the outfit's row; the pad chord that leaves the page puts it back before its Back. Every prompt follows the
-    -- device: SB's hint parts draw the keys or the pad's buttons, the detail's help names the keys or the buttons.
-    right_opens_back_closes_and_undo_restores_the_page = function()
+    -- on the outfit's row. Every prompt follows the device: SB's hint parts draw the keys or the pad's buttons, the
+    -- detail's help names the keys or the buttons.
+    right_opens_and_back_closes_the_page = function()
         local O, H = T.en.closet.options, T.en.closet.hints
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             local title, desc = detail(r)
             eq(title, 'Aria', 'the first outfit') ok(desc:find(O.open.key, 1, true), desc)
             same(menu_hints(r), {{T.en.hint.back, 'Negative', 'None'}, {H.whole, 'Positive', 'None'},
@@ -2487,10 +2379,8 @@ local tests = {
             tick(r, 0.85)
             title, desc = detail(r)
             ok(desc:find(O.help.key, 1, true) and not desc:find(O.help.pad, 1, true), desc)
-            -- The chord: LB (tab_left), then D-pad Left and the closet key in one frame.
-            at(r, 0.9, 'tab_left', 'left')
-            r.menu.toggle()
-            eq(r.menu.is_open(), true, 'the page came back: its Back closed it, not the menu')
+            at(r, 0.9, 'back')
+            eq(r.menu.is_open(), true, 'Back on the page closes the page, not the menu')
             eq((detail(r)), 'Aria', 'on the outfit\'s row')
             at(r, 1, 'back')
             eq(r.menu.is_open(), false, 'Back on the rows: closed, nothing changed')
@@ -2499,7 +2389,7 @@ local tests = {
     a_section_row_turns_its_pieces = function()
         local O = T.en.closet.options
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'right', 'down', 'down', 'down') -- The Jacket section (Outerwear).
             eq((detail(r)), T.en.closet.slots.Outerwear)
             at(r, 0.6, 'right')
@@ -2520,7 +2410,7 @@ local tests = {
     the_variant_row_skips_a_variant_whose_mesh_does_not_load = function()
         local O = T.en.closet.options
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'right', 'right')
             eq(row_value(r, O.variant), 'Long', 'variant 2 does not load: variant 3')
             eq(r.options.variant(ARIA), 3) eq(Fits.get(ARIA).Mesh, '/Game/A/V3.V3')
@@ -2530,7 +2420,7 @@ local tests = {
             eq(row_value(r, O.variant), 'Long')
         end, {loads = function(path) return path ~= '/Game/A/V2.V2' end})
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'right', 'right')
             eq(row_value(r, O.variant), '2/3', 'a variant with no name: its number')
         end)
@@ -2557,7 +2447,7 @@ local tests = {
                     if i.x == 1129 and i.shown then return i end
                 end
             end
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'right', 'down', 'down', 'down', 'down')
             eq((detail(r)), 'Bolero')
             same(menu_hints(r), {{T.en.hint.back, 'Negative', 'None'}, {T.en.hint.select, 'Positive', 'None'},
@@ -2646,7 +2536,7 @@ local tests = {
                 Value = 0.5}}
             item.UserConfigs.TextureOptions = {{DisplayName = '', MaterialIndex = 3, Textures = {}, Value = 0}}
             Fits.use({[ARIA] = item})
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'right', 'down', 'down', 'down', 'down', 'select')
             eq((detail(r)), 'Bolero', 'the piece, its detail title with no lead mark')
             eq(row_value(r, T.en.closet.slots.Outerwear), '1/1', 'the section row: no lead mark')
@@ -2663,7 +2553,7 @@ local tests = {
     -- menu's Back then asks Keep this look? and No reverts. On the worn outfit it previews nothing.
     the_options_page_previews_an_outfit_eve_does_not_wear = function()
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'right')
             same(r.previews, {{{fit = ARIA}}}, 'previewed whole at the open of the page')
             at(r, 0.6, 'back')
@@ -2674,7 +2564,7 @@ local tests = {
             eq(r.reverted, 1, 'No reverts') eq(r.menu.is_open(), false)
         end)
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'right', 'back')
             eq(#r.previews, 0, 'the worn outfit: nothing previewed')
         end, wearing_aria())
@@ -2688,7 +2578,7 @@ local tests = {
                 {DisplayName = 'Strap 2', MaterialIndex = 6, Value = 0},
                 {DisplayName = 'Strap 3', MaterialIndex = 6, Value = 0}}
             Fits.use({[ARIA] = item})
-            r.menu.open()
+            r.menu.enter()
             -- Header, Variant, two sections with one piece each, Other, Bag (row 8): Bag's three numbers are rows 9-11.
             at(r, 0.5, 'right', 'down', 'down', 'down', 'down', 'down', 'down')
             eq((detail(r)), 'Bag')
@@ -2711,9 +2601,9 @@ local tests = {
         with_aria(function(r)
             ok(r.options.set(ARIA, 1, 'toggle:4', false)) ok(r.options.set_variant(ARIA, 3))
             ok(r.store.file ~= nil, 'kept')
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'down', 'down', 'down', 'select', 'select')
-            eq(r.menu.is_open(), false, 'reset') eq(r.offs, 1)
+            eq(r.menu.is_open(), true, 'reset: entered again') eq(r.offs, 1)
             eq(r.store.file, nil, 'the options file cleared') eq(r.options.variant(ARIA), 1)
             eq(r.options.get(ARIA, 1, 'toggle:4'), true)
         end)
@@ -2764,19 +2654,15 @@ local tests = {
         -- stops it (also when the menu is closed, for a camera still blending out).
         local cam = fake_camera()
         local r = rig({camera = cam, before = function(r) r.photo = '1' end})
-        r.menu.open()
+        r.menu.enter()
         same(cam.calls, {}, 'refused: no camera')
         local paths = {
             back = function(r) at(r, 1, 'back') end,
             yes = function(r) at(r, 1, 'right', 'right', 'select', 'back', 'select') end,
             no = function(r) at(r, 1, 'right', 'right', 'select', 'back', 'no') end,
             guard = function(r) r.photo = '1'; tick(r, 1) end,
-            typed = function(r) at(r, 1, 'right', 'right', 'select'); r.previewing = false; tick(r, 1.5) end,
-            close = function(r) r.menu.close() end,
-            keep = function(r) r.menu.close('keep') end,
-            reset = function(r)
-                at(r, 1, 'tab_left', 'tab_left', 'tab_left', 'down', 'down', 'select', 'select')
-            end,
+            close = function(r) r.menu.finish('revert') end,
+            keep = function(r) r.menu.finish('keep') end,
             draw = function(r) r.kit.up = false; at(r, 1, 'up') end,
             stop = function(r) r.menu.stop() end,
         }
@@ -2787,13 +2673,8 @@ local tests = {
             eq(cam.calls[1], 'open', name .. ': opened')
             path(r)
             eq(r.menu.is_open(), false, name .. ': closed')
-            -- Reset Stellar Closet clears the camera file too: the camera forgets its mode and pose after its close.
-            local tail = name == 'reset' and 1 or 0
-            eq(cam.calls[#cam.calls - tail], name == 'stop' and 'stop' or 'close', name .. ': the camera closed')
-            local forgot = 0
-            for _, call in ipairs(cam.calls) do if call == 'forget' then forgot = forgot + 1 end end
-            eq(forgot, tail, name .. ': forgotten on Reset Stellar Closet only')
-            if tail == 1 then eq(cam.calls[#cam.calls], 'forget', 'reset: forgotten after the close') end
+            eq(cam.calls[#cam.calls], name == 'stop' and 'stop' or 'close', name .. ': the camera closed')
+            for _, call in ipairs(cam.calls) do ok(call ~= 'forget', name .. ': forgotten on Reset Stellar Closet only') end
         end
         cam = fake_camera()
         r = rig({camera = cam})
@@ -2802,7 +2683,7 @@ local tests = {
         -- A draw that fails at the open never opens the camera.
         cam = fake_camera()
         r = rig({camera = cam, before = function(r) r.kit.fail[F.DETAIL] = true end})
-        r.menu.open()
+        r.menu.enter()
         same(cam.calls, {'close'}, 'no camera on a failed open')
     end,
 
@@ -2812,7 +2693,7 @@ local tests = {
         tick(r, 0.5)
         eq(cam.ticks[1].region, nil, 'closed: no region')
         r.t = 0.5
-        r.menu.open()
+        r.menu.enter()
         tick(r, 1)
         eq(cam.ticks[2].region, 'full', 'the Full outfit tab')
         ok(math.abs(cam.ticks[2].dt - 0.5) < 1e-9, 'dt since the last tick')
@@ -2825,7 +2706,7 @@ local tests = {
         at(r, 1.4, 'up', 'up', 'up') -- The tabs: the tab's region.
         tick(r, 1.5)
         eq(cam.ticks[#cam.ticks].region, 'arms', 'the Arms tab')
-        r.menu.close()
+        r.menu.finish('revert')
         tick(r, 1.6)
         eq(cam.ticks[#cam.ticks].region, nil, 'closed: ticked without a region')
     end,
@@ -2834,7 +2715,7 @@ local tests = {
         -- A right press may start a camera drag: its Back waits until the camera says the release was a click.
         local cam = fake_camera()
         local r = rig({camera = cam})
-        r.menu.open()
+        r.menu.enter()
         cam.held = true
         at(r, 0.5, 'back')
         ok(r.menu.is_open(), 'right mouse held: no Back yet')
@@ -2843,8 +2724,9 @@ local tests = {
         cam.held, cam.due = false, true
         tick(r, 0.7)
         ok(not r.menu.is_open(), 'released with no drag: Back closes the unchanged menu')
+        eq(r.left, 1, 'through the SBO menu (o.close_menu)')
         r.t = 1
-        r.menu.open()
+        r.menu.enter()
         at(r, 1.5, 'back')
         ok(not r.menu.is_open(), 'right mouse not held (Esc, B): Back at once')
     end,
@@ -2854,7 +2736,7 @@ local tests = {
         local r = rig({camera = cam})
         r.menu.nav('cam_left')
         same(cam.calls, {}, 'closed: no word')
-        r.menu.open()
+        r.menu.enter()
         at(r, 0.1, 'cam_left', 'cam_right', 'cam_up', 'cam_down', 'cam_in', 'cam_out', 'cam_mode', 'cam_reset',
             'light_next', 'light_up', 'light_down')
         same(cam.calls, {'open', 'cam_left', 'cam_right', 'cam_up', 'cam_down', 'cam_in', 'cam_out', 'cam_mode',
@@ -2913,7 +2795,7 @@ local tests = {
             local dev = tostring(byte)
             local cam = fake_camera()
             local r = rig({camera = cam, uidev = byte or nil})
-            r.menu.open()
+            r.menu.enter()
             local w = T.en.closet
             local parts, texts = camera_row(r)
             same(parts, {}, dev .. ': no SB part in the camera row')
@@ -2952,7 +2834,7 @@ local tests = {
         -- show nothing.
         for dev = 3, 6 do
             local r = rig({camera = fake_camera(), uidev = dev})
-            r.menu.open()
+            r.menu.enter()
             local w = T.en.closet
             local parts, texts = camera_row(r)
             same(parts, {{x = 112, text = w.picture.pad, icon = 'UI_Scan'},
@@ -2966,7 +2848,7 @@ local tests = {
     a_device_switch_redraws_the_hints = function()
         local cam = fake_camera()
         local r = rig({camera = cam, uidev = 1})
-        r.menu.open()
+        r.menu.enter()
         local w = T.en.closet
         local parts, texts = camera_row(r)
         eq(#parts, 0, 'keyboard: no SB part') eq(#texts, 8, 'keyboard: kit texts')
@@ -2996,7 +2878,7 @@ local tests = {
         -- Each camera chip's estimated width (Bold 30 at 17 units a character, 30 a CJK one) fits its click zone, the
         -- zones keep apart and end by the menu's edge, on both devices, in every language.
         local r = rig({camera = fake_camera(), uidev = 1})
-        r.menu.open()
+        r.menu.enter()
         local zones = r.kit.groups.closet_menu.zones
         local slots = {light = zones[18], mode = zones[16], reset = zones[17], picture = zones[19]}
         ok(slots.picture.x + slots.picture.w <= slots.light.x, 'picture zone before light zone')
@@ -3092,7 +2974,7 @@ local tests = {
                     no_key(p.o.DescText.text, what .. ' popup text')
                 end
             end
-            r.menu.open()
+            r.menu.enter()
             check('open')
             local tabs = 0
             for _ in pairs(w.tabs) do tabs = tabs + 1 end
@@ -3111,14 +2993,14 @@ local tests = {
             end
             -- The Keep popup (a piece worn, then Back), then the Reset popup.
             -- A new menu (its first open shows the Full tab): a top worn on the torso tab, then Back.
-            r.menu.close('keep')
+            r.menu.finish('keep')
             r = rig({camera = cam, uidev = dev})
             on_top(r)
             at(r, 0.5, 'right', 'right', 'select', 'back')
             eq(popups(r), 1, dev .. ': Keep this look?') check('keep popup')
             at(r, 0.6, 'no')
             r.t = 1
-            r.menu.open()
+            r.menu.enter()
             -- The Full tab's Reset row.
             at(r, 1.5, 'tab_left', 'tab_left', 'tab_left', 'down', 'down', 'select')
             eq(popups(r), 1, dev .. ': Reset Stellar Closet?') check('reset popup')
@@ -3403,15 +3285,11 @@ local tests = {
             back = function(r) at(r, 1, 'back') end,
             yes = function(r) at(r, 1, 'right', 'right', 'select', 'back', 'select') end,
             no = function(r) at(r, 1, 'right', 'right', 'select', 'back', 'no') end,
-            popup_then_reset = function(r) at(r, 1, 'right', 'right', 'select', 'back'); r.menu.close() end,
+            popup_then_reset = function(r) at(r, 1, 'right', 'right', 'select', 'back'); r.menu.finish('revert') end,
             guard = function(r) r.photo = '1'; tick(r, 1) end,
-            typed = function(r) at(r, 1, 'right', 'right', 'select'); r.previewing = false; tick(r, 1.5) end,
             stop = function(r) r.menu.stop() end,
-            close = function(r) r.menu.close() end,
-            keep = function(r) r.menu.close('keep') end,
-            reset = function(r)
-                at(r, 1, 'tab_left', 'tab_left', 'tab_left', 'down', 'down', 'select', 'select')
-            end,
+            close = function(r) r.menu.finish('revert') end,
+            keep = function(r) r.menu.finish('keep') end,
         }
         for name, path in pairs(paths) do
             local r = rig()
@@ -3432,7 +3310,7 @@ local tests = {
     f_toggles_the_focused_favourite = function()
         local P, H = T.en.closet.presets, T.en.closet.hints
         with_presets(function(r)
-            r.menu.open()
+            r.menu.enter()
             eq((detail(r)), P.save, 'Save look as preset first')
             at(r, 0.5, 'down')
             eq((detail(r)), P.filter, 'then the filter row') eq(row_value(r, P.filter), P.all, 'All at first')
@@ -3470,7 +3348,7 @@ local tests = {
         Fits.BY_ID[MAID].Origin = 'original'
         local good, why = pcall(function()
             with_presets(function(r)
-                r.menu.open()
+                r.menu.enter()
                 at(r, 0.5, 'down')
                 eq(row_value(r, P.filter), P.all, 'All at first')
                 at(r, 0.6, 'right')
@@ -3504,7 +3382,7 @@ local tests = {
         local P, H = T.en.closet.presets, T.en.closet.hints
         with_presets(function(r)
             r.choices = {{fit = 'AiK_CH27_14595', slots = {'Chest'}}}
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'select')
             eq(#r.presets.list(), 0, 'pieces of an outfit: no preset')
             eq(r.told[#r.told], P.none, 'said why')
@@ -3545,7 +3423,7 @@ local tests = {
             ok(r.options.set(ARIA, 3, 'toggle:4', true)) ok(r.options.set_variant(ARIA, 1))
             r.choices = nil
             r.dress.preview = function() return false, 'closet: no EVE in the world' end
-            r.menu.open()
+            r.menu.enter()
             local told = #r.told
             at(r, 0.5, 'down', 'select')
             eq(r.options.variant(ARIA), 1, 'the variant from before')
@@ -3561,7 +3439,7 @@ local tests = {
             ok(r.options.set(ARIA, 3, 'toggle:4', true)) ok(r.options.set(ARIA, 3, 'toggle:6', true))
             ok(r.options.set_variant(ARIA, 1))
             r.choices = nil
-            r.menu.open()
+            r.menu.enter()
             at(r, t, 'down', 'select')
             eq(r.options.variant(ARIA), 3, 'the preview wears its variant')
             same(r.options.words(ARIA, 3), {'toggle:4=off'}, 'and its values')
@@ -3680,7 +3558,7 @@ local tests = {
         o.catalogue['q.face'] = head_item('Face', 'q.face', 'Quick face', 'custom')
         o.head = {eyes_locked = function() return false end, foreign_faces = function() return {['p.face'] = true} end}
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'tab_right', 'tab_right', 'select') -- The Face row's grid: Game's own first.
             local names = {}
             for _, item in ipairs(grid(r).items) do names[#names + 1] = item.ItemName.text end
@@ -3963,7 +3841,7 @@ local tests = {
 
     wearing_a_whole_suit_keeps_the_hair = function()
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             eq((detail(r)), 'Aria', 'the Full tab')
             at(r, 0.5, 'right') -- Its options page: worn whole first.
             same(r.previews[1], {{fit = ARIA}, {fit = HAIR, slots = {'Hair'}}}, 'right: the hair stays')
@@ -3975,7 +3853,7 @@ local tests = {
     preview_picture_ignores_the_hair = function()
         local snaps = {}
         with_aria(function(r)
-            r.menu.open()
+            r.menu.enter()
             at(r, 0.5, 'picture')
             eq(snaps[1], MAID, 'the suit\'s picture')
             eq(r.told[#r.told], T.en.closet.picture.saved:format('Ocean Maid'), 'told')

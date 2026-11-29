@@ -654,7 +654,7 @@ end)()
         local c={words={},closes=0,up=true}
         c.is_open=function() return c.up end
         c.nav=function(word) c.words[#c.words+1]=word end
-        c.close=function(how,why) c.closes,c.how,c.why=c.closes+1,how,why; c.up=false end
+        c.finish=function(how,why) c.closes,c.how,c.why=c.closes+1,how,why; c.up=false end
         return c
     end
     local c=spy()
