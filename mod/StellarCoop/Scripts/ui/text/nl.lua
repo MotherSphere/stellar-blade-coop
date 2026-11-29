@@ -632,4 +632,7 @@ return {
             photo='Het SBO-menu opent niet in de fotomodus.',
             busy='Het SBO-menu opent niet terwijl een ander SBO-scherm open is.',
             empty='Het SBO-menu heeft geen tab om te tonen.'}},
+    picker={title='VRIEND UITNODIGEN',reading='Steam-vrienden lezen...',empty='Geen Steam-vriend is online.',
+        sent='Uitnodiging verzonden naar %s.',overlay='Uitnodigen via de Steam-overlay',
+        online='Online',busy='Bezig',away='Afwezig'},
 }

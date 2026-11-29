@@ -622,4 +622,7 @@ return {
             photo='SBO-menuen åbner ikke i fototilstand.',
             busy='SBO-menuen åbner ikke, mens en anden SBO-skærm er åben.',
             empty='SBO-menuen har ingen fane at vise.'}},
+    picker={title='INVITER EN VEN',reading='Læser dine Steam-venner...',empty='Ingen Steam-ven er online.',
+        sent='Invitation sendt til %s.',overlay='Inviter med Steam-overlayet',
+        online='Online',busy='Optaget',away='Væk'},
 }

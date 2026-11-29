@@ -22,10 +22,6 @@ runs a pass every 50 ms, or every 5 ms while poses flow (the loopback, a recordi
     opens: the notice says `Invite a friend from the Online tab.` `host` again while hosting says it again.
   - `invitation`: an invisible lobby (type 3) with a join code. No invite dialog opens either. `code` and
     `private`, the words older settings files hold, mean the same.
-- `invite` opens Steam's invite overlay (the fallback). `invite <SteamID>` invites that friend to our lobby with
-  `ISteamMatchmaking::InviteUserToLobby`, with no overlay. `friends` puts the online Steam friends on the status
-  (`pals=<n>`, then `pal=<SteamID> <EPersonaState 1 to 6> <name>` each, in Steam's order, 100 at most; Offline and
-  Invisible are left out) until `friends stop`.
   - `closed` (Private in the menus): an invisible lobby the host shuts to joins at once (`SetLobbyJoinable`). It has
     no code and no rows. No invite dialog opens. Asked again, or with `invite`, the game says
     `Nobody can join a private session.` A join gets Steam's refusal. The mod reads response 3 as
@@ -38,6 +34,10 @@ runs a pass every 50 ms, or every 5 ms while poses flow (the loopback, a recordi
   key `stellarcoop`: the protocol and the game's Steam build (`29:<build>`). A lobby from another protocol or game
   build is refused on joining, with both versions in the joiner's log and on screen. A lobby with no tag is another
   game's. It is refused as such.
+- `invite` opens Steam's invite overlay (the fallback). `invite <SteamID>` invites that friend to our lobby with
+  `ISteamMatchmaking::InviteUserToLobby`, with no overlay. `friends` puts the online Steam friends on the status
+  (`pals=<n>`, then `pal=<SteamID> <EPersonaState 1 to 6> <name>` each, in Steam's order, 100 at most; Offline and
+  Invisible are left out) until `friends stop`.
 - Anyone who has an invisible lobby's id can join it. The host's friends do not see it. Steamworks documents that a
   lobby search still returns it. The quick match's search (below) asks for `sbo_mode` and `sbo_state`, which an online
   session never carries. The session list's search asks for `sbo_list`, which an invisible one never carries. A player

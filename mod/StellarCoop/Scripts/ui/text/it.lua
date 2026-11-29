@@ -648,4 +648,7 @@ return {
             photo='Il menu SBO non si apre in modalità foto.',
             busy="Il menu SBO non si apre mentre è aperta un'altra schermata SBO.",
             empty='Il menu SBO non ha schede da mostrare.'}},
+    picker={title='INVITA UN AMICO',reading='Lettura degli amici di Steam...',empty='Nessun amico di Steam è online.',
+        sent='Invito inviato a %s.',overlay="Invita con l'overlay di Steam",
+        online='Online',busy='Occupato',away='Assente'},
 }

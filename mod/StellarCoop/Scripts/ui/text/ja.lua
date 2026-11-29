@@ -558,4 +558,7 @@ return {
             photo='フォトモード中はSBOメニューを開けません。',
             busy='ほかのSBO画面が開いている間はSBOメニューを開けません。',
             empty='SBOメニューに表示できるタブがありません。'}},
+    picker={title='フレンドを招待',reading='Steamフレンドを読み込み中...',empty='オンラインのフレンドはいません。',
+        sent='%sに招待を送りました。',overlay='Steamオーバーレイで招待',
+        online='オンライン',busy='取り込み中',away='退席中'},
 }

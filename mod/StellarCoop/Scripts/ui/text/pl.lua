@@ -630,4 +630,7 @@ return {
             photo='Menu SBO nie otwiera się w trybie fotograficznym.',
             busy='Menu SBO nie otwiera się, gdy otwarty jest inny ekran SBO.',
             empty='Menu SBO nie ma karty do pokazania.'}},
+    picker={title='ZAPROŚ ZNAJOMEGO',reading='Wczytywanie znajomych ze Steam...',empty='Brak znajomych ze Steam online.',
+        sent='Wysłano zaproszenie do %s.',overlay='Zaproś przez nakładkę Steam',
+        online='Online',busy='Zajęty',away='Zaraz wracam'},
 }

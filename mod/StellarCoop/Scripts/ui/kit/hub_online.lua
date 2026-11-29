@@ -5,7 +5,12 @@
 -- The SBO menu's Online tab (the TAB CONTRACT of ui/kit/hub.lua): the main page's session rows (ui/kit/model.lua's
 -- MAIN: host, leave, invite, copy, remove, find, join_code) then the SBO lobby menu while it is shown, and under a
 -- CHAT header the chat row. The focus starts on the first row that is not a header; up and down skip
--- the headers and wrap. A row of Model.AWAY closes the menu, then runs through actions.away; Lobby menu closes it,
+-- the headers and wrap. Invite a friend opens the friend picker (ui/kit/friend_picker.lua) in the tab: a header,
+-- then up to SHOWN friends at once; up and down wrap, select and a click invite the friend, back returns to the
+-- session rows. Its overlay row (no link, no answer) closes the menu, then runs Steam's overlay through actions.away.
+-- The picker's close (friends stop) runs on every way out: back, the tab dropped, the menu closed by a row, the
+-- online session ended.
+-- Any other row of Model.AWAY closes the menu, then runs through actions.away; Lobby menu closes it,
 -- then opens its own screen; any other row runs in place through actions.act (Leave and Remove ask for
 -- a second Select within 3 s, as model.lua's confirm). The status line holds the co-op line's state while a camp phone
 -- booth is near; the detail line holds the row's note, else the chat's newest notice, else the link's summary and ping.
@@ -17,6 +22,7 @@
 -- Sounds as the old F5 panel's: move (the focus moved), select, back.
 local Model=require('ui.kit.model')
 local Join=require('core.line')
+local Picker=require('ui.kit.friend_picker')
 local HubOnline={HOVER=0.1}
 local LOBBY={id='lobby_menu'}
 local SESSION={'host','leave','invite','copy','remove','find','join_code'}
@@ -68,6 +74,14 @@ function HubOnline.new(o)
     local function sound(name) if o.sound then o.sound(name) end end
     local model,focus,note=Model.new(),1,nil
     local hover,acc,active=false,0,false -- hover: the slot under the mouse at the last look (false: none looked at yet).
+    local picking=nil -- The friend picker while it shows, or nil.
+    local function shut() if picking then picking.close(); picking=nil end end
+    local function close() shut(); o.close() end -- Every way the tab closes the menu.
+    -- The picker while it may show: Invite a friend shows while we host only (the session ended: closed).
+    local function live()
+        if picking and o.ctx().mode~='host' then shut() end
+        return picking
+    end
     -- The context and list now, the focus kept inside the list and off a header (moved to the next row down).
     local function now()
         local ctx=o.ctx()
@@ -84,13 +98,28 @@ function HubOnline.new(o)
     end
     function tab.title(words) return words.hub.tabs.online end
     function tab.enter()
+        shut()
         model,note,hover,acc,focus=Model.new(),nil,false,0,1
         now()
     end
     function tab.leave(done) model.close(); done(true) end
+    -- The picker's rows now and the first one shown less 1.
+    local function picked()
+        local items=picking.items(os.clock())
+        return items,picking.window(Picker.SHOWN)
+    end
     function tab.draw()
         active=true
         local words=o.words()
+        if live() then
+            local items,top=picked()
+            local specs={{kind='header',label=words.picker.title}}
+            for i=top+1,math.min(#items,top+Picker.SHOWN) do
+                specs[#specs+1]={kind='option',label=items[i].text,value=items[i].value or ''}
+            end
+            o.rows.draw(specs,picking.focus()-top+1,note or '','')
+            return
+        end
         local ctx,list=now()
         local specs={}
         for i,row in ipairs(list) do
@@ -101,22 +130,55 @@ function HubOnline.new(o)
         local detail=note or o.chat and o.chat.notice() or o.link.summary(words)..(ping and ' · '..ping..' ms' or '')
         o.rows.draw(specs,focus,detail,o.booth() and HubOnline.line(o.link,words,ctx.mode) or '')
     end
-    function tab.drop() active=false; o.rows.drop() end
+    function tab.drop() shut(); active=false; o.rows.drop() end
     function tab.hints() return nil end
     local function choose()
         local ctx,list=now()
         local row=list[focus]
         if not row then return end
         note=nil
-        if row==LOBBY then o.close(); o.lobby_menu.open(); return end
+        if row==LOBBY then close(); o.lobby_menu.open(); return end
         model.point(ctx,row)
         local action,key,text=model.select(ctx,os.clock(),ctx.values)
         if type(action)~='string' then return end
+        if action=='invite' then
+            picking=Picker.new{link=function() return o.link end,words=o.words}
+            picking.open(os.clock())
+            return
+        end
         if Model.AWAY[action] then
-            o.close()
+            close()
             o.actions.away(action)
         else
             note=select(2,o.actions.act(action,key,text,ctx))
+        end
+    end
+    -- The picker's row under the focus pressed: a friend invited (her note), the overlay row through actions.away.
+    local function pick()
+        local items=picked()
+        local _,text,how=picking.press(items[picking.focus()])
+        if how=='overlay' then
+            close()
+            o.actions.away('invite')
+        else note=text end
+    end
+    -- A word while the picker shows; back closes it, the tab stays.
+    local function pick_nav(word)
+        if word=='back' then shut(); note=nil; sound('back'); return end
+        if word=='up' or word=='down' then
+            picked()
+            picking.move(word=='up' and -1 or 1)
+            note=nil
+            sound('move')
+        elseif word=='select' then sound('select'); pick()
+        elseif word=='click' then
+            local slot=o.rows.hovered()
+            local items,top=picked()
+            if slot and slot>1 and items[top+slot-1] then
+                picking.focus(top+slot-1)
+                sound('select')
+                pick()
+            end
         end
     end
     local function move(dir)
@@ -127,6 +189,7 @@ function HubOnline.new(o)
         sound('move')
     end
     function tab.nav(word)
+        if live() then return pick_nav(word) end
         if word=='back' then sound('back'); return 'close' end
         if word=='up' then move(-1)
         elseif word=='down' then move(1)
@@ -145,6 +208,16 @@ function HubOnline.new(o)
         local slot=o.rows.hovered()
         local moved=hover~=false and slot~=hover
         hover=slot
+        if live() then
+            local items,top=picked()
+            if moved and slot and slot>1 and items[top+slot-1] then
+                picking.focus(top+slot-1)
+                note=nil
+                sound('move')
+                tab.draw()
+            end
+            return
+        end
         local _,list=now()
         if moved and slot and list[slot] and not list[slot].head then
             focus,note=slot,nil

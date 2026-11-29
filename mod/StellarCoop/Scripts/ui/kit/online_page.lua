@@ -23,10 +23,11 @@
 -- the row reads Press a key, the pane says which keys; an F-key (main/keys.lua through ui/kit/pause_tab.lua's capture)
 -- is checked against the other keys by the co-op menu's own bind, Enter puts back its default, Esc or B stops the wait,
 -- the mouse and the other words do nothing meanwhile. Host a session asks first (a second Select within 3 s, as Leave),
--- then hosts in place with the Create a session screen's request; Invite and Write a bug report run in place too.
--- Guide, Find a session and Join with a code open a sub-page: its rows show in place of the category's (the left list
--- stays), back returns to its row, a click on a list item shows that category. On Chat, which still needs the game's
--- text box, it answers 'away':
+-- then hosts in place with the Create a session screen's request; Write a bug report runs in place too.
+-- Guide, Find a session, Join with a code and Invite a friend (ui/kit/friend_picker.lua: the online Steam friends,
+-- select invites one) open a sub-page: its rows show in place of the category's (the left list stays), back returns
+-- to its row, a click on a list item shows that category. Every way out of a sub-page runs its close (leave_sub).
+-- On Chat, which still needs the game's text box, it answers 'away':
 -- ui/kit/pause_tab.lua closes the pause menu, then runs the row as the co-op menu does. Test tools lists each titled
 -- module page (main/ui.lua's M.menu_pages); a page opens as a sub-page whose rows run in place. Lobby menu answers
 -- 'away'. Version is an info row.
@@ -40,6 +41,7 @@ local Parts=require('ui.kit.parts')
 local Model=require('ui.kit.model')
 local Online=require('ui.kit.online_model')
 local Join=require('core.line')
+local Picker=require('ui.kit.friend_picker')
 -- Slots in the rows window, the most lines it holds (11 rows of 130 in 1448; a longer category scrolls); seconds
 -- between mouse looks: none, SB's own menus answer the mouse at once and a look each 0.1 s read as lag in the game;
 -- seconds between two reads of the state while the page shows (an online session that began or ended).
@@ -324,7 +326,7 @@ Page.FILL=FILL -- ui/kit/rows.lua makes the same parts with the same fills.
 -- note, bind=function(key, name) the co-op menu's take of a key pressed for a key row (ui/kit/menu.lua's bind):
 -- taken, written, note, sessions=function() the Sessions screen (online/session/ui/sessions.lua: its enter, texts and
 -- ask) or nil while the online sessions are off, code=function() the code box (online/session/join.lua's Join.box:
--- its chars and join) or nil while they are off}.
+-- its chars and join) or nil while they are off, link=function() core/link.lua's link or nil (the friend picker's)}.
 function Page.new(o)
     local log,theme=o.log,o.theme
     local wanted={}
@@ -586,6 +588,46 @@ function Page.new(o)
         refuse(why)
         return nil
     end}
+    -- Invite a friend through the friend picker (ui/kit/friend_picker.lua): a header, then one row a friend with her
+    -- state, or one row for a note (reading, none online) or for Steam's overlay (no link, no answer). Select on a
+    -- friend invites her, the note in the pane; on the overlay row it runs the co-op menu's invite (Steam's overlay) in
+    -- place, as the row did before the picker. close: friends stop (leave_sub, on every way out).
+    local picking=nil -- The open picker, or nil.
+    subs.invite={open=function()
+        if picking then picking.close() end
+        picking=Picker.new{link=o.link or function() end,words=o.words}
+        picking.open(os.clock())
+        return true
+    end,sections=function(sub,w)
+        if not picking then return nil end
+        local rows={}
+        for i,item in ipairs(picking.items(os.clock())) do
+            rows[i]=sub_row(sub,item.id..(item.pal and item.pal.id or ''),
+                {kind='option',text=item.text,shown=item.value or '',desc=item.text,item=item})
+        end
+        return {{id='invite',label=w.picker.title,rows=rows}}
+    end,press=function(_,row)
+        if not picking then refuse(); return nil end
+        local ok,note,how=picking.press(row.item)
+        if how=='overlay' then
+            ctx=o.ctx()
+            local done,n=o.act('invite',nil,nil,ctx)
+            cur.note=n
+            sound(done and 'confirm' or 'refuse')
+        elseif ok then
+            cur.note=note
+            sound('confirm')
+        else refuse() end
+        return nil
+    end,close=function()
+        if picking then picking.close() end
+        picking=nil
+    end}
+    -- The sub-page sub (the cursor's by default) left: its close, when it has one.
+    local function leave_sub(sub)
+        sub=sub or cur.sub
+        if sub and subs[sub.id].close then subs[sub.id].close() end
+    end
     -- online_model's categories for the ctx now, the sub-page in its opener's category (the cursor's). No sub-page any
     -- more when no category lists its opener (an online session began) or it cannot show: keep then puts the cursor on
     -- the category's first row.
@@ -594,17 +636,21 @@ function Page.new(o)
         local sub=cur.sub
         if not sub then return list end
         cur.sub=nil
-        for i,cat in ipairs(list) do
-            for _,sec in ipairs(cat.sections) do
-                for _,row in ipairs(sec.rows) do
-                    if row==sub.row then
-                        local sections=subs[sub.id].sections(sub,o.words(),o.guide_words(),row)
-                        if sections then cur.sub,cur.cat,list[i]=sub,i,{id=cat.id,sections=sections} end
-                        return list
+        local function find()
+            for i,cat in ipairs(list) do
+                for _,sec in ipairs(cat.sections) do
+                    for _,row in ipairs(sec.rows) do
+                        if row==sub.row then
+                            local sections=subs[sub.id].sections(sub,o.words(),o.guide_words(),row)
+                            if sections then cur.sub,cur.cat,list[i]=sub,i,{id=cat.id,sections=sections} end
+                            return
+                        end
                     end
                 end
             end
         end
+        find()
+        if not cur.sub then leave_sub(sub) end -- Dropped: an online session began or ended.
         return list
     end
     local function draw()
@@ -642,6 +688,7 @@ function Page.new(o)
     local function fail(why)
         off=U.why(why)
         shown=false
+        pcall(leave_sub)
         pcall(function() if U.valid(canvas) then canvas:SetVisibility(COLLAPSED) end end)
         log('online page: off until the mod reloads: '..off..'; the Online tab opens the co-op menu as before')
     end
@@ -671,6 +718,8 @@ function Page.new(o)
     end
     -- Shown (its parts drawn for the state now, the cursor on the first category, no confirm pending) or collapsed.
     function self.show(on)
+        leave_sub() -- Shown again or collapsed: the cursor starts over.
+        cur.sub=nil
         if off or not canvas then shown=false; return end
         local ok,why=pcall(function()
             if on then
@@ -737,7 +786,7 @@ function Page.new(o)
             return nil
         end
         -- A row that still needs the game world runs once SB closed the pause menu (ui/kit/pause_tab.lua). Host a
-        -- session, Invite and Write a bug report run here (the user's decision of stage 3).
+        -- session and Write a bug report run here (the user's decision of stage 3). Invite a friend is a sub-page.
         if AWAY[action] then sound('confirm'); return 'away',action end
         local ok,n=o.act(action,key,text,ctx)
         cur.note=n
@@ -803,6 +852,7 @@ function Page.new(o)
             if line and line.row and (word=='select' or word=='left' or word=='right') then a,b=press(word,now)
             elseif word=='back' and cur.sub and not cur.list then -- Out of the sub-page, on the row that opened it.
                 local opener=cur.sub.row
+                leave_sub()
                 cur.sub=nil
                 keep(cats[cur.cat].id,opener)
             else a=Page.move(cur,cats,word) end
@@ -819,6 +869,7 @@ function Page.new(o)
         local was=where()
         if kind=='list' then
             if i~=cur.cat or not cur.list then
+                leave_sub()
                 cur.sub,cur.list,cur.cat,cur.row,cur.top=nil,true,i,first(lines(cats[i])),0
             end
         elseif kind=='row' then cur.list,cur.row=false,cur.top+i
@@ -914,6 +965,8 @@ function Page.new(o)
     end
     -- The master went (a map change, the menu destroyed): every reference dropped, no engine call.
     function self.forget()
+        leave_sub()
+        cur.sub=nil
         master,tree,canvas,shown=nil,nil,nil,false
         slots={list={},rows={}}
     end

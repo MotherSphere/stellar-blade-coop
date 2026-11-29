@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- ui/kit/hub_online.lua over fakes: the row list by state, the focus (first selectable row, header skip, wrap, clamp),
--- the select paths (away, in place with a confirm and lobby menu), the status and detail lines, the mouse
+-- the select paths (away, in place with a confirm and lobby menu), the friend picker of Invite (pad, keys, mouse,
+-- friends stop on every way out, the overlay row), the status and detail lines, the mouse
 -- (a click, and a hover that takes the focus only when the mouse moved), the leave, back and hints.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
@@ -45,6 +46,48 @@ tab.nav('select'); assert(actions.acted=='leave')
 mode='none'; booth={id='B'}; tab.draw(); assert(got.st==T.en.line.free and got.d=='Co-op: not in a session.','near a booth: the line in the status')
 lobby=true; tab.draw(); hover=#got.s; tab.nav('click'); assert(calls[#calls-1]=='close' and calls[#calls]=='lobby')
 hover=1; tab.nav('click'); assert(calls[#calls]=='lobby' and #calls==3,'a click on a header does nothing')
+
+-- Invite a friend: the friend picker in the tab (ui/kit/friend_picker.lua), the menu kept open. Pad and keyboard:
+-- A and Enter give select, the D-pad, the stick and the arrows give up and down (main/keys.lua and pad_event). The
+-- mouse: a slot it moved onto takes the focus, a click invites. B and Esc give back: the session rows again.
+local Picker=require('ui.kit.friend_picker')
+local sent,pals={},{{id='9003',state=3,name='Cy'},{id='9001',state=2,name='Ann'},{id='9002',state=1,name='Abe'}}
+link.request=function(l) sent[#sent+1]=l; calls[#calls+1]=l end
+link.pals=function() return pals end
+mode,lobby='host',false
+local nc=#calls
+tab.enter(); tab.draw(); assert(got.s[got.f].label==T.en.row.leave)
+tab.nav('down'); tab.nav('select'); tab.draw()
+assert(got.s[1].label=='INVITE A FRIEND' and got.s[1].kind=='header' and got.s[2].label=='Abe'
+    and got.s[3].label=='Ann' and got.s[3].value=='Busy' and got.s[4].value=='Away' and got.f==2
+    and sent[#sent]=='friends' and #calls==nc+1,'The picker, the menu open')
+tab.nav('down'); tab.nav('select'); tab.draw()
+assert(sent[#sent]=='invite 9001' and got.d=='Invite sent to Ann.' and got.f==3,tostring(sent[#sent]))
+tab.nav('down'); tab.nav('down'); tab.draw(); assert(got.f==2,'Down wraps')
+tab.nav('up'); tab.draw(); assert(got.f==4,'Up wraps')
+hover=2; tab.tick(O.HOVER); hover=3; tab.tick(O.HOVER); tab.draw(); assert(got.f==3,'The mouse moved onto Ann')
+hover=4; tab.nav('click'); assert(sent[#sent]=='invite 9003','A click invites')
+hover=1; local ns=#sent; tab.nav('click'); assert(#sent==ns,'A click on the header does nothing')
+hover=nil
+assert(tab.nav('back')==nil); tab.draw()
+assert(got.s[1].label=='SESSION' and got.s[got.f].label==T.en.row.invite and sent[#sent]=='friends stop'
+    and not calls[#calls]:find('close'),'Back: the session rows, friends stop, the menu open')
+-- friends stop on every other way out: the tab dropped (a tab change, the menu closed), the overlay row.
+tab.nav('select'); assert(sent[#sent]=='friends'); tab.drop(); assert(sent[#sent]=='friends stop','Dropped')
+tab.enter(); tab.nav('down'); tab.nav('select'); assert(sent[#sent]=='friends')
+tab.enter(); assert(sent[#sent]=='friends stop','Entered again')
+tab.nav('down'); tab.nav('select'); assert(sent[#sent]=='friends')
+mode='none'; tab.draw(); assert(sent[#sent]=='friends stop' and got.s[1].label=='SESSION','The session ended')
+mode='host'; tab.enter()
+pals=nil
+Picker.WAIT=0 -- No answer: the overlay row at once.
+tab.nav('down'); tab.nav('select'); tab.draw()
+assert(got.s[2].label==T.en.picker.overlay,tostring(got.s[2].label))
+tab.nav('select')
+assert(calls[#calls-1]=='friends stop' and calls[#calls]=='close' and actions.away_got=='invite',
+    'The overlay row: friends stop, the menu closed, Steam overlay')
+Picker.WAIT=3
+mode,lobby='none',true
 
 -- The mouse: a slot it moved onto takes the focus after HOVER s; one it rests on never does.
 tab.enter(); tab.draw(); assert(got.f==2)

@@ -624,4 +624,7 @@ return {
             photo='SBO-menyen åpnes ikke i fotomodus.',
             busy='SBO-menyen åpnes ikke mens en annen SBO-skjerm er åpen.',
             empty='SBO-menyen har ingen fane å vise.'}},
+    picker={title='INVITER EN VENN',reading='Leser Steam-vennene dine...',empty='Ingen Steam-venn er pålogget.',
+        sent='Invitasjon sendt til %s.',overlay='Inviter med Steam-overlegget',
+        online='Pålogget',busy='Opptatt',away='Borte'},
 }

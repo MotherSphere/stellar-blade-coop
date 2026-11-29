@@ -559,4 +559,7 @@ return {
             photo='포토 모드에서는 SBO 메뉴를 열 수 없습니다.',
             busy='다른 SBO 화면이 열려 있는 동안에는 SBO 메뉴를 열 수 없습니다.',
             empty='SBO 메뉴에 표시할 탭이 없습니다.'}},
+    picker={title='친구 초대',reading='Steam 친구를 불러오는 중...',empty='온라인인 Steam 친구가 없습니다.',
+        sent='%s님에게 초대를 보냈습니다.',overlay='Steam 오버레이로 초대',
+        online='온라인',busy='다른 용무 중',away='자리 비움'},
 }

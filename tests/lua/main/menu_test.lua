@@ -76,7 +76,7 @@ loops[1].f(); assert(#kit_calls==n,'Once')
 key('DOWN_ARROW'); assert(#kit_calls==n,'Closed: the navigation keys do nothing')
 local asks=input_asks
 quarter(); assert(input_asks==asks+1,'Closed: asked again each 250 ms (still due after a map change)')
--- Hosting: Leave asks for a second Select within 3 s; Invite closes it; F5 and Esc close it too.
+-- Hosting: Leave asks for a second Select within 3 s; Invite opens the friend picker; F5 and Esc close it.
 link_mode='host'
 key('F5'); assert(focus()=='Leave the session' and screen():find('Invite a friend (Steam)|',1,true))
 asks=input_asks
@@ -89,7 +89,20 @@ asks=#asked
 key('RETURN'); assert(#asked==asks and menu_view.note.s=='Select again within 3 s to leave.')
 clock=clock+1; key('SPACE')
 assert(asked[#asked]=='leave' and menu_view.note.s=='Co-op: not in a session.','Left: the summary again')
-key('DOWN_ARROW'); key('RETURN'); assert(asked[#asked]=='invite' and kit_said('show sbo_menu false'))
+-- Invite opens the friend picker in the tab (ui/kit/friend_picker.lua), the menu kept open. Keys: the arrows move,
+-- Enter invites, Esc goes back (friends stop). The pad: down, A invites, B goes back.
+link_pals={{id='9002',state=1,name='Abe'},{id='9001',state=2,name='Ann'}}
+key('DOWN_ARROW'); key('RETURN')
+assert(asked[#asked]=='friends' and kit_shown.sbo_menu and screen():find('INVITE A FRIEND',1,true) and focus()=='Abe',
+    screen())
+key('DOWN_ARROW'); key('RETURN'); assert(asked[#asked]=='invite 9001' and menu_view.note.s=='Invite sent to Ann.')
+key('ESCAPE'); assert(asked[#asked]=='friends stop' and kit_shown.sbo_menu and focus()=='Invite a friend (Steam)')
+local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
+pad(5); assert(asked[#asked]=='friends' and focus()=='Abe','The pad: A opens it')
+pad(2,5); assert(asked[#asked]=='invite 9001','The pad: down, then A invites')
+pad(6); assert(asked[#asked]=='friends stop' and kit_shown.sbo_menu and focus()=='Invite a friend (Steam)','B: back')
+key('ESCAPE'); assert(not kit_shown.sbo_menu)
+link_pals=nil
 key('F5'); assert(kit_shown.sbo_menu)
 key('F5'); assert(not kit_shown.sbo_menu,'menu_key closes it')
 key('F5'); assert(kit_shown.sbo_menu)
@@ -613,14 +626,16 @@ settings_text,in_world,kit_ready='',false,false
     assert(screen()=='',screen())
     key('DOWN_ARROW'); key('UP_ARROW'); pd.q[#pd.q+1]=2; loops[1].f()
     assert(kit_shown.sbo_menu and screen()=='' and not logged('pad: error'),'An empty Online tab: nothing moves')
-    -- Leave from the line still asks for a second Select; Invite runs and closes.
+    -- Leave from the line still asks for a second Select; Invite opens the friend picker, the menu kept open.
     link_mode,friend_linked='host',true; quarter()
     to('Leave the session')
     local n=#asked
     key('RETURN'); assert(#asked==n and menu_view.note.s=='Select again within 3 s to leave.')
     key('RETURN'); assert(asked[#asked]=='leave' and kit_shown.sbo_menu)
     to('Invite a friend (Steam)'); key('RETURN')
-    assert(asked[#asked]=='invite' and #asked==n+2 and not kit_shown.sbo_menu,'Invite from the line')
+    assert(asked[#asked]=='friends' and #asked==n+2 and kit_shown.sbo_menu,'Invite from the line: the friend picker')
+    key('ESCAPE'); assert(asked[#asked]=='friends stop' and kit_shown.sbo_menu,'Esc: back to the rows, friends stop')
+    key('ESCAPE'); assert(not kit_shown.sbo_menu)
     -- 3.1 m away: the main page as before, the same Invite.
     bt.me.at.X=-60; quarter()
     assert(not kit_shown.line_hint,'Out of reach: no hint')
@@ -628,16 +643,17 @@ settings_text,in_world,kit_ready='',false,false
     key('F5')
     assert(starts('SESSION||disabled\nLeave the session||focus\n') and lines_with('line: booth')==said_line,screen())
     to('Invite a friend (Steam)'); key('RETURN')
-    assert(asked[#asked]=='invite' and #asked==n+3 and not kit_shown.sbo_menu,'Invite away from a booth')
+    assert(asked[#asked]=='friends' and #asked==n+4 and kit_shown.sbo_menu,'Invite away from a booth')
+    key('F5'); assert(asked[#asked]=='friends stop' and not kit_shown.sbo_menu,'The menu key closes it: friends stop')
     -- Host, at a booth and away from it: the Create a session screen opens, nothing is hosted yet; the menu key
     -- closes it.
     link_mode,friend_linked='none',false
     key('F5'); assert(focus()=='Host a session' and menu_view.status.s=='')
-    key('RETURN'); assert(cr.open and #asked==n+3 and not kit_shown.sbo_menu,'Host away from a booth')
+    key('RETURN'); assert(cr.open and #asked==n+5 and not kit_shown.sbo_menu,'Host away from a booth')
     key('F5'); assert(not cr.open and not kit_shown.sbo_menu)
     bt.me.at.X=0; quarter(); quarter()
     key('F5'); assert(focus()=='Host a session' and menu_view.status.s==T.en.line.free)
-    key('RETURN'); assert(cr.open and #asked==n+3 and not kit_shown.sbo_menu,'Host from the line')
+    key('RETURN'); assert(cr.open and #asked==n+5 and not kit_shown.sbo_menu,'Host from the line')
     quarter(); quarter(); assert(not kit_shown.line_hint,'Create a session open: no hint')
     key('F5'); assert(not cr.open and not kit_shown.sbo_menu)
     quarter(); assert(kit_shown.line_hint)

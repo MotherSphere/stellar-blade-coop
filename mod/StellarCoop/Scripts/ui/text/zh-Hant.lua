@@ -506,4 +506,7 @@ return {
             photo='相片模式中無法開啟SBO選單。',
             busy='其他SBO畫面開啟時無法開啟SBO選單。',
             empty='SBO選單沒有可顯示的分頁。'}},
+    picker={title='邀請好友',reading='正在讀取 Steam 好友...',empty='沒有線上的 Steam 好友。',
+        sent='已向 %s 傳送邀請。',overlay='透過 Steam 介面邀請',
+        online='線上',busy='忙碌',away='離開'},
 }

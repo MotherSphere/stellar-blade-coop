@@ -619,4 +619,7 @@ return {
             photo='SBO-menyn öppnas inte i fotoläget.',
             busy='SBO-menyn öppnas inte medan en annan SBO-skärm är öppen.',
             empty='SBO-menyn har ingen flik att visa.'}},
+    picker={title='BJUD IN EN VÄN',reading='Läser dina Steam-vänner...',empty='Ingen Steam-vän är online.',
+        sent='Inbjudan skickad till %s.',overlay='Bjud in med Steam-överlägget',
+        online='Online',busy='Upptagen',away='Borta'},
 }

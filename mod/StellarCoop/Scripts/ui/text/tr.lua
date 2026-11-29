@@ -633,4 +633,7 @@ return {
             photo='SBO menüsü fotoğraf modunda açılmaz.',
             busy='SBO menüsü başka bir SBO ekranı açıkken açılmaz.',
             empty='SBO menüsünde gösterilecek sekme yok.'}},
+    picker={title='ARKADAŞ DAVET ET',reading='Steam arkadaşların okunuyor...',empty='Çevrimiçi Steam arkadaşı yok.',
+        sent='Davet gönderildi: %s.',overlay='Steam arayüzüyle davet et',
+        online='Çevrimiçi',busy='Meşgul',away='Uzakta'},
 }

@@ -54,7 +54,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/chat/`: `keys`, `quick`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
 `world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
-`ui/`: `text`; `ui/kit/`: `guide`, `hub`, `hub_help`, `hub_model`, `hub_online`, `hub_settings`, `hub_shop`, `hub_view`,
+`ui/`: `text`; `ui/kit/`: `friend_picker`, `guide`, `hub`, `hub_help`, `hub_model`, `hub_online`, `hub_settings`, `hub_shop`, `hub_view`,
 `hud_parts`, `kit`, `menu_hud`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`, `rows`, `wheel`;
 `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`;

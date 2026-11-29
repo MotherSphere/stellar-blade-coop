@@ -27,7 +27,8 @@
 -- a click on each half of a value part, a write refused with its note in the pane, nothing on left or right of an
 -- action row, the Online tab written off answering 'close', a row no longer shown refused and gone, Leave asked again
 -- after a move of the keys, of the mouse look or of a click and after its 3 s, its question in the pane, Host a session
--- asking first then hosting in place, Copy my code, Invite and Write a bug report run in place, a run refused with its
+-- asking first then hosting in place, Copy my code and Write a bug report run in place, Invite a friend's picker
+-- (pad, keys and mouse, friends stop on every way out, the overlay row with no link), a run refused with its
 -- why, a mute row kept under the cursor and muted by select too, Remove and Reset
 -- all keys asking first then running, a key row waiting for a key (Press a key, the capture words, a key
 -- refused or taken through a fake bind, select for the default, back to stop, the mouse and the other words doing
@@ -318,6 +319,8 @@ end
 -- The code box's two for the page (online/session/join.lua's chars and join): fc.joins the texts it got, fc.ok and
 -- fc.why its answer; fc.gone: the online sessions off (the page's code() gives nil).
 local fc={}
+-- The link for the friend picker (core/link.lua's request and pals), or nil.
+local flink=nil
 local function code()
     if fc.gone then return nil end
     return {chars=function() return '0123456789ABCDEFGHJKMNPQRSTVWXYZ' end,
@@ -344,7 +347,7 @@ local function new()
             binds[#binds+1]=k..' '..name
             if bound[1] and bound[2] then ctx.values[k]=name end
             return bound[1],bound[2],bound[3]
-        end,sessions=sessions,code=code})
+        end,sessions=sessions,code=code,link=function() return flink end})
 end
 local function first_made(kind) for _,m in ipairs(made) do if m.kind==kind then return m.o end end end
 local function made_n(kind)
@@ -720,10 +723,49 @@ do
     act_ok,act_note=false,'x'
     page.nav('select',51); assert(acts[#acts]=='copy nil nil' and heard()=='refuse' and desc()=='x','Refused')
     act_ok,act_note=true,nil
-    -- Invite runs in place (Steam's overlay is no screen of ours); Chat still closes the pause menu first.
+    -- Invite a friend opens the friend picker as a sub-page (ui/kit/friend_picker.lua over the link's pals): a header,
+    -- one row a friend with her state, friends asked at the open. Pad and keyboard (main/keys.lua and pad_event, pinned
+    -- in input_test): A and Enter give select, the D-pad, the stick and the arrows give down, B and Esc give back. The
+    -- mouse clicks a friend.
+    local sent={}
+    local pals={{id='9003',state=3,name='Cy'},{id='9001',state=2,name='Ann'},{id='9002',state=1,name='Abe'}}
+    flink={request=function(l) sent[#sent+1]=l end,pals=function() return pals end}
     to('Invite a friend (Steam)')
-    assert(page.nav('select',52)==nil and acts[#acts]=='invite nil nil' and heard()=='confirm','Invite in place')
+    assert(page.nav('select',52)==nil and sent[#sent]=='friends' and heard()=='tab'
+        and rows_shown()=='H:INVITE A FRIEND|Abe=Online|Ann=Busy|Cy=Away' and pane()=='Abe',rows_shown())
     n=#acts
+    page.nav('down',52); assert(pane()=='Ann')
+    assert(page.nav('select',52)==nil and sent[#sent]=='invite 9001' and desc()=='Invite sent to Ann.'
+        and heard()=='confirm' and #acts==n,desc())
+    mouse={row_at(4,{1})}
+    assert(page.click(52)==nil and sent[#sent]=='invite 9003' and desc()=='Invite sent to Cy.','A click invites')
+    mouse=nil
+    assert(page.nav('back',52)==nil and pane()=='Invite a friend (Steam)' and sent[#sent]=='friends stop',
+        'Back: on its row, friends stop')
+    -- friends stop on every other way out: the pause menu closed, a click on a list item, the session ended (the
+    -- sub-page dropped).
+    local function reopen()
+        to('Invite a friend (Steam)')
+        page.nav('select',53)
+        assert(sent[#sent]=='friends' and rows_shown():find('^H:INVITE A FRIEND'),rows_shown())
+    end
+    reopen(); page.show(false); assert(sent[#sent]=='friends stop','Closed: friends stop')
+    page.show(true); page.nav('right',53)
+    reopen(); mouse={item_at(1)}; page.click(53); mouse=nil
+    assert(sent[#sent]=='friends stop','A click on a list item: friends stop')
+    page.nav('right',53)
+    reopen(); ctx.mode='none'; page.tick(60)
+    assert(sent[#sent]=='friends stop' and not rows_shown():find('INVITE',1,true),'The session ended: friends stop')
+    ctx.mode='host'; page.tick(61)
+    -- No link: the sub-page still opens with the overlay row, which runs the co-op menu's invite (Steam's overlay).
+    flink=nil
+    to('Invite a friend (Steam)')
+    assert(page.nav('select',54)==nil and rows_shown()=='H:INVITE A FRIEND|Invite with the Steam overlay=',
+        rows_shown())
+    assert(page.nav('select',54)==nil and acts[#acts]=='invite nil nil' and heard()=='confirm','The overlay row')
+    page.nav('back',54); assert(pane()=='Invite a friend (Steam)')
+    n=#acts
+    -- Chat still closes the pause menu first.
     away('Chat','chat')
     -- A mute row: right mutes her (its select); the cursor stays on her row when the row above it goes.
     page.nav('back',23)
@@ -1026,6 +1068,26 @@ end
 assert(public and logged(': 18 SB parts, 2 drawn by the kit'),table.concat(logs,'|'))
 page.nav('down')
 assert(page.shown() and not page.off(),'The kit\'s drawing moves with the cursor')
+
+-- The friend picker's friends stop when the master goes (forget) while the picker shows.
+do
+    ctx={mode='host',chat=true,code='0CS-CBMH',values=Model.read(''),pages={PAGE}}
+    page=new()
+    page.build(master())
+    page.show(true)
+    local sent={}
+    flink={request=function(l) sent[#sent+1]=l end,pals=function() return {} end}
+    local d=first_made('detail')
+    page.nav('right',0)
+    for _=1,10 do if d.props.Text_ItemName.props.text=='Invite a friend (Steam)' then break end page.nav('down',0) end
+    page.nav('select',0)
+    assert(sent[1]=='friends' and d.props.Text_ItemName.props.text==w.picker.empty,'Open: none online')
+    page.forget()
+    assert(sent[2]=='friends stop' and #sent==2,'Forgotten: friends stop')
+    page.build(master()); page.show(true); assert(#sent==2,'Shown again: nothing more to stop')
+    flink=nil
+    ctx=SOLO
+end
 
 -- A canvas that cannot be made: off for the Lua load with one line; nothing shows or is made later.
 page=new()

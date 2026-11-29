@@ -57,7 +57,7 @@ The Online tab shows the session rows that fit your session, then the chat rows,
 | --- | --- | --- |
 | Host a session | Outside a session | Closes the menu and opens the [Create a session screen](#create-a-session-screen), where Start hosts |
 | Leave the session | In a session | Runs `coop leave` when you select it a second time within 3 s |
-| Invite a friend (Steam) | While you host | Runs `coop invite`. The menu closes first. |
+| Invite a friend (Steam) | While you host | Opens the [friend picker](#friend-picker) in the tab. The menu stays open. |
 | Copy my code | While you host with a [join code](playing-with-a-friend.md#join-codes) | Shows the code and runs `coop copy`, which puts it on the clipboard |
 | Remove <name> | While a player who is not your Steam friend is in the session you host | Runs `coop remove <SteamID>` when you select it a second time within 3 s. The player goes on your [block list](playing-with-a-friend.md#block-list) too. |
 | Find a session | Outside a session | Closes the menu and opens the [Sessions screen](#sessions-screen) |
@@ -71,6 +71,18 @@ join that Steam refused). With none of them it shows the F6 text and the ping of
 is linked (with more than 2 players: the host on a guest, the pair or the guest standing in for her on the host). If
 the session ends or the player leaves in the 3 s between the two selects of Leave the session or Remove <name>, the
 second select runs nothing.
+
+#### Friend picker
+
+Invite a friend lists your Steam friends who are online, sorted by name, under the header INVITE A FRIEND. Each row
+shows the friend's Steam name and state: Online, Busy or Away. Up to 10 rows show at once. Up and down (D-pad, left
+stick or the arrow keys) move and wrap. A, Enter or a click on a friend sends that friend a Steam invite to your
+online session. The line under the rows then says `Invite sent to <name>.` The line shows as soon as the mod asks
+Steam. A refusal comes later as the notice `Could not invite: Steam refused.` B or Esc goes back to the session rows.
+The list is read again every 5 s while it shows, so friends who come online or go offline appear or leave. Until
+Steam answers, the one row reads `Reading your Steam friends...`. With no friend online it reads `No Steam friend is
+online.` When Steam gives no list within 3 s, the one row is `Invite with the Steam overlay`. It closes the menu and
+opens Steam's invite overlay, as `coop invite`.
 
 ### Closet tab
 
@@ -174,8 +186,8 @@ The row you move the mouse onto takes the focus, a left click on a row does what
 the screen.
 
 The screen opens where the SBO menu would (in a world, the game not paused) and only while you are in no lobby. Where
-it cannot open, `coop host` hosts at once with `who_can_join` as before. While you host, it opens the Steam invite
-dialog again, or says `Nobody can join a private session.` in a Private one. `coop host public` (or `friends`,
+it cannot open, `coop host` hosts at once with `who_can_join` as before. While you host, it says `Invite a friend from
+the Online tab.`, or `Nobody can join a private session.` in a Private one. `coop host public` (or `friends`,
 `invitation`, `closed`) and `host_key` always host at once. While you host, a host request whose word (the one typed,
 else `who_can_join`) differs from your session's is refused: leave first. The screen closes by itself outside a world,
 when the game pauses or shows the mouse cursor for one of its own screens, when the UI turns off and once you are in a
@@ -696,10 +708,11 @@ The game's pause menu gets an Online tab after Settings. The tab opens the Onlin
 out like the game's Settings page: a list of categories on the left, the rows of the chosen category with their
 values in the middle, the name of the focused row on the right. Its rows change a value or run as the game's
 Settings rows do. The page and the SBO menu's Settings tab run the same code: a value changed on one shows on the other, written on
-the same line of [coop-settings.txt](settings.md#coop-settingstxt). Host a session, Invite a friend and Write a bug
-report run with the pause menu open. Find a session, Join with a code and Guide open their own rows on the page
-([below](#find-a-session-join-with-a-code-and-guide)). Chat and Lobby menu close the pause menu first, then run once
-the game runs. The test tools pages of the [SBO menu](#sbo-menu)'s Help tab are on the page too, under Test tools.
+the same line of [coop-settings.txt](settings.md#coop-settingstxt). Host a session and Write a bug
+report run with the pause menu open. Find a session, Join with a code, Guide and Invite a friend open their own rows
+on the page ([below](#find-a-session-join-with-a-code-and-guide)). Chat and Lobby menu close the pause menu first,
+then run once the game runs. The test tools pages of the [SBO menu](#sbo-menu)'s Help tab are on the page too, under
+Test tools.
 
 ### Opening the page
 
@@ -752,7 +765,7 @@ In the rows, up and down skip the headers and wrap around. A long category scrol
 | A number (Players, Enemy HP, Menu size) | One step down or up, held at both ends | One step up | Settings select; the refusal beep at an end |
 | A key (Open this menu, Show the status) | Nothing | The row reads Press a key. The next F-key, with Shift, Ctrl or Alt if you like, is checked against your other keys as in the SBO menu. Enter (A) puts back its default; Esc (B) stops waiting | Settings confirm; Settings select when the key is taken, the refusal beep when it is refused |
 | Copy my code | Nothing | Copies the code | Settings confirm |
-| Invite a friend | Nothing | Opens Steam's invite overlay, as `coop invite`. The pause menu stays open | Settings confirm |
+| Invite a friend | Nothing | Shows the friend picker's rows in place of the category's ([below](#find-a-session-join-with-a-code-and-guide)) | Settings focus |
 | Write a bug report | Nothing | Runs `coop report`. The pane names `coop-report.txt`. The pause menu stays open | Settings confirm |
 | Host a session | Nothing | Asks first. A second Enter within 3 s on the same row hosts with the Who can join value set on the page, the request that Start sends on the Create a session screen. The pause menu stays open. A refusal shows in the pane | Settings confirm |
 | Leave the session, Remove a player, Reset all keys | Nothing | Asks first; a second Enter within 3 s on the same row runs it, as in the SBO menu | Settings confirm |
@@ -814,6 +827,13 @@ code box (F5, Join with a code): a text field inside the game's pause menu needs
 Guide shows one row a page of the [guide](#guide), with the page's title. The pane shows the page's text. Enter on a
 page does nothing.
 
+Invite a friend shows the [friend picker](#friend-picker) as rows: a header, then one row a Steam friend who is online,
+with the state as the value. Up and down (D-pad, left stick or the arrow keys) move. A, Enter or a click on a friend
+invites that friend. The pane then says `Invite sent to <name>.` The pause menu stays open. Esc or B goes back to
+Invite a friend. Leaving the rows any way (Esc or B, a click on a list item, closing the pause menu, the online
+session ending) stops the friend list. With no answer from Steam, Enter on `Invite with the Steam overlay` opens
+Steam's invite overlay, as `coop invite`. The pause menu stays open.
+
 ### When the page cannot open
 
 Then the Online tab does what it did before the page. A click on it, RB on Settings or LB on the first tab closes the
@@ -868,8 +888,9 @@ build when the game is closed. After each step keep `UE4SS.log` (the `[PT]`, `me
     menu stays open, no Create a session screen. Within a second or two the Session rows change to Invite a friend,
     Copy my code and Leave the session. `UE4SS.log`: `OK: asked the native part: host <who> <n>`. Note whether the
     rows change while the game stays paused.
-11. While you host: Copy my code. Expect: no screen changes, the code is copied. Invite a friend: note whether the Steam
-    overlay shows over the pause menu. Chat: the chat box after the pause menu closes.
+11. While you host: Copy my code. Expect: no screen changes, the code is copied. Invite a friend: the rows list your
+    online Steam friends. Enter on one: the pane says `Invite sent to <name>.` The friend gets a Steam invite. Esc:
+    back on Invite a friend. Chat: the chat box after the pause menu closes.
 12. Display: Online tab in the pause menu, Off. Expect: the pause menu closes and the next pause menu has no Online
     tab. Put it back On in the co-op menu's Options.
 13. With a friend, on the friend's PC: Join with a code with your code, then Join. Expect: the pause menu closes, the
@@ -924,7 +945,8 @@ Most points have their own log line.
     sessions (Find a session), the first steps of a join. The request goes to the native part at once. Steam's
     callbacks run on the game's own thread, which the mod has not measured while paused. Until an answer comes, the
     rows stay as they were.
-22. Whether Steam's invite overlay opens over the pause menu (Invite a friend).
+22. Whether Steam's invite overlay opens over the pause menu (the friend picker's overlay row, with no answer from
+    Steam).
 23. Whether the native part writes `coop-report.txt` while the game is paused, as it does with the game running.
 24. Whether a notice of the native part (a host refused) shows over the pause menu.
 25. Whether reading the state every 0.25 s shows on screen. A row is made again only when its words or its value

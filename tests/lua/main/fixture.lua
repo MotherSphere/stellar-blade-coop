@@ -184,6 +184,7 @@ fake_link={
     wait=function() return link_wait end,
     stranger=function() return link_stranger end,
     lobby=function() return link_lobby end,
+    pals=function() return link_pals end, -- The friend picker's (ui/kit/friend_picker.lua); link_pals: nil until set.
     ping=function() return friend_linked and ping_ms or nil end, -- The real one: none before she is linked.
     mate=function() return mate_v end,
     paks=function() return paks_v end,

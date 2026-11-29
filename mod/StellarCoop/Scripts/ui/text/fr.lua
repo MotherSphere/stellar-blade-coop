@@ -644,4 +644,7 @@ return {
             photo="Le menu SBO ne s'ouvre pas en mode photo.",
             busy="Le menu SBO ne s'ouvre pas quand un autre écran SBO est ouvert.",
             empty="Le menu SBO n'a aucun onglet à afficher."}},
+    picker={title='INVITER UN AMI',reading='Lecture de vos amis Steam...',empty='Aucun ami Steam en ligne.',
+        sent='Invitation envoyée à %s.',overlay="Inviter avec l'overlay Steam",
+        online='En ligne',busy='Occupé',away='Absent'},
 }

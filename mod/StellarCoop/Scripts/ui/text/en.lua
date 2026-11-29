@@ -753,4 +753,8 @@ return {
             photo='The SBO menu does not open in photo mode.',
             busy='The SBO menu does not open while another SBO screen is open.',
             empty='The SBO menu has no tab to show.'}},
+    -- The friend picker (ui/kit/friend_picker.lua): Invite a friend in both Online menus.
+    picker={title='INVITE A FRIEND',reading='Reading your Steam friends...',empty='No Steam friend is online.',
+        sent='Invite sent to %s.',overlay='Invite with the Steam overlay',
+        online='Online',busy='Busy',away='Away'},
 }

@@ -228,7 +228,7 @@ local function pt_log(m) print('[StellarCoop][PT] '..tostring(m)..'\n') end
 -- the pause menu. Find a session shows in its rows through the Sessions screen's own tab, searches and joins
 -- (online/session/ui/sessions.lua), Join with a code through the code box's own check and join
 -- (online/session/join.lua): each nil while the online sessions are off. Test tools, Lobby menu and our version in
--- its ctx.
+-- its ctx. Invite a friend lists the online Steam friends through the link.
 local page_built,page=pcall(function()
     return require('ui.kit.online_page').new({log=pt_log,words=M.words,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
@@ -246,7 +246,8 @@ local page_built,page=pcall(function()
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         act=function(...) return M.menu.act(...) end,bind=function(...) return M.menu.bind(...) end,
         sessions=require('main.loader').get(M,'online.session','sessions'),
-        code=require('main.loader').get(M,'online.session','code_box')})
+        code=require('main.loader').get(M,'online.session','code_box'),
+        link=function() return M.link end}) -- Invite a friend's picker (ui/kit/friend_picker.lua).
 end)
 if not page_built then
     pt_log('online page: off until the mod reloads: '..tostring(page))

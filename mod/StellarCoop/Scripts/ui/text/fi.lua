@@ -639,4 +639,7 @@ return {
             photo='SBO-valikko ei aukea kuvaustilassa.',
             busy='SBO-valikko ei aukea, kun toinen SBO-näkymä on auki.',
             empty='SBO-valikossa ei ole näytettävää välilehteä.'}},
+    picker={title='KUTSU KAVERI',reading='Luetaan Steam-kavereita...',empty='Ei Steam-kavereita paikalla.',
+        sent='Kutsu lähetetty: %s.',overlay='Kutsu Steam-overlayn kautta',
+        online='Paikalla',busy='Kiireinen',away='Poissa'},
 }

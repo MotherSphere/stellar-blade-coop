@@ -639,4 +639,7 @@ return {
             photo='O menu SBO não abre no modo foto.',
             busy='O menu SBO não abre enquanto outra tela do SBO está aberta.',
             empty='O menu SBO não tem nenhuma aba para mostrar.'}},
+    picker={title='CONVIDAR UM AMIGO',reading='Lendo seus amigos da Steam...',empty='Nenhum amigo da Steam está online.',
+        sent='Convite enviado para %s.',overlay='Convidar pelo overlay da Steam',
+        online='Online',busy='Ocupado',away='Ausente'},
 }

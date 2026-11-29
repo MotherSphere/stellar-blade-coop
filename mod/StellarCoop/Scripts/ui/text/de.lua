@@ -655,4 +655,7 @@ return {
             photo='Das SBO-Menü öffnet sich nicht im Fotomodus.',
             busy='Das SBO-Menü öffnet sich nicht, solange ein anderer SBO-Bildschirm offen ist.',
             empty='Das SBO-Menü hat keinen Tab zum Anzeigen.'}},
+    picker={title='FREUND EINLADEN',reading='Steam-Freunde werden gelesen...',empty='Kein Steam-Freund ist online.',
+        sent='Einladung an %s gesendet.',overlay='Über das Steam-Overlay einladen',
+        online='Online',busy='Beschäftigt',away='Abwesend'},
 }

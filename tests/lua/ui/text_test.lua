@@ -308,6 +308,12 @@ for name in pairs(R.TEXT) do
     for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
     for k,text in pairs(w.hub.shop) do fits(name..'.hub.shop.'..k,text,LABEL) end -- The Shop tab's rows (ui/kit/hub_shop.lua).
     fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.
+    -- The friend picker (ui/kit/friend_picker.lua): its header, its note rows, its state values, its note.
+    local pk=w.picker
+    fits(name..'.picker.title',pk.title,40)
+    for _,k in ipairs({'reading','empty','overlay'}) do fits(name..'.picker.'..k,pk[k],LABEL) end
+    for _,k in ipairs({'online','busy','away'}) do fits(name..'.picker.'..k,pk[k],VALUE) end
+    assert(Chat.clean(pk.sent:format('W'))==pk.sent:format('W'),name..'.picker.sent: over 200 bytes or a control')
     -- The co-op saves' question (online/saves/saves.lua): its text within 5 body rows of 78 columns, as each phase
     -- shows it, the question with the invite line a held invite adds.
     local s=w.saves

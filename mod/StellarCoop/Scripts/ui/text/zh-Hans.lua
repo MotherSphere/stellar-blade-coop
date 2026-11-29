@@ -507,4 +507,7 @@ return {
             photo='拍照模式中无法打开SBO菜单。',
             busy='其他SBO界面打开时无法打开SBO菜单。',
             empty='SBO菜单没有可显示的标签。'}},
+    picker={title='邀请好友',reading='正在读取 Steam 好友...',empty='没有在线的 Steam 好友。',
+        sent='已向 %s 发送邀请。',overlay='通过 Steam 界面邀请',
+        online='在线',busy='忙碌',away='离开'},
 }
