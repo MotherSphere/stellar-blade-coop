@@ -101,6 +101,27 @@ local tests = {
         paint({{c = studio, mesh = '/Game/Body', slots = {}}})
         eq(studio.curves.Breasts, nil, 'its own painter removes it') eq(studio.curves.Butt, 0.4)
     end,
+    -- painter(options): a name it lets go of gets the studio's options value back (closet/options.lua's painter
+    -- answers), never the pawn's. paint(parts, true) sets every value again (curves gone with a mesh put on again).
+    a_painter_asks_its_own_options_answers = function()
+        local pawn = 0
+        local r = rig(nil, {shaped = function() pawn = pawn + 1; return 0.9 end})
+        r.s.set('Breasts', 50)
+        local studio = component('StudioBody', r.body_mesh)
+        local parts = {{c = studio, mesh = '/Game/Body', slots = {}}}
+        local paint = r.s.painter({shaped = function(c, name) return c == studio and name == 'Breasts' and 0.2 or nil end})
+        paint(parts)
+        eq(studio.curves.Breasts, 0.5)
+        studio.curves = {} -- The studio body put on again: its curves went with the mesh.
+        paint(parts)
+        eq(studio.curves.Breasts, nil, 'the same state: nothing set')
+        paint(parts, true)
+        eq(studio.curves.Breasts, 0.5, 'again: set again')
+        r.s.set('Breasts', 0)
+        paint(parts)
+        eq(studio.curves.Breasts, 0.2, 'let go: the studio options value back')
+        eq(pawn, 0, 'the pawn options never asked')
+    end,
     -- Gun mode's rebuild (SetSkeletalMesh with another body, then hers, in one frame) empties her body's curves while
     -- dress.applied() stays: the curves set are read back once a second and the shape goes on again.
     a_curve_gone_with_a_rebuilt_body_is_set_again = function()

@@ -114,6 +114,7 @@ function Shape.new(o)
     -- The shape on the worn parts (her body first); the names no longer wanted removed. again: set every one. st: the
     -- painter's state ({set, listed}). Returns how many parts it shaped.
     local function paint_in(st,parts,again)
+        local options=st.options or options
         local has,count,order,body={},{},{},{}
         for i,part in ipairs(parts) do
             has[i]={}
@@ -159,10 +160,12 @@ function Shape.new(o)
     end
     local function paint(parts,again) return paint_in(tick_state,parts,again) end
     -- A paint of the shape on another parts list (the Equipment page's studio) with its own state: it never removes or
-    -- replaces what the tick set, and the reverse. paint(parts) -> how many parts it shaped.
-    function self.painter()
-        local own={set={},listed={}}
-        return function(parts) return paint_in(own,parts) end
+    -- replaces what the tick set, and the reverse. options: the answers (shaped) of that parts list's options painter
+    -- (closet/options.lua's painter), o.options when none. paint(parts,again) -> how many parts it shaped; again (a new
+    -- look on those parts: its curves went with the meshes) sets every value again, as the tick does.
+    function self.painter(options)
+        local own={set={},listed={},options=options}
+        return function(parts,again) return paint_in(own,parts,again) end
     end
 
     -- Whether a curve set is gone, read back once a second. A curve that reads the options layer's value on that

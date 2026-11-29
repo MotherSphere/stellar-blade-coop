@@ -478,23 +478,32 @@ function Options.new(o)
         local ok,at=pcall(U.address,c)
         return ok and map[tostring(at)..':'..tostring(index)]==true
     end
-    function self.holds(c,index) return at_slot(st.held,c,index) end
-    function self.owns(c,index) return at_slot(st.owned,c,index) end
+    -- holds, owns and shaped over the state s (the tick's st, or a painter's own).
+    local function answers(s)
+        local a={}
+        function a.holds(c,index) return at_slot(s.held,c,index) end
+        function a.owns(c,index) return at_slot(s.owned,c,index) end
+        function a.shaped(c,name)
+            local ok,at=pcall(U.address,c)
+            if not ok then return nil end
+            for _,m in pairs(s.morphs) do
+                if m.name==name then
+                    local same,mat=pcall(U.address,m.c)
+                    if same and mat==at then return m.v end
+                end
+            end
+        end
+        return a
+    end
+    local ticked=answers(st)
+    function self.holds(c,index) return ticked.holds(c,index) end
+    function self.owns(c,index) return ticked.owns(c,index) end
     -- Grows with each paint (a value change, a new look, a pack rescan): closet/colour.lua paints after each.
     local paints=0
     function self.revision() return paints end
     -- The value (0 to 1) of the shape key name last written on component c, or nil: closet/shape.lua puts it back.
     -- By address, as mine() compares: each read of her body (dress.parts) is a new UE4SS wrapper.
-    function self.shaped(c,name)
-        local ok,at=pcall(U.address,c)
-        if not ok then return nil end
-        for _,m in pairs(st.morphs) do
-            if m.name==name then
-                local same,mat=pcall(U.address,m.c)
-                if same and mat==at then return m.v end
-            end
-        end
-    end
+    function self.shaped(c,name) return ticked.shaped(c,name) end
 
     -- A slot's dynamic instance (an instance already there is reused); nil when the slot has no material or the
     -- engine refuses (said in the log).
@@ -620,10 +629,15 @@ function Options.new(o)
     end
     local function paint(parts) return paint_in(st,parts) end
     -- A paint of the values on another parts list (the Equipment page's studio) with its own state: it never gives back
-    -- or replaces what the tick set, and the reverse. paint(parts) -> how many parts it painted.
+    -- or replaces what the tick set, and the reverse. paint(parts,again) -> how many parts it painted; again (a new look
+    -- on those parts: its instances and curves are new) forgets its state first, as the tick does at each new look.
+    -- The second value answers holds, owns and shaped for this painter's state (the studio's colour and shape painters).
     function self.painter()
         local own={slots={},morphs={},owned={},held={}}
-        return function(parts) return select(2,paint_in(own,parts)) end
+        return function(parts,again)
+            if again then own.slots,own.morphs={},{} end
+            return select(2,paint_in(own,parts))
+        end,answers(own)
     end
     -- A variant or toggle change of a worn outfit shown (a head fit: put on again by head.rewear); one that cannot show
     -- now is asked again at the next tick.

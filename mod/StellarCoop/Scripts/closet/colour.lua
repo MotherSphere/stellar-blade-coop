@@ -192,12 +192,12 @@ function Colour.new(o)
         if not done then log('colour: '..name..' not set on slot '..s.index..': '..tostring(why)) end
     end
     -- A slot no set role reaches: its values from before, then its material from before (not on a slot the options
-    -- layer also writes: its instance stays).
-    local function give_back(s)
+    -- layer also writes: its instance stays). options: the options answers of the painter that coloured it.
+    local function give_back(s,options)
         -- Gone with the old world (a map change): nothing to give back.
         if not (U.valid(s.c) and U.valid(s.mid)) then return end
         for name in pairs(s.set) do put(s,name,nil) end
-        if o.options and o.options.holds and o.options.holds(s.c,s.index) then return end
+        if options and options.holds and options.holds(s.c,s.index) then return end
         local done,why=pcall(function() s.c:SetMaterial(s.index,s.original) end)
         if not done then log('colour: slot '..s.index..' not given back: '..tostring(why)) end
     end
@@ -209,10 +209,12 @@ function Colour.new(o)
         end)
         return s and ok and same and s or nil
     end
-    local function owned(c,index) return o.options~=nil and o.options.owns(c,index) end
     -- The palette on the worn parts; the slots it no longer reaches given back. st.slots: the slots this painter
-    -- coloured ('part:slot' -> its record). Returns how many parts it coloured.
+    -- coloured ('part:slot' -> its record); st.options: the options answers it asks (o.options when none). Returns how
+    -- many parts it coloured.
     local function paint_in(st,parts)
+        local options=st.options or o.options
+        local function owned(c,index) return options~=nil and options.owns(c,index) end
         local kept,coloured,back,n={},0,0,0
         for i,part in ipairs(parts) do
             local hit=false
@@ -236,7 +238,7 @@ function Colour.new(o)
             if hit then n=n+1 end
         end
         for key,s in pairs(st.slots) do
-            if not kept[key] and not owned(s.c,s.index) then give_back(s); back=back+1 end
+            if not kept[key] and not owned(s.c,s.index) then give_back(s,options); back=back+1 end
         end
         st.slots=kept
         if coloured+back>0 then
@@ -247,10 +249,15 @@ function Colour.new(o)
     end
     local function paint(parts) return paint_in(tick_state,parts) end
     -- A paint of the palette on another parts list (the Equipment page's studio) with its own slots: it never gives
-    -- back or replaces what the tick set, and the reverse. paint(parts) -> how many parts it coloured.
-    function self.painter()
-        local own={slots={}}
-        return function(parts) return paint_in(own,parts) end
+    -- back or replaces what the tick set, and the reverse. options: the answers (owns, holds) of that parts list's
+    -- options painter (closet/options.lua's painter), o.options when none. paint(parts,again) -> how many parts it
+    -- coloured; again (a new look on those parts: its materials are new) forgets its slots first, as the tick does.
+    function self.painter(options)
+        local own={slots={},options=options}
+        return function(parts,again)
+            if again then own.slots={} end
+            return paint_in(own,parts)
+        end
     end
 
     -- Each frame: the palette put on again once the dress applied a look, showed other sections of it (dress.shown,

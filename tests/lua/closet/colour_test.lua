@@ -127,6 +127,45 @@ local tests = {
         paint({{c = studio, slots = {[3] = 'Chest'}}})
         ok(studio.mats[3] ~= smid and not studio.mats[3].mid, 'off: its own painter gives the studio top back')
     end,
+    -- painter(options): the studio's options answers (closet/options.lua's painter), never the pawn's. A slot they own
+    -- is not coloured; a slot they hold keeps its material when a role turns off.
+    a_painter_asks_its_own_options_answers = function()
+        local r = rig()
+        local pawn = 0
+        r.c = r.Colour.new({dress = r.dress, store = r.store, log = function(m) r.log[#r.log + 1] = m end,
+            options = {owns = function() pawn = pawn + 1; return false end,
+                holds = function() pawn = pawn + 1; return false end}})
+        r.c.set('primary', 'crimson')
+        local top = material('Top', {[TINT] = {R = 0.75, G = 0.75, B = 0.75, A = 1}})
+        local chain = material('Chain')
+        local studio = component('StudioBody', {[3] = top, [5] = chain})
+        local parts = {{c = studio, slots = {[3] = 'Chest', [5] = 'Chest'}}}
+        local paint = r.c.painter({owns = function(_, i) return i == 3 end, holds = function() return true end})
+        paint(parts)
+        ok(studio.mats[3] == top, 'the slot its options own is not coloured')
+        ok(studio.mats[5].mid, 'the other slot coloured')
+        local mid = studio.mats[5]
+        r.c.set('primary', 'off')
+        paint(parts)
+        ok(studio.mats[5] == mid, 'held by its options: the material stays')
+        eq(pawn, 0, 'the pawn options never asked')
+    end,
+    -- paint(parts, true): the studio dress put its look on again (new materials): the painter makes new instances.
+    a_painter_starts_again_on_a_new_look = function()
+        local r = rig()
+        r.c.set('primary', 'crimson')
+        local studio = component('StudioBody', {[3] = material('Top', {[TINT] = {R = 0.75, G = 0.75, B = 0.75, A = 1}})})
+        local parts = {{c = studio, slots = {[3] = 'Chest'}}}
+        local paint = r.c.painter()
+        paint(parts)
+        local fresh = material('Top', {[TINT] = {R = 0.75, G = 0.75, B = 0.75, A = 1}})
+        studio.mats[3] = fresh -- The mesh put on again: its own material back on the slot.
+        paint(parts)
+        ok(studio.mats[3] == fresh, 'the same state: the old record kept, nothing made')
+        paint(parts, true)
+        ok(studio.mats[3].mid and studio.mats[3].Parent == fresh, 'again: a new instance on the new material')
+        ok(studio.mats[3].values[TINT], 'and tinted')
+    end,
     -- A slot with a pack colour control belongs to the options layer (closet/options.lua's owns): the palette never
     -- paints it; a record the palette made there before is forgotten, its material left to the options layer.
     the_palette_never_paints_a_slot_with_a_pack_colour = function()

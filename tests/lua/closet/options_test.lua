@@ -211,6 +211,28 @@ local tests = {
             eq(studio.morph_calls, smorphs, 'no shape key call on the studio')
         end)
     end,
+    -- A painter answers holds, owns and shaped for its own state (the studio's colour and shape painters ask them),
+    -- never the tick's. paint(parts, true) forgets its state: a shape key lost with a mesh put on again is written again.
+    a_painter_answers_for_its_own_state = function()
+        dyed_rig(function(r)
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r')) ok(r.o.step('s', 1, 'shape:1', -1))
+            r.o.tick()
+            local studio = component('Studio', {3, 4, 5})
+            local parts = {{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local paint, answers = r.o.painter()
+            paint(parts)
+            ok(answers.holds(studio, 3) and answers.owns(studio, 3), 'Top held and set away from the pack on the studio')
+            ok(answers.holds(studio, 4) and not answers.owns(studio, 4), 'Glow held on the pack colour')
+            eq(answers.shaped(studio, 'FB_Breast'), -0.5, 'the shape key on the studio')
+            ok(not answers.holds(r.body, 3), 'not the pawn') eq(answers.shaped(r.body, 'FB_Breast'), nil)
+            ok(r.o.holds(r.body, 3) and not r.o.holds(studio, 3), 'the tick answers stay the pawn ones')
+            studio.morphs = {} -- The studio body put on again: its curves went with the mesh.
+            paint(parts)
+            eq(studio.morphs.FB_Breast, nil, 'the same state: nothing written')
+            paint(parts, true)
+            eq(studio.morphs.FB_Breast, -0.5, 'again: written again')
+        end)
+    end,
     a_head_variant_change_rewears_only_the_head = function()
         local item = suit('h')
         item.Slot = 'Hair'
