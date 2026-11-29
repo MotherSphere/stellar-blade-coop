@@ -230,8 +230,9 @@ function Wheel.new(o)
         if why then return close(why) end
         local r=o.reads
         local held
-        -- A pad wheel gets 2 and 73 with XInput and another window in front, or once after a change of focus (the holds
-        -- are forgotten, so it closes and plays nothing). With the game's own events and a steady focus it stays open. A key wheel closes there: keys never reach an unfocused game.
+        -- A pad wheel gets 2 and 73 with XInput and another window in front, or after a change of focus until a new
+        -- D-pad press (the holds are forgotten, so it closes and plays nothing). With the game's own events and a
+        -- steady focus it stays open. A key wheel closes with another window in front: keys never reach it.
         if spec.device=='pad' then
             local h=r.held()
             if h==2 then return close('the game window is not in front') end
@@ -242,7 +243,10 @@ function Wheel.new(o)
             held=f==spec.key
         end
         local sector=r.stick()
-        if sector==73 then return close('the game window is not in front') end
+        if sector==73 then
+            if spec.device=='pad' then return close('the game window is not in front') end
+            sector=0 -- A key wheel closed on its F-key above when the window is lost: 73 here is the pad's cancel.
+        end
         if not held then return play('release') end
         local n,at=ring(),nil
         if sector>0 then at=Wheel.slot(n,Wheel.sector_angle(sector))

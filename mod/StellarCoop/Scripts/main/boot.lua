@@ -25,10 +25,10 @@ end
 function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) end
 -- The emote wheel's reads (ui/kit/wheel.lua), each how many of its arguments the native part hands back: coop_stick the
 -- right stick's 5 degree sector (73 arguments: 0 at rest, 73 with the game's window not in front and XInput the pad
--- source; with the game's own controller events 73 once after each change of focus, so a wheel held across it closes),
--- coop_held the wheels' D-pad button held (3: 1 D-pad Left, 3 D-pad Right and Left not, 2 not in front with XInput or
--- once after a change of focus; an older DLL never gives 3), coop_fkey the lowest F-key held (13: 13 not in front). An
--- older DLL without them: said once, the wheel refuses to open.
+-- source; with the game's own controller events 73 after each change of focus until a fresh D-pad press, so a wheel
+-- held across it closes), coop_held the wheels' D-pad button held (3: 1 D-pad Left, 3 D-pad Right and Left not, 2 not
+-- in front with XInput or after a change of focus until a fresh D-pad press; an older DLL never gives 3), coop_fkey the
+-- lowest F-key held (13: 13 not in front). An older DLL without them: said once, the wheel refuses to open.
 -- The closet's pad reads the same way: M.pad_bits() X, L3 and R3 held as bits, 1 X, 2 L3, 4 R3 (coop_padbits, 8
 -- arguments: 1 + the bits, 1 not in front); M.pad_levels() the right stick's x and y (-1 to 1, up and right positive)
 -- and the left and right triggers (0 to 1), from four coop_levels calls of 260 arguments (1 + 65 * which + a level of 0

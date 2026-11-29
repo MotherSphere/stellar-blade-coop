@@ -520,8 +520,8 @@ int main() {
     // The wheels' reads: real answers unfocused with the hooks, "not in front" (73, 2) with XInput.
     assert(coop::pad_reads_live(true, true) && coop::pad_reads_live(true, false));
     assert(coop::pad_reads_live(false, true) && !coop::pad_reads_live(false, false));
-    { // A wheel held across a change of focus is cancelled (the held read is 2, not 0), once; a wheel opened while
-      // unfocused reads live. Lost and gained alike.
+    { // A wheel held across a change of focus is cancelled (the held read is 2, not 0, the stick's 73) however late
+      // the reads come, until a fresh D-pad press; then the reads are live. Lost and gained alike.
       PadKeys k;
       for (int i = 0; i < PadKeys::kKeys; ++i)
         k.names[i] = key(PadKeys::Key(i));
@@ -533,22 +533,31 @@ int main() {
       };
       const auto held = [&] { return f.cancels(0) ? 2 : coop::dpad_held(p.held()); };
       const auto sector = [&] { return f.cancels(1) ? 73 : p.sector(); };
-      step(true, 0);
+      const auto fresh_press = [&](bool front, uint64_t &t) {
+        k.release(key(PadKeys::kDpadLeft), 0);
+        step(front, t += 16);
+        k.press(key(PadKeys::kDpadLeft), 0, false);
+        step(front, t += 16), step(front, t += 16);
+      };
+      uint64_t t = 0;
+      step(true, t);
       k.press(key(PadKeys::kDpadLeft), 0, false);
-      step(true, 16);
-      assert(held() == 1);
-      step(false, 32); // Lost: the hold is forgotten, the wheel's read says cancel, then live again.
-      assert(held() == 2 && sector() == 73);
-      assert(held() == 0 && sector() == 0);
-      for (uint64_t t = 48; t < 600; t += 16)
-        step(false, t);
-      assert(held() == 0); // Too old to cancel a wheel opened now.
-      k.press(key(PadKeys::kDpadLeft), 0, false);
-      step(false, 600);
-      assert(held() == 1); // Opened while unfocused: live.
-      step(true, 616); // Gained while held: cancelled too.
-      assert(held() == 2 && sector() == 73);
-      assert(held() == 0);
+      step(true, t += 16);
+      assert(held() == 1 && sector() == 0);
+      step(false, t += 16); // Lost.
+      for (int i = 0; i < 100; ++i) { // Over 1.5 s, the reads late or often: still cancelled, nothing held.
+        step(false, t += 16);
+        assert(held() == 2 && sector() == 73);
+      }
+      fresh_press(false, t); // A new hold, opened while unfocused: live.
+      assert(held() == 1 && sector() == 0);
+      step(true, t += 16); // Gained while held.
+      for (int i = 0; i < 100; ++i) {
+        step(true, t += 16);
+        assert(held() == 2 && sector() == 73);
+      }
+      fresh_press(true, t);
+      assert(held() == 1 && sector() == 0);
     }
   }
   { // The Online tab's event goes in the ring in order with the pad's, and a full ring drops the newest.

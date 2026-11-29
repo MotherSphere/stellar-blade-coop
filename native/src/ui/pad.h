@@ -397,18 +397,21 @@ private:
 // whatever window is in front: with another program's there, nothing is read and the held state counts as released (a
 // disconnect for Pad). Slate may never deliver the release of a button held across an alt-tab, so each change of focus
 // (lost or gained) forgets every hold in PadKeys and Pad once. A wheel held across that change would then read "not
-// held" and play its slot: cancels() answers true once per read kind (0 coop_held, 1 coop_stick) for kCancelMs after
-// the change, so the wheel closes with nothing played ("not in front": 2 and 73). A wheel opened later reads live.
+// held" and play its slot: each change arms cancels(), which stays true (no timer: a game that hitches after an
+// alt-tab still gets it) until a fresh D-pad press, a hold that began after the change. coop_held and coop_stick then
+// answer "not in front" (2 and 73), so a wheel held across the change closes with nothing played. A new wheel needs a
+// new D-pad hold, so it starts clean.
 class PadFocus {
 public:
-  static constexpr uint64_t kCancelMs = 300;
   bool poll(bool slate, bool in_front, Pad &pad, PadKeys &keys, uint64_t now_ms) {
-    now_ = now_ms;
+    const bool dpad = (pad.held() & (PadState::DPAD_LEFT | PadState::DPAD_RIGHT)) != 0;
+    if (dpad && !dpad_)
+      armed_ = false; // A fresh press (the last poll's state).
+    dpad_ = dpad;
     if (in_front != in_front_) {
       in_front_ = in_front;
-      changed_ = now_ms;
-      changed_set_ = true;
-      taken_[0] = taken_[1] = false;
+      armed_ = true;
+      dpad_ = false;
       keys.clear();
       pad.step(PadState{}, now_ms);
       return false;
@@ -419,19 +422,13 @@ public:
     return false;
   }
 
-  // True once per `which` (0 held, 1 stick) while a change of focus is under kCancelMs old.
-  bool cancels(int which) {
-    if (!changed_set_ || taken_[which] || now_ - changed_ > kCancelMs)
-      return false;
-    taken_[which] = true;
-    return true;
-  }
+  // True from a change of focus until the next fresh D-pad press. which: 0 coop_held, 1 coop_stick.
+  bool cancels(int) const { return armed_; }
 
 private:
   bool in_front_ = true;
-  bool changed_set_ = false;
-  uint64_t now_ = 0, changed_ = 0;
-  bool taken_[2] = {false, false};
+  bool armed_ = false;
+  bool dpad_ = false;
 };
 
 // Whether the wheels' reads (coop_stick, coop_held) give the pad's real answer: the hooks' events are the game's own
