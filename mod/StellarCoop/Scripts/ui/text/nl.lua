@@ -441,12 +441,12 @@ return {
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sessie',players='Spelers',world='Gedeelde wereld',combat='Vechten',modes='Spelmodi',
         controls='Besturing',display='Weergave',others='Andere spelers',photo='Fotomodus',saves='Opgeslagen games',
-        help='Hulp'},
+        help='Hulp',tools='Testhulpmiddelen'},
         sec={play='Online spelen',current='Deze sessie',hosting='Hosten',members='Leden',
         sharing='Wat gedeeld wordt',travel='Reizen',difficulty='Spelniveau',rules='Regels',modes='Modi',
         keyboard='Toetsenbord en muis',controller='Controller',features='Functies',all='Alle toetsen',
         interface='Interface',names='Namen',sky='Lucht',look='Uiterlijk',sound='Geluid',motion='Beweging',chat='Chat',
-        photo='Fotomodus',saves='Opgeslagen games',help='Hulp'}},
+        photo='Fotomodus',saves='Opgeslagen games',help='Hulp',tools='Testhulpmiddelen'}},
     -- The emote wheel (ui/kit/wheel.lua, eve/ui/wheel.lua): its hints, the centre's word while nothing is pointed at
     -- (after StringTable_UI's UI_HUD_Gesture) and why it did not open.
     wheel={title='Sociale actie',release='Loslaten: afspelen',point='Richten',next='Volgende categorie',

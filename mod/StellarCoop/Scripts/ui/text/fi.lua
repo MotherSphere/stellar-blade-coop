@@ -444,12 +444,12 @@ return {
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Istunto',players='Pelaajat',world='Jaettu maailma',combat='Taistelu',modes='Pelitilat',
         controls='Näppäimet',display='Näyttö',others='Muut pelaajat',photo='Kuvaustila',saves='Tallennukset',
-        help='Ohje'},
+        help='Ohje',tools='Testityökalut'},
         sec={play='Pelaa verkossa',current='Tämä istunto',hosting='Isännöinti',members='Jäsenet',
         sharing='Mitä jaetaan',travel='Matkustus',difficulty='Vaikeustaso',rules='Säännöt',modes='Tilat',
         keyboard='Näppäimistö ja hiiri',controller='Ohjain',features='Ominaisuudet',all='Kaikki näppäimet',
         interface='Käyttöliittymä',names='Nimet',sky='Taivas',look='Ulkonäkö',sound='Ääni',motion='Liike',
-        chat='Keskustelu',photo='Kuvaustila',saves='Tallennukset',help='Ohje'}},
+        chat='Keskustelu',photo='Kuvaustila',saves='Tallennukset',help='Ohje',tools='Testityökalut'}},
     -- The emote wheel (ui/kit/wheel.lua, eve/ui/wheel.lua): its hints, the centre's word while nothing is pointed at
     -- (after StringTable_UI's UI_HUD_Gesture) and why it did not open.
     wheel={title='Sosiaalinen toiminto',release='Vapauta: toista',point='Osoita',next='Seuraava luokka',

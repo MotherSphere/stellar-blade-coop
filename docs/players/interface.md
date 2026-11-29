@@ -549,9 +549,8 @@ it.
 
 ### Chat on a controller
 
-A tap of D-pad Left opens the box on its keyboard. Its Replies key opens the
-quick-reply strip. The mouse cursor shows, so the keys and the chips take clicks too. The box opened by Enter shows no
-strip until a controller button is pressed.
+A tap of D-pad Left opens the box on its keyboard. Its Replies key opens the quick-reply strip. The mouse cursor shows,
+so the keys and the chips take clicks too. The box opened by Enter shows no strip until a controller button is pressed.
 
 The strip is a grid of 3 rows of 3 chips: the 8 quick replies (Follow me, Wait here, Ready, Thanks!, Nice!, Need help,
 Heading to camp, Be right back) and Keyboard. The D-pad picks a chip (left and right wrap over the 9). A sends the
@@ -699,8 +698,8 @@ values in the middle, the name of the focused row on the right. Its rows change 
 Settings rows do. The page and the SBO menu's Settings tab run the same code: a value changed on one shows on the other, written on
 the same line of [coop-settings.txt](settings.md#coop-settingstxt). Host a session, Invite a friend and Write a bug
 report run with the pause menu open. Find a session, Join with a code and Guide open their own rows on the page
-([below](#find-a-session-join-with-a-code-and-guide)). Only Chat still closes the pause menu first, then opens the chat
-box once the game runs. The page has no test tools: they are on the Help tab of the [SBO menu](#sbo-menu).
+([below](#find-a-session-join-with-a-code-and-guide)). Chat and Lobby menu close the pause menu first, then run once
+the game runs. The test tools pages of the [SBO menu](#sbo-menu)'s Help tab are on the page too, under Test tools.
 
 ### Opening the page
 
@@ -716,10 +715,12 @@ without the key path the mod watches.
 ### What the page shows
 
 The left list depends on the state. With no online session: Session, Shared world, Combat, Game modes, Controls,
-Display, Other players, Photo mode, Saves and Help. A host sets her rules before she hosts, as on the SBO menu's
+Display, Other players, Photo mode, Saves, Help and Test tools. Test tools shows while a module with a test tools
+page is on (the same pages as the SBO menu's Help tab). A host sets her rules before she hosts, as on the SBO menu's
 Settings tab. In an online session the list also has Players, second. Each category has sections with a header, as in
 the game's Settings page. With no online session, Session starts with Play online: Host a session, Find a session and
-Join with a code. In an online session it starts with This session: Invite a friend, Copy my code, Chat and Leave the
+Join with a code. In the SBO lobby's world Play online also has Lobby menu. Help ends with Version, our version. In
+an online session it starts with This session: Invite a friend, Copy my code, Chat and Leave the
 session. Each row shows its value as the SBO menu shows it: On or Off, a choice, a number, a key name. The pane on the
 right shows the name of the focused row, or of the category while you are in the list. Under the name it shows what the
 last press asked or why it was refused: the question of a row that asks twice, which keys a key row takes, the SBO
@@ -758,6 +759,10 @@ In the rows, up and down skip the headers and wrap around. A long category scrol
 | Mute a player | Mute or unmute | Mute or unmute | Settings select |
 | Find a session, Join with a code, Guide | Nothing | Shows its own rows in place of the category's ([below](#find-a-session-join-with-a-code-and-guide)) | Settings focus |
 | Chat | Nothing | Closes the pause menu, then opens the chat box once the game runs | Settings confirm |
+| Lobby menu | Nothing | Closes the pause menu, then opens the SBO lobby's menu, as the SBO menu's Lobby menu row | Settings confirm |
+| Version | Nothing | Nothing: the row shows our version | The refusal beep |
+| A Test tools page (Developer menu, Cut models) | Nothing | Shows the page's rows in place of the category's. Esc (B) goes back to its row. A page with no row now plays the refusal beep | Settings focus |
+| A row on a Test tools page | A row with values: its previous or next value. Any other row: nothing | A row with values: its next value. Any other row: runs it. The pane shows what it answered | Settings select for a value; Settings confirm for a run; the refusal beep when refused |
 
 A press the SBO menu would refuse changes nothing and plays the refusal beep of the game's Settings rows
 (`ui_beep`): a number at its end, a row that is no longer shown (the session ended, the code went), a key another
@@ -833,8 +838,8 @@ working. The steps below check the rows that change a value, run or show their o
 build when the game is closed. After each step keep `UE4SS.log` (the `[PT]`, `menu:` and `sessions:` lines) and
 `coop-link.log`. The steps go from the least risky to the most.
 
-1. Pause and open Online with no online session. Expect: Shared world, Combat and Game modes in the list, no Test
-   tools. Session starts with Play online and Host a session. Close the pause menu, press F5. Expect: the co-op menu
+1. Pause and open Online with no online session. Expect: Shared world, Combat and Game modes in the list, Test tools
+   last. Session starts with Play online and Host a session. Close the pause menu, press F5. Expect: the co-op menu
    with every row, its Test tools included.
 2. Help: Guide. Expect: the nine page titles in the rows, each page's text in the pane as you move, Help lit in the
    list. Night Operation and Doro races show `<n>` and `<name>` with their brackets. The text of Doro races shows to

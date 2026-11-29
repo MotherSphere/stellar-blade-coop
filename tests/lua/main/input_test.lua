@@ -515,8 +515,7 @@ end)()
     pt.page,pt.navs=false,{}
     key('DOWN_ARROW'); assert(focus()=='Find a session' and #pt.navs==0,'Not shown: the menu has its keys')
     key('ESCAPE'); assert(not kit_shown.sbo_menu and #pt.navs==0)
-    -- Its ctx: the link's state, the settings' values, read at each call. No module pages: the Test tools stay in the
-    -- co-op menu (F5).
+    -- Its ctx: the link's state, the settings' values, read at each call, and the modules' Test tools pages.
     local captured
     local real=package.loaded['ui.kit.online_page']
     package.loaded['ui.kit.online_page']={new=function(o) captured=o; return real.new(o) end}
@@ -525,7 +524,7 @@ end)()
     load_main(true)
     local ctx=captured.ctx()
     assert(ctx.mode=='host' and ctx.code=='0CS-CBMH' and ctx.stranger.name=='S' and ctx.values.who_can_join=='friends'
-        and ctx.pages==nil and type(ctx.members)=='table' and ctx.words==captured.words(),'The page\'s ctx')
+        and type(ctx.pages)=='table' and type(ctx.members)=='table' and ctx.words==captured.words(),'The page\'s ctx')
     assert(captured.theme==require('ui.kit.kit').THEME and captured.guide_words().row=='Guide')
     -- Find a session: the Sessions screen itself (online/session/wiring.lua's), read at each call.
     local n=#ss.calls
@@ -614,6 +613,31 @@ end)()
     pt.o.away('report')
     assert(asked[#asked]=='report' and fed()=='The bug report goes to coop-report.txt in the mod folder.',fed())
     in_world,kit_ready=false,false
+end)()
+
+-- The Online page's Lobby menu (its away, as the F5 Online tab's row: the lobby's menu, else the why in the log) and
+-- its ctx: in the SBO lobby, our version, the modules' Test tools pages and the words, with or without a link.
+;(function()
+    local page_o
+    local real_page=package.loaded['ui.kit.online_page']
+    package.loaded['ui.kit.online_page']={new=function(o) if not o.model then page_o=o end; return real_page.new(o) end}
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true); kit_ready=true; quarter()
+    pt.o.away('lobby_menu')
+    assert(lb.calls[#lb.calls]=='open menu' and lb.screen=='menu' and sb.to_menus==1,table.concat(lb.calls,'|'))
+    lb.o.kit.input(false,'lobby'); lb.screen,lb.refuse=nil,'no room'
+    pt.o.away('lobby_menu')
+    assert(lb.calls[#lb.calls]=='open menu' and sb.to_menus==1 and logged('STOP: no room'),'Refused: the why')
+    lb.refuse=nil
+    local c=page_o.ctx()
+    assert(c.lobby==false and type(c.version)=='string' and type(c.pages)=='table' and type(c.words)=='table',
+        "The page's ctx")
+    sb.here=true; assert(page_o.ctx().lobby==true,'In the SBO lobby')
+    -- No link (no native part): online_ctx gives no words; the page's ctx still has them for the pages' titles.
+    in_world,kit_ready=false,false
+    load_main(false)
+    assert(type(page_o.ctx().words)=='table' and page_o.ctx().words.online_page,'No link: the words')
+    package.loaded['ui.kit.online_page']=real_page
 end)()
 
 -- The pause tab's open (its 'open_menu' answer, a module page with it or not): the SBO menu opens on its Online tab,

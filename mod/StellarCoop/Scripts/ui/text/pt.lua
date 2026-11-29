@@ -444,12 +444,12 @@ return {
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sessão',players='Jogadores',world='Mundo partilhado',combat='Combate',
         modes='Modos de jogo',controls='Teclas',display='Ecrã',others='Outros jogadores',photo='Modo fotografia',
-        saves='Dados guardados',help='Ajuda'},
+        saves='Dados guardados',help='Ajuda',tools='Testes'},
         sec={play='Jogar online',current='Esta sessão',hosting='Anfitrião',members='Membros',
         sharing='O que é partilhado',travel='Viagem',difficulty='Dificuldade',rules='Regras',modes='Modos',
         keyboard='Teclado e rato',controller='Comando',features='Funcionalidades',all='Todas as teclas',
         interface='Interface',names='Nomes',sky='Céu',look='Aspeto',sound='Som',motion='Movimento',chat='Chat',
-        photo='Modo fotografia',saves='Dados guardados',help='Ajuda'}},
+        photo='Modo fotografia',saves='Dados guardados',help='Ajuda',tools='Testes'}},
     -- The emote wheel (ui/kit/wheel.lua, eve/ui/wheel.lua): its hints, the centre's word while nothing is pointed at
     -- (after StringTable_UI's UI_HUD_Gesture) and why it did not open.
     wheel={title='Ação social',release='Soltar: reproduzir',point='Apontar',next='Categoria seguinte',

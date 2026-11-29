@@ -27,8 +27,9 @@
 -- Guide, Find a session and Join with a code open a sub-page: its rows show in place of the category's (the left list
 -- stays), back returns to its row, a click on a list item shows that category. On Chat, which still needs the game's
 -- text box, it answers 'away':
--- ui/kit/pause_tab.lua closes the pause menu, then runs the row as the co-op menu does. The Test tools and the
--- developer pages stay in the co-op menu (F5), the menu for admins and debugging: the page has no row that opens it.
+-- ui/kit/pause_tab.lua closes the pause menu, then runs the row as the co-op menu does. Test tools lists each titled
+-- module page (main/ui.lua's M.menu_pages); a page opens as a sub-page whose rows run in place. Lobby menu answers
+-- 'away'. Version is an info row.
 -- Every engine call runs in pcall on the game thread. An engine error that is not a part's own turns the page off until
 -- the mod reloads with one line; the Online tab then opens the co-op menu as before. A look a part refuses is logged
 -- once a kind. Only UI: no save, no SetInputMode, no Slate focus taken. main/input.lua builds it behind its own guard.
@@ -87,6 +88,9 @@ function Page.label(w,gw,row,ctx)
     if row.text then return row.text end
     if row.member then return w.lobby.set.mute:format(Join.name(row.name) or '') end
     if row.id=='guide' then return gw.row end
+    if row.page then return row.page.title(w) or '' end
+    if row.id=='lobby_menu' then return w.hub.lobby_menu end
+    if row.id=='version' then return w.lobby.set.version end
     local label=w.row[row.id or row.key] or ''
     if row.id=='remove' then label=label:format(Join.name(ctx.stranger and ctx.stranger.name) or w.ask.someone) end
     return label
@@ -96,6 +100,7 @@ end
 function Page.value(w,row,ctx)
     if row.sub then return row.shown end
     if row.id=='copy' then return ctx.code end
+    if row.id=='version' then return ctx.version end
     if row.member then return w.value[row.muted and 'on' or 'off'] end
     local v=row.key and ctx.values and ctx.values[row.key]
     if v==nil or row.bind then return v end
@@ -483,6 +488,28 @@ function Page.new(o)
         for i,p in ipairs(gw.pages) do rows[i]=sub_row(sub,'p'..i,{kind='option',text=p.title,shown='',desc=p.body}) end
         return {{id='guide',label=Page.label(w,gw,opener,ctx),rows=rows}}
     end,press=function() return nil end}
+    -- A Test tools page (opener.page): its head rows start a section with their label; a row with step is rolling
+    -- (select and right: step(1), left: step(-1)), any other runs select; the answer's note goes in the pane.
+    subs.tool={sections=function(sub,w,gw,opener)
+        local p=opener.page
+        local secs={{id='tools',label=p.title(w),rows={}}}
+        for _,r in ipairs(p.rows(w)) do
+            if r.head then secs[#secs+1]={id='tools',label=r.label,rows={}}
+            else
+                local rows=secs[#secs].rows
+                rows[#rows+1]=sub_row(sub,r.id,{kind=r.step and 'rolling' or 'option',text=r.label,shown=r.value or '',
+                    fn=r})
+            end
+        end
+        local out={}
+        for _,sec in ipairs(secs) do if #sec.rows>0 then out[#out+1]=sec end end
+        return #out>0 and out or nil
+    end,press=function(sub,row,dir)
+        local ok,note
+        if row.fn.step then ok,note=row.fn.step(dir) else ok,note=row.fn.select() end
+        cur.note=note
+        sound(ok==false and 'refuse' or row.fn.step and 'change' or 'confirm')
+    end}
     -- Find a session through the Sessions screen's own tab, searches and joins (o.sessions): Search (left or right:
     -- the other tab and its search), Refresh (the screen's word: SB's Cancel while our search runs), then a header
     -- naming the tab (or the status while no row shows) over one row a session with its value, its details in the pane.
@@ -683,6 +710,14 @@ function Page.new(o)
         if how=='sub' then
             if not cur.sub then refuse(); return nil end
             return subs[row.sub].press(cur.sub,row,dir,now)
+        end
+        -- The page's own rows (online_model's): no model.lua owner.
+        if row.id=='lobby_menu' then sound('confirm'); return 'away','lobby_menu' end
+        if row.id=='version' then refuse(); return nil end
+        if row.page then
+            if not subs.tool.sections({rows={}},o.words(),o.guide_words(),row) then refuse(); return nil end
+            cur.sub={id='tool',row=row,rows={}}
+            return nil
         end
         ctx=o.ctx()
         local action,key,text=Page.ask(model,ctx,row,how,dir,now)

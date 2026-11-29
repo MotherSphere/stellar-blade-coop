@@ -227,14 +227,22 @@ local function pt_log(m) print('[StellarCoop][PT] '..tostring(m)..'\n') end
 -- (ui/kit/menu.lua); a row that still needs the game world runs through the co-op menu's away once the pause tab closed
 -- the pause menu. Find a session shows in its rows through the Sessions screen's own tab, searches and joins
 -- (online/session/ui/sessions.lua), Join with a code through the code box's own check and join
--- (online/session/join.lua): each nil while the online sessions are off.
+-- (online/session/join.lua): each nil while the online sessions are off. Test tools, Lobby menu and our version in
+-- its ctx.
 local page_built,page=pcall(function()
     return require('ui.kit.online_page').new({log=pt_log,words=M.words,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
         guide_words=function()
             return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
         end,
-        ctx=M.online_ctx,
+        ctx=function()
+            local c=M.online_ctx()
+            c.words=c.words or M.words() -- online_ctx gives no words with no link; the page titles index them.
+            -- No M.sbo without the native part.
+            c.pages,c.lobby,c.version=M.menu_pages and M.menu_pages() or nil,M.sbo~=nil and M.sbo.in_lobby()==true,
+                M.VERSION
+            return c
+        end,
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         act=function(...) return M.menu.act(...) end,bind=function(...) return M.menu.bind(...) end,
         sessions=require('main.loader').get(M,'online.session','sessions'),
@@ -254,6 +262,11 @@ M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,
     -- A row of the Online page that needs the game world, once SB closed the pause menu: the co-op menu's own run of
     -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows.
     away=function(action)
+        if action=='lobby_menu' then -- As the F5 Online tab's Lobby menu row (main/ui.lua).
+            local ok,why=M.lobby.open('menu')
+            if ok then M.sbo.to_menu() else M.report(false,why) end
+            return
+        end
         local ok,note=M.menu.away(action)
         if action=='report' and note then M.say(note,ok and T.en.report or note) end
     end,
