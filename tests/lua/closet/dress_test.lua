@@ -213,6 +213,28 @@ local function toggled(w, t)
     return w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
         clock = function() return w.now end, toggles = function() return t end})
 end
+-- The Equipment page's studio actor (BP_Studio_GameMenu_C): its body is the component MeshBody (Mesh_Body).
+local function studio_of(w)
+    local s = obj('/Game/Art/BG/WorldMap/Level_P/E04.E04:PersistentLevel.BP_Studio_GameMenu_2')
+    s.comps, s.added = {}, 0
+    function s:forget(c) for i, x in ipairs(self.comps) do if x == c then table.remove(self.comps, i) end end end
+    s.MeshBody = component(s.path .. '.Mesh_Body', s)
+    s.MeshBody:SetSkeletalMesh(w.assets[OWN])
+    s.comps[1] = s.MeshBody
+    function s:AddComponentByClass()
+        self.added = self.added + 1
+        local c = component(self.path .. '.SkeletalMeshComponent_' .. self.added, self)
+        self.comps[#self.comps + 1] = c
+        return c
+    end
+    function s:K2_GetComponentsByClass() return {table.unpack(self.comps)} end
+    return s
+end
+local function count_of(w, needle)
+    local n = 0
+    for _, line in ipairs(w.log) do if line:find(needle, 1, true) then n = n + 1 end end
+    return n
+end
 -- Hidden material slots of c at LOD 0, sorted.
 local function hidden_at(c)
     local out = {}
@@ -232,6 +254,53 @@ local function held(c)
 end
 
 local tests = {
+    -- The Equipment page's studio dress: o.her gives the studio actor, o.body its Mesh_Body. EVE is not touched and
+    -- no file is written (no store).
+    a_studio_target_dresses_its_body = function()
+        with_packs(function(w)
+            local studio = studio_of(w)
+            local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, clock = function() return w.now end,
+                her = function() return studio end, body = function(a) return a.MeshBody end, watch = false,
+                packs = function() end})
+            assert(d.wear({{fit = 'p.suit'}}))
+            eq(studio.MeshBody.SkeletalMesh.path, PV1, 'the suit on the studio body')
+            eq(d.own(), OWN, 'the studio body own mesh kept')
+            eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'EVE keeps her mesh') same(held(w.eve.Mesh), {}, 'no override on EVE')
+            eq(w.file, nil, 'no file written')
+            eq(d.parts()[1].c, studio.MeshBody, 'parts lists the studio body')
+            assert(d.off())
+            eq(studio.MeshBody.SkeletalMesh.path, OWN, 'off gives the studio body its mesh back')
+        end)
+    end,
+    -- watch=false: the studio has no outside change to fight. Its body set to another mesh stays so.
+    no_watch_ignores_an_outside_change = function()
+        local w = world()
+        local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, clock = function() return w.now end,
+            watch = false})
+        assert(d.wear(B))
+        local applied = d.applied()
+        w.eve.Mesh:SetSkeletalMesh(w.assets[OM])
+        for _ = 1, 6 do w.now = w.now + 16 / 6; d.tick() end
+        eq(d.applied(), applied, 'not mixed again')
+        eq(w.eve.Mesh.SkeletalMesh.path, OM, 'the outside mesh stays')
+        ok(not logged(w, 'stops') and not logged(w, 'mix again'), table.concat(w.log, '\n'))
+        eq(d.own(), OWN, 'her own mesh is still the first one')
+    end,
+    -- parts=false: a plan's added outfits are left out, said once.
+    no_parts_skips_added_meshes = function()
+        local w = world()
+        local adds = 0
+        local add = w.eve.AddComponentByClass
+        w.eve.AddComponentByClass = function(...) adds = adds + 1; return add(...) end
+        local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, clock = function() return w.now end,
+            parts = false})
+        assert(d.wear(A)) assert(d.wear(A))
+        eq(adds, 0, 'no AddComponentByClass')
+        eq(#w.eve.comps, 1, 'only her body')
+        eq(count_of(w, 'dress: no added parts'), 1, 'said once over two wears')
+        local plan = d.plan()
+        ok(plan.body and plan.parts == 1, 'the plan has its body and one added outfit')
+    end,
     -- Only the slots the look needs carry an override: the ghost's capture (online/partner/capture.lua) sends the first
     -- 16 that hold a material, so no-op copies of a mesh's own materials would crowd out the colour layer's instances.
     only_the_slots_a_look_needs_are_overridden = function()

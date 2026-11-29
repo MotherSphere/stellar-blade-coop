@@ -132,7 +132,7 @@ function Colour.new(o)
     local palette={} -- Role -> {on=bool, R, G, B}; a role left out is off with no colour yet.
     -- 'part:index' (dress.parts()'s order, the same until applied() changes) -> {c, index, original, mid,
     -- was={[name]=the value before}, set={[name]=the closet's value while it is on}}.
-    local slots={}
+    local tick_state={slots={}} -- The tick's painter's (self.painter gives a paint with slots of its own).
     -- The palette's words; applied(), the words, shown() and options.revision() as last put on.
     local wanted,seen,drawn,viewed,revised='',nil,nil,nil,nil
     local function words()
@@ -210,10 +210,12 @@ function Colour.new(o)
         return s and ok and same and s or nil
     end
     local function owned(c,index) return o.options~=nil and o.options.owns(c,index) end
-    -- The palette on the worn parts; the slots it no longer reaches given back.
-    local function paint(parts)
-        local kept,coloured,back={},0,0
+    -- The palette on the worn parts; the slots it no longer reaches given back. st.slots: the slots this painter
+    -- coloured ('part:slot' -> its record). Returns how many parts it coloured.
+    local function paint_in(st,parts)
+        local kept,coloured,back,n={},0,0,0
         for i,part in ipairs(parts) do
+            local hit=false
             for index,slot in pairs(part.slots) do
                 local role=Colour.role(slot)
                 local p=role and palette[role]
@@ -222,24 +224,33 @@ function Colour.new(o)
                 local glow=role=='glow' and p
                 local key=i..':'..index
                 local s=(tint or glow) and not owned(part.c,index)
-                    and (mine(slots[key],part.c) or part.c and instance(part.c,index))
+                    and (mine(st.slots[key],part.c) or part.c and instance(part.c,index))
                 if s then
-                    kept[key],coloured=s,coloured+1
+                    kept[key],coloured,hit=s,coloured+1,true
                     put(s,TINT,tint and {R=tint.R,G=tint.G,B=tint.B,A=s.was[TINT].A} or nil)
                     local was=s.was[GLOW]
                     local bright=math.max(was.R,was.G,was.B)
                     put(s,GLOW,glow and bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
                 end
             end
+            if hit then n=n+1 end
         end
-        for key,s in pairs(slots) do
+        for key,s in pairs(st.slots) do
             if not kept[key] and not owned(s.c,s.index) then give_back(s); back=back+1 end
         end
-        slots=kept
+        st.slots=kept
         if coloured+back>0 then
             log(('colour: %d slot(s) coloured, %d given back (%s)'):format(coloured,back,
                 wanted~='' and wanted or 'every role off'))
         end
+        return n
+    end
+    local function paint(parts) return paint_in(tick_state,parts) end
+    -- A paint of the palette on another parts list (the Equipment page's studio) with its own slots: it never gives
+    -- back or replaces what the tick set, and the reverse. paint(parts) -> how many parts it coloured.
+    function self.painter()
+        local own={slots={}}
+        return function(parts) return paint_in(own,parts) end
     end
 
     -- Each frame: the palette put on again once the dress applied a look, showed other sections of it (dress.shown,
@@ -251,14 +262,14 @@ function Colour.new(o)
         if gen==seen and wanted==drawn and view==viewed and rev==revised then return end
         local parts=dress.parts()
         if not parts then return end -- Paused or stopped: the body wears another look.
-        if gen~=seen then slots={} end -- The dress made its materials and components again: ours went with them.
+        if gen~=seen then tick_state.slots={} end -- The dress made its materials and components again: ours went with them.
         -- An options paint may have written over a slot both layers write (held): its values are sent again
         -- (force), its record kept, so a role turned off still gives its value from before back.
         if rev~=revised and o.options and o.options.holds then
-            for _,s in pairs(slots) do if o.options.holds(s.c,s.index) then s.force=true end end
+            for _,s in pairs(tick_state.slots) do if o.options.holds(s.c,s.index) then s.force=true end end
         end
         paint(parts)
-        for _,s in pairs(slots) do s.force=nil end
+        for _,s in pairs(tick_state.slots) do s.force=nil end
         seen,drawn,viewed,revised=gen,wanted,view,rev
     end
     -- A role's record, made at DEFAULT (off) when it has none.
@@ -331,7 +342,7 @@ function Colour.new(o)
         return true,'closet: colours off'
     end
     -- coop off: the instances forgotten (the dress gave back what wore them); the palette stays for the next look.
-    function self.stop() slots,seen,drawn,viewed,revised={},nil,nil,nil,nil end
+    function self.stop() tick_state.slots,seen,drawn,viewed,revised={},nil,nil,nil,nil end
     return self
 end
 

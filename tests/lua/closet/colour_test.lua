@@ -91,6 +91,42 @@ local function near(got, want, what)
 end
 
 local tests = {
+    -- painter(): the palette on another parts list (the Equipment page's studio), as the tick puts it on dress.parts().
+    painter_paints_the_given_parts = function()
+        local r = rig()
+        r.c.set('primary', 'crimson')
+        r.c.tick()
+        local top = material('Top', {[TINT] = {R = 0.75, G = 0.75, B = 0.75, A = 1}})
+        local studio = component('StudioBody', {[0] = material('Skin'), [3] = top, [4] = material('Glove'),
+            [5] = material('Chain')})
+        local n = r.c.painter()({{c = studio, slots = {[0] = 'BaseBody', [3] = 'Chest', [4] = 'Gloves',
+            [5] = 'Necklace'}}})
+        eq(n, 1, 'one part coloured')
+        ok(studio.mats[3].mid, 'the studio top has an instance')
+        same(studio.mats[3].values, r.body.mats[3].values, 'tinted as the tick tinted the pawn')
+    end,
+    -- A painter keeps its own slots: it never gives back the pawn's, and the tick never gives back the studio's.
+    a_painter_keeps_its_own_state = function()
+        local r = rig()
+        r.c.set('primary', 'crimson')
+        r.c.tick()
+        local mid = r.body.mats[3]
+        local studio = component('StudioBody', {[3] = material('Top', {[TINT] = {R = 0.75, G = 0.75, B = 0.75, A = 1}})})
+        local paint = r.c.painter()
+        paint({{c = studio, slots = {[3] = 'Chest'}}})
+        ok(r.body.mats[3] == mid, 'the pawn keeps its instance')
+        local smid, sets = studio.mats[3], #studio.mats[3].sets
+        r.c.set('primary', 'azure')
+        r.c.tick()
+        ok(r.body.mats[3] == mid, 'the pawn repainted on its own instance')
+        ok(studio.mats[3] == smid, 'the studio top not given back') eq(#smid.sets, sets, 'no write on the studio')
+        r.c.set('primary', 'off')
+        r.c.tick()
+        ok(r.body.mats[3] == r.top, 'off: the pawn top given back by the tick')
+        ok(studio.mats[3] == smid, 'the studio top still not given back by the tick')
+        paint({{c = studio, slots = {[3] = 'Chest'}}})
+        ok(studio.mats[3] ~= smid and not studio.mats[3].mid, 'off: its own painter gives the studio top back')
+    end,
     -- A slot with a pack colour control belongs to the options layer (closet/options.lua's owns): the palette never
     -- paints it; a record the palette made there before is forgotten, its material left to the options layer.
     the_palette_never_paints_a_slot_with_a_pack_colour = function()

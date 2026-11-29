@@ -59,8 +59,9 @@ function Shape.new(o)
     local values={} -- Name -> % (STEP to 100); a name left out is 0.
     local names_of={} -- Mesh path -> its morph names, read once.
     local names={} -- FNames by text, made at their first use.
-    local set={} -- 'part:name' (dress.parts()'s order) -> {c, name, v} as last set.
-    local listed={} -- The rows' names as of the last paint.
+    -- The tick's painter's (self.painter gives a paint with its own): set, 'part:name' (dress.parts()'s order) -> {c,
+    -- name, v} as last set; listed, the rows' names as of the last paint.
+    local tick_state={set={},listed={}}
     local wanted,seen,drawn='',nil,nil -- The values' words; applied() and the words as last put on.
     local clock,due=o.clock or os.clock,0 -- The next read back of the curves set.
     local function words()
@@ -110,8 +111,9 @@ function Shape.new(o)
         end)
         if not done then log('shape: '..name..' not set: '..tostring(why)) end
     end
-    -- The shape on the worn parts (her body first); the names no longer wanted removed. again: set every one.
-    local function paint(parts,again)
+    -- The shape on the worn parts (her body first); the names no longer wanted removed. again: set every one. st: the
+    -- painter's state ({set, listed}). Returns how many parts it shaped.
+    local function paint_in(st,parts,again)
         local has,count,order,body={},{},{},{}
         for i,part in ipairs(parts) do
             has[i]={}
@@ -135,21 +137,32 @@ function Shape.new(o)
                 end
             end
         end
-        local on,off=0,0
-        for key,s in pairs(set) do
+        local on,off,shaped=0,0,{}
+        for key,s in pairs(st.set) do
             if not want[key] then
                 local keep=options and options.shaped(s.c,s.name) -- 0 to 1: the pack's ShapeKey on this component.
                 morph(s.c,s.name,keep and keep*100 or 0); off=off+1
             end
         end
         for key,s in pairs(want) do
-            if again or not set[key] or set[key].v~=s.v then morph(s.c,s.name,s.v); on=on+1 end
+            if again or not st.set[key] or st.set[key].v~=s.v then morph(s.c,s.name,s.v); on=on+1 end
+            shaped[key:match('^%d+')]=true
         end
-        set,listed=want,rows
+        st.set,st.listed=want,rows
         if on+off>0 then
             log(('shape: %d morph(s) set, %d removed (%s)'):format(on,off,wanted~='' and wanted:gsub('\t',' ') or
                 'every value 0'))
         end
+        local n=0
+        for _ in pairs(shaped) do n=n+1 end
+        return n
+    end
+    local function paint(parts,again) return paint_in(tick_state,parts,again) end
+    -- A paint of the shape on another parts list (the Equipment page's studio) with its own state: it never removes or
+    -- replaces what the tick set, and the reverse. paint(parts) -> how many parts it shaped.
+    function self.painter()
+        local own={set={},listed={}}
+        return function(parts) return paint_in(own,parts) end
     end
 
     -- Whether a curve set is gone, read back once a second. A curve that reads the options layer's value on that
@@ -159,7 +172,7 @@ function Shape.new(o)
         local now=clock()
         if now<due then return false end
         due=now+Shape.CHECK
-        for _,s in pairs(set) do
+        for _,s in pairs(tick_state.set) do
             local ok,v=pcall(function() return U.valid(s.c) and s.c:GetMorphTarget(fname(s.name)) end)
             if ok and type(v)=='number' and s.v/100>Shape.ZERO then
                 if math.abs(v)<=Shape.ZERO then return true end
@@ -185,7 +198,7 @@ function Shape.new(o)
         seen,drawn=gen,wanted
     end
     -- The Body tab's rows: the morph names the rule allows on the look as last put on.
-    function self.rows() return listed end
+    function self.rows() return tick_state.listed end
     function self.get(name) return values[name] or 0 end
     -- coop closet shape <morph> <0-100> and the Body tab: one name's value (in steps, from 0 to 100), kept at once.
     function self.set(name,v)
@@ -206,8 +219,8 @@ function Shape.new(o)
     end
     -- coop off: the closet's names removed from what it set; the values stay for the next look.
     function self.stop()
-        for _,s in pairs(set) do morph(s.c,s.name,0) end
-        set,seen,drawn={},nil,nil
+        for _,s in pairs(tick_state.set) do morph(s.c,s.name,0) end
+        tick_state.set,seen,drawn={},nil,nil
     end
     return self
 end

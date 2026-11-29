@@ -69,6 +69,38 @@ local function rig(file, options)
 end
 
 local tests = {
+    -- painter(): the shape on another parts list (the Equipment page's studio), as the tick puts it on dress.parts().
+    painter_paints_the_given_parts = function()
+        local r = rig()
+        r.s.set('Breasts', 50) r.s.set('Hips', 30)
+        r.s.tick()
+        local body, skirt = component('StudioBody', r.body_mesh), component('StudioSkirt', r.skirt_mesh)
+        local belt = component('StudioBelt', r.belt_mesh)
+        local n = r.s.painter()({{c = body, mesh = '/Game/Body', slots = {}},
+            {c = skirt, mesh = '/Game/Skirt', slots = {}}, {c = belt, mesh = '/Game/Belt', slots = {}}})
+        eq(n, 3, 'three parts shaped')
+        same(body.curves, r.body.curves, 'the body as the tick shaped it')
+        same(skirt.curves, r.skirt.curves, 'the skirt as the tick shaped it')
+        same(belt.curves, r.belt.curves, 'the belt as the tick shaped it')
+    end,
+    -- A painter keeps its own state: it never removes the pawn's curves, and the tick never removes the studio's.
+    a_painter_keeps_its_own_state = function()
+        local r = rig()
+        r.s.set('Breasts', 50)
+        r.s.tick()
+        local calls = #r.body.calls
+        local studio = component('StudioBody', r.body_mesh)
+        local paint = r.s.painter()
+        paint({{c = studio, mesh = '/Game/Body', slots = {}}})
+        eq(#r.body.calls, calls, 'no call on the pawn') eq(r.body.curves.Breasts, 0.5)
+        local scalls = #studio.calls
+        r.s.set('Breasts', 0) r.s.set('Butt', 40)
+        r.s.tick()
+        eq(r.body.curves.Breasts, nil, 'the tick removed the pawn curve') eq(r.body.curves.Butt, 0.4)
+        eq(#studio.calls, scalls, 'no call on the studio') eq(studio.curves.Breasts, 0.5, 'the studio curve stays')
+        paint({{c = studio, mesh = '/Game/Body', slots = {}}})
+        eq(studio.curves.Breasts, nil, 'its own painter removes it') eq(studio.curves.Butt, 0.4)
+    end,
     -- Gun mode's rebuild (SetSkeletalMesh with another body, then hers, in one frame) empties her body's curves while
     -- dress.applied() stays: the curves set are read back once a second and the shape goes on again.
     a_curve_gone_with_a_rebuilt_body_is_set_again = function()

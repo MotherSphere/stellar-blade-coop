@@ -113,13 +113,16 @@ end
 local function same_rotation(a,b)
     return a and b and a.Pitch==b.Pitch and a.Yaw==b.Yaw and a.Roll==b.Roll or a==b
 end
--- EVE's head components by name (eve/wear.lua's component, for NAMES).
-local function components(eve)
+-- EVE's head components by name (eve/wear.lua's component, for NAMES). names: {[known name]=component name} for an
+-- actor whose components are named otherwise (the studio's, Head.new's o.names); none: EVE's own names.
+local function components(eve,names)
+    local known={}
+    for n in pairs(KNOWN) do known[names and names[n] or n]=n end
     local out={}
     each(eve:K2_GetComponentsByClass(find(SKINNED)),function(_,c)
         c=valid(c)
-        local n=c and text(c:GetFName())
-        if n and KNOWN[n] and not out[n] then out[n]=c end
+        local n=c and known[text(c:GetFName())]
+        if n and not out[n] then out[n]=c end
     end)
     return out
 end
@@ -157,9 +160,9 @@ local function named_physics(path)
     local dir,name=(path or ''):match('^(.*)/([^/]+)%.[^/]*$')
     return dir and dir..'/'..name..'_PhysicsAsset.'..name..'_PhysicsAsset' or nil
 end
--- The ponytail collision the game names from the body mesh (see the header), or nil.
-local function body_collision(eve)
-    local body=valid(eve.Mesh)
+-- The ponytail collision the game names from the body mesh (see the header), or nil. body: the body component.
+local function body_collision(body)
+    body=valid(body)
     local package=(body and mesh_of(body) or ''):match('^(.-)%.') or ''
     local dir,name=package:match('^(.*)/([^/]+)$')
     return dir and dir..'/'..name..'_PonytailPhysicsAsset.'..name..'_PonytailPhysicsAsset' or nil
@@ -291,22 +294,32 @@ local function slots_of(f,slot)
 end
 -- Whether a face mesh is EVE's own (closet/head/stock.lua's FACE_MESH): her eyes' slots are only there.
 local function own_face(path) return path~=nil and name_of(path)==name_of(Stock.FACE_MESH) end
--- Whether a mesh's skeleton is the body mesh's: true, false, or nil when either does not read.
-local function body_skeleton(eve,mesh)
+-- Whether a mesh's skeleton is the body mesh's (body: the body component): true, false, or nil when either does not
+-- read.
+local function body_skeleton(body,mesh)
     local ok,theirs,ours=pcall(function()
-        local body=valid(valid(eve.Mesh).SkeletalMesh)
+        body=valid(valid(body).SkeletalMesh)
         return path_of(valid(mesh.Skeleton)),path_of(valid(body.Skeleton))
     end)
     if not (ok and theirs and ours) then return nil end
     return theirs==ours
 end
 -- Whether a mesh's skeleton is another than the body mesh's (both read; an unread one says no).
-local function foreign(eve,mesh) return body_skeleton(eve,mesh)==false end
+local function foreign(body,mesh) return body_skeleton(body,mesh)==false end
 
 -- o: log (the [CL] lines), fits (closet/fits.lua: get), paused (no re-wear while true), clock (seconds), tell (main/
--- base.lua's M.tell: an on-screen text built from ui/text).
+-- base.lua's M.tell: an on-screen text built from ui/text), her (the actor dressed, default EVE), body(actor) (its
+-- body component, default actor.Mesh), names ({[known name]=component name}, default EVE's own). The Equipment page's
+-- studio (BP_Studio_GameMenu_C) names them {SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face=
+-- 'Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'} and has no SBPonytailShort [V P3 log:104-125].
 function Head.new(o)
     local log=o.log
+    local her=o.her or her
+    local body_of=o.body or function(eve) return eve.Mesh end
+    local names=o.names
+    local all=components
+    local function components(eve) return all(eve,names) end
+    local no_short_said=false
     local tell=o.tell or function() end
     local fits=o.fits or require('closet.fits')
     local paused=o.paused or function() return false end
@@ -369,7 +382,7 @@ function Head.new(o)
                 materials=v and v.Materials or materials
             end
             out[PONY]={fit=pony.id,slot='Ponytail',mesh=pony.f.Mesh,materials=materials,
-                cloth=collision or body_collision(eve)}
+                cloth=collision or body_collision(body_of(eve))}
         elseif pony or hair then
             if pony or hair.f.HidePonytail or not stock_hair then out[PONY]={hide=true,cloth=collision} end
         end
@@ -460,7 +473,7 @@ function Head.new(o)
             Made.destroy(p.c)
             p.c=nil
             local untagged
-            p.c,untagged=Made.put(eve,a.mesh,body_skeleton(eve,a.mesh)==true)
+            p.c,untagged=Made.put(eve,a.mesh,body_skeleton(body_of(eve),a.mesh)==true,body_of(eve))
             p.c_path=path_of(p.c)
             if untagged then log('head: '..n..' is untagged ('..untagged..'): a Lua reload leaves it') end
         end
@@ -546,6 +559,7 @@ function Head.new(o)
             if not parts[n] and Head.MADE[n] then parts[n]={made=true,own={materials={}}} end
             if not parts[n] then
                 if n~=SHORT then return nil,'EVE has no '..n end
+                if not no_short_said then no_short_said=true; log('head: EVE has no '..n..': it is left as it is') end
                 targets[n]=nil
             else
                 assets[n],why=assets_of(t)
@@ -568,7 +582,7 @@ function Head.new(o)
                         put_on(eve,n,p,t,assets[n],only_paint)
                         p.worn.key=t.key
                         changed=true
-                        if say and n==FACE and not only_paint and assets[n].mesh and foreign(eve,assets[n].mesh) then
+                        if say and n==FACE and not only_paint and assets[n].mesh and foreign(body_of(eve),assets[n].mesh) then
                             rig=t.fit
                         end
                         lines[#lines+1]=n..' '..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))

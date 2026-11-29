@@ -350,7 +350,62 @@ local function clean(e)
     end
 end
 
+-- The Equipment page's studio actor (BP_Studio_GameMenu_C): its own component names, its body Mesh_Body (read only
+-- through MeshBody), no SBPonytailShort. Strict as EVE: no Mesh field read.
+local STUDIO_NAMES = {SBHair = 'Mesh_Frindge', SBPonytail = 'Mesh_Ponytail', Mesh_Face = 'Mesh_Face_Jali',
+    SBAccSlot1 = 'Mesh_Acc1'}
+local function studio_of()
+    local name = 'BP_Studio_GameMenu_2'
+    local s = object()
+    local parts = {part(name, 'Mesh_Body', {SkeletalMesh = eve08}),
+        part(name, 'Mesh_Face_Jali', {SkeletalMesh = jali}),
+        part(name, 'Mesh_Frindge', {SkeletalMesh = hr01, AnimClass = hr01_anim}),
+        part(name, 'Mesh_Ponytail', {SkeletalMesh = pony2}),
+        part(name, 'Mesh_Acc1', {})}
+    s.MeshBody, s.parts, s.read = parts[1], parts, {}
+    function s:GetFullName() return 'BP_Studio_GameMenu_C /Game/Map.Map:PersistentLevel.' .. name end
+    function s:K2_GetComponentsByClass() return parts end
+    function s:AddComponentByClass()
+        local c = part(name, 'SBSkeletalMeshComponent_0', {})
+        parts[#parts + 1] = c
+        return c
+    end
+    return setmetatable(s, {__index = function(_, k)
+        s.read[#s.read + 1] = k
+        error('studio.' .. tostring(k) .. ' read', 0)
+    end})
+end
+
 local tests = {
+    -- o.names maps EVE's component names to the studio's; o.her and o.body pick the studio and its Mesh_Body. Its
+    -- missing SBPonytailShort is said once and left: the ponytail itself goes on Mesh_Ponytail.
+    names_map_the_studio_components = function()
+        local w = world()
+        local studio = studio_of()
+        local head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            clock = function() return w.now end, her = function() return studio end,
+            body = function(a) return a.MeshBody end, names = STUDIO_NAMES})
+        local n = #calls
+        ok(head.wear({hair('SB.Hair_001')}))
+        local trace = since(n)
+        ok(trace:find('Mesh_Frindge mesh H07 true', 1, true), trace)
+        ok(trace:find('Mesh_Ponytail cloth CH_P_EVE_08_PonytailPhysicsAsset', 1, true),
+            'the collision named from the studio body: ' .. trace)
+        ok(not trace:find('SBHair', 1, true) and not trace:find('Mesh_Body ', 1, true), trace)
+        n = #calls
+        ok(head.wear({tail('SB.Ponytail_Short')}))
+        ok(head.wear({tail('SB.Ponytail_Long')}))
+        ok(since(n):find('Mesh_Ponytail mesh CH_P_EVE_Hair_PonyTail_Short true', 1, true), since(n))
+        local said_short = 0
+        for _, l in ipairs(w.logs) do if l:find('EVE has no SBPonytailShort', 1, true) then said_short = said_short + 1 end end
+        eq(said_short, 1, 'the missing SBPonytailShort said once: ' .. table.concat(w.logs, '\n'))
+        n = #calls
+        ok(head.wear({{fit = 'SB.FaceAccessory_001', slot = 'Glasses'}}))
+        ok(since(n):find('SBSkeletalMeshComponent_0 attach Mesh_Body Bip001-Head', 1, true),
+            'a made piece on the studio body: ' .. since(n))
+        eq(#studio.read, 0, 'studio read: ' .. table.concat(studio.read, ' '))
+        eq(#w.eve.read, 0) eq(w.eve.hair.SkeletalMesh, hr01, 'EVE untouched')
+    end,
     a_stock_hair_goes_on_sbhair = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001')}))

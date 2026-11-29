@@ -408,8 +408,14 @@ function Dress.words(choices)
     return table.concat(out,' ')
 end
 
+-- o.her: the actor dressed (default EVE, the player pawn); o.body(actor): its body component (default actor.Mesh). The
+-- Equipment page's studio dress passes the studio actor and its Mesh_Body, with watch=false (no watchdog in tick) and
+-- parts=false (no added meshes: a plan's added outfits are left out, said once).
 function Dress.new(o)
     local log=o.log
+    local her=o.her or her
+    local body_of=o.body or function(eve) return eve.Mesh end
+    local no_parts_said=false
     local store=o.store or {save=function() end,load=function() end,clear=function() end}
     local paused=o.paused or function() return false end
     local fits=o.fits or Fits
@@ -521,7 +527,7 @@ function Dress.new(o)
     -- Her body is told by its address: UE4SS hands a new wrapper at each read, so c~=body is true for her body too. A
     -- body whose address does not read: nothing is removed. No valid body: no component can be it.
     local function sweep(eve,paths)
-        local body=valid(eve.Mesh)
+        local body=valid(body_of(eve))
         local at=nil
         if body then
             local read
@@ -548,7 +554,7 @@ function Dress.new(o)
     -- shortcut: the values live in memory only, so after a Lua reload her dynamic slots come back as their parents;
     -- write them into coop-closet.txt if a pack or the game is seen to need them.
     local function give_back(eve,own,materials,added_paths,dynamic)
-        local body=valid(eve.Mesh)
+        local body=valid(body_of(eve))
         local removed=sweep(eve,added_paths)
         if body and own and own~='' then
             local mesh=usable(own)
@@ -588,7 +594,7 @@ function Dress.new(o)
     local function apply(plan,choices,kept)
         local eve=her()
         if not eve then return nil,'no EVE in the world' end
-        local body=valid(eve.Mesh)
+        local body=valid(body_of(eve))
         if not body then return nil,'EVE has no body mesh' end
         local body_mesh,why
         if plan.body then
@@ -596,7 +602,11 @@ function Dress.new(o)
             if not body_mesh then return nil,why end
         end
         local added_meshes={}
-        for i,a in ipairs(plan.added) do
+        if o.parts==false and #plan.added>0 and not no_parts_said then
+            no_parts_said=true
+            log('dress: no added parts: '..#plan.added..' added outfit(s) left out')
+        end
+        for i,a in ipairs(o.parts~=false and plan.added or {}) do
             added_meshes[i],why=usable(a.mesh)
             if not added_meshes[i] then return nil,why end
         end
@@ -655,7 +665,7 @@ function Dress.new(o)
         wear_variant(body,plan.body.whole)
         show_only(body,count,plan.body.show)
         state.count=count
-        for i,a in ipairs(plan.added) do
+        for i,a in ipairs(o.parts~=false and plan.added or {}) do
             local c=valid(eve:AddComponentByClass(StaticFindObject(SKINNED),true,
                 {Translation={X=0,Y=0,Z=0},Rotation={X=0,Y=0,Z=0,W=1},Scale3D={X=1,Y=1,Z=1}},false))
             if not c then
@@ -811,7 +821,7 @@ function Dress.new(o)
     -- The body mesh path when the game put one of GAME_LOOKS on EVE (Tachy Mode), else nil.
     function self.game_look()
         local eve=her()
-        local body=eve and valid(eve.Mesh)
+        local body=eve and valid(body_of(eve))
         local mesh=body and valid(body.SkeletalMesh)
         local path=mesh and path_of(mesh)
         return path and Dress.GAME_LOOKS[path] and path or nil
@@ -873,7 +883,7 @@ function Dress.new(o)
         local c,count,show
         if state.plan.body and state.plan.body.fit==fit_id then
             local eve=her()
-            c,count,show=eve and eve.Mesh,state.count,state.plan.body.show
+            c,count,show=eve and body_of(eve),state.count,state.plan.body.show
         end
         for i,a in ipairs(state.plan.added) do
             if a.fit==fit_id then c,count,show=state.added[i].c,state.added[i].count,state.added[i].show end
@@ -942,7 +952,7 @@ function Dress.new(o)
     function undo_kept(eve,f)
         local paths={}
         for p in (f[4] or ''):gmatch('[^;]+') do paths[#paths+1]=p end
-        local body=valid(eve.Mesh)
+        local body=valid(body_of(eve))
         local mesh=body and valid(body.SkeletalMesh)
         if mesh and closet_mesh(path_of(mesh)) then return give_back(eve,f[2],f[3],paths) end
         return sweep(eve,paths)
@@ -1023,10 +1033,11 @@ function Dress.new(o)
         if now<due then return end
         due=now+1
         head.tick()
+        if o.watch==false then return end -- The studio: nothing outside changes its body.
         if not state.plan.body then return end -- A head-only look: no body to watch.
         local eve=her()
         if not eve then return end -- Loading: no EVE yet.
-        local body=valid(eve.Mesh)
+        local body=valid(body_of(eve))
         local mesh=body and valid(body.SkeletalMesh)
         local path=mesh and path_of(mesh)
         if path and Dress.GAME_LOOKS[path] then
@@ -1156,7 +1167,7 @@ function Dress.new(o)
         for i,a in ipairs(plan.added) do same=same and a.mesh==state.added[i].mesh end
         if not same then return apply(plan,state.choices,state.kept) end
         local eve=her()
-        local body=eve and valid(eve.Mesh)
+        local body=eve and valid(body_of(eve))
         if not body then return false,'no EVE in the world' end
         if plan.body and plan.body.whole then plan.body.show=Fits.shows(plan.body.whole,state.count) end
         if plan.body then show_only(body,state.count,plan.body.show) end
@@ -1189,7 +1200,7 @@ function Dress.new(o)
             for index in pairs(c and a.whole and a.show or {}) do slots[index]=slots[index] or Slots.FULL_OUTFIT end
             out[#out+1]={c=c,fit=a.fit,mesh=a.mesh,slots=slots}
         end
-        add(eve.Mesh,state.plan.body or {mesh=state.own,slots={},show={}}) -- A head-only look: her body, no slot.
+        add(body_of(eve),state.plan.body or {mesh=state.own,slots={},show={}}) -- A head-only look: her body, no slot.
         for i,a in ipairs(state.plan.added) do add(state.added[i] and state.added[i].c,a) end
         for _,p in ipairs(head.parts()) do out[#out+1]=p end
         return out

@@ -158,8 +158,9 @@ function Options.new(o)
     local redress,reshow={},{} -- Fits whose variant or toggles changed since the last tick.
     local said,checked={},nil -- Gone values said; Fits.PACKS as of the last check.
     -- 'part:slot' (dress.parts()'s order) -> {c, index, mid, set={['kind|name']=value written}}; 'part:name' -> {c,
-    -- name, v} of each shape key written; 'address:slot' of each slot with a pack colour control.
-    local slots,morphs,owned,held={},{},{},{}
+    -- name, v} of each shape key written; 'address:slot' of each slot with a pack colour control. The tick's painter's
+    -- (self.painter gives a paint with a state of its own).
+    local st={slots={},morphs={},owned={},held={}}
     -- changed: grows with each value change; seen, drawn, painted: applied(), changed and Fits.PACKS as last written.
     local changed,seen,drawn,painted=0,nil,nil,nil
     local seen_head=nil -- head.applied() as last painted.
@@ -477,8 +478,8 @@ function Options.new(o)
         local ok,at=pcall(U.address,c)
         return ok and map[tostring(at)..':'..tostring(index)]==true
     end
-    function self.holds(c,index) return at_slot(held,c,index) end
-    function self.owns(c,index) return at_slot(owned,c,index) end
+    function self.holds(c,index) return at_slot(st.held,c,index) end
+    function self.owns(c,index) return at_slot(st.owned,c,index) end
     -- Grows with each paint (a value change, a new look, a pack rescan): closet/colour.lua paints after each.
     local paints=0
     function self.revision() return paints end
@@ -487,7 +488,7 @@ function Options.new(o)
     function self.shaped(c,name)
         local ok,at=pcall(U.address,c)
         if not ok then return nil end
-        for _,m in pairs(morphs) do
+        for _,m in pairs(st.morphs) do
             if m.name==name then
                 local same,mat=pcall(U.address,m.c)
                 if same and mat==at then return m.v end
@@ -546,12 +547,14 @@ function Options.new(o)
             if f and f.Slot=='Hair' and f.Origin=='original' then return part.fit,f end
         end
     end
-    -- Every material value and shape key of each worn pack outfit on its component.
-    local function paint(parts)
+    -- Every material value and shape key of each worn pack outfit on its component, kept in state st ({slots, morphs,
+    -- owned, held}). Returns the values written and how many parts it painted.
+    local function paint_in(st,parts)
         local kept,mine_now,held_now,shaped={},{},{},{}
-        local wrote=0
+        local wrote,n=0,0
         local hair_fit,hair=stock_hair(parts)
         for i,part in ipairs(parts) do
+            local hit=false
             local f=part.c and Fits.PACKS[part.fit]
             local cfg=f and f.Controls
             local follows=part.head and Fits.follows(hair,f)
@@ -588,9 +591,9 @@ function Options.new(o)
                                     value=type(path)=='string' and texture(path) or nil
                                 end
                                 local key=i..':'..index
-                                local s=kept[key] or mine(slots[key],part.c) or instance(part.c,index)
+                                local s=kept[key] or mine(st.slots[key],part.c) or instance(part.c,index)
                                 if s then
-                                    kept[key]=s
+                                    kept[key],hit=s,true
                                     if value~=nil then put(s,kind,name,value); wrote=wrote+1 end
                                 end
                             end
@@ -604,15 +607,23 @@ function Options.new(o)
                     if name then
                         local value=value_of(part.fit,f.Variant,'shape',list,c)
                         local key=i..':'..name
-                        local was=morphs[key]
-                        shaped[key]={c=part.c,name=name,v=value}
+                        local was=st.morphs[key]
+                        shaped[key],hit={c=part.c,name=name,v=value},true
                         if not (was and was.v==value) then morph(part.c,name,value); wrote=wrote+1 end
                     end
                 end
             end
+            if hit then n=n+1 end
         end
-        slots,morphs,owned,held=kept,shaped,mine_now,held_now
-        return wrote
+        st.slots,st.morphs,st.owned,st.held=kept,shaped,mine_now,held_now
+        return wrote,n
+    end
+    local function paint(parts) return paint_in(st,parts) end
+    -- A paint of the values on another parts list (the Equipment page's studio) with its own state: it never gives back
+    -- or replaces what the tick set, and the reverse. paint(parts) -> how many parts it painted.
+    function self.painter()
+        local own={slots={},morphs={},owned={},held={}}
+        return function(parts) return select(2,paint_in(own,parts)) end
     end
     -- A variant or toggle change of a worn outfit shown (a head fit: put on again by head.rewear); one that cannot show
     -- now is asked again at the next tick.
@@ -646,7 +657,7 @@ function Options.new(o)
         local now=clock()
         if now<due then return false end
         due=now+Options.CHECK
-        for _,m in pairs(morphs) do
+        for _,m in pairs(st.morphs) do
             local ok,v=pcall(function() return U.valid(m.c) and m.c:GetMorphTarget(fname(m.name)) end)
             if ok and type(v)=='number' and math.abs(v)<=Options.ZERO and math.abs(m.v)>Options.ZERO then
                 return true
@@ -666,9 +677,9 @@ function Options.new(o)
         local parts=dress.parts()
         if not parts then return end -- Paused or stopped: the body wears another look.
         -- A new look or head piece: its components and instances are new.
-        if gen~=seen or put~=seen_head then slots,morphs={},{} end
+        if gen~=seen or put~=seen_head then st.slots,st.morphs={},{} end
         if gone then -- The curves went with a worn mesh put on again: every shape key is written again.
-            morphs={}
+            st.morphs={}
             log('options: a shape key written is gone (a worn mesh was put on again): written again')
         end
         local wrote=paint(parts)
@@ -679,8 +690,8 @@ function Options.new(o)
     -- coop off: the changes not shown yet dropped, the shape keys set removed; the values stay for the next look.
     function self.stop()
         redress,reshow={},{}
-        for _,m in pairs(morphs) do morph(m.c,m.name,0) end
-        slots,morphs,owned,held,seen,seen_head={},{},{},{},nil,nil
+        for _,m in pairs(st.morphs) do morph(m.c,m.name,0) end
+        st.slots,st.morphs,st.owned,st.held,seen,seen_head={},{},{},{},nil,nil
     end
     return self
 end

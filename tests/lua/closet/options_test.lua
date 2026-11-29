@@ -176,6 +176,41 @@ local function stock_item(slot, id, colours)
 end
 
 local tests = {
+    -- painter(): the values on another parts list (the Equipment page's studio), as the tick puts them on dress.parts().
+    painter_paints_the_given_parts = function()
+        dyed_rig(function(r)
+            r.o.tick()
+            local studio = component('Studio', {3, 4, 5})
+            local n = r.o.painter()({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}})
+            eq(n, 1, 'one part painted')
+            for _, i in ipairs({3, 4, 5}) do
+                ok(studio.mats[i].mid, 'slot ' .. i .. ' has an instance')
+                same(studio.mats[i].values, r.body.mats[i].values, 'slot ' .. i .. ' as the tick put it')
+            end
+            eq(studio.morph_calls, r.body.morph_calls, 'the same shape keys')
+        end)
+    end,
+    -- A painter keeps its own instances and slots: the tick and the painter never give back or replace each other's,
+    -- and holds/owns stay the tick's (closet/colour.lua reads them for the pawn).
+    a_painter_keeps_its_own_state = function()
+        dyed_rig(function(r)
+            r.o.tick()
+            local mid, writes, morphs = r.body.mats[3], r.body.mats[3].writes, r.body.morph_calls
+            local studio = component('Studio', {3, 4, 5})
+            local paint = r.o.painter()
+            paint({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}})
+            eq(r.body.mats[3], mid, 'the pawn keeps its instance') eq(mid.writes, writes, 'no write on the pawn')
+            eq(r.body.morph_calls, morphs, 'no shape key call on the pawn')
+            ok(r.o.holds(r.body, 3), 'holds is the tick state') ok(not r.o.holds(studio, 3), 'not the painter state')
+            local smid, swrites, smorphs = studio.mats[3], studio.mats[3].writes, studio.morph_calls
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r'))
+            r.o.tick()
+            near(r.value(3, 'Base Color Tint'), {R = 0.55, G = 0.5, B = 0.5, A = 1}, 'the pawn repainted')
+            eq(r.body.mats[3], mid, 'with its own instance')
+            eq(studio.mats[3], smid, 'the studio keeps its instance') eq(smid.writes, swrites, 'no write on the studio')
+            eq(studio.morph_calls, smorphs, 'no shape key call on the studio')
+        end)
+    end,
     a_head_variant_change_rewears_only_the_head = function()
         local item = suit('h')
         item.Slot = 'Hair'
