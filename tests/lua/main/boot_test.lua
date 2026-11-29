@@ -1328,8 +1328,10 @@ do
 end
 pe.missing,pp.missing=false,false
 
--- closet_key (F1 unless set) runs the closet action: the closet menu's toggle (closet/ui/menu.lua), which opens it or
--- is its Back; a refused open is reported. The loader stub of an off closet module takes the press and raises nothing.
+-- the_sbo_menu_keys: closet_key (F1 unless set) toggles the SBO menu with no tab named (the last tab, or Online near a
+-- booth: the Hub picks); menu_key (F5 unless set) toggles it on its Online tab, or runs the lobby's key in the SBO
+-- lobby. A refused open is reported and said on screen (M6). An off closet module does not matter: the key is the SBO
+-- menu's. closet_key=none: F1 does nothing.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -1338,22 +1340,34 @@ pe.missing,pp.missing=false,false
     settings_text=''
     load_main(true)
     Loader.run=run
-    local toggles,answer=0,{true,'closet menu: open'}
-    M.closet_menu={toggle=function() toggles=toggles+1; return table.unpack(answer) end,
-        is_open=function() return false end}
+    local toggles,ids,answer,saids=0,{},{true},{}
+    M.menu.toggle=function(id) toggles=toggles+1; ids[#ids+1]=tostring(id); return table.unpack(answer) end
+    local say=M.say
+    M.say=function(text,en) saids[#saids+1]=text; return say(text,en) end
     clock=clock+1
     key('F1')
-    assert(toggles==1 and logged('key F1: closet'),'F1 toggles the closet menu')
-    answer={false,'Stellar Closet does not open in combat.'}
+    assert(toggles==1 and ids[1]=='nil' and logged('key F1: closet'),'F1 toggles the SBO menu, no tab named')
+    answer={false,'no menu in combat','Shown.','No menu.'}
     clock=clock+1
     key('F1')
-    assert(toggles==2 and last()=='[StellarCoop] STOP: Stellar Closet does not open in combat.\n',last())
-    M.closet_menu=Loader.STUB
+    assert(toggles==2 and logged('STOP: no menu in combat') and saids[#saids]=='Shown.','a refusal: reported and said')
+    answer={true}
+    M.off_modules.closet='boom'
     clock=clock+1
-    local lines=#printed
     key('F1')
-    assert(#printed==lines+1 and printed[lines+1]=='[StellarCoop] key F1: closet\n',
-        'the stub takes the press and raises nothing')
+    assert(toggles==3,'the closet module off: F1 still toggles the menu')
+    M.off_modules.closet=nil
+    clock=clock+1
+    key('F5')
+    assert(toggles==4 and ids[#ids]=='online','F5: the Online tab')
+    local lobby=0
+    local in_lobby,lobby_key=M.sbo.in_lobby,M.lobby_key
+    M.sbo.in_lobby=function() return true end
+    M.lobby_key=function() lobby=lobby+1 end
+    clock=clock+1
+    key('F5')
+    assert(lobby==1 and toggles==4,'F5 in the SBO lobby: the lobby\'s key')
+    M.sbo.in_lobby,M.lobby_key=in_lobby,lobby_key
     settings_text='closet_key=none\n'
     load_main(true)
     clock=clock+1

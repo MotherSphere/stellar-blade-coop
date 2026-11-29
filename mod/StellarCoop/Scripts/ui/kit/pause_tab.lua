@@ -57,7 +57,7 @@ end
 
 -- o: {log=function(line), ready=function() the game is far enough to load the menu's class, enabled=function() the
 -- pause_tab setting, word=function() the tab's word in the menu's language, paused=function() the game is paused,
--- open=function(p) the co-op menu as menu_key opens it (on module page p, a Test tools page, when given),
+-- open=function(p) the SBO menu on its Online tab, as menu_key opens it (p, a Test tools page, is not used),
 -- away=function(id) the co-op menu's run of a row that needs the game world, notice=function() the give-up notice,
 -- ask=function(line) the native ask: ok, why, close=function() SB's close of the pause menu through the native part:
 -- true, or false and why with lasting true when no later close can work, page=ui/kit/online_page.lua's or nil,

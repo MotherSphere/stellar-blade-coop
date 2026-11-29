@@ -69,9 +69,9 @@ local CAT=require('ui.text').en.online_page.cat
     loops[1].f(); assert(pd.calls==calls+11 and #pd.q==0,pd.calls-calls)
     -- A selects; left and right change a value row; a key row waiting for a key takes no pad event but B and A.
     tab('Settings'); to(CAT.controls); pad(5)
-    assert(focus()=='Open this menu')
+    assert(focus()=='Online menu')
     pad(5); assert(select(2,focus())=='Press a key')
-    pad(2,1,3,4,7); assert(kit_shown.sbo_menu and focus()=='Open this menu' and select(2,focus())=='Press a key',
+    pad(2,1,3,4,7); assert(kit_shown.sbo_menu and focus()=='Online menu' and select(2,focus())=='Press a key',
         'Waiting: the pad does nothing')
     pad(6); assert(select(2,focus())=='F5' and kit_shown.sbo_menu,'B: not waiting')
     pad(5,5); assert(select(2,focus())=='F5' and kit_shown.sbo_menu and settings_text:find('menu_key=F5',1,true),
@@ -202,7 +202,7 @@ end)()
     assert(kit_shown.sbo_menu and focus()=='Host a session','A click on a header or no row: nothing')
     -- The Settings tab's key rows: a click selects the row under the mouse (a key row then waits for a key).
     tab('Settings'); to(CAT.controls); key('RETURN')
-    rows=menu_view.side -- Keyboard and mouse, Open this menu, Show the status, Leave the session, ...
+    rows=menu_view.side -- Keyboard and mouse, Online menu, Show the status, Leave the session, ...
     local clicks=#kit_calls
     hover(3); key('LEFT_MOUSE_BUTTON')
     assert(focus()=='Show the status' and select(2,focus())=='Press a key' and kit_sounds[#kit_sounds]=='select',
@@ -708,11 +708,11 @@ end)()
     assert(c.closes==2 and not c.up and c.how=='revert' and c.why=='coop ui off','coop ui off closes the closet menu')
 end)()
 
--- The pad's closet event (D-pad Left tapped, the native part's 14) opens the closet menu as closet_key does, under the
--- bike's refusals (our HUD hidden, one of our screens open, the game paused or on one of its screens) and not while
--- spectate watches: all logged only. A refused open (combat) is logged, not reported: D-pad Left is tapped in play.
--- Open, the tap does nothing (its left moved in the menu; B closes it). The loader stub of an off closet module takes
--- it and raises nothing.
+-- the_closet_tap_toggles_the_sbo_menu: the pad's closet event (D-pad Left tapped, the native part's 14) toggles the
+-- SBO menu with no tab named (the last tab, or Online near a booth: the Hub picks), under the bike's refusals (our HUD
+-- hidden, one of our screens open, the game paused or on one of its screens) and not while spectate watches: all logged
+-- only. A refused open (combat) is logged, not reported: D-pad Left is tapped in play. Open, the tap does nothing (it is
+-- the tab's left). An off closet module does not matter: the tap is the SBO menu's.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -723,16 +723,21 @@ end)()
     Loader.run=run
     kit_ready=true; quarter()
     local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
-    local up,toggles,answer=false,0,{true,'closet menu: open'}
-    M.closet_menu={is_open=function() return up end,nav=function() end,close=function() up=false end,
-        tick=function() end,stop=function() end,
-        toggle=function() toggles=toggles+1; if answer[1] then up=not up end; return table.unpack(answer) end}
-    -- the_closet_pad_event_toggles_the_menu
+    local up,toggles,ids,answer=false,0,{},{true}
+    local is_open,toggle=M.menu.is_open,M.menu.toggle
+    M.menu.is_open=function() return up end
+    M.menu.toggle=function(id)
+        toggles=toggles+1; ids[#ids+1]=tostring(id)
+        if answer[1] then up=not up end
+        return table.unpack(answer)
+    end
     assert(M.PAD[14]=='closet')
     pad(14)
-    assert(toggles==1 and up and logged('pad: closet'),'closed: it opens')
+    assert(toggles==1 and ids[1]=='nil' and up and logged('pad: closet'),'closed: it opens, no tab named')
+    up=true
+    local n=#printed
     pad(14)
-    assert(toggles==1 and up,'open: the tap does nothing, the menu stays open')
+    assert(toggles==1 and #printed==n,'open: the tap is the tab\'s left, nothing logged')
     up=false
     kit_paused=true
     pad(14)
@@ -742,64 +747,26 @@ end)()
     pad(14)
     assert(toggles==1 and logged('pad: closet ignored: spectate is watching'),'spectating: left switches the member')
     M.spectate=nil
-    toggles=2
-    key('F5'); assert(kit_shown.sbo_menu)
-    pad(14)
-    assert(toggles==2 and logged('pad: closet ignored: one of our screens is open'),'the co-op menu open')
-    key('F5'); assert(not kit_shown.sbo_menu)
     M.hud_shown=false
     pad(14)
-    assert(toggles==2 and logged('pad: closet ignored: our HUD is not shown'))
+    assert(toggles==1 and logged('pad: closet ignored: our HUD is not shown'))
     M.hud_shown=true
-    answer={false,'Stellar Closet does not open in combat.'}
+    answer={false,'no menu in combat'}
     pad(14)
-    assert(toggles==3 and not up and not logged('STOP: Stellar Closet does not open in combat.')
-        and logged('pad: closet refused: Stellar Closet does not open in combat.'),'a refusal: logged only')
-    -- On the open closet menu View held (the pad's menu event, 7) is its Preview picture: the menu stays open.
-    local words={}
-    up=true; M.closet_menu.nav=function(w) words[#words+1]=w end
-    pad(7)
-    assert(up and words[1]=='picture','View held on the closet menu: its picture, no close')
-    M.closet_menu.nav=function() end
-    -- The host's question over the open menu: the chord does nothing.
-    up,answer=true,{true,'closet menu: closed'}
+    assert(toggles==2 and not up and not logged('STOP: no menu in combat')
+        and logged('pad: closet refused: no menu in combat'),'a refusal: logged only')
+    M.off_modules.closet='boom'; answer={true}
+    pad(14)
+    assert(toggles==3 and up,'the closet module off: the tap still opens the menu')
+    M.off_modules.closet=nil
+    -- The host's question over the open menu: the tap does nothing.
+    up=false
     link_mode,link_pending='host',{id='76561198000000030',name='Nine'}
     quarter(); assert(kit_shown.ask)
     pad(14)
-    assert(toggles==3 and up and kit_shown.ask,'under the host\'s question: nothing')
+    assert(toggles==3 and kit_shown.ask,'under the host\'s question: nothing')
     coop('ui','reset'); link_mode,link_pending='none',nil
-    M.closet_menu=Loader.STUB
-    pad(14)
-    assert(not logged('pad: error'),'the stub takes it and raises nothing')
-end)()
-
--- The pad's closet tap is the native part's only while Lua asks closet on (main/pass.lua): at the load's first 250 ms
--- pass with the closet module on, closet off once it is off (it failed at load or at a build step), each change asked
--- once, nothing after coop off. Without the ask the native part makes no closet event for a tap of D-pad Left
--- (ui/pad.h).
-;(function()
-    local Loader=require('main.loader')
-    local M
-    local run=Loader.run
-    Loader.run=function(state,list) M=state; return run(state,list) end
-    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
-    load_main(true)
-    Loader.run=run
-    assert(#closet_asks==0,'nothing asked before the first pass')
-    quarter()
-    assert(closet_asks[1]=='closet on' and #closet_asks==1,'the load asks closet on')
-    quarter()
-    assert(#closet_asks==1,'asked once')
-    M.off_modules.closet='boom'
-    quarter(); quarter()
-    assert(closet_asks[2]=='closet off' and #closet_asks==2,'an off closet module: closet off, once')
-    M.off_modules.closet=nil
-    quarter()
-    assert(closet_asks[3]=='closet on' and #closet_asks==3,'on again')
-    coop('off')
-    M.off_modules.closet='boom'
-    quarter()
-    assert(#closet_asks==3,'nothing asked after coop off')
+    M.menu.is_open,M.menu.toggle=is_open,toggle
 end)()
 
 -- The controllers the mod reads, said the same way in INSTALL.md and docs/players/interface.md (any controller the game

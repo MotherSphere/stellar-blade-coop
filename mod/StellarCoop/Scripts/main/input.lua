@@ -149,17 +149,17 @@ function M.pad_event(what)
         return
     end
     if what=='closet' then
-        if M.closet_menu.is_open() then return end
+        if M.menu.is_open() then return end -- Its left moved in the tab.
         local why=M.approval.is_open() and 'one of our screens is open'
             or not M.hud_shown and 'our HUD is not shown'
-            or (M.lobby.is_open() or M.code_box.is_open() or M.box.is_open() or M.menu.is_open()
+            or (M.lobby.is_open() or M.code_box.is_open() or M.box.is_open()
                 or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
             or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
             or M.spectate and M.spectate.watching() and 'spectate is watching'
         if why then log('pad: closet ignored: '..why); return end
         log('pad: closet')
         if M.off then return M.report(false,M.OFF) end
-        local ok,refused=M.closet_menu.toggle()
+        local ok,refused=M.menu.toggle()
         if ok==false then log('pad: closet refused: '..tostring(refused)) end
         return
     end

@@ -131,7 +131,7 @@ if M.settings then
     -- The SBO menu (ui/kit/hub.lua) after the closet's group: it adds the booth hint and its strip (sbo_menu).
     M.menu=require('ui.kit.hub').new({kit=M.kit,words=M.words,settings=M.settings,theme=Ui.THEME,actions=actions,
         tabs=M.hub_tabs,combat=combat,cutscene=cutscene,photo=function() return M.photo_state()~='0' end,
-        loading=function() return not M.hud_shown end,booth=booth,log=log})
+        loading=function() return not M.hud_shown end,booth=booth,uidev=M.link.uidev,log=log})
     require('main.loader').build(M,'online.session','create',Ui)
     require('main.loader').build(M,'online.saves','saves',Ui)
     require('main.loader').build(M,'online.lobby','screens',Ui)

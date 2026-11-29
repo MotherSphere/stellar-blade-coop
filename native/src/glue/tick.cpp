@@ -483,8 +483,9 @@
 // ignored. The DLL links no Lua, so the event is the result count: Lua passes 14 arguments and gets that many of them
 // back, 0 for none or ui/pad.h's event 1 to 14, so this never returns more than 14. Event 12 is the Online tab's (RB on
 // the pause menu's last tab or LB on its first, pause_tab_game.inc's hook), posted before the pads' next one; event 13
-// is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left pressed while LB is held (the closet menu). Polls
-// the pads at most once per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
+// is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left tapped (ui/pad.h's kCloset), made only while Lua
+// asks closet on: it opens the SBO menu (main/input.lua). The name stays from the closet. Polls the pads at most once
+// per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
   using namespace coop::pose;
   const uint64_t now = GetTickCount64();

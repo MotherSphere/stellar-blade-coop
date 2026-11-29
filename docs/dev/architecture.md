@@ -509,9 +509,9 @@ from the game.
   screen's Refresh, once a press. D-pad Right held 1000 ms gives the [bike](../vehicles/bike-internals.md)'s event, once
   a hold, after its right. D-pad Left held 300 ms gives the emote wheel's event (13), once a hold, after its left.
   While Lua asks `closet on`, D-pad Left let go before 300 ms, with no other D-pad direction held since its press,
-  gives the closet's event (14) at the release. `main/pass.lua` asks `closet on` at the first 250 ms pass of a Lua load
-  while the closet module is on. It asks `closet off` once the module is off. Before the first ask and after `closet
-  off`, a tap of D-pad Left gives only its left, as without the closet. A ring of 8 holds them; a full ring drops the newest. `PadKeys`
+  gives event 14 at the release: it toggles the SBO menu. `main/pass.lua` asks `closet on` at the first 250 ms pass
+  while the kit is up, `closet off` once the kit is off. Before the first ask and after `closet off`, a tap of D-pad
+  Left gives only its left. A ring of 8 holds them; a full ring drops the newest. `PadKeys`
   and the XInput slots also read the right stick (`Gamepad_RightX`, `Gamepad_RightY`; `sThumbRX`, `sThumbRY`), the
   triggers (`Gamepad_LeftTriggerAxis`, `Gamepad_RightTriggerAxis`; `bLeftTrigger`, `bRightTrigger`) and X, L3 and R3
   (`Gamepad_FaceButton_Left`, `Gamepad_LeftThumbstick`, `Gamepad_RightThumbstick`), which make no event.

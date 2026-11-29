@@ -724,28 +724,28 @@ do
     page.nav('back',30)
     to('Controls')
     page.nav('right',30)
-    assert(pane()=='Open this menu' and page.capture('F6')==false,'No wait: a key is not the page\'s')
+    assert(pane()=='Online menu' and page.capture('F6')==false,'No wait: a key is not the page\'s')
     page.nav('select',30)
-    assert(latest('option','Open this menu').props.Text_ItemValue=='Press a key' and desc()==w.capture
-        and heard()=='confirm',tostring(latest('option','Open this menu').props.Text_ItemValue))
+    assert(latest('option','Online menu').props.Text_ItemValue=='Press a key' and desc()==w.capture
+        and heard()=='confirm',tostring(latest('option','Online menu').props.Text_ItemValue))
     page.nav('down',30); page.nav('left',30); page.nav('right',30)
-    assert(pane()=='Open this menu' and desc()==w.capture and #binds==0,'Waiting: the other words do nothing')
+    assert(pane()=='Online menu' and desc()==w.capture and #binds==0,'Waiting: the other words do nothing')
     mouse={row_at(3,CONTROLS_HEADS)}; page.tick(30); mouse={row_at(4,CONTROLS_HEADS)}; page.tick(31)
-    assert(page.click(31)==nil and pane()=='Open this menu','Waiting: the mouse moves nothing')
+    assert(page.click(31)==nil and pane()=='Online menu','Waiting: the mouse moves nothing')
     mouse=nil
     bound={false,nil,'Show the status already uses this key.'}
     assert(page.capture('F6')==true and binds[1]=='menu_key F6' and heard()=='refuse'
         and desc()=='Show the status already uses this key.'
-        and latest('option','Open this menu').props.Text_ItemValue=='Press a key','Refused: still waiting')
+        and latest('option','Online menu').props.Text_ItemValue=='Press a key','Refused: still waiting')
     bound={true,true,nil}
     assert(page.capture('F7')==true and heard()=='change' and desc()==''
-        and latest('option','Open this menu').props.Text_ItemValue=='F7','Taken: the row shows it')
+        and latest('option','Online menu').props.Text_ItemValue=='F7','Taken: the row shows it')
     assert(page.capture('F8')==false and #binds==2,'Not waiting any more')
     page.nav('select',32); page.nav('select',32)
     assert(binds[3]=='menu_key Enter' and ctx.values.menu_key=='Enter','Select while waiting: the default asked')
     page.nav('select',33); page.nav('back',33)
     assert(#binds==3 and heard()=='back' and desc()==''
-        and latest('option','Open this menu').props.Text_ItemValue=='Enter','Back: the wait stopped, no bind')
+        and latest('option','Online menu').props.Text_ItemValue=='Enter','Back: the wait stopped, no bind')
     -- Reset all keys asks first, then resets on a second Select within 3 s.
     to('Reset all keys')
     page.nav('select',60); assert(acts[#acts]=='confirm_reset_keys nil nil' and desc()==w.confirm_reset_keys)

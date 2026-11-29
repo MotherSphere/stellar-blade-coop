@@ -52,11 +52,11 @@ Link.DEFAULT=[[
 # StellarCoop settings, read when the mod loads (game start, or Ctrl+R). The co-op menu (menu_key) changes them too,
 # one line at a time, and keeps the file as it was as coop-settings.old.txt. Delete this file to get the defaults back.
 # Keys: F1 to F12 except F10, optionally with Shift+, Ctrl+ or Alt+ in front (for example Shift+F7). menu_key opens
-# the co-op menu, whose first row hosts; host_key hosts at once, or none. follow_key travels to the host (follow_host
-# below), or none. race_key drops a checkpoint while you record a race track (coop race record). bike_key gets EVE on
-# the bike or off it (bike below), or none. gun_key brings the rifle out or puts it away (gun_mode below), or none.
-# emote_key, held, opens the emote wheel; releasing it plays the emote you point at; or none. closet_key opens
-# Stellar Closet; pressed while it is open, it goes back as Esc does; or none.
+# the SBO menu on its Online tab, whose first row hosts; host_key hosts at once, or none. follow_key travels to the
+# host (follow_host below), or none. race_key drops a checkpoint while you record a race track (coop race record).
+# bike_key gets EVE on the bike or off it (bike below), or none. gun_key brings the rifle out or puts it away (gun_mode
+# below), or none. emote_key, held, opens the emote wheel; releasing it plays the emote you point at; or none.
+# closet_key opens the SBO menu on the tab you used last. Pressed while the menu is open, either key closes it; or none.
 menu_key=F5
 host_key=none
 status_key=F6

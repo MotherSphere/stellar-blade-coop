@@ -9,10 +9,10 @@ local print,log=M.print,M.log
 -- (UE4SS cannot take a bind back), so a key changed in the menu works at once and the menu can take any of them; at
 -- each press the settings say which action holds it: the menu, Host (host_key, none unless set), the status line,
 -- Leave, the follow (follow_key, coop travel host), a race checkpoint (race_key, while a track is recorded; nothing
--- otherwise), the bike (bike_key: EVE on it or off it) or the closet menu (closet_key: open, or its Back). The host's
--- question takes the navigation keys, Enter and Esc first while it is open, then the SBO lobby's
--- screens while one is open (menu_key closes B or C to the room; in the lobby world, menu_key opens B in place of the
--- co-op menu; E and the left tab key are C's tabs), then the Sessions screen while it is open (menu_key closes it; E
+-- otherwise), the bike (bike_key: EVE on it or off it) or the SBO menu (closet_key: open on its last tab, or close;
+-- menu_key: open on its Online tab, or close). The host's question takes the navigation keys, Enter and Esc first
+-- while it is open, then the SBO lobby's screens while one is open (menu_key closes B or C to the room; in the lobby
+-- world, menu_key opens B in place of the SBO menu; E and the left tab key are C's tabs), then the Sessions screen while it is open (menu_key closes it; E
 -- and the left tab key are its tabs, F its Refresh). Enter goes to the menu's key capture, then selects; the navigation
 -- keys go to the menu while it is open only (UI-DESIGN 4.1: up arrow, W or Z; down arrow or S; left arrow, A or Q;
 -- right arrow or D; Enter or Space; Esc), and to the co-op saves' question while it is open. With none of them open,
@@ -73,11 +73,11 @@ if M.settings then
                 elseif action=='emote' then -- Its F-key's number: the wheel plays at that key's release.
                     if M.off then M.report(false,M.OFF)
                     else M.emote_wheel.press('key',tonumber(M.settings.emote_key.key:match('%d+'))) end
-                elseif action=='closet' then -- Opens the closet menu, or is its Back while open (closet/ui/menu.lua).
+                elseif action=='closet' then -- The SBO menu on its last tab (Online near a booth), or its close.
                     if M.off then M.report(false,M.OFF)
-                    elseif M.closet_menu and M.closet_menu.toggle then -- An off closet module: the loader stub.
-                        local ok,why=M.closet_menu.toggle()
-                        if ok==false then M.report(ok,why) end
+                    else
+                        local ok,why,shown,en=M.menu.toggle()
+                        if why then M.report(ok,why); M.say(shown or why,en) end
                     end
                 elseif action~='menu' then M.run(action)
                 elseif M.off then M.report(false,M.OFF)
@@ -86,7 +86,7 @@ if M.settings then
                 elseif M.open_screen() then M.open_screen().close()
                 elseif M.sbo.in_lobby() and not M.menu.is_open() then M.lobby_key()
                 else
-                    local ok,why,shown,en=M.menu.toggle(M.booth.near(require('core.where').me()))
+                    local ok,why,shown,en=M.menu.toggle('online')
                     if why then M.report(ok,why); M.say(shown or why,en) end
                 end
                 return

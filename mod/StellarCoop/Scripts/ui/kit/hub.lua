@@ -13,6 +13,7 @@
 -- The game's input comes back 150 ms after a close.
 local HubModel=require('ui.kit.hub_model')
 local HubView=require('ui.kit.hub_view')
+local Parts=require('ui.kit.parts')
 local T=require('ui.text')
 local Hub={}
 Hub.BACK=0.15 -- Seconds before the game's input comes back after a close.
@@ -30,15 +31,17 @@ local HUB={combat=true,cutscene=true,photo=true,busy=true,empty=true} -- Words o
 
 -- o: {kit, words=function() -> ui/text words, settings (main.lua's), theme, actions (set, reset, act, away, bind),
 -- tabs=function() -> the tabs, combat, cutscene, photo, loading, booth=function() -> booth.near's {id, class, d}
--- or nil, log}.
+-- or nil, uidev=function() -> SB's input device byte or nil (core/link.lua's uidev), log}.
 function Hub.new(o)
     local kit=o.kit
-    -- The booth hint, at the bottom centre: '<menu key>  Co-op line' in the item style.
+    -- The booth hint, at the bottom centre: '<closet key>  Co-op line' in the item style on a keyboard; on a pad SB's
+    -- hint part with the D-pad Left glyph in its place (the kit text shows while that part is not alive).
     kit.add('line_hint',{x=(3840-Hub.HINT_W)/2,y=Hub.HINT_Y,w=Hub.HINT_W,h=90,pivot={X=0.5,Y=0.5}},function(b)
         b.panel(0,0,Hub.HINT_W,90)
         return {text=b.text(Hub.HINT_W/2,45,'','item',nil,{X=0.5,Y=0.5})}
     end)
     local v=HubView.new{kit=kit,log=o.log,theme=o.theme}
+    local parts,pad_hint=Parts.new(kit,o.log,'hub'),{}
     local model=HubModel.new()
     -- list: the listed tabs ({id, tab, label}); cur: the active one; pending: the leave waiting for done.
     local menu,open,world,list,cur,pending,back_at,last_tick={},false,false,{},nil,nil,nil,nil
@@ -176,7 +179,15 @@ function Hub.new(o)
         local h=hint and kit.view('line_hint')
         if h then
             local w=o.words()
-            h.text.set(o.settings.menu_key.name..'  '..(at.word and w[at.word] or w.line.prompt))
+            local word=at.word and w[at.word] or w.line.prompt
+            -- SB's device byte: 3 to 6 a pad; 0, 1, 2 or nil (before its first report) the keyboard. A hall seat's
+            -- hint keeps menu_key's name and no glyph: menu_key (View held on a pad) sits, not the SBO menu's keys.
+            local d=o.uidev and o.uidev()
+            local pad=not at.word and d~=nil and d>=3 and d<=6
+            parts.sync(pad_hint,'line_hint',{pad and Parts.hint(Hub.HINT_W/2-150,20,word,'UI_DPad_Left') or false},1)
+            local key=o.settings.closet_key.name
+            if key=='none' or at.word then key=o.settings.menu_key.name end
+            h.text.set(pad and kit.alive(pad_hint[1]) and '' or key..'  '..word)
         end
         if open then
             local now=os.clock()

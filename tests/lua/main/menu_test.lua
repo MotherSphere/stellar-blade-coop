@@ -166,10 +166,10 @@ end
 link_mode='none'
 settings_text='# mine\nname_tag=on\n'
 key('F5'); category(CAT.controls)
-assert(screen()=='Keyboard and mouse||disabled\nOpen this menu|F5|focus\nShow the status|F6|normal\n'
+assert(screen()=='Keyboard and mouse||disabled\nOnline menu|F5|focus\nShow the status|F6|normal\n'
     ..'Leave the session|F8|normal\nTravel to the host|F7|normal\nSet a race checkpoint|F9|normal\n'
     ..'Get on or off the bike|F3|normal\nBring out or put away the rifle|F4|normal\nEmote wheel key|F2|normal\n'
-    ..'Open Stellar Closet|F1|normal',screen())
+    ..'SBO menu|F1|normal',screen())
 category(CAT.display); assert(screen():find('Online tab in the pause menu|On|',1,true),'pause_tab is under Display')
 category(CAT.others); to('Ponytail cloth'); local rebuilt=#rebuilds
 key('RIGHT_ARROW')
@@ -428,12 +428,12 @@ link_mode,fake_link.members='none',function() return {} end
 -- status key below.
 settings_text='host_key=F5\nstatus_key=F6\nleave_key=F8\nfollow_key=F9\n'
 key('F5'); category(CAT.controls)
-assert(focus()=='Open this menu')
+assert(focus()=='Online menu')
 key('RETURN'); assert(select(2,focus())=='Press a key' and menu_view.note.s:find('^Press F1 to F12'))
 assert(menu_view.hints[2].s=='Default',"While it waits, Enter's hint says Default")
-key('DOWN_ARROW'); assert(focus()=='Open this menu','Waiting: the arrows do nothing')
+key('DOWN_ARROW'); assert(focus()=='Online menu','Waiting: the arrows do nothing')
 key('F6'); assert(menu_view.note.s=='Show the status already uses this key.' and select(2,focus())=='Press a key')
-key('ESCAPE'); assert(select(2,focus())=='F5' and menu_view.note.s=='' and focus()=='Open this menu','Esc: not waiting')
+key('ESCAPE'); assert(select(2,focus())=='F5' and menu_view.note.s=='' and focus()=='Online menu','Esc: not waiting')
 assert(menu_view.hints[2].s=='Select')
 key('RETURN'); key('F7','SHIFT')
 assert(settings_text=='host_key=none\nstatus_key=F6\nleave_key=F8\nfollow_key=F9\nmenu_key=Shift+F7\n'
@@ -507,7 +507,7 @@ key('ESCAPE'); key('ESCAPE')
 settings_text='# mine\nmenu_key=F11\nstatus_key=F12\nleave_key=Shift+F8\nhost_key=F2\n'
 clock=clock+1
 key('F5'); category(CAT.controls); to('Emote wheel on a controller')
-assert(screen():find('Emote wheel key|none|normal\nOpen Stellar Closet|F1|normal\n',1,true),
+assert(screen():find('Emote wheel key|none|normal\nSBO menu|F1|normal\n',1,true),
     'host_key=F2 in a file from before emote_key: none')
 to('Reset all keys'); assert(focus()=='Reset all keys' and select(2,focus())=='')
 key('RETURN')
@@ -527,6 +527,7 @@ coop('keys','reset','status'); assert(last()=='[StellarCoop] OK: status_key=F6\n
 coop('keys','reset','MENU_KEY'); assert(last()=='[StellarCoop] OK: menu_key=F5\n',last())
 coop('keys','reset','host')
 assert(last()=='[StellarCoop] OK: host_key=none\n' and settings_text=='menu_key=F5\nstatus_key=F6\nhost_key=none\n')
+coop('keys','reset','closet'); assert(last()=='[StellarCoop] OK: closet_key=F1\n',last())
 clock=clock+1
 key('F5'); assert(kit_said('show sbo_menu true') and logged('key F5: menu'),'The menu key\'s default, at once')
 key('ESCAPE')
@@ -538,8 +539,8 @@ settings_text='race_key=F2\n'
 coop('keys','reset','all'); assert(last()==ALL and settings_text:find('race_key=F9\n',1,true))
 for _,typed in ipairs({{'keys'},{'keys','set'},{'keys','reset','chat'},{'keys','reset','all','now'}}) do
     coop(table.unpack(typed))
-    assert(last()=='[StellarCoop] STOP: Use: coop keys reset [menu|host|status|leave|follow|race|bike|emote|all]\n',
-        last())
+    assert(last()=='[StellarCoop] STOP: Use: coop keys reset [menu|closet|host|status|leave|follow|race|bike|emote|all]'
+        ..' (closet: the SBO menu key, menu: its Online tab key)\n',last())
 end
 settings_text=nil
 coop('keys','reset'); assert(last()=='[StellarCoop] STOP: coop-settings.txt cannot be read\n',last())
@@ -573,9 +574,9 @@ settings_text,in_world,kit_ready='',false,false
     assert(bt.scans==2 and logged('booths: 1 on /game/e04 (0.0 ms)'),'One scan, both classes')
     assert(not kit_shown.line_hint,'The hint from the next 250 ms: the list was empty when it was asked')
     quarter()
-    assert(kit_shown.line_hint and kit_views.line_hint.text.s=='F5  Co-op line',kit_views.line_hint.text.s)
+    assert(kit_shown.line_hint and kit_views.line_hint.text.s=='F1  Co-op line',kit_views.line_hint.text.s)
     kit_language='fr-FR'; quarter()
-    assert(kit_views.line_hint.text.s=='F5  Ligne co-op','In the game\'s language: '..kit_views.line_hint.text.s)
+    assert(kit_views.line_hint.text.s=='F1  Ligne co-op','In the game\'s language: '..kit_views.line_hint.text.s)
     kit_language=nil; quarter()
     -- Free: Host, Join, Join with a code.
     key('F5')
@@ -683,8 +684,13 @@ settings_text,in_world,kit_ready='',false,false
     for _=1,40 do quarter() end
     assert(bt.scans==scans and not kit_shown.line_hint,'No scan after coop off')
     bt.me.at.X=0
-    -- The hint names the menu key as set.
-    settings_text='menu_key=Shift+F7\n'
+    -- The hint names the closet key as set; with closet_key=none, the menu key.
+    settings_text='closet_key=Shift+F7\n'
+    load_main(true)
+    in_world,kit_ready=true,true; quarter(); quarter()
+    assert(kit_views.line_hint.text.s=='Shift+F7  Co-op line',kit_views.line_hint.text.s)
+    coop('off')
+    settings_text='menu_key=Shift+F7\ncloset_key=none\n'
     load_main(true)
     in_world,kit_ready=true,true; quarter(); quarter()
     assert(kit_views.line_hint.text.s=='Shift+F7  Co-op line',kit_views.line_hint.text.s)
