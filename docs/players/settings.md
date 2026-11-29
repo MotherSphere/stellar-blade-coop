@@ -251,8 +251,8 @@ photohunt=on
 | `gun_key` | same, or `none`: a key that brings the [gun mode](../fight/gunmode.md) rifle out or puts it away; read when the mod loads | `F4` |
 | `gun_mode` | `on` or `off`: [gun mode](../fight/gunmode.md); off, its key and D-pad Right tap do nothing; read when the mod loads. Without the optional `zNGMSpike_P` pak, gun mode is [parked](../fight/gunmode.md#parked-while-it-is-rebuilt): with `on`, the key and the tap only show the notice `Gun mode: rebuilding`. Its other `gun_` lines are test lines, listed on its page | `on` |
 | `emote_key` | same as `menu_key`, or `none`: the key held to open the [emote wheel](interface.md#emote-wheel); releasing it plays the emote you point at. Settings tab, Controls, Emote wheel key; it applies at once | `F2` |
-| `closet_key` | same as `menu_key`, or `none`: the SBO menu key, which opens the [SBO menu](interface.md#sbo-menu) on the tab you used last (its Online tab within 3 m of a camp phone booth); pressed while the menu is open, it closes it. On a controller, D-pad Left tapped alone opens it and B closes it. Settings tab, Controls, SBO menu; it applies at once | `F1` |
-| `emote_pad` | `dpad_left` or `off`: on a controller, `dpad_left` opens the [emote wheel](interface.md#emote-wheel) while D-pad Left is held 0.3 s and plays the emote you point at on its release. A tap of D-pad Left opens the SBO menu. Settings tab, Controls, Emote wheel on a controller (D-pad Left held or Off); it applies at once | `dpad_left` |
+| `closet_key` | same as `menu_key`, or `none`: the SBO menu key, which opens the [SBO menu](interface.md#sbo-menu) on the tab you used last (its Online tab within 3 m of a camp phone booth); pressed while the menu is open, it closes it. Settings tab, Controls, SBO menu; it applies at once | `F1` |
+| `emote_pad` | `dpad_left` or `off`: on a controller, `dpad_left` opens the [emote wheel](interface.md#emote-wheel) while D-pad Left is held 0.3 s and plays the emote you point at on its release. A tap of D-pad Left opens the chat keyboard. Settings tab, Controls, Emote wheel on a controller (D-pad Left held or Off); it applies at once | `dpad_left` |
 | `pause_tab` | `on` or `off`: the [Online tab](interface.md#pause-menu) after Settings in the game's pause menu, which opens the Online page. Off, RB on Settings goes to Equipment as in the game. Settings tab, Controls, Online tab in the pause menu; it applies from the next pause menu | `on` |
 | `who_can_join` | `public`, `friends`, `invitation` or `closed`: who can join an online session you host. `public`: any player of your version, who finds it in the session list. `friends`: your Steam friends. `invitation`: the friends you invite or anyone with your [join code](playing-with-a-friend.md#join-codes). `closed`: nobody (Private in the SBO menu). The words `code` and `private` from 0.11 and older read as `invitation`; the file keeps them | `public` |
 | `friends_ask` | `on` or `off`, with `public` or `invitation`: `on` makes your Steam friends wait for your answer like other players. The SBO menu shows it as Friends join without asking, On while `friends_ask=off` | `off` |
@@ -335,8 +335,8 @@ Rules:
 - A file with no `gun_key` line whose other keys already use `F4`: `gun_key` reads `none` the same way, for example
   `[StellarCoop] settings: F4 is leave_key: gun_key has no key`. `coop gun` and a tap of D-pad Right still work.
 - A file with no `closet_key` line whose other keys already use `F1`: `closet_key` reads `none` the same way, for
-  example `[StellarCoop] settings: F1 is status_key: closet_key has no key`. `coop closet menu` and a tap of D-pad Left
-  still open the closet menu.
+  example `[StellarCoop] settings: F1 is status_key: closet_key has no key`. `coop closet menu` still opens the
+  closet menu.
 - A file with no `menu_key` line (one written before the menu existed): the menu takes `host_key`'s key, and
   `host_key` counts as `none`. The first `menu_key` that the menu writes into such a file also writes `host_key=none`.
 - A file from a version that sent at most 30 poses a second and still says `send_rate=20`, the old default, reads

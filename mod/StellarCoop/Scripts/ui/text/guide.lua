@@ -19,11 +19,11 @@ G.en={
             .."for now. The goal is 100 players.\nOpen this guide again at any time from the SBO menu's Help tab "
             .."(F1)."},
         {title='Play together',
-         body='Press F1 in the world to open the SBO menu (tap D-pad Left on a controller). F5 opens it on its Online '
+         body='Press F1 in the world to open the SBO menu. F5 opens it on its Online '
             ..'tab. There, Host a session opens Create a session: pick Who can join and the session rules, then '
             ..'Start. Find a session lists the open sessions you can join.\nWith Invitation, send the 7-character '
             ..'code from Copy my code. A player who is not on your Steam friends list waits until you accept them.\n'
-            ..'F6: status\nF8: leave the session\nEnter: chat (hold View on a controller)\nAt a camp phone booth, F1 '
+            ..'F6: status\nF8: leave the session\nEnter: chat (tap D-pad Left on a controller)\nAt a camp phone booth, F1 '
             ..'and F5 open the co-op line on the Online tab.'},
         {title='Co-op saves',
          body='Shared enemies, shared quests, Night Operation, Doro races and Leviathan run on co-op saves. These '
@@ -71,12 +71,12 @@ G.fr={
             .."jusqu'à 4 joueurs pour l'instant. Le but est d'atteindre 100 joueurs.\nRouvrez ce guide à tout moment "
             .."depuis l'onglet Aide du menu SBO (F1)."},
         {title='Jouer ensemble',
-         body="Dans le monde du jeu, appuyez sur F1 pour ouvrir le menu SBO (touchez D-pad Left à la manette). F5 "
+         body="Dans le monde du jeu, appuyez sur F1 pour ouvrir le menu SBO. F5 "
             .."l'ouvre sur son onglet En ligne. Là, Héberger une session ouvre Créer une session : choisissez Qui "
             .."peut rejoindre et les règles de la session, puis Lancer. Trouver une session liste les sessions "
             .."ouvertes que vous pouvez rejoindre.\nAvec Sur invitation, envoyez le code de 7 caractères donné par "
             .."Copier mon code. Une personne absente de votre liste d'amis Steam attend que vous l'acceptiez.\nF6 : "
-            .."état\nF8 : quitter la session\nEntrée : discussion (maintenez View à la manette)\nÀ une cabine "
+            .."état\nF8 : quitter la session\nEntrée : discussion (touchez D-pad Left à la manette)\nÀ une cabine "
             .."téléphonique de camp, F1 et F5 ouvrent la ligne co-op dans l'onglet En ligne."},
         {title='Sauvegardes co-op',
          body="Les ennemis partagés, les quêtes partagées, l'opération nocturne, les courses de Doro et Leviathan "
@@ -128,11 +128,11 @@ G.ar={
             ..'لاعبين. والهدف هو 100 لاعب.\nيمكنك فتح هذا الدليل مجددًا في أي وقت من تبويب "المساعدة" في قائمة SBO '
             ..'(F1).'},
         {title='اللعب معًا',
-         body='اضغط F1 في عالم اللعبة لفتح قائمة SBO (أو اضغط D-pad Left ضغطة قصيرة في يد التحكم). ويفتحها F5 على '
+         body='اضغط F1 في عالم اللعبة لفتح قائمة SBO. ويفتحها F5 على '
             ..'تبويب "أونلاين". هناك، يفتح "استضافة جلسة" "إنشاء جلسة": اختر "من يمكنه الانضمام" وقواعد الجلسة، ثم '
             ..'"بدء". ويعرض "البحث عن جلسة" الجلسات المفتوحة التي يمكنك الانضمام إليها.\nمع "بدعوة"، استخدم "نسخ رمز '
             ..'الانضمام" وأرسل الرمز المكوّن من 7 أحرف وأرقام. ومن ليس في قائمة أصدقائك على Steam ينتظر حتى تقبله.\n'
-            ..'F6: الحالة\nF8: مغادرة الجلسة\nEnter: الدردشة (اضغط مطولًا على View في يد التحكم)\nعند كشك الهاتف في '
+            ..'F6: الحالة\nF8: مغادرة الجلسة\nEnter: الدردشة (اضغط D-pad Left ضغطة قصيرة في يد التحكم)\nعند كشك الهاتف في '
             ..'المخيم، يفتح F1 وF5 خط اللعب التعاوني في تبويب "أونلاين".'},
         {title='ملفات الحفظ التعاونية',
          body='تعمل مشاركة الأعداء ومشاركة المهام والتشغيل الليلي وسباقات دورو وLeviathan على ملفات الحفظ التعاونية. '
@@ -179,12 +179,12 @@ G.da={
             ..'til 4 spillere indtil videre. Målet er 100 spillere.\nÅbn denne guide igen når som helst fra fanen '
             ..'Hjælp i SBO-menuen (F1).'},
         {title='Spil sammen',
-         body='Tryk på F1 i spilverdenen for at åbne SBO-menuen (tryk kort på D-pad Left på en controller). F5 åbner '
+         body='Tryk på F1 i spilverdenen for at åbne SBO-menuen. F5 åbner '
             ..'den på fanen Online. Der åbner Vær vært for en session Opret en session: vælg Hvem kan deltage og '
             ..'sessionsreglerne. Vælg derefter Start. Find en session viser de åbne sessioner, du kan deltage i.\nVed '
             ..'Invitation sender du koden på 7 tegn fra Kopiér min kode. En spiller, der ikke er på din '
             ..'Steam-venneliste, venter, til du accepterer vedkommende.\nF6: status\nF8: forlad sessionen\nEnter: '
-            ..'chat (hold View nede på en controller)\nVed en lejrs telefonboks åbner F1 og F5 co-op-linjen på fanen '
+            ..'chat (tryk kort på D-pad Left på en controller)\nVed en lejrs telefonboks åbner F1 og F5 co-op-linjen på fanen '
             ..'Online.'},
         {title='Gemte co-op-spil',
          body='Delte fjender, delte quests, Natmission, Doro-løb og Leviathan kører på gemte co-op-spil. Det er '
@@ -232,12 +232,12 @@ G.de={
             ..'fasst vorerst bis zu 4 Spieler. Das Ziel sind 100 Spieler.\nDiese Anleitung kannst du jederzeit im Tab '
             ..'„Hilfe“ des SBO-Menüs (F1) wieder öffnen.'},
         {title='Zusammen spielen',
-         body='Drück in der Spielwelt F1, um das SBO-Menü zu öffnen (am Controller D-pad Left kurz drücken). F5 '
+         body='Drück in der Spielwelt F1, um das SBO-Menü zu öffnen. F5 '
             ..'öffnet es im Tab „Online“. Dort öffnet „Sitzung hosten“ „Sitzung erstellen“: Wähl „Wer darf beitreten“ '
             ..'und die Sitzungsregeln, dann „Starten“. „Sitzung finden“ listet die offenen Sitzungen, denen du '
             ..'beitreten kannst.\nBei „Einladung“ schickst du den 7-stelligen Code aus „Meinen Code kopieren“. Wer '
             ..'nicht auf deiner Steam-Freundesliste steht, wartet, bis du ihn annimmst.\nF6: Status\nF8: Sitzung '
-            ..'verlassen\nEnter: Chat (am Controller View halten)\nAn der Telefonzelle eines Lagers öffnen F1 und F5 '
+            ..'verlassen\nEnter: Chat (am Controller D-pad Left kurz drücken)\nAn der Telefonzelle eines Lagers öffnen F1 und F5 '
             ..'die Koop-Leitung im Tab „Online“.'},
         {title='Koop-Speicherstände',
          body='Gemeinsame Gegner, gemeinsame Quests, der nächtliche Einsatz, Doro-Rennen und Leviathan brauchen '
@@ -290,12 +290,12 @@ G.es={
             ..'una sesión admite hasta 4 jugadores. El objetivo es llegar a 100.\nPuedes volver a abrir esta guía en '
             ..'cualquier momento desde la pestaña Ayuda del menú SBO (F1).'},
         {title='Jugar juntos',
-         body='Pulsa F1 en el mundo del juego para abrir el menú SBO (en el mando, toca D-pad Left). F5 lo abre en su '
+         body='Pulsa F1 en el mundo del juego para abrir el menú SBO. F5 lo abre en su '
             ..'pestaña En línea. Allí, Crear una sesión abre una pantalla donde eliges Quién puede unirse y las '
             ..'reglas de la sesión; luego elige Empezar. Buscar una sesión muestra las sesiones abiertas a las que '
             ..'puedes unirte.\nCon Invitación, envía el código de 7 caracteres que da Copiar mi código. Quien no esté '
             ..'en tu lista de amigos de Steam espera a que lo aceptes.\nF6: estado\nF8: salir de la sesión\nIntro: '
-            ..'chat (en el mando, mantén View)\nEn una cabina telefónica de campamento, F1 y F5 abren la línea co-op '
+            ..'chat (en el mando, toca D-pad Left)\nEn una cabina telefónica de campamento, F1 y F5 abren la línea co-op '
             ..'en la pestaña En línea.'},
         {title='Partidas co-op',
          body='Los enemigos compartidos, las misiones compartidas, la operación nocturna, las carreras de Doro y '
@@ -346,12 +346,12 @@ G['es-MX']={
             ..'sesión admite hasta 4 jugadores. La meta es llegar a 100 jugadores.\nPuedes volver a abrir esta guía '
             ..'cuando quieras desde la pestaña Ayuda del menú SBO (F1).'},
         {title='Jugar juntos',
-         body='Presiona F1 en el mundo para abrir el menú SBO (en un control, toca D-pad Left). F5 lo abre en su '
+         body='Presiona F1 en el mundo para abrir el menú SBO. F5 lo abre en su '
             ..'pestaña En línea. Ahí, Crear una sesión abre una pantalla donde eliges Quién puede unirse y las reglas '
             ..'de la sesión; después elige Comenzar. Buscar una sesión muestra las sesiones abiertas a las que puedes '
             ..'unirte.\nCon Invitación, usa Copiar mi código y envía el código de 7 caracteres. Quien no esté en tu '
             ..'lista de amigos de Steam espera a que aceptes la solicitud.\nF6: estado\nF8: salir de la sesión\n'
-            ..'Enter: chat (en un control, mantén presionado View)\nEn la cabina telefónica de un campamento, F1 y F5 '
+            ..'Enter: chat (en un control, toca D-pad Left)\nEn la cabina telefónica de un campamento, F1 y F5 '
             ..'abren la línea co-op en la pestaña En línea.'},
         {title='Partidas co-op',
          body='Los enemigos compartidos, las misiones compartidas, la operación nocturna, las carreras de Doro y '
@@ -403,12 +403,12 @@ G.fi={
             ..'toistaiseksi enintään 4 pelaajaa. Tavoite on 100 pelaajaa.\nVoit avata tämän oppaan milloin tahansa '
             ..'uudelleen SBO-valikon Ohje-välilehdeltä (F1).'},
         {title='Pelatkaa yhdessä',
-         body='Avaa SBO-valikko painamalla pelimaailmassa F1 (ohjaimella napauta D-pad Left). F5 avaa sen '
+         body='Avaa SBO-valikko painamalla pelimaailmassa F1. F5 avaa sen '
             ..'Online-välilehdelle. Siellä Isännöi istuntoa avaa näkymän Luo istunto: valitse Kuka voi liittyä ja '
             ..'istunnon säännöt, sitten Aloita. Etsi istunto näyttää avoimet istunnot, joihin voit liittyä.\nKun '
             ..'valintana on Kutsu, lähetä 7-merkkinen koodi kohdasta Kopioi koodini. Pelaaja, joka ei ole '
             ..'Steam-kaverilistallasi, odottaa, kunnes hyväksyt hänet.\nF6: tila\nF8: poistu istunnosta\nEnter: '
-            ..'keskustelu (ohjaimella pidä View-painiketta pohjassa)\nLeirin puhelinkopilla F1 ja F5 avaavat '
+            ..'keskustelu (ohjaimella napauta D-pad Left)\nLeirin puhelinkopilla F1 ja F5 avaavat '
             ..'co-op-linjan Online-välilehdelle.'},
         {title='Co-op-tallennukset',
          body='Jaetut viholliset, jaetut tehtävät, Yöoperaatio, Doro-kilvat ja Leviathan toimivat '
@@ -458,12 +458,12 @@ G.it={
             .."ospita fino a 4 giocatori. L'obiettivo è 100 giocatori.\nPuoi riaprire questa guida in qualsiasi "
             .."momento dalla scheda «Aiuto» del menu SBO (F1)."},
         {title='Giocare insieme',
-         body='Nel mondo di gioco premi F1 per aprire il menu SBO (sul controller tocca D-pad Left). F5 lo apre sulla '
+         body='Nel mondo di gioco premi F1 per aprire il menu SBO. F5 lo apre sulla '
             ..'scheda «Online». Lì, «Ospita una sessione» apre «Crea una sessione»: scegli «Chi può unirsi» e le '
             ..'regole della sessione, poi «Avvia». «Trova una sessione» elenca le sessioni aperte a cui puoi unirti.\n'
             ..'Con «Invito», invia il codice di 7 caratteri preso con «Copia il mio codice». Chi non è tra i tuoi '
-            ..'amici di Steam aspetta che tu lo accetti.\nF6: stato\nF8: lascia la sessione\nInvio: chat (sul '
-            ..'controller tieni premuto View)\nVicino alla cabina telefonica di un accampamento, F1 e F5 aprono la '
+            ..'amici di Steam aspetta che tu lo accetti.\nF6: stato\nF8: lascia la sessione\nInvio: chat (sul controller tocca D-pad Left)'
+            ..'\nVicino alla cabina telefonica di un accampamento, F1 e F5 aprono la '
             ..'linea co-op nella scheda «Online».'},
         {title='Salvataggi co-op',
          body="Nemici condivisi, missioni condivise, l'operazione notturna, gare di Doro e Leviathan richiedono i "
@@ -514,10 +514,10 @@ G.ja={
          body='Stellar Blade Onlineでは、フレンドのEVEがSteam経由であなたの世界に参加できます。現在、1セッションの人数は最大4人です。目標は100人です。\n'
             ..'このガイドはSBOメニューの「ヘルプ」タブ（F1）からいつでも開けます。'},
         {title='一緒に遊ぶ',
-         body='ゲームプレイ中にF1を押すとSBOメニューが開きます（コントローラーではD-pad '
-            ..'Leftを短く押す）。F5では「オンライン」タブで開きます。そこで「セッションをホスト」を選ぶと「セッションを作成」が開きます。「参加できる人」とセッションのルールを選び、「開始」を選んでください。「セッ'
+         body='ゲームプレイ中にF1を押すとSBOメニューが開きます'
+            ..'。F5では「オンライン」タブで開きます。そこで「セッションをホスト」を選ぶと「セッションを作成」が開きます。「参加できる人」とセッションのルールを選び、「開始」を選んでください。「セッ'
             ..'ションを探す」には参加できるセッションが表示されます。\n「招待」の場合は、「自分のコードをコピー」で7文字のコードを相手に送ります。Steamのフレンドでない人は、あなたが承認するまで待ちます。\n'
-            ..'F6：状態\nF8：セッションから退出\nEnter：チャット（コントローラーではViewを長押し）\nキャンプの電話ボックスでは、F1とF5で「オンライン」タブの協力プレイ回線が開きます。'},
+            ..'F6：状態\nF8：セッションから退出\nEnter：チャット（コントローラーではD-pad Leftを短く押す）\nキャンプの電話ボックスでは、F1とF5で「オンライン」タブの協力プレイ回線が開きます。'},
         {title='協力プレイ用セーブ',
          body='敵の共有、クエスト共有、夜間オペレーション、ドロレース、Leviathanは協力プレイ用セーブで動きます。'
             ..'協力プレイ用セーブは、MODが作るセーブデータのコピーです。MODは元のセーブデータに書き込まず、'
@@ -560,9 +560,9 @@ G.ko={
          body="Stellar Blade Online에서는 친구의 EVE가 Steam을 통해 내 월드에 참가합니다. 현재 세션 하나에 4명까지 플레이할 수 있습니다. 목표는 100명입니다.\n이 "
             .."가이드는 언제든 SBO 메뉴의 '도움말' 탭(F1)에서 다시 열 수 있습니다."},
         {title='함께 플레이하기',
-         body="월드에서 F1을 누르면 SBO 메뉴가 열립니다(컨트롤러는 D-pad Left 짧게 누르기). F5는 '온라인' 탭으로 엽니다. 거기서 '세션 열기'는 '세션 만들기'를 엽니다. '참가 "
+         body="월드에서 F1을 누르면 SBO 메뉴가 열립니다. F5는 '온라인' 탭으로 엽니다. 거기서 '세션 열기'는 '세션 만들기'를 엽니다. '참가 "
             .."가능 대상'과 세션 규칙을 고른 뒤 '시작'을 누르세요. '세션 찾기'에는 참가할 수 있는 세션이 표시됩니다.\n'초대'로 설정했다면 '내 코드 복사'로 7자리 코드를 복사해 "
-            .."보내세요. Steam 친구가 아닌 사람은 수락할 때까지 기다립니다.\nF6: 상태\nF8: 세션 나가기\nEnter: 채팅(컨트롤러는 View 길게 누르기)\n캠프의 공중전화에서는 "
+            .."보내세요. Steam 친구가 아닌 사람은 수락할 때까지 기다립니다.\nF6: 상태\nF8: 세션 나가기\nEnter: 채팅(컨트롤러는 D-pad Left 짧게 누르기)\n캠프의 공중전화에서는 "
             .."F1과 F5가 '온라인' 탭의 코옵 회선을 엽니다."},
         {title='코옵 세이브',
          body='적 공유, 퀘스트 공유, 야간 작전, 도로 레이스, Leviathan은 코옵 세이브에서 작동합니다. 코옵 세이브는 '
@@ -606,12 +606,12 @@ G.nl={
             ..'voorlopig plaats voor maximaal 4 spelers. Het doel is 100 spelers.\nJe kunt deze gids altijd opnieuw '
             ..'openen via het tabblad Hulp van het SBO-menu (F1).'},
         {title='Samen spelen',
-         body='Druk in de gamewereld op F1 om het SBO-menu te openen (tik op D-pad Left op een controller). F5 opent '
+         body='Druk in de gamewereld op F1 om het SBO-menu te openen. F5 opent '
             ..'het op het tabblad Online. Daar opent Een sessie hosten Een sessie maken: kies Wie mag meedoen en de '
             ..'sessieregels, daarna Starten. Een sessie zoeken toont de open sessies waaraan je kunt meedoen.\nBij '
             ..'Uitnodiging stuur je de code van 7 tekens uit Mijn code kopiëren. Wie niet in je Steam-vriendenlijst '
-            ..'staat, wacht tot je die speler accepteert.\nF6: status\nF8: sessie verlaten\nEnter: chat (houd View '
-            ..'ingedrukt op een controller)\nBij een telefooncel in een kamp openen F1 en F5 de co-oplijn op het '
+            ..'staat, wacht tot je die speler accepteert.\nF6: status\nF8: sessie verlaten\nEnter: chat (tik op D-pad Left op een controller)'
+            ..'\nBij een telefooncel in een kamp openen F1 en F5 de co-oplijn op het '
             ..'tabblad Online.'},
         {title='Opgeslagen co-opgames',
          body='Gedeelde vijanden, gedeelde quests, de nachtelijke missie, Dororaces en Leviathan werken op '
@@ -661,12 +661,12 @@ G.no={
             ..'til opptil 4 spillere. Målet er 100 spillere.\nDu kan åpne denne veiledningen igjen når som helst fra '
             ..'fanen «Hjelp» i SBO-menyen (F1).'},
         {title='Spill sammen',
-         body='Trykk på F1 i spillverdenen for å åpne SBO-menyen (trykk kort på D-pad Left på en kontroller). F5 '
+         body='Trykk på F1 i spillverdenen for å åpne SBO-menyen. F5 '
             ..'åpner den på fanen «Online». Der åpner «Vær vert for en økt» «Opprett en økt»: velg «Hvem kan bli med» '
             ..'og reglene for økten, deretter «Start». «Finn en økt» viser de åpne øktene du kan bli med i.\nMed '
             ..'«Invitasjon» sender du koden på 7 tegn fra «Kopier koden min». En som ikke står på Steam-vennelisten '
-            ..'din, venter til du godtar forespørselen.\nF6: status\nF8: forlat økten\nEnter: chat (hold inne View på '
-            ..'en kontroller)\nVed telefonkiosken i en leir åpner F1 og F5 co-op-linjen på fanen «Online».'},
+            ..'din, venter til du godtar forespørselen.\nF6: status\nF8: forlat økten\nEnter: chat (trykk kort på D-pad Left på en kontroller)'
+            ..'\nVed telefonkiosken i en leir åpner F1 og F5 co-op-linjen på fanen «Online».'},
         {title='Co-op-lagringer',
          body='Delte fiender, delte oppdrag, nattoperasjonen, Doro-løp og Leviathan krever co-op-lagringer. Det er '
             ..'kopier av lagringene dine som modden lager. Modden skriver aldri til dine egne lagringsfiler og tar '
@@ -713,12 +713,12 @@ G.pl={
             ..'mieści do 4 graczy. Celem jest 100 graczy.\nTen poradnik możesz otworzyć ponownie w każdej chwili z '
             ..'karty „Pomoc” w menu SBO (F1).'},
         {title='Wspólna gra',
-         body='W świecie gry naciśnij F1, aby otworzyć menu SBO (na padzie stuknij D-pad Left). F5 otwiera je na '
+         body='W świecie gry naciśnij F1, aby otworzyć menu SBO. F5 otwiera je na '
             ..'karcie „Online”. Tam pozycja „Utwórz sesję” otwiera ekran, na którym wybierasz „Kto może dołączyć” i '
             ..'zasady sesji, a potem „Rozpocznij”. „Znajdź sesję” pokazuje otwarte sesje, do których możesz dołączyć.\n'
             ..'Przy ustawieniu „Zaproszenie” wyślij 7-znakowy kod z „Kopiuj mój kod”. Osoba spoza twojej listy '
-            ..'znajomych Steam czeka, aż ją przyjmiesz.\nF6: status\nF8: opuść sesję\nEnter: czat (na padzie '
-            ..'przytrzymaj View)\nPrzy budce telefonicznej w obozie F1 i F5 otwierają linię co-op na karcie „Online”.'},
+            ..'znajomych Steam czeka, aż ją przyjmiesz.\nF6: status\nF8: opuść sesję\nEnter: czat (na padzie stuknij D-pad Left)'
+            ..'\nPrzy budce telefonicznej w obozie F1 i F5 otwierają linię co-op na karcie „Online”.'},
         {title='Zapisy co-op',
          body='Wspólni wrogowie, wspólne zadania, nocna operacja, wyścigi Doro i Leviathan działają na zapisach '
             ..'co-op. To kopie twoich zapisów zrobione przez moda. Mod nigdy nie zapisuje niczego w twoich plikach '
@@ -765,12 +765,12 @@ G.pt={
             ..'uma sessão aceita até 4 jogadores. O objetivo é chegar aos 100 jogadores.\nPodes voltar a abrir este '
             ..'guia a qualquer momento no separador Ajuda do menu SBO (F1).'},
         {title='Jogar em conjunto',
-         body='Prime F1 no mundo para abrir o menu SBO (num comando, toca em D-pad Left). F5 abre-o no separador '
+         body='Prime F1 no mundo para abrir o menu SBO. F5 abre-o no separador '
             ..'Online. Aí, Criar uma sessão abre um ecrã onde escolhes Quem pode entrar e as regras da sessão; depois '
             ..'escolhe Começar. Procurar uma sessão mostra as sessões abertas em que podes entrar.\nCom Convite, usa '
             ..'Copiar o meu código e envia o código de 7 caracteres. Quem não estiver na tua lista de amigos Steam '
-            ..'espera até o aceitares.\nF6: estado\nF8: sair da sessão\nEnter: chat (num comando, mantém View '
-            ..'premido)\nNa cabine telefónica de um acampamento, F1 e F5 abrem a linha co-op no separador Online.'},
+            ..'espera até o aceitares.\nF6: estado\nF8: sair da sessão\nEnter: chat (num comando, toca em D-pad Left)'
+            ..'\nNa cabine telefónica de um acampamento, F1 e F5 abrem a linha co-op no separador Online.'},
         {title='Dados guardados co-op',
          body='Os inimigos partilhados, as missões partilhadas, a operação noturna, as corridas de Doro e Leviathan '
             ..'funcionam com dados guardados co-op. São cópias dos teus dados guardados feitas pelo mod. O mod nunca '
@@ -820,11 +820,11 @@ G['pt-BR']={
             ..'sessão tem até 4 jogadores. A meta é chegar a 100 jogadores.\nAbra este guia de novo quando quiser '
             ..'pela aba Ajuda do menu SBO (F1).'},
         {title='Jogar junto',
-         body='Aperte F1 no mundo do jogo para abrir o menu SBO (toque em D-pad Left no controle). F5 abre o menu na '
+         body='Aperte F1 no mundo do jogo para abrir o menu SBO. F5 abre o menu na '
             ..'aba Online. Lá, Hospedar uma sessão abre Criar uma sessão: escolha Quem pode entrar e as regras da '
             ..'sessão, depois Começar. Encontrar uma sessão mostra as sessões abertas em que você pode entrar.\nCom '
             ..'Convite, envie o código de 7 caracteres de Copiar meu código. Quem não está na sua lista de amigos do '
-            ..'Steam espera até você aceitar.\nF6: status\nF8: sair da sessão\nEnter: chat (segure View no controle)\n'
+            ..'Steam espera até você aceitar.\nF6: status\nF8: sair da sessão\nEnter: chat (toque em D-pad Left no controle)\n'
             ..'Na cabine telefônica de um acampamento, F1 e F5 abrem a linha co-op na aba Online.'},
         {title='Jogos salvos co-op',
          body='Inimigos compartilhados, missões compartilhadas, Operação Noturna, corridas de Doro e Leviathan usam '
@@ -876,12 +876,12 @@ G.ru={
             ..'сессии может быть до 4 игроков. Цель — 100 игроков.\nЭто руководство можно снова открыть в любой '
             ..'момент на вкладке "Справка" меню SBO (F1).'},
         {title='Совместная игра',
-         body='Нажмите F1 в игровом мире, чтобы открыть меню SBO (на контроллере коротко нажмите D-pad Left). F5 '
+         body='Нажмите F1 в игровом мире, чтобы открыть меню SBO. F5 '
             ..'открывает его на вкладке "Онлайн". Там строка "Создать сессию" открывает экран, где вы выбираете "Кто '
             ..'может присоединиться" и правила сессии, затем "Начать". "Найти сессию" показывает открытые сессии, к '
             ..'которым можно присоединиться.\nПри значении "По приглашению" отправьте код из 7 символов, полученный '
             ..'через "Скопировать мой код". Игрок не из вашего списка друзей Steam ждёт, пока вы его примете.\nF6: '
-            ..'статус\nF8: покинуть сессию\nEnter: чат (на контроллере удерживайте View)\nУ телефонной будки в лагере '
+            ..'статус\nF8: покинуть сессию\nEnter: чат (на контроллере коротко нажмите D-pad Left)\nУ телефонной будки в лагере '
             ..'F1 и F5 открывают линию кооператива на вкладке "Онлайн".'},
         {title='Кооперативные сохранения',
          body='Общие враги, общие задания, ночная операция, гонки Доро и Leviathan требуют кооперативных сохранений. '
@@ -931,12 +931,12 @@ G.sv={
             ..'till 4 spelare. Målet är 100 spelare.\nÖppna den här guiden igen när som helst från fliken Hjälp i '
             ..'SBO-menyn (F1).'},
         {title='Spela tillsammans',
-         body='Tryck på F1 i spelvärlden för att öppna SBO-menyn (tryck kort på D-pad Left på handkontrollen). F5 '
+         body='Tryck på F1 i spelvärlden för att öppna SBO-menyn. F5 '
             ..'öppnar den på fliken Online. Där öppnar Bli värd för en session Skapa en session: välj Vem kan gå med '
             ..'och sessionsreglerna, sedan Starta. Hitta en session visar de öppna sessioner du kan gå med i.\nMed '
             ..'Inbjudan skickar du den 7 tecken långa koden från Kopiera min kod. Någon som inte finns bland dina '
-            ..'Steam-vänner väntar tills du accepterar personen.\nF6: status\nF8: lämna sessionen\nEnter: chatt (håll '
-            ..'in View på handkontrollen)\nVid en telefonkiosk i ett läger öppnar F1 och F5 co-op-linjen på fliken '
+            ..'Steam-vänner väntar tills du accepterar personen.\nF6: status\nF8: lämna sessionen\nEnter: chatt (tryck kort på D-pad Left på handkontrollen)'
+            ..'\nVid en telefonkiosk i ett läger öppnar F1 och F5 co-op-linjen på fliken '
             ..'Online.'},
         {title='Sparfiler för co-op',
          body='Delade fiender, delade uppdrag, nattinsatsen, Dorolopp och Leviathan körs på co-op-sparfiler. Det är '
@@ -984,11 +984,11 @@ G.th={
             ..'ตอนนี้เซสชันหนึ่งรองรับผู้เล่นได้สูงสุด 4 คน เป้าหมายคือ 100 คน\n'
             ..'เปิดคู่มือนี้อีกครั้งได้ทุกเมื่อจากแท็บ [ช่วยเหลือ] ของเมนู SBO (F1)'},
         {title='เล่นด้วยกัน',
-         body='กด F1 ในโลกของเกมเพื่อเปิดเมนู SBO (บนคอนโทรลเลอร์ให้แตะ D-pad Left) F5 จะเปิดเมนูที่แท็บ [ออนไลน์] '
+         body='กด F1 ในโลกของเกมเพื่อเปิดเมนู SBO F5 จะเปิดเมนูที่แท็บ [ออนไลน์] '
             ..'ที่นั่น [โฮสต์เซสชัน] จะเปิด [สร้างเซสชัน] ให้เลือก [ใครเข้าร่วมได้] และกฎของเซสชัน แล้วกด [เริ่ม] '
             ..'ส่วน [ค้นหาเซสชัน] จะแสดงเซสชันที่คุณเข้าร่วมได้\nถ้าเลือก [คำเชิญ] ให้ใช้ [คัดลอกโค้ดของฉัน] '
             ..'แล้วส่งโค้ด 7 ตัวให้อีกฝ่าย คนที่ไม่ใช่เพื่อน Steam ของคุณจะรอจนกว่าคุณจะกดรับ\nF6: สถานะ\nF8: '
-            ..'ออกจากเซสชัน\nEnter: แชท (บนคอนโทรลเลอร์ให้กด View ค้างไว้)\nที่ตู้โทรศัพท์ในแคมป์ F1 และ F5 จะเปิดสาย '
+            ..'ออกจากเซสชัน\nEnter: แชท (บนคอนโทรลเลอร์ให้แตะ D-pad Left)\nที่ตู้โทรศัพท์ในแคมป์ F1 และ F5 จะเปิดสาย '
             ..'Co-op ในแท็บ [ออนไลน์]'},
         {title='เซฟ co-op',
          body='ศัตรูร่วม แชร์เควสต์ ปฏิบัติการกลางคืน โดโรเรซ และ Leviathan ทำงานบนเซฟ co-op ซึ่งเป็นสำเนาเซฟของคุณที่ม็อดสร้างขึ้น '
@@ -1032,12 +1032,12 @@ G.tr={
             .."Şimdilik bir oturumda en fazla 4 oyuncu olabilir. Hedef 100 oyuncu.\nBu rehberi istediğin zaman SBO "
             .."menüsünün Yardım sekmesinden (F1) yeniden açabilirsin."},
         {title='Birlikte oyna',
-         body="SBO menüsünü açmak için oyun dünyasında F1'e bas (kumandada D-pad Left'e kısa bas). F5 menüyü "
+         body="SBO menüsünü açmak için oyun dünyasında F1'e bas. F5 menüyü "
             .."Çevrimiçi sekmesinde açar. Orada Oturum kur, Oturum oluştur ekranını açar: Kimler katılabilir ayarını "
             .."ve oturum kurallarını seç, sonra Başlat'a bas. Oturum bul, katılabileceğin açık oturumları listeler.\n"
             .."Davet seçiliyse Kodumu kopyala ile aldığın 7 karakterlik kodu gönder. Steam arkadaşın olmayan biri, "
-            .."sen kabul edene kadar bekler.\nF6: durum\nF8: oturumdan ayrıl\nEnter: sohbet (kumandada View'u basılı "
-            .."tut)\nBir kampın telefon kulübesinde F1 ve F5, co-op hattını Çevrimiçi sekmesinde açar."},
+            .."sen kabul edene kadar bekler.\nF6: durum\nF8: oturumdan ayrıl\nEnter: sohbet (kumandada D-pad Left'e kısa bas)"
+            .."\nBir kampın telefon kulübesinde F1 ve F5, co-op hattını Çevrimiçi sekmesinde açar."},
         {title='Co-op kayıtları',
          body='Ortak düşmanlar, ortak görevler, Gece Operasyonu, Doro yarışları ve Leviathan co-op kayıtlarında '
             ..'çalışır. Bunlar, modun senin kayıtlarından aldığı kopyalardır. Mod senin kayıt dosyalarına asla '
@@ -1083,8 +1083,8 @@ G['zh-Hans']={
         {title='欢迎来到Stellar Blade Online',
          body='Stellar Blade Online让好友的EVE通过Steam加入你的世界。目前一个房间最多4名玩家，目标是100名。\n随时可在SBO菜单的“帮助”标签页（F1）中再次打开本指南。'},
         {title='一起玩',
-         body='在游戏世界中按F1打开SBO菜单（手柄上轻按D-pad Left）。F5会在“在线”标签页打开它。在那里，“创建房间”会打开设置界面：选择“谁可以加入”和房间规则，然后选“开始”。“查找房间”会列出你可以'
-            ..'加入的房间。\n选择“邀请”时，用“复制我的房间码”复制7位房间码，发给对方。不是你Steam好友的玩家要等你接受。\nF6：状态\nF8：离开房间\nEnter：聊天（手柄上按住View）\n'
+         body='在游戏世界中按F1打开SBO菜单。F5会在“在线”标签页打开它。在那里，“创建房间”会打开设置界面：选择“谁可以加入”和房间规则，然后选“开始”。“查找房间”会列出你可以'
+            ..'加入的房间。\n选择“邀请”时，用“复制我的房间码”复制7位房间码，发给对方。不是你Steam好友的玩家要等你接受。\nF6：状态\nF8：离开房间\nEnter：聊天（手柄上轻按D-pad Left）\n'
             ..'在营地的电话亭旁，F1和F5会在“在线”标签页打开合作线路。'},
         {title='合作存档',
          body='共享敌人、共享任务、暗夜行动、Doro竞速和Leviathan都需要合作存档。合作存档是模组复制的存档副本。'
@@ -1122,8 +1122,8 @@ G['zh-Hant']={
         {title='歡迎來到Stellar Blade Online',
          body='Stellar Blade Online讓好友的EVE透過Steam加入你的世界。目前一個房間最多4名玩家。目標是100名玩家。\n隨時可從SBO選單的「說明」分頁（F1）再次開啟本指南。'},
         {title='一起遊玩',
-         body='在遊戲世界中按F1開啟SBO選單（控制器請輕按D-pad Left）。F5會在「線上」分頁開啟它。在那裡，「建立房間」會開啟設定畫面：選擇「誰可以加入」和房間規則，再選「開始」。「尋找房間」會列出你可以加'
-            ..'入的房間。\n選擇「邀請」時，把「複製我的代碼」取得的7字元代碼傳給對方。不是你Steam好友的人要等你接受。\nF6：狀態\nF8：離開房間\nEnter：聊天（控制器請長按View）\n'
+         body='在遊戲世界中按F1開啟SBO選單。F5會在「線上」分頁開啟它。在那裡，「建立房間」會開啟設定畫面：選擇「誰可以加入」和房間規則，再選「開始」。「尋找房間」會列出你可以加'
+            ..'入的房間。\n選擇「邀請」時，把「複製我的代碼」取得的7字元代碼傳給對方。不是你Steam好友的人要等你接受。\nF6：狀態\nF8：離開房間\nEnter：聊天（控制器請輕按D-pad Left）\n'
             ..'在營地的電話亭，F1和F5會在「線上」分頁開啟合作線路。'},
         {title='合作存檔',
          body='共享敵人、共享任務、夜間行動、Doro競速和Leviathan都使用合作存檔。合作存檔是模組製作的存檔複本。'

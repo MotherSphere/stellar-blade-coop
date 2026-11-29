@@ -5,10 +5,10 @@
 // reads the pads through PadKeys (the game's own controller events, while Slate's handler is hooked) or XInput's
 // PadSlots (the fallback), steps Pad at each poll and hands Lua one event per coop_pad call.
 // The menu and the co-op saves' question take the game's input (UIOnly), so the game ignores the pad then, and UE4SS
-// binds only keyboard keys: this is the pad's only way in. In play, View held opens chat, D-pad Right held gets
-// on or off the bike and D-pad Left held opens the emote wheel, which reads the right stick's direction and whether
-// D-pad Left is still held from the last step. While Lua asks closet on (the kit is up), a tap of D-pad Left opens the
-// SBO menu; the closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h).
+// binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left opens chat's keyboard (while
+// Lua asks closet on: the kit is up), View held opens nothing outside our screens, D-pad Right held gets on or off the
+// bike and D-pad Left held opens the emote wheel, which reads the right stick's direction and whether D-pad Left is
+// still held from the last step. The closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h).
 // tests/native/ui/pad_test.cpp checks this file on the build machine.
 #pragma once
 
@@ -64,7 +64,7 @@ public:
     kNone = 0, kUp, kDown, kLeft, kRight, kSelect, kBack, kMenu, kTabLeft, kTabRight, kBike, kRefresh,
     kPauseTab, // RB on the pause menu's last tab or LB on its first (ui/pause_tab.h): only posted, never made by step.
     kWheel,    // D-pad Left held kPadWheelHoldMs: the emote wheel.
-    kCloset    // D-pad Left tapped (let go before kPadWheelHoldMs): the SBO menu (14).
+    kCloset    // D-pad Left tapped (let go before kPadWheelHoldMs): chat's keyboard (14).
   };
 
   // Each poll. Directions (the D-pad or the left stick) on their press; up and down again after kPadRepeatDelayMs

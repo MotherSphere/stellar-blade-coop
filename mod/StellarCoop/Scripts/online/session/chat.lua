@@ -85,10 +85,10 @@ end
 -- hide too), the game pauses or shows the mouse cursor (UI-DESIGN 7.4: a game screen keeps its keys; the friend's
 -- photo pause too), our HUD hides or the kit turns off. While the co-op menu covers the feed, the menu shows the newest
 -- notice (notice()). No engine call here, and nothing to log with: the text goes to the model and the screen only.
--- The pad (spec 6.9, 6.10): open_pad opens the box on the quick strip (View held 1 s, the Online tab's Quick replies);
--- while the box is open the pad's words go to pad(). The strip is a 3x3 grid of the 8 quick replies and Keyboard: the
--- D-pad picks (left and right wrap over the 9), A sends the reply as its id (Quick.encode) and keeps the box open, A on
--- Keyboard or Down on the last row opens the keyboard, B closes. The keyboard (online/session/chat/keys.lua): A types
+-- The pad (spec 6.9, 6.10): open_pad opens the box (D-pad Left tapped: open_pad('keys'); the Online tab's Quick
+-- replies: the strip); while the box is open the pad's words go to pad(). The strip is a 3x3 grid of the 8 quick
+-- replies and Keyboard: the D-pad picks (left and right wrap over the 9), A sends the reply as its id (Quick.encode)
+-- and keeps the box open, A on Keyboard or Down on the last row opens the keyboard, B closes. The keyboard (online/session/chat/keys.lua): A types
 -- the focused key in the same box the physical keyboard types in, B deletes one character and closes on an empty line,
 -- Y types a space, LB is shift, RB the accents page; its Send key sends as Enter does, its Replies key goes back to the
 -- strip. A click acts on the chip or key under the mouse. The box opened by Enter shows no pad layer until a pad word.
@@ -216,10 +216,11 @@ function Chat.view(o)
         draw()
         return true
     end
-    -- View held 1 s or the Online tab's Quick replies: open() on the quick strip, the mouse cursor shown; its answer.
-    function self.open_pad()
+    -- D-pad Left tapped: open_pad('keys'); the Online tab's Quick replies: the strip. open() with the mouse cursor
+    -- shown; its answer.
+    function self.open_pad(start)
         local ok,why,en=self.open(true)
-        if ok then mode,chip='strip',1; pad_draw() end
+        if ok then mode,chip=(start=='keys' and 'keys' or 'strip'),1; pad_draw() end
         return ok,why,en
     end
     -- The box closed (Esc, an empty line, the session's end...): the draft goes, the game's input 150 ms later.

@@ -29,7 +29,7 @@ local print,log=M.print,M.log
 -- plain one, so if UE4SS also calls the plain bind for a Shift+F5, the plain press that follows at once is the same
 -- press, dropped. The status key gives a one-line summary, in the log in English and on screen in the menu's words;
 -- coop status keeps the full status. An XInput pad, which no bind can take, comes through the native part
--- (main/input.lua's pad_event, each frame): View held 1 s opens the chat box on its quick strip, D-pad Right held 1 s
+-- (main/input.lua's pad_event, each frame): a tap of D-pad Left opens the chat keyboard, D-pad Right held 1 s
 -- does what bike_key does, the D-pad or the left stick, A and B navigate the join popups, the menu and the co-op saves'
 -- question, B closes the chat's box and the code box. emote_key opens the emote wheel (eve/ui/wheel.lua) while it is
 -- held. While the wheel is open it takes Q and A (the previous page), E (the next), Esc (cancel), a left click (play)

@@ -461,6 +461,12 @@ assert(model.take(62)=='\u{E000}2 Wait here','a click sends the chip')
 view.pad('down'); view.pad('down'); view.pad('down'); keys[5][6].hover=true; view.pad('click'); keys[5][6].hover=nil
 assert(chips[2].st=='normal' and chips[8].st=='focus','a click on Replies: the strip again')
 view.pad('back'); assert(not view.is_open(),'B on the strip closes')
+clock=43; view.tick(clock); n=#calls
+assert(view.open_pad('keys')==true and since(n):find('show chat_keys true',1,true)
+    and not since(n):find('show chat_quick true',1,true),'open_pad keys: straight on the keyboard')
+keys[5][6].hover=true; view.pad('click'); keys[5][6].hover=nil
+assert(since(n):find('show chat_quick true',1,true),'its Replies key: the strip')
+view.pad('back'); assert(not view.is_open())
 clock=42; view.tick(clock)
 box.text=''; view.open(); n=#calls; view.pad('click'); assert(#calls==n,'opened by Enter: a click shows nothing')
 view.pad('select'); assert(model.take(63)==nil and since(n):find('show chat_quick true',1,true),

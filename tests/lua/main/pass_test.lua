@@ -73,16 +73,16 @@ states_n=#states
 quarter(); quarter()
 M.sbo.active=was
 assert(#states==states_n+2 and errors('sbo','sbo.active off boom')==1,'After coop off: logged once, the state written')
--- closet_on_whenever_the_kit_is_up: the pad's D-pad Left tap is the SBO menu's, so Lua asks closet on at the load's
--- first 250 ms pass while the kit is up, whether the closet module is on or off; closet off once the kit is off, each
--- change asked once, nothing after coop off.
+-- closet_on_whenever_the_kit_is_up: the pad's D-pad Left tap is the chat keyboard's, so Lua asks closet on at the
+-- load's first 250 ms pass while the kit is up, whether the closet module is on or off; closet off once the kit is
+-- off, each change asked once, nothing after coop off.
 ;(function()
     settings_text,status_text,link_mode,in_world,photo_mode,kit_off='',plain,'none',true,false,false
     load_main(true)
     assert(#closet_asks==0,'nothing asked before the first pass')
     quarter(); assert(closet_asks[1]=='closet on' and #closet_asks==1,'the load asks closet on')
     M.off_modules.closet='boom'; quarter()
-    assert(#closet_asks==1,'the closet module off: the tap stays on (it is the SBO menu\'s)')
+    assert(#closet_asks==1,'the closet module off: the tap stays on (it is the chat keyboard\'s)')
     kit_off=true; quarter(); quarter()
     assert(closet_asks[2]=='closet off' and #closet_asks==2,'the kit off: closet off, once')
     kit_off=false; quarter(); assert(closet_asks[3]=='closet on' and #closet_asks==3,'on again')

@@ -456,9 +456,9 @@ Look at the `pad:` lines in `coop-link.log`:
   their own `xinput1_3.dll`.
 - `Native pad unavailable (no controller in the co-op menu)` in `UE4SS.log`: `StellarCoop.dll` is older than the
   scripts. Install the whole folder of one version again.
-- `pad: XInput pads connected: ...` or the game's controller input and still nothing: hold View for a full second, in a world with the game's HUD
-  shown. The mod reads the controller only while the game's window is in front. If the menu cannot open, the same
-  `STOP:` line as for F5 shows. A join popup ignores every button for 1 s after it shows. In the chat box and the
+- `pad: XInput pads connected: ...` or the game's controller input and still nothing: tap D-pad Left in a world with the game's HUD
+  shown: chat opens on its keyboard, or its reason shows on screen. The mod reads the controller only while the game's
+  window is in front. A join popup ignores every button for 1 s after it shows. In the chat box and the
   code box only B acts (it closes them).
 
 ### Screen notices stopped

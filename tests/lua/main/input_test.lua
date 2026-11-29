@@ -7,9 +7,10 @@
 dofile('tests/lua/main/fixture.lua')
 local CAT=require('ui.text').en.online_page.cat
 -- An XInput pad (the native part reads it; pad_test tests its events): each frame up to 8 events, routed as the keys
--- route theirs. With nothing open in a world, View held opens chat on its quick strip (quietly nothing while the game
--- is paused) and the D-pad Left tap (14) opens the SBO menu; the menu takes the six navigation words, LB and RB change
--- its tab, B closes it, View held on its Online tab closes it and asks for chat; the co-op saves' question takes up,
+-- route theirs. With nothing open in a world, View held does nothing (quietly nothing while the game is paused) and
+-- the D-pad Left tap (14) opens the chat keyboard, its refusal said on screen; F5 opens the SBO menu; the menu takes
+-- the six navigation words, LB and RB change its tab, B closes it, View held on its Online tab closes it and asks for
+-- nothing else; the co-op saves' question takes up,
 -- down, select and back; Y is taken and does nothing, as nothing here has a Refresh; the Online tab's event (12) goes
 -- to the pause tab only. The host's question
 -- takes the D-pad, A and B from 1 s after it shows (a left or right click too), never View held. Nothing while the menu
@@ -26,24 +27,26 @@ local CAT=require('ui.text').en.online_page.cat
     in_world,kit_ready,kit_paused=true,true,true; quarter()
     pad(7); assert(logged('pad: menu') and not kit_shown.sbo_menu and not kit_shown.chat,'Paused: nothing, quietly')
     kit_paused=false
-    pad(14); assert(kit_shown.sbo_menu and kit_input and focus()=='Host a session' and kit_sounds[#kit_sounds]=='open')
+    key('F5'); assert(kit_shown.sbo_menu and kit_input and focus()=='Host a session' and kit_sounds[#kit_sounds]=='open')
     pad(2); assert(focus()=='Find a session' and kit_sounds[#kit_sounds]=='move')
     pad(1); assert(focus()=='Host a session')
-    pad(7); assert(not kit_shown.sbo_menu and not kit_shown.chat and fed()=='Chat needs a session or the PvP lobby.',
-        'View held on the Online tab: the menu closes, chat is asked')
-    pad(14); pad(6)
+    pad(7); assert(not kit_shown.sbo_menu and not kit_shown.chat
+        and not table.concat(chat_calls,'|'):find('Chat needs',1,true),'View held on the Online tab: the menu closes')
+    pad(14); assert(fed()=='Chat needs a session or the PvP lobby.' and not kit_shown.sbo_menu,
+        'D-pad Left tapped outside a session: why, on screen')
+    key('F5'); pad(6)
     assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close' and kit_sounds[#kit_sounds-1]=='back',
         'B on the Online tab closes it')
     -- LB and RB (8 and 9: tab_left and tab_right) change the tab; Y (11, refresh) is taken and changes nothing there.
     -- The down after it in the same frame still moves.
-    pad(14); assert(kit_shown.sbo_menu and focus()=='Host a session')
+    key('F5'); assert(kit_shown.sbo_menu and focus()=='Host a session')
     pad(9); assert(tabs()=='Online|Closet*|Shop|Settings|Help',tabs())
     pad(8); assert(tabs()=='Online*|Closet|Shop|Settings|Help',tabs())
     pad(11,2)
     assert(#pd.q==0 and focus()=='Find a session' and not logged('pad: error'),'Y taken, nothing done')
     pad(6); assert(not kit_shown.sbo_menu)
     -- 12 (pause_tab, the Online tab's RB from the native part) goes to the pause tab only, never to a screen's nav.
-    pad(14); assert(kit_shown.sbo_menu and focus()=='Host a session')
+    key('F5'); assert(kit_shown.sbo_menu and focus()=='Host a session')
     pad(12)
     assert(kit_shown.sbo_menu and focus()=='Host a session' and #pt.events==1
         and not table.concat(printed,'|'):find('pad: error',1,true),
@@ -63,7 +66,7 @@ local CAT=require('ui.text').en.online_page.cat
     assert(not ok and why:find('refused the close',1,true) and lasting,'3: off for good')
     pc.answer=1
     -- At most 8 a frame: the rest the next frame, where a 0 ends the taking.
-    pad(14); assert(kit_shown.sbo_menu)
+    key('F5'); assert(kit_shown.sbo_menu)
     local calls=pd.calls
     for _=1,10 do pd.q[#pd.q+1]=2 end
     loops[1].f(); assert(pd.calls==calls+8 and #pd.q==2,pd.calls-calls)
@@ -725,11 +728,11 @@ end)()
     assert(c.closes==2 and not c.up and c.how=='revert' and c.why=='coop ui off','coop ui off closes the closet menu')
 end)()
 
--- the_closet_tap_toggles_the_sbo_menu: the pad's closet event (D-pad Left tapped, the native part's 14) toggles the
--- SBO menu with no tab named (the last tab, or Online near a booth: the Hub picks), under the bike's refusals (our HUD
--- hidden, one of our screens open, the game paused or on one of its screens) and not while spectate watches: all logged
--- only. A refused open (combat) is logged, not reported: D-pad Left is tapped in play. Open, the tap does nothing (it is
--- the tab's left). An off closet module does not matter: the tap is the SBO menu's.
+-- the_closet_tap_opens_the_chat_keyboard: the pad's closet event (D-pad Left tapped, the native part's 14) opens the
+-- chat box on its keyboard, under the bike's refusals (our HUD hidden, one of our screens open, the game paused or on
+-- one of its screens) and not while spectate watches: those logged only. A refusal of chat's own (no session) is said
+-- on screen: the tap shows nothing else. With the SBO menu open the tap does nothing (it is the tab's left); with the
+-- chat box open it goes to the box as its left. An off closet module does not matter: the tap is chat's.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -740,55 +743,57 @@ end)()
     Loader.run=run
     kit_ready=true; quarter()
     local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
-    local up,toggles,ids,answer=false,0,{},{true}
-    local is_open,toggle=M.menu.is_open,M.menu.toggle
+    local up,box_open,opened,boxed,answer=false,false,{},{},{true}
+    local real={is_open=M.menu.is_open,open_pad=M.box.open_pad,box_open=M.box.is_open,pad=M.box.pad}
     M.menu.is_open=function() return up end
-    M.menu.toggle=function(id)
-        toggles=toggles+1; ids[#ids+1]=tostring(id)
-        if answer[1] then up=not up end
-        return table.unpack(answer)
-    end
+    M.box.open_pad=function(m) opened[#opened+1]=tostring(m); return table.unpack(answer) end
+    M.box.is_open=function() return box_open end
+    M.box.pad=function(word) boxed[#boxed+1]='pad '..word end
     assert(M.PAD[14]=='closet')
     pad(14)
-    assert(toggles==1 and ids[1]=='nil' and up and logged('pad: closet'),'closed: it opens, no tab named')
+    assert(opened[1]=='keys' and logged('pad: chat'),'nothing open: the chat keyboard')
     up=true
     local n=#printed
     pad(14)
-    assert(toggles==1 and #printed==n,'open: the tap is the tab\'s left, nothing logged')
+    assert(#opened==1 and #printed==n,"the menu open: the tap is the tab's left, nothing logged")
     up=false
     kit_paused=true
     pad(14)
-    assert(toggles==1 and logged('pad: closet ignored: the game is paused or shows one of its screens'))
+    assert(#opened==1 and logged('pad: chat ignored: the game is paused or shows one of its screens'))
     kit_paused=false
     M.spectate={watching=function() return true end,switch=function() end}
     pad(14)
-    assert(toggles==1 and logged('pad: closet ignored: spectate is watching'),'spectating: left switches the member')
+    assert(#opened==1 and logged('pad: chat ignored: spectate is watching'),'spectating: left switches the member')
     M.spectate=nil
     M.hud_shown=false
     pad(14)
-    assert(toggles==1 and logged('pad: closet ignored: our HUD is not shown'))
+    assert(#opened==1 and logged('pad: chat ignored: our HUD is not shown'))
     M.hud_shown=true
-    answer={false,'no menu in combat'}
+    answer={false,'Chat needs a session or the PvP lobby.','Chat needs a session or the PvP lobby.'}
     pad(14)
-    assert(toggles==2 and not up and not logged('STOP: no menu in combat')
-        and logged('pad: closet refused: no menu in combat'),'a refusal: logged only')
-    M.off_modules.closet='boom'; answer={true}
+    assert(#opened==2 and fed()=='Chat needs a session or the PvP lobby.','a refusal: said on screen')
+    answer={true}
+    box_open=true
+    pad(3,14)
+    assert(boxed[#boxed]=='pad left' and #opened==2,'the chat box open: the tap is its left, nothing opens')
+    box_open=false
+    M.off_modules.closet='boom'
     pad(14)
-    assert(toggles==3 and up,'the closet module off: the tap still opens the menu')
+    assert(#opened==3 and opened[3]=='keys','the closet module off: the tap still opens chat')
     M.off_modules.closet=nil
-    -- The host's question over the open menu: the tap does nothing.
-    up=false
+    -- The host's question: the tap does nothing.
     link_mode,link_pending='host',{id='76561198000000030',name='Nine'}
     quarter(); assert(kit_shown.ask)
     pad(14)
-    assert(toggles==3 and kit_shown.ask,'under the host\'s question: nothing')
+    assert(#opened==3 and kit_shown.ask and logged('pad: chat ignored: one of our screens is open'),
+        "under the host's question: nothing")
     coop('ui','reset'); link_mode,link_pending='none',nil
-    M.menu.is_open,M.menu.toggle=is_open,toggle
+    M.menu.is_open,M.box.open_pad,M.box.is_open,M.box.pad=real.is_open,real.open_pad,real.box_open,real.pad
 end)()
 
--- View held 1 s (event 7) on the routes of spec 6.9: nothing open, chat on the quick strip; in the lobby world near a
--- seat (seat_hint has a word) lobby_key, away from one chat; the chat box open, the pad words go to its pad layer and
--- View held is dropped; the SBO menu on its Closet tab, the Preview picture; on another tab the menu closes and chat
+-- View held 1 s (event 7) on the routes of spec 6.9: nothing open, nothing; in the lobby world near a seat (seat_hint
+-- has a word) lobby_key, away from one nothing; the chat box open, the pad words go to its pad layer and View held is
+-- dropped; the SBO menu on its Closet tab, the Preview picture; on another tab the menu closes and nothing else
 -- opens; while the menu waits for a key, nothing.
 ;(function()
     local Loader=require('main.loader')
@@ -813,13 +818,13 @@ end)()
         capturing=function() return capturing end},{__index=real.menu})
     M.menu=menu
     M.open_screen=function() return menu_open and menu or nil end
-    pad(7); assert(calls[#calls]=='open_pad','nothing open: chat on the strip')
+    pad(7); assert(#calls==0,'nothing open: nothing')
     M.seat_hint=function() return {word='sit'} end; pad(7); assert(calls[#calls]=='lobby_key','lobby, near a seat')
-    M.seat_hint=function() return nil end; pad(7); assert(calls[#calls]=='open_pad','lobby, away from a seat')
+    M.seat_hint=function() return nil end; calls={}; pad(7); assert(#calls==0,'lobby, away from a seat: nothing')
     box_open=true; calls={}; pad(1,5,8,9,11,6,7)
     assert(table.concat(calls,',')=='pad up,pad select,pad tab_left,pad tab_right,pad refresh,pad back','View held dropped')
     box_open,menu_open,tab=false,true,'closet'; calls={}; pad(7); assert(table.concat(calls,',')=='nav picture')
-    tab='online'; calls={}; pad(7); assert(table.concat(calls,',')=='close,open_pad')
+    tab='online'; calls={}; pad(7); assert(table.concat(calls,',')=='close')
     menu_open,capturing=true,true; calls={}; pad(7); assert(#calls==0,'waiting for a key: nothing')
     M.box.open_pad,M.box.pad,M.box.is_open=real.open_pad,real.pad,real.is_open
     M.lobby_key,M.seat_hint,M.menu,M.open_screen=real.lobby_key,real.seat_hint,real.menu,real.open_screen

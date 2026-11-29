@@ -77,11 +77,10 @@ end
 -- is open, take every word first (A is Jump and the D-pad uses items: for 1 s after it shows a press does nothing;
 -- Decline has the focus, so a stray A declines; a held stick's or D-pad's repeats never move that focus).
 -- menu (View held 1 s, the native part's event 7):
--- - nothing open, in a world with our HUD shown: the chat box opens on its quick strip (online/session/chat.lua's
---   open_pad), its refusals said; in the lobby world near a seat SB's chairs left to menu_key, or while EVE sits, it
---   sits her down or stands her up instead (lobby_key, when seat_hint has a word);
--- - the SBO menu open on its Closet tab: the Preview picture (the keyboard's P); on another tab it closes the menu,
---   then opens chat as above; while the menu waits for a key it does nothing;
+-- - nothing open, in a world with our HUD shown: in the lobby world near a seat SB's chairs left to menu_key, or while
+--   EVE sits, it sits her down or stands her up (lobby_key, when seat_hint has a word); elsewhere it does nothing;
+-- - the SBO menu open on its Closet tab: the Preview picture (the keyboard's P); on another tab it closes the menu;
+--   while the menu waits for a key it does nothing;
 -- - the Sessions or Create a session screen open: it closes it; an open lobby screen (its question, C, B): it closes
 --   B or C to the room;
 -- - the chat box open: nothing.
@@ -91,10 +90,11 @@ end
 -- (tab_left, tab_right) and Y (refresh); an open lobby screen takes the six, LB and RB on C's settings. While the menu
 -- waits for a key only back acts: it stops the wait (menu.nav). The co-op saves' question takes up, down, select and
 -- back. A pad alone is never stuck anywhere.
--- closet (D-pad Left tapped, the native part's event 14, after its left) opens the SBO menu as closet_key does
--- (its last tab, Online near a booth), under the bike's refusals and not while spectate watches (D-pad Left switches the
--- member then). A refusal of the menu's own (combat, a cutscene) is logged only: D-pad Left is tapped in play. Open,
--- the tap does nothing: its left moved in the menu's tab. B closes the menu.
+-- closet (D-pad Left tapped, the native part's event 14, after its left) opens the chat box on its keyboard
+-- (online/session/chat.lua's open_pad('keys')), under the bike's refusals and not while spectate watches (D-pad Left
+-- switches the member then): those are logged only. A refusal of chat's own (no session, chat off) is said on screen.
+-- With the SBO menu open the tap does nothing: its left moved in the menu's tab. With the chat box open its left went
+-- to the box.
 -- bike (D-pad Right held 1 s) gets EVE on the bike or off it as bike_key does, in a world with our HUD shown, none of
 -- our screens open (the host's question, the Sessions screen and the Create a session screen included) and the game
 -- neither paused nor showing one of its own screens, such as its inventory or map; otherwise it logs why and does
@@ -125,11 +125,6 @@ local function open_menu()
     if M.sbo.in_lobby() then return M.lobby_key() end
     local ok,why,shown,en=M.menu.open('online')
     if why then M.report(ok,why); M.say(shown or why,en) end
-end
--- View held: the chat box on its quick strip, its refusals said.
-local function open_chat()
-    local ok,why,en=M.box.open_pad()
-    if not ok and why then M.say(why,en) end
 end
 function M.pad_event(what)
     if what=='pause_tab' then return M.pause_tab.event(os.clock()) end
@@ -168,11 +163,12 @@ function M.pad_event(what)
                 or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
             or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
             or M.spectate and M.spectate.watching() and 'spectate is watching'
-        if why then log('pad: closet ignored: '..why); return end
-        log('pad: closet')
+        if why then log('pad: chat ignored: '..why); return end
+        log('pad: chat')
         if M.off then return M.report(false,M.OFF) end
-        local ok,refused=M.menu.toggle()
-        if ok==false then log('pad: closet refused: '..tostring(refused)) end
+        -- The D-pad Left tap: the chat keyboard, its refusals said.
+        local ok,refused,en=M.box.open_pad('keys')
+        if not ok and refused then M.say(refused,en) end
         return
     end
     if M.approval.is_open() then return M.approval.nav(what) end
@@ -184,8 +180,7 @@ function M.pad_event(what)
             log('pad: menu')
             -- On the Closet tab View held is its Preview picture (the keyboard's P): B closes the menu.
             if M.menu.tab()=='closet' then return M.menu.nav('picture') end
-            M.menu.close()
-            return open_chat()
+            return M.menu.close()
         end
         log('pad: menu')
         return screen.close()
@@ -213,9 +208,8 @@ function M.pad_event(what)
     if M.saves_ui.is_open() then
         if what=='up' or what=='down' or what=='select' or what=='back' then M.saves_ui.nav(what) end
     elseif what=='menu' and M.hud_shown then
-        log('pad: menu')
+        log('pad: menu') -- Logged even when the hold does nothing here: the log shows it reached Lua.
         if M.seat_hint() then return M.lobby_key() end
-        open_chat()
     elseif (what=='left' or what=='right') and M.spectate and M.spectate.watching() then
         M.spectate.switch(what)
     end

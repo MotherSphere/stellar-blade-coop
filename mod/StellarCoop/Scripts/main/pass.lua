@@ -43,8 +43,8 @@ if M.link then
         M.guarded('daynight',M.daynight.slow,M.off) -- After coop off too: it asks sky off once.
         M.guarded('pause tab',M.pause_tab.slow) -- Asks pausetab on or off; nothing after coop off.
         if not M.off then M.guarded('popups',switch_pass,'hide_popups','popups') end -- Asks popups on or off.
-        -- Asks closet on or off: a tap of D-pad Left makes the pad's closet event (the SBO menu's) only while the kit
-        -- is up.
+        -- Asks closet on or off: a tap of D-pad Left makes the pad's closet event (the chat keyboard's) only while the
+        -- kit is up.
         if not M.off then M.guarded('menu tap',switch_pass,'closet','closet',M.kit~=nil and not M.kit.off()) end
         if not M.off then M.guarded('nightop',M.night.tick) end -- Night Operation's run, if any: it logs its own lines.
         -- Roxanne's Night Operation choices: likewise; after coop off, only her two choices and the rows back.

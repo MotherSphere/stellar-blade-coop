@@ -669,9 +669,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `main/input_test` covers the controller's events from a fake `coop_pad` (routed to the menu, the co-op saves'
   question, the two boxes and the host's question, which ignores them for 1 s and never takes View held; LB, RB and Y
   taken and doing nothing there; the Online tab's event 12 going to the pause tab only, the open menu and the host's
-  question keeping their focus; at most 8 a frame; an older DLL without it; event 14 (D-pad Left tapped) toggling the
-  SBO menu with no tab named, closed under the bike's refusals and not while spectate watches, nothing while the menu
-  is open (the tab's left), nothing under the host's question, the same with the closet module off), the Online tab's
+  question keeping their focus; at most 8 a frame; an older DLL without it; event 14 (D-pad Left tapped) opening the
+  chat keyboard, closed under the bike's refusals and not while spectate watches, chat's own refusal said on screen,
+  nothing while the menu is open (the tab's left), the chat box's left while it is open, nothing under the host's
+  question, the same with the closet module off; View held opening nothing with nothing open), the Online tab's
   close from a fake
   `coop_pause_close` (its three answers, an older DLL without it), the mouse in the menu and on the host's question (a
   left click going to the pause menu's Online tab while a pause menu holds it), the focus watchdog's reset, the Lua
@@ -708,9 +709,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `online/lobby/wiring_test` covers `coop sbo` and the SBO lobby's wiring (the arm at the recruiter, the tick, the
   title's put-back, coop off) and the recruiter's auto spawn pass every 250 ms on any save; then the lobby's input
   routing (menu_key, the pad's View, LB and RB, the keys with C's tabs on QWERTY and AZERTY, the mouse), the hall seats
-  (menu_key and View held 1 s stand EVE up while she sits, sit her near a seat SB's chairs left to menu_key, else open
-  B; the hint says Sit or Stand up, and hides while B is open; a seat read that raises is logged once and the rest of
-  the 250 ms pass runs), the engine calls behind SB's chairs (the class found in memory or loaded once, with LoadAsset's
+  (menu_key and View held 1 s stand EVE up while she sits, sit her near a seat SB's chairs left to menu_key, else
+  menu_key opens B and View held does nothing; the hint says Sit or Stand up, and hides while B is open; a seat read
+  that raises is logged once and the rest of the 250 ms pass runs), the engine calls behind SB's chairs (the class
+  found in memory or loaded once, with LoadAsset's
   own error when it does not load, the deferred spawn in EVE's world with AlwaysSpawn, EnvActorName set before
   FinishSpawningActor, each part hidden with its collision off, the actor destroyed when a step raises, and the zone and
   row SB bound it to), its view and what its rows ask for (Search with the SBO lobby's room and hall words, Private with

@@ -52,8 +52,8 @@ achievements, which cannot be taken back.
   host's Steam friend waits until the host accepts them. With Friends join without asking off, the host's friends wait
   too. The invited friend joins once their save has loaded, even if Steam had to start their game. The menu also finds
   sessions, invites, leaves and changes the settings. F6 shows the status and F8 leaves the session. On any controller
-  the game reads (a DualSense with Steam Input off included), View held for 1 s opens the menu. The mouse works in it
-  too.
+  the game reads (a DualSense with Steam Input off included), the pad drives the menu once F5 has opened it. The mouse
+  works in it too.
 - The game's pause menu gets an Online tab after Settings. RB on Settings (E on the keyboard) or a click on the tab
   opens the Online page, laid out like the game's Settings page: SBO's settings and session rows with their values.
   Its rows change a value, take a key or run as the game's Settings rows do, through the same code as the co-op menu.

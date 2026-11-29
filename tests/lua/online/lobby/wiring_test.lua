@@ -270,7 +270,7 @@ pad(8,9,2)
 assert(table.concat(lb.calls,',')=='nav down',table.concat(lb.calls,','))
 -- menu_key_sits_near_seat_else_opens_b: in the lobby world with no lobby screen open, menu_key and View held 1 s stand
 -- EVE up while she sits, sit her on a seat within reach that SB's chairs left to menu_key (online/lobby/sbo.lua's
--- near_seat), else open B. The hint at the bottom centre says Sit, or Stand up while she sits, after the menu key's
+-- near_seat), else open B; away from a seat View held does nothing. The hint at the bottom centre says Sit, or Stand up while she sits, after the menu key's
 -- name; none while B is open.
 lb.o.act({close='room'})
 local SEAT,to_menus={n=3,kind='bar'},sb.to_menus
@@ -291,8 +291,8 @@ pad(7)
 assert(sb.sat==SEAT and lb.screen==nil)
 sb.seat=nil
 local feeds=#chat_calls
-pad(7); assert(lb.screen==nil and sb.to_menus==to_menus and #chat_calls==feeds+1
-    and fed()=='Chat needs a session or the PvP lobby.','Away from a seat: chat asked (no session here: its refusal), never B')
+pad(7); assert(lb.screen==nil and sb.to_menus==to_menus and #chat_calls==feeds and sb.stands==2,
+    'Away from a seat: View held does nothing, never B')
 quarter()
 assert(not kit_shown.line_hint,'Away from a seat: no hint')
 -- A seat read that raises: logged once, no hint, and the rest of the 250 ms pass runs.

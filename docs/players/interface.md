@@ -13,14 +13,14 @@ The [Online page](#pause-menu) of the game's pause menu stays as it was.
 
 | Opener | Keyboard | Controller |
 | --- | --- | --- |
-| The SBO menu on the tab you used last | F1 (`closet_key`, the Settings row "SBO menu") | A tap of D-pad Left (let go within 0.3 s, no other D-pad direction held) |
+| The SBO menu on the tab you used last | F1 (`closet_key`, the Settings row "SBO menu") | - |
 | The SBO menu on its Online tab | F5 (`menu_key`, the Settings row "Online menu") | (none) |
-| [Chat](#session-chat) on its quick-reply strip | Enter opens the box without the strip | View held 1 s (the touchpad click on a DualSense) |
+| [Chat](#session-chat) on its keyboard | Enter opens the box without the strip | A tap of D-pad Left (let go within 0.3 s, no other D-pad direction held) |
 
 Within 3 m of a camp phone booth every opener of the menu opens the Online tab ([Co-op line](#co-op-line)). In the
 [SBO lobby](../online/lobby.md#the-lobby-menu) world F5 opens the lobby menu. There View held sits EVE down on a hall
-seat within 1.5 m that has no chair, or stands her up. Elsewhere in that world View held opens chat. Pressed while the
-menu is open, F1 or F5 closes it from any tab.
+seat within 1.5 m that has no chair, or stands her up. Pressed while the menu is open, F1 or F5 closes it from any
+tab.
 
 The menu opens in a world only. It does not open on the title screen, while a map loads, while the game is paused or
 shows the mouse cursor for one of its own screens, in photo mode, during a cutscene, in combat or while another screen
@@ -38,7 +38,7 @@ its input back 0.15 s after the menu closes, so the key that closed it never rea
 | Right arrow or D | D-pad or left stick right | The next value of a setting |
 | Enter or Space | A | Select |
 | Esc, or a right click | B | Back inside the tab, then close |
-| F1, F5 | View held 1 s | Close. View held on the Closet tab takes the preview picture. On another tab it closes the menu and opens chat |
+| F1, F5 | View held 1 s | Close. View held on the Closet tab takes the preview picture. On another tab it closes the menu |
 
 A switch of tab or a close first asks the tab to leave: on the Closet tab with a look not kept, the Keep this look?
 popup asks first. The key hints at the bottom of the menu (Move, Select, Back) are the game's own hint widget
@@ -292,9 +292,8 @@ yet.
 ### Controller
 
 A controller drives the SBO menu, the [chat](#session-chat) box, the [join popups](#join-popups) and the
-[co-op saves' question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left opens the SBO menu on the tab you
-used last, in a world with the game's HUD shown. Hold View (Back on an Xbox 360 pad, the touchpad click on a DualSense) for 1 s to
-open chat on its quick-reply strip. View is also the game's Scan button: the game still gets the press. The
+[co-op saves' question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left opens chat on its keyboard, in a
+world with the game's HUD shown. View is also the game's Scan button: the game still gets the press. The
 controller in the menu has not been tested in game yet. Outside the menu, D-pad Right held for 1 s puts EVE on the [bike](../vehicles/bike.md) or takes her off it, in
 a world with none of the mod's screens or the game's menus open; the game still gets the press as D-pad Right.
 
@@ -305,7 +304,7 @@ a world with none of the mod's screens or the game's menus open; the game still 
 | LB, RB | Previous or next tab |
 | A | Select |
 | B | Back, then close |
-| View held 1 s | On the Closet tab, the preview picture; on another tab, close the menu and open chat |
+| View held 1 s | On the Closet tab, the preview picture; on another tab, close the menu |
 
 - A D-pad diagonal counts as up or down. The stick counts along the axis it is pushed further on (up or down when both
   are equal), as pressed past half of its range and as released under 30 %. Once an axis counts, it keeps counting
@@ -339,10 +338,11 @@ it sees: `pad: XInput pads connected: 0` (the slots, 0 to 3), `pad: no XInput pa
 `pad: no XInput in System32: the controller works only through Slate's handler`. At coop off the mod gives the game's
 input back and reads XInput: `pad: Slate's handler given back (coop off); XInput instead`. The `engine=` line of
 `coop-status.txt` says which one it reads, `pad=slate` or `pad=xinput`. `UE4SS.log`
-says `[StellarCoop] pad: menu` each time a View hold reaches an open screen of the mod; `[StellarCoop] pad: bike` each
-time a D-pad Right hold asks for the bike; `[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the
-[emote wheel](#emote-wheel), or `pad: wheel ignored: <why>`. With an older `StellarCoop.dll`
-it says `Native pad unavailable (no controller in the co-op menu): <why>` once, and the keyboard works as before.
+says `[StellarCoop] pad: menu` each time a View hold reaches an open screen of the mod; `[StellarCoop] pad: chat`
+each time a tap of D-pad Left asks for chat; `[StellarCoop] pad: bike` each time a D-pad Right hold asks for the bike;
+`[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the [emote wheel](#emote-wheel), or
+`pad: wheel ignored: <why>`. With an older `StellarCoop.dll` it says
+`Native pad unavailable (no controller in the co-op menu): <why>` once, and the keyboard works as before.
 
 While you watch a friend after a fall in a shared boss fight
 ([spectate](../fight/enemies.md#down-in-a-boss-fight-spectate)), D-pad or left stick left and right watch the previous
@@ -478,8 +478,8 @@ The watchdog has not been tested in game yet.
 Hold F2 to open the emote wheel at the centre of the screen, in the look of the game's own item wheel. Point at an
 emote with the mouse and release F2: EVE plays it, as `coop emote <name>` does. On a controller, hold D-pad Left for
 0.3 s, point with the right stick and release D-pad Left. The game keeps running and the camera stays still while the
-wheel is open. A tap of D-pad Left (let go before 0.3 s) opens the [SBO menu](#sbo-menu) on the tab you used last,
-with the Stellar Closet module on or off.
+wheel is open. A tap of D-pad Left (let go before 0.3 s) opens [chat](#chat-on-a-controller) on its keyboard, with
+the Stellar Closet module on or off.
 
 | Input | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -525,9 +525,9 @@ it.
 
 ### Chat on a controller
 
-View held 1 s (the touchpad click on a DualSense) opens the box on its quick-reply strip, as the Online tab's Quick replies row
-does. The mouse cursor shows, so the chips take clicks too. The box opened by Enter shows no strip until a controller
-button is pressed.
+A tap of D-pad Left opens the box on its keyboard. Its Replies key and the Online tab's Quick replies row open the
+quick-reply strip. The mouse cursor shows, so the keys and the chips take clicks too. The box opened by Enter shows no
+strip until a controller button is pressed.
 
 The strip is a grid of 3 rows of 3 chips: the 8 quick replies (Follow me, Wait here, Ready, Thanks!, Nice!, Need help,
 Heading to camp, Be right back) and Keyboard. The D-pad picks a chip (left and right wrap over the 9). A sends the
@@ -565,8 +565,8 @@ keeps working. Other scripts than the Latin one need the keyboard and the input 
   the lines typed before. With nobody connected, leaving the lobby world clears the history as the end of a session
   does, and a warp to another hall, the hop to an arena or the return to Xion each leave it.
 - While you host or have joined an online session and nobody is connected yet, the box opens too. Your lines stay on
-  your screen, with the same grey notice once. The pad chat (View held, the quick-reply strip, the on-screen keyboard)
-  works then.
+  your screen, with the same grey notice once. The pad chat (the D-pad Left tap, the quick-reply strip, the on-screen
+  keyboard) works then.
 - Outside an online session and the PvP lobby, Enter shows `Chat needs a session or the PvP lobby.`, at most once every 10 s.
 - `chat=off` in [coop-settings.txt](settings.md#coop-settingstxt), or the Chat section of the Settings tab, hides your
   friend's lines and sends none. Enter then shows `Chat is off (SBO menu, Settings, Chat).`
