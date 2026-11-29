@@ -1,0 +1,94 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- The icons of our rows in SB's lists and our tiles in its Hair Salon: an IconAssetPath string per row. A PNG (a
+-- preview picture or a closet glyph) is imported once into a Texture2D and given by its object path in SB's form
+-- Texture2D'<path>' [V P3 log:643]. The ICON pick [V P4 log ICON]: both an imported glyph and a preview picture draw as
+-- IconAssetPath. A texture only a Lua table holds was collected and drew an empty tile [V P4 log P16], so the default
+-- import keeps each texture in the brush of a UImage in the root set. A texture that reads invalid is imported
+-- again.
+--
+-- o: {import=fn(file) -> Texture2D|nil (default: ImportFileAsTexture2D, kept as above), log, folder=the mod folder
+--     (the preview pictures), exists=fn(file) -> bool (default io.open)}
+-- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\''|nil, row(row) -> IconAssetPath|nil, forget()}
+local U=require('core.unreal')
+local Fits=require('closet.fits')
+local Thumbs=require('closet.thumbs')
+local Icons={}
+
+-- SB's own Nano Suit icon, the last fallback of a suit or earring row [V P3 log:643].
+Icons.DEFAULT="Texture2D'/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_01.NanoSuit_Icon_BS_01'"
+-- A fit's Slot -> its closet glyph (closet/ui/icons/<glyph>.png); every other row takes the outfit glyph.
+Icons.GLYPH={Hair='hair',Ponytail='ponytail',PonytailShort='ponytail_short',EarringL='earring'}
+local HAIR={Hair=true,Ponytail=true,PonytailShort=true}
+-- closet/ui/icons/ next to this file's folder.
+local HERE=(package.searchpath('closet.equip.icons',package.path) or ''):match('^(.*[\\/])[^\\/]+$') or ''
+local SEP=HERE:sub(-1)~='' and HERE:sub(-1) or '\\'
+local GLYPHS=HERE..'..'..SEP..'ui'..SEP..'icons'..SEP
+-- KismetRenderingLibrary's ImportFileAsTexture2D(WorldContextObject, Filename) [R closet/ui/view.lua:301-316]: a new
+-- transient texture, its object path read with GetFullName.
+local RENDER='/Script/Engine.Default__KismetRenderingLibrary'
+local IMAGE='/Script/UMG.Image' -- UImage; SetBrushFromTexture native entry 0x1461e9e70 [R closet/ui/view.lua:87].
+local PUBLIC,ROOT_SET=0x1,0x40000000 -- RF_Public; EInternalObjectFlags::RootSet [R ui/kit/pause_tab.lua:51].
+
+local function default_import(file)
+    local pc=U.controller()
+    if not pc then return nil end
+    local t=U.valid(U.find(RENDER):ImportFileAsTexture2D(pc,file))
+    if not t then return nil end
+    -- The holder: a root-set UImage whose brush references the texture, so the collector keeps it.
+    local img=U.valid(StaticConstructObject(U.find(IMAGE),t:GetOuter(),FName('None'),PUBLIC,ROOT_SET))
+    if img then img:SetBrushFromTexture(t,false) end
+    return t
+end
+local function default_exists(file)
+    local f=io.open(file,'rb')
+    if f then f:close() return true end
+    return false
+end
+
+function Icons.new(o)
+    local log=o.log
+    local import=o.import or default_import
+    local exists=o.exists or default_exists
+    local cache,said={},{}
+    local self={}
+    -- The imported texture's IconAssetPath, imported again when the engine freed it; nil when it does not import
+    -- (said once per file).
+    function self.path(file)
+        local c=cache[file]
+        local t=c and U.valid(c.o)
+        if t and U.text(t:GetFullName())==c.full then return c.path end
+        local ok,x=pcall(import,file)
+        x=ok and U.valid(x)
+        if not x then
+            if not said[file] then said[file]=true; log('closet icons: '..file..' did not import ('..tostring(ok and 'no texture' or x)..')') end
+            return nil
+        end
+        local f=U.text(x:GetFullName())
+        c={o=x,full=f,path="Texture2D'"..(f:match('^%S+ (.+)$') or f).."'"}
+        cache[file]=c
+        return c.path
+    end
+    -- A row's icon: a stock row's table icon (ItemTable row+0xd0, FSBItemTableProperty.Asset2D FString [V Ghidra
+    -- 2026-11-29: property record 0x145e0edf0, name 0x145dd4bb0, gen 0x15 Str, offset 0xd0; struct params
+    -- 0x146db2cb0], read into the fit's Image by closet/head/stock.lua and closet/suits.lua), then an outfit's preview
+    -- picture, then its glyph, then SB's Nano Suit icon. A hair row with none of those gives nil (the tile keeps SB's).
+    function self.row(row)
+        if row.display and row.icon then return "Texture2D'"..row.icon.."'" end
+        local slot=row.fit and (Fits.get(row.fit) or {}).Slot
+        if row.fit and not Icons.GLYPH[slot] and o.folder then
+            local file=Thumbs.file(o.folder,row.fit,Thumbs.FULL)
+            local p=exists(file) and self.path(file)
+            if p then return p end
+        end
+        local g=self.path(GLYPHS..(Icons.GLYPH[slot] or 'full_outfit')..'.png')
+        if g then return g end
+        if not HAIR[slot] then return Icons.DEFAULT end
+    end
+    -- The cache dropped, no engine call (the holders stay in the root set).
+    function self.forget() cache={} end
+    return self
+end
+
+return Icons

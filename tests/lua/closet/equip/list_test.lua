@@ -1,0 +1,285 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) over fakes of the Equipment page
+-- (tests/lua/closet/equip/fakes.lua): they go after SB's rows once, come back once after a rebuild, are never added
+-- off a list or on the Hair Salon. A freed list is never read. Indices are the engine's (0-based).
+local run = dofile('tests/lua/closet/run.lua')
+local F = dofile('tests/lua/closet/equip/fakes.lua')
+local List = require('closet.equip.list')
+
+local function sb(n, slot)
+    local out = {}
+    for i = 1, n do out[i] = F.row(i - 1, nil, slot) end
+    return out
+end
+-- A list over page p; o.rows(kind, owned) gives our rows (default 10); spy.rows the calls.
+local function make(p, o)
+    o = o or {}
+    local spy = {rows = {}, logs = {}}
+    local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+        hiding = o.hiding, icon = o.icon,
+        rows = o.rows or function(kind, owned)
+            spy.rows[#spy.rows + 1] = {kind, owned}
+            return F.rows(o.n or 10)
+        end})
+    return l, spy
+end
+local function ours(lv)
+    local c = 0
+    for _, x in ipairs(lv.items) do if x.DataIndex == -1 then c = c + 1 end end
+    return c
+end
+
+return run('list', {
+    appends_rows_after_sbs = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        eq(l.tick(), 'suit')
+        eq(#p.lv.items, 58) eq(l.native(), 48)
+        for i = 49, 58 do eq(p.lv.items[i].DataIndex, -1, 'ours after SB\'s') eq(p.lv.items[i].ItemAlias, 'None') end
+        eq(p.lv.items[49].ItemName, 'Ours 1')
+    end,
+    a_rebuild_adds_our_rows_once = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        p.lv.items = sb(48)
+        l.tick() eq(#p.lv.items, 58)
+        F.reset()
+        l.tick() l.tick() eq(#p.lv.items, 58, 'no duplicate') eq(ours(p.lv), 10)
+        same(F.calls, {}, 'nothing removed or added again')
+    end,
+    a_sort_that_moves_our_rows_puts_them_after_sbs_again = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        local mine = table.remove(p.lv.items, 49)
+        table.insert(p.lv.items, 1, mine)
+        l.tick()
+        eq(#p.lv.items, 58)
+        for i = 1, 48 do ok(p.lv.items[i].DataIndex ~= -1, 'SB\'s first') end
+    end,
+    a_freed_list_is_not_touched = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        F.free(p.lv)
+        F.reset()
+        eq(l.tick(), nil) eq(F.touched, 0, 'no read of a freed list') same(F.calls, {})
+        eq(l.native(), 0) eq((l.hovered()), nil) eq(l.worn_alias(), nil) eq(F.touched, 0)
+    end,
+    hovered_reads_our_row = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        p.lv.select(49)
+        local row, at = l.hovered()
+        eq(row.id, 'custom:c2', 'our row 2') eq(at, 49)
+        p.lv.select(2)
+        row, at = l.hovered()
+        eq(row, nil) eq(at, 2)
+    end,
+    -- HOVER: the mouse moves only the hovered entry, keys and pad the selection: the last one that moved counts.
+    hovered_follows_the_mouse_then_the_pad = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        p.lv.select(3)
+        eq((l.hovered()), nil)
+        p.lv.hover(50)
+        eq(l.hovered().id, 'custom:c3', 'the mouse on our row 3')
+        p.lv.select(48)
+        eq(l.hovered().id, 'custom:c1', 'the pad moved last')
+        p.lv.hover(nil)
+        eq(l.hovered().id, 'custom:c1')
+    end,
+    our_row_hides_sbs_detail = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        p.detail.vis = 4
+        local l = make(p)
+        l.tick()
+        p.lv.select(49)
+        l.tick() eq(p.detail.vis, 2, 'Hidden on our row')
+        p.lv.select(2)
+        l.tick() eq(p.detail.vis, 4, 'SB\'s own visibility back on an SB row')
+        p.lv.select(49) l.tick()
+        p.inven.vis = 1
+        l.tick() eq(p.detail.vis, 4, 'back off the list')
+    end,
+    off_a_list_does_nothing = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1, list = false})
+        local l, spy = make(p)
+        eq(l.tick(), nil) eq(F.count('AddItem'), 0) eq(#spy.rows, 0)
+    end,
+    refresh_swaps_the_rows = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local n = 10
+        local l = make(p, {rows = function() return F.rows(n, n == 10 and 'a:' or 'b:') end})
+        l.tick()
+        n = 3
+        l.tick() eq(#p.lv.items, 58, 'no change without refresh')
+        l.refresh()
+        l.tick()
+        eq(#p.lv.items, 51) eq(F.count('RemoveItem'), 10) eq(p.lv.items[49].ItemName, 'Ours 1')
+        p.lv.select(48) eq(l.hovered().id, 'b:1')
+    end,
+    kind_comes_from_the_focused_button = function()
+        F.reset()
+        local p = F.page({items = {}, focused = 3, list = false})
+        local l, spy = make(p)
+        eq(l.tick(), nil, 'the grid')
+        p.inven.vis = 4
+        p.focused = nil -- the list took the focus
+        eq(l.tick(), 'earring')
+        eq(spy.rows[1], nil, 'no class yet: no rows')
+    end,
+    the_salon_is_not_a_list = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 7, no_inven = true})
+        local l, spy = make(p)
+        eq(l.tick(), nil) eq(F.count('AddItem'), 0) eq(#spy.rows, 0)
+    end,
+    an_empty_sb_list_uses_the_kept_class = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l, spy = make(p)
+        l.tick()
+        -- Back to the grid, LookButton3, then SB's empty Earring list.
+        p.inven.vis = 1; p.focused = 3; l.tick()
+        p.lv.items = {}; p.inven.vis = 4; p.focused = nil
+        eq(l.tick(), 'earring')
+        eq(#p.lv.items, 10) eq(p.lv.items[1].GetClass(), F.CLASS) eq(p.lv.items[1].SlotType, 7)
+        eq(spy.rows[2][1], 'earring')
+    end,
+    an_empty_list_with_no_class_is_quiet = function()
+        F.reset()
+        local p = F.page({items = {}, focused = 3, list = false})
+        local l, spy = make(p)
+        l.tick()
+        p.inven.vis, p.focused = 4, nil
+        l.tick() l.tick()
+        eq(F.count('AddItem'), 0) eq(#spy.logs, 1) eq(spy.logs[1], 'equip: no row class yet')
+    end,
+    stop_removes_our_rows = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        p.lv.select(49) l.tick()
+        l.stop()
+        eq(F.count('RemoveItem'), 10) eq(#p.lv.items, 48) eq(p.detail.vis, 0, 'detail Visible again')
+        l.tick()
+        F.free(p.lv)
+        F.reset()
+        l.stop()
+        eq(F.touched, 0) same(F.calls, {})
+    end,
+    worn_alias_skips_our_rows = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p, {rows = function()
+            local r = F.rows(3)
+            r[2].worn = true
+            return r
+        end})
+        l.tick()
+        p.lv.items[4].Equiped = true
+        eq(p.lv.items[50].Equiped, true, 'our row 2 worn')
+        eq(l.worn_alias(), 'BS_3')
+    end,
+    rows_get_sbs_aliases = function()
+        F.reset()
+        local p = F.page({items = {F.row(0, 'BS_01'), F.row(1, 'BS_Raven')}, focused = 1})
+        local l, spy = make(p)
+        l.tick()
+        eq(spy.rows[1][1], 'suit') same(spy.rows[1][2], {BS_01 = true, BS_Raven = true})
+    end,
+    make_row_copies_the_props = function()
+        F.reset()
+        local lv = F.view()
+        local src = F.row(5, 'BS_05')
+        local x = List.make_row(F.CLASS, lv, src)
+        for _, k in ipairs(List.PROPS) do
+            if k == 'DataIndex' then eq(x[k], -1) else eq(x[k], src[k], k) end
+        end
+        eq(#List.PROPS, 15)
+        F.reset()
+        eq(List.make_row(nil, lv, src), nil) same(F.calls, {})
+    end,
+    row_class_is_kept = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        eq(l.row_class(), nil)
+        l.tick()
+        eq(l.row_class(), F.CLASS)
+        l.forget()
+        eq(l.row_class(), F.CLASS, 'kept for the session')
+    end,
+    a_second_inven_list_is_ignored = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        p.set.WB_Equip_InvenList_C_0 = F.untouchable()
+        p.main.WB_Equip_LookButton8 = F.untouchable()
+        local l = make(p)
+        l.tick() l.hovered() l.native()
+        eq(F.touched, 0, 'never read')
+    end,
+    our_button_copies_do_not_set_kind = function()
+        F.reset()
+        local p = F.page({items = sb(4, 7)})
+        local copy = F.obj('WB_Equip_LookButton_C', {HasKeyboardFocus = function() return true end})
+        p.main.WB_Equip_LookButton_C_0 = copy
+        local l = make(p)
+        eq(l.tick(), 'earring', 'from SB\'s first item\'s SlotType')
+    end,
+    a_hide_by_us_keeps_state_2 = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local hiding = false
+        local l = make(p, {hiding = function() return hiding end})
+        l.tick()
+        hiding, p.inven.vis = true, 2
+        eq(l.tick(), 'suit') eq(F.count('RemoveItem'), 0) eq(#p.lv.items, 58)
+    end,
+    an_acc_list_gets_no_rows = function()
+        F.reset()
+        local p = F.page({items = sb(4, 6), focused = 2})
+        local l, spy = make(p)
+        eq(l.tick(), nil) eq(#spy.rows, 0)
+    end,
+    a_new_master_forgets_with_no_call = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local q = F.page({items = sb(48), focused = 1})
+        local now = p
+        local l = List.new({master = function() return now.master end, log = function() end,
+            rows = function() return F.rows(2) end})
+        l.tick()
+        F.free(p.lv)
+        now = q
+        F.reset()
+        eq(l.tick(), 'suit') eq(F.touched, 0) eq(#q.lv.items, 50)
+    end,
+    our_rows_take_the_icon_text_and_marks = function()
+        F.reset()
+        local p = F.page({items = sb(2), focused = 1})
+        local l = make(p, {icon = function(row) return row.id == 'x' and "Texture2D'/T.T'" or nil end,
+            rows = function() return {{id = 'x', text = 'X', fav = true, worn = true}, {id = 'y', text = 'Y'}} end})
+        l.tick()
+        local x, y = p.lv.items[3], p.lv.items[4]
+        eq(x.IconAssetPath, "Texture2D'/T.T'") eq(x.bFavorites, true) eq(x.Equiped, true) eq(x.ItemName, 'X')
+        eq(y.IconAssetPath, p.lv.items[1].IconAssetPath, 'no icon: SB\'s first row\'s kept')
+        eq(y.bFavorites, false) eq(y.Equiped, false)
+    end,
+})

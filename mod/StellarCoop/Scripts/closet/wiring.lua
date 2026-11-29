@@ -5,7 +5,8 @@
 -- closet/dress.lua), coop closet colour (M.closet_colour, closet/colour.lua), coop closet shape (M.closet_shape,
 -- closet/shape.lua), coop closet option (M.closet_options, closet/options.lua), coop closet preset and favourite
 -- (M.closet_presets, closet/presets.lua),
--- coop closet probe (closet/ui/probe.lua), the Equipment page's studio EVE (closet/equip/studio.lua),
+-- coop closet probe (closet/ui/probe.lua), the Equipment page's studio EVE (closet/equip/studio.lua), our rows in its
+-- lists and tiles in its Hair Salon (closet/equip/list.lua, closet/equip/salon.lua),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
 -- built at main/ui.lua's step menu with the Steam link only), the SBO menu's Closet tab (M.closet_tab, ui/kit/hub.lua's
@@ -82,6 +83,37 @@ M.closet_shape=shape
 local studio=require('closet.equip.studio').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
     colour=colour,shape=shape,parts=false})
+-- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
+-- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
+-- icons of closet/equip/icons.lua. Each ticks after the studio; only while the game is paused and a pause menu lives.
+-- coop off takes their rows out of SB's lists.
+local Rows=require('closet.equip.rows')
+local equip_fits=require('closet.fits')
+local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
+    installed=M.closet.installed,presets=M.closet_presets})
+local filter='all'
+local T=require('ui.text')
+local function words() return (M.words and M.words() or T.en).closet.equip end
+-- The worn choices as Rows takes them: {[slot]=fit}; a whole fit by its own Slot.
+local function worn()
+    local out={}
+    for _,c in ipairs(M.closet.choices() or {}) do
+        if c.slots then for _,s in ipairs(c.slots) do out[s]=c.fit end
+        else local f=equip_fits.get(c.fit); if f then out[f.Slot]=c.fit end end
+    end
+    return out
+end
+local function rows_of(kind,owned)
+    return Rows.list(model,kind,{filter=filter,owned=owned,is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
+        choices=worn(),words=words()})
+end
+local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
+local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
+local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
+local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row})
+local Salon=require('closet.equip.salon')
+local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
+    find=function() return menu_up() and Salon.find() or nil end})
 -- coop closet probe (closet/ui/probe.lua) and the closet menu: their ticks run each frame after the dress watchdog's,
 -- each under main/frame.lua's guard of its own, so one that raises never skips the others (the menu's guards drop the
 -- game's parts that hold EVE still). coop off stops them with the dress.
@@ -147,6 +179,8 @@ M.closet.tick=function()
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     M.guarded('closet options',options.tick)
     M.guarded('closet studio',studio.tick)
+    M.guarded('closet list',list.tick)
+    M.guarded('closet salon',salon.tick)
     M.guarded('closet colour',colour.tick)
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)
@@ -166,6 +200,8 @@ M.closet.stop=function()
     M.guarded('closet probe',probe.stop)
     M.guarded('closet thumbs',thumbs.stop)
     M.guarded('closet studio',studio.stop)
+    M.guarded('closet list',list.stop)
+    M.guarded('closet salon',salon.stop)
 end
 return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'),probe=probe,thumbs=thumbs,
     menu=function() return M.closet_menu end,colour=colour,shape=shape,packs=M.closet_packs,options=options,

@@ -1,0 +1,148 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- Our tiles in SB's Hair Salon grid (closet/equip/salon.lua) over a fake WB_HairSalonGridList_C and its TileView
+-- (tests/lua/closet/equip/fakes.lua): added once after SB's styles with an inert Index, back once after a rebuild,
+-- forgotten when the salon goes, a freed grid never read. Indices are the engine's (0-based).
+local run = dofile('tests/lua/closet/run.lua')
+local F = dofile('tests/lua/closet/equip/fakes.lua')
+local Salon = require('closet.equip.salon')
+
+local function sb(n)
+    local out = {}
+    for i = 1, n do out[i] = F.tile(i - 1) end
+    return out
+end
+local function grid(items)
+    local g = F.widget('WB_HairSalonGridList', 4)
+    g.TileView_ItemList = F.view(items)
+    return g
+end
+local function make(g, o)
+    o = o or {}
+    local spy = {rows = {}, logs = {}}
+    local s = Salon.new({find = function() return g.now end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+        icon = o.icon,
+        rows = o.rows or function(owned)
+            spy.rows[#spy.rows + 1] = owned
+            return F.rows(o.n or 3, 'pack:h')
+        end})
+    return s, spy
+end
+
+return run('salon', {
+    tiles_are_added_once_after_sbs = function()
+        F.reset()
+        local g = grid(sb(12))
+        local s = make({now = g})
+        s.tick()
+        local tv = g.TileView_ItemList
+        eq(#tv.items, 15)
+        for i = 13, 15 do
+            local t = tv.items[i]
+            eq(t.Index, 11 + 1000 + (i - 13), 'Index from the SALON_INDEX base') eq(t.ItemAlias, 'None')
+            eq(t.Equiped, false) eq(t.Purchased, true)
+        end
+        eq(tv.items[13].ItemName, 'Ours 1')
+        s.tick() s.tick() eq(#tv.items, 15)
+    end,
+    a_rebuild_adds_our_tiles_once = function()
+        F.reset()
+        local g = grid(sb(12))
+        local s = make({now = g})
+        s.tick()
+        g.TileView_ItemList.items = sb(12)
+        s.tick() eq(#g.TileView_ItemList.items, 15)
+        F.reset()
+        s.tick() s.tick() eq(#g.TileView_ItemList.items, 15) same(F.calls, {}, 'nothing removed or added again')
+    end,
+    a_freed_grid_is_not_touched = function()
+        F.reset()
+        local g = grid(sb(12))
+        local box = {now = g}
+        local s = make(box)
+        s.tick()
+        F.free(g)
+        F.reset()
+        s.tick()
+        eq(F.touched, 0) same(F.calls, {}) eq(s.shown(), false)
+        eq(s.selected(), nil) eq(s.worn_alias(), nil) eq(F.touched, 0)
+    end,
+    stop_removes_our_tiles = function()
+        F.reset()
+        local g = grid(sb(12))
+        local s = make({now = g})
+        s.tick()
+        s.stop()
+        eq(F.count('RemoveItem'), 3) eq(#g.TileView_ItemList.items, 12)
+        s.tick()
+        F.free(g.TileView_ItemList)
+        F.reset()
+        s.stop()
+        eq(F.touched, 0) same(F.calls, {})
+    end,
+    shown_follows_the_salon = function()
+        F.reset()
+        local g = grid(sb(12))
+        local box = {now = g}
+        local s = make(box)
+        s.tick() eq(s.shown(), true)
+        box.now = nil
+        F.reset()
+        s.tick() eq(s.shown(), false) same(F.calls, {}, 'forgotten with no engine call')
+        g.TileView_ItemList.items = sb(12)
+        box.now = g
+        s.tick() eq(#g.TileView_ItemList.items, 15, 'added again')
+    end,
+    selected_reads_our_tile = function()
+        F.reset()
+        local g = grid(sb(12))
+        local s = make({now = g})
+        s.tick()
+        g.TileView_ItemList.select(13)
+        eq(s.selected().id, 'pack:h2', 'our row 2')
+        g.TileView_ItemList.select(3)
+        eq(s.selected(), nil)
+    end,
+    owned_stock_hair_gets_no_tile = function()
+        F.reset()
+        local g = grid({F.tile(0, 'HR_01'), F.tile(1, 'HR_02')})
+        local s, spy = make({now = g})
+        s.tick()
+        same(spy.rows[1], {HR_01 = true, HR_02 = true})
+    end,
+    worn_alias_skips_our_tiles = function()
+        F.reset()
+        local g = grid(sb(12))
+        local s = make({now = g})
+        s.tick()
+        g.TileView_ItemList.items[4].Equiped = true
+        g.TileView_ItemList.items[14].Equiped = true
+        eq(s.worn_alias(), 'HR_3')
+    end,
+    make_tile_never_uses_minus_one = function()
+        F.reset()
+        local tv = F.view()
+        local src = F.tile(4, 'HR_04')
+        local t = Salon.make_tile(F.TILE_CLASS, tv, src, 1004)
+        eq(t.Index, 1004) eq(t.ItemAlias, 'None') eq(t.Equiped, false) eq(t.Purchased, true)
+        eq(t.IconAssetPath, src.IconAssetPath) eq(t.RedDotState, src.RedDotState)
+        F.reset()
+        eq(Salon.make_tile(nil, tv, src, 1004), nil) same(F.calls, {})
+    end,
+    a_tile_takes_its_icon_or_keeps_sbs = function()
+        F.reset()
+        local g = grid(sb(2))
+        local s = make({now = g}, {icon = function(row) return row.id == 'pack:h1' and "Texture2D'/T.T'" or nil end})
+        s.tick()
+        local tv = g.TileView_ItemList
+        eq(tv.items[3].IconAssetPath, "Texture2D'/T.T'") eq(tv.items[4].IconAssetPath, tv.items[1].IconAssetPath)
+    end,
+    an_empty_grid_with_no_class_is_quiet = function()
+        F.reset()
+        local g = grid({})
+        local s, spy = make({now = g})
+        s.tick() s.tick()
+        eq(F.count('AddItem'), 0) same(spy.logs, {'salon: no tile class yet'})
+    end,
+})

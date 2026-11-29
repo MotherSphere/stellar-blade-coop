@@ -23,6 +23,13 @@ local function wire(raising)
         end},
         ['closet.head.wear'] = {new = function(o) given.head = o; return part('head') end},
         ['closet.equip.studio'] = {new = function(o) given.studio = o; return part('studio') end},
+        ['closet.equip.list'] = {new = function(o) given.list = o; return part('list') end},
+        ['closet.equip.salon'] = {new = function(o) given.salon = o; return part('salon') end,
+            find = function() given.finds = (given.finds or 0) + 1; return 'grid' end},
+        ['closet.equip.icons'] = {new = function(o) given.icons = o; return {row = function() end} end},
+        ['closet.equip.rows'] = {list = function(model, kind, o)
+            given.rows = {model = model, kind = kind, o = o}; return {} end},
+        ['closet.ui.model'] = {new = function(o) given.model = o; return {} end},
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.ui.camera'] = {FILE = 'cam', new = function() return {} end},
@@ -48,7 +55,8 @@ local function wire(raising)
         ['closet.packs'] = {new = function()
             return {scan = function() given.scans = (given.scans or 0) + 1 end}
         end},
-        ['closet.fits'] = {use = function() end},
+        ['closet.fits'] = {use = function() end,
+            get = function(id) return ({['c.suit'] = {Slot = 'FullOutfit'}})[id] end},
         ['closet.commands'] = {new = function(o) given.commands = o; return {} end},
         ['core.pak_gate'] = {paks_of = function() end},
         ['core.link'] = {files = {}},
@@ -73,7 +81,7 @@ local function contains(list, x)
     return false
 end
 
-local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'studio'}
+local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'studio', 'list', 'salon'}
 
 local tests = {
     coop_off_stops_every_part_menu_first = function()
@@ -167,8 +175,41 @@ local tests = {
         ok(given.studio.options and given.studio.colour and given.studio.shape, 'the three layers given')
         given.ticked = {}
         M.closet.tick()
-        same(given.ticked, {'dress', 'head', 'options', 'studio', 'colour', 'shape', 'probe', 'thumbs'})
+        same(given.ticked, {'dress', 'head', 'options', 'studio', 'list', 'salon', 'colour', 'shape', 'probe', 'thumbs'})
         same(logged, {}, 'nothing raised')
+    end,
+    -- Our rows and salon tiles (closet/equip/list.lua, salon.lua) read the pause menu only while the game is paused and
+    -- a pause menu lives; the salon's walk does not run otherwise.
+    the_list_and_salon_read_the_menu_only_while_paused = function()
+        local M, _, _, given = wire({})
+        local master = {}
+        M.pause_tab = {master = function() return master end}
+        M.kit.paused = function() return false end
+        eq(given.list.master(), nil, 'not paused') eq(given.salon.find(), nil) eq(given.finds, nil, 'no walk')
+        M.kit.paused = function() return true end
+        eq(given.list.master(), master) eq(given.salon.find(), 'grid') eq(given.finds, 1)
+        master = nil
+        eq(given.list.master(), nil, 'no pause menu') eq(given.salon.find(), nil) eq(given.finds, 1)
+        M.pause_tab = nil
+        eq(given.list.master(), nil, 'no pause tab')
+    end,
+    -- Rows.list gets the model with no filter, SB's owned names, the filter 'all', the favourites and the worn choices
+    -- by slot (a whole fit by its own Slot); the salon asks for the hair rows.
+    rows_get_the_worn_choices_by_slot = function()
+        local M, _, _, given = wire({})
+        eq(given.model.filter, nil, 'the model has no filter')
+        M.closet.choices = function() return {{fit = 'c.suit'}, {fit = 'h.x', slots = {'Hair', 'Ponytail'}}} end
+        M.closet_presets = {is_fav = function(fit) return fit == 'c.suit' end}
+        given.list.rows('suit', {BS_01 = true})
+        local r = given.rows
+        eq(r.kind, 'suit') same(r.o.owned, {BS_01 = true}) eq(r.o.filter, 'all')
+        same(r.o.choices, {FullOutfit = 'c.suit', Hair = 'h.x', Ponytail = 'h.x'})
+        eq(r.o.is_fav('c.suit'), true) eq(r.o.words.save_preset, require('ui.text').en.closet.equip.save_preset)
+        given.salon.rows({HR_01 = true})
+        eq(given.rows.kind, 'hair') same(given.rows.o.owned, {HR_01 = true})
+        M.closet.choices = function() return nil end
+        given.list.rows('earring', {})
+        same(given.rows.o.choices, {}, 'nothing worn')
     end,
     thumbs_wait_while_the_sbo_menu_is_open = function()
         local M, _, _, given = wire({})

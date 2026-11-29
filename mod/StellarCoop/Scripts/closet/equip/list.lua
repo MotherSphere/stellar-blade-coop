@@ -1,0 +1,233 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- Stellar Closet inside SB's Equipment page: our rows (closet/equip/rows.lua) in SB's Nano Suit and Earring lists,
+-- display only. Each tick on an open list (STATE) it appends copies of SB's row object (BP_EquipInvenData_C) with
+-- DataIndex -1 after SB's rows. It adds them again once after SB rebuilds the list (Y sort, an equip, LB/RB, a
+-- reopen). SB equips by the selected index into its native array. Its equip, favourite and hover ignore an index
+-- past its native count [V pass2 0x141dcbd40, 0x141dcd260, 0x141dcb850]: rows after SB's never change what SB does.
+-- Every widget is read again from the live pause menu at each call. A list, row or master that SB freed is never read
+-- (U.valid then the full name). Our rows are kept by full name. The Hair Salon is not a list: closet/equip/salon.lua.
+--
+-- o: {master=fn -> widget|nil, rows=fn(kind, owned) -> Rows.list result, icon=fn(row) -> IconAssetPath string|nil
+--     (nil keeps the icon copied from SB's row), hiding=fn -> bool (our sub-page hides SB's list), log}
+-- owned: the set of ItemAlias names of SB's own rows read this tick.
+-- List.new(o) -> {row_class, tick, hovered, native, worn_alias, refresh, forget, stop}: see each function.
+--
+-- Facts:
+--   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:640 path of the copy row],
+--     read only by those names: our own WB_Equip_InvenList_C copies (Task 8) are never read.
+--   BP_EquipInvenData_C's 15 props [V P3 log:635-649]; a copy made by StaticConstructObject(class, list), its props
+--     copied, DataIndex -1, then AddItem drew it after SB's rows [V P3 log:651].
+--   STATE: WB_Equip_Inven Collapsed on the grid, SelfHitTestInvisible on a list; gone on the Hair Salon [V P4 log].
+--   KIND: SlotType 1 NanoSuit, 6 Acc, 7 EarRing; WB_Equip_LookButton1 NanoSuit, 3 EarRing, 7 Hair (the Hair Salon)
+--     [V research slot table] [V P4 log]. The last focused LookButton lags one open behind [V P4 log KIND], so SB's
+--     first row's SlotType answers first and the button answers only for an empty list.
+--   HOVER: keys and pad move the selection (BP_GetSelectedItem, GetIndexForItem), the mouse only the hovered entry
+--     (GetDisplayedEntryWidgets, IsHovered, UserObjectListEntryLibrary.GetListItemObject) [V P4 log HOVER].
+--   DETAIL: SB's WB_DetailSelect shows nothing useful on a DataIndex -1 row [V P4 log DETAIL]: Hidden while ours is
+--     hovered, its own visibility back after.
+local U=require('core.unreal')
+local List={}
+
+List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
+    'RedDotState','ItemAlias','StoreCount','ChargeCount','OverrideHide','bFavorites'} -- [V P3 log:635-649]
+List.MARK=-1 -- Our rows' DataIndex.
+List.BY_SLOT={[1]='suit',[7]='earring'} -- SlotType -> kind [V research slot table].
+List.SLOT={suit=1,earring=7}
+List.BUTTONS={[1]='suit',[3]='earring'} -- WB_Equip_LookButtonN -> kind; LookButton7 opens the salon, 2 Acc.
+local HIDDEN=2 -- ESlateVisibility Hidden.
+local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
+
+local function full(x) return U.text(x:GetFullName()) end
+local function child(w,name) return w and U.valid(w[name]) end
+local function ours(it) return tonumber(it.DataIndex)==List.MARK end
+-- The list's items in order, as a Lua list.
+local function items_of(lv)
+    local out={}
+    U.each(lv:GetListItems(),function(_,x) x=U.valid(x); if x then out[#out+1]=x end end)
+    return out
+end
+
+-- A copy of src (an SB row, or nil: nothing copied) of class cls in list, DataIndex -1; nil with no class.
+function List.make_row(cls,list,src)
+    cls=U.valid(cls)
+    if not cls then return nil end
+    local x=U.valid(StaticConstructObject(cls,list))
+    if not x then return nil end
+    if src then for _,k in ipairs(List.PROPS) do x[k]=src[k] end end
+    x.DataIndex=List.MARK
+    return x
+end
+
+function List.new(o)
+    local log=o.log
+    local hiding=o.hiding or function() return false end
+    local icon=o.icon or function() return nil end
+    local cls=nil -- SB's row class, kept for the session.
+    local mname,lname=nil,nil -- The master's and the list's full names at the last tick.
+    local kept,kind,filled,dirty={},nil,false,false -- Our rows {o,full,row}, their kind, added, refresh asked.
+    local up=false -- State 2 at the last read (kept while our sub-page hides SB's list).
+    local button=nil -- The last focused WB_Equip_LookButtonN off a list.
+    local hid=nil -- {full, vis}: SB's detail panel we hid and its own visibility.
+    local said=false
+    local last_hover,last_sel,by_mouse=nil,nil,false
+
+    -- The live list of the live master, or nil. No walk.
+    local function widgets()
+        local m=o.master and U.valid(o.master())
+        if not m then return nil end
+        local set=child(m,'WB_Equip_Set')
+        local inven=child(set,'WB_Equip_Inven')
+        return m,set,inven,child(inven,'ListView_Inven')
+    end
+    local function live_list()
+        local _,_,_,lv=widgets()
+        if lv and full(lv)==lname then return lv end
+    end
+    local function split(lv)
+        local sb,mine={},{}
+        for i,x in ipairs(items_of(lv)) do
+            if ours(x) then mine[#mine+1]={o=x,i=i} else sb[#sb+1]={o=x,i=i} end
+        end
+        return sb,mine
+    end
+    local function show_detail(set)
+        if not hid then return end
+        local d=child(set,'WB_DetailSelect')
+        if d and full(d)==hid.full then d:SetVisibility(hid.vis) end
+        hid=nil
+    end
+    local function off(set)
+        up=false
+        show_detail(set)
+        return nil
+    end
+    -- The focused SB LookButton (only WB_Equip_LookButton1..7 by name), noted off a list.
+    local function note_button(set)
+        local main=child(set,'WB_Equip_MainTab')
+        for n=1,7 do
+            local b=child(main,'WB_Equip_LookButton'..n)
+            if b and (b:HasKeyboardFocus() or b:HasFocusedDescendants()) then button=n end
+        end
+    end
+    local function intact(sb,mine)
+        if not filled or #mine~=#kept then return false end
+        local last_sb=sb[#sb] and sb[#sb].i or 0
+        for k,m in ipairs(mine) do
+            if m.i<last_sb or full(m.o)~=kept[k].full then return false end
+        end
+        return true
+    end
+    local function fill(lv,sb,mine)
+        for _,m in ipairs(mine) do lv:RemoveItem(m.o) end
+        kept,filled,dirty={},false,false
+        local src=sb[1] and sb[1].o
+        cls=src and U.valid(src:GetClass()) or U.valid(cls)
+        if not cls then
+            if not said then said=true; log('equip: no row class yet') end
+            return
+        end
+        local owned={}
+        for _,s in ipairs(sb) do owned[U.text(s.o.ItemAlias)]=true end
+        for _,row in ipairs(o.rows(kind,owned) or {}) do
+            local x=List.make_row(cls,lv,src)
+            if x then
+                x.ItemName=FText(row.text or '')
+                x.ItemAlias=FName('None')
+                x.IconAssetPath=icon(row) or x.IconAssetPath
+                x.Equiped=row.worn==true
+                x.bFavorites=row.fav==true
+                x.SlotType=List.SLOT[kind]
+                lv:AddItem(x)
+                kept[#kept+1]={o=x,full=full(x),row=row}
+            end
+        end
+        filled=true
+    end
+
+    local self={}
+    function self.row_class() return U.valid(cls) end
+    -- Our row under the cursor and its index, or nil and SB's index (-1: none). The mouse's hovered entry while it
+    -- moved last, else the selection.
+    function self.hovered()
+        local lv=live_list()
+        if not lv then return nil,-1 end
+        local h
+        local lib=U.valid(StaticFindObject(ENTRY_LIB))
+        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
+            e=U.valid(e)
+            if lib and e and e:IsHovered() then
+                local it=U.valid(lib:GetListItemObject(e))
+                if it then h=lv:GetIndexForItem(it) end
+            end
+        end)
+        local sel=U.valid(lv:BP_GetSelectedItem())
+        local s=sel and lv:GetIndexForItem(sel) or -1
+        if h~=last_hover then last_hover=h; if h then by_mouse=true end end
+        if s~=last_sel then last_sel=s; by_mouse=false end
+        local at=(by_mouse and h) or s
+        local n=self.native()
+        local k=at>=n and kept[at-n+1]
+        if k then return k.row,at end
+        return nil,at
+    end
+    -- SB's own row count (items without our mark), 0 off a list.
+    function self.native()
+        local lv=live_list()
+        if not lv then return 0 end
+        local sb=split(lv)
+        return #sb
+    end
+    function self.worn_alias()
+        local lv=live_list()
+        if not lv then return nil end
+        for _,s in ipairs((split(lv))) do
+            if s.o.Equiped==true then return U.text(s.o.ItemAlias) end
+        end
+    end
+    -- On an open Nano Suit or Earring list: our rows added when missing, the detail panel hidden on ours; the kind.
+    function self.tick()
+        local m,set,inven,lv=widgets()
+        if not m then hid=nil; return off(nil) end
+        if full(m)~=mname then self.forget(); mname=full(m) end
+        if not lv then note_button(set); return off(set) end -- The Hair Salon: no WB_Equip_Inven.
+        if not (hiding() and up) then up=inven:IsVisible() end
+        if not up then note_button(set); return off(set) end
+        if full(lv)~=lname then kept,filled,lname=({}),false,full(lv) end
+        local sb,mine=split(lv)
+        local k=sb[1] and List.BY_SLOT[tonumber(sb[1].o.SlotType)]
+        if not sb[1] then k=List.BUTTONS[button] end
+        if not k then return off(set) end
+        if k~=kind then kind,filled=k,false end
+        if dirty or not intact(sb,mine) then fill(lv,sb,mine) end
+        local row=self.hovered()
+        local d=child(set,'WB_DetailSelect')
+        if row and not hid and d then
+            hid={full=full(d),vis=d:GetVisibility()}
+            d:SetVisibility(HIDDEN)
+        elseif not row then show_detail(set) end
+        return kind
+    end
+    function self.refresh() dirty=true end
+    -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
+    function self.forget()
+        kept,kind,filled,dirty,lname,hid,up=({}),nil,false,false,nil,nil,false
+        last_hover,last_sel,by_mouse=nil,nil,false
+    end
+    -- Our rows out of SB's live list, its detail panel's visibility back, then forget.
+    function self.stop()
+        local _,set,_,lv=widgets()
+        if lv and full(lv)==lname then
+            for _,k in ipairs(kept) do
+                local x=U.valid(k.o)
+                if x and full(x)==k.full then lv:RemoveItem(x) end
+            end
+        end
+        if set then show_detail(set) end
+        self.forget()
+    end
+    return self
+end
+
+return List
