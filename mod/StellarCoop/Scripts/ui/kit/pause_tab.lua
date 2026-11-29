@@ -373,12 +373,18 @@ function Tab.new(o)
         if not ok then fail(e) end
     end
     -- RB or LB at an end of the tab row (coop_pad's event 12): the page of the tab it asked for (coop_pause_asked, read
-    -- here only; 9 when it gives none) entered while that tab's button lives. With the tab on, no button made (no
+    -- here only; 9 when it gives none) entered while that tab's button lives, the Online page for a Shop tab with no
+    -- button (one line, nothing more while the Online page shows). With the tab on, no button made (no
     -- Construct seen yet) and no close waiting, one line each time: the native part took the press.
     function self.event(now)
         if self.armed() and online() then
             local tab=o.asked and o.asked()==10 and 10 or 9
             if mine(tab) then return enter(now,'LB or RB',tab) end
+            -- No Shop button (its make failed, or the menu freed it): the Online page, unless it already shows.
+            if showing~=9 then
+                log('pause tab: LB or RB asked for the Shop tab with no Shop tab shown; the Online page entered')
+                return enter(now,'LB or RB',9)
+            end
             return log('pause tab: LB or RB asked for the Shop tab with no Shop tab shown; nothing opened')
         end
         if not (failed or stopped or closed_at) and o.enabled() then

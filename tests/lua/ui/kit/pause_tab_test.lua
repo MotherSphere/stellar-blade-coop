@@ -545,8 +545,16 @@ local shop25=b25[10]
 free(shop25); table.remove(b25)
 touched=0
 shop_hovered=true; s.tab.tick(1); s.tab.click(2)
+-- LB or RB asking for it: the Online page entered instead while it does not show; one line. Asked again while the
+-- Online page shows: one line, nothing else.
+local n25=#logs
 s.asked=10; s.tab.event(3)
-assert(touched==0 and not q.on and s.closes==0 and s.tab.armed(),'The freed Shop button: '..touched..' reads')
+assert(touched==0 and not q.on and p.on and s.closes==0 and s.tab.armed(),'The freed Shop button: '..touched..' reads')
+assert(logs[n25+1]=='pause tab: LB or RB asked for the Shop tab with no Shop tab shown; the Online page entered',
+    tostring(logs[n25+1]))
+local entered=#s.entered
+s.asked=10; s.tab.event(3.5)
+assert(p.on and not q.on and #s.entered==entered,'The Online page showing: not entered again')
 assert(logs[#logs]=='pause tab: LB or RB asked for the Shop tab with no Shop tab shown; nothing opened',logs[#logs])
 s.asked=9; s.tab.event(4)
 assert(p.on and touched==0,'The Online tab works on')
