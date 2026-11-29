@@ -10,31 +10,31 @@ local print,log=M.print,M.log
 -- each press the settings say which action holds it: the menu, Host (host_key, none unless set), the status line,
 -- Leave, the follow (follow_key, coop travel host), a race checkpoint (race_key, while a track is recorded; nothing
 -- otherwise), the bike (bike_key: EVE on it or off it) or the SBO menu (closet_key: open on its last tab, or close;
--- menu_key: open on its Online tab, or close). The host's question takes the navigation keys, Enter and Esc first
--- while it is open, then the SBO lobby's screens while one is open (menu_key closes B or C to the room; in the lobby
--- world, menu_key opens B in place of the SBO menu; E and the left tab key are C's tabs), then the Sessions screen while it is open (menu_key closes it; E
--- and the left tab key are its tabs, F its Refresh). Enter goes to the menu's key capture, then selects; the navigation
--- keys go to the menu while it is open only (UI-DESIGN 4.1: up arrow, W or Z; down arrow or S; left arrow, A or Q;
--- right arrow or D; Enter or Space; Esc), and to the co-op saves' question while it is open. With none of them open,
--- the left and right arrows switch the member spectate watches while our EVE is down in a shared boss fight
--- (fight/enemies/spectate.lua). The code box takes Enter (join) and Esc (cancel). With all closed, Enter opens the
--- chat's box, then sends, and Esc cancels; while the question or a box is open our F-keys do nothing. The mouse
--- buttons are the join popups' first while one is open (a left click answers with the button under the mouse, a right
--- click declines or closes), then the lobby's screens' and the menu's
--- (a left click selects the row under the mouse, a right click goes back), then the left one the co-op saves'
--- question's (the choice under the mouse); closed, they are the game's. A left click over the pause menu's Online tab
--- enters its Online page (ui/kit/pause_tab.lua). While that page shows, the navigation keys, Enter and Esc go to it
--- before anything else (E and F do nothing there). An F-key goes to its key row while one waits for a key.
--- A key callback runs on UE4SS's key thread: it
--- only hands the press to the game thread, where the console's checks (coop off included) apply. A modified F-key is
--- bound before the plain one, so if UE4SS also calls the plain bind for a Shift+F5, the plain press that follows at
--- once is the same press, dropped. The status key gives a one-line summary, in the log in English and on screen in the
--- menu's words; coop status keeps the full status. An XInput pad, which no bind can take, comes through the native part
--- (main/input.lua's pad_event, each frame): View held 1 s does what menu_key does, D-pad Right held 1 s what bike_key
--- does, the D-pad or the left stick, A and B navigate the join popups, the menu and the co-op saves' question, B closes
--- the chat's box and the code box. emote_key opens the emote wheel (eve/ui/wheel.lua) while it is held. While the
--- wheel is open it takes Q and A (the previous page), E (the next), Esc (cancel), a left click (play) and a right
--- click (the next page) first. Every other key of ours does nothing then (the F-keys, Enter, the navigation keys).
+-- menu_key: open on its Online tab, or close). The host's question takes the navigation keys, Enter and Esc first while
+-- it is open, then the SBO lobby's screens while one is open (menu_key closes B or C to the room; in the lobby world,
+-- menu_key opens B in place of the SBO menu; E and the left tab key are C's tabs), then the Sessions screen while it is
+-- open (menu_key closes it; E and the left tab key are its tabs, F its Refresh). Enter goes to the menu's key capture,
+-- then selects; the navigation keys go to the menu while it is open only (UI-DESIGN 4.1: up arrow, W or Z; down arrow
+-- or S; left arrow, A or Q; right arrow or D; Enter or Space; Esc), and to the co-op saves' question while it is open.
+-- With none of them open, the left and right arrows switch the member spectate watches while our EVE is down in a
+-- shared boss fight (fight/enemies/spectate.lua). The code box takes Enter (join) and Esc (cancel). With all closed,
+-- Enter opens the chat's box, then sends, and Esc cancels; while the question or a box is open our F-keys do nothing.
+-- The mouse buttons are the join popups' first while one is open (a left click answers with the button under the mouse,
+-- a right click declines or closes), then the lobby's screens' and the menu's (a left click selects the row under the
+-- mouse, a right click goes back), then the left one the co-op saves' question's (the choice under the mouse); closed,
+-- they are the game's. A left click over the pause menu's Online tab enters its Online page (ui/kit/pause_tab.lua).
+-- While that page shows, the navigation keys, Enter and Esc go to it before anything else (E and F do nothing there).
+-- An F-key goes to its key row while one waits for a key. A key callback runs on UE4SS's key thread: it only hands the
+-- press to the game thread, where the console's checks (coop off included) apply. A modified F-key is bound before the
+-- plain one, so if UE4SS also calls the plain bind for a Shift+F5, the plain press that follows at once is the same
+-- press, dropped. The status key gives a one-line summary, in the log in English and on screen in the menu's words;
+-- coop status keeps the full status. An XInput pad, which no bind can take, comes through the native part
+-- (main/input.lua's pad_event, each frame): View held 1 s opens the chat box on its quick strip, D-pad Right held 1 s
+-- does what bike_key does, the D-pad or the left stick, A and B navigate the join popups, the menu and the co-op saves'
+-- question, B closes the chat's box and the code box. emote_key opens the emote wheel (eve/ui/wheel.lua) while it is
+-- held. While the wheel is open it takes Q and A (the previous page), E (the next), Esc (cancel), a left click (play)
+-- and a right click (the next page) first. Every other key of ours does nothing then (the F-keys, Enter, the navigation
+-- keys).
 if M.settings then
     local K=require('core.keybind')
     local ACTIONS={'menu','host','status','leave','follow','race','bike','emote','closet'}

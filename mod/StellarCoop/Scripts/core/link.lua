@@ -49,8 +49,9 @@ local Link={}
 -- time (write_settings) and once for the old default send rate (Link.migrate_rate), never shipped (an update would
 -- replace it). F-key codes do not depend on the keyboard layout, and Stellar Blade binds none of them.
 Link.DEFAULT=[[
-# StellarCoop settings, read when the mod loads (game start, or Ctrl+R). The co-op menu (menu_key) changes them too,
-# one line at a time, and keeps the file as it was as coop-settings.old.txt. Delete this file to get the defaults back.
+# StellarCoop settings, read when the mod loads (game start, or Ctrl+R). The SBO menu (its Online tab opens on menu_key)
+# changes them too, one line at a time, and keeps the file as it was as coop-settings.old.txt. Delete this file to get
+# the defaults back.
 # Keys: F1 to F12 except F10, optionally with Shift+, Ctrl+ or Alt+ in front (for example Shift+F7). menu_key opens
 # the SBO menu on its Online tab, whose first row hosts; host_key hosts at once, or none. follow_key travels to the
 # host (follow_host below), or none. race_key drops a checkpoint while you record a race track (coop race record).
