@@ -40,8 +40,10 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
     its first call with that window in front (class `UnrealWindow`), `coop_wheel` puts the DLL's window procedure on
     it with `SetWindowLongPtrW`. That procedure counts each `WM_MOUSEWHEEL` and hands every message on to the game's
     own procedure. A new game window is subclassed at the next call. After `coop off` nothing is subclassed. Then
-    `coop_tick` gives the game's procedure back. The procedure reads and writes no game memory. Nothing is subclassed
-    before the closet camera reads the wheel.
+    `coop_tick` gives the game's procedure back. The procedure reads and writes no game memory. Lua reads the wheel
+    through `M.mouse_wheel` in three files: `closet/ui/camera.lua` (the closet camera), `ui/kit/hub_online.lua` (the
+    SBO menu's Online tab with its friend picker) and `ui/kit/online_page.lua` (the pause menu's Online page and Shop
+    page). Nothing is subclassed before the first of them reads the wheel.
   - `coop_pause_close`, an exported function that Lua calls on the game thread when the pause menu's Online tab or its
     Online page closes the pause menu. It runs the game's own close, the one Back uses (see [Pause
     menu](../players/interface.md#pause-menu)).
