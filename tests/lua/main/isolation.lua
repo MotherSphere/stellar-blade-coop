@@ -38,7 +38,15 @@ local GUARDED={['fight.bosses']={function() return nr.o.rows(function() end,'buy
     ['online.group']={function() return nr.o.revive('Kaanta') end},
     ['online.session']={function() return menu.sessions.open() end}, -- The menu's Find a session row.
     ['story.scenes']={function() return ts.o.scene.talk('Sequence',{}) end},
-    ['online.modes.nightop']={function() return sb.o.recruiter.run() end},
+    ['online.modes.nightop']={function() return sb.o.recruiter.run() end,
+        function() -- The Shop tab's row (main/ui.lua's M.shops): an off module's row is missing.
+            for _,s in ipairs(M.shops()) do if s.id=='night' then return true,'listed' end end
+            return false,'no night shop row'
+        end},
+    ['world.teamshop']={function() -- The same for the team shop.
+        for _,s in ipairs(M.shops()) do if s.id=='team' then return true,'listed' end end
+        return false,'no team shop row'
+    end},
     ['eve']={function() return sb.o.emote.sit('chair') end},
     -- The lobby menu's Doro race rows (online/lobby/wiring.lua): its view holds no race, Select on Track is refused.
     ['online.modes.race']={function()

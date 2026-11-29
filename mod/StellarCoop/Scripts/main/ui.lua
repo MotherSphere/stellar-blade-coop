@@ -86,10 +86,31 @@ if M.settings then
         ctx=M.online_ctx,actions=actions,sound=sound,log=log})
     local help=require('ui.kit.hub_help').new({rows=main,words=M.words,guide_words=guide_words,actions=actions,
         pages=M.menu_pages,close=close,sound=sound,version=M.VERSION,log=log})
+    -- The Shop tab's rows: the team shop and Night Operation's shop, an off module's left out (its stub opens nothing).
+    -- An open is read at call time and runs in pcall: a throw is a refusal, logged once per shop.
+    function M.shops()
+        local list={}
+        for _,s in ipairs({{'team','world.teamshop','teamshop'},{'night','online.modes.nightop','nightop_shop'}}) do
+            local id,mod,field=s[1],s[2],s[3]
+            if not M.off_modules[mod] and M[field]~=nil then
+                list[#list+1]={id=id,open=function()
+                    local ran,ok,msg=pcall(function() return M[field].open() end)
+                    if ran then return ok,msg end
+                    M.shop_logged=M.shop_logged or {}
+                    if not M.shop_logged[id] then M.shop_logged[id]=true; log('shop '..id..': open raised: '..tostring(ok)) end
+                    return false,tostring(ok)
+                end}
+            end
+        end
+        return list
+    end
+    local shop=require('ui.kit.hub_shop').new({rows=main,words=M.words,shops=M.shops,sound=sound,
+        coop_slot=function(what) return M.coop_slot(what) end})
     -- The SBO menu's tabs in order, the closet's (closet_tab) after Online: an off closet's stub has no title.
     function M.hub_tabs()
         local tabs={online}
         if type(M.closet_tab)=='table' then tabs[#tabs+1]=M.closet_tab end
+        tabs[#tabs+1]=shop
         tabs[#tabs+1]=settings
         tabs[#tabs+1]=help
         return tabs

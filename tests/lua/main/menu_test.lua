@@ -35,13 +35,13 @@ key('F5')
 assert(kit_said('show sbo_menu true') and kit_said('input true sbo_menu') and kit_sounds[#kit_sounds]=='open')
 assert(lv.o.blocked()==true,'coop leviathan\'s free camera reads no key while the menu is open')
 assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal',screen())
-assert(tabs()=='Online*|Closet|Settings|Help',tabs())
+assert(tabs()=='Online*|Closet|Shop|Settings|Help',tabs())
 assert(strip_view.title.s=='SBO' and menu_view.note.s=='Co-op: not in a session.' and menu_view.status.s==''
     and menu_view.hints[1].s=='Move' and menu_view.hints[3].s=='Back')
 assert(menu_view.hints.keys=='move enter escape','The menu moves on W, A, S, D (Z, Q on AZERTY) and the arrows')
 -- E and Q (the tab keys) change the tab.
-key('E'); assert(tabs()=='Online|Closet*|Settings|Help',tabs())
-key('Q'); assert(tabs()=='Online*|Closet|Settings|Help',tabs())
+key('E'); assert(tabs()=='Online|Closet*|Shop|Settings|Help',tabs())
+key('Q'); assert(tabs()=='Online*|Closet|Shop|Settings|Help',tabs())
 -- The key hints as SB's own hint widget (WB_Common_IndicatorBtnDefault): the last device's icons.
 kit_parts_ok=true
 quarter() -- The menu is open: its next draw makes the game's hint parts.
@@ -398,7 +398,7 @@ to('Langue du menu'); key('RIGHT_ARROW') -- The words of each draw: French at on
 assert(focus()=='Menu language' and select(2,focus())=='English','ui_language=english: English whatever the game')
 key('RIGHT_ARROW')
 assert(focus()=='Langue du menu' and select(2,focus())=='Langue du jeu' and menu_view.hints[1].s=='Déplacer')
-quarter(); assert(tabs()=='En ligne|Garde-robe|Réglages*|Aide',tabs()) -- The tabs' words at the next 250 ms pass.
+quarter(); assert(tabs()=='En ligne|Garde-robe|Boutique|Réglages*|Aide',tabs()) -- The tabs' words at the next 250 ms pass.
 -- A write that fails: said, nothing changed.
 write_refusal='cannot write coop-settings.txt: busy'
 do
@@ -584,7 +584,7 @@ settings_text,in_world,kit_ready='',false,false
     assert(logged('line: booth Xion_10_EnvS_016 (Env_Camp_TeleportMachine_C) at 2.5 m'),last())
     assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal',
         screen())
-    assert(tabs()=='Online*|Closet|Settings|Help' and strip_view.title.s=='SBO'
+    assert(tabs()=='Online*|Closet|Shop|Settings|Help' and strip_view.title.s=='SBO'
         and menu_view.status.s=='The line is free. Host a session or join a friend.',menu_view.status.s)
     local scans=bt.scans
     bt.me.at.X=20000; clock=clock+30; quarter(); quarter()
