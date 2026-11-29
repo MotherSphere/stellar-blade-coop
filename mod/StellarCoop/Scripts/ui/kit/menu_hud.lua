@@ -5,18 +5,17 @@
 -- that opens the chat.
 -- The SBO menu's entry in the HUD's item column, where gun mode's entry would start (gun mode's moves right of it by
 -- lead()): the chat glyph (a speech bubble), then the button that opens the chat (D-pad Left on a pad, Enter on the
--- keyboard). The glyph is imported at run time with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs.
--- The button follows the game's own D-pad marker: on a gamepad the D-pad Left glyph of the pad the game shows (its
--- DPad_Up glyph's Left twin), on the keyboard
--- the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes
--- come from the game's own widgets (the key icon from btn_up, the hanger from the heal item's icon), so the entry
--- scales with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the HUD. Its parts are
--- found by name in the HUD's widget trees (Hud.PARTS, ed6385e6), so the look for the HUD on screen is the only walk of
--- the object array, made again only when no HUD was usable, every Hud.RETRY s. While the keep holds SB's HUD class, a
--- hook on its Construct names each new HUD: the entry is built at the first tick that HUD is on screen, with no walk
--- (d2de021b). An earlier Lua load's widgets in that HUD (Ctrl+R) are taken again, never made over. Every widget kept is
--- checked by its path before it is used, as a map change frees them and another object can then sit at a freed address
--- and pass IsValid (ed6385e6).
+-- keyboard). The glyph is imported at run time with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The
+-- button follows the game's own D-pad marker: on a gamepad the D-pad Left glyph of the pad the game shows (its DPad_Up
+-- glyph's Left twin), on the keyboard the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker
+-- shows Q and R. Sizes come from the game's own widgets (the key icon from btn_up, the hanger from the heal item's
+-- icon), so the entry scales with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the
+-- HUD. Its parts are found by name in the HUD's widget trees (Hud.PARTS, ed6385e6), so the look for the HUD on screen
+-- is the only walk of the object array, made again only when no HUD was usable, every Hud.RETRY s. While the keep holds
+-- SB's HUD class, a hook on its Construct names each new HUD: the entry is built at the first tick that HUD is on
+-- screen, with no walk (d2de021b). An earlier Lua load's widgets in that HUD (Ctrl+R) are taken again, never made over.
+-- Every widget kept is checked by its path before it is used, as a map change frees them and another object can then
+-- sit at a freed address and pass IsValid (ed6385e6).
 local Keep=require('core.keep')
 local U=require('core.unreal')
 local Hud={}

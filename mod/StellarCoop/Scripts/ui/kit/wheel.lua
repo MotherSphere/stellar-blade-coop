@@ -230,8 +230,8 @@ function Wheel.new(o)
         if why then return close(why) end
         local r=o.reads
         local held
-        -- A pad wheel gets 2 and 73 only with XInput as the pad source: with the game's own events it stays open with
-        -- another window in front. A key wheel closes there: keys never reach an unfocused game.
+        -- A pad wheel gets 2 and 73 with XInput and another window in front, or once after a change of focus (the holds
+        -- are forgotten, so it closes and plays nothing). With the game's own events and a steady focus it stays open. A key wheel closes there: keys never reach an unfocused game.
         if spec.device=='pad' then
             local h=r.held()
             if h==2 then return close('the game window is not in front') end

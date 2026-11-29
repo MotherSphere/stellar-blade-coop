@@ -503,17 +503,20 @@ extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
 // result count of the arguments Lua passes. They read the pads' last poll (coop_pad's) and the keyboard, never the
 // game's memory. Never throw, never wait.
 // coop_stick (Lua passes 73): the right stick's 5 degree sector, ui/pad.h's stick_sector (0 in its dead zone, 1 to 72
-// clockwise from up); 73 when no window of SB's is in front and the pad source is XInput (the Slate hooks keep
-// answering: ui/pad.h's pad_reads_live).
+// clockwise from up); 73 when no window of SB's is in front and the pad source is XInput, and once after each change
+// of focus (ui/pad.h's PadFocus::cancels). With the Slate hooks the pad is otherwise read live (pad_reads_live).
 extern "C" __declspec(dllexport) int coop_stick(void *) noexcept {
   using namespace coop::pose;
-  return coop::pad_reads_live(pad_slate, game_in_front()) ? pad.sector() : 73;
+  if (pad_focus.cancels(1) || !coop::pad_reads_live(pad_slate, game_in_front()))
+    return 73;
+  return pad.sector();
 }
 // coop_held (Lua passes 3): ui/pad.h's dpad_held, 1 while D-pad Left is held, 3 while D-pad Right is held and Left is
-// not, 0 when neither; 2 when no window of SB's is in front and the pad source is XInput (the hooks keep answering).
+// not, 0 when neither; 2 when no window of SB's is in front and the pad source is XInput, and once after each change
+// of focus (a wheel held across it closes and plays nothing, as the holds are forgotten).
 extern "C" __declspec(dllexport) int coop_held(void *) noexcept {
   using namespace coop::pose;
-  if (!coop::pad_reads_live(pad_slate, game_in_front()))
+  if (pad_focus.cancels(0) || !coop::pad_reads_live(pad_slate, game_in_front()))
     return 2;
   return coop::dpad_held(pad.held());
 }

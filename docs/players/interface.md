@@ -310,8 +310,9 @@ world with none of the mod's screens or the game's menus open; the game still ge
   are equal), as pressed past half of its range and as released under 30 %. Once an axis counts, it keeps counting
   until the other one is pushed more than 10 % further.
 - With the game's own controller events (the usual case) the mod reads the controller while another window is in
-  front too, so a wheel held open there stays open. Through XInput it reads the controller only while the game's window
-  is in front. A button held when another window comes in front counts as released.
+  front too, so a wheel you open while another window is in front works. A wheel held open while the focus changes
+  (alt-tab, an overlay) closes and plays nothing. Through XInput it reads the controller only while the game's window
+  is in front. A button held when the focus changes counts as released.
 - While a key row waits for a key, only A and B act: A puts back that key's default and B stops the wait. A new key
   has to come from the keyboard.
 - In the [chat](#session-chat) box the controller drives the quick-reply strip and the on-screen keyboard. B closes
