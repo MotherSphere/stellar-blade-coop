@@ -11,7 +11,8 @@
 -- the focus (a header never does, nor any slot while a key row waits).
 -- o: {rows=ui/kit/rows.lua's on the right, list=its on the left, words=function() -> ui/text words,
 -- guide_words=function() -> ui/text/guide words, ctx=function() -> online_model's ctx, actions=main's {act, bind},
--- log=}.
+-- sound=function(name) the kit's or nil, log=}. Sounds as the old F5 panel's: move, select, change (a value stepped),
+-- back.
 local Page=require('ui.kit.online_page')
 local Online=require('ui.kit.online_model')
 local HubSettings={HOVER=0.1}
@@ -42,6 +43,7 @@ end
 
 function HubSettings.new(o)
     local tab={id='settings'}
+    local function sound(name) if o.sound then o.sound(name) end end
     local model=Online.new()
     local cur,ctx,cats,note=Page.cursor(),{},{},nil
     local hover,acc,active=false,0,false -- hover: the slot under the mouse at the last look (false: none yet).
@@ -72,7 +74,12 @@ function HubSettings.new(o)
         o.rows.draw(specs.rows,focused(specs.rows),specs.detail.desc)
     end
     function tab.drop() active=false; cur.capturing=nil; o.list.drop(); o.rows.drop() end
-    function tab.hints() return nil end
+    -- The frame's hints, but while a key row waits: Enter (select) puts back the key's default (the old F5 panel's).
+    function tab.hints()
+        if not cur.capturing then return nil end
+        local w=o.words().hint
+        return {{w.move,'UI_DPad_Up','UI_DPad_Down'},{w.default,'Positive'},{w.back,'Negative'}}
+    end
     function tab.capturing() return cur.capturing~=nil end
     -- A key pressed while a key row waits: through the co-op menu's bind. Taken: the wait ends. Refused: it goes on,
     -- the why in the pane. True when the wait took the key (even a refused one), false when no key row waits.
@@ -94,6 +101,7 @@ function HubSettings.new(o)
         if not line then return end
         local how,dir=Page.press(line,word)
         if not how or how=='sub' then return end
+        sound(how=='change' and 'change' or 'select')
         ctx=o.ctx()
         local action,key,text=Page.ask(model,ctx,line,how,dir,os.clock())
         if not action then return end
@@ -106,7 +114,7 @@ function HubSettings.new(o)
         now()
         if cur.capturing then
             local how=Page.wait(word)
-            if how=='stop' then cur.capturing,cur.note=nil,nil elseif how then take(how) end
+            if how=='stop' then cur.capturing,cur.note=nil,nil; sound('back') elseif how then take(how) end
             return nil
         end
         if not cur.list and (word=='select' or word=='left' or word=='right') then press(word); return nil end
@@ -122,6 +130,9 @@ function HubSettings.new(o)
         end
         local a=Page.move(cur,cats,word)
         moved()
+        if word=='up' or word=='down' then sound('move')
+        elseif word=='back' then sound('back')
+        elseif word=='select' or word=='right' then sound('select') end
         return a
     end
     function tab.tick(dt)
@@ -144,6 +155,7 @@ function HubSettings.new(o)
             cur.list,cur.row=false,row
         end
         moved()
+        sound('move')
         tab.draw()
     end
     return tab

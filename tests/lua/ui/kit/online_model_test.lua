@@ -238,10 +238,12 @@ do
     assert(mains.select(SOLO,61,VALUES)=='confirm_host','Host forgotten too')
 end
 
--- Only the pause menu's Online page (ui/kit/online_page.lua) requires it: the co-op menu still draws model.lua's pages.
+-- Only the pause menu's Online page (ui/kit/online_page.lua) and the SBO menu's Settings tab (ui/kit/hub_settings.lua)
+-- require it.
 local scripts=0
 for path in io.popen("find mod/StellarCoop/Scripts -name '*.lua'"):lines() do
-    if not path:find('ui/kit/online_model.lua',1,true) and not path:find('ui/kit/online_page.lua',1,true) then
+    if not path:find('ui/kit/online_model.lua',1,true) and not path:find('ui/kit/online_page.lua',1,true)
+        and not path:find('ui/kit/hub_settings.lua',1,true) then
         local file=assert(io.open(path))
         local text=file:read('a')
         file:close()

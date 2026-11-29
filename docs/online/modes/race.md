@@ -301,7 +301,7 @@ her log. Her game sends nothing:
 
 | Notice | When |
 | --- | --- |
-| `Doro races are off in Options: you sit out this round.` | `race_match=off` |
+| `Doro races are off in the SBO menu's Settings: you sit out this round.` | `race_match=off` |
 | `Get off the bike to race in the next round.` | EVE rides the [bike](../../vehicles/bike.md) |
 | `Get up from your seat to race in the next round.` | Stellar Blade's own chair seats EVE in a [hall lobby](../lobby.md#hall-lobbies) |
 | `A Night Operation run is on: you sit out this round.` | A [Night Operation](nightop.md) run or a challenge of `coop challenge` is on |

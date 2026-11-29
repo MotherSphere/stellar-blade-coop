@@ -14,8 +14,7 @@ M.notice=require('ui.kit.notice').new()
 function M.open_screen() return M.sessions.is_open() and M.sessions or M.create.is_open() and M.create
     or M.menu.is_open() and M.menu or M.closet_menu.is_open() and M.closet_menu or nil end
 -- The context the SBO menu's Online and Settings tabs and the pause menu's Online page read at each call (the fields
--- ui/kit/model.lua and ui/kit/online_model.lua read): the link's state, the chat box and the values of
--- coop-settings.txt.
+-- their row models read): the link's state, the chat box and the values of coop-settings.txt.
 function M.online_ctx()
     local link=M.link
     local values=require('ui.kit.model').read(link and link.settings_text() or '')
@@ -29,7 +28,8 @@ end
 -- gives the view back to EVE with the room's overlay, as Back does. With why (the watchdog's): it is logged. A co-op
 -- saves pass under way is kept.
 function M.ui_reset(why)
-    M.menu.close(); M.box.close(); M.code_box.close(); M.approval.close(); M.saves_ui.close(why~=nil); M.wheel.close()
+    -- The menu closed forced (its stop): a tab's waiting leave (the closet's Keep popup) never outlives the reset.
+    M.menu.stop(); M.box.close(); M.code_box.close(); M.approval.close(); M.saves_ui.close(why~=nil); M.wheel.close()
     M.sessions.close(); M.create.close(); M.closet_menu.close()
     local was=M.lobby.is_open()
     M.lobby.close()

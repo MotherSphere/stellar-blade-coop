@@ -13,7 +13,8 @@
 -- o: {rows=ui/kit/rows.lua's, link=, words=function() -> ui/text words, ctx=function() -> the context model.lua's
 -- rows take ({mode, chat, code, stranger, values}), actions=main's {act, away}, chat= with notice() or nil,
 -- booth=function() -> the booth near or nil, quick=function() or nil, lobby_menu={shown=function() -> bool,
--- open=function()} or nil, close=function() the menu's close, log=}.
+-- open=function()} or nil, close=function() the menu's close, sound=function(name) the kit's or nil, log=}.
+-- Sounds as the old F5 panel's: move (the focus moved), select, back.
 local Model=require('ui.kit.model')
 local Join=require('core.line')
 local HubOnline={HOVER=0.1}
@@ -67,6 +68,7 @@ end
 
 function HubOnline.new(o)
     local tab={id='online'}
+    local function sound(name) if o.sound then o.sound(name) end end
     local model,focus,note=Model.new(),1,nil
     local hover,acc,active=false,0,false -- hover: the slot under the mouse at the last look (false: none looked at yet).
     -- The context and list now, the focus kept inside the list and off a header (moved to the next row down).
@@ -126,18 +128,20 @@ function HubOnline.new(o)
     end
     local function move(dir)
         local _,list=now()
+        if #list==0 then return end -- No row (Steam not answered yet, no chat): nothing to move to.
         repeat focus=(focus-1+dir)%#list+1 until not list[focus].head
         note=nil
+        sound('move')
     end
     function tab.nav(word)
-        if word=='back' then return 'close' end
+        if word=='back' then sound('back'); return 'close' end
         if word=='up' then move(-1)
         elseif word=='down' then move(1)
-        elseif word=='select' then choose()
+        elseif word=='select' then sound('select'); choose()
         elseif word=='click' then
             local slot=o.rows.hovered()
             local _,list=now()
-            if slot and list[slot] and not list[slot].head then focus=slot; choose() end
+            if slot and list[slot] and not list[slot].head then focus=slot; sound('select'); choose() end
         end
     end
     function tab.tick(dt)
@@ -151,6 +155,7 @@ function HubOnline.new(o)
         local _,list=now()
         if moved and slot and list[slot] and not list[slot].head then
             focus,note=slot,nil
+            sound('move')
             tab.draw()
         end
     end

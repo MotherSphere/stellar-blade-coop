@@ -10,12 +10,15 @@
 -- o: {rows=ui/kit/rows.lua's, words=function() -> ui/text words, guide_words=function() -> ui/text/guide words,
 -- actions=main's {act, away}, pages=function() -> the pages ({title=function(words) -> text or nil,
 -- rows=function(words) -> {{id=, label=, value=, select=function() -> ok, note, step=function(dir) -> ok, note}}}),
--- close=function() the menu's close, log=}.
+-- close=function() the menu's close, sound=function(name) the kit's or nil, version=the mod's version (on the status
+-- line, as the old F5 panel showed it) or nil, log=}. Sounds as the old F5 panel's:
+-- move, select, change (a page row stepped), back.
 local HubHelp={HOVER=0.1}
 HubHelp.SLOTS=11 -- The rows shown at once (main/ui.lua's layout count for the main rows): a longer page scrolls.
 
 function HubHelp.new(o)
     local tab={id='help'}
+    local function sound(name) if o.sound then o.sound(name) end end
     local page,focus,note,back=nil,1,nil,1 -- page: the open page; back: the list's focus to return to.
     local hover,acc,active=false,0,false
     local top=0 -- The rows above the first slot.
@@ -52,7 +55,7 @@ function HubHelp.new(o)
                 specs[i]=r.head and {kind='header',label=r.label} or {kind='option',label=r.label,value=r.value or ''}
             end
         end
-        o.rows.draw(specs,focus-top,note or '')
+        o.rows.draw(specs,focus-top,note or '',o.version or '')
     end
     function tab.drop() active=false; o.rows.drop() end
     function tab.hints() return nil end
@@ -70,6 +73,7 @@ function HubHelp.new(o)
     end
     function tab.nav(word)
         if word=='back' then
+            sound('back')
             if not page then return 'close' end
             page,focus,note=nil,back,nil
         elseif word=='up' or word=='down' then
@@ -79,10 +83,13 @@ function HubHelp.new(o)
                 if not rows[focus].head then break end
             end
             note=nil
-        elseif word=='select' or (page and (word=='left' or word=='right')) then press(word)
+            sound('move')
+        elseif word=='select' or (page and (word=='left' or word=='right')) then
+            sound(word=='select' and 'select' or 'change')
+            press(word)
         elseif word=='click' then
             local slot=o.rows.hovered()
-            if slot and row(slot) then focus=top+slot; press('select') end
+            if slot and row(slot) then focus=top+slot; sound('select'); press('select') end
         end
     end
     function tab.tick(dt)
@@ -95,6 +102,7 @@ function HubHelp.new(o)
         hover=slot
         if moved and slot and row(slot) then
             focus,note=top+slot,nil
+            sound('move')
             tab.draw()
         end
     end

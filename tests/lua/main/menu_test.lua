@@ -58,7 +58,7 @@ kit_parts_ok=false; quarter()
 assert(not kit_shown.sbo_menu,'A part gone (its root rebuilt by a map change): closed')
 key('F5')
 assert(menu_view.hints[1].s=='Move' and menu_view.hints.icons[1].on,'Parts not made: the kit hint again')
-key('S'); assert(focus()=='Find a session')
+key('S'); assert(focus()=='Find a session' and kit_sounds[#kit_sounds]=='move')
 key('W'); key('Z'); assert(focus()=='Join with a code','Up wraps over the headers')
 key('DOWN_ARROW'); assert(focus()=='Host a session')
 local executed=executes
@@ -93,7 +93,9 @@ key('DOWN_ARROW'); key('RETURN'); assert(asked[#asked]=='invite' and kit_said('s
 key('F5'); assert(kit_shown.sbo_menu)
 key('F5'); assert(not kit_shown.sbo_menu,'menu_key closes it')
 key('F5'); assert(kit_shown.sbo_menu)
-key('ESCAPE'); assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close','Esc closes it')
+key('ESCAPE')
+assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close' and kit_sounds[#kit_sounds-1]=='back',
+    'Esc closes it')
 -- It closes by itself when the world goes or our own photo mode starts (our HUD hides then), when the game pauses or
 -- shows the mouse cursor (a game screen keeps its keys), and when the kit turned off.
 for _,case in ipairs({{'world',function() in_world=false end},{'photo',function() photo_mode=true end},
@@ -172,7 +174,7 @@ category(CAT.display); assert(screen():find('Online tab in the pause menu|On|',1
 category(CAT.others); to('Ponytail cloth'); local rebuilt=#rebuilds
 key('RIGHT_ARROW')
 assert(settings_text=='# mine\nname_tag=on\ncloth=off\n' and look.cloth==false and #rebuilds==rebuilt+1
-    and select(2,focus())=='Off'
+    and select(2,focus())=='Off' and kit_sounds[#kit_sounds]=='change'
     and logged('menu: cloth=off saved in coop-settings.txt'))
 key('LEFT_ARROW'); assert(look.cloth==true and settings_text=='# mine\nname_tag=on\ncloth=on\n')
 category(CAT.photo); to('Photo sync'); key('D'); quarter()
@@ -428,9 +430,11 @@ settings_text='host_key=F5\nstatus_key=F6\nleave_key=F8\nfollow_key=F9\n'
 key('F5'); category(CAT.controls)
 assert(focus()=='Open this menu')
 key('RETURN'); assert(select(2,focus())=='Press a key' and menu_view.note.s:find('^Press F1 to F12'))
+assert(menu_view.hints[2].s=='Default',"While it waits, Enter's hint says Default")
 key('DOWN_ARROW'); assert(focus()=='Open this menu','Waiting: the arrows do nothing')
 key('F6'); assert(menu_view.note.s=='Show the status already uses this key.' and select(2,focus())=='Press a key')
 key('ESCAPE'); assert(select(2,focus())=='F5' and menu_view.note.s=='' and focus()=='Open this menu','Esc: not waiting')
+assert(menu_view.hints[2].s=='Select')
 key('RETURN'); key('F7','SHIFT')
 assert(settings_text=='host_key=none\nstatus_key=F6\nleave_key=F8\nfollow_key=F9\nmenu_key=Shift+F7\n'
     and select(2,focus())=='Shift+F7')
@@ -604,6 +608,10 @@ settings_text,in_world,kit_ready='',false,false
     friend_linked=false; quarter(); assert(menu_view.status.s=='','Connecting: no sentence')
     link_mode=nil; quarter()
     assert(not screen():find('session',1,true) and menu_view.status.s=='',screen())
+    -- No row at all (Steam not answered yet, no chat): up, down and the pad's down move nothing and raise nothing.
+    assert(screen()=='',screen())
+    key('DOWN_ARROW'); key('UP_ARROW'); pd.q[#pd.q+1]=2; loops[1].f()
+    assert(kit_shown.sbo_menu and screen()=='' and not logged('pad: error'),'An empty Online tab: nothing moves')
     -- Leave from the line still asks for a second Select; Invite runs and closes.
     link_mode,friend_linked='host',true; quarter()
     to('Leave the session')
@@ -821,6 +829,7 @@ end)()
     load_main(true)
     kit_ready=true; quarter()
     key('F5'); tab('Help')
+    assert(menu_view.status.s=='v9-test',"The mod's version on the status line (main.lua's VERSION)")
     assert(screen()=='Guide||focus\nWrite a bug report||normal\nEVE\'s cut moves||normal\nDeveloper menu||normal\n'
         ..'Cut models||normal',screen())
     to("EVE's cut moves"); key('RETURN')
@@ -858,5 +867,31 @@ end)()
     assert(focus()=='Cut models')
     key('ESCAPE')
     in_world,kit_ready,status_text=false,false,plain
+end)()
+-- coop ui reset (and the focus watchdog, the same M.ui_reset) closes the menu forced: a tab whose leave waits (the
+-- closet's Keep popup) reverts at once, no leave survives the kit's reset.
+;(function()
+    local Loader=require('main.loader')
+    local run,state=Loader.run,nil
+    Loader.run=function(st,list) state=st; return run(st,list) end
+    settings_text,status_text,link_mode,in_world='',plain,'none',true
+    load_main(true)
+    Loader.run=run
+    local held={id='closet',left=0}
+    function held.title() return 'Closet' end
+    function held.enter() end
+    function held.leave(done,forced) held.left,held.forced=held.left+1,forced; if forced then done(true) end end
+    function held.nav(w) if w=='back' then return 'close' end end
+    function held.tick() end
+    function held.draw() end
+    function held.drop() end
+    function held.hints() return nil end
+    state.closet_tab=held
+    kit_ready=true; quarter()
+    key('F5'); tab('Closet')
+    key('ESCAPE'); assert(kit_shown.sbo_menu and held.left==1 and held.forced==false,'The leave waits: still open')
+    coop('ui','reset')
+    assert(not kit_shown.sbo_menu and held.left==2 and held.forced==true,'coop ui reset: closed forced')
+    in_world,kit_ready=false,false
 end)()
 io.stdout:write('menu_test ok\n')

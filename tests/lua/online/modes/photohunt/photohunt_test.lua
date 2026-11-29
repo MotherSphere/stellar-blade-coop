@@ -29,7 +29,8 @@ for _,words in ipairs({{'nope'},{'status','x'},{'stop','1'},{'start','1','2'},{'
 end
 ok,line=Cmd.photohunt('stop')
 assert(not ok and line=='No photo hunt is on.',line)
-for why,words in pairs({off='Photo hunt is off in Options.',slot='Load a co-op save to play the photo hunt.',
+for why,words in pairs({off="Photo hunt is off in the SBO menu's Settings.",
+        slot='Load a co-op save to play the photo hunt.',
         checks='Photo checks are off in this game.'}) do
     refused=why
     ok,line=Cmd.photohunt('start')

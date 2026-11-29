@@ -31,7 +31,7 @@ The host's start is refused, with nothing sent, in these cases:
 | `STOP: Only the host starts a photo hunt.` | You are a guest |
 | `STOP: Nobody else is in the online session yet.` | No other player is past the handshake. A player still in hers, or lost, does not count |
 | `STOP: A photo hunt is already on.` | One is on |
-| `STOP: Photo hunt is off in Options.` | `photohunt=off` |
+| `STOP: Photo hunt is off in the SBO menu's Settings.` | `photohunt=off` |
 | `STOP: Load a co-op save to play the photo hunt.` | Your game is not on a [co-op save](../../players/playing-with-a-friend.md#co-op-saves) |
 | `STOP: Photo checks are off in this game.` | An earlier photo check of this Lua load was answered `none fault` or `none unpinned` (see [The photo check](#the-photo-check)) |
 | `STOP: Could not read the photo targets.` | No world is loaded, or SB's tables could not be read |
@@ -48,7 +48,7 @@ shows no card and writes no record of it:
 
 | Notice | When |
 | --- | --- |
-| `Photo hunt is off in Options.` | `photohunt=off` |
+| `Photo hunt is off in the SBO menu's Settings.` | `photohunt=off` |
 | `Load a co-op save to play the photo hunt.` | Her game is not on a co-op save |
 | `Photo checks are off in this game.` | Her photo checks stopped earlier in this Lua load |
 

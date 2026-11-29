@@ -9,7 +9,7 @@ local G=require('ui.text.guide')
 local H=require('ui.kit.hub_help')
 
 local got,hover,dropped,calls={},nil,0,{}
-local rows={draw=function(s,f,d) got.s,got.f,got.d=s,f,d end,drop=function() dropped=dropped+1 end,
+local rows={draw=function(s,f,d,st) got.s,got.f,got.d,got.st=s,f,d,st end,drop=function() dropped=dropped+1 end,
   hovered=function() return hover end}
 local function labels(s) local t={} for _,x in ipairs(s) do t[#t+1]=x.label end return table.concat(t,'|') end
 local actions={}
@@ -80,4 +80,10 @@ help3.draw(); assert(got.s[1].label=='R5' and got.f==6,'R10 in view: no scroll y
 for _=1,5 do help3.nav('up') end
 help3.draw(); assert(got.s[1].label=='R4' and got.f==2,'R5: the row above it shown')
 hover=3; help3.nav('click'); help3.draw(); assert(got.f==3 and got.s[3].label=='R6','a click: the row drawn there')
+assert(got.st=='','no version given: an empty status line')
+
+-- The mod's version (o.version, main.lua's VERSION) on the status line, as the old F5 panel showed it.
+local help4=H.new{rows=rows,words=function() return T.en end,guide_words=function() return G.en end,actions=actions,
+  pages=function() return {} end,close=function() end,version='1.2.3',log=function() end}
+help4.enter(); help4.draw(); assert(got.st=='1.2.3','the version on the status line')
 print('ok')

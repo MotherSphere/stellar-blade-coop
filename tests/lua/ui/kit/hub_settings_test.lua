@@ -73,6 +73,9 @@ mode,members='none',{}
 -- leave stops a wait and calls done
 tab.enter(); for _=1,4 do tab.nav('down') end; tab.nav('select'); tab.nav('select')
 assert(tab.capturing()==true)
+local h=tab.hints()
+assert(h and #h==3 and h[2][1]==T.en.hint.default and h[2][2]=='Positive' and h[1][2]=='UI_DPad_Up'
+  and h[3][2]=='Negative','waiting for a key: Enter (select) puts back the default')
 tab.draw(); local waiting=got.f
 hover=2; tab.tick(S.HOVER); hover=3; tab.tick(S.HOVER); tab.draw()
 assert(tab.capturing()==true and got.f==waiting,'waiting for a key: the mouse moves nothing')

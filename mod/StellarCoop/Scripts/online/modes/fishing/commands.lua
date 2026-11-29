@@ -11,7 +11,7 @@ local USE='Use: coop fish [status | start [<minutes>] | stop]'
 -- round.lua's reasons, in words.
 local WHY={usage=USE,session='A fishing tournament runs in an online session.',
     guest='Only the host starts a fishing tournament.',alone='Nobody else is in the online session yet.',
-    on='A fishing tournament is already on.',off='Fishing tournament is off in Options.',
+    on='A fishing tournament is already on.',off="Fishing tournament is off in the SBO menu's Settings.",
     slot='Load a co-op save to fish in the tournament.',table='Could not read the fish table.',
     none='No fishing tournament is on.'}
 function Commands.new(o)

@@ -27,11 +27,12 @@ local CAT=require('ui.text').en.online_page.cat
         ..'or shows a menu\n' and fed()=='The SBO menu does not open while the game is paused or shows a menu.',last())
     kit_paused=false
     pad(7); assert(kit_shown.sbo_menu and kit_input and focus()=='Host a session' and kit_sounds[#kit_sounds]=='open')
-    pad(2); assert(focus()=='Find a session')
+    pad(2); assert(focus()=='Find a session' and kit_sounds[#kit_sounds]=='move')
     pad(1); assert(focus()=='Host a session')
     pad(7); assert(not kit_shown.sbo_menu,'View held again closes it')
     pad(7); pad(6)
-    assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close','B on the Online tab closes it')
+    assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close' and kit_sounds[#kit_sounds-1]=='back',
+        'B on the Online tab closes it')
     -- LB and RB (8 and 9: tab_left and tab_right) change the tab; Y (11, refresh) is taken and changes nothing there.
     -- The down after it in the same frame still moves.
     pad(7); assert(kit_shown.sbo_menu and focus()=='Host a session')
@@ -187,7 +188,8 @@ end)()
     rows[3].hover=true
     loops[1].f() -- A frame before: the menu's tabs look at the mouse every 100 ms from the frame before.
     key('F5'); clock=clock+0.125; hover(3); assert(focus()=='Host a session','Under the mouse as it opens: not taken')
-    clock=clock+0.125; hover(4); assert(focus()=='Join with a code','Moved onto')
+    clock=clock+0.125; hover(4)
+    assert(focus()=='Join with a code' and kit_sounds[#kit_sounds]=='move','Moved onto')
     key('DOWN_ARROW'); assert(focus()=='Host a session','Down from the last row wraps to the first')
     for _=1,3 do clock=clock+0.125; hover(4) end
     assert(focus()=='Host a session','A resting mouse leaves the keys alone')
@@ -203,7 +205,8 @@ end)()
     rows=menu_view.side -- Keyboard and mouse, Open this menu, Show the status, Leave the session, ...
     local clicks=#kit_calls
     hover(3); key('LEFT_MOUSE_BUTTON')
-    assert(focus()=='Show the status' and select(2,focus())=='Press a key','A click selects the row under the mouse')
+    assert(focus()=='Show the status' and select(2,focus())=='Press a key' and kit_sounds[#kit_sounds]=='select',
+        'A click selects the row under the mouse')
     assert(kit_said('click nil')>clicks,'The kit puts our focus back')
     -- A key row waiting for a key: the mouse moves nothing, and the row it moved onto meanwhile is not taken after; a
     -- right click stops the wait.

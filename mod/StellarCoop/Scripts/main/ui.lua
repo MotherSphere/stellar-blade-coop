@@ -69,6 +69,7 @@ if M.settings then
         return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
     end
     local function close() M.menu.close() end
+    local function sound(name) M.kit.sound(name) end -- Menu sounds off: the kit plays none.
     local function booth() return M.booth.near(require('core.where').me()) end
     local online=require('ui.kit.hub_online').new({rows=main,link=M.link,words=M.words,ctx=M.online_ctx,
         actions=actions,chat=require('main.loader').view(M,'box'),booth=booth,
@@ -80,11 +81,11 @@ if M.settings then
             local ok,why=M.lobby.open('menu')
             if ok then M.sbo.to_menu() else M.report(false,why) end
         end},
-        close=close,log=log})
+        close=close,sound=sound,log=log})
     local settings=require('ui.kit.hub_settings').new({rows=side,list=list,words=M.words,guide_words=guide_words,
-        ctx=M.online_ctx,actions=actions,log=log})
+        ctx=M.online_ctx,actions=actions,sound=sound,log=log})
     local help=require('ui.kit.hub_help').new({rows=main,words=M.words,guide_words=guide_words,actions=actions,
-        pages=M.menu_pages,close=close,log=log})
+        pages=M.menu_pages,close=close,sound=sound,version=M.VERSION,log=log})
     -- The SBO menu's tabs in order, the closet's (closet_tab) after Online: an off closet's stub has no title.
     function M.hub_tabs()
         local tabs={online}
