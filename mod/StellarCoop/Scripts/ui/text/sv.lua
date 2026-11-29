@@ -597,4 +597,10 @@ return {
         plate_resident_a='Invånare',plate_resident_a_hello='Kom gärna in. Håll dig bara borta från darttavlan.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Ge mig det som gatorna där uppe har slängt.',
         plate_resident_b='Invånare',plate_resident_b_hello='Vi kom ner när trappan var klar.'},
+    hub={tabs={online='Online',closet='Garderob',shop='Butik',settings='Inställningar',help='Hjälp'},
+        refused={combat='SBO-menyn öppnas inte under strid.',
+            cutscene='SBO-menyn öppnas inte under en mellansekvens.',
+            photo='SBO-menyn öppnas inte i fotoläget.',
+            busy='SBO-menyn öppnas inte medan en annan SBO-skärm är öppen.',
+            empty='SBO-menyn har ingen flik att visa.'}},
 }

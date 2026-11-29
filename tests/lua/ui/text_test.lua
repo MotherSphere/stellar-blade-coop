@@ -128,6 +128,7 @@ local function notices(w)
         'join_refused','bike','gun','gift'}) do
         for _,text in pairs(w[group]) do if text~=w.group.places then lines[#lines+1]=fill(text) end end
     end
+    for _,text in pairs(w.hub.refused) do lines[#lines+1]=text end -- Why the SBO menu does not open (ui/kit/hub.lua).
     -- A member in a solo area (online/group/group.lua): each place with a 32-byte name.
     for _,place in pairs(w.group.places) do lines[#lines+1]=w.group.solo:format(NAME,place) end
     -- The bike's refusals (vehicles/bike/ride.lua) with the paid fetch's offer after them, as its mount joins them:
@@ -295,6 +296,7 @@ for name in pairs(R.TEXT) do
         fits(name..' value',text,VALUE)
     end
     for k,text in pairs(w.hint) do fits(name..'.hint.'..k,text,HINT) end
+    for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
     -- The co-op saves' question (online/saves/saves.lua): its text within 5 body rows of 78 columns, as each phase
     -- shows it, the question with the invite line a held invite adds.
     local s=w.saves

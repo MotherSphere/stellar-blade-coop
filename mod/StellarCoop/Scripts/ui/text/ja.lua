@@ -537,4 +537,10 @@ return {
         plate_resident_a='住人',plate_resident_a_hello='入りたければどうぞ。ダーツの的には近づかないでね。',
         plate_mechanic='整備士',plate_mechanic_hello='上の通りが捨てたものを持ってきな。',
         plate_resident_b='住人',plate_resident_b_hello='階段ができあがったときに下りてきたの。'},
+    hub={tabs={online='オンライン',closet='クローゼット',shop='ショップ',settings='設定',help='ヘルプ'},
+        refused={combat='戦闘中はSBOメニューを開けません。',
+            cutscene='ムービー中はSBOメニューを開けません。',
+            photo='フォトモード中はSBOメニューを開けません。',
+            busy='ほかのSBO画面が開いている間はSBOメニューを開けません。',
+            empty='SBOメニューに表示できるタブがありません。'}},
 }

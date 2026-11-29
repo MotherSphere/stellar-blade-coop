@@ -634,4 +634,10 @@ return {
         plate_resident_a='Bewohner',plate_resident_a_hello='Komm ruhig rein. Halt dich nur von der Dartscheibe fern.',
         plate_mechanic='Mechaniker',plate_mechanic_hello='Bring mir, was die oberen Straßen weggeworfen haben.',
         plate_resident_b='Bewohnerin',plate_resident_b_hello='Wir sind heruntergekommen, als die Treppe fertig war.'},
+    hub={tabs={online='Online',closet='Garderobe',shop='Shop',settings='Einstellungen',help='Hilfe'},
+        refused={combat='Das SBO-Menü öffnet sich nicht im Kampf.',
+            cutscene='Das SBO-Menü öffnet sich nicht während einer Zwischensequenz.',
+            photo='Das SBO-Menü öffnet sich nicht im Fotomodus.',
+            busy='Das SBO-Menü öffnet sich nicht, solange ein anderer SBO-Bildschirm offen ist.',
+            empty='Das SBO-Menü hat keinen Tab zum Anzeigen.'}},
 }

@@ -618,4 +618,10 @@ return {
         plate_resident_a='Asukas',plate_resident_a_hello='Tule sisään, jos haluat. Pysy vain poissa tikkataulun luota.',
         plate_mechanic='Mekaanikko',plate_mechanic_hello='Tuo minulle se, minkä yläkadut heittivät pois.',
         plate_resident_b='Asukas',plate_resident_b_hello='Tulimme alas, kun portaat valmistuivat.'},
+    hub={tabs={online='Online',closet='Vaatekaappi',shop='Kauppa',settings='Asetukset',help='Ohje'},
+        refused={combat='SBO-valikko ei aukea taistelussa.',
+            cutscene='SBO-valikko ei aukea välianimaation aikana.',
+            photo='SBO-valikko ei aukea kuvaustilassa.',
+            busy='SBO-valikko ei aukea, kun toinen SBO-näkymä on auki.',
+            empty='SBO-valikossa ei ole näytettävää välilehteä.'}},
 }

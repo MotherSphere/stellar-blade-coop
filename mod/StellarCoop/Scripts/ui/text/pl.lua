@@ -609,4 +609,10 @@ return {
         plate_resident_a='Mieszkaniec',plate_resident_a_hello='Wejdź, jeśli chcesz. Tylko trzymaj się z dala od tarczy do rzutek.',
         plate_mechanic='Mechanik',plate_mechanic_hello='Przynieś mi to, co wyrzuciły górne ulice.',
         plate_resident_b='Mieszkanka',plate_resident_b_hello='Zeszliśmy, kiedy skończono schody.'},
+    hub={tabs={online='Online',closet='Garderoba',shop='Sklep',settings='Ustawienia',help='Pomoc'},
+        refused={combat='Menu SBO nie otwiera się w walce.',
+            cutscene='Menu SBO nie otwiera się podczas przerywnika.',
+            photo='Menu SBO nie otwiera się w trybie fotograficznym.',
+            busy='Menu SBO nie otwiera się, gdy otwarty jest inny ekran SBO.',
+            empty='Menu SBO nie ma karty do pokazania.'}},
 }

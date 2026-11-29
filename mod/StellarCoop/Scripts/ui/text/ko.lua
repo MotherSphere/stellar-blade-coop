@@ -538,4 +538,10 @@ return {
         plate_resident_a='주민',plate_resident_a_hello='들어오고 싶으면 들어와. 다트판 근처만 조심해.',
         plate_mechanic='정비공',plate_mechanic_hello='위쪽 거리에서 버린 걸 가져와.',
         plate_resident_b='주민',plate_resident_b_hello='계단이 다 지어졌을 때 내려왔어.'},
+    hub={tabs={online='온라인',closet='옷장',shop='상점',settings='설정',help='도움말'},
+        refused={combat='전투 중에는 SBO 메뉴를 열 수 없습니다.',
+            cutscene='컷신 중에는 SBO 메뉴를 열 수 없습니다.',
+            photo='포토 모드에서는 SBO 메뉴를 열 수 없습니다.',
+            busy='다른 SBO 화면이 열려 있는 동안에는 SBO 메뉴를 열 수 없습니다.',
+            empty='SBO 메뉴에 표시할 탭이 없습니다.'}},
 }

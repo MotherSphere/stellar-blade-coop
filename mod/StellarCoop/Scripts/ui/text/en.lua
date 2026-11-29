@@ -729,4 +729,11 @@ return {
         plate_resident_a='Resident',plate_resident_a_hello='Come in if you like. Just keep clear of the dartboard.',
         plate_mechanic='Mechanic',plate_mechanic_hello='Bring me what the upper streets threw away.',
         plate_resident_b='Resident',plate_resident_b_hello='We came down when the stairs were finished.'},
+    -- The SBO menu (ui/kit/hub.lua): its tab names, why it does not open (refused).
+    hub={tabs={online='Online',closet='Closet',shop='Shop',settings='Settings',help='Help'},
+        refused={combat='The SBO menu does not open in combat.',
+            cutscene='The SBO menu does not open during a cutscene.',
+            photo='The SBO menu does not open in photo mode.',
+            busy='The SBO menu does not open while another SBO screen is open.',
+            empty='The SBO menu has no tab to show.'}},
 }

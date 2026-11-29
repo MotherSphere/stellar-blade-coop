@@ -611,4 +611,10 @@ return {
         plate_resident_a='Bewoner',plate_resident_a_hello='Kom gerust binnen. Blijf alleen uit de buurt van het dartbord.',
         plate_mechanic='Monteur',plate_mechanic_hello='Breng me wat de bovenstraten hebben weggegooid.',
         plate_resident_b='Bewoonster',plate_resident_b_hello='We kwamen naar beneden toen de trap af was.'},
+    hub={tabs={online='Online',closet='Kledingkast',shop='Winkel',settings='Instellingen',help='Hulp'},
+        refused={combat='Het SBO-menu opent niet tijdens een gevecht.',
+            cutscene='Het SBO-menu opent niet tijdens een tussenfilmpje.',
+            photo='Het SBO-menu opent niet in de fotomodus.',
+            busy='Het SBO-menu opent niet terwijl een ander SBO-scherm open is.',
+            empty='Het SBO-menu heeft geen tab om te tonen.'}},
 }

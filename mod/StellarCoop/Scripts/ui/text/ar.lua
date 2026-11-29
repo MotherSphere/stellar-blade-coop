@@ -583,4 +583,10 @@ return {
         plate_resident_a='الساكن',plate_resident_a_hello='تفضّلي بالدخول إن شئتِ. فقط ابتعدي عن لوحة رمي السهام.',
         plate_mechanic='الميكانيكي',plate_mechanic_hello='أحضري لي ما رمته الشوارع العليا.',
         plate_resident_b='الساكنة',plate_resident_b_hello='نزلنا حين اكتمل الدرج.'},
+    hub={tabs={online='أونلاين',closet='الخزانة',shop='المتجر',settings='الإعدادات',help='المساعدة'},
+        refused={combat='لا تفتح قائمة SBO أثناء القتال.',
+            cutscene='لا تفتح قائمة SBO أثناء مشهد سينمائي.',
+            photo='لا تفتح قائمة SBO في وضع الصور.',
+            busy='لا تفتح قائمة SBO عندما تكون شاشة SBO أخرى مفتوحة.',
+            empty='لا تحتوي قائمة SBO على تبويب لعرضه.'}},
 }

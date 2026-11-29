@@ -618,4 +618,10 @@ return {
         plate_resident_a='Morador',plate_resident_a_hello='Pode entrar, se quiser. Só fica longe do alvo de dardos.',
         plate_mechanic='Mecânico',plate_mechanic_hello='Me traga o que as ruas de cima jogaram fora.',
         plate_resident_b='Moradora',plate_resident_b_hello='A gente desceu quando a escada ficou pronta.'},
+    hub={tabs={online='Online',closet='Guarda-roupa',shop='Loja',settings='Configurações',help='Ajuda'},
+        refused={combat='O menu SBO não abre em combate.',
+            cutscene='O menu SBO não abre durante uma cena.',
+            photo='O menu SBO não abre no modo foto.',
+            busy='O menu SBO não abre enquanto outra tela do SBO está aberta.',
+            empty='O menu SBO não tem nenhuma aba para mostrar.'}},
 }

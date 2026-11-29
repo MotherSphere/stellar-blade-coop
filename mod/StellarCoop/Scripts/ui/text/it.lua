@@ -627,4 +627,10 @@ return {
         plate_resident_a='Abitante',plate_resident_a_hello='Entra pure, se vuoi. Stai solo lontana dal bersaglio delle freccette.',
         plate_mechanic='Meccanico',plate_mechanic_hello='Portami quello che le strade di sopra hanno buttato via.',
         plate_resident_b='Abitante',plate_resident_b_hello='Siamo scesi quando hanno finito le scale.'},
+    hub={tabs={online='Online',closet='Guardaroba',shop='Negozio',settings='Impostazioni',help='Aiuto'},
+        refused={combat='Il menu SBO non si apre in combattimento.',
+            cutscene='Il menu SBO non si apre durante una scena.',
+            photo='Il menu SBO non si apre in modalità foto.',
+            busy="Il menu SBO non si apre mentre è aperta un'altra schermata SBO.",
+            empty='Il menu SBO non ha schede da mostrare.'}},
 }

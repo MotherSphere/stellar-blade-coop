@@ -603,4 +603,10 @@ return {
         plate_resident_a='Beboer',plate_resident_a_hello='Kom gjerne inn. Hold deg bare unna dartskiva.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Kom med det gatene der oppe har kastet.',
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom ned da trappen var ferdig.'},
+    hub={tabs={online='Online',closet='Garderobe',shop='Butikk',settings='Innstillinger',help='Hjelp'},
+        refused={combat='SBO-menyen åpnes ikke i kamp.',
+            cutscene='SBO-menyen åpnes ikke under en mellomsekvens.',
+            photo='SBO-menyen åpnes ikke i fotomodus.',
+            busy='SBO-menyen åpnes ikke mens en annen SBO-skjerm er åpen.',
+            empty='SBO-menyen har ingen fane å vise.'}},
 }

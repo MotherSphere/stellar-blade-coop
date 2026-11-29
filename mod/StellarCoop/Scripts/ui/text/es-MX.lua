@@ -619,4 +619,10 @@ return {
         plate_resident_a='Vecino',plate_resident_a_hello='Pásale si quieres. Nomás no te acerques a la diana.',
         plate_mechanic='Mecánico',plate_mechanic_hello='Tráeme lo que las calles de arriba tiraron.',
         plate_resident_b='Vecina',plate_resident_b_hello='Bajamos cuando terminaron la escalera.'},
+    hub={tabs={online='En línea',closet='Clóset',shop='Tienda',settings='Configuración',help='Ayuda'},
+        refused={combat='El menú SBO no se abre en combate.',
+            cutscene='El menú SBO no se abre durante una cinemática.',
+            photo='El menú SBO no se abre en el modo foto.',
+            busy='El menú SBO no se abre mientras otra pantalla SBO está abierta.',
+            empty='El menú SBO no tiene ninguna pestaña que mostrar.'}},
 }

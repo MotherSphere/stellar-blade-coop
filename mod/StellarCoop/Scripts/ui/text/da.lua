@@ -601,4 +601,10 @@ return {
         plate_resident_a='Beboer',plate_resident_a_hello='Kom gerne ind. Hold dig bare væk fra dartskiven.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Kom med det, gaderne deroppe har smidt ud.',
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom herned, da trappen var færdig.'},
+    hub={tabs={online='Online',closet='Garderobe',shop='Butik',settings='Indstillinger',help='Hjælp'},
+        refused={combat='SBO-menuen åbner ikke under kamp.',
+            cutscene='SBO-menuen åbner ikke under en mellemsekvens.',
+            photo='SBO-menuen åbner ikke i fototilstand.',
+            busy='SBO-menuen åbner ikke, mens en anden SBO-skærm er åben.',
+            empty='SBO-menuen har ingen fane at vise.'}},
 }

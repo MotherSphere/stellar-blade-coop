@@ -486,4 +486,10 @@ return {
         plate_resident_a='居民',plate_resident_a_hello='想进来就进来吧。只是离飞镖靶远一点。',
         plate_mechanic='机械师',plate_mechanic_hello='把上面街道扔掉的东西拿给我。',
         plate_resident_b='居民',plate_resident_b_hello='楼梯修好的时候，我们就下来了。'},
+    hub={tabs={online='在线',closet='衣橱',shop='商店',settings='设置',help='帮助'},
+        refused={combat='战斗中无法打开SBO菜单。',
+            cutscene='过场动画中无法打开SBO菜单。',
+            photo='拍照模式中无法打开SBO菜单。',
+            busy='其他SBO界面打开时无法打开SBO菜单。',
+            empty='SBO菜单没有可显示的标签。'}},
 }
