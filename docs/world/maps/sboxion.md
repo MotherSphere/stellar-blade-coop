@@ -95,6 +95,8 @@ changes](#what-the-ninth-build-changes)). The module works with it as with the e
 | `coop xion tetrapod probe`, `probe <n>` or `probe only <n>` | Inside SBO Xion: puts EVE inside the Tetrapod with no part solid, then makes its parts solid one each pass, from part 1, from part n or part n alone, until she dies ([The probe](#the-probe)). A test tool: its lines go to `UE4SS.log` |
 | `coop xion npc`, `coop xion npc <n>` or `coop xion npc turn <degrees>` | Inside SBO Xion: the clip, by its number, or the turn of the mesh, -180 to 180, of [the NPC](#the-npcs) nearest to EVE, on its body at once and until the mod reloads. Alone, it prints that NPC's state and its clips |
 
+The [function wheel](../../players/interface.md#function-wheel) runs it too.
+
 `coop xion` refuses with nothing asked when the save is not a co-op save, without the pak,
 when the rows were refused and when EVE is already in SBO Xion. The native part then refuses the warp during a
 cutscene or talk, in photo mode, during a warp, a camp request or a reload, in a zone of type 3, 5 or 6 and after

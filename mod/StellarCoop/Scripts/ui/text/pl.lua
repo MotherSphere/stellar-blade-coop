@@ -606,7 +606,7 @@ return {
             busy='Podglądy są właśnie tworzone. Wyczyść je, gdy to się skończy.',
             failed='Nie udało się usunąć podglądów. Powód podaje UE4SS.log.'},
         reset_done='Stellar Closet zresetowany. EVE ma swój własny wygląd.'},
-    xion={says='%s: %s',repairer='Serwisant',
+    xion={wheel='Przenieś do Xionu',no_pak='Przeniesienie do Xionu wymaga testowego paka zSBO_Xion.',says='%s: %s',repairer='Serwisant',
         repairer_hello='Jeśli coś buczy albo iskrzy, przynieś to do mnie. Zwykle udaje mi się to znowu uruchomić.',
         plate_gate_guard='Strażnik bramy',plate_gate_guard_hello='Zeszłaś schodami pod łukiem? To znaczy, że nas znalazłaś.',
         plate_storyteller='Gawędziarz',plate_storyteller_hello='Zanim zawieszono tu miasto, było tu tylko powietrze, w które się spadało.',

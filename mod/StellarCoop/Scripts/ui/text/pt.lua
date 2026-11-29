@@ -615,7 +615,7 @@ return {
             busy='As pré-visualizações estão a ser criadas. Limpa-as quando terminar.',
             failed='Não foi possível apagar as pré-visualizações. O UE4SS.log diz porquê.'},
         reset_done='Stellar Closet reposto. EVE usa o seu próprio visual.'},
-    xion={says='%s: %s',repairer='Reparador',
+    xion={wheel='Ir para Xion',no_pak='Ir para Xion precisa do pak de teste zSBO_Xion.',says='%s: %s',repairer='Reparador',
         repairer_hello='Se zumbir ou deitar faíscas, traz-mo cá. Normalmente consigo pô-lo a funcionar outra vez.',
         plate_gate_guard='Guarda do portão',plate_gate_guard_hello='Desceste pela escada do arco? Então encontraste-nos.',
         plate_storyteller='Contador de histórias',plate_storyteller_hello='Antes de pendurarem a cidade aqui, isto era só ar para cair.',

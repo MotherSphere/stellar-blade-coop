@@ -726,7 +726,7 @@ return {
         reset_done='Stellar Closet is reset. EVE wears her own look.'},
     -- SBO Xion's NPCs (world/maps/sboxion/npcs/npcs.lua): says is the line with its speaker (%s the name, %s the
     -- words), then each NPC's name and what it says when EVE comes close.
-    xion={says='%s: %s',repairer='Repairer',
+    xion={wheel='Warp to Xion',no_pak='Warp to Xion needs the zSBO_Xion test pak.',says='%s: %s',repairer='Repairer',
         repairer_hello='If it hums or throws sparks, bring it over. I can usually get it running again.',
         plate_gate_guard='Gate guard',plate_gate_guard_hello='You came down the arch stair? Then you found us.',
         plate_storyteller='Storyteller',plate_storyteller_hello='Before the city was hung here, this was all falling air.',

@@ -615,7 +615,7 @@ return {
             busy='Esikatselukuvia luodaan. Tyhjennä ne, kun se on valmis.',
             failed='Esikatselukuvia ei voitu poistaa. UE4SS.log kertoo syyn.'},
         reset_done='Stellar Closet on nollattu. EVEllä on oma tyylinsä.'},
-    xion={says='%s: %s',repairer='Korjaaja',
+    xion={wheel='Matkaa Xioniin',no_pak='Matkaa Xioniin vaatii testipaketin zSBO_Xion.',says='%s: %s',repairer='Korjaaja',
         repairer_hello='Jos se hurisee tai kipinöi, tuo se tänne. Yleensä saan sen taas toimimaan.',
         plate_gate_guard='Portinvartija',plate_gate_guard_hello='Tulitko alas kaarirappusia? Sitten löysit meidät.',
         plate_storyteller='Tarinankertoja',plate_storyteller_hello='Ennen kuin kaupunki ripustettiin tähän, täällä oli pelkkää ilmaa, jossa pudota.',

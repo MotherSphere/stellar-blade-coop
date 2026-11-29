@@ -522,6 +522,8 @@ nothing pointed at closes it. A tap of D-pad Right is still gun mode. The slots,
 5. Blank.
 6. Blank.
 
+Warp to Xion needs the optional `zSBO_Xion` test pak. Without it the entry says so and travels nowhere.
+
 A slot whose module is off shows blank. `UE4SS.log` says `functions: <entry> (release): ...` for the entry run.
 
 ## Session chat

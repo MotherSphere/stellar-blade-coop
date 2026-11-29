@@ -620,7 +620,7 @@ return {
             busy='Les aperçus sont en cours de création. Effacez-les une fois la création terminée.',
             failed='Les aperçus n\'ont pas pu être supprimés. UE4SS.log dit pourquoi.'},
         reset_done='Stellar Closet est réinitialisé. EVE porte son propre look.'},
-    xion={says='%s : %s',repairer='Réparateur',
+    xion={wheel='Aller à Xion',no_pak='Aller à Xion demande le pak de test zSBO_Xion.',says='%s : %s',repairer='Réparateur',
         repairer_hello='Si ça bourdonne ou que ça crache des étincelles, apporte-le-moi. En général j\'arrive à le remettre en marche.',
         plate_gate_guard='Garde de la porte',plate_gate_guard_hello='Tu es descendue par l\'escalier de l\'arche ? Alors tu nous as trouvés.',
         plate_storyteller='Conteur',plate_storyteller_hello='Avant qu\'on accroche la ville ici, il n\'y avait que du vide où tomber.',

@@ -580,7 +580,7 @@ return {
             busy='صور المعاينة قيد الإنشاء. امسحها بعد انتهاء ذلك.',
             failed='تعذّر حذف صور المعاينة. السبب في UE4SS.log.'},
         reset_done='أُعيد ضبط Stellar Closet. ترتدي EVE مظهرها الخاص.'},
-    xion={says='%s: %s',repairer='المصلّح',
+    xion={wheel='الانتقال إلى زيون',no_pak='يحتاج الانتقال إلى زيون إلى حزمة الاختبار zSBO_Xion.',says='%s: %s',repairer='المصلّح',
         repairer_hello='إذا كان يطنّ أو يُطلق شررًا فأحضره إليّ. في الغالب أستطيع تشغيله من جديد.',
         plate_gate_guard='حارس البوابة',plate_gate_guard_hello='نزلتِ من درج القوس؟ إذن فقد وجدتِنا.',
         plate_storyteller='الحكواتي',plate_storyteller_hello='قبل أن تُعلَّق المدينة هنا، لم يكن هنا سوى هواء يسقط فيه المرء.',

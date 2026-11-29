@@ -594,7 +594,7 @@ return {
             busy='Förhandsbilderna håller på att skapas. Rensa dem när det är klart.',
             failed='Förhandsbilderna kunde inte tas bort. UE4SS.log säger varför.'},
         reset_done='Stellar Closet är återställd. EVE bär sin egen look.'},
-    xion={says='%s: %s',repairer='Reparatör',
+    xion={wheel='Res till Xion',no_pak='Res till Xion kräver testpaketet zSBO_Xion.',says='%s: %s',repairer='Reparatör',
         repairer_hello='Om den surrar eller slår gnistor, kom hit med den. Jag brukar få igång den igen.',
         plate_gate_guard='Portvakt',plate_gate_guard_hello='Kom du ner för valvtrappan? Då har du hittat oss.',
         plate_storyteller='Berättare',plate_storyteller_hello='Innan staden hängdes upp här var allt detta bara luft att falla i.',

@@ -534,7 +534,7 @@ return {
             busy='プレビュー画像を作成中です。完了してから消去してください。',
             failed='プレビュー画像を削除できませんでした。理由はUE4SS.logで確認。'},
         reset_done='Stellar Closetをリセットしました。EVEは自分の見た目に戻りました。'},
-    xion={says='%s：%s',repairer='修理屋',
+    xion={wheel='ザイオンへワープ',no_pak='ザイオンへワープするにはテスト用pak zSBO_Xionが必要です。',says='%s：%s',repairer='修理屋',
         repairer_hello='うなったり火花を散らしたりするなら持ってきな。たいていはまた動くようにしてやれる。',
         plate_gate_guard='門番',plate_gate_guard_hello='アーチの階段を下りてきたのか？　なら、ここを見つけたってことだ。',
         plate_storyteller='語り部',plate_storyteller_hello='街がここに吊るされる前は、落ちていくだけの空っぽの空だったんだよ。',

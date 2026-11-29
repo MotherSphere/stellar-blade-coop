@@ -557,7 +557,7 @@ return {
             busy='กำลังสร้างภาพตัวอย่าง ให้ล้างหลังจากเสร็จแล้ว',
             failed='ลบภาพตัวอย่างไม่ได้ ดูสาเหตุใน UE4SS.log'},
         reset_done='รีเซ็ต Stellar Closet แล้ว EVE กลับมาใช้ลุคของเธอเอง'},
-    xion={says='%s: %s',repairer='ช่างซ่อม',
+    xion={wheel='วาร์ปไปไซโยน',no_pak='การวาร์ปไปไซโยนต้องใช้แพ็กทดสอบ zSBO_Xion',says='%s: %s',repairer='ช่างซ่อม',
         repairer_hello='ถ้ามันหึ่งหรือมีประกายไฟ เอามานี่ ฉันมักซ่อมได้',
         plate_gate_guard='ยามประตู',plate_gate_guard_hello='ลงมาทางบันไดซุ้มประตูเหรอ งั้นก็เจอพวกเราแล้วล่ะ',
         plate_storyteller='นักเล่าเรื่อง',plate_storyteller_hello='ก่อนมีเมืองแขวนตรงนี้ ที่นี่มีแต่อากาศให้ร่วงลงไป',

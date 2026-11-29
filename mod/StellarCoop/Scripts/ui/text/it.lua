@@ -624,7 +624,7 @@ return {
             busy='Le anteprime sono in corso di creazione. Cancellale a operazione terminata.',
             failed='Non è stato possibile eliminare le anteprime. Il motivo è in UE4SS.log.'},
         reset_done='Stellar Closet reimpostato. EVE indossa il suo look.'},
-    xion={says='%s: %s',repairer='Riparatore',
+    xion={wheel='Vai a Xion',no_pak='Vai a Xion richiede il pak di prova zSBO_Xion.',says='%s: %s',repairer='Riparatore',
         repairer_hello='Se ronza o fa scintille, portamelo. Di solito riesco a rimetterlo in funzione.',
         plate_gate_guard='Guardia del cancello',plate_gate_guard_hello='Sei scesa dalla scala dell\'arco? Allora ci hai trovati.',
         plate_storyteller='Cantastorie',plate_storyteller_hello='Prima che appendessero la città qui, c\'era solo aria in cui cadere.',

@@ -615,7 +615,7 @@ return {
             busy='As imagens de prévia estão sendo criadas. Limpe-as quando terminar.',
             failed='Não foi possível apagar as imagens de prévia. O UE4SS.log diz o motivo.'},
         reset_done='Stellar Closet redefinido. EVE usa o próprio visual.'},
-    xion={says='%s: %s',repairer='Reparador',
+    xion={wheel='Ir para Xion',no_pak='Ir para Xion precisa do pak de teste zSBO_Xion.',says='%s: %s',repairer='Reparador',
         repairer_hello='Se zumbir ou soltar faíscas, traga para mim. Quase sempre consigo fazer funcionar de novo.',
         plate_gate_guard='Guarda do portão',plate_gate_guard_hello='Você desceu pela escada do arco? Então você encontrou a gente.',
         plate_storyteller='Contador de histórias',plate_storyteller_hello='Antes de pendurarem a cidade aqui, isso tudo era só ar para cair.',

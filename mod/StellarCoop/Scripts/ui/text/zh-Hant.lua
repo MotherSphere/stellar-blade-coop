@@ -482,7 +482,7 @@ return {
             busy='正在產生預覽圖。請在完成後再清除。',
             failed='無法刪除預覽圖。原因請見UE4SS.log。'},
         reset_done='Stellar Closet已重設。EVE恢復了自己的造型。'},
-    xion={says='%s：%s',repairer='修理工',
+    xion={wheel='傳送到曦安',no_pak='傳送到曦安需要測試包zSBO_Xion。',says='%s：%s',repairer='修理工',
         repairer_hello='要是它嗡嗡響或者冒火花，就拿過來。我一般都能讓它重新轉起來。',
         plate_gate_guard='守門人',plate_gate_guard_hello='你是從拱門那道樓梯下來的？那你算是找到我們了。',
         plate_storyteller='說書人',plate_storyteller_hello='在城市掛到這裡之前，這裡全是往下墜的空氣。',

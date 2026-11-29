@@ -616,7 +616,7 @@ return {
             busy='Se están creando las imágenes de vista previa. Bórralas cuando termine.',
             failed='No se pudieron borrar las imágenes de vista previa. UE4SS.log dice por qué.'},
         reset_done='Stellar Closet restablecido. EVE lleva su propio look.'},
-    xion={says='%s: %s',repairer='Reparador',
+    xion={wheel='Viajar a Xion',no_pak='Viajar a Xion necesita el pak de prueba zSBO_Xion.',says='%s: %s',repairer='Reparador',
         repairer_hello='Si zumba o saca chispas, tráemelo. Casi siempre logro que vuelva a funcionar.',
         plate_gate_guard='Guardia de la puerta',plate_gate_guard_hello='¿Bajaste por la escalera del arco? Entonces nos encontraste.',
         plate_storyteller='Cuentacuentos',plate_storyteller_hello='Antes de que colgaran la ciudad aquí, todo esto era puro aire para caer.',

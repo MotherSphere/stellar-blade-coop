@@ -4,7 +4,7 @@
 -- SBO Xion's wiring (world/maps/sboxion/): its rows at the title, coop xion and the watch while EVE is there.
 return {
 uses={},
-exports={'sboxion'},
+exports={'sboxion','sboxion_wheel'},
 new=function(M)
 local print=M.print
 -- SBO Xion (world/maps/sboxion/sboxion.lua), logging [SX] lines, with the Steam link only (the native part adds the
@@ -24,6 +24,10 @@ M.sboxion=M.link and require('world.maps.sboxion.sboxion').new({
     say=function(name)
         M.tell(function(w) return string.format(w.xion.says,w.xion[name],w.xion[name..'_hello']) end)
     end})
+-- The function wheel's entry (main/functions.lua gathers it): Warp to Xion, coop xion. nil without the Steam link,
+-- which gives a blank slot.
+M.sboxion_wheel=M.sboxion and require('world.maps.sboxion.ui.wheel').new({run=function(...) return M.run(...) end,
+    gate=M.sboxion.gate,words=M.words})
 return require('world.maps.sboxion.commands').new({xion=M.sboxion})
 end,
 }

@@ -631,7 +631,7 @@ return {
             busy='Die Vorschaubilder werden erstellt. Lösche sie, sobald das fertig ist.',
             failed='Die Vorschaubilder konnten nicht gelöscht werden. UE4SS.log nennt den Grund.'},
         reset_done='Stellar Closet ist zurückgesetzt. EVE trägt ihren eigenen Look.'},
-    xion={says='%s: %s',repairer='Reparateur',
+    xion={wheel='Nach Xion reisen',no_pak='Nach Xion reisen braucht das Test-Pak zSBO_Xion.',says='%s: %s',repairer='Reparateur',
         repairer_hello='Wenn es brummt oder Funken sprüht, bring es her. Meistens kriege ich es wieder zum Laufen.',
         plate_gate_guard='Torwache',plate_gate_guard_hello='Du bist die Bogentreppe heruntergekommen? Dann hast du uns gefunden.',
         plate_storyteller='Erzähler',plate_storyteller_hello='Bevor die Stadt hier aufgehängt wurde, gab es hier nur Luft zum Fallen.',

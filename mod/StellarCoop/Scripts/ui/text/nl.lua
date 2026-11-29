@@ -608,7 +608,7 @@ return {
             busy='De voorbeeldafbeeldingen worden gemaakt. Wis ze zodra dat klaar is.',
             failed='De voorbeeldafbeeldingen konden niet worden gewist. UE4SS.log zegt waarom.'},
         reset_done='Stellar Closet is gereset. EVE draagt haar eigen look.'},
-    xion={says='%s: %s',repairer='Reparateur',
+    xion={wheel='Naar Xion reizen',no_pak='Naar Xion reizen vereist de test-pak zSBO_Xion.',says='%s: %s',repairer='Reparateur',
         repairer_hello='Als het zoemt of vonkt, breng het maar hier. Meestal krijg ik het weer aan de praat.',
         plate_gate_guard='Poortwacht',plate_gate_guard_hello='Ben je via de boogtrap naar beneden gekomen? Dan heb je ons gevonden.',
         plate_storyteller='Verteller',plate_storyteller_hello='Voordat de stad hier werd opgehangen, was dit allemaal lucht om in te vallen.',

@@ -609,7 +609,7 @@ return {
             busy='Önizleme resimleri oluşturuluyor. Bu bitince temizle.',
             failed='Önizleme resimleri silinemedi. Nedeni UE4SS.log içinde.'},
         reset_done='Stellar Closet sıfırlandı. EVE kendi görünümünde.'},
-    xion={says='%s: %s',repairer='Tamirci',
+    xion={wheel="Xion'a ışınlan",no_pak="Xion'a ışınlanmak için zSBO_Xion test paketi gerekir.",says='%s: %s',repairer='Tamirci',
         repairer_hello='Vızıldıyorsa ya da kıvılcım saçıyorsa bana getir. Çoğu zaman yeniden çalıştırırım.',
         plate_gate_guard='Kapı nöbetçisi',plate_gate_guard_hello='Kemer merdiveninden mi indin? O zaman bizi buldun.',
         plate_storyteller='Hikâye anlatıcısı',plate_storyteller_hello='Şehir buraya asılmadan önce burası düşülecek boşluktan ibaretti.',
