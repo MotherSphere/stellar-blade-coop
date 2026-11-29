@@ -47,4 +47,37 @@ hover=9; help.tick(H.HOVER); help.draw(); assert(got.f==1,'an empty slot never t
 local left; help.leave(function(ok) left=ok end); assert(left==true and help.hints()==nil)
 local n=dropped; help.drop(); assert(dropped==n+1)
 help.tick(H.HOVER); help.tick(H.HOVER) -- a dropped tab does not look at the mouse
+
+-- A page's headings (head=true, as cutmenus/ui/devmenu.lua's): drawn as headers, never focused. The focus opens on the
+-- first row past them, up and down skip them and wrap, a click or a hover on one does nothing.
+local headed={title=function() return 'Heads' end,rows=function()
+  return {{id='h1',head=true,label='EVE'},{id='b',label='B',value='',select=function() return true,'did B' end},
+    {id='h2',head=true,label='MORE'},{id='c',label='C',value=''}} end}
+local help2=H.new{rows=rows,words=function() return T.en end,guide_words=function() return G.en end,actions=actions,
+  pages=function() return {headed} end,close=function() end,log=function() end}
+help2.enter(); help2.nav('down'); help2.nav('down'); help2.nav('select'); help2.draw()
+assert(got.s[1].kind=='header' and got.s[1].label=='EVE' and got.s[3].kind=='header' and got.f==2,
+  'headings drawn as headers, the focus on the first row past them')
+help2.nav('down'); help2.draw(); assert(got.f==4,'down skips a heading')
+help2.nav('down'); help2.draw(); assert(got.f==2,'down wraps over the first heading')
+help2.nav('up'); help2.draw(); assert(got.f==4,'up wraps over the first heading')
+hover=3; help2.nav('click'); help2.draw(); assert(got.f==4 and got.d=='','a click on a heading presses nothing')
+hover=1; help2.tick(H.HOVER); hover=3; help2.tick(H.HOVER); help2.draw(); assert(got.f==4,'a heading never takes it')
+
+-- A page longer than the SLOTS rows scrolls: the focused row and the ones around it stay in view; the slots hold the
+-- rows from the first one shown, a click or a hover on a slot means the row drawn there.
+assert(H.SLOTS==11)
+local many={}
+for i=1,15 do many[i]={id='r'..i,label='R'..i,value=''} end
+local long={title=function() return 'Long' end,rows=function() return many end}
+local help3=H.new{rows=rows,words=function() return T.en end,guide_words=function() return G.en end,actions=actions,
+  pages=function() return {long} end,close=function() end,log=function() end}
+help3.enter(); help3.nav('down'); help3.nav('down'); help3.nav('select'); help3.draw()
+assert(#got.s==11 and got.s[1].label=='R1' and got.f==1)
+help3.nav('up'); help3.draw(); assert(got.s[1].label=='R5' and got.s[11].label=='R15' and got.f==11,'up wraps: the end')
+for _=1,5 do help3.nav('up') end
+help3.draw(); assert(got.s[1].label=='R5' and got.f==6,'R10 in view: no scroll yet')
+for _=1,5 do help3.nav('up') end
+help3.draw(); assert(got.s[1].label=='R4' and got.f==2,'R5: the row above it shown')
+hover=3; help3.nav('click'); help3.draw(); assert(got.f==3 and got.s[3].label=='R6','a click: the row drawn there')
 print('ok')

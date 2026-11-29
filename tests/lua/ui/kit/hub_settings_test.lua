@@ -73,6 +73,9 @@ mode,members='none',{}
 -- leave stops a wait and calls done
 tab.enter(); for _=1,4 do tab.nav('down') end; tab.nav('select'); tab.nav('select')
 assert(tab.capturing()==true)
+tab.draw(); local waiting=got.f
+hover=2; tab.tick(S.HOVER); hover=3; tab.tick(S.HOVER); tab.draw()
+assert(tab.capturing()==true and got.f==waiting,'waiting for a key: the mouse moves nothing')
 local left; tab.leave(function(ok) left=ok end); assert(left==true and tab.capturing()==false)
 local n,m=dropped,ldropped; tab.drop(); assert(dropped==n+1 and ldropped==m+1)
 tab.tick(S.HOVER); tab.tick(S.HOVER) -- a dropped tab does not look at the mouse

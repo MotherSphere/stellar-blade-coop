@@ -8,7 +8,7 @@
 -- is pressed through the co-op menu's own model (online_page.lua's Page.ask); a key row waits for the next key
 -- (capture): while it waits the tab takes every word, so the menu neither switches tab nor closes. The mouse: a click
 -- on a section picks it, a click on a row focuses and presses it, and each HOVER s a slot the mouse moved onto takes
--- the focus (a header never does).
+-- the focus (a header never does, nor any slot while a key row waits).
 -- o: {rows=ui/kit/rows.lua's on the right, list=its on the left, words=function() -> ui/text words,
 -- guide_words=function() -> ui/text/guide words, ctx=function() -> online_model's ctx, actions=main's {act, bind},
 -- log=}.
@@ -134,7 +134,7 @@ function HubSettings.new(o)
         local at=l and 'l'..l or r and 'r'..r or nil
         local was=hover
         hover=at
-        if was==false or at==was then return end
+        if was==false or at==was or cur.capturing then return end -- Waiting for a key: the mouse moves nothing.
         if l and cats[l] then
             if cur.list and cur.cat==l then return end
             cur.list,cur.cat,cur.row,cur.top=true,l,Page.first(Page.lines(cats[l])),0

@@ -152,4 +152,24 @@ local ok,why,shown,en=empty.open()
 assert(ok==false and type(why)=='string' and shown==T.en.hub.refused.empty and en==T.en.hub.refused.empty)
 assert(select(3,empty.toggle('online'))==T.en.hub.refused.empty and not empty.is_open())
 empty.nav('tab_right'); empty.close(); empty.tick(clock); empty.slow(true); assert(empty.capture('F1')==false)
+
+-- The kit off between two slow passes (as ui/kit/menu.lua's open and nav did): the kit turning off as it takes the
+-- input refuses the open; off while open, the next word closes it forced and reaches no tab.
+local off_tab=tab('online','Online')
+local offm=Hub.new{kit=kit,words=function() return T.en end,settings={menu_key={name='F5'}},actions=actions,
+  tabs=function() return {off_tab} end,combat=function() return false end,cutscene=function() return false end,
+  photo=function() return false end,loading=function() return false end,booth=function() return nil end,log=log}
+offm.slow(true)
+local input=kit.input
+kit.input=function(on,who) input(on,who); if on then kit_off=true end end
+ok,why,shown,en=offm.open()
+kit.input,kit_off=input,false
+assert(ok==false and shown==T.en.refused.off and en==T.en.refused.off and not offm.is_open()
+  and last_of('show sbo_menu ')=='show sbo_menu false','the kit off as it took the input: refused, closed')
+assert(offm.open()==true and offm.is_open())
+kit_off=true
+local words=#off_tab.words
+offm.nav('select')
+kit_off=false
+assert(not offm.is_open() and #off_tab.words==words and off_tab.forced==true,'off: closed forced, no word to the tab')
 print('hub_test: ok')

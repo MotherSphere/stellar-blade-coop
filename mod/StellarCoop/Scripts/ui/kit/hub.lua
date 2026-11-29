@@ -9,7 +9,8 @@
 -- English. An id a listed tab has wins; else Online near a camp phone booth, else the last tab, else the first. A
 -- switch or a close asks the tab to leave (tab.leave(done, forced)) and waits for done; meanwhile every word goes to
 -- the tab. The world gone, the kit off or rebuilt, the game paused, photo mode, a cutscene or combat (read once a
--- second) close it forced: the tab reverts at once. The game's input comes back 150 ms after a close.
+-- second) close it forced: the tab reverts at once. The kit off at the open or at a word closes it the same way.
+-- The game's input comes back 150 ms after a close.
 local HubModel=require('ui.kit.hub_model')
 local HubView=require('ui.kit.hub_view')
 local T=require('ui.text')
@@ -121,6 +122,11 @@ function Hub.new(o)
         open,back_at,pending=true,nil,nil
         kit.show(GROUP,true,os.clock())
         kit.input(true,WHO,true,true)
+        if kit.off() then -- It turned off as it took the input: the menu would be open unseen.
+            cur=e
+            finish()
+            return refuse('off')
+        end
         kit.show('line_hint',false)
         kit.sound('open')
         enter(e)
@@ -149,6 +155,7 @@ function Hub.new(o)
     -- 'close' closes. While a leave waits or the tab captures a key, every word goes to the tab.
     function menu.nav(word)
         if not open then return end
+        if kit.off() then return leave(finish,true) end -- Unseen: no word reaches the tab.
         if not (pending or menu.capturing()) then
             if word=='tab_left' or word=='tab_right' then
                 local i=model.pick(list,cur.id) or 1
