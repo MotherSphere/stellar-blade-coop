@@ -438,7 +438,8 @@ return {
         go='Fotoğraf avı: fotoğraflarını çek. %d dk kaldı.',end_notice='Fotoğraf avı bitti: %d puan.',
         top='Fotoğraf avı: %s.',entry='%d. %s %d',sep=', ',placed='Sıran: %d / %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Çevrimiçi',stuck='Oyun duraklatılmış kaldığı için SBO menüsü açılmadı.'},
+    pause_tab={tab='Çevrimiçi',stuck='Oyun duraklatılmış kaldığı için SBO menüsü açılmadı.',
+        shop_stuck='Oyun duraklatılmış kaldığı için mağaza açılmadı.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Oturum',players='Oyuncular',world='Ortak dünya',combat='Çatışma',modes='Oyun modları',
         controls='Kontroller',display='Görüntü',others='Diğer oyuncular',photo='Fotoğraf modu',saves='Kayıtlar',

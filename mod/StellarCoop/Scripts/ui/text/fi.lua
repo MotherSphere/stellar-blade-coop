@@ -440,7 +440,8 @@ return {
         go='Valokuvajahti: ota kuvasi. %d min jäljellä.',end_notice='Valokuvajahti päättyi: %d pistettä.',
         top='Valokuvajahti: %s.',entry='%d. %s %d',sep=', ',placed='Sijoituksesi: %d/%d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Peli jäi tauolle, joten SBO-valikko ei avautunut.'},
+    pause_tab={tab='Online',stuck='Peli jäi tauolle, joten SBO-valikko ei avautunut.',
+        shop_stuck='Peli jäi tauolle, joten kauppa ei avautunut.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Istunto',players='Pelaajat',world='Jaettu maailma',combat='Taistelu',modes='Pelitilat',
         controls='Näppäimet',display='Näyttö',others='Muut pelaajat',photo='Kuvaustila',saves='Tallennukset',

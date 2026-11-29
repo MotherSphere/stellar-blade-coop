@@ -444,7 +444,8 @@ return {
         go='Chasse aux photos : à vos appareils. Encore %d min.',end_notice='Chasse aux photos terminée : %d points.',
         top='Chasse aux photos : %s.',entry='%d. %s %d',sep=', ',placed='Votre place : %d sur %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='En ligne',stuck='Le jeu est resté en pause : le menu SBO ne s\'est pas ouvert.'},
+    pause_tab={tab='En ligne',stuck='Le jeu est resté en pause : le menu SBO ne s\'est pas ouvert.',
+        shop_stuck='Le jeu est resté en pause : la boutique ne s\'est pas ouverte.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Joueurs',world='Monde partagé',combat='Combat',modes='Modes de jeu',
         controls='Touches',display='Affichage',others='Autres joueurs',photo='Mode photo',saves='Sauvegardes',

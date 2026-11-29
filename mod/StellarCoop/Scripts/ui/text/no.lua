@@ -429,7 +429,8 @@ return {
         go='Fotojakt: ta bildene dine. %d min igjen.',end_notice='Fotojakten er over: %d poeng.',
         top='Fotojakt: %s.',entry='%d. %s %d',sep=', ',placed='Du ble nummer %d av %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Spillet ble stående på pause, så SBO-menyen åpnet seg ikke.'},
+    pause_tab={tab='Online',stuck='Spillet ble stående på pause, så SBO-menyen åpnet seg ikke.',
+        shop_stuck='Spillet ble stående på pause, så butikken åpnet seg ikke.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Økt',players='Spillere',world='Delt verden',combat='Kamp',modes='Spillmoduser',
         controls='Kontroller',display='Skjerm',others='Andre spillere',photo='Fotomodus',saves='Lagringer',

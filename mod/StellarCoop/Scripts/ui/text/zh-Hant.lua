@@ -348,7 +348,8 @@ return {
         go='拍照尋寶：開始拍照。剩餘%d分鐘。',end_notice='拍照尋寶結束：%d分。',top='拍照尋寶：%s。',
         entry='第%d名 %s %d分',sep='，',placed='你的名次：第%d名，共%d人。'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='線上',stuck='遊戲仍處於暫停狀態，因此SBO選單沒有開啟。'},
+    pause_tab={tab='線上',stuck='遊戲仍處於暫停狀態，因此SBO選單沒有開啟。',
+        shop_stuck='遊戲仍處於暫停狀態，因此商店沒有開啟。'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='房間',players='玩家',world='共享世界',combat='戰鬥',modes='遊戲模式',controls='按鍵',display='顯示',
         others='其他玩家',photo='相片模式',saves='存檔',help='說明',tools='測試工具'},

@@ -101,6 +101,7 @@ end
 -- row: its own ('' keeps SB's word off).
 function Page.value(w,row,ctx)
     if row.sub then return row.shown end
+    if row.shown~=nil then return row.shown end -- A row of another model that carries its value (shop_model's lock).
     if row.id=='copy' then return ctx.code end
     if row.id=='version' then return ctx.version end
     if row.member then return w.value[row.muted and 'on' or 'off'] end
@@ -249,7 +250,7 @@ function Page.specs(cats,cur,w,gw,ctx)
     end
     cur.cat=math.max(1,math.min(cur.cat,#cats))
     for i,cat in ipairs(cats) do
-        out.list[i]={kind='tab',label=w.online_page.cat[cat.id] or cat.id,
+        out.list[i]={kind='tab',label=cat.label or w.online_page.cat[cat.id] or cat.id,
             -- As SB's Settings list: the white box is the cursor's alone; an item under the mouse only turns white.
             look=i==cur.cat and (cur.list and 'focus' or 'select') or i==cur.over and 'select' or 'normal'}
     end
@@ -326,14 +327,17 @@ Page.FILL=FILL -- ui/kit/rows.lua makes the same parts with the same fills.
 -- note, bind=function(key, name) the co-op menu's take of a key pressed for a key row (ui/kit/menu.lua's bind):
 -- taken, written, note, sessions=function() the Sessions screen (online/session/ui/sessions.lua: its enter, texts and
 -- ask) or nil while the online sessions are off, code=function() the code box (online/session/join.lua's Join.box:
--- its chars and join) or nil while they are off, link=function() core/link.lua's link or nil (the friend picker's)}.
+-- its chars and join) or nil while they are off, link=function() core/link.lua's link or nil (the friend picker's),
+-- model= the arrangement drawn (online_model's by default; ui/kit/shop_model.lua's for the Shop page), away_rows= a set
+-- of more answers that close the pause menu first (shop_model's AWAY)}.
 function Page.new(o)
     local log,theme=o.log,o.theme
     local wanted={}
     for _,kind in ipairs(Page.KINDS) do wanted[#wanted+1]=Parts.CLASS[kind] end
     Keep.want(wanted)
-    local model=Online.new()
-    local LIST=#Online.CATEGORIES -- The most categories a state shows.
+    local model=o.model or Online.new()
+    local LIST=o.model and o.model.LIST or #Online.CATEGORIES -- The most categories a state shows.
+    local away_rows=o.away_rows or {}
     local self={}
     local off=nil -- Why the page is off for the Lua load, or nil.
     local master,tree,canvas=nil,nil,nil
@@ -787,7 +791,8 @@ function Page.new(o)
         end
         -- A row that still needs the game world runs once SB closed the pause menu (ui/kit/pause_tab.lua). Host a
         -- session and Write a bug report run here (the user's decision of stage 3). Invite a friend is a sub-page.
-        if AWAY[action] then sound('confirm'); return 'away',action end
+        if AWAY[action] or away_rows[action] then sound('confirm'); return 'away',action end
+        -- shop_model's 'locked' (off a co-op save) goes to o.act too, which answers false and the lock word.
         local ok,n=o.act(action,key,text,ctx)
         cur.note=n
         sound(not ok and 'refuse' or (action=='set' or action=='mute') and 'change' or 'confirm')

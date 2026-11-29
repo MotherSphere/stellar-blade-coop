@@ -1100,4 +1100,53 @@ assert(#logs==1 and logs[1]=='online page: off until the mod reloads: no CanvasP
 page.show(true)
 assert(not page.shown() and #made==0 and page.nav('down')==nil and page.click()==nil and page.build(master())==false)
 no_canvas=false
+
+-- The Shop page (tab 10): the same page over ui/kit/shop_model.lua. One list item, a header, a row a shop. The pad and
+-- the keys (right, then select) and a click answer 'away' with the shop's step; off a co-op save select is refused
+-- with the lock word in the pane (o.act answers it); back twice closes; no shop shows an empty page that back closes.
+do
+    local Shop=require('ui.kit.shop_model')
+    local shops,slot_ok,shop_acts={{id='team'},{id='night'}},true,{}
+    local function shop_page()
+        new()
+        local p=Page.new({log=function(line) logs[#logs+1]=line end,words=function() return w end,
+            guide_words=function() return gw end,ctx=function() return {} end,theme=THEME,
+            pointer=function() if mouse then return mouse[1],mouse[2] end end,
+            sound=function(name) sounds[#sounds+1]=name end,
+            model=Shop.new{words=function() return w end,shops=function() return shops end,
+                coop_slot=function() return slot_ok,'why' end},
+            away_rows=Shop.AWAY,act=function(a) shop_acts[#shop_acts+1]=a; return false,w.hub.shop.locked end})
+        p.build(master())
+        p.show(true)
+        return p
+    end
+    page=shop_page()
+    assert(tabs_shown()==1,'One list item: '..tabs_shown())
+    assert(rows_shown()=='H:Shop|Team shop=nil|Night Operation shop=nil',rows_shown())
+    -- The pad and the keys: right into the rows, select on each shop.
+    page.nav('right',1)
+    local a,b=page.nav('select',1)
+    assert(a=='away' and b=='shop_team' and sounds[#sounds]=='confirm','Select: the team shop')
+    page.nav('down',1)
+    a,b=page.nav('select',1)
+    assert(a=='away' and b=='shop_night','Down, select: the Night Operation shop')
+    -- The mouse: a click on the first row.
+    mouse={row_at(2,{1})}
+    a,b=page.click(2)
+    assert(a=='away' and b=='shop_team','A click: the team shop')
+    mouse=nil
+    -- Off a co-op save: refused, the lock word in the pane.
+    slot_ok=false
+    page=shop_page()
+    page.nav('right',3)
+    assert(page.nav('select',3)==nil and sounds[#sounds]=='refuse' and shop_acts[#shop_acts]=='locked'
+        and first_made('detail').props.Text_Desc.props.text=='Co-op save only','Locked: refused, said in the pane')
+    assert(rows_shown()=='H:Shop|Team shop=Co-op save only|Night Operation shop=Co-op save only',rows_shown())
+    assert(page.nav('back',3)==nil and page.nav('back',3)=='close','Back twice closes')
+    slot_ok=true
+    -- Both shop modules off: an empty page that back closes.
+    shops={}
+    page=shop_page()
+    assert(tabs_shown()==0 and rows_shown()=='' and page.nav('back',4)=='close','No shop: empty, back closes')
+end
 print('online_page_test ok')

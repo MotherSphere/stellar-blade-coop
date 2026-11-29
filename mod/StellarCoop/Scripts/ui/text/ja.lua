@@ -381,7 +381,8 @@ return {
         go='フォトハント：写真を撮ろう。残り%d分。',end_notice='フォトハント終了：%dポイント。',top='フォトハント：%s。',
         entry='%d位 %s %d',sep='、',placed='あなたの順位：%d位（%d人中）。'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='オンライン',stuck='ゲームが一時停止したままのため、SBOメニューを開けませんでした。'},
+    pause_tab={tab='オンライン',stuck='ゲームが一時停止したままのため、SBOメニューを開けませんでした。',
+        shop_stuck='ゲームが一時停止したままのため、ショップを開けませんでした。'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='セッション',players='プレイヤー',world='共有ワールド',combat='戦闘',modes='ゲームモード',controls='操作',
         display='ディスプレイ',others='他のプレイヤー',photo='フォトモード',saves='セーブ',help='ヘルプ',tools='テストツール'},

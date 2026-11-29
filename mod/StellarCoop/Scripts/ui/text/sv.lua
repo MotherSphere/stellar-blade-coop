@@ -426,7 +426,8 @@ return {
         go='Fotojakt: ta dina bilder. %d min kvar.',end_notice='Fotojakten är slut: %d poäng.',top='Fotojakt: %s.',
         entry='%d. %s %d',sep=', ',placed='Du kom på plats %d av %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Spelet förblev pausat, så SBO-menyn öppnades inte.'},
+    pause_tab={tab='Online',stuck='Spelet förblev pausat, så SBO-menyn öppnades inte.',
+        shop_stuck='Spelet förblev pausat, så butiken öppnades inte.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Spelare',world='Delad värld',combat='Strid',modes='Spellägen',
         controls='Kontroller',display='Visning',others='Andra spelare',photo='Fotoläge',saves='Sparfiler',help='Hjälp',

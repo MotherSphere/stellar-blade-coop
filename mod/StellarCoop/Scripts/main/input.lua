@@ -105,8 +105,8 @@ end
 -- wheel (D-pad Left held 0.3 s, the native part's event 13) opens the emote wheel (eve/ui/wheel.lua) with
 -- emote_pad=dpad_left, in a world with our HUD shown and none of our screens open; otherwise it logs why and does
 -- nothing. While the wheel is open it takes LB and RB (its pages), A (play) and B (cancel); every other word is dropped.
--- While the pause menu's Online page shows (ui/kit/pause_tab.lua), every word but pause_tab goes to it first: up, down,
--- left, right, select and back act there, the others do nothing.
+-- While the pause menu's Online or Shop page shows (ui/kit/pause_tab.lua), every word but pause_tab goes to it first:
+-- up, down, left, right, select and back act there, the others do nothing.
 M.PAD={'up','down','left','right','select','back','menu','tab_left','tab_right','bike','refresh','pause_tab','wheel',
     'closet'}
 -- bike_key: EVE on the bike or off it, logged as a command is. A refusal also goes on screen, in
@@ -119,11 +119,11 @@ function M.bike_press(by)
     M.report(ok,message)
     if not ok then M.say(tostring(message)) end
 end
--- menu_key's path with nothing open in a world: B in the lobby world, the SBO menu on its Online tab elsewhere, its
--- refusals said.
-local function open_menu()
+-- menu_key's path with nothing open in a world: B in the lobby world, the SBO menu on its Online tab elsewhere (its
+-- Shop tab when p is 'shop'), its refusals said.
+local function open_menu(p)
     if M.sbo.in_lobby() then return M.lobby_key() end
-    local ok,why,shown,en=M.menu.open('online')
+    local ok,why,shown,en=M.menu.open(p=='shop' and 'shop' or 'online') -- The pause menu's Shop tab: the menu's.
     if why then M.report(ok,why); M.say(shown or why,en) end
 end
 function M.pad_event(what)
@@ -253,20 +253,59 @@ if not page_built then
     pt_log('online page: off until the mod reloads: '..tostring(page))
     page=nil
 end
-M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,
+-- The Shop page (tab 10): the same page over ui/kit/shop_model.lua, behind its own guard. A row a shop of M.shops (an
+-- off module's left out: with both off it shows empty); select answers 'away' and the shop opens once the pause menu
+-- closed (away below). Off a co-op save each row shows the lock word and its act refuses with it.
+local shop_built,shop_page=pcall(function()
+    local Shop=require('ui.kit.shop_model')
+    return require('ui.kit.online_page').new({log=pt_log,words=M.words,
+        sound=function(name) if M.kit then M.kit.sound(name) end end,
+        guide_words=function()
+            return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
+        end,
+        ctx=function() return {} end,
+        theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
+        model=Shop.new({words=M.words,shops=function() return M.shops and M.shops() or {} end,
+            coop_slot=function(w) return M.coop_slot(w) end}),
+        away_rows=Shop.AWAY,act=function() return false,M.words().hub.shop.locked end})
+end)
+if not shop_built then
+    pt_log('shop page: off until the mod reloads: '..tostring(shop_page))
+    shop_page=nil
+end
+M.pause_tab=require('ui.kit.pause_tab').new({log=pt_log,page=page,shop=shop_page,
     sound=function(name) if M.kit then M.kit.sound(name) end end,
     ready=function() return M.link~=nil and require('core.unreal').controller()~=nil end,
     enabled=function() return M.settings~=nil and M.settings.pause_tab==true end,
     word=function() return M.words().pause_tab.tab end,shop_word=function() return M.words().hub.tabs.shop end,
     paused=function() return M.kit~=nil and M.kit.paused(true) end,
-    open=open_menu,notice=function() M.say(M.words().pause_tab.stuck,T.en.pause_tab.stuck) end,
+    open=open_menu,
+    -- The give-up notice: a shop step's own words, the SBO menu's for the others.
+    notice=function(what)
+        if type(what)=='string' and what:find('^shop_') then
+            return M.say(M.words().pause_tab.shop_stuck,T.en.pause_tab.shop_stuck)
+        end
+        M.say(M.words().pause_tab.stuck,T.en.pause_tab.stuck)
+    end,
     -- A row of the Online page that needs the game world, once SB closed the pause menu: the co-op menu's own run of
-    -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows.
+    -- it. The bug report's words go on the notice line, where the co-op menu shows them under its rows. A shop of the
+    -- Shop page: its open from M.shops, as the F5 Shop tab opens it; a refusal said on screen.
     away=function(action)
         if action=='lobby_menu' then -- As the F5 Online tab's Lobby menu row (main/ui.lua).
             local ok,why=M.lobby.open('menu')
             if ok then M.sbo.to_menu() else M.report(false,why) end
             return
+        end
+        local id=action:match('^shop_(%a+)$')
+        if id then
+            for _,shop in ipairs(M.shops and M.shops() or {}) do
+                if shop.id==id then
+                    local ok,why=shop.open()
+                    if not ok and why then M.say(why) end
+                    return
+                end
+            end
+            return log('pause tab: shop '..id..' is off; nothing opened')
         end
         local ok,note=M.menu.away(action)
         if action=='report' and note then M.say(note,ok and T.en.report or note) end

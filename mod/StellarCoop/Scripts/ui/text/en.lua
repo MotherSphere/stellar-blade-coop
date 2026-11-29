@@ -536,7 +536,8 @@ return {
         go='Photo hunt: take your photos. %d min left.',end_notice='Photo hunt over: %d points.',
         top='Photo hunt: %s.',entry='%d. %s %d',sep=', ',placed='You placed %d of %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='The game stayed paused, so the SBO menu did not open.'},
+    pause_tab={tab='Online',stuck='The game stayed paused, so the SBO menu did not open.',
+        shop_stuck='The game stayed paused, so the shop did not open.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Players',world='Shared world',combat='Combat',modes='Game modes',
         controls='Controls',display='Display',others='Other players',photo='Photo mode',saves='Saves',help='Help',

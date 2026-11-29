@@ -381,7 +381,8 @@ return {
         go='포토 헌트: 사진을 찍으세요. %d분 남았습니다.',end_notice='포토 헌트 종료: %d점.',top='포토 헌트: %s.',
         entry='%d위 %s %d',sep=', ',placed='내 순위: %d위 (%d명 중).'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='온라인',stuck='게임이 일시 정지된 상태라 SBO 메뉴가 열리지 않았습니다.'},
+    pause_tab={tab='온라인',stuck='게임이 일시 정지된 상태라 SBO 메뉴가 열리지 않았습니다.',
+        shop_stuck='게임이 일시 정지된 상태라 상점이 열리지 않았습니다.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='세션',players='플레이어',world='공유 월드',combat='전투',modes='게임 모드',controls='조작',display='화면',
         others='다른 플레이어',photo='포토 모드',saves='세이브',help='도움말',tools='테스트 도구'},

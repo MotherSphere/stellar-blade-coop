@@ -486,6 +486,8 @@ for name in pairs(R.TEXT) do
     fits(name..'.pause_tab.tab',pt.tab,16)
     fits(name..'.hub.tabs.shop',w.hub.tabs.shop,16) -- The 10th tab button copies the 16-column TextWidthValue.
     assert(Chat.clean(pt.stuck)==pt.stuck,name..'.pause_tab.stuck: '..#pt.stuck..' bytes or a control')
+    assert(Chat.clean(pt.shop_stuck)==pt.shop_stuck,
+        name..'.pause_tab.shop_stuck: '..#pt.shop_stuck..' bytes or a control')
     -- Stellar Closet's menu (closet/ui/view.lua): a tab's word within the game's tab button (16 columns, as the
     -- Online tab's), a key hint within the menu's hint cell (HINT).
     for k,text in pairs(w.closet.tabs) do fits(name..'.closet.tabs.'..k,text,16) end

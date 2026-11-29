@@ -440,7 +440,8 @@ return {
         go='Caça fotográfica: tira as tuas fotos. Faltam %d min.',end_notice='Caça fotográfica terminada: %d pontos.',
         top='Caça fotográfica: %s.',entry='%d. %s %d',sep=', ',placed='O teu lugar: %d de %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='O jogo ficou em pausa, por isso o menu SBO não abriu.'},
+    pause_tab={tab='Online',stuck='O jogo ficou em pausa, por isso o menu SBO não abriu.',
+        shop_stuck='O jogo ficou em pausa, por isso a loja não abriu.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sessão',players='Jogadores',world='Mundo partilhado',combat='Combate',
         modes='Modos de jogo',controls='Teclas',display='Ecrã',others='Outros jogadores',photo='Modo fotografia',

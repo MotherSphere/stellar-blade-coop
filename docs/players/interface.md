@@ -704,7 +704,8 @@ shows its own key images and `UE4SS.log` says
 
 ## Pause menu
 
-The game's pause menu gets an Online tab after Settings. The tab opens the Online page inside the pause menu, laid
+The game's pause menu gets an Online tab after Settings, then a Shop tab ([Shop page](#shop-page)). The Online tab
+opens the Online page inside the pause menu, laid
 out like the game's Settings page: a list of categories on the left, the rows of the chosen category with their
 values in the middle, the name of the focused row on the right. Its rows change a value or run as the game's
 Settings rows do. The page and the SBO menu's Settings tab run the same code: a value changed on one shows on the other, written on
@@ -721,9 +722,10 @@ Test tools.
 - On the first tab (Equipment, or the first one the game has unlocked), press LB on a controller or the game's
   previous-tab key on the keyboard (Q, or A on an AZERTY keyboard).
 
-The tab row reads as one ring of nine tabs. From the Online page, LB goes to Settings and RB to the first tab. The
-game's own 8 tabs stay as they are. The arrows at the ends of the tab row still skip Online: the game runs them
-without the key path the mod watches.
+The tab row reads as one ring of ten tabs: Settings, Online, Shop, then Equipment (or the first tab the game has
+unlocked). From the Online page, LB goes to Settings and RB to Shop. From the Shop page, LB goes to Online and RB to
+the first tab. On the first tab, LB goes to Shop. The game's own 8 tabs stay as they are. The arrows at the ends of the
+tab row still skip Online and Shop: the game runs them without the key path the mod watches.
 
 ### What the page shows
 
@@ -799,6 +801,19 @@ F5 opens the SBO menu on its Online tab. Its Help tab holds the test tools.
 `pause_tab=off` in [coop-settings.txt](settings.md#coop-settingstxt) or Online tab in the pause menu (Settings,
 Controls) removes the tab from the next pause menu. RB on Settings then goes to Equipment as in the game. LB on
 Equipment goes to Settings.
+
+### Shop page
+
+The Shop tab opens the Shop page, laid out as the Online page: one list item, Shop, then a row each for the
+[team shop](../world/teamshop.md) and Night Operation's shop. A shop whose module is off is not listed. With both off
+the page is empty: Esc, B and Back close the pause menu. Open it with a click on the Shop tab (also from the Online
+page), RB on the Online page (E on the keyboard) or LB on the first tab (Q, or A on an AZERTY keyboard).
+
+Up and down (the arrows, the D-pad or the left stick) move between the shops. Enter, A or a click on a shop closes the
+pause menu. The shop opens once the game runs. If the shop refuses, a notice says why. If the game stays paused for
+2 s, the shop does not open and a notice says so. Outside a [co-op save](playing-with-a-friend.md#co-op-saves) both
+rows read `Co-op save only`: Enter, A or a click then plays the refusal beep and the pane says `Co-op save only`. Esc
+or B goes from the rows back to the list, then closes the pause menu.
 
 ### Find a session, Join with a code and Guide
 

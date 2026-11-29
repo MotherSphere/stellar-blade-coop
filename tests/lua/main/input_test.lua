@@ -508,7 +508,30 @@ end)()
     assert(type(pt.o.page)=='table' and pt.o.page.shown()==false and pt.o.enter and pt.o.tab,'The page, built')
     assert(pt.o.shop_word()=='Shop')
     assert(pt.o.asked~=nil and pt.o.asked==M.pause_asked,'The tab the last RB or LB asked for: the native read')
+    assert(type(pt.o.shop)=='table' and pt.o.shop.shown()==false and type(pt.o.asked)=='function',
+        'The Shop page, built')
+    -- A shop of the Shop page, once the pause menu closed: opened from M.shops; a refusal said on screen.
+    local real_shops,opened=M.shops,{}
+    M.shops=function()
+        return {{id='night',open=function() opened[#opened+1]='night'; return false,'nope' end},
+            {id='team',open=function() opened[#opened+1]='team'; return true end}}
+    end
+    pt.o.away('shop_night'); assert(opened[1]=='night' and fed()=='nope','A refused shop: said')
+    local lines=#chat_calls
+    pt.o.away('shop_team'); assert(opened[2]=='team' and #chat_calls==lines,'An open shop: nothing said')
+    M.shops=real_shops
+    -- The give-up notice: the shop's own words after a shop step, the SBO menu's after the others.
+    pt.o.notice('shop_team'); assert(fed()==require('ui.text').en.pause_tab.shop_stuck,fed())
+    pt.o.notice('the co-op menu'); assert(fed()==require('ui.text').en.pause_tab.stuck,fed())
+    -- The path before the page: the SBO menu on its Shop tab for tab 10, on its Online tab otherwise.
+    local real_open,menus=M.menu.open,{}
+    M.menu.open=function(id) menus[#menus+1]=id; return true end
+    pt.o.open('shop'); pt.o.open()
+    M.menu.open=real_open
+    assert(table.concat(menus,' ')=='shop online',table.concat(menus,' '))
     key('F5'); assert(kit_shown.sbo_menu)
+    -- Whichever page shows (pt.page: page_shown covers the Online and the Shop page), the pad's words and the keys
+    -- reach the tab's nav.
     pt.page=true
     pad(1,5,6,3,4,2)
     assert(table.concat(pt.navs,' ')=='up select back left right down' and kit_shown.sbo_menu and focus()=='Host a session',
@@ -524,7 +547,7 @@ end)()
     -- Its ctx: the link's state, the settings' values, read at each call, and the modules' Test tools pages.
     local captured
     local real=package.loaded['ui.kit.online_page']
-    package.loaded['ui.kit.online_page']={new=function(o) captured=o; return real.new(o) end}
+    package.loaded['ui.kit.online_page']={new=function(o) if not o.model then captured=o end; return real.new(o) end}
     link_mode,link_code,link_stranger='host','0CS-CBMH',{id='9',name='S'}
     settings_text='who_can_join=friends\n'
     load_main(true)
@@ -563,7 +586,7 @@ end)()
 ;(function()
     local page_o
     local real=package.loaded['ui.kit.online_page']
-    package.loaded['ui.kit.online_page']={new=function(o) page_o=o; return real.new(o) end}
+    package.loaded['ui.kit.online_page']={new=function(o) if not o.model then page_o=o end; return real.new(o) end}
     settings_text,status_text,link_mode,in_world,photo_mode='menu_key=F5\n',plain,'none',true,false
     load_main(true)
     package.loaded['ui.kit.online_page']=real

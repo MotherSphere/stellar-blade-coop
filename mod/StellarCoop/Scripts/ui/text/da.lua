@@ -428,7 +428,8 @@ return {
         go='Fotojagt: tag dine billeder. %d min tilbage.',end_notice='Fotojagten er slut: %d point.',
         top='Fotojagt: %s.',entry='%d. %s %d',sep=', ',placed='Du blev nummer %d af %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Spillet blev på pause, så SBO-menuen åbnede ikke.'},
+    pause_tab={tab='Online',stuck='Spillet blev på pause, så SBO-menuen åbnede ikke.',
+        shop_stuck='Spillet blev på pause, så butikken åbnede ikke.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Spillere',world='Delt verden',combat='Kamp',modes='Spiltilstande',
         controls='Taster',display='Visning',others='Andre spillere',photo='Fototilstand',saves='Gemte spil',

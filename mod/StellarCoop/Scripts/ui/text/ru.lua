@@ -430,7 +430,8 @@ return {
         go='Фотоохота: делайте снимки. Осталось %d мин.',end_notice='Фотоохота окончена, очки: %d.',
         top='Фотоохота: %s.',entry='%d. %s %d',sep=', ',placed='Ваше место: %d из %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Онлайн',stuck='Игра осталась на паузе, поэтому меню SBO не открылось.'},
+    pause_tab={tab='Онлайн',stuck='Игра осталась на паузе, поэтому меню SBO не открылось.',
+        shop_stuck='Игра осталась на паузе, поэтому магазин не открылся.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Сессия',players='Игроки',world='Общий мир',combat='Бой',modes='Режимы игры',
         controls='Управление',display='Экран',others='Другие игроки',photo='Фоторежим',saves='Сохранения',

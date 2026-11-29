@@ -444,7 +444,8 @@ return {
         go='Caccia alle foto: scatta le tue foto. Restano %d min.',end_notice='Caccia alle foto finita: %d punti.',
         top='Caccia alle foto: %s.',entry='%d. %s %d',sep=', ',placed='Il tuo posto: %d su %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Il gioco è rimasto in pausa, quindi il menu SBO non si è aperto.'},
+    pause_tab={tab='Online',stuck='Il gioco è rimasto in pausa, quindi il menu SBO non si è aperto.',
+        shop_stuck='Il gioco è rimasto in pausa, quindi il negozio non si è aperto.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sessione',players='Giocatori',world='Mondo condiviso',combat='Combattimento',
         modes='Modalità',controls='Comandi',display='Display',others='Altri giocatori',photo='Modalità foto',

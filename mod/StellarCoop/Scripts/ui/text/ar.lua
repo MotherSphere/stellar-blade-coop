@@ -413,7 +413,8 @@ return {
         go='صيد الصور: التقط صورك. الدقائق المتبقية: %d.',end_notice='انتهى صيد الصور، النقاط: %d.',
         top='صيد الصور: %s.',entry='%d. %s %d',sep='، ',placed='مركزك: %d من %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='أونلاين',stuck='بقيت اللعبة متوقفة مؤقتًا، فلم تُفتح قائمة SBO.'},
+    pause_tab={tab='أونلاين',stuck='بقيت اللعبة متوقفة مؤقتًا، فلم تُفتح قائمة SBO.',
+        shop_stuck='بقيت اللعبة متوقفة مؤقتًا، فلم يُفتح المتجر.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='الجلسة',players='اللاعبون',world='العالم المشترك',combat='القتال',modes='أوضاع اللعب',
         controls='عناصر التحكم',display='العرض',others='اللاعبون الآخرون',photo='وضع الصور',saves='ملفات الحفظ',

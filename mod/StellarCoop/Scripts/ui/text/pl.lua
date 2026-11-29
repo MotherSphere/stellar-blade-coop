@@ -431,7 +431,8 @@ return {
         go='Polowanie na zdjęcia: rób zdjęcia. Czas: %d min.',end_notice='Polowanie na zdjęcia zakończone, punkty: %d.',
         top='Polowanie na zdjęcia: %s.',entry='%d. %s %d',sep=', ',placed='Twoje miejsce: %d z %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Gra pozostała wstrzymana, więc menu SBO się nie otworzyło.'},
+    pause_tab={tab='Online',stuck='Gra pozostała wstrzymana, więc menu SBO się nie otworzyło.',
+        shop_stuck='Gra pozostała wstrzymana, więc sklep się nie otworzył.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sesja',players='Gracze',world='Wspólny świat',combat='Walka',modes='Tryby gry',
         controls='Sterowanie',display='Wyświetlanie',others='Inni gracze',photo='Tryb zdjęć',saves='Zapisy',
