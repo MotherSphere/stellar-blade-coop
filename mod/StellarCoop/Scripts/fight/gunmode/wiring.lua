@@ -7,7 +7,7 @@
 -- out() before it starts.
 return {
 uses={},
-exports={'gun','gunrounds'},
+exports={'gun','gunrounds','gunmode_wheel'},
 new=function(M)
 local function log(m) M.print('[StellarCoop][GM] '..tostring(m)..'\n') end
 -- No round store: the magazines are 6b095696's free ones (fight/gunmode/ammo.lua). fight/gunmode/nikke.lua and
@@ -34,6 +34,8 @@ local hooked,why=pcall(NotifyOnNewObject,'/Script/SB.SBPlayerController',functio
     M.gun.new_controller(pc)
 end)
 if not hooked then log('no reset on a new controller: the hook failed: '..tostring(why)) end
+-- The function wheel's entry (main/functions.lua gathers it): the tap's toggle, run as coop gun.
+M.gunmode_wheel=require('fight.gunmode.ui.wheel').new({run=function(...) return M.run(...) end})
 return require('fight.gunmode.commands').new(function() return M.gun end)
 end,
 }

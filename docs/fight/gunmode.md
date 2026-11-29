@@ -351,6 +351,8 @@ While the rifle is out, `UE4SS.log` has a `[GM]` line every 10 s: `perf: tick <a
 | `coop gun` | Rifle out or away, as `gun_key` does |
 | `coop gun status` | On or off, firing mode or not, the key, the rounds fired |
 
+The [function wheel](../players/interface.md#function-wheel) runs it too.
+
 ## Settings
 
 Gun mode reads its own lines of `coop-settings.txt` when the mod loads (game start or Ctrl+R).
