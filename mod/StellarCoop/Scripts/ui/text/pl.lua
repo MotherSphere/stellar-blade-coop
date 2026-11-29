@@ -78,7 +78,7 @@ return {
     keys='Użyj klawiszy F1–F12 z co najwyżej jednym klawiszem Shift, Ctrl lub Alt.',
     unreadable='Nie zapisano: nie można odczytać coop-settings.txt.',not_saved='Nie zapisano: %s',
     report='Raport o błędzie trafi do pliku coop-report.txt w folderze moda.',
-    chat={you='Ty',partner='Partner',said='%s: ',hint='Wiadomość · Enter: wyślij · Esc: zamknij',
+    chat={you='Ty',partner='Partner',said='%s: ',hint='Wiadomość · Enter: wyślij · Tab: odpowiedzi · Esc: zamknij',
         no_session='Czat wymaga sesji lub lobby PvP.',
         alone='Żaden inny gracz nie jest jeszcze połączony: twoje wiadomości widać tylko na twoim ekranie.',
         off='Czat jest wyłączony (menu SBO, Ustawienia, Czat).',not_sent=' (nie wysłano)',

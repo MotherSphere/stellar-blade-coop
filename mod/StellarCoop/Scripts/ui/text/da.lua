@@ -78,7 +78,7 @@ return {
     keys='Brug F1 til F12 med højst én af Shift, Ctrl, Alt.',
     unreadable='Ikke gemt: coop-settings.txt kan ikke læses.',not_saved='Ikke gemt: %s',
     report='Fejlrapporten gemmes i coop-report.txt i mod-mappen.',
-    chat={you='Dig',partner='Partner',said='%s: ',hint='Besked · Enter for at sende · Esc for at lukke',
+    chat={you='Dig',partner='Partner',said='%s: ',hint='Besked · Enter for at sende · Tab: svar · Esc for at lukke',
         no_session='Chat kræver en session eller PvP-lobbyen.',
         alone='Ingen anden spiller er forbundet endnu: dine beskeder vises kun på din skærm.',
         off='Chat er slået fra (SBO-menuen, Indstillinger, Chat).',

@@ -77,7 +77,7 @@ return {
     keys="Utilisez F1 à F12, avec au plus l'une de Maj, Ctrl, Alt.",
     unreadable='Non enregistré : coop-settings.txt est illisible.',not_saved='Non enregistré : %s',
     report='Le rapport de bug va dans coop-report.txt, dans le dossier du mod.',
-    chat={you='Vous',partner='Partenaire',said='%s : ',hint='Message · Entrée pour envoyer · Échap pour fermer',
+    chat={you='Vous',partner='Partenaire',said='%s : ',hint='Message · Entrée : envoyer · Tab : réponses · Échap : fermer',
         no_session='La discussion demande une session ou le lobby JcJ.',
         alone="Aucun autre joueur connecté pour l'instant : vos messages restent sur votre écran.",
         off='La discussion est coupée (menu SBO, Réglages, Discussion).',

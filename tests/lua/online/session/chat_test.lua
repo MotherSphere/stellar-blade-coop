@@ -248,7 +248,7 @@ assert(view.can(),"The menu's Chat row")
 -- again 50 ms later.
 box.text='old draft'
 assert(view.open()==true and view.is_open() and since(0)=='show chat true|input true chat')
-assert(box.text=='' and box.hint=='Message · Enter to send · Esc to close')
+assert(box.text=='' and box.hint=='Message · Enter to send · Tab: replies · Esc to close')
 clock=0.04; view.tick(clock); assert(box.focuses==0)
 clock=0.06; view.tick(clock); assert(box.focuses==1)
 view.tick(clock); assert(box.focuses==1,'Once')
@@ -408,7 +408,7 @@ state.paused=false
 state.language='fr-FR'
 clock=10; view.tick(clock)
 view.open()
-assert(box.hint=='Message · Entrée pour envoyer · Échap pour fermer')
+assert(box.hint=='Message · Entrée : envoyer · Tab : réponses · Échap : fermer')
 box.text='salut'
 view.send()
 assert(rows[12].s=='[21:04] Vous : salut',rows[12].s)
@@ -468,10 +468,35 @@ keys[5][6].hover=true; view.pad('click'); keys[5][6].hover=nil
 assert(since(n):find('show chat_quick true',1,true),'its Replies key: the strip')
 view.pad('back'); assert(not view.is_open())
 clock=42; view.tick(clock)
-box.text=''; view.open(); n=#calls; view.pad('click'); assert(#calls==n,'opened by Enter: a click shows nothing')
+box.text=''; view.open(); n=#calls
 view.pad('select'); assert(model.take(63)==nil and since(n):find('show chat_quick true',1,true),
     'opened by Enter: the first pad word shows the strip and does nothing else')
 view.close()
+-- The keyboard and the mouse on the box opened by Enter (no pad): Tab (replies) shows the strip with the mouse
+-- cursor, its chip sent as the pad's A sends it; Tab again hides it, the typing and the draft kept. A click shows it
+-- the same way, a click on a chip sends that chip.
+clock=43; view.tick(clock)
+view.open(); box.text='draft'; view.tick(clock+1); n=#calls
+assert(not view.strip(),'opened by Enter: no strip')
+view.replies()
+assert(view.strip() and since(n):find('show chat_quick true',1,true)
+    and since(n):find('input false chat',1,true) and since(n):find('input true chat mouse',1,true),
+    'Tab: the strip, the input taken again with the mouse cursor')
+assert(chips[1].st=='focus' and view.is_open())
+view.pad('right'); view.pad('select'); assert(model.take(64)=='\u{E000}2 Wait here' and box.text=='draft' and view.is_open(),
+    'Tab, Right, Enter (select): the second chip sent, the draft kept')
+box.text='hi'; n=#calls; view.replies()
+assert(not view.strip() and since(n):find('show chat_quick false',1,true) and box.text=='hi' and view.is_open()
+    and not since(n):find('input',1,true),'Tab again: back to typing, the draft kept, the input not taken again')
+n=#calls; view.replies(); assert(view.strip() and not since(n):find('input',1,true),'The cursor already shown')
+view.close(); clock=45; view.tick(clock)
+box.text=''; view.open(); view.tick(clock+1); n=#calls
+view.pad('click')
+assert(view.strip() and since(n):find('show chat_quick true',1,true) and since(n):find('input true chat mouse',1,true),
+    'A click on the box opened by Enter: the strip with the mouse cursor')
+chips[4].hover=true; view.pad('click'); chips[4].hover=nil
+assert(model.take(65)=='\u{E000}4 Thanks!' and view.is_open(),'A click on a chip sends it')
+view.close(); assert(not view.strip(),'closed: no strip')
 -- Quick replies: the wire keeps the English line; the feed shows the reader's language, hers and ours, again
 -- after a language change. An unknown id shows its English text without the marker.
 view.close(); state.language=nil; clock=30; view.tick(clock); view.open(); view.close()

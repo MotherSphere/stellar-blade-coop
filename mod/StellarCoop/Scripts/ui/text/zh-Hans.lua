@@ -71,7 +71,7 @@ return {
     keys='请使用F1至F12，最多搭配Shift、Ctrl、Alt中的一个。',
     unreadable='未保存：无法读取coop-settings.txt。',not_saved='未保存：%s',
     report='错误报告将写入模组文件夹中的coop-report.txt。',
-    chat={you='你',partner='队友',said='%s：',hint='输入消息 · 按Enter发送 · 按Esc关闭',
+    chat={you='你',partner='队友',said='%s：',hint='输入消息 · 按Enter发送 · 按Tab快捷语 · 按Esc关闭',
         no_session='聊天需要先加入房间或PvP大厅。',
         alone='还没有其他玩家连接：你的消息只显示在你的屏幕上。',
         off='聊天已关闭（SBO菜单 > 设置 > 聊天）。',not_sent='（未发送）',

@@ -95,6 +95,28 @@ local CAT=require('ui.text').en.online_page.cat
     pad(5,7); assert(kit_shown.chat and kit_shown.chat_quick and not kit_shown.sbo_menu,
         'The chat box: A shows the strip, View held does nothing')
     pad(6); assert(not kit_shown.chat and not kit_shown.sbo_menu,'B closes it')
+    -- The keyboard on the box opened by Enter (main/keys.lua): Tab shows the quick strip, the arrows walk it (W, A, S,
+    -- D and Space type: they walk nothing), Enter sends its chip and keeps the draft, Esc hides it (back to typing),
+    -- Enter then sends the typed line; Tab twice shows and hides it, Esc closes the box.
+    local function sent() return chat_calls[#chat_calls]:match('^send (.-) [%d.]+$') end
+    key('RETURN'); clock=clock+0.25; loops[1].f(); assert(kit_shown.chat and not kit_shown.chat_quick)
+    box_text='hello'
+    key('TAB'); assert(kit_shown.chat_quick and kit_holder=='chat' and box_text=='hello','Tab: the strip')
+    for _,k in ipairs({'W','A','S','D','SPACE'}) do key(k) end
+    key('RIGHT_ARROW'); key('RETURN')
+    assert(sent()=='\u{E000}2 Wait here' and box_text=='hello' and kit_shown.chat,
+        'Right arrow, Enter: the second chip; W, A, S, D and Space walk nothing: '..tostring(sent()))
+    key('ESCAPE'); assert(kit_shown.chat and not kit_shown.chat_quick,'Esc: back to typing')
+    key('RETURN'); assert(sent()=='hello' and box_text=='' and kit_shown.chat,'Enter: the typed line')
+    key('TAB'); assert(kit_shown.chat_quick); key('TAB'); assert(kit_shown.chat and not kit_shown.chat_quick,'Tab again')
+    key('ESCAPE'); assert(not kit_shown.chat,'Esc on the box: closed')
+    key('TAB'); assert(not kit_shown.chat and not kit_shown.chat_quick,'The box closed: Tab does nothing')
+    -- The mouse on the box opened by Enter: a left click shows the strip, a click on a chip sends that chip.
+    key('RETURN'); clock=clock+0.25; loops[1].f(); assert(kit_shown.chat and not kit_shown.chat_quick)
+    key('LEFT_MOUSE_BUTTON'); assert(kit_shown.chat_quick,'A click: the strip')
+    kit_views.chat_quick.chips[3].hover=true; key('LEFT_MOUSE_BUTTON'); kit_views.chat_quick.chips[3].hover=nil
+    assert(sent()=='\u{E000}3 Ready' and kit_shown.chat,'A click on a chip sends it')
+    pad(6); assert(not kit_shown.chat)
     -- The host's question: for 1 s after it shows every pad event does nothing (its buttons are the game's in a fight);
     -- then the D-pad moves, A answers with the focused button and B declines. View held never does anything there.
     link_pending={id='76561198000000008',name='Two'}

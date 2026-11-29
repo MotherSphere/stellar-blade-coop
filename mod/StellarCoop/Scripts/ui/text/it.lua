@@ -79,7 +79,7 @@ return {
     keys='Usa da F1 a F12, con al massimo uno tra Maiusc, Ctrl e Alt.',
     unreadable='Non salvato: impossibile leggere coop-settings.txt.',not_saved='Non salvato: %s',
     report='La segnalazione va in coop-report.txt, nella cartella della mod.',
-    chat={you='Tu',partner='Partner',said='%s: ',hint='Messaggio · Invio per inviare · Esc per chiudere',
+    chat={you='Tu',partner='Partner',said='%s: ',hint='Messaggio · Invio: invia · Tab: risposte · Esc: chiudi',
         no_session='La chat richiede una sessione o la lobby PvP.',
         alone='Nessun altro giocatore è ancora connesso: i tuoi messaggi restano sul tuo schermo.',
         off='La chat è disattivata (menu SBO, Impostazioni, Chat).',

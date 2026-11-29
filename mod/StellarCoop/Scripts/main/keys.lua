@@ -18,7 +18,8 @@ local print,log=M.print,M.log
 -- only (UI-DESIGN 4.1: up arrow, W or Z; down arrow or S; left arrow, A or Q; right arrow or D; Enter or Space; Esc),
 -- and to the co-op saves' question while it is open. With none of them open, the left and right arrows switch the
 -- member spectate watches while our EVE is down in a shared boss fight (fight/enemies/spectate.lua). The code box takes
--- Enter (join) and Esc (cancel). With all closed, Enter opens the chat's box, then sends, and Esc cancels; while the
+-- Enter (join) and Esc (cancel). With all closed, Enter opens the chat's box, then sends, and Esc cancels; in the box
+-- Tab shows or hides its quick strip, where the arrows pick, Enter sends the chip and Esc hides it; while the
 -- question or a box is open our F-keys do nothing. The mouse buttons are the join popups' first while one is open (a
 -- left click answers with the button under the mouse, a right click declines or closes), then the lobby's screens' and
 -- the menu's (a left click selects the row under the mouse, a right click goes back), then the left one the co-op
@@ -112,6 +113,7 @@ if M.settings then
             elseif M.open_screen() then M.open_screen().nav('select')
             elseif M.saves_ui.is_open() then M.saves_ui.nav('select')
             elseif M.code_box.is_open() then M.code_box.send()
+            elseif M.box.strip() then M.box.pad('select') -- The chat's quick strip: its chip.
             elseif M.box.is_open() then M.box.send()
             -- Paused or on a game screen at the press, or SB's interaction on EVE in a hall (an SB chair's Get up
             -- choice): that Enter was the game's (Resume, a choice), never the chat's.
@@ -148,6 +150,9 @@ if M.settings then
                 ExecuteInGameThread(function() lobby_key(nav[1],nav[2]) end)
             elseif not nav[2] then return
             elseif M.saves_ui.is_open() then ExecuteInGameThread(function() M.saves_ui.nav(nav[2]) end)
+            -- The chat's quick strip shown: the arrows walk it (W, A, S, D, Z, Q and Space still type).
+            elseif nav[1]:find('_ARROW$') and M.box.strip() then
+                ExecuteInGameThread(function() M.box.pad(nav[2]) end)
             -- The arrows alone (never A, Q or D) switch the member spectate watches, while no box takes typing.
             elseif (nav[1]=='LEFT_ARROW' or nav[1]=='RIGHT_ARROW') and not M.box.is_open()
                 and not M.code_box.is_open() and M.spectate and M.spectate.watching() then
@@ -186,7 +191,16 @@ if M.settings then
         end)
         elseif M.saves_ui.is_open() then ExecuteInGameThread(function() M.saves_ui.nav('back') end)
         elseif M.code_box.is_open() then ExecuteInGameThread(M.code_box.cancel)
+        elseif M.box.strip() then ExecuteInGameThread(M.box.replies) -- The quick strip hidden, back to typing.
         elseif M.box.is_open() then ExecuteInGameThread(M.box.cancel) end
+    end)
+    -- Tab in the open chat box (online/session/chat.lua's replies): its quick strip shown, or hidden again. Nothing
+    -- under one of our screens or anywhere else (Tab is the game's then).
+    bind('TAB',nil,function()
+        if M.box.is_open() and not (M.pause_tab.page_shown() or M.wheel.is_open() or M.approval.is_open()
+                or M.lobby.is_open() or M.open_screen() or M.saves_ui.is_open() or M.code_box.is_open()) then
+            ExecuteInGameThread(M.box.replies)
+        end
     end)
     -- A left click answers a join popup with the button under the mouse while one is open, else it is the lobby's
     -- while one of its screens is open, else it selects the co-op menu's row under the mouse, or answers the co-op

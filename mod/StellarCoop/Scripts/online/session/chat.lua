@@ -92,7 +92,8 @@ end
 -- opens the keyboard, B closes. The keyboard (online/session/chat/keys.lua): A types the focused key in the same box
 -- the physical keyboard types in, B deletes one character and closes on an empty line, Y types a space, LB is shift, RB
 -- the accents page; its Send key sends as Enter does, its Replies key goes back to the strip. A click acts on the chip
--- or key under the mouse. The box opened by Enter shows no pad layer until a pad word.
+-- or key under the mouse. The box opened by Enter shows no pad layer until a pad word, Tab (replies()) or a click,
+-- which show the strip with the mouse cursor; Tab again or Esc (main/keys.lua) hide it, the typing kept.
 local T=require('ui.text')
 local Keys=require('online.session.chat.keys')
 local ChatPad=require('online.session.ui.chat_pad')
@@ -120,6 +121,7 @@ function Chat.view(o)
     end)
     local pad_view=ChatPad.new{kit=kit,theme=theme}
     local mode,chip,keyboard=nil,1,Keys.new() -- mode: nil (no pad layer), 'strip' or 'keys'.
+    local pointing=false -- The mouse cursor shown with the box (open's mouse).
     local function pick() words=T.pick(kit.language(),settings.ui_language).chat end
     -- The line follows pick(): a language change shows at the next open, as words.you does.
     local function render(line)
@@ -210,7 +212,7 @@ function Chat.view(o)
         kit.input(true,'chat',mouse==true)
         local v=kit.view('chat')
         if not v then return false end -- The kit turned off as it took the input: given back.
-        open,back_at,refocus_at=true,nil,os.clock()+REFOCUS
+        open,back_at,refocus_at,pointing=true,nil,os.clock()+REFOCUS,mouse==true
         v.box.set('')
         v.count.set('')
         v.box.hint(words.hint)
@@ -223,6 +225,22 @@ function Chat.view(o)
         local ok,why,en=self.open(true)
         if ok then mode,chip=(start=='keys' and 'keys' or 'strip'),1; pad_draw() end
         return ok,why,en
+    end
+    -- The strip shown on the box opened by Enter (Tab or a click): the input taken again with the mouse cursor, for
+    -- the chips, as open_pad's; the box keeps the keyboard.
+    local function strip_on()
+        if not pointing then kit.input(false,'chat'); kit.input(true,'chat',true); pointing=true end
+        mode,chip,refocus_at='strip',1,os.clock()+REFOCUS
+        pad_draw()
+    end
+    -- Whether the strip shows: Enter sends its chip, the arrows walk it, Esc hides it (main/keys.lua).
+    function self.strip() return open and mode=='strip' end
+    -- Tab, the box open: the strip shown, or hidden again (back to typing); on the pad's keyboard, the strip.
+    function self.replies()
+        if not open then return end
+        if mode~='strip' then return strip_on() end
+        mode,refocus_at=nil,os.clock()+REFOCUS
+        pad_view.hide()
     end
     -- The box closed (Esc, an empty line, the session's end...): the draft goes, the game's input 150 ms later.
     function self.close()
@@ -252,9 +270,9 @@ function Chat.view(o)
     -- or click (the left mouse button).
     function self.pad(word)
         if not open then return end
-        if not mode then -- Opened by Enter: the first word shows the strip, B cancels, a click is the box's.
+        if not mode then -- Opened by Enter: the first word shows the strip, B cancels, a click shows it with the cursor.
             if word=='back' then return self.cancel() end
-            if word=='click' then return end
+            if word=='click' then return strip_on() end
             mode='strip'
             return pad_draw()
         end

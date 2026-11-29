@@ -80,7 +80,7 @@ return {
     keys='Nutze F1 bis F12 mit höchstens einer der Tasten Shift, Strg, Alt.',
     unreadable='Nicht gespeichert: coop-settings.txt ist nicht lesbar.',not_saved='Nicht gespeichert: %s',
     report='Der Fehlerbericht wird in coop-report.txt im Mod-Ordner gespeichert.',
-    chat={you='Du',partner='Partner',said='%s: ',hint='Nachricht · Enter zum Senden · Esc zum Schließen',
+    chat={you='Du',partner='Partner',said='%s: ',hint='Nachricht · Enter: senden · Tab: Antworten · Esc: schließen',
         no_session='Der Chat ist nur in einer Sitzung oder in der PvP-Lobby verfügbar.',
         alone='Noch ist kein anderer Spieler verbunden: Deine Nachrichten siehst nur du.',
         off='Der Chat ist aus (SBO-Menü, Einstellungen, Chat).',

@@ -74,7 +74,7 @@ return {
     keys='Use F1 to F12, with at most one of Shift, Ctrl, Alt.',
     unreadable='Not saved: coop-settings.txt cannot be read.',not_saved='Not saved: %s',
     report='The bug report goes to coop-report.txt in the mod folder.',
-    chat={you='You',partner='Partner',said='%s: ',hint='Message · Enter to send · Esc to close',
+    chat={you='You',partner='Partner',said='%s: ',hint='Message · Enter to send · Tab: replies · Esc to close',
         no_session='Chat needs a session or the PvP lobby.',
         alone='No other player is connected yet: your messages stay on your screen.',
         off='Chat is off (SBO menu, Settings, Chat).',not_sent=' (not sent)',

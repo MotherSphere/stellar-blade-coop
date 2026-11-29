@@ -77,7 +77,7 @@ return {
     keys='Käytä näppäimiä F1–F12 ja enintään yhtä näistä: Shift, Ctrl, Alt.',
     unreadable='Ei tallennettu: coop-settings.txt ei ole luettavissa.',not_saved='Ei tallennettu: %s',
     report='Virheraportti tallentuu modin kansioon tiedostoon coop-report.txt.',
-    chat={you='Sinä',partner='Kumppani',said='%s: ',hint='Viesti · Enter lähettää · Esc sulkee',
+    chat={you='Sinä',partner='Kumppani',said='%s: ',hint='Viesti · Enter lähettää · Tab: vastaukset · Esc sulkee',
         no_session='Keskustelu vaatii istunnon tai PvP-aulan.',
         alone='Kukaan muu pelaaja ei ole vielä yhteydessä: viestisi näkyvät vain sinun näytölläsi.',
         off='Keskustelu on pois päältä (SBO-valikko, Asetukset, Keskustelu).',

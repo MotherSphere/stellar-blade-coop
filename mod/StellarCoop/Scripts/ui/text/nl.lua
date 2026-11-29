@@ -77,7 +77,7 @@ return {
     keys='Gebruik F1 t/m F12, met hoogstens één van Shift, Ctrl, Alt.',
     unreadable='Niet opgeslagen: coop-settings.txt kan niet worden gelezen.',not_saved='Niet opgeslagen: %s',
     report='Het bugrapport komt in coop-report.txt, in de map van de mod.',
-    chat={you='Jij',partner='Partner',said='%s: ',hint='Bericht · Enter om te verzenden · Esc om te sluiten',
+    chat={you='Jij',partner='Partner',said='%s: ',hint='Bericht · Enter: verzenden · Tab: antwoorden · Esc: sluiten',
         no_session='Chatten kan alleen in een sessie of in de PvP-lobby.',
         alone='Er is nog geen andere speler verbonden: je berichten blijven op je eigen scherm.',
         off='Chat staat uit (SBO-menu, Instellingen, Chat).',

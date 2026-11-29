@@ -79,7 +79,7 @@ return {
     keys="F1 ile F12 arasını kullan, Shift, Ctrl ve Alt'tan en çok biriyle.",
     unreadable='Kaydedilmedi: coop-settings.txt okunamıyor.',not_saved='Kaydedilmedi: %s',
     report='Hata raporu, mod klasöründeki coop-report.txt dosyasına yazılır.',
-    chat={you='Sen',partner='Takım arkadaşı',said='%s: ',hint='Mesaj · Göndermek için Enter · Kapatmak için Esc',
+    chat={you='Sen',partner='Takım arkadaşı',said='%s: ',hint='Mesaj · Enter: gönder · Tab: yanıtlar · Esc: kapat',
         no_session='Sohbet için bir oturum ya da PvP lobisi gerekir.',
         alone='Henüz bağlı başka oyuncu yok: mesajların yalnızca senin ekranında görünür.',
         off='Sohbet kapalı (SBO menüsü, Ayarlar, Sohbet).',

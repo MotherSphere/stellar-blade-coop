@@ -75,7 +75,7 @@ return {
     keys='F1～F12を使ってください（Shift・Ctrl・Altは1つまで）。',
     unreadable='保存できません：coop-settings.txtを読み込めません。',not_saved='保存できません：%s',
     report='バグレポートはMODフォルダのcoop-report.txtに保存されます。',
-    chat={you='自分',partner='パートナー',said='%s：',hint='メッセージ · Enterで送信 · Escで閉じる',
+    chat={you='自分',partner='パートナー',said='%s：',hint='メッセージ · Enterで送信 · Tabで定型文 · Escで閉じる',
         no_session='チャットにはセッションかPvPロビーが必要です。',
         alone='まだ他のプレイヤーが接続していません。メッセージは自分の画面にだけ表示されます。',
         off='チャットはオフです（SBOメニュー > 設定 > チャット）。',

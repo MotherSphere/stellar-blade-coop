@@ -77,7 +77,7 @@ return {
     keys='Använd F1 till F12, med högst en av Skift, Ctrl, Alt.',
     unreadable='Inte sparat: coop-settings.txt kan inte läsas.',not_saved='Inte sparat: %s',
     report='Felrapporten hamnar i coop-report.txt i moddens mapp.',
-    chat={you='Du',partner='Medspelare',said='%s: ',hint='Meddelande · Enter för att skicka · Esc för att stänga',
+    chat={you='Du',partner='Medspelare',said='%s: ',hint='Meddelande · Enter: skicka · Tab: svar · Esc: stäng',
         no_session='Chatten kräver en session eller PvP-lobbyn.',
         alone='Ingen annan spelare är ansluten än: dina meddelanden syns bara på din skärm.',
         off='Chatten är av (SBO-menyn, Inställningar, Chatt).',not_sent=' (inte skickat)',

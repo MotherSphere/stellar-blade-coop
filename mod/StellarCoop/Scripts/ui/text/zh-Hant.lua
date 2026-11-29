@@ -69,7 +69,7 @@ return {
     keys='請使用F1至F12，最多搭配Shift、Ctrl、Alt其中一個。',
     unreadable='未儲存：無法讀取coop-settings.txt。',not_saved='未儲存：%s',
     report='錯誤報告會寫入模組資料夾中的coop-report.txt。',
-    chat={you='你',partner='隊友',said='%s：',hint='輸入訊息 · Enter傳送 · Esc關閉',
+    chat={you='你',partner='隊友',said='%s：',hint='輸入訊息 · Enter傳送 · Tab快捷語 · Esc關閉',
         no_session='必須先加入房間或PvP大廳才能聊天。',
         alone='還沒有其他玩家連線：你的訊息只會顯示在你的畫面上。',
         off='聊天已關閉（SBO選單 > 設定 > 聊天）。',not_sent='（未送出）',

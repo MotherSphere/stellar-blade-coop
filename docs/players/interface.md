@@ -556,13 +556,20 @@ it.
 
 | Key | In the chat box |
 | --- | --- |
-| Enter | Send the line; on an empty line, close the box |
-| Esc | Close the box; what you typed is lost |
+| Enter | Send the line; on an empty line, close the box. With the quick-reply strip shown, send the focused reply |
+| Esc | Close the box; what you typed is lost. With the quick-reply strip shown, hide the strip and keep typing |
+| Tab | Show the quick-reply strip with the mouse cursor; press it again to hide the strip |
+| Left, right, up and down arrows | With the strip shown, pick a reply (W, A, S, D and Space keep typing) |
+| Left click | Show the strip with the mouse cursor; on a reply, send it |
+
+The quick replies have no menu row: Tab, a click or a controller button shows them in the box. The box keeps what you
+typed while the strip shows.
 
 ### Chat on a controller
 
 A tap of D-pad Left opens the box on its keyboard. Its Replies key opens the quick-reply strip. The mouse cursor shows,
-so the keys and the chips take clicks too. The box opened by Enter shows no strip until a controller button is pressed.
+so the keys and the chips take clicks too. The box opened by Enter shows the strip at the first controller button, at
+Tab or at a left click.
 
 The strip is a grid of 3 rows of 3 chips: the 8 quick replies (Follow me, Wait here, Ready, Thanks!, Nice!, Need help,
 Heading to camp, Be right back) and Keyboard. The D-pad picks a chip (left and right wrap over the 9). A sends the
