@@ -5,7 +5,7 @@
 // reads the pads through PadKeys (the game's own controller events, while Slate's handler is hooked) or XInput's
 // PadSlots (the fallback), steps Pad at each poll and hands Lua one event per coop_pad call.
 // The menu and the co-op saves' question take the game's input (UIOnly), so the game ignores the pad then, and UE4SS
-// binds only keyboard keys: this is the pad's only way in. In play, View held opens the menu, D-pad Right held gets
+// binds only keyboard keys: this is the pad's only way in. In play, View held opens chat, D-pad Right held gets
 // on or off the bike and D-pad Left held opens the emote wheel, which reads the right stick's direction and whether
 // D-pad Left is still held from the last step. While Lua asks closet on (the kit is up), a tap of D-pad Left opens the
 // SBO menu; the closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h).

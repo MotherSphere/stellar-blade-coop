@@ -193,8 +193,8 @@ function Chat.view(o)
     function self.can() return model.active() and settings.chat~=false and kit.ready() end
     -- Enter, the box closed: true once open; false, and why (then the same in English) once per 10 s outside a session,
     -- with chat off or the kit off, else quietly (no root yet, the game paused or on a screen of its own: Enter is the
-    -- game's then).
-    function self.open()
+    -- game's then). mouse: the mouse cursor shown too (open_pad: the chips take clicks); the box keeps the keyboard.
+    function self.open(mouse)
         local off=kit.off()
         if open or (not off and (not kit.ready() or kit.paused())) then return false end
         if off or not self.can() then
@@ -206,7 +206,7 @@ function Chat.view(o)
         end
         pick()
         kit.show('chat',true,os.clock())
-        kit.input(true,'chat')
+        kit.input(true,'chat',mouse==true)
         local v=kit.view('chat')
         if not v then return false end -- The kit turned off as it took the input: given back.
         open,back_at,refocus_at=true,nil,os.clock()+REFOCUS
@@ -216,9 +216,9 @@ function Chat.view(o)
         draw()
         return true
     end
-    -- View held 1 s or the Online tab's Quick replies: open() on the quick strip; open()'s answer.
+    -- View held 1 s or the Online tab's Quick replies: open() on the quick strip, the mouse cursor shown; its answer.
     function self.open_pad()
-        local ok,why,en=self.open()
+        local ok,why,en=self.open(true)
         if ok then mode,chip='strip',1; pad_draw() end
         return ok,why,en
     end

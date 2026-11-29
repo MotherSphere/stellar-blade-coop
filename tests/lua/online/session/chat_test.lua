@@ -202,11 +202,11 @@ function kit.paused() return state.paused end
 function kit.language() return state.language end
 function kit.show(name,on) calls[#calls+1]='show '..name..' '..tostring(on) end
 function kit.sound(name) calls[#calls+1]='sound '..name end
-function kit.input(on,who) -- As the kit: each once, and off only from the one who holds it.
+function kit.input(on,who,mouse) -- As the kit: each once, and off only from the one who holds it.
     if on then
         if inputting and holder==who then return end
         holder,inputting=who,true
-        calls[#calls+1]='input true '..tostring(who)
+        calls[#calls+1]='input true '..tostring(who)..(mouse and ' mouse' or '')
     elseif inputting and holder==who then
         inputting=false
         calls[#calls+1]='input false '..tostring(who)
@@ -435,7 +435,8 @@ view.close(); clock=40; view.tick(clock); state.language=nil
 assert(model.take(59)=='salut','the French line still waits: taken here')
 local chips,keys=built.chat_quick.view.chips,built.chat_keys.view.keys
 n=#calls
-assert(view.open_pad()==true and since(n):find('show chat_quick true',1,true))
+assert(view.open_pad()==true and since(n):find('show chat_quick true',1,true)
+    and since(n):find('input true chat mouse',1,true),'open_pad: the input with the mouse cursor, for the chips')
 assert(chips[1].l=='Follow me' and chips[1].st=='focus' and chips[9].l=='Keyboard')
 view.pad('left'); assert(chips[9].st=='focus'); for _=1,3 do view.pad('right') end; assert(chips[3].st=='focus')
 view.pad('select'); assert(model.take(60)=='\u{E000}3 Ready' and rows[12].s=='[21:04] You: Ready' and view.is_open())
