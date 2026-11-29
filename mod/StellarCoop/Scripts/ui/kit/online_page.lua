@@ -117,6 +117,7 @@ local function lines(cat)
     return out
 end
 local function first(list) for i,line in ipairs(list) do if not line.head then return i end end end
+Page.lines,Page.first=lines,first -- The SBO menu's Settings tab (ui/kit/hub_settings.lua) places its cursor with them.
 -- The cursor: in the left list (list) or in the rows, its category, its line in that category and the first line
 -- shown (top).
 function Page.cursor() return {list=true,cat=1,row=2,top=0} end
@@ -180,6 +181,30 @@ function Page.press(row,word)
     end
     if row.member or word=='select' then return 'select' end
     if row.key and not row.bind then return 'change',word=='left' and -1 or 1 end
+end
+-- The co-op menu's answer to a press on row (Page.press's how and dir) at now: online_model's owner of the row points
+-- at it, then changes or selects it. action, key, text (model.lua's), or nil: no owner, the row not shown now (the
+-- session ended, the code went), a range at its end, a confirm whose row went. The SBO menu's Settings tab shares it.
+function Page.ask(model,ctx,row,how,dir,now)
+    local m=model.owner(row)
+    if not m then return nil end
+    m.point(ctx,row)
+    if m.current(ctx)~=row then return nil end
+    if how=='change' then return m.change(ctx,ctx.values,dir) end
+    return m.select(ctx,now,ctx.values)
+end
+-- What a word does while a key row waits for its key: 'stop' (back), 'Enter' (select: the default), else nil.
+function Page.wait(word) return word=='back' and 'stop' or word=='select' and 'Enter' or nil end
+-- The cursor on row (by identity) in category id, after the categories changed (a row shown or hidden, the session's
+-- categories gone); a row gone (or none) puts it on its category's first row.
+function Page.keep(cur,cats,id,row)
+    if #cats==0 then return end
+    for i,cat in ipairs(cats) do if cat.id==id then cur.cat=i end end
+    cur.cat=math.min(cur.cat,#cats)
+    local list=lines(cats[cur.cat])
+    cur.row=first(list)
+    for i,line in ipairs(list) do if row~=nil and line.row==row then cur.row=i end end
+    scroll(cur,list)
 end
 -- The press a left click at x (the page's units) makes on row: left or right on the two halves of a rolling or slider
 -- row's value part (Page.AT.value, where SB draws it), select elsewhere on the row.
@@ -660,14 +685,8 @@ function Page.new(o)
             return subs[row.sub].press(cur.sub,row,dir,now)
         end
         ctx=o.ctx()
-        local m=model.owner(row)
-        if not m then refuse(); return nil end
-        m.point(ctx,row)
-        if m.current(ctx)~=row then refuse(); return nil end -- Not shown now: the session ended, the code went.
-        local action,key,text
-        if how=='change' then action,key,text=m.change(ctx,ctx.values,dir)
-        else action,key,text=m.select(ctx,now,ctx.values) end
-        if not action then refuse(); return nil end -- A range at its end, a confirm whose row went.
+        local action,key,text=Page.ask(model,ctx,row,how,dir,now)
+        if not action then refuse(); return nil end -- Not shown now, a range at its end, a confirm whose row went.
         if action=='rebind' then -- The row waits for the next key: capture, or Enter for its default.
             cur.capturing,cur.note=key,o.words().capture
             sound('confirm')
@@ -695,13 +714,7 @@ function Page.new(o)
     -- the session's categories gone); a row gone (or none) puts it on its category's first row.
     local function keep(id,row)
         cats=categories()
-        if #cats==0 then return end
-        for i,cat in ipairs(cats) do if cat.id==id then cur.cat=i end end
-        cur.cat=math.min(cur.cat,#cats)
-        local list=lines(cats[cur.cat])
-        cur.row=first(list)
-        for i,line in ipairs(list) do if row~=nil and line.row==row then cur.row=i end end
-        scroll(cur,list)
+        Page.keep(cur,cats,id,row)
     end
     -- The state read again (tick, every Page.REFRESH s): an online session that began or ended (Host a session from
     -- the page), a player who came or went. The list and the rows drawn for it, the cursor kept on its row (in the list
@@ -740,10 +753,11 @@ function Page.new(o)
         if off or not shown then return nil end
         local ok,a,b=pcall(function()
             if cur.capturing then
-                if word=='back' then
+                local how=Page.wait(word)
+                if how=='stop' then
                     cur.capturing,cur.note=nil,nil
                     sound('back')
-                elseif word=='select' then take('Enter') end -- Space or the pad's A, as Enter: the default.
+                elseif how then take(how) end -- Space or the pad's A, as Enter: the default.
                 draw()
                 return nil
             end
