@@ -584,6 +584,7 @@ return {
         plate_mechanic='الميكانيكي',plate_mechanic_hello='أحضري لي ما رمته الشوارع العليا.',
         plate_resident_b='الساكنة',plate_resident_b_hello='نزلنا حين اكتمل الدرج.'},
     hub={tabs={online='أونلاين',closet='الخزانة',shop='المتجر',settings='الإعدادات',help='المساعدة'},
+        shop={team='متجر الفريق',night='متجر التشغيل الليلي',locked='ملفات الحفظ التعاونية فقط'},
         quick='ردود سريعة',lobby_menu='قائمة الردهة',
         refused={combat='لا تفتح قائمة SBO أثناء القتال.',
             cutscene='لا تفتح قائمة SBO أثناء مشهد سينمائي.',

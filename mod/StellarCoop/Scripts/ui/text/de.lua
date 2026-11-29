@@ -635,6 +635,7 @@ return {
         plate_mechanic='Mechaniker',plate_mechanic_hello='Bring mir, was die oberen Straßen weggeworfen haben.',
         plate_resident_b='Bewohnerin',plate_resident_b_hello='Wir sind heruntergekommen, als die Treppe fertig war.'},
     hub={tabs={online='Online',closet='Garderobe',shop='Shop',settings='Einstellungen',help='Hilfe'},
+        shop={team='Teamladen',night='Laden des nächtlichen Einsatzes',locked='Nur Koop-Speicherstände'},
         quick='Schnellantworten',lobby_menu='Lobbymenü',
         refused={combat='Das SBO-Menü öffnet sich nicht im Kampf.',
             cutscene='Das SBO-Menü öffnet sich nicht während einer Zwischensequenz.',

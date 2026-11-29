@@ -538,6 +538,7 @@ return {
         plate_mechanic='整備士',plate_mechanic_hello='上の通りが捨てたものを持ってきな。',
         plate_resident_b='住人',plate_resident_b_hello='階段ができあがったときに下りてきたの。'},
     hub={tabs={online='オンライン',closet='クローゼット',shop='ショップ',settings='設定',help='ヘルプ'},
+        shop={team='チームショップ',night='夜間オペレーションショップ',locked='協力プレイ用セーブのみ'},
         quick='クイック返信',lobby_menu='ロビーメニュー',
         refused={combat='戦闘中はSBOメニューを開けません。',
             cutscene='ムービー中はSBOメニューを開けません。',

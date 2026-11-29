@@ -621,6 +621,7 @@ return {
         plate_mechanic='Mecánico',plate_mechanic_hello='Tráeme lo que las calles de arriba han tirado.',
         plate_resident_b='Vecina',plate_resident_b_hello='Bajamos cuando terminaron la escalera.'},
     hub={tabs={online='En línea',closet='Armario',shop='Tienda',settings='Ajustes',help='Ayuda'},
+        shop={team='Tienda del equipo',night='Tienda de la operación nocturna',locked='Solo partidas co-op'},
         quick='Respuestas rápidas',lobby_menu='Menú del vestíbulo',
         refused={combat='El menú SBO no se abre en combate.',
             cutscene='El menú SBO no se abre durante una cinemática.',

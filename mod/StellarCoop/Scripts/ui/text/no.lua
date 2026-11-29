@@ -604,6 +604,7 @@ return {
         plate_mechanic='Mekaniker',plate_mechanic_hello='Kom med det gatene der oppe har kastet.',
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom ned da trappen var ferdig.'},
     hub={tabs={online='Online',closet='Garderobe',shop='Butikk',settings='Innstillinger',help='Hjelp'},
+        shop={team='Lagbutikk',night='Nattoperasjonens butikk',locked='Bare co-op-lagringer'},
         quick='Hurtigsvar',lobby_menu='Lobbymeny',
         refused={combat='SBO-menyen åpnes ikke i kamp.',
             cutscene='SBO-menyen åpnes ikke under en mellomsekvens.',

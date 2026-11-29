@@ -610,6 +610,7 @@ return {
         plate_mechanic='Mechanik',plate_mechanic_hello='Przynieś mi to, co wyrzuciły górne ulice.',
         plate_resident_b='Mieszkanka',plate_resident_b_hello='Zeszliśmy, kiedy skończono schody.'},
     hub={tabs={online='Online',closet='Garderoba',shop='Sklep',settings='Ustawienia',help='Pomoc'},
+        shop={team='Sklep drużyny',night='Sklep nocnej operacji',locked='Tylko zapisy co-op'},
         quick='Szybkie odpowiedzi',lobby_menu='Menu lobby',
         refused={combat='Menu SBO nie otwiera się w walce.',
             cutscene='Menu SBO nie otwiera się podczas przerywnika.',

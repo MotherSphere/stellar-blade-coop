@@ -619,6 +619,7 @@ return {
         plate_mechanic='Mecânico',plate_mechanic_hello='Me traga o que as ruas de cima jogaram fora.',
         plate_resident_b='Moradora',plate_resident_b_hello='A gente desceu quando a escada ficou pronta.'},
     hub={tabs={online='Online',closet='Guarda-roupa',shop='Loja',settings='Configurações',help='Ajuda'},
+        shop={team='Loja da equipe',night='Loja da Operação Noturna',locked='Só jogos salvos co-op'},
         quick='Respostas rápidas',lobby_menu='Menu do lobby',
         refused={combat='O menu SBO não abre em combate.',
             cutscene='O menu SBO não abre durante uma cena.',

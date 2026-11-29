@@ -561,6 +561,7 @@ return {
         plate_mechanic='ช่างเครื่อง',plate_mechanic_hello='เอาของที่ถนนข้างบนทิ้งมาให้ฉัน',
         plate_resident_b='ผู้อยู่อาศัย',plate_resident_b_hello='เราลงมาตอนที่บันไดสร้างเสร็จ'},
     hub={tabs={online='ออนไลน์',closet='ตู้เสื้อผ้า',shop='ร้านค้า',settings='ตั้งค่า',help='ช่วยเหลือ'},
+        shop={team='ร้านค้าทีม',night='ร้านค้าปฏิบัติการกลางคืน',locked='เฉพาะเซฟ co-op'},
         quick='ตอบกลับด่วน',lobby_menu='เมนูล็อบบี้',
         refused={combat='เปิดเมนู SBO ระหว่างต่อสู้ไม่ได้',
             cutscene='เปิดเมนู SBO ระหว่างคัตซีนไม่ได้',
