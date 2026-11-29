@@ -415,9 +415,12 @@ package.loaded['fight.enemies.spectate']={new=function(o)
         test=function() return true,'spectate test asked' end,status=function() return 'spectate: native on' end}
 end}
 -- The follow (online/group/travel.lua): what travel.new got (o), its ticks' clocks, follow_key's presses, coop
--- travel probe's camps, coop travel spot's words and the member its go(id) got last (gone).
+-- travel probe's camps, coop travel spot's words and the member its go(id) got last (gone). Its wheel entry (entry,
+-- travel_test tests it) runs as busy.
 tv={o=nil,ticks={},presses=0,probes={},spots={}}
-package.loaded['online.group.travel']={new=function(o)
+package.loaded['online.group.travel']={entry=function(_,words)
+    return {title=function(w) return w.travel.camp end,run=function() return false,'last camp: busy',words().travel.busy end}
+end,new=function(o)
     tv.o=o
     return {tick=function(t) tv.ticks[#tv.ticks+1]=t end,
         press=function() tv.presses=tv.presses+1; return true,'asked the host for camps' end,

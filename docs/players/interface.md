@@ -524,6 +524,11 @@ nothing pointed at closes it. A tap of D-pad Right is still gun mode. The slots,
 
 Warp to Xion needs the optional `zSBO_Xion` test pak. Without it the entry says so and travels nowhere.
 
+Warp to last camp takes EVE to the camp she last rested at or fast-travelled to, on a co-op save. Solo it moves her
+alone. In an online session the host may use it at any time. The guests follow the host's travel as their
+`follow_host` setting says (always, ask or off). A guest's press is refused: the host leads. With no such camp it
+asks you to rest at one first.
+
 A slot whose module is off shows blank. `UE4SS.log` says `functions: <entry> (release): ...` for the entry run.
 
 ## Session chat
