@@ -665,4 +665,17 @@ construct(menu())
 s.now,s.asked=8,10; s.tab.event(120)
 s.paused=false; s.tab.tick(120.1)
 assert(s.opened=='shop' and not p.on and s.closes==1,tostring(s.opened))
+-- master(): the live pause menu kept since its Construct (closet/equip reads it), asked as ours() asks a button: nil
+-- once SB freed it, with no read of the freed one; another widget at the kept address is not it.
+reset()
+s=new(); s.tab.tick(0)
+local m40=menu(); construct(m40)
+assert(s.tab.master()==m40,'master gives the pause menu')
+touched=0
+free(m40)
+assert(s.tab.master()==nil and touched==0,'a freed pause menu: nil, '..touched..' reads of it')
+local m41=menu(); construct(m41)
+assert(s.tab.master()==m41,'the next pause menu')
+m41.GetFullName=function() return 'WB_GameMenu_Master_C of another menu' end
+assert(s.tab.master()==nil,'another widget at the kept address is not it')
 print('pause_tab_test ok')

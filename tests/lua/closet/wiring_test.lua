@@ -11,7 +11,7 @@ local Loader = require('main.loader')
 local function wire(raising)
     local stopped, logged, given = {}, {}, {}
     local function part(name)
-        return {tick = function() end, stop = function()
+        return {tick = function() if given.ticked then given.ticked[#given.ticked + 1] = name end end, stop = function()
             stopped[#stopped + 1] = name
             if raising[name] then error(name .. ' raised') end
         end}
@@ -21,7 +21,8 @@ local function wire(raising)
             given.dress = o
             local d = part('dress'); d.installed = function() end; return d
         end},
-        ['closet.head.wear'] = {new = function() return part('head') end},
+        ['closet.head.wear'] = {new = function(o) given.head = o; return part('head') end},
+        ['closet.equip.studio'] = {new = function(o) given.studio = o; return part('studio') end},
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.ui.camera'] = {FILE = 'cam', new = function() return {} end},
@@ -72,7 +73,7 @@ local function contains(list, x)
     return false
 end
 
-local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs'}
+local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'studio'}
 
 local tests = {
     coop_off_stops_every_part_menu_first = function()
@@ -141,6 +142,33 @@ local tests = {
         M.closet.tick()
         M.closet_tab.tick(0.016)
         eq(given.ticks, 1, 'one tick a frame')
+    end,
+    -- The Equipment page (the pause menu's tab 1, M.pause_page) opens the head, dress and thumbs gates while paused;
+    -- another tab, or no export (nil and why), keeps them shut.
+    paused_gates_open_on_the_equipment_page = function()
+        local M, _, _, given = wire({})
+        M.kit.paused = function() return true end
+        M.pause_page = function() return 1 end
+        eq(given.head.paused(), false, 'head') eq(given.dress.paused(), false, 'dress')
+        eq(given.thumbs.paused(), false, 'thumbs')
+        M.pause_page = function() return 2 end
+        eq(given.head.paused(), true, 'head on tab 2') eq(given.dress.paused(), true) eq(given.thumbs.paused(), true)
+        M.pause_page = function() return nil, 'no export' end
+        eq(given.head.paused(), true, 'head without the export') eq(given.dress.paused(), true)
+        eq(given.thumbs.paused(), true)
+        M.pause_page = nil
+        eq(given.dress.paused(), true, 'no pause_page at all')
+    end,
+    -- The studio part (closet/equip/studio.lua): one, with no added parts until the PARTS pick, ticked after the
+    -- options layer under a guard of its own.
+    the_studio_ticks_after_the_options_layer = function()
+        local M, _, logged, given = wire({})
+        eq(given.studio.parts, false, 'no added parts')
+        ok(given.studio.options and given.studio.colour and given.studio.shape, 'the three layers given')
+        given.ticked = {}
+        M.closet.tick()
+        same(given.ticked, {'dress', 'head', 'options', 'studio', 'colour', 'shape', 'probe', 'thumbs'})
+        same(logged, {}, 'nothing raised')
     end,
     thumbs_wait_while_the_sbo_menu_is_open = function()
         local M, _, _, given = wire({})

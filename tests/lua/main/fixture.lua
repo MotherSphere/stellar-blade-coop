@@ -588,7 +588,7 @@ package.loaded['closet.colour']={FILE='coop-closet-colour.txt',ROLES={'primary',
     co.o=o
     return {tick=function() co.ticks=co.ticks+1 end,stop=function() co.stops=co.stops+1 end,
         get=function() return 'off' end,set=function() return true,'co set' end,step=function() return true end,
-        off=function() return true,'co off' end}
+        off=function() return true,'co off' end,painter=function() return function() return 0 end end}
 end}
 -- The closet's shape layer (closet/shape.lua; closet/shape_test tests it, closet/menu_test its wiring): what new got,
 -- its ticks and stops. No row, every value 0. It never runs: link.store here gives a name, not a file.
@@ -597,7 +597,8 @@ package.loaded['closet.shape']={FILE='coop-closet-shape.txt',STEP=10,USE='Use: c
     sh.o=o
     return {tick=function() sh.ticks=sh.ticks+1 end,stop=function() sh.stops=sh.stops+1 end,
         rows=function() return {} end,get=function() return 0 end,set=function() return true,'sh set' end,
-        step=function() return true end,off=function() return true,'sh off' end}
+        step=function() return true end,off=function() return true,'sh off' end,
+        painter=function() return function() return 0 end end}
 end}
 -- The closet's options layer (closet/options.lua; closet/options_test tests it, closet/menu_test its wiring): what new
 -- got, its ticks and stops. No outfit has a kept value. It never runs: link.store here gives a name, not a file.
@@ -607,7 +608,8 @@ package.loaded['closet.options']={FILE='coop-closet-options.txt',USE='Use: coop 
     return {tick=function() op.ticks=op.ticks+1 end,stop=function() op.stops=op.stops+1 end,
         toggles=function() return {} end,variant=function() return 1 end,get=function() end,
         set=function() return true,'op set' end,set_variant=function() return true,'op variant' end,
-        reset=function() return true,'op reset' end,off=function() return true,'op off' end}
+        reset=function() return true,'op reset' end,off=function() return true,'op off' end,
+        painter=function() return function() return 0 end,{} end}
 end}
 -- The closet's presets and favourites (closet/presets.lua; closet/presets_test tests it, closet/menu_test its rows):
 -- what new got. No preset and no favourite. It never reads: link.store here gives a name, not a file.

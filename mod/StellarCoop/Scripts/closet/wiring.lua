@@ -5,7 +5,7 @@
 -- closet/dress.lua), coop closet colour (M.closet_colour, closet/colour.lua), coop closet shape (M.closet_shape,
 -- closet/shape.lua), coop closet option (M.closet_options, closet/options.lua), coop closet preset and favourite
 -- (M.closet_presets, closet/presets.lua),
--- coop closet probe (closet/ui/probe.lua),
+-- coop closet probe (closet/ui/probe.lua), the Equipment page's studio EVE (closet/equip/studio.lua),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
 -- built at main/ui.lua's step menu with the Steam link only), the SBO menu's Closet tab (M.closet_tab, ui/kit/hub.lua's
@@ -32,15 +32,19 @@ new=function(M)
 local print=M.print
 stopped=false -- Each Lua load's new: a Closet tab again.
 local busy=function() return busy_of(M) end
+-- The pause menu shows its Equipment page (tab 1; M.pause_page answers nil and why without the DLL export): the dress,
+-- head and thumbs gates stay open there, so the closet's look and preview pictures go on while that page is up.
+local function equip_page() return M.pause_page~=nil and M.pause_page()==1 end
+local function paused() return M.kit~=nil and M.kit.paused(true) and not equip_page() end
 -- closet/dress.lua, logging [CL] lines: coop-closet.txt lets the next Lua load give EVE her own look back. No look
 -- goes on again while the game is paused or shows one of its screens (its wardrobe among them). The pack catalogue is
 -- read before a kept look is worn again (it may be a pack's suit). Its head part (closet/head/wear.lua) wears the Hair
 -- and Ponytail choices on EVE's own head components; the dress keeps its line in coop-closet.txt.
 head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
-    fits=require('closet.fits'),paused=function() return M.kit~=nil and M.kit.paused(true) end,
+    fits=require('closet.fits'),paused=paused,
     tell=function(build) if M.tell then M.tell(build) end end})
 M.closet=require('closet.dress').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
-    store=M.link and M.link.store('coop-closet.txt'),paused=function() return M.kit~=nil and M.kit.paused(true) end,
+    store=M.link and M.link.store('coop-closet.txt'),paused=paused,
     packs=function() M.closet_packs.once() end,toggles=function() return M.closet_options.toggles() end,head=head,
     busy=busy,
     -- The hairpin band (closet/pin.lua) goes on its bone under a body mesh with no SC_HairACC socket.
@@ -73,6 +77,11 @@ local Shape=require('closet.shape')
 local shape=Shape.new({dress=M.closet,store=M.link and M.link.store(Shape.FILE),options=options,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_shape=shape
+-- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
+-- values, no file. No added meshes until the PARTS pick. Its tick runs each frame after the options layer's.
+local studio=require('closet.equip.studio').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+    fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
+    colour=colour,shape=shape,parts=false})
 -- coop closet probe (closet/ui/probe.lua) and the closet menu: their ticks run each frame after the dress watchdog's,
 -- each under main/frame.lua's guard of its own, so one that raises never skips the others (the menu's guards drop the
 -- game's parts that hold EVE still). coop off stops them with the dress.
@@ -84,7 +93,7 @@ local probe=require('closet.ui.probe').new({kit=function() return M.kit end,worl
 local Thumbs=require('closet.thumbs')
 local thumbs=Thumbs.new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,folder=M.folder,
     installed=M.closet.installed,store=M.link and M.link.store(Thumbs.FILE),world=function() return M.hud_shown end,
-    paused=function() return M.kit~=nil and M.kit.paused(true) end,
+    paused=paused,
     menu_open=function() return M.menu~=nil and M.menu.is_open() end,
     status=function() return M.link and M.link.status() end})
 M.closet_thumbs=thumbs -- The menu's Make preview pictures row starts it.
@@ -137,6 +146,7 @@ M.closet.tick=function()
     M.guarded('closet',dress_tick)
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     M.guarded('closet options',options.tick)
+    M.guarded('closet studio',studio.tick)
     M.guarded('closet colour',colour.tick)
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)
@@ -155,6 +165,7 @@ M.closet.stop=function()
     M.guarded('closet shape',shape.stop)
     M.guarded('closet probe',probe.stop)
     M.guarded('closet thumbs',thumbs.stop)
+    M.guarded('closet studio',studio.stop)
 end
 return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'),probe=probe,thumbs=thumbs,
     menu=function() return M.closet_menu end,colour=colour,shape=shape,packs=M.closet_packs,options=options,

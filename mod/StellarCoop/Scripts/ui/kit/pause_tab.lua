@@ -77,6 +77,7 @@ function Tab.new(o)
     -- closed_at: the clock of our close; pending: the step that runs once the game is unpaused, {what=, run=}.
     local master,button,closed_at,pending=nil,nil,nil,nil
     local named=nil -- Our button's full name, read when it was made.
+    local master_named=nil -- The pause menu's full name, read at its Construct (self.master).
     local shop_button,shop_named,shop_failed=nil,nil,false -- The 10th button, its full name, a make that raised.
     local asked,refused=nil,nil -- The last ask written (true: on); the last refusal logged.
     -- The tab of the page shown by us (false, 9 or 10); when to log SB's pages again; a click to report at the next
@@ -170,7 +171,7 @@ function Tab.new(o)
                 forget()
                 log('online page hidden: the pause menu was made again')
             end
-            master=m
+            master,master_named=m,U.text(m:GetFullName())
             add()
         end)
         if not ok then fail(e) end
@@ -284,6 +285,12 @@ function Tab.new(o)
     local self={}
     -- Whether a left click may be ours: a pause menu got our button. No engine call: the key thread reads it.
     function self.armed() return master~=nil and button~=nil and not failed and not stopped and o.enabled() end
+    -- The live pause menu (WB_GameMenu_Master) kept since its Construct, or nil: asked as ours() asks our button, the
+    -- kept object first, then its full name (another widget may sit at a freed one's address). closet/equip reads it.
+    function self.master()
+        local w=U.valid(master)
+        if w and U.text(w:GetFullName())==master_named then return w end
+    end
     -- Whether the page shows (the keys and the pad go to nav then). No engine call: the key thread reads it.
     function self.page_shown()
         return (pages[9]~=nil and pages[9].shown()) or (pages[10]~=nil and pages[10].shown())

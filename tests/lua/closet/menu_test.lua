@@ -2752,7 +2752,7 @@ local tests = {
         -- logged, the frame goes on).
         -- Each fake is put back as it was, a module not loaded before included (nil: pairs would skip it).
         local saved, faked = {}, {'closet.dress', 'closet.ui.probe', 'closet.colour', 'closet.shape', 'closet.wiring',
-            'closet.options', 'closet.commands'}
+            'closet.options', 'closet.commands', 'closet.equip.studio'}
         for _, name in ipairs(faked) do saved[name] = package.loaded[name] end
         local runs, errors = {}, {}
         package.loaded['closet.commands'] = nil -- Made again over the fake options layer.
@@ -2771,6 +2771,9 @@ local tests = {
         package.loaded['closet.colour'] = {FILE = 'coop-closet-colour.txt', new = function()
             return {tick = function() runs[#runs + 1] = 'colour' end, stop = function() end}
         end}
+        package.loaded['closet.equip.studio'] = {new = function()
+            return {tick = function() runs[#runs + 1] = 'studio' end, stop = function() end}
+        end}
         package.loaded['closet.wiring'] = nil
         local M = {print = function() end}
         function M.guarded(name, f, ...)
@@ -2781,7 +2784,8 @@ local tests = {
         M.closet_menu = {tick = function() runs[#runs + 1] = 'menu' end}
         M.guarded('closet', M.closet.tick)
         for _, name in ipairs(faked) do package.loaded[name] = saved[name] end
-        same(runs, {'dress', 'options', 'colour', 'shape', 'probe', 'menu'}, 'every tick ran, options before colour')
+        same(runs, {'dress', 'options', 'studio', 'colour', 'shape', 'probe', 'menu'},
+            'every tick ran, options before colour')
         eq(#errors, 2, 'both errors reported: ' .. table.concat(errors, ' | '))
         ok(errors[1]:find('dress broke', 1, true) and errors[2]:find('probe broke', 1, true),
             table.concat(errors, ' | '))
