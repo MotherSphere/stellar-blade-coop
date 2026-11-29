@@ -561,11 +561,20 @@ end)()
     package.loaded['ui.kit.online_page']={new=function(o) if not o.model then captured=o end; return real.new(o) end}
     link_mode,link_code,link_stranger='host','0CS-CBMH',{id='9',name='S'}
     settings_text='who_can_join=friends\n'
+    Loader.run=function(state,list) M=state; return run(state,list) end
     load_main(true)
+    Loader.run=run
     local ctx=captured.ctx()
     assert(ctx.mode=='host' and ctx.code=='0CS-CBMH' and ctx.stranger.name=='S' and ctx.values.who_can_join=='friends'
         and type(ctx.pages)=='table' and type(ctx.members)=='table' and ctx.words==captured.words(),'The page\'s ctx')
     assert(captured.theme==require('ui.kit.kit').THEME and captured.guide_words().row=='Guide')
+    -- The mouse wheel: main/boot.lua's mouse_wheel, read at each call (nil without the native part's coop_wheel).
+    local real_wheel=M.mouse_wheel
+    M.mouse_wheel=function() return -2 end
+    assert(captured.mouse_wheel()==-2,"The page's wheel: boot's")
+    M.mouse_wheel=nil
+    assert(captured.mouse_wheel()==nil,'No coop_wheel: nil')
+    M.mouse_wheel=real_wheel
     -- Find a session: the Sessions screen itself (online/session/wiring.lua's), read at each call.
     local n=#ss.calls
     assert(captured.sessions().enter()==true and ss.calls[n+1]=='enter' and captured.sessions().texts().tab=='Public',

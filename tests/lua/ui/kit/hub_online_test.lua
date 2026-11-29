@@ -179,4 +179,31 @@ do
     hover=2; t.nav('click'); hover=nil; assert(heard[#heard]=='refuse' and #sent==n,'A click on it too')
     t.nav('back')
 end
+
+-- The mouse wheel (main/boot.lua's mouse_wheel, read each tick) walks the picker's friends one a notch, no wrap, the
+-- window following: the mouse reaches the 15th of 15 friends past the 10 shown, and a click on her slot invites her.
+-- Turns made off the picker are dropped.
+do
+    local turns,sent,heard=0,{},{}
+    local pl={}
+    for i=1,15 do pl[i]={id=tostring(9100+i),state=1,name=('F%02d'):format(i)} end
+    local lk={mode=function() return 'host' end,friend=function() return nil end,others=function() return 0 end,
+        members=function() return {} end,summary=function() return '' end,
+        request=function(l) sent[#sent+1]=l end,pals=function() return pl end}
+    local t=O.new{rows=rows,link=lk,words=function() return T.en end,
+        ctx=function() return {mode='host',chat=false,code='0CS-CBMH',stranger={id='9',name='S'},values={}} end,
+        actions={act=function() return true end,away=function() end},booth=function() return nil end,
+        close=function() end,sound=function(n) heard[#heard+1]=n end,log=function() end,
+        mouse_wheel=function() local n=turns; turns=0; return n end}
+    t.enter(); t.draw()
+    turns=-3; t.tick(0.01); t.draw(); assert(got.s[got.f].label==T.en.row.leave and turns==0,'Off the picker: dropped')
+    t.nav('down'); t.nav('select'); t.draw(); assert(got.s[got.f].label=='F01')
+    turns=-20; t.tick(0.01); t.draw()
+    assert(got.s[got.f].label=='F15' and got.s[#got.s].label=='F15' and heard[#heard]=='move','Wheel down: the last')
+    turns=-2; local n=#heard; t.tick(0.01); assert(#heard==n,'No wrap')
+    hover=got.f; t.nav('click'); hover=nil
+    assert(sent[#sent]=='invite 9115','A click on her slot invites her: '..sent[#sent])
+    turns=20; t.tick(0.01); t.draw(); assert(got.s[got.f].label=='F01','Wheel up: the first')
+    t.nav('back')
+end
 print('ok')

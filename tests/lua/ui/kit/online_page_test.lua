@@ -298,6 +298,7 @@ end
 local THEME={text='text',grey='grey',beta='beta',focus='focus',clear='clear'}
 local ctx={mode='none',values=Model.read(''),pages={PAGE}} -- Solo, its own values: the presses write them.
 local mouse=nil -- The kit's pointer: {x, y} or nil.
+local turns=0 -- The mouse wheel's notches not read yet (up positive): main/boot.lua's mouse_wheel.
 local sounds={} -- The kit's sounds asked, by name.
 -- The co-op menu's act (ui/kit/menu.lua's): each call as 'action key text'; act_ok and act_note its answer, a set
 -- written into the ctx's values when ok; act_raise: it raises that. Its bind: each call as 'key name'; bound its
@@ -335,6 +336,7 @@ local function new()
     return Page.new({log=function(line) logs[#logs+1]=line end,words=function() return w end,
         guide_words=function() return gw end,ctx=function() return ctx end,theme=THEME,
         pointer=function() if mouse then return mouse[1],mouse[2] end end,
+        mouse_wheel=function() local n=turns; turns=0; return n end,
         sound=function(name) sounds[#sounds+1]=name end,
         act=function(a,k,t,c)
             assert(c==ctx,'The ctx read for the press')
@@ -1193,7 +1195,8 @@ do
             local saved=ctx.values and copy(ctx.values)
             local n,a,b=#sounds,nil,nil
             if how=='mouse' then mouse={X[word],y}; a,b=p.click(clock); mouse=nil else a,b=p.nav(word,clock) end
-            assert(p.shown() and not p.off(),how..': '..what..' '..word..': the page went off: '..table.concat(logs,'|'))
+            assert(p.shown() and not p.off(),
+                how..': '..what..' '..word..': the page went off: '..table.concat(logs,'|'))
             if must then assert(#sounds>n or a~=nil,how..': '..what..' '..word..': no sound, no answer') end
             if saved then ctx.values=saved end -- The values put back: the next row is the one listed.
             p.tick(clock+0.5) -- The state read again, the cursor kept on its row.
@@ -1272,8 +1275,11 @@ do
         return {mode=mode,chat=true,code='0CS-CBMH',stranger={id='9',name='S'},values=Model.read(''),
             pages={PAGE,TOOL},version='0.9.0',lobby=true,members={{id='7',name='A',linked=true,muted=false}}}
     end
-    local function solo_ctx() return {mode='none',values=Model.read(''),pages={PAGE,TOOL},version='0.9.0',lobby=true} end
-    for _,make_ctx in ipairs({solo_ctx,function() return host_ctx('host') end,function() return host_ctx('guest') end}) do
+    local function solo_ctx()
+        return {mode='none',values=Model.read(''),pages={PAGE,TOOL},version='0.9.0',lobby=true}
+    end
+    local function guest_ctx() return host_ctx('guest') end
+    for _,make_ctx in ipairs({solo_ctx,function() return host_ctx('host') end,guest_ctx}) do
         for _,how in ipairs({'pad','mouse'}) do
             ctx=make_ctx()
             page=new()
@@ -1310,10 +1316,12 @@ end
 do
     local L=Page.AT.list
     local cats=O.new().categories({mode='host',chat=true,code='0CS-CBMH',stranger={id='9',name='S'},
-        values=Model.read(''),pages={PAGE},version='0.9.0',lobby=true,members={{id='7',name='A',linked=true,muted=false}}})
+        values=Model.read(''),pages={PAGE},version='0.9.0',lobby=true,
+        members={{id='7',name='A',linked=true,muted=false}}})
     assert(#cats==12,#cats..' categories while hosting')
     for _,n in ipairs({#cats,#O.CATEGORIES}) do
-        assert(L.y+(n-1)*L.pitch+L.h<=Page.AT.rows.bottom,n..' categories: the last list item ends below the rows window')
+        assert(L.y+(n-1)*L.pitch+L.h<=Page.AT.rows.bottom,
+            n..' categories: the last list item ends below the rows window')
     end
     assert(L.y+12*L.pitch+L.h>Page.AT.rows.bottom,'A 13th category would not fit')
 end
@@ -1365,6 +1373,44 @@ do
     assert(page.nav('select',0)==nil and sounds[#sounds]=='refuse' and page.shown() and not page.off()
         and lines_with('online page: test tools row boom raised: row broke')==1,table.concat(logs,'|'))
     page.nav('back',0); assert(pane()=='Boom page' and not page.off())
+    ctx=SOLO
+end
+
+-- The mouse wheel (main/boot.lua's mouse_wheel, read each tick): the cursor walks the rows one row a notch, from the
+-- list onto the first row, no wrap; the window follows, so the mouse reaches Controls' rows below the window. A click
+-- on the last row then acts on it. Turns made while hidden or while a key row waits are dropped.
+do
+    local pane,to=opened({mode='none',values=Model.read(''),pages={PAGE}})
+    to('Controls')
+    local cat
+    for _,c in ipairs(O.new().categories(ctx)) do if c.id=='controls' then cat=c end end
+    local list=Page.lines(cat)
+    local last=Page.label(w,gw,list[#list].row,ctx)
+    local function shown(label)
+        for _,x in ipairs(made) do
+            local q=x.o.props
+            if (x.kind=='option' or x.kind=='rolling' or x.kind=='slider') and called(x.o,'RemoveFromParent')==0
+                and (q.Text_TitleValue or q.TextTitleValue)==label then return select(2,placed(x.o)) end
+        end
+    end
+    assert(not shown(last),'The last row starts below the window')
+    turns=-1; page.tick(200)
+    assert(pane()==Page.label(w,gw,list[Page.first(list)].row,ctx) and sounds[#sounds]=='tab',
+        'From the list: the first row, not '..pane())
+    turns=-40; page.tick(201)
+    local y=shown(last)
+    assert(pane()==last and y and y+130<=Page.AT.rows.bottom,'Wheel down past the window: the last row, shown')
+    turns=-3; local n=#sounds; page.tick(202); assert(pane()==last and #sounds==n,'No wrap')
+    mouse={1000,y+65}
+    local k,s=#acts,#sounds
+    page.click(203)
+    assert(pane()==last and (#acts>k or #sounds>s),'A click on the last row acts')
+    mouse=nil
+    page.nav('back',203) -- A key row waits: back stops it (or nothing).
+    turns=40; page.tick(204)
+    assert(pane()==Page.label(w,gw,list[Page.first(list)].row,ctx),'Wheel up: the first row again')
+    page.show(false); turns=-5; page.show(true); page.tick(205)
+    assert(first_made('detail') and turns==0,'Turns made while hidden: dropped at the show')
     ctx=SOLO
 end
 print('online_page_test ok')

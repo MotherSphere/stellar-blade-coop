@@ -177,6 +177,29 @@ function Page.move(cur,cats,word)
     elseif word=='back' then cur.list=true end
     return nil
 end
+-- The mouse wheel's notches n (up positive) over cats: the cursor walks the rows one row a notch (from the list, onto
+-- the first row first), stopping at the first and the last row; the window follows it (scroll), so the mouse reaches
+-- the rows below the window. true when the cursor moved.
+function Page.wheel(cur,cats,n)
+    if #cats==0 or n==0 then return false end
+    cur.cat=math.max(1,math.min(cur.cat,#cats))
+    local list=lines(cats[cur.cat])
+    if not first(list) then return false end
+    local was=not cur.list and cur.row
+    local steps=math.abs(n)
+    if cur.list or not list[cur.row] or list[cur.row].head then -- The first notch lands on the first row.
+        cur.list,cur.row,steps=false,first(list),steps-1
+    end
+    local dir=n>0 and -1 or 1
+    for _=1,steps do
+        local i=cur.row+dir
+        while list[i] and list[i].head do i=i+dir end
+        if not list[i] then break end
+        cur.row=i
+    end
+    scroll(cur,list)
+    return cur.row~=was
+end
 -- What a press (word: 'select', 'left' or 'right') asks of a row: 'change' and -1 or 1 for left or right on a setting
 -- row with values or a range; 'select' for select on any other row and for left or right on a mute row (drawn as a
 -- two-value row: the arrows mute or unmute); 'sub' and -1 or 1 for select on a sub-page's row and for left or right on
@@ -329,7 +352,8 @@ Page.FILL=FILL -- ui/kit/rows.lua makes the same parts with the same fills.
 -- ask) or nil while the online sessions are off, code=function() the code box (online/session/join.lua's Join.box:
 -- its chars and join) or nil while they are off, link=function() core/link.lua's link or nil (the friend picker's),
 -- model= the arrangement drawn (online_model's by default; ui/kit/shop_model.lua's for the Shop page), away_rows= a set
--- of more answers that close the pause menu first (shop_model's AWAY)}.
+-- of more answers that close the pause menu first (shop_model's AWAY), mouse_wheel=function() main/boot.lua's
+-- M.mouse_wheel: the wheel's notches since the last call, up positive, or nil}.
 function Page.new(o)
     local log,theme=o.log,o.theme
     local wanted={}
@@ -738,6 +762,7 @@ function Page.new(o)
         local ok,why=pcall(function()
             if on then
                 ctx,cur,hover,refresh_at=o.ctx(),Page.cursor(),false,0
+                if o.mouse_wheel then o.mouse_wheel() end -- Turns made while the page was hidden are dropped.
                 model.forget()
                 draw()
                 canvas:SetVisibility(SELF_HIT_TEST_INVISIBLE)
@@ -942,6 +967,18 @@ function Page.new(o)
         if now>=refresh_at then
             refresh_at=now+Page.REFRESH
             local ok,why=pcall(refresh)
+            if not ok then return fail(why) end
+        end
+        -- The mouse wheel: read each frame (turns made while a key row waits are dropped), the cursor walks the rows.
+        local turns=o.mouse_wheel and o.mouse_wheel() or 0
+        if turns~=0 and not cur.capturing then
+            local ok,why=pcall(function()
+                local was=where()
+                cur.over=nil
+                Page.wheel(cur,cats,turns)
+                if moved(was) then sound('tab') end
+                draw()
+            end)
             if not ok then return fail(why) end
         end
         if now<hover_at or cur.capturing then return end

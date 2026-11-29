@@ -14,11 +14,14 @@
 -- then opens its own screen; any other row runs in place through actions.act (Leave and Remove ask for
 -- a second Select within 3 s, as model.lua's confirm). The status line holds the co-op line's state while a camp phone
 -- booth is near; the detail line holds the row's note, else the chat's newest notice, else the link's summary and ping.
--- Each HOVER s, a slot the mouse moved onto takes the focus; a resting mouse never does.
+-- Each HOVER s, a slot the mouse moved onto takes the focus; a resting mouse never does. The mouse wheel walks the
+-- picker's friends one a notch, no wrap, the window following, so the mouse reaches the friends past SHOWN (the session
+-- rows fit the 11 slots and need none).
 -- o: {rows=ui/kit/rows.lua's, link=, words=function() -> ui/text words, ctx=function() -> the context model.lua's
 -- rows take ({mode, chat, code, stranger, values}), actions=main's {act, away}, chat= with notice() or nil,
 -- booth=function() -> the booth near or nil, lobby_menu={shown=function() -> bool,
--- open=function()} or nil, close=function() the menu's close, sound=function(name) the kit's or nil, log=}.
+-- open=function()} or nil, close=function() the menu's close, sound=function(name) the kit's or nil, log=,
+-- mouse_wheel=function() main/boot.lua's M.mouse_wheel (notches since the last call, up positive) or nil}.
 -- Sounds as the old F5 panel's: move (the focus moved), select, back.
 local Model=require('ui.kit.model')
 local Join=require('core.line')
@@ -100,6 +103,7 @@ function HubOnline.new(o)
     function tab.title(words) return words.hub.tabs.online end
     function tab.enter()
         shut()
+        if o.mouse_wheel then o.mouse_wheel() end -- Turns made before the tab showed are dropped.
         model,note,hover,acc,focus=Model.new(),nil,false,0,1
         now()
     end
@@ -205,6 +209,16 @@ function HubOnline.new(o)
     end
     function tab.tick(dt)
         if not active then return end
+        local turns=o.mouse_wheel and o.mouse_wheel() or 0 -- Read each frame: turns off the picker are dropped.
+        if turns~=0 and live() then
+            local items=picked()
+            local was=picking.focus()
+            if picking.focus(math.max(1,math.min(#items,was-turns)))~=was then
+                note=nil
+                sound('move')
+                tab.draw()
+            end
+        end
         acc=acc+dt
         if acc<HubOnline.HOVER then return end
         acc=0

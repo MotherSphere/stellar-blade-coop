@@ -244,6 +244,7 @@ local page_built,page=pcall(function()
             return c
         end,
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
+        mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
         act=function(...) return M.menu.act(...) end,bind=function(...) return M.menu.bind(...) end,
         sessions=require('main.loader').get(M,'online.session','sessions'),
         code=require('main.loader').get(M,'online.session','code_box'),
@@ -265,6 +266,7 @@ local shop_built,shop_page=pcall(function()
         end,
         ctx=function() return {} end,
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
+        mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
         model=Shop.new({words=M.words,shops=function() return M.shops and M.shops() or {} end,
             coop_slot=function(w) return M.coop_slot(w) end}),
         away_rows=Shop.AWAY,act=function() return false,M.words().hub.shop.locked end})
