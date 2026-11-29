@@ -17,14 +17,14 @@ G.en={
         {title='Welcome to Stellar Blade Online',
          body="Stellar Blade Online lets a friend's EVE join your world over Steam. A session holds up to 4 players "
             .."for now. The goal is 100 players.\nOpen this guide again at any time from the SBO menu's Help tab "
-            .."(F1)."},
+            .."(F5)."},
         {title='Play together',
-         body='Press F1 in the world to open the SBO menu. F5 opens it on its Online '
-            ..'tab. There, Host a session opens Create a session: pick Who can join and the session rules, then '
-            ..'Start. Find a session lists the open sessions you can join.\nWith Invitation, send the 7-character '
-            ..'code from Copy my code. A player who is not on your Steam friends list waits until you accept them.\n'
-            ..'F6: status\nF8: leave the session\nEnter: chat (tap D-pad Left on a controller)\nAt a camp phone booth, F1 '
-            ..'and F5 open the co-op line on the Online tab.'},
+         body='Press F5 in the world to open the SBO menu on its Online tab. Hold F1, or D-pad Right on a '
+            ..'controller, for the function wheel. There, Host a session opens Create a session: pick Who can join '
+            ..'and the session rules, then Start. Find a session lists the open sessions you can join.\nWith '
+            ..'Invitation, send the 7-character code from Copy my code. A player who is not on your Steam friends '
+            ..'list waits until you accept them.\nF6: status\nF8: leave the session\nEnter: chat (tap D-pad Left on '
+            ..'a controller)\nAt a camp phone booth, F5 opens the co-op line on the Online tab.'},
         {title='Co-op saves',
          body='Shared enemies, shared quests, Night Operation, Doro races and Leviathan run on co-op saves. These '
             ..'are copies of your saves made by the mod. It never writes to your own save files and backs them up '
@@ -69,15 +69,15 @@ G.fr={
         {title='Bienvenue dans Stellar Blade Online',
          body="Stellar Blade Online permet à l'EVE d'un ami de rejoindre votre monde via Steam. Une session accueille "
             .."jusqu'à 4 joueurs pour l'instant. Le but est d'atteindre 100 joueurs.\nRouvrez ce guide à tout moment "
-            .."depuis l'onglet Aide du menu SBO (F1)."},
+            .."depuis l'onglet Aide du menu SBO (F5)."},
         {title='Jouer ensemble',
-         body="Dans le monde du jeu, appuyez sur F1 pour ouvrir le menu SBO. F5 "
-            .."l'ouvre sur son onglet En ligne. Là, Héberger une session ouvre Créer une session : choisissez Qui "
-            .."peut rejoindre et les règles de la session, puis Lancer. Trouver une session liste les sessions "
-            .."ouvertes que vous pouvez rejoindre.\nAvec Sur invitation, envoyez le code de 7 caractères donné par "
-            .."Copier mon code. Une personne absente de votre liste d'amis Steam attend que vous l'acceptiez.\nF6 : "
-            .."état\nF8 : quitter la session\nEntrée : discussion (touchez D-pad Left à la manette)\nÀ une cabine "
-            .."téléphonique de camp, F1 et F5 ouvrent la ligne co-op dans l'onglet En ligne."},
+         body='Dans le monde du jeu, appuyez sur F5 pour ouvrir le menu SBO sur son onglet En ligne. Maintenez F1, '
+            ..'ou D-pad Right à la manette, pour la roue des fonctions. Là, Héberger une session ouvre Créer une '
+            ..'session : choisissez Qui peut rejoindre et les règles de la session, puis Lancer. Trouver une session '
+            ..'liste les sessions ouvertes que vous pouvez rejoindre.\nAvec Sur invitation, envoyez le code de 7 '
+            .."caractères donné par Copier mon code. Une personne absente de votre liste d'amis Steam attend que "
+            .."vous l'acceptiez.\nF6 : état\nF8 : quitter la session\nEntrée : discussion (touchez D-pad Left à la "
+            .."manette)\nPrès d'une cabine téléphonique de camp, F5 ouvre la ligne co-op dans l'onglet En ligne."},
         {title='Sauvegardes co-op',
          body="Les ennemis partagés, les quêtes partagées, l'opération nocturne, les courses de Doro et Leviathan "
             ..'fonctionnent sur des sauvegardes co-op. Ce sont des copies de vos sauvegardes faites par le mod. Il '
@@ -126,14 +126,14 @@ G.ar={
         {title='مرحبًا بك في Stellar Blade Online',
          body='يتيح Stellar Blade Online لـ EVE صديقك الانضمام إلى عالمك عبر Steam. تتسع الجلسة حاليًا لما يصل إلى 4 '
             ..'لاعبين. والهدف هو 100 لاعب.\nيمكنك فتح هذا الدليل مجددًا في أي وقت من تبويب "المساعدة" في قائمة SBO '
-            ..'(F1).'},
+            ..'(F5).'},
         {title='اللعب معًا',
-         body='اضغط F1 في عالم اللعبة لفتح قائمة SBO. ويفتحها F5 على '
-            ..'تبويب "أونلاين". هناك، يفتح "استضافة جلسة" "إنشاء جلسة": اختر "من يمكنه الانضمام" وقواعد الجلسة، ثم '
-            ..'"بدء". ويعرض "البحث عن جلسة" الجلسات المفتوحة التي يمكنك الانضمام إليها.\nمع "بدعوة"، استخدم "نسخ رمز '
-            ..'الانضمام" وأرسل الرمز المكوّن من 7 أحرف وأرقام. ومن ليس في قائمة أصدقائك على Steam ينتظر حتى تقبله.\n'
-            ..'F6: الحالة\nF8: مغادرة الجلسة\nEnter: الدردشة (اضغط D-pad Left ضغطة قصيرة في يد التحكم)\nعند كشك الهاتف في '
-            ..'المخيم، يفتح F1 وF5 خط اللعب التعاوني في تبويب "أونلاين".'},
+         body='اضغط F5 في عالم اللعبة لفتح قائمة SBO على تبويب "أونلاين". اضغط مطولًا على F1، أو D-pad Right في يد '
+            ..'التحكم، لفتح عجلة الوظائف. هناك، يفتح "استضافة جلسة" "إنشاء جلسة": اختر "من يمكنه الانضمام" وقواعد '
+            ..'الجلسة، ثم "بدء". ويعرض "البحث عن جلسة" الجلسات المفتوحة التي يمكنك الانضمام إليها.\nمع "بدعوة"، '
+            ..'استخدم "نسخ رمز الانضمام" وأرسل الرمز المكوّن من 7 أحرف وأرقام. ومن ليس في قائمة أصدقائك على Steam '
+            ..'ينتظر حتى تقبله.\nF6: الحالة\nF8: مغادرة الجلسة\nEnter: الدردشة (اضغط D-pad Left ضغطة قصيرة في يد '
+            ..'التحكم)\nعند كشك الهاتف في المخيم، يفتح F5 خط اللعب التعاوني في تبويب "أونلاين".'},
         {title='ملفات الحفظ التعاونية',
          body='تعمل مشاركة الأعداء ومشاركة المهام والتشغيل الليلي وسباقات دورو وLeviathan على ملفات الحفظ التعاونية. '
             ..'وهي نسخ من ملفات حفظك يصنعها التعديل. لا يكتب التعديل أبدًا في ملفات حفظك الأصلية، ويأخذ نسخة احتياطية '
@@ -177,15 +177,15 @@ G.da={
         {title='Velkommen til Stellar Blade Online',
          body='Stellar Blade Online lader en vens EVE komme ind i din verden via Steam. En session har plads til op '
             ..'til 4 spillere indtil videre. Målet er 100 spillere.\nÅbn denne guide igen når som helst fra fanen '
-            ..'Hjælp i SBO-menuen (F1).'},
+            ..'Hjælp i SBO-menuen (F5).'},
         {title='Spil sammen',
-         body='Tryk på F1 i spilverdenen for at åbne SBO-menuen. F5 åbner '
-            ..'den på fanen Online. Der åbner Vær vært for en session Opret en session: vælg Hvem kan deltage og '
-            ..'sessionsreglerne. Vælg derefter Start. Find en session viser de åbne sessioner, du kan deltage i.\nVed '
-            ..'Invitation sender du koden på 7 tegn fra Kopiér min kode. En spiller, der ikke er på din '
-            ..'Steam-venneliste, venter, til du accepterer vedkommende.\nF6: status\nF8: forlad sessionen\nEnter: '
-            ..'chat (tryk kort på D-pad Left på en controller)\nVed en lejrs telefonboks åbner F1 og F5 co-op-linjen på fanen '
-            ..'Online.'},
+         body='Tryk på F5 i spilverdenen for at åbne SBO-menuen på fanen Online. Hold F1, eller D-pad Right på en '
+            ..'controller, nede for funktionshjulet. Der åbner Vær vært for en session Opret en session: vælg Hvem '
+            ..'kan deltage og sessionsreglerne. Vælg derefter Start. Find en session viser de åbne sessioner, du kan '
+            ..'deltage i.\nVed Invitation sender du koden på 7 tegn fra Kopiér min kode. En spiller, der ikke er på '
+            ..'din Steam-venneliste, venter, til du accepterer vedkommende.\nF6: status\nF8: forlad '
+            ..'sessionen\nEnter: chat (tryk kort på D-pad Left på en controller)\nVed en lejrs telefonboks åbner F5 '
+            ..'co-op-linjen på fanen Online.'},
         {title='Gemte co-op-spil',
          body='Delte fjender, delte quests, Natmission, Doro-løb og Leviathan kører på gemte co-op-spil. Det er '
             ..'kopier af dine gemte spil, som modden laver. Den skriver aldrig til dine egne gemte spil og tager en '
@@ -230,15 +230,15 @@ G.de={
         {title='Willkommen bei Stellar Blade Online',
          body='Mit Stellar Blade Online kann die EVE eines Freundes über Steam deiner Welt beitreten. Eine Sitzung '
             ..'fasst vorerst bis zu 4 Spieler. Das Ziel sind 100 Spieler.\nDiese Anleitung kannst du jederzeit im Tab '
-            ..'„Hilfe“ des SBO-Menüs (F1) wieder öffnen.'},
+            ..'„Hilfe“ des SBO-Menüs (F5) wieder öffnen.'},
         {title='Zusammen spielen',
-         body='Drück in der Spielwelt F1, um das SBO-Menü zu öffnen. F5 '
-            ..'öffnet es im Tab „Online“. Dort öffnet „Sitzung hosten“ „Sitzung erstellen“: Wähl „Wer darf beitreten“ '
-            ..'und die Sitzungsregeln, dann „Starten“. „Sitzung finden“ listet die offenen Sitzungen, denen du '
-            ..'beitreten kannst.\nBei „Einladung“ schickst du den 7-stelligen Code aus „Meinen Code kopieren“. Wer '
-            ..'nicht auf deiner Steam-Freundesliste steht, wartet, bis du ihn annimmst.\nF6: Status\nF8: Sitzung '
-            ..'verlassen\nEnter: Chat (am Controller D-pad Left kurz drücken)\nAn der Telefonzelle eines Lagers öffnen F1 und F5 '
-            ..'die Koop-Leitung im Tab „Online“.'},
+         body='Drück in der Spielwelt F5, um das SBO-Menü auf seinem Tab „Online“ zu öffnen. Halte F1 oder am '
+            ..'Controller D-pad Right für das Funktionsrad. Dort öffnet „Sitzung hosten“ „Sitzung erstellen“: Wähl '
+            ..'„Wer darf beitreten“ und die Sitzungsregeln, dann „Starten“. „Sitzung finden“ listet die offenen '
+            ..'Sitzungen, denen du beitreten kannst.\nBei „Einladung“ schickst du den 7-stelligen Code aus „Meinen '
+            ..'Code kopieren“. Wer nicht auf deiner Steam-Freundesliste steht, wartet, bis du ihn annimmst.\nF6: '
+            ..'Status\nF8: Sitzung verlassen\nEnter: Chat (am Controller D-pad Left kurz drücken)\nAn der '
+            ..'Telefonzelle eines Lagers öffnet F5 die Koop-Leitung im Tab „Online“.'},
         {title='Koop-Speicherstände',
          body='Gemeinsame Gegner, gemeinsame Quests, der nächtliche Einsatz, Doro-Rennen und Leviathan brauchen '
             ..'Koop-Speicherstände. Das sind Kopien deiner Speicherstände, die der Mod anlegt. Er schreibt nie in '
@@ -288,15 +288,15 @@ G.es={
         {title='Bienvenido a Stellar Blade Online',
          body='Stellar Blade Online permite que la EVE de un amigo se una a tu mundo a través de Steam. Por ahora, '
             ..'una sesión admite hasta 4 jugadores. El objetivo es llegar a 100.\nPuedes volver a abrir esta guía en '
-            ..'cualquier momento desde la pestaña Ayuda del menú SBO (F1).'},
+            ..'cualquier momento desde la pestaña Ayuda del menú SBO (F5).'},
         {title='Jugar juntos',
-         body='Pulsa F1 en el mundo del juego para abrir el menú SBO. F5 lo abre en su '
-            ..'pestaña En línea. Allí, Crear una sesión abre una pantalla donde eliges Quién puede unirse y las '
-            ..'reglas de la sesión; luego elige Empezar. Buscar una sesión muestra las sesiones abiertas a las que '
-            ..'puedes unirte.\nCon Invitación, envía el código de 7 caracteres que da Copiar mi código. Quien no esté '
-            ..'en tu lista de amigos de Steam espera a que lo aceptes.\nF6: estado\nF8: salir de la sesión\nIntro: '
-            ..'chat (en el mando, toca D-pad Left)\nEn una cabina telefónica de campamento, F1 y F5 abren la línea co-op '
-            ..'en la pestaña En línea.'},
+         body='Pulsa F5 en el mundo del juego para abrir el menú SBO en su pestaña En línea. Mantén F1, o D-pad '
+            ..'Right en el mando, para la rueda de funciones. Allí, Crear una sesión abre una pantalla donde eliges '
+            ..'Quién puede unirse y las reglas de la sesión; luego elige Empezar. Buscar una sesión muestra las '
+            ..'sesiones abiertas a las que puedes unirte.\nCon Invitación, envía el código de 7 caracteres que da '
+            ..'Copiar mi código. Quien no esté en tu lista de amigos de Steam espera a que lo aceptes.\nF6: '
+            ..'estado\nF8: salir de la sesión\nIntro: chat (en el mando, toca D-pad Left)\nEn una cabina telefónica '
+            ..'de campamento, F5 abre la línea co-op en la pestaña En línea.'},
         {title='Partidas co-op',
          body='Los enemigos compartidos, las misiones compartidas, la operación nocturna, las carreras de Doro y '
             ..'Leviathan usan partidas co-op. Son copias de tus partidas que crea el mod. Nunca escribe en tus '
@@ -344,15 +344,15 @@ G['es-MX']={
         {title='Bienvenido a Stellar Blade Online',
          body='Con Stellar Blade Online, la EVE de un amigo se une a tu mundo a través de Steam. Por ahora, una '
             ..'sesión admite hasta 4 jugadores. La meta es llegar a 100 jugadores.\nPuedes volver a abrir esta guía '
-            ..'cuando quieras desde la pestaña Ayuda del menú SBO (F1).'},
+            ..'cuando quieras desde la pestaña Ayuda del menú SBO (F5).'},
         {title='Jugar juntos',
-         body='Presiona F1 en el mundo para abrir el menú SBO. F5 lo abre en su '
-            ..'pestaña En línea. Ahí, Crear una sesión abre una pantalla donde eliges Quién puede unirse y las reglas '
-            ..'de la sesión; después elige Comenzar. Buscar una sesión muestra las sesiones abiertas a las que puedes '
-            ..'unirte.\nCon Invitación, usa Copiar mi código y envía el código de 7 caracteres. Quien no esté en tu '
-            ..'lista de amigos de Steam espera a que aceptes la solicitud.\nF6: estado\nF8: salir de la sesión\n'
-            ..'Enter: chat (en un control, toca D-pad Left)\nEn la cabina telefónica de un campamento, F1 y F5 '
-            ..'abren la línea co-op en la pestaña En línea.'},
+         body='Presiona F5 en el mundo para abrir el menú SBO en su pestaña En línea. Mantén presionado F1, o D-pad '
+            ..'Right en un control, para la rueda de funciones. Ahí, Crear una sesión abre una pantalla donde eliges '
+            ..'Quién puede unirse y las reglas de la sesión; después elige Comenzar. Buscar una sesión muestra las '
+            ..'sesiones abiertas a las que puedes unirte.\nCon Invitación, usa Copiar mi código y envía el código de '
+            ..'7 caracteres. Quien no esté en tu lista de amigos de Steam espera a que aceptes la solicitud.\nF6: '
+            ..'estado\nF8: salir de la sesión\nEnter: chat (en un control, toca D-pad Left)\nEn la cabina telefónica '
+            ..'de un campamento, F5 abre la línea co-op en la pestaña En línea.'},
         {title='Partidas co-op',
          body='Los enemigos compartidos, las misiones compartidas, la operación nocturna, las carreras de Doro y '
             ..'Leviathan funcionan con partidas co-op. Son copias de tus partidas guardadas que hace el mod. El mod '
@@ -401,14 +401,14 @@ G.fi={
         {title='Tervetuloa Stellar Blade Onlineen',
          body='Stellar Blade Onlinen avulla kaverin EVE voi liittyä maailmaasi Steamin kautta. Istuntoon mahtuu '
             ..'toistaiseksi enintään 4 pelaajaa. Tavoite on 100 pelaajaa.\nVoit avata tämän oppaan milloin tahansa '
-            ..'uudelleen SBO-valikon Ohje-välilehdeltä (F1).'},
+            ..'uudelleen SBO-valikon Ohje-välilehdeltä (F5).'},
         {title='Pelatkaa yhdessä',
-         body='Avaa SBO-valikko painamalla pelimaailmassa F1. F5 avaa sen '
-            ..'Online-välilehdelle. Siellä Isännöi istuntoa avaa näkymän Luo istunto: valitse Kuka voi liittyä ja '
-            ..'istunnon säännöt, sitten Aloita. Etsi istunto näyttää avoimet istunnot, joihin voit liittyä.\nKun '
-            ..'valintana on Kutsu, lähetä 7-merkkinen koodi kohdasta Kopioi koodini. Pelaaja, joka ei ole '
-            ..'Steam-kaverilistallasi, odottaa, kunnes hyväksyt hänet.\nF6: tila\nF8: poistu istunnosta\nEnter: '
-            ..'keskustelu (ohjaimella napauta D-pad Left)\nLeirin puhelinkopilla F1 ja F5 avaavat '
+         body='Avaa SBO-valikko sen Online-välilehdelle painamalla pelimaailmassa F5. Pidä F1 pohjassa, tai '
+            ..'ohjaimella D-pad Right, niin toimintoympyrä avautuu. Siellä Isännöi istuntoa avaa näkymän Luo '
+            ..'istunto: valitse Kuka voi liittyä ja istunnon säännöt, sitten Aloita. Etsi istunto näyttää avoimet '
+            ..'istunnot, joihin voit liittyä.\nKun valintana on Kutsu, lähetä 7-merkkinen koodi kohdasta Kopioi '
+            ..'koodini. Pelaaja, joka ei ole Steam-kaverilistallasi, odottaa, kunnes hyväksyt hänet.\nF6: tila\nF8: '
+            ..'poistu istunnosta\nEnter: keskustelu (ohjaimella napauta D-pad Left)\nLeirin puhelinkopilla F5 avaa '
             ..'co-op-linjan Online-välilehdelle.'},
         {title='Co-op-tallennukset',
          body='Jaetut viholliset, jaetut tehtävät, Yöoperaatio, Doro-kilvat ja Leviathan toimivat '
@@ -456,15 +456,15 @@ G.it={
         {title='Benvenuti in Stellar Blade Online',
          body="Con Stellar Blade Online l'EVE di un amico entra nel tuo mondo tramite Steam. Per ora una sessione "
             .."ospita fino a 4 giocatori. L'obiettivo è 100 giocatori.\nPuoi riaprire questa guida in qualsiasi "
-            .."momento dalla scheda «Aiuto» del menu SBO (F1)."},
+            .."momento dalla scheda «Aiuto» del menu SBO (F5)."},
         {title='Giocare insieme',
-         body='Nel mondo di gioco premi F1 per aprire il menu SBO. F5 lo apre sulla '
-            ..'scheda «Online». Lì, «Ospita una sessione» apre «Crea una sessione»: scegli «Chi può unirsi» e le '
-            ..'regole della sessione, poi «Avvia». «Trova una sessione» elenca le sessioni aperte a cui puoi unirti.\n'
-            ..'Con «Invito», invia il codice di 7 caratteri preso con «Copia il mio codice». Chi non è tra i tuoi '
-            ..'amici di Steam aspetta che tu lo accetti.\nF6: stato\nF8: lascia la sessione\nInvio: chat (sul controller tocca D-pad Left)'
-            ..'\nVicino alla cabina telefonica di un accampamento, F1 e F5 aprono la '
-            ..'linea co-op nella scheda «Online».'},
+         body='Nel mondo di gioco premi F5 per aprire il menu SBO sulla scheda «Online». Tieni premuto F1, o D-pad '
+            ..'Right sul controller, per la ruota delle funzioni. Lì, «Ospita una sessione» apre «Crea una '
+            ..'sessione»: scegli «Chi può unirsi» e le regole della sessione, poi «Avvia». «Trova una sessione» '
+            ..'elenca le sessioni aperte a cui puoi unirti.\nCon «Invito», invia il codice di 7 caratteri preso con '
+            ..'«Copia il mio codice». Chi non è tra i tuoi amici di Steam aspetta che tu lo accetti.\nF6: stato\nF8: '
+            ..'lascia la sessione\nInvio: chat (sul controller tocca D-pad Left)\nVicino alla cabina telefonica di '
+            ..'un accampamento, F5 apre la linea co-op nella scheda «Online».'},
         {title='Salvataggi co-op',
          body="Nemici condivisi, missioni condivise, l'operazione notturna, gare di Doro e Leviathan richiedono i "
             ..'salvataggi co-op. Sono copie dei tuoi salvataggi create dalla mod. La mod non scrive mai sui tuoi '
@@ -512,12 +512,12 @@ G.ja={
     pages={
         {title='Stellar Blade Onlineへようこそ',
          body='Stellar Blade Onlineでは、フレンドのEVEがSteam経由であなたの世界に参加できます。現在、1セッションの人数は最大4人です。目標は100人です。\n'
-            ..'このガイドはSBOメニューの「ヘルプ」タブ（F1）からいつでも開けます。'},
+            ..'このガイドはSBOメニューの「ヘルプ」タブ（F5）からいつでも開けます。'},
         {title='一緒に遊ぶ',
-         body='ゲームプレイ中にF1を押すとSBOメニューが開きます'
-            ..'。F5では「オンライン」タブで開きます。そこで「セッションをホスト」を選ぶと「セッションを作成」が開きます。「参加できる人」とセッションのルールを選び、「開始」を選んでください。「セッ'
-            ..'ションを探す」には参加できるセッションが表示されます。\n「招待」の場合は、「自分のコードをコピー」で7文字のコードを相手に送ります。Steamのフレンドでない人は、あなたが承認するまで待ちます。\n'
-            ..'F6：状態\nF8：セッションから退出\nEnter：チャット（コントローラーではD-pad Leftを短く押す）\nキャンプの電話ボックスでは、F1とF5で「オンライン」タブの協力プレイ回線が開きます。'},
+         body='ゲームプレイ中にF5を押すと、SBOメニューが「オンライン」タブで開きます。F1を長押しするか、コントローラーではD-pad Rightを長押しすると、ファンクションホイールが開きます。そこで「セッション'
+            ..'をホスト」を選ぶと「セッションを作成」が開きます。「参加できる人」とセッションのルールを選び、「開始」を選んでください。「セッションを探す」には参加できるセッションが表示されます。\n「招待」の場合は、「'
+            ..'自分のコードをコピー」で7文字のコードを相手に送ります。Steamのフレンドでない人は、あなたが承認するまで待ちます。\nF6：状態\nF8：セッションから退出\nEnter：チャット（コントローラーでは'
+            ..'D-pad Leftを短く押す）\nキャンプの電話ボックスでは、F5で「オンライン」タブの協力プレイ回線が開きます。'},
         {title='協力プレイ用セーブ',
          body='敵の共有、クエスト共有、夜間オペレーション、ドロレース、Leviathanは協力プレイ用セーブで動きます。'
             ..'協力プレイ用セーブは、MODが作るセーブデータのコピーです。MODは元のセーブデータに書き込まず、'
@@ -558,12 +558,12 @@ G.ko={
     pages={
         {title='Stellar Blade Online에 어서 오세요',
          body="Stellar Blade Online에서는 친구의 EVE가 Steam을 통해 내 월드에 참가합니다. 현재 세션 하나에 4명까지 플레이할 수 있습니다. 목표는 100명입니다.\n이 "
-            .."가이드는 언제든 SBO 메뉴의 '도움말' 탭(F1)에서 다시 열 수 있습니다."},
+            .."가이드는 언제든 SBO 메뉴의 '도움말' 탭(F5)에서 다시 열 수 있습니다."},
         {title='함께 플레이하기',
-         body="월드에서 F1을 누르면 SBO 메뉴가 열립니다. F5는 '온라인' 탭으로 엽니다. 거기서 '세션 열기'는 '세션 만들기'를 엽니다. '참가 "
-            .."가능 대상'과 세션 규칙을 고른 뒤 '시작'을 누르세요. '세션 찾기'에는 참가할 수 있는 세션이 표시됩니다.\n'초대'로 설정했다면 '내 코드 복사'로 7자리 코드를 복사해 "
-            .."보내세요. Steam 친구가 아닌 사람은 수락할 때까지 기다립니다.\nF6: 상태\nF8: 세션 나가기\nEnter: 채팅(컨트롤러는 D-pad Left 짧게 누르기)\n캠프의 공중전화에서는 "
-            .."F1과 F5가 '온라인' 탭의 코옵 회선을 엽니다."},
+         body="월드에서 F5를 누르면 SBO 메뉴가 '온라인' 탭으로 열립니다. F1을 길게 누르거나 컨트롤러는 D-pad Right를 길게 누르면 기능 휠이 열립니다. 거기서 '세션 열기'는 "
+            .."'세션 만들기'를 엽니다. '참가 가능 대상'과 세션 규칙을 고른 뒤 '시작'을 누르세요. '세션 찾기'에는 참가할 수 있는 세션이 표시됩니다.\n'초대'로 설정했다면 '내 코드 "
+            .."복사'로 7자리 코드를 복사해 보내세요. Steam 친구가 아닌 사람은 수락할 때까지 기다립니다.\nF6: 상태\nF8: 세션 나가기\nEnter: 채팅(컨트롤러는 D-pad "
+            .."Left 짧게 누르기)\n캠프의 공중전화에서는 F5가 '온라인' 탭의 코옵 회선을 엽니다."},
         {title='코옵 세이브',
          body='적 공유, 퀘스트 공유, 야간 작전, 도로 레이스, Leviathan은 코옵 세이브에서 작동합니다. 코옵 세이브는 '
             ..'모드가 만든 세이브 사본입니다. 모드는 원래 세이브 파일에 절대 쓰지 않으며, 첫 사본을 만들기 전에 원래 '
@@ -604,15 +604,15 @@ G.nl={
         {title='Welkom bij Stellar Blade Online',
          body='Met Stellar Blade Online komt de EVE van een vriend via Steam in jouw wereld. Een sessie heeft '
             ..'voorlopig plaats voor maximaal 4 spelers. Het doel is 100 spelers.\nJe kunt deze gids altijd opnieuw '
-            ..'openen via het tabblad Hulp van het SBO-menu (F1).'},
+            ..'openen via het tabblad Hulp van het SBO-menu (F5).'},
         {title='Samen spelen',
-         body='Druk in de gamewereld op F1 om het SBO-menu te openen. F5 opent '
-            ..'het op het tabblad Online. Daar opent Een sessie hosten Een sessie maken: kies Wie mag meedoen en de '
-            ..'sessieregels, daarna Starten. Een sessie zoeken toont de open sessies waaraan je kunt meedoen.\nBij '
-            ..'Uitnodiging stuur je de code van 7 tekens uit Mijn code kopiëren. Wie niet in je Steam-vriendenlijst '
-            ..'staat, wacht tot je die speler accepteert.\nF6: status\nF8: sessie verlaten\nEnter: chat (tik op D-pad Left op een controller)'
-            ..'\nBij een telefooncel in een kamp openen F1 en F5 de co-oplijn op het '
-            ..'tabblad Online.'},
+         body='Druk in de gamewereld op F5 om het SBO-menu op het tabblad Online te openen. Houd F1, of D-pad Right '
+            ..'op een controller, ingedrukt voor het functiewiel. Daar opent Een sessie hosten Een sessie maken: '
+            ..'kies Wie mag meedoen en de sessieregels, daarna Starten. Een sessie zoeken toont de open sessies '
+            ..'waaraan je kunt meedoen.\nBij Uitnodiging stuur je de code van 7 tekens uit Mijn code kopiëren. Wie '
+            ..'niet in je Steam-vriendenlijst staat, wacht tot je die speler accepteert.\nF6: status\nF8: sessie '
+            ..'verlaten\nEnter: chat (tik op D-pad Left op een controller)\nBij een telefooncel in een kamp opent F5 '
+            ..'de co-oplijn op het tabblad Online.'},
         {title='Opgeslagen co-opgames',
          body='Gedeelde vijanden, gedeelde quests, de nachtelijke missie, Dororaces en Leviathan werken op '
             ..'opgeslagen co-opgames. Dat zijn kopieën van je opgeslagen games die de mod maakt. De mod schrijft '
@@ -659,14 +659,15 @@ G.no={
         {title='Velkommen til Stellar Blade Online',
          body='Med Stellar Blade Online kan en venns EVE bli med i verdenen din via Steam. Foreløpig har en økt plass '
             ..'til opptil 4 spillere. Målet er 100 spillere.\nDu kan åpne denne veiledningen igjen når som helst fra '
-            ..'fanen «Hjelp» i SBO-menyen (F1).'},
+            ..'fanen «Hjelp» i SBO-menyen (F5).'},
         {title='Spill sammen',
-         body='Trykk på F1 i spillverdenen for å åpne SBO-menyen. F5 '
-            ..'åpner den på fanen «Online». Der åpner «Vær vert for en økt» «Opprett en økt»: velg «Hvem kan bli med» '
-            ..'og reglene for økten, deretter «Start». «Finn en økt» viser de åpne øktene du kan bli med i.\nMed '
-            ..'«Invitasjon» sender du koden på 7 tegn fra «Kopier koden min». En som ikke står på Steam-vennelisten '
-            ..'din, venter til du godtar forespørselen.\nF6: status\nF8: forlat økten\nEnter: chat (trykk kort på D-pad Left på en kontroller)'
-            ..'\nVed telefonkiosken i en leir åpner F1 og F5 co-op-linjen på fanen «Online».'},
+         body='Trykk på F5 i spillverdenen for å åpne SBO-menyen på fanen «Online». Hold inne F1, eller D-pad Right '
+            ..'på en kontroller, for funksjonshjulet. Der åpner «Vær vert for en økt» «Opprett en økt»: velg «Hvem '
+            ..'kan bli med» og reglene for økten, deretter «Start». «Finn en økt» viser de åpne øktene du kan bli '
+            ..'med i.\nMed «Invitasjon» sender du koden på 7 tegn fra «Kopier koden min». En som ikke står på '
+            ..'Steam-vennelisten din, venter til du godtar forespørselen.\nF6: status\nF8: forlat økten\nEnter: chat '
+            ..'(trykk kort på D-pad Left på en kontroller)\nVed telefonkiosken i en leir åpner F5 co-op-linjen på '
+            ..'fanen «Online».'},
         {title='Co-op-lagringer',
          body='Delte fiender, delte oppdrag, nattoperasjonen, Doro-løp og Leviathan krever co-op-lagringer. Det er '
             ..'kopier av lagringene dine som modden lager. Modden skriver aldri til dine egne lagringsfiler og tar '
@@ -711,14 +712,15 @@ G.pl={
         {title='Witaj w Stellar Blade Online',
          body='Stellar Blade Online pozwala EVE znajomego dołączyć do twojego świata przez Steam. Na razie sesja '
             ..'mieści do 4 graczy. Celem jest 100 graczy.\nTen poradnik możesz otworzyć ponownie w każdej chwili z '
-            ..'karty „Pomoc” w menu SBO (F1).'},
+            ..'karty „Pomoc” w menu SBO (F5).'},
         {title='Wspólna gra',
-         body='W świecie gry naciśnij F1, aby otworzyć menu SBO. F5 otwiera je na '
-            ..'karcie „Online”. Tam pozycja „Utwórz sesję” otwiera ekran, na którym wybierasz „Kto może dołączyć” i '
-            ..'zasady sesji, a potem „Rozpocznij”. „Znajdź sesję” pokazuje otwarte sesje, do których możesz dołączyć.\n'
-            ..'Przy ustawieniu „Zaproszenie” wyślij 7-znakowy kod z „Kopiuj mój kod”. Osoba spoza twojej listy '
-            ..'znajomych Steam czeka, aż ją przyjmiesz.\nF6: status\nF8: opuść sesję\nEnter: czat (na padzie stuknij D-pad Left)'
-            ..'\nPrzy budce telefonicznej w obozie F1 i F5 otwierają linię co-op na karcie „Online”.'},
+         body='W świecie gry naciśnij F5, aby otworzyć menu SBO na karcie „Online”. Przytrzymaj F1, a na padzie '
+            ..'D-pad Right, aby otworzyć koło funkcji. Tam pozycja „Utwórz sesję” otwiera ekran, na którym wybierasz '
+            ..'„Kto może dołączyć” i zasady sesji, a potem „Rozpocznij”. „Znajdź sesję” pokazuje otwarte sesje, do '
+            ..'których możesz dołączyć.\nPrzy ustawieniu „Zaproszenie” wyślij 7-znakowy kod z „Kopiuj mój kod”. '
+            ..'Osoba spoza twojej listy znajomych Steam czeka, aż ją przyjmiesz.\nF6: status\nF8: opuść '
+            ..'sesję\nEnter: czat (na padzie stuknij D-pad Left)\nPrzy budce telefonicznej w obozie F5 otwiera linię '
+            ..'co-op na karcie „Online”.'},
         {title='Zapisy co-op',
          body='Wspólni wrogowie, wspólne zadania, nocna operacja, wyścigi Doro i Leviathan działają na zapisach '
             ..'co-op. To kopie twoich zapisów zrobione przez moda. Mod nigdy nie zapisuje niczego w twoich plikach '
@@ -763,14 +765,15 @@ G.pt={
         {title='Bem-vindo ao Stellar Blade Online',
          body='O Stellar Blade Online permite que a EVE de um amigo entre no teu mundo através do Steam. Por agora, '
             ..'uma sessão aceita até 4 jogadores. O objetivo é chegar aos 100 jogadores.\nPodes voltar a abrir este '
-            ..'guia a qualquer momento no separador Ajuda do menu SBO (F1).'},
+            ..'guia a qualquer momento no separador Ajuda do menu SBO (F5).'},
         {title='Jogar em conjunto',
-         body='Prime F1 no mundo para abrir o menu SBO. F5 abre-o no separador '
-            ..'Online. Aí, Criar uma sessão abre um ecrã onde escolhes Quem pode entrar e as regras da sessão; depois '
-            ..'escolhe Começar. Procurar uma sessão mostra as sessões abertas em que podes entrar.\nCom Convite, usa '
-            ..'Copiar o meu código e envia o código de 7 caracteres. Quem não estiver na tua lista de amigos Steam '
-            ..'espera até o aceitares.\nF6: estado\nF8: sair da sessão\nEnter: chat (num comando, toca em D-pad Left)'
-            ..'\nNa cabine telefónica de um acampamento, F1 e F5 abrem a linha co-op no separador Online.'},
+         body='Prime F5 no mundo para abrir o menu SBO no separador Online. Mantém F1 premido, ou D-pad Right num '
+            ..'comando, para a roda de funções. Aí, Criar uma sessão abre um ecrã onde escolhes Quem pode entrar e '
+            ..'as regras da sessão; depois escolhe Começar. Procurar uma sessão mostra as sessões abertas em que '
+            ..'podes entrar.\nCom Convite, usa Copiar o meu código e envia o código de 7 caracteres. Quem não '
+            ..'estiver na tua lista de amigos Steam espera até o aceitares.\nF6: estado\nF8: sair da sessão\nEnter: '
+            ..'chat (num comando, toca em D-pad Left)\nNa cabine telefónica de um acampamento, F5 abre a linha co-op '
+            ..'no separador Online.'},
         {title='Dados guardados co-op',
          body='Os inimigos partilhados, as missões partilhadas, a operação noturna, as corridas de Doro e Leviathan '
             ..'funcionam com dados guardados co-op. São cópias dos teus dados guardados feitas pelo mod. O mod nunca '
@@ -818,14 +821,15 @@ G['pt-BR']={
         {title='Boas-vindas ao Stellar Blade Online',
          body='O Stellar Blade Online deixa a EVE de um amigo entrar no seu mundo pelo Steam. Por enquanto, uma '
             ..'sessão tem até 4 jogadores. A meta é chegar a 100 jogadores.\nAbra este guia de novo quando quiser '
-            ..'pela aba Ajuda do menu SBO (F1).'},
+            ..'pela aba Ajuda do menu SBO (F5).'},
         {title='Jogar junto',
-         body='Aperte F1 no mundo do jogo para abrir o menu SBO. F5 abre o menu na '
-            ..'aba Online. Lá, Hospedar uma sessão abre Criar uma sessão: escolha Quem pode entrar e as regras da '
-            ..'sessão, depois Começar. Encontrar uma sessão mostra as sessões abertas em que você pode entrar.\nCom '
-            ..'Convite, envie o código de 7 caracteres de Copiar meu código. Quem não está na sua lista de amigos do '
-            ..'Steam espera até você aceitar.\nF6: status\nF8: sair da sessão\nEnter: chat (toque em D-pad Left no controle)\n'
-            ..'Na cabine telefônica de um acampamento, F1 e F5 abrem a linha co-op na aba Online.'},
+         body='Aperte F5 no mundo do jogo para abrir o menu SBO na aba Online. Segure F1, ou D-pad Right no '
+            ..'controle, para a roda de funções. Lá, Hospedar uma sessão abre Criar uma sessão: escolha Quem pode '
+            ..'entrar e as regras da sessão, depois Começar. Encontrar uma sessão mostra as sessões abertas em que '
+            ..'você pode entrar.\nCom Convite, envie o código de 7 caracteres de Copiar meu código. Quem não está na '
+            ..'sua lista de amigos do Steam espera até você aceitar.\nF6: status\nF8: sair da sessão\nEnter: chat '
+            ..'(toque em D-pad Left no controle)\nNa cabine telefônica de um acampamento, F5 abre a linha co-op na '
+            ..'aba Online.'},
         {title='Jogos salvos co-op',
          body='Inimigos compartilhados, missões compartilhadas, Operação Noturna, corridas de Doro e Leviathan usam '
             ..'jogos salvos co-op. São cópias dos seus jogos salvos feitas pelo mod. Ele nunca grava nos seus '
@@ -874,15 +878,15 @@ G.ru={
         {title='Добро пожаловать в Stellar Blade Online',
          body='Stellar Blade Online позволяет EVE вашего друга присоединиться к вашему миру через Steam. Пока в '
             ..'сессии может быть до 4 игроков. Цель — 100 игроков.\nЭто руководство можно снова открыть в любой '
-            ..'момент на вкладке "Справка" меню SBO (F1).'},
+            ..'момент на вкладке "Справка" меню SBO (F5).'},
         {title='Совместная игра',
-         body='Нажмите F1 в игровом мире, чтобы открыть меню SBO. F5 '
-            ..'открывает его на вкладке "Онлайн". Там строка "Создать сессию" открывает экран, где вы выбираете "Кто '
-            ..'может присоединиться" и правила сессии, затем "Начать". "Найти сессию" показывает открытые сессии, к '
-            ..'которым можно присоединиться.\nПри значении "По приглашению" отправьте код из 7 символов, полученный '
-            ..'через "Скопировать мой код". Игрок не из вашего списка друзей Steam ждёт, пока вы его примете.\nF6: '
-            ..'статус\nF8: покинуть сессию\nEnter: чат (на контроллере коротко нажмите D-pad Left)\nУ телефонной будки в лагере '
-            ..'F1 и F5 открывают линию кооператива на вкладке "Онлайн".'},
+         body='Нажмите F5 в игровом мире, чтобы открыть меню SBO на вкладке "Онлайн". Удерживайте F1 или на '
+            ..'контроллере D-pad Right, чтобы открыть колесо функций. Там строка "Создать сессию" открывает экран, '
+            ..'где вы выбираете "Кто может присоединиться" и правила сессии, затем "Начать". "Найти сессию" '
+            ..'показывает открытые сессии, к которым можно присоединиться.\nПри значении "По приглашению" отправьте '
+            ..'код из 7 символов, полученный через "Скопировать мой код". Игрок не из вашего списка друзей Steam '
+            ..'ждёт, пока вы его примете.\nF6: статус\nF8: покинуть сессию\nEnter: чат (на контроллере коротко '
+            ..'нажмите D-pad Left)\nУ телефонной будки в лагере F5 открывает линию кооператива на вкладке "Онлайн".'},
         {title='Кооперативные сохранения',
          body='Общие враги, общие задания, ночная операция, гонки Доро и Leviathan требуют кооперативных сохранений. '
             ..'Это копии ваших сохранений, которые создает мод. Он никогда не записывает в ваши собственные файлы '
@@ -929,15 +933,15 @@ G.sv={
         {title='Välkommen till Stellar Blade Online',
          body='Med Stellar Blade Online kan en väns EVE gå med i din värld via Steam. Just nu rymmer en session upp '
             ..'till 4 spelare. Målet är 100 spelare.\nÖppna den här guiden igen när som helst från fliken Hjälp i '
-            ..'SBO-menyn (F1).'},
+            ..'SBO-menyn (F5).'},
         {title='Spela tillsammans',
-         body='Tryck på F1 i spelvärlden för att öppna SBO-menyn. F5 '
-            ..'öppnar den på fliken Online. Där öppnar Bli värd för en session Skapa en session: välj Vem kan gå med '
-            ..'och sessionsreglerna, sedan Starta. Hitta en session visar de öppna sessioner du kan gå med i.\nMed '
-            ..'Inbjudan skickar du den 7 tecken långa koden från Kopiera min kod. Någon som inte finns bland dina '
-            ..'Steam-vänner väntar tills du accepterar personen.\nF6: status\nF8: lämna sessionen\nEnter: chatt (tryck kort på D-pad Left på handkontrollen)'
-            ..'\nVid en telefonkiosk i ett läger öppnar F1 och F5 co-op-linjen på fliken '
-            ..'Online.'},
+         body='Tryck på F5 i spelvärlden för att öppna SBO-menyn på fliken Online. Håll in F1, eller D-pad Right på '
+            ..'handkontrollen, för funktionshjulet. Där öppnar Bli värd för en session Skapa en session: välj Vem '
+            ..'kan gå med och sessionsreglerna, sedan Starta. Hitta en session visar de öppna sessioner du kan gå '
+            ..'med i.\nMed Inbjudan skickar du den 7 tecken långa koden från Kopiera min kod. Någon som inte finns '
+            ..'bland dina Steam-vänner väntar tills du accepterar personen.\nF6: status\nF8: lämna sessionen\nEnter: '
+            ..'chatt (tryck kort på D-pad Left på handkontrollen)\nVid en telefonkiosk i ett läger öppnar F5 '
+            ..'co-op-linjen på fliken Online.'},
         {title='Sparfiler för co-op',
          body='Delade fiender, delade uppdrag, nattinsatsen, Dorolopp och Leviathan körs på co-op-sparfiler. Det är '
             ..'kopior av dina sparfiler som modden gör. Modden skriver aldrig till dina egna sparfiler och '
@@ -982,14 +986,14 @@ G.th={
         {title='ยินดีต้อนรับสู่ Stellar Blade Online',
          body='Stellar Blade Online ให้ EVE ของเพื่อนเข้ามาในโลกของคุณผ่าน Steam '
             ..'ตอนนี้เซสชันหนึ่งรองรับผู้เล่นได้สูงสุด 4 คน เป้าหมายคือ 100 คน\n'
-            ..'เปิดคู่มือนี้อีกครั้งได้ทุกเมื่อจากแท็บ [ช่วยเหลือ] ของเมนู SBO (F1)'},
+            ..'เปิดคู่มือนี้อีกครั้งได้ทุกเมื่อจากแท็บ [ช่วยเหลือ] ของเมนู SBO (F5)'},
         {title='เล่นด้วยกัน',
-         body='กด F1 ในโลกของเกมเพื่อเปิดเมนู SBO F5 จะเปิดเมนูที่แท็บ [ออนไลน์] '
-            ..'ที่นั่น [โฮสต์เซสชัน] จะเปิด [สร้างเซสชัน] ให้เลือก [ใครเข้าร่วมได้] และกฎของเซสชัน แล้วกด [เริ่ม] '
-            ..'ส่วน [ค้นหาเซสชัน] จะแสดงเซสชันที่คุณเข้าร่วมได้\nถ้าเลือก [คำเชิญ] ให้ใช้ [คัดลอกโค้ดของฉัน] '
-            ..'แล้วส่งโค้ด 7 ตัวให้อีกฝ่าย คนที่ไม่ใช่เพื่อน Steam ของคุณจะรอจนกว่าคุณจะกดรับ\nF6: สถานะ\nF8: '
-            ..'ออกจากเซสชัน\nEnter: แชท (บนคอนโทรลเลอร์ให้แตะ D-pad Left)\nที่ตู้โทรศัพท์ในแคมป์ F1 และ F5 จะเปิดสาย '
-            ..'Co-op ในแท็บ [ออนไลน์]'},
+         body='กด F5 ในโลกของเกมเพื่อเปิดเมนู SBO ที่แท็บ [ออนไลน์] กด F1 ค้างไว้ หรือบนคอนโทรลเลอร์ให้กด D-pad '
+            ..'Right ค้างไว้ เพื่อเปิดวงล้อฟังก์ชัน ที่นั่น [โฮสต์เซสชัน] จะเปิด [สร้างเซสชัน] ให้เลือก '
+            ..'[ใครเข้าร่วมได้] และกฎของเซสชัน แล้วกด [เริ่ม] ส่วน [ค้นหาเซสชัน] '
+            ..'จะแสดงเซสชันที่คุณเข้าร่วมได้\nถ้าเลือก [คำเชิญ] ให้ใช้ [คัดลอกโค้ดของฉัน] แล้วส่งโค้ด 7 '
+            ..'ตัวให้อีกฝ่าย คนที่ไม่ใช่เพื่อน Steam ของคุณจะรอจนกว่าคุณจะกดรับ\nF6: สถานะ\nF8: ออกจากเซสชัน\nEnter: '
+            ..'แชท (บนคอนโทรลเลอร์ให้แตะ D-pad Left)\nที่ตู้โทรศัพท์ในแคมป์ F5 จะเปิดสายโคออปในแท็บ [ออนไลน์]'},
         {title='เซฟ co-op',
          body='ศัตรูร่วม แชร์เควสต์ ปฏิบัติการกลางคืน โดโรเรซ และ Leviathan ทำงานบนเซฟ co-op ซึ่งเป็นสำเนาเซฟของคุณที่ม็อดสร้างขึ้น '
             ..'ม็อดไม่เขียนลงไฟล์เซฟของคุณเองเลย และสำรองไฟล์เหล่านั้นไว้ก่อนคัดลอกครั้งแรก\nที่เมนูหลัก ให้เลือกเล่น co-op (สำเนา) '
@@ -1030,14 +1034,15 @@ G.tr={
         {title="Stellar Blade Online'a hoş geldin",
          body="Stellar Blade Online, bir arkadaşının EVE'sinin Steam üzerinden senin dünyana katılmasını sağlar. "
             .."Şimdilik bir oturumda en fazla 4 oyuncu olabilir. Hedef 100 oyuncu.\nBu rehberi istediğin zaman SBO "
-            .."menüsünün Yardım sekmesinden (F1) yeniden açabilirsin."},
+            .."menüsünün Yardım sekmesinden (F5) yeniden açabilirsin."},
         {title='Birlikte oyna',
-         body="SBO menüsünü açmak için oyun dünyasında F1'e bas. F5 menüyü "
-            .."Çevrimiçi sekmesinde açar. Orada Oturum kur, Oturum oluştur ekranını açar: Kimler katılabilir ayarını "
-            .."ve oturum kurallarını seç, sonra Başlat'a bas. Oturum bul, katılabileceğin açık oturumları listeler.\n"
-            .."Davet seçiliyse Kodumu kopyala ile aldığın 7 karakterlik kodu gönder. Steam arkadaşın olmayan biri, "
-            .."sen kabul edene kadar bekler.\nF6: durum\nF8: oturumdan ayrıl\nEnter: sohbet (kumandada D-pad Left'e kısa bas)"
-            .."\nBir kampın telefon kulübesinde F1 ve F5, co-op hattını Çevrimiçi sekmesinde açar."},
+         body="SBO menüsünü Çevrimiçi sekmesinde açmak için oyun dünyasında F5'e bas. Fonksiyon çarkı için F1'i, "
+            .."kumandada D-pad Right'ı basılı tut. Orada Oturum kur, Oturum oluştur ekranını açar: Kimler "
+            .."katılabilir ayarını ve oturum kurallarını seç, sonra Başlat'a bas. Oturum bul, katılabileceğin açık "
+            ..'oturumları listeler.\nDavet seçiliyse Kodumu kopyala ile aldığın 7 karakterlik kodu gönder. Steam '
+            ..'arkadaşın olmayan biri, sen kabul edene kadar bekler.\nF6: durum\nF8: oturumdan ayrıl\nEnter: sohbet '
+            .."(kumandada D-pad Left'e kısa bas)\nBir kampın telefon kulübesinde F5, co-op hattını Çevrimiçi "
+            ..'sekmesinde açar.'},
         {title='Co-op kayıtları',
          body='Ortak düşmanlar, ortak görevler, Gece Operasyonu, Doro yarışları ve Leviathan co-op kayıtlarında '
             ..'çalışır. Bunlar, modun senin kayıtlarından aldığı kopyalardır. Mod senin kayıt dosyalarına asla '
@@ -1081,11 +1086,11 @@ G.tr={
 G['zh-Hans']={
     pages={
         {title='欢迎来到Stellar Blade Online',
-         body='Stellar Blade Online让好友的EVE通过Steam加入你的世界。目前一个房间最多4名玩家，目标是100名。\n随时可在SBO菜单的“帮助”标签页（F1）中再次打开本指南。'},
+         body='Stellar Blade Online让好友的EVE通过Steam加入你的世界。目前一个房间最多4名玩家，目标是100名。\n随时可在SBO菜单的“帮助”标签页（F5）中再次打开本指南。'},
         {title='一起玩',
-         body='在游戏世界中按F1打开SBO菜单。F5会在“在线”标签页打开它。在那里，“创建房间”会打开设置界面：选择“谁可以加入”和房间规则，然后选“开始”。“查找房间”会列出你可以'
-            ..'加入的房间。\n选择“邀请”时，用“复制我的房间码”复制7位房间码，发给对方。不是你Steam好友的玩家要等你接受。\nF6：状态\nF8：离开房间\nEnter：聊天（手柄上轻按D-pad Left）\n'
-            ..'在营地的电话亭旁，F1和F5会在“在线”标签页打开合作线路。'},
+         body='在游戏世界中按F5会在“在线”标签页打开SBO菜单。按住F1（手柄上按住D-pad Right）打开功能轮盘。在那里，“创建房间”会打开设置界面：选择“谁可以加入”和房间规则，然后选“开始”。“查找房间”'
+            ..'会列出你可以加入的房间。\n选择“邀请”时，用“复制我的房间码”复制7位房间码，发给对方。不是你Steam好友的玩家要等你接受。\nF6：状态\nF8：离开房间\nEnter：聊天（手柄上轻按D-pad '
+            ..'Left）\n在营地的电话亭旁，F5会在“在线”标签页打开合作线路。'},
         {title='合作存档',
          body='共享敌人、共享任务、暗夜行动、Doro竞速和Leviathan都需要合作存档。合作存档是模组复制的存档副本。'
             ..'模组从不写入你自己的存档文件，并会在首次复制前备份它们。\n在主菜单中选择合作（使用副本）'
@@ -1120,11 +1125,11 @@ G['zh-Hans']={
 G['zh-Hant']={
     pages={
         {title='歡迎來到Stellar Blade Online',
-         body='Stellar Blade Online讓好友的EVE透過Steam加入你的世界。目前一個房間最多4名玩家。目標是100名玩家。\n隨時可從SBO選單的「說明」分頁（F1）再次開啟本指南。'},
+         body='Stellar Blade Online讓好友的EVE透過Steam加入你的世界。目前一個房間最多4名玩家。目標是100名玩家。\n隨時可從SBO選單的「說明」分頁（F5）再次開啟本指南。'},
         {title='一起遊玩',
-         body='在遊戲世界中按F1開啟SBO選單。F5會在「線上」分頁開啟它。在那裡，「建立房間」會開啟設定畫面：選擇「誰可以加入」和房間規則，再選「開始」。「尋找房間」會列出你可以加'
-            ..'入的房間。\n選擇「邀請」時，把「複製我的代碼」取得的7字元代碼傳給對方。不是你Steam好友的人要等你接受。\nF6：狀態\nF8：離開房間\nEnter：聊天（控制器請輕按D-pad Left）\n'
-            ..'在營地的電話亭，F1和F5會在「線上」分頁開啟合作線路。'},
+         body='在遊戲世界中按F5會在「線上」分頁開啟SBO選單。按住F1（控制器請長按D-pad Right）開啟功能輪盤。在那裡，「建立房間」會開啟設定畫面：選擇「誰可以加入」和房間規則，再選「開始」。「尋找房間」會'
+            ..'列出你可以加入的房間。\n選擇「邀請」時，把「複製我的代碼」取得的7字元代碼傳給對方。不是你Steam好友的人要等你接受。\nF6：狀態\nF8：離開房間\nEnter：聊天（控制器請輕按D-pad Le'
+            ..'ft）\n在營地的電話亭，F5會在「線上」分頁開啟合作線路。'},
         {title='合作存檔',
          body='共享敵人、共享任務、夜間行動、Doro競速和Leviathan都使用合作存檔。合作存檔是模組製作的存檔複本。'
             ..'模組絕不會寫入你自己的存檔檔案，並會在第一次轉換前先備份。\n在主選單可選擇合作（複本）'

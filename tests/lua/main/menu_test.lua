@@ -169,7 +169,7 @@ key('F5'); category(CAT.controls)
 assert(screen()=='Keyboard and mouse||disabled\nOnline menu|F5|focus\nShow the status|F6|normal\n'
     ..'Leave the session|F8|normal\nTravel to the host|F7|normal\nSet a race checkpoint|F9|normal\n'
     ..'Get on or off the bike|F3|normal\nBring out or put away the rifle|F4|normal\nEmote wheel key|F2|normal\n'
-    ..'SBO menu|F1|normal',screen())
+    ..'Function wheel|F1|normal',screen())
 category(CAT.display); assert(screen():find('Online tab in the pause menu|On|',1,true),'pause_tab is under Display')
 category(CAT.others); to('Ponytail cloth'); local rebuilt=#rebuilds
 key('RIGHT_ARROW')
@@ -507,7 +507,7 @@ key('ESCAPE'); key('ESCAPE')
 settings_text='# mine\nmenu_key=F11\nstatus_key=F12\nleave_key=Shift+F8\nhost_key=F2\n'
 clock=clock+1
 key('F5'); category(CAT.controls); to('Emote wheel on a controller')
-assert(screen():find('Emote wheel key|none|normal\nSBO menu|F1|normal\n',1,true),
+assert(screen():find('Emote wheel key|none|normal\nFunction wheel|F1|normal\n',1,true),
     'host_key=F2 in a file from before emote_key: none')
 to('Reset all keys'); assert(focus()=='Reset all keys' and select(2,focus())=='')
 key('RETURN')
@@ -574,9 +574,9 @@ settings_text,in_world,kit_ready='',false,false
     assert(bt.scans==2 and logged('booths: 1 on /game/e04 (0.0 ms)'),'One scan, both classes')
     assert(not kit_shown.line_hint,'The hint from the next 250 ms: the list was empty when it was asked')
     quarter()
-    assert(kit_shown.line_hint and kit_views.line_hint.text.s=='F1  Co-op line',kit_views.line_hint.text.s)
+    assert(kit_shown.line_hint and kit_views.line_hint.text.s=='F5  Co-op line',kit_views.line_hint.text.s)
     kit_language='fr-FR'; quarter()
-    assert(kit_views.line_hint.text.s=='F1  Ligne co-op','In the game\'s language: '..kit_views.line_hint.text.s)
+    assert(kit_views.line_hint.text.s=='F5  Ligne co-op','In the game\'s language: '..kit_views.line_hint.text.s)
     kit_language=nil; quarter()
     -- Free: Host, Join, Join with a code.
     key('F5')
@@ -684,8 +684,8 @@ settings_text,in_world,kit_ready='',false,false
     for _=1,40 do quarter() end
     assert(bt.scans==scans and not kit_shown.line_hint,'No scan after coop off')
     bt.me.at.X=0
-    -- The hint names the closet key as set; with closet_key=none, the menu key.
-    settings_text='closet_key=Shift+F7\n'
+    -- The hint names the menu key as set, whatever closet_key is.
+    settings_text='menu_key=Shift+F7\ncloset_key=F1\n'
     load_main(true)
     in_world,kit_ready=true,true; quarter(); quarter()
     assert(kit_views.line_hint.text.s=='Shift+F7  Co-op line',kit_views.line_hint.text.s)
@@ -736,7 +736,8 @@ end)()
     assert(navs(n)=='nav up nav down nav select nav back nav tab_left nav tab_right nav refresh nav left',navs(n))
     n=#ss.calls
     pad(10)
-    assert(#ss.calls==n and logged('pad: bike ignored: one of our screens is open'),'The bike: nothing while it is open')
+    assert(#ss.calls==n and logged('pad: function wheel ignored: one of our screens is open'),
+        'The function wheel: nothing while it is open')
     n=#ss.calls
     key('LEFT_MOUSE_BUTTON'); key('RIGHT_MOUSE_BUTTON')
     assert(navs(n)=='nav click nav back' and not kit_shown.sbo_menu,navs(n))
@@ -804,7 +805,8 @@ end)()
     n=#cr.calls
     pad(1,2,3,4,5,6,10)
     assert(navs(n)=='nav up nav down nav left nav right nav select nav back',navs(n))
-    assert(logged('pad: bike ignored: one of our screens is open'),'The bike: nothing while it is open')
+    assert(logged('pad: function wheel ignored: one of our screens is open'),
+        'The function wheel: nothing while it is open')
     n=#cr.calls
     key('LEFT_MOUSE_BUTTON'); key('RIGHT_MOUSE_BUTTON')
     assert(navs(n)=='nav click nav back',navs(n))

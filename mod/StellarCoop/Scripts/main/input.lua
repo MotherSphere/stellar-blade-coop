@@ -91,17 +91,17 @@ end
 -- waits for a key only back acts: it stops the wait (menu.nav). The co-op saves' question takes up, down, select and
 -- back. A pad alone is never stuck anywhere.
 -- closet (D-pad Left tapped, the native part's event 14, after its left) opens the chat box on its keyboard
--- (online/session/chat.lua's open_pad('keys')), under the bike's refusals and not while spectate watches (D-pad Left
--- switches the member then): those are logged only. A refusal of chat's own (no session, chat off) is said on screen.
--- With the SBO menu open the tap does nothing: its left moved in the menu's tab. With the chat box open its left went
--- to the box.
--- bike (D-pad Right held 1 s) gets EVE on the bike or off it as bike_key does, in a world with our HUD shown, none of
--- our screens open (the host's question, the Sessions screen and the Create a session screen included) and the game
--- neither paused nor showing one of its own screens, such as its inventory or map; otherwise it logs why and does
--- nothing. pause_tab (RB on the pause menu's last tab or LB on its first: the native part's event 12) goes to the
--- Online tab only (ui/kit/pause_tab.lua), never to one of our screens. left and right (the D-pad or the left stick)
--- that nothing above took switch the member spectate watches while our EVE is down in a shared boss fight
--- (fight/enemies/spectate.lua).
+-- (online/session/chat.lua's open_pad('keys')), under the function wheel's refusals and not while spectate watches
+-- (D-pad Left switches the member then): those are logged only. A refusal of chat's own (no session, chat off) is said
+-- on screen. With the SBO menu open the tap does nothing: its left moved in the menu's tab. With the chat box open its
+-- left went to the box.
+-- function wheel (D-pad Right held 1 s, the native part's event bike) opens the function wheel (main/functions.lua),
+-- in a world with our HUD shown, none of our screens open (the host's question, the Sessions screen and the Create a
+-- session screen included) and the game neither paused nor showing one of its own screens, such as its inventory or
+-- map; otherwise it logs why and does nothing. pause_tab (RB on the pause menu's last tab or LB on its first: the
+-- native part's event 12) goes to the Online tab only (ui/kit/pause_tab.lua), never to one of our screens. left and
+-- right (the D-pad or the left stick) that nothing above took switch the member spectate watches while our EVE is down
+-- in a shared boss fight (fight/enemies/spectate.lua).
 -- wheel (D-pad Left held 0.3 s, the native part's event 13) opens the emote wheel (eve/ui/wheel.lua) with
 -- emote_pad=dpad_left, in a world with our HUD shown and none of our screens open; otherwise it logs why and does
 -- nothing. While the wheel is open it takes LB and RB (its pages), A (play) and B (cancel); every other word is dropped.
@@ -109,7 +109,7 @@ end
 -- left, right, select and back act there, the others do nothing.
 M.PAD={'up','down','left','right','select','back','menu','tab_left','tab_right','bike','refresh','pause_tab','wheel',
     'closet'}
--- bike_key and the pad's bike: EVE on the bike or off it, logged as a command is. A refusal also goes on screen, in
+-- bike_key: EVE on the bike or off it, logged as a command is. A refusal also goes on screen, in
 -- English as the bike gives it, since the press shows nothing else.
 function M.bike_press(by)
     if M.off then return M.report(false,M.OFF) end
@@ -150,10 +150,11 @@ function M.pad_event(what)
             or (M.approval.is_open() or M.lobby.is_open() or M.code_box.is_open() or M.box.is_open() or M.menu.is_open()
                 or M.saves_ui.is_open() or M.open_screen()~=nil) and 'one of our screens is open'
             or M.kit~=nil and M.kit.paused(true) and 'the game is paused or shows one of its screens'
-        if why then log('pad: bike ignored: '..why); return end
-        log('pad: bike')
-        M.bike_press('the pad')
-        return
+            or not M.functions and 'the function wheel is not built'
+        if why then log('pad: function wheel ignored: '..why); return end
+        log('pad: function wheel')
+        if M.off then return M.report(false,M.OFF) end
+        return M.functions.press('pad')
     end
     if what=='closet' then
         if M.menu.is_open() then return end -- Its left moved in the tab.

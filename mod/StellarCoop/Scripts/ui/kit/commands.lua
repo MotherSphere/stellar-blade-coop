@@ -5,9 +5,10 @@
 -- world, as the Guide row of the SBO menu's Help tab opens it. coop keys reset [<name>|all]: one key back to its
 -- default (menu, closet, host, status, leave, follow, race, bike or emote, or the setting's own name, menu_key and the
 -- like), or every key with all or no name, as the key rows of the SBO menu's Settings tab and its Reset all keys row do
--- (ui/kit/menu.lua's reset). closet_key opens the SBO menu. menu_key opens it on its Online tab. main/commands.lua
--- builds them with new(M) at each Lua load and merges them into the command table. M: main.lua's state, whose guide
--- (ui/kit/guide.lua's) and menu main/ui.lua sets once the UI is built, with the Steam link only; read at each call.
+-- (ui/kit/menu.lua's reset). closet_key opens the function wheel. menu_key opens the SBO menu on its Online tab.
+-- main/commands.lua builds them with new(M) at each Lua load and merges them into the command table. M: main.lua's
+-- state, whose guide (ui/kit/guide.lua's) and menu main/ui.lua sets once the UI is built, with the Steam link only;
+-- read at each call.
 local Kit={}
 local USE='Use: coop keys reset [menu|closet|host|status|leave|follow|race|bike|emote|all] (closet: the SBO menu key, '
     ..'menu: its Online tab key)'

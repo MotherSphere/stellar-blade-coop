@@ -23,11 +23,11 @@ The keys work with or without the console. They need the native part (`StellarCo
 | F8 | Leave the session | `coop leave` |
 | F9 | While you record a [Doro race](online/modes/race.md) track, set a checkpoint where EVE stands; nothing otherwise | `coop race cp` |
 | F3 | Put EVE on the [bike](vehicles/bike.md) or take her off it; a refusal shows its reason on screen | `coop bike` |
-| D-pad Right held 1 s, on a controller | The same as F3, in a world with none of the mod's screens or the game's menus open | `coop bike` |
+| D-pad Right held 1 s, on a controller | Open the [function wheel](players/interface.md#function-wheel) (gun mode, bike, Warp to Xion, Warp to last camp), in a world with none of the mod's screens or the game's menus open | (none) |
 | F4 | Bring the NIKKE rifle out or put it away ([gun mode](fight/gunmode.md), experimental; without the optional `zNGMSpike_P` pak it shows only the notice "Gun mode: rebuilding"). `gun_key` in `coop-settings.txt` sets the key. G is left to Stellar Blade, which binds it to a menu action | `coop gun` |
 | A tap of D-pad Right (released within 0.4 s), on a controller | The same as F4, except while you watch a friend after a fall (spectate): that tap then switches the member you watch | `coop gun` |
 | F2, held | Open the [emote wheel](players/interface.md#emote-wheel). Point at an emote with the mouse and release F2 to play it | `coop emote <name>` |
-| F1 | Open the [SBO menu](players/interface.md#sbo-menu) on the tab you used last, in the game world; pressed while it is open, close it from any tab. Within 3 m of a camp phone booth it opens the Online tab | `coop closet menu` opens it on the Closet tab |
+| F1, held | Open the [function wheel](players/interface.md#function-wheel), the same as D-pad Right held; pressed while the SBO menu is open, close the menu | (none) |
 | A tap of D-pad Left (released within 0.3 s, no other D-pad direction held), on a controller | Open the [chat](players/interface.md#chat-on-a-controller) box on its keyboard. While the SBO menu is open, the tap is Left in the tab (B closes it). It does nothing while you watch a friend after a fall (spectate). A refusal shows on screen | (none) |
 | J, L, I, K, U, O, C, Backspace; right stick, LT, RT, X, R3 on a controller | While the SBO menu shows its Closet tab: move [the closet camera](closet/closet.md#the-closet-camera) (orbit, zoom), switch region and free (C, X) and reset the free camera (Backspace, R3) | (none) |
 | V, Shift+U, Shift+O; L3, L3 held with LT or RT on a controller | While the SBO menu shows its Closet tab: take the next [preview light](closet/closet.md#preview-lighting) preset (V, L3 released), step its intensity down and up (Shift+U, Shift+O; L3 held with a pull of LT, RT) | (none) |
@@ -40,7 +40,7 @@ You can change F1, F2, F3, F4, F5, F6, F7, F8 and F9 on the SBO menu's Settings 
 [coop-settings.txt](players/settings.md#coop-settingstxt). The same page turns the D-pad Left hold off (`emote_pad`).
 Only the file sets `host_key`. A key passes its action to the game thread, where the same checks as for the console
 command apply (`coop off` included). The log says `key F5: menu`. The other keys then log the usual `OK:` or `STOP:`
-line; F1 and F5 log one only when the menu cannot open.
+line; F5 logs one only when the menu cannot open.
 
 Before the menu existed, F5 hosted. A settings file written by an older version has no `menu_key` line: the menu then
 opens on that file's `host_key` (F5, or the key you set there, such as Shift+F5), and no key hosts at once. To keep a

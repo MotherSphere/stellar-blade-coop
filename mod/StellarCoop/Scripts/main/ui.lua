@@ -150,6 +150,11 @@ if M.settings then
         end)
         return ok and yes==true
     end
+    -- The function wheel (main/functions.lua) on the kit's wheel: D-pad Right held and closet_key open it. Its slots,
+    -- read at each open: an off module's stub gives no title, so a blank slot. A fight or a cutscene refuses it.
+    M.functions=require('main.functions').new({wheel=function() return M.wheel end,words=M.words,
+        entry=function(n) return M[n] end,
+        guard=function() return combat() and 'a fight' or cutscene() and 'a cutscene' or nil end,log=log,say=M.say})
     -- The SBO menu (ui/kit/hub.lua) after the closet's group: it adds the booth hint and its strip (sbo_menu).
     M.menu=require('ui.kit.hub').new({kit=M.kit,words=M.words,settings=M.settings,theme=Ui.THEME,actions=actions,
         tabs=M.hub_tabs,combat=combat,cutscene=cutscene,photo=function() return M.photo_state()~='0' end,

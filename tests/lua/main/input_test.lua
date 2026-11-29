@@ -7,16 +7,16 @@
 dofile('tests/lua/main/fixture.lua')
 local CAT=require('ui.text').en.online_page.cat
 -- An XInput pad (the native part reads it; pad_test tests its events): each frame up to 8 events, routed as the keys
--- route theirs. With nothing open in a world, View held does nothing (quietly nothing while the game is paused) and
--- the D-pad Left tap (14) opens the chat keyboard, its refusal said on screen; F5 opens the SBO menu; the menu takes
--- the six navigation words, LB and RB change its tab, B closes it, View held on its Online tab closes it and asks for
--- nothing else; the co-op saves' question takes up,
--- down, select and back; Y is taken and does nothing, as nothing here has a Refresh; the Online tab's event (12) goes
--- to the pause tab only. The host's question
--- takes the D-pad, A and B from 1 s after it shows (a left or right click too), never View held. Nothing while the menu
--- waits for a key (B still stops the wait, A puts back its default), at the title with nothing open, or after coop off;
--- the code box takes only B, which closes it; the chat box takes the pad words for its pad layer, never View held. An older DLL: one log line, no pad. The Online tab's
--- close goes to the native part's coop_pause_close; an older DLL without it: no close can work.
+-- route theirs. With nothing open in a world, View held does nothing (quietly nothing while the game is paused) and the
+-- D-pad Left tap (14) opens the chat keyboard, its refusal said on screen; F5 opens the SBO menu; the menu takes the
+-- six navigation words, LB and RB change its tab, B closes it, View held on its Online tab closes it and asks for
+-- nothing else; the co-op saves' question takes up, down, select and back; Y is taken and does nothing, as nothing here
+-- has a Refresh; the Online tab's event (12) goes to the pause tab only. The host's question takes the D-pad, A and B
+-- from 1 s after it shows (a left or right click too), never View held. Nothing while the menu waits for a key (B still
+-- stops the wait, A puts back its default), at the title with nothing open, or after coop off; the code box takes only
+-- B, which closes it; the chat box takes the pad words for its pad layer, never View held. An older DLL: one log line,
+-- no pad. The Online tab's close goes to the native part's coop_pause_close; an older DLL without it: no close can
+-- work.
 ;(function()
     local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
     settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',false,false

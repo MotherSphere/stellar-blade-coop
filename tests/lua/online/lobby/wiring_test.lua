@@ -270,8 +270,8 @@ pad(8,9,2)
 assert(table.concat(lb.calls,',')=='nav down',table.concat(lb.calls,','))
 -- menu_key_sits_near_seat_else_opens_b: in the lobby world with no lobby screen open, menu_key and View held 1 s stand
 -- EVE up while she sits, sit her on a seat within reach that SB's chairs left to menu_key (online/lobby/sbo.lua's
--- near_seat), else open B; away from a seat View held does nothing. The hint at the bottom centre says Sit, or Stand up while she sits, after the menu key's
--- name; none while B is open.
+-- near_seat), else open B; away from a seat View held does nothing. The hint at the bottom centre says Sit, or Stand up
+-- while she sits, after the menu key's name; none while B is open.
 lb.o.act({close='room'})
 local SEAT,to_menus={n=3,kind='bar'},sb.to_menus
 sb.seat=SEAT

@@ -58,10 +58,9 @@ local GUARDED={['fight.bosses']={function() return nr.o.rows(function() end,'buy
             if why then return false,why end
         end
     end},
-    ['vehicles.bike']={function() -- The pad's bike hold (bike_key runs the same bike_press), past the keys' own
-    -- filters.
+    ['vehicles.bike']={function() -- bike_key's press (main/input.lua's bike_press), past the keys' own filters.
         local n=#printed
-        M.pad_event('bike')
+        M.bike_press('bike_key')
         for i=n+1,#printed do
             local why=printed[i]:match('%] STOP: (.-)\n$')
             if why then return false,why end

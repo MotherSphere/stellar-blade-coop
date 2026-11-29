@@ -507,12 +507,14 @@ from the game.
   its range, released under 30 %), a D-pad diagonal read as up or down and the stick along its main axis (up or down
   when both are equal; an axis already pressed stays until the other is more than 10 % larger, so a stick held near 45
   degrees does not switch at each read), up and down repeating after 400 ms then every 120 ms, A for select, B for back,
-  View held 1000 ms for the menu, once a hold, LB and RB for the tab to the left and right and Y for the Sessions
-  screen's Refresh, once a press. D-pad Right held 1000 ms gives the [bike](../vehicles/bike-internals.md)'s event, once
-  a hold, after its right. D-pad Left held 300 ms gives the emote wheel's event (13), once a hold, after its left.
-  While Lua asks `closet on`, D-pad Left let go before 300 ms, with no other D-pad direction held since its press,
-  gives event 14 at the release: it toggles the SBO menu. `main/pass.lua` asks `closet on` at the first 250 ms pass
-  while the kit is up, `closet off` once the kit is off. Before the first ask and after `closet off`, a tap of D-pad
+  View held 1000 ms (it closes the SBO menu, takes the Closet tab's Preview picture or sits EVE near a lobby seat), once
+  a hold, LB and RB for the tab to the left and right and Y for the Sessions screen's Refresh, once a press. D-pad Right
+  held 1000 ms gives the function wheel's event (10), once a hold, after its right. `coop_held` returns 3 while D-pad
+  Right is held and Left is not, so the function wheel stays open until its release. D-pad Left held 300 ms gives the
+  emote wheel's event (13), once a hold, after its left. While Lua asks `closet on`, D-pad Left let go before 300 ms,
+  with no other D-pad direction held since its press, gives event 14 at the release: it opens the chat keyboard.
+  `main/pass.lua` asks `closet on` at the first 250 ms pass while the kit is up, `closet off` once the kit is off.
+  Before the first ask and after `closet off`, a tap of D-pad
   Left gives only its left. A ring of 8 holds them; a full ring drops the newest. `PadKeys`
   and the XInput slots also read the right stick (`Gamepad_RightX`, `Gamepad_RightY`; `sThumbRX`, `sThumbRY`), the
   triggers (`Gamepad_LeftTriggerAxis`, `Gamepad_RightTriggerAxis`; `bLeftTrigger`, `bRightTrigger`) and X, L3 and R3
@@ -525,13 +527,12 @@ from the game.
   it to the waiting room, the Sessions screen and the Create a session screen get every word while one is open (Y is the
   Sessions screen's Refresh) and View closes it, the open menu gets the six navigation words and View closes it, the
   co-op saves' question gets up, down, select and back (the guide gets them first while it is open), the chat box and
-  the code box get back only (it closes them). With nothing open, in a world with the HUD shown, View opens the lobby
-  menu in the SBO lobby's world and the co-op menu elsewhere, through the same path as `menu_key`. LB and RB change the
-  tab of the lobby's settings screen or of the Sessions screen while one is open and do nothing anywhere else. The
-  bike's event goes the path of `bike_key` in a world with the HUD shown while none of these screens is open and the
+  the code box get back only (it closes them). With nothing open, in a world with the HUD shown, View near a lobby seat
+  sits EVE down or stands her up (the lobby's key) and does nothing elsewhere. LB and RB change the tab of the lobby's
+  settings screen or of the Sessions screen while one is open and do nothing anywhere else. The bike's event (10) opens
+  the function wheel (`main/functions.lua`) in a world with the HUD shown while none of these screens is open and the
   game is neither paused nor showing one of its screens; it does nothing otherwise (the log says why). The closet's
-  event runs the closet menu's toggle as `closet_key` does: closed, under the bike's refusals; open, it is the menu's
-  Back unless the host's question is open.
+  event (14) opens the chat keyboard under the function wheel's refusals; with the menu open it does nothing.
 - The worker logs each change of the connected slots (`pad: XInput pads connected: <slots>`, `pad: no XInput pad`).
 
 ### Mouse

@@ -116,8 +116,8 @@ achievements, which cannot be taken back.
   which a result panel shows. Your best of each world goes in `coop-records.txt`. The native part calls SB's check on
   the game thread. Its one write to game memory is the setup byte SB itself sets on a photo challenge row before it
   checks it. Not tested in game yet (see [online/modes/photohunt.md](online/modes/photohunt.md)).
-- The bike: F3, D-pad Right held 1 s or `coop bike` puts EVE on a motorbike from the game's files, on any save. She
-  rides it with the left stick, leans into turns, drifts with R2 or B and jumps with the game's Jump; her attacks and
+- The bike: F3, the function wheel (D-pad Right held 1 s, or F1 held) or `coop bike` puts EVE on a motorbike from
+  the game's files, on any save. She rides it with the left stick, leans into turns, drifts with R2 or B and jumps with the game's Jump; her attacks and
   items are off while she rides. Your friend's ghost of you and the match-lobby ghosts show the bike. It stays where she
   gets off, one place for each save, where the players linked with you see it too. Its riding model adapts dCharisma1's
   Eve On Wheels, with his consent. It is not tested in game yet (see [vehicles/bike.md](vehicles/bike.md)).
@@ -129,6 +129,7 @@ achievements, which cannot be taken back.
   a co-op save ran in the 2026-11-21 test: the count's first read came 0.37 s after the rifle out. Its page records no
   game test of the fixes the rounds got after that test (see
   [fight/gunmode.md](fight/gunmode.md#rounds-on-a-co-op-save)).
+- The function wheel: D-pad Right held 1 s, or F1 held: gun mode, bike, Warp to Xion, Warp to last camp.
 - Day and night: the sun moves across the sky on the maps that can show it, by one clock that every SBO player shares
   through UTC, so players on the same map see the same sky with no network message. One real hour is one game day; the
   night runs from about :52 to :12 past each hour. It runs in solo play, in online sessions, in the hall lobbies, in

@@ -500,15 +500,15 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   tick, `coop off`'s stop, the restore alone after a Lua reload with `coop off` still on;
 - `main/bike_test` covers the bike's wiring (`vehicles/bike/wiring.lua`) through `main.lua` with a fake
   `vehicles/bike/ride.lua`: the load line, what the ride gets (its asks, `coop-bike.txt`, the driving, the settings,
-  SBO's busy reasons with coop fly, gun mode's rifle and our open screens), `coop bike` and its words, F3 and the pad's
-  D-pad Right hold with a refusal on screen, the hold ignored with its reason logged at the title, with one of our
-  screens open or with the game paused, the restore, the frame and the 250 ms pass with an end said on screen, the
-  Options rows, `coop off`; `riding()` as `coop emote`, the race, the hall seats, `coop fly on` and `coop glide on` read
-  it; the ride's `idle_part` as the capture's `leave_out` and its `pose_source` as the capture's; what the parked bike
-  gets (the menu's words, a notice, SB's text by table path, the travel worlds, its record through the link's files,
-  `coop-bike-stand.txt`, its bike line through `link.bike`, the paid fetch with `coop gift`'s FName and pause rules, the
-  follow's `camp_near`); the other players' parked bikes built, restored at the first tick, run after the ride's pass
-  and cleared at `coop off`;
+  SBO's busy reasons with coop fly, gun mode's rifle and our open screens), `coop bike` and its words, F3 with a refusal
+  on screen, the pad's D-pad Right hold opening the function wheel, the hold ignored with its reason logged at the
+  title, with one of our screens open or with the game paused, the restore, the frame and the 250 ms pass with an end
+  said on screen, the Options rows, `coop off`; `riding()` as `coop emote`, the race, the hall seats, `coop fly on` and
+  `coop glide on` read it; the ride's `idle_part` as the capture's `leave_out` and its `pose_source` as the capture's;
+  what the parked bike gets (the menu's words, a notice, SB's text by table path, the travel worlds, its record through
+  the link's files, `coop-bike-stand.txt`, its bike line through `link.bike`, the paid fetch with `coop gift`'s FName
+  and pause rules, the follow's `camp_near`); the other players' parked bikes built, restored at the first tick, run
+  after the ride's pass and cleared at `coop off`;
 - `world/daynight/wiring_test` covers the day and night cycle's wiring (`world/daynight/wiring.lua`) through `main.lua`
   with a fake `world/daynight/daynight.lua`: what it is built with (the native asks and status, the `daynight` setting
   (no cutscene or screen read), photo mode, Night Operation, the SBO lobby in Xion's training room only, the third-party
@@ -700,6 +700,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   reason. For spectate it covers the pad's left and right that nothing else took switching the member watched (the co-op
   menu open takes them first), the Left and Right arrows the same way (never A, Q or D, nothing while it does not watch)
   and the camera's frame call right after the ghost's place;
+- `main/functions_test` covers the function wheel's page (an off, absent or raising entry blank), the open on a pad and
+  a key, its refusals, the run at the release and an entry off since the open;
 - `main/match_test` covers `coop match` (search, create, cancel, end, join with a code, leave), search and create with
   the SBO lobby's room and hall words, `coop mute` and `coop unmute` with their usage line, `coop block`,
   `coop unblock` (a SteamID or `all`) with their usage lines and `coop blocked` (the count from the status for one
@@ -1804,7 +1806,7 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   `none fault`, an ask not taken yet);
 - `ui_pad_test`: the controller's events for the co-op menu (each press, up and down repeating while held, a D-pad
   diagonal read as up or down and the stick along its main axis, which keeps its pressed axis near 45 degrees, the
-  stick's thresholds, View held 1 s, D-pad Right held 1 s for the bike, LB, RB and Y once a press and in event order
+  stick's thresholds, View held 1 s, D-pad Right held 1 s for the function wheel, LB, RB and Y once a press and in event order
   with up's repeat going on, a disconnect, the event queue), which XInput slots each poll asks, `PadKeys` (a held
   button in every read until its release, a press and release inside one poll counted once, a repeat ignored, two
   controllers ORed, the stick pushed furthest, clamped values, unknown keys and ids outside 0 to 7 ignored, `clear()`,

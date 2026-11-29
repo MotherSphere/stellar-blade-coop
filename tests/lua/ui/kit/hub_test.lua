@@ -158,17 +158,18 @@ assert(menu.tab()=='settings' and menu.is_open() and table.concat(settings.words
 assert(menu.capture('F11')==true and settings.got=='F11'); settings.capturing=nil
 menu.set('bike','off'); assert(actions.last=='set bike off')
 menu.stop(); assert(not menu.is_open() and settings.forced==true,'coop off: the tab reverts at once')
--- The booth hint (U3), while closed near a booth: on a keyboard closet_key's key and the line's word (menu_key's with
--- closet_key none); on a pad SB's hint part with the D-pad Left glyph, the kit text empty.
+-- The booth hint (U3), while closed near a booth: menu_key's key and the line's word, closet_key none or not, on a
+-- pad too (no pad route opens the booth line): never a glyph.
 dev=1; booth={id='B'}; menu.slow(true,booth)
-assert(last_of('show line_hint')=='show line_hint true' and views.line_hint.text.s=='F1  '..T.en.line.prompt)
+assert(last_of('show line_hint')=='show line_hint true' and views.line_hint.text.s=='F5  '..T.en.line.prompt)
 keys.closet_key={name='none'}; menu.slow(true,booth); assert(views.line_hint.text.s=='F5  '..T.en.line.prompt,'none')
 keys.closet_key={name='F1'}
-dev=4; menu.slow(true,booth); assert(views.line_hint.text.s=='F1  '..T.en.line.prompt,'a pad, no part: the kit text')
+dev=4; menu.slow(true,booth); assert(views.line_hint.text.s=='F5  '..T.en.line.prompt,'a pad, no part: the kit text')
 parts_ok=true; menu.slow(true,booth)
-assert(hint_icon('line_hint')=='UI_DPad_Left' and views.line_hint.text.s=='','the pad shows the D-pad Left glyph')
+assert(hint_icon('line_hint')==nil and views.line_hint.text.s=='F5  '..T.en.line.prompt,
+  "a pad: menu_key's text, no glyph")
 dev=2; menu.slow(true,booth)
-assert(hint_icon('line_hint')==nil and views.line_hint.text.s=='F1  '..T.en.line.prompt,'back on the keyboard')
+assert(hint_icon('line_hint')==nil and views.line_hint.text.s=='F5  '..T.en.line.prompt,'back on the keyboard')
 dev=4; menu.slow(true,{word='sit'})
 assert(hint_icon('line_hint')==nil and views.line_hint.text.s=='F5  '..T.en.sit,'a hall seat: menu_key sits, no glyph')
 parts_ok,booth=false,nil

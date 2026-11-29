@@ -88,10 +88,11 @@ end
 -- The pad (spec 6.9, 6.10): open_pad opens the box (D-pad Left tapped: open_pad('keys'); the Online tab's Quick
 -- replies: the strip); while the box is open the pad's words go to pad(). The strip is a 3x3 grid of the 8 quick
 -- replies and Keyboard: the D-pad picks (left and right wrap over the 9), A sends the reply as its id (Quick.encode)
--- and keeps the box open, A on Keyboard or Down on the last row opens the keyboard, B closes. The keyboard (online/session/chat/keys.lua): A types
--- the focused key in the same box the physical keyboard types in, B deletes one character and closes on an empty line,
--- Y types a space, LB is shift, RB the accents page; its Send key sends as Enter does, its Replies key goes back to the
--- strip. A click acts on the chip or key under the mouse. The box opened by Enter shows no pad layer until a pad word.
+-- and keeps the box open, A on Keyboard or Down on the last row opens the keyboard, B closes. The keyboard
+-- (online/session/chat/keys.lua): A types the focused key in the same box the physical keyboard types in, B deletes one
+-- character and closes on an empty line, Y types a space, LB is shift, RB the accents page; its Send key sends as Enter
+-- does, its Replies key goes back to the strip. A click acts on the chip or key under the mouse. The box opened by
+-- Enter shows no pad layer until a pad word.
 local T=require('ui.text')
 local Keys=require('online.session.chat.keys')
 local ChatPad=require('online.session.ui.chat_pad')

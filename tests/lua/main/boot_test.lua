@@ -1331,10 +1331,9 @@ do
 end
 pe.missing,pp.missing=false,false
 
--- the_sbo_menu_keys: closet_key (F1 unless set) toggles the SBO menu with no tab named (the last tab, or Online near a
--- booth: the Hub picks); menu_key (F5 unless set) toggles it on its Online tab, or runs the lobby's key in the SBO
--- lobby. A refused open is reported and said on screen (M6). An off closet module does not matter: the key is the SBO
--- menu's. closet_key=none: F1 does nothing.
+-- the_sbo_menu_keys: closet_key (F1 unless set) opens the function wheel at its F-key, or closes the SBO menu while it
+-- is open; menu_key (F5 unless set) toggles the SBO menu on its Online tab, or runs the lobby's key in the SBO lobby.
+-- An off closet module does not matter: the key is the function wheel's. closet_key=none: F1 does nothing.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -1343,33 +1342,34 @@ pe.missing,pp.missing=false,false
     settings_text=''
     load_main(true)
     Loader.run=run
-    local toggles,ids,answer,saids=0,{},{true},{}
-    M.menu.toggle=function(id) toggles=toggles+1; ids[#ids+1]=tostring(id); return table.unpack(answer) end
-    local say=M.say
-    M.say=function(text,en) saids[#saids+1]=text; return say(text,en) end
+    local toggles,ids=0,{}
+    M.menu.toggle=function(id) toggles=toggles+1; ids[#ids+1]=tostring(id); return true end
+    local presses,closes={},0
+    M.functions={press=function(d,k) presses[#presses+1]=d..':'..tostring(k) end}
     clock=clock+1
     key('F1')
-    assert(toggles==1 and ids[1]=='nil' and logged('key F1: closet'),'F1 toggles the SBO menu, no tab named')
-    answer={false,'no menu in combat','Shown.','No menu.'}
+    assert(presses[1]=='key:1' and logged('key F1: closet'),'F1 opens the function wheel')
+    local is_open,close=M.menu.is_open,M.menu.close
+    M.menu.is_open=function() return true end; M.menu.close=function() closes=closes+1 end
     clock=clock+1
     key('F1')
-    assert(toggles==2 and logged('STOP: no menu in combat') and saids[#saids]=='Shown.','a refusal: reported and said')
-    answer={true}
+    assert(closes==1 and #presses==1,'F1 with the SBO menu open closes it')
+    M.menu.is_open,M.menu.close=is_open,close
     M.off_modules.closet='boom'
     clock=clock+1
     key('F1')
-    assert(toggles==3,'the closet module off: F1 still toggles the menu')
+    assert(#presses==2,'the closet module off: F1 still opens the function wheel')
     M.off_modules.closet=nil
     clock=clock+1
     key('F5')
-    assert(toggles==4 and ids[#ids]=='online','F5: the Online tab')
+    assert(toggles==1 and ids[#ids]=='online' and #presses==2,'F5: the Online tab')
     local lobby=0
     local in_lobby,lobby_key=M.sbo.in_lobby,M.lobby_key
     M.sbo.in_lobby=function() return true end
     M.lobby_key=function() lobby=lobby+1 end
     clock=clock+1
     key('F5')
-    assert(lobby==1 and toggles==4,'F5 in the SBO lobby: the lobby\'s key')
+    assert(lobby==1 and toggles==1,'F5 in the SBO lobby: the lobby\'s key')
     M.sbo.in_lobby,M.lobby_key=in_lobby,lobby_key
     settings_text='closet_key=none\n'
     load_main(true)

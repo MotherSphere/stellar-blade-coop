@@ -3,14 +3,15 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The bike through main.lua (fixture.lua's fake vehicles/bike/ride.lua; vehicles/bike/ride_test tests the ride): the
 -- load log line, what the ride is built with (its native asks, coop-bike.txt, the races' driving, the settings, the
--- checks it reads), coop bike and its words, bike_key (F3) and the pad's D-pad Right held 1 s with a refusal on screen,
--- the first tick's restore, its frame before the native tick, its 250 ms pass, coop off (the stop, then the parked bike
--- out of the world), the Options rows; riding() as coop emote, the race, the hall seats, coop fly on and coop glide on
--- read it; its idle_part as the capture's leave_out, its pose_source as the capture's; the menu's words, a notice, SB's
--- text (game_text) and the travel worlds for the parked bike; its bike line through link.bike; its paid fetch at a Xion
--- camp (a fake vehicles/bike/fetch.lua: what it is built with, coop gift's FName and pause rules) and the follow's
--- camp_near. Other players' parked bikes (fixture.lua's fake vehicles/bike/others.lua): what they are built with, their
--- restore at the first tick, their pass after the ride's, their clear at coop off.
+-- checks it reads), coop bike and its words, bike_key (F3) with a refusal on screen, the pad's D-pad Right held 1 s
+-- (the function wheel), the first tick's restore, its frame before the native tick, its 250 ms pass, coop off (the
+-- stop, then the parked bike out of the world), the Options rows; riding() as coop emote, the race, the hall seats,
+-- coop fly on and coop glide on read it; its idle_part as the capture's leave_out, its pose_source as the capture's;
+-- the menu's words, a notice, SB's text (game_text) and the travel worlds for the parked bike; its bike line through
+-- link.bike; its paid fetch at a Xion camp (a fake vehicles/bike/fetch.lua: what it is built with, coop gift's FName
+-- and pause rules) and the follow's camp_near. Other players' parked bikes (fixture.lua's fake
+-- vehicles/bike/others.lua): what they are built with, their restore at the first tick, their pass after the ride's,
+-- their clear at coop off.
 dofile('tests/lua/main/fixture.lua')
 -- coop fly's keys: eve/flight.lua for real, with fly_on in place of its active() (on() needs SB's player input).
 local Flight,fly_on=require('eve.flight'),nil
@@ -190,25 +191,28 @@ for _,screen in ipairs({ss,cr}) do
     screen.open=false; assert(o.busy()==nil)
 end
 
--- The pad: D-pad Right held 1 s (the native part's tenth event) as bike_key, in a world with our HUD shown, none of
--- our screens open and the game not paused; otherwise nothing, with the reason logged.
+-- The pad: D-pad Right held 1 s (the native part's tenth event) opens the function wheel and never toggles the bike,
+-- in a world with our HUD shown, none of our screens open and the game not paused; otherwise nothing, with the reason
+-- logged. B (6) closes the wheel.
 local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
 n=#bk.toggles
 in_world,at_title=false,true; quarter()
 pad(10)
-assert(#bk.toggles==n and not logged('pad: bike') and logged('pad: bike ignored: our HUD is not shown'),
-    'At the title: nothing')
+assert(#bk.toggles==n and not logged('pad: function wheel')
+    and logged('pad: function wheel ignored: our HUD is not shown'),'At the title: nothing')
 in_world,at_title,kit_ready=true,false,true; quarter()
 pad(10)
-assert(#bk.toggles==n+1 and bk.toggles[#bk.toggles]=='the pad' and logged('pad: bike'))
+assert(#bk.toggles==n and logged('pad: function wheel') and kit_shown.wheel); pad(6)
+assert(not kit_shown.wheel,'B closes it')
+clock=clock+1; pad() -- The game's input back.
 key('F5'); assert(kit_shown.sbo_menu)
 pad(10)
-assert(#bk.toggles==n+1 and kit_shown.sbo_menu and logged('pad: bike ignored: one of our screens is open'),
+assert(#bk.toggles==n and kit_shown.sbo_menu and logged('pad: function wheel ignored: one of our screens is open'),
     'The co-op menu open: nothing')
 key('F5')
 kit_paused=true
 pad(10)
-assert(#bk.toggles==n+1 and logged('pad: bike ignored: the game is paused or shows one of its screens'),
+assert(#bk.toggles==n and logged('pad: function wheel ignored: the game is paused or shows one of its screens'),
     'The game paused or one of its screens: nothing')
 kit_paused=false
 -- The Settings tab's Controls rows: bike off at once in the settings the ride reads (its 250 ms pass acts on it).

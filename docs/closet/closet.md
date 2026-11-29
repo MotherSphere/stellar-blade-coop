@@ -133,8 +133,8 @@ options, colour, shape, probe, thumbs and menu ticks each frame. The HUD entry t
 
 ## The closet menu
 
-The closet menu is the Closet tab of the [SBO menu](../players/interface.md#sbo-menu). F1 (`closet_key`) opens the
-SBO menu on the tab you used last. `coop closet menu` opens it on the Closet tab. The SBO menu's own refusals (outside
+The closet menu is the Closet tab of the [SBO menu](../players/interface.md#sbo-menu). F5 opens the
+SBO menu on its Online tab; pick the Closet tab from there. `coop closet menu` opens it on the Closet tab. The SBO menu's own refusals (outside
 the game world, while the game is paused or shows one of its screens, in photo mode, during a cutscene, in combat,
 while another SBO screen holds the input) keep it shut. With the Closet module off the SBO menu has no Closet tab. It
 needs the Steam link (the kit needs it).

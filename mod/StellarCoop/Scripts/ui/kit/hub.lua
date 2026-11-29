@@ -34,8 +34,8 @@ local HUB={combat=true,cutscene=true,photo=true,busy=true,empty=true} -- Words o
 -- or nil, uidev=function() -> SB's input device byte or nil (core/link.lua's uidev), log}.
 function Hub.new(o)
     local kit=o.kit
-    -- The booth hint, at the bottom centre: '<closet key>  Co-op line' in the item style on a keyboard; on a pad SB's
-    -- hint part with the D-pad Left glyph in its place (the kit text shows while that part is not alive).
+    -- The booth hint, at the bottom centre: '<menu key>  Co-op line' in the item style, on a pad too: no pad route
+    -- opens the booth line.
     kit.add('line_hint',{x=(3840-Hub.HINT_W)/2,y=Hub.HINT_Y,w=Hub.HINT_W,h=90,pivot={X=0.5,Y=0.5}},function(b)
         b.panel(0,0,Hub.HINT_W,90)
         return {text=b.text(Hub.HINT_W/2,45,'','item',nil,{X=0.5,Y=0.5})}
@@ -180,14 +180,11 @@ function Hub.new(o)
         if h then
             local w=o.words()
             local word=at.word and w[at.word] or w.line.prompt
-            -- SB's device byte: 3 to 6 a pad; 0, 1, 2 or nil (before its first report) the keyboard. A hall seat's
-            -- hint keeps menu_key's name and no glyph: menu_key (View held on a pad) sits, not the SBO menu's keys.
-            local d=o.uidev and o.uidev()
-            local pad=not at.word and d~=nil and d>=3 and d<=6
-            parts.sync(pad_hint,'line_hint',{pad and Parts.hint(Hub.HINT_W/2-150,20,word,'UI_DPad_Left') or false},1)
-            local key=o.settings.closet_key.name
-            if key=='none' or at.word then key=o.settings.menu_key.name end
-            h.text.set(pad and kit.alive(pad_hint[1]) and '' or key..'  '..word)
+            -- The hint is menu_key's name, on a pad too: no pad route opens the booth line. A hall seat's hint is
+            -- menu_key's as well: menu_key (View held on a pad) sits.
+            parts.sync(pad_hint,'line_hint',{false},1)
+            local key=o.settings.menu_key.name
+            h.text.set(key..'  '..word)
         end
         if open then
             local now=os.clock()

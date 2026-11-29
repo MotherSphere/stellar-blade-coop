@@ -52,12 +52,13 @@ Link.DEFAULT=[[
 # StellarCoop settings, read when the mod loads (game start, or Ctrl+R). The SBO menu (its Online tab opens on menu_key)
 # changes them too, one line at a time, and keeps the file as it was as coop-settings.old.txt. Delete this file to get
 # the defaults back.
-# Keys: F1 to F12 except F10, optionally with Shift+, Ctrl+ or Alt+ in front (for example Shift+F7). menu_key opens
-# the SBO menu on its Online tab, whose first row hosts; host_key hosts at once, or none. follow_key travels to the
-# host (follow_host below), or none. race_key drops a checkpoint while you record a race track (coop race record).
-# bike_key gets EVE on the bike or off it (bike below), or none. gun_key brings the rifle out or puts it away (gun_mode
-# below), or none. emote_key, held, opens the emote wheel; releasing it plays the emote you point at; or none.
-# closet_key opens the SBO menu on the tab you used last. Pressed while the menu is open, either key closes it; or none.
+# Keys: F1 to F12 except F10, optionally with Shift+, Ctrl+ or Alt+ in front (for example Shift+F7). menu_key opens the
+# SBO menu on its Online tab, whose first row hosts; host_key hosts at once, or none. follow_key travels to the host
+# (follow_host below), or none. race_key drops a checkpoint while you record a race track (coop race record). bike_key
+# gets EVE on the bike or off it (bike below), or none. gun_key brings the rifle out or puts it away (gun_mode below),
+# or none. emote_key, held, opens the emote wheel; releasing it plays the emote you point at; or none. closet_key, held,
+# opens the function wheel (gun mode, the bike, SBO Xion, the last camp); releasing it runs the one you point at.
+# Pressed while the SBO menu is open, menu_key or closet_key closes it; or none.
 menu_key=F5
 host_key=none
 status_key=F6
@@ -74,12 +75,12 @@ emote_pad=dpad_left
 # at speed drifts too, with no key. The defaults are R2 on a pad (it still picks up items in reach, as outside a race)
 # and B on the keyboard, which Stellar Blade leaves free.
 drift_keys=Gamepad_RightTrigger B
-# The bike: on or off, on by default. On, the mod keeps Stellar Blade's own bike loaded. bike_key, D-pad Right held 1 s
-# on a pad or the console command coop bike puts EVE on it or takes her off, on any save. The bike stays where she gets
-# off: its place is kept for each save, in the mod folder. Off gets her off the bike, removes her parked bike from
-# every world (its place stays), hides the other players' parked bikes and frees the bike's files. bike_pose, a test
-# of two ways to show EVE's riding pose, read at each mount: rig (a hidden copy of her plays the pose, her body
-# follows it) or hold (the pose plays on EVE herself, kept above the game's own animations). rig by default.
+# The bike: on or off, on by default. On, the mod keeps Stellar Blade's own bike loaded. bike_key, the function wheel's
+# Bike or the console command coop bike puts EVE on it or takes her off, on any save. The bike stays where she gets off:
+# its place is kept for each save, in the mod folder. Off gets her off the bike, removes her parked bike from every
+# world (its place stays), hides the other players' parked bikes and frees the bike's files. bike_pose, a test of two
+# ways to show EVE's riding pose, read at each mount: rig (a hidden copy of her plays the pose, her body follows it) or
+# hold (the pose plays on EVE herself, kept above the game's own animations). rig by default.
 bike=on
 bike_pose=rig
 # Gun mode: on or off, on by default. On, gun_key or a tap of D-pad Right gives EVE the NIKKE rifle on any save, or
