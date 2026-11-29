@@ -615,6 +615,34 @@ s.now,s.asked=8,10; s.tab.event(113); s.now=10
 q.answer,q.arg='away','shop_team'; s.tab.nav('select',113.1)
 s.tab.tick(114); s.tab.tick(115.2)
 assert(s.noticed=='shop_team','The give-up notice names the shop')
+-- Shop to Online: LB on Shop (asked 9) hides the Shop page, shows the Online page, moves the focus look back.
+local m35,b35=menu(); construct(m35)
+s.now,s.asked=8,10; s.tab.event(115.5); s.now=10
+assert(q.on and b35[10].focus==1)
+s.asked=9; s.tab.event(115.6); s.now=9
+assert(not q.on and p.on and b35[9].focus==1 and b35[10].defocus>=1 and s.entered[#s.entered]==9,'LB on Shop: Online')
+-- The hover sound on our other button while a page shows: Online's on the Online page none, Shop's on it once.
+local moves=count(s.sounds,'move')
+hovered=true; s.tab.tick(115.65); assert(count(s.sounds,'move')==moves,"The shown tab's own button: no sound")
+hovered,shop_hovered=false,true; s.tab.tick(115.7); s.tab.tick(115.72)
+assert(count(s.sounds,'move')==moves+1,'The Shop button under the mouse on the Online page: one sound')
+shop_hovered=false; s.tab.tick(115.74)
+-- Shop to Online by a click on the Online button.
+s.asked=10; s.tab.event(115.8); s.now=10
+assert(q.on and not p.on)
+hovered=true; s.tab.tick(115.85)
+assert(count(s.sounds,'move')==moves+2,'The Online button under the mouse on the Shop page: one sound')
+local defocus=b35[10].defocus
+s.tab.click(115.9); s.now=9
+assert(not q.on and p.on and b35[9].focus==2 and b35[10].defocus==defocus+1 and logged('click: Online tab hovered')
+    and s.entered[#s.entered]==9,'A click on the Online button: Online')
+hovered=false
+-- A tab-10 entry the native part refuses (off): the path before the page, the co-op menu on its Shop tab.
+s.paused=true; s.opened=nil
+local m36=menu(); construct(m36)
+s.entry,s.now,s.asked='off',8,10; s.tab.event(115.95)
+s.paused=false; s.tab.tick(115.97); s.paused=true; s.entry='entered'
+assert(logged('online page: not entered (off)') and s.opened=='shop',tostring(s.opened))
 -- SB shows another tab: the Shop page hides.
 q.answer,q.arg=nil,nil
 local m33,b33=menu(); construct(m33)

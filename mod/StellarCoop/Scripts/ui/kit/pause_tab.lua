@@ -203,8 +203,8 @@ function Tab.new(o)
             local row=master.WB_Tap_Set.WB_Common_Tabs.TabButtonContainer
             if t>row:GetChildrenCount()-1 then return nil end
             local x=U.valid(row:GetChildAt(t-1))
-            for _,mine in ipairs({button or false,shop_button or false}) do
-                if mine and x and U.address(x)==U.address(mine) then return nil end
+            for _,b in ipairs({button or false,shop_button or false}) do
+                if b and x and U.address(x)==U.address(b) then return nil end
             end
             return x
         end)
@@ -215,7 +215,8 @@ function Tab.new(o)
         local tab=showing
         showing=false
         pages[tab].show(false)
-        tab_look(tab==10 and shop_button or button,false)
+        local b=mine(tab)
+        if b then tab_look(b,false) end
         if why then log('online page hidden: '..why) end
     end
     -- The pause menu closed through SB's own close (the page hidden first); step (what: its name in the log) runs from
@@ -245,7 +246,8 @@ function Tab.new(o)
         log('online page: off while shown; the pause menu closes and the co-op menu opens as before')
         local tab=showing
         showing=false
-        tab_look(tab==10 and shop_button or button,false)
+        local b=mine(tab)
+        if b then tab_look(b,false) end
         to_menu(now,tab==10 and 'shop' or nil)
     end
     -- The page of tab (9 or 10) entered from SB's tab now (RB or a click: by), or the path before the page when it
@@ -257,13 +259,14 @@ function Tab.new(o)
         if not page.build(master) then return to_menu(now,menu_tab) end -- The page logged why it is off.
         local answer,why=o.enter(tab)
         if answer=='entered' or answer=='shown' and not page.shown() then
-            if showing and showing~=tab then hide() end
+            local hid=showing~=tab and showing -- The other SBO page, hidden here with its focus look.
+            if hid then hide() end
             page.show(true)
             showing=tab
             if page.off() then return fault(now) end
             local b=mine(tab)
             if b then tab_look(b,true) end
-            local left=(from==9 or from==10) and mine(from) or sb_button(from)
+            local left=from~=hid and ((from==9 or from==10) and mine(from) or sb_button(from))
             if left then tab_look(left,false) end
             log((tab==10 and 'shop' or 'online')..' page shown (from tab '..tostring(from)..', by '..by..')')
             -- shortcut: ui_move, the list items' sound; the cue SB's own tab row plays is native and not read yet.
@@ -275,7 +278,7 @@ function Tab.new(o)
         elseif answer~='shown' then
             -- No promise here: with the native part off, the close below is refused too and the tab stops.
             log('online page: not entered ('..tostring(answer or why)..')')
-            to_menu(now)
+            to_menu(now,menu_tab)
         end
     end
     local self={}
@@ -298,9 +301,10 @@ function Tab.new(o)
         -- The mouse onto our tab: a hover sound once as it arrives, since SB's own tabs sound under the mouse and ours
         -- plays none. A refused read is only no sound.
         -- shortcut: the kit's move cue (UI_Common_Hover_Cue); SB's own tab hover cue is native and not read yet.
-        if not showing and now>=over_at and self.armed() and o.paused() then
+        -- While a page shows, only our other button sounds: the shown tab's own button is the focused one.
+        if now>=over_at and self.armed() and o.paused() then
             over_at=now -- Each frame: SB's own tabs answer the mouse at once.
-            local on=hovered(9) and 9 or hovered(10) and 10
+            local on=showing~=9 and hovered(9) and 9 or showing~=10 and hovered(10) and 10
             if on and on~=over then sound('move') end
             over=on
         end

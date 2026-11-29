@@ -519,6 +519,9 @@ end)()
     pt.o.away('shop_night'); assert(opened[1]=='night' and fed()=='nope','A refused shop: said')
     local lines=#chat_calls
     pt.o.away('shop_team'); assert(opened[2]=='team' and #chat_calls==lines,'An open shop: nothing said')
+    M.shops=function() return {} end -- Both shop modules off.
+    pt.o.away('shop_team')
+    assert(logged('pause tab: shop team is off; nothing opened') and #opened==2 and #chat_calls==lines,'A shop off')
     M.shops=real_shops
     -- The give-up notice: the shop's own words after a shop step, the SBO menu's after the others.
     pt.o.notice('shop_team'); assert(fed()==require('ui.text').en.pause_tab.shop_stuck,fed())
