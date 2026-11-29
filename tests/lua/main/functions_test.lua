@@ -33,4 +33,13 @@ f.press('key',1); assert(spec.device=='key' and spec.key==1)
 why='a fight'; spec=nil; f.press('pad'); assert(spec==nil and said[#said]==T.en.functions.busy)
 why=nil; wheel.open=function() return false,'world','our UI is not up' end
 f.press('pad'); assert(said[#said]==T.en.functions.world)
+-- The fight read (main/ui.lua's guard) while the wheel stays open: each frame asks, the read runs once a second.
+local now,reads,fighting=0,0,false
+local fight=F.every(F.FIGHT,function() reads=reads+1; return fighting end,function() return now end)
+assert(F.FIGHT==1 and fight()==false and reads==1)
+for _=1,150 do now=now+1/60; fight() end -- 2.5 s of frames.
+assert(reads==3,'Once a second: '..reads)
+fighting=true
+now=now+0.4; assert(fight()==false and reads==3,'Its last answer until the second is up')
+now=now+0.2; assert(fight()==true and reads==4)
 print('functions_test ok')

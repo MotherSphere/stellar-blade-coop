@@ -540,7 +540,7 @@ coop('keys','reset','all'); assert(last()==ALL and settings_text:find('race_key=
 for _,typed in ipairs({{'keys'},{'keys','set'},{'keys','reset','chat'},{'keys','reset','all','now'}}) do
     coop(table.unpack(typed))
     assert(last()=='[StellarCoop] STOP: Use: coop keys reset [menu|closet|host|status|leave|follow|race|bike|emote|all]'
-        ..' (closet: the SBO menu key, menu: its Online tab key)\n',last())
+        ..' (closet: the function wheel key, menu: the SBO menu\'s Online tab key)\n',last())
 end
 settings_text=nil
 coop('keys','reset'); assert(last()=='[StellarCoop] STOP: coop-settings.txt cannot be read\n',last())

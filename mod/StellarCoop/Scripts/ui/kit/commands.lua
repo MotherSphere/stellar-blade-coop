@@ -10,8 +10,8 @@
 -- state, whose guide (ui/kit/guide.lua's) and menu main/ui.lua sets once the UI is built, with the Steam link only;
 -- read at each call.
 local Kit={}
-local USE='Use: coop keys reset [menu|closet|host|status|leave|follow|race|bike|emote|all] (closet: the SBO menu key, '
-    ..'menu: its Online tab key)'
+local USE='Use: coop keys reset [menu|closet|host|status|leave|follow|race|bike|emote|all] (closet: the function '
+    ..'wheel key, menu: the SBO menu\'s Online tab key)'
 local NAMES={menu=true,closet=true,host=true,status=true,leave=true,follow=true,race=true,bike=true,emote=true,
     all=true}
 function Kit.new(o)

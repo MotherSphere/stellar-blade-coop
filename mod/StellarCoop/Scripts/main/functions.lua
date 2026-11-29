@@ -28,6 +28,16 @@ function F.page(entry,w)
     end
     return {title=w.functions.title,slots=slots}
 end
+F.FIGHT=1 -- Seconds between two fight reads (ui/kit/hub.lua's Hub.COMBAT): the read walks the actors.
+-- read() at most once each s seconds of clock(); between, its last answer (true or false).
+function F.every(s,read,clock)
+    local at,last=-math.huge,false
+    return function()
+        local now=clock()
+        if now>=at+s then at,last=now,read() and true or false end
+        return last
+    end
+end
 -- o: {wheel=function() -> M.wheel or nil, words=function() -> the player's words, entry=function(name) -> M[name],
 -- guard=function() -> why the wheel must not open or stay open (a fight, a cutscene) or nil, log=function(line),
 -- say=function(text, en)}.
