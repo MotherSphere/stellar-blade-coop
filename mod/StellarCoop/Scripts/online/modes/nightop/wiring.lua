@@ -5,7 +5,7 @@
 -- its HUD.
 return {
 uses={'fight.bosses','online.group','online.partner','online.modes.race'},
-exports={'nightop','night','recruiter','roxanne','guard_text'},
+exports={'nightop','night','recruiter','roxanne','guard_text','nightop_shop'},
 new=function(M)
 local print,log=M.print,M.log
 -- Its one entry, commands.no, runs only on a co-op save (coop_slot).
@@ -76,8 +76,11 @@ M.roxanne=require('online.modes.nightop.roxanne').new({
 M.guard_text=require('online.modes.nightop.guard_text').new({
     log=function(m) print('[StellarCoop][RC] '..tostring(m)..'\n') end,
     status=function() return M.link and M.link.status() end,ask=function(line) return M.ask(line)() end})
-return require('online.modes.nightop.commands').new({coop_slot=M.coop_slot,nightop=M.nightop,night=M.night,
+local cmds=require('online.modes.nightop.commands').new({coop_slot=M.coop_slot,nightop=M.nightop,night=M.night,
     race={armed=function() return M.race.armed() end},recruiter=M.recruiter,roxanne=M.roxanne})
+-- The SBO menu's Shop tab opens it: the same path as coop nightop shop, coop_slot guard included.
+M.nightop_shop={open=function() return cmds.nightop('shop') end}
+return cmds
 end,
 build={
 hud=function(M,Ui)
