@@ -912,6 +912,21 @@ build when the game is closed. After each step keep `UE4SS.log` (the `[PT]`, `me
     join goes on as with the code box. Another time: Find a session, Public, your session, Enter. Expect the same.
 14. With a friend: Players, Mute <name> with Enter, then with right. The co-op menu's Options show the same. Last,
     Session: Leave the session with two Enters. It runs while the game is paused, which the co-op menu never did.
+15. In an SBO lobby: Session: Lobby menu. Press A on the pad. Expect: the pause menu closes, the lobby menu opens.
+    Another time click the row. Expect the same.
+16. Help: Version. Expect: the mod's version as the value. A, Enter and a click give the refusal beep. Left and right
+    do nothing.
+17. Test tools: open a page with A, then with a click. Expect: its rows in place of the category's rows. Left and right
+    on a rolling row step it, A runs a row, its note in the pane. B and Esc: back on the page's row. A click on Test
+    tools in the list leaves the page too.
+18. The Shop tab: from Online press RB, then from Equipment press LB. Expect: Shop each time, with the team shop
+    and Night Operation's shop. A on a shop row, then a click on one. Expect: the pause menu closes, the shop opens.
+    On a save that is not a co-op save: the refusal beep, the pane says Co-op save only. B and Esc twice close the
+    pause menu.
+19. The friend picker on the pad, then with the mouse, in the pause menu's Online tab and in the F5 menu's Online tab.
+    Pad: D-pad and stick move, A invites, B goes back. Mouse: the friend under the mouse takes the focus, a click
+    invites. Esc goes back. A or a click on Reading… or No Steam friend is online. gives the refusal beep in both
+    menus. Leave the picker open for 30 s with a friend online. Expect: the friend stays listed.
 
 Stop on a crash, a freeze, a pause menu that does not close, or the game paused with no menu. Note without stopping: a
 row that flashes its focus look when its value changes, a row that flashes every quarter second, a sound that does not
