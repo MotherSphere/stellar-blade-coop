@@ -17,8 +17,10 @@ assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q','F1')
     ==P..'PC/KeyIcon_KeyBoard_F1.KeyIcon_KeyBoard_F1')
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q',nil)==nil,'no keyboard glyph with no closet key')
 assert(H.glyph_path(P..'PC/Something.Something','F1')==nil and H.glyph_path(nil,'F1')==nil)
-assert(H.ICON_FILE:find('ui[\\/]kit[\\/]icons[\\/]menu%.png$'),H.ICON_FILE)
-assert(H.ICON=='menu','the menu glyph')
+assert(H.ICON_FILE:find('ui[\\/]kit[\\/]icons[\\/]chat%.png$'),H.ICON_FILE)
+assert(H.ICON=='chat','the chat glyph')
+assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q','Enter')
+    ==P..'PC/KeyIcon_KeyBoard_Enter.KeyIcon_KeyBoard_Enter')
 
 -- A fake UMG, as dpad_test's. An object has a class (its short name), an outer, a name and a full name ("<class>
 -- <path>"). StaticFindObject in an outer finds a live child of that name in any case. StaticConstructObject over a

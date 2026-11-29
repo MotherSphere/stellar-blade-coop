@@ -13,7 +13,6 @@
 -- The game's input comes back 150 ms after a close.
 local HubModel=require('ui.kit.hub_model')
 local HubView=require('ui.kit.hub_view')
-local Parts=require('ui.kit.parts')
 local T=require('ui.text')
 local Hub={}
 Hub.BACK=0.15 -- Seconds before the game's input comes back after a close.
@@ -31,7 +30,7 @@ local HUB={combat=true,cutscene=true,photo=true,busy=true,empty=true} -- Words o
 
 -- o: {kit, words=function() -> ui/text words, settings (main.lua's), theme, actions (set, reset, act, away, bind),
 -- tabs=function() -> the tabs, combat, cutscene, photo, loading, booth=function() -> booth.near's {id, class, d}
--- or nil, uidev=function() -> SB's input device byte or nil (core/link.lua's uidev), log}.
+-- or nil, log}.
 function Hub.new(o)
     local kit=o.kit
     -- The booth hint, at the bottom centre: '<menu key>  Co-op line' in the item style, on a pad too: no pad route
@@ -41,7 +40,6 @@ function Hub.new(o)
         return {text=b.text(Hub.HINT_W/2,45,'','item',nil,{X=0.5,Y=0.5})}
     end)
     local v=HubView.new{kit=kit,log=o.log,theme=o.theme}
-    local parts,pad_hint=Parts.new(kit,o.log,'hub'),{}
     local model=HubModel.new()
     -- list: the listed tabs ({id, tab, label}); cur: the active one; pending: the leave waiting for done.
     local menu,open,world,list,cur,pending,back_at,last_tick={},false,false,{},nil,nil,nil,nil
@@ -182,7 +180,6 @@ function Hub.new(o)
             local word=at.word and w[at.word] or w.line.prompt
             -- The hint is menu_key's name, on a pad too: no pad route opens the booth line. A hall seat's hint is
             -- menu_key's as well: menu_key (View held on a pad) sits.
-            parts.sync(pad_hint,'line_hint',{false},1)
             local key=o.settings.menu_key.name
             h.text.set(key..'  '..word)
         end

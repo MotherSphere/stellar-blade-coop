@@ -1,12 +1,12 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the menu glyph (icons/menu.png), then the key that opens the menu.
+-- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the chat glyph (icons/chat.png), then the key that opens the chat.
 -- The SBO menu's entry in the HUD's item column, where gun mode's entry would start (gun mode's moves right of it by
--- lead()): the menu glyph (three stacked bars), then the button that opens the menu. The glyph is imported at run time
+-- lead()): the chat glyph (a speech bubble), then the button that opens the chat (D-pad Left on a pad, Enter on the keyboard). The glyph is imported at run time
 -- with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The button follows the game's own D-pad
 -- marker: on a gamepad the D-pad Left glyph of the pad the game shows (its DPad_Up glyph's Left twin), on the keyboard
--- the closet key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes
+-- the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes
 -- come from the game's own widgets (the key icon from btn_up, the hanger from the heal item's icon), so the entry
 -- scales with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the HUD. Its parts are
 -- found by name in the HUD's widget trees (Hud.PARTS, ed6385e6), so the look for the HUD on screen is the only walk of
@@ -47,8 +47,8 @@ Hud.FRESH=30 -- s a HUD named by its Construct is checked for the screen before 
 -- image of btn_PcEmpty).
 Hud.PARTS={marker='WB_MainHUD_Dpad',heal='WB_MainHUD_HealItem',overlay='Overlay_0',up='btn_up',pad='Overlay_ps',
     cell='btn'}
--- The menu glyph: ui/kit/icons/menu.png, next to this file's folder.
-Hud.ICON='menu'
+-- The chat glyph: ui/kit/icons/chat.png, next to this file's folder.
+Hud.ICON='chat'
 local HERE=(package.searchpath('ui.kit.menu_hud',package.path) or ''):match('^(.*[\\/])[^\\/]+$') or ''
 Hud.ICON_FILE=HERE..'icons'..HERE:sub(-1)..Hud.ICON..'.png'
 -- Copied from closet/ui/view.lua (November 2026):
@@ -396,7 +396,7 @@ function Hud.new(g)
         if not ok and not ui.place_logged then ui.place_logged=true; g.log('hud: not placed yet: '..tostring(perr)) end
     end
 
-    -- From the closet's tick: the entry on the HUD with the key main/frame.lua's hud_key gives (key: 'F1'; nil: no
+    -- From the closet's tick: the entry on the HUD with the key main/frame.lua's hud_key gives (key: 'Enter'; nil: no
     -- key or one with Shift, Ctrl or Alt, the pad glyph only). Nothing once hide took the entry off (coop off).
     function self.tick(key)
         if gone then return end

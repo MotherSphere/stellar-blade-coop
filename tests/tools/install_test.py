@@ -195,7 +195,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'ponytail_long', 'ponytail_none', 'ponytail_short', 'ring',
                               'shine', 'shoes', 'skin_suit', 'skin_tone', 'sleeves', 'tan_lines', 'tattoo', 'top',
                               'underwear', 'weapon')),
-               'Scripts/ui/kit/icons/menu.png',
+               'Scripts/ui/kit/icons/chat.png',
                *(f'Scripts/{name}.lua' for name in ('ui/kit/commands', 'ui/kit/guide', 'ui/text/guide')),
                *(f'Scripts/{name}.lua'
                  for name in ('vehicles/bike/fetch', 'vehicles/bike/model', 'vehicles/bike/others',

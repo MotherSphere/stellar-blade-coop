@@ -46,8 +46,8 @@ popup asks first. The key hints at the bottom of the menu (Move, Select, Back) a
 the icons are the keys the game's own key map gives those actions. If that widget cannot be made, the menu shows its
 own key images instead and `UE4SS.log` says that the part is left out until the mod reloads.
 
-The HUD's item column shows the menu's entry: a menu glyph (three stacked bars), then the D-pad Left glyph on a
-controller or F1's key cell on a keyboard. The entry shows with the Stellar Closet module on or off.
+The HUD's item column shows the menu's entry: a chat glyph (a speech bubble), then the D-pad Left glyph on a
+controller or Enter's key cell on a keyboard. The entry shows with the Stellar Closet module on or off.
 
 ### Online tab
 
@@ -526,7 +526,7 @@ Warp to Xion needs the optional `zSBO_Xion` test pak. Without it the entry says 
 
 Warp to last camp takes EVE to the camp she last rested at or fast-travelled to, on a co-op save. Solo it moves her
 alone. In an online session the host may use it at any time. The guests follow the host's travel as their
-`follow_host` setting says (always, ask or off). A guest's press is refused: the host leads. With no such camp it
+`follow_host` setting says (always, ask or off). A warp to a camp on the same map within 150 m starts no follow. A guest's press is refused: the host leads. With no such camp it
 asks you to rest at one first.
 
 A slot whose module is off shows blank. `UE4SS.log` says `functions: <entry> (release): ...` for the entry run.

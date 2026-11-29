@@ -31,24 +31,6 @@ local kit={add=function(name,_,build) views[name]=build(b) end,
     sound=function(s) calls[#calls+1]='sound '..s end,
     ready=function() return kit_ready end,off=function() return kit_off end,paused=function() return kit_paused end,
     holding=function(who) if who then return holder==who end return holder~=nil end}
--- SB's widget parts (ui/kit/parts.lua's sync): made while parts_ok, each recording its group and SetResourceAction name.
-FText=function(s) return s end
-FName=function(s) return s end
-local parts_ok,made=false,{}
-function kit.part(group,_,_,_,_,_,fill)
-    if not parts_ok then return nil,'part hint: the UI is not up' end
-    local rec={group=group,live=true}
-    fill({SetText=function() end,SetResourceAction=function(_,n) rec.icon=n end,SetResourceAction2=function() end,
-        SetButtonClickable=function() end})
-    made[#made+1]=rec
-    return rec
-end
-function kit.alive(rec) return rec and rec.live and rec or nil end
-function kit.drop(rec) if rec then rec.live=false end end
-local function hint_icon(group)
-    for i=#made,1,-1 do if made[i].live and made[i].group==group then return made[i].icon end end
-end
-local dev=nil -- SB's input device byte (link.uidev): nil, 0, 1 or 2 the keyboard, 3 to 6 a pad.
 local function said(s) for _,c in ipairs(calls) do if c==s then return true end end return false end
 local function last_of(p) for i=#calls,1,-1 do if calls[i]:sub(1,#p)==p then return calls[i] end end end
 local logs={}
@@ -83,7 +65,7 @@ local keys={menu_key={name='F5'},closet_key={name='F1'}}
 local menu=Hub.new{kit=kit,words=function() return T.en end,settings=keys,actions=actions,
   tabs=function() return {online,closet_hidden,settings,help} end,combat=function() return flag.fight end,
   cutscene=function() return flag.scene end,photo=function() return flag.photo end,loading=function() return flag.loading end,
-  booth=function() return booth end,uidev=function() return dev end,log=log}
+  booth=function() return booth end,log=log}
 assert(select(3,menu.open())==T.en.refused.world,'before slow(true)')
 menu.slow(true); kit_paused=true; assert(select(3,menu.open())==T.en.refused.paused); kit_paused=false
 flag.loading=true; assert(select(3,menu.open())==T.en.refused.world,'a map loads'); flag.loading=false
@@ -160,19 +142,13 @@ menu.set('bike','off'); assert(actions.last=='set bike off')
 menu.stop(); assert(not menu.is_open() and settings.forced==true,'coop off: the tab reverts at once')
 -- The booth hint (U3), while closed near a booth: menu_key's key and the line's word, closet_key none or not, on a
 -- pad too (no pad route opens the booth line): never a glyph.
-dev=1; booth={id='B'}; menu.slow(true,booth)
+booth={id='B'}; menu.slow(true,booth)
 assert(last_of('show line_hint')=='show line_hint true' and views.line_hint.text.s=='F5  '..T.en.line.prompt)
 keys.closet_key={name='none'}; menu.slow(true,booth); assert(views.line_hint.text.s=='F5  '..T.en.line.prompt,'none')
 keys.closet_key={name='F1'}
-dev=4; menu.slow(true,booth); assert(views.line_hint.text.s=='F5  '..T.en.line.prompt,'a pad, no part: the kit text')
-parts_ok=true; menu.slow(true,booth)
-assert(hint_icon('line_hint')==nil and views.line_hint.text.s=='F5  '..T.en.line.prompt,
-  "a pad: menu_key's text, no glyph")
-dev=2; menu.slow(true,booth)
-assert(hint_icon('line_hint')==nil and views.line_hint.text.s=='F5  '..T.en.line.prompt,'back on the keyboard')
-dev=4; menu.slow(true,{word='sit'})
-assert(hint_icon('line_hint')==nil and views.line_hint.text.s=='F5  '..T.en.sit,'a hall seat: menu_key sits, no glyph')
-parts_ok,booth=false,nil
+menu.slow(true,{word='sit'})
+assert(views.line_hint.text.s=='F5  '..T.en.sit,'a hall seat: menu_key sits, no glyph')
+booth=nil
 menu.slow(true); assert(last_of('show line_hint')=='show line_hint false')
 
 -- No tab listed: open refuses, nothing raises.

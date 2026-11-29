@@ -313,6 +313,8 @@ assert(#W.said==0 and select(2,t.press())=='not a guest in a session','The host 
 t=world(function(w) w.host,w.members={id='1'},{{id='1',slot=2,linked=true}} end)
 run(t,1)
 assert(#W.said==0,'No ghost in her slot yet')
+-- The follow cases here cover the guest's reaction to a host already on another map (the network half, the host's warp
+-- reaching her, is not testable in one process).
 -- The guest: the host on another map, an offer once (follow_host=ask), follow_key asks the host's camps. Of the
 -- answer, a name not in her table, a camp of another world and one this game does not know (FNAME_Find gives None)
 -- are skipped; the first that passes is asked of the native part with its FName (Xion_Camp_10: Xion_Camp and 11).

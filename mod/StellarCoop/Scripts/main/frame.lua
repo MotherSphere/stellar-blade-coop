@@ -40,16 +40,11 @@ function M.peaked(key,name,f,...)
 end
 -- The SBO menu's entry in SB's HUD item column (M.menu_hud, ui/kit/menu_hud.lua; gun mode reads its lead() and moves its
 -- own entry right of ours): ten times a second, under a guard of its own, while the SBO menu exists (main/ui.lua builds
--- it with the Steam link only, as main/keys.lua binds the keys: without it nothing the entry shows opens the menu). It
--- gets the closet key's F-key (core/keybind.lua's key field: nil for none, so the keyboard shows no key cell). A key
--- with Shift, Ctrl or Alt gives nil too: the entry shows one key icon, so Shift+F3 would show F3, the bike's key.
--- Without settings, F1, the default. It is ticked with the closet module on or off.
+-- it with the Steam link only, as main/keys.lua binds the keys: without it nothing the entry shows opens the menu). The
+-- entry opens the chat, so it shows the chat's key on the keyboard (main/keys.lua's RETURN bind). It is ticked with the
+-- closet module on or off.
 local hud_at=0
-local function hud_key()
-    if not (M.settings and M.settings.closet_key) then return 'F1' end
-    if M.settings.closet_key.mod then return nil end
-    return M.settings.closet_key.key
-end
+local function hud_key() return 'Enter' end
 LoopInGameThreadWithDelay(1,function()
     local began=os.clock()
     if not M.off then M.gap_line(began) end -- The native part's gap lines stop at coop off too.

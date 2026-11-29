@@ -20,7 +20,7 @@ G.en={
             .."(F5)."},
         {title='Play together',
          body='Press F5 in the world to open the SBO menu on its Online tab. Hold F1, or D-pad Right on a '
-            ..'controller, for the function wheel. There, Host a session opens Create a session: pick Who can join '
+            ..'controller, for the function wheel. On the Online tab, Host a session opens Create a session: pick Who can join '
             ..'and the session rules, then Start. Find a session lists the open sessions you can join.\nWith '
             ..'Invitation, send the 7-character code from Copy my code. A player who is not on your Steam friends '
             ..'list waits until you accept them.\nF6: status\nF8: leave the session\nEnter: chat (tap D-pad Left on '
@@ -72,7 +72,7 @@ G.fr={
             .."depuis l'onglet Aide du menu SBO (F5)."},
         {title='Jouer ensemble',
          body='Dans le monde du jeu, appuyez sur F5 pour ouvrir le menu SBO sur son onglet En ligne. Maintenez F1, '
-            ..'ou D-pad Right à la manette, pour la roue des fonctions. Là, Héberger une session ouvre Créer une '
+            ..'ou D-pad Right à la manette, pour la roue des fonctions. Sous l\'onglet En ligne, Héberger une session ouvre Créer une '
             ..'session : choisissez Qui peut rejoindre et les règles de la session, puis Lancer. Trouver une session '
             ..'liste les sessions ouvertes que vous pouvez rejoindre.\nAvec Sur invitation, envoyez le code de 7 '
             .."caractères donné par Copier mon code. Une personne absente de votre liste d'amis Steam attend que "
@@ -129,7 +129,7 @@ G.ar={
             ..'(F5).'},
         {title='اللعب معًا',
          body='اضغط F5 في عالم اللعبة لفتح قائمة SBO على تبويب "أونلاين". اضغط مطولًا على F1، أو D-pad Right في يد '
-            ..'التحكم، لفتح عجلة الوظائف. هناك، يفتح "استضافة جلسة" "إنشاء جلسة": اختر "من يمكنه الانضمام" وقواعد '
+            ..'التحكم، لفتح عجلة الوظائف. في تبويب "أونلاين"، يفتح "استضافة جلسة" "إنشاء جلسة": اختر "من يمكنه الانضمام" وقواعد '
             ..'الجلسة، ثم "بدء". ويعرض "البحث عن جلسة" الجلسات المفتوحة التي يمكنك الانضمام إليها.\nمع "بدعوة"، '
             ..'استخدم "نسخ رمز الانضمام" وأرسل الرمز المكوّن من 7 أحرف وأرقام. ومن ليس في قائمة أصدقائك على Steam '
             ..'ينتظر حتى تقبله.\nF6: الحالة\nF8: مغادرة الجلسة\nEnter: الدردشة (اضغط D-pad Left ضغطة قصيرة في يد '
@@ -180,7 +180,7 @@ G.da={
             ..'Hjælp i SBO-menuen (F5).'},
         {title='Spil sammen',
          body='Tryk på F5 i spilverdenen for at åbne SBO-menuen på fanen Online. Hold F1, eller D-pad Right på en '
-            ..'controller, nede for funktionshjulet. Der åbner Vær vært for en session Opret en session: vælg Hvem '
+            ..'controller, nede for funktionshjulet. På fanen Online åbner Vær vært for en session Opret en session: vælg Hvem '
             ..'kan deltage og sessionsreglerne. Vælg derefter Start. Find en session viser de åbne sessioner, du kan '
             ..'deltage i.\nVed Invitation sender du koden på 7 tegn fra Kopiér min kode. En spiller, der ikke er på '
             ..'din Steam-venneliste, venter, til du accepterer vedkommende.\nF6: status\nF8: forlad '
@@ -233,7 +233,7 @@ G.de={
             ..'„Hilfe“ des SBO-Menüs (F5) wieder öffnen.'},
         {title='Zusammen spielen',
          body='Drück in der Spielwelt F5, um das SBO-Menü auf seinem Tab „Online“ zu öffnen. Halte F1 oder am '
-            ..'Controller D-pad Right für das Funktionsrad. Dort öffnet „Sitzung hosten“ „Sitzung erstellen“: Wähl '
+            ..'Controller D-pad Right für das Funktionsrad. Auf dem Tab „Online“ öffnet „Sitzung hosten“ „Sitzung erstellen“: Wähl '
             ..'„Wer darf beitreten“ und die Sitzungsregeln, dann „Starten“. „Sitzung finden“ listet die offenen '
             ..'Sitzungen, denen du beitreten kannst.\nBei „Einladung“ schickst du den 7-stelligen Code aus „Meinen '
             ..'Code kopieren“. Wer nicht auf deiner Steam-Freundesliste steht, wartet, bis du ihn annimmst.\nF6: '
@@ -291,7 +291,7 @@ G.es={
             ..'cualquier momento desde la pestaña Ayuda del menú SBO (F5).'},
         {title='Jugar juntos',
          body='Pulsa F5 en el mundo del juego para abrir el menú SBO en su pestaña En línea. Mantén F1, o D-pad '
-            ..'Right en el mando, para la rueda de funciones. Allí, Crear una sesión abre una pantalla donde eliges '
+            ..'Right en el mando, para la rueda de funciones. En la pestaña En línea, Crear una sesión abre una pantalla donde eliges '
             ..'Quién puede unirse y las reglas de la sesión; luego elige Empezar. Buscar una sesión muestra las '
             ..'sesiones abiertas a las que puedes unirte.\nCon Invitación, envía el código de 7 caracteres que da '
             ..'Copiar mi código. Quien no esté en tu lista de amigos de Steam espera a que lo aceptes.\nF6: '
@@ -347,7 +347,7 @@ G['es-MX']={
             ..'cuando quieras desde la pestaña Ayuda del menú SBO (F5).'},
         {title='Jugar juntos',
          body='Presiona F5 en el mundo para abrir el menú SBO en su pestaña En línea. Mantén presionado F1, o D-pad '
-            ..'Right en un control, para la rueda de funciones. Ahí, Crear una sesión abre una pantalla donde eliges '
+            ..'Right en un control, para la rueda de funciones. En la pestaña En línea, Crear una sesión abre una pantalla donde eliges '
             ..'Quién puede unirse y las reglas de la sesión; después elige Comenzar. Buscar una sesión muestra las '
             ..'sesiones abiertas a las que puedes unirte.\nCon Invitación, usa Copiar mi código y envía el código de '
             ..'7 caracteres. Quien no esté en tu lista de amigos de Steam espera a que aceptes la solicitud.\nF6: '
@@ -404,7 +404,7 @@ G.fi={
             ..'uudelleen SBO-valikon Ohje-välilehdeltä (F5).'},
         {title='Pelatkaa yhdessä',
          body='Avaa SBO-valikko sen Online-välilehdelle painamalla pelimaailmassa F5. Pidä F1 pohjassa, tai '
-            ..'ohjaimella D-pad Right, niin toimintoympyrä avautuu. Siellä Isännöi istuntoa avaa näkymän Luo '
+            ..'ohjaimella D-pad Right, niin toimintoympyrä avautuu. Online-välilehdellä Isännöi istuntoa avaa näkymän Luo '
             ..'istunto: valitse Kuka voi liittyä ja istunnon säännöt, sitten Aloita. Etsi istunto näyttää avoimet '
             ..'istunnot, joihin voit liittyä.\nKun valintana on Kutsu, lähetä 7-merkkinen koodi kohdasta Kopioi '
             ..'koodini. Pelaaja, joka ei ole Steam-kaverilistallasi, odottaa, kunnes hyväksyt hänet.\nF6: tila\nF8: '
@@ -459,7 +459,7 @@ G.it={
             .."momento dalla scheda «Aiuto» del menu SBO (F5)."},
         {title='Giocare insieme',
          body='Nel mondo di gioco premi F5 per aprire il menu SBO sulla scheda «Online». Tieni premuto F1, o D-pad '
-            ..'Right sul controller, per la ruota delle funzioni. Lì, «Ospita una sessione» apre «Crea una '
+            ..'Right sul controller, per la ruota delle funzioni. Nella scheda «Online», «Ospita una sessione» apre «Crea una '
             ..'sessione»: scegli «Chi può unirsi» e le regole della sessione, poi «Avvia». «Trova una sessione» '
             ..'elenca le sessioni aperte a cui puoi unirti.\nCon «Invito», invia il codice di 7 caratteri preso con '
             ..'«Copia il mio codice». Chi non è tra i tuoi amici di Steam aspetta che tu lo accetti.\nF6: stato\nF8: '
@@ -514,7 +514,7 @@ G.ja={
          body='Stellar Blade Onlineでは、フレンドのEVEがSteam経由であなたの世界に参加できます。現在、1セッションの人数は最大4人です。目標は100人です。\n'
             ..'このガイドはSBOメニューの「ヘルプ」タブ（F5）からいつでも開けます。'},
         {title='一緒に遊ぶ',
-         body='ゲームプレイ中にF5を押すと、SBOメニューが「オンライン」タブで開きます。F1を長押しするか、コントローラーではD-pad Rightを長押しすると、ファンクションホイールが開きます。そこで「セッション'
+         body='ゲームプレイ中にF5を押すと、SBOメニューが「オンライン」タブで開きます。F1を長押しするか、コントローラーではD-pad Rightを長押しすると、ファンクションホイールが開きます。「オンライン」タブで「セッション'
             ..'をホスト」を選ぶと「セッションを作成」が開きます。「参加できる人」とセッションのルールを選び、「開始」を選んでください。「セッションを探す」には参加できるセッションが表示されます。\n「招待」の場合は、「'
             ..'自分のコードをコピー」で7文字のコードを相手に送ります。Steamのフレンドでない人は、あなたが承認するまで待ちます。\nF6：状態\nF8：セッションから退出\nEnter：チャット（コントローラーでは'
             ..'D-pad Leftを短く押す）\nキャンプの電話ボックスでは、F5で「オンライン」タブの協力プレイ回線が開きます。'},
@@ -560,7 +560,7 @@ G.ko={
          body="Stellar Blade Online에서는 친구의 EVE가 Steam을 통해 내 월드에 참가합니다. 현재 세션 하나에 4명까지 플레이할 수 있습니다. 목표는 100명입니다.\n이 "
             .."가이드는 언제든 SBO 메뉴의 '도움말' 탭(F5)에서 다시 열 수 있습니다."},
         {title='함께 플레이하기',
-         body="월드에서 F5를 누르면 SBO 메뉴가 '온라인' 탭으로 열립니다. F1을 길게 누르거나 컨트롤러는 D-pad Right를 길게 누르면 기능 휠이 열립니다. 거기서 '세션 열기'는 "
+         body="월드에서 F5를 누르면 SBO 메뉴가 '온라인' 탭으로 열립니다. F1을 길게 누르거나 컨트롤러는 D-pad Right를 길게 누르면 기능 휠이 열립니다. '온라인' 탭에서 '세션 열기'는 "
             .."'세션 만들기'를 엽니다. '참가 가능 대상'과 세션 규칙을 고른 뒤 '시작'을 누르세요. '세션 찾기'에는 참가할 수 있는 세션이 표시됩니다.\n'초대'로 설정했다면 '내 코드 "
             .."복사'로 7자리 코드를 복사해 보내세요. Steam 친구가 아닌 사람은 수락할 때까지 기다립니다.\nF6: 상태\nF8: 세션 나가기\nEnter: 채팅(컨트롤러는 D-pad "
             .."Left 짧게 누르기)\n캠프의 공중전화에서는 F5가 '온라인' 탭의 코옵 회선을 엽니다."},
@@ -607,7 +607,7 @@ G.nl={
             ..'openen via het tabblad Hulp van het SBO-menu (F5).'},
         {title='Samen spelen',
          body='Druk in de gamewereld op F5 om het SBO-menu op het tabblad Online te openen. Houd F1, of D-pad Right '
-            ..'op een controller, ingedrukt voor het functiewiel. Daar opent Een sessie hosten Een sessie maken: '
+            ..'op een controller, ingedrukt voor het functiewiel. Op het tabblad Online opent Een sessie hosten Een sessie maken: '
             ..'kies Wie mag meedoen en de sessieregels, daarna Starten. Een sessie zoeken toont de open sessies '
             ..'waaraan je kunt meedoen.\nBij Uitnodiging stuur je de code van 7 tekens uit Mijn code kopiëren. Wie '
             ..'niet in je Steam-vriendenlijst staat, wacht tot je die speler accepteert.\nF6: status\nF8: sessie '
@@ -662,7 +662,7 @@ G.no={
             ..'fanen «Hjelp» i SBO-menyen (F5).'},
         {title='Spill sammen',
          body='Trykk på F5 i spillverdenen for å åpne SBO-menyen på fanen «Online». Hold inne F1, eller D-pad Right '
-            ..'på en kontroller, for funksjonshjulet. Der åpner «Vær vert for en økt» «Opprett en økt»: velg «Hvem '
+            ..'på en kontroller, for funksjonshjulet. På fanen «Online» åpner «Vær vert for en økt» «Opprett en økt»: velg «Hvem '
             ..'kan bli med» og reglene for økten, deretter «Start». «Finn en økt» viser de åpne øktene du kan bli '
             ..'med i.\nMed «Invitasjon» sender du koden på 7 tegn fra «Kopier koden min». En som ikke står på '
             ..'Steam-vennelisten din, venter til du godtar forespørselen.\nF6: status\nF8: forlat økten\nEnter: chat '
@@ -715,7 +715,7 @@ G.pl={
             ..'karty „Pomoc” w menu SBO (F5).'},
         {title='Wspólna gra',
          body='W świecie gry naciśnij F5, aby otworzyć menu SBO na karcie „Online”. Przytrzymaj F1, a na padzie '
-            ..'D-pad Right, aby otworzyć koło funkcji. Tam pozycja „Utwórz sesję” otwiera ekran, na którym wybierasz '
+            ..'D-pad Right, aby otworzyć koło funkcji. Na karcie „Online” pozycja „Utwórz sesję” otwiera ekran, na którym wybierasz '
             ..'„Kto może dołączyć” i zasady sesji, a potem „Rozpocznij”. „Znajdź sesję” pokazuje otwarte sesje, do '
             ..'których możesz dołączyć.\nPrzy ustawieniu „Zaproszenie” wyślij 7-znakowy kod z „Kopiuj mój kod”. '
             ..'Osoba spoza twojej listy znajomych Steam czeka, aż ją przyjmiesz.\nF6: status\nF8: opuść '
@@ -768,7 +768,7 @@ G.pt={
             ..'guia a qualquer momento no separador Ajuda do menu SBO (F5).'},
         {title='Jogar em conjunto',
          body='Prime F5 no mundo para abrir o menu SBO no separador Online. Mantém F1 premido, ou D-pad Right num '
-            ..'comando, para a roda de funções. Aí, Criar uma sessão abre um ecrã onde escolhes Quem pode entrar e '
+            ..'comando, para a roda de funções. No separador Online, Criar uma sessão abre um ecrã onde escolhes Quem pode entrar e '
             ..'as regras da sessão; depois escolhe Começar. Procurar uma sessão mostra as sessões abertas em que '
             ..'podes entrar.\nCom Convite, usa Copiar o meu código e envia o código de 7 caracteres. Quem não '
             ..'estiver na tua lista de amigos Steam espera até o aceitares.\nF6: estado\nF8: sair da sessão\nEnter: '
@@ -824,7 +824,7 @@ G['pt-BR']={
             ..'pela aba Ajuda do menu SBO (F5).'},
         {title='Jogar junto',
          body='Aperte F5 no mundo do jogo para abrir o menu SBO na aba Online. Segure F1, ou D-pad Right no '
-            ..'controle, para a roda de funções. Lá, Hospedar uma sessão abre Criar uma sessão: escolha Quem pode '
+            ..'controle, para a roda de funções. Na aba Online, Hospedar uma sessão abre Criar uma sessão: escolha Quem pode '
             ..'entrar e as regras da sessão, depois Começar. Encontrar uma sessão mostra as sessões abertas em que '
             ..'você pode entrar.\nCom Convite, envie o código de 7 caracteres de Copiar meu código. Quem não está na '
             ..'sua lista de amigos do Steam espera até você aceitar.\nF6: status\nF8: sair da sessão\nEnter: chat '
@@ -881,7 +881,7 @@ G.ru={
             ..'момент на вкладке "Справка" меню SBO (F5).'},
         {title='Совместная игра',
          body='Нажмите F5 в игровом мире, чтобы открыть меню SBO на вкладке "Онлайн". Удерживайте F1 или на '
-            ..'контроллере D-pad Right, чтобы открыть колесо функций. Там строка "Создать сессию" открывает экран, '
+            ..'контроллере D-pad Right, чтобы открыть колесо функций. На вкладке "Онлайн" строка "Создать сессию" открывает экран, '
             ..'где вы выбираете "Кто может присоединиться" и правила сессии, затем "Начать". "Найти сессию" '
             ..'показывает открытые сессии, к которым можно присоединиться.\nПри значении "По приглашению" отправьте '
             ..'код из 7 символов, полученный через "Скопировать мой код". Игрок не из вашего списка друзей Steam '
@@ -936,7 +936,7 @@ G.sv={
             ..'SBO-menyn (F5).'},
         {title='Spela tillsammans',
          body='Tryck på F5 i spelvärlden för att öppna SBO-menyn på fliken Online. Håll in F1, eller D-pad Right på '
-            ..'handkontrollen, för funktionshjulet. Där öppnar Bli värd för en session Skapa en session: välj Vem '
+            ..'handkontrollen, för funktionshjulet. På fliken Online öppnar Bli värd för en session Skapa en session: välj Vem '
             ..'kan gå med och sessionsreglerna, sedan Starta. Hitta en session visar de öppna sessioner du kan gå '
             ..'med i.\nMed Inbjudan skickar du den 7 tecken långa koden från Kopiera min kod. Någon som inte finns '
             ..'bland dina Steam-vänner väntar tills du accepterar personen.\nF6: status\nF8: lämna sessionen\nEnter: '
@@ -989,7 +989,7 @@ G.th={
             ..'เปิดคู่มือนี้อีกครั้งได้ทุกเมื่อจากแท็บ [ช่วยเหลือ] ของเมนู SBO (F5)'},
         {title='เล่นด้วยกัน',
          body='กด F5 ในโลกของเกมเพื่อเปิดเมนู SBO ที่แท็บ [ออนไลน์] กด F1 ค้างไว้ หรือบนคอนโทรลเลอร์ให้กด D-pad '
-            ..'Right ค้างไว้ เพื่อเปิดวงล้อฟังก์ชัน ที่นั่น [โฮสต์เซสชัน] จะเปิด [สร้างเซสชัน] ให้เลือก '
+            ..'Right ค้างไว้ เพื่อเปิดวงล้อฟังก์ชัน ที่แท็บ [ออนไลน์] [โฮสต์เซสชัน] จะเปิด [สร้างเซสชัน] ให้เลือก '
             ..'[ใครเข้าร่วมได้] และกฎของเซสชัน แล้วกด [เริ่ม] ส่วน [ค้นหาเซสชัน] '
             ..'จะแสดงเซสชันที่คุณเข้าร่วมได้\nถ้าเลือก [คำเชิญ] ให้ใช้ [คัดลอกโค้ดของฉัน] แล้วส่งโค้ด 7 '
             ..'ตัวให้อีกฝ่าย คนที่ไม่ใช่เพื่อน Steam ของคุณจะรอจนกว่าคุณจะกดรับ\nF6: สถานะ\nF8: ออกจากเซสชัน\nEnter: '
@@ -1037,7 +1037,7 @@ G.tr={
             .."menüsünün Yardım sekmesinden (F5) yeniden açabilirsin."},
         {title='Birlikte oyna',
          body="SBO menüsünü Çevrimiçi sekmesinde açmak için oyun dünyasında F5'e bas. Fonksiyon çarkı için F1'i, "
-            .."kumandada D-pad Right'ı basılı tut. Orada Oturum kur, Oturum oluştur ekranını açar: Kimler "
+            .."kumandada D-pad Right'ı basılı tut. Çevrimiçi sekmesinde Oturum kur, Oturum oluştur ekranını açar: Kimler "
             .."katılabilir ayarını ve oturum kurallarını seç, sonra Başlat'a bas. Oturum bul, katılabileceğin açık "
             ..'oturumları listeler.\nDavet seçiliyse Kodumu kopyala ile aldığın 7 karakterlik kodu gönder. Steam '
             ..'arkadaşın olmayan biri, sen kabul edene kadar bekler.\nF6: durum\nF8: oturumdan ayrıl\nEnter: sohbet '
@@ -1088,7 +1088,7 @@ G['zh-Hans']={
         {title='欢迎来到Stellar Blade Online',
          body='Stellar Blade Online让好友的EVE通过Steam加入你的世界。目前一个房间最多4名玩家，目标是100名。\n随时可在SBO菜单的“帮助”标签页（F5）中再次打开本指南。'},
         {title='一起玩',
-         body='在游戏世界中按F5会在“在线”标签页打开SBO菜单。按住F1（手柄上按住D-pad Right）打开功能轮盘。在那里，“创建房间”会打开设置界面：选择“谁可以加入”和房间规则，然后选“开始”。“查找房间”'
+         body='在游戏世界中按F5会在“在线”标签页打开SBO菜单。按住F1（手柄上按住D-pad Right）打开功能轮盘。在“在线”标签页，“创建房间”会打开设置界面：选择“谁可以加入”和房间规则，然后选“开始”。“查找房间”'
             ..'会列出你可以加入的房间。\n选择“邀请”时，用“复制我的房间码”复制7位房间码，发给对方。不是你Steam好友的玩家要等你接受。\nF6：状态\nF8：离开房间\nEnter：聊天（手柄上轻按D-pad '
             ..'Left）\n在营地的电话亭旁，F5会在“在线”标签页打开合作线路。'},
         {title='合作存档',
@@ -1127,7 +1127,7 @@ G['zh-Hant']={
         {title='歡迎來到Stellar Blade Online',
          body='Stellar Blade Online讓好友的EVE透過Steam加入你的世界。目前一個房間最多4名玩家。目標是100名玩家。\n隨時可從SBO選單的「說明」分頁（F5）再次開啟本指南。'},
         {title='一起遊玩',
-         body='在遊戲世界中按F5會在「線上」分頁開啟SBO選單。按住F1（控制器請長按D-pad Right）開啟功能輪盤。在那裡，「建立房間」會開啟設定畫面：選擇「誰可以加入」和房間規則，再選「開始」。「尋找房間」會'
+         body='在遊戲世界中按F5會在「線上」分頁開啟SBO選單。按住F1（控制器請長按D-pad Right）開啟功能輪盤。在「線上」分頁，「建立房間」會開啟設定畫面：選擇「誰可以加入」和房間規則，再選「開始」。「尋找房間」會'
             ..'列出你可以加入的房間。\n選擇「邀請」時，把「複製我的代碼」取得的7字元代碼傳給對方。不是你Steam好友的人要等你接受。\nF6：狀態\nF8：離開房間\nEnter：聊天（控制器請輕按D-pad Le'
             ..'ft）\n在營地的電話亭，F5會在「線上」分頁開啟合作線路。'},
         {title='合作存檔',

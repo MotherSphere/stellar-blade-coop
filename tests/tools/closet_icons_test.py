@@ -32,7 +32,7 @@ for name, svg in sorted(svgs.items()):
     assert '<text' not in svg, name
 kit_svgs = {p.stem: p.read_text(encoding='utf-8') for p in render.KIT_SVG.glob('*.svg')}
 kit_pngs = {p.stem: p.read_bytes() for p in render.KIT_OUT.glob('*.png')}
-assert sorted(kit_svgs) == sorted(kit_pngs) == ['menu'], (sorted(kit_svgs), sorted(kit_pngs))
-assert struct.unpack('>IIBB', kit_pngs['menu'][16:26]) == (256, 256, 8, 6)
-assert 'viewBox="0 0 256 256"' in kit_svgs['menu'] and 'stroke-width="8"' in kit_svgs['menu']
+assert sorted(kit_svgs) == sorted(kit_pngs) == ['chat'], (sorted(kit_svgs), sorted(kit_pngs))
+assert struct.unpack('>IIBB', kit_pngs['chat'][16:26]) == (256, 256, 8, 6)
+assert 'viewBox="0 0 256 256"' in kit_svgs['chat'] and 'stroke-width="8"' in kit_svgs['chat']
 print('closet_icons_test: ok')
