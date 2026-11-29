@@ -2336,6 +2336,7 @@ local tests = {
         ok(not r.menu.is_open(), 'closed') eq(r.reverted, 1, 'reverted')
         has(r.log, 'menu: a guard could not be read', 'the error')
         has(r.log, 'menu: closed (revert, guard unread)', 'the close names it')
+        eq(r.left, 1, 'the SBO menu asked to close')
     end,
     combat_cutscene_photo_and_map_change_close_and_revert = function()
         local eve = {IsA = function() return true end, IsBattle = function() return false end}
@@ -2361,6 +2362,8 @@ local tests = {
             eq(r.reverted, 1, case[1] .. ' reverted')
             same(r.told, {T.en.closet.closed[case[1]]}, case[1] .. ' notice')
             has(r.log, 'menu: closed (revert, ' .. case[1] .. ')', case[1] .. ': the guard is in the log')
+            -- The frame closes too: a guard it does not mirror ('input') never leaves it open on an empty tab.
+            eq(r.left, 1, case[1] .. ': the SBO menu asked to close')
             all_gone(r)
         end
         eve.IsAttachedToLevelSequenceWithoutPlayable = function() return false end

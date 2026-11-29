@@ -17,7 +17,7 @@
 -- finishes the tab with a revert and one log line. nav(word) returns 'close' to ask the SBO menu to close (the Back of
 -- the rows and the inner strip, also while not entered), 'held' for a Back it handles itself (the popup, the grid, the
 -- options page, a held right mouse), else nil. A right mouse release taken as Back that asks to close calls
--- o.close_menu.
+-- o.close_menu. So does a guard that finishes the tab while open: the SBO menu does not mirror each of them.
 -- Focus: the inner strip of tabs under the SBO menu's strip, the rows or the grid (col). LB and RB are the SBO menu's
 -- (its tabs). Up on the first row (not on an options page) enters the inner strip: left and right change the tab
 -- (wrapping), down or select go back to its first row; the window of View.TABS tabs follows the focused tab. A click on
@@ -1152,11 +1152,16 @@ function Menu.new(o)
             end)
             if not read then
                 log('menu: a guard could not be read: '..tostring(key))
-                return self.finish('revert','guard unread')
+                self.finish('revert','guard unread')
+                if o.close_menu then o.close_menu() end
+                return
             end
             if key then
                 o.tell(function(w) return w.closet.closed[key] end)
-                return self.finish('revert',key)
+                self.finish('revert',key)
+                -- The SBO menu closes too: it does not mirror every guard ('input'), so it would stay on an empty tab.
+                if o.close_menu then o.close_menu() end
+                return
             end
             -- A leave the Keep popup waits on is answered by the finish: the SBO menu has left the tab then.
             local asked=leaving~=nil
