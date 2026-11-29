@@ -1121,7 +1121,8 @@ USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | lis
 -- (q; 0 once empty), its event; calls: how often it was called; missing: an older DLL without it.
 pd={q={},calls=0,missing=false}
 -- The native part's emote wheel reads (coop_stick, coop_held, coop_fkey): each hands back that many of its arguments
--- (stick: the right stick's sector, held: D-pad Left's 1, fkey: the F-key held); missing: an older DLL without them.
+-- (stick: the right stick's sector, held: 1 D-pad Left, 3 D-pad Right, fkey: the F-key held); missing: an older DLL
+-- without them.
 wh={stick=0,held=0,fkey=0,missing=false,mouse={1920,1080},centred=0}
 -- The native part's pad reads for the closet: coop_padbits hands back 1 + bits of its 8 arguments (bits: 1 X, 2 L3, 4
 -- R3), coop_levels the next of levels in turn of its 260 (1 + 65 * which + the level, ui/pad.h's pad_level); calls:
@@ -1170,7 +1171,7 @@ function load_main(with_native,no_folder,source)
         end
         if name=='coop_stick' or name=='coop_held' or name=='coop_fkey' then
             if wh.missing then return nil,'not exported' end
-            local word,most=name:match('_(%a+)$'),({coop_stick=73,coop_held=2,coop_fkey=13})[name]
+            local word,most=name:match('_(%a+)$'),({coop_stick=73,coop_held=3,coop_fkey=13})[name]
             return function(...)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
                 return table.unpack({...},1,wh[word])

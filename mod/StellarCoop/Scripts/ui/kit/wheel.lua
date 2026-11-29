@@ -115,7 +115,8 @@ function Wheel.new(o)
     local function hints(w)
         local left=CX-2*CELL
         local pad=spec.device=='pad'
-        return {pad and Parts.hint(left,HINT_Y,w.wheel.release,'UI_DPad_Left') or false,
+        return {pad and Parts.hint(left,HINT_Y,w.wheel.release,spec.dpad=='right' and 'UI_DPad_Right' or 'UI_DPad_Left')
+            or false,
             pad and Parts.hint(left+CELL,HINT_Y,w.wheel.point,'UI_RightThumbstick') or false,false,
             pad and Parts.hint(left+3*CELL,HINT_Y,w.hint.back,'Negative') or false,
             #spec.pages>1 and Parts.hint(CX-700,TAB_Y-33,'','UI_LeftShoulder') or false,
@@ -153,10 +154,11 @@ function Wheel.new(o)
         parts.sync(shown_parts,'wheel',specs,#specs)
         local pad=spec.device=='pad'
         for k,icon in pairs(v.fkeys) do icon.show(not pad and k==spec.key) end
+        local one=#spec.pages<2 -- One page: no Next category hint, its icon or its word.
         for i,word in ipairs({w.wheel.release,w.wheel.point,w.wheel.next,w.hint.back}) do
-            if v.icons[i] then v.icons[i].show(not pad) end
+            if v.icons[i] then v.icons[i].show(not pad and not (i==3 and one)) end
             local game=pad and kit.alive(shown_parts[i])
-            v.labels[i].set((pad and (i==3 or game)) and '' or word)
+            v.labels[i].set(((pad and (i==3 or game)) or (i==3 and one)) and '' or word)
         end
     end
     local function close(why,slot)
@@ -173,9 +175,10 @@ function Wheel.new(o)
         close(slot and how or 'released with nothing pointed at',slot)
     end
     function self.is_open() return open end
-    -- spec: {pages={{title=, slots={{id=, label=}, ...}}, ...} (3 to MOST slots a page; fewer leave slots empty),
-    -- page=the first shown, title=the centre's word while nothing is pointed at, device='key' (key: the F-key's
-    -- number, 1 to 12, whose release plays) or 'pad' (D-pad Left's), guard=function() -> why it must close or nil,
+    -- spec: {pages={{title=, slots={{id=, label=}, ...}}, ...} (3 to MOST slots a page; fewer leave slots empty; a
+    -- slot may be false: blank, its piece shown with no name, never pointed at), page=the first shown, title=the
+    -- centre's word while nothing is pointed at, device='key' (key: the F-key's number, 1 to 12, whose release plays)
+    -- or 'pad' (D-pad Left's, or D-pad Right's with dpad='right'), guard=function() -> why it must close or nil,
     -- closed=function(why, id, page)}. true; or false, a word of T.wheel for the screen ('off', 'world', 'native')
     -- and why in English.
     function self.open(s)
@@ -230,7 +233,7 @@ function Wheel.new(o)
         if spec.device=='pad' then
             local h=r.held()
             if h==2 then return close('the game window is not in front') end
-            held=h==1
+            held=h==(spec.dpad=='right' and 3 or 1)
         else
             local f=r.fkey()
             if f==13 then return close('the game window is not in front') end

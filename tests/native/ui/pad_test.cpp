@@ -537,6 +537,11 @@ int main() {
     assert(coop::stick_sector(11585, 11585) == 0);  // 16383.6 long: inside.
     assert(coop::stick_sector(11586, 11586) == 10); // 16385.1 long: out, at 45 degrees.
   }
+  { // The wheels' D-pad hold (coop_held): Left wins, then Right.
+    assert(coop::dpad_held(0) == 0 && coop::dpad_held(PadState::DPAD_LEFT) == 1);
+    assert(coop::dpad_held(PadState::DPAD_RIGHT) == 3 && coop::dpad_held(PadState::DPAD_UP) == 0);
+    assert(coop::dpad_held(PadState::DPAD_LEFT | PadState::DPAD_RIGHT) == 1);
+  }
   { // D-pad Left held 300 ms: the wheel's event once a hold, after the press's left; a release and a new hold again.
     Pad pad;
     const PadState left = buttons(PadState::DPAD_LEFT);

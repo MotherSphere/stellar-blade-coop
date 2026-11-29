@@ -508,12 +508,13 @@ extern "C" __declspec(dllexport) int coop_stick(void *) noexcept {
   using namespace coop::pose;
   return game_in_front() ? pad.sector() : 73;
 }
-// coop_held (Lua passes 2): 1 while D-pad Left is held, 0 when not; 2 when no window of SB's is in front.
+// coop_held (Lua passes 3): ui/pad.h's dpad_held, 1 while D-pad Left is held, 3 while D-pad Right is held and Left is
+// not, 0 when neither; 2 when no window of SB's is in front.
 extern "C" __declspec(dllexport) int coop_held(void *) noexcept {
   using namespace coop::pose;
   if (!game_in_front())
     return 2;
-  return (pad.held() & coop::PadState::DPAD_LEFT) ? 1 : 0;
+  return coop::dpad_held(pad.held());
 }
 // coop_fkey (Lua passes 13): the lowest of F1 to F12 held now (GetAsyncKeyState), 1 to 12, or 0; 13 when no window of
 // SB's is in front. UE4SS's binds see a key's press only: this is how the wheel sees its key's release.

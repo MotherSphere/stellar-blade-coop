@@ -6,9 +6,10 @@
 // PadSlots (the fallback), steps Pad at each poll and hands Lua one event per coop_pad call.
 // The menu and the co-op saves' question take the game's input (UIOnly), so the game ignores the pad then, and UE4SS
 // binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left opens chat's keyboard (while
-// Lua asks closet on: the kit is up), View held opens nothing outside our screens, D-pad Right held gets on or off the
-// bike and D-pad Left held opens the emote wheel, which reads the right stick's direction and whether D-pad Left is
-// still held from the last step. The closet reads X, L3 and R3, the right stick and the triggers (closet/keys.h).
+// Lua asks closet on: the kit is up), View held opens nothing outside our screens, D-pad Right held opens the function
+// wheel and D-pad Left held opens the emote wheel. Both wheels read the right stick's direction and whether their D-pad
+// button is still held (dpad_held) from the last step. The closet reads X, L3 and R3, the right stick and the triggers
+// (closet/keys.h).
 // tests/native/ui/pad_test.cpp checks this file on the build machine.
 #pragma once
 
@@ -23,7 +24,7 @@
 namespace coop {
 
 // The tuning, named so an evening of tests can change it.
-constexpr uint64_t kPadMenuHoldMs = 1000;   // View (Back) held this long: the menu event; D-pad Right: the bike's.
+constexpr uint64_t kPadMenuHoldMs = 1000;   // View or D-pad Right held this long: the menu or function wheel event.
 constexpr uint64_t kPadWheelHoldMs = 300;   // D-pad Left held this long: the emote wheel's event.
 constexpr uint64_t kPadRepeatDelayMs = 400; // Up or down held repeats after this...
 constexpr uint64_t kPadRepeatEveryMs = 120; // ...then this often while held.
@@ -57,6 +58,10 @@ inline int stick_sector(int rx, int ry) {
     deg += 360.0;
   return std::min(72, 1 + int(deg / 5.0));
 }
+
+// The wheels' D-pad hold as coop_held gives it: 1 while D-pad Left is held (the emote wheel), else 3 while D-pad Right
+// is held (the function wheel), else 0.
+inline int dpad_held(uint16_t b) { return (b & PadState::DPAD_LEFT) ? 1 : (b & PadState::DPAD_RIGHT) ? 3 : 0; }
 
 class Pad {
 public:
