@@ -106,7 +106,11 @@ end
 -- emote_pad=dpad_left, in a world with our HUD shown and none of our screens open; otherwise it logs why and does
 -- nothing. While the wheel is open it takes LB and RB (its pages), A (play) and B (cancel); every other word is dropped.
 -- While the pause menu's Online or Shop page shows (ui/kit/pause_tab.lua), every word but pause_tab goes to it first:
--- up, down, left, right, select and back act there, the others do nothing.
+-- up, down, left, right, select and back act there, the others do nothing. Before it, while the pause menu's Equipment
+-- page shows (closet/equip/page.lua, M.closet_equip.shown), each word but pause_tab goes to the page's pad: select on
+-- our row wears it; left and right are swallowed there (the left stick makes them too); the words it does not take
+-- (back with nothing of ours up among them, so SB's own Back runs) go on down this list. R3 and the D-pad Right press
+-- are read by the page's tick, not here. An off closet's stub answers nil: nothing changes.
 M.PAD={'up','down','left','right','select','back','menu','tab_left','tab_right','bike','refresh','pause_tab','wheel',
     'closet'}
 -- bike_key: EVE on the bike or off it, logged as a command is. A refusal also goes on screen, in
@@ -128,6 +132,7 @@ local function open_menu(p)
 end
 function M.pad_event(what)
     if what=='pause_tab' then return M.pause_tab.event(os.clock()) end
+    if M.closet_equip.pad(what) then return end -- The Equipment page took it (nil from an off closet's stub).
     if M.pause_tab.page_shown() then return M.pause_tab.nav(what,os.clock()) end
     if M.wheel and M.wheel.is_open() then
         if what=='tab_left' or what=='tab_right' or what=='select' or what=='back' then M.wheel.nav(what) end

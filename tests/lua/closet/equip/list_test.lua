@@ -196,6 +196,22 @@ return run('list', {
         p.lv.items[4].Equiped = true
         eq(p.lv.items[50].Equiped, true, 'our row 2 worn')
         eq(l.worn_alias(), 'BS_3')
+        local _, at = l.worn_alias()
+        eq(at, 3, 'the engine index of SB\'s worn row')
+    end,
+    -- The page marks our rows (worn, favourite) on the live list only; a freed list is never read.
+    mark_sets_a_prop_on_our_live_rows = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p, {n = 3})
+        l.tick()
+        l.mark('Equiped', function(r) return r.id == 'custom:c2' end)
+        eq(p.lv.items[50].Equiped, true) eq(p.lv.items[49].Equiped, false) eq(p.lv.items[51].Equiped, false)
+        eq(p.lv.items[4].Equiped, false, 'SB\'s rows untouched')
+        F.free(p.lv)
+        F.reset()
+        l.mark('Equiped', function() return true end)
+        eq(F.touched, 0) same(F.calls, {})
     end,
     rows_get_sbs_aliases = function()
         F.reset()

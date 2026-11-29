@@ -12,7 +12,7 @@
 -- o: {master=fn -> widget|nil, rows=fn(kind, owned) -> Rows.list result, icon=fn(row) -> IconAssetPath string|nil
 --     (nil keeps the icon copied from SB's row), hiding=fn -> bool (our sub-page hides SB's list), log}
 -- owned: the set of ItemAlias names of SB's own rows read this tick.
--- List.new(o) -> {row_class, tick, hovered, native, worn_alias, refresh, forget, stop}: see each function.
+-- List.new(o) -> {row_class, tick, hovered, native, worn_alias, mark, refresh, forget, stop}: see each function.
 --
 -- Facts:
 --   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:641 path of the copy row],
@@ -198,11 +198,21 @@ function List.new(o)
         local sb=split(lv)
         return #sb
     end
+    -- SB's worn row's ItemAlias and its engine index (0-based), or nil.
     function self.worn_alias()
         local lv=live_list()
         if not lv then return nil end
         for _,s in ipairs((split(lv))) do
-            if s.o.Equiped==true then return U.text(s.o.ItemAlias) end
+            if s.o.Equiped==true then return U.text(s.o.ItemAlias),s.i-1 end
+        end
+    end
+    -- prop set to fn(row)==true on each of our rows that still lives in the live list (the page's worn and
+    -- favourite marks). No read of a freed list.
+    function self.mark(prop,fn)
+        if not live_list() then return end
+        for _,k in ipairs(kept) do
+            local x=U.valid(k.o)
+            if x and full(x)==k.full then x[prop]=fn(k.row)==true end
         end
     end
     -- On an open Nano Suit or Earring list: our rows added when missing, the detail panel hidden on ours; the kind.

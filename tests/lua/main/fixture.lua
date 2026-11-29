@@ -620,6 +620,16 @@ package.loaded['closet.presets']={FILE='coop-closet-presets.txt',USE='Use: coop 
         save=function() return 1,'pr save' end,wear=function() return true,'pr wear' end,
         delete=function() return true,'pr delete' end,rename=function() return true,'pr rename' end}
 end}
+-- The Equipment page's controller (closet/equip/page.lua; closet/equip/page_test tests it): what new got, shown()
+-- (ce.shown), the words its pad, key and click got while it shows and what they answer then (ce.answer).
+ce={}
+package.loaded['closet.equip.page']={TICK=0.1,new=function(o)
+    ce.o,ce.shown,ce.answer,ce.pads,ce.keys,ce.clicks=o,false,true,{},{},{}
+    local function got(list,w) if not ce.shown then return false end list[#list+1]=w; return ce.answer end
+    return {shown=function() return ce.shown end,pad=function(w) return got(ce.pads,w) end,
+        key=function(w) return got(ce.keys,w) end,click=function(b) return got(ce.clicks,b) end,
+        tick=function() end,forget=function() end,stop=function() end,filter=function() return 'all' end}
+end}
 -- The SBO menu's HUD entry (ui/kit/menu_hud.lua; ui/kit/menu_hud_test tests it): the keys its ticks got and its hides.
 hu={keys={},hides=0}
 package.loaded['ui.kit.menu_hud']={helpers=function(env) hu.env=env; return {} end,new=function()

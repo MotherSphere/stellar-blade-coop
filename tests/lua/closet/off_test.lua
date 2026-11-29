@@ -4,4 +4,5 @@
 local M=dofile('tests/lua/main/isolation.lua')('closet')
 assert(M.off_modules.closet and M.closet_tab.title(require('ui.text').en)==nil,
     'closet off: its tab has no title, so the SBO menu lists no Closet tab')
+assert(M.closet_equip.shown()==nil,'closet off: the Equipment page answers nothing, so the routes of main fall through')
 print('closet_off_test ok')

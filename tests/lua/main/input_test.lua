@@ -938,6 +938,31 @@ end)()
     M.lobby_key,M.seat_hint,M.menu,M.open_screen=real.lobby_key,real.seat_hint,real.menu,real.open_screen
 end)()
 
+-- The pause menu's Equipment page (closet/equip/page.lua, M.closet_equip): while it shows, the pad's words go to its
+-- pad first (before the pause tab's nav); Enter, Space, the Right arrow, Esc and F go to its key as select, select,
+-- right, back and fav; the left and right mouse buttons to its click. D (W, A, S, Z and Q alike) never reaches it.
+-- While it does not show, the old routes run.
+;(function()
+    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    kit_ready=true; quarter()
+    assert(ce.o and ce.o.list and ce.o.studio and ce.o.salon,'The page, built with the parts of the wiring')
+    ce.shown,pt.page=true,true
+    pad(5,6,4)
+    assert(table.concat(ce.pads,' ')=='select back right' and #pt.navs==0,table.concat(ce.pads,' '))
+    key('RETURN'); key('SPACE'); key('RIGHT_ARROW'); key('ESCAPE'); key('F')
+    assert(table.concat(ce.keys,' ')=='select select right back fav' and #pt.navs==0,table.concat(ce.keys,' '))
+    key('D')
+    assert(#ce.keys==5 and table.concat(pt.navs,' ')=='right','D is not for the page')
+    key('LEFT_MOUSE_BUTTON'); key('RIGHT_MOUSE_BUTTON')
+    assert(table.concat(ce.clicks,' ')=='left right',table.concat(ce.clicks,' '))
+    ce.shown,pt.navs=false,{}
+    pad(5); key('RETURN'); key('ESCAPE')
+    assert(#ce.pads==3 and #ce.keys==5 and table.concat(pt.navs,' ')=='select select back','Not shown: the old routes')
+    pt.page=false
+end)()
+
 -- The controllers the mod reads, said the same way in INSTALL.md and docs/players/interface.md (any controller the game
 -- reads, XInput only as the fallback); no comment still says only an XInput pad can answer the saves' question or the
 -- guide.

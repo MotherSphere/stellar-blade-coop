@@ -127,6 +127,9 @@ if M.settings then
     -- The closet menu before the host's question (online.session's create step adds it): the question draws over the
     -- closet and takes its clicks.
     require('main.loader').build(M,'closet','menu',Ui)
+    -- The pause menu's Equipment page controller (M.closet_equip): main/input.lua's pad_event and main/keys.lua's
+    -- binds hand it their words while it shows.
+    require('main.loader').build(M,'closet','equip',Ui)
     -- combat and cutscene copied from closet/ui/menu.lua (November 2026), each read in pcall: no EVE, no fight.
     local U,UE,Player=require('core.unreal'),require('UEHelpers'),require('core.player')
     local NEAR=3000 -- cm: an engaged enemy that near is combat (closet/ui/menu.lua's Menu.NEAR).

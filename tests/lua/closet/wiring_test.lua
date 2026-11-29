@@ -7,8 +7,9 @@
 local run = dofile('tests/lua/closet/run.lua')
 local Loader = require('main.loader')
 
--- Each part a stub whose stop is counted; raising: the parts whose stop raises.
-local function wire(raising)
+-- Each part a stub whose stop is counted; raising: the parts whose stop raises; real: the closet modules not stubbed
+-- (given.rows_out: what the Rows stub gives).
+local function wire(raising, real)
     local stopped, logged, given = {}, {}, {}
     local function part(name)
         return {tick = function() if given.ticked then given.ticked[#given.ticked + 1] = name end end, stop = function()
@@ -19,23 +20,35 @@ local function wire(raising)
     local stubs = {
         ['closet.dress'] = {new = function(o)
             given.dress = o
-            local d = part('dress'); d.installed = function() end; return d
+            local d = part('dress'); d.installed = function() end; d.choices = function() return {} end; return d
         end},
         ['closet.head.wear'] = {new = function(o) given.head = o; return part('head') end},
-        ['closet.equip.studio'] = {new = function(o) given.studio = o; return part('studio') end},
+        ['closet.equip.studio'] = {new = function(o)
+            given.studio = o
+            local p = part('studio')
+            p.show, p.forget = function() return true end, function() end
+            return p
+        end},
         ['closet.equip.list'] = {new = function(o)
             given.list = o
             local p = part('list')
             local tick = p.tick
             given.list_part = p
             p.tick = function() return tick() end
+            p.hovered, p.worn_alias = function() return nil, -1 end, function() end
             return p
         end},
-        ['closet.equip.salon'] = {new = function(o) given.salon = o; return part('salon') end,
+        ['closet.equip.salon'] = {new = function(o)
+                given.salon = o
+                local p = part('salon')
+                p.shown = function() return false end
+                return p
+            end,
             find = function() given.finds = (given.finds or 0) + 1; return 'grid' end},
         ['closet.equip.icons'] = {new = function(o) given.icons = o; return {row = function() end} end},
-        ['closet.equip.rows'] = {list = function(model, kind, o)
-            given.rows = {model = model, kind = kind, o = o}; return {} end},
+        ['closet.equip.rows'] = {FILTERS = {'all', 'custom'}, SLOTS = {suit = {'FullOutfit'}},
+            list = function(model, kind, o)
+                given.rows = {model = model, kind = kind, o = o}; return given.rows_out or {} end},
         ['closet.ui.model'] = {new = function(o) given.model = o; return {} end},
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
@@ -68,6 +81,7 @@ local function wire(raising)
         ['core.pak_gate'] = {paks_of = function() end},
         ['core.link'] = {files = {}},
     }
+    for name in pairs(real or {}) do stubs[name] = nil end
     for name, stub in pairs(stubs) do package.loaded[name] = stub end
     package.loaded['closet.wiring'] = nil
     local M = {print = function() end}
@@ -79,6 +93,7 @@ local function wire(raising)
     wiring.new(M)
     M.link, M.kit = {store = function() end}, {}
     wiring.build.menu(M, {})
+    wiring.build.equip(M, {})
     for name in pairs(stubs) do package.loaded[name] = nil end
     return M, stopped, logged, given
 end
@@ -88,7 +103,7 @@ local function contains(list, x)
     return false
 end
 
-local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'studio', 'list', 'salon'}
+local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
 
 local tests = {
     coop_off_stops_every_part_menu_first = function()
@@ -174,17 +189,18 @@ local tests = {
         M.pause_page = nil
         eq(given.dress.paused(), true, 'no pause_page at all')
     end,
-    -- The studio part (closet/equip/studio.lua): one, with no added parts until the PARTS pick, ticked after the
-    -- options layer under a guard of its own.
+    -- The studio part (closet/equip/studio.lua): one, with added parts (the PARTS pick: yes), ticked by the page
+    -- after the list and the salon, after the options layer, under the page's guard.
     the_studio_ticks_after_the_options_layer = function()
         local M, _, logged, given = wire({})
-        eq(given.studio.parts, false, 'no added parts')
+        eq(given.studio.parts, true, 'added parts')
         ok(given.studio.options and given.studio.colour and given.studio.shape, 'the three layers given')
         given.ticked = {}
         M.pause_page = function() return 1 end
         M.pause_tab, M.kit.paused = {master = function() return {} end}, function() return true end
         M.closet.tick()
-        same(given.ticked, {'dress', 'head', 'options', 'studio', 'list', 'salon', 'colour', 'shape', 'probe', 'thumbs'})
+        same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'shape', 'probe',
+            'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
     -- Our rows and salon tiles (closet/equip/list.lua, salon.lua) read the pause menu only while the game is paused and
@@ -258,6 +274,37 @@ local tests = {
         M.closet.choices = function() return nil end
         given.list.rows('earring', {})
         same(given.rows.o.choices, {}, 'nothing worn')
+    end,
+    -- One list, one salon and one studio: the wiring's, ticked and stopped by the page (closet/equip/page.lua). Over
+    -- the real list and a fake Equipment page, one tick adds our rows once; coop off takes them out once.
+    one_list_and_one_studio = function()
+        local F = dofile('tests/lua/closet/equip/fakes.lua')
+        F.reset()
+        local p = F.page({items = {F.row(0), F.row(1)}, focused = 1})
+        local M, _, logged, given = wire({}, {['closet.equip.list'] = true})
+        given.rows_out = F.rows(3)
+        M.pause_tab, M.kit.paused = {master = function() return p.master end}, function() return true end
+        M.pause_page = function() return 1 end
+        M.closet.tick()
+        local function ours()
+            local n = 0
+            for _, x in ipairs(p.lv.items) do if x.DataIndex == -1 then n = n + 1 end end
+            return n
+        end
+        eq(ours(), 3, 'our rows once') eq(F.count('AddItem'), 3, 'no duplicate')
+        ok(M.closet_equip.shown(), 'the page shows')
+        M.closet.stop()
+        eq(ours(), 0) eq(F.count('RemoveItem'), 3, 'taken out once') same(logged, {}, 'nothing raised')
+    end,
+    -- Until main/ui.lua's step equip builds the page, M.closet_equip answers nothing; the rows read the page's filter.
+    the_page_owns_the_filter = function()
+        local M, _, _, given = wire({})
+        given.list.rows('suit', {})
+        eq(given.rows.o.filter, 'all')
+        M.closet_equip = {filter = function() return 'custom' end}
+        given.list.rows('suit', {})
+        eq(given.rows.o.filter, 'custom')
+        ok(contains(require('closet.wiring').exports, 'closet_equip'), 'listed in exports')
     end,
     thumbs_wait_while_the_sbo_menu_is_open = function()
         local M, _, _, given = wire({})

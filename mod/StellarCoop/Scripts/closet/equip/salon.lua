@@ -11,7 +11,7 @@
 -- o: {rows=fn(owned) -> Rows.list(model,'hair',...) result, icon=fn(row) -> IconAssetPath string|nil (nil keeps the
 --     icon copied from SB's tile), find=fn -> grid|nil (default Salon.find: SALON_UP), log}
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
--- Salon.new(o) -> {tick, shown, selected, worn_alias, forget, stop}: see each function.
+-- Salon.new(o) -> {tick, shown, selected, worn_alias, mark, forget, stop}: see each function.
 --
 -- Facts:
 --   SALON: grid WB_HairSalonGridList_C (in WB_HairSalon_Master_C), child TileView_ItemList (a UMG TileView), tiles
@@ -166,6 +166,14 @@ function Salon.new(o)
         if not tv then return nil end
         for _,s in ipairs((split(tv))) do
             if s.o.Equiped==true then return U.text(s.o.ItemAlias) end
+        end
+    end
+    -- prop set to fn(row)==true on each of our tiles that still lives in the live view (the page's worn mark).
+    function self.mark(prop,fn)
+        if not (up and live_view(current)) then return end
+        for _,k in ipairs(kept) do
+            local t=U.valid(k.o)
+            if t and full(t)==k.full then t[prop]=fn(k.row)==true end
         end
     end
     -- Every kept object dropped, no engine call; the tile class stays.

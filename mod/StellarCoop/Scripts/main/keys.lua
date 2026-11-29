@@ -35,7 +35,11 @@ local print,log=M.print,M.log
 -- popups, the menu and the co-op saves' question, B closes the chat's box and the code box. emote_key opens the emote
 -- wheel (eve/ui/wheel.lua) while it is held. While the wheel is open it takes Q and A (the previous page), E (the
 -- next), Esc (cancel), a left click (play) and a right click (the next page) first. Every other key of ours does
--- nothing then (the F-keys, Enter, the navigation keys).
+-- nothing then (the F-keys, Enter, the navigation keys). While the pause menu's Equipment page shows
+-- (closet/equip/page.lua, M.closet_equip.shown, read off the game thread), the arrows, Space, Enter, F, Esc and the
+-- mouse buttons go to it before anything else, on the game thread: the arrows as up, down, left and right (the Right
+-- arrow is the Colour key), Space and Enter as select, F as fav, Esc as back, a left or right click to its click.
+-- W, A, S, D, Z and Q never go to it (they may be SB's keys there). An off closet's stub answers nil.
 if M.settings then
     local K=require('core.keybind')
     local ACTIONS={'menu','host','status','leave','follow','race','bike','emote','closet'}
@@ -107,7 +111,8 @@ if M.settings then
     bind('RETURN',nil,function()
         ExecuteInGameThread(function()
             if os.clock()-alt_enter_at<0.2 or M.wheel.is_open() then return end
-            if M.pause_tab.page_shown() then M.pause_tab.nav('select',os.clock())
+            if M.closet_equip.shown() then M.closet_equip.key('select') -- The Equipment page.
+            elseif M.pause_tab.page_shown() then M.pause_tab.nav('select',os.clock())
             elseif M.approval.is_open() then M.approval.nav('select')
             elseif M.lobby.is_open() then M.lobby.nav('select')
             elseif M.open_screen() then M.open_screen().nav('select')
@@ -134,11 +139,16 @@ if M.settings then
         if key=='F' then word=(screen==M.sessions or screen==M.menu) and 'refresh' or nil end
         if word and screen then screen.nav(word) end -- Closed on the game thread meanwhile: nothing.
     end
+    -- The navigation keys the Equipment page takes, each with its word there.
+    local EQUIP={UP_ARROW='up',DOWN_ARROW='down',LEFT_ARROW='left',RIGHT_ARROW='right',SPACE='select',F='fav'}
     for _,nav in ipairs({{'UP_ARROW','up'},{'W','up'},{'Z','up'},{'DOWN_ARROW','down'},{'S','down'},
             {'LEFT_ARROW','left'},{'A','left'},{'Q','left'},{'RIGHT_ARROW','right'},{'D','right'},
             {'SPACE','select'},{'E'},{'F'}}) do
+        local equip=EQUIP[nav[1]]
         bind(nav[1],nil,function()
-            if M.pause_tab.page_shown() then -- The pause menu's Online page: its words only.
+            if equip and M.closet_equip.shown() then -- The Equipment page: its words only.
+                ExecuteInGameThread(function() M.closet_equip.key(equip) end)
+            elseif M.pause_tab.page_shown() then -- The pause menu's Online page: its words only.
                 if nav[2] then ExecuteInGameThread(function() M.pause_tab.nav(nav[2],os.clock()) end) end
             elseif M.wheel.is_open() then -- Its pages only.
                 local word=nav[1]=='E' and 'tab_right' or (nav[1]=='Q' or nav[1]=='A') and 'tab_left' or nil
@@ -181,7 +191,8 @@ if M.settings then
         end)
     end
     bind('ESCAPE',nil,function()
-        if M.pause_tab.page_shown() then ExecuteInGameThread(function() M.pause_tab.nav('back',os.clock()) end)
+        if M.closet_equip.shown() then ExecuteInGameThread(function() M.closet_equip.key('back') end)
+        elseif M.pause_tab.page_shown() then ExecuteInGameThread(function() M.pause_tab.nav('back',os.clock()) end)
         elseif M.wheel.is_open() then ExecuteInGameThread(function() M.wheel.nav('back') end)
         elseif M.approval.is_open() then ExecuteInGameThread(function() M.approval.nav('back') end)
         elseif M.lobby.is_open() then ExecuteInGameThread(function() M.lobby.nav('back') end)
@@ -210,6 +221,7 @@ if M.settings then
     -- widgets gives it to the game's viewport). No gamepad button can be bound: the pad comes through the native part.
     bind('LEFT_MOUSE_BUTTON',nil,function()
         if M.pause_tab.armed() then ExecuteInGameThread(function() M.pause_tab.click(os.clock()) end) end
+        if M.closet_equip.shown() then ExecuteInGameThread(function() M.closet_equip.click('left') end); return end
         if not (M.kit.holding() or M.menu.is_open() or M.saves_ui.is_open()) then return end
         ExecuteInGameThread(function()
             M.kit.click()
@@ -222,6 +234,7 @@ if M.settings then
         end)
     end)
     bind('RIGHT_MOUSE_BUTTON',nil,function()
+        if M.closet_equip.shown() then ExecuteInGameThread(function() M.closet_equip.click('right') end); return end
         if M.kit.holding() or M.menu.is_open() then
             ExecuteInGameThread(function()
                 M.kit.click()

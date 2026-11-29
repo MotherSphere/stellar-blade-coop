@@ -120,6 +120,20 @@ return run('salon', {
         g.TileView_ItemList.items[14].Equiped = true
         eq(s.worn_alias(), 'HR_3')
     end,
+    -- The page marks our tiles (worn) on the live view only; a freed view is never read.
+    mark_sets_a_prop_on_our_live_tiles = function()
+        F.reset()
+        local g = grid(sb(12))
+        local s = make({now = g})
+        s.tick()
+        s.mark('Equiped', function(r) return r.id == 'pack:h2' end)
+        local items = g.TileView_ItemList.items
+        eq(items[14].Equiped, true) eq(items[13].Equiped, false) eq(items[4].Equiped, false, 'SB\'s tiles untouched')
+        F.free(g.TileView_ItemList)
+        F.reset()
+        s.mark('Equiped', function() return true end)
+        eq(F.touched, 0) same(F.calls, {})
+    end,
     make_tile_never_uses_minus_one = function()
         F.reset()
         local tv = F.view()

@@ -2781,6 +2781,7 @@ local tests = {
             if not ran then errors[#errors + 1] = name .. ': ' .. tostring(why) end
         end
         require('closet.wiring').new(M)
+        require('closet.wiring').build.equip(M) -- The Equipment page ticks the studio.
         M.closet_menu = {tick = function() runs[#runs + 1] = 'menu' end}
         M.guarded('closet', M.closet.tick)
         for _, name in ipairs(faked) do package.loaded[name] = saved[name] end

@@ -6,7 +6,8 @@
 -- closet/shape.lua), coop closet option (M.closet_options, closet/options.lua), coop closet preset and favourite
 -- (M.closet_presets, closet/presets.lua),
 -- coop closet probe (closet/ui/probe.lua), the Equipment page's studio EVE (closet/equip/studio.lua), our rows in its
--- lists and tiles in its Hair Salon (closet/equip/list.lua, closet/equip/salon.lua),
+-- lists and tiles in its Hair Salon (closet/equip/list.lua, closet/equip/salon.lua), the page's controller
+-- (M.closet_equip, closet/equip/page.lua, built at main/ui.lua's step equip with the Steam link only),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
 -- built at main/ui.lua's step menu with the Steam link only), the SBO menu's Closet tab (M.closet_tab, ui/kit/hub.lua's
@@ -14,6 +15,7 @@
 -- off stops it.
 local stopped=false -- M.closet.stop ran: the Closet tab has no title, so the SBO menu drops it.
 local head -- closet/head/wear.lua's head part: made in new, handed to the menu in build.menu.
+local equip -- The Equipment page's parts made in new ({list, salon, studio, model, rows, log}), handed to build.equip.
 -- SBO's own state that holds EVE's body or her rig, read at each call: the menu does not open, coop closet wear and
 -- the menu's previews refuse, while it is on. Its key in closet.refused, then the console's words. An off module's
 -- stub reads nil: it holds nothing. A coop wear hair alone holds nothing the closet sets (SBHair). coop wear refuses
@@ -28,7 +30,7 @@ end
 return {
 uses={'eve','fight.gunmode','online.modes.race'},
 exports={'closet','closet_menu','closet_thumbs','closet_colour','closet_shape','closet_packs','closet_options',
-    'closet_presets','closet_tab'},
+    'closet_presets','closet_tab','closet_equip'},
 new=function(M)
 local print=M.print
 stopped=false -- Each Lua load's new: a Closet tab again.
@@ -79,21 +81,20 @@ local shape=Shape.new({dress=M.closet,store=M.link and M.link.store(Shape.FILE),
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_shape=shape
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
--- values, no file. No added meshes until the PARTS pick. Its tick runs each frame after the options layer's.
+-- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it.
 local studio=require('closet.equip.studio').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
-    colour=colour,shape=shape,parts=false})
+    colour=colour,shape=shape,parts=true})
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
--- icons of closet/equip/icons.lua. M.closet.tick runs each frame: both tick after the studio at most every TICK s,
--- the list only on the Equipment page. The salon's page may not read as tab 1, so its walk (two FindAllOf) runs at
--- most every FIND s while the game is paused with a pause menu, never while SB's list shows. coop off takes their rows
--- out of SB's lists.
+-- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
+-- only on the Equipment page. The salon's page may not read as tab 1, so its walk (two FindAllOf) runs at most every
+-- FIND s while the game is paused with a pause menu, never while SB's list shows. coop off takes their rows out of
+-- SB's lists. The filter is the page's (M.closet_equip.filter); until the page is built it reads 'all'.
 local Rows=require('closet.equip.rows')
 local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
     installed=M.closet.installed,presets=M.closet_presets})
-local filter='all'
 local T=require('ui.text')
 local function words() return (M.words and M.words() or T.en).closet.equip end
 -- The worn choices as Rows takes them: {[slot]=fit}; a whole fit by its own Slot.
@@ -101,12 +102,13 @@ local function worn()
     local out={}
     for _,c in ipairs(M.closet.choices() or {}) do
         if c.slots then for _,s in ipairs(c.slots) do out[s]=c.fit end
-        else local f=equip_fits.get(c.fit); if f then out[f.Slot]=c.fit end end
+        else local f=equip_fits.get(c.fit); if f then out[f.Slot or 'FullOutfit']=c.fit end end
     end
     return out
 end
 local function rows_of(kind,owned)
-    return Rows.list(model,kind,{filter=filter,owned=owned,is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
+    return Rows.list(model,kind,{filter=M.closet_equip.filter() or 'all',owned=owned,
+        is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
         choices=worn(),words=words()})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
@@ -114,8 +116,8 @@ local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row})
 local Salon=require('closet.equip.salon')
-local TICK,FIND=0.1,0.5
-local list_at,salon_at,find_at,listed,grid=0,0,0,false,nil
+local FIND=0.5
+local find_at,listed,grid=0,false,nil
 local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
     find=function()
         if listed or not menu_up() then grid=nil; return nil end
@@ -123,19 +125,18 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
         if now>=find_at then find_at,grid=now+FIND,Salon.find() end
         return grid
     end})
-local function list_tick()
-    if not (menu_up() and equip_page()) then listed=false; return end
-    local now=os.clock()
-    if now<list_at then return end
-    list_at=now+TICK
-    listed=list.tick()~=nil
-end
-local function salon_tick()
-    local now=os.clock()
-    if now<salon_at then return end
-    salon_at=now+TICK
-    salon.tick()
-end
+-- The list the page ticks: read only on the Equipment page; its kind also tells the salon's walk to wait.
+local paced=setmetatable({tick=function()
+    if not (menu_up() and equip_page()) then listed=false; return nil end
+    local kind=list.tick()
+    listed=kind~=nil
+    return kind
+end},{__index=list})
+-- Until main/ui.lua's step equip builds the page (with the Steam link only): every field does nothing.
+M.closet_equip=setmetatable({},{__index=function() return function() end end})
+equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,
+    -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
+    pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
 -- coop closet probe (closet/ui/probe.lua) and the closet menu: their ticks run each frame after the dress watchdog's,
 -- each under main/frame.lua's guard of its own, so one that raises never skips the others (the menu's guards drop the
 -- game's parts that hold EVE still). coop off stops them with the dress.
@@ -200,9 +201,7 @@ M.closet.tick=function()
     M.guarded('closet',dress_tick)
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     M.guarded('closet options',options.tick)
-    M.guarded('closet studio',studio.tick)
-    M.guarded('closet list',list_tick)
-    M.guarded('closet salon',salon_tick)
+    M.guarded('closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     M.guarded('closet colour',colour.tick)
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)
@@ -221,9 +220,7 @@ M.closet.stop=function()
     M.guarded('closet shape',shape.stop)
     M.guarded('closet probe',probe.stop)
     M.guarded('closet thumbs',thumbs.stop)
-    M.guarded('closet studio',studio.stop)
-    M.guarded('closet list',list.stop)
-    M.guarded('closet salon',salon.stop)
+    M.guarded('closet equip',M.closet_equip.stop) -- Each of list, salon and studio under a guard of its own.
 end
 return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'),probe=probe,thumbs=thumbs,
     menu=function() return M.closet_menu end,colour=colour,shape=shape,packs=M.closet_packs,options=options,
@@ -236,6 +233,16 @@ return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'
     end})
 end,
 build={
+-- The Equipment page's controller (closet/equip/page.lua) over the parts new made: hover, select, wear and favourite
+-- on our rows and tiles; main/input.lua's pad_event and main/keys.lua's binds hand it their words while it shows.
+-- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held).
+equip=function(M,Ui) -- Ui: not used yet (Task 7b builds its pages on the kit).
+    M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
+        model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
+        pause_page=equip.pause_page,log=equip.log,
+        pad_bits=function() return M.pad_bits and M.pad_bits() end,
+        dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end})
+end,
 -- coop closet menu (closet/ui/menu.lua) on the kit: its group added before the first slow. Its camera
 -- (closet/ui/camera.lua) keeps its path, mode, free pose and light preset in coop-closet-camera.txt and reads the kit's
 -- screen and mouse position and main/boot.lua's pad reads and held keys (nil with an older DLL: the key steps only). The menu's tiles show coop closet
