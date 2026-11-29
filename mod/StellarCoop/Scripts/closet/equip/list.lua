@@ -15,10 +15,10 @@
 -- List.new(o) -> {row_class, tick, hovered, native, worn_alias, refresh, forget, stop}: see each function.
 --
 -- Facts:
---   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:640 path of the copy row],
+--   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:641 path of the copy row],
 --     read only by those names: our own WB_Equip_InvenList_C copies (Task 8) are never read.
---   BP_EquipInvenData_C's 15 props [V P3 log:635-649]; a copy made by StaticConstructObject(class, list), its props
---     copied, DataIndex -1, then AddItem drew it after SB's rows [V P3 log:651].
+--   BP_EquipInvenData_C's 15 props [V P3 log:597-611]; a copy made by StaticConstructObject(class, list), its props
+--     copied, DataIndex -1, then AddItem drew it after SB's rows [V P3 log:641, 649].
 --   STATE: WB_Equip_Inven Collapsed on the grid, SelfHitTestInvisible on a list; gone on the Hair Salon [V P4 log].
 --   KIND: SlotType 1 NanoSuit, 6 Acc, 7 EarRing; WB_Equip_LookButton1 NanoSuit, 3 EarRing, 7 Hair (the Hair Salon)
 --     [V research slot table] [V P4 log]. The last focused LookButton lags one open behind [V P4 log KIND], so SB's
@@ -31,7 +31,7 @@ local U=require('core.unreal')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
-    'RedDotState','ItemAlias','StoreCount','ChargeCount','OverrideHide','bFavorites'} -- [V P3 log:635-649]
+    'RedDotState','ItemAlias','StoreCount','ChargeCount','OverrideHide','bFavorites'} -- [V P3 log:597-611]
 List.MARK=-1 -- Our rows' DataIndex.
 List.BY_SLOT={[1]='suit',[7]='earring'} -- SlotType -> kind [V research slot table].
 List.SLOT={suit=1,earring=7}
@@ -40,7 +40,14 @@ local HIDDEN=2 -- ESlateVisibility Hidden.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
 local function full(x) return U.text(x:GetFullName()) end
-local function child(w,name) return w and U.valid(w[name]) end
+-- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
+local function child(w,name)
+    if not w then return nil end
+    local x=U.valid(w[name])
+    if x then return x end
+    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
+    return ok and U.valid(y) or nil
+end
 local function ours(it) return tonumber(it.DataIndex)==List.MARK end
 -- The list's items in order, as a Lua list.
 local function items_of(lv)
@@ -71,14 +78,24 @@ function List.new(o)
     local button=nil -- The last focused WB_Equip_LookButtonN off a list.
     local hid=nil -- {full, vis}: SB's detail panel we hid and its own visibility.
     local said=false
+    local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
 
     -- The live list of the live master, or nil. No walk.
-    local function widgets()
+    -- note: say once per master each of WB_Equip_Set and WB_Equip_Inven that does not resolve (the tick's reads).
+    local function widgets(note)
         local m=o.master and U.valid(o.master())
         if not m then return nil end
-        local set=child(m,'WB_Equip_Set')
-        local inven=child(set,'WB_Equip_Inven')
+        local function need(w,name)
+            local x=w and child(w,name)
+            if note and w and not x and not missing[name] then
+                missing[name]=true
+                log('equip: '..name..' not found in this pause menu')
+            end
+            return x
+        end
+        local set=need(m,'WB_Equip_Set')
+        local inven=need(set,'WB_Equip_Inven')
         return m,set,inven,child(inven,'ListView_Inven')
     end
     local function live_list()
@@ -139,6 +156,7 @@ function List.new(o)
                 x.Equiped=row.worn==true
                 x.bFavorites=row.fav==true
                 x.SlotType=List.SLOT[kind]
+                x.RedDotState=2 -- No red dot: SB's normal rows read 2 [V P3 log:556-595, 606].
                 lv:AddItem(x)
                 kept[#kept+1]={o=x,full=full(x),row=row}
             end
@@ -154,7 +172,8 @@ function List.new(o)
         local lv=live_list()
         if not lv then return nil,-1 end
         local h
-        local lib=U.valid(StaticFindObject(ENTRY_LIB))
+        local found,lib=pcall(U.find,ENTRY_LIB) -- U.find keeps it while it lives.
+        lib=found and lib or nil
         U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
             e=U.valid(e)
             if lib and e and e:IsHovered() then
@@ -188,9 +207,10 @@ function List.new(o)
     end
     -- On an open Nano Suit or Earring list: our rows added when missing, the detail panel hidden on ours; the kind.
     function self.tick()
-        local m,set,inven,lv=widgets()
+        local m=o.master and U.valid(o.master())
+        if m and full(m)~=mname then self.forget(); mname,missing=full(m),{} end
+        local _,set,inven,lv=widgets(true)
         if not m then hid=nil; return off(nil) end
-        if full(m)~=mname then self.forget(); mname=full(m) end
         if not lv then note_button(set); return off(set) end -- The Hair Salon: no WB_Equip_Inven.
         if not (hiding() and up) then up=inven:IsVisible() end
         if not up then note_button(set); return off(set) end

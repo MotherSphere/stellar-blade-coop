@@ -23,7 +23,14 @@ local function wire(raising)
         end},
         ['closet.head.wear'] = {new = function(o) given.head = o; return part('head') end},
         ['closet.equip.studio'] = {new = function(o) given.studio = o; return part('studio') end},
-        ['closet.equip.list'] = {new = function(o) given.list = o; return part('list') end},
+        ['closet.equip.list'] = {new = function(o)
+            given.list = o
+            local p = part('list')
+            local tick = p.tick
+            given.list_part = p
+            p.tick = function() return tick() end
+            return p
+        end},
         ['closet.equip.salon'] = {new = function(o) given.salon = o; return part('salon') end,
             find = function() given.finds = (given.finds or 0) + 1; return 'grid' end},
         ['closet.equip.icons'] = {new = function(o) given.icons = o; return {row = function() end} end},
@@ -174,6 +181,8 @@ local tests = {
         eq(given.studio.parts, false, 'no added parts')
         ok(given.studio.options and given.studio.colour and given.studio.shape, 'the three layers given')
         given.ticked = {}
+        M.pause_page = function() return 1 end
+        M.pause_tab, M.kit.paused = {master = function() return {} end}, function() return true end
         M.closet.tick()
         same(given.ticked, {'dress', 'head', 'options', 'studio', 'list', 'salon', 'colour', 'shape', 'probe', 'thumbs'})
         same(logged, {}, 'nothing raised')
@@ -192,6 +201,45 @@ local tests = {
         eq(given.list.master(), nil, 'no pause menu') eq(given.salon.find(), nil) eq(given.finds, 1)
         M.pause_tab = nil
         eq(given.list.master(), nil, 'no pause tab')
+    end,
+    -- M.closet.tick runs each frame: the list ticks only on the Equipment page, list and salon at most every 0.1 s,
+    -- the salon's walk at most every 0.5 s and never while SB's list shows.
+    the_list_and_salon_tick_at_their_pace = function()
+        local M, _, _, given = wire({})
+        local clock, now = os.clock, 100
+        os.clock = function() return now end
+        local good, why = pcall(function()
+            local master = {}
+            M.pause_tab = {master = function() return master end}
+            M.kit.paused = function() return true end
+            M.pause_page = function() return 2 end
+            given.ticked = {}
+            M.closet.tick()
+            ok(not contains(given.ticked, 'list'), 'another tab: no list tick')
+            ok(contains(given.ticked, 'salon'), 'the salon may be up off tab 1')
+            M.pause_page = function() return 1 end
+            now = now + 0.1
+            given.ticked = {}
+            M.closet.tick() M.closet.tick()
+            eq(#given.ticked, 2 * 8 + 2, 'list and salon once in 0.1 s')
+            now = now + 0.1
+            given.ticked = {}
+            M.closet.tick()
+            ok(contains(given.ticked, 'list') and contains(given.ticked, 'salon'), 'again after 0.1 s')
+            given.finds = 0
+            now = now + 0.5
+            for _ = 1, 10 do given.salon.find() end
+            eq(given.finds, 1, 'one walk in 0.5 s')
+            now = now + 0.5
+            given.salon.find() eq(given.finds, 2)
+            -- SB's list shows (the list's tick answers a kind): no walk.
+            given.list_part.tick = function() return 'suit' end
+            now = now + 0.5
+            M.closet.tick()
+            eq(given.salon.find(), nil) eq(given.finds, 2, 'no walk while SB\'s list shows')
+        end)
+        os.clock = clock
+        if not good then error(why, 0) end
     end,
     -- Rows.list gets the model with no filter, SB's owned names, the filter 'all', the favourites and the worn choices
     -- by slot (a whole fit by its own Slot); the salon asks for the hair rows.

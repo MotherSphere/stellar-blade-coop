@@ -126,7 +126,8 @@ return run('salon', {
         local src = F.tile(4, 'HR_04')
         local t = Salon.make_tile(F.TILE_CLASS, tv, src, 1004)
         eq(t.Index, 1004) eq(t.ItemAlias, 'None') eq(t.Equiped, false) eq(t.Purchased, true)
-        eq(t.IconAssetPath, src.IconAssetPath) eq(t.RedDotState, src.RedDotState)
+        eq(t.IconAssetPath, src.IconAssetPath)
+        eq(t.RedDotState, 2, 'no red dot') eq(t.bNeedPlayAddGoods, false) eq(t.bAddedByFriendShipLevelUp, false)
         F.reset()
         eq(Salon.make_tile(nil, tv, src, 1004), nil) same(F.calls, {})
     end,
@@ -137,6 +138,30 @@ return run('salon', {
         s.tick()
         local tv = g.TileView_ItemList
         eq(tv.items[3].IconAssetPath, "Texture2D'/T.T'") eq(tv.items[4].IconAssetPath, tv.items[1].IconAssetPath)
+    end,
+    -- SALON_UP: a visible grid with a TileView_ItemList while the hint bar says HairSalon or HairSalon_Back.
+    find_takes_the_salon_grid_only_while_the_salon_is_up = function()
+        local all = {}
+        FindAllOf = function(cls) return all[cls] end
+        local bar = F.widget('WB_Common_Indicator', 0)
+        local g = grid(sb(2))
+        all.WB_Common_Indicator_C, all.WB_HairSalonGridList_C = {bar}, {g}
+        bar.IndicatorType = 'Equip'
+        eq(Salon.find(), nil, 'the Equipment page')
+        bar.IndicatorType = 'HairSalon_Back'
+        eq(Salon.find(), g)
+        bar.IndicatorType = 'HairSalon'
+        g.vis = 2
+        eq(Salon.find(), nil, 'a hidden grid')
+        g.vis = 4
+        g.TileView_ItemList = nil
+        eq(Salon.find(), nil, 'no TileView_ItemList')
+        g.TileView_ItemList = F.view()
+        eq(Salon.find(), g)
+        bar.vis = 1
+        eq(Salon.find(), nil, 'a hidden hint bar')
+        all = {}
+        eq(Salon.find(), nil, 'nothing found')
     end,
     an_empty_grid_with_no_class_is_quiet = function()
         F.reset()

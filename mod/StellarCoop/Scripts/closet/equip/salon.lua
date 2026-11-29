@@ -70,6 +70,10 @@ function Salon.make_tile(cls,tv,src,index)
     t.ItemAlias=FName('None')
     t.Equiped=false
     t.Purchased=true
+    -- No red dot and no add-goods play: SB's worn tile 0 reads RedDotState 2, bAddedByFriendShipLevelUp and
+    -- bNeedPlayAddGoods false [V P4 log P16 item 0 props].
+    t.RedDotState=2
+    pcall(function() t.bAddedByFriendShipLevelUp=false; t.bNeedPlayAddGoods=false end)
     return t
 end
 

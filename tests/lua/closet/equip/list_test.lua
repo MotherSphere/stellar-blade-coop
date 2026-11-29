@@ -237,11 +237,45 @@ return run('list', {
     end,
     our_button_copies_do_not_set_kind = function()
         F.reset()
-        local p = F.page({items = sb(4, 7)})
-        local copy = F.obj('WB_Equip_LookButton_C', {HasKeyboardFocus = function() return true end})
+        local p = F.page({items = {}, list = false})
+        local copy = F.obj('WB_Equip_LookButton_C', {HasKeyboardFocus = function() return true end,
+            HasFocusedDescendants = function() return true end})
         p.main.WB_Equip_LookButton_C_0 = copy
+        local l, spy = make(p)
+        l.tick()
+        p.inven.vis = 4
+        eq(l.tick(), nil, 'an empty list after only our copy had focus: no kind') eq(#spy.rows, 0)
+    end,
+    -- A widget that does not resolve is said once per pause menu (a game-step failure shows in the log).
+    a_missing_widget_is_said_once_per_master = function()
+        F.reset()
+        local p = F.page({items = sb(2), focused = 1, no_inven = true})
+        local l, spy = make(p)
+        l.tick() l.tick()
+        same(spy.logs, {'equip: WB_Equip_Inven not found in this pause menu'})
+        p.master.WB_Equip_Set = nil
+        l.tick()
+        same(spy.logs, {'equip: WB_Equip_Inven not found in this pause menu',
+            'equip: WB_Equip_Set not found in this pause menu'})
+        l.tick()
+        eq(#spy.logs, 2, 'once each')
+    end,
+    a_widget_found_by_name_when_not_a_variable = function()
+        F.reset()
+        local p = F.page({items = sb(2), focused = 1})
+        local inven = p.set.WB_Equip_Inven
+        p.set.WB_Equip_Inven = nil
+        p.set.GetWidgetFromName = function(_, name) return name == 'WB_Equip_Inven' and inven or nil end
         local l = make(p)
-        eq(l.tick(), 'earring', 'from SB\'s first item\'s SlotType')
+        eq(l.tick(), 'suit') eq(#p.lv.items, 12)
+    end,
+    our_rows_show_no_red_dot = function()
+        F.reset()
+        local p = F.page({items = sb(2), focused = 1})
+        p.lv.items[1].RedDotState = 0
+        local l = make(p)
+        l.tick()
+        eq(p.lv.items[3].RedDotState, 2)
     end,
     a_hide_by_us_keeps_state_2 = function()
         F.reset()

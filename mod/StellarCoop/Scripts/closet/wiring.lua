@@ -85,8 +85,10 @@ local studio=require('closet.equip.studio').new({log=function(m) print('[Stellar
     colour=colour,shape=shape,parts=false})
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
--- icons of closet/equip/icons.lua. Each ticks after the studio; only while the game is paused and a pause menu lives.
--- coop off takes their rows out of SB's lists.
+-- icons of closet/equip/icons.lua. M.closet.tick runs each frame: both tick after the studio at most every TICK s,
+-- the list only on the Equipment page. The salon's page may not read as tab 1, so its walk (two FindAllOf) runs at
+-- most every FIND s while the game is paused with a pause menu, never while SB's list shows. coop off takes their rows
+-- out of SB's lists.
 local Rows=require('closet.equip.rows')
 local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
@@ -112,8 +114,28 @@ local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row})
 local Salon=require('closet.equip.salon')
+local TICK,FIND=0.1,0.5
+local list_at,salon_at,find_at,listed,grid=0,0,0,false,nil
 local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
-    find=function() return menu_up() and Salon.find() or nil end})
+    find=function()
+        if listed or not menu_up() then grid=nil; return nil end
+        local now=os.clock()
+        if now>=find_at then find_at,grid=now+FIND,Salon.find() end
+        return grid
+    end})
+local function list_tick()
+    if not (menu_up() and equip_page()) then listed=false; return end
+    local now=os.clock()
+    if now<list_at then return end
+    list_at=now+TICK
+    listed=list.tick()~=nil
+end
+local function salon_tick()
+    local now=os.clock()
+    if now<salon_at then return end
+    salon_at=now+TICK
+    salon.tick()
+end
 -- coop closet probe (closet/ui/probe.lua) and the closet menu: their ticks run each frame after the dress watchdog's,
 -- each under main/frame.lua's guard of its own, so one that raises never skips the others (the menu's guards drop the
 -- game's parts that hold EVE still). coop off stops them with the dress.
@@ -179,8 +201,8 @@ M.closet.tick=function()
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     M.guarded('closet options',options.tick)
     M.guarded('closet studio',studio.tick)
-    M.guarded('closet list',list.tick)
-    M.guarded('closet salon',salon.tick)
+    M.guarded('closet list',list_tick)
+    M.guarded('closet salon',salon_tick)
     M.guarded('closet colour',colour.tick)
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)
