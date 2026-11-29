@@ -45,4 +45,15 @@ M.off_modules['online.modes.nightop'],M.off_modules['world.teamshop']=nil,nil
 assert(shop.title(T.en)==T.en.hub.tabs.shop)
 local order={}; for _,t in ipairs(M.hub_tabs()) do order[#order+1]=t.id end
 assert(table.concat(order,' ')=='online closet shop settings help',table.concat(order,' '))
+-- The wiring: the open waits while the SBO menu holds the input, then a refusal goes to M.say.
+local slot,say,holding=M.coop_slot,M.say,M.kit.holding
+local held,said=true,nil
+M.coop_slot=function() return true end
+M.say=function(t) said=t end
+M.kit.holding=function(who) return who=='sbo_menu' and held end
+M.teamshop={open=function() return false,'nope' end}
+shop.enter(); assert(shop.nav('select')=='close')
+shop.tick(0); assert(said==nil)
+held=false; shop.tick(0); assert(said=='nope',tostring(said))
+M.coop_slot,M.say,M.kit.holding,M.teamshop=slot,say,holding,real
 print('main.shops_test ok')

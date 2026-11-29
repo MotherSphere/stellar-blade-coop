@@ -105,7 +105,8 @@ if M.settings then
         return list
     end
     local shop=require('ui.kit.hub_shop').new({rows=main,words=M.words,shops=M.shops,sound=sound,
-        coop_slot=function(what) return M.coop_slot(what) end})
+        coop_slot=function(what) return M.coop_slot(what) end,held=function() return M.kit.holding('sbo_menu') end,
+        say=function(text) M.say(text) end})
     -- The SBO menu's tabs in order, the closet's (closet_tab) after Online: an off closet's stub has no title.
     function M.hub_tabs()
         local tabs={online}
