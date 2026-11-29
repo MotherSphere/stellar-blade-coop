@@ -286,6 +286,7 @@ local FILL={
         text_of(w,'Text_Desc'):SetText(FText(s.desc))
     end},
 }
+Page.FILL=FILL -- ui/kit/rows.lua makes the same parts with the same fills.
 -- o: {log=function(line) ([PT] lines), words=function() ui/text's words now, guide_words=function() ui/text/guide's,
 -- ctx=function() online_model's ctx (mode, chat, code, stranger, values, members), theme=ui/kit/kit.lua's
 -- THEME, pointer=function() the mouse in the viewport's layout units (ui/kit/kit.lua's pointer): x, y, or nil,
