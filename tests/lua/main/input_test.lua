@@ -556,9 +556,14 @@ end)()
     key('DOWN_ARROW'); assert(focus()=='Find a session' and #pt.navs==0,'Not shown: the menu has its keys')
     key('ESCAPE'); assert(not kit_shown.sbo_menu and #pt.navs==0)
     -- Its ctx: the link's state, the settings' values, read at each call, and the modules' Test tools pages.
-    local captured
+    local captured,captured_shop,captured_hub
     local real=package.loaded['ui.kit.online_page']
-    package.loaded['ui.kit.online_page']={new=function(o) if not o.model then captured=o end; return real.new(o) end}
+    package.loaded['ui.kit.online_page']={new=function(o)
+        if o.model then captured_shop=o else captured=o end
+        return real.new(o)
+    end}
+    local real_hub=package.loaded['ui.kit.hub_online']
+    package.loaded['ui.kit.hub_online']={new=function(o) captured_hub=o; return real_hub.new(o) end}
     link_mode,link_code,link_stranger='host','0CS-CBMH',{id='9',name='S'}
     settings_text='who_can_join=friends\n'
     Loader.run=function(state,list) M=state; return run(state,list) end
@@ -574,6 +579,12 @@ end)()
     assert(captured.mouse_wheel()==-2,"The page's wheel: boot's")
     M.mouse_wheel=nil
     assert(captured.mouse_wheel()==nil,'No coop_wheel: nil')
+    -- The Shop page and the F5 Online tab get the same wheel.
+    M.mouse_wheel=function() return 3 end
+    assert(captured_shop.mouse_wheel()==3,"The Shop page's wheel: boot's")
+    assert(captured_hub.mouse_wheel()==3,"The F5 Online tab's wheel: boot's")
+    M.mouse_wheel=nil
+    assert(captured_shop.mouse_wheel()==nil and captured_hub.mouse_wheel()==nil,'No coop_wheel: nil')
     M.mouse_wheel=real_wheel
     -- Find a session: the Sessions screen itself (online/session/wiring.lua's), read at each call.
     local n=#ss.calls
@@ -592,6 +603,7 @@ end)()
     link_mode,link_code,link_stranger,settings_text='none',nil,nil,''
     load_main(true)
     package.loaded['ui.kit.online_page']=real
+    package.loaded['ui.kit.hub_online']=real_hub
     assert(table.concat(printed,'|'):find('[StellarCoop][PT] online page: off until the mod reloads: ',1,true)
         and table.concat(printed,'|'):find('no page today',1,true) and pt.o.page==nil and pt.o.enter)
     kit_ready=true; quarter()
