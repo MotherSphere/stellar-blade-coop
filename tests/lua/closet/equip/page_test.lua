@@ -22,7 +22,8 @@ local function head(slot, name)
     return {Outfit = name, Pack = 'p', Origin = 'custom', Slot = slot, Mesh = '/Game/H.H', Whole = true,
         Pieces = {{Slot = slot, Name = name}}}
 end
-Fits.BY_ID, Fits.PACKS = {}, {x = suit('X'), y = suit('Y'), h = head('Hair', 'H'), h2 = head('Hair', 'H2')}
+Fits.BY_ID, Fits.PACKS = {}, {x = suit('X'), y = suit('Y'), h = head('Hair', 'H'), h2 = head('Hair', 'H2'),
+    e = head('EarringL', 'E')}
 
 -- Choices -> {[slot]=fit}; nil stays nil.
 local function map(c)
@@ -51,7 +52,7 @@ end
 -- A page over fakes. w: the worn look {[slot]=fit}.
 local function make(w)
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
-        favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}}
+        favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {}}
     -- The list: SB's n rows then ours (s.rows); s.at the engine index under the cursor; s.kind its kind.
     local L = {n = 3, rows = {}, at = 0, kind = 'suit', alias = 'BS_01', wi = 0, ticks = 0, stops = 0, refreshes = 0}
     function L.tick() L.ticks = L.ticks + 1; return L.kind end
@@ -62,6 +63,7 @@ local function make(w)
     end
     function L.worn_alias() return L.alias, L.wi end
     function L.refresh() L.refreshes = L.refreshes + 1 end
+    function L.select_id(id) s.selects[#s.selects + 1] = id end
     function L.mark(prop, fn) for _, r in ipairs(L.rows) do r[prop] = fn(r) end end
     function L.stop() L.stops = L.stops + 1 end
     -- On our row: L.on('custom:x').
@@ -74,6 +76,7 @@ local function make(w)
     local S = {up = false, sel = nil, alias = 'HR_01', ticks = 0, stops = 0, forgets = 0, marks = 0}
     function S.tick() S.ticks = S.ticks + 1 end
     function S.shown() return S.up end
+    function S.hovered() return S.sel end -- The mouse's entry or the selection: tests set S.sel.
     function S.selected() return S.sel end
     function S.worn_alias() if S.up then return S.alias end end
     function S.mark(prop, fn) S.marks = S.marks + 1; if S.sel then S.sel[prop] = fn(S.sel) end end
@@ -94,6 +97,7 @@ local function make(w)
     function P.is_fav(fit) return s.favs[fit] == true end
     function P.save(name) s.saves[#s.saves + 1] = name == nil and 'nil' or name; return 1 end
     function P.wear(n) s.preset_wears[#s.preset_wears + 1] = n; return true end
+    function P.choices(n) return s.preset_choices[n] end
     local TH = {run = function() s.thumbs[#s.thumbs + 1] = 'run' end,
         clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end}
     local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
@@ -190,6 +194,26 @@ return run('page', {
         p.tick()
         eq(#s.wears, 1, 'once')
     end,
+    an_sb_equip_after_a_gap_drops_the_suit = function()
+        local p, s, L = make({FullOutfit = 'x', Hair = 'h'})
+        L.alias = 'BS_01'; p.tick()
+        L.alias = nil; p.tick()
+        L.alias = 'BS_Raven'; p.tick()
+        eq(#s.wears, 1) same(map(s.wears[1]), {Hair = 'h'})
+    end,
+    an_sb_earring_equip_from_none_drops_the_pack_earring = function()
+        local p, s, L = make({FullOutfit = 'x', EarringL = 'e'})
+        L.kind, L.alias = 'earring', nil; p.tick()
+        L.alias = 'BS_E'; p.tick()
+        eq(#s.wears, 1) same(map(s.wears[1]), {FullOutfit = 'x'})
+    end,
+    sb_hair_equip_from_none_drops_the_pack_hair = function()
+        local p, s, L, S = make({FullOutfit = 'x', Hair = 'h'})
+        L.kind, S.up, S.alias = nil, true, nil
+        p.tick()
+        S.alias = 'HR_02'; p.tick()
+        eq(#s.wears, 1) same(map(s.wears[1]), {FullOutfit = 'x'})
+    end,
     sb_equip_with_nothing_left_takes_the_look_off = function()
         local p, s, L = make({FullOutfit = 'x'})
         p.tick(); L.alias = 'BS_Raven'; p.tick()
@@ -222,6 +246,16 @@ return run('page', {
         same(map(ST.showing()), {FullOutfit = 'x', Hair = 'h2'}, 'our tile')
         S.sel = nil; p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'an SB tile: the kept suit')
+    end,
+    -- The mouse moves only the hovered entry (salon.hovered), not the TileView's selection: it still previews and a
+    -- click wears.
+    salon_mouse_hover_previews_and_a_click_wears = function()
+        local p, s, L, S, ST = make({FullOutfit = 'x'})
+        L.kind, S.up = nil, true
+        S.selected = function() return nil end
+        S.sel = row('pack:h2'); p.tick()
+        same(map(ST.showing()), {FullOutfit = 'x', Hair = 'h2'}, 'the mouse on our tile')
+        eq(p.click('left'), true) eq(#s.wears, 1) same(map(s.wears[1]), {FullOutfit = 'x', Hair = 'h2'})
     end,
     salon_select_wears_by_pad_key_and_click = function()
         local p, s, L, S = make({FullOutfit = 'x'})
@@ -261,34 +295,61 @@ return run('page', {
     a_rebuild_or_sort_is_not_an_sb_equip = function()
         local p, s, L = make({FullOutfit = 'x'})
         L.on('custom:y'); p.tick()
+        L.alias = nil; p.tick() -- Mid-rebuild: no worn row read.
+        L.alias = 'BS_01'
         L.rows = {row('custom:y')}; L.at = 0; p.tick() -- Rebuilt and sorted: the same worn alias.
         L.kind, L.alias = 'hair', 'HR_02'; p.tick()
         eq(#s.wears, 0) eq(s.offs, 0)
     end,
     filter_cycles_by_pad_and_key = function()
-        local p, _, L = make({})
+        local p, s, L = make({})
         eq(p.filter(), 'all')
         L.on('filter'); p.tick()
         eq(p.pad('select'), true) eq(p.filter(), 'favourites')
         eq(p.key('select'), true) eq(p.filter(), 'original')
         eq(L.refreshes, 2)
+        p.tick()
+        same(s.selects, {'filter'}, 'after the refill the selection is back on the filter row')
+        p.tick()
+        same(s.selects, {'filter'}, 'once')
     end,
     favourite_by_pad_and_key = function()
         local p, s, L = make({})
         L.on('custom:x')
         s.bits = 0; p.tick()
         s.bits = 4; p.tick()
-        same(s.fav_calls, {'x'}) eq(L.rows[1].bFavorites, true) eq(L.refreshes, 1)
+        same(s.fav_calls, {'x'}) eq(L.rows[1].bFavorites, true) eq(L.refreshes, 0, 'filter all: marked, no refill')
         p.tick()
         eq(#s.fav_calls, 1, 'held: no second press')
         eq(p.key('fav'), true) same(s.fav_calls, {'x', 'x'})
         L.sb(); s.bits = 0; p.tick(); s.bits = 4; p.tick()
         eq(p.key('fav'), false) eq(#s.fav_calls, 2, 'an SB row: no call')
     end,
+    -- Under the Favourites filter a favourite changes which rows show: refilled, the selection back on its row.
+    a_favourite_under_the_favourites_filter_refills = function()
+        local p, s, L = make({})
+        L.on('filter'); p.tick()
+        p.key('select')
+        eq(p.filter(), 'favourites')
+        L.on('custom:x'); p.tick()
+        local n = L.refreshes
+        eq(p.key('fav'), true) eq(L.refreshes, n + 1)
+        p.tick()
+        eq(s.selects[#s.selects], 'custom:x', 'the selection kept')
+    end,
     a_favourite_needs_a_custom_outfit = function()
         local p, s, L = make({})
         L.on('stock:y'); p.tick()
         eq(p.key('fav'), false) eq(#s.fav_calls, 0)
+    end,
+    a_preset_row_previews_the_whole_preset = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        s.preset_choices[1] = {{fit = 'y'}, {fit = 'h2', slots = {'Hair'}}}
+        L.on('preset:1'); p.tick()
+        same(map(ST.showing()), {FullOutfit = 'y', Hair = 'h2'}, 'the preset with its hair')
+        s.preset_choices[1] = nil
+        L.on('preset:1'); p.forget(); p.tick()
+        same(map(ST.showing()), {FullOutfit = 'x'}, 'no choices from presets: the worn look')
     end,
     a_preset_row_wears_it = function()
         local p, s, L = make({})

@@ -84,6 +84,7 @@ function F.view(items)
         for i, y in ipairs(self.items) do if y == x then table.remove(self.items, i) return end end
     end
     function lv:BP_GetSelectedItem() return self.sel end
+    function lv:BP_SetSelectedItem(x) call('BP_SetSelectedItem'); self.sel = x end
     function lv:GetIndexForItem(x)
         for i, y in ipairs(self.items) do if y == x then return i - 1 end end
         return -1

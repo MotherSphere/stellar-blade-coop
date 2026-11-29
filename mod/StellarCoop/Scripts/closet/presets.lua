@@ -113,6 +113,30 @@ function Presets.new(o)
         log('presets: '..label(n)..' saved: '..fit..' variant '..v)
         return n,'closet: '..label(n)..' saved'
     end
+    -- Preset p's pieces and the choices wear puts on: the outfit and each head piece that is installed (a removed hair
+    -- pack leaves the rest of the preset); an old preset keeps the worn head pieces. gone(h) hears of each left out.
+    local function pick(p,gone)
+        local pieces={{fit=p.fit,variant=p.variant,values=p.values}}
+        local choices={{fit=p.fit}}
+        for _,h in ipairs(p.heads) do
+            if Fits.get(h.fit) and dress.installed(h.fit) then
+                pieces[#pieces+1]=h
+                choices[#choices+1]={fit=h.fit,slots={h.slot}}
+            elseif gone then gone(h) end
+        end
+        if #p.heads==0 then -- An old preset: the worn head pieces stay.
+            for _,c in ipairs(dress.choices() or {}) do if head_slots(c) then choices[#choices+1]=c end end
+        end
+        return pieces,choices
+    end
+    -- The choices wear(n) would put on, nothing worn or set (the Equipment page's preview); nil for no preset n or a
+    -- gone outfit.
+    function self.choices(n)
+        local p=presets[tonumber(n)]
+        if not (p and Fits.get(p.fit) and dress.installed(p.fit)) then return nil end
+        local _,choices=pick(p)
+        return choices
+    end
     -- Preset n on EVE: its variant and values, then its outfit worn whole by put (default dress.wear). put also gets
     -- back, which gives the outfit its variant and values from before (the menu's preview turned down).
     function self.wear(n,put)
@@ -121,19 +145,10 @@ function Presets.new(o)
         if not (Fits.get(p.fit) and dress.installed(p.fit)) then
             return false,'closet: '..label(tonumber(n))..': '..p.fit..' is not installed'
         end
-        -- The outfit and each head piece that is installed (a removed hair pack leaves the rest of the preset): its
-        -- variant and values from before, kept for back.
-        local pieces={{fit=p.fit,variant=p.variant,values=p.values}}
-        local choices={{fit=p.fit}}
-        for _,h in ipairs(p.heads) do
-            if Fits.get(h.fit) and dress.installed(h.fit) then
-                pieces[#pieces+1]=h
-                choices[#choices+1]={fit=h.fit,slots={h.slot}}
-            else log('presets: '..label(tonumber(n))..': '..h.fit..' is not installed, left out') end
-        end
-        if #p.heads==0 then -- An old preset: the worn head pieces stay.
-            for _,c in ipairs(dress.choices() or {}) do if head_slots(c) then choices[#choices+1]=c end end
-        end
+        -- Each piece's variant and values from before, kept for back.
+        local pieces,choices=pick(p,function(h)
+            log('presets: '..label(tonumber(n))..': '..h.fit..' is not installed, left out')
+        end)
         for _,piece in ipairs(pieces) do
             piece.was,piece.words=options.variant(piece.fit),options.words(piece.fit,piece.variant)
         end

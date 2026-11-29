@@ -137,6 +137,21 @@ run('presets', {
             eq((r.p.save()), nil, 'no suit: no preset')
         end)
     end,
+    -- The Equipment page previews a preset row with what wear would put on, nothing worn or set.
+    preset_choices_are_what_wear_puts = function()
+        with_suit(function()
+            Fits.use({s = suit('s'), h = hair('h')})
+            local r = rig()
+            r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
+            eq(r.p.save(), 1)
+            r.choices = {{fit = 't'}}
+            local worn = #(r.worn or {})
+            same(r.p.choices(1), {{fit = 's'}, {fit = 'h', slots = {'Hair'}}})
+            eq(#(r.worn or {}), worn, 'nothing worn') eq(r.p.choices(9), nil, 'no preset 9')
+            Fits.use({s = suit('s')})
+            same(r.p.choices(1), {{fit = 's'}}, 'the gone hair left out')
+        end)
+    end,
     an_old_preset_leaves_the_worn_hair_alone = function()
         with_suit(function()
             Fits.use({s = suit('s'), h = hair('h')})

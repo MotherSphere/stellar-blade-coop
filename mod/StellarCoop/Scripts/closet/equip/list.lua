@@ -12,7 +12,8 @@
 -- o: {master=fn -> widget|nil, rows=fn(kind, owned) -> Rows.list result, icon=fn(row) -> IconAssetPath string|nil
 --     (nil keeps the icon copied from SB's row), hiding=fn -> bool (our sub-page hides SB's list), log}
 -- owned: the set of ItemAlias names of SB's own rows read this tick.
--- List.new(o) -> {row_class, tick, hovered, native, worn_alias, mark, refresh, forget, stop}: see each function.
+-- List.new(o) -> {row_class, tick, hovered, native, worn_alias, mark, refresh, select_id, forget, stop}: see each
+-- function.
 --
 -- Facts:
 --   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:641 path of the copy row],
@@ -240,6 +241,17 @@ function List.new(o)
         return kind
     end
     function self.refresh() dirty=true end
+    -- The selection put on our row with this id in the live list (after a refill made new row objects); none: nothing.
+    function self.select_id(id)
+        if not live_list() then return end
+        for _,k in ipairs(kept) do
+            local x=k.row.id==id and U.valid(k.o)
+            if x and full(x)==k.full then
+                live_list():BP_SetSelectedItem(x)
+                return
+            end
+        end
+    end
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
         kept,kind,filled,dirty,lname,hid,up=({}),nil,false,false,nil,nil,false

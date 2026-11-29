@@ -100,6 +100,23 @@ return run('list', {
         p.lv.hover(nil)
         eq(l.hovered().id, 'custom:c1')
     end,
+    -- After a refill (the filter, a favourite) the page puts the selection back on the row with the same id.
+    select_id_selects_our_row_after_a_refill = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        l.refresh()
+        l.tick()
+        l.select_id('custom:c3')
+        eq(p.lv.sel, p.lv.items[51]) eq(l.hovered().id, 'custom:c3')
+        l.select_id('custom:none')
+        eq(p.lv.sel, p.lv.items[51], 'no such row: the selection stays')
+        F.free(p.lv)
+        F.reset()
+        l.select_id('custom:c1')
+        eq(F.touched, 0) same(F.calls, {})
+    end,
     our_row_hides_sbs_detail = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})

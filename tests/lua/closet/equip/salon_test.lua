@@ -120,6 +120,25 @@ return run('salon', {
         g.TileView_ItemList.items[14].Equiped = true
         eq(s.worn_alias(), 'HR_3')
     end,
+    -- HOVER: the mouse moves only the hovered entry, keys and pad the selection: the last one that moved counts.
+    hovered_follows_the_mouse_then_the_pad = function()
+        F.reset()
+        local g = grid(sb(12))
+        local s = make({now = g})
+        s.tick()
+        local tv = g.TileView_ItemList
+        tv.select(3)
+        eq(s.hovered(), nil, 'an SB tile')
+        tv.hover(13)
+        eq(s.hovered().id, 'pack:h2', 'the mouse on our tile 2')
+        tv.select(12)
+        eq(s.hovered().id, 'pack:h1', 'the pad moved last')
+        tv.hover(nil)
+        eq(s.hovered().id, 'pack:h1')
+        F.free(tv)
+        F.reset()
+        eq(s.hovered(), nil) eq(F.touched, 0)
+    end,
     -- The page marks our tiles (worn) on the live view only; a freed view is never read.
     mark_sets_a_prop_on_our_live_tiles = function()
         F.reset()

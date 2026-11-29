@@ -11,7 +11,7 @@
 -- o: {rows=fn(owned) -> Rows.list(model,'hair',...) result, icon=fn(row) -> IconAssetPath string|nil (nil keeps the
 --     icon copied from SB's tile), find=fn -> grid|nil (default Salon.find: SALON_UP), log}
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
--- Salon.new(o) -> {tick, shown, selected, worn_alias, mark, forget, stop}: see each function.
+-- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, forget, stop}: see each function.
 --
 -- Facts:
 --   SALON: grid WB_HairSalonGridList_C (in WB_HairSalon_Master_C), child TileView_ItemList (a UMG TileView), tiles
@@ -31,6 +31,7 @@ Salon.BASE=1000 -- SALON_INDEX: our tiles' Index is at least this (SB's are 0..2
 Salon.GRID='WB_HairSalonGridList_C' -- [V P4 log P16]
 Salon.INDICATOR='WB_Common_Indicator_C' -- The hint bar; its IndicatorType read in the probe [V P4 log SALON_UP].
 Salon.UP={HairSalon=true,HairSalon_Back=true} -- [V P4 log SALON_UP]
+local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
 local function full(x) return U.text(x:GetFullName()) end
 local function ours(t) return (tonumber(t.Index) or -1)>=Salon.BASE end
@@ -85,6 +86,7 @@ function Salon.new(o)
     local vname=nil -- The view's full name at the last tick.
     local kept,filled={},false
     local up,said=false,false
+    local last_hover,last_sel,by_mouse=nil,nil,false
 
     local function view()
         local g=U.valid(find())
@@ -151,7 +153,31 @@ function Salon.new(o)
         if not intact(sb,mine) then fill(tv,sb,mine) end
     end
     function self.shown() return up end
-    -- Our tile's row under the cursor, or nil on SB's tiles.
+    -- Our tile's row under the cursor, or nil on SB's tiles: the mouse's hovered entry while it moved last, else the
+    -- selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).
+    function self.hovered()
+        local tv=up and live_view(current)
+        if not tv then return nil end
+        local h
+        local found,lib=pcall(U.find,ENTRY_LIB) -- U.find keeps it while it lives.
+        lib=found and lib or nil
+        U.each(tv:GetDisplayedEntryWidgets(),function(_,e)
+            e=U.valid(e)
+            if lib and e and e:IsHovered() then
+                local it=U.valid(lib:GetListItemObject(e))
+                if it then h=tv:GetIndexForItem(it) end
+            end
+        end)
+        local sel=U.valid(tv:BP_GetSelectedItem())
+        local s=sel and tv:GetIndexForItem(sel) or -1
+        if h~=last_hover then last_hover=h; if h then by_mouse=true end end
+        if s~=last_sel then last_sel=s; by_mouse=false end
+        local at=(by_mouse and h) or s
+        local sb=split(tv)
+        local k=at>=#sb and kept[at-#sb+1]
+        return k and k.row or nil
+    end
+    -- Our tile's row under the selection, or nil on SB's tiles.
     function self.selected()
         local tv=up and live_view(current)
         if not tv then return nil end
@@ -177,7 +203,10 @@ function Salon.new(o)
         end
     end
     -- Every kept object dropped, no engine call; the tile class stays.
-    function self.forget() kept,filled,vname,current,up=({}),false,nil,nil,false end
+    function self.forget()
+        kept,filled,vname,current,up=({}),false,nil,nil,false
+        last_hover,last_sel,by_mouse=nil,nil,false
+    end
     -- Our tiles out of the live view, then forget.
     function self.stop()
         local tv=up and live_view(current)

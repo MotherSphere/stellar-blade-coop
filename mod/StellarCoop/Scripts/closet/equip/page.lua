@@ -38,6 +38,7 @@ function EquipPage.new(o)
     local salon_base,salon_alias=false,nil -- The salon's worn alias read while it stays up.
     local r3,dpad=nil,nil -- The last R3 bit and coop_held answer (nil: no read yet).
     local shown_sig=nil -- The look the studio was asked to show.
+    local reselect=nil -- The id of our row to select again after the refill a refresh asked for.
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -98,7 +99,7 @@ function EquipPage.new(o)
 
     -- The row under the cursor now: {row, kind, target}.
     local function read(kind)
-        if salon.shown() then return {row=salon.selected(),kind='hair',target=salon} end
+        if salon.shown() then return {row=salon.hovered(),kind='hair',target=salon} end
         if not kind then return {kind=nil} end
         local row,i=list.hovered()
         local _,worn_at=list.worn_alias()
@@ -109,24 +110,28 @@ function EquipPage.new(o)
         local w=worn()
         if not now.kind then return show(w) end
         local row=now.row
+        -- A preset row: what wearing it would put on (presets.choices), else the worn look.
+        if row and row.preset then return show(o.presets.choices and o.presets.choices(row.preset) or w) end
         if row then return show(row.fit and with(w,row,now.kind) or w) end
         if now.sb_worn then return show(w) end
         show((without(w,now.kind)))
     end
+    -- An SB equip: after the baseline (nil allowed: nothing worn) a nil read is a rebuild in progress and is
+    -- ignored; any other alias than the baseline is SB's equip.
     local function equip_rules(kind)
         if kind then
             local alias=list.worn_alias()
             if kind~=base_kind then base_kind,base_alias=kind,alias
-            elseif alias~=base_alias then
-                if alias and base_alias then drop(kind,list) end
+            elseif alias~=nil and alias~=base_alias then
+                drop(kind,list)
                 base_alias=alias
             end
         else base_kind,base_alias=nil,nil end
         if salon.shown() then
             local alias=salon.worn_alias()
             if not salon_base then salon_base,salon_alias=true,alias
-            elseif alias~=salon_alias then
-                if alias and salon_alias then drop('hair',salon) end
+            elseif alias~=nil and alias~=salon_alias then
+                drop('hair',salon)
                 salon_alias=alias
             end
         else salon_base,salon_alias=false,nil end
@@ -145,6 +150,7 @@ function EquipPage.new(o)
         elseif row.action=='filter' then
             filter=filter%#Rows.FILTERS+1
             list.refresh()
+            reselect=row.id
         elseif row.action=='make_thumbs' then log('make_thumbs: needs Task 10')
         elseif row.action=='clear_thumbs' then log('clear_thumbs: needs Task 7b')
         elseif row.action=='reset' then log('reset: needs Task 7b')
@@ -159,7 +165,8 @@ function EquipPage.new(o)
         if not (row and row.fit and row.id:find('^custom:')) then return false end
         o.presets.fav(row.fit)
         list.mark('bFavorites',function(r) return r.fit~=nil and o.presets.is_fav(r.fit) end)
-        list.refresh()
+        -- Only the Favourites filter changes which rows show: a refill there, the selection back on this row.
+        if Rows.FILTERS[filter]=='favourites' then list.refresh(); reselect=row.id end
         return true
     end
     local function colour() log('colour: needs Task 7b'); return true end
@@ -193,6 +200,7 @@ function EquipPage.new(o)
         if t>=at then
             at=t+EquipPage.TICK
             local kind=list.tick()
+            if reselect then list.select_id(reselect); reselect=nil end
             salon.tick()
             local was=up
             up=o.pause_page()==1 or salon.shown()
@@ -216,6 +224,7 @@ function EquipPage.new(o)
     end
     local function reset()
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
+        reselect=nil
         at=-math.huge
     end
     -- The pause menu closed, rebuilt or on another tab: the studio drops its look with no engine call.

@@ -7,7 +7,7 @@
 -- (M.closet_presets, closet/presets.lua),
 -- coop closet probe (closet/ui/probe.lua), the Equipment page's studio EVE (closet/equip/studio.lua), our rows in its
 -- lists and tiles in its Hair Salon (closet/equip/list.lua, closet/equip/salon.lua), the page's controller
--- (M.closet_equip, closet/equip/page.lua, built at main/ui.lua's step equip with the Steam link only),
+-- (M.closet_equip, closet/equip/page.lua, built at main/ui.lua's step equip with the native part loaded (M.link)),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
 -- built at main/ui.lua's step menu with the Steam link only), the SBO menu's Closet tab (M.closet_tab, ui/kit/hub.lua's
@@ -132,7 +132,7 @@ local paced=setmetatable({tick=function()
     listed=kind~=nil
     return kind
 end},{__index=list})
--- Until main/ui.lua's step equip builds the page (with the Steam link only): every field does nothing.
+-- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
 equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
