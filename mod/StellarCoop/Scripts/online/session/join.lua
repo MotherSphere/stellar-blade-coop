@@ -234,7 +234,8 @@ function Join.ask(o)
             if not rec then kit.show('ask_popup',false) end
         end
         if not (rec or P.broken.popup) then return false end
-        if o.menu and o.menu.is_open() then o.menu.close() end
+        -- On the Closet tab the question draws over the closet, whose tick takes the input back after it.
+        if o.menu and o.menu.is_open() and o.menu.tab()~='closet' then o.menu.close() end
         if o.guide and o.guide.is_open() then
             o.guide.close(asking.wait and 'the wait for the host' or "the host's question")
         end

@@ -36,8 +36,8 @@ local CAT=require('ui.text').en.online_page.cat
     -- LB and RB (8 and 9: tab_left and tab_right) change the tab; Y (11, refresh) is taken and changes nothing there.
     -- The down after it in the same frame still moves.
     pad(7); assert(kit_shown.sbo_menu and focus()=='Host a session')
-    pad(9); assert(tabs()=='Online|Settings*|Help',tabs())
-    pad(8); assert(tabs()=='Online*|Settings|Help',tabs())
+    pad(9); assert(tabs()=='Online|Closet*|Settings|Help',tabs())
+    pad(8); assert(tabs()=='Online*|Closet|Settings|Help',tabs())
     pad(11,2)
     assert(#pd.q==0 and focus()=='Find a session' and not logged('pad: error'),'Y taken, nothing done')
     pad(7); assert(not kit_shown.sbo_menu)
@@ -616,10 +616,10 @@ end)()
     load_main(true)
     kit_ready=true; quarter()
     pt.o.open({title=function() return 'A page' end})
-    assert(kit_shown.sbo_menu and strip_view.title.s=='SBO' and tabs()=='Online*|Settings|Help'
+    assert(kit_shown.sbo_menu and strip_view.title.s=='SBO' and tabs()=='Online*|Closet|Settings|Help'
         and focus()=='Host a session',tabs())
-    key('E'); key('ESCAPE'); assert(not kit_shown.sbo_menu,'Settings last')
-    pt.o.open(); assert(strip_view.title.s=='SBO' and tabs()=='Online*|Settings|Help' and focus()=='Host a session')
+    key('E'); key('ESCAPE'); assert(not kit_shown.sbo_menu,'Closet last')
+    pt.o.open(); assert(strip_view.title.s=='SBO' and tabs()=='Online*|Closet|Settings|Help' and focus()=='Host a session')
     key('ESCAPE'); in_world,kit_ready=false,false
 end)()
 
@@ -638,9 +638,9 @@ end)()
     pt.page,in_world,kit_ready=false,false,false
 end)()
 
--- The closet menu (closet/ui/menu.lua) is one of the screens main/base.lua's open_screen hands the keys to: Enter, Space,
--- the arrows, WASD and E, Q (A on AZERTY) and F reach its nav; Esc goes back; coop ui reset closes it. Off, its loader stub
--- answers nothing: no screen, no key.
+-- The closet menu (closet/ui/menu.lua) is no screen of main/base.lua's open_screen: it is a tab of the SBO menu, which
+-- gets the keys (spec 6.3). The camera keys reach it through the SBO menu's nav; coop ui reset closes it. Off, its
+-- loader stub answers nothing: no screen, no key.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -659,16 +659,10 @@ end)()
     end
     local c=spy()
     M.closet_menu=c
-    -- open_screen_routes_the_closet_menu
-    assert(M.open_screen()==c,'open_screen gives the closet menu while it is open')
-    c.up=false
-    assert(M.open_screen()==nil,'closed: no screen')
-    c.up=true
-    -- e_q_f_reach_the_closet_menu
-    for _,k in ipairs({'E','Q','F','SPACE','UP_ARROW','W','RIGHT_ARROW'}) do key(k) end
-    assert(table.concat(c.words,' ')=='tab_right tab_left refresh select up up right',table.concat(c.words,' '))
-    c.words={}; key('ESCAPE')
-    assert(c.words[1]=='back','Esc is back')
+    -- the_closet_menu_is_no_screen: open, it gets no key straight from the binds (the SBO menu's frame gets them).
+    assert(M.open_screen()~=c,'open_screen never gives the closet menu')
+    for _,k in ipairs({'E','Q','F','SPACE','UP_ARROW','ESCAPE'}) do key(k) end
+    assert(#c.words==0,'no key reaches the closet menu straight: '..table.concat(c.words,' '))
     -- the_camera_keys_reach_the_closet_menu (closet/ui/camera.lua through the SBO menu's nav to its Closet tab), only
     -- while the SBO menu is open on the Closet tab.
     local real_menu=M.menu

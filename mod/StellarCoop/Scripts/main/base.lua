@@ -10,9 +10,9 @@ M.notice=require('ui.kit.notice').new()
 -- Steam link, built by main/ui.lua and the modules' build steps. The SBO lobby itself (M.sbo) and its hall maps' rows
 -- (M.halls) are built by online/lobby/wiring.lua.
 -- The screen that holds the keys, while one is open: the Sessions screen, the Create a session screen, the SBO menu
--- (ui/kit/hub.lua) or the closet menu (an off closet module's stub reads nil here).
+-- (ui/kit/hub.lua), whose Closet tab is the closet menu.
 function M.open_screen() return M.sessions.is_open() and M.sessions or M.create.is_open() and M.create
-    or M.menu.is_open() and M.menu or M.closet_menu.is_open() and M.closet_menu or nil end
+    or M.menu.is_open() and M.menu or nil end
 -- The context the SBO menu's Online and Settings tabs and the pause menu's Online page read at each call (the fields
 -- their row models read): the link's state, the chat box and the values of coop-settings.txt.
 function M.online_ctx()

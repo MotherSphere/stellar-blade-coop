@@ -15,7 +15,8 @@
 -- module it reads is off; coop status runs. The same run with every module on comes first, with the same checks and no
 -- off line. For bike, one more case: with bike off and the tagged bike part of an earlier Lua load on EVE, the
 -- capture's leave_out gives that part's address (partner's copy), so the ghost never shows a bike while EVE does not
--- ride.
+-- ride. For closet, one more case: with closet off, no tab of the SBO menu is the Closet tab. It returns main.lua's
+-- state of the last load.
 local real_print=print
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
@@ -212,5 +213,15 @@ return function(name)
         package.preload[wiring],package.loaded[wiring]=nil,real
         StaticFindObject,UE.GetPlayer=find,nil
     end
+    if name=='closet' then -- Closet off: the SBO menu lists no Closet tab (its stub's closet_tab has no title).
+        package.loaded[wiring]=nil
+        package.preload[wiring]=function() error('injected: closet/wiring.lua does not load') end
+        load_main(true); kit_ready=true; quarter()
+        for _,tab in ipairs(M.hub_tabs()) do
+            assert(tab.title(T.en)~=T.en.hub.tabs.closet,'no Closet tab with the closet off')
+        end
+        package.preload[wiring],package.loaded[wiring]=nil,real
+    end
     print=real_print
+    return M
 end

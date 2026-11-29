@@ -553,7 +553,10 @@ package.loaded['closet.dress']={USE='Use: coop closet wear',parse=function(w) re
     cl.o=o
     return {wear=function(c) cl.wears[#cl.wears+1]=c; return true,'cl wear' end,off=function() return true,'cl off' end,
         restore=function() cl.restores=cl.restores+1 end,tick=function() cl.ticks=cl.ticks+1 end,
-        stop=function() cl.stops=cl.stops+1 end,status=function() return 'closet: nothing worn' end}
+        stop=function() cl.stops=cl.stops+1 end,status=function() return 'closet: nothing worn' end,
+        -- What the closet menu reads to enter on her own look (main/menu_test's Closet tab).
+        installed=function() return true end,game_look=function() end,previewing=function() return false end,
+        choices=function() return {} end,plan=function() end,revert=function() return true end}
 end}
 -- The closet menu's camera (closet/ui/camera.lua; closet/camera_test tests it, closet/menu_test its wiring): what new
 -- got. It never runs: link.store here gives a name, not a file.

@@ -1219,6 +1219,22 @@ local tests = {
         eq(#r.kit.inputs, 0, 'no input held by the closet') eq(r.kit.shown.closet_menu, false)
     end,
 
+    -- The SBO menu drops a tab that left its list without a leave (ui/kit/hub.lua's slow): an entered closet finishes
+    -- with a revert first, the camera gives SB's view back and the input is never taken again for the SBO menu.
+    drop_on_the_entered_tab_reverts_first = function()
+        local cam = fake_camera()
+        local r = rig({camera = cam})
+        on_top(r)
+        at(r, 0.5, 'right', 'right', 'select')
+        r.menu.drop()
+        eq(r.menu.is_open(), false) eq(r.reverted, 1, 'the preview reverted')
+        eq(cam.calls[#cam.calls], 'close', "the camera gives SB's view back") eq(r.kit.shown.closet_menu, false)
+        ok(r.log[#r.log]:find('closed (revert, dropped)', 1, true), r.log[#r.log])
+        r.kit.held = nil -- The SBO menu gave the game its input back.
+        tick(r, 1) tick(r, 1.5) tick(r, 3)
+        eq(#r.kit.inputs, 0, 'no sbo_menu input taken again') eq(r.menu.is_open(), false, 'not entered again')
+    end,
+
     -- Back on a refusal (the tab not entered) asks the SBO menu to close, as on a closed tab without one.
     back_on_the_refusal_asks_the_frame_to_close = function()
         local r = rig()

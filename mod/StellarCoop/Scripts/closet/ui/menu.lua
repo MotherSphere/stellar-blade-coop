@@ -1197,8 +1197,10 @@ function Menu.new(o)
         if open then return redraw() end
         if refusal then refuse(refusal) end
     end
-    -- The SBO menu left the tab or closed: every part gone, the group hidden, no refusal tried again.
+    -- The SBO menu left the tab or closed: every part gone, the group hidden, no refusal tried again. Still entered (the
+    -- SBO menu drops a tab that left its list without a leave): finished with a revert first.
     function self.drop()
+        self.finish('revert','dropped')
         refusal=nil
         pcall(view.drop_all)
         kit.show(View.GROUP,false)

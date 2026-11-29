@@ -8,8 +8,10 @@
 -- coop closet probe (closet/ui/probe.lua),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
--- built at main/ui.lua's step menu with the Steam link only). main/frame.lua runs its restore at the first tick and its
--- tick each frame; coop off stops it.
+-- built at main/ui.lua's step menu with the Steam link only), the SBO menu's Closet tab (M.closet_tab, ui/kit/hub.lua's
+-- tab contract over the closet menu). main/frame.lua runs its restore at the first tick and its tick each frame; coop
+-- off stops it.
+local stopped=false -- M.closet.stop ran: the Closet tab has no title, so the SBO menu drops it.
 local head -- closet/head/wear.lua's head part: made in new, handed to the menu in build.menu.
 -- SBO's own state that holds EVE's body or her rig, read at each call: the menu does not open, coop closet wear and
 -- the menu's previews refuse, while it is on. Its key in closet.refused, then the console's words. An off module's
@@ -25,9 +27,10 @@ end
 return {
 uses={'eve','fight.gunmode','online.modes.race'},
 exports={'closet','closet_menu','closet_thumbs','closet_colour','closet_shape','closet_packs','closet_options',
-    'closet_presets','closet_hud'},
+    'closet_presets','closet_hud','closet_tab'},
 new=function(M)
 local print=M.print
+stopped=false -- Each Lua load's new: a Closet tab again.
 local busy=function() return busy_of(M) end
 -- closet/dress.lua, logging [CL] lines: coop-closet.txt lets the next Lua load give EVE her own look back. No look
 -- goes on again while the game is paused or shows one of its screens (its wardrobe among them). The pack catalogue is
@@ -76,13 +79,13 @@ M.closet_shape=shape
 local probe=require('closet.ui.probe').new({kit=function() return M.kit end,world=function() return M.hud_shown end,
     own=function() return M.closet.own() end,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
--- coop closet thumbs: its rig's path in coop-closet-thumbs.txt; it waits while the menu is open, the game is paused or
--- shows a screen, or our HUD is not shown (no game world).
+-- coop closet thumbs: its rig's path in coop-closet-thumbs.txt; it waits while the SBO menu is open on any tab (it
+-- covers the left of the screen), the game is paused or shows a screen, or our HUD is not shown (no game world).
 local Thumbs=require('closet.thumbs')
 local thumbs=Thumbs.new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,folder=M.folder,
     installed=M.closet.installed,store=M.link and M.link.store(Thumbs.FILE),world=function() return M.hud_shown end,
     paused=function() return M.kit~=nil and M.kit.paused(true) end,
-    menu_open=function() return M.closet_menu~=nil and M.closet_menu.is_open() end,
+    menu_open=function() return M.menu~=nil and M.menu.is_open() end,
     status=function() return M.link and M.link.status() end})
 M.closet_thumbs=thumbs -- The menu's Make preview pictures row starts it.
 -- The pack catalogue (closet/packs.lua): every installed *.dekcns.json pack from the DLL's list coop-cns-packs.txt,
@@ -165,8 +168,9 @@ M.closet.tick=function()
     if M.closet_menu then M.guarded('closet menu',M.closet_menu.tick) end
 end
 -- coop off: each part stopped under a guard of its own, as the tick does, so one that raises never skips the others.
--- The menu goes first: its camera gives SB's view back.
+-- The menu goes first: its camera gives SB's view back. The Closet tab loses its title first.
 M.closet.stop=function()
+    stopped=true
     if M.closet_menu then M.guarded('closet menu',M.closet_menu.stop) end
     M.guarded('closet',dress_stop)
     M.guarded('closet head',head.stop)
@@ -215,6 +219,12 @@ menu=function(M,Ui)
         M.closet_packs.once()
         return enter(...)
     end
+    -- The SBO menu's Closet tab. Its tick does nothing: M.closet.tick ticks the menu each frame, open or not (one tick a
+    -- frame). hints gives {}: the closet draws its own shade, hints and body. No title once M.closet.stop ran.
+    local menu=M.closet_menu
+    M.closet_tab={id='closet',title=function(w) if stopped then return nil end return w.hub.tabs.closet end,
+        enter=menu.enter,leave=menu.leave,nav=menu.nav,tick=function() end,draw=menu.draw,drop=menu.drop,
+        hints=function() return {} end}
 end,
 },
 }

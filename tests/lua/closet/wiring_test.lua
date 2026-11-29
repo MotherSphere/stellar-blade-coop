@@ -25,16 +25,30 @@ local function wire(raising)
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.ui.camera'] = {FILE = 'cam', new = function() return {} end},
-        ['closet.ui.menu'] = {new = function(o) given.menu = o; return {enter = function() end} end},
+        -- The menu's stop counted in stopped and in given.stops; ticks counted in given.ticks.
+        ['closet.ui.menu'] = {new = function(o)
+            given.menu = o
+            local m = part('menu')
+            local stop = m.stop
+            m.stop = function() given.stops = (given.stops or 0) + 1; stop() end
+            m.tick = function() given.ticks = (given.ticks or 0) + 1 end
+            m.enter = function() return 'bike' end
+            m.leave = function(d, f) given.forced = f; d(true) end
+            m.nav = function(w) return w == 'back' and 'close' or nil end
+            m.draw, m.drop = function() end, function() end
+            return m
+        end},
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', new = function() return {} end},
         ['closet.colour'] = {FILE = 'c', new = function() return part('colour') end},
         ['closet.shape'] = {FILE = 's', new = function() return part('shape') end},
         ['closet.ui.probe'] = {new = function() return part('probe') end},
-        ['closet.thumbs'] = {FILE = 't', new = function() return part('thumbs') end},
-        ['closet.packs'] = {new = function() return {scan = function() end} end},
+        ['closet.thumbs'] = {FILE = 't', new = function(o) given.thumbs = o; return part('thumbs') end},
+        ['closet.packs'] = {new = function()
+            return {scan = function() given.scans = (given.scans or 0) + 1 end}
+        end},
         ['closet.fits'] = {use = function() end},
-        ['closet.commands'] = {new = function() return {} end},
+        ['closet.commands'] = {new = function(o) given.commands = o; return {} end},
         ['core.pak_gate'] = {paks_of = function() end},
         ['core.link'] = {files = {}},
     }
@@ -49,9 +63,13 @@ local function wire(raising)
     wiring.new(M)
     M.link, M.kit = {store = function() end}, {}
     wiring.build.menu(M, {})
-    M.closet_menu = part('menu')
     for name in pairs(stubs) do package.loaded[name] = nil end
     return M, stopped, logged, given
+end
+
+local function contains(list, x)
+    for _, v in ipairs(list) do if v == x then return true end end
+    return false
 end
 
 local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs'}
@@ -95,6 +113,55 @@ local tests = {
             if key == 'wear' then ok(why:find('coop wear off suit', 1, true), why) end
             eq((given.menu.busy()), key, key .. ': the menu')
         end
+    end,
+    closet_tab_wraps_the_menu = function()
+        local M, _, _, given = wire({})
+        local t = M.closet_tab
+        local T = require('ui.text')
+        eq(t.id, 'closet') eq(t.title(T.en), T.en.hub.tabs.closet) eq(t.enter(), 'bike')
+        eq(given.scans, 1, 'packs read once at enter')
+        local n = 0
+        t.leave(function(ok) if ok then n = n + 1 end end, true)
+        eq(n, 1) eq(given.forced, true, 'forced passed on')
+        eq(t.nav('back'), 'close') eq(#t.hints(), 0, 'the closet draws its own hints and body')
+        ok(contains(require('closet.wiring').exports, 'closet_tab'), 'listed in exports')
+    end,
+    -- Review 2: the frame drops a tab whose title turns nil (ui/kit/hub.lua's slow): coop off's M.closet.stop finishes
+    -- the menu with stop first.
+    stop_takes_the_closet_tab_out = function()
+        local M, _, _, given = wire({})
+        local T = require('ui.text')
+        M.closet.stop()
+        eq(given.stops, 1, 'the menu finishes with stop') eq(M.closet_tab.title(T.en), nil, 'stopped: no Closet tab')
+    end,
+    -- One tick of the closet menu a frame: M.closet.tick ticks it, open or not; the SBO menu's tick of its tab does not.
+    the_closet_menu_ticks_once_a_frame = function()
+        local M, _, _, given = wire({})
+        given.ticks = 0
+        M.closet.tick()
+        M.closet_tab.tick(0.016)
+        eq(given.ticks, 1, 'one tick a frame')
+    end,
+    thumbs_wait_while_the_sbo_menu_is_open = function()
+        local M, _, _, given = wire({})
+        M.menu = {is_open = function() return true end}
+        eq(given.thumbs.menu_open(), true)
+        M.menu.is_open = function() return false end
+        eq(given.thumbs.menu_open(), false)
+        M.menu = nil
+        eq(given.thumbs.menu_open(), false, 'no SBO menu: nothing waits')
+    end,
+    -- coop closet menu: the SBO menu (M.menu, read when the command runs) opens on its Closet tab with a line to print;
+    -- a refusal gives the SBO menu's why.
+    coop_closet_menu_opens_the_closet_tab = function()
+        local M, _, _, given = wire({})
+        local asked = {}
+        M.menu = {open = function(id) asked[#asked + 1] = id; return true end}
+        local good, line = given.commands.open_menu('closet')
+        eq(good, true) eq(type(line), 'string', 'a line, never OK: nil') same(asked, {'closet'})
+        M.menu.open = function() return false, 'the SBO menu does not open in combat' end
+        good, line = given.commands.open_menu('closet')
+        eq(good, false) eq(line, 'the SBO menu does not open in combat')
     end,
 }
 run('wiring_test', tests)
