@@ -75,6 +75,9 @@ return {
         alone='まだ他のプレイヤーが接続していません。メッセージは自分の画面にだけ表示されます。',
         off='チャットはオフです（SBOメニュー > 設定 > チャット）。',
         not_sent='（未送信）',ui_off='チャット欄は使えません（UIが停止。UE4SS.logを参照）。',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='シフト',accents='àé¿',letters='abc',space='スペース',delete='削除',send='送信',quick='定型文',
+            keyboard='キーボード'},
         quick={'ついてきて','ここで待って','準備OK','ありがとう!','ナイス!','助けて','キャンプへ向かう','すぐ戻る'}},
     partner={partner='パートナー',down='戦闘不能',lost='接続切れ',elsewhere='別マップ · %s'},
     overlay={enemies='敵 %d',place='位置同期 %d',quests='クエスト共有',rate='%d/秒',paused='一時停止中'},

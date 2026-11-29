@@ -69,6 +69,9 @@ return {
         alone='還沒有其他玩家連線：你的訊息只會顯示在你的畫面上。',
         off='聊天已關閉（SBO選單 > 設定 > 聊天）。',not_sent='（未送出）',
         ui_off='聊天框已關閉（使用者介面已停止，請見UE4SS.log）。',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='大寫',accents='àé¿',letters='abc',space='空格',delete='刪除',send='傳送',quick='快捷語',
+            keyboard='鍵盤'},
         quick={'跟我來','在這等','準備好了','謝謝！','漂亮！','需要幫助','前往營地','馬上回來'}},
     partner={partner='隊友',down='倒地',lost='連線中斷',elsewhere='其他地圖 · %s'},
     overlay={enemies='敵人 %d',place='位置同步 %d',quests='共享任務',rate='%d/秒',paused='已暫停'},

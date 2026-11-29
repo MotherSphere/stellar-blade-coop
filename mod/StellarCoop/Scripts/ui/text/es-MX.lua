@@ -79,6 +79,9 @@ return {
         alone='Aún no hay otro jugador conectado: tus mensajes solo se ven en tu pantalla.',
         off='El chat está desactivado (menú SBO, Configuración, Chat).',
         not_sent=' (no enviado)',ui_off='El cuadro de chat está desactivado (la interfaz se detuvo, ver UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Mayús',accents='àé¿',letters='abc',space='Espacio',delete='Borrar',send='Enviar',quick='Frases',
+            keyboard='Teclado'},
         quick={'Sígueme','Espera aquí','Listo','¡Gracias!','¡Bien!','Necesito ayuda','Voy al campamento','Ahorita vuelvo'}},
     partner={partner='Compañero',down='EN EL SUELO',lost='conexión perdida',elsewhere='en otro mapa · %s'},
     overlay={enemies='Enemigos %d',place='Mismo lugar %d',quests='Misiones',rate='%d/s',paused='en pausa'},

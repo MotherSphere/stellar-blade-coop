@@ -85,7 +85,17 @@ end
 -- hide too), the game pauses or shows the mouse cursor (UI-DESIGN 7.4: a game screen keeps its keys; the friend's
 -- photo pause too), our HUD hides or the kit turns off. While the co-op menu covers the feed, the menu shows the newest
 -- notice (notice()). No engine call here, and nothing to log with: the text goes to the model and the screen only.
+-- The pad (spec 6.9, 6.10): open_pad opens the box on the quick strip (View held 1 s, the Online tab's Quick replies);
+-- while the box is open the pad's words go to pad(). The strip is a 3x3 grid of the 8 quick replies and Keyboard: the
+-- D-pad picks (left and right wrap over the 9), A sends the reply as its id (Quick.encode) and keeps the box open, A on
+-- Keyboard or Down on the last row opens the keyboard, B closes. The keyboard (online/session/chat/keys.lua): A types
+-- the focused key in the same box the physical keyboard types in, B deletes one character and closes on an empty line,
+-- Y types a space, LB is shift, RB the accents page; its Send key sends as Enter does, its Replies key goes back to the
+-- strip. A click acts on the chip or key under the mouse. The box opened by Enter shows no pad layer until a pad word.
 local T=require('ui.text')
+local Keys=require('online.session.chat.keys')
+local ChatPad=require('online.session.ui.chat_pad')
+local BUTTON={shift='LB',space='Y',delete='B'} -- The pad button that does what the key does.
 local ROWS,SHOWN,FADE,WIDE,HIGH=12,6,8,70,44 -- Rows open, rows closed, seconds shown closed, columns a row, units.
 local BACK,REFOCUS,QUIET=0.15,0.05,10 -- Seconds: the game's input back; the box focused again; "needs a session" again.
 local COUNT=160 -- Bytes typed from which the box shows how many, of the MAX a line keeps (red past it: cut).
@@ -107,6 +117,8 @@ function Chat.view(o)
         for i=1,ROWS do rows[i]=b.text(24,32+(i-1)*HIGH,'','body') end
         return {rows=rows}
     end)
+    local pad_view=ChatPad.new{kit=kit,theme=theme}
+    local mode,chip,keyboard=nil,1,Keys.new() -- mode: nil (no pad layer), 'strip' or 'keys'.
     local function pick() words=T.pick(kit.language(),settings.ui_language).chat end
     -- The line follows pick(): a language change shows at the next open, as words.you does.
     local function render(line)
@@ -151,6 +163,23 @@ function Chat.view(o)
         end
         for j=1,k do v.rows[j].show(false) end
     end
+    local function label(key,page)
+        if utf8.len(key)==1 then return key end
+        if key=='accents' then return page=='accents' and words.keys.letters or words.keys.accents end
+        return (BUTTON[key] and BUTTON[key]..' ' or '')..words.keys[key]
+    end
+    local function pad_draw()
+        if not mode then return end
+        local chips={table.unpack(words.quick,1,8)}
+        chips[9]=words.keys.keyboard
+        local row,col,page=keyboard.at()
+        local keys={}
+        for r,list in ipairs(keyboard.rows()) do
+            keys[r]={}
+            for c,key in ipairs(list) do keys[r][c]=label(key,page) end
+        end
+        pad_view.draw({mode=mode,chips=chips,chip=chip,keys=keys,row=row,col=col})
+    end
     function self.is_open() return open end
     -- The newest notice under 8 s old, or nil: the menu shows it while it covers the feed (UI-DESIGN 4.4).
     function self.notice()
@@ -187,25 +216,77 @@ function Chat.view(o)
         draw()
         return true
     end
+    -- View held 1 s or the Online tab's Quick replies: open() on the quick strip; open()'s answer.
+    function self.open_pad()
+        local ok,why,en=self.open()
+        if ok then mode,chip='strip',1; pad_draw() end
+        return ok,why,en
+    end
     -- The box closed (Esc, an empty line, the session's end...): the draft goes, the game's input 150 ms later.
     function self.close()
         if not open then return end
         open,refocus_at,back_at=false,nil,os.clock()+BACK
+        mode=nil
+        pad_view.hide()
         local v=kit.view('chat')
         if v then v.box.set('') end
         kit.show('chat',false,os.clock())
         draw()
     end
     self.cancel=self.close
-    -- Enter, the box open: its line sent.
-    function self.send()
+    -- Enter, the box open: its line sent; quick: a quick reply's line instead (the draft stays).
+    function self.send(quick)
         if not open then return end
         local v=kit.view('chat')
         if not v then return self.close() end
-        local ok,why=model.send(v.box.text(),now)
-        if ok then v.box.set(''); v.count.set('') elseif why~='too_fast' then return self.close() end
+        local ok,why=model.send(quick or v.box.text(),now)
+        if ok then
+            if not quick then v.box.set(''); v.count.set('') end
+        elseif why~='too_fast' then return self.close() end
         refocus_at=os.clock()+REFOCUS
         draw()
+    end
+    -- A pad word while the box is open: up, down, left, right, select, back, tab_left (LB), tab_right (RB), refresh (Y)
+    -- or click (the left mouse button).
+    function self.pad(word)
+        if not open then return end
+        if not mode then -- Opened by Enter: the first word shows the strip, B cancels, a click is the box's.
+            if word=='back' then return self.cancel() end
+            if word=='click' then return end
+            mode='strip'
+            return pad_draw()
+        end
+        if word=='click' then
+            local what,a,b=pad_view.hovered()
+            if not what then return end
+            if what=='chip' then chip=a else keyboard.go(a,b) end
+            word='select'
+        end
+        local v=kit.view('chat')
+        if not v then return self.close() end
+        local function edit(f,ch) v.box.set(f(v.box.text(),ch)) end
+        if mode=='strip' then
+            if word=='left' or word=='right' then chip=(chip-1+(word=='right' and 1 or -1))%9+1
+            elseif word=='up' then chip=chip>3 and chip-3 or chip
+            elseif word=='down' and chip<7 then chip=chip+3
+            elseif word=='select' and chip<9 then self.send(Quick.encode(chip))
+            elseif word=='select' or word=='down' then mode='keys'
+            elseif word=='back' then return self.close() end
+        elseif word=='up' or word=='down' or word=='left' or word=='right' then keyboard.move(word)
+        elseif word=='tab_left' then keyboard.shift()
+        elseif word=='tab_right' then keyboard.page()
+        elseif word=='refresh' then edit(Keys.type,' ')
+        elseif word=='back' then
+            if v.box.text()=='' then return self.close() end
+            edit(Keys.delete)
+        elseif word=='select' then
+            local what,ch=keyboard.press()
+            if what=='type' then edit(Keys.type,ch)
+            elseif what=='delete' then edit(Keys.delete)
+            elseif what=='send' then self.send()
+            elseif what=='quick' then mode='strip' end
+        end
+        pad_draw()
     end
     -- A notice into the feed: false when the feed cannot show it (no root, the kit off): the caller's line above EVE
     -- then shows it.
@@ -243,7 +324,10 @@ function Chat.view(o)
         end
     end
     -- coop off: closed (kit.stop gives the game its input back).
-    function self.stop() open,back_at,refocus_at=false,nil,nil end
+    function self.stop()
+        open,back_at,refocus_at,mode=false,nil,nil,nil
+        pad_view.hide()
+    end
     return self
 end
 return Chat

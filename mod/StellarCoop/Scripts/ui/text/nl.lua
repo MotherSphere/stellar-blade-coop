@@ -78,6 +78,9 @@ return {
         off='Chat staat uit (SBO-menu, Instellingen, Chat).',
         not_sent=' (niet verzonden)',
         ui_off='Het chatvenster staat uit (de interface is gestopt, zie UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Shift',accents='àé¿',letters='abc',space='Spatie',delete='Wissen',send='Stuur',quick='Antwoord',
+            keyboard='Toetsenbord'},
         quick={'Volg mij','Wacht hier','Klaar','Bedankt!','Mooi!','Hulp nodig','Op weg naar kamp','Ben zo terug'}},
     partner={partner='Partner',down='GEVELD',lost='verbinding verbroken',elsewhere='elders · %s'},
     overlay={enemies='Vijanden %d',place='Zelfde plek %d',quests='Quests',rate='%d/s',paused='gepauzeerd'},

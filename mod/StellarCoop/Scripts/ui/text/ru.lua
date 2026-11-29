@@ -78,6 +78,9 @@ return {
         alone='Пока не подключен ни один другой игрок: ваши сообщения видны только вам.',
         off='Чат выключен (меню SBO, Настройки, Чат).',not_sent=' (не отправлено)',
         ui_off='Окно чата выключено (интерфейс остановлен, см. UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Shift',accents='àé¿',letters='abc',space='Пробел',delete='Удал.',send='Отпр.',quick='Ответы',
+            keyboard='Клавиатура'},
         quick={'За мной','Жди здесь','Готова','Спасибо!','Отлично!','Нужна помощь','Иду в лагерь','Скоро вернусь'}},
     partner={partner='Партнер',down='НЕ В СТРОЮ',lost='связь потеряна',elsewhere='другая локация · %s'},
     overlay={enemies='Враги %d',place='Общие позиции %d',quests='Задания',rate='%d/с',paused='пауза'},

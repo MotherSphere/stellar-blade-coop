@@ -77,6 +77,9 @@ return {
         alone='Ingen andre spillere er tilkoblet ennå: meldingene dine vises bare på skjermen din.',
         off='Chat er slått av (SBO-menyen, Innstillinger, Chat).',not_sent=' (ikke sendt)',
         ui_off='Chatboksen er slått av (grensesnittet stoppet, se UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Skift',accents='àé¿',letters='abc',space='Mellom',delete='Slett',send='Send',quick='Svar',
+            keyboard='Tastatur'},
         quick={'Følg meg','Vent her','Klar','Takk!','Bra!','Trenger hjelp','På vei til leiren','Straks tilbake'}},
     partner={partner='Partner',down='NEDE',lost='forbindelsen brutt',elsewhere='et annet sted · %s'},
     overlay={enemies='Fiender %d',place='Samme posisjon %d',quests='Oppdrag',rate='%d/s',paused='satt på pause'},

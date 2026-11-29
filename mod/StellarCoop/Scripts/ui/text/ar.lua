@@ -75,6 +75,9 @@ return {
         alone='لا يوجد لاعب آخر متصل بعد: تبقى رسائلك على شاشتك فقط.',
         off='الدردشة متوقفة (قائمة SBO، الإعدادات، الدردشة).',not_sent=' (لم تُرسل)',
         ui_off='مربع الدردشة متوقف (توقفت الواجهة، ويذكر UE4SS.log السبب).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='تبديل',accents='àé¿',letters='abc',space='مسافة',delete='حذف',send='إرسال',quick='ردود',
+            keyboard='لوحة المفاتيح'},
         quick={'اتبعني','انتظر هنا','جاهز','شكرًا!','رائع!','أحتاج مساعدة','متجه إلى المخيم','سأعود حالًا'}},
     partner={partner='الشريك',down='على الأرض',lost='انقطع الاتصال',elsewhere='في مكان آخر · %s'},
     overlay={enemies='الأعداء %d',place='تطابق المواضع %d',quests='المهام',rate='%d/ث',paused='إيقاف مؤقت'},

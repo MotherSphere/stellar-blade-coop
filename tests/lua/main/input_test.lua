@@ -7,42 +7,43 @@
 dofile('tests/lua/main/fixture.lua')
 local CAT=require('ui.text').en.online_page.cat
 -- An XInput pad (the native part reads it; pad_test tests its events): each frame up to 8 events, routed as the keys
--- route theirs. With nothing open in a world, View held opens the SBO menu on its Online tab, its refusals said as
--- menu_key's; the menu takes the six navigation words, LB and RB change its tab, View held closes it; the co-op saves'
--- question takes up, down, select and back; Y is taken and does nothing, as nothing here has a Refresh; the Online
--- tab's event (12) goes to the pause tab only. The host's question
+-- route theirs. With nothing open in a world, View held opens chat on its quick strip (quietly nothing while the game
+-- is paused) and the D-pad Left tap (14) opens the SBO menu; the menu takes the six navigation words, LB and RB change
+-- its tab, B closes it, View held on its Online tab closes it and asks for chat; the co-op saves' question takes up,
+-- down, select and back; Y is taken and does nothing, as nothing here has a Refresh; the Online tab's event (12) goes
+-- to the pause tab only. The host's question
 -- takes the D-pad, A and B from 1 s after it shows (a left or right click too), never View held. Nothing while the menu
 -- waits for a key (B still stops the wait, A puts back its default), at the title with nothing open, or after coop off;
--- the chat box and the code box take only B, which closes them. An older DLL: one log line, no pad. The Online tab's
+-- the code box takes only B, which closes it; the chat box takes the pad words for its pad layer, never View held. An older DLL: one log line, no pad. The Online tab's
 -- close goes to the native part's coop_pause_close; an older DLL without it: no close can work.
 ;(function()
     local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
     settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',false,false
     load_main(true)
     assert(not logged('Native pad unavailable'),'The export found')
-    pad(7); assert(#pd.q==0 and not kit_shown.sbo_menu and not logged('pad: menu'),'No world: nothing')
+    pad(7); assert(#pd.q==0 and not kit_shown.sbo_menu and not logged('pad: menu') and not kit_shown.chat,
+        'No world: nothing')
     in_world,kit_ready,kit_paused=true,true,true; quarter()
-    pad(7)
-    assert(logged('pad: menu') and last()=='[StellarCoop] STOP: the SBO menu does not open while the game is paused '
-        ..'or shows a menu\n' and fed()=='The SBO menu does not open while the game is paused or shows a menu.',last())
+    pad(7); assert(logged('pad: menu') and not kit_shown.sbo_menu and not kit_shown.chat,'Paused: nothing, quietly')
     kit_paused=false
-    pad(7); assert(kit_shown.sbo_menu and kit_input and focus()=='Host a session' and kit_sounds[#kit_sounds]=='open')
+    pad(14); assert(kit_shown.sbo_menu and kit_input and focus()=='Host a session' and kit_sounds[#kit_sounds]=='open')
     pad(2); assert(focus()=='Find a session' and kit_sounds[#kit_sounds]=='move')
     pad(1); assert(focus()=='Host a session')
-    pad(7); assert(not kit_shown.sbo_menu,'View held again closes it')
-    pad(7); pad(6)
+    pad(7); assert(not kit_shown.sbo_menu and not kit_shown.chat and fed()=='Chat needs a session or the PvP lobby.',
+        'View held on the Online tab: the menu closes, chat is asked')
+    pad(14); pad(6)
     assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close' and kit_sounds[#kit_sounds-1]=='back',
         'B on the Online tab closes it')
     -- LB and RB (8 and 9: tab_left and tab_right) change the tab; Y (11, refresh) is taken and changes nothing there.
     -- The down after it in the same frame still moves.
-    pad(7); assert(kit_shown.sbo_menu and focus()=='Host a session')
+    pad(14); assert(kit_shown.sbo_menu and focus()=='Host a session')
     pad(9); assert(tabs()=='Online|Closet*|Shop|Settings|Help',tabs())
     pad(8); assert(tabs()=='Online*|Closet|Shop|Settings|Help',tabs())
     pad(11,2)
     assert(#pd.q==0 and focus()=='Find a session' and not logged('pad: error'),'Y taken, nothing done')
-    pad(7); assert(not kit_shown.sbo_menu)
+    pad(6); assert(not kit_shown.sbo_menu)
     -- 12 (pause_tab, the Online tab's RB from the native part) goes to the pause tab only, never to a screen's nav.
-    pad(7); assert(kit_shown.sbo_menu and focus()=='Host a session')
+    pad(14); assert(kit_shown.sbo_menu and focus()=='Host a session')
     pad(12)
     assert(kit_shown.sbo_menu and focus()=='Host a session' and #pt.events==1
         and not table.concat(printed,'|'):find('pad: error',1,true),
@@ -52,7 +53,7 @@ local CAT=require('ui.text').en.online_page.cat
     pad(13)
     assert(kit_shown.sbo_menu and focus()=='Host a session' and #kit_sounds==moved and not logged('pad: error'),
         'The wheel event changes nothing in the open co-op menu')
-    pad(7)
+    pad(6)
     -- The tab's close: the native part's coop_pause_close, its answer read from how many of three arguments come back.
     pc.answer=1; assert(pt.o.close()==true and pc.calls==1,'1: SB closed it')
     pc.answer=2
@@ -62,7 +63,7 @@ local CAT=require('ui.text').en.online_page.cat
     assert(not ok and why:find('refused the close',1,true) and lasting,'3: off for good')
     pc.answer=1
     -- At most 8 a frame: the rest the next frame, where a 0 ends the taking.
-    pad(7); assert(kit_shown.sbo_menu)
+    pad(14); assert(kit_shown.sbo_menu)
     local calls=pd.calls
     for _=1,10 do pd.q[#pd.q+1]=2 end
     loops[1].f(); assert(pd.calls==calls+8 and #pd.q==2,pd.calls-calls)
@@ -85,10 +86,11 @@ local CAT=require('ui.text').en.online_page.cat
     key('F5'); tab('Online'); to('Join with a code'); key('RETURN'); assert(kit_shown.code and not kit_shown.sbo_menu)
     pad(5,2,7); assert(kit_shown.code and not kit_shown.sbo_menu,'The code box: A, down and View held do nothing')
     pad(6); assert(not kit_shown.code and not kit_shown.sbo_menu,'B closes it')
-    -- The chat's box, in a session: the same.
+    -- The chat's box, in a session: the first pad word shows its quick strip, View held does nothing, B closes it.
     link_mode,chat_active='host',true
     key('RETURN'); clock=clock+0.25; loops[1].f(); assert(kit_shown.chat) -- Quarters: the frame time test below.
-    pad(5,7); assert(kit_shown.chat and not kit_shown.sbo_menu,'The chat box: A and View held do nothing')
+    pad(5,7); assert(kit_shown.chat and kit_shown.chat_quick and not kit_shown.sbo_menu,
+        'The chat box: A shows the strip, View held does nothing')
     pad(6); assert(not kit_shown.chat and not kit_shown.sbo_menu,'B closes it')
     -- The host's question: for 1 s after it shows every pad event does nothing (its buttons are the game's in a fight);
     -- then the D-pad moves, A answers with the focused button and B declines. View held never does anything there.
@@ -142,7 +144,8 @@ local CAT=require('ui.text').en.online_page.cat
     pad(1); pad(5); clock=clock+0.25; loops[1].f()
     assert(asked[#asked]=='saves coop' and kit_holder=='saves','A chose')
     pad(6); assert(asked[#asked]=='saves main' and not kit_shown.saves,'B: withdrawn, closed')
-    pad(7); assert(not kit_shown.sbo_menu and not logged('pad: menu'),'The title, nothing open: View held does nothing')
+    pad(7); assert(not kit_shown.sbo_menu and not logged('pad: menu') and not kit_shown.chat,
+        'The title, nothing open: View held does nothing')
     saves_info,at_title,kit_ready={},false,false
     -- An older DLL without coop_pad: one log line, the rest as before.
     pd.missing=true
@@ -781,6 +784,45 @@ end)()
     assert(toggles==3 and kit_shown.ask,'under the host\'s question: nothing')
     coop('ui','reset'); link_mode,link_pending='none',nil
     M.menu.is_open,M.menu.toggle=is_open,toggle
+end)()
+
+-- View held 1 s (event 7) on the routes of spec 6.9: nothing open, chat on the quick strip; in the lobby world near a
+-- seat (seat_hint has a word) lobby_key, away from one chat; the chat box open, the pad words go to its pad layer and
+-- View held is dropped; the SBO menu on its Closet tab, the Preview picture; on another tab the menu closes and chat
+-- opens; while the menu waits for a key, nothing.
+;(function()
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    Loader.run=run
+    kit_ready=true; quarter()
+    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
+    local calls,box_open,menu_open,tab,capturing={},false,false,'online',false
+    local real={open_pad=M.box.open_pad,pad=M.box.pad,is_open=M.box.is_open,lobby_key=M.lobby_key,
+        seat_hint=M.seat_hint,menu=M.menu,open_screen=M.open_screen}
+    M.box.open_pad=function() calls[#calls+1]='open_pad'; return true end
+    M.box.pad=function(word) calls[#calls+1]='pad '..word end
+    M.box.is_open=function() return box_open end
+    M.lobby_key=function() calls[#calls+1]='lobby_key' end
+    M.seat_hint=function() return nil end
+    local menu=setmetatable({is_open=function() return menu_open end,tab=function() return tab end,
+        nav=function(w) calls[#calls+1]='nav '..w end,close=function() calls[#calls+1]='close'; menu_open=false end,
+        capturing=function() return capturing end},{__index=real.menu})
+    M.menu=menu
+    M.open_screen=function() return menu_open and menu or nil end
+    pad(7); assert(calls[#calls]=='open_pad','nothing open: chat on the strip')
+    M.seat_hint=function() return {word='sit'} end; pad(7); assert(calls[#calls]=='lobby_key','lobby, near a seat')
+    M.seat_hint=function() return nil end; pad(7); assert(calls[#calls]=='open_pad','lobby, away from a seat')
+    box_open=true; calls={}; pad(1,5,8,9,11,6,7)
+    assert(table.concat(calls,',')=='pad up,pad select,pad tab_left,pad tab_right,pad refresh,pad back','View held dropped')
+    box_open,menu_open,tab=false,true,'closet'; calls={}; pad(7); assert(table.concat(calls,',')=='nav picture')
+    tab='online'; calls={}; pad(7); assert(table.concat(calls,',')=='close,open_pad')
+    menu_open,capturing=true,true; calls={}; pad(7); assert(#calls==0,'waiting for a key: nothing')
+    M.box.open_pad,M.box.pad,M.box.is_open=real.open_pad,real.pad,real.is_open
+    M.lobby_key,M.seat_hint,M.menu,M.open_screen=real.lobby_key,real.seat_hint,real.menu,real.open_screen
 end)()
 
 -- The controllers the mod reads, said the same way in INSTALL.md and docs/players/interface.md (any controller the game

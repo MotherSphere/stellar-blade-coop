@@ -298,6 +298,13 @@ for name in pairs(R.TEXT) do
     end
     for k,text in pairs(w.hint) do fits(name..'.hint.'..k,text,HINT) end
     for i=1,8 do fits(name..'.chat.quick.'..i,w.chat.quick[i],23) end -- A chip of 600 units: (600-60)//23.
+    -- The pad keyboard's row 5 (online/session/ui/chat_pad.lua): keys of 300 units, (300-60)//23 = 10 columns, the
+    -- button before the word included ('LB ', 'Y ', 'B '); Keyboard is a chip.
+    local k=w.chat.keys
+    fits(name..'.chat.keys.shift',k.shift,7); fits(name..'.chat.keys.space',k.space,8)
+    fits(name..'.chat.keys.delete',k.delete,8); fits(name..'.chat.keys.send',k.send,10)
+    fits(name..'.chat.keys.quick',k.quick,10); fits(name..'.chat.keys.keyboard',k.keyboard,23)
+    fits(name..'.chat.keys.accents',k.accents,10); fits(name..'.chat.keys.letters',k.letters,10)
     for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
     for k,text in pairs(w.hub.shop) do fits(name..'.hub.shop.'..k,text,LABEL) end -- The Shop tab's rows (ui/kit/hub_shop.lua).
     fits(name..'.hub.quick',w.hub.quick,LABEL); fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.

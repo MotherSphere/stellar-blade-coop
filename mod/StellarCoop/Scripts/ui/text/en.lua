@@ -74,6 +74,9 @@ return {
         alone='No other player is connected yet: your messages stay on your screen.',
         off='Chat is off (SBO menu, Settings, Chat).',not_sent=' (not sent)',
         ui_off='The chat box is off (the UI stopped, see UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Shift',accents='àé¿',letters='abc',space='Space',delete='Delete',send='Send',quick='Replies',
+            keyboard='Keyboard'},
         quick={'Follow me','Wait here','Ready','Thanks!','Nice!','Need help','Heading to camp','Be right back'}},
     partner={partner='Partner',down='DOWN',lost='connection lost',elsewhere='elsewhere · %s'},
     -- The status strip above the partner card (online/partner/hud.lua, status_overlay): its second row (detailed) holds

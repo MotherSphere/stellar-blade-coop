@@ -290,6 +290,7 @@ sb.sitting,sb.seat,sb.sat=nil,SEAT,nil
 pad(7)
 assert(sb.sat==SEAT and lb.screen==nil)
 sb.seat=nil
+pad(7); assert(lb.screen==nil and sb.to_menus==to_menus,'Away from a seat: chat, never B')
 quarter()
 assert(not kit_shown.line_hint,'Away from a seat: no hint')
 -- A seat read that raises: logged once, no hint, and the rest of the 250 ms pass runs.

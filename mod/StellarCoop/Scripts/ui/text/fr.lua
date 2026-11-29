@@ -78,6 +78,9 @@ return {
         off='La discussion est coupée (menu SBO, Réglages, Discussion).',
         not_sent=' (non envoyé)',
         ui_off="La zone de discussion est coupée (l'interface s'est arrêtée, voir UE4SS.log).",
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Maj',accents='àé¿',letters='abc',space='Espace',delete='Effacer',send='Envoyer',quick='Réponses',
+            keyboard='Clavier'},
         quick={'Suis-moi','Attends ici','Prêt','Merci !','Bien joué !',"Besoin d'aide",'Je vais au camp','Je reviens vite'}},
     partner={partner='Partenaire',down='À TERRE',lost='connexion perdue',elsewhere='ailleurs · %s'},
     overlay={enemies='Ennemis %d',place='Même position %d',quests='Quêtes',rate='%d/s',paused='en pause'},

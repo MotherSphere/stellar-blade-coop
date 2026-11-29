@@ -21,6 +21,7 @@ function Keys.new()
     function k.focus() return Keys.PAGES[pg][row][col] end
     function k.shift() toggle('shift') end
     function k.page() toggle('accents') end
+    function k.go(r,c) if Keys.PAGES[pg][r] and Keys.PAGES[pg][r][c] then row,col=r,c end end -- A click.
     function k.move(dir)
         local rows=Keys.PAGES[pg]
         if dir=='left' or dir=='right' then

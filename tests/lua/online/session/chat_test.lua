@@ -192,6 +192,7 @@ function kit.add(name,place,build)
         return {text=function() return box.text end,set=function(s) box.text=s end,
             focus=function() box.focuses=box.focuses+1 end,hint=function(s) box.hint=s end}
     end
+    function b.row() local r={}; r.set=function(l,_,st) r.l,r.st=l,st end; r.hovered=function() return r.hover end; return r end
     built[name]={place=place,view=build(b)}
 end
 function kit.ready() return state.ready and not state.off end
@@ -215,7 +216,8 @@ local TH={text='white',grey='grey',teal='teal',error='red'}
 local settings,menu_open={chat=true,ui_language='game'},false
 local model=Chat.new()
 local view=Chat.view({kit=kit,model=model,settings=settings,theme=TH,covered=function() return menu_open end})
-assert(placed[1]=='chat' and placed[2]=='feed' and built.chat.place.hit and not built.chat.place.shown
+assert(placed[1]=='chat' and placed[2]=='feed' and placed[3]=='chat_quick' and placed[4]=='chat_keys'
+    and built.chat.place.hit and not built.chat.place.shown
     and built.feed.place.shown and not built.feed.place.hit,
     'The glass and the box under the feed; only the box takes the mouse')
 local rows=built.feed.view.rows
@@ -426,6 +428,43 @@ state.off=true; view.slow(67)
 local _,why_fr,why_en=view.open()
 assert(why_fr==require('ui.text').fr.chat.ui_off and why_en=='The chat box is off (the UI stopped, see UE4SS.log).')
 state.off=false
+-- The pad: open_pad opens on the quick strip, a 3x3 grid; Left/Right pick (wrap over 9), Up/Down move a row, A sends
+-- the id, Down past the last row or the Keyboard chip opens the keyboard; A types, LB shift, RB accents, Y space, B
+-- deletes one character and closes on an empty line.
+view.close(); clock=40; view.tick(clock); state.language=nil
+assert(model.take(59)=='salut','the French line still waits: taken here')
+local chips,keys=built.chat_quick.view.chips,built.chat_keys.view.keys
+n=#calls
+assert(view.open_pad()==true and since(n):find('show chat_quick true',1,true))
+assert(chips[1].l=='Follow me' and chips[1].st=='focus' and chips[9].l=='Keyboard')
+view.pad('left'); assert(chips[9].st=='focus'); for _=1,3 do view.pad('right') end; assert(chips[3].st=='focus')
+view.pad('select'); assert(model.take(60)=='\u{E000}3 Ready' and rows[12].s=='[21:04] You: Ready' and view.is_open())
+view.pad('up'); assert(chips[3].st=='focus','up on the top row stays')
+view.pad('down'); assert(chips[6].st=='focus'); view.pad('down'); assert(chips[9].st=='focus' and view.is_open())
+view.pad('down'); assert(calls[#calls]=='show chat_quick false' and since(n):find('show chat_keys true',1,true))
+assert(keys[1][1].l=='1' and keys[5][1].l=='LB Shift' and keys[5][4].l=='B Delete' and keys[5][3].l=='Y Space')
+assert(keys[1][1].st=='focus' and keys[5][2].l=='àé¿' and keys[5][5].l=='Send' and keys[5][6].l=='Replies')
+view.pad('down'); view.pad('select'); assert(box.text=='q')
+view.pad('tab_left'); view.pad('right'); view.pad('select'); assert(box.text=='qW')
+view.pad('refresh'); assert(box.text=='qW ')
+view.pad('tab_right'); view.pad('select'); assert(box.text=='qW ë' and keys[5][2].l=='abc')
+view.pad('back'); assert(box.text=='qW ' and view.is_open())
+box.text=('a'):rep(200); view.pad('select'); assert(box.text==('a'):rep(200),'200 bytes: nothing typed')
+box.text='hi'; for _=1,3 do view.pad('down') end; for _=1,3 do view.pad('right') end   -- row 5, the Send key
+assert(keys[5][5].st=='focus')
+view.pad('select'); assert(model.take(61)=='hi' and box.text=='')
+view.pad('back'); assert(not view.is_open() and calls[#calls]:find('chat',1,true),'B on an empty line closes')
+clock=41; view.tick(clock)
+view.open_pad(); chips[2].hover=true; view.pad('click'); chips[2].hover=nil
+assert(model.take(62)=='\u{E000}2 Wait here','a click sends the chip')
+view.pad('down'); view.pad('down'); view.pad('down'); keys[5][6].hover=true; view.pad('click'); keys[5][6].hover=nil
+assert(chips[2].st=='normal' and chips[8].st=='focus','a click on Replies: the strip again')
+view.pad('back'); assert(not view.is_open(),'B on the strip closes')
+clock=42; view.tick(clock)
+box.text=''; view.open(); n=#calls; view.pad('click'); assert(#calls==n,'opened by Enter: a click shows nothing')
+view.pad('select'); assert(model.take(63)==nil and since(n):find('show chat_quick true',1,true),
+    'opened by Enter: the first pad word shows the strip and does nothing else')
+view.close()
 -- Quick replies: the wire keeps the English line; the feed shows the reader's language, hers and ours, again
 -- after a language change. An unknown id shows its English text without the marker.
 view.close(); state.language=nil; clock=30; view.tick(clock); view.open(); view.close()

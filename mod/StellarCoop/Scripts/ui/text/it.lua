@@ -80,6 +80,9 @@ return {
         off='La chat è disattivata (menu SBO, Impostazioni, Chat).',
         not_sent=' (non inviato)',
         ui_off="La casella della chat è disattivata (l'interfaccia si è fermata, vedi UE4SS.log).",
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Maiusc',accents='àé¿',letters='abc',space='Spazio',delete='Canc',send='Invia',quick='Risposte',
+            keyboard='Tastiera'},
         quick={'Seguimi','Aspetta qui','Pronto','Grazie!','Ottimo!','Serve aiuto','Vado al campo','Torno subito'}},
     partner={partner='Partner',down='A TERRA',lost='connessione persa',elsewhere='altrove · %s'},
     overlay={enemies='Nemici %d',place='Stesso posto %d',quests='Missioni',rate='%d/s',paused='in pausa'},

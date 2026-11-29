@@ -76,6 +76,9 @@ return {
         alone='ยังไม่มีผู้เล่นอื่นเชื่อมต่อ ข้อความจะแสดงบนหน้าจอคุณเท่านั้น',
         off='แชทปิดอยู่ (เมนู SBO > ตั้งค่า > แชท)',not_sent=' (ไม่ได้ส่ง)',
         ui_off='ช่องแชทปิดอยู่ (UI หยุดทำงาน ดู UE4SS.log)',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Shift',accents='àé¿',letters='abc',space='เว้นวรรค',delete='ลบ',send='ส่ง',quick='ข้อความด่วน',
+            keyboard='แป้นพิมพ์'},
         quick={'ตามมา','รอตรงนี้','พร้อม','ขอบคุณ!','เยี่ยม!','ต้องการความช่วยเหลือ','กำลังไปที่แคมป์','เดี๋ยวมา'}},
     partner={partner='คู่หู',down='ล้มลง',lost='ขาดการเชื่อมต่อ',elsewhere='อยู่ที่อื่น · %s'},
     overlay={enemies='ศัตรู %d',place='ตำแหน่งเดียวกัน %d',quests='แชร์เควสต์',rate='%d/วินาที',paused='หยุดชั่วคราว'},

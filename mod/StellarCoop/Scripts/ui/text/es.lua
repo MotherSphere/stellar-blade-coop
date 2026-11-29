@@ -80,6 +80,9 @@ return {
         off='El chat está desactivado (menú SBO, Ajustes, Chat).',
         not_sent=' (no enviado)',
         ui_off='El cuadro de chat está desactivado (la interfaz se detuvo, consulta UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Mayús',accents='àé¿',letters='abc',space='Espacio',delete='Borrar',send='Enviar',quick='Frases',
+            keyboard='Teclado'},
         quick={'Sígueme','Espera aquí','Listo','¡Gracias!','¡Genial!','Necesito ayuda','Voy al campamento','Vuelvo enseguida'}},
     partner={partner='Compañero',down='EN EL SUELO',lost='conexión perdida',elsewhere='en otro mapa · %s'},
     overlay={enemies='Enemigos %d',place='Mismo lugar %d',quests='Misiones',rate='%d/s',paused='en pausa'},

@@ -79,6 +79,9 @@ return {
         alone='Henüz bağlı başka oyuncu yok: mesajların yalnızca senin ekranında görünür.',
         off='Sohbet kapalı (SBO menüsü, Ayarlar, Sohbet).',
         not_sent=' (gönderilmedi)',ui_off='Sohbet kutusu kapalı (arayüz durdu, bkz. UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Shift',accents='àé¿',letters='abc',space='Boşluk',delete='Sil',send='Gönder',quick='Yanıtlar',
+            keyboard='Klavye'},
         quick={'Beni takip et','Burada bekle','Hazırım','Teşekkürler!','Güzel!','Yardım lazım','Kampa gidiyorum','Hemen dönerim'}},
     partner={partner='Takım arkadaşı',down='YERDE',lost='bağlantı kesildi',elsewhere='başka yerde · %s'},
     overlay={enemies='Düşmanlar %d',place='Aynı konum %d',quests='Görevler',rate='%d/sn',paused='duraklatıldı'},

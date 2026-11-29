@@ -78,6 +78,9 @@ return {
         off='Keskustelu on pois päältä (SBO-valikko, Asetukset, Keskustelu).',
         not_sent=' (ei lähetetty)',
         ui_off='Keskusteluruutu on pois päältä (käyttöliittymä pysähtyi, katso UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Vaihto',accents='àé¿',letters='abc',space='Väli',delete='Poista',send='Lähetä',quick='Vastaukset',
+            keyboard='Näppäimistö'},
         quick={'Seuraa minua','Odota tässä','Valmis','Kiitos!','Hienoa!','Tarvitsen apua','Matkalla leiriin','Tulen pian takaisin'}},
     partner={partner='Kumppani',down='KAATUNUT',lost='yhteys katkesi',elsewhere='muualla · %s'},
     overlay={enemies='Viholliset %d',place='Sama paikka %d',quests='Tehtävät',rate='%d/s',paused='tauolla'},

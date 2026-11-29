@@ -231,7 +231,7 @@ settings_text,in_world,kit_ready='',false,false
 -- wheel, before the host's question, which draws over it.
 settings_text,status_text,link_mode='',plain,'host'
 load_main(true)
-assert(table.concat(kit_order,' ')=='chat feed card status marker arrow member1 member2 member3 member4 member5 member6 '
+assert(table.concat(kit_order,' ')=='chat feed chat_quick chat_keys card status marker arrow member1 member2 member3 member4 member5 member6 '
     ..'scoreattack scoreattack_board scoreattack_result fishing fishing_result photohunt photohunt_result code guide '
     ..'sbo_menu_body wheel closet_menu line_hint sbo_menu ask ask_popup badge saves',
     table.concat(kit_order,' '))

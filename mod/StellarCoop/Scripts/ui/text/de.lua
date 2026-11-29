@@ -80,6 +80,9 @@ return {
         alone='Noch ist kein anderer Spieler verbunden: Deine Nachrichten siehst nur du.',
         off='Der Chat ist aus (SBO-Menü, Einstellungen, Chat).',
         not_sent=' (nicht gesendet)',ui_off='Das Chatfeld ist aus (die Oberfläche ist ausgefallen, siehe UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Umsch.',accents='àé¿',letters='abc',space='Leer',delete='Löschen',send='Senden',quick='Antworten',
+            keyboard='Tastatur'},
         quick={'Folge mir','Warte hier','Bereit','Danke!','Stark!','Brauche Hilfe','Auf dem Weg zum Camp','Bin gleich zurück'}},
     partner={partner='Partner',down='AM BODEN',lost='Verbindung abgebrochen',elsewhere='woanders · %s'},
     overlay={enemies='Gegner %d',place='Gleiche Position %d',quests='Quests',rate='%d/s',paused='pausiert'},

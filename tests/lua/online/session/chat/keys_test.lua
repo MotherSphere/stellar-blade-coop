@@ -26,6 +26,8 @@ k.move('left'); kind,ch=k.press(); assert(kind=='type' and ch==' ','space types 
 k.move('left'); assert(k.press()==nil and select(3,k.at())=='accents'); assert(k.press()==nil and select(3,k.at())=='letters')
 k.move('left'); assert(k.press()==nil and select(3,k.at())=='shift')
 k.move('up'); assert(select(2,k.at())==1 and select(1,k.at())==4)
+k.go(2,3); assert(k.focus()=='E' and select(1,k.at())==2,'go: the focus on a clicked key')
+k.go(9,1); k.go(5,9); assert(k.focus()=='E','go: a cell that does not exist is ignored')
 assert(Keys.type('ab','c')=='abc' and Keys.type(('a'):rep(199),'b')==('a'):rep(199)..'b')
 assert(Keys.type(('a'):rep(199),'é')==('a'):rep(199),'201 bytes: refused whole')
 assert(Keys.type(('a'):rep(200),'b')==('a'):rep(200))

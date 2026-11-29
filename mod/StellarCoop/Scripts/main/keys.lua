@@ -205,6 +205,7 @@ if M.settings then
             elseif M.approval.is_open() then M.approval.nav('click')
             elseif M.lobby.is_open() then M.lobby.nav('click')
             elseif M.open_screen() then M.open_screen().nav('click')
+            elseif M.box.is_open() then M.box.pad('click')
             elseif M.saves_ui.is_open() then M.saves_ui.nav('click') end
         end)
     end)

@@ -78,6 +78,9 @@ return {
         alone='Żaden inny gracz nie jest jeszcze połączony: twoje wiadomości widać tylko na twoim ekranie.',
         off='Czat jest wyłączony (menu SBO, Ustawienia, Czat).',not_sent=' (nie wysłano)',
         ui_off='Pole czatu jest wyłączone (interfejs przestał działać, patrz UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Shift',accents='àé¿',letters='abc',space='Spacja',delete='Usuń',send='Wyślij',quick='Odpowiedzi',
+            keyboard='Klawiatura'},
         quick={'Za mną','Czekaj tu','Gotowa','Dzięki!','Super!','Potrzebuję pomocy','Idę do obozu','Zaraz wracam'}},
     partner={partner='Partner',down='POWALONA',lost='utracono połączenie',elsewhere='gdzie indziej · %s'},
     overlay={enemies='Wrogowie %d',place='Ta sama poz. %d',quests='Zadania',rate='%d/s',paused='pauza'},

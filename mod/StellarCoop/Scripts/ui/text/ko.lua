@@ -73,6 +73,9 @@ return {
         alone='아직 연결된 다른 플레이어가 없습니다. 메시지는 내 화면에만 표시됩니다.',
         off='채팅이 꺼져 있습니다(SBO 메뉴 > 설정 > 채팅).',
         not_sent=' (전송 안 됨)',ui_off='채팅 창이 꺼져 있습니다(UI가 멈춤, UE4SS.log 참고).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='시프트',accents='àé¿',letters='abc',space='공백',delete='삭제',send='보내기',quick='빠른답장',
+            keyboard='키보드'},
         quick={'따라와','여기서 기다려','준비됨','고마워!','좋아!','도와줘','캠프로 가는 중','금방 올게'}},
     partner={partner='파트너',down='쓰러짐',lost='접속 끊김',elsewhere='다른 맵 · %s'},
     overlay={enemies='적 %d',place='위치 동기화 %d',quests='퀘스트 공유',rate='%d/초',paused='일시 정지'},

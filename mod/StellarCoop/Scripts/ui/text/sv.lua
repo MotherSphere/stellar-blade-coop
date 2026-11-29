@@ -77,6 +77,9 @@ return {
         alone='Ingen annan spelare är ansluten än: dina meddelanden syns bara på din skärm.',
         off='Chatten är av (SBO-menyn, Inställningar, Chatt).',not_sent=' (inte skickat)',
         ui_off='Chattrutan är av (gränssnittet stoppades, se UE4SS.log).',
+        -- The pad's keyboard and quick strip (online/session/ui/chat_pad.lua): its special keys, Keyboard.
+        keys={shift='Skift',accents='àé¿',letters='abc',space='Mellan',delete='Radera',send='Skicka',quick='Svar',
+            keyboard='Tangentbord'},
         quick={'Följ mig','Vänta här','Redo','Tack!','Snyggt!','Behöver hjälp','På väg till lägret','Strax tillbaka'}},
     partner={partner='Medspelare',down='NEDSLAGEN',lost='anslutningen bröts',elsewhere='annanstans · %s'},
     overlay={enemies='Fiender %d',place='Samma position %d',quests='Uppdrag',rate='%d/s',paused='pausat'},
