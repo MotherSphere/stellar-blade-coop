@@ -8,7 +8,7 @@ local print,log=M.print,M.log
 -- Operation's card and result panel (online/modes/nightop/run.lua's), score attack's card, board and result panel
 -- (online/modes/scoreattack/ui/board.lua), the fishing tournament's corner board and result panel
 -- (online/modes/fishing/ui/board.lua), the photo hunt's card and result panel (online/modes/photohunt/ui/board.lua),
--- the code box (online/session/join.lua), the co-op menu (ui/kit/menu.lua), the host's question
+-- the code box (online/session/join.lua), the SBO menu (ui/kit/hub.lua), the host's question
 -- (online/session/join.lua) and the co-op saves' question (online/saves/saves.lua) on the Uplink kit (ui/kit/kit.lua),
 -- with the Steam link only: its root is built in a world or on the title screen, after one lookup a 250 ms tick. The
 -- feed and the HUDs first: the menu draws over them, the questions over all.
@@ -45,15 +45,54 @@ if M.settings then
         end
         return list
     end
-    -- While the online sessions are off, Find a session's open refuses: the menu logs why.
-    M.menu=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
-        puppet=require('main.loader').view(M,'puppet'),run=M.run,log=log,version=M.VERSION,
+    -- The SBO menu's actions (ui/kit/menu.lua): a setting written, a row run in place or once the menu closed, a key
+    -- taken. While the online sessions are off, Find a session's open refuses: the log says why.
+    local actions=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
+        puppet=require('main.loader').view(M,'puppet'),run=M.run,log=log,
         chat=require('main.loader').view(M,'box'),code=require('main.loader').view(M,'code_box'),guide=M.guide,
-        pages=M.menu_pages,
         sessions=setmetatable({open=function(...)
             if M.off_modules['online.session'] then return false,'online sessions are off until the mod reloads' end
             return M.sessions.open(...)
         end},{__index=require('main.loader').view(M,'sessions')})})
+    -- The SBO menu's body (ui/kit/hub_view.lua), before the closet's group, and its three sets of rows
+    -- (ui/kit/rows.lua): main for the Online and Help tabs, list and side for the Settings tab.
+    local HubView,Rows=require('ui.kit.hub_view'),require('ui.kit.rows')
+    HubView.body{kit=M.kit,theme=Ui.THEME}
+    local parts=require('ui.kit.parts').new(M.kit,log,'hub')
+    local function rows(slots,layout)
+        return Rows.new{kit=M.kit,parts=parts,group=HubView.BODY,slots=slots,layout=layout}
+    end
+    local main=rows('rows',{x=160,y=300,w=1640,count=11})
+    local side=rows('side',{x=600,y=300,w=1450,count=11})
+    local list=rows('list',{x=160,y=300,w=400,count=11})
+    local function guide_words()
+        return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
+    end
+    local function close() M.menu.close() end
+    local function booth() return M.booth.near(require('core.where').me()) end
+    local online=require('ui.kit.hub_online').new({rows=main,link=M.link,words=M.words,ctx=M.online_ctx,
+        actions=actions,chat=require('main.loader').view(M,'box'),booth=booth,
+        quick=function()
+            local ok,why,en=(M.box.open_pad or M.box.open)()
+            if not ok and why then M.say(why,en) end
+        end,
+        lobby_menu={shown=M.sbo.in_lobby,open=function()
+            local ok,why=M.lobby.open('menu')
+            if ok then M.sbo.to_menu() else M.report(false,why) end
+        end},
+        close=close,log=log})
+    local settings=require('ui.kit.hub_settings').new({rows=side,list=list,words=M.words,guide_words=guide_words,
+        ctx=M.online_ctx,actions=actions,log=log})
+    local help=require('ui.kit.hub_help').new({rows=main,words=M.words,guide_words=guide_words,actions=actions,
+        pages=M.menu_pages,close=close,log=log})
+    -- The SBO menu's tabs in order, the closet's (closet_tab) after Online: an off closet's stub has no title.
+    function M.hub_tabs()
+        local tabs={online}
+        if type(M.closet_tab)=='table' then tabs[#tabs+1]=M.closet_tab end
+        tabs[#tabs+1]=settings
+        tabs[#tabs+1]=help
+        return tabs
+    end
     -- The kit's wheel (ui/kit/wheel.lua), over the menu: the emote wheel (eve/ui/wheel.lua) opens it. Built behind a
     -- guard: a wheel that does not load or build is off until the mod reloads. Its open refuses, its other calls do
     -- nothing (main/loader.lua's stub). The kit, the menu and the keys go on.
@@ -69,6 +108,29 @@ if M.settings then
     -- The closet menu before the host's question (online.session's create step adds it): the question draws over the
     -- closet and takes its clicks.
     require('main.loader').build(M,'closet','menu',Ui)
+    -- combat and cutscene copied from closet/ui/menu.lua (November 2026), each read in pcall: no EVE, no fight.
+    local U,UE,Player=require('core.unreal'),require('UEHelpers'),require('core.player')
+    local NEAR=3000 -- cm: an engaged enemy that near is combat (closet/ui/menu.lua's Menu.NEAR).
+    local function cutscene()
+        local ok,yes=pcall(function()
+            local theater=(M.link.status() or ''):match('theater=(%S+)')
+            if theater and theater~='none' and theater~='fault' then return true end
+            local eve=U.her(UE.GetPlayer())
+            return eve~=nil and eve:IsAttachedToLevelSequenceWithoutPlayable()==true
+        end)
+        return ok and yes==true
+    end
+    local function combat()
+        local ok,yes=pcall(function()
+            local eve=U.her(UE.GetPlayer())
+            return eve~=nil and (eve:IsBattle()==true or Player.engaged(eve,NEAR))
+        end)
+        return ok and yes==true
+    end
+    -- The SBO menu (ui/kit/hub.lua) after the closet's group: it adds the booth hint and its strip (sbo_menu).
+    M.menu=require('ui.kit.hub').new({kit=M.kit,words=M.words,settings=M.settings,theme=Ui.THEME,actions=actions,
+        tabs=M.hub_tabs,combat=combat,cutscene=cutscene,photo=function() return M.photo_state()~='0' end,
+        loading=function() return not M.hud_shown end,booth=booth,log=log})
     require('main.loader').build(M,'online.session','create',Ui)
     require('main.loader').build(M,'online.saves','saves',Ui)
     require('main.loader').build(M,'online.lobby','screens',Ui)

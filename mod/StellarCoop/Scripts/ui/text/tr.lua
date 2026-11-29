@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.tr of ui/text.lua (see there).
 return {
-    title='CO-OP',
+    title='SBO',
     head={tools='TEST ARAÇLARI',
         modes='MODLAR',
         session='OTURUM',settings='AYARLAR',help='YARDIM',controls='KONTROLLER',photo='FOTOĞRAF MODU',
@@ -77,7 +77,7 @@ return {
     chat={you='Sen',partner='Takım arkadaşı',said='%s: ',hint='Mesaj · Göndermek için Enter · Kapatmak için Esc',
         no_session='Sohbet için bir oturum ya da PvP lobisi gerekir.',
         alone='Henüz bağlı başka oyuncu yok: mesajların yalnızca senin ekranında görünür.',
-        off='Sohbet kapalı (Seçenekler > Sohbet).',
+        off='Sohbet kapalı (SBO menüsü, Ayarlar, Sohbet).',
         not_sent=' (gönderilmedi)',ui_off='Sohbet kutusu kapalı (arayüz durdu, bkz. UE4SS.log).'},
     partner={partner='Takım arkadaşı',down='YERDE',lost='bağlantı kesildi',elsewhere='başka yerde · %s'},
     overlay={enemies='Düşmanlar %d',place='Aynı konum %d',quests='Görevler',rate='%d/sn',paused='duraklatıldı'},
@@ -123,9 +123,9 @@ return {
         none='Co-op: oturumda değilsin.',alone='Co-op: ev sahibisin, henüz kimse katılmadı.',
         connecting='Co-op: %s bağlanıyor.',friend='arkadaşın',hosting='Co-op: ev sahibisin, %s bağlı.',
         guest='Co-op: misafirsin, ev sahibi %s.',paused=' Oyun %s tarafından duraklatıldı.',lost=' Bağlantı kesildi.'},
-    refused={off='Co-op menüsü kapalı (arayüz durdu, bkz. UE4SS.log): coop komutlarını kullan.',
-        world='Co-op menüsü yalnızca oyun dünyasında açılır.',
-        paused='Oyun duraklatılmışken ya da bir menü açıkken co-op menüsü açılmaz.'},
+    refused={off='SBO menüsü kapalı (arayüz durdu, bkz. UE4SS.log): coop komutlarını kullan.',
+        world='SBO menüsü yalnızca oyun dünyasında açılır.',
+        paused='Oyun duraklatılmışken ya da bir menü açıkken SBO menüsü açılmaz.'},
     ghost={failed='Hayalet 3 kez oluşturulamadı: nedeni UE4SS.log dosyasında.',
         away='%s şu an %s haritasında, sen %s haritasındasın.',
         mods='%s, oyununun yükleyemediği modlardan parçalar giyiyor: %s. Bunlar temel kıyafetle görünür ya da hiç '
@@ -159,7 +159,7 @@ return {
             ..'elle ayrılan co-op yuvası geçerli (bkz. INSTALL.md).',
         her_save='Ortak düşmanlar bekliyor: %s kendi kaydıyla oynuyor. Ana menüde Dönüştür ve co-op oyna (ya da Co-op '
             ..'oyna) ile geçebilir.',
-        her_off='Ortak düşmanlar bekliyor: %s bunları kapalı tutuyor (co-op menüsü, Seçenekler, Çatışma).',
+        her_off='Ortak düşmanlar bekliyor: %s bunları kapalı tutuyor (SBO menüsü, Ayarlar, Çatışma).',
         her_stopped='Ortak düşmanlar, %s oyunu yeniden başlatana dek durdu. Nedeni onun coop-link.log dosyasında.',
         map='Ortak düşmanlar bekliyor: sen ve %s aynı haritada değilsiniz.',
         maxhp='Ortak düşmanlar: bazı düşmanların maksimum canı seninle %s arasında farklı (başka zorluk ya da Yeni '
@@ -305,7 +305,7 @@ return {
         other_map='Bu parkur başka bir haritada.',saved='%s parkuru kaydedildi, %d kontrol noktası.',
         still='Beklenen sonuç: %d.',best='Yeni kişisel rekor.',unranked='Sıralama dışı.',
         placed='Doro yarışı: sıra %d / %d.',
-        match={off='Doro yarışı Seçeneklerde kapalı: bu turda oynamıyorsun.',
+        match={off='Doro yarışı SBO menüsünün Ayarlarında kapalı: bu turda oynamıyorsun.',
             bike='Sonraki turda yarışmak için motosikletten in.',
             seat='Sonraki turda yarışmak için oturduğun yerden kalk.',
             night='Bir Gece Operasyonu sürüyor: bu turda oynamıyorsun.',
@@ -383,7 +383,7 @@ return {
         unranked='Sıralama dışı.',
         host_left='Ev sahibi ayrıldı. Bu turun sıralaması yok.',
         cancelled='Tur iptal edildi.',
-        out={off='Skor avı Seçeneklerde kapalı: bu turda oynamıyorsun.',
+        out={off='Skor avı SBO menüsünün Ayarlarında kapalı: bu turda oynamıyorsun.',
             bike='Sonraki turu oynamak için motosikletten in.',
             seat='Sonraki turu oynamak için oturduğun yerden kalk.',
             night='Bir Gece Operasyonu sürüyor: bu turda oynamıyorsun.',
@@ -395,7 +395,7 @@ return {
         mine='%d puan · %d balık',fish='%d balık',waiting='Ev sahibinin sıralaması bekleniyor.',
         unranked='Sıralama dışı.',best='Yeni kişisel rekor.',norank='Ev sahibinden sıralama gelmedi.',
         start='%s bir balıkçılık turnuvası başlatıyor: %d dk.',
-        out={off='Balıkçılık turnuvası Seçeneklerde kapalı.',
+        out={off='Balıkçılık turnuvası SBO menüsünün Ayarlarında kapalı.',
             slot='Turnuvada balık tutmak için bir co-op kaydı yükle.',
             table='Balık tablosu okunamadı.'},
         host_left='Ev sahibi ayrıldı. Bu turnuvanın sıralaması yok.',cancelled='Turnuva iptal edildi.',
@@ -411,7 +411,7 @@ return {
         best='Yeni kişisel rekor.',norank='Ev sahibinden sıralama gelmedi.',
         start='%s, %s bir fotoğraf avı başlatıyor: %s. %d dakika.',
         camera="Fotoğrafları çekmek için Kamera'yı kullan.",took='%s, %s hedefini aldı.',you_took='%s hedefini aldın.',
-        out={off='Fotoğraf avı Seçeneklerde kapalı.',
+        out={off='Fotoğraf avı SBO menüsünün Ayarlarında kapalı.',
             slot='Fotoğraf avına katılmak için bir co-op kaydı yükle.',
             checks='Bu oyunda fotoğraf kontrolleri kapalı.'},
         stopped={fault='Bu oyunda fotoğraf kontrolleri durdu: oynamak için oyunu yeniden başlat.',
@@ -425,7 +425,7 @@ return {
         go='Fotoğraf avı: fotoğraflarını çek. %d dk kaldı.',end_notice='Fotoğraf avı bitti: %d puan.',
         top='Fotoğraf avı: %s.',entry='%d. %s %d',sep=', ',placed='Sıran: %d / %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Çevrimiçi',stuck='Oyun duraklatılmış kaldığı için co-op menüsü açılmadı.'},
+    pause_tab={tab='Çevrimiçi',stuck='Oyun duraklatılmış kaldığı için SBO menüsü açılmadı.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Oturum',players='Oyuncular',world='Ortak dünya',combat='Çatışma',modes='Oyun modları',
         controls='Kontroller',display='Görüntü',others='Diğer oyuncular',photo='Fotoğraf modu',saves='Kayıtlar',

@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.it of ui/text.lua (see there).
 return {
-    title='CO-OP',
+    title='SBO',
     head={tools='STRUMENTI DI TEST',
         modes='MODALITÀ',
         session='SESSIONE',settings='IMPOSTAZIONI',help='AIUTO',controls='COMANDI',photo='MODALITÀ FOTO',
@@ -77,7 +77,7 @@ return {
     chat={you='Tu',partner='Partner',said='%s: ',hint='Messaggio · Invio per inviare · Esc per chiudere',
         no_session='La chat richiede una sessione o la lobby PvP.',
         alone='Nessun altro giocatore è ancora connesso: i tuoi messaggi restano sul tuo schermo.',
-        off='La chat è disattivata (Opzioni > Chat).',
+        off='La chat è disattivata (menu SBO, Impostazioni, Chat).',
         not_sent=' (non inviato)',
         ui_off="La casella della chat è disattivata (l'interfaccia si è fermata, vedi UE4SS.log)."},
     partner={partner='Partner',down='A TERRA',lost='connessione persa',elsewhere='altrove · %s'},
@@ -124,9 +124,9 @@ return {
         none='Co-op: nessuna sessione.',alone='Co-op: ospiti una sessione, nessuno si è ancora unito.',
         connecting='Co-op: %s si sta connettendo.',friend='il tuo amico',hosting='Co-op: stai ospitando %s.',
         guest='Co-op: %s ti ospita.',paused=' %s ha messo in pausa il gioco.',lost=' Connessione persa.'},
-    refused={off="Il menu co-op è disattivato (l'interfaccia si è fermata, vedi UE4SS.log): usa i comandi coop.",
-        world='Il menu co-op si apre solo nel mondo di gioco.',
-        paused='Il menu co-op non si apre mentre il gioco è in pausa o mostra un menu.'},
+    refused={off="Il menu SBO è disattivato (l'interfaccia si è fermata, vedi UE4SS.log): usa i comandi coop.",
+        world='Il menu SBO si apre solo nel mondo di gioco.',
+        paused='Il menu SBO non si apre mentre il gioco è in pausa o mostra un menu.'},
     ghost={failed='Creazione del fantasma fallita 3 volte: il motivo è in UE4SS.log.',
         away='%s è in %s, tu sei in %s.',
         mods='%s indossa parti di mod che il tuo gioco non può caricare: %s. Appaiono con la tuta base o vengono '
@@ -161,7 +161,7 @@ return {
             ..'disattivate conta solo lo slot co-op manuale (vedi INSTALL.md).',
         her_save='Nemici condivisi in attesa: %s gioca sul proprio salvataggio. Può passare dal menu principale '
             ..'con Converti e gioca in co-op (o Gioca in co-op).',
-        her_off='Nemici condivisi in attesa: %s li ha disattivati (menu co-op, Opzioni, Combattimento).',
+        her_off='Nemici condivisi in attesa: %s li ha disattivati (menu SBO, Impostazioni, Combattimento).',
         her_stopped='Nemici condivisi fermati finché %s non riavvia il gioco. Il motivo è nel suo coop-link.log.',
         map='Nemici condivisi in attesa finché tu e %s non sarete sulla stessa mappa.',
         maxhp='Nemici condivisi: %s ha alcuni nemici con PS massimi diversi (altra difficoltà o Nuova partita +). '
@@ -309,7 +309,7 @@ return {
         saved='Percorso %s salvato, %d checkpoint.',
         still='Risultati ancora attesi: %d.',best='Nuovo record personale.',unranked='Fuori classifica.',
         placed='Gara di Doro: posto %d su %d.',
-        match={off='La Gara di Doro è disattivata nelle Opzioni: salti questo round.',
+        match={off='La Gara di Doro è disattivata nelle Impostazioni del menu SBO: salti questo round.',
             bike='Scendi dalla moto per correre il prossimo round.',
             seat='Alzati dal posto per correre il prossimo round.',
             night="È in corso un'Operazione notturna: salti questo round.",
@@ -389,7 +389,7 @@ return {
         unranked='Fuori classifica.',
         host_left="L'host se n'è andato. Questo round non ha classifica.",
         cancelled='Il round è stato annullato.',
-        out={off='La Caccia ai punti è disattivata nelle Opzioni: salti questo round.',
+        out={off='La Caccia ai punti è disattivata nelle Impostazioni del menu SBO: salti questo round.',
             bike='Scendi dalla moto per giocare il prossimo round.',
             seat='Alzati dal posto per giocare il prossimo round.',
             night="È in corso un'Operazione notturna: salti questo round.",
@@ -401,7 +401,7 @@ return {
         fish='Pesci: %d',waiting="In attesa della classifica dell'host.",unranked='Fuori classifica.',
         best='Nuovo record personale.',norank="Nessuna classifica è arrivata dall'host.",
         start='%s avvia un torneo di pesca: %d min.',
-        out={off='Il torneo di pesca è disattivato nelle Opzioni.',
+        out={off='Il torneo di pesca è disattivato nelle Impostazioni del menu SBO.',
             slot='Carica un salvataggio co-op per pescare nel torneo.',
             table='Impossibile leggere la tabella dei pesci.'},
         host_left="L'host se n'è andato. Questo torneo non ha classifica.",cancelled='Il torneo è stato annullato.',
@@ -416,7 +416,7 @@ return {
         unranked='Fuori classifica.',best='Nuovo record personale.',norank="Nessuna classifica è arrivata dall'host.",
         start='%s avvia una caccia alle foto %s: %s. %d min.',camera='Usa la Fotocamera per scattare le foto.',
         took='%s conquista %s.',you_took='Conquisti %s.',
-        out={off='La caccia alle foto è disattivata nelle Opzioni.',
+        out={off='La caccia alle foto è disattivata nelle Impostazioni del menu SBO.',
             slot='Carica un salvataggio co-op per giocare alla caccia alle foto.',
             checks='I controlli delle foto sono disattivati in questo gioco.'},
         stopped={fault='I controlli delle foto si sono fermati in questo gioco: riavvia il gioco per giocare.',
@@ -431,7 +431,7 @@ return {
         go='Caccia alle foto: scatta le tue foto. Restano %d min.',end_notice='Caccia alle foto finita: %d punti.',
         top='Caccia alle foto: %s.',entry='%d. %s %d',sep=', ',placed='Il tuo posto: %d su %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Il gioco è rimasto in pausa, quindi il menu co-op non si è aperto.'},
+    pause_tab={tab='Online',stuck='Il gioco è rimasto in pausa, quindi il menu SBO non si è aperto.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sessione',players='Giocatori',world='Mondo condiviso',combat='Combattimento',
         modes='Modalità',controls='Comandi',display='Display',others='Altri giocatori',photo='Modalità foto',

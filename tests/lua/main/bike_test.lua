@@ -176,10 +176,10 @@ bk.slow_says=nil
 -- Our screens: the co-op menu, the lobby's screens, the guide in front of the co-op saves' question.
 kit_ready=true; quarter()
 local SCREEN='an SBO menu or the chat is open'
-key('F5'); assert(kit_shown.menu and o.busy()==SCREEN,tostring(o.busy()))
+key('F5'); assert(kit_shown.sbo_menu and o.busy()==SCREEN,tostring(o.busy()))
 -- F3 with the menu open still reaches the ride, which refuses a mount while busy() says why (vehicles/bike/ride_test).
-key('F3'); assert(kit_shown.menu and bk.toggles[#bk.toggles]=='bike_key' and o.busy()==SCREEN)
-key('F5'); assert(not kit_shown.menu and o.busy()==nil)
+key('F3'); assert(kit_shown.sbo_menu and bk.toggles[#bk.toggles]=='bike_key' and o.busy()==SCREEN)
+key('F5'); assert(not kit_shown.sbo_menu and o.busy()==nil)
 lb.screen='menu'; assert(o.busy()==SCREEN); lb.screen=nil
 coop('guide'); assert(kit_shown.guide and o.busy()==SCREEN,tostring(o.busy()))
 coop('ui','reset'); assert(not kit_shown.guide and o.busy()==nil)
@@ -201,9 +201,9 @@ assert(#bk.toggles==n and not logged('pad: bike') and logged('pad: bike ignored:
 in_world,at_title,kit_ready=true,false,true; quarter()
 pad(10)
 assert(#bk.toggles==n+1 and bk.toggles[#bk.toggles]=='the pad' and logged('pad: bike'))
-key('F5'); assert(kit_shown.menu)
+key('F5'); assert(kit_shown.sbo_menu)
 pad(10)
-assert(#bk.toggles==n+1 and kit_shown.menu and logged('pad: bike ignored: one of our screens is open'),
+assert(#bk.toggles==n+1 and kit_shown.sbo_menu and logged('pad: bike ignored: one of our screens is open'),
     'The co-op menu open: nothing')
 key('F5')
 kit_paused=true
@@ -211,8 +211,8 @@ pad(10)
 assert(#bk.toggles==n+1 and logged('pad: bike ignored: the game is paused or shows one of its screens'),
     'The game paused or one of its screens: nothing')
 kit_paused=false
--- The Options rows: bike off at once in the settings the ride reads (its 250 ms pass acts on it).
-key('F5'); to('Options'); key('RETURN'); to('Bike')
+-- The Settings tab's Controls rows: bike off at once in the settings the ride reads (its 250 ms pass acts on it).
+key('F5'); tab('Settings'); to(require('ui.text').en.online_page.cat.controls); key('RETURN'); to('Bike')
 assert(select(2,focus())=='On')
 key('RIGHT_ARROW')
 assert(select(2,focus())=='Off' and ('\n'..settings_text):find('\nbike=off\n',1,true) and o.settings.bike==false,

@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.no of ui/text.lua (see there).
 return {
-    title='CO-OP',
+    title='SBO',
     head={tools='TESTVERKTØY',
         modes='MODUSER',
         session='ØKT',settings='INNSTILLINGER',help='HJELP',controls='KONTROLLER',photo='FOTOMODUS',partner='PARTNER',
@@ -75,7 +75,7 @@ return {
     chat={you='Du',partner='Partner',said='%s: ',hint='Melding · Enter for å sende · Esc for å lukke',
         no_session='Chat krever en økt eller PvP-lobbyen.',
         alone='Ingen andre spillere er tilkoblet ennå: meldingene dine vises bare på skjermen din.',
-        off='Chat er slått av (Alternativer > Chat).',not_sent=' (ikke sendt)',
+        off='Chat er slått av (SBO-menyen, Innstillinger, Chat).',not_sent=' (ikke sendt)',
         ui_off='Chatboksen er slått av (grensesnittet stoppet, se UE4SS.log).'},
     partner={partner='Partner',down='NEDE',lost='forbindelsen brutt',elsewhere='et annet sted · %s'},
     overlay={enemies='Fiender %d',place='Samme posisjon %d',quests='Oppdrag',rate='%d/s',paused='satt på pause'},
@@ -124,9 +124,9 @@ return {
         connecting='Co-op: %s kobler til.',
         friend='vennen din',hosting='Co-op: du er vert for %s.',guest='Co-op: i spillet til %s.',
         paused=' Satt på pause av %s.',lost=' Forbindelsen brutt.'},
-    refused={off='Co-op-menyen er slått av (grensesnittet stoppet, se UE4SS.log): bruk coop-kommandoene.',
-        world='Co-op-menyen åpnes bare i spillverdenen.',
-        paused='Co-op-menyen åpnes ikke mens spillet er satt på pause eller viser en meny.'},
+    refused={off='SBO-menyen er slått av (grensesnittet stoppet, se UE4SS.log): bruk coop-kommandoene.',
+        world='SBO-menyen åpnes bare i spillverdenen.',
+        paused='SBO-menyen åpnes ikke mens spillet er satt på pause eller viser en meny.'},
     ghost={failed='Spøkelset mislyktes 3 ganger: årsaken står i UE4SS.log.',away='%s er i %s, du er i %s.',
         mods='%s har på seg deler fra modder spillet ditt ikke kan laste inn: %s. De vises som basisdrakten eller '
             ..'utelates.',
@@ -157,7 +157,7 @@ return {
             ..'manuelle co-op-lagringsplassen (se INSTALL.md).',
         her_save='Delte fiender venter: %s spiller på sin egen lagring. Byttet gjøres i hovedmenyen med Konverter og '
             ..'spill co-op (eller Spill co-op).',
-        her_off='Delte fiender venter: %s har dem slått av (co-op-menyen, Alternativer, Kamp).',
+        her_off='Delte fiender venter: %s har dem slått av (SBO-menyen, Innstillinger, Kamp).',
         her_stopped='Delte fiender er stoppet i spillet til %s til det startes på nytt. Årsaken står i den '
             ..'andre spillerens coop-link.log.',
         map='Delte fiender venter til du og %s er i samme område.',
@@ -300,7 +300,7 @@ return {
         saved='Løypa %s er lagret, %d sjekkpunkter.',
         still='Resultater som gjenstår: %d.',best='Ny personlig rekord.',unranked='Ikke rangert.',
         placed='Doro-løp: plass %d av %d.',
-        match={off='Doro-løp er slått av i Alternativer: du står over denne runden.',
+        match={off='Doro-løp er slått av i SBO-menyens Innstillinger: du står over denne runden.',
             bike='Gå av motorsykkelen for å kjøre i neste runde.',
             seat='Reis deg fra setet for å kjøre i neste runde.',
             night='En Nattoperasjon pågår: du står over denne runden.',
@@ -376,7 +376,7 @@ return {
         unranked='Ikke rangert.',
         host_left='Verten gikk. Denne runden har ingen rangering.',
         cancelled='Runden ble avlyst.',
-        out={off='Poengjakt er slått av i Alternativer: du står over denne runden.',
+        out={off='Poengjakt er slått av i SBO-menyens Innstillinger: du står over denne runden.',
             bike='Gå av motorsykkelen for å spille neste runde.',
             seat='Reis deg fra setet for å spille neste runde.',
             night='En Nattoperasjon pågår: du står over denne runden.',
@@ -387,7 +387,7 @@ return {
     fishing={head='FISKE',count='Starter om %d',up='Tiden er ute',title='Fiskekonkurranse',mine='%d poeng · %d fisk',
         fish='%d fisk',waiting='Venter på vertens rangering.',unranked='Ikke rangert.',best='Ny personlig rekord.',
         norank='Ingen rangering kom fra verten.',start='%s starter en fiskekonkurranse: %d min.',
-        out={off='Fiskekonkurranse er slått av i Alternativer.',
+        out={off='Fiskekonkurranse er slått av i SBO-menyens Innstillinger.',
             slot='Last inn en co-op-lagring for å fiske i konkurransen.',
             table='Fisketabellen kunne ikke leses.'},
         host_left='Verten gikk. Denne konkurransen har ingen rangering.',cancelled='Konkurransen ble avlyst.',
@@ -402,7 +402,7 @@ return {
         best='Ny personlig rekord.',norank='Ingen rangering kom fra verten.',
         start='%s starter en fotojakt %s: %s. %d min.',camera='Bruk Kameraet til å ta bildene.',
         took='%s tar %s.',you_took='Du tar %s.',
-        out={off='Fotojakt er slått av i Alternativer.',
+        out={off='Fotojakt er slått av i SBO-menyens Innstillinger.',
             slot='Last inn en co-op-lagring for å være med på fotojakten.',
             checks='Fotosjekk er slått av i dette spillet.'},
         stopped={fault='Fotosjekken stoppet i dette spillet: start spillet på nytt for å spille.',
@@ -416,7 +416,7 @@ return {
         go='Fotojakt: ta bildene dine. %d min igjen.',end_notice='Fotojakten er over: %d poeng.',
         top='Fotojakt: %s.',entry='%d. %s %d',sep=', ',placed='Du ble nummer %d av %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Spillet ble stående på pause, så co-op-menyen åpnet seg ikke.'},
+    pause_tab={tab='Online',stuck='Spillet ble stående på pause, så SBO-menyen åpnet seg ikke.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Økt',players='Spillere',world='Delt verden',combat='Kamp',modes='Spillmoduser',
         controls='Kontroller',display='Skjerm',others='Andre spillere',photo='Fotomodus',saves='Lagringer',

@@ -236,7 +236,7 @@ quarter(); quarter()
 assert(hud()=='hud hide off,hud hide on,hud hide off',hud())
 -- menu_key in the lobby world opens B with the menu camera; open, it goes back to the room.
 key('F5')
-assert(lb.screen=='menu' and sb.to_menus==2 and not kit_shown.menu)
+assert(lb.screen=='menu' and sb.to_menus==2 and not kit_shown.sbo_menu)
 key('F5')
 assert(lb.screen==nil and sb.to_rooms==2)
 -- The mouse with B open: a left click is its click, a right click its back.
@@ -310,7 +310,7 @@ lb.o.act({close='room'})
 sb.here=false
 quarter()
 key('F5')
-assert(kit_shown.menu and lb.screen==nil)
+assert(kit_shown.sbo_menu and lb.screen==nil)
 key('ESCAPE')
 -- What B and C ask for (act).
 sb.here=true

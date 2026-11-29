@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.de of ui/text.lua (see there).
 return {
-    title='KOOP',
+    title='SBO',
     head={tools='TESTWERKZEUGE',
         modes='MODI',
         session='SITZUNG',settings='EINSTELLUNGEN',help='HILFE',controls='STEUERUNG',photo='FOTOMODUS',
@@ -78,7 +78,7 @@ return {
     chat={you='Du',partner='Partner',said='%s: ',hint='Nachricht · Enter zum Senden · Esc zum Schließen',
         no_session='Der Chat ist nur in einer Sitzung oder in der PvP-Lobby verfügbar.',
         alone='Noch ist kein anderer Spieler verbunden: Deine Nachrichten siehst nur du.',
-        off='Der Chat ist aus (Optionen > Chat).',
+        off='Der Chat ist aus (SBO-Menü, Einstellungen, Chat).',
         not_sent=' (nicht gesendet)',ui_off='Das Chatfeld ist aus (die Oberfläche ist ausgefallen, siehe UE4SS.log).'},
     partner={partner='Partner',down='AM BODEN',lost='Verbindung abgebrochen',elsewhere='woanders · %s'},
     overlay={enemies='Gegner %d',place='Gleiche Position %d',quests='Quests',rate='%d/s',paused='pausiert'},
@@ -128,9 +128,9 @@ return {
         alone='Koop: Du hostest, noch ist niemand beigetreten.',connecting='Koop: %s verbindet sich.',
         friend='dein Partner',hosting='Koop: Du hostest, %s ist dabei.',guest='Koop: %s hostet, du spielst mit.',
         paused=' %s hat pausiert.',lost=' Verbindung abgebrochen.'},
-    refused={off='Das Koop-Menü ist aus (die Oberfläche ist ausgefallen, siehe UE4SS.log): Nutze die coop-Befehle.',
-        world='Das Koop-Menü öffnet sich nur in der Spielwelt.',
-        paused='Das Koop-Menü öffnet sich nicht, solange das Spiel pausiert ist oder ein Menü zeigt.'},
+    refused={off='Das SBO-Menü ist aus (die Oberfläche ist ausgefallen, siehe UE4SS.log): Nutze die coop-Befehle.',
+        world='Das SBO-Menü öffnet sich nur in der Spielwelt.',
+        paused='Das SBO-Menü öffnet sich nicht, solange das Spiel pausiert ist oder ein Menü zeigt.'},
     ghost={failed='Geist: 3 Fehlversuche. Der Grund steht in UE4SS.log.',
         away='%s ist in %s, du bist in %s.',
         mods='%s trägt Teile aus Mods, die dein Spiel nicht laden kann: %s. Sie erscheinen als Basisanzug oder '
@@ -163,7 +163,7 @@ return {
             ..'zählt nur der manuelle Koop-Speicherplatz (siehe INSTALL.md).',
         her_save='Gemeinsame Gegner warten: %s spielt mit dem eigenen Speicherstand. Wechseln geht im Hauptmenü mit '
             ..'Konvertieren und Koop spielen (oder Koop spielen).',
-        her_off='Gemeinsame Gegner warten: %s hat sie ausgeschaltet (Koop-Menü, Optionen, Kampf).',
+        her_off='Gemeinsame Gegner warten: %s hat sie ausgeschaltet (SBO-Menü, Einstellungen, Kampf).',
         her_stopped='Gemeinsame Gegner im anderen Spiel (%s) bis zum Neustart gestoppt. Den Grund nennt '
             ..'coop-link.log auf dem anderen PC.',
         map='Gemeinsame Gegner warten, bis du und %s im selben Gebiet seid.',
@@ -316,7 +316,7 @@ return {
         saved='Strecke %s gespeichert, %d Checkpoints.',
         still='Ausstehende Ergebnisse: %d.',best='Neue persönliche Bestleistung.',unranked='Nicht gewertet.',
         placed='Doro-Rennen: Platz %d von %d.',
-        match={off='Doro-Rennen ist in den Optionen aus: Du setzt diese Runde aus.',
+        match={off='Doro-Rennen ist in den Einstellungen des SBO-Menüs aus: Du setzt diese Runde aus.',
             bike='Steig vom Motorrad ab, um in der nächsten Runde mitzufahren.',
             seat='Steh vom Sitz auf, um in der nächsten Runde mitzufahren.',
             night='Ein Nächtlicher Einsatz läuft: Du setzt diese Runde aus.',
@@ -398,7 +398,7 @@ return {
         unranked='Nicht gewertet.',
         host_left='Der Host ist gegangen. Diese Runde hat keine Wertung.',
         cancelled='Die Runde wurde abgebrochen.',
-        out={off='Punktejagd ist in den Optionen aus: Du setzt diese Runde aus.',
+        out={off='Punktejagd ist in den Einstellungen des SBO-Menüs aus: Du setzt diese Runde aus.',
             bike='Steig vom Motorrad ab, um die nächste Runde zu spielen.',
             seat='Steh vom Sitz auf, um die nächste Runde zu spielen.',
             night='Ein Nächtlicher Einsatz läuft: Du setzt diese Runde aus.',
@@ -411,7 +411,7 @@ return {
         fish='Fische: %d',waiting='Warte auf die Wertung des Hosts.',unranked='Nicht gewertet.',
         best='Neue persönliche Bestleistung.',norank='Vom Host kam keine Wertung.',
         start='%s startet ein Angelturnier: %d Min.',
-        out={off='Das Angelturnier ist in den Optionen aus.',
+        out={off='Das Angelturnier ist in den Einstellungen des SBO-Menüs aus.',
             slot='Lade einen Koop-Speicherstand, um im Turnier zu angeln.',
             table='Die Fischtabelle konnte nicht gelesen werden.'},
         host_left='Der Host ist gegangen. Dieses Turnier hat keine Wertung.',cancelled='Das Turnier wurde abgebrochen.',
@@ -426,7 +426,7 @@ return {
         best='Neue persönliche Bestleistung.',norank='Vom Host kam keine Wertung.',
         start='%s startet eine Fotojagd %s: %s. %d min.',camera='Nimm die Fotos mit der Kamera auf.',
         took='%s holt sich %s.',you_took='Du holst dir %s.',
-        out={off='Die Fotojagd ist in den Optionen aus.',
+        out={off='Die Fotojagd ist in den Einstellungen des SBO-Menüs aus.',
             slot='Lade einen Koop-Speicherstand, um bei der Fotojagd mitzuspielen.',
             checks='Die Fotoprüfung ist in diesem Spiel aus.'},
         stopped={fault='Die Fotoprüfung wurde in diesem Spiel gestoppt: Starte das Spiel neu, um mitzuspielen.',
@@ -440,7 +440,7 @@ return {
         go='Fotojagd: Leg los. Noch %d Min.',end_notice='Fotojagd vorbei: %d Punkte.',top='Fotojagd: %s.',
         entry='%d. %s %d',sep=', ',placed='Dein Platz: %d von %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Das Spiel blieb pausiert, daher hat sich das Koop-Menü nicht geöffnet.'},
+    pause_tab={tab='Online',stuck='Das Spiel blieb pausiert, daher hat sich das SBO-Menü nicht geöffnet.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sitzung',players='Spieler',world='Gemeinsame Welt',combat='Kampf',modes='Spielmodi',
         controls='Steuerung',display='Bildschirm',others='Andere Spieler',photo='Fotomodus',saves='Speicherstände',

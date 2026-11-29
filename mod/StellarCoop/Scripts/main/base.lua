@@ -9,10 +9,20 @@ M.notice=require('ui.kit.notice').new()
 -- box, the host's question, the Sessions screen, the Create a session screen and the SBO lobby's screens: with the
 -- Steam link, built by main/ui.lua and the modules' build steps. The SBO lobby itself (M.sbo) and its hall maps' rows
 -- (M.halls) are built by online/lobby/wiring.lua.
--- The screen the co-op menu opened in its place, while one is open: the Sessions screen, the Create a session screen or
--- the closet menu (an off closet module's stub reads nil here).
+-- The screen that holds the keys, while one is open: the Sessions screen, the Create a session screen, the SBO menu
+-- (ui/kit/hub.lua) or the closet menu (an off closet module's stub reads nil here).
 function M.open_screen() return M.sessions.is_open() and M.sessions or M.create.is_open() and M.create
-    or M.closet_menu.is_open() and M.closet_menu or nil end
+    or M.menu.is_open() and M.menu or M.closet_menu.is_open() and M.closet_menu or nil end
+-- The context the SBO menu's Online and Settings tabs and the pause menu's Online page read at each call (the fields
+-- ui/kit/model.lua and ui/kit/online_model.lua read): the link's state, the chat box and the values of
+-- coop-settings.txt.
+function M.online_ctx()
+    local link=M.link
+    local values=require('ui.kit.model').read(link and link.settings_text() or '')
+    if not link then return {values=values} end
+    return {mode=link.mode(),chat=M.box~=nil and M.box.can()==true,code=link.code(),stranger=link.stranger(),
+        values=values,members=link.members(),words=M.words()}
+end
 -- coop ui reset and the focus watchdog: the menu, the chat's box, the code box, the Sessions and Create a session
 -- screens and the lobby's screens closed, an open host's question denied, the co-op saves' question closed as Decide
 -- later, the game's input given back now and the menu's mouse cursor put back; a lobby screen closed in the lobby world

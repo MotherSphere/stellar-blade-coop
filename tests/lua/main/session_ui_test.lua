@@ -63,7 +63,7 @@ key('RETURN')
 assert(chat_calls[#chat_calls]:find('^send Bonjour é ') and box_text=='' and not logged('Bonjour'))
 n=#printed
 key('F6'); key('F5'); key('F8')
-assert(#printed==n and #asked==0 and not kit_said('show true'),'Our F-keys do nothing while typing')
+assert(#printed==n and #asked==0 and not kit_said('show sbo_menu true'),'Our F-keys do nothing while typing')
 box_text='brouillon'
 key('ESCAPE')
 assert(kit_calls[#kit_calls]=='show chat false' and box_text=='','Esc: closed, the draft gone')
@@ -89,10 +89,10 @@ kit_ready=true; quarter()
 key('F5'); quarter()
 assert(kit_said('show feed false') and focus()=='Leave the session' and menu_view.note.s=='Kaanta: connection lost.')
 to('Chat'); key('RETURN')
-assert(kit_said('show false')<kit_said('show chat true') and kit_said('show chat true')<kit_said('input true chat')
+assert(kit_said('show sbo_menu false')<kit_said('show chat true') and kit_said('show chat true')<kit_said('input true chat')
     and kit_said('input true chat')<kit_said('show feed true'),'The menu closed, the box open, the feed back')
 clock=clock+0.2; loops[1].f(); quarter()
-assert(kit_said('input true chat')>(kit_said('input false') or 0),"The menu's late give-back leaves the box its keys")
+assert(kit_said('input true chat')>(kit_said('input false sbo_menu') or 0),"The menu's late give-back leaves the box its keys")
 -- The session ends while it is open: closed, the game's input back 150 ms later.
 chat_active=false; quarter()
 assert(kit_said('show chat false'))
@@ -173,29 +173,30 @@ load_main(true)
 coop('host'); assert(asked[#asked]=='host invitation 4' and logged('OK: asked the native part: host invitation 4'))
 in_world,kit_ready=true,true; quarter()
 key('F5'); to('Join with a code'); key('RETURN')
-assert(not kit_shown.menu and kit_shown.code and kit_holder=='code' and kit_views.code.title.s=='JOIN WITH A CODE')
+assert(not kit_shown.sbo_menu and kit_shown.code and kit_holder=='code' and kit_views.code.title.s=='JOIN WITH A CODE')
 assert(lv.o.blocked()==true,'The code box open')
 n=#asked
 key('S'); key('SPACE'); key('F6'); key('F5')
-assert(kit_shown.code and not kit_shown.menu and #asked==n and not logged('key F6: status'),'Typing: our keys rest')
+assert(kit_shown.code and not kit_shown.sbo_menu and #asked==n and not logged('key F6: status'),'Typing: our keys rest')
 code_text='0cs-cbmh'; key('RETURN')
 assert(asked[#asked]=='join 0CS-CBMH' and not kit_shown.code and kit_input)
 clock=clock+0.25; loops[1].f(); assert(not kit_input,'The game gets its keys back 150 ms after')
 key('F5'); to('Join with a code'); key('RETURN'); code_text='0CS'
 key('ESCAPE'); assert(not kit_shown.code and code_text=='' and asked[#asked]=='join 0CS-CBMH','Esc: nothing asked')
 link_mode,link_code,link_refused,link_lobby='host','0CS-CBMH',0,'7000'
+clock=clock+0.25; loops[1].f() -- The code box's late give-back: another screen holds the input until then.
 key('F5'); to('Copy my code'); assert(select(2,focus())=='0CS-CBMH')
-key('RETURN'); assert(asked[#asked]=='copy' and kit_shown.menu,'Copied: the menu stays')
+key('RETURN'); assert(asked[#asked]=='copy' and kit_shown.sbo_menu,'Copied: the menu stays')
 link_stranger={id='76561198000000009',name='Stranger'}
 key('DOWN_ARROW'); assert(focus()=='Remove Stranger')
 key('RETURN'); assert(menu_view.note.s=='Select again within 3 s to remove and block Stranger.' and asked[#asked]=='copy')
 key('RETURN'); assert(asked[#asked]=='remove 76561198000000009')
 link_pending={id='76561198000000008',name='Two'}
 quarter()
-assert(not kit_shown.menu and kit_shown.ask and kit_holder=='ask' and kit_views.ask.title.s=='Two wants to join')
+assert(not kit_shown.sbo_menu and kit_shown.ask and kit_holder=='ask' and kit_views.ask.title.s=='Two wants to join')
 assert(lv.o.blocked()==true,"The host's question open")
 n=#asked
-key('F5'); key('F6'); assert(not kit_shown.menu and #asked==n and not logged('key F6: status'),'Our keys rest')
+key('F5'); key('F6'); assert(not kit_shown.sbo_menu and #asked==n and not logged('key F6: status'),'Our keys rest')
 -- It opened on its own: a walk forward and a jump, then any key for 1 s, answer nothing; later W, S and Space still
 -- do nothing there.
 key('W'); key('SPACE'); key('UP_ARROW'); key('RETURN'); key('ESCAPE')
@@ -232,7 +233,7 @@ settings_text,status_text,link_mode='',plain,'host'
 load_main(true)
 assert(table.concat(kit_order,' ')=='chat feed card status marker arrow member1 member2 member3 member4 member5 member6 '
     ..'scoreattack scoreattack_board scoreattack_result fishing fishing_result photohunt photohunt_result code guide '
-    ..'menu line_hint wheel closet_menu ask ask_popup badge saves',
+    ..'sbo_menu_body wheel closet_menu line_hint sbo_menu ask ask_popup badge saves',
     table.concat(kit_order,' '))
 in_world,kit_ready,chatting=true,true,true
 mate_v={hp=500,max_hp=1000,shield=0,max_shield=0,blocks=0,beta=0,max_beta=0,burst=0,max_burst=0,tachy=0,max_tachy=0,
@@ -272,7 +273,7 @@ assert(kit_said('slow true title') and not kit_shown.saves,'The title: the root 
 kit_ready=true; quarter()
 assert(kit_shown.saves and kit_input and kit_holder=='saves' and saves_view.rows[1].st=='focus')
 assert(lv.o.blocked()==true,"The saves' question open")
-key('DOWN_ARROW'); assert(saves_view.rows[2].st=='focus' and not kit_shown.menu)
+key('DOWN_ARROW'); assert(saves_view.rows[2].st=='focus' and not kit_shown.sbo_menu)
 clock=clock+1 -- It takes a choice 1 s after it shows.
 key('UP_ARROW'); key('RETURN')
 clock=clock+0.25; loops[1].f()

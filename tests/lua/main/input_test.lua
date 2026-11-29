@@ -5,11 +5,12 @@
 -- the focus watchdog; coop ui reset and coop ui off; the Lua frame time, logged once a minute with the UI up; and the
 -- gap lines.
 dofile('tests/lua/main/fixture.lua')
+local CAT=require('ui.text').en.online_page.cat
 -- An XInput pad (the native part reads it; pad_test tests its events): each frame up to 8 events, routed as the keys
--- route theirs. With nothing open in a world, View held opens the co-op menu as menu_key does, its refusals said the
--- same way; the menu takes the six navigation words and View held closes it; the co-op saves' question takes up, down,
--- select and back; LB, RB and Y are taken and do nothing, as nothing here has tabs or a Refresh; the Online tab's
--- event (12) goes to the pause tab only. The host's question
+-- route theirs. With nothing open in a world, View held opens the SBO menu on its Online tab, its refusals said as
+-- menu_key's; the menu takes the six navigation words, LB and RB change its tab, View held closes it; the co-op saves'
+-- question takes up, down, select and back; Y is taken and does nothing, as nothing here has a Refresh; the Online
+-- tab's event (12) goes to the pause tab only. The host's question
 -- takes the D-pad, A and B from 1 s after it shows (a left or right click too), never View held. Nothing while the menu
 -- waits for a key (B still stops the wait, A puts back its default), at the title with nothing open, or after coop off;
 -- the chat box and the code box take only B, which closes them. An older DLL: one log line, no pad. The Online tab's
@@ -19,36 +20,36 @@ dofile('tests/lua/main/fixture.lua')
     settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',false,false
     load_main(true)
     assert(not logged('Native pad unavailable'),'The export found')
-    pad(7); assert(#pd.q==0 and not kit_shown.menu and not logged('pad: menu'),'No world: nothing')
+    pad(7); assert(#pd.q==0 and not kit_shown.sbo_menu and not logged('pad: menu'),'No world: nothing')
     in_world,kit_ready,kit_paused=true,true,true; quarter()
     pad(7)
-    assert(logged('pad: menu') and last()=='[StellarCoop] STOP: the co-op menu does not open while the game is paused '
-        ..'or shows a menu\n' and fed()=='The co-op menu does not open while the game is paused or shows a menu.',last())
+    assert(logged('pad: menu') and last()=='[StellarCoop] STOP: the SBO menu does not open while the game is paused '
+        ..'or shows a menu\n' and fed()=='The SBO menu does not open while the game is paused or shows a menu.',last())
     kit_paused=false
-    pad(7); assert(kit_shown.menu and kit_input and focus()=='Host a session' and kit_sounds[#kit_sounds]=='open')
-    pad(2); assert(focus()=='Find a session' and kit_sounds[#kit_sounds]=='move')
+    pad(7); assert(kit_shown.sbo_menu and kit_input and focus()=='Host a session' and kit_sounds[#kit_sounds]=='open')
+    pad(2); assert(focus()=='Find a session')
     pad(1); assert(focus()=='Host a session')
-    pad(7); assert(not kit_shown.menu,'View held again closes it')
-    pad(7); pad(6); assert(not kit_shown.menu and kit_sounds[#kit_sounds-1]=='back','B on the main page closes it')
-    -- LB, RB and Y (8, 9 and 11 values back: tab_left, tab_right and refresh) are taken like the others; the co-op
-    -- menu has no tabs and no Refresh, so they change nothing there. The down after them in the same frame still
-    -- moves.
-    pad(7); assert(kit_shown.menu and focus()=='Host a session')
-    local sounds=#kit_sounds
-    pad(8,9,11,2)
-    assert(#pd.q==0 and focus()=='Find a session' and #kit_sounds==sounds+1 and not logged('pad: error'),
-        'LB, RB and Y taken, nothing done')
-    pad(7); assert(not kit_shown.menu)
+    pad(7); assert(not kit_shown.sbo_menu,'View held again closes it')
+    pad(7); pad(6)
+    assert(not kit_shown.sbo_menu and kit_sounds[#kit_sounds]=='close','B on the Online tab closes it')
+    -- LB and RB (8 and 9: tab_left and tab_right) change the tab; Y (11, refresh) is taken and changes nothing there.
+    -- The down after it in the same frame still moves.
+    pad(7); assert(kit_shown.sbo_menu and focus()=='Host a session')
+    pad(9); assert(tabs()=='Online|Settings*|Help',tabs())
+    pad(8); assert(tabs()=='Online*|Settings|Help',tabs())
+    pad(11,2)
+    assert(#pd.q==0 and focus()=='Find a session' and not logged('pad: error'),'Y taken, nothing done')
+    pad(7); assert(not kit_shown.sbo_menu)
     -- 12 (pause_tab, the Online tab's RB from the native part) goes to the pause tab only, never to a screen's nav.
-    pad(7); assert(kit_shown.menu and focus()=='Host a session')
+    pad(7); assert(kit_shown.sbo_menu and focus()=='Host a session')
     pad(12)
-    assert(kit_shown.menu and focus()=='Host a session' and #pt.events==1
+    assert(kit_shown.sbo_menu and focus()=='Host a session' and #pt.events==1
         and not table.concat(printed,'|'):find('pad: error',1,true),
         'The Online tab event changes nothing in the open co-op menu')
     -- 13 (wheel, D-pad Left held 0.3 s) never reaches a screen's nav either.
     local moved=#kit_sounds
     pad(13)
-    assert(kit_shown.menu and focus()=='Host a session' and #kit_sounds==moved and not logged('pad: error'),
+    assert(kit_shown.sbo_menu and focus()=='Host a session' and #kit_sounds==moved and not logged('pad: error'),
         'The wheel event changes nothing in the open co-op menu')
     pad(7)
     -- The tab's close: the native part's coop_pause_close, its answer read from how many of three arguments come back.
@@ -60,42 +61,42 @@ dofile('tests/lua/main/fixture.lua')
     assert(not ok and why:find('refused the close',1,true) and lasting,'3: off for good')
     pc.answer=1
     -- At most 8 a frame: the rest the next frame, where a 0 ends the taking.
-    pad(7); assert(kit_shown.menu)
+    pad(7); assert(kit_shown.sbo_menu)
     local calls=pd.calls
     for _=1,10 do pd.q[#pd.q+1]=2 end
     loops[1].f(); assert(pd.calls==calls+8 and #pd.q==2,pd.calls-calls)
     loops[1].f(); assert(pd.calls==calls+11 and #pd.q==0,pd.calls-calls)
     -- A selects; left and right change a value row; a key row waiting for a key takes no pad event but B and A.
-    to('Options'); pad(5)
+    tab('Settings'); to(CAT.controls); pad(5)
     assert(focus()=='Open this menu')
     pad(5); assert(select(2,focus())=='Press a key')
-    pad(2,1,3,4,7); assert(kit_shown.menu and focus()=='Open this menu' and select(2,focus())=='Press a key',
+    pad(2,1,3,4,7); assert(kit_shown.sbo_menu and focus()=='Open this menu' and select(2,focus())=='Press a key',
         'Waiting: the pad does nothing')
-    pad(6); assert(select(2,focus())=='F5' and kit_shown.menu,'B: not waiting')
-    pad(5,5); assert(select(2,focus())=='F5' and kit_shown.menu and settings_text:find('menu_key=F5',1,true),
+    pad(6); assert(select(2,focus())=='F5' and kit_shown.sbo_menu,'B: not waiting')
+    pad(5,5); assert(select(2,focus())=='F5' and kit_shown.sbo_menu and settings_text:find('menu_key=F5',1,true),
         'A: the default')
-    to('Photo sync'); assert(select(2,focus())=='Both')
+    pad(6); assert(sections():find(CAT.controls..'||focus',1,true) and kit_shown.sbo_menu,'B: back to the section list')
+    to(CAT.photo); pad(5); to('Photo sync'); assert(select(2,focus())=='Both')
     pad(4); assert(select(2,focus())=='Notice only' and settings_text:find('photo_sync=notice',1,true))
     pad(3); assert(select(2,focus())=='Both')
-    pad(6); assert(focus()=='Options' and kit_shown.menu,'B: back to the main page')
-    pad(6); assert(not kit_shown.menu)
+    pad(6); pad(6); assert(not kit_shown.sbo_menu,'B on the section list closes it')
     -- The code box (Join with a code): typing, the pad takes only B, which closes it as Esc does.
-    key('F5'); to('Join with a code'); key('RETURN'); assert(kit_shown.code and not kit_shown.menu)
-    pad(5,2,7); assert(kit_shown.code and not kit_shown.menu,'The code box: A, down and View held do nothing')
-    pad(6); assert(not kit_shown.code and not kit_shown.menu,'B closes it')
+    key('F5'); tab('Online'); to('Join with a code'); key('RETURN'); assert(kit_shown.code and not kit_shown.sbo_menu)
+    pad(5,2,7); assert(kit_shown.code and not kit_shown.sbo_menu,'The code box: A, down and View held do nothing')
+    pad(6); assert(not kit_shown.code and not kit_shown.sbo_menu,'B closes it')
     -- The chat's box, in a session: the same.
     link_mode,chat_active='host',true
     key('RETURN'); clock=clock+0.25; loops[1].f(); assert(kit_shown.chat) -- Quarters: the frame time test below.
-    pad(5,7); assert(kit_shown.chat and not kit_shown.menu,'The chat box: A and View held do nothing')
-    pad(6); assert(not kit_shown.chat and not kit_shown.menu,'B closes it')
+    pad(5,7); assert(kit_shown.chat and not kit_shown.sbo_menu,'The chat box: A and View held do nothing')
+    pad(6); assert(not kit_shown.chat and not kit_shown.sbo_menu,'B closes it')
     -- The host's question: for 1 s after it shows every pad event does nothing (its buttons are the game's in a fight);
     -- then the D-pad moves, A answers with the focused button and B declines. View held never does anything there.
     link_pending={id='76561198000000008',name='Two'}
     quarter(); assert(kit_shown.ask)
     local n=#asked
-    pad(5,6,1,2,7); assert(kit_shown.ask and #asked==n and not kit_shown.menu,'The host\'s question: 1 s with nothing')
+    pad(5,6,1,2,7); assert(kit_shown.ask and #asked==n and not kit_shown.sbo_menu,'The host\'s question: 1 s with nothing')
     clock=clock+1
-    pad(7); assert(kit_shown.ask and #asked==n and not kit_shown.menu,'View held: nothing')
+    pad(7); assert(kit_shown.ask and #asked==n and not kit_shown.sbo_menu,'View held: nothing')
     pad(5); assert(not kit_shown.ask and asked[#asked]=='deny 76561198000000008','A on Decline, focused: denied')
     link_pending={id='76561198000000009',name='Three'}
     quarter(); clock=clock+1
@@ -122,7 +123,7 @@ dofile('tests/lua/main/fixture.lua')
     link_mode,chat_active,link_pending='none',false,nil
     -- coop off: no event taken.
     coop('off'); calls=pd.calls
-    pad(7); assert(pd.calls==calls and not kit_shown.menu,'Off: the pad is not read')
+    pad(7); assert(pd.calls==calls and not kit_shown.sbo_menu,'Off: the pad is not read')
     pd.q={}
     -- The co-op saves' question at the title: up, down, select and back; View held, left and right do nothing.
     in_world,at_title=false,true
@@ -131,7 +132,7 @@ dofile('tests/lua/main/fixture.lua')
     local saves_view=kit_views.saves
     kit_ready=true; quarter(); quarter()
     assert(kit_shown.saves and saves_view.rows[1].st=='focus')
-    pad(7,3,4,8,9); assert(kit_shown.saves and saves_view.rows[1].st=='focus' and not kit_shown.menu
+    pad(7,3,4,8,9); assert(kit_shown.saves and saves_view.rows[1].st=='focus' and not kit_shown.sbo_menu
         and not logged('pad: menu'))
     pad(2); assert(saves_view.rows[2].st=='focus')
     local before=#asked
@@ -140,7 +141,7 @@ dofile('tests/lua/main/fixture.lua')
     pad(1); pad(5); clock=clock+0.25; loops[1].f()
     assert(asked[#asked]=='saves coop' and kit_holder=='saves','A chose')
     pad(6); assert(asked[#asked]=='saves main' and not kit_shown.saves,'B: withdrawn, closed')
-    pad(7); assert(not kit_shown.menu and not logged('pad: menu'),'The title, nothing open: View held does nothing')
+    pad(7); assert(not kit_shown.sbo_menu and not logged('pad: menu'),'The title, nothing open: View held does nothing')
     saves_info,at_title,kit_ready={},false,false
     -- An older DLL without coop_pad: one log line, the rest as before.
     pd.missing=true
@@ -156,23 +157,24 @@ dofile('tests/lua/main/fixture.lua')
     assert(not ok and why=='the native part has no coop_pause_close (not exported)' and lasting and pc.calls==0)
     pc.missing=false
     in_world,kit_ready=true,true; quarter()
-    loops[1].f(); key('F5'); assert(kit_shown.menu and pd.calls==0,'The keys still work')
+    loops[1].f(); key('F5'); assert(kit_shown.sbo_menu and pd.calls==0,'The keys still work')
     pd.missing,in_world,kit_ready=false,false,false
 end)()
 
--- The mouse in the co-op menu (ui/kit/menu.lua for real; the fake kit's rows say whether the mouse is over them). Each
--- 100 ms the row the mouse moved onto takes the focus (the move sound, drawn); the row under it as the menu opens, or a
--- mouse resting while the keys move, never takes it; a header or an empty slot, nothing. A left click selects the row
--- under the mouse as Enter does (Leave still asks twice), on a header or no row nothing; a right click goes back,
--- closing it on the main page. Closed, both buttons are the game's: nothing queued (the left one is the saves'
--- question's, or the pause menu's Online tab's while a pause menu holds it).
+-- The mouse in the SBO menu (ui/kit/hub.lua and its tabs for real; the fake kit's rows say whether the mouse is over
+-- them). Each 100 ms the row the mouse moved onto takes the focus; the row under it as the menu opens, or a mouse resting
+-- while the keys move, never takes it; a header or an empty slot, nothing. A left click selects the row under the
+-- mouse as Enter does (Leave still asks twice), on a header or no row nothing; a right click goes back, closing it on
+-- the Online tab. Closed, both buttons are the game's: nothing queued (the left one is the saves' question's, or the
+-- pause menu's Online tab's while a pause menu holds it).
 ;(function()
+    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
     settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
     load_main(true)
     kit_ready=true; quarter()
     -- Clock steps in binary fractions: the frame time test below needs sums it can take back exactly.
-    local rows=menu_view.rows -- Drawn: SESSION, Host, Find a session, Join with a code, SETTINGS, Options, HELP,
-    local function hover(i) -- report, Close. The mouse over slot i (nil: none), then a frame.
+    local rows=menu_view.rows -- The Online tab draws SESSION, Host a session, Find a session, Join with a code.
+    local function hover(i) -- The mouse over slot i of rows (nil: none), then a frame.
         for j,r in ipairs(rows) do r.hover=j==i or nil end
         loops[1].f()
     end
@@ -180,57 +182,58 @@ end)()
     press('LEFT_MOUSE_BUTTON'); press('RIGHT_MOUSE_BUTTON'); assert(executes==queued_at,'Closed: not queued')
     -- A pause menu holding the Online tab arms it: a left click then goes to the tab on the game thread.
     pt.armed=true
-    key('LEFT_MOUSE_BUTTON'); assert(#pt.clicks==1 and not kit_shown.menu,'The Online tab takes the click')
+    key('LEFT_MOUSE_BUTTON'); assert(#pt.clicks==1 and not kit_shown.sbo_menu,'The Online tab takes the click')
     pt.armed=false
     rows[3].hover=true
-    key('F5'); hover(3); assert(focus()=='Host a session','Under the mouse as it opens: not taken')
-    local sounds=#kit_sounds
-    clock=clock+0.125; hover(4)
-    assert(focus()=='Join with a code' and #kit_sounds==sounds+1 and kit_sounds[#kit_sounds]=='move','Moved onto')
-    key('DOWN_ARROW'); assert(focus()=='Options')
+    loops[1].f() -- A frame before: the menu's tabs look at the mouse every 100 ms from the frame before.
+    key('F5'); clock=clock+0.125; hover(3); assert(focus()=='Host a session','Under the mouse as it opens: not taken')
+    clock=clock+0.125; hover(4); assert(focus()=='Join with a code','Moved onto')
+    key('DOWN_ARROW'); assert(focus()=='Host a session','Down from the last row wraps to the first')
     for _=1,3 do clock=clock+0.125; hover(4) end
-    assert(focus()=='Options','A resting mouse leaves the keys alone')
-    clock=clock+0.125; hover(2); assert(focus()=='Host a session')
-    clock=clock+0.0625; hover(3); assert(focus()=='Host a session','Every 100 ms only')
-    clock=clock+0.0625; hover(3); assert(focus()=='Find a session')
-    sounds=#kit_sounds
-    for _,i in ipairs({5,15,false}) do clock=clock+0.125; hover(i or nil) end
-    assert(focus()=='Find a session' and #kit_sounds==sounds,'A header, an empty slot, no row: nothing')
-    -- Clicks: on a header or no row nothing; on a row, that row selected (Options opens its page), wherever the keys
-    -- left the focus.
-    hover(5); key('LEFT_MOUSE_BUTTON'); hover(nil); key('LEFT_MOUSE_BUTTON')
-    assert(kit_shown.menu and focus()=='Find a session' and #kit_sounds==sounds,'A click on no row: nothing')
+    assert(focus()=='Host a session','A resting mouse leaves the keys alone')
+    clock=clock+0.125; hover(3); assert(focus()=='Find a session')
+    clock=clock+0.0625; hover(2); assert(focus()=='Find a session','Every 100 ms only')
+    clock=clock+0.0625; hover(2); assert(focus()=='Host a session')
+    for _,i in ipairs({1,9,false}) do clock=clock+0.125; hover(i or nil) end
+    assert(focus()=='Host a session','A header, an empty slot, no row: nothing')
+    hover(1); key('LEFT_MOUSE_BUTTON'); hover(nil); key('LEFT_MOUSE_BUTTON')
+    assert(kit_shown.sbo_menu and focus()=='Host a session','A click on a header or no row: nothing')
+    -- The Settings tab's key rows: a click selects the row under the mouse (a key row then waits for a key).
+    tab('Settings'); to(CAT.controls); key('RETURN')
+    rows=menu_view.side -- Keyboard and mouse, Open this menu, Show the status, Leave the session, ...
     local clicks=#kit_calls
-    hover(6); key('LEFT_MOUSE_BUTTON')
-    assert(focus()=='Open this menu' and kit_sounds[#kit_sounds]=='select','A click selects the row under the mouse')
+    hover(3); key('LEFT_MOUSE_BUTTON')
+    assert(focus()=='Show the status' and select(2,focus())=='Press a key','A click selects the row under the mouse')
     assert(kit_said('click nil')>clicks,'The kit puts our focus back')
     -- A key row waiting for a key: the mouse moves nothing, and the row it moved onto meanwhile is not taken after; a
     -- right click stops the wait.
-    key('RETURN'); assert(select(2,focus())=='Press a key')
-    clock=clock+0.125; hover(3); clock=clock+0.125; hover(4)
-    assert(focus()=='Open this menu' and select(2,focus())=='Press a key','Waiting: the mouse moves nothing')
+    clock=clock+0.125; hover(2); clock=clock+0.125; hover(4)
+    assert(focus()=='Show the status' and select(2,focus())=='Press a key','Waiting: the mouse moves nothing')
     key('RIGHT_MOUSE_BUTTON'); clock=clock+0.125; hover(4)
-    assert(focus()=='Open this menu' and select(2,focus())~='Press a key','Right click: not waiting, nothing taken')
-    -- The mouse onto the last slot scrolls the page down by one, onto the first up by one. The keys take the page one
-    -- row down first: the last slot then holds a row, not the PARTNER header.
-    for _=1,20 do key('DOWN_ARROW') end
-    assert(focus()=='Name tag' and rows[1].l=='Bring out or put away the rifle',focus()..' / '..tostring(rows[1].l))
-    local last=rows[15].l
-    clock=clock+0.125; hover(15)
-    assert(focus()==last and rows[14].l==last and rows[15].l~=last,'The last slot: one row down')
+    assert(focus()=='Show the status' and select(2,focus())~='Press a key','Right click: not waiting, nothing taken')
+    -- The keys scroll the window down (only they do); the mouse then takes the row drawn in a slot, the window kept.
+    local first=rows[1].l
+    for _=1,20 do if rows[1].l~=first then break end key('DOWN_ARROW') end
+    assert(rows[1].l~=first,'The keys scrolled the window')
+    local top,focused=rows[1].l,focus()
+    clock=clock+0.125; hover(11)
+    assert(focus()==focused and rows[1].l==top,'The last slot (11), past the rows drawn: nothing')
     clock=clock+0.125; hover(1)
-    assert(focus()=='Emote wheel key' and rows[1].l=='Bring out or put away the rifle' and rows[2].st=='focus',
-        'The first slot: one row up')
-    key('RIGHT_MOUSE_BUTTON'); assert(kit_shown.menu and focus()=='Options','Right click: back to the main page')
-    key('RIGHT_MOUSE_BUTTON'); assert(not kit_shown.menu and kit_sounds[#kit_sounds-1]=='back','And it closes')
+    assert(focus()==top and rows[1].l==top,'The first slot: its row, the window kept')
+    -- A right click goes back to the section list.
+    key('RIGHT_MOUSE_BUTTON')
+    assert(kit_shown.sbo_menu and sections():find(CAT.controls..'||focus',1,true),'Right click: back to the section list')
     -- Hosting: Leave on two clicks within 3 s, as with Enter.
     link_mode='host'
-    key('F5'); hover(2)
+    tab('Online'); rows=menu_view.rows
+    hover(2)
     local n=#asked
     key('LEFT_MOUSE_BUTTON'); assert(#asked==n and menu_view.note.s=='Select again within 3 s to leave.')
     clock=clock+1; key('LEFT_MOUSE_BUTTON'); assert(asked[#asked]=='leave','The second click leaves')
-    for i,r in ipairs(rows) do if r.l=='Close' then hover(i) end end
-    key('LEFT_MOUSE_BUTTON'); assert(not kit_shown.menu,'Close')
+    -- B closes it on the Online tab; so does a right click.
+    pad(6); assert(not kit_shown.sbo_menu,'B: closed')
+    key('F5'); assert(kit_shown.sbo_menu)
+    key('RIGHT_MOUSE_BUTTON'); assert(not kit_shown.sbo_menu,'Close')
     link_mode,in_world,kit_ready='none',false,false
 end)()
 
@@ -248,16 +251,16 @@ end)()
     pad(3); assert(table.concat(sp.switches,'|')=='left','left: '..table.concat(sp.switches,'|'))
     pad(4); assert(table.concat(sp.switches,'|')=='left|right')
     pad(1,2); assert(#sp.switches==2,'up and down: nothing')
-    key('F5'); assert(kit_shown.menu and focus()=='Host a session')
-    pad(3,4); assert(#sp.switches==2 and kit_shown.menu,'The menu takes them')
-    key('LEFT_ARROW'); assert(#sp.switches==2 and kit_shown.menu,'The menu takes the arrow')
-    key('F5'); assert(not kit_shown.menu)
+    key('F5'); assert(kit_shown.sbo_menu and focus()=='Host a session')
+    pad(3,4); assert(#sp.switches==2 and kit_shown.sbo_menu,'The menu takes them')
+    key('LEFT_ARROW'); assert(#sp.switches==2 and kit_shown.sbo_menu,'The menu takes the arrow')
+    key('F5'); assert(not kit_shown.sbo_menu)
     key('LEFT_ARROW'); key('RIGHT_ARROW')
     assert(table.concat(sp.switches,'|')=='left|right|left|right',table.concat(sp.switches,'|'))
     key('A'); key('Q'); key('D'); key('UP_ARROW'); key('DOWN_ARROW')
     assert(#sp.switches==4,'A, Q, D and the up and down arrows: no switch')
     -- A box that takes typing keeps the arrows for its cursor: the code box (Join with a code), then the chat box.
-    key('F5'); to('Join with a code'); key('RETURN'); assert(kit_shown.code and not kit_shown.menu)
+    key('F5'); to('Join with a code'); key('RETURN'); assert(kit_shown.code and not kit_shown.sbo_menu)
     key('LEFT_ARROW'); key('RIGHT_ARROW')
     assert(#sp.switches==4 and kit_shown.code,'The code box keeps the arrows: '..table.concat(sp.switches,'|'))
     pad(6); assert(not kit_shown.code)
@@ -285,11 +288,11 @@ end)()
     settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
     load_main(true)
     kit_ready=true; quarter()
-    key('F5'); assert(kit_shown.menu and kit_input)
+    key('F5'); assert(kit_shown.sbo_menu and kit_input)
     local calls,feed,lines=#kit_calls,#chat_calls,#said
-    quarter(); assert(kit_shown.menu and not kit_said('reset nil'),'Not fired: nothing')
+    quarter(); assert(kit_shown.sbo_menu and not kit_said('reset nil'),'Not fired: nothing')
     kit_lost='menu'; quarter()
-    assert(not kit_shown.menu and kit_said('reset nil')>kit_said('slow true') and kit_said('slow true')>calls,
+    assert(not kit_shown.sbo_menu and kit_said('reset nil')>kit_said('slow true') and kit_said('slow true')>calls,
         'Closed after the kit\'s slow, the input given back now')
     assert(logged('focus watchdog: menu lost the focus for 1 s: co-op UI closed, the game has its input back'),
         'Logged')
@@ -361,11 +364,11 @@ assert(#gaps==196 and gaps[196]=='[StellarCoop] gap lines: 200 this minute, no m
 lines=#printed
 clock=clock+60; loops[1].f()
 assert(printed[lines+1]=='[StellarCoop] gap 60000 ms before this frame; no pass in it\n',printed[lines+1])
-key('F5'); assert(kit_shown.menu and kit_input)
+key('F5'); assert(kit_shown.sbo_menu and kit_input)
 coop('ui','reset')
-assert(not kit_shown.menu and kit_calls[#kit_calls]=='reset nil' and last()=='[StellarCoop] OK: co-op UI reset: menu '
+assert(not kit_shown.sbo_menu and kit_calls[#kit_calls]=='reset nil' and last()=='[StellarCoop] OK: co-op UI reset: menu '
     ..'and chat closed, the game has its input back\n',last())
-key('F5'); assert(kit_shown.menu)
+key('F5'); assert(kit_shown.sbo_menu)
 coop('ui','off')
 assert(kit_calls[#kit_calls]=='stop nil' and last():find('OK: co-op UI off until the mod reloads',1,true),last())
 in_world=false
@@ -388,7 +391,7 @@ in_world=false
     assert(logged('key F2: emote') and kit_shown.wheel and kit_holder=='wheel' and wh.centred==1
         and kit_sounds[#kit_sounds]=='wheel_open' and em_logged('wheel: open on Greeting (F2)'))
     key('F5'); key('RETURN'); key('S')
-    assert(not kit_shown.menu and not logged('key F5: menu'),'Its keys only')
+    assert(not kit_shown.sbo_menu and not logged('key F5: menu'),'Its keys only')
     key('E'); assert(kit_sounds[#kit_sounds]=='change' and kit_views.wheel.page.s=='Cut','E: the next page')
     key('Q'); assert(kit_views.wheel.page.s=='Greeting','Q: the previous one')
     key('RIGHT_MOUSE_BUTTON'); assert(kit_views.wheel.page.s=='Cut','A right click: the next page')
@@ -416,7 +419,7 @@ in_world=false
     pad(13)
     assert(kit_shown.wheel and logged('pad: wheel') and em_logged('wheel: open on Greeting (pad)'))
     pad(9); assert(kit_views.wheel.page.s=='Cut','RB')
-    pad(7,1); assert(kit_shown.wheel and not kit_shown.menu,'View held and up: dropped')
+    pad(7,1); assert(kit_shown.wheel and not kit_shown.sbo_menu,'View held and up: dropped')
     pad(6); assert(not kit_shown.wheel,'B')
     clock=clock+0.2; frame()
     pad(13); wh.stick=1; frame(); pad(5)
@@ -469,7 +472,7 @@ in_world=false
     key('F2')
     assert(not kit_shown.wheel and em_logged('wheel: not opened: the wheel did not build')
         and fed()=='The emote wheel is off (the UI stopped): use coop emote.')
-    key('F5'); assert(kit_shown.menu,'The co-op menu opens without the wheel')
+    key('F5'); assert(kit_shown.sbo_menu,'The co-op menu opens without the wheel')
     -- coop off: F2 refused as a command is.
     load_main(true)
     kit_ready=true; quarter()
@@ -489,19 +492,19 @@ end)()
     load_main(true)
     kit_ready=true; quarter()
     assert(type(pt.o.page)=='table' and pt.o.page.shown()==false and pt.o.enter and pt.o.tab,'The page, built')
-    key('F5'); assert(kit_shown.menu)
+    key('F5'); assert(kit_shown.sbo_menu)
     pt.page=true
     pad(1,5,6,3,4,2)
-    assert(table.concat(pt.navs,' ')=='up select back left right down' and kit_shown.menu and focus()=='Host a session',
+    assert(table.concat(pt.navs,' ')=='up select back left right down' and kit_shown.sbo_menu and focus()=='Host a session',
         table.concat(pt.navs,' '))
     pad(12); assert(#pt.events==1 and #pt.navs==6,'RB on Settings: the tab\'s event, never nav')
     pt.navs={}
     key('ESCAPE'); key('RETURN'); key('DOWN_ARROW'); key('S'); key('SPACE'); key('E'); key('F')
-    assert(table.concat(pt.navs,' ')=='back select down down select' and kit_shown.menu
+    assert(table.concat(pt.navs,' ')=='back select down down select' and kit_shown.sbo_menu
         and focus()=='Host a session',table.concat(pt.navs,' '))
     pt.page,pt.navs=false,{}
     key('DOWN_ARROW'); assert(focus()=='Find a session' and #pt.navs==0,'Not shown: the menu has its keys')
-    key('ESCAPE'); assert(not kit_shown.menu and #pt.navs==0)
+    key('ESCAPE'); assert(not kit_shown.sbo_menu and #pt.navs==0)
     -- Its ctx: the link's state, the settings' values, read at each call. No module pages: the Test tools stay in the
     -- co-op menu (F5).
     local captured
@@ -534,7 +537,7 @@ end)()
     assert(table.concat(printed,'|'):find('[StellarCoop][PT] online page: off until the mod reloads: ',1,true)
         and table.concat(printed,'|'):find('no page today',1,true) and pt.o.page==nil and pt.o.enter)
     kit_ready=true; quarter()
-    key('F5'); assert(kit_shown.menu,'The co-op menu opens without the page')
+    key('F5'); assert(kit_shown.sbo_menu,'The co-op menu opens without the page')
     key('ESCAPE'); in_world,kit_ready=false,false
 end)()
 
@@ -603,18 +606,17 @@ end)()
     in_world,kit_ready=false,false
 end)()
 
--- The pause tab's open with a module page (its 'open_menu' answer; the Online page has no Test tools row since stage 3,
--- F5 keeps them): the co-op menu opens on that page; with none, on its main page as before.
+-- The pause tab's open (its 'open_menu' answer, a module page with it or not): the SBO menu opens on its Online tab,
+-- whatever tab it showed last. The Test tools pages are on its Help tab.
 ;(function()
-    local menu_o
-    local real=package.loaded['ui.kit.menu']
-    package.loaded['ui.kit.menu']={new=function(o) menu_o=o; return real.new(o) end}
     settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
     load_main(true)
-    package.loaded['ui.kit.menu']=real
     kit_ready=true; quarter()
-    pt.o.open(menu_o.pages()[1]); assert(kit_shown.menu and menu_view.title.s=="EVE's cut moves",menu_view.title.s)
-    key('ESCAPE'); key('ESCAPE'); pt.o.open(); assert(menu_view.title.s=='CO-OP' and focus()=='Host a session')
+    pt.o.open({title=function() return 'A page' end})
+    assert(kit_shown.sbo_menu and strip_view.title.s=='SBO' and tabs()=='Online*|Settings|Help'
+        and focus()=='Host a session',tabs())
+    key('E'); key('ESCAPE'); assert(not kit_shown.sbo_menu,'Settings last')
+    pt.o.open(); assert(strip_view.title.s=='SBO' and tabs()=='Online*|Settings|Help' and focus()=='Host a session')
     key('ESCAPE'); in_world,kit_ready=false,false
 end)()
 
@@ -738,10 +740,10 @@ end)()
     assert(toggles==1 and logged('pad: closet ignored: spectate is watching'),'spectating: left switches the member')
     M.spectate=nil
     toggles=2
-    key('F5'); assert(kit_shown.menu)
+    key('F5'); assert(kit_shown.sbo_menu)
     pad(14)
     assert(toggles==2 and logged('pad: closet ignored: one of our screens is open'),'the co-op menu open')
-    key('F5'); assert(not kit_shown.menu)
+    key('F5'); assert(not kit_shown.sbo_menu)
     M.hud_shown=false
     pad(14)
     assert(toggles==2 and logged('pad: closet ignored: our HUD is not shown'))

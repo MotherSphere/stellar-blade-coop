@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.sv of ui/text.lua (see there).
 return {
-    title='CO-OP',
+    title='SBO',
     head={tools='TESTVERKTYG',
         modes='LÄGEN',
         session='SESSION',settings='INSTÄLLNINGAR',help='HJÄLP',controls='KONTROLLER',photo='FOTOLÄGE',
@@ -75,7 +75,7 @@ return {
     chat={you='Du',partner='Medspelare',said='%s: ',hint='Meddelande · Enter för att skicka · Esc för att stänga',
         no_session='Chatten kräver en session eller PvP-lobbyn.',
         alone='Ingen annan spelare är ansluten än: dina meddelanden syns bara på din skärm.',
-        off='Chatten är av (Alternativ > Chatt).',not_sent=' (inte skickat)',
+        off='Chatten är av (SBO-menyn, Inställningar, Chatt).',not_sent=' (inte skickat)',
         ui_off='Chattrutan är av (gränssnittet stoppades, se UE4SS.log).'},
     partner={partner='Medspelare',down='NEDSLAGEN',lost='anslutningen bröts',elsewhere='annanstans · %s'},
     overlay={enemies='Fiender %d',place='Samma position %d',quests='Uppdrag',rate='%d/s',paused='pausat'},
@@ -121,9 +121,9 @@ return {
         alone='Co-op: du är värd, ingen har gått med ännu.',connecting='Co-op: %s ansluter.',friend='din vän',
         hosting='Co-op: du är värd för %s.',guest='Co-op: i spelet hos %s.',paused=' Pausat av %s.',
         lost=' Anslutningen bröts.'},
-    refused={off='Co-op-menyn är av (gränssnittet stoppades, se UE4SS.log): använd coop-kommandona.',
-        world='Co-op-menyn öppnas bara i spelvärlden.',
-        paused='Co-op-menyn öppnas inte när spelet är pausat eller visar en meny.'},
+    refused={off='SBO-menyn är av (gränssnittet stoppades, se UE4SS.log): använd coop-kommandona.',
+        world='SBO-menyn öppnas bara i spelvärlden.',
+        paused='SBO-menyn öppnas inte när spelet är pausat eller visar en meny.'},
     ghost={failed='Spöket misslyckades 3 gånger: orsaken står i UE4SS.log.',away='%s är i %s, du är i %s.',
         mods='%s bär delar från moddar som ditt spel inte kan läsa in: %s. De visas som basdräkten eller utelämnas.',
         aside='Spelet kraschade senast medan spöket använde mod-filen %s. Den hålls borta från spöket tills coop cns '
@@ -153,7 +153,7 @@ return {
             ..'manuella co-op-sparfilen (se INSTALL.md).',
         her_save='Delade fiender väntar: %s spelar på sin egen sparfil och kan byta i huvudmenyn med Konvertera och '
             ..'spela co-op (eller Spela co-op).',
-        her_off='Delade fiender väntar: %s har stängt av dem (co-op-menyn, Alternativ, Strid).',
+        her_off='Delade fiender väntar: %s har stängt av dem (SBO-menyn, Inställningar, Strid).',
         her_stopped='Delade fiender stoppade för den här omgången i spelet hos %s. coop-link.log där säger varför.',
         map='Delade fiender väntar tills du och %s är i samma område.',
         maxhp='Delade fiender: vissa fiender har en annan maxhälsa i spelet hos %s (annan svårighetsgrad eller '
@@ -297,7 +297,7 @@ return {
         saved='Banan %s sparad, %d checkpoints.',
         still='Resultat som återstår: %d.',best='Nytt personbästa.',unranked='Inte rankad.',
         placed='Dorolopp: plats %d av %d.',
-        match={off='Dorolopp är avstängt i Alternativ: du står över den här rundan.',
+        match={off='Dorolopp är avstängt i SBO-menyns Inställningar: du står över den här rundan.',
             bike='Kliv av motorcykeln för att köra i nästa runda.',
             seat='Res dig från platsen för att köra i nästa runda.',
             night='En Nattinsats pågår: du står över den här rundan.',
@@ -373,7 +373,7 @@ return {
         unranked='Inte rankad.',
         host_left='Värden lämnade. Den här rundan har ingen rankning.',
         cancelled='Rundan avbröts.',
-        out={off='Poängjakt är avstängd i Alternativ: du står över den här rundan.',
+        out={off='Poängjakt är avstängd i SBO-menyns Inställningar: du står över den här rundan.',
             bike='Kliv av motorcykeln för att spela nästa runda.',
             seat='Res dig från platsen för att spela nästa runda.',
             night='En Nattinsats pågår: du står över den här rundan.',
@@ -384,7 +384,7 @@ return {
     fishing={head='FISKE',count='Startar om %d',up='Tiden ute',title='Fisketävling',mine='%d poäng · %d fisk',
         fish='%d fisk',waiting='Väntar på värdens rankning.',unranked='Inte rankad.',best='Nytt personbästa.',
         norank='Ingen rankning kom från värden.',start='%s startar en fisketävling: %d min.',
-        out={off='Fisketävling är avstängd i Alternativ.',
+        out={off='Fisketävling är avstängd i SBO-menyns Inställningar.',
             slot='Ladda en co-op-sparfil för att fiska i tävlingen.',
             table='Fisktabellen kunde inte läsas.'},
         host_left='Värden lämnade. Den här tävlingen har ingen rankning.',cancelled='Tävlingen avbröts.',
@@ -399,7 +399,7 @@ return {
         best='Nytt personbästa.',norank='Ingen rankning kom från värden.',
         start='%s startar en fotojakt %s: %s. %d min.',camera='Använd Kameran för att ta bilderna.',
         took='%s tar %s.',you_took='Du tar %s.',
-        out={off='Fotojakt är avstängd i Alternativ.',
+        out={off='Fotojakt är avstängd i SBO-menyns Inställningar.',
             slot='Ladda en co-op-sparfil för att vara med i fotojakten.',
             checks='Fotokontroller är avstängda i det här spelet.'},
         stopped={fault='Fotokontrollerna stoppades i det här spelet: starta om spelet för att spela.',
@@ -413,7 +413,7 @@ return {
         go='Fotojakt: ta dina bilder. %d min kvar.',end_notice='Fotojakten är slut: %d poäng.',top='Fotojakt: %s.',
         entry='%d. %s %d',sep=', ',placed='Du kom på plats %d av %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Spelet förblev pausat, så co-op-menyn öppnades inte.'},
+    pause_tab={tab='Online',stuck='Spelet förblev pausat, så SBO-menyn öppnades inte.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Spelare',world='Delad värld',combat='Strid',modes='Spellägen',
         controls='Kontroller',display='Visning',others='Andra spelare',photo='Fotoläge',saves='Sparfiler',help='Hjälp'},

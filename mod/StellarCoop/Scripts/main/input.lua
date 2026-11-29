@@ -112,11 +112,11 @@ function M.bike_press(by)
     M.report(ok,message)
     if not ok then M.say(tostring(message)) end
 end
--- menu_key's path with nothing open in a world: B in the lobby world, the co-op menu elsewhere, its refusals said. p: a
--- module page to open it on (the pause tab's 'open_menu' answer; the Online page has no Test tools row any more).
-local function open_menu(p)
+-- menu_key's path with nothing open in a world: B in the lobby world, the SBO menu on its Online tab elsewhere, its
+-- refusals said.
+local function open_menu()
     if M.sbo.in_lobby() then return M.lobby_key() end
-    local ok,why,shown,en=M.menu.toggle(not p and M.booth.near(require('core.where').me()) or nil,p)
+    local ok,why,shown,en=M.menu.open('online')
     if why then M.report(ok,why); M.say(shown or why,en) end
 end
 function M.pad_event(what)
@@ -167,6 +167,7 @@ function M.pad_event(what)
     local screen=M.open_screen()
     if screen and not M.lobby.is_open() then
         if what~='menu' then return screen.nav(what) end
+        if screen==M.menu and M.menu.capturing() then return end
         log('pad: menu')
         -- On the closet menu View held is its Preview picture (the keyboard's P): B closes it.
         if screen==M.closet_menu then return screen.nav('picture') end
@@ -187,12 +188,6 @@ function M.pad_event(what)
     if M.code_box.is_open() or M.box.is_open() then
         if what=='back' then (M.code_box.is_open() and M.code_box or M.box).cancel() end
         return
-    end
-    if M.menu.is_open() then
-        if what~='menu' then return M.menu.nav(what) end
-        if M.menu.capturing() then return end
-        log('pad: menu')
-        return M.menu.toggle()
     end
     if M.saves_ui.is_open() then
         if what=='up' or what=='down' or what=='select' or what=='back' then M.saves_ui.nav(what) end
@@ -217,19 +212,12 @@ local function pt_log(m) print('[StellarCoop][PT] '..tostring(m)..'\n') end
 -- (online/session/ui/sessions.lua), Join with a code through the code box's own check and join
 -- (online/session/join.lua): each nil while the online sessions are off.
 local page_built,page=pcall(function()
-    local Model=require('ui.kit.model')
     return require('ui.kit.online_page').new({log=pt_log,words=M.words,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
         guide_words=function()
             return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
         end,
-        ctx=function()
-            local link=M.link
-            local values=Model.read(link and link.settings_text() or '')
-            if not link then return {values=values} end
-            return {mode=link.mode(),chat=M.box~=nil and M.box.can()==true,code=link.code(),stranger=link.stranger(),
-                values=values,members=link.members(),words=M.words()}
-        end,
+        ctx=M.online_ctx,
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         act=function(...) return M.menu.act(...) end,bind=function(...) return M.menu.bind(...) end,
         sessions=require('main.loader').get(M,'online.session','sessions'),

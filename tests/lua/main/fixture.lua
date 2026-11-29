@@ -862,7 +862,11 @@ package.loaded['online.lobby.ui.lobby']={new=function(o)
             lb.screen=which
             return true
         end,
-        close=function() said('close'); lb.screen,lb.ask=nil,nil end,
+        close=function() -- As the real one, the game's input given back.
+            said('close')
+            if lb.screen then o.kit.input(false,'lobby') end
+            lb.screen,lb.ask=nil,nil
+        end,
         nav=function(what) said('nav',what) end,
         popup=function(id,answer) said('popup',id); lb.ask=answer; return true end,
         count=function(left,now) said('count',left,now) end,
@@ -890,7 +894,7 @@ package.loaded['online.session.ui.sessions']={new=function(o)
             ss.open=true
             return true
         end,
-        close=function() said('close'); ss.open=false end,
+        close=function() said('close'); if ss.open then o.kit.input(false,'sessions') end; ss.open=false end,
         nav=function(what) said('nav',what) end,
         slow=function(shown) ss.slows[#ss.slows+1]=shown end,
         tick=function() end,
@@ -921,7 +925,7 @@ package.loaded['online.session.ui.create']={new=function(o)
             cr.open=true
             return true,'Create a session is open'
         end,
-        close=function() said('close'); cr.open=false end,
+        close=function() said('close'); if cr.open then o.kit.input(false,'create') end; cr.open=false end,
         nav=function(what) said('nav',what) end,
         slow=function(shown) cr.slows[#cr.slows+1]=shown end,
         tick=function() end}
@@ -933,7 +937,7 @@ end}
 -- gives the last one read). kit_slow_cost: the seconds its slow pass takes on the fake clock.
 kit_calls,kit_opts,menu_view,kit_ready,kit_off,kit_paused,kit_language,kit_sounds={},nil,nil,false,false,false,nil,{}
 language_reads=0 -- kit.language(): a game call.
-menu_place,kit_input,input_asks,input_refused=nil,false,0,false -- refused: the kit turns off as it takes it.
+menu_place,strip_view,kit_input,input_asks,input_refused=nil,nil,false,0,false -- refused: the kit turns off as it takes it.
 kit_language_seen=nil
 -- The groups' views by name; who holds the input (nil: the menu); the chat box's text and how often it was focused;
 -- the code box's text.
@@ -989,7 +993,9 @@ package.loaded['ui.kit.kit']={kit=function(opts)
             kit_order[#kit_order+1]=name
             kit_shown[name]=place.shown==true
             kit_views[name]=build(builder(name))
-            if name=='menu' then assert(place.hit); menu_place,menu_view=place,kit_views.menu end
+            -- The SBO menu's body (its rows, detail and status lines) and its strip (tabs and title).
+            if name=='sbo_menu_body' then assert(place.hit); menu_place,menu_view=place,kit_views[name] end
+            if name=='sbo_menu' then strip_view=kit_views[name] end
         end,
         slow=function(up,title)
             kit_calls[#kit_calls+1]='slow '..tostring(up)..(title and ' title' or '')
@@ -1002,10 +1008,10 @@ package.loaded['ui.kit.kit']={kit=function(opts)
         show=function(name,on) -- As the kit: on change only.
             if (kit_shown[name]==true)==(on==true) then return end
             kit_shown[name]=on==true
-            kit_calls[#kit_calls+1]='show '..(name=='menu' and '' or name..' ')..tostring(on)
+            kit_calls[#kit_calls+1]='show '..name..' '..tostring(on)
         end,
         input=function(on,who) -- As the kit: each once, given back only by who holds it.
-            if who==nil then input_asks=input_asks+1 end
+            if who==nil or who=='sbo_menu' then input_asks=input_asks+1 end
             if on and input_refused then kit_off=true; return end
             local word=' '..tostring(on)..(who and ' '..who or '')
             if on and not (kit_input and kit_holder==who) then kit_input,kit_holder=true,who
@@ -1021,8 +1027,9 @@ package.loaded['ui.kit.kit']={kit=function(opts)
             return kit_language_seen
         end,
         stop=said_kit('stop'),
-        reset=said_kit('reset'),veil=said_kit('veil'),
-        holding=function() return kit_input end,click=said_kit('click'),
+        -- As the kit: the game's input given back now, no holder.
+        reset=function(...) said_kit('reset')(...); kit_input,kit_holder=false,nil end,veil=said_kit('veil'),
+        holding=function(who) return kit_input and (who==nil or kit_holder==who) end,click=said_kit('click'),
         azerty=function() return opts.uidev~=nil and opts.uidev()==2 end, -- SB's last keyboard (no language here).
         lost=function() local who=kit_lost; kit_lost=nil; return who~=nil,who end,
         move=function() end,fade=function() end,
@@ -1261,7 +1268,7 @@ function load_main(with_native,no_folder,source)
     ra.tick_raise,ra.steer_raise=nil,nil
     ra.steers,ra.steered_at,dv.restores=0,nil,0
     kit_calls,kit_opts,menu_view,kit_ready,kit_off,kit_paused,kit_language,kit_sounds={},nil,nil,false,false,false,nil,{}
-    menu_place,kit_input,input_asks,kit_language_seen=nil,false,0,nil
+    menu_place,strip_view,kit_input,input_asks,kit_language_seen=nil,nil,false,0,nil
     kit_views,kit_holder,box_text,box_focuses,said_lines,say_refusal,chat_out,code_text={},nil,'',0,{},nil,{},''
     kit_order,kit_projects,her_anchor,markers,mate_v,kit_shown={},0,nil,{},nil,{}
     fake_link.Q={notes={}}
@@ -1330,12 +1337,39 @@ function cycles_tick(mine,list)
     return table.concat(out,'|')
 end
 function key(k,modifier) press(k,modifier); flush() end
-function screen() -- The rows drawn, 'label|value|state', blank slots left out.
+-- The SBO menu's tabs as the strip draws them (its kit texts: SB's tab parts are never made here), joined by '|', '*'
+-- after the active (teal) one.
+function tabs()
     local out={}
-    for _,r in ipairs(menu_view.rows) do if r.l~='' then out[#out+1]=r.l..'|'..r.v..'|'..r.st end end
+    for _,t in ipairs(strip_view.tabs) do if t.s~='' then out[#out+1]=t.s..(t.c=='teal' and '*' or '') end end
+    return table.concat(out,'|')
+end
+function tab(label) -- E until that tab is the active one.
+    for _=1,6 do if tabs():find(label..'*',1,true) then return end key('E') end
+    error('no tab '..label)
+end
+-- The Settings tab is the active one: its section list is drawn (the other tabs clear it as they leave). In any
+-- language, unlike its tab's word.
+local function settings_shown()
+    for _,r in ipairs(menu_view.list) do if r.l and r.l~='' then return true end end
+    return false
+end
+local function drawn(rows) -- The rows drawn, 'label|value|state', blank slots left out.
+    local out={}
+    for _,r in ipairs(rows) do if r.l and r.l~='' then out[#out+1]=r.l..'|'..r.v..'|'..r.st end end
     return table.concat(out,'\n')
 end
-function focus() for _,r in ipairs(menu_view.rows) do if r.st=='focus' then return r.l,r.v end end end
+-- The rows drawn: on the Settings tab its rows on the right (side), else the main rows.
+function screen() return drawn(settings_shown() and menu_view.side or menu_view.rows) end
+function sections() return drawn(menu_view.list) end -- The Settings tab's sections on the left.
+-- The label and value of the row with the focus. On the Settings tab, with no row on the right focused (the cursor in
+-- the section list), the focused section's label.
+function focus()
+    for _,r in ipairs(settings_shown() and menu_view.side or menu_view.rows) do
+        if r.st=='focus' then return r.l,r.v end
+    end
+    if settings_shown() then for _,r in ipairs(menu_view.list) do if r.st=='focus' then return r.l,r.v end end end
+end
 function to(label) -- Down until that row has the focus.
     for _=1,80 do if focus()==label then return end key('DOWN_ARROW') end
     error('no row '..label)

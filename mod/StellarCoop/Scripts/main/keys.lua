@@ -112,8 +112,6 @@ if M.settings then
             elseif M.approval.is_open() then M.approval.nav('select')
             elseif M.lobby.is_open() then M.lobby.nav('select')
             elseif M.open_screen() then M.open_screen().nav('select')
-            elseif M.menu.is_open() then
-                if not M.menu.capture('Enter') then M.menu.nav('select') end
             elseif M.saves_ui.is_open() then M.saves_ui.nav('select')
             elseif M.code_box.is_open() then M.code_box.send()
             elseif M.box.is_open() then M.box.send()
@@ -130,10 +128,10 @@ if M.settings then
     -- a session screen takes the navigation keys only. E and F do nothing anywhere else.
     local function lobby_key(key,word)
         local screen=M.lobby.is_open() and M.lobby or M.open_screen()
-        if M.lobby.is_open()=='settings' or screen==M.sessions or screen==M.closet_menu then
+        if M.lobby.is_open()=='settings' or screen==M.sessions or screen==M.closet_menu or screen==M.menu then
             if key=='E' then word='tab_right' elseif key==(M.kit.azerty() and 'A' or 'Q') then word='tab_left' end
         end
-        if key=='F' then word=(screen==M.sessions or screen==M.closet_menu) and 'refresh' or nil end
+        if key=='F' then word=(screen==M.sessions or screen==M.closet_menu or screen==M.menu) and 'refresh' or nil end
         if word and screen then screen.nav(word) end -- Closed on the game thread meanwhile: nothing.
     end
     for _,nav in ipairs({{'UP_ARROW','up'},{'W','up'},{'Z','up'},{'DOWN_ARROW','down'},{'S','down'},
@@ -151,7 +149,6 @@ if M.settings then
             elseif M.lobby.is_open() or M.open_screen() then
                 ExecuteInGameThread(function() lobby_key(nav[1],nav[2]) end)
             elseif not nav[2] then return
-            elseif M.menu.is_open() then ExecuteInGameThread(function() M.menu.nav(nav[2]) end)
             elseif M.saves_ui.is_open() then ExecuteInGameThread(function() M.saves_ui.nav(nav[2]) end)
             -- The arrows alone (never A, Q or D) switch the member spectate watches, while no box takes typing.
             elseif (nav[1]=='LEFT_ARROW' or nav[1]=='RIGHT_ARROW') and not M.box.is_open()
@@ -188,7 +185,6 @@ if M.settings then
             local screen=M.open_screen() -- Still open on the game thread.
             if screen then screen.nav('back') end
         end)
-        elseif M.menu.is_open() then ExecuteInGameThread(function() M.menu.nav('back') end)
         elseif M.saves_ui.is_open() then ExecuteInGameThread(function() M.saves_ui.nav('back') end)
         elseif M.code_box.is_open() then ExecuteInGameThread(M.code_box.cancel)
         elseif M.box.is_open() then ExecuteInGameThread(M.box.cancel) end
@@ -208,7 +204,6 @@ if M.settings then
             elseif M.approval.is_open() then M.approval.nav('click')
             elseif M.lobby.is_open() then M.lobby.nav('click')
             elseif M.open_screen() then M.open_screen().nav('click')
-            elseif M.menu.is_open() then M.menu.nav('click')
             elseif M.saves_ui.is_open() then M.saves_ui.nav('click') end
         end)
     end)
@@ -219,7 +214,7 @@ if M.settings then
                 if M.wheel.is_open() then M.wheel.nav('tab_right')
                 elseif M.approval.is_open() then M.approval.nav('back')
                 elseif M.lobby.is_open() then M.lobby.nav('back')
-                elseif M.open_screen() then M.open_screen().nav('back') else M.menu.nav('back') end
+                elseif M.open_screen() then M.open_screen().nav('back') end
             end)
         end
     end)

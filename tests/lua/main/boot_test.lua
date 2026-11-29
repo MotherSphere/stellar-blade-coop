@@ -97,9 +97,9 @@ press('F8'); assert(executes==executed+1 and #queued==1 and #asked==0,'Nothing r
 flush(); assert(executes==executed+1 and asked[1]=='leave' and printed[#printed-1]=='[StellarCoop] key F8: leave\n')
 assert(last():find('OK: asked the native part: leave',1,true),last())
 press('F5'); flush()
-assert(#asked==1 and logged('key F5: menu') and last()=='[StellarCoop] STOP: the co-op menu opens in the game world '
-    ..'only\n' and said[#said]=='The co-op menu opens in the game world only.'
-    and said_en[#said]=='The co-op menu opens in the game world only.','F5 opens the menu, never hosts')
+assert(#asked==1 and logged('key F5: menu') and last()=='[StellarCoop] STOP: the SBO menu opens in the game world '
+    ..'only\n' and said[#said]=='The SBO menu opens in the game world only.'
+    and said_en[#said]=='The SBO menu opens in the game world only.','F5 opens the menu, never hosts')
 press('F11'); press('F5','SHIFT'); flush(); assert(#asked==1 and not logged('key F11') and not logged('key Shift+F5'),
     'Keys no action holds: nothing')
 clock=clock+1 -- Past the drop of a plain press right after a modified one (below).
@@ -114,8 +114,8 @@ kit_language='fr-FR'; press('F6'); flush()
 assert(last()=='[StellarCoop] OK: Co-op: not in a session.\n' and said[#said]=='Co-op : aucune session en cours.',
     "The log in English, the screen in the game's language")
 press('F5'); flush()
-assert(last()=='[StellarCoop] STOP: the co-op menu opens in the game world only\n'
-    and said[#said]=='Le menu co-op ne s\'ouvre que dans le monde du jeu.',said[#said])
+assert(last()=='[StellarCoop] STOP: the SBO menu opens in the game world only\n'
+    and said[#said]=='Le menu SBO ne s\'ouvre que dans le monde du jeu.',said[#said])
 -- coop mark: every word typed, cleaned like a chat line, in one request; none is a mark with no text.
 coop('mark','boss','start','\27[31m','\226\128\174ok')
 assert(asked[#asked]=='mark boss start [31m ok'

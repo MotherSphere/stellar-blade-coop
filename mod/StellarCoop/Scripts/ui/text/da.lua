@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.da of ui/text.lua (see there).
 return {
-    title='CO-OP',
+    title='SBO',
     head={tools='TESTVÆRKTØJER',
         modes='TILSTANDE',
         session='SESSION',settings='INDSTILLINGER',help='HJÆLP',controls='TASTER',photo='FOTOTILSTAND',
@@ -76,7 +76,7 @@ return {
     chat={you='Dig',partner='Partner',said='%s: ',hint='Besked · Enter for at sende · Esc for at lukke',
         no_session='Chat kræver en session eller PvP-lobbyen.',
         alone='Ingen anden spiller er forbundet endnu: dine beskeder vises kun på din skærm.',
-        off='Chat er slået fra (Indstillinger > Chat).',
+        off='Chat er slået fra (SBO-menuen, Indstillinger, Chat).',
         not_sent=' (ikke sendt)',ui_off='Chatfeltet er slået fra (brugerfladen stoppede, se UE4SS.log).'},
     partner={partner='Partner',down='FALDET',lost='forbindelse afbrudt',elsewhere='et andet sted · %s'},
     overlay={enemies='Fjender %d',place='Samme position %d',quests='Quests',rate='%d/s',paused='sat på pause'},
@@ -123,9 +123,9 @@ return {
         alone='Co-op: du er vært, ingen er med endnu.',connecting='Co-op: %s opretter forbindelse.',
         friend='din ven',hosting='Co-op: du er vært for %s.',guest='Co-op: i spillet hos %s.',
         paused=' Sat på pause af %s.',lost=' Forbindelse afbrudt.'},
-    refused={off='Co-op-menuen er slået fra (brugerfladen stoppede, se UE4SS.log): brug coop-kommandoerne.',
-        world='Co-op-menuen kan kun åbnes i spilverdenen.',
-        paused='Co-op-menuen kan ikke åbnes, mens spillet er sat på pause eller viser en menu.'},
+    refused={off='SBO-menuen er slået fra (brugerfladen stoppede, se UE4SS.log): brug coop-kommandoerne.',
+        world='SBO-menuen kan kun åbnes i spilverdenen.',
+        paused='SBO-menuen kan ikke åbnes, mens spillet er sat på pause eller viser en menu.'},
     ghost={failed='Spøgelset fejlede 3 gange: årsagen står i UE4SS.log.',away='%s er i %s, du er i %s.',
         mods='%s bærer dele fra mods, som dit spil ikke kan indlæse: %s. De vises som basisdragten eller udelades.',
         aside='Spillet gik ned sidst, mens spøgelset brugte mod-filen %s. Den holdes ude af spøgelset indtil coop cns '
@@ -156,7 +156,7 @@ return {
             ..'kun den manuelle co-op-plads (se INSTALL.md).',
         her_save='Delte fjender venter: %s spiller sit eget gemte spil og kan skifte i hovedmenuen med Konvertér og '
             ..'spil co-op (eller Spil co-op).',
-        her_off='Delte fjender venter: %s har dem slået fra (co-op-menuen, Indstillinger, Kamp).',
+        her_off='Delte fjender venter: %s har dem slået fra (SBO-menuen, Indstillinger, Kamp).',
         her_stopped='Delte fjender er stoppet hos %s, indtil spillet genstartes. coop-link.log på den anden pc '
             ..'forklarer hvorfor.',
         map='Delte fjender venter, til du og %s er i samme område.',
@@ -297,7 +297,7 @@ return {
         saved='Ruten %s er gemt, %d checkpoints.',
         still='Resultater, der mangler: %d.',best='Ny personlig rekord.',unranked='Ikke rangeret.',
         placed='Doro-løb: nummer %d af %d.',
-        match={off='Doro-løb er slået fra i Indstillinger: du står over i denne runde.',
+        match={off='Doro-løb er slået fra i SBO-menuens Indstillinger: du står over i denne runde.',
             bike='Stig af motorcyklen for at køre med i næste runde.',
             seat='Rejs dig fra sædet for at køre med i næste runde.',
             night='En Natmission er i gang: du står over i denne runde.',
@@ -374,7 +374,7 @@ return {
         unranked='Ikke rangeret.',
         host_left='Værten gik. Denne runde har ingen rangering.',
         cancelled='Runden blev aflyst.',
-        out={off='Pointjagt er slået fra i Indstillinger: du står over i denne runde.',
+        out={off='Pointjagt er slået fra i SBO-menuens Indstillinger: du står over i denne runde.',
             bike='Stig af motorcyklen for at spille næste runde.',
             seat='Rejs dig fra sædet for at spille næste runde.',
             night='En Natmission er i gang: du står over i denne runde.',
@@ -386,7 +386,7 @@ return {
     fishing={head='FISKERI',count='Starter om %d',up='Tiden er gået',title='Fiskekonkurrence',mine='%d point · %d fisk',
         fish='%d fisk',waiting='Venter på værtens rangering.',unranked='Ikke rangeret.',best='Ny personlig rekord.',
         norank='Der kom ingen rangering fra værten.',start='%s starter en fiskekonkurrence: %d min.',
-        out={off='Fiskekonkurrence er slået fra i Indstillinger.',
+        out={off='Fiskekonkurrence er slået fra i SBO-menuens Indstillinger.',
             slot='Indlæs et gemt co-op-spil for at fiske med i konkurrencen.',
             table='Fisketabellen kunne ikke læses.'},
         host_left='Værten gik. Denne konkurrence har ingen rangering.',cancelled='Konkurrencen blev aflyst.',
@@ -401,7 +401,7 @@ return {
         best='Ny personlig rekord.',norank='Der kom ingen rangering fra værten.',
         start='%s starter en fotojagt %s: %s. %d min.',camera='Brug Kameraet til at tage billederne.',
         took='%s tager %s.',you_took='Du tager %s.',
-        out={off='Fotojagt er slået fra i Indstillinger.',
+        out={off='Fotojagt er slået fra i SBO-menuens Indstillinger.',
             slot='Indlæs et gemt co-op-spil for at være med i fotojagten.',
             checks='Fototjek er slået fra i dette spil.'},
         stopped={fault='Fototjek stoppede i dette spil: genstart spillet for at spille.',
@@ -415,7 +415,7 @@ return {
         go='Fotojagt: tag dine billeder. %d min tilbage.',end_notice='Fotojagten er slut: %d point.',
         top='Fotojagt: %s.',entry='%d. %s %d',sep=', ',placed='Du blev nummer %d af %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='Spillet blev på pause, så co-op-menuen åbnede ikke.'},
+    pause_tab={tab='Online',stuck='Spillet blev på pause, så SBO-menuen åbnede ikke.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Spillere',world='Delt verden',combat='Kamp',modes='Spiltilstande',
         controls='Taster',display='Visning',others='Andre spillere',photo='Fototilstand',saves='Gemte spil',

@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.en of ui/text.lua (see there).
 return {
-    title='CO-OP',
+    title='SBO',
     head={tools='TEST TOOLS',
         modes='MODES',
         session='SESSION',settings='SETTINGS',help='HELP',controls='CONTROLS',photo='PHOTO MODE',partner='PARTNER',
@@ -72,7 +72,7 @@ return {
     chat={you='You',partner='Partner',said='%s: ',hint='Message · Enter to send · Esc to close',
         no_session='Chat needs a session or the PvP lobby.',
         alone='No other player is connected yet: your messages stay on your screen.',
-        off='Chat is off (Options > Chat).',not_sent=' (not sent)',
+        off='Chat is off (SBO menu, Settings, Chat).',not_sent=' (not sent)',
         ui_off='The chat box is off (the UI stopped, see UE4SS.log).'},
     partner={partner='Partner',down='DOWN',lost='connection lost',elsewhere='elsewhere · %s'},
     -- The status strip above the partner card (online/partner/hud.lua, status_overlay): its second row (detailed) holds
@@ -131,9 +131,9 @@ return {
         friend='your friend',hosting='Co-op: hosting %s.',guest="Co-op: in %s's game.",paused=' Paused by %s.',
         lost=' Connection lost.'},
     -- Why the menu key did not open the menu (ui/kit/menu.lua).
-    refused={off='The co-op menu is off (the UI stopped, see UE4SS.log): use the coop commands.',
-        world='The co-op menu opens in the game world only.',
-        paused='The co-op menu does not open while the game is paused or shows a menu.'},
+    refused={off='The SBO menu is off (the UI stopped, see UE4SS.log): use the coop commands.',
+        world='The SBO menu opens in the game world only.',
+        paused='The SBO menu does not open while the game is paused or shows a menu.'},
     -- The ghost's notices (online/partner/puppet.lua): her name, her map, yours.
     ghost={failed='Ghost failed 3 times: the reason is in UE4SS.log.',away='%s is in %s, you are in %s.',
         mods='%s wears parts from mods your game cannot load: %s. They show on the base suit or are left out.',
@@ -169,7 +169,7 @@ return {
             ..'slot counts (see INSTALL.md).',
         her_save='Shared enemies wait: %s plays their own save. They can switch at the title screen with Convert and '
             ..'play co-op (or Play co-op).',
-        her_off='Shared enemies wait: %s has them off (co-op menu, Options, Combat).',
+        her_off='Shared enemies wait: %s has them off (SBO menu, Settings, Combat).',
         her_stopped="Shared enemies stopped for this run in %s's game. Their coop-link.log says why.",
         map='Shared enemies wait until you and %s are on the same map.',
         maxhp="Shared enemies: some enemies have another max HP in %s's game (another difficulty or New Game+). They "
@@ -366,7 +366,7 @@ return {
         saved='Track %s saved, %d checkpoints.',
         still='Results still to come: %d.',best='New personal best.',unranked='Not ranked.',
         placed='Doro race: you placed %d of %d.',
-        match={off='Doro races are off in Options: you sit out this round.',
+        match={off="Doro races are off in the SBO menu's Settings: you sit out this round.",
             bike='Get off the bike to race in the next round.',
             seat='Get up from your seat to race in the next round.',
             night='A Night Operation run is on: you sit out this round.',
@@ -463,7 +463,7 @@ return {
         unranked='Not ranked.',
         host_left='The host left. This round has no ranking.',
         cancelled='The round was cancelled.',
-        out={off='Score attack is off in Options: you sit out this round.',
+        out={off="Score attack is off in the SBO menu's Settings: you sit out this round.",
             bike='Get off the bike to play the next round.',
             seat='Get up from your seat to play the next round.',
             night='A Night Operation run is on: you sit out this round.',
@@ -481,7 +481,7 @@ return {
     fishing={head='FISHING',count='Starts in %d',up='Time up',title='Fishing tournament',mine='%d points · %d fish',
         fish='%d fish',waiting="Waiting for the host's ranking.",unranked='Not ranked.',best='New personal best.',
         norank='No ranking came from the host.',start='%s starts a fishing tournament: %d min.',
-        out={off='Fishing tournament is off in Options.',
+        out={off="Fishing tournament is off in the SBO menu's Settings.",
             slot='Load a co-op save to fish in the tournament.',
             table='Could not read the fish table.'},
         host_left='The host left. This tournament has no ranking.',cancelled='The tournament was cancelled.',
@@ -508,7 +508,7 @@ return {
         best='New personal best.',norank='No ranking came from the host.',
         start='%s starts a photo hunt %s: %s. %d min.',camera='Use the Camera to take the photos.',
         took='%s took %s.',you_took='You took %s.',
-        out={off='Photo hunt is off in Options.',
+        out={off="Photo hunt is off in the SBO menu's Settings.",
             slot='Load a co-op save to play the photo hunt.',
             checks='Photo checks are off in this game.'},
         stopped={fault='Photo checks stopped in this game: restart the game to play.',
@@ -522,7 +522,7 @@ return {
         go='Photo hunt: take your photos. %d min left.',end_notice='Photo hunt over: %d points.',
         top='Photo hunt: %s.',entry='%d. %s %d',sep=', ',placed='You placed %d of %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='The game stayed paused, so the co-op menu did not open.'},
+    pause_tab={tab='Online',stuck='The game stayed paused, so the SBO menu did not open.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Players',world='Shared world',combat='Combat',modes='Game modes',
         controls='Controls',display='Display',others='Other players',photo='Photo mode',saves='Saves',help='Help'},

@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- T.nl of ui/text.lua (see there).
 return {
-    title='CO-OP',
+    title='SBO',
     head={tools='TESTHULPMIDDELEN',
         modes='MODI',
         session='SESSIE',settings='INSTELLINGEN',help='HULP',controls='BESTURING',photo='FOTOMODUS',partner='PARTNER',
@@ -75,7 +75,7 @@ return {
     chat={you='Jij',partner='Partner',said='%s: ',hint='Bericht · Enter om te verzenden · Esc om te sluiten',
         no_session='Chatten kan alleen in een sessie of in de PvP-lobby.',
         alone='Er is nog geen andere speler verbonden: je berichten blijven op je eigen scherm.',
-        off='Chat staat uit (Opties > Chat).',
+        off='Chat staat uit (SBO-menu, Instellingen, Chat).',
         not_sent=' (niet verzonden)',
         ui_off='Het chatvenster staat uit (de interface is gestopt, zie UE4SS.log).'},
     partner={partner='Partner',down='GEVELD',lost='verbinding verbroken',elsewhere='elders · %s'},
@@ -124,9 +124,9 @@ return {
         none='Co-op: niet in een sessie.',alone='Co-op: je bent host, nog geen vriend erbij.',
         connecting='Co-op: %s maakt verbinding.',friend='je vriend',hosting='Co-op: je bent host voor %s.',
         guest='Co-op: in de game van %s.',paused=' Gepauzeerd door %s.',lost=' Verbinding verbroken.'},
-    refused={off="Het co-opmenu staat uit (de interface is gestopt, zie UE4SS.log): gebruik de coop-commando's.",
-        world='Het co-opmenu opent alleen in de gamewereld.',
-        paused='Het co-opmenu opent niet als de game gepauzeerd is of een menu toont.'},
+    refused={off="Het SBO-menu staat uit (de interface is gestopt, zie UE4SS.log): gebruik de coop-commando's.",
+        world='Het SBO-menu opent alleen in de gamewereld.',
+        paused='Het SBO-menu opent niet als de game gepauzeerd is of een menu toont.'},
     ghost={failed='Geest 3 keer mislukt: de reden staat in UE4SS.log.',away='%s is in %s, jij bent in %s.',
         mods='%s draagt delen uit mods die jouw game niet kan laden: %s. Ze verschijnen als het basispak of '
             ..'ontbreken.',
@@ -157,7 +157,7 @@ return {
             ..'alleen het handmatige opslagvak voor co-op (zie INSTALL.md).',
         her_save='Gedeelde vijanden wachten: %s speelt op een eigen opgeslagen game. Overschakelen kan in het '
             ..'hoofdmenu met Converteren en co-op spelen (of Co-op spelen).',
-        her_off='Gedeelde vijanden wachten: %s heeft ze uitgezet (co-opmenu, Opties, Vechten).',
+        her_off='Gedeelde vijanden wachten: %s heeft ze uitgezet (SBO-menu, Instellingen, Vechten).',
         her_stopped='Gedeelde vijanden gestopt in de game van %s tot die opnieuw start. De coop-link.log daar zegt '
             ..'waarom.',
         map='Gedeelde vijanden wachten tot jij en %s in hetzelfde gebied zijn.',
@@ -304,7 +304,7 @@ return {
         saved='Route %s opgeslagen, %d checkpoints.',
         still='Uitslagen nog onderweg: %d.',best='Nieuw persoonlijk record.',unranked='Niet gerangschikt.',
         placed='Dororace: plaats %d van %d.',
-        match={off='Dororace staat uit in Opties: je slaat deze ronde over.',
+        match={off='Dororace staat uit in de Instellingen van het SBO-menu: je slaat deze ronde over.',
             bike='Stap van de motor om de volgende ronde mee te racen.',
             seat='Sta op van je stoel om de volgende ronde mee te racen.',
             night='Er loopt een Nachtelijke missie: je slaat deze ronde over.',
@@ -383,7 +383,7 @@ return {
         unranked='Niet gerangschikt.',
         host_left='De host is weg. Deze ronde heeft geen ranglijst.',
         cancelled='De ronde is geannuleerd.',
-        out={off='Scorejacht staat uit in Opties: je slaat deze ronde over.',
+        out={off='Scorejacht staat uit in de Instellingen van het SBO-menu: je slaat deze ronde over.',
             bike='Stap van de motor om de volgende ronde te spelen.',
             seat='Sta op van je stoel om de volgende ronde te spelen.',
             night='Er loopt een Nachtelijke missie: je slaat deze ronde over.',
@@ -395,7 +395,7 @@ return {
         fish='Vissen: %d',waiting='Wachten op de ranglijst van de host.',unranked='Niet gerangschikt.',
         best='Nieuw persoonlijk record.',norank='Er kwam geen ranglijst van de host.',
         start='%s start een viswedstrijd: %d min.',
-        out={off='De viswedstrijd staat uit in Opties.',
+        out={off='De viswedstrijd staat uit in de Instellingen van het SBO-menu.',
             slot='Laad een opgeslagen co-opgame om mee te vissen in de wedstrijd.',
             table='De vistabel kon niet worden gelezen.'},
         host_left='De host is weg. Deze wedstrijd heeft geen ranglijst.',cancelled='De wedstrijd is geannuleerd.',
@@ -410,7 +410,7 @@ return {
         best='Nieuw persoonlijk record.',norank='Er kwam geen ranglijst van de host.',
         start='%s start een fotojacht %s: %s. %d min.',camera="Gebruik de Camera om de foto's te maken.",
         took='%s pakt %s.',you_took='Jij pakt %s.',
-        out={off='De fotojacht staat uit in Opties.',
+        out={off='De fotojacht staat uit in de Instellingen van het SBO-menu.',
             slot='Laad een opgeslagen co-opgame om mee te doen aan de fotojacht.',
             checks='Fotocontroles staan uit in deze game.'},
         stopped={fault='Fotocontroles zijn gestopt in deze game: start de game opnieuw om te spelen.',
@@ -424,7 +424,7 @@ return {
         go="Fotojacht: maak je foto's. Nog %d min.",end_notice='Fotojacht voorbij: %d punten.',top='Fotojacht: %s.',
         entry='%d. %s %d',sep=', ',placed='Je plaats: %d van %d.'},
     -- The pause menu's Online tab (ui/kit/pause_tab.lua): its word and the notice when the game stays paused.
-    pause_tab={tab='Online',stuck='De game bleef gepauzeerd, dus het co-opmenu ging niet open.'},
+    pause_tab={tab='Online',stuck='De game bleef gepauzeerd, dus het SBO-menu ging niet open.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Sessie',players='Spelers',world='Gedeelde wereld',combat='Vechten',modes='Spelmodi',
         controls='Besturing',display='Weergave',others='Andere spelers',photo='Fotomodus',saves='Opgeslagen games',

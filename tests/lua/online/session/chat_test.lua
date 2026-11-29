@@ -366,7 +366,7 @@ view.say('Kaanta left.')
 assert(shown()=='[21:04] Kaanta left.')
 assert(model.receive('Kaanta','hidden',30.25)==nil and select(2,model.send('x',30.25))=='off','The model off too')
 view.slow(30.5); assert(shown()=='[21:04] Kaanta left.')
-assert(select(2,view.open())=='Chat is off (Options > Chat).')
+assert(select(2,view.open())=='Chat is off (SBO menu, Settings, Chat).')
 settings.chat=true
 view.slow(41)
 -- The menu open over the feed: the feed hides, once, and comes back after.
