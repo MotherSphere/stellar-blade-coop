@@ -73,10 +73,6 @@ if M.settings then
     local function booth() return M.booth.near(require('core.where').me()) end
     local online=require('ui.kit.hub_online').new({rows=main,link=M.link,words=M.words,ctx=M.online_ctx,
         actions=actions,chat=require('main.loader').view(M,'box'),booth=booth,
-        quick=function()
-            local ok,why,en=(M.box.open_pad or M.box.open)()
-            if not ok and why then M.say(why,en) end
-        end,
         lobby_menu={shown=M.sbo.in_lobby,open=function()
             local ok,why=M.lobby.open('menu')
             if ok then M.sbo.to_menu() else M.report(false,why) end

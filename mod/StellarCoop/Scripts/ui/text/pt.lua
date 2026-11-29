@@ -633,7 +633,7 @@ return {
         plate_resident_b='Moradora',plate_resident_b_hello='Descemos quando a escada ficou pronta.'},
     hub={tabs={online='Online',closet='Roupeiro',shop='Loja',settings='Definições',help='Ajuda'},
         shop={team='Loja da equipa',night='Loja da operação noturna',locked='Só dados guardados co-op'},
-        quick='Respostas rápidas',lobby_menu='Menu do lobby',
+        lobby_menu='Menu do lobby',
         refused={combat='O menu SBO não abre em combate.',
             cutscene='O menu SBO não abre durante uma cena.',
             photo='O menu SBO não abre no modo de fotografia.',

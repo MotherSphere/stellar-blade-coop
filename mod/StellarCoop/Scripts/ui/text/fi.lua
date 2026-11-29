@@ -633,7 +633,7 @@ return {
         plate_resident_b='Asukas',plate_resident_b_hello='Tulimme alas, kun portaat valmistuivat.'},
     hub={tabs={online='Online',closet='Vaatekaappi',shop='Kauppa',settings='Asetukset',help='Ohje'},
         shop={team='Tiimikauppa',night='Yöoperaation kauppa',locked='Vain co-op-tallennukset'},
-        quick='Pikavastaukset',lobby_menu='Aulavalikko',
+        lobby_menu='Aulavalikko',
         refused={combat='SBO-valikko ei aukea taistelussa.',
             cutscene='SBO-valikko ei aukea välianimaation aikana.',
             photo='SBO-valikko ei aukea kuvaustilassa.',

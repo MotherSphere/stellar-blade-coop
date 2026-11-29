@@ -746,7 +746,7 @@ return {
     -- The SBO menu (ui/kit/hub.lua): its tab names, why it does not open (refused).
     hub={tabs={online='Online',closet='Closet',shop='Shop',settings='Settings',help='Help'},
         shop={team='Team shop',night='Night Operation shop',locked='Co-op save only'},
-        quick='Quick replies',lobby_menu='Lobby menu',
+        lobby_menu='Lobby menu',
         refused={combat='The SBO menu does not open in combat.',
             cutscene='The SBO menu does not open during a cutscene.',
             photo='The SBO menu does not open in photo mode.',

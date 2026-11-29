@@ -626,7 +626,7 @@ return {
         plate_resident_b='Bewoonster',plate_resident_b_hello='We kwamen naar beneden toen de trap af was.'},
     hub={tabs={online='Online',closet='Kledingkast',shop='Winkel',settings='Instellingen',help='Hulp'},
         shop={team='Teamwinkel',night='Winkel van de nachtelijke missie',locked='Alleen opgeslagen co-opgames'},
-        quick='Snelle antwoorden',lobby_menu='Lobbymenu',
+        lobby_menu='Lobbymenu',
         refused={combat='Het SBO-menu opent niet tijdens een gevecht.',
             cutscene='Het SBO-menu opent niet tijdens een tussenfilmpje.',
             photo='Het SBO-menu opent niet in de fotomodus.',

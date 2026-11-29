@@ -627,7 +627,7 @@ return {
         plate_resident_b='Sakin',plate_resident_b_hello='Merdivenler bitince aşağı indik.'},
     hub={tabs={online='Çevrimiçi',closet='Gardırop',shop='Mağaza',settings='Ayarlar',help='Yardım'},
         shop={team='Takım mağazası',night='Gece Operasyonu mağazası',locked='Yalnızca co-op kayıtları'},
-        quick='Hızlı yanıtlar',lobby_menu='Lobi menüsü',
+        lobby_menu='Lobi menüsü',
         refused={combat='SBO menüsü savaşta açılmaz.',
             cutscene='SBO menüsü ara sahne sırasında açılmaz.',
             photo='SBO menüsü fotoğraf modunda açılmaz.',

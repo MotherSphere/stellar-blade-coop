@@ -616,7 +616,7 @@ return {
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom herned, da trappen var færdig.'},
     hub={tabs={online='Online',closet='Garderobe',shop='Butik',settings='Indstillinger',help='Hjælp'},
         shop={team='Holdbutik',night='Natmissionens butik',locked='Kun gemte co-op-spil'},
-        quick='Hurtige svar',lobby_menu='Lobbymenu',
+        lobby_menu='Lobbymenu',
         refused={combat='SBO-menuen åbner ikke under kamp.',
             cutscene='SBO-menuen åbner ikke under en mellemsekvens.',
             photo='SBO-menuen åbner ikke i fototilstand.',

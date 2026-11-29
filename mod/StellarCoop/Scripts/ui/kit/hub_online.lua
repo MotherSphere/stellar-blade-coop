@@ -4,26 +4,26 @@
 -- The line function copied from ui/kit/menu.lua; the row rules are ui/kit/model.lua's main page.
 -- The SBO menu's Online tab (the TAB CONTRACT of ui/kit/hub.lua): the main page's session rows (ui/kit/model.lua's
 -- MAIN: host, leave, invite, copy, remove, find, join_code) then the SBO lobby menu while it is shown, and under a
--- CHAT header the chat row with Quick replies. The focus starts on the first row that is not a header; up and down skip
--- the headers and wrap. A row of Model.AWAY closes the menu, then runs through actions.away; Quick replies and Lobby
--- menu close it, then open their own screens; any other row runs in place through actions.act (Leave and Remove ask for
+-- CHAT header the chat row. The focus starts on the first row that is not a header; up and down skip
+-- the headers and wrap. A row of Model.AWAY closes the menu, then runs through actions.away; Lobby menu closes it,
+-- then opens its own screen; any other row runs in place through actions.act (Leave and Remove ask for
 -- a second Select within 3 s, as model.lua's confirm). The status line holds the co-op line's state while a camp phone
 -- booth is near; the detail line holds the row's note, else the chat's newest notice, else the link's summary and ping.
 -- Each HOVER s, a slot the mouse moved onto takes the focus; a resting mouse never does.
 -- o: {rows=ui/kit/rows.lua's, link=, words=function() -> ui/text words, ctx=function() -> the context model.lua's
 -- rows take ({mode, chat, code, stranger, values}), actions=main's {act, away}, chat= with notice() or nil,
--- booth=function() -> the booth near or nil, quick=function() or nil, lobby_menu={shown=function() -> bool,
+-- booth=function() -> the booth near or nil, lobby_menu={shown=function() -> bool,
 -- open=function()} or nil, close=function() the menu's close, sound=function(name) the kit's or nil, log=}.
 -- Sounds as the old F5 panel's: move (the focus moved), select, back.
 local Model=require('ui.kit.model')
 local Join=require('core.line')
 local HubOnline={HOVER=0.1}
-local QUICK,LOBBY={id='quick'},{id='lobby_menu'}
+local LOBBY={id='lobby_menu'}
 local SESSION={'host','leave','invite','copy','remove','find','join_code'}
 
 local function main_row(id) for _,row in ipairs(Model.MAIN) do if row.id==id then return row end end end
 
--- The rows for ctx, with has={quick=bool, lobby=bool}: a header only with a row under it.
+-- The rows for ctx, with has={lobby=bool}: a header only with a row under it.
 function HubOnline.list(ctx,has)
     local out={}
     local function section(head,rows)
@@ -39,10 +39,7 @@ function HubOnline.list(ctx,has)
     if has.lobby then session[#session+1]=LOBBY end
     section('session',session)
     local chat={}
-    if ctx.chat then
-        chat[1]=main_row('chat')
-        if has.quick then chat[2]=QUICK end
-    end
+    if ctx.chat then chat[1]=main_row('chat') end
     section('chat',chat)
     return out
 end
@@ -74,13 +71,13 @@ function HubOnline.new(o)
     -- The context and list now, the focus kept inside the list and off a header (moved to the next row down).
     local function now()
         local ctx=o.ctx()
-        local list=HubOnline.list(ctx,{quick=o.quick~=nil,lobby=o.lobby_menu~=nil and o.lobby_menu.shown()})
+        local list=HubOnline.list(ctx,{lobby=o.lobby_menu~=nil and o.lobby_menu.shown()})
         focus=math.max(1,math.min(focus,#list))
         while list[focus] and list[focus].head do focus=focus%#list+1 end
         return ctx,list
     end
     local function label(words,ctx,row)
-        if row.id=='quick' then return words.hub.quick elseif row.id=='lobby_menu' then return words.hub.lobby_menu end
+        if row.id=='lobby_menu' then return words.hub.lobby_menu end
         local text=words.row[row.id]
         if row.id=='remove' then text=text:format(Join.name(ctx.stranger.name) or words.ask.someone) end
         return text
@@ -111,11 +108,7 @@ function HubOnline.new(o)
         local row=list[focus]
         if not row then return end
         note=nil
-        if row==QUICK or row==LOBBY then
-            o.close()
-            if row==QUICK then o.quick() else o.lobby_menu.open() end
-            return
-        end
+        if row==LOBBY then o.close(); o.lobby_menu.open(); return end
         model.point(ctx,row)
         local action,key,text=model.select(ctx,os.clock(),ctx.values)
         if type(action)~='string' then return end

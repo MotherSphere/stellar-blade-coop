@@ -2,19 +2,20 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- ui/kit/hub_online.lua over fakes: the row list by state, the focus (first selectable row, header skip, wrap, clamp),
--- the select paths (away, in place with a confirm, quick and lobby menu), the status and detail lines, the mouse
+-- the select paths (away, in place with a confirm and lobby menu), the status and detail lines, the mouse
 -- (a click, and a hover that takes the focus only when the mouse moved), the leave, back and hints.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
 local O=require('ui.kit.hub_online')
 
 local function ids(rows) local t={} for _,r in ipairs(rows) do t[#t+1]=r.head and 'head:'..r.head or r.id end return table.concat(t,' ') end
-assert(ids(O.list({mode='none',chat=false},{quick=true}))=='head:session host find join_code')
+assert(ids(O.list({mode='none',chat=false},{}))=='head:session host find join_code')
 assert(ids(O.list({mode='none'},{lobby=true}))=='head:session host find join_code lobby_menu')
-assert(ids(O.list({mode='host',chat=true,code='0CS',stranger={id='9',name='S'}},{quick=true}))
-  =='head:session leave invite copy remove head:chat chat quick')
+assert(ids(O.list({mode='host',chat=true,code='0CS',stranger={id='9',name='S'}},{}))
+  =='head:session leave invite copy remove head:chat chat')
 assert(ids(O.list({mode='guest',chat=true},{}))=='head:session leave head:chat chat')
-assert(ids(O.list({mode='guest',chat=true},{quick=true}))=='head:session leave head:chat chat quick')
+assert(ids(O.list({mode='guest',chat=true},{quick=true}))=='head:session leave head:chat chat',
+  "No Quick replies row: the keyboard's Replies key holds them")
 
 local mode,booth,lobby,hover,got,dropped='none',nil,false,nil,nil,0
 local calls={}
@@ -28,7 +29,7 @@ local link={mode=function() return mode end,friend=function() return nil end,oth
 local chat={notice=function() return nil end}
 local ctx=function() return {mode=mode,chat=false,values={}} end
 local tab=O.new{rows=rows,link=link,words=function() return T.en end,ctx=ctx,actions=actions,chat=chat,
-  booth=function() return booth end,quick=function() calls[#calls+1]='quick' end,
+  booth=function() return booth end,
   lobby_menu={shown=function() return lobby end,open=function() calls[#calls+1]='lobby' end},
   close=function() calls[#calls+1]='close' end,log=function() end}
 assert(tab.id=='online' and tab.title(T.en)=='Online' and tab.enter()==nil)
@@ -53,14 +54,13 @@ tab.tick(O.HOVER); tab.draw(); assert(got.f==3,'the mouse moved onto slot 3')
 tab.nav('up'); tab.tick(O.HOVER); tab.draw(); assert(got.f==2,'a resting mouse does not take the focus back')
 hover=1; tab.tick(O.HOVER); tab.draw(); assert(got.f==2,'a header never takes the focus')
 
--- Chat and quick replies; the note a row gave wins over the chat's notice.
+-- Chat; the note a row gave wins over the chat's notice.
 mode='guest'
 local chatting=true
 ctx=function() return {mode=mode,chat=chatting,values={}} end
 tab=O.new{rows=rows,link=link,words=function() return T.en end,ctx=ctx,actions=actions,chat={notice=function() return 'new line' end},
-  booth=function() return nil end,quick=function() calls[#calls+1]='quick' end,close=function() calls[#calls+1]='close' end,log=function() end}
-tab.enter(); tab.draw(); assert(got.d=='new line' and got.s[3].label=='CHAT' and got.s[5].label==T.en.hub.quick)
-tab.nav('up'); tab.nav('select'); assert(calls[#calls]=='quick' and calls[#calls-1]=='close')
+  booth=function() return nil end,close=function() calls[#calls+1]='close' end,log=function() end}
+tab.enter(); tab.draw(); assert(got.d=='new line' and got.s[3].label=='CHAT' and #got.s==4)
 tab.nav('up'); tab.nav('select'); assert(actions.away_got=='chat')
 local left; tab.leave(function(ok) left=ok end); assert(left==true)
 assert(tab.nav('back')=='close' and tab.hints()==nil)

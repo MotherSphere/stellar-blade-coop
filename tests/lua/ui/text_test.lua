@@ -307,7 +307,7 @@ for name in pairs(R.TEXT) do
     fits(name..'.chat.keys.accents',k.accents,10); fits(name..'.chat.keys.letters',k.letters,10)
     for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
     for k,text in pairs(w.hub.shop) do fits(name..'.hub.shop.'..k,text,LABEL) end -- The Shop tab's rows (ui/kit/hub_shop.lua).
-    fits(name..'.hub.quick',w.hub.quick,LABEL); fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.
+    fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.
     -- The co-op saves' question (online/saves/saves.lua): its text within 5 body rows of 78 columns, as each phase
     -- shows it, the question with the invite line a held invite adds.
     local s=w.saves

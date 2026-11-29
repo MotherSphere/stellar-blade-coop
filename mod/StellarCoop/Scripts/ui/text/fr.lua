@@ -638,7 +638,7 @@ return {
         plate_resident_b='Habitante',plate_resident_b_hello='On est descendus quand l\'escalier a été fini.'},
     hub={tabs={online='En ligne',closet='Garde-robe',shop='Boutique',settings='Réglages',help='Aide'},
         shop={team="Boutique d'équipe",night='Boutique Night Operation',locked='Sauvegardes co-op seulement'},
-        quick='Réponses rapides',lobby_menu='Menu du hall',
+        lobby_menu='Menu du hall',
         refused={combat="Le menu SBO ne s'ouvre pas en combat.",
             cutscene="Le menu SBO ne s'ouvre pas pendant une cinématique.",
             photo="Le menu SBO ne s'ouvre pas en mode photo.",

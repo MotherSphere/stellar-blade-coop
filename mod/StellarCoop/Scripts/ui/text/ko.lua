@@ -553,7 +553,7 @@ return {
         plate_resident_b='주민',plate_resident_b_hello='계단이 다 지어졌을 때 내려왔어.'},
     hub={tabs={online='온라인',closet='옷장',shop='상점',settings='설정',help='도움말'},
         shop={team='팀 상점',night='야간 작전 상점',locked='코옵 세이브 전용'},
-        quick='빠른 답장',lobby_menu='로비 메뉴',
+        lobby_menu='로비 메뉴',
         refused={combat='전투 중에는 SBO 메뉴를 열 수 없습니다.',
             cutscene='컷신 중에는 SBO 메뉴를 열 수 없습니다.',
             photo='포토 모드에서는 SBO 메뉴를 열 수 없습니다.',

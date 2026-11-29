@@ -612,7 +612,7 @@ return {
         plate_resident_b='Invånare',plate_resident_b_hello='Vi kom ner när trappan var klar.'},
     hub={tabs={online='Online',closet='Garderob',shop='Butik',settings='Inställningar',help='Hjälp'},
         shop={team='Lagbutik',night='Nattinsatsens butik',locked='Endast sparfiler för co-op'},
-        quick='Snabbsvar',lobby_menu='Lobbymeny',
+        lobby_menu='Lobbymeny',
         refused={combat='SBO-menyn öppnas inte under strid.',
             cutscene='SBO-menyn öppnas inte under en mellansekvens.',
             photo='SBO-menyn öppnas inte i fotoläget.',

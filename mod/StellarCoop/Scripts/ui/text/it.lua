@@ -642,7 +642,7 @@ return {
         plate_resident_b='Abitante',plate_resident_b_hello='Siamo scesi quando hanno finito le scale.'},
     hub={tabs={online='Online',closet='Guardaroba',shop='Negozio',settings='Impostazioni',help='Aiuto'},
         shop={team='Negozio della squadra',night="Negozio dell'operazione notturna",locked='Solo salvataggi co-op'},
-        quick='Risposte rapide',lobby_menu='Menu della lobby',
+        lobby_menu='Menu della lobby',
         refused={combat='Il menu SBO non si apre in combattimento.',
             cutscene='Il menu SBO non si apre durante una scena.',
             photo='Il menu SBO non si apre in modalità foto.',

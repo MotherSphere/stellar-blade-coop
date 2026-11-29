@@ -64,7 +64,6 @@ The Online tab shows the session rows that fit your session, then the chat rows,
 | Join with a code | Outside a session | Closes the menu and opens the [code box](playing-with-a-friend.md#join-codes) |
 | Lobby menu | In the SBO lobby world | Closes the menu and opens the [lobby menu](../online/lobby.md#the-lobby-menu) |
 | Chat | During a session, with chat on | Closes the menu and opens the [chat](#session-chat) box |
-| Quick replies | During a session, with chat on | Closes the menu and opens the chat box on its quick-reply strip |
 
 The focus skips the headers. Under the rows, the detail line shows the row's message, such as
 `Select again within 3 s to leave.`. With no such message it shows the newest chat notice under 8 s old (for example a
@@ -550,7 +549,7 @@ it.
 
 ### Chat on a controller
 
-A tap of D-pad Left opens the box on its keyboard. Its Replies key and the Online tab's Quick replies row open the
+A tap of D-pad Left opens the box on its keyboard. Its Replies key opens the
 quick-reply strip. The mouse cursor shows, so the keys and the chips take clicks too. The box opened by Enter shows no
 strip until a controller button is pressed.
 
