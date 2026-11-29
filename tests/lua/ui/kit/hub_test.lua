@@ -9,10 +9,10 @@
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=0
 os.clock=function() return clock end
-local drawn,hovered
+local drawn,hovered,view_alive=nil,nil,true
 package.loaded['ui.kit.hub_view']={GROUP='sbo_menu',BODY='sbo_menu_body',new=function()
     return {draw=function(s) drawn=s end,drop_all=function() end,tab_hovered=function() return hovered end,
-        alive=function() return true end}
+        alive=function() return view_alive end}
 end}
 local Hub=require('ui.kit.hub')
 local T=require('ui.text')
@@ -100,13 +100,13 @@ menu.nav('tab_right'); help.done(true); assert(menu.tab()=='online','a new switc
 flag.fight=true; clock=clock+1; menu.slow(true); assert(not menu.is_open() and online.forced==true,'combat closes, forced'); flag.fight=false
 -- Review 1: a map change or a kit rebuild closes from any tab, forced. The input comes back
 for _,c in ipairs({{settings,function() menu.slow(false) end},{help,function() kit_ready=false; menu.slow(true) end},
-    {online,function() kit_off=true; menu.slow(true) end}}) do
-  kit_ready,kit_off=true,false; clock=clock+0.15; menu.tick(clock); menu.slow(true)
+    {online,function() kit_off=true; menu.slow(true) end},{help,function() view_alive=false; menu.slow(true) end}}) do
+  kit_ready,kit_off,view_alive=true,false,true; clock=clock+0.15; menu.tick(clock); menu.slow(true)
   c[1].forced=nil; assert(menu.open(c[1].id) and menu.tab()==c[1].id)
   c[2](); assert(not menu.is_open() and c[1].forced==true and last_of('show sbo_menu ')=='show sbo_menu false',c[1].id)
   clock=clock+0.15; menu.tick(clock); assert(last_of('input')=='input false sbo_menu',c[1].id..': input back')
 end
-kit_ready,kit_off=true,false; menu.slow(true)
+kit_ready,kit_off,view_alive=true,false,true; menu.slow(true)
 -- Review 2: the active tab leaves the list (its module stopped): the frame moves to the first tab, input kept
 assert(menu.open('settings'))
 settings.gone=true; menu.slow(true)
