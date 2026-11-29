@@ -628,6 +628,7 @@ return {
         plate_mechanic='Meccanico',plate_mechanic_hello='Portami quello che le strade di sopra hanno buttato via.',
         plate_resident_b='Abitante',plate_resident_b_hello='Siamo scesi quando hanno finito le scale.'},
     hub={tabs={online='Online',closet='Guardaroba',shop='Negozio',settings='Impostazioni',help='Aiuto'},
+        quick='Risposte rapide',lobby_menu='Menu della lobby',
         refused={combat='Il menu SBO non si apre in combattimento.',
             cutscene='Il menu SBO non si apre durante una scena.',
             photo='Il menu SBO non si apre in modalità foto.',

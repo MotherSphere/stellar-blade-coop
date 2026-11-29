@@ -486,6 +486,7 @@ return {
         plate_mechanic='機械師',plate_mechanic_hello='把上面街道丟掉的東西拿給我。',
         plate_resident_b='居民',plate_resident_b_hello='樓梯修好的時候，我們就下來了。'},
     hub={tabs={online='線上',closet='衣櫥',shop='商店',settings='設定',help='說明'},
+        quick='快速回覆',lobby_menu='大廳選單',
         refused={combat='戰鬥中無法開啟SBO選單。',
             cutscene='過場動畫中無法開啟SBO選單。',
             photo='相片模式中無法開啟SBO選單。',

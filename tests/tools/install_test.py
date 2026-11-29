@@ -271,7 +271,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/lobby/ui/lobby_model', 'ui/kit/menu', 'ui/kit/model', 'ui/kit/notice',
                               'ui/kit/parts', 'ui/kit/online_model', 'ui/kit/online_page',
                               'ui/kit/pause_tab', 'ui/kit/wheel', 'ui/kit/hub', 'ui/kit/hub_model',
-                              'ui/kit/hub_view', 'ui/kit/rows',
+                              'ui/kit/hub_view', 'ui/kit/rows', 'ui/kit/hub_online',
                               'online/group/region_tabs', 'online/session/ui/sessions',
                               'online/session/ui/sessions_model', 'ui/text',
                               'core/line',

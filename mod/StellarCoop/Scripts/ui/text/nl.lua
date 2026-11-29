@@ -612,6 +612,7 @@ return {
         plate_mechanic='Monteur',plate_mechanic_hello='Breng me wat de bovenstraten hebben weggegooid.',
         plate_resident_b='Bewoonster',plate_resident_b_hello='We kwamen naar beneden toen de trap af was.'},
     hub={tabs={online='Online',closet='Kledingkast',shop='Winkel',settings='Instellingen',help='Hulp'},
+        quick='Snelle antwoorden',lobby_menu='Lobbymenu',
         refused={combat='Het SBO-menu opent niet tijdens een gevecht.',
             cutscene='Het SBO-menu opent niet tijdens een tussenfilmpje.',
             photo='Het SBO-menu opent niet in de fotomodus.',

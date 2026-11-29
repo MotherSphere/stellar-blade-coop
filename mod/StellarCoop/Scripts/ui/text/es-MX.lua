@@ -620,6 +620,7 @@ return {
         plate_mechanic='Mecánico',plate_mechanic_hello='Tráeme lo que las calles de arriba tiraron.',
         plate_resident_b='Vecina',plate_resident_b_hello='Bajamos cuando terminaron la escalera.'},
     hub={tabs={online='En línea',closet='Clóset',shop='Tienda',settings='Configuración',help='Ayuda'},
+        quick='Respuestas rápidas',lobby_menu='Menú del vestíbulo',
         refused={combat='El menú SBO no se abre en combate.',
             cutscene='El menú SBO no se abre durante una cinemática.',
             photo='El menú SBO no se abre en el modo foto.',

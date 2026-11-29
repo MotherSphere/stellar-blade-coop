@@ -297,6 +297,7 @@ for name in pairs(R.TEXT) do
     end
     for k,text in pairs(w.hint) do fits(name..'.hint.'..k,text,HINT) end
     for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
+    fits(name..'.hub.quick',w.hub.quick,LABEL); fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.
     -- The co-op saves' question (online/saves/saves.lua): its text within 5 body rows of 78 columns, as each phase
     -- shows it, the question with the invite line a held invite adds.
     local s=w.saves

@@ -613,6 +613,7 @@ return {
         plate_mechanic='Makine ustası',plate_mechanic_hello='Yukarı sokakların attığını bana getir.',
         plate_resident_b='Sakin',plate_resident_b_hello='Merdivenler bitince aşağı indik.'},
     hub={tabs={online='Çevrimiçi',closet='Gardırop',shop='Mağaza',settings='Ayarlar',help='Yardım'},
+        quick='Hızlı yanıtlar',lobby_menu='Lobi menüsü',
         refused={combat='SBO menüsü savaşta açılmaz.',
             cutscene='SBO menüsü ara sahne sırasında açılmaz.',
             photo='SBO menüsü fotoğraf modunda açılmaz.',

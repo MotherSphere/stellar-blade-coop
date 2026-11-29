@@ -606,6 +606,7 @@ return {
         plate_mechanic='Механик',plate_mechanic_hello='Неси мне то, что выбросили верхние улицы.',
         plate_resident_b='Жительница',plate_resident_b_hello='Мы спустились, когда достроили лестницу.'},
     hub={tabs={online='Онлайн',closet='Гардероб',shop='Магазин',settings='Настройки',help='Справка'},
+        quick='Быстрые ответы',lobby_menu='Меню лобби',
         refused={combat='Меню SBO не открывается в бою.',
             cutscene='Меню SBO не открывается во время ролика.',
             photo='Меню SBO не открывается в фоторежиме.',
