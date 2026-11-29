@@ -337,9 +337,9 @@ Controller) to use one in the menu then. On XInput, `coop-link.log` says at star
 it sees: `pad: XInput pads connected: 0` (the slots, 0 to 3), `pad: no XInput pad`, or
 `pad: no XInput in System32: the controller works only through Slate's handler`. At coop off the mod gives the game's
 input back and reads XInput: `pad: Slate's handler given back (coop off); XInput instead`. The `engine=` line of
-`coop-status.txt` says which one it reads, `pad=slate` or `pad=xinput`. `UE4SS.log`
-says `[StellarCoop] pad: menu` each time a View hold reaches an open screen of the mod; `[StellarCoop] pad: chat`
-each time a tap of D-pad Left asks for chat; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
+`coop-status.txt` says which one it reads, `pad=slate` or `pad=xinput`. `UE4SS.log` says `[StellarCoop] pad: menu` each
+time a View hold reaches an open screen of the mod; `[StellarCoop] pad: chat` each time a tap of D-pad Left asks for
+chat; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
 `[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the [emote wheel](#emote-wheel), or
 `pad: wheel ignored: <why>`. With an older `StellarCoop.dll` it says
 `Native pad unavailable (no controller in the co-op menu): <why>` once, and the keyboard works as before.
@@ -420,9 +420,9 @@ To change a key, select its row, then press the new key: `F1` to `F12` except `F
 A key that another action already holds is refused: the menu names that action. Esc stops waiting. Enter (or Space)
 puts back that key's default; while the row waits, the Enter key hint reads Default. The default is refused the same
 way when another action holds it. Reset all keys, the last row of Controls, puts every key back to its default on a
-second Select within 3 s: `F1` for the function wheel, `F5` for the Online menu, `F6` for the status, `F8` to leave, `F7` to travel, `F9` for race
-checkpoints, `F3` for the bike and `none` for `host_key`, which has no row. The new keys work at once. The console command
-`coop keys reset` does the same.
+second Select within 3 s: `F1` for the function wheel, `F5` for the Online menu, `F6` for the status, `F8` to leave,
+`F7` to travel, `F9` for race checkpoints, `F3` for the bike and `none` for `host_key`, which has no row. The new keys
+work at once. The console command `coop keys reset` does the same.
 
 The menu, the Sessions and Create a session screens, the guide, the chat, the partner HUD, the code box, the join
 popups, the co-op saves' question and notices, the shared enemies', same place, same spawns and shared quests notices,

@@ -117,10 +117,11 @@ achievements, which cannot be taken back.
   the game thread. Its one write to game memory is the setup byte SB itself sets on a photo challenge row before it
   checks it. Not tested in game yet (see [online/modes/photohunt.md](online/modes/photohunt.md)).
 - The bike: F3, the function wheel (D-pad Right held 1 s, or F1 held) or `coop bike` puts EVE on a motorbike from
-  the game's files, on any save. She rides it with the left stick, leans into turns, drifts with R2 or B and jumps with the game's Jump; her attacks and
-  items are off while she rides. Your friend's ghost of you and the match-lobby ghosts show the bike. It stays where she
-  gets off, one place for each save, where the players linked with you see it too. Its riding model adapts dCharisma1's
-  Eve On Wheels, with his consent. It is not tested in game yet (see [vehicles/bike.md](vehicles/bike.md)).
+  the game's files, on any save. She rides it with the left stick, leans into turns, drifts with R2 or B and jumps with
+  the game's Jump; her attacks and items are off while she rides. Your friend's ghost of you and the match-lobby ghosts
+  show the bike. It stays where she gets off, one place for each save, where the players linked with you see it too. Its
+  riding model adapts dCharisma1's Eve On Wheels, with his consent. It is not tested in game yet (see
+  [vehicles/bike.md](vehicles/bike.md)).
 - Gun mode: F4 (`gun_key`) or a tap of D-pad Right gives EVE the NIKKE DLC's rifle outside its missions, on any save,
   as a third-person shooter. `gun_mode=off` (Options, Controls) turns it off. While its rifle layer is rebuilt, the
   key only shows the notice `Gun mode: rebuilding`. It brings the rifle out only with the optional pak `zNGMSpike_P`

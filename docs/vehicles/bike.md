@@ -112,8 +112,8 @@ the SBO lobby.
 
 There, when F3 is refused because the bike is out of reach or on another map, the refusal adds an offer:
 `Your bike is on another map: WasteLandA. Press F3 again within 5 s to pay 500 Gold to bring it here.` With
-`bike_key=none` it names `coop bike` instead. Pressing F3 again within 5 s (or picking Bike on the function wheel, or typing
-`coop bike`) pays. `Paying 500 Gold for your bike.` shows while the game takes the money. Every press meanwhile
+`bike_key=none` it names `coop bike` instead. Pressing F3 again within 5 s (or picking Bike on the function wheel, or
+typing `coop bike`) pays. `Paying 500 Gold for your bike.` shows while the game takes the money. Every press meanwhile
 says the same and pays nothing more. Then `Your bike was brought here for 500 Gold.`: the bike stands where she
 stood at the first press. The next F3 gets her on. Within reach of the bike, F3 gets her on as anywhere else and
 nothing is paid.

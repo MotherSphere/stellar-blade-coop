@@ -1806,8 +1806,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   `none fault`, an ask not taken yet);
 - `ui_pad_test`: the controller's events for the co-op menu (each press, up and down repeating while held, a D-pad
   diagonal read as up or down and the stick along its main axis, which keeps its pressed axis near 45 degrees, the
-  stick's thresholds, View held 1 s, D-pad Right held 1 s for the function wheel, LB, RB and Y once a press and in event order
-  with up's repeat going on, a disconnect, the event queue), which XInput slots each poll asks, `PadKeys` (a held
+  stick's thresholds, View held 1 s, D-pad Right held 1 s for the function wheel, LB, RB and Y once a press and in event
+  order with up's repeat going on, a disconnect, the event queue), which XInput slots each poll asks, `PadKeys` (a held
   button in every read until its release, a press and release inside one poll counted once, a repeat ignored, two
   controllers ORed, the stick pushed furthest, clamped values, unknown keys and ids outside 0 to 7 ignored, `clear()`,
   the events from `PadKeys` as from XInput), `PadFocus` (the hooks read with another window in front, a View hold there
