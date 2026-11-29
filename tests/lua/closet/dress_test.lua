@@ -301,6 +301,26 @@ local tests = {
         local plan = d.plan()
         ok(plan.body and plan.parts == 1, 'the plan has its body and one added outfit')
     end,
+    -- parts=false with an added pack suit worn whole: reshow skips the added outfit that has no component.
+    no_parts_reshow_skips_added_meshes = function()
+        with_packs(function(w)
+            local Fits = require('closet.fits')
+            Fits.use({['p.suit'] = pack_item('p.suit'), ['q.suit'] = pack_item('q.suit', PV2)})
+            local adds = 0
+            local add = w.eve.AddComponentByClass
+            w.eve.AddComponentByClass = function(...) adds = adds + 1; return add(...) end
+            local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, clock = function() return w.now end,
+                parts = false})
+            assert(d.wear({{fit = 'p.suit'}, {fit = 'q.suit'}}))
+            local plan = d.plan()
+            ok(plan.added[1] and plan.added[1].whole, 'an added outfit worn whole')
+            local hidden = hidden_at(w.eve.Mesh)
+            local good, done = pcall(d.reshow)
+            ok(good, tostring(done)) ok(done, 'reshow done')
+            eq(adds, 0, 'no AddComponentByClass') eq(#w.eve.comps, 1, 'only her body')
+            same(hidden_at(w.eve.Mesh), hidden, 'her body sections as they were')
+        end)
+    end,
     -- Only the slots the look needs carry an override: the ghost's capture (online/partner/capture.lua) sends the first
     -- 16 that hold a material, so no-op copies of a mesh's own materials would crowd out the colour layer's instances.
     only_the_slots_a_look_needs_are_overridden = function()

@@ -1173,9 +1173,11 @@ function Dress.new(o)
         if plan.body then show_only(body,state.count,plan.body.show) end
         for i,a in ipairs(plan.added) do
             local s=state.added[i]
-            if a.whole then a.show=Fits.shows(a.whole,s.count) end
-            s.show=a.show
-            if valid(s.c) then show_only(s.c,s.count,a.show) end
+            if s.c then -- None with o.parts==false: the added outfit was never made.
+                if a.whole then a.show=Fits.shows(a.whole,s.count) end
+                s.show=a.show
+                if valid(s.c) then show_only(s.c,s.count,a.show) end
+            end
         end
         state.plan=plan
         shown=shown+1

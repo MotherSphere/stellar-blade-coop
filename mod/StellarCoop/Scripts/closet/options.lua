@@ -551,7 +551,7 @@ function Options.new(o)
     -- owned, held}). Returns the values written and how many parts it painted.
     local function paint_in(st,parts)
         local kept,mine_now,held_now,shaped={},{},{},{}
-        local wrote,n=0,0
+        local wrote,painted_parts=0,0
         local hair_fit,hair=stock_hair(parts)
         for i,part in ipairs(parts) do
             local hit=false
@@ -613,10 +613,10 @@ function Options.new(o)
                     end
                 end
             end
-            if hit then n=n+1 end
+            if hit then painted_parts=painted_parts+1 end
         end
         st.slots,st.morphs,st.owned,st.held=kept,shaped,mine_now,held_now
-        return wrote,n
+        return wrote,painted_parts
     end
     local function paint(parts) return paint_in(st,parts) end
     -- A paint of the values on another parts list (the Equipment page's studio) with its own state: it never gives back

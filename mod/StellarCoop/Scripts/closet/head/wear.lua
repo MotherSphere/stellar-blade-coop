@@ -559,7 +559,7 @@ function Head.new(o)
             if not parts[n] and Head.MADE[n] then parts[n]={made=true,own={materials={}}} end
             if not parts[n] then
                 if n~=SHORT then return nil,'EVE has no '..n end
-                if not no_short_said then no_short_said=true; log('head: EVE has no '..n..': it is left as it is') end
+                if not no_short_said then no_short_said=true; log('head: the target has no '..n..': it is left as it is') end
                 targets[n]=nil
             else
                 assets[n],why=assets_of(t)

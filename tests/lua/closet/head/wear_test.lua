@@ -397,7 +397,7 @@ local tests = {
         ok(head.wear({tail('SB.Ponytail_Long')}))
         ok(since(n):find('Mesh_Ponytail mesh CH_P_EVE_Hair_PonyTail_Short true', 1, true), since(n))
         local said_short = 0
-        for _, l in ipairs(w.logs) do if l:find('EVE has no SBPonytailShort', 1, true) then said_short = said_short + 1 end end
+        for _, l in ipairs(w.logs) do if l:find('the target has no SBPonytailShort', 1, true) then said_short = said_short + 1 end end
         eq(said_short, 1, 'the missing SBPonytailShort said once: ' .. table.concat(w.logs, '\n'))
         n = #calls
         ok(head.wear({{fit = 'SB.FaceAccessory_001', slot = 'Glasses'}}))
