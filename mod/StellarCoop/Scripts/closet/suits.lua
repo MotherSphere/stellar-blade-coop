@@ -68,7 +68,7 @@ function Suits.items(rows)
         end
         local id = 'SB.' .. s.row
         -- HidePonytail: the base row's bUseHidePonytail, kept on the item (closet/dress.lua does not read it).
-        items[id] = {UniqueFitID = id, Slot = 'FullOutfit', Origin = 'original', DisplayName = s.name,
+        items[id] = {UniqueFitID = id, Slot = 'FullOutfit', Origin = 'original', Alias = alias, DisplayName = s.name,
             Image = Stock.plain(s.it.Asset2D), Mesh = mesh, HidePonytail = s.eq.bUseHidePonytail == true,
             Variants = list, UserConfigs = configs, PieceHints = {}}
     end

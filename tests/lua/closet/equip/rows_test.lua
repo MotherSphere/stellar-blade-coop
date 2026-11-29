@@ -95,6 +95,56 @@ return run('rows', {
             eq(row.fit, 'SB.s1')
         end)
     end,
+    owned_by_item_row_or_by_alias_hides_the_stock_row = function()
+        local p = packs()
+        p['SB.s1'].Alias = 'alias_one'
+        with(p, presets({}), function(m)
+            local function has(owned, id)
+                for _, r in ipairs(Rows.list(m, 'suit', opts({owned = owned}))) do if r.id == id then return true end end
+                return false
+            end
+            ok(has({}, 'stock:SB.s1'), 'unowned')
+            ok(not has({s1 = true}, 'stock:SB.s1'), 'item row name')
+            ok(not has({alias_one = true}, 'stock:SB.s1'), 'equipment alias')
+            ok(has({alias_one = true}, 'stock:SB.s2'), 'another suit stays')
+        end)
+    end,
+    owned_earrings_and_hairs_match_the_alias = function()
+        local e = head('EarringL', 'Hoops', 'original')
+        e.Alias = 'Ear_01'
+        with({['SB.Earring_X'] = e}, nil, function(m)
+            same(ids(Rows.list(m, 'earring', opts())), {'stock:SB.Earring_X'})
+            same(ids(Rows.list(m, 'earring', opts({owned = {Ear_01 = true}}))), {})
+            same(ids(Rows.list(m, 'earring', opts({owned = {Earring_X = true}}))), {})
+        end)
+        local h = head('Hair', 'Hair 1', 'original')
+        h.Alias = 'Hair_A'
+        with({['SB.Hair_001'] = h}, nil, function(m)
+            same(ids(Rows.list(m, 'hair', opts({owned = {Hair_A = true}}))), {})
+        end)
+    end,
+    favourites_keep_a_stock_row_only_when_it_is_a_favourite = function()
+        with(packs(), presets({}), function(m)
+            local function stock(is_fav)
+                local out = {}
+                for _, r in ipairs(Rows.list(m, 'suit', opts({filter = 'favourites', is_fav = is_fav}))) do
+                    if r.id:find('^stock:') then out[#out + 1] = r.id end
+                end
+                return out
+            end
+            same(stock(function() return false end), {})
+            same(stock(function(f) return f == 'SB.s2' end), {'stock:SB.s2'})
+        end)
+    end,
+    rows_do_not_load_meshes = function()
+        local loads = 0
+        Fits.BY_ID, Fits.PACKS = {}, packs()
+        local m = Model.new({slots = Slots, fits = Fits, presets = presets(PRESETS),
+            installed = function() loads = loads + 1 return true end})
+        Rows.list(m, 'suit', opts())
+        Fits.use(nil)
+        eq(loads, 0)
+    end,
     owned_stock_hair_gets_no_row = function()
         with({['SB.Hair_001'] = head('Hair', 'Hair 1', 'original'), ['SB.Hair_002'] = head('Hair', 'Hair 2', 'original')},
             nil, function(m)

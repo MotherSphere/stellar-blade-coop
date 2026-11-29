@@ -63,6 +63,7 @@ local tests = {
         eq(it.Image, '/Game/Art/UI/Texture/Item/NanoSuit/BS_Default.BS_Default', 'the game icon, plain')
         eq(it.Mesh, '/Game/C/E08/E08.E08', 'mesh')
         eq(it.HidePonytail, false, 'keeps its ponytail')
+        eq(items['SB.BS_Bayo'].Alias, 'BS_Bayo', 'the equipment alias, for closet/equip/rows.lua')
         eq(items['SB.BS_Bayo'].HidePonytail, true, 'bUseHidePonytail kept on the item')
         eq(items['SB.BS_Bayo'].DisplayName, 'BS_Bayo', 'no name: the row')
         same(missing, {'BS_Bare: no mesh in equipment row BS_Bare', 'BS_Gone: no equipment row BS_Gone'}, 'said')

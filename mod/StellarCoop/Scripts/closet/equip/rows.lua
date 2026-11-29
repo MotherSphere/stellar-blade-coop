@@ -7,7 +7,7 @@
 -- Rows.list(model, kind, o) -> {{id, text, icon, fit | preset | action, worn, fav, display}, ...}
 --   kind  'suit', 'hair' or 'earring'
 --   o     {filter='all'|'favourites'|'original'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's
---         list holds: a stock suit or hair in it gets no row, SB shows it), is_fav=function(fit)->bool,
+--         list holds, by item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it), is_fav=function(fit)->bool,
 --         choices={[slot]=fit} (the worn choices), words=closet.equip's language table, colour_row=bool (Task 7b)}
 -- model must be built with no filter (or 'all'): the filter here hides our rows only, SB's own rows always show.
 -- A stock row SB does not own has display = true (shown for preview only: it counts as Original). Ids: 'save_preset',
@@ -41,7 +41,11 @@ function Rows.list(model, kind, o)
         return add(row)
     end
     -- A stock row SB's own list holds is skipped (SB shows it).
-    local function has_owned(fit) return (kind == 'suit' or kind == 'hair') and owned[alias(fit)] end
+    -- SB's ItemAlias may be the item row (the fit id) or the equipment alias (fit.Alias): either one counts.
+    local function has_owned(fit)
+        return (kind == 'suit' or kind == 'hair' or kind == 'earring')
+            and (owned[alias(fit)] or owned[(Fits.get(fit) or {}).Alias or false]) or false
+    end
 
     if kind == 'suit' then
         local custom, stock = {}, {}
@@ -49,8 +53,7 @@ function Rows.list(model, kind, o)
             if row.save_preset then
                 action('save_preset', words.save_preset)
             elseif row.preset then
-                add({id = 'preset:' .. row.preset, text = row.name, preset = row.preset, fit = row.fit,
-                    locked = row.locked})
+                add({id = 'preset:' .. row.preset, text = row.name, preset = row.preset, fit = row.fit})
             elseif row.filter then
                 action('filter', words.filter:format(words.filters[show]))
             elseif row.whole then
@@ -67,7 +70,7 @@ function Rows.list(model, kind, o)
         end
         -- Custom outfits come after the filter row, stock suits after them, then the picture rows and Reset.
         for _, c in ipairs(custom) do
-            fit_row('custom', c[1], c[2].outfit, {fav = c[3] or nil, locked = c[2].locked})
+            fit_row('custom', c[1], c[2].outfit, {fav = c[3] or nil})
         end
         for _, c in ipairs(stock) do
             fit_row('stock', c[1], c[2].outfit, {display = true, fav = c[3] or nil})

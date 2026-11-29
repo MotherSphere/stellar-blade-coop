@@ -360,6 +360,7 @@ function Stock.items(rows)
             items[p.id] = item_of(rows, p.id, 'Ponytail', names[p.id] or p.alias, nil, eq, nil,
                 function(why) lost(p.id:gsub('^SB%.', ''), why) end)
             items[p.id].Glyph = p.glyph
+            items[p.id].Alias = p.alias
             have_long = have_long or p.id == 'SB.Ponytail_Long'
         else
             lost((p.id:gsub('^SB%.', '')), 'no equipment row ' .. p.alias)
@@ -388,9 +389,10 @@ function Stock.items(rows)
                 if slot == 'Hair' then
                     local hide = plain(it.EquipmentAlias2) == nil or eq.bUseHidePonytail == true
                     items[id] = item_of(rows, id, slot, names[it.Name] or row, plain(it.Asset2D), eq,
-                        {HidePonytail = hide, Ponytail = (not hide and have_long) and 'SB.Ponytail_Long' or nil}, why)
+                        {HidePonytail = hide, Alias = alias,
+                            Ponytail = (not hide and have_long) and 'SB.Ponytail_Long' or nil}, why)
                 else -- Earrings carry their AnimAssetPath (KawaiiPhysics, probe 8); glasses have none.
-                    items[id] = item_of(rows, id, slot, names[it.Name] or row, plain(it.Asset2D), eq, nil, why,
+                    items[id] = item_of(rows, id, slot, names[it.Name] or row, plain(it.Asset2D), eq, {Alias = alias}, why,
                         accessory_controls)
                 end
             end
