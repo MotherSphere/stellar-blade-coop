@@ -416,6 +416,11 @@ private:
   bool in_front_ = true;
 };
 
+// Whether the wheels' reads (coop_stick, coop_held) give the pad's real answer: the hooks' events are the game's own
+// and are read with another window in front (PadFocus), so a pad wheel stays open there. XInput reads nothing with
+// another window in front: the reads answer "not in front" (73, 2) and the wheel closes.
+inline bool pad_reads_live(bool slate, bool in_front) { return slate || in_front; }
+
 // Slate's message handler on the pinned build (26123051): the application global, the handler inside it (its vtable at
 // +0x118, which the ctor FUN_142cc87e0 writes) and the handler's controller slots: analog +0x88, button pressed +0x90
 // and released +0x98, which the engine's XInput poll and SB's DualSense module both call. The originals take the key's

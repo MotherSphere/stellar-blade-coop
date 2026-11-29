@@ -517,6 +517,9 @@ int main() {
     assert(!x.poll(false, false, pad, keys, 5032));
     assert(!x.poll(false, true, pad, keys, 5048)); // The change itself reads nothing.
     assert(x.poll(false, true, pad, keys, 5064));
+    // The wheels' reads: real answers unfocused with the hooks, "not in front" (73, 2) with XInput.
+    assert(coop::pad_reads_live(true, true) && coop::pad_reads_live(true, false));
+    assert(coop::pad_reads_live(false, true) && !coop::pad_reads_live(false, false));
   }
   { // The Online tab's event goes in the ring in order with the pad's, and a full ring drops the newest.
     Pad pad;

@@ -1,11 +1,13 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the chat glyph (icons/chat.png), then the key that opens the chat.
+-- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the chat glyph (icons/chat.png), then the key
+-- that opens the chat.
 -- The SBO menu's entry in the HUD's item column, where gun mode's entry would start (gun mode's moves right of it by
--- lead()): the chat glyph (a speech bubble), then the button that opens the chat (D-pad Left on a pad, Enter on the keyboard). The glyph is imported at run time
--- with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The button follows the game's own D-pad
--- marker: on a gamepad the D-pad Left glyph of the pad the game shows (its DPad_Up glyph's Left twin), on the keyboard
+-- lead()): the chat glyph (a speech bubble), then the button that opens the chat (D-pad Left on a pad, Enter on the
+-- keyboard). The glyph is imported at run time with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs.
+-- The button follows the game's own D-pad marker: on a gamepad the D-pad Left glyph of the pad the game shows (its
+-- DPad_Up glyph's Left twin), on the keyboard
 -- the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes
 -- come from the game's own widgets (the key icon from btn_up, the hanger from the heal item's icon), so the entry
 -- scales with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the HUD. Its parts are
