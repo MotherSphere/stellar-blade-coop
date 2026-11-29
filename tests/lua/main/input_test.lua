@@ -544,6 +544,14 @@ end)()
     key('ESCAPE'); key('RETURN'); key('DOWN_ARROW'); key('S'); key('SPACE'); key('E'); key('F')
     assert(table.concat(pt.navs,' ')=='back select down down select' and kit_shown.sbo_menu
         and focus()=='Host a session',table.concat(pt.navs,' '))
+    -- Pad audit: every navigation key and every pad word reaches the page's nav (the page's rows are walked with these
+    -- words in online_page_test).
+    pt.navs={}
+    for _,k in ipairs({'UP_ARROW','W','Z','LEFT_ARROW','A','Q','RIGHT_ARROW','D'}) do key(k) end
+    assert(table.concat(pt.navs,' ')=='up up up left left left right right',table.concat(pt.navs,' '))
+    pt.navs={}
+    for _,word in ipairs({'up','down','left','right','select','back'}) do M.pad_event(word) end
+    assert(table.concat(pt.navs,' ')=='up down left right select back',table.concat(pt.navs,' '))
     pt.page,pt.navs=false,{}
     key('DOWN_ARROW'); assert(focus()=='Find a session' and #pt.navs==0,'Not shown: the menu has its keys')
     key('ESCAPE'); assert(not kit_shown.sbo_menu and #pt.navs==0)

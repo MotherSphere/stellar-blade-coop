@@ -488,18 +488,24 @@ function Page.new(o)
     -- The guide's pages (ui/text/guide.lua's): one row a page with its title, its body in the pane. The pane's
     -- description wraps: WB_Setting_SlotDetail's Text_Desc is a RichTextBlock with AutoWrapText true in
     -- SettingDetail_ScrollBox (its scroll bar collapsed), SizeBox_Contents 780 by 1344 (the class export of 26123051).
-    -- Its header and 9 rows fit the rows window. Select on a page does nothing.
+    -- Its header and 9 rows fit the rows window. Select on a page runs nothing: SB's refusal sound, as on Version.
     subs.guide={sections=function(sub,w,gw,opener)
         local rows={}
         for i,p in ipairs(gw.pages) do rows[i]=sub_row(sub,'p'..i,{kind='option',text=p.title,shown='',desc=p.body}) end
         return {{id='guide',label=Page.label(w,gw,opener,ctx),rows=rows}}
-    end,press=function() return nil end}
+    end,press=function() refuse(); return nil end}
     -- A Test tools page (opener.page): its head rows start a section with their label; a row with step is rolling
-    -- (select and right: step(1), left: step(-1)), any other runs select; the answer's note goes in the pane.
+    -- (select and right: step(1), left: step(-1)), any other runs select; the answer's note goes in the pane. A page
+    -- whose rows, step or select raise is a refusal with one line, never the whole page off (a module's dev code).
     subs.tool={sections=function(sub,w,gw,opener)
         local p=opener.page
         local secs={{id='tools',label=p.title(w),rows={}}}
-        for _,r in ipairs(p.rows(w)) do
+        local ok,list=pcall(p.rows,w)
+        if not ok then
+            log('online page: test tools page '..tostring(secs[1].label)..' raised: '..U.why(list))
+            return nil
+        end
+        for _,r in ipairs(list) do
             if r.head then secs[#secs+1]={id='tools',label=r.label,rows={}}
             else
                 local rows=secs[#secs].rows
@@ -511,8 +517,12 @@ function Page.new(o)
         for _,sec in ipairs(secs) do if #sec.rows>0 then out[#out+1]=sec end end
         return #out>0 and out or nil
     end,press=function(sub,row,dir)
-        local ok,note
-        if row.fn.step then ok,note=row.fn.step(dir) else ok,note=row.fn.select() end
+        local ran,ok,note=pcall(row.fn.step or row.fn.select,row.fn.step and dir or nil)
+        if not ran then
+            log('online page: test tools row '..tostring(row.id)..' raised: '..U.why(ok))
+            refuse()
+            return nil
+        end
         cur.note=note
         sound(ok==false and 'refuse' or row.fn.step and 'change' or 'confirm')
     end}

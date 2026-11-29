@@ -632,8 +632,10 @@ do
     assert(tabs_shown()==11 and tab_part('Help').calls[#tab_part('Help').calls][1]=='Select','The list stays')
     assert(pane()==gw.pages[1].title and desc()==gw.pages[1].body,pane())
     page.nav('down',15); assert(pane()==gw.pages[2].title and desc()==gw.pages[2].body,'Down: the next page')
+    assert(page.nav('select',15)==nil and heard()=='refuse' and #acts==n and desc()==gw.pages[2].body,
+        "A page: select runs nothing, SB's refusal sound, its body kept in the pane")
     local s=#sounds
-    assert(page.nav('select',15)==nil and page.nav('right',15)==nil and #acts==n and #sounds==s,'A page: nothing')
+    assert(page.nav('right',15)==nil and #sounds==s,'Right on a page: nothing')
     -- Back: on Guide again, the category's rows. A click on Guide opens it too; a click on a list item shows that
     -- category's rows, the sub-page gone.
     assert(page.nav('back',15)==nil and pane()=='Guide' and heard()=='tab' and rows_shown()
@@ -1148,5 +1150,221 @@ do
     shops={}
     page=shop_page()
     assert(tabs_shown()==0 and rows_shown()=='' and page.nav('back',4)=='close','No shop: empty, back closes')
+end
+
+-- Pad audit (the HARD RULE: every step has a pad path and a keyboard and mouse path). The pad and the keys send the
+-- same nav words (main/keys.lua and pad_event, pinned in input_test). Solo, hosting and as a guest, then the Shop page:
+-- every category and row reached with nav words alone (no mouse), each select answering with a sound or an answer,
+-- left and right on a value row too; a confirm (Host, Leave, Remove, Reset all keys) runs at a second select; a key
+-- row's wait stopped by back; each sub-page (Guide, Find a session, Join with a code, Invite a friend, a Test tools
+-- page) walked row by row the same way, then back on its row. The mouse: a click on each row shown from the top of
+-- its category, on each half of a value part, on each row of a sub-page, a click on the list item leaving it. Rows
+-- past the rows window (Controls) are reached by the keys and the pad only: SB's Settings rows do not scroll by mouse.
+do
+    local Shop=require('ui.kit.shop_model')
+    local flip=false
+    local TOOL={title=function() return 'Dev' end,rows=function() return {{id='head a',head=true,label='A'},
+        {id='flip',label='Flip',value=flip and 'On' or 'Off',select=function() flip=not flip; return true end,
+            step=function() flip=not flip; return true end},
+        {id='go',label='Go',value='',select=function() return true,'Asked' end}} end}
+    local clock=100
+    local function copy(t) local o={} for k,v in pairs(t) do o[k]=v end return o end
+    local function shown_rows() -- The rows' parts shown, top down: their y, words and kind.
+        local out={}
+        for _,x in ipairs(made) do
+            if (x.kind=='option' or x.kind=='rolling' or x.kind=='slider') and called(x.o,'RemoveFromParent')==0 then
+                local q=x.o.props
+                out[#out+1]={y=select(2,placed(x.o)),label=q.Text_TitleValue or q.TextTitleValue,kind=x.kind}
+            end
+        end
+        table.sort(out,function(a,b) return a.y<b.y end)
+        return out
+    end
+    local X={select=1000,left=1420,right=2300} -- A row's words, its value part's left half, its right half.
+    local function audit(p,model,how)
+        local d=first_made('detail')
+        local function pane() return d.props.Text_ItemName.props.text end
+        local function desc() return d.props.Text_Desc.props.text end
+        local function hit(word,what,must) -- what: the row's words; the mouse finds it where it is drawn now.
+            clock=clock+1
+            local y
+            for _,r in ipairs(shown_rows()) do if r.label==what then y=r.y+65 end end
+            assert(y or how=='pad',how..': '..what..' not shown')
+            local saved=ctx.values and copy(ctx.values)
+            local n,a,b=#sounds,nil,nil
+            if how=='mouse' then mouse={X[word],y}; a,b=p.click(clock); mouse=nil else a,b=p.nav(word,clock) end
+            assert(p.shown() and not p.off(),how..': '..what..' '..word..': the page went off: '..table.concat(logs,'|'))
+            if must then assert(#sounds>n or a~=nil,how..': '..what..' '..word..': no sound, no answer') end
+            if saved then ctx.values=saved end -- The values put back: the next row is the one listed.
+            p.tick(clock+0.5) -- The state read again, the cursor kept on its row.
+            return a,b
+        end
+        local function leave(c) -- Out of a sub-page: back (the pad, the keys), a click on its list item (the mouse).
+            if how=='mouse' then mouse={item_at(c)}; p.click(clock); mouse=nil else p.nav('back',clock) end
+        end
+        local function sub_walk(label)
+            local rows=shown_rows()
+            assert(#rows>0,label..': a sub-page with no row')
+            for k=1,#rows do
+                if how=='pad' then assert(pane()==rows[k].label,label..' > '..pane()..' not '..rows[k].label) end
+                local r=shown_rows()[k]
+                hit('select',r.label,true)
+                if r.kind=='rolling' then
+                    hit('left',r.label,true)
+                    hit('right',r.label,true)
+                end
+                if how=='pad' then p.nav('down',clock) end
+            end
+        end
+        local function visit(label,kind,c)
+            local k=#acts
+            hit('select',label,true)
+            if #acts>k and acts[#acts]:find('^confirm_') then
+                hit('select',label,true)
+                assert(not acts[#acts]:find('^confirm_'),how..': '..label..': a second select runs it')
+            end
+            if desc()==w.capture then -- A key row waits: back (B, Esc) stops it.
+                local n=#sounds
+                p.nav('back',clock)
+                assert(sounds[n+1]=='back' and desc()~=w.capture,label..': back stops the wait')
+            elseif pane()~=label then -- A sub-page opened.
+                sub_walk(label)
+                leave(c)
+                if how=='pad' then assert(pane()==label,label..': back on its row, not '..pane()) end
+            end
+            if kind~='option' then
+                hit('left',label,true)
+                hit('right',label,true)
+            end
+        end
+        local cats=model.categories(ctx)
+        assert(#cats>0)
+        for c,cat in ipairs(cats) do
+            local want={}
+            for _,line in ipairs(Page.lines(cat)) do
+                if line.row then want[#want+1]={label=Page.label(w,gw,line.row,ctx),kind=Page.kind(line.row)} end
+            end
+            if how=='pad' then
+                p.nav('right',clock)
+                for i,r in ipairs(want) do
+                    assert(pane()==r.label,cat.id..' row '..i..': '..pane()..' not '..r.label)
+                    visit(r.label,r.kind,c)
+                    p.nav('down',clock)
+                end
+                p.nav('back',clock); p.nav('down',clock)
+            else
+                mouse={item_at(c)}; p.click(clock); mouse=nil
+                local n,fits=#shown_rows(),0
+                for _,q in ipairs(Page.place(Page.lines(cat),0)) do
+                    if not Page.lines(cat)[q.i].head then fits=fits+1 end
+                end
+                assert(n==fits and n>0,cat.id..': '..n..' rows shown to the mouse, '..fits..' fit')
+                for j=1,n do
+                    mouse={item_at(c)}; p.click(clock); mouse=nil -- From the top of the category.
+                    local r=shown_rows()[j]
+                    assert(r.label==want[j].label,cat.id..' slot '..j..': '..r.label)
+                    visit(r.label,r.kind,c)
+                end
+            end
+        end
+    end
+    local function host_ctx(mode)
+        return {mode=mode,chat=true,code='0CS-CBMH',stranger={id='9',name='S'},values=Model.read(''),
+            pages={PAGE,TOOL},version='0.9.0',lobby=true,members={{id='7',name='A',linked=true,muted=false}}}
+    end
+    local function solo_ctx() return {mode='none',values=Model.read(''),pages={PAGE,TOOL},version='0.9.0',lobby=true} end
+    for _,make_ctx in ipairs({solo_ctx,function() return host_ctx('host') end,function() return host_ctx('guest') end}) do
+        for _,how in ipairs({'pad','mouse'}) do
+            ctx=make_ctx()
+            page=new()
+            fs.texts.rows={{lobby='5',name='Room',value='1/4',details='d'}}
+            flink={request=function() end,pals=function() return {{id='9001',state=1,name='Ann'}} end}
+            page.build(master())
+            page.show(true)
+            audit(page,O.new(),how)
+        end
+    end
+    -- The Shop page: each shop row on a co-op save (away) and off one (refused with the lock word).
+    for _,locked in ipairs({false,true}) do
+        for _,how in ipairs({'pad','mouse'}) do
+            ctx={}
+            new()
+            local model=Shop.new{words=function() return w end,shops=function() return {{id='team'},{id='night'}} end,
+                coop_slot=function() return not locked,'why' end}
+            local p=Page.new({log=function(line) logs[#logs+1]=line end,words=function() return w end,
+                guide_words=function() return gw end,ctx=function() return ctx end,theme=THEME,
+                pointer=function() if mouse then return mouse[1],mouse[2] end end,
+                sound=function(name) sounds[#sounds+1]=name end,model=model,away_rows=Shop.AWAY,
+                act=function(a) acts[#acts+1]=a; return false,w.hub.shop.locked end})
+            p.build(master())
+            p.show(true)
+            audit(p,model,how)
+        end
+    end
+    flink,ctx=nil,SOLO
+end
+
+-- Carried from review. The left list holds every category: the last list item ends above y 1900
+-- (Page.AT.rows.bottom) in the hosting state and with every category of online_model listed, so a 13th category
+-- fails here.
+do
+    local L=Page.AT.list
+    local cats=O.new().categories({mode='host',chat=true,code='0CS-CBMH',stranger={id='9',name='S'},
+        values=Model.read(''),pages={PAGE},version='0.9.0',lobby=true,members={{id='7',name='A',linked=true,muted=false}}})
+    assert(#cats==12,#cats..' categories while hosting')
+    for _,n in ipairs({#cats,#O.CATEGORIES}) do
+        assert(L.y+(n-1)*L.pitch+L.h<=Page.AT.rows.bottom,n..' categories: the last list item ends below the rows window')
+    end
+    assert(L.y+12*L.pitch+L.h>Page.AT.rows.bottom,'A 13th category would not fit')
+end
+-- Carried from review. A page of the open pause menu with its pane, its words and a way down to a row.
+local function opened(c)
+    ctx=c
+    page=new()
+    page.build(master())
+    page.show(true)
+    local d=first_made('detail')
+    local function pane() return d.props.Text_ItemName.props.text end
+    local function to(label)
+        for _=1,40 do if pane()==label then return end page.nav('down',0) end
+        error('no row '..label)
+    end
+    return pane,to
+end
+-- The friend picker's 5 s friends resend comes from the page's own reads (tick, every Page.REFRESH s), so the native
+-- list stays alive under its 15 s expiry while the picker shows; none after it closed.
+do
+    local real,t0=os.clock,1000
+    os.clock=function() return t0 end
+    local pane,to=opened({mode='host',chat=true,code='0CS-CBMH',values=Model.read(''),pages={PAGE}})
+    local sent={}
+    flink={request=function(l) sent[#sent+1]=l end,pals=function() return {{id='9001',state=1,name='Ann'}} end}
+    page.nav('right',0); to('Invite a friend (Steam)'); page.nav('select',0)
+    assert(sent[#sent]=='friends' and pane()=='Ann')
+    local n,now=#sent,0
+    for _=1,120 do t0=t0+0.25; now=now+0.25; page.tick(now) end -- 30 s of frames.
+    assert(#sent==n+6 and sent[#sent]=='friends','Asked again every 5 s: '..(#sent-n))
+    page.nav('back',now); assert(sent[#sent]=='friends stop')
+    n=#sent
+    for _=1,40 do t0=t0+0.25; now=now+0.25; page.tick(now) end
+    assert(#sent==n,'Closed: not asked again')
+    os.clock=real
+    flink=nil
+end
+-- A Test tools page whose rows raise, or a row whose select raises: refused with one line, the page on.
+do
+    local BAD={title=function() return 'Bad' end,rows=function() error('dev page broke') end}
+    local BOOM={title=function() return 'Boom page' end,rows=function()
+        return {{id='boom',label='Boom',value='',select=function() error('row broke') end}} end}
+    local pane,to=opened({mode='none',values=Model.read(''),pages={BAD,BOOM}})
+    to('Test tools'); page.nav('right',0)
+    to('Bad')
+    assert(page.nav('select',0)==nil and sounds[#sounds]=='refuse' and page.shown() and not page.off()
+        and lines_with('online page: test tools page Bad raised: dev page broke')==1,table.concat(logs,'|'))
+    to('Boom page'); page.nav('select',0); assert(pane()=='Boom')
+    assert(page.nav('select',0)==nil and sounds[#sounds]=='refuse' and page.shown() and not page.off()
+        and lines_with('online page: test tools row boom raised: row broke')==1,table.concat(logs,'|'))
+    page.nav('back',0); assert(pane()=='Boom page' and not page.off())
+    ctx=SOLO
 end
 print('online_page_test ok')
