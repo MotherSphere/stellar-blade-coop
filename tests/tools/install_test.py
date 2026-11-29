@@ -317,7 +317,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/colour', 'closet/shape', 'closet/thumbs', 'closet/packs', 'closet/options',
                               'closet/presets', 'closet/head/cut', 'closet/head/stock',
                               'closet/head/wear', 'closet/head/made', 'closet/suits', 'closet/pin',
-                              'closet/equip/studio',
+                              'closet/equip/studio', 'closet/equip/rows',
                               'world/maps/sboxion/npcs/npcs',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',

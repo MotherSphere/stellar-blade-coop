@@ -511,6 +511,17 @@ for name in pairs(R.TEXT) do
     fits(name..'.closet.presets.filter',pr.filter,LABEL)
     fits(name..'.closet.presets.all',pr.all,VALUE)
     fits(name..'.closet.presets.favourites',pr.favourites,VALUE)
+    -- The Equipment page's rows (closet/equip/rows.lua): each label within a row's title column (the filter row with
+    -- its longest value), a clean chat line each.
+    local eq=w.closet.equip
+    for _,k in ipairs({'save_preset','reset','make_thumbs','clear_thumbs','stock'}) do
+        fits(name..'.closet.equip.'..k,eq[k],LABEL)
+        assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
+    end
+    for k,text in pairs(eq.filters) do
+        fits(name..'.closet.equip.filters.'..k,eq.filter:format(text),LABEL)
+        assert(Chat.clean(text)==text,name..'.closet.equip.filters.'..k..': not clean chat text')
+    end
     -- The Head tab (closet/ui/menu.lua): Game's own as the Hair or Ponytail row's value and No ponytail as a tile's
     -- name within the value column, the pack ponytail's detail line.
     local hd=w.closet.head

@@ -9,6 +9,8 @@
 -- Full outfit lists every suit of closet/fits.lua's Fits.all (the installed packs' and the hand fits); the fitting tabs
 -- list the hand fits' pieces only. The head slots (Hair, Ponytail) list closet/fits.lua's Fits.heads (stock first,
 -- then the packs') with the None tile first; a head pick leaves the worn suit on.
+-- display = true marks a stock suit or hair (Origin original): closet/equip/rows.lua shows it as a preview-only row
+-- unless SB's own list holds it.
 local Colour = require('closet.colour')
 local Model = {}
 -- Words (lower case, in a toggle's name) -> the section of a piece with no hand map slot and no piece hint
@@ -102,7 +104,8 @@ function Model.new(o)
                     -- locked is read on first use, once: o.installed loads the outfit's mesh on the game thread,
                     -- so a menu of many packs loads only the rows it shows.
                     out[#out + 1] = setmetatable({whole = id, outfit = fit.Outfit, pack = fit.Pack,
-                        fav = presets and presets.is_fav(id) or nil}, {__index = function(row, k)
+                        fav = presets and presets.is_fav(id) or nil,
+                        display = origin == 'original' or nil}, {__index = function(row, k)
                             if k ~= 'locked' then return nil end
                             rawset(row, 'locked', not o.installed(id))
                             return row.locked
@@ -273,7 +276,7 @@ function Model.new(o)
                 -- locked is read on first use, once (as a Full row's): o.installed loads the mesh. An empty Mesh
                 -- (SB.Ponytail_None) has nothing to load: installed.
                 out[#out + 1] = setmetatable({fit = id, name = fit.Pieces[1].Name, outfit = fit.Outfit,
-                    pack = fit.Pack}, {__index = function(tile, k)
+                    pack = fit.Pack, display = fit.Origin == 'original' or nil}, {__index = function(tile, k)
                         if k ~= 'locked' then return nil end
                         rawset(tile, 'locked', fit.Mesh ~= '' and not o.installed(id))
                         return tile.locked

@@ -417,6 +417,11 @@ return {
         leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieR 기계',orcal='Orcal 시제품',
         enya='Enya 시제품'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='룩을 프리셋으로 저장',filter='표시: %s',
+            filters={all='전체',favourites='즐겨찾기',original='오리지널',custom='커스텀'},
+            reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)'},
         beta='%s (베타)',
         original='오리지널 슈트',
         tabs={head='머리',torso='몸통',arms='팔',hips='엉덩이',intimate='은밀한 곳',legs='다리',body='몸',

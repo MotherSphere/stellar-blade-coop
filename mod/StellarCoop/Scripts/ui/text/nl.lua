@@ -482,6 +482,11 @@ return {
         cam='Vrije camera',remove='Weghalen',nothing='Niets getoond',leviathan='Leviathan',gardener='Gardener',
         tendril='Tendril',mann='Mann',nier='NieR-machine',orcal='Orcal-prototype',enya='Enya-prototype'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='Look opslaan als preset',filter='Toon: %s',
+            filters={all='Alle',favourites='Favorieten',original='Origineel',custom='Eigen'},
+            reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)'},
         beta='%s (Beta)',
         original='Originele pakken',
         tabs={head='Hoofd',torso='Romp',arms='Armen',hips='Heupen',intimate='Intiem',legs='Benen',body='Lichaam',

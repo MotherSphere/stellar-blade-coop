@@ -383,6 +383,11 @@ return {
         leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieR机械',orcal='Orcal原型',
         enya='Enya原型'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='将造型保存为预设',filter='显示：%s',
+            filters={all='全部',favourites='收藏',original='原版',custom='自定义'},
+            reset='重置 Stellar Closet',make_thumbs='生成预览图',clear_thumbs='清除预览图',stock='（仅预览）'},
         beta='%s（测试版）',
         original='原版服装',
         tabs={head='头部',torso='躯干',arms='手臂',hips='臀部',intimate='私密',legs='腿部',body='身体',colour='颜色',weapon='武器',

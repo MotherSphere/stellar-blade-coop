@@ -485,6 +485,11 @@ return {
         remove='Poista',nothing='Ei mitään näkyvissä',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='NieR-kone',orcal='Orcal-prototyyppi',enya='Enya-prototyyppi'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='Tallenna ulkoasu esiasetukseksi',filter='Näytä: %s',
+            filters={all='Kaikki',favourites='Suosikit',original='Alkuperäiset',custom='Omat'},
+            reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)'},
         beta='%s (Beta)',
         original='Alkuperäiset puvut',
         tabs={head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',

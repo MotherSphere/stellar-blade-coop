@@ -328,6 +328,22 @@ local tests = {
         for _, r in ipairs(new().rows('full')) do eq(r.header, nil, 'no Original suit: no header') end
     end,
 
+    -- The Equipment page's rows (closet/equip/rows.lua) show a stock suit or hair SB does not own as display only.
+    original_rows_and_tiles_say_display = function()
+        Fits.BY_ID.ZZ_ORIG = {Outfit = 'Original suit', Pack = 'Shift Up', Origin = 'original', Mesh = '/Game/O.O',
+            Pieces = {}}
+        local good, why = pcall(function()
+            for _, r in ipairs(new().rows('full')) do eq(r.display, r.whole == 'ZZ_ORIG' or nil, tostring(r.whole)) end
+        end)
+        Fits.BY_ID.ZZ_ORIG = nil
+        ok(good, why)
+        with_heads(function()
+            for _, t in ipairs(new().tiles('Hair')) do
+                eq(t.display, (t.fit == 'SB.Hair_001' or t.fit == 'SB.Hair_Nier_002') or nil, tostring(t.fit))
+            end
+        end)
+    end,
+
     -- A whole outfit with no piece map comes off whole when a piece is picked.
     a_whole_pack_fit_comes_off_for_a_piece = function()
         Fits.PACKS = {['p.suit'] = {Outfit = 'P', Pack = 'p', Origin = 'custom', Mesh = '/Game/P.P', Whole = true,

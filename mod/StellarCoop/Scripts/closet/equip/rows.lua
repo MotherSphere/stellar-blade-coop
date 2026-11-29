@@ -1,0 +1,100 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- Stellar Closet inside SB's Equipment page: the rows we add after SB's own rows in its Nano Suit, Hair and Earring
+-- lists. Pure Lua, no engine calls: closet/ui/model.lua's rows and tiles, in SB's order, with their text.
+--
+-- Rows.list(model, kind, o) -> {{id, text, icon, fit | preset | action, worn, fav, display}, ...}
+--   kind  'suit', 'hair' or 'earring'
+--   o     {filter='all'|'favourites'|'original'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's
+--         list holds: a stock suit or hair in it gets no row, SB shows it), is_fav=function(fit)->bool,
+--         choices={[slot]=fit} (the worn choices), words=closet.equip's language table, colour_row=bool (Task 7b)}
+-- model must be built with no filter (or 'all'): the filter here hides our rows only, SB's own rows always show.
+-- A stock row SB does not own has display = true (shown for preview only: it counts as Original). Ids: 'save_preset',
+-- 'preset:<n>', 'filter', 'custom:<fit>', 'stock:<fit>', 'pack:<fit>' (a hair, ponytail or earring pack fit),
+-- 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
+local Fits = require('closet.fits')
+local Rows = {}
+
+Rows.FILTERS = {'all', 'favourites', 'original', 'custom'}
+-- The slots whose choice marks a row as worn.
+Rows.SLOTS = {suit = {'FullOutfit'}, hair = {'Hair', 'Ponytail', 'PonytailShort'}, earring = {'EarringL'}}
+
+-- A stock fit's ItemAlias name: its fit id without the 'SB.' of closet/suits.lua and closet/head/stock.lua.
+local function alias(fit) return (fit:gsub('^SB%.', '')) end
+
+function Rows.list(model, kind, o)
+    local words, owned, choices = o.words, o.owned or {}, o.choices or {}
+    local show, is_fav = o.filter or 'all', o.is_fav or function() return false end
+    local worn = {}
+    for _, slot in ipairs(Rows.SLOTS[kind]) do
+        if choices[slot] then worn[choices[slot]] = true end
+    end
+    local out = {}
+    local function add(row) out[#out + 1] = row return row end
+    local function action(name, text) add({id = name, text = text, action = name}) end
+    local function fit_row(prefix, fit, text, row)
+        row = row or {}
+        row.id, row.fit, row.worn = prefix .. ':' .. fit, fit, worn[fit] or nil
+        row.text = row.display and text .. ' ' .. words.stock or text
+        row.icon = (Fits.get(fit) or {}).Image
+        return add(row)
+    end
+    -- A stock row SB's own list holds is skipped (SB shows it).
+    local function has_owned(fit) return (kind == 'suit' or kind == 'hair') and owned[alias(fit)] end
+
+    if kind == 'suit' then
+        local custom, stock = {}, {}
+        for _, row in ipairs(model.rows('full')) do
+            if row.save_preset then
+                action('save_preset', words.save_preset)
+            elseif row.preset then
+                add({id = 'preset:' .. row.preset, text = row.name, preset = row.preset, fit = row.fit,
+                    locked = row.locked})
+            elseif row.filter then
+                action('filter', words.filter:format(words.filters[show]))
+            elseif row.whole then
+                local fav = is_fav(row.whole)
+                local keep = show == 'all' or show == 'favourites' and fav
+                if row.display then
+                    if (keep or show == 'original') and not has_owned(row.whole) then
+                        table.insert(stock, {row.whole, row, fav})
+                    end
+                elseif keep or show == 'custom' then
+                    table.insert(custom, {row.whole, row, fav})
+                end
+            end
+        end
+        -- Custom outfits come after the filter row, stock suits after them, then the picture rows and Reset.
+        for _, c in ipairs(custom) do
+            fit_row('custom', c[1], c[2].outfit, {fav = c[3] or nil, locked = c[2].locked})
+        end
+        for _, c in ipairs(stock) do
+            fit_row('stock', c[1], c[2].outfit, {display = true, fav = c[3] or nil})
+        end
+        action('make_thumbs', words.make_thumbs)
+        action('clear_thumbs', words.clear_thumbs)
+        action('reset', words.reset)
+        return out
+    end
+
+    -- Hair and earring: the pack fits of each slot, then the stock hairs SB does not own.
+    local stock = {}
+    for _, slot in ipairs(Rows.SLOTS[kind]) do
+        for _, t in ipairs(model.tiles(slot)) do
+            if t.fit then
+                if t.display then
+                    -- shortcut: the empty-mesh stock fit (SB.Ponytail_None) has nothing to preview, it gets no row.
+                    local fit = Fits.get(t.fit)
+                    if fit and fit.Mesh ~= '' and not has_owned(t.fit) then table.insert(stock, t) end
+                else
+                    fit_row('pack', t.fit, t.name)
+                end
+            end
+        end
+    end
+    for _, t in ipairs(stock) do fit_row('stock', t.fit, t.name, {display = true}) end
+    return out
+end
+
+return Rows

@@ -472,6 +472,11 @@ return {
         remove='Fjern',nothing='Intet vist',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='NieR-maskine',orcal='Orcal-prototype',enya='Enya-prototype'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='Gem look som forudindstilling',filter='Vis: %s',
+            filters={all='Alle',favourites='Favoritter',original='Original',custom='Egen'},
+            reset='Nulstil Stellar Closet',make_thumbs='Lav forhåndsbilleder',clear_thumbs='Ryd forhåndsbilleder',stock='(kun forhåndsvisning)'},
         beta='%s (Beta)',
         original='Originale dragter',
         tabs={head='Hoved',torso='Overkrop',arms='Arme',hips='Hofter',intimate='Intimt',legs='Ben',body='Krop',

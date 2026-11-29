@@ -457,6 +457,11 @@ return {
         remove='أزل',nothing='لا شيء معروض',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='آلة NieR',orcal='نموذج Orcal الأولي',enya='نموذج Enya الأولي'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='حفظ المظهر كإعداد مسبق',filter='عرض: %s',
+            filters={all='الكل',favourites='المفضلة',original='الأصلية',custom='المخصصة'},
+            reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)'},
         beta='%s (بيتا)',
         original='البدلات الأصلية',
         tabs={head='الرأس',torso='الجذع',arms='الذراعان',hips='الوركان',intimate='الحميمية',legs='الساقان',

@@ -485,6 +485,11 @@ return {
         remove='Remover',nothing='Nada mostrado',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='Máquina de NieR',orcal='Protótipo de Orcal',enya='Protótipo de Enya'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='Guardar visual como predefinição',filter='Mostrar: %s',
+            filters={all='Todos',favourites='Favoritos',original='Originais',custom='Personalizados'},
+            reset='Repor Stellar Closet',make_thumbs='Criar imagens de pré-visualização',clear_thumbs='Limpar imagens de pré-visualização',stock='(só pré-visualização)'},
         beta='%s (Beta)',
         original='Fatos originais',
         tabs={head='Cabeça',torso='Tronco',arms='Braços',hips='Ancas',intimate='Íntimo',legs='Pernas',body='Corpo',

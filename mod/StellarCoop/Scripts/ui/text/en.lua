@@ -587,6 +587,11 @@ return {
     -- regions whose skin shows on a picked body (clips), the reset done, the Colour tab's words (colour) and the Body
     -- tab's shape rows (shape). Outfit, pack, piece and morph names stay as their pack writes them.
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='Save look as preset',filter='Show: %s',
+            filters={all='All',favourites='Favourites',original='Original',custom='Custom'},
+            reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)'},
         beta='%s (Beta)', -- a fitting tab's label (Head..Body, Intimate): its tabs word in %s
         original='Original suits', -- Full outfit's header row above Shift Up's own suits
         tabs={head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',

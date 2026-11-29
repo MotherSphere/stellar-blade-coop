@@ -441,6 +441,11 @@ return {
         remove='นำออก',nothing='ไม่มีที่แสดง',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='เครื่องจักร NieR',orcal='ต้นแบบ Orcal',enya='ต้นแบบ Enya'}},
     closet={
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
+        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
+        equip={save_preset='บันทึกลุคเป็นพรีเซ็ต',filter='แสดง: %s',
+            filters={all='ทั้งหมด',favourites='รายการโปรด',original='ของเดิม',custom='กำหนดเอง'},
+            reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)'},
         beta='%s (เบต้า)',
         original='ชุดดั้งเดิม',
         tabs={head='ศีรษะ',torso='ลำตัว',arms='แขน',hips='สะโพก',intimate='จุดซ่อนเร้น',legs='ขา',body='ร่างกาย',
