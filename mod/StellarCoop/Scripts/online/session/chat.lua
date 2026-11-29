@@ -10,6 +10,7 @@ local Chat={}
 local MAX,WAIT,GAP=200,4,0.5 -- Bytes a line, lines waiting to leave, seconds between two (two a second).
 local PASTE=4096 -- Bytes of a typed line cleaned at most: a pasted megabyte would hold the game thread 100 ms.
 local Line=require('core.line')
+local Quick=require('online.session.chat.quick')
 Chat.clean,Chat.wrap,Chat.columns=Line.clean,Line.wrap,Line.columns
 -- lines: how many the feed keeps (50 unless said); on: false or 'off' for chat=off (nothing sent, nothing received
 -- shown; notices still are). Both as numbers and booleans or as ui_model.read's text.
@@ -57,7 +58,8 @@ function Chat.new(lines,on)
     function self.receive(name,text,now)
         text=Chat.clean(text)
         if not session or not on or text=='' then return nil end
-        return add({who='partner',name=Chat.clean(name),text=text,at=now})
+        -- text stays raw (the marker too): the view shows it in the reader's language at each draw.
+        return add({who='partner',name=Chat.clean(name),text=text,quick=Quick.decode(text),plain=Quick.plain(text),at=now})
     end
     -- A notice, cleaned as a line (a Steam name may hold anything), or nil when nothing is left of it.
     function self.system(text,now)
@@ -106,10 +108,11 @@ function Chat.view(o)
         return {rows=rows}
     end)
     local function pick() words=T.pick(kit.language(),settings.ui_language).chat end
+    -- The line follows pick(): a language change shows at the next open, as words.you does.
     local function render(line)
         local who=line.who=='you' and words.you
             or line.who=='partner' and (line.name~='' and line.name or words.partner)
-        line.rows=wrap('['..line.time..'] '..(who and words.said:format(who) or '')..line.text
+        line.rows=wrap('['..line.time..'] '..(who and words.said:format(who) or '')..Quick.show(line.text,words.quick)
             ..(line.unsent and words.not_sent or ''))
         line.drawn,line.drawn_unsent=words,line.unsent
     end

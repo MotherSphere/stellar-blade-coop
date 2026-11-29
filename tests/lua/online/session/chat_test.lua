@@ -16,6 +16,7 @@ local stdout=io.stdout
 local date=os.date
 os.date=function(format) assert(format=='%H:%M'); return '21:04' end
 local Chat=require('online.session.chat')
+local Quick=require('online.session.chat.quick')
 
 -- clean(): what the text box gives, as the line both players see.
 local clean=Chat.clean
@@ -425,6 +426,20 @@ state.off=true; view.slow(67)
 local _,why_fr,why_en=view.open()
 assert(why_fr==require('ui.text').fr.chat.ui_off and why_en=='The chat box is off (the UI stopped, see UE4SS.log).')
 state.off=false
+-- Quick replies: the wire keeps the English line; the feed shows the reader's language, hers and ours, again
+-- after a language change. An unknown id shows its English text without the marker.
+view.close(); state.language=nil; clock=30; view.tick(clock); view.open(); view.close()
+local got=model.receive('Kaanta',Quick.encode(4),70); view.slow(70)
+assert(got.quick==4 and got.plain=='Thanks!' and rows[12].s=='[21:04] Kaanta: Thanks!',rows[12].s)
+while model.take(1e9) do end -- Lines waiting from the French test above.
+assert(model.send(Quick.encode(1),70))
+view.slow(70.25); assert(rows[12].s=='[21:04] You: Follow me' and rows[11].s=='[21:04] Kaanta: Thanks!')
+local out=model.take(2e9); assert(out=='\u{E000}1 Follow me','English on the wire: '..tostring(out))
+got=model.receive('Kaanta','\u{E000}9 x',71); view.slow(71)
+assert(got.quick==nil and got.plain=='x' and rows[12].s=='[21:04] Kaanta: x','unknown id: the plain text')
+state.language='fr-FR'; view.open()
+assert(rows[11].s=='[21:04] Vous : Suis-moi' and rows[10].s=='[21:04] Kaanta : Merci !')
+view.close()
 -- coop off: closed, nothing more asked of the kit (kit.stop gives the input back).
 n=#calls
 view.stop()

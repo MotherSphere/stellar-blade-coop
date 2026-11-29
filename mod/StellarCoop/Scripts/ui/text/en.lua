@@ -73,7 +73,8 @@ return {
         no_session='Chat needs a session or the PvP lobby.',
         alone='No other player is connected yet: your messages stay on your screen.',
         off='Chat is off (SBO menu, Settings, Chat).',not_sent=' (not sent)',
-        ui_off='The chat box is off (the UI stopped, see UE4SS.log).'},
+        ui_off='The chat box is off (the UI stopped, see UE4SS.log).',
+        quick={'Follow me','Wait here','Ready','Thanks!','Nice!','Need help','Heading to camp','Be right back'}},
     partner={partner='Partner',down='DOWN',lost='connection lost',elsewhere='elsewhere · %s'},
     -- The status strip above the partner card (online/partner/hud.lua, status_overlay): its second row (detailed) holds
     -- the shared enemies, the same-place enemies (%d: how many), shared quests on and the poses sent a second (%d); its

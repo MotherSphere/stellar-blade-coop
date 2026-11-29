@@ -501,6 +501,9 @@ assert(on_line:find('|Kaanta: secret one|Kaanta joined.|',1,true) and on_line:fi
 local made=table.concat(chat_calls,'|',calls+1)
 assert(made:find('^session false|receive Kaanta secret one [%d.]+|fail|session true|receive Kaanta secret two [%d.]+$'),
     made)
+chat_lines={{text='\u{E000}4 Thanks!'},{text='\u{E000}9 x'}}; loops[2].f(); local tail=table.concat(said,'|')
+assert(tail:find('Kaanta: Thanks!',1,true) and tail:find('Kaanta: x',1,true) and not tail:find('\u{E000}',1,true),
+    'U10: a quick reply on the line above EVE, never the marker')
 kit_language='fr-FR'; chatting=true; chat_lines={{text='secret three'}}; loops[2].f(); chatting=nil
 assert(table.concat(said,'|'):find('|Kaanta : secret three|',1,true),"In the game's language")
 for i=#said,1,-1 do

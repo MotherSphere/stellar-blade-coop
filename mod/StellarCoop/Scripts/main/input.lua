@@ -67,7 +67,8 @@ function M.inbox()
             local got=M.chat.receive((m and m.name) or (M.link.friend()) or '',line.text,M.chat_clock)
             if got and not M.kit.ready() then
                 local function said(w) return w.chat.said:format(got.name~='' and got.name or w.chat.partner) end
-                M.notice.say(said(M.words())..got.text,said(T.en)..got.text)
+                local function body(w) return got.quick and w.chat.quick[got.quick] or got.plain or got.text end
+                M.notice.say(said(M.words())..body(M.words()),said(T.en)..body(T.en))
             end
         end
     end

@@ -1086,7 +1086,9 @@ package.loaded['online.session.chat']={new=function(lines,on)
         if chat_feed then chat_feed[#chat_feed+1]={who='system',text=text,at=now,time='21:04'} end
     end
     return {session=spy('session'),fail=spy('fail'),clear=spy('clear'),system=spy('system',system),
-        receive=spy('receive',function(name,text) return {who='partner',name=name,text=text} end),
+        receive=spy('receive',function(name,text)
+            return {who='partner',name=name,text=text,quick=tonumber(text:match('^\u{E000}([1-8]) ')),plain=(text:gsub('^\u{E000}%d? ?',''))}
+        end),
         send=spy('send',function() return true end),active=function() return chat_active end,
         enable=function() end,lines=function() return chat_feed or {} end,take=function() return table.remove(chat_out,1) end}
 end,view=Chat.view,clean=Chat.clean,wrap=Chat.wrap}

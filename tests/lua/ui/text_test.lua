@@ -297,6 +297,7 @@ for name in pairs(R.TEXT) do
         fits(name..' value',text,VALUE)
     end
     for k,text in pairs(w.hint) do fits(name..'.hint.'..k,text,HINT) end
+    for i=1,8 do fits(name..'.chat.quick.'..i,w.chat.quick[i],23) end -- A chip of 600 units: (600-60)//23.
     for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
     for k,text in pairs(w.hub.shop) do fits(name..'.hub.shop.'..k,text,LABEL) end -- The Shop tab's rows (ui/kit/hub_shop.lua).
     fits(name..'.hub.quick',w.hub.quick,LABEL); fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.
