@@ -95,8 +95,9 @@ setting is now on by default, the experimental ones included; most of them have 
   screen F7 takes you back to a living friend. See [Playing with a friend](docs/players/playing-with-a-friend.md).
 - In Doro races you record a track with F9 checkpoints, then race it alone or against your friend, each racer drawn
   as a Doro. See [Doro races](docs/online/modes/race.md).
-- The bike (not tested in game yet): F3, the function wheel (D-pad Right held 1 s, or F1 held) or `coop bike` puts EVE on a motorbike
-  from the game's files, on any save. Your friend's ghost of you rides it too. See [The bike](docs/vehicles/bike.md).
+- The bike (not tested in game yet): F3, the function wheel (D-pad Right held 1 s, or F1 held) or `coop bike` puts
+  EVE on a motorbike from the game's files, on any save. Your friend's ghost of you rides it too. See
+  [The bike](docs/vehicles/bike.md).
 - Night Operation is a multiplayer wave-survival mode that Shift Up cut before release. `coop nightop` runs five timed
   waves alone or for both players, and the points buy items in a reward shop. `coop challenge` runs five short fights
   on the same code. See [Night Operation](docs/online/modes/nightop.md).
