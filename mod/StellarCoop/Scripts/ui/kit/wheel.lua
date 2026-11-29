@@ -232,10 +232,13 @@ function Wheel.new(o)
         local held
         -- A pad wheel gets 2 and 73 with XInput and another window in front, or after a change of focus until a new
         -- D-pad press (the holds are forgotten, so it closes and plays nothing). With the game's own events and a
-        -- steady focus it stays open. A key wheel closes with another window in front: keys never reach it.
+        -- steady focus it stays open. 4 (D-pad Left and Right both held) closes either pad wheel with nothing played.
+        -- A key wheel closes with another window in front: keys never reach it.
         if spec.device=='pad' then
             local h=r.held()
             if h==2 then return close('the game window is not in front') end
+            -- The other D-pad direction joined the hold: never a release, so nothing plays by accident.
+            if h==4 then return close('both D-pad directions held') end
             held=h==(spec.dpad=='right' and 3 or 1)
         else
             local f=r.fkey()

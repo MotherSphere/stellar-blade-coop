@@ -513,7 +513,8 @@ from the game.
   View held 1000 ms (it closes the SBO menu, takes the Closet tab's Preview picture or sits EVE near a lobby seat), once
   a hold, LB and RB for the tab to the left and right and Y for the Sessions screen's Refresh, once a press. D-pad Right
   held 1000 ms gives the function wheel's event (10), once a hold, after its right. `coop_held` returns 3 while D-pad
-  Right is held and Left is not, so the function wheel stays open until its release. D-pad Left held 300 ms gives the
+  Right is held alone, so the function wheel stays open until its release. It returns 4 while D-pad Left and Right are
+  both held: either wheel then closes with nothing played. D-pad Left held 300 ms gives the
   emote wheel's event (13), once a hold, after its left. While Lua asks `closet on`, D-pad Left let go before 300 ms,
   with no other D-pad direction held since its press, gives event 14 at the release: it opens the chat keyboard.
   `main/pass.lua` asks `closet on` at the first 250 ms pass while the kit is up, `closet off` once the kit is off.

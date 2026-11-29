@@ -59,9 +59,13 @@ inline int stick_sector(int rx, int ry) {
   return std::min(72, 1 + int(deg / 5.0));
 }
 
-// The wheels' D-pad hold as coop_held gives it: 1 while D-pad Left is held (the emote wheel), else 3 while D-pad Right
-// is held (the function wheel), else 0.
-inline int dpad_held(uint16_t b) { return (b & PadState::DPAD_LEFT) ? 1 : (b & PadState::DPAD_RIGHT) ? 3 : 0; }
+// The wheels' D-pad hold as coop_held gives it: 4 while D-pad Left and Right are both held (an open wheel closes with
+// nothing played), else 1 while D-pad Left is held (the emote wheel), 3 while D-pad Right is held (the function wheel),
+// else 0.
+inline int dpad_held(uint16_t b) {
+  const bool left = b & PadState::DPAD_LEFT, right = b & PadState::DPAD_RIGHT;
+  return left && right ? 4 : left ? 1 : right ? 3 : 0;
+}
 
 class Pad {
 public:

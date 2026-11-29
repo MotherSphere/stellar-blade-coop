@@ -26,8 +26,9 @@ function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) en
 -- The emote wheel's reads (ui/kit/wheel.lua), each how many of its arguments the native part hands back: coop_stick the
 -- right stick's 5 degree sector (73 arguments: 0 at rest, 73 with the game's window not in front and XInput the pad
 -- source; with the game's own controller events 73 after each change of focus until a fresh D-pad press, so a wheel
--- held across it closes), coop_held the wheels' D-pad button held (3: 1 D-pad Left, 3 D-pad Right and Left not, 2 not
--- in front with XInput or after a change of focus until a fresh D-pad press; an older DLL never gives 3), coop_fkey the
+-- held across it closes), coop_held the wheels' D-pad button held (4: 1 D-pad Left alone, 3 D-pad Right alone, 4 both,
+-- 2 not in front with XInput or after a change of focus until a fresh D-pad press; an older DLL never gives 4 and gives
+-- 1 for both), coop_fkey the
 -- lowest F-key held (13: 13 not in front). An older DLL without them: said once, the wheel refuses to open.
 -- The closet's pad reads the same way: M.pad_bits() X, L3 and R3 held as bits, 1 X, 2 L3, 4 R3 (coop_padbits, 8
 -- arguments: 1 + the bits, 1 not in front); M.pad_levels() the right stick's x and y (-1 to 1, up and right positive)
@@ -54,7 +55,7 @@ if loaded then
     if wheel then log('Native emote wheel reads unavailable (no emote wheel): '..wheel)
     else
         M.wheel_reads={stick=function() return select('#',fns.coop_stick(table.unpack(zeros,1,73))) end,
-            held=function() return select('#',fns.coop_held(0,0,0)) end,
+            held=function() return select('#',fns.coop_held(0,0,0,0)) end,
             fkey=function() return select('#',fns.coop_fkey(table.unpack(zeros,1,13))) end}
     end
     local closet=missing.coop_padbits or missing.coop_levels

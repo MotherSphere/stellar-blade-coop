@@ -163,6 +163,24 @@ assert(closes[#closes].id=='a' and closes[#closes].why=='release')
 held=1; assert(w.open(blank)); w.tick(clock)
 assert(not w.is_open(),'D-pad Left held does not hold the function wheel')
 held=1
+-- The other D-pad direction joins the hold (4): either wheel closes with nothing played, the slot pointed at too.
+for _,c in ipairs({{blank,3},{spec('pad'),1}}) do
+    held=c[2]; stick=1
+    assert(w.open(c[1])); w.tick(clock)
+    assert(w.is_open())
+    held=4; w.tick(clock)
+    assert(not w.is_open() and closes[#closes].id==nil and closes[#closes].why=='both D-pad directions held'
+        and sounds[#sounds]=='back','Both held: closed, nothing played')
+end
+held=1; stick=0
+-- A key wheel with its F-key still held reads 73 from the stick (the pad's cancel): open, nothing pointed or played.
+fkey=2
+assert(w.open(spec('key')))
+local quiet=#sounds
+stick=73; w.tick(clock)
+assert(w.is_open() and not lit() and #sounds==quiet,'73 points at nothing in a key wheel')
+stick=0; fkey=0; w.tick(clock)
+assert(not w.is_open() and closes[#closes].id==nil and closes[#closes].why=='released with nothing pointed at')
 -- A one-page keyboard wheel: no Next category hint, neither its word nor its icon.
 fkey=1
 assert(w.open({pages=blank.pages,device='key',key=1,closed=blank.closed}))

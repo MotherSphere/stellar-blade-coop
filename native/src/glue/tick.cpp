@@ -512,8 +512,8 @@ extern "C" __declspec(dllexport) int coop_stick(void *) noexcept {
     return 73;
   return pad.sector();
 }
-// coop_held (Lua passes 3): ui/pad.h's dpad_held, 1 while D-pad Left is held, 3 while D-pad Right is held and Left is
-// not, 0 when neither; 2 when no window of SB's is in front and the pad source is XInput, and after each change of
+// coop_held (Lua passes 4): ui/pad.h's dpad_held, 1 while D-pad Left is held alone, 3 while D-pad Right is, 4 while
+// both are (a wheel open closes and plays nothing), 0 when neither; 2 when no window of SB's is in front and the pad source is XInput, and after each change of
 // focus until the next fresh D-pad press (a wheel held across it closes and plays nothing, as the holds are forgotten).
 extern "C" __declspec(dllexport) int coop_held(void *) noexcept {
   using namespace coop::pose;
