@@ -564,7 +564,10 @@ keeps working. Other scripts than the Latin one need the keyboard and the input 
   again, after a connected player left or after you come back to the lobby. A player who connects later does not get
   the lines typed before. With nobody connected, leaving the lobby world clears the history as the end of a session
   does, and a warp to another hall, the hop to an arena or the return to Xion each leave it.
-- Outside a session and the PvP lobby, Enter shows `Chat needs a session or the PvP lobby.`, at most once every 10 s.
+- While you host or have joined an online session and nobody is connected yet, the box opens too. Your lines stay on
+  your screen, with the same grey notice once. The pad chat (View held, the quick-reply strip, the on-screen keyboard)
+  works then.
+- Outside an online session and the PvP lobby, Enter shows `Chat needs a session or the PvP lobby.`, at most once every 10 s.
 - `chat=off` in [coop-settings.txt](settings.md#coop-settingstxt), or the Chat section of the Settings tab, hides your
   friend's lines and sends none. Enter then shows `Chat is off (SBO menu, Settings, Chat).`
 - The history is kept in memory only, 50 lines at most. It is cleared when the session ends, at `coop off` and when

@@ -68,8 +68,11 @@ if M.link then
         if not M.off then M.guarded('recruiter',M.recruiter.auto) end -- The recruiter at each Xion load, on any save.
         local chatting=M.link.chatting() -- nil: the status was not read, which ends no session.
         local heard=chatting or heard_by_member()
-        -- In the SBO lobby (a hall or Xion's room) the chat holds a session alone too.
-        local alone=not M.off and chatting~=nil and not heard and M.guarded('sbo',M.sbo.in_lobby)==true
+        -- In the SBO lobby (a hall or Xion's room), or hosting or joined with nobody heard yet, the chat holds a session
+        -- alone too.
+        local online=M.link.mode()
+        local alone=not M.off and chatting~=nil and not heard
+            and (online=='host' or online=='guest' or M.guarded('sbo',M.sbo.in_lobby)==true)
         if M.off or chatting~=nil then M.guarded('chat',M.chat.session,not M.off and (heard or alone)) end
         if not M.guarded('race',M.race.armed) then M.guarded('inbox',M.inbox) end -- Each frame while one is.
         -- The score attack's round and run, after the inbox, which keeps its score lines apart: it logs its own lines.

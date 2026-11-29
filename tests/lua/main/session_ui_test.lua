@@ -34,11 +34,12 @@ assert(kit_views.chat and feed and #feed.rows==12)
 -- Enter with the box closed: it opens 0.1 s later, unless a coop command came from the console around that Enter
 -- (UE4SS calls our bind whatever has the keyboard: that Enter was the console's), in either order.
 local function enter() key('RETURN'); clock=clock+0.1; loops[1].f() end
+link_mode='none' -- No online session: the chat holds none.
 local printed_before=#printed
 enter()
 assert(chat_calls[#chat_calls]:find('^system Chat needs a session or the PvP lobby%. ')
     and not kit_said('show chat true') and #printed==printed_before,'On screen only')
-chat_active=true
+chat_active,link_mode,chatting=true,'host',true -- A friend is linked: the lines go to the native part.
 local calls_at=#chat_calls
 key('RETURN'); coop('status'); clock=clock+0.2; loops[1].f()
 handler(nil,{'status'}); clock=clock+0.2; key('RETURN'); clock=clock+0.2; loops[1].f() -- A slow frame between.
@@ -160,6 +161,22 @@ fake_link.members=function() return {} end
 coop('off'); quarter()
 assert(last_session()=='false','coop off: no session')
 chat_active,in_world,kit_ready,sb.here=false,false,false,false
+
+-- Hosting or joined with nobody heard yet (outside the lobby): the same alone session, the line stays on our screen
+-- with one notice. Mode none outside the lobby: no session.
+settings_text,status_text,link_mode='',plain,'none'
+load_main(true)
+in_world,kit_ready=true,true
+chatting,sb.here,link_mode=false,false,'host'; quarter()
+assert(last_session()=='true','Hosting alone: a session')
+calls_at,said_at=#chat_calls,#said_lines
+chat_out={'seul'}; quarter()
+assert(#said_lines==said_at and not fails(calls_at) and alones(calls_at)==1,'Hosting alone: on our screen, one notice')
+link_mode='guest'; quarter()
+assert(last_session()=='true','Joined alone: a session')
+link_mode='none'; quarter()
+assert(last_session()=='false','Mode none outside the lobby: no session')
+chat_active,in_world,kit_ready=false,false,false
 
 -- Join codes (online/session/join.lua for real on the fake kit; join_test tests it). who_can_join=invitation hosts with
 -- a code (0.11's code reads as invitation). Join
