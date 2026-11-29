@@ -15,7 +15,7 @@ The [Online page](#pause-menu) of the game's pause menu stays as it was.
 | --- | --- | --- |
 | The SBO menu on the tab you used last | F1 (`closet_key`, the Settings row "SBO menu") | A tap of D-pad Left (let go within 0.3 s, no other D-pad direction held) |
 | The SBO menu on its Online tab | F5 (`menu_key`, the Settings row "Online menu") | (none) |
-| [Chat](#session-chat) on its quick-reply strip | Enter opens the box without the strip | View held 1 s (Create on a DualSense) |
+| [Chat](#session-chat) on its quick-reply strip | Enter opens the box without the strip | View held 1 s (the touchpad click on a DualSense) |
 
 Within 3 m of a camp phone booth every opener of the menu opens the Online tab ([Co-op line](#co-op-line)). In the
 [SBO lobby](../online/lobby.md#the-lobby-menu) world F5 opens the lobby menu. There View held sits EVE down on a hall
@@ -293,7 +293,7 @@ yet.
 
 A controller drives the SBO menu, the [chat](#session-chat) box, the [join popups](#join-popups) and the
 [co-op saves' question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left opens the SBO menu on the tab you
-used last, in a world with the game's HUD shown. Hold View (Back on an Xbox 360 pad, Create on a DualSense) for 1 s to
+used last, in a world with the game's HUD shown. Hold View (Back on an Xbox 360 pad, the touchpad click on a DualSense) for 1 s to
 open chat on its quick-reply strip. View is also the game's Scan button: the game still gets the press. The
 controller in the menu has not been tested in game yet. Outside the menu, D-pad Right held for 1 s puts EVE on the [bike](../vehicles/bike.md) or takes her off it, in
 a world with none of the mod's screens or the game's menus open; the game still gets the press as D-pad Right.
@@ -525,7 +525,7 @@ it.
 
 ### Chat on a controller
 
-View held 1 s (Create on a DualSense) opens the box on its quick-reply strip, as the Online tab's Quick replies row
+View held 1 s (the touchpad click on a DualSense) opens the box on its quick-reply strip, as the Online tab's Quick replies row
 does. The mouse cursor shows, so the chips take clicks too. The box opened by Enter shows no strip until a controller
 button is pressed.
 
