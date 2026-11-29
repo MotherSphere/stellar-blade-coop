@@ -27,7 +27,7 @@ end
 return {
 uses={'eve','fight.gunmode','online.modes.race'},
 exports={'closet','closet_menu','closet_thumbs','closet_colour','closet_shape','closet_packs','closet_options',
-    'closet_presets','closet_hud','closet_tab'},
+    'closet_presets','closet_tab'},
 new=function(M)
 local print=M.print
 stopped=false -- Each Lua load's new: a Closet tab again.
@@ -132,32 +132,8 @@ M.closet_packs.once=function()
     if not scanned then scanned=true; M.guarded('closet packs',M.closet_packs.scan)
     elseif not stock_ok and M.hud_shown then M.guarded('closet stock',function() build_stock(); merge() end) end
 end
--- The closet's entry in SB's HUD item column (closet/ui/hud.lua), at the start of gun mode's row (M.closet_hud: gun
--- mode reads its lead() and moves its own entry right of ours): ten times a second, under a guard of its own, while
--- the closet menu exists (main/ui.lua builds it with the Steam link only, as main/keys.lua binds the keys: without it
--- nothing the entry shows opens the closet). It gets the closet key's F-key (core/keybind.lua's key field: nil for
--- none, so the keyboard shows no key cell). A key with Shift, Ctrl or Alt gives nil too: the entry shows one key icon,
--- so Shift+F3 would show F3, the bike's key. Without settings, F1, the default. Its hook on SB's HUD Construct
--- (d2de021b) is registered once a Lua load and stays while the module is off. It raises when UE4SS cannot hook the
--- function.
-local Hud=require('closet.ui.hud')
-local hud=Hud.new(Hud.helpers({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
-    hook_hud=function(path,cb)
-        RegisterHook(path..':Construct',function(ctx)
-            if M.off_modules['closet'] then return end
-            cb(ctx)
-        end)
-    end}))
-M.closet_hud=hud
-local hud_at=0
-local function hud_key()
-    if not (M.settings and M.settings.closet_key) then return 'F1' end
-    if M.settings.closet_key.mod then return nil end
-    return M.settings.closet_key.key
-end
 local dress_tick,dress_stop=M.closet.tick,M.closet.stop
 M.closet.tick=function()
-    if M.closet_menu and os.clock()>=hud_at then hud_at=os.clock()+0.1; M.guarded('closet hud',hud.tick,hud_key()) end
     M.guarded('closet',dress_tick)
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     M.guarded('closet options',options.tick)
@@ -179,7 +155,6 @@ M.closet.stop=function()
     M.guarded('closet shape',shape.stop)
     M.guarded('closet probe',probe.stop)
     M.guarded('closet thumbs',thumbs.stop)
-    M.guarded('closet hud',hud.hide)
 end
 return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'),probe=probe,thumbs=thumbs,
     menu=function() return M.closet_menu end,colour=colour,shape=shape,packs=M.closet_packs,options=options,

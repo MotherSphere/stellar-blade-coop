@@ -1375,11 +1375,15 @@ pe.missing,pp.missing=false,false
     assert(not table.concat(printed,'|'):find('key F1',1,true),'closet_key=none: F1 does nothing')
 end)()
 
--- The closet's HUD entry (closet/wiring.lua): ticked with the closet key's F-key, F1 unless set, nil for none; ten times
+-- The SBO menu's HUD entry (main/frame.lua): ticked with the closet key's F-key, F1 unless set, nil for none; ten times
 -- a second at most. A key with Shift, Ctrl or Alt gives nil too: the entry shows one key icon, so Shift+F3 would show
 -- F3, the bike's key. coop off takes it off. Without the native part no closet menu is built and no key or chord opens
--- it: the entry is not ticked.
+-- it: the entry is not ticked. The runtime ticks it, the closet module on or off.
 ;(function()
+    local M
+    local Loader=require('main.loader')
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
     local function keys(text,native)
         settings_text=text
         load_main(native~=false)
@@ -1394,6 +1398,7 @@ end)()
     assert(keys('closet_key=none\n')[1]=='none','no closet key: nil')
     assert(#keys('',false)==0,'no tick without the native part')
     keys('')
+    M.off_modules.closet='boom'; hu.keys={}; for _=1,10 do clock=clock+0.02; loops[1].f() end; assert(hu.keys[1]=='F1','the closet module off: the entry still ticks'); M.off_modules.closet=nil
     local hides=hu.hides
     coop('off')
     assert(hu.hides==hides+1,'coop off takes the entry off')

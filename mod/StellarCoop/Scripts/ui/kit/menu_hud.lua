@@ -1,13 +1,12 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Copied from fight/gunmode/ui/dpad.lua (November 2026), cut to the closet's entry.
--- Stellar Closet's entry in the HUD's item column, where gun mode's entry would start (gun mode's moves right of it by
--- lead()): the closet's hanger glyph (icons/full_outfit.png, Slots.glyph(Slots.FULL_OUTFIT)), then the button that
--- opens the closet. The glyph is imported at run time with ImportFileAsTexture2D as closet/ui/view.lua imports its
--- glyphs. The button follows the game's own D-pad marker: on a gamepad the D-pad Left glyph of the pad the game shows
--- (its DPad_Up glyph's Left twin), on the keyboard the closet key's icon on the game's own key cell (btn_PcEmpty),
--- the way the marker shows Q and R. Sizes
+-- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the menu glyph (icons/menu.png), then the key that opens the menu.
+-- The SBO menu's entry in the HUD's item column, where gun mode's entry would start (gun mode's moves right of it by
+-- lead()): the menu glyph (three stacked bars), then the button that opens the menu. The glyph is imported at run time
+-- with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The button follows the game's own D-pad
+-- marker: on a gamepad the D-pad Left glyph of the pad the game shows (its DPad_Up glyph's Left twin), on the keyboard
+-- the closet key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes
 -- come from the game's own widgets (the key icon from btn_up, the hanger from the heal item's icon), so the entry
 -- scales with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the HUD. Its parts are
 -- found by name in the HUD's widget trees (Hud.PARTS, ed6385e6), so the look for the HUD on screen is the only walk of
@@ -48,9 +47,9 @@ Hud.FRESH=30 -- s a HUD named by its Construct is checked for the screen before 
 -- image of btn_PcEmpty).
 Hud.PARTS={marker='WB_MainHUD_Dpad',heal='WB_MainHUD_HealItem',overlay='Overlay_0',up='btn_up',pad='Overlay_ps',
     cell='btn'}
--- The hanger glyph: closet/ui/icons/<Slots.glyph(Slots.FULL_OUTFIT)>.png, next to this file's folder.
-Hud.ICON='full_outfit'
-local HERE=(package.searchpath('closet.ui.hud',package.path) or ''):match('^(.*[\\/])[^\\/]+$') or ''
+-- The menu glyph: ui/kit/icons/menu.png, next to this file's folder.
+Hud.ICON='menu'
+local HERE=(package.searchpath('ui.kit.menu_hud',package.path) or ''):match('^(.*[\\/])[^\\/]+$') or ''
 Hud.ICON_FILE=HERE..'icons'..HERE:sub(-1)..Hud.ICON..'.png'
 -- Copied from closet/ui/view.lua (November 2026):
 -- KismetRenderingLibrary's ImportFileAsTexture2D(WorldContextObject, Filename): native entry 0x1465a3180 (its name at
@@ -279,7 +278,7 @@ function Hud.new(g)
         if at==failed then return false end
         local ok,err=pcall(build)
         local built='built, key cell '..(ui.cell and 'found' or 'not found')..' (HUD from '..src..')'
-        g.log('hud: closet entry '..(ok and built or ('not built: '..tostring(err))))
+        g.log('hud: menu entry '..(ok and built or ('not built: '..tostring(err))))
         if not ok then failed=at; return false end
         look_at=os.clock()+Hud.AGAIN
         return true

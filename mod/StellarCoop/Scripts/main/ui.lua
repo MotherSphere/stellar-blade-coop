@@ -132,6 +132,12 @@ if M.settings then
     M.menu=require('ui.kit.hub').new({kit=M.kit,words=M.words,settings=M.settings,theme=Ui.THEME,actions=actions,
         tabs=M.hub_tabs,combat=combat,cutscene=cutscene,photo=function() return M.photo_state()~='0' end,
         loading=function() return not M.hud_shown end,booth=booth,uidev=M.link.uidev,log=log})
+    -- The SBO menu's HUD entry (ui/kit/menu_hud.lua), next to the D-pad marker: main/frame.lua ticks it. The shared entry
+    -- and the shared kit are never off, so its Construct hook's guard is coop off.
+    local MenuHud=require('ui.kit.menu_hud')
+    M.menu_hud=MenuHud.new(MenuHud.helpers({log=M.ui_log,hook_hud=function(path,cb)
+        RegisterHook(path..':Construct',function(ctx) if M.off then return end; cb(ctx) end)
+    end}))
     require('main.loader').build(M,'online.session','create',Ui)
     require('main.loader').build(M,'online.saves','saves',Ui)
     require('main.loader').build(M,'online.lobby','screens',Ui)

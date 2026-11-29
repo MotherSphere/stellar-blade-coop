@@ -1,13 +1,13 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Copied from tests/lua/fight/gunmode/dpad_test.lua (November 2026), cut to the closet's entry.
+-- Copied from tests/lua/closet/hud_test.lua (November 2026), the SBO menu's entry.
 -- The closet's HUD entry: the Left twin of the pad glyph the game shows, or the closet key's keyboard icon, then the
 -- hanger icon, right of gun mode's entry. The real entry over a fake UMG: on the keyboard the key's glyph sits on the
 -- D-pad marker's own key cell; with no such cell or no closet key the entry shows none (an Image with no brush draws a
 -- white square). After a Lua reload the entry takes an earlier load's widgets again and makes none over them.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
-local H=require('closet.ui.hud')
+local H=require('ui.kit.menu_hud')
 local P='/Game/Art/UI/Texture/Interaction/'
 assert(H.glyph_path(P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Up.KeyIcon_XboxOne_Gamepad_DPad_Up','F1')
     ==P..'XB/KeyIcon_XboxOne_Gamepad_DPad_Left.KeyIcon_XboxOne_Gamepad_DPad_Left')
@@ -17,8 +17,8 @@ assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q','F1')
     ==P..'PC/KeyIcon_KeyBoard_F1.KeyIcon_KeyBoard_F1')
 assert(H.glyph_path(P..'PC/KeyIcon_KeyBoard_Q.KeyIcon_KeyBoard_Q',nil)==nil,'no keyboard glyph with no closet key')
 assert(H.glyph_path(P..'PC/Something.Something','F1')==nil and H.glyph_path(nil,'F1')==nil)
-assert(H.ICON_FILE:find('closet[\\/]ui[\\/]icons[\\/]full_outfit%.png$'),H.ICON_FILE)
-assert(require('closet.slots').glyph(require('closet.slots').FULL_OUTFIT)==H.ICON,'the Full outfit slot\'s glyph')
+assert(H.ICON_FILE:find('ui[\\/]kit[\\/]icons[\\/]menu%.png$'),H.ICON_FILE)
+assert(H.ICON=='menu','the menu glyph')
 
 -- A fake UMG, as dpad_test's. An object has a class (its short name), an outer, a name and a full name ("<class>
 -- <path>"). StaticFindObject in an outer finds a live child of that name in any case. StaticConstructObject over a
@@ -153,7 +153,7 @@ do
     assert(glyph.tex==W.kf1 and glyph.vis==4,'the F1 key icon')
     assert(cell.brush==h.cell.Brush and cell.vis==4,'the F1 icon on the marker\'s key cell')
     assert(img.tex==W.hanger and img.vis==4 and g.imported==H.ICON_FILE,'the hanger icon')
-    assert(said(logs,'hud: closet entry built, key cell found')==1,table.concat(logs,'\n'))
+    assert(said(logs,'hud: menu entry built, key cell found')==1,table.concat(logs,'\n'))
     local arrow=box.named.closetarrow
     assert(box.kids[1]==img and box.kids[2]==arrow and box.kids[3]==glyph.outer,'the hanger, the arrow, then the key')
     assert(arrow.tex==W.arrow and arrow.vis==4 and arrow.angle==90,'the arrow points left, at the hanger')
@@ -268,4 +268,4 @@ do
     Keep.serves=serves
 end
 os.clock=clock
-print('closet hud_test ok')
+print('menu_hud_test ok')

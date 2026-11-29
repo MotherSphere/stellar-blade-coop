@@ -30,6 +30,7 @@ for _,list in ipairs({{
         M.ghosts_off() -- The ghost and the members' ghosts off, each line they say logged (online/partner/wiring.lua).
         M.notice.stop()
         if M.menu then M.menu.stop() end
+        if M.menu_hud then M.menu_hud.hide() end
         if M.wheel then M.wheel.stop() end -- The emote wheel closed, nothing played.
         if M.box then M.box.stop() end
         if M.saves_ui then M.saves_ui.stop() end
