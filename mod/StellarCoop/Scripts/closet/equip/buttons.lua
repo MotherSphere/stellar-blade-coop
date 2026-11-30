@@ -39,6 +39,7 @@ Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
 local IMAGE='/Script/UMG.Image'
+local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C: Slate's hover lives on it.
 local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
 local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
 
@@ -88,6 +89,22 @@ local function images(w)
     end
     local tree=U.valid(w and w.WidgetTree)
     if tree then go(tree.RootWidget) end
+    return out
+end
+-- The UMG Buttons of w's own tree (user widgets inside it are not entered), read once at its creation.
+local function inner_buttons(w)
+    local out={}
+    local cls=U.find(BUTTON)
+    local function go(v)
+        v=U.valid(v)
+        if not v then return end
+        if cls and v:IsA(cls) then out[#out+1]=v end
+        local n=0
+        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+        for i=0,n-1 do go(v:GetChildAt(i)) end
+    end
+    local tree=U.valid(w and w.WidgetTree)
+    if tree then pcall(go,tree.RootWidget) end
     return out
 end
 -- An Image's brush resource by full name ('none' when it reads none).
@@ -259,7 +276,7 @@ function Buttons.new(o)
             if btn then
                 put_slot(hb:AddChild(btn),bslot)
                 glyph(btn,id,name)
-                kept[#kept+1]={id=id,w=btn,full=full(btn)}
+                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
             else once('equip buttons: Create gave no button') end
         end
     end
@@ -269,9 +286,18 @@ function Buttons.new(o)
             if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
         end
     end
-    -- The region of our button under the mouse, or nil.
+    -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
+    -- game check of 1f93a90: a click on our button read no hover on the user widget).
     function self.hovered()
-        for _,k in ipairs(kept) do if live(k) and k.w:IsHovered() then return k.id end end
+        for _,k in ipairs(kept) do
+            if live(k) then
+                if k.w:IsHovered() then return k.id end
+                for _,b in ipairs(k.inner or {}) do
+                    local ok,h=pcall(function() return U.valid(b) and b:IsHovered() end)
+                    if ok and h then return k.id end
+                end
+            end
+        end
     end
     function self.focus(id)
         local pc=controller()

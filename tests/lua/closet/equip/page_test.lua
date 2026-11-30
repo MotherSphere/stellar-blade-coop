@@ -423,6 +423,12 @@ return run('page', {
         eq(p.click('left'), false) same(R.opens, {'arms', 'legs'}, 'no time window')
         s.now = 3; p.tick() -- Focused by the pad a second ago: a click elsewhere opens nothing.
         eq(p.click('left'), false) same(R.opens, {'arms', 'legs'})
+        -- The mouse on our button at the last frame's read; the read at the click misses it (game check of 1f93a90).
+        B.hover_id = 'hips'; s.now = 4; p.tick()
+        B.hover_id = nil
+        eq(p.click('left'), true) same(R.opens, {'arms', 'legs', 'hips'}, 'hovered at the last frame')
+        p.pad('back'); s.now = 5; p.tick()
+        eq(p.click('left'), false) same(R.opens, {'arms', 'legs', 'hips'}, 'no hover at that frame: nothing')
     end,
     the_page_ticks_and_stops_the_buttons_and_region_list = function()
         local p, _, L, _, _, B, R = make({})

@@ -243,9 +243,15 @@ function F.button_tree(b, icon, bg)
     end
     root:AddChild(b.bg)
     root:AddChild(b.img)
+    -- Its inner UMG Button (b.btn, IsA /Script/UMG.Button), put in with no call logged.
+    b.btn = F.panel('Button_Inner')
+    function b.btn:IsA(c) return c == F.UMG_BUTTON end
+    root.children[#root.children + 1] = b.btn
     b.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
 end
 F.BG, F.TRIANGLE = F.obj('Texture2D_BG'), F.obj('Texture2D_Triangle')
+F.UMG_BUTTON = F.obj('Button')
+found_paths['/Script/UMG.Button'] = F.UMG_BUTTON
 -- SB's WB_Equip_LookButton_C: SB's default triangle on its icon Image (b.img).
 F.BUTTON_CLASS = F.class('WB_Equip_LookButton_C', function(b) F.button_tree(b, F.TRIANGLE) end)
 -- SB's WB_Equip_InvenList_C: a panel with its own ListView_Inven (SetUserFocus logged).

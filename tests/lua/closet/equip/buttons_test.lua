@@ -127,6 +127,12 @@ return run('buttons', {
         eq(b.focused(), 'head')
         box.children[1].focus, box.children[2].hover = false, true
         eq(b.focused(), nil) eq(b.hovered(), 'body')
+        -- The mouse on the inner UMG Button only (the user widget reads no hover): still our button.
+        box.children[2].hover = false
+        eq(b.hovered(), nil)
+        box.children[1].btn.hover = true
+        eq(b.hovered(), 'head', 'the inner button hovered')
+        box.children[1].btn.hover = false
         b.focus('body') eq(F.count('SetUserFocus WB_Equip_LookButton_C'), 1)
     end,
     a_rebuilt_master_gets_them_again = function()
