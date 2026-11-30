@@ -48,8 +48,8 @@
 -- SBO Xion (world/maps/sboxion; the engine line's area=Zone_SBO_Xion): its zone row has type 5 for SB's arrival rules
 -- only, so while we stand there it is no solo area for us nor for a member whose ghost is on our map. A member
 -- whose ghost is on its map gets no solo notice from us either. The shared fight does not run there (the native part
--- pauses it in a solo zone), so the revive and the down notice take a co-op save in place of its boss=0,
--- and any member can be revived, the host and the pair or not. The wait notice then gives sboxion's own respawn wait
+-- pauses it in a solo zone), so the revive and the down notice take a co-op save in place of its boss=0. Any member
+-- can be revived there, the host and the pair or not. The wait notice then gives sboxion's own respawn wait
 -- (o.xion_wait, when it answers). No return offer: SB refuses its spot warp in a type-5 zone.
 -- coop revive test, the solo probe: refused while linked, it makes the same call at the death screen with life 3 to 5,
 -- with the same lines (online/group/commands.lua runs it on a co-op save only).

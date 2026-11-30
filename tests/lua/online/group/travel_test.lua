@@ -1021,7 +1021,7 @@ W.camps=EVERY -- The native read of the activated camps, on her save's map.
 local before=#W.said
 run(t,0.25)
 assert(#W.said==before+1 and last(W.said)==DOFFER,'The offer again: '..tostring(last(W.said)))
--- Both in SBO Xion, 200 m apart: no offer, and a press moves nothing (no teleport inside SBO Xion).
+-- Both in SBO Xion, 200 m apart: no offer. A press moves nothing (no teleport inside SBO Xion).
 t=world(function(w) sboxion(w); w.her_map=XMAP; w.me={at={X=0,Y=0,Z=0},map=XMAP}; w.ghost={X=20000,Y=0,Z=0}
     w.zonetype=5; w.area='Zone_SBO_Xion'; w.mate.zone=5 end)
 run(t,6)

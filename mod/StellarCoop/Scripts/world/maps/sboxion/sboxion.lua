@@ -94,8 +94,8 @@ function Xion.new(o)
     local recover=Recover.new({log=function(m) log('sboxion: '..m) end,status=o.status,photo=o.photo,world=world,
         together=o.together})
     local tetrapod=Tetrapod.new({log=function(m) log('sboxion: '..m) end,status=o.status,world=world})
-    -- The arrival point of the last coop xion asked, for the recovery of the stay it starts: its name, and the point
-    -- itself when it is none of data.lua's (the host's for the follow).
+    -- The arrival point of the last coop xion asked, for the recovery of the stay it starts: its name. The point itself
+    -- is kept too when it is none of data.lua's (the host's for the follow).
     local asked_point,asked_at=nil,nil
     local e=Enemy.new({log=function(m) log('sboxion '..m) end,ask=o.ask,status=o.status},
         {word='sboxion',name='SBO Xion',command='coop xion',tag='[SX]',rows=Xion.ROWS,ids={}})
