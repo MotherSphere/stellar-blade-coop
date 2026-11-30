@@ -67,7 +67,8 @@ local function any(name)
 end
 
 -- A page over fakes. w: the worn look {[slot]=fit}. real: the real ui/kit/online_page.lua (engine calls on any()).
--- opts: {options=} the page model's options layer (default: off and variant only).
+-- opts: {options=, colour=} the page model's options and colour layers (default: off and variant only; every role
+-- off).
 local function make(w, real, opts)
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
         favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {},
@@ -142,7 +143,7 @@ local function make(w, real, opts)
     local NOOP = function() return true end
     local pm = PageModel.new({model = model,
         options = opts and opts.options or {off = NOOP, variant = function() return 1 end},
-        colour = {off = NOOP,
+        colour = opts and opts.colour or {off = NOOP,
             get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
         shape = {off = NOOP}, presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
         tell = function() end})
@@ -813,8 +814,9 @@ return run('page', {
         s.down = 3
         p.key('back') p.tick() eq(#s.K.navs, 23, 'no page: no walk')
     end,
-    -- A pack outfit with toggles and colours (no variant): its sections come after the 16 Global colour rows. The real
-    -- online page scrolls its 11 lines to them: 16 Down presses put the cursor on the section's on/off row.
+    -- A pack outfit with toggles and colours (no variant): its sections come after the Global colour rows, 4 while
+    -- every role is off. They show in the real online page's first window: 4 Down presses put the cursor on the
+    -- section's on/off row.
     a_pack_with_toggles_and_colours_reaches_its_sections = function()
         local find, construct = StaticFindObject, StaticConstructObject
         StaticFindObject = function(path) if path:find('^/Script/UMG%.') then return any(path) end return find(path) end
@@ -837,7 +839,12 @@ return run('page', {
             eq(cats[1].id, 'global') eq(cats[2].id, 'outfit') eq(#cats[2].sections[1].rows, 0, 'one variant: no row')
             eq(cats[3].id, 'section:Other') eq(cats[3].sections[1].rows[1].id, 'section:Other')
             eq(cats[3].sections[1].rows[2].id, 'toggle:2') eq(cats[#cats].id, 'reset_fit')
-            s.down = 16
+            local Page = require('ui.kit.online_page')
+            local lines = Page.lines(Page.flat(cats, T.en)[1])
+            local at
+            for i, l in ipairs(lines) do if l.row and l.row.id == 'section:Other' then at = i end end
+            ok(at and at <= #Page.place(lines, 0, EquipPage.AT), 'in the first window')
+            s.down = 4
             p.tick()
             p.key('right')
             same(sets, {'toggle:2=false'}, 'the on/off row of the section turned its piece off')
@@ -887,6 +894,30 @@ return run('page', {
             p.forget() eq(bar.vis, 4, 'forget puts it back')
         end)
         FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
+    -- On the real online page: Right on a role that is off turns it on; its R, G and B rows come under it and the
+    -- cursor stays on the role row (the next Down lands on its R slider).
+    a_role_turned_on_keeps_the_cursor = function()
+        local find, construct = StaticFindObject, StaticConstructObject
+        StaticFindObject = function(path) if path:find('^/Script/UMG%.') then return any(path) end return find(path) end
+        StaticConstructObject = function() return any('widget') end
+        local on, calls = {}, {}
+        local colour = {off = function() end, get = function(r) return on[r] == true, {R = 0, G = 0, B = 0} end,
+            turn = function(r, v) on[r] = v; calls[#calls + 1] = 'turn ' .. r .. ' ' .. tostring(v); return true end,
+            step = function(r, c, d) calls[#calls + 1] = 'step ' .. r .. ' ' .. c .. ' ' .. d; return true end}
+        local good, why = pcall(function()
+            local p, s, L = make({}, true, {colour = colour})
+            s.counting = true
+            L.on('custom:x'); p.tick()
+            p.key('right') eq(p.showing(), true)
+            p.key('right') -- The cursor's row: role:primary.
+            s.down = 1
+            p.tick()
+            p.key('right')
+            same(calls, {'turn primary true', 'step primary r 1'}, 'the cursor stayed on the role row')
+        end)
+        StaticFindObject, StaticConstructObject = find, construct
         if not good then error(why, 0) end
     end,
     page_new_gets_its_inputs = function()

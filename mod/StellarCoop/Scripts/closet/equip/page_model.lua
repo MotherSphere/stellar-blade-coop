@@ -4,8 +4,9 @@
 -- Stellar Closet inside SB's Equipment page: the model of its sub-pages for ui/kit/online_page.lua (o.model). Pure Lua,
 -- no engine call. One page at a time, opened by closet/equip/page.lua (its stack):
 --   open_outfit(fit, look): Global colours (each role of closet/colour.lua a rolling On/Off row, then its R, G and B
---     sliders in 0-255), then closet/ui/model.lua's options(fit) rows by section (the outfit's name over its variant
---     row, each section under its name, a piece's controls below it once select opened them), then Reset this outfit.
+--     sliders in 0-255 while it is on), then closet/ui/model.lua's options(fit) rows by section (the outfit's name over
+--     its variant row, each section under its name, a piece's controls below it once select opened them), then Reset
+--     this outfit.
 --     look is the preview look (the worn choices with fit): shown on the studio at the open and at each change.
 --     fit nil (an SB suit, an outfit with no options): Global colours only; with look nil the studio keeps SB's
 --     preview (no show call).
@@ -70,7 +71,7 @@ function PageModel.new(o)
             local on, c = o.colour.get(role)
             list[#list + 1] = rolling('role:' .. role, t.closet.colour.roles[role], on and t.closet.options.on or
                 t.closet.options.off, function() return wrote(o.colour.turn(role, not on)) end)
-            for _, ch in ipairs(Colour.CHANNELS) do
+            for _, ch in ipairs(on and Colour.CHANNELS or {}) do -- A role that is off: its On/Off row alone.
                 local x = byte(c[ch:upper()])
                 list[#list + 1] = slider('rgb:' .. role .. ':' .. ch, t.closet.options.channels[ch], x, 0, 255,
                     tostring(x), function(dir, sel) if not sel then return wrote(o.colour.step(role, ch, dir)) end end)

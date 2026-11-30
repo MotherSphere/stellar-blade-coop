@@ -22,8 +22,9 @@ local function make(list)
         cycle = function() log('options.cycle'); return true end,
         set_variant = function() log('options.set_variant'); return true end, choice = function() return 'pack' end,
         reset = function(fit) log('options.reset ' .. fit); return true end, off = function() log('options.off') end}
-    local colour = {get = function() return false, {R = 0, G = 0, B = 0} end,
-        turn = function(r, on) log('colour.turn ' .. r .. ' ' .. tostring(on)); return true end,
+    s.on = {} -- The Global colour roles turned on.
+    local colour = {get = function(r) return s.on[r] == true, {R = 0, G = 0, B = 0} end,
+        turn = function(r, on) log('colour.turn ' .. r .. ' ' .. tostring(on)); s.on[r] = on; return true end,
         step = function(r, c, d) log('colour.step ' .. r .. ' ' .. c .. ' ' .. d); return true end,
         off = function() log('colour.off') end}
     local pm = PageModel.new({model = {options = function(fit) return OPTIONS[fit] or {} end}, options = options,
@@ -93,17 +94,32 @@ return run('page_model', {
         eq(cats[3].id, 'section:Chest') eq(cats[3].label, T.en.closet.slots.Chest)
         eq(cats[#cats].id, 'reset_fit')
         for _, c in ipairs(cats) do ok(type(c.label) == 'string' and c.label ~= '', c.id .. ' has a label') end
-        same({table.unpack(ids(pm), 1, 4)}, {'role:primary', 'rgb:primary:r', 'rgb:primary:g', 'rgb:primary:b'})
+        same({table.unpack(ids(pm), 1, 5)}, {'role:primary', 'role:secondary', 'role:accent', 'role:glow', 'variant'},
+            'a role that is off: its On/Off row alone')
+    end,
+    -- A role that is on shows its Red, Green and Blue sliders under its row; turned off they go. The role row is the
+    -- same table (the online page keeps its cursor on it by identity).
+    a_role_on_shows_its_sliders = function()
+        local pm = make()
+        pm.open_outfit('x', {{fit = 'x'}})
+        local role = rows_of(pm)[1]
+        eq(change(pm, 'role:primary', 1), 'set')
+        same({table.unpack(ids(pm), 1, 5)}, {'role:primary', 'rgb:primary:r', 'rgb:primary:g', 'rgb:primary:b',
+            'role:secondary'}, 'on: 4 rows')
+        eq(rows_of(pm)[1], role, 'the role row kept')
         local r = rows_of(pm)[2]
         eq(r.kind, 'slider') eq(r.min, 0) eq(r.max, 255) eq(r.default, 0) eq(r.shown, '0')
+        eq(change(pm, 'role:primary', 1), 'set')
+        same({table.unpack(ids(pm), 1, 2)}, {'role:primary', 'role:secondary'}, 'off: 1 row')
+        eq(rows_of(pm)[1], role)
     end,
     a_change_saves_and_shows = function()
         local pm, s = make()
         pm.open_outfit('x', {{fit = 'x'}})
         eq(#s.shows, 1, 'the outfit shows at the open')
-        eq(change(pm, 'rgb:primary:r', 1), 'set')
-        eq(count(s.calls, 'colour.step primary r 1'), 1) eq(#s.shows, 2)
         eq(change(pm, 'role:primary', -1), 'set') eq(count(s.calls, 'colour.turn primary true'), 1)
+        eq(change(pm, 'rgb:primary:r', 1), 'set')
+        eq(count(s.calls, 'colour.step primary r 1'), 1) eq(#s.shows, 3)
         eq(change(pm, 'toggle:1', 1), 'set') eq(count(s.calls, 'options.set toggle:1 false'), 1)
         eq(pick(pm, 'reset_fit'), 'set') eq(count(s.calls, 'options.reset x'), 1)
         eq(#s.shows, 5, 'each change shows')
@@ -111,6 +127,7 @@ return run('page_model', {
     an_unworn_outfit_shows_while_edited = function()
         local pm, s = make()
         local look = {{fit = 'y'}, {fit = 'h', slots = {'Hair'}}}
+        s.on.glow = true
         pm.open_outfit('y', look)
         change(pm, 'rgb:glow:b', 1)
         eq(s.shows[1], look, 'the preview look, not the worn one')
@@ -118,6 +135,7 @@ return run('page_model', {
     -- An SB suit (or an outfit with no options): Global colours only, the studio keeps SB's preview.
     global_colours_alone_without_an_outfit = function()
         local pm, s = make()
+        s.on.accent = true
         pm.open_outfit(nil, nil)
         local cats = pm.categories({})
         eq(#cats, 1) eq(cats[1].id, 'global')
