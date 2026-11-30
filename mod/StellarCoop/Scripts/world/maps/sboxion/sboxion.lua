@@ -413,8 +413,9 @@ function Xion.new(o)
         if stay then return 'coop xion: EVE is in SBO Xion already; way out: coop xion leave' end
         return e.busy()
     end
-    -- data.lua's FRIEND: the s the death respawn waits for a friend's revive in an online session.
-    function self.friend_wait() return D.FRIEND end
+    -- The s left of the death respawn's wait for a friend's revive in an online session (data.lua's FRIEND at most),
+    -- or nil when no respawn of the recovery will come (recover.lua's friend_wait).
+    function self.friend_wait() return recover.friend_wait() end
     -- coop xion [city|gate], or name with point to ({X=,Y=,Z=,Yaw=} whole cm and degrees; the follow's 'host'): the
     -- checks, the rows (asked when they are not in yet), then the native request.
     function self.enter(name,to)

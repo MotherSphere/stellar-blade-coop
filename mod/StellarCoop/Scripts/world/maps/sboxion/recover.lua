@@ -356,6 +356,14 @@ function Recover.new(o)
             point and string.format('ground %s %.1f s old',place(point.at),(last or point.time)-point.time)
                 or 'no ground point',fails)
     end
+    -- The s left before the death respawn is asked while it waits for a friend's revive: FRIEND counted from the
+    -- death's first read, all of it before that read. nil when no such wait comes: no online session, the mode off,
+    -- the recovery stopped, the call asked or the wait over.
+    function self.friend_wait()
+        if not together() or mode=='off' or stopped or dead and dead.call then return nil end
+        local left=math.ceil(D.FRIEND-(dead and dead.ticks*TICK or 0))
+        return left>0 and left or nil
+    end
     -- coop xion recover [on|death|off]: the mode, kept until the next arrival. on and death set the failures to 0 and
     -- end a stop. With no word: the status part.
     function self.mode(word)

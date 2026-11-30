@@ -197,13 +197,15 @@ local rooms_store={save=function(line) rooms_kept=line end,load=function() retur
     clear=function() rooms_kept=nil end}
 local function hidden_rows() local n=0; for _ in pairs(rows_hidden) do n=n+1 end; return n end
 local SB_XION='/game/art/bg/worldmap/level_p/e04'
+local together=false -- An online session holds (o.together).
 local function new()
     logs,asked,calls={},{},{}
     return Xion.new({log=function(m) logs[#logs+1]=m end,
         status=function() return 'mod=v\n'..ENGINE..'\n'..rows_line..'\n'..warp_line..'\nlast=x\n' end,
         ask=function(l) asked[#asked+1]=l; return true,'asked the native part: '..l end,paks=PAKS,read=read,
         slot=function(what) if slot_ok then return true end return false,what..' runs only on a co-op save' end,
-        mode=function() return mode end,me=function() return me end,world=world,rooms_store=rooms_store})
+        mode=function() return mode end,me=function() return me end,world=world,rooms_store=rooms_store,
+        together=function() return together end})
 end
 world.respawn=function(_,guid) respawns[#respawns+1]=guid; warp_line='sboxionwarp=entered asks=3 life=1' end
 local function logged(text) for _,l in ipairs(logs) do if l:find(text,1,true) then return l end end end
@@ -886,7 +888,8 @@ assert(went==2,'The body goes at coop off')
 world.levels=levels_before
 -- The follow's way in (online/group/travel.lua): ready() gives enter's refusal or nil; enter('host', point) asks the
 -- warp to that point in whole centimetres; the arrival hands it to the recovery as the stay's arrival point and says
--- the pak's version. friend_wait() is the respawn's wait in an online session.
+-- the pak's version. friend_wait() is the s left of the respawn's wait in an online session, none with the
+-- recovery off.
 fresh()
 pak(true)
 rows_line,warp_line='sboxion=rows added=2/2 asks=1 spawns=? char=0/0 skills=0/0 stance=0/0','sboxionwarp=off'
@@ -908,6 +911,11 @@ pass(x,0.25)
 assert(logged('sboxion: recovery on: floor Z -3275, arrival point host (100, -200, 300)'),logs[2])
 assert(logged('sboxion: pak '),'The pak line at the arrival')
 assert(x.ready()=='coop xion: EVE is in SBO Xion already; way out: coop xion leave',tostring(x.ready()))
+assert(x.friend_wait()==nil,'Out of an online session no wait')
+together=true
 assert(x.friend_wait()==D.FRIEND and D.FRIEND==10)
+assert(x.recover('off'))
+assert(x.friend_wait()==nil,'With the recovery off no respawn comes')
+together=false
 x.stop()
 print('sboxion_world_test ok')

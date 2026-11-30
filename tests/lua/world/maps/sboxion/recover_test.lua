@@ -993,8 +993,12 @@ assert(read==nil,'A stopped recovery reads nothing')
 -- An online session: the respawn waits D.FRIEND s so a friend can revive her first. The call comes at 10 s, not
 -- before; a friend's revive within the wait ends the death with no failure; TRY counts from the end of the wait.
 assert(D.FRIEND==10)
+assert(r.friend_wait()==nil,'Out of an online session no wait')
 together=true
+-- friend_wait(): the s left before the call (the online notice's count); nil when no call comes or it is asked.
+assert(r.friend_wait()==nil,'A stopped recovery asks no respawn')
 r=fresh()
+assert(r.friend_wait()==10,tostring(r.friend_wait()))
 walk(r,6)
 playing=true
 die()
@@ -1002,11 +1006,16 @@ pass(r,39)
 assert(#respawns==0 and logged('respawn waits: a friend may revive her'),last())
 pass(r)
 assert(#respawns==1 and last()==ASKED,last())
+assert(r.friend_wait()==nil,'Asked already')
+r=fresh()
+r.mode('off')
+assert(r.friend_wait()==nil,'The mode off asks no respawn')
 r=fresh()
 walk(r,6)
 playing=true
 die()
 pass(r,16)
+assert(r.friend_wait()==6,tostring(r.friend_wait()))
 warp_line='sboxionwarp=entered asks=1 life=1' -- The friend's revive at 4 s.
 pass(r)
 assert(logs[#logs-1]=='death: over before the respawn was asked (life 1)' and #respawns==0,logs[#logs-1])
