@@ -30,8 +30,9 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
     and `M.pad_levels`): X, L3 and R3 held as `1 +` bits (1 X, 2 L3, 4 R3; 8 arguments). Six levels come one a call in
     turn as `1 + 65 * which + level` (390 arguments), so each answer says which it is: the right stick's x and y, the
     left and right triggers, the left stick's x and y (which 0 to 5). Lua makes six calls a read. The studio camera
-    (`closet/equip/camera.lua`) reads the left stick for its pan and height and the triggers for the light's
-    intensity, in its camera mode only. Not in front: nothing held, at rest. They read no game memory.
+    (`closet/equip/camera.lua`) reads the right stick for its pan and height, the triggers for its zoom and, with X
+    (Square) held, for the light's intensity, in its camera mode only. Not in front: nothing held, at rest. They read
+    no game memory.
   - `coop_keys`, `coop_nav` and `coop_wheel`, exported functions for the closet's keyboard and mouse reads
     (`main/boot.lua`'s `M.held_keys`, `M.nav_held` and `M.mouse_wheel`): the keys and mouse buttons the closet camera
     holds as `1 +` bits (right mouse, middle mouse, Shift, I, J, K, L, U, O; 512 arguments) and the menu's held up and

@@ -162,6 +162,8 @@ The Nano Suit list (the suit's Exterior button) gets these rows after the game's
 - Save look as preset: keeps the worn whole outfit as a new preset, then opens the name page.
 - The presets, each by its name ("Preset n" with no name).
 - Colour and options: opens the Colour and options page of the suit row hovered last, else of the worn suit.
+- Sort: Custom (in the game's own sort modes) or Sort: Default (in the Stock sort): steps the closet's sort, the way
+  in and out for the mouse.
 - The custom outfits of the installed packs, then the game's own suits the player does not own, marked "(preview
   only)". Such a suit is shown for preview only: it is never added to the inventory.
 - Make preview pictures, Clear preview pictures and Reset Stellar Closet, last.
@@ -296,39 +298,45 @@ release zip. The framing values are starting values, to tune in game.
 ### The studio camera
 
 The studio camera works on the game's Equipment page with no closet page and no Hair Salon up: the Exterior grid and
-the game's lists (the game's studio moves its zoom and yaw only on a list; pan and lights work on both). It spawns
-nothing: it moves the game's own studio camera. On a region page or the Shape page its keys do nothing (one log line).
+the game's lists (the game's studio moves its zoom and yaw only on a list; pan and lights work on both). It moves the
+game's own studio camera. On a region page or the Shape page its keys do nothing (one log line).
 
-- Keyboard and mouse, at any time on those lists: J and L turn 10 degrees, U and O zoom, I and K raise and lower 10 cm.
-  Shift with I or K held raises, Shift with J or L held pans (100 cm/s). A right drag turns, a middle drag pans.
+- Keyboard and mouse, at any time on those lists: J and L turn 10 degrees, U and O zoom, I and K raise and lower 5 cm.
+  Shift with I or K held raises, Shift with J or L held pans (20 cm/s). A right drag turns, a middle drag pans.
   Backspace resets the camera.
 - Camera mode: L3 on a pad or C on the keyboard turns it on and off. B or Esc leaves it too, as does a closet page or
   the Hair Salon. A line of the game's key hints above its hint bar shows the keys (pad glyphs, or key names after a
-  keyboard press); out of camera mode it shows L3 or C Camera. In camera mode the left stick pans and raises (100 cm/s at full), the mouse wheel
-  zooms, R3 resets the camera in place of the favourite, D-pad Left and Right (or the Left and Right arrows) step the
-  light preset in place of the Colour key and LT and RT step the light's intensity. The native hold keeps the game's
-  own actions away while camera mode is on.
+  keyboard press), in more rows when it does not fit in one; out of camera mode it shows L3 or C Camera. In camera
+  mode the right stick pans and raises (20 cm/s at full), LT and RT held zoom out and in, Square held with LT or RT
+  steps the light's intensity, the mouse wheel zooms, R3 resets the camera in place of the favourite and D-pad Left
+  and Right (or the Left and Right arrows) step the light preset in place of the Colour key. The left stick keeps
+  walking the game's list. The native hold keeps the game's own actions away while camera mode is on, and a native
+  stick hold keeps the game's own right stick turn and zoom still.
 
-The game's own rotate and zoom on the right stick keep working: the closet's steps go from the studio's live values.
-Pan and height move the studio's camera carrier (the components tagged `Spline_Root`) up to 100 cm either way. A reset
-puts zoom, yaw, pan and height back to 0. Leaving the page puts the carrier back.
+Out of camera mode the game's own rotate and zoom on the right stick keep working: the closet's steps go from the
+studio's live values. Pan and height move the studio's camera carrier (the components tagged `Spline_Root`) up to
+40 cm either way from where it stood when camera mode started. A reset puts zoom and yaw back to 0 and the carrier
+back there. Leaving the page puts the carrier back.
 
 ### Preview lighting
 
-The studio's four lights take a preset. V, or D-pad Left and Right in camera mode, takes the next one:
+The studio's own four lights hang on EVE's hair and light only her head. A preset adds the old closet's point lights
+around her (in the studio camera's frame, so they follow its turn) and scales the studio's hair lights along. V, or
+D-pad Left and Right in camera mode, takes the next one:
 
-| Preset | Lights |
-| --- | --- |
-| Game (the default) | The studio's own lights |
-| Studio | Each light 1.5 times as bright, white |
-| Warm | The game's intensities in a warm colour |
-| Cool | The game's intensities in a cool colour |
-| Rim | The two rim lights 3 times as bright, the others half |
+| Preset | Our lights | The studio's hair lights |
+| --- | --- | --- |
+| Game (the default) | None | Their own |
+| Studio | A white key light and a fill light | 1.5 times as bright, white |
+| Warm | A warm key and fill | The game's intensities in a warm colour |
+| Cool | A cool key and fill | The game's intensities in a cool colour |
+| Rim | A back light and a weak key | The two rim lights 3 times as bright, the others half |
 
-Shift+O and Shift+U step the intensity up and down by 0.25, from x0.25 to x2. On a pad LT and RT step it in camera
-mode. The preset and the intensity are saved in `coop-closet-studio.txt` at each change and survive a restart. Leaving
-the page or `coop off` gives the studio its own lights back. The preset goes on again at the next visit. Reset Stellar
-Closet sets Game at x1 again. The values are starting values, to tune in game.
+Shift+O and Shift+U step the intensity of both up and down by 0.25, from x0.25 to x2. On a pad Square held with LT
+or RT steps it in camera mode. The preset and the intensity are saved in `coop-closet-studio.txt` at each change and
+survive a restart. Leaving the page, another tab, a map change or `coop off` takes our lights off and gives the studio
+its own lights back. The preset goes on again at the next visit. Reset Stellar Closet sets Game at x1 again. The
+values are starting values, to tune in game.
 
 ### Colours
 
