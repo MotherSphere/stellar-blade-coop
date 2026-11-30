@@ -63,6 +63,8 @@ if M.link then
         if not M.off then M.guarded('teamshop',M.teamshop.tick) end
         -- SBO Xion's rows' wait and read-back, then its watch while EVE is there: likewise.
         if not M.off then M.guarded('sboxion',M.sboxion.tick) end
+        -- The Xion lift's ends, its cabin near EVE and its arrivals after a map change: likewise.
+        if not M.off and M.lift then M.guarded('lift',M.lift.tick) end
         -- Gun mode's rounds: their rows asked once a co-op save has loaded (never at the title), their wait and
         -- read-back, then the inventory reads: likewise. None with gun_mode=off.
         if not M.off and M.gunrounds then M.guarded('gun rounds',M.gunrounds.tick) end
@@ -168,7 +170,8 @@ if M.link then
             end
             M.guarded('menu',M.menu.slow,shown,not (M.box.is_open() or M.code_box.is_open() or M.approval.is_open()
                 or M.saves_ui.is_open() or M.open_screen())
-                and (M.guarded('booth',M.booth.near,require('core.where').me()) or M.guarded('sbo',M.seat_hint))
+                and (M.guarded('booth',M.booth.near,require('core.where').me()) or M.guarded('sbo',M.seat_hint)
+                    or M.lift and M.guarded('lift',M.lift.hint))
                 or nil)
             M.guarded('wheel',M.wheel.slow,shown)
             M.guarded('lobby',M.lobby.slow)

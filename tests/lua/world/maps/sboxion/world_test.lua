@@ -274,6 +274,22 @@ ok=x.enter('gate') -- A second command reads the rows back again and says them i
 assert(ok and asked[2]=='sboxion enter 4660 -23393 17287 1285 -8' and times('sboxion rows: 2/2 in')==1,asked[2])
 pass(x,11) -- No answer: said once after 10 s.
 assert(times('sboxion: no answer of the native part in 10 s (sboxionwarp=entered asks=1)')==1,logs[#logs])
+-- can_enter and enter_at (world/xionlift's lift): can_enter refuses as coop xion does, before the rows; enter_at asks
+-- the warp to the place given in whole centimetres and names its label.
+x=new()
+slot_ok=false
+ok,why=x.can_enter()
+assert(not ok and why=='coop xion runs only on a co-op save',why)
+slot_ok=true
+assert(x.can_enter()==true,'can_enter passes on a co-op save with the pak')
+pak(false)
+ok,why=new().can_enter()
+assert(not ok and why:find('coop xion needs the zSBO_Xion test pak',1,true),why)
+pak(true)
+local before=#asked
+ok,why=x.enter_at({X=1000.4,Y=-2000.6,Z=300.5,Yaw=45.2},'lift')
+assert(ok and asked[#asked]=='sboxion enter 4660 1000 -2001 301 45' and #asked==before+1,tostring(asked[#asked]))
+assert(why:find('the warp to the lift point is asked',1,true),why)
 -- leave: asked from any map, here SB's Xion. The native part's refusal is relayed.
 x=new()
 ok,why=x.leave()

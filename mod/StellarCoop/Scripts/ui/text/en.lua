@@ -58,6 +58,7 @@ return {
     no_limit='No limit',minutes='%d min',seconds='%d s',percent='%d %%',press='Press a key',
     hint={move='Move',select='Select',back='Back',default='Default'},
     sit='Sit',stand='Stand up',
+    lift_operate='Operate',
     line={prompt='Co-op line',free='The line is free. Host a session or join a friend.',
         open='Your session is open. Invite a friend from here.',linked='On the line with %s.'},
     confirm_host='Select again within 3 s to host an online session.',
@@ -156,7 +157,7 @@ return {
         ['online.saves']='Co-op saves',
         ['world.teamshop']='Team shop',['fight.gunmode']='Gun mode',['online.modes.scoreattack']='Score attack',
         ['online.modes.fishing']='Fishing tournament',['online.modes.photohunt']='Photo hunt',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet'},
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion lift'},
     -- The shared enemies' notices (main.lua): on, off, stopped, and what keeps coop fight on from sharing (%s: her
     -- name). The title question's buttons are saves.convert and saves.play.
     fight={on='Shared enemies on: %d enemies linked.',one='Shared enemies on: 1 enemy linked.',
@@ -717,6 +718,16 @@ return {
             busy='Preview pictures are being made. Clear them once that is done.',
             failed='The preview pictures could not be deleted. UE4SS.log says why.'},
         reset_done='Stellar Closet is reset. EVE wears her own look.'},
+    -- The Xion lift (world/xionlift/lift.lua): its notices; failed when the cabin went back, arrival when the lift
+    -- could not bring EVE to its cabin after the map change.
+    lift={placed='Lift placed here.',removed='Lift removed.',
+        no_bottom='The lift has no end in SBO Xion yet.',
+        no_top='The lift has no end in Xion yet.',
+        busy='The lift cannot run now.',trigger='Too close to a place the story uses.',
+        guest='Only the host places the lift in an online session.',
+        solo='The lift works on the co-op saves only.',
+        failed='The lift went back.',
+        arrival='The lift could not bring EVE to its cabin.'},
     -- SBO Xion's NPCs (world/maps/sboxion/npcs/npcs.lua): says is the line with its speaker (%s the name, %s the
     -- words), then each NPC's name and what it says when EVE comes close.
     xion={says='%s: %s',repairer='Repairer',

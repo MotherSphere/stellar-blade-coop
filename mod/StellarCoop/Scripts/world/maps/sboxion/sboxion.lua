@@ -416,6 +416,14 @@ function Xion.new(o)
     -- The s left of the death respawn's wait for a friend's revive (data.lua's FRIEND at most),
     -- or nil when no respawn of the recovery will come (recover.lua's friend_wait).
     function self.friend_wait() return recover.friend_wait() end
+    -- world/xionlift's lift: the checks of coop xion before its rows as true, or false and why (asked before its gate
+    -- moves); then the warp to its bottom place at ({X,Y,Z,Yaw}), named label in the answer and the recovery.
+    function self.can_enter()
+        local refused=self.ready()
+        if refused then return false,refused end
+        return true
+    end
+    function self.enter_at(at,label) return self.enter(label,at) end
     -- coop xion [city|gate], or name with point to ({X=,Y=,Z=,Yaw=} whole cm and degrees; the follow's 'host'): the
     -- checks, the rows (asked when they are not in yet), then the native request.
     function self.enter(name,to)
