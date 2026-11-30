@@ -202,4 +202,35 @@ return run('region_list', {
         cls = F.CLASS
         r.tick() eq(#ours(p).ListView_Inven.items, 8)
     end,
+    -- INTO (the Custom sort, game check of 70c7d235: our whole copy drawn in the root canvas showed a second list
+    -- over SB's place): open with SB's ListView puts only our ListView in its parent panel with its slot's alignment
+    -- and padding; nothing goes in the root canvas; close, forget and a second open leave SB's panel with SB's ListView
+    -- alone (one of ours at most).
+    into_puts_our_listview_in_sbs_place = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        eq(r.open('custom', rows(), nil, p.lv), true)
+        eq(#p.root.children, 0, 'nothing in the root canvas') eq(F.count('AddChildToCanvas CanvasPanel_0'), 0)
+        eq(#p.overlay.children, 2) local lv = p.overlay.children[2]
+        ok(lv ~= p.lv and #lv.items == 8, "our ListView with our rows in SB's panel")
+        eq(lv.Slot.SetHorizontalAlignment_v, 3) eq(lv.Slot.SetVerticalAlignment_v, 3)
+        same(lv.Slot.SetPadding_v, p.lv.Slot.Padding)
+        eq(lv.focus, true, 'focused') ok(r.info():find("in SB's list's Overlay_2", 1, true), r.info())
+        lv.select(1) eq(r.selected().id, 'Face:f1', 'its rows read')
+        r.open('custom', rows(), nil, p.lv) eq(#p.overlay.children, 2, 'a second open: one of ours')
+        r.close() eq(#p.overlay.children, 1, 'close takes ours out') eq(p.overlay.children[1], p.lv)
+        r.open('custom', rows(), nil, p.lv) r.forget() eq(#p.overlay.children, 1, 'forget takes ours out')
+        r.open('custom', rows(), nil, p.lv) F.free(F.made[#F.made]) r.tick()
+        eq(#p.overlay.children, 1, "our copy freed: our ListView out of SB's panel") eq(r.shown(), false)
+        -- SB's ListView with no parent: our list in the root canvas, one line.
+        local spy
+        p = F.page({})
+        r, spy = make(p)
+        p.lv.parent = nil
+        eq(r.open('custom', rows(), nil, p.lv), true) eq(#p.root.children, 1)
+        local said = false
+        for _, l in ipairs(spy.logs) do said = said or l:find("no parent of SB's list", 1, true) ~= nil end
+        ok(said, "one line says why")
+    end,
 })

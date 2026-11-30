@@ -29,7 +29,15 @@
 --     symptoms, not in Ghidra; the open line and the lines below say what the game does). A count of our ListView's
 --     items that is not ours means rows not ours: ours are put in again. Our list without the focus takes it again.
 --
--- RegionList.new(o) -> {open(region, rows, menu), close(), shown() -> bool, selected() -> row|nil, mark(slot, fit), tick(),
+--   INTO: the Custom sort stands in for SB's own Nano Suit list (game check of 70c7d235: our whole copy of SB's list
+--     drawn in the root canvas at AT showed a second list over SB's place, its own header 'Gear' and sort label, sat
+--     higher than SB's list and needed SB's tab strip and hint bar hidden). open(..., into) with SB's ListView_Inven
+--     puts only our ListView_Inven in that ListView's parent panel (WB_Equip_Inven > ... > Overlay_2 [V P3 log:363]),
+--     with SB's ListView's slot alignment and padding: it draws at SB's list's place under SB's own header and sort
+--     label, and our copy of SB's list widget is never drawn. Hiding SB's ListView is closet/equip/page.lua's job.
+--
+-- RegionList.new(o) -> {open(region, rows, menu, into), close(), shown() -> bool, selected() -> row|nil,
+--     mark(slot, fit), tick(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
@@ -137,9 +145,27 @@ function RegionList.new(o)
     end
 
     local self={}
+    -- Our ListView in into's parent panel in place of SB's ListView into (INTO), or nil (one line) when it does not go.
+    local function mount(w,into)
+        local lv=child(w,'ListView_Inven')
+        local up=lv and U.valid(into:GetParent())
+        if not up then
+            log("region list: no ListView or no parent of SB's list: our list in the menu's canvas")
+            return nil
+        end
+        lv:RemoveFromParent()
+        local slot=U.valid(up:AddChild(lv))
+        local from=U.valid(into.Slot)
+        if slot and from then -- SB's ListView's place in its panel (an Overlay's or a box's slot).
+            pcall(function() slot:SetHorizontalAlignment(from.HorizontalAlignment) end)
+            pcall(function() slot:SetVerticalAlignment(from.VerticalAlignment) end)
+            pcall(function() slot:SetPadding(from.Padding) end)
+        end
+        return lv
+    end
     -- region's page with rows: our list in the pause menu's root canvas at AT, filled now or at a later tick. menu: the
-    -- pause menu to use (default o.master's).
-    function self.open(region,rows,menu)
+    -- pause menu to use (default o.master's). into: SB's ListView_Inven our ListView stands in for (INTO), or nil.
+    function self.open(region,rows,menu,into)
         self.close()
         local m=menu and U.valid(menu) or o.master and U.valid(o.master())
         local root=m and U.valid(m.WidgetTree) and U.valid(m.WidgetTree.RootWidget)
@@ -148,26 +174,34 @@ function RegionList.new(o)
         if not (root and cls and pc) then log('region list: no pause menu, list class or controller'); return false end
         local w=U.valid(U.find(WIDGETS):Create(pc,cls,pc))
         if not w then log('region list: Create gave no list'); return false end
-        local slot=U.valid(root:AddChildToCanvas(w))
-        if slot then
-            slot:SetPosition({X=RegionList.AT.x,Y=RegionList.AT.y})
-            slot:SetSize({X=RegionList.AT.w,Y=RegionList.AT.h})
+        into=into and U.valid(into)
+        local moved=into and mount(w,into)
+        local slot=nil
+        if not moved then
+            slot=U.valid(root:AddChildToCanvas(w))
+            if slot then
+                slot:SetPosition({X=RegionList.AT.x,Y=RegionList.AT.y})
+                slot:SetSize({X=RegionList.AT.w,Y=RegionList.AT.h})
+            end
+            pcall(function() w:SetClipping(CLIP_TO_BOUNDS) end)
         end
-        pcall(function() w:SetClipping(CLIP_TO_BOUNDS) end)
         if not told.lists then -- One line a Lua load: the lists of SB's list class drawn now, ours included.
             told.lists=true
             local mine,theirs=0,{}
             local ours=full(w)
             U.each(FindAllOf and FindAllOf('WB_Equip_InvenList_C') or {},function(_,x)
                 x=U.valid(x)
-                if x and x:IsVisible() then
+                -- Our copy drawn (in the canvas) or our ListView in SB's list (INTO): ours.
+                if x and x:IsVisible() and (slot or full(x)~=ours) then
                     if full(x)==ours then mine=mine+1 else theirs[#theirs+1]=full(x) end
                 end
             end)
+            if moved then mine=mine+1 end
             log('region list: WB_Equip_InvenList_C visible at open: ours '..mine..", SB's "..#theirs..
                 ' ('..table.concat(theirs,'; ')..')')
         end
-        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot,m=m}
+        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot,m=m,
+            moved=moved and {w=moved,full=full(moved)}}
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()
         return true
@@ -195,9 +229,16 @@ function RegionList.new(o)
         local k=at and at>=0 and cur.kept[at+1]
         return k and k.row or nil
     end
-    -- Our list at the open: its visibility, its canvas slot's position, size and ZOrder, its ListView's focus.
+    -- Our list at the open: its visibility, its canvas slot's position, size and ZOrder (or the panel of SB's list it
+    -- stands in), its ListView's focus.
     function self.info()
         if not alive() then return 'our list gone' end
+        if cur.moved then
+            local lv=list_live()
+            local up=U.valid(cur.moved.w) and U.valid(cur.moved.w:GetParent())
+            return ("visible %s, in SB's list's %s, focus %s"):format(lv and lv:IsVisible() and 'yes' or 'no',
+                up and U.text(up:GetFName()) or '?',lv and focused(lv) and 'yes' or 'no')
+        end
         local function xy(v) return v and ('%s,%s'):format(tostring(v.X),tostring(v.Y)) or '?' end
         local function get(f) local ok,v=pcall(f); return ok and v or nil end
         local sl=U.valid(cur.slot)
@@ -237,7 +278,13 @@ function RegionList.new(o)
     -- again (RegenerateAllEntries), once a scroll.
     -- shortcut: the reuse is not read in game (no probe of SB's entry Blueprint), remake on scroll until it is.
     function self.tick()
-        if cur and not alive() then cur=nil; detail.forget(); hid=nil; return end
+        if cur and not alive() then
+            local c=cur
+            cur=nil; detail.forget(); hid=nil
+            -- Our ListView in SB's list (INTO) out of it when it still lives: no list of ours left over SB's.
+            if c.moved and live(c.moved.w,c.moved.full) then pcall(function() c.moved.w:RemoveFromParent() end) end
+            return
+        end
         if not cur then return end
         if not cur.lv then fill() end
         local lv=list_live()
@@ -259,6 +306,7 @@ function RegionList.new(o)
         local c=cur
         cur=nil
         pcall(give_back)
+        if c.moved and live(c.moved.w,c.moved.full) then c.moved.w:RemoveFromParent() end
         if live(c.w,c.full) then c.w:RemoveFromParent() end
     end
     -- Every kept widget dropped; our list out of the menu while it still lives (U.valid then the full name, so a freed
@@ -268,6 +316,7 @@ function RegionList.new(o)
         local c=cur
         cur,hid=nil,nil
         detail.forget()
+        if c and c.moved and live(c.moved.w,c.moved.full) then pcall(function() c.moved.w:RemoveFromParent() end) end
         if c and live(c.w,c.full) then pcall(function() c.w:RemoveFromParent() end) end
     end
     function self.stop() self.close(); self.forget() end

@@ -105,6 +105,20 @@ function F.view(items)
         end
         return out
     end
+    -- A widget too: a visibility (SetVisibility logged as 'SetVisibility ListView_Inven <v>'), its parent panel
+    -- (lv.parent), RemoveFromParent (logged), IsA (no class).
+    lv.vis = 0
+    function lv:GetVisibility() return self.vis end
+    function lv:SetVisibility(v) call('SetVisibility ListView_Inven ' .. v); self.vis = v end
+    function lv:IsVisible() return self.vis ~= 1 and self.vis ~= 2 end
+    function lv:GetParent() return self.parent end
+    function lv:IsA() return false end
+    function lv:RemoveFromParent()
+        call('RemoveFromParent ListView_Inven')
+        local up = rawget(self, 'parent')
+        for i, x in ipairs(up and up.children or {}) do if x == self then table.remove(up.children, i) break end end
+        self.parent = nil
+    end
     function lv.select(i) lv.sel = i and lv.items[i + 1] or nil end
     function lv.hover(i) lv.hovered = i end
     return lv
@@ -133,6 +147,16 @@ function F.page(o)
     p.lv = F.view(o.items or {})
     p.inven = F.widget('WB_Equip_Inven', o.list == false and 1 or 4)
     p.inven.ListView_Inven = p.lv
+    -- WB_Equip_Inven's tree [V P3 log:363, names cut short]: Overlay_1 > the header 'Nano Suit', the sort label
+    -- 'Default' (the fakes' names) and Overlay_2 > ListView_Inven; put in with no call logged.
+    p.header, p.label = F.text('Text_Header', 'Nano Suit'), F.text('Text_SortLabel', 'Default')
+    p.overlay, p.list_root = F.panel('Overlay_2'), F.panel('Overlay_1')
+    p.list_root.children = {p.header, p.label, p.overlay}
+    p.overlay.children = {p.lv}
+    p.header.parent, p.label.parent, p.overlay.parent, p.lv.parent = p.list_root, p.list_root, p.list_root, p.overlay
+    p.lv.Slot = F.obj('Slot', {HorizontalAlignment = 3, VerticalAlignment = 3,
+        Padding = {Left = 0, Top = 8, Right = 0, Bottom = 0}})
+    p.inven.WidgetTree = F.obj('WidgetTree', {RootWidget = p.list_root})
     p.detail = F.widget('WB_DetailSelect', 0)
     p.title, p.desc = F.text('Text_ItemName', 'SB name'), F.text('Text_Desc', 'SB desc')
     p.detail.Text_ItemName, p.detail.Text_Desc = p.title, p.desc
@@ -174,11 +198,14 @@ function F.page(o)
         WidgetTree = F.obj('WidgetTree', {RootWidget = p.root})})
     return p
 end
--- A TextBlock named name showing text (GetText, SetText logged as 'SetText <name>').
+-- A TextBlock named name showing text (GetText, SetText logged as 'SetText <name>'; IsA /Script/UMG.TextBlock).
+F.TEXT = F.obj('TextBlock')
+found_paths['/Script/UMG.TextBlock'] = F.TEXT
 function F.text(name, text)
     local t = F.obj(name, {t = text})
     function t:GetText() return self.t end
     function t:SetText(x) call('SetText ' .. name); self.t = x end
+    function t:IsA(c) return c == F.TEXT end
     return t
 end
 F.IMAGE = F.obj('Image')

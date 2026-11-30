@@ -752,14 +752,14 @@ return run('page', {
         eq(p.sort(), nil, "SB's own modes")
         L.sort = 0; p.tick() -- SB's cycle wrapped.
         eq(p.sort(), 'custom') same(s.tops, {false, true}, 'the first tick off, then the top hold on')
-        eq(s.W.inven.vis, HIDDEN, "SB's list hidden under ours") same(s.R.opens, {'custom'})
+        eq(s.W.lv.vis, HIDDEN, "SB's ListView hidden under ours") same(s.R.opens, {'custom'})
         same(ids_of(s.R.rows), {'custom:x', 'custom:y', 'sort'}, 'only the custom outfits, then Sort: Stock')
         eq(s.R.rows[3].text, 'Sort: Stock')
         eq(held(s), 1, "every SB action held: no Confirm reaches SB's equip")
         local items = #s.W.lv.items
         -- Triangle (kept by the top hold, counted): Stock.
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
-        eq(p.sort(), 'stock') eq(p.filter(), 'stock') eq(s.W.inven.vis, 4, "SB's list back") eq(s.R.up, false)
+        eq(p.sort(), 'stock') eq(p.filter(), 'stock') eq(s.W.lv.vis, 0, "SB's list back") eq(s.R.up, false)
         eq(#s.W.lv.items, items, "SB's list items untouched")
         -- Again: SB's own sort; the rows refilled each time.
         local n = L.refreshes
@@ -841,8 +841,9 @@ return run('page', {
     end,
     -- In game SB's own sort key wrapped SB's cycle: the hint said a closet sort was on, yet SB's rows and SB's sort
     -- label showed and the Custom list never did. SB's refill after its sort shows its list again over ours. The real
-    -- list and the real region list: Custom shows our list with the custom outfits over SB's list, kept Hidden; Stock
-    -- shows SB's list with our unowned stock rows; SB's own sort again takes our list out, SB's list shown.
+    -- list and the real region list: Custom shows our ListView with the custom outfits in SB's ListView's place, SB's
+    -- ListView kept Hidden; Stock shows SB's list with our unowned stock rows; SB's own sort again takes our list out,
+    -- SB's list shown.
     custom_list_stays_over_sbs_list_after_sbs_refill = function()
         local pg
         local p, s = make({}, nil, {real_region = true, real_list = function()
@@ -852,24 +853,24 @@ return run('page', {
         pg = p
         local W = s.W
         local function names(lv) local out = {} for i, x in ipairs(lv.items) do out[i] = x.ItemName end return out end
-        local function ours() for _, c in ipairs(W.root.children) do if c.ListView_Inven then return c end end end
+        local function ours() local c = W.overlay.children[2]; return c ~= W.lv and c or nil end
         W.inven.SortIndex = 0; p.tick()
         W.inven.SortIndex = 1; p.tick()
         W.inven.SortIndex = 0; p.tick()
         eq(p.sort(), 'custom', "SB's cycle wrapped: Custom")
         local w = ours()
-        ok(w, 'our list in the pause menu') eq(w:IsVisible(), true)
-        same(names(w.ListView_Inven), {'', '', 'Sort: Stock'}, 'the two custom outfits (no text in the fake), Sort: Stock')
-        eq(W.inven.vis, HIDDEN, "SB's list hidden")
+        ok(w, "our ListView in SB's list") eq(w:IsVisible(), true)
+        same(names(w), {'', '', 'Sort: Stock'}, 'the two custom outfits (no text in the fake), Sort: Stock')
+        eq(W.lv.vis, HIDDEN, "SB's ListView hidden") eq(W.inven.vis, 4, "SB's list frame shown")
         local seen = 0
         for _, l in ipairs(s.logs) do
             if l:find("^equip: Custom sort open: 3 rows, our list shown, SB's list hidden") then seen = seen + 1 end
         end
         eq(seen, 1, 'one line at the Custom open')
-        -- SB's refill shows its list again: hidden again, our list kept.
-        W.inven.vis = 4; p.tick()
-        eq(W.inven.vis, HIDDEN, "SB's list hidden again under the Custom list") eq(ours(), w) eq(p.sort(), 'custom')
-        W.inven.vis = 4; p.tick()
+        -- SB's refill shows its ListView again: hidden again, our list kept.
+        W.lv.vis = 4; p.tick()
+        eq(W.lv.vis, HIDDEN, "SB's ListView hidden again under the Custom list") eq(ours(), w) eq(p.sort(), 'custom')
+        W.lv.vis = 4; p.tick()
         local again = 0
         for _, l in ipairs(s.logs) do
             if l:find("^equip: SB's list showed under the Custom sort") then again = again + 1 end
@@ -877,20 +878,25 @@ return run('page', {
         eq(again, 1, 'one line a Lua load')
         -- Stock: SB's list with our unowned stock row, our list gone.
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick() -- The step, then the list read that refills SB's list.
-        eq(p.sort(), 'stock') eq(ours(), nil, 'our list out of the menu') eq(W.inven.vis, 4, "SB's list shown")
+        eq(p.sort(), 'stock') eq(ours(), nil, "our list out of SB's") eq(W.lv.vis, 0, "SB's list shown")
         local n = names(W.lv)
         eq(n[#n], 'Stock A', 'our unowned stock row after SB rows')
         -- SB's own sort again: SB's list, our rows of SB's modes.
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick()
-        eq(p.sort(), nil) eq(ours(), nil) eq(W.inven.vis, 4)
+        eq(p.sort(), nil) eq(ours(), nil) eq(W.lv.vis, 0)
         n = names(W.lv)
         eq(n[#n], 'Y')
     end,
     -- In game (bb5bb6aa) the Custom open logged our list shown and SB's list hidden, yet SB's Nano Suit rows and the
     -- label Default showed and the arrows moved nothing: SB's refill after its sort reached our copy of SB's list class
-    -- (its rows put in our ListView) and the focus went off our list. Custom opens as a region page does (the same
-    -- widgets hidden, our list focused); a refill of our list gives our rows back and our list takes the focus again.
-    custom_opens_like_a_region_page_and_keeps_our_rows_and_focus = function()
+    -- (its rows put in our ListView) and the focus went off our list. A refill of our list gives our rows back and our
+    -- list takes the focus again.
+    -- Game check of 70c7d235: our whole copy of SB's list widget in the root canvas drew a second list over SB's place
+    -- (two rows' texts stacked), higher than SB's list, with its own header 'Gear' and sort label; SB's tab strip and
+    -- hint bar were hidden with SB's list (no camera or Colour & options hint). Custom now hides SB's ListView alone
+    -- and puts our ListView in its parent with its slot's alignment and padding: nothing of ours in the root canvas,
+    -- one ListView with our rows shown, SB's list frame (its header and sort label), tab strip and hint bar stay.
+    custom_stands_in_for_sbs_listview_and_keeps_our_rows_and_focus = function()
         local function lines_with(logs, needle)
             local n = 0
             for _, l in ipairs(logs) do if l:find(needle, 1, true) then n = n + 1 end end
@@ -905,31 +911,60 @@ return run('page', {
             table.sort(out)
             return out
         end
-        -- A region page from our button.
-        local rp = on_button({}, 'head', {real_region = true})
-        F.calls = {}
-        rp.pad('select')
-        local region_hid = hid_names()
-        ok(#region_hid >= 2, "a region page hides SB's list and its tab strip")
-        -- The Custom sort from SB's wrapped cycle.
+        local bar = F.widget('WB_Common_Indicator', 4)
+        FindAllOf = function(cls) if cls == 'WB_Common_Indicator_C' then return {bar} end end
+        local good, why = pcall(function()
+            local p, s = make({}, nil, {real_region = true, real_list = function()
+                return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+            end})
+            local W = s.W
+            W.inven.SortIndex = 0; p.tick()
+            W.inven.SortIndex = 1; p.tick()
+            F.calls = {}
+            W.inven.SortIndex = 0; p.tick()
+            eq(p.sort(), 'custom')
+            same(hid_names(), {'ListView_Inven'}, "Custom hides SB's ListView alone")
+            eq(W.inven.vis, 4, "SB's list frame shown") eq(W.main.vis, 4, "SB's tab strip shown")
+            eq(bar.vis, 4, "SB's hint bar shown")
+            eq(#W.root.children, 0, 'nothing of ours in the root canvas')
+            eq(#W.overlay.children, 2, "SB's ListView and ours in SB's list's panel")
+            local lv = W.overlay.children[2]
+            ok(lv ~= W.lv and #lv.items == 3, 'our ListView with our rows (2 outfits, Sort: Stock)')
+            same(lv.Slot.SetHorizontalAlignment_v, 3) same(lv.Slot.SetVerticalAlignment_v, 3)
+            same(lv.Slot.SetPadding_v, W.lv.Slot.Padding, "SB's ListView's place")
+            local shown = 0
+            for _, x in ipairs(W.overlay.children) do if x:IsVisible() then shown = shown + 1 end end
+            eq(shown, 1, 'one list shows')
+            eq(F.count('SetUserFocus ListView_Inven'), 1, 'our list focused at the open') eq(lv.focus, true)
+            local line
+            for _, l in ipairs(s.logs) do if l:find('^equip: Custom sort open:') then line = l end end
+            ok(line:find("SB's list hidden; hid ListView_Inven;", 1, true), line)
+            ok(line:find("in SB's list's Overlay_2", 1, true), line) ok(line:find('focus yes', 1, true), line)
+            ok(line:find('visible yes', 1, true), line)
+            -- Stock: our ListView out of SB's, SB's ListView back.
+            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+            eq(p.sort(), 'stock') eq(#W.overlay.children, 1, "only SB's ListView") eq(W.overlay.children[1], W.lv)
+            eq(W.lv.vis, 0)
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
+    -- A refill of our Custom list by SB gives our rows back; our list takes the focus again.
+    custom_keeps_our_rows_and_focus = function()
+        local function lines_with(logs, needle)
+            local n = 0
+            for _, l in ipairs(logs) do if l:find(needle, 1, true) then n = n + 1 end end
+            return n
+        end
         local p, s = make({}, nil, {real_region = true, real_list = function()
             return {{id = 'custom:y', fit = 'y', text = 'Y'}}
         end})
         local W = s.W
-        local function ours() for _, c in ipairs(W.root.children) do if c.ListView_Inven then return c end end end
         W.inven.SortIndex = 0; p.tick()
         W.inven.SortIndex = 1; p.tick()
         F.calls = {}
         W.inven.SortIndex = 0; p.tick()
-        eq(p.sort(), 'custom')
-        same(hid_names(), region_hid, 'Custom hides the widgets a region page hides')
-        local lv = ours().ListView_Inven
-        eq(F.count('SetUserFocus ListView_Inven'), 1, 'our list focused at the open') eq(lv.focus, true)
-        local line
-        for _, l in ipairs(s.logs) do if l:find('^equip: Custom sort open:') then line = l end end
-        ok(line:find('hid WB_Equip_Inven', 1, true), line) ok(line:find('WB_Equip_MainTab', 1, true), line)
-        ok(line:find('pos ', 1, true) and line:find(' z ', 1, true), line) ok(line:find('focus yes', 1, true), line)
-        ok(line:find('visible yes', 1, true), line)
+        local lv = W.overlay.children[2]
         -- SB's refill puts SB's rows in our list and takes the focus: our rows and the focus back.
         local n = #lv.items
         for i = 0, 4 do lv.items[#lv.items + 1] = F.row(i) end
@@ -947,7 +982,7 @@ return run('page', {
     -- In game (a22c2580) the Custom open logged SB's list, its tab strip and its hint bar hidden and our list shown
     -- with the focus, yet all of SB's stayed on screen and our list never showed: they were not the drawn widgets.
     -- A kept pause menu that is not drawn and another one drawn (in the viewport, its WB_Equip_Set shown): Custom
-    -- hides the drawn menu's widgets, adds our list to its root and logs both menus' full names once.
+    -- hides the drawn menu's SB list, puts our list in its place and logs both menus' full names once.
     custom_uses_the_drawn_pause_menu_over_a_stale_kept_one = function()
         local live = F.page({items = {F.row(0)}})
         live.main = F.widget('WB_Equip_MainTab', 4)
@@ -970,21 +1005,21 @@ return run('page', {
             W.inven.SortIndex = 1; p.tick()
             W.inven.SortIndex = 0; p.tick()
             eq(p.sort(), 'custom')
-            eq(live.inven.vis, HIDDEN, "the drawn menu's SB list hidden")
-            eq(live.main.vis, HIDDEN, "the drawn menu's tab strip hidden")
-            eq(W.inven.vis, 4, "the kept menu's list left alone")
-            eq(#live.root.children, 1, 'our list in the drawn menu') eq(#W.root.children, 0, 'none in the kept one')
+            eq(live.lv.vis, HIDDEN, "the drawn menu's SB list hidden")
+            eq(W.lv.vis, 0, "the kept menu's list left alone")
+            eq(#live.overlay.children, 2, 'our list in the drawn menu')
+            eq(#W.overlay.children, 1, 'none in the kept one')
             local line
             for _, l in ipairs(s.logs) do if l:find('^equip: Custom sort menu:') then line = l end end
             ok(line, 'one line names the menus')
             ok(line:find('used ' .. live.master:GetFullName() .. ' with ' .. live.set:GetFullName(), 1, true), line)
             ok(line:find('kept ' .. W.master:GetFullName(), 1, true), line)
             -- SB's refill shows the drawn list again: hidden again in the drawn menu.
-            live.inven.vis = 4; p.tick()
-            eq(live.inven.vis, HIDDEN, 'hidden again in the drawn menu')
+            live.lv.vis = 4; p.tick()
+            eq(live.lv.vis, HIDDEN, 'hidden again in the drawn menu')
             -- Back to SB's own sort: the drawn menu's widgets back, our list out of it.
             s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick()
-            eq(p.sort(), 'stock') eq(live.main.vis, 4, 'its tab strip back') eq(#live.root.children, 0)
+            eq(p.sort(), 'stock') eq(live.lv.vis, 0, 'its list back') eq(#live.overlay.children, 1)
         end)
         FindAllOf = nil
         if not good then error(why, 0) end
@@ -1053,7 +1088,7 @@ return run('page', {
         end})
         local W = s.W
         function W.lv:SetUserFocus() self.focus = true end
-        local function ours() for _, c in ipairs(W.root.children) do if c.ListView_Inven then return c end end end
+        local function ours() local c = W.overlay.children[2]; return c ~= W.lv and c or nil end
         local function lines(needle)
             local out = {}
             for _, l in ipairs(s.logs) do if l:find(needle, 1, true) then out[#out + 1] = l end end
@@ -1062,15 +1097,15 @@ return run('page', {
         W.inven.SortIndex = 0; p.tick() s.now = s.now + 0.2
         W.inven.SortIndex = 1; p.tick() s.now = s.now + 0.2
         W.inven.SortIndex = 0; s.top_n = 0; p.tick() -- The wrap: Custom.
-        eq(p.sort(), 'custom') ok(ours(), 'our list in the menu')
-        W.inven.vis = 4 -- SB's refill shows its list once.
+        eq(p.sort(), 'custom') ok(ours(), "our list in SB's")
+        W.lv.vis = 4 -- SB's refill shows its list once.
         for _ = 1, 6 do s.now = s.now + 0.2; p.tick() end
-        eq(p.sort(), 'custom', 'still Custom') ok(ours(), 'our list still in the menu') eq(p.showing(), true)
-        eq(W.inven.vis, HIDDEN, "SB's list hidden") eq(W.main.vis, HIDDEN, "SB's tab strip hidden")
+        eq(p.sort(), 'custom', 'still Custom') ok(ours(), "our list still in SB's") eq(p.showing(), true)
+        eq(W.lv.vis, HIDDEN, "SB's ListView hidden") eq(W.main.vis, 4, "SB's tab strip shown")
         eq(#lines('page entry'), 0, 'no entry closed')
         W.lv.focus = false
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE; p.tick() -- The next F, kept by the top hold.
-        eq(p.sort(), 'stock') eq(ours(), nil) eq(W.inven.vis, 4)
+        eq(p.sort(), 'stock') eq(ours(), nil) eq(W.lv.vis, 0)
         same(lines('page entry'), {'equip: page entry custom closed: sort step to Stock (top hold presses 1)'})
         eq(#lines('closet sort step from custom: top hold presses 1'), 1)
         eq(W.lv.focus, true, "SB's list has the focus back")
@@ -1880,5 +1915,71 @@ return run('page', {
         B.focus_id = 'head'; p.tick()
         eq(p.pad('select'), true) p.tick()
         eq(c.on, false, 'the region page leaves the camera mode') eq(held(s), 1, 'the page keeps its hold')
+    end,
+    -- Game check of 70c7d235: in Custom only 'Sort: Custom' showed; the camera hint, the Colour & options hint and SB's
+    -- tab strip and hint bar were gone. In Custom the camera works (C, cam_mode) and a highlighted custom outfit opens
+    -- its Colour and options page by D-pad Right, the Right arrow and a click on its hint, as on SB's list. The page
+    -- hides SB's list frame, tab strip and hint bar under it; its back gives them back and opens the Custom list again.
+    custom_has_the_camera_and_colour_by_pad_key_and_mouse = function()
+        local function hint(s, id, text)
+            for _, h in ipairs(s.hint_line or {}) do
+                if (id and h.id == id) or (text and tostring(h[1]):find(text, 1, true)) then return true end
+            end
+            return false
+        end
+        for _, how in ipairs({'pad', 'key', 'hint'}) do
+            local c = fake_cam()
+            local p, s, L, _, _, _, R = make({}, nil, {cam = c})
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            eq(p.sort(), 'custom', how) eq(s.W.main.vis, 4, how .. ": SB's tab strip shown")
+            R.sel = {id = 'custom:x', fit = 'x', slot = 'FullOutfit'}
+            p.tick()
+            ok(hint(s, nil, 'Camera'), how .. ': the camera hint') ok(hint(s, 'colour'), how .. ': the Colour hint')
+            ok(hint(s, nil, 'Sort: Custom'), how .. ': the sort hint')
+            if how == 'pad' then s.held = 0; p.tick(); s.held = 3; p.tick()
+            elseif how == 'key' then eq(p.key('right'), true)
+            else s.hint_hover = 'colour'; eq(p.click('left'), true) end
+            local o = opened(s)
+            eq(o and o[1], 'open_outfit', how) eq(o[2], 'x', how .. ': the outfit')
+            eq(s.W.inven.vis, HIDDEN, how .. ": SB's list frame hidden under the page")
+            eq(s.W.main.vis, HIDDEN, how .. ": SB's tab strip hidden under the page") eq(R.up, false)
+            eq(p.pad('back'), true)
+            eq(p.sort(), 'custom', how .. ': still Custom') eq(R.up, true, how .. ': the Custom list again')
+            same(ids_of(R.rows), {'custom:x', 'custom:y', 'sort'}, how .. ': its rows')
+            eq(s.W.inven.vis, 4, how) eq(s.W.main.vis, 4, how) eq(s.W.lv.vis, HIDDEN, how .. ": SB's ListView hidden")
+            -- The camera: C (cam_mode) turns it on and off; its keys take right in camera mode.
+            eq(p.key('cam_mode'), true) eq(c.on, true, how .. ': the camera works in Custom') eq(held(s), 1)
+            eq(p.key('right'), true) same(c.words, {'light_next'}, how .. ': right steps the light')
+            eq(p.key('back'), true) eq(c.on, false, how .. ': back leaves the camera') eq(p.sort(), 'custom')
+            -- The Sort: Stock row: no Colour page.
+            R.sel = R.rows[3]; p.tick()
+            ok(not hint(s, 'colour'), how .. ': no Colour hint on the Sort row')
+            local n = #s.opens
+            p.key('right') eq(#s.opens, n, how .. ': no page')
+        end
+    end,
+    -- Game check of 70c7d235: SB's sort label showed SB's mode in Custom. The label is the one text of SB's list that
+    -- SB's own sort step changed: it shows Custom and Stock under the closet's sorts, SB's own text after them.
+    sbs_sort_label_shows_the_closet_sort = function()
+        local p, s = make({}, nil, {real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; p.tick()
+        W.inven.SortIndex = 0; W.label.t = 'Default'; p.tick(); p.tick()
+        eq(p.sort(), 'custom') eq(W.label.t, 'Custom') eq(W.header.t, 'Nano Suit', 'the header is not the label')
+        W.label.t = 'Default'; p.tick()
+        eq(W.label.t, 'Custom', "again after SB's UpdateSort wrote it")
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), 'stock') eq(W.label.t, 'Stock')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), nil) eq(W.label.t, 'Default', "SB's own text back")
+        -- Two texts changed by one sort step: no label, one line.
+        p, s = make({}, nil, {real_list = function() return {} end})
+        W = s.W
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; W.header.t = 'Other'; p.tick()
+        W.inven.SortIndex = 0; p.tick(); p.tick()
+        eq(p.sort(), 'custom') eq(W.label.t, 'By Name', 'no label found: left as SB has it')
+        eq(count(s.logs, "equip: SB's sort step changed 2 texts of its list: the sort label not found"), 1)
     end,
 })

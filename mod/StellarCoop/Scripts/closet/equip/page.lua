@@ -54,6 +54,12 @@
 --     presets): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
 --     way in and out). A SortIndex that does not read on an open Nano Suit list is said once.
 --     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
+--     The Custom list stands in for SB's ListView alone (closet/equip/region_list.lua INTO): SB's list frame with its
+--     header, SB's tab strip and hint bar stay; SB's sort label (the one text of WB_Equip_Inven SB's own sort step
+--     changed) shows 'Custom' or 'Stock', SB's text back after them. On the Custom list the camera works as on SB's
+--     list; a custom outfit row's Colour key (D-pad Right, Right arrow, a click on its hint) opens its Colour and
+--     options page, which hides SB's list frame, tab strip and hint bar as a first entry; its back opens the Custom
+--     list again. R3 marks no favourite there.
 --     The Custom list closing (Stock, back) gives SB's list the focus again. Each sort step and each closed page entry
 --     logs its cause once a Lua load ('closet sort step from ...', 'page entry <id> closed: <cause>').
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
@@ -132,6 +138,8 @@ local HIDDEN=2 -- ESlateVisibility.
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 local MENU='WB_GameMenu_Master_C' -- SB's pause menu class [V P3 log step 5: master WB_GameMenu_Master_C].
 local SET='WB_Equip_Set_C' -- The Equipment page's class in the pause menu [V P3 log step 5: WB_Equip_Set_C].
+local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class (SB's sort label is one; its name is not read).
+local WALK_CAP=500 -- Widgets read at most by one walk of WB_Equip_Inven's tree.
 
 function EquipPage.new(o)
     local list,salon,studio,model=o.list,o.salon,o.studio,o.model
@@ -188,6 +196,12 @@ function EquipPage.new(o)
     local focus={id=nil} -- Our Exterior button with the focus at the last frame's read.
     local hov=nil -- Our Exterior button under the mouse at the last frame's read.
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
+    -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
+    -- step changed (texts_at: the texts at the last SortIndex read). Under a closet sort it shows the closet sort's
+    -- name (SB's text kept to give back).
+    local label=nil -- {w, full, sb (SB's FText while ours shows), ours}.
+    local texts_at=nil -- {[full]={w, text}}: WB_Equip_Inven's TextBlocks at the last SortIndex read.
+    local said_label=false -- A sort step that changed no single text logged.
 
     local function worn() return o.closet.choices() or {} end
     -- One line a cause a Lua load: why a page entry closed or the closet's sort stepped (the game check of f57735d6
@@ -349,9 +363,17 @@ function EquipPage.new(o)
         end)
         return live
     end
+    -- SB's Nano Suit ListView (WB_Equip_Set > WB_Equip_Inven > ListView_Inven) in pause menu m (default menu()), or
+    -- nil.
+    local function sb_view(m)
+        m=m or menu()
+        local ok,lv=pcall(function() return U.valid(m.WB_Equip_Set.WB_Equip_Inven.ListView_Inven) end)
+        return ok and lv or nil
+    end
     -- The list's selected index into e.index, then SB's list, its tab strip and its shown hint bar (the list's hints)
     -- Hidden, each recorded in e.hid ({w, full, vis}) before its write, so a raise midway leaves e with what to put
-    -- back.
+    -- back. The Custom sort (e.region 'custom') hides SB's ListView alone: our ListView stands in for it under SB's
+    -- header and sort label, SB's tab strip and hint bar stay (camera and Colour & options as on SB's list).
     local function hide(e)
         e.hid={}
         local m=menu()
@@ -366,8 +388,12 @@ function EquipPage.new(o)
         local sel=lv and U.valid(lv:BP_GetSelectedItem())
         if sel then e.index={lv=lv,full=full(lv),i=lv:GetIndexForItem(sel)} end
         local hide_list={}
-        for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do hide_list[#hide_list+1]=U.valid(set[name]) end
-        for _,w in ipairs(hint_bars(m)) do if w:IsVisible() then hide_list[#hide_list+1]=w end end
+        if e.region=='custom' then hide_list[1]=lv else
+            for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do
+                hide_list[#hide_list+1]=U.valid(set[name])
+            end
+            for _,w in ipairs(hint_bars(m)) do if w:IsVisible() then hide_list[#hide_list+1]=w end end
+        end
         for _,w in ipairs(hide_list) do
             e.hid[#e.hid+1]={w=w,full=full(w),vis=w:GetVisibility()}
             w:SetVisibility(HIDDEN)
@@ -468,7 +494,8 @@ function EquipPage.new(o)
                 end})
             local built,why=build(m)
             if not built then log('equip: the closet page is off: '..tostring(why)); return false end
-            if not top and not first(e) then return false end
+            -- Over the Custom list (SB's list frame, tab strip and hint bar shown) it hides them as a first entry.
+            if (not top or top.region=='custom') and not first(e) then return false end
         end
         if top and top.region then popped(top,'a page opened over it'); region.close(); e.over=true end
         counted=drain() -- Presses made on SB's list or the region list are dropped.
@@ -509,7 +536,8 @@ function EquipPage.new(o)
         elseif e.over then -- The region page under it again.
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
-            region.open(top.region,pm.region_rows(top.region),menu())
+            region.open(top.region,top.rows or pm.region_rows(top.region),menu(),
+                top.region=='custom' and sb_view() or nil)
         else
             stack[#stack].how()
             kit.show(true)
@@ -534,10 +562,11 @@ function EquipPage.new(o)
         if #stack>0 then return false end
         local m=menu()
         if not m then log('equip: no pause menu for the region page'); return false end
-        local e={region=id,same=true}
+        local e={region=id,same=true,rows=rows}
         if not first(e) then return false end
         cam_said=nil -- The camera's refusal is logged again on this page.
-        if not region.open(id,rows or pm.region_rows(id),m) then
+        -- The Custom list stands in for SB's ListView (closet/equip/region_list.lua INTO).
+        if not region.open(id,rows or pm.region_rows(id),m,id=='custom' and sb_view(m) or nil) then
             put_back(e)
             shown_sig=nil
             return false
@@ -548,6 +577,8 @@ function EquipPage.new(o)
         return true
     end
     local function on_region() local top=stack[#stack]; return top and top.region or nil end
+    -- The Custom list alone on the stack: SB's list frame, tab strip and hint bar show, as on SB's own list.
+    local function custom_only() return #stack==1 and stack[1].region=='custom' end
     -- The top hold handed to pause_top on a change: on while the closet's sort is on (SB's sort presses then reach
     -- only Lua, counted natively); without it (an older DLL, the hold off) the sort follows SB's SortIndex instead.
     local function top(on)
@@ -598,7 +629,8 @@ function EquipPage.new(o)
                 hid[#hid+1]=U.valid(h.w) and U.text(h.w:GetFName()) or h.full
             end
             log(("equip: Custom sort open: %d rows, our list %s, SB's list %s; hid %s; %s"):format(#rows,
-                region.shown() and 'shown' or 'not shown',sb_list_shown() and 'visible' or 'hidden',
+                region.shown() and 'shown' or 'not shown',
+                (function() local lv=sb_view(); return lv and lv:IsVisible() end)() and 'visible' or 'hidden',
                 table.concat(hid,', '),region.info and region.info() or 'no info'))
         end
         return true
@@ -629,9 +661,61 @@ function EquipPage.new(o)
             top(true)
         else sort_off() end
     end
+    -- The TextBlocks of SB's WB_Equip_Inven by full name ({w, text}); its ListView's entries are not walked (a
+    -- ListView has no panel children). nil when the tree does not read.
+    local function inven_texts()
+        local ok,out=pcall(function()
+            local inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven)
+            local cls=U.find(TEXT)
+            local out,seen={},0
+            local function go(v)
+                v=U.valid(v)
+                if not v or seen>=WALK_CAP then return end
+                seen=seen+1
+                if v:IsA(cls) then out[full(v)]={w=v,text=U.text(v:GetText())}; return end
+                local n=0
+                pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+                for i=0,n-1 do go(v:GetChildAt(i)) end
+            end
+            go(U.valid(inven.WidgetTree).RootWidget)
+            return out
+        end)
+        return ok and out or nil
+    end
+    -- After SB's own sort step: the one text that changed since the last read is SB's sort label.
+    local function learn_label()
+        local now=inven_texts()
+        if now and texts_at then
+            local changed={}
+            for k,x in pairs(now) do
+                if texts_at[k] and texts_at[k].text~=x.text then changed[#changed+1]={w=x.w,full=k} end
+            end
+            if #changed==1 then
+                if not (label and label.full==changed[1].full) then label=changed[1] end
+            elseif not said_label then
+                said_label=true
+                log(("equip: SB's sort step changed %d texts of its list: the sort label not found"):format(#changed))
+            end
+        end
+        texts_at=now
+    end
+    -- SB's sort label shows text (a closet sort's name); nil: SB's own text back (when ours still shows).
+    local function label_show(text)
+        if not (label and U.valid(label.w) and full(label.w)==label.full) then return end
+        local w=label.w
+        if text then
+            if not label.sb then label.sb=w:GetText() end
+            if U.text(w:GetText())~=text then w:SetText(FText(text)) end -- Again after SB's UpdateSort wrote it.
+            label.ours=text
+        elseif label.sb then
+            if U.text(w:GetText())==label.ours then w:SetText(label.sb) end
+            label.sb,label.ours=nil,nil
+        end
+    end
     -- SB's sort read on its Nano Suit list (SB writes SortIndex at each sort [V Ghidra FUN_141dca650]): a value seen
     -- before in this cycle means SB's cycle wrapped: the Custom sort. Under the closet's sort a change is a step only
-    -- without the top hold. Off the Nano Suit list the closet's sort ends.
+    -- without the top hold. Off the Nano Suit list the closet's sort ends. SB's own step also
+    -- teaches the sort label (learn_label).
     local function sort_read(kind)
         if kind~='suit' and on_region()~='custom' then
             if sort then sort_off() end
@@ -647,18 +731,20 @@ function EquipPage.new(o)
             end
             return
         end
-        if sort_last==nil then sort_last,sort_seen=v,{[v]=true}; return end
+        if sort_last==nil then sort_last,sort_seen=v,{[v]=true}; texts_at=inven_texts(); return end
         if v==sort_last then return end
         local was=sort_last
         sort_last=v
+        if not sort then learn_label() end
         if sort then sort_step('SortIndex '..was..' to '..v..(top_ok and ' under the top hold' or ''))
         elseif sort_seen[v] then sort_step('SortIndex '..was..' to '..v..', seen in this cycle')
         else sort_seen[v]=true end
     end
     -- Why the camera does nothing here, or nil on SB's list with no closet page.
     local function cam_where()
-        if stack[1] and stack[1].region then return 'camera: not on a region page' end
-        if #stack==0 and not salon.shown() then return nil end -- SB's Exterior grid or one of its lists.
+        if stack[1] and stack[1].region and not custom_only() then return 'camera: not on a region page' end
+        -- SB's Exterior grid, one of its lists or the Custom list in SB's list.
+        if (#stack==0 or custom_only()) and not salon.shown() then return nil end
         return "camera: only on SB's Equipment page"
     end
     -- true when the camera does nothing here (its reason logged once).
@@ -849,6 +935,12 @@ function EquipPage.new(o)
     -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it), a preset's
     -- page; else nothing of ours.
     local function colour()
+        if custom_only() then -- A custom outfit row of the Custom list: its Colour and options page over it.
+            local row=region.selected()
+            if not (row and row.fit) then return false end
+            local fit,look=row.fit,with(worn(),row,'suit')
+            return open(function() pm.open_outfit(fit,look) end,row.id,true)
+        end
         -- Our pack hair tile in the Hair Salon: its options page (pack hair options, Global colours on top).
         if cur and cur.target==salon then
             local row=cur.row
@@ -869,7 +961,9 @@ function EquipPage.new(o)
     -- The Colour & options hint shows: no closet page, one of SB's or our Nano Suit rows or our hair tile under the
     -- cursor (colour() opens its page; a preset row's page has no hint).
     local function can_colour()
-        if #stack>0 or cam_on or not cur then return false end
+        if cam_on then return false end
+        if custom_only() then local row=region.selected(); return row~=nil and row.fit~=nil end
+        if #stack>0 or not cur then return false end
         if cur.target==salon then return cur.row~=nil and cur.row.fit~=nil end
         return cur.target==list and cur.kind=='suit' and (cur.row==nil or (cur.row.fit~=nil and not cur.row.preset))
     end
@@ -901,6 +995,7 @@ function EquipPage.new(o)
         if word=='back' then return back() end
         if word=='select' then return region_select() end
         if word=='right' and not pad and on_region()=='body' then return open(function() pm.open_shape() end) end
+        if word=='right' and not pad and custom_only() then colour() end -- The Right arrow: Colour & options.
         return true
     end
     local function send(n)
@@ -966,11 +1061,11 @@ function EquipPage.new(o)
     -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.
     function self.click(button)
         if not up then return false end
+        if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
         if on_region() then
             if button=='right' then return back() end
             return button=='left' and region_select()
         end
-        if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
         -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;
         -- a hover read that misses the click must not leave it focused only).
         local hovered=#stack==0 and button=='left' and buttons.hovered and (buttons.hovered() or hov)
@@ -1032,9 +1127,11 @@ function EquipPage.new(o)
         end
         if up then
             -- SB's refill after its own sort shows its list again (game check of 58cd56e5: SB's rows and sort label
-            -- over the Custom list): Hidden again on each frame. The Custom entry keeps SB's visibility to give back.
-            if on_region()=='custom' and sb_list_shown() then
-                pcall(function() menu().WB_Equip_Set.WB_Equip_Inven:SetVisibility(HIDDEN) end)
+            -- over the Custom list): SB's ListView Hidden again on each frame. The Custom entry keeps SB's visibility
+            -- to give back.
+            local sb=on_region()=='custom' and sb_view()
+            if sb and sb:IsVisible() then
+                pcall(function() sb:SetVisibility(HIDDEN) end)
                 if not said_reshow then
                     said_reshow=true
                     log("equip: SB's list showed under the Custom sort: hidden again")
@@ -1062,6 +1159,7 @@ function EquipPage.new(o)
             if sort and top_ok and o.top_presses then
                 local n=o.top_presses() or 0
                 if clock()-top_at<EquipPage.TOP_SETTLE then n=0 end -- Read and dropped: no press of the user yet.
+                if #stack>0 and not custom_only() then n=0 end -- A closet page over the Custom list: not a step.
                 for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
             local line=camera_hints()
@@ -1084,12 +1182,15 @@ function EquipPage.new(o)
                 end
             end
             show_hints(line)
-            if on_region() then
+            local names=(((o.words and o.words() or {}).closet or {}).equip or {}).sorts
+            local ok_label,e_label=pcall(label_show,sort and names and names[sort] or nil)
+            if not ok_label then why('label',"SB's sort label: "..tostring(e_label)) end
+            if on_region() and not custom_only() then
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: Body's Shape page.
                 if h==3 and dpad~=nil and dpad~=3 and on_region()=='body' and open(function() pm.open_shape() end) then
                     dropped_at=clock()+EquipPage.DROP
                 end
-            elseif #stack>0 then
+            elseif #stack>0 and not custom_only() then
                 -- shortcut: the ups of a frame walk before its downs, the order of both in one frame is not counted.
                 local u,d=nil,nil
                 if o.nav_presses then u,d=o.nav_presses() end
@@ -1099,7 +1200,8 @@ function EquipPage.new(o)
                 if #stack>0 then kit.tick(clock()) end
                 gone()
             else
-                if r==1 and r3==0 then if cam_on then cam.reset() else fav() end end
+                -- The Custom list has no favourite (its rows are not SB's list's rows under cur).
+                if r==1 and r3==0 then if cam_on then cam.reset() elseif not custom_only() then fav() end end
                 -- 3 D-pad Right alone, 1 D-pad Left alone [R main/boot.lua coop_held]
                 if cam_on then
                     if h==3 and dpad~=nil and dpad~=3 then cam.word('light_next')
@@ -1132,6 +1234,8 @@ function EquipPage.new(o)
         reselect,asked,release_at=nil,0,-math.huge
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen=nil,nil,{}
+        pcall(label_show,nil) -- SB's sort label back while it lives.
+        texts_at=nil
         top(false)
         sticks(false)
         at=-math.huge
