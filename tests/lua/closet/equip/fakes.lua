@@ -133,16 +133,33 @@ function F.page(o)
     p.detail.Text_ItemName, p.detail.Text_Desc = p.title, p.desc
     p.main = F.obj('WB_Equip_MainTab')
     p.buttons = {}
-    p.main.VerticalBox_0 = F.panel('VerticalBox_0')
+    local vb = F.panel('VerticalBox_0')
+    p.main.VerticalBox_0 = vb
     for i = 1, 7 do
         local b = F.obj('WB_Equip_LookButton' .. i)
         b.GetClass = function() return F.BUTTON_CLASS end
         b.SetUserFocus = function() call('SetUserFocus WB_Equip_LookButton' .. i) end
         b.HasKeyboardFocus = function() return p.focused == i end
         b.HasFocusedDescendants = function() return false end
+        b.GetParent = function(self) return self.parent end
         p.main['WB_Equip_LookButton' .. i] = b
         p.buttons[i] = b
     end
+    -- SB's icons: LookButton1 the worn suit's, LookButton3 the earring's, on the same icon Image.
+    F.button_tree(p.buttons[1], F.obj('Texture2D_Suit'))
+    F.button_tree(p.buttons[3], F.obj('Texture2D_Earring'))
+    -- VerticalBox_0's Exterior and Comrades children [V P3 log], added with no call logged.
+    local function row(name, a, b)
+        local hb = F.panel(name)
+        for _, x in ipairs({a, b}) do if x then hb.children[#hb.children + 1] = x; x.parent = hb end end
+        return hb
+    end
+    p.comrades = F.panel('HB_Patrner_Title')
+    p.sb_rows = {F.panel('HB_Look_Title'), row('HorizontalBox_3', p.buttons[1], p.buttons[2]),
+        row('HorizontalBox_4', p.buttons[3], p.buttons[7]), p.comrades,
+        row('HorizontalBox_6', p.buttons[4], p.buttons[5]),
+        row('HorizontalBox_7', p.buttons[6])}
+    for _, x in ipairs(p.sb_rows) do vb.children[#vb.children + 1] = x; x.parent = vb end
     p.focused = o.focused
     p.set = F.obj('WB_Equip_Set', {WB_Equip_Inven = not o.no_inven and p.inven or nil, WB_DetailSelect = p.detail,
         WB_Equip_MainTab = p.main})
@@ -160,6 +177,7 @@ function F.text(name, text)
     return t
 end
 F.IMAGE = F.obj('Image')
+local function name_of(w) return w:GetFName() end
 found_paths['/Script/UMG.Image'] = F.IMAGE
 -- A panel widget named name: its children (AddChild, AddChildToCanvas answer a slot), RemoveFromParent, SetUserFocus,
 -- focus (HasKeyboardFocus) and hover (IsHovered) flags, a WidgetTree whose root panel holds an Image (img).
@@ -167,24 +185,37 @@ function F.panel(name)
     local w = F.widget(name, 0)
     w.children = {}
     local function slot()
-        local sl = F.obj('Slot')
-        for _, k in ipairs({'SetPosition', 'SetSize', 'SetAutoSize', 'SetZOrder', 'SetPadding'}) do
+        local sl = F.obj('Slot', {Padding = {Left = 0, Top = 0, Right = 0, Bottom = 0}, HorizontalAlignment = 0,
+            VerticalAlignment = 0, Size = {Value = 1, SizeRule = 0}})
+        for _, k in ipairs({'SetPosition', 'SetSize', 'SetAutoSize', 'SetZOrder', 'SetPadding',
+                'SetHorizontalAlignment', 'SetVerticalAlignment'}) do
             sl[k] = function(_, v) sl[k .. '_v'] = v end
         end
         return sl
     end
     function w:AddChild(c) call('AddChild ' .. name); self.children[#self.children + 1] = c; c.parent = self
-        return slot() end
+        local sl = slot(); c.Slot = sl; return sl end
+    function w:GetChildIndex(c) for i, x in ipairs(self.children) do if x == c then return i - 1 end end return -1 end
+    function w:RemoveChild(c)
+        call('RemoveChild ' .. name)
+        for i, x in ipairs(self.children) do if x == c then table.remove(self.children, i); return true end end
+        return false
+    end
+    function w:GetParent() return self.parent end
     function w:AddChildToCanvas(c) call('AddChildToCanvas ' .. name); self.children[#self.children + 1] = c
         c.parent = self; local sl = slot(); c.slot = sl; return sl end
     function w:GetChildrenCount() return #self.children end
     function w:GetChildAt(i) return self.children[i + 1] end
-    function w:RemoveFromParent() call('RemoveFromParent ' .. name) end
+    function w:RemoveFromParent()
+        call('RemoveFromParent ' .. name)
+        local up = rawget(self, 'parent')
+        for i, x in ipairs(up and up.children or {}) do if x == self then table.remove(up.children, i) break end end
+    end
     function w:SetUserFocus() call('SetUserFocus ' .. name) end
     function w:HasKeyboardFocus() return self.focus == true end
     function w:HasFocusedDescendants() return false end
     function w:IsHovered() return self.hover == true end
-    function w:IsA(c) return c == F.IMAGE and name == 'Image' end
+    function w:IsA(c) return c == F.IMAGE and name:find('^Image') ~= nil end
     return w
 end
 -- A widget class whose Create or StaticConstructObject makes F.panel(name) (then more(w) when given).
@@ -200,14 +231,22 @@ F.made = {}
 found_paths['/Script/UMG.Default__WidgetBlueprintLibrary'] = F.obj('WidgetBlueprintLibrary', {
     Create = function(_, pc, cls) call('Create'); local w = cls.make(); F.made[#F.made + 1] = w; return w end})
 found_paths['/Script/UMG.HorizontalBox'] = F.class('HorizontalBox')
--- SB's WB_Equip_LookButton_C: a panel whose WidgetTree root holds an Image (b.img).
-F.BUTTON_CLASS = F.class('WB_Equip_LookButton_C', function(b)
+-- A WB_Equip_LookButton_C tree: an Overlay holding a background Image (Image_BG, resource bg) and an icon Image
+-- (Image_Icon, resource icon); b.img is the icon. The names are the fakes' own.
+function F.button_tree(b, icon, bg)
     local root = F.panel('Overlay')
-    b.img = F.panel('Image')
-    function b.img:SetBrushFromTexture(t) call('SetBrushFromTexture'); self.tex = t end
+    b.bg, b.img = F.panel('Image_BG'), F.panel('Image_Icon')
+    b.bg.Brush, b.img.Brush = {ResourceObject = bg or F.BG}, {ResourceObject = icon}
+    for _, i in ipairs({b.bg, b.img}) do
+        function i:SetBrushFromTexture(t) call('SetBrushFromTexture ' .. name_of(self)); self.tex = t end
+    end
+    root:AddChild(b.bg)
     root:AddChild(b.img)
     b.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
-end)
+end
+F.BG, F.TRIANGLE = F.obj('Texture2D_BG'), F.obj('Texture2D_Triangle')
+-- SB's WB_Equip_LookButton_C: SB's default triangle on its icon Image (b.img).
+F.BUTTON_CLASS = F.class('WB_Equip_LookButton_C', function(b) F.button_tree(b, F.TRIANGLE) end)
 -- SB's WB_Equip_InvenList_C: a panel with its own ListView_Inven (SetUserFocus logged).
 F.LIST_CLASS = F.class('WB_Equip_InvenList_C', function(w)
     w.ListView_Inven = F.view({})

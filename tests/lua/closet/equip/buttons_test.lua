@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Our Exterior buttons (closet/equip/buttons.lua) over fakes of the Equipment page (tests/lua/closet/equip/fakes.lua):
--- the regions with pieces show (Body while there are shape rows), each button is made once in one box under SB's
--- seven, made again on a rebuilt menu, a freed box is never read, stop takes them out.
+-- the regions with pieces show (Body while there are shape rows), each button is made once, two to a row, between SB's
+-- Exterior rows and its Comrades title with SB's slot values, its glyph on the icon Image told apart in SB's buttons;
+-- made again on a rebuilt menu, a freed row is never read, stop takes them out.
 local run = dofile('tests/lua/closet/run.lua')
 local F = dofile('tests/lua/closet/equip/fakes.lua')
 local Fits = require('closet.fits')
@@ -19,6 +20,8 @@ local function model() return Model.new({slots = Slots, fits = Fits, installed =
 local PC = F.obj('PlayerController')
 local TEX = F.obj('Texture2D')
 F.paths['/T/glyph'] = TEX
+-- VerticalBox_0's children by name.
+local function names(vb) local out = {} for i, c in ipairs(vb.children) do out[i] = c:GetFName() end return out end
 local function make(p, ids)
     local spy = {logs = {}}
     local b = Buttons.new({master = function() return p.master end, shown = function() return ids end,
@@ -33,16 +36,15 @@ return run('buttons', {
     found_by_a_walk_of_the_tab_strip = function()
         F.reset()
         local p = F.page({})
-        local vb, lb = p.main.VerticalBox_0, p.main.WB_Equip_LookButton1
-        p.main.VerticalBox_0, p.main.WB_Equip_LookButton1 = nil, nil
+        local vb = p.main.VerticalBox_0
+        p.main.VerticalBox_0, p.main.WB_Equip_LookButton1, p.main.WB_Equip_LookButton3 = nil, nil, nil
         local overlay = F.panel('Overlay_MainTab')
-        overlay:AddChild(vb)
-        vb:AddChild(lb)
+        overlay.children[1] = vb
         p.main.WidgetTree = F.obj('WidgetTree', {RootWidget = overlay})
         F.reset()
         local b = make(p, {'head'})
         b.tick()
-        eq(F.count('Create'), 1) eq(#vb.children, 2, 'LookButton1 and our box')
+        eq(F.count('Create'), 1) eq(#vb.children, 7, "SB's six and our row")
     end,
     each_missing_piece_is_logged_by_name = function()
         F.reset()
@@ -80,8 +82,7 @@ return run('buttons', {
         local p = F.page({})
         local b = make(p, {'head', 'body'})
         b.tick() b.forget() b.tick() b.forget() b.tick()
-        eq(F.count('AddChild VerticalBox_0'), 1, 'one box') eq(F.count('Create'), 2)
-        eq(#p.main.VerticalBox_0.children, 1)
+        eq(F.count('Create'), 2) eq(#p.main.VerticalBox_0.children, 7, 'one row of ours')
     end,
     shown_hides_empty_regions = function()
         local shape = {rows = function() return {'Breasts'} end}
@@ -104,13 +105,24 @@ return run('buttons', {
     tick_adds_each_button_once = function()
         F.reset()
         local p = F.page({})
+        p.sb_rows[3].Slot = F.obj('Slot', {Padding = {Left = 0, Top = 12, Right = 0, Bottom = 4},
+            HorizontalAlignment = 2, VerticalAlignment = 0, Size = {Value = 1, SizeRule = 0}})
+        p.comrades.Slot = F.obj('Slot', {Padding = {Left = 0, Top = 30, Right = 0, Bottom = 0},
+            HorizontalAlignment = 0, VerticalAlignment = 0, Size = {Value = 1, SizeRule = 0}})
         local b, spy = make(p, {'head', 'body'})
         b.tick() b.tick()
-        eq(F.count('Create'), 2, 'two buttons') eq(F.count('AddChild VerticalBox_0'), 1, 'one box')
-        eq(F.count('AddChild HorizontalBox'), 2)
-        eq(#p.main.VerticalBox_0.children, 1)
-        local box = p.main.VerticalBox_0.children[1]
-        eq(box.children[1].img.tex, TEX, 'the glyph on its Image') eq(spy.glyph, 'body')
+        eq(F.count('Create'), 2, 'two buttons') eq(F.count('AddChild HorizontalBox'), 2, 'one row of two')
+        local vb = p.main.VerticalBox_0
+        same(names(vb), {'HB_Look_Title', 'HorizontalBox_3', 'HorizontalBox_4', 'HorizontalBox', 'HB_Patrner_Title',
+            'HorizontalBox_6', 'HorizontalBox_7'}, "between Exterior and Comrades; SB's rows keep their buttons")
+        eq(#p.sb_rows[3].children, 2, 'LookButton3 and 7 stay in their row')
+        local box = vb.children[4]
+        same(box.Slot.SetPadding_v, {Left = 0, Top = 12, Right = 0, Bottom = 4}, 'our row: LookButton3 row padding')
+        eq(box.Slot.SetHorizontalAlignment_v, 2)
+        same(vb.children[5].Slot.SetPadding_v, {Left = 0, Top = 30, Right = 0, Bottom = 0},
+            'Comrades keeps its padding')
+        eq(box.children[1].img.tex, TEX, 'the glyph on the icon Image') eq(box.children[1].bg.tex, nil, 'not the back')
+        eq(spy.glyph, 'body')
         box.children[1].focus = true
         eq(b.focused(), 'head')
         box.children[1].focus, box.children[2].hover = false, true
@@ -126,7 +138,7 @@ return run('buttons', {
         b.tick()
         cur = F.page({})
         b.tick() b.tick()
-        eq(F.count('Create'), 2) eq(#cur.main.VerticalBox_0.children, 1)
+        eq(F.count('Create'), 2) eq(#cur.main.VerticalBox_0.children, 7)
     end,
     a_region_that_comes_makes_the_row_again_in_order = function()
         F.reset()
@@ -138,18 +150,20 @@ return run('buttons', {
         ids = {'head', 'torso', 'body'}
         b.tick()
         eq(F.count('RemoveFromParent WB_Equip_LookButton_C'), 2) eq(F.count('Create'), 5)
-        eq(F.count('AddChild VerticalBox_0'), 1, 'the same box')
+        same(names(p.main.VerticalBox_0), {'HB_Look_Title', 'HorizontalBox_3', 'HorizontalBox_4', 'HorizontalBox',
+            'HorizontalBox', 'HB_Patrner_Title', 'HorizontalBox_6', 'HorizontalBox_7'}, 'three buttons: two rows')
     end,
     a_freed_box_is_not_touched = function()
         F.reset()
         local p = F.page({})
         local b = make(p, {'head'})
         b.tick()
-        local box = p.main.VerticalBox_0.children[1]
+        local box = p.main.VerticalBox_0.children[4]
+        table.remove(p.main.VerticalBox_0.children, 4) -- SB's rebuild took it out.
         F.free(box)
         F.reset()
         b.tick()
-        eq(F.touched, 0) eq(F.count('Create'), 1, 'made again') eq(F.count('AddChild VerticalBox_0'), 1)
+        eq(F.touched, 0) eq(F.count("Create"), 1, "made again") eq(#p.main.VerticalBox_0.children, 7)
     end,
     stop_removes_the_buttons = function()
         F.reset()
@@ -159,10 +173,31 @@ return run('buttons', {
         b.stop()
         eq(F.count('RemoveFromParent WB_Equip_LookButton_C'), 2) eq(F.count('RemoveFromParent HorizontalBox'), 1)
         b.tick()
-        F.free(p.main.VerticalBox_0.children[2])
+        local box = p.main.VerticalBox_0.children[4]
+        for _, c in ipairs(box.children) do F.free(c) end
+        F.free(box)
         F.reset()
         b.stop()
-        same(F.calls, {}, 'a freed box: no call') eq(F.touched, 0)
+        same(F.calls, {}, 'a freed row: no call') eq(F.touched, 0)
+    end,
+    an_icon_not_told_apart_draws_no_glyph = function()
+        F.reset()
+        local p = F.page({})
+        p.buttons[3].img.Brush.ResourceObject = p.buttons[1].img.Brush.ResourceObject
+        local b, spy = make(p, {'head'})
+        b.tick()
+        eq(F.count('SetBrushFromTexture Image_Icon') + F.count('SetBrushFromTexture Image_BG'), 0, 'no glyph')
+        eq(#spy.logs, 1)
+        ok(spy.logs[1]:find("no icon Image told apart in SB's buttons: Image_BG=", 1, true), spy.logs[1])
+    end,
+    without_the_comrades_title_the_rows_go_last = function()
+        F.reset()
+        local p = F.page({})
+        table.remove(p.main.VerticalBox_0.children, 4)
+        local b, spy = make(p, {'head'})
+        b.tick()
+        eq(p.main.VerticalBox_0.children[6]:GetFName(), 'HorizontalBox')
+        same(spy.logs, {"equip buttons: no HB_Patrner_Title: our rows after SB's"})
     end,
     no_master_reads_nothing = function()
         F.reset()

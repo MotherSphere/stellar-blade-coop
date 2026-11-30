@@ -2,11 +2,14 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet inside SB's Equipment page: our Exterior buttons Head, Torso, Arms, Hips, Legs and Body under SB's
--- seven, in SB's style. Each tick on the live pause menu it adds a copy of SB's own WB_Equip_LookButton_C per region
--- with pieces, in one HorizontalBox it adds to WB_Equip_MainTab's VerticalBox_0, as the probe did. The box and its
--- buttons go again when the menu is rebuilt or a region gains or loses its pieces. A freed box or button is never read
+-- Exterior section, in SB's style. Each tick on the live pause menu it adds a copy of SB's own WB_Equip_LookButton_C
+-- per region with pieces, two to a HorizontalBox as SB's Exterior rows hold them, between SB's last Exterior row and
+-- its Comrades title in WB_Equip_MainTab's VerticalBox_0: the Comrades title and rows are taken out and added again
+-- after ours (UPanelWidget has no insert Lua can call), each with its slot's padding, alignments and size; our rows and
+-- buttons take the slot values of SB's LookButton3 row and button. SB's own buttons keep their rows. The rows and
+-- buttons go again when the menu is rebuilt or a region gains or loses its pieces. A freed row or button is never read
 -- (U.valid then the full name). closet/equip/page.lua opens a region's page from the focused or hovered button.
--- SB keeps WB_Equip_MainTab across the pause menu's tabs: forget keeps the box and its buttons; the next tick checks
+-- SB keeps WB_Equip_MainTab across the pause menu's tabs: forget keeps the rows and their buttons; the next tick checks
 -- them again (live, same master) and makes them only when they went.
 --
 -- Facts:
@@ -16,8 +19,13 @@
 --     found it) [V P4 log P6]: it draws in SB's style, the pad
 --     and the arrows reach it from SB's buttons both ways, SetUserFocus answers nil, IsHovered reads the mouse, SB's
 --     Confirm on it opens SB's Nano Suit list (held by the native hold) [V P4 log P6, BUTTON pick].
---   Its glyph: the first Image in its WidgetTree takes our texture (SetBrushFromTexture). The Image's name is not
---     known: it is found by class. shortcut: SB may draw its own icon over it; check at the game step.
+--   VerticalBox_0's children: HB_Exospine_Title, HorizontalBox_0, HB_Gear_Title, HorizontalBox_1, HorizontalBox_2,
+--     HB_Look_Title, HorizontalBox_3 (LookButton1, 2), HorizontalBox_4 (LookButton3, 7), HB_Patrner_Title (Comrades),
+--     HorizontalBox_6 (LookButton4, 5), HorizontalBox_7 (LookButton6) [V P3 log tree of WB_Equip_MainTab].
+--   Its glyph: SB sets each button's icon on one Image of the button's tree. Its name is read in game, not guessed:
+--     the Image name that LookButton1 and LookButton3 both have with another brush resource (the worn suit's icon and
+--     the earring's). Our button's Image of that name takes our texture (SetBrushFromTexture). No such single name:
+--     no glyph, the Image names and resources logged once.
 --
 -- o: {master=fn -> the pause menu|nil, shown=fn -> region ids, glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
@@ -31,6 +39,8 @@ Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
 local IMAGE='/Script/UMG.Image'
+local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
+local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
 
 local function full(x) return U.text(x:GetFullName()) end
 -- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
@@ -62,6 +72,44 @@ local function find(w,name)
     end
     go(w)
     return hit
+end
+-- The Image widgets of w's own tree by name (user widgets inside it are not entered).
+local function images(w)
+    local out={}
+    local function go(v)
+        v=U.valid(v)
+        if not v then return end
+        if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
+        local n=v.GetChildrenCount and tonumber(v:GetChildrenCount()) or 0
+        for i=0,n-1 do go(v:GetChildAt(i)) end
+    end
+    local tree=U.valid(w and w.WidgetTree)
+    if tree then go(tree.RootWidget) end
+    return out
+end
+-- An Image's brush resource by full name ('none' when it reads none).
+local function resource(img)
+    local ok,r=pcall(function() return U.text(U.valid(img.Brush.ResourceObject):GetFullName()) end)
+    return ok and r or 'none'
+end
+-- A widget's panel slot as plain values {pad, h, v, size}, or nil.
+local function slot_of(w)
+    local ok,v=pcall(function()
+        local sl=U.valid(w.Slot)
+        local p,z=U.value_of(sl.Padding),U.value_of(sl.Size)
+        return {pad={Left=p.Left,Top=p.Top,Right=p.Right,Bottom=p.Bottom},h=sl.HorizontalAlignment,
+            v=sl.VerticalAlignment,size=z and {Value=z.Value,SizeRule=z.SizeRule} or nil}
+    end)
+    return ok and v or nil
+end
+-- slot_of's values on a panel slot (each setter on its own: a slot class without one keeps its default).
+local function put_slot(sl,v)
+    sl=U.valid(sl)
+    if not (sl and v) then return end
+    pcall(function() sl:SetPadding(v.pad) end)
+    pcall(function() sl:SetHorizontalAlignment(v.h) end)
+    pcall(function() sl:SetVerticalAlignment(v.v) end)
+    if v.size then pcall(function() sl:SetSize(v.size) end) end
 end
 -- The player controller: core/unreal.lua's, else FindFirstOf, else the pause menu's owning player.
 local function default_controller(m)
@@ -106,33 +154,68 @@ function Buttons.new(o)
     local function controller() if o.controller then return o.controller() end return default_controller(menu) end
     local miss_at=-math.huge -- No look for a missing piece before this clock.
     local mname=nil -- The pause menu's full name at the last tick.
-    local box=nil -- {w, full}: our HorizontalBox.
+    local rows={} -- {w, full}: our HorizontalBoxes.
     local kept={} -- {id, w, full}: our buttons in order.
+    local icon=false -- The icon Image's name read from SB's buttons (false: not read in this menu yet, nil: none).
     local told={}
     local function once(m) if not told[m] then told[m]=true; log(m) end end
     local function live(k) return k~=nil and U.valid(k.w)~=nil and full(k.w)==k.full end
-    local function glyph(btn,id)
+    -- The icon Image's name: the one LookButton1 and LookButton3 hold with different brush resources.
+    local function icon_name(main)
+        if icon~=false then return icon end
+        local a,b=images(find(main,'WB_Equip_LookButton1')),images(find(main,'WB_Equip_LookButton3'))
+        local hits,seen={},{}
+        for name,img in pairs(a) do
+            seen[#seen+1]=name..'='..resource(img)
+            if b[name] and resource(img)~=resource(b[name]) then hits[#hits+1]=name end
+        end
+        icon=#hits==1 and hits[1] or nil
+        if not icon then
+            table.sort(seen)
+            once("equip buttons: no icon Image told apart in SB's buttons: "
+                ..(#seen>0 and table.concat(seen,', ') or 'no Image'))
+        end
+        return icon
+    end
+    local function glyph(btn,id,name)
         local path=o.glyph and o.glyph(id)
-        if not path then return end
+        if not (path and name) then return end
         local ok,e=pcall(function()
             local tex=assert(U.valid(StaticFindObject(path:match("^%w+'(.*)'$") or path)),'no texture '..path)
-            local img
-            local function walk(w)
-                w=U.valid(w)
-                if img or not w then return end
-                if w:IsA(U.find(IMAGE)) then img=w; return end
-                local n=w.GetChildrenCount and tonumber(w:GetChildrenCount()) or 0
-                for i=0,n-1 do walk(w:GetChildAt(i)) end
-            end
-            walk(U.valid(btn.WidgetTree) and btn.WidgetTree.RootWidget)
-            assert(img,'no Image in the button')
+            local img=assert(images(btn)[name],'no Image '..name..' in the button')
             img:SetBrushFromTexture(tex,false)
         end)
         if not ok then once('equip buttons: no glyph: '..tostring(e)) end
     end
     local function remove_all()
         for _,k in ipairs(kept) do if live(k) then k.w:RemoveFromParent() end end
-        kept={}
+        for _,r in ipairs(rows) do if live(r) then r.w:RemoveFromParent() end end
+        kept,rows={},{}
+    end
+    -- New rows for n buttons between SB's Exterior rows and its Comrades title (without the title: after SB's rows);
+    -- their boxes in order.
+    local function add_rows(main,vb,lb3,n)
+        local tail={}
+        local title=find(vb,TITLE)
+        local at=title and tonumber(vb:GetChildIndex(title)) or -1
+        if at>=0 then
+            for i=at,(tonumber(vb:GetChildrenCount()) or 0)-1 do
+                local c=U.valid(vb:GetChildAt(i))
+                if c then tail[#tail+1]={w=c,slot=slot_of(c)} end
+            end
+            for _,t in ipairs(tail) do vb:RemoveChild(t.w) end
+        else once("equip buttons: no "..TITLE..": our rows after SB's") end
+        local ref=slot_of(U.valid(lb3:GetParent()))
+        local out={}
+        for _=1,math.ceil(n/PER_ROW) do
+            local hb=U.valid(StaticConstructObject(U.find(HBOX),U.valid(main.WidgetTree) or main))
+            if not hb then once('equip buttons: no HorizontalBox made'); break end
+            put_slot(vb:AddChild(hb),ref)
+            rows[#rows+1]={w=hb,full=full(hb)}
+            out[#out+1]=hb
+        end
+        for _,t in ipairs(tail) do put_slot(vb:AddChild(t.w),t.slot) end
+        return out
     end
 
     local self={}
@@ -141,8 +224,8 @@ function Buttons.new(o)
         local m=o.master and U.valid(o.master())
         if not m then return end
         menu=m
-        if full(m)~=mname then mname,box,kept=full(m),nil,{} end
-        if box and not live(box) then box,kept=nil,{} end
+        if full(m)~=mname then mname,rows,kept,icon=full(m),{},{},false end
+        for _,r in ipairs(rows) do if not live(r) then rows,kept={},{}; break end end
         local ids=o.shown() or {}
         local same=#ids==#kept
         for i,id in ipairs(ids) do same=same and kept[i].id==id and live(kept[i]) end
@@ -151,28 +234,28 @@ function Buttons.new(o)
         if #ids==0 or clock()<miss_at then return end
         local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
         local vb,lb=find(main,'VerticalBox_0'),find(main,'WB_Equip_LookButton1')
+        local lb3=find(main,'WB_Equip_LookButton3')
         local pc=controller()
         local missing={}
         if not main then missing[#missing+1]='WB_Equip_MainTab' end
         if not vb then missing[#missing+1]='VerticalBox_0' end
         if not lb then missing[#missing+1]='WB_Equip_LookButton1' end
+        if not lb3 then missing[#missing+1]='WB_Equip_LookButton3' end
         if not pc then missing[#missing+1]='the player controller' end
         if #missing>0 then
             miss_at=clock()+MISS_EVERY
             once('equip buttons: no '..table.concat(missing,', '))
             return
         end
-        if not box then
-            local hb=U.valid(StaticConstructObject(U.find(HBOX),U.valid(main.WidgetTree) or main))
-            if not hb then once('equip buttons: no HorizontalBox made'); return end
-            vb:AddChild(hb)
-            box={w=hb,full=full(hb)}
-        end
-        for _,id in ipairs(ids) do
-            local btn=U.valid(U.find(WIDGETS):Create(pc,lb:GetClass(),pc))
+        local boxes=add_rows(main,vb,lb3,#ids)
+        local name=icon_name(main)
+        local bslot=slot_of(lb3)
+        for i,id in ipairs(ids) do
+            local hb=boxes[math.ceil(i/PER_ROW)]
+            local btn=hb and U.valid(U.find(WIDGETS):Create(pc,lb:GetClass(),pc))
             if btn then
-                box.w:AddChild(btn)
-                glyph(btn,id)
+                put_slot(hb:AddChild(btn),bslot)
+                glyph(btn,id,name)
                 kept[#kept+1]={id=id,w=btn,full=full(btn)}
             else once('equip buttons: Create gave no button') end
         end
@@ -192,15 +275,13 @@ function Buttons.new(o)
         for _,k in ipairs(kept) do if k.id==id and live(k) and pc then k.w:SetUserFocus(pc) end end
     end
     -- A tab change or the menu closing: nothing dropped (SB keeps WB_Equip_MainTab across tabs). The next tick reads
-    -- the box and buttons again (U.valid, full name, same master) before any use.
+    -- the rows and buttons again (U.valid, full name, same master) before any use.
     function self.forget() end
-    -- coop off: our buttons and their box out of SB's grid while the box lives, then forget.
+    -- coop off: our buttons and their rows out of SB's grid while they live (SB's Comrades rows stay after its
+    -- Exterior rows), then forget.
     function self.stop()
-        if live(box) then
-            remove_all()
-            box.w:RemoveFromParent()
-        end
-        mname,box,kept,menu=nil,nil,{},nil
+        remove_all()
+        mname,rows,kept,menu,icon=nil,{},{},nil,false
     end
     return self
 end

@@ -287,7 +287,7 @@ end
 return run('page', {
     a_button_opens_its_region_by_pad_key_and_click = function()
         local p, s, _, _, ST, B, R = on_button({FullOutfit = 'x'}, 'head')
-        eq(held(s), 1, 'our button holds SB\'s Confirm and Cancel')
+        eq(held(s), 3, "our button: pick holds SB's Confirm, its Cancel passes")
         eq(p.pad('select'), true)
         same(R.opens, {'head'}) eq(held(s), 1) eq(s.W.inven.vis, HIDDEN, "SB's list hidden")
         eq(s.W.main.vis, HIDDEN) eq(p.showing(), true)
@@ -331,7 +331,7 @@ return run('page', {
             eq(R.up, false, how) eq(R.closes, 1, how) eq(s.W.inven.vis, 1, how .. ": SB's grid as it was")
             eq(s.W.main.vis, 4, how) eq(p.showing(), false) eq(held(s), 1, how .. ': SB\'s Cancel of the press held')
             s.now = 1
-            p.tick() eq(held(s), 1, how .. ': our button has the focus again')
+            p.tick() eq(held(s), 3, how .. ': our button has the focus again (pick)')
             B.focus_id = nil
             p.tick() eq(held(s), 0, how)
         end
@@ -380,12 +380,39 @@ return run('page', {
         for _, l in ipairs(s.logs) do if l:find("SB's list opened", 1, true) then n = n + 1 end end
         eq(n, 2)
     end,
-    back_on_our_button_goes_to_sbs_last_button = function()
+    -- In game the first Esc on the grid right after a region page was swallowed: the focus was back on our button,
+    -- whose hold 1 kept SB's Cancel and whose back only moved the focus. Now back there is SB's (pick passes Cancel).
+    back_on_our_button_is_sbs_back = function()
         F.reset()
         local p, s, _, _, _, _, R = on_button({}, 'head')
-        eq(p.pad('back'), true) eq(F.count('SetUserFocus WB_Equip_LookButton7'), 1)
-        eq(p.key('back'), true) eq(F.count('SetUserFocus WB_Equip_LookButton7'), 2)
-        eq(#R.opens, 0)
+        eq(p.pad('back'), false) eq(p.key('back'), false)
+        eq(F.count('SetUserFocus WB_Equip_LookButton7'), 0) eq(#R.opens, 0)
+        eq(held(s), 3, "SB's Cancel passes")
+    end,
+    the_first_esc_after_a_region_page_reaches_sb = function()
+        for _, how in ipairs({'pad', 'key'}) do
+            local p, s, _, _, _, B, R = on_button({}, 'head')
+            p.pad('select') eq(R.up, true)
+            if how == 'pad' then p.pad('back') else p.key('back') end
+            eq(held(s), 1, how .. ': the closing press is held') same(B.focuses, {'head'})
+            s.now = s.now + EquipPage.DROP + 0.01; p.tick()
+            eq(held(s), 3, how .. ": the next back on our button passes SB's Cancel")
+            if how == 'pad' then eq(p.pad('back'), false) else eq(p.key('back'), false) end
+        end
+    end,
+    -- A single left click on our button opens its region (HARD RULE: as Space does), also when the hover read misses
+    -- the click and only the focus the click gave shows it.
+    one_click_on_our_button_opens_it = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        B.hover_id = 'arms'
+        eq(p.click('left'), true) same(R.opens, {'arms'}, 'hovered')
+        p.pad('back'); s.now = 1; B.hover_id = nil; B.focus_id = nil; p.tick()
+        B.focus_id = 'legs'; s.now = 1.1 -- The press focused it; the click runs before the next tick.
+        eq(p.click('left'), true) same(R.opens, {'arms', 'legs'}, 'focused by the click')
+        p.pad('back'); s.now = 2; p.tick()
+        s.now = 3; p.tick() -- Focused by the pad a second ago: a click elsewhere opens nothing.
+        eq(p.click('left'), false) same(R.opens, {'arms', 'legs'})
     end,
     the_page_ticks_and_stops_the_buttons_and_region_list = function()
         local p, _, L, _, _, B, R = make({})
@@ -1201,7 +1228,8 @@ return run('page', {
             eq(p.key('cam_mode'), true, how) eq(c.on, true) eq(held(s), 1, 'camera: every SB action held')
             same(s.tells, {}, 'no notice: the keys show in the hint line')
             local r
-            if how == 'pad' then r = p.pad('back') elseif how == 'key' then r = p.key('back') else r = p.key('cam_mode') end
+            if how == 'pad' then r = p.pad('back')
+            elseif how == 'key' then r = p.key('back') else r = p.key('cam_mode') end
             eq(r, true, how) eq(c.on, false, how)
             eq(s.holds[#s.holds - 1], 1, 'the hold was camera when B came') eq(held(s), 0, 'leaving: hold 0')
             p.tick() eq(c.ticks > 0, true, 'the camera ticks on SB\'s list')

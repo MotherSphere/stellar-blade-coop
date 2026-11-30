@@ -15,7 +15,7 @@
 --     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil,
 --     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten) or nil,
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
---     nil, controller=fn -> the player controller (default core/unreal.lua's), cam=closet/equip/camera.lua's or nil,
+--     nil, cam=closet/equip/camera.lua's or nil,
 --     tell=fn(picker) (M.tell: a notice in the player's language) or nil, snapped=fn(fit) (a new preview picture
 --     of fit: its icon imported again, our rows filled again) or nil, hints=closet/equip/hints.lua's or nil,
 --     pad_device=fn -> true while SB reads a pad, or nil}
@@ -46,11 +46,12 @@
 --     Colour and options page changes no row, so its close keeps SB's list as it was. The hover rules then show the
 --     look again. An online page that turned itself off closes the stack the same way (one line). forget and stop close
 --     it; stop also takes its canvas (the master root's child its build added) out of the master.
---   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 1 (SB's
---     Confirm would open its Nano Suit list, its Cancel leave the grid). Select on it (pad A, Enter, Space) or a left
---     click on the button under the mouse opens its region's page: the first entry of the stack (SB's list, tab strip
---     and hint bar hidden as above), closet/equip/region_list.lua's list with page_model.region_rows. Back (B, Esc)
---     on our button moves the focus to SB's WB_Equip_LookButton7 (UMG navigation reaches it from ours [V P4 log P6]).
+--   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 3 (pick:
+--     SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from SB's own buttons). Select on it
+--     (pad A, Enter, Space) or a left click on the button under the mouse, or on the one the click focused (since the
+--     last frame or within CLICK s), opens its region's page: the first entry of the stack (SB's list, tab strip and
+--     hint bar hidden as above), closet/equip/region_list.lua's list with page_model.region_rows. Back (B, Esc) on our
+--     button is SB's.
 --   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
 --     header: the worn look); select on a piece or None (pad A, Enter, Space, a left click) wears it (model.choose
 --     then closet.wear); on a header nothing; the pad's and arrows' moves are the list's own (UMG). Back (B, Esc, a
@@ -99,6 +100,7 @@ local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
 EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=60}}
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
+EquipPage.CLICK=0.3 -- s after our Exterior button took the focus in which a left click opens it.
 local HIDDEN=2 -- ESlateVisibility.
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 
@@ -106,7 +108,6 @@ function EquipPage.new(o)
     local list,salon,studio,model=o.list,o.salon,o.studio,o.model
     local buttons,region,cam=o.buttons or NONE,o.region_list or NONE,o.cam or NONE
     local hints=o.hints or NONE
-    local controller=o.controller or U.controller
     local Rows=o.rows or require('closet.equip.rows')
     local log=o.log or function() end
     local clock=o.clock or function() return os.clock() end
@@ -145,6 +146,7 @@ function EquipPage.new(o)
     local l3=nil -- The last L3 bit (the camera reads its own; this one only logs a refused press).
     local cam_said=nil -- The camera's refusal last logged (nil again once the camera works).
     local cam_at=nil -- The clock of the camera's last tick (nil: none since it last worked).
+    local focus={id=nil,at=-math.huge} -- Our Exterior button that took the focus last, and when (read each frame).
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -648,28 +650,18 @@ function EquipPage.new(o)
     local function level()
         if asked~=0 then return asked end
         if clock()<release_at then return 1 end
-        if #stack==0 and buttons.focused and buttons.focused() then return 1 end -- Our Exterior button.
+        -- Our Exterior button: pick (SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from
+        -- SB's own buttons).
+        if #stack==0 and buttons.focused and buttons.focused() then return 3 end
         return ours() and 3 or 0
     end
-    -- SB's WB_Equip_LookButton7 takes the focus (back on our button); true.
-    local function to_sb_buttons()
-        local ok,e=pcall(function()
-            local m=o.master and U.valid(o.master())
-            local set=m and U.valid(m.WB_Equip_Set)
-            local main=set and U.valid(set.WB_Equip_MainTab)
-            local b=main and U.valid(main.WB_Equip_LookButton7)
-            local pc=controller()
-            if b and pc then b:SetUserFocus(pc) end
-        end)
-        if not ok then log('equip: focus to LookButton7: '..tostring(e)) end
-        return true
-    end
-    -- On our Exterior button with no page: select opens its region, back goes to SB's buttons; nil off it.
+    -- On our Exterior button with no page: select opens its region; back is SB's (its Cancel passes the pick hold and
+    -- leaves the grid, as from SB's own buttons); nil off it.
     local function on_button(word)
         local id=#stack==0 and buttons.focused and buttons.focused()
         if not id then return nil end
         if word=='select' then open_region(id); return true end
-        if word=='back' then return to_sb_buttons() end
+        if word=='back' then return false end
         return nil
     end
     -- A word on a region page: back closes it, select wears; Body's Colour key (the Right arrow; the pad's D-pad Right
@@ -744,7 +736,11 @@ function EquipPage.new(o)
             if button=='right' then return back() end
             return button=='left' and region_select()
         end
+        -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;
+        -- a hover read that misses the click must not leave it focused only).
         local hovered=#stack==0 and button=='left' and buttons.hovered and buttons.hovered()
+        local f=not hovered and #stack==0 and button=='left' and buttons.focused and buttons.focused()
+        if f and (f~=focus.id or clock()-focus.at<EquipPage.CLICK) then hovered=f end
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
             if sb_list_shown() then log("equip: SB's list opened by the click: no region page"); return true end
@@ -805,6 +801,8 @@ function EquipPage.new(o)
                 if l==1 and l3==0 then refused() end
             end
             l3=l
+            local f=#stack==0 and buttons.focused and buttons.focused() or nil
+            if f~=focus.id then focus={id=f,at=clock()} end
             show_hints(camera_hints())
             if on_region() then
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: Body's Shape page.
