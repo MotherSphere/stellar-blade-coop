@@ -4,7 +4,7 @@
 -- T.ja of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='テストツール',
+    head={closet='STELLAR CLOSET',tools='テストツール',
         modes='モード',
         session='セッション',settings='設定',help='ヘルプ',controls='操作',photo='フォトモード',partner='パートナー',
         ghost='ゴースト',saves='セーブ',combat='戦闘',display='ディスプレイ',chat='チャット',line='協力プレイ回線'},

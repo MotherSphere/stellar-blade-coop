@@ -4,7 +4,7 @@
 -- T.sv of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='TESTVERKTYG',
+    head={closet='STELLAR CLOSET',tools='TESTVERKTYG',
         modes='LÄGEN',
         session='SESSION',settings='INSTÄLLNINGAR',help='HJÄLP',controls='KONTROLLER',photo='FOTOLÄGE',
         partner='MEDSPELARE',ghost='SPÖKE',saves='SPARFILER',combat='STRID',display='VISNING',chat='CHATT',

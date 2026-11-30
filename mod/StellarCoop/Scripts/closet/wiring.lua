@@ -252,7 +252,8 @@ M.closet_packs.once=function()
 end
 -- The SBO menu's Closet row (ui/kit/hub_online.lua's has.closet, main/ui.lua) and coop closet menu: open closes the
 -- SBO menu, then the next closet tick (the game thread) asks main/boot.lua's M.pause_open_equip once for the pause menu
--- on its Equipment page. 'opened' and 'shown' (the open menu now on Equipment) tell nothing; any other answer, or no
+-- on its Equipment page. 'opened' (SB took the request; its next UI tick may still refuse, SB's own behaviour) and
+-- 'shown' (the open menu now on Equipment) tell nothing; any other answer, or no
 -- export, tells closet.equip.no_open. shown answers true until coop off's M.closet.stop.
 local open_asked=false
 M.closet_open={shown=function() if not stopped then return true end end,

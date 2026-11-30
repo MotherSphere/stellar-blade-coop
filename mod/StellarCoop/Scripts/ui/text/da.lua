@@ -4,7 +4,7 @@
 -- T.da of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='TESTVÆRKTØJER',
+    head={closet='STELLAR CLOSET',tools='TESTVÆRKTØJER',
         modes='TILSTANDE',
         session='SESSION',settings='INDSTILLINGER',help='HJÆLP',controls='TASTER',photo='FOTOTILSTAND',
         partner='PARTNER',ghost='SPØGELSE',saves='GEMTE SPIL',combat='KAMP',display='VISNING',chat='CHAT',

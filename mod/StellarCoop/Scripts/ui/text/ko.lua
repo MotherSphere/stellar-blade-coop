@@ -4,7 +4,7 @@
 -- T.ko of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='테스트 도구',
+    head={closet='STELLAR CLOSET',tools='테스트 도구',
         modes='모드',
         session='세션',settings='설정',help='도움말',controls='조작',photo='포토 모드',partner='파트너',
         ghost='고스트',saves='세이브',combat='전투',display='화면',chat='채팅',line='코옵 회선'},

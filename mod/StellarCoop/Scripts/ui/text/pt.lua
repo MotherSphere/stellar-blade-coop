@@ -4,7 +4,7 @@
 -- T.pt of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='FERRAMENTAS DE TESTE',
+    head={closet='STELLAR CLOSET',tools='FERRAMENTAS DE TESTE',
         modes='MODOS',
         session='SESSÃO',settings='DEFINIÇÕES',help='AJUDA',controls='TECLAS',photo='MODO FOTOGRAFIA',
         partner='PARCEIRO',ghost='FANTASMA',saves='DADOS GUARDADOS',combat='COMBATE',display='ECRÃ',chat='CHAT',

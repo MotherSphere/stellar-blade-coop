@@ -13,30 +13,39 @@ using namespace coop::pause_open;
 int main() {
   // The codes coop_pause_open_equip hands Lua as its result count (main/boot.lua's M.pause_open_equip).
   static_assert(int(Open::opened) == 1 && int(Open::shown) == 2 && int(Open::locked) == 3 && int(Open::off) == 4);
-  // No pause menu, the client playing, no request waiting: SB's request is asked for.
-  Plan p = plan(false, 0, 0, true, 0);
+  // plan(logic, entry, current, lock, playing, pending). No pause menu entry, the client playing, no request
+  // waiting: SB's request is asked for.
+  Plan p = plan(false, false, 0, 0, true, 0);
   assert(p.step == Step::ask && p.answer == Open::opened);
-  // No pause menu while not playing (a map change, a menu of the title screen) or with a request waiting: nothing.
-  p = plan(false, 0, 0, false, 0);
+  // A pause request already waiting (+0xc0 is 1, a second press before SB's UI tick): nothing asked, opened.
+  p = plan(false, false, 0, 0, true, 1);
+  assert(p.step == Step::none && p.answer == Open::opened);
+  // Another request waiting, or not playing (a map change, the title screen): nothing.
+  p = plan(false, false, 0, 0, true, 2);
   assert(p.step == Step::none && p.answer == Open::locked);
-  p = plan(false, 0, 0, true, 1);
+  p = plan(false, false, 0, 0, false, 0);
+  assert(p.step == Step::none && p.answer == Open::locked);
+  // A type 0x51 entry with no live logic (built or torn down): never asked, as SB's request would close that menu.
+  p = plan(false, true, 0, 0, true, 0);
+  assert(p.step == Step::none && p.answer == Open::locked);
+  p = plan(false, true, 0, 0, true, 1);
   assert(p.step == Step::none && p.answer == Open::locked);
   // The pause menu open on Equipment: nothing to do.
-  p = plan(true, kEquipment, 0, true, 0);
+  p = plan(true, true, kEquipment, 0, true, 0);
   assert(p.step == Step::none && p.answer == Open::shown);
   // Open on another tab (SBO's Online page 9 among them): SB's tab change to Equipment.
-  p = plan(true, 5, 0, true, 0);
+  p = plan(true, true, 5, 0, true, 0);
   assert(p.step == Step::enter && p.answer == Open::shown);
-  p = plan(true, 9, 2, false, 0); // A lock byte other than 1 lets SB change the tab (ui/pause_tab.h's Gate).
+  p = plan(true, true, 9, 2, false, 0); // A lock byte other than 1 lets SB change the tab (ui/pause_tab.h's Gate).
   assert(p.step == Step::enter && p.answer == Open::shown);
   // Open with SB's tab lock on: nothing changes.
-  p = plan(true, 5, 1, true, 0);
+  p = plan(true, true, 5, 1, true, 0);
   assert(p.step == Step::none && p.answer == Open::locked);
   // After SB's request: 1 waiting at the manager's +0xc0 is the open, anything else SB's own refusal.
   assert(asked(1) == Open::opened && asked(0) == Open::locked && asked(2) == Open::locked);
   // The pinned build's addresses, read in Ghidra on build 26123051.
   static_assert(kAsk == 0x141fcaa50 && kAskVtable == 0x145c0f6a0 && kTabChange == 0x141d91780);
-  static_assert(kAskSize == 0x80 && kAskTab == 0x18 && kPending == 0xc0 && kEquipment == 1);
+  static_assert(kAskSize == 0x80 && kAskTab == 0x18 && kPending == 0xc0 && kEquipment == 1 && kMenuType == 0x51);
   std::puts("closet_pause_open_test ok");
   return 0;
 }

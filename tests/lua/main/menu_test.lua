@@ -34,7 +34,7 @@ assert(lv.o.blocked()==false)
 key('F5')
 assert(kit_said('show sbo_menu true') and kit_said('input true sbo_menu') and kit_sounds[#kit_sounds]=='open')
 assert(lv.o.blocked()==true,'coop leviathan\'s free camera reads no key while the menu is open')
-assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\nStellar Closet||disabled\nCloset||normal',screen())
+assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\nSTELLAR CLOSET||disabled\nCloset||normal',screen())
 assert(tabs()=='Online*|Shop|Settings|Help',tabs())
 assert(strip_view.title.s=='SBO' and menu_view.note.s=='Co-op: not in a session.' and menu_view.status.s==''
     and menu_view.hints[1].s=='Move' and menu_view.hints[3].s=='Back')
@@ -595,7 +595,7 @@ settings_text,in_world,kit_ready='',false,false
     key('F5')
     assert(kit_shown.sbo_menu and not kit_shown.line_hint,'The line open, the hint hidden')
     assert(logged('line: booth Xion_10_EnvS_016 (Env_Camp_TeleportMachine_C) at 2.5 m'),last())
-    assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\nStellar Closet||disabled\nCloset||normal',
+    assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\nSTELLAR CLOSET||disabled\nCloset||normal',
         screen())
     assert(tabs()=='Online*|Shop|Settings|Help' and strip_view.title.s=='SBO'
         and menu_view.status.s=='The line is free. Host a session or join a friend.',menu_view.status.s)
@@ -608,7 +608,7 @@ settings_text,in_world,kit_ready='',false,false
     -- The sentence by state: open (hosting alone or her connection lost), linked (as host or guest, her name or your
     -- friend), nothing while connecting, as a guest whose connection is lost, or before Steam.
     link_mode='host'; key('F5')
-    assert(screen()=='SESSION||disabled\nLeave the session||focus\nInvite a friend (Steam)||normal\nStellar Closet||disabled\nCloset||normal',screen())
+    assert(screen()=='SESSION||disabled\nLeave the session||focus\nInvite a friend (Steam)||normal\nSTELLAR CLOSET||disabled\nCloset||normal',screen())
     assert(menu_view.status.s=='Your session is open. Invite a friend from here.',menu_view.status.s)
     friend_linked=true; quarter(); assert(menu_view.status.s=='On the line with Kaanta.',menu_view.status.s)
     friend_name=nil; quarter(); assert(menu_view.status.s=='On the line with your friend.',menu_view.status.s)
@@ -624,7 +624,7 @@ settings_text,in_world,kit_ready='',false,false
     assert(not screen():find('session',1,true) and menu_view.status.s=='',screen())
     -- No session row (Steam not answered yet, no chat): the Closet row alone; up, down and the pad's down keep the
     -- focus on it and raise nothing.
-    local alone='Stellar Closet||disabled\nCloset||focus'
+    local alone='STELLAR CLOSET||disabled\nCloset||focus'
     assert(screen()==alone,screen())
     key('DOWN_ARROW'); key('UP_ARROW'); pd.q[#pd.q+1]=2; loops[1].f()
     assert(kit_shown.sbo_menu and screen()==alone and not logged('pad: error'),'The Closet row alone: nothing moves')

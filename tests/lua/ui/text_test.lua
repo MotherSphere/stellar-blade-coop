@@ -315,7 +315,8 @@ for name in pairs(R.TEXT) do
     -- chat line; its header head.closet is checked with the other headers.
     fits(name..'.hub.closet_desc',w.hub.closet_desc,1640//UNIT)
     assert(Chat.clean(w.hub.closet_desc)==w.hub.closet_desc,name..'.hub.closet_desc: not clean chat text')
-    assert(type(w.head.closet)=='string' and type(w.closet.equip.no_open)=='string',name..': closet row texts')
+    assert(w.head.closet=='STELLAR CLOSET',name..'.head.closet: the brand in upper case, as the other headers')
+    assert(type(w.closet.equip.no_open)=='string',name..': closet row texts')
     -- The friend picker (ui/kit/friend_picker.lua): its header, its note rows, its state values, its note.
     local pk=w.picker
     fits(name..'.picker.title',pk.title,40)

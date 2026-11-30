@@ -4,7 +4,7 @@
 -- T.fi of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='TESTITYÖKALUT',
+    head={closet='STELLAR CLOSET',tools='TESTITYÖKALUT',
         modes='PELITILAT',
         session='ISTUNTO',settings='ASETUKSET',help='OHJE',controls='NÄPPÄIMET',photo='KUVAUSTILA',partner='KUMPPANI',
         ghost='HAAMU',saves='TALLENNUKSET',combat='TAISTELU',display='NÄYTTÖ',chat='KESKUSTELU',line='CO-OP-LINJA'},

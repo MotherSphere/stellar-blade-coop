@@ -4,7 +4,7 @@
 -- T.no of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='TESTVERKTØY',
+    head={closet='STELLAR CLOSET',tools='TESTVERKTØY',
         modes='MODUSER',
         session='ØKT',settings='INNSTILLINGER',help='HJELP',controls='KONTROLLER',photo='FOTOMODUS',partner='PARTNER',
         ghost='SPØKELSE',saves='LAGRINGER',combat='KAMP',display='SKJERM',chat='CHAT',line='CO-OP-LINJE'},

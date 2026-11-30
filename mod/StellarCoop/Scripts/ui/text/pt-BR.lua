@@ -4,7 +4,7 @@
 -- T['pt-BR'] of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='FERRAMENTAS DE TESTE',
+    head={closet='STELLAR CLOSET',tools='FERRAMENTAS DE TESTE',
         modes='MODOS',
         session='SESSÃO',settings='CONFIGURAÇÕES',help='AJUDA',controls='TECLAS',photo='MODO DE FOTOGRAFIA',
         partner='PARCEIRO',ghost='FANTASMA',saves='JOGOS SALVOS',combat='COMBATE',display='TELA',chat='CHAT',

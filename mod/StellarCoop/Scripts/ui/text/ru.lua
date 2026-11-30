@@ -4,7 +4,7 @@
 -- T.ru of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='ТЕСТОВЫЕ ИНСТРУМЕНТЫ',
+    head={closet='STELLAR CLOSET',tools='ТЕСТОВЫЕ ИНСТРУМЕНТЫ',
         modes='РЕЖИМЫ',
         session='СЕССИЯ',settings='НАСТРОЙКИ',help='СПРАВКА',controls='УПРАВЛЕНИЕ',photo='ФОТОРЕЖИМ',
         partner='ПАРТНЕР',ghost='ПРИЗРАК',saves='СОХРАНЕНИЯ',combat='БОЙ',display='ЭКРАН',chat='ЧАТ',

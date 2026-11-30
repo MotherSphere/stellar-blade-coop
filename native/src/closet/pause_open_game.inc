@@ -6,7 +6,8 @@
 // game thread. The reads (the client and its UI manager as ui_reads gives them, the open menu's logic as
 // ui/pause_tab_game.inc's pause_tab_menu finds it) run under this part's latch. SB's calls run outside it, as SB makes
 // them. A map change or a title screen reads as not playing; a cutscene and photo mode are SB's own refusals inside
-// FUN_141fcaa50, read back from the manager's +0xc0. After coop off the export answers off before any read.
+// FUN_141fcaa50, read back from the manager's +0xc0. 'opened' is SB taking the request: its next UI tick may still
+// refuse (SB's own behaviour), so the menu can stay shut. After coop off the export answers off before any read.
 
 namespace coop::pose {
 namespace {
@@ -20,7 +21,7 @@ coop::pause_open::Open pause_open_equip() {
   using namespace coop::pause_open;
   if (pause_open_faulted)
     return Open::off;
-  uintptr_t manager = 0, logic = 0;
+  uintptr_t manager = 0, logic = 0, entry = 0;
   int32_t current = 0, pending = 0;
   uint8_t lock = 0;
   bool playing = false;
@@ -30,6 +31,9 @@ coop::pause_open::Open pause_open_equip() {
     if (playing) {
       manager = r.manager;
       pending = at<int32_t>(manager + kPending);
+      // The type 0x51 entry as FUN_141fcaa50 finds it: one with no live logic is never asked over.
+      entry = reinterpret_cast<uintptr_t>(game_function<FindUi>(devinfo::kFindUi)(reinterpret_cast<void *>(manager),
+                                                                                kMenuType));
     }
     logic = pause_tab_menu();
     if (logic) {
@@ -42,7 +46,7 @@ coop::pause_open::Open pause_open_equip() {
   }
   if (pause_open_faulted)
     return Open::off;
-  const Plan p = plan(logic != 0, current, lock, playing, pending);
+  const Plan p = plan(logic != 0, entry != 0, current, lock, playing, pending);
   if (p.step == Step::enter)
     game_function<TabChange>(kTabChange)(reinterpret_cast<void *>(logic), kEquipment);
   if (p.step != Step::ask)

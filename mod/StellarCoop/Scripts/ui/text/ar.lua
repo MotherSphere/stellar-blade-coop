@@ -4,7 +4,7 @@
 -- T.ar of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='أدوات الاختبار',
+    head={closet='STELLAR CLOSET',tools='أدوات الاختبار',
         modes='الأوضاع',
         session='الجلسة',settings='الإعدادات',help='المساعدة',controls='عناصر التحكم',photo='وضع الصور',
         partner='الشريك',ghost='الشبح',saves='ملفات الحفظ',combat='القتال',display='العرض',chat='الدردشة',

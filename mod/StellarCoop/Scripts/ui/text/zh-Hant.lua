@@ -4,7 +4,7 @@
 -- T['zh-Hant'] of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='測試工具',
+    head={closet='STELLAR CLOSET',tools='測試工具',
         modes='模式',
         session='房間',settings='設定',help='說明',controls='按鍵',photo='相片模式',partner='隊友',ghost='幻影',
         saves='存檔',combat='戰鬥',display='顯示',chat='聊天',line='合作線路'},

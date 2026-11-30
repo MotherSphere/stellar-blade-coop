@@ -12,7 +12,8 @@
 // request to the logic's FUN_141d90750, whose tab change FUN_141d926d0 reads the tab at +0x18 (0x141d926fa). With the
 // menu already open FUN_141fcac70 closes it instead, so the call is made only with no pause menu open. With the menu
 // open on another tab, SB's tab change by number FUN_141d91780(logic, tab) moves it to Equipment, as FUN_141b893a0 and
-// FUN_141fcac70 call it. The addresses are for Stellar Blade's Steam build 26123051. This part has no Windows call;
+// FUN_141fcac70 call it. 'opened' means only that SB took the request: its manager tick checks again
+// (FUN_141fc9660, then FUN_141fcac70's own guard) and may still open nothing, which is SB's own behaviour. The addresses are for Stellar Blade's Steam build 26123051. This part has no Windows call;
 // tests/native/closet/pause_open_test.cpp checks it.
 #pragma once
 
@@ -28,6 +29,7 @@ constexpr size_t kAskTab = 0x18;             // int32: the tab the menu opens on
 constexpr size_t kPending = 0xc0;            // int32 in the UI manager: the waiting request, 1 for the pause menu.
 constexpr int32_t kEquipment = 1;            // SB's Equipment tab.
 constexpr uint64_t kTabChange = 0x141d91780; // SB's tab change by number: (logic, tab), called at 0x141b895f7.
+constexpr int32_t kMenuType = 0x51;          // The pause menu's UI type, as FUN_141fcaa50 finds it (FUN_141fc93f0).
 
 // What coop_pause_open_equip hands Lua, as its result count: SB's request made, the menu already open (now on
 // Equipment), locked (SB's tab lock, not playing, a request waiting or SB's own refusal) or off (not the pinned build,
@@ -39,9 +41,10 @@ struct Plan {
   Step step;
   Open answer;
 };
-// open: SB's pause menu is open (current: its tab, lock: its tab lock byte); playing: the client in game and playing;
-// pending: the manager's +0xc0.
-inline Plan plan(bool open, int32_t current, uint8_t lock, bool playing, int32_t pending) {
+// open: SB's pause menu is open with its live logic (current: its tab, lock: its tab lock byte); entry: the UI manager
+// has a type 0x51 entry (FUN_141fc93f0), live or not; playing: the client in game and playing; pending: the manager's
+// +0xc0 (1: a pause request already waiting for SB's UI tick).
+inline Plan plan(bool open, bool entry, int32_t current, uint8_t lock, bool playing, int32_t pending) {
   if (open) {
     if (current == kEquipment)
       return {Step::none, Open::shown};
@@ -49,7 +52,13 @@ inline Plan plan(bool open, int32_t current, uint8_t lock, bool playing, int32_t
       return {Step::none, Open::locked};
     return {Step::enter, Open::shown};
   }
-  if (!playing || pending != 0)
+  if (entry) // An entry with no live logic: SB's request would close it (FUN_141fcac70), so nothing is asked.
+    return {Step::none, Open::locked};
+  if (!playing)
+    return {Step::none, Open::locked};
+  if (pending == 1) // A second press before SB's UI tick: the first request opens the menu.
+    return {Step::none, Open::opened};
+  if (pending != 0)
     return {Step::none, Open::locked};
   return {Step::ask, Open::opened};
 }

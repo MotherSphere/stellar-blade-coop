@@ -4,7 +4,7 @@
 -- T.th of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='เครื่องมือทดสอบ',
+    head={closet='STELLAR CLOSET',tools='เครื่องมือทดสอบ',
         modes='โหมด',
         session='เซสชัน',settings='ตั้งค่า',help='ช่วยเหลือ',controls='การควบคุม',photo='โหมดถ่ายภาพ',partner='คู่หู',
         ghost='ร่างจำลอง',saves='เซฟ',combat='การต่อสู้',display='การแสดงผล',chat='แชท',line='สาย CO-OP'},

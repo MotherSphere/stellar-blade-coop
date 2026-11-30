@@ -175,7 +175,8 @@ function M.pause_hold(n)
 end
 -- The SBO menu's Closet row (closet/wiring.lua's closet_open, native/src/closet/pause_open.h), run by the native part on
 -- the game thread: SB's pause menu asked for on its Equipment page. How many of four arguments come back is the
--- answer: 'opened' (SB took the request: the menu opens at its next UI tick), 'shown' (the menu was open: now on
+-- answer: 'opened' (SB took the request, or one already waits: the menu opens at its next UI tick unless SB's
+-- own check there refuses), 'shown' (the menu was open: now on
 -- Equipment), 'locked' (nothing changed: SB's tab lock, not playing, a cutscene or photo mode) or 'off' (not the pinned
 -- game build, coop off, or after its fault). An older DLL without the export: nil and why.
 local OPEN={'opened','shown','locked','off'}

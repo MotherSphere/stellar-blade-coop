@@ -4,7 +4,7 @@
 -- T.tr of ui/text.lua (see there).
 return {
     title='SBO',
-    head={closet='Stellar Closet',tools='TEST ARAÇLARI',
+    head={closet='STELLAR CLOSET',tools='TEST ARAÇLARI',
         modes='MODLAR',
         session='OTURUM',settings='AYARLAR',help='YARDIM',controls='KONTROLLER',photo='FOTOĞRAF MODU',
         partner='TAKIM ARKADAŞI',ghost='HAYALET',saves='KAYITLAR',combat='ÇATIŞMA',display='GÖRÜNTÜ',chat='SOHBET',
