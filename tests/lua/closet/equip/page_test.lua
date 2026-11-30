@@ -107,6 +107,7 @@ local function make(w, real, opts)
     function S.mark(prop, fn) S.marks = S.marks + 1; if S.sel then S.sel[prop] = fn(S.sel) end end
     function S.forget() S.forgets = S.forgets + 1 end
     function S.stop() S.stops = S.stops + 1 end
+    function S.master() return s.salon_master end
     local ST = {shown = nil, ticks = 0, stops = 0, forgets = 0, shows = 0}
     function ST.show(c) ST.shown = c; ST.shows = ST.shows + 1; return true end
     function ST.showing() return ST.shown end
@@ -231,7 +232,7 @@ local function make(w, real, opts)
         buttons = B, region_list = R, controller = function() return PC end, cam = opts and opts.cam,
         hints = opts and opts.hints, pad_device = function() return s.pad_dev end,
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
-        master = function() return W.master end, words = function() return T.en end,
+        master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
         snapped = function(fit) s.snapped = s.snapped or {}; s.snapped[#s.snapped + 1] = fit end,
         guide_words = function() return {} end,
@@ -1371,6 +1372,47 @@ return run('page', {
         L.kind = nil; s.W.inven.vis = 1; p.tick()
         B.focus_id = 'head'; p.tick(); p.pad('select'); p.tick()
         eq(shows[#shows], false, 'none on a region page')
+    end,
+    -- In game the Colour key did nothing on our pack hair tiles. D-pad Right, the Right arrow and a right click on
+    -- one open its options page (pack hair options under Global colours), as on suit rows. SB has no pause menu
+    -- while the salon shows: the page goes into the salon's master when its root is a canvas.
+    hair_tile_opens_its_options_by_pad_key_and_mouse = function()
+        F.paths['/Script/UMG.CanvasPanel'] = F.paths['/Script/UMG.CanvasPanel'] or F.obj('CanvasPanel')
+        -- The salon root answers IsA for the canvas class (U.find may hold another test's class object).
+        for _, how in ipairs({'pad', 'key', 'mouse'}) do
+            local p, s, L, S = make({FullOutfit = 'x'})
+            L.kind = nil; S.up = true
+            s.no_menu = true
+            local root = F.obj('CanvasPanel_Salon', {children = {}})
+            function root:IsA() return true end
+            function root:GetChildrenCount() return #self.children end
+            function root:GetChildAt(i) return self.children[i + 1] end
+            function root:AddChildToCanvas(c) self.children[#self.children + 1] = c; return any('slot') end
+            s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+            S.sel = row('pack:h2'); p.tick()
+            if how == 'pad' then s.held = 0; p.tick(); s.held = 3; p.tick()
+            elseif how == 'key' then eq(p.key('right'), true)
+            else eq(p.click('right'), true) end
+            local o = opened(s)
+            eq(o and o[1], 'open_outfit', how) eq(o[2], 'h2', how .. ': the hair fit')
+            same(map(o[3]), {FullOutfit = 'x', Hair = 'h2'}, how .. ': the look with the hair')
+            eq(p.showing(), true) eq(held(s), 1, how .. ': every salon action held')
+            eq(#root.children, 1, how .. ": the page's canvas in the salon's master")
+            eq(p.pad('back'), true) eq(p.showing(), false)
+            -- SB's own tile: nothing.
+            s.now = s.now + 1
+            S.sel = nil; p.tick()
+            eq(p.key('right'), false, how) eq(p.click('right'), false, how)
+        end
+        -- A salon master whose root is no canvas: no page, one line, the refusal sound.
+        local p, s, L, S = make({})
+        L.kind = nil; S.up = true; s.no_menu = true
+        s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget =
+            F.obj('Overlay', {IsA = function() return false end})})})
+        S.sel = row('pack:h2'); p.tick()
+        eq(p.key('right'), false) eq(p.showing(), false)
+        eq(count(s.logs, "equip: the Hair Salon's root is not a canvas: no closet page there"), 1)
+        same(s.sounds, {'refuse'})
     end,
     camera_mode_then_a_region_page_keeps_the_page_hold = function()
         local c = fake_cam()

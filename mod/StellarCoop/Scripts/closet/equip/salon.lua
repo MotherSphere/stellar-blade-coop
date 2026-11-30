@@ -12,7 +12,7 @@
 --     icon copied from SB's tile), find=fn -> grid|nil (default Salon.find: SALON_UP), log}
 -- log: one line per fill (its count), once a Lua load when there is no hair row or a tile is not made.
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
--- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, forget, stop}: see each function.
+-- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, master, forget, stop}: see each function.
 --
 -- Facts:
 --   SALON: grid WB_HairSalonGridList_C (in WB_HairSalon_Master_C), child TileView_ItemList (a UMG TileView), tiles
@@ -202,6 +202,18 @@ function Salon.new(o)
         if title then detail.put({title.w},{row.text or ''}) end
     end
     function self.shown() return up end
+    -- The WB_HairSalon_Master_C that holds the live grid (the first outer of its view with that class), or nil: the
+    -- closet's pages show in it while SB has no pause menu [V P4 log 15:09:49.974: no master while the salon shows].
+    function self.master()
+        local x=up and live_view(current)
+        for _=1,8 do
+            local ok,up_=pcall(function() return x:GetOuter() end)
+            x=ok and U.valid(up_) or nil
+            if not x then return nil end
+            if full(x):find('^WB_HairSalon_Master_C ') then return x end
+        end
+        return nil
+    end
     -- Our tile's row under the cursor, or nil and SB's tile there: the mouse's hovered entry while it moved last, else
     -- the selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).
     function self.hovered()

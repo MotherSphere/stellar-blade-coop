@@ -30,7 +30,9 @@
 --     that kind's closet choice comes off. A rebuild, a sort or an LB/RB list switch keeps the alias: nothing.
 --   R3 (a press edge of pad_bits' 4) and F mark a custom outfit as a favourite. The D-pad Right press (coop_held
 --     going to 3) and the Right arrow are the Colour key: on a custom or stock outfit row its Colour and options page,
---     on an SB suit row the Global colours alone (the studio keeps SB's preview), on a preset row its preset page.
+--     on an SB suit row the Global colours alone (the studio keeps SB's preview), on a preset row its preset page,
+--     on our hair tile in the Hair Salon its options page (a right click on the tile is the mouse's way). SB has no
+--     pause menu there: the page goes into the salon's WB_HairSalon_Master_C when its root is a canvas (salon.master).
 --     The pad's left and right (the left stick makes them too) are swallowed.
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
 --     box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn suit,
@@ -333,12 +335,27 @@ function EquipPage.new(o)
         log('equip: the list not hidden: '..tostring(err))
         return false
     end
+    -- The widget the closet's pages show in: the pause menu, else on the Hair Salon (SB takes the pause menu out) the
+    -- salon's master when its root is a canvas (online_page builds its canvas there; anything else would turn the
+    -- page off for the Lua load). nil: none, one line.
+    local function host()
+        local m=o.master and U.valid(o.master())
+        if m then return m end
+        local sm=salon.shown() and salon.master and U.valid(salon.master())
+        if not sm then log('equip: no pause menu for the closet page'); return nil end
+        local ok,canvas=pcall(function()
+            return U.valid(U.valid(sm.WidgetTree).RootWidget):IsA(U.find('/Script/UMG.CanvasPanel'))
+        end)
+        if ok and canvas then return sm end
+        log("equip: the Hair Salon's root is not a canvas: no closet page there")
+        return nil
+    end
     local function open(how,from,same)
         local e={how=how,from=from,same=same}
         local top=stack[#stack]
         if not top or top.region then
-            local m=o.master and U.valid(o.master())
-            if not m then log('equip: no pause menu for the closet page'); return false end
+            local m=host()
+            if not m then if o.sound then o.sound('refuse') end return false end
             kit=kit or Page.new({log=log,words=o.words,guide_words=o.guide_words or function() return {} end,
                 ctx=function() return {} end,theme=o.theme,pointer=o.pointer or function() end,sound=o.sound,
                 model=pm,at=EquipPage.AT,act=function(action,key,arg)
@@ -632,6 +649,13 @@ function EquipPage.new(o)
     -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it), a preset's
     -- page; else nothing of ours.
     local function colour()
+        -- Our pack hair tile in the Hair Salon: its options page (pack hair options, Global colours on top).
+        if cur and cur.target==salon then
+            local row=cur.row
+            if not (row and row.fit) then return false end
+            local fit,look=row.fit,with(worn(),row,'hair')
+            return open(function() pm.open_outfit(fit,look) end,row.id,true)
+        end
         if not (cur and cur.target==list) then return false end
         local row=cur.row
         -- An SB suit row: the Global colours alone, the studio keeps SB's preview.
@@ -745,6 +769,10 @@ function EquipPage.new(o)
             -- SB's own button took the click too and opened its list: no region page over it.
             if sb_list_shown() then log("equip: SB's list opened by the click: no region page"); return true end
             return open_region(hovered)
+        end
+        if #stack==0 and button=='right' and salon.shown() then -- The mouse's Colour key on our hair tile.
+            hover(read(nil))
+            return colour()
         end
         if #stack>0 then
             if button=='right' then return back() end

@@ -31,6 +31,22 @@ local function make(g, o)
 end
 
 return run('salon', {
+    -- The salon's master: the first outer of the live view that is a WB_HairSalon_Master_C.
+    master_is_the_views_salon_master = function()
+        F.reset()
+        local g = grid(sb(3))
+        local tv = g.TileView_ItemList
+        local s = make({now = g})
+        s.tick()
+        local master = F.obj('WB_HairSalon_Master_C', {GetFullName = function()
+            return 'WB_HairSalon_Master_C /Engine/Transient.WB_HairSalon_Master_C_77' end})
+        local tree = F.obj('WidgetTree', {GetOuter = function() return master end})
+        local grid = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
+        tv.GetOuter = function() return grid end
+        eq(s.master(), master)
+        tv.GetOuter = function() return nil end
+        eq(s.master(), nil)
+    end,
     -- The salon keeps SB's last style name on our tiles: the TextBlock under this salon master that shows the last SB
     -- tile's name is found once (one walk) and gets our tile's text; SB's text back on an SB tile.
     our_tile_shows_its_name_in_the_detail = function()
