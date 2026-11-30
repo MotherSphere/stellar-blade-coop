@@ -489,7 +489,7 @@ return {
             reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)',
             colour='Kleur en opties',global='Algemene kleuren',wear='Dragen',rename='Hernoemen',delete='Verwijderen',
             name='Naam',save='Opslaan',yes='Ja',no='Nee',
-            reset_ask='Stellar Closet resetten? Elke look, voorinstelling en kleur verdwijnt.',
+            reset_ask='Stellar Closet resetten? Elk kledingstuk en elke kleur van de kast gaat van EVE af.',
             clear_ask='Alle voorbeeldafbeeldingen wissen?',delete_ask='%s verwijderen?'},
         beta='%s (Beta)',
         original='Originele pakken',

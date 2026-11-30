@@ -481,7 +481,7 @@ return {
             reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
             colour='Цвет и параметры',global='Общие цвета',wear='Надеть',rename='Переименовать',delete='Удалить',
             name='Имя',save='Сохранить',yes='Да',no='Нет',
-            reset_ask='Сбросить Stellar Closet? Все образы, наборы и цвета пропадут.',
+            reset_ask='Сбросить Stellar Closet? Все вещи и цвета гардероба снимаются с EVE.',
             clear_ask='Очистить все превью?',delete_ask='Удалить %s?'},
         beta='%s (бета)',
         original='Оригинальные костюмы',

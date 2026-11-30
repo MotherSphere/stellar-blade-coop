@@ -492,7 +492,7 @@ return {
             reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
             colour='Väri ja asetukset',global='Yleiset värit',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
             name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',
-            reset_ask='Palautetaanko Stellar Closet? Kaikki asut, esiasetukset ja värit poistuvat.',
+            reset_ask='Palautetaanko Stellar Closet? Kaikki vaatekaapin osat ja värit poistuvat EVEltä.',
             clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?'},
         beta='%s (Beta)',
         original='Alkuperäiset puvut',

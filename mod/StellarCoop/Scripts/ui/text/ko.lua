@@ -424,7 +424,7 @@ return {
             reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
             colour='색상 및 옵션',global='전체 색상',wear='착용',rename='이름 변경',delete='삭제',
             name='이름',save='저장',yes='예',no='아니요',
-            reset_ask='Stellar Closet을 초기화할까요? 모든 룩, 프리셋, 색상이 사라집니다.',
+            reset_ask='Stellar Closet을 초기화할까요? 옷장의 모든 파츠와 색상이 EVE에게서 벗겨집니다.',
             clear_ask='미리보기 이미지를 모두 지울까요?',delete_ask='%s을(를) 삭제할까요?'},
         beta='%s (베타)',
         original='오리지널 슈트',

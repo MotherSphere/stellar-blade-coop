@@ -497,7 +497,7 @@ return {
             reset='Reimposta Stellar Closet',make_thumbs='Crea immagini di anteprima',clear_thumbs='Cancella immagini di anteprima',stock='(solo anteprima)',
             colour='Colore e opzioni',global='Colori globali',wear='Indossa',rename='Rinomina',delete='Elimina',
             name='Nome',save='Salva',yes='Sì',no='No',
-            reset_ask='Reimpostare Stellar Closet? Ogni look, preset e colore va perso.',
+            reset_ask='Reimpostare Stellar Closet? Ogni capo e colore del guardaroba viene tolto a EVE.',
             clear_ask='Cancellare tutte le immagini di anteprima?',delete_ask='Eliminare %s?'},
         beta='%s (Beta)',
         original='Tute originali',

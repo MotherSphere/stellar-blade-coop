@@ -477,7 +477,7 @@ return {
             reset='Återställ Stellar Closet',make_thumbs='Skapa förhandsbilder',clear_thumbs='Rensa förhandsbilder',stock='(endast förhandsvisning)',
             colour='Färg och alternativ',global='Globala färger',wear='Bär',rename='Byt namn',delete='Ta bort',
             name='Namn',save='Spara',yes='Ja',no='Nej',
-            reset_ask='Återställa Stellar Closet? Alla looker, förval och färger försvinner.',
+            reset_ask='Återställa Stellar Closet? Alla garderobsdelar och färger tas av EVE.',
             clear_ask='Rensa alla förhandsbilder?',delete_ask='Ta bort %s?'},
         beta='%s (Beta)',
         original='Originaldräkter',

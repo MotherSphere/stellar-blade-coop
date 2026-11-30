@@ -55,11 +55,22 @@ local function row(id)
     return {id = id, action = id}
 end
 
--- A page over fakes. w: the worn look {[slot]=fit}.
-local function make(w)
+-- Any engine object: every field is another one, every call answers another one (the real online page's parts).
+local function any(name)
+    return setmetatable({}, {__index = function(_, k)
+        if k == 'type' then return function() return 'UObject' end end
+        if k == 'IsValid' then return function() return true end end
+        if k == 'GetAddress' then return function() return 7 end end
+        if k == 'GetFullName' then return function() return name end end
+        return any(name .. '.' .. k)
+    end, __newindex = function() end, __call = function() return any(name .. '()') end})
+end
+
+-- A page over fakes. w: the worn look {[slot]=fit}. real: the real ui/kit/online_page.lua (engine calls on any()).
+local function make(w, real)
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
         favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {},
-        holds = {}, opens = {}, now = 0}
+        holds = {}, opens = {}, now = 0, sounds = {}}
     -- The list: SB's n rows then ours (s.rows); s.at the engine index under the cursor; s.kind its kind.
     local L = {n = 3, rows = {}, at = 0, kind = 'suit', alias = 'BS_01', wi = 0, ticks = 0, stops = 0, refreshes = 0}
     function L.tick() L.ticks = L.ticks + 1; return L.kind end
@@ -120,6 +131,13 @@ local function make(w)
     W.set.WB_Equip_MainTab = W.main
     function W.lv:SetSelectedIndex(i) F.call('SetSelectedIndex ' .. i); self.sel = self.items[i + 1] end
     W.lv.select(5)
+    -- The master's root canvas: its children (the online page's build adds one).
+    local root = F.obj('CanvasPanel_0', {children = {}})
+    function root:GetChildrenCount() return #self.children end
+    function root:GetChildAt(i) return self.children[i + 1] end
+    function root:AddChildToCanvas(c) self.children[#self.children + 1] = c; return any('slot') end
+    W.master.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+    W.root = root
     local NOOP = function() return true end
     local pm = PageModel.new({model = model, options = {off = NOOP, variant = function() return 1 end},
         colour = {off = NOOP,
@@ -132,7 +150,7 @@ local function make(w)
     end
     -- The online page: K.at is the id of its cursor's row (nil: the first row); select, left, right and a click press
     -- it through the model's owner and hand the answer to the page's act, as online_page's press does.
-    local K = {navs = {}, shows = {}, clicks = 0, ticks = 0, removes = 0, builds = 0}
+    local K = {navs = {}, shows = {}, clicks = 0, ticks = 0, removes = 0, builds = 0, forgets = 0, off = false}
     local function press(word)
         local r
         for _, c in ipairs(K.opts.model.categories({})) do
@@ -150,21 +168,32 @@ local function make(w)
     end
     local online_page = {new = function(opts)
         K.opts = opts
-        return {build = function() K.builds = K.builds + 1; return true end,
+        return {build = function(m)
+                K.builds = K.builds + 1
+                if not K.canvas then -- Once a master, as online_page's build.
+                    K.canvas = F.obj('CanvasPanel', {RemoveFromParent = function() K.removes = K.removes + 1 end})
+                    m.WidgetTree.RootWidget:AddChildToCanvas(K.canvas)
+                end
+                return true
+            end,
+            off = function() return K.off end, forget = function() K.forgets = K.forgets + 1 end,
             show = function(on) K.shows[#K.shows + 1] = on; K.up = on end, shown = function() return K.up end,
             nav = function(word, now)
                 K.navs[#K.navs + 1] = word
                 if word == 'select' or word == 'left' or word == 'right' then press(word) end
             end,
             click = function() K.clicks = K.clicks + 1; press('select') end,
-            tick = function() K.ticks = K.ticks + 1 end, remove = function() K.removes = K.removes + 1 end}
+            tick = function() K.ticks = K.ticks + 1 end}
     end}
+    if real then online_page = require('ui.kit.online_page') end
     local p = EquipPage.new({list = L, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
         thumbs = TH, pause_page = function() return s.page end, pad_bits = function() return s.bits end,
         dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
-        master = function() return W.master end, words = function() return T.en end})
+        master = function() return W.master end, words = function() return T.en end,
+        sound = function(n) s.sounds[#s.sounds + 1] = n end, guide_words = function() return {} end,
+        theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end})
     s.W, s.K, s.pm = W, K, pm
     return p, s, L, S, ST
 end
@@ -670,6 +699,89 @@ return run('page', {
         same(opened(s), {'open_preset', 1}, 'the preset page again') eq(p.showing(), true)
         eq(s.W.inven.vis, HIDDEN, 'SB list stays Hidden') eq(held(s), 1)
         eq(p.pad('back'), true) eq(p.showing(), false) eq(s.W.inven.vis, 4)
+    end,
+    -- The page's preview look goes with the page: the next tick shows the hover look (the worn one on an action row).
+    closing_shows_the_hover_look_again = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        L.on('custom:y'); p.tick()
+        L.on('colour'); p.tick()
+        same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look on the row')
+        p.pad('select')
+        same(map(ST.showing()), {FullOutfit = 'y'}, 'the edited outfit at once')
+        s.K.at = 'rgb:primary:r'; p.pad('right')
+        p.pad('back'); p.tick()
+        same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look again')
+    end,
+    -- An SB suit row: the Global colours alone, by the D-pad, the Right arrow and the Colour and options row's click.
+    an_sb_row_opens_the_global_colours = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        L.sb(); p.tick()
+        local n = ST.shows
+        s.held = 0; p.tick(); s.held = 3; p.tick()
+        eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], nil, 'no outfit: Global colours only') eq(opened(s)[3], nil)
+        eq(ST.shows, n, 'the studio keeps SB\'s preview') eq(held(s), 1)
+        p.pad('back')
+        eq(p.key('right'), true) eq(#s.opens, 2) eq(opened(s)[2], nil)
+        p.key('back')
+        L.sb(); p.tick()
+        L.on('colour'); p.tick()
+        eq(p.click('left'), true) eq(#s.opens, 3, 'the row after an SB row') eq(opened(s)[2], nil)
+    end,
+    the_colour_row_falls_back_to_the_worn_suit = function()
+        local p, s, L = make({FullOutfit = 'x', Hair = 'h'})
+        L.on('colour'); p.tick()
+        eq(p.pad('select'), true) eq(opened(s)[2], 'x', 'nothing hovered: the worn suit')
+        same(map(opened(s)[3]), {FullOutfit = 'x', Hair = 'h'})
+        local q, t, L2 = make({Hair = 'h'})
+        L2.on('colour'); q.tick()
+        eq(q.key('select'), true) eq(#t.opens, 0, 'no suit: nothing') same(t.sounds, {'refuse'})
+    end,
+    -- An online page that turned itself off (an engine error): the stack closes, SB's list back, hold 0.
+    an_off_page_closes_its_stack = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        p.key('right')
+        s.K.off = true
+        p.pad('down')
+        eq(p.showing(), false) eq(s.W.inven.vis, 4) eq(held(s), 3, 'hold(0) asked: pick on our row')
+        eq(count(s.logs, 'equip: the closet page turned off: its pages closed'), 1)
+        eq(p.key('right'), false, 'an off page opens nothing') eq(s.W.inven.vis, 4)
+        s.K.off = false
+        p.key('right') eq(p.showing(), true)
+        s.K.off = true; p.tick()
+        eq(p.showing(), false, 'by the tick too')
+        s.K.off = false
+        p.key('right'); s.K.off = true; p.click('left')
+        eq(p.showing(), false, 'by a click too')
+    end,
+    a_raise_while_hiding_puts_back = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        s.W.main.SetVisibility = function() error('freed') end
+        eq(p.key('right'), false)
+        eq(s.W.inven.vis, 4, 'SB list back') eq(p.showing(), false) ok(held(s) ~= 1, 'no hold')
+    end,
+    stop_takes_the_canvas_out = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        p.key('right')
+        p.stop()
+        eq(s.K.removes, 1, 'the canvas out of the master') eq(s.K.forgets, 1) eq(s.W.inven.vis, 4)
+    end,
+    -- The real online page over the real page model, flat (no list): No on the Yes/No page reaches the act as back.
+    a_real_online_page_runs_no_as_back = function()
+        local find, construct = StaticFindObject, StaticConstructObject
+        StaticFindObject = function(path) if path:find('^/Script/UMG%.') then return any(path) end return find(path) end
+        StaticConstructObject = function() return any('widget') end
+        local good, why = pcall(function()
+            local p, s, L = make({}, true)
+            L.on('clear_thumbs'); p.tick()
+            eq(p.pad('select'), true) eq(p.showing(), true) eq(s.W.inven.vis, HIDDEN)
+            p.pad('down'); p.pad('select')
+            eq(p.showing(), false, 'No: back') same(s.thumbs, {}, 'no call') eq(s.W.inven.vis, 4)
+        end)
+        StaticFindObject, StaticConstructObject = find, construct
+        if not good then error(why, 0) end
     end,
     page_new_gets_its_inputs = function()
         local p, s, L = make({})

@@ -493,7 +493,7 @@ return {
             reset='Redefinir Stellar Closet',make_thumbs='Criar imagens de prévia',clear_thumbs='Limpar imagens de prévia',stock='(somente prévia)',
             colour='Cor e opções',global='Cores globais',wear='Vestir',rename='Renomear',delete='Excluir',
             name='Nome',save='Salvar',yes='Sim',no='Não',
-            reset_ask='Redefinir Stellar Closet? Todo visual, predefinição e cor some.',
+            reset_ask='Redefinir Stellar Closet? Todas as peças e cores do armário saem de EVE.',
             clear_ask='Limpar todas as imagens de prévia?',delete_ask='Excluir %s?'},
         beta='%s (Beta)',
         original='Trajes originais',

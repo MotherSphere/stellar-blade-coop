@@ -6,17 +6,20 @@
 --   open_outfit(fit, look): Global colours (each role of closet/colour.lua a rolling On/Off row, then its R, G and B
 --     sliders in 0-255), then closet/ui/model.lua's options(fit) rows by section (the outfit's name over its variant
 --     row, each section under its name, a piece's controls below it once select opened them), then Reset this outfit.
---     look is the preview look (the worn choices with fit): each change shows it on the studio.
+--     look is the preview look (the worn choices with fit): shown on the studio at the open and at each change.
+--     fit nil (an SB suit, an outfit with no options): Global colours only; with look nil the studio keeps SB's
+--     preview (no show call).
 --   open_preset(n): Wear, Rename, Delete.
 --   open_name(n): 12 rolling places of PageModel.CHARS from the preset's label (cut to 12), then Save.
---   open_confirm(what): Yes, No. what: 'reset' (every layer off), 'clear' (the preview pictures), {delete=n}.
+--   open_confirm(what): Yes, No. what: 'reset' (every layer off; a dress.off that raises stops it with one line),
+--     'clear' (the preview pictures: its refusal logged, Busy told while pictures are made), {delete=n}.
 -- Each category has one section and a label: the page has no list (at.list nil), so a category is a header row.
 -- A change writes through its layer at once and answers 'set'. A select that leaves the page answers 'closet' and
 -- what page.lua does: 'back' (one level), 'close' (every level), 'name' and n, 'confirm' and what. nil: refused.
 --
 -- o: {model=closet/ui/model.lua's, options, colour, shape, presets (wear, delete, rename, list), thumbs (clear),
 --     dress=M.closet (off), words=fn -> ui/text's words, studio (show), tell=fn(key: 'closet.reset_done'),
---     cam=nil (Task 9: forget on reset)}
+--     log, cam=nil (Task 9: forget on reset)}
 local Fits = require('closet.fits')
 local Colour = require('closet.colour')
 local PageModel = {PLACES = 12, CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -'}
@@ -26,6 +29,7 @@ local function digits(step) return math.min(3, #((('%g'):format(step or 1)):matc
 
 function PageModel.new(o)
     local self = {LIST = 0} -- No list widgets.
+    local log = o.log or function() end
     local page = nil -- {kind, fit, look, open} | {kind='preset', n} | {kind='name', n, chars} | {kind='confirm', what}
     local rows, mine = {}, {} -- The page's row tables by id (the page keeps its cursor by identity); ours.
     local function w() return o.words() end
@@ -34,8 +38,8 @@ function PageModel.new(o)
         return 'Preset ' .. n -- closet/presets.lua's label rule.
     end
     local function show()
-        local look = page.look or {}
-        o.studio.show(#look > 0 and look or nil)
+        local look = page.look
+        if look and #look > 0 then o.studio.show(look) end
         return 'set'
     end
     -- Row id with these fields (run: fn(dir, select) -> the owner's answer).
@@ -181,7 +185,7 @@ function PageModel.new(o)
         if not page then return {} end
         if page.kind == 'outfit' then
             local out = {global(t)}
-            outfit(t, out)
+            if page.fit then outfit(t, out) end
             return out
         elseif page.kind == 'preset' then
             local n = page.n
@@ -216,15 +220,24 @@ function PageModel.new(o)
         return {cat('confirm', ask, {
             option('yes', eq.yes, function()
                 if what == 'reset' then
-                    o.dress.off()
+                    local ran, why = pcall(o.dress.off)
+                    if not ran then
+                        log('page: reset failed: ' .. tostring(why))
+                        return 'closet', 'close'
+                    end
                     o.colour.off()
                     o.shape.off()
                     o.options.off()
                     o.tell('closet.reset_done')
                     if o.cam then o.cam.forget() end
                 elseif what == 'clear' then
-                    local ran, good = pcall(o.thumbs.clear)
-                    o.tell(ran and good and 'closet.thumbs.cleared' or 'closet.thumbs.failed')
+                    local ran, good, why = pcall(o.thumbs.clear)
+                    if ran and good then o.tell('closet.thumbs.cleared')
+                    else
+                        log('page: preview pictures not cleared: ' .. tostring(ran and why or good))
+                        local busy = ran and o.thumbs.running and o.thumbs.running()
+                        o.tell(busy and 'closet.thumbs.busy' or 'closet.thumbs.failed')
+                    end
                 else o.presets.delete(what.delete) end
                 return 'closet', 'close'
             end),
@@ -240,7 +253,10 @@ function PageModel.new(o)
     end
     function self.forget() end -- No confirm window: Yes and No are rows.
 
-    function self.open_outfit(fit, look) open({kind = 'outfit', fit = fit, look = look}) end
+    function self.open_outfit(fit, look)
+        open({kind = 'outfit', fit = fit, look = look})
+        show() -- The edited outfit on the studio at once.
+    end
     function self.open_preset(n) open({kind = 'preset', n = n}) end
     function self.open_name(n)
         local chars, C = {}, PageModel.CHARS

@@ -31,10 +31,17 @@ local function make(list)
         presets = {list = function() return list or {{n = 1, fit = 'x'}} end,
             wear = function(n) log('presets.wear ' .. n) end, delete = function(n) log('presets.delete ' .. n) end,
             rename = function(n, name) log('presets.rename ' .. n .. ' ' .. name); return true end},
-        thumbs = {clear = function() log('thumbs.clear'); return true end},
-        dress = {off = function() log('dress.off'); return true end, choices = function() return s.worn end},
+        thumbs = {clear = function() log('thumbs.clear'); return not s.clear_fails, 'busy now' end,
+            running = function() return s.running end},
+        dress = {off = function()
+            log('dress.off')
+            if s.dress_raises then error('no EVE') end
+            return true
+        end, choices = function() return s.worn end},
         words = function() return T.en end, studio = {show = function(c) s.shows[#s.shows + 1] = c; return true end},
-        tell = function(key) s.tells[#s.tells + 1] = key end})
+        tell = function(key) s.tells[#s.tells + 1] = key end,
+        log = function(m) s.calls[#s.calls + 1] = 'log ' .. m end})
+    s.options = options
     return pm, s
 end
 local function rows_of(pm)
@@ -93,12 +100,13 @@ return run('page_model', {
     a_change_saves_and_shows = function()
         local pm, s = make()
         pm.open_outfit('x', {{fit = 'x'}})
+        eq(#s.shows, 1, 'the outfit shows at the open')
         eq(change(pm, 'rgb:primary:r', 1), 'set')
-        eq(count(s.calls, 'colour.step primary r 1'), 1) eq(#s.shows, 1)
+        eq(count(s.calls, 'colour.step primary r 1'), 1) eq(#s.shows, 2)
         eq(change(pm, 'role:primary', -1), 'set') eq(count(s.calls, 'colour.turn primary true'), 1)
         eq(change(pm, 'toggle:1', 1), 'set') eq(count(s.calls, 'options.set toggle:1 false'), 1)
         eq(pick(pm, 'reset_fit'), 'set') eq(count(s.calls, 'options.reset x'), 1)
-        eq(#s.shows, 4, 'each change shows')
+        eq(#s.shows, 5, 'each change shows')
     end,
     an_unworn_outfit_shows_while_edited = function()
         local pm, s = make()
@@ -106,6 +114,15 @@ return run('page_model', {
         pm.open_outfit('y', look)
         change(pm, 'rgb:glow:b', 1)
         eq(s.shows[1], look, 'the preview look, not the worn one')
+    end,
+    -- An SB suit (or an outfit with no options): Global colours only, the studio keeps SB's preview.
+    global_colours_alone_without_an_outfit = function()
+        local pm, s = make()
+        pm.open_outfit(nil, nil)
+        local cats = pm.categories({})
+        eq(#cats, 1) eq(cats[1].id, 'global')
+        eq(change(pm, 'rgb:accent:g', 1), 'set') eq(count(s.calls, 'colour.step accent g 1'), 1)
+        eq(#s.shows, 0, 'no show call')
     end,
     preset_page_rows = function()
         local pm, s = make()
@@ -151,6 +168,15 @@ return run('page_model', {
         same(s.tells, {'closet.reset_done'})
         for _, c in ipairs(s.calls) do ok(not c:find('^presets'), 'no presets call') end
     end,
+    -- A dress.off that raises (no EVE during a map change) stops the reset with one line, as the old menu did.
+    a_reset_that_raises_stops = function()
+        local pm, s = make()
+        s.dress_raises = true
+        pm.open_confirm('reset')
+        same({pick(pm, 'yes')}, {'closet', 'close'})
+        eq(count(s.calls, 'colour.off'), 0) eq(count(s.calls, 'options.off'), 0) same(s.tells, {})
+        ok(s.calls[#s.calls]:find('^log page: reset failed: '), s.calls[#s.calls])
+    end,
     confirm_yes_clears = function()
         local pm, s = make()
         pm.open_confirm('clear')
@@ -158,6 +184,16 @@ return run('page_model', {
         pick(pm, 'yes')
         same(s.calls, {'thumbs.clear'})
         same(s.tells, {'closet.thumbs.cleared'})
+        -- Refused while pictures are made: its reason logged, Busy told.
+        s.clear_fails, s.running, s.calls, s.tells = true, true, {}, {}
+        pm.open_confirm('clear')
+        pick(pm, 'yes')
+        same(s.calls, {'thumbs.clear', 'log page: preview pictures not cleared: busy now'})
+        same(s.tells, {'closet.thumbs.busy'})
+        s.running, s.tells = false, {}
+        pm.open_confirm('clear')
+        pick(pm, 'yes')
+        same(s.tells, {'closet.thumbs.failed'})
     end,
     confirm_yes_deletes = function()
         local pm, s = make({{n = 4, fit = 'x', name = 'Four'}})

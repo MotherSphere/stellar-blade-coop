@@ -270,7 +270,8 @@ build={
 equip=function(M,Ui)
     local pm=require('closet.equip.page_model').new({model=equip.model,options=M.closet_options,
         colour=M.closet_colour,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
-        words=equip.words,studio=equip.studio,tell=function(key) -- 'closet.reset_done': that text of each language.
+        words=equip.words,studio=equip.studio,log=equip.log,
+        tell=function(key) -- 'closet.reset_done': that text of each language.
             if M.tell then M.tell(function(t) for k in key:gmatch('[^.]+') do t=t[k] end return t end) end
         end})
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,

@@ -505,7 +505,7 @@ return {
             reset='Stellar Closet zurücksetzen',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)',
             colour='Farbe und Optionen',global='Globale Farben',wear='Tragen',rename='Umbenennen',delete='Löschen',
             name='Name',save='Speichern',yes='Ja',no='Nein',
-            reset_ask='Stellar Closet zurücksetzen? Jeder Look, jede Vorlage und jede Farbe geht verloren.',
+            reset_ask='Stellar Closet zurücksetzen? Jedes Closet-Teil und jede Farbe kommt von EVE herunter.',
             clear_ask='Alle Vorschaubilder löschen?',delete_ask='%s löschen?'},
         beta='%s (Beta)',
         original='Originalanzüge',

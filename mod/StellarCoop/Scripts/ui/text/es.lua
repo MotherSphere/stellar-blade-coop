@@ -493,7 +493,7 @@ return {
             reset='Restablecer Stellar Closet',make_thumbs='Crear imágenes de vista previa',clear_thumbs='Borrar imágenes de vista previa',stock='(solo vista previa)',
             colour='Color y opciones',global='Colores globales',wear='Poner',rename='Renombrar',delete='Eliminar',
             name='Nombre',save='Guardar',yes='Sí',no='No',
-            reset_ask='¿Restablecer Stellar Closet? Se pierden todos los looks, ajustes y colores.',
+            reset_ask='¿Restablecer Stellar Closet? Todas las piezas y colores del armario se quitan de EVE.',
             clear_ask='¿Borrar todas las imágenes de vista previa?',delete_ask='¿Eliminar %s?'},
         beta='%s (Beta)',
         original='Trajes originales',

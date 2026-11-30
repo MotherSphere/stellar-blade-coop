@@ -490,7 +490,7 @@ return {
             reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
             colour='Renk ve seçenekler',global='Genel renkler',wear='Giy',rename='Yeniden adlandır',delete='Sil',
             name='Ad',save='Kaydet',yes='Evet',no='Hayır',
-            reset_ask='Stellar Closet sıfırlansın mı? Her görünüm, hazır ayar ve renk silinir.',
+            reset_ask='Stellar Closet sıfırlansın mı? Dolaptaki her parça ve renk EVE\'den çıkar.',
             clear_ask='Tüm önizleme resimleri silinsin mi?',delete_ask='%s silinsin mi?'},
         beta='%s (Beta)',
         original='Orijinal kıyafetler',

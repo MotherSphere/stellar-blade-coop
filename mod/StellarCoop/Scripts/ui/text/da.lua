@@ -479,7 +479,7 @@ return {
             reset='Nulstil Stellar Closet',make_thumbs='Lav forhåndsbilleder',clear_thumbs='Ryd forhåndsbilleder',stock='(kun forhåndsvisning)',
             colour='Farve og indstillinger',global='Globale farver',wear='Bær',rename='Omdøb',delete='Slet',
             name='Navn',save='Gem',yes='Ja',no='Nej',
-            reset_ask='Nulstil Stellar Closet? Alle looks, forvalg og farver forsvinder.',
+            reset_ask='Nulstil Stellar Closet? Alle garderobedele og farver tages af EVE.',
             clear_ask='Ryd alle forhåndsbilleder?',delete_ask='Slet %s?'},
         beta='%s (Beta)',
         original='Originale dragter',

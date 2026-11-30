@@ -480,7 +480,7 @@ return {
             reset='Nullstill Stellar Closet',make_thumbs='Lag forhåndsbilder',clear_thumbs='Slett forhåndsbilder',stock='(kun forhåndsvisning)',
             colour='Farge og valg',global='Globale farger',wear='Bruk',rename='Gi nytt navn',delete='Slett',
             name='Navn',save='Lagre',yes='Ja',no='Nei',
-            reset_ask='Nullstille Stellar Closet? Alle antrekk, forhåndsvalg og farger forsvinner.',
+            reset_ask='Nullstille Stellar Closet? Alle klesdeler og farger fra skapet tas av EVE.',
             clear_ask='Slette alle forhåndsbilder?',delete_ask='Slette %s?'},
         beta='%s (Beta)',
         original='Originale drakter',

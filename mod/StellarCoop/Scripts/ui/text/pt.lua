@@ -492,7 +492,7 @@ return {
             reset='Repor Stellar Closet',make_thumbs='Criar imagens de pré-visualização',clear_thumbs='Limpar imagens de pré-visualização',stock='(só pré-visualização)',
             colour='Cor e opções',global='Cores globais',wear='Vestir',rename='Mudar o nome',delete='Eliminar',
             name='Nome',save='Guardar',yes='Sim',no='Não',
-            reset_ask='Repor Stellar Closet? Todos os visuais, predefinições e cores desaparecem.',
+            reset_ask='Repor Stellar Closet? Todas as peças e cores do roupeiro saem de EVE.',
             clear_ask='Limpar todas as imagens de pré-visualização?',delete_ask='Eliminar %s?'},
         beta='%s (Beta)',
         original='Fatos originais',

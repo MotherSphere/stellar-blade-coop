@@ -448,7 +448,7 @@ return {
             reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
             colour='สีและตัวเลือก',global='สีรวม',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
             name='ชื่อ',save='บันทึก',yes='ใช่',no='ไม่',
-            reset_ask='รีเซ็ต Stellar Closet หรือไม่ ลุค พรีเซ็ต และสีทั้งหมดจะหายไป',
+            reset_ask='รีเซ็ต Stellar Closet หรือไม่ ชุดและสีจากตู้จะถูกถอดจาก EVE',
             clear_ask='ล้างภาพตัวอย่างทั้งหมดหรือไม่',delete_ask='ลบ %s หรือไม่'},
         beta='%s (เบต้า)',
         original='ชุดดั้งเดิม',

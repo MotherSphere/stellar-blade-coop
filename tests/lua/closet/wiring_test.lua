@@ -61,8 +61,14 @@ local function wire(raising, real)
         ['ui.kit.online_page'] = {new = function(o)
             given.page_opts = o
             local function none() end
-            return {build = function() return true end, show = function(on) given.page_up = on end, nav = none,
-                click = none, tick = none, remove = function() given.removed = (given.removed or 0) + 1 end}
+            return {build = function(m) -- Its canvas added once to the master's root, as online_page's build.
+                    if not given.canvas then
+                        given.canvas = {RemoveFromParent = function() given.removed = (given.removed or 0) + 1 end}
+                        m.WidgetTree.RootWidget:AddChildToCanvas(given.canvas)
+                    end
+                    return true
+                end, show = function(on) given.page_up = on end, nav = none, click = none, tick = none,
+                off = function() return false end, forget = none}
         end},
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
@@ -421,6 +427,11 @@ local tests = {
         local p = F.page({items = {F.row(0), F.row(1)}, focused = 1})
         p.main = F.widget('WB_Equip_MainTab', 4)
         p.set.WB_Equip_MainTab = p.main
+        local root = F.obj('CanvasPanel_0', {children = {}})
+        function root:GetChildrenCount() return #self.children end
+        function root:GetChildAt(i) return self.children[i + 1] end
+        function root:AddChildToCanvas(c) self.children[#self.children + 1] = F.obj('CanvasPanel', c) end
+        p.master.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
         local M, _, logged, given = wire({}, {['closet.equip.list'] = true})
         given.rows_out = F.rows(3)
         for _, r in ipairs(given.rows_out) do r.fit = 'c.suit' end

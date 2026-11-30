@@ -497,7 +497,7 @@ return {
             reset='Réinitialiser Stellar Closet',make_thumbs='Créer les aperçus',clear_thumbs='Effacer les aperçus',stock='(aperçu seul)',
             colour='Couleur et options',global='Couleurs globales',wear='Porter',rename='Renommer',delete='Supprimer',
             name='Nom',save='Enregistrer',yes='Oui',no='Non',
-            reset_ask='Réinitialiser Stellar Closet ? Chaque tenue, préréglage et couleur disparaît.',
+            reset_ask='Réinitialiser Stellar Closet ? Chaque pièce et couleur du dressing quitte EVE.',
             clear_ask='Effacer tous les aperçus ?',delete_ask='Supprimer %s ?'},
         beta='%s (bêta)',
         original='Tenues originales',

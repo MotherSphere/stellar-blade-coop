@@ -464,7 +464,7 @@ return {
             reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
             colour='اللون والخيارات',global='الألوان العامة',wear='ارتداء',rename='إعادة تسمية',delete='حذف',
             name='الاسم',save='حفظ',yes='نعم',no='لا',
-            reset_ask='إعادة ضبط Stellar Closet؟ يُحذف كل مظهر وإعداد مسبق ولون.',
+            reset_ask='إعادة ضبط Stellar Closet؟ تُزال كل قطع الخزانة وألوانها عن EVE.',
             clear_ask='مسح كل صور المعاينة؟',delete_ask='حذف %s؟'},
         beta='%s (بيتا)',
         original='البدلات الأصلية',

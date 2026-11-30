@@ -390,7 +390,7 @@ return {
             reset='重置 Stellar Closet',make_thumbs='生成预览图',clear_thumbs='清除预览图',stock='（仅预览）',
             colour='颜色和选项',global='全局颜色',wear='穿上',rename='重命名',delete='删除',
             name='名称',save='保存',yes='是',no='否',
-            reset_ask='重置 Stellar Closet？所有造型、预设和颜色都会消失。',
+            reset_ask='重置 Stellar Closet？衣橱的所有部件和颜色都会从 EVE 身上移除。',
             clear_ask='清除所有预览图？',delete_ask='删除 %s？'},
         beta='%s（测试版）',
         original='原版服装',

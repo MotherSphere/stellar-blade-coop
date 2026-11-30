@@ -22,15 +22,18 @@
 --     that kind's closet choice comes off. A rebuild, a sort or an LB/RB list switch keeps the alias: nothing.
 --   R3 (a press edge of pad_bits' 4) and F mark a custom outfit as a favourite. The D-pad Right press (coop_held
 --     going to 3) and the Right arrow are the Colour key: on a custom or stock outfit row its Colour and options page,
---     on a preset row its preset page. The pad's left and right (the left stick makes them too) are swallowed.
+--     on an SB suit row the Global colours alone (the studio keeps SB's preview), on a preset row its preset page.
+--     The pad's left and right (the left stick makes them too) are swallowed.
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's
---     list box at EquipPage.AT): the Colour key, the Colour and options row (the outfit hovered last; the HINT pick
---     is no, so this row is the mouse path), Save look as preset (saved, then the name page), Reset and Clear preview
---     pictures (Yes/No first). A stack: each page opened on it; back (pad B, Esc, a right click) pops one; the first
---     entry hid SB's WB_Equip_Inven and WB_Equip_MainTab and kept the list's index, its pop puts back what it hid
---     and the index (SetSelectedIndex). While a page shows: hold(1), no hover, SB-equip, favourite or Colour key
---     rule, the pad's and keys' words go to the page. Its close fills our rows again, the selection back on the row
---     that opened it. forget and stop close it; stop also takes its canvas out of the master.
+--     list box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn
+--     suit, else SB's refusal sound; the HINT pick is no, so this row is the mouse path), Save look as preset (saved,
+--     then the name page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad
+--     B, Esc, a right click) pops one; the first entry hid SB's WB_Equip_Inven and WB_Equip_MainTab and kept the list's
+--     index, its pop puts back what it hid and the index (SetSelectedIndex). While a page shows: hold(1), no hover,
+--     SB-equip, favourite or Colour key rule, the pad's and keys' words go to the page. Its close fills our rows again,
+--     the selection back on the row that opened it. The hover rules then show the look again. An online page that
+--     turned itself off closes the stack the same way (one line). forget and stop close it; stop also takes its canvas
+--     (the master root's child its build added) out of the master.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
 --     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
@@ -73,7 +76,8 @@ function EquipPage.new(o)
     local kit=nil -- The online page the closet's pages show on, made at the first open.
     local stack={} -- The pages shown, last on top: {how=fn (opens it in pm), hid={{w, full, vis}}, index, from}.
     local todo=nil -- What a page's answer asked ({key, arg}), run after the press.
-    local last_fit=nil -- The outfit of the last custom or stock row hovered (the Colour and options row's).
+    local last=nil -- The last suit row hovered ({fit} ours, {sb=true} SB's): the Colour and options row's.
+    local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
 
     local function worn() return o.closet.choices() or {} end
@@ -148,7 +152,7 @@ function EquipPage.new(o)
         local row=now.row
         -- A preset row: what wearing it would put on (presets.choices), else the worn look.
         if row and row.preset then return show(o.presets.choices and o.presets.choices(row.preset) or w) end
-        if row and row.fit and now.kind=='suit' then last_fit=row.fit end
+        if now.kind=='suit' and (row==nil or row.fit) then last=row and {fit=row.fit} or {sb=true} end
         if row then return show(row.fit and with(w,row,now.kind) or w) end
         if now.sb_worn then return show(w) end
         show((without(w,now.kind)))
@@ -175,24 +179,24 @@ function EquipPage.new(o)
     end
 
     local function full(x) return U.text(x:GetFullName()) end
-    -- SB's list and its tab strip Hidden: {w, full, vis} each, and the list's selected index (nil: none read).
-    local function hide()
+    -- The list's selected index into e.index, then SB's list and its tab strip Hidden, each recorded in e.hid
+    -- ({w, full, vis}) before its write, so a raise midway leaves e with what to put back.
+    local function hide(e)
+        e.hid={}
         local m=o.master and U.valid(o.master())
         local set=m and U.valid(m.WB_Equip_Set)
-        local hid,index={},nil
-        if not set then return hid end
-        for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do
-            local w=U.valid(set[name])
-            if w then
-                hid[#hid+1]={w=w,full=full(w),vis=w:GetVisibility()}
-                w:SetVisibility(HIDDEN)
-            end
-        end
+        if not set then return end
         local inven=U.valid(set.WB_Equip_Inven)
         local lv=inven and U.valid(inven.ListView_Inven)
         local sel=lv and U.valid(lv:BP_GetSelectedItem())
-        if sel then index={lv=lv,full=full(lv),i=lv:GetIndexForItem(sel)} end
-        return hid,index
+        if sel then e.index={lv=lv,full=full(lv),i=lv:GetIndexForItem(sel)} end
+        for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do
+            local w=U.valid(set[name])
+            if w then
+                e.hid[#e.hid+1]={w=w,full=full(w),vis=w:GetVisibility()}
+                w:SetVisibility(HIDDEN)
+            end
+        end
     end
     -- What an entry hid back, on the widgets that still live (by full name); the list's index back.
     local function put_back(e)
@@ -203,6 +207,31 @@ function EquipPage.new(o)
         if x and x.i>=0 then
             pcall(function() if U.valid(x.lv) and full(x.lv)==x.full then x.lv:SetSelectedIndex(x.i) end end)
         end
+    end
+    -- The root's child count of master m, or nil.
+    local function children(m)
+        local ok,n=pcall(function() return tonumber(U.valid(U.valid(m.WidgetTree).RootWidget):GetChildrenCount()) end)
+        return ok and n or nil
+    end
+    -- The online page built in m; a child its build added to the master's root is its canvas (stop removes it).
+    local function build(m)
+        local before=children(m)
+        local built,why=kit.build(m)
+        local after=built and before and children(m)
+        if after and after>before then
+            pcall(function()
+                local w=U.valid(U.valid(U.valid(m.WidgetTree).RootWidget):GetChildAt(after-1))
+                if w then canvas={w=w,full=full(w)} end
+            end)
+        end
+        return built,why
+    end
+    local closed -- Forward: every page closed after the online page turned itself off.
+    -- true when the online page turned itself off (an engine error): the stack closed with one line.
+    local function gone()
+        if not (kit and kit.off()) then return false end
+        closed()
+        return true
     end
     -- The page how opens (a pm.open_* call) on top of the stack; the first one builds the online page in the master
     -- and hides SB's list. false when no master takes it.
@@ -217,17 +246,30 @@ function EquipPage.new(o)
                     if action=='closet' then todo={key,arg} end
                     return action=='set' or action=='closet'
                 end})
-            local built,why=kit.build(m)
+            local built,why=build(m)
             if not built then log('equip: the closet page is off: '..tostring(why)); return false end
-            local hid,hid_list,index=pcall(hide)
-            if not hid then log('equip: the list not hidden: '..tostring(hid_list)); return false end
-            e.hid,e.index=hid_list,index
+            local hidden,err=pcall(hide,e)
+            if not hidden then
+                put_back(e)
+                log('equip: the list not hidden: '..tostring(err))
+                return false
+            end
+            shown_sig=nil -- The hover rules show the look again once the stack empties.
         end
         how()
         stack[#stack+1]=e
         kit.show(true)
         self.hold(1)
-        return true
+        return not gone()
+    end
+    -- The stack emptied (from: the row that opened it): the page collapsed, our rows filled again with the selection
+    -- back on that row, the page's preview look gone (the next tick shows the hover look), hold 0.
+    local function ended(from)
+        pcall(kit.show,false)
+        list.refresh()
+        reselect=from
+        shown_sig=nil
+        self.hold(0)
     end
     -- One level back: the entry's own hidden widgets back; the page under it again, or the page closed (hold 0, our
     -- rows filled again, the selection back on the row that opened it).
@@ -238,13 +280,15 @@ function EquipPage.new(o)
         if #stack>0 then
             stack[#stack].how()
             kit.show(true)
-        else
-            kit.show(false)
-            list.refresh()
-            reselect=e.from
-            self.hold(0)
-        end
+            gone()
+        else ended(e.from) end
         return true
+    end
+    closed=function()
+        log('equip: the closet page turned off: its pages closed')
+        local root=stack[1]
+        while #stack>0 do put_back(table.remove(stack)) end
+        ended(root and root.from)
     end
     -- Every page closed with no refill (forget, stop): what each entry hid back, top first.
     local function drop()
@@ -265,7 +309,7 @@ function EquipPage.new(o)
     end
     local function nav(word)
         kit.nav(word,clock())
-        run_todo()
+        if not gone() then run_todo() end
         return true
     end
 
@@ -278,9 +322,20 @@ function EquipPage.new(o)
             if n then open(function() pm.open_name(n) end,row.id)
             else log('equip: no preset saved: '..tostring(why)) end
         elseif row.action=='colour' then
-            local fit=last_fit
-            if fit then open(function() pm.open_outfit(fit,model.whole(fit,worn())) end,row.id)
-            else log('equip: colour: no outfit hovered yet') end
+            -- The suit row hovered last, else the worn suit (its look as worn), else nothing to colour.
+            local fit,look=last and last.fit,nil
+            if fit then look=model.whole(fit,worn())
+            elseif not (last and last.sb) then
+                for _,c in ipairs(worn()) do
+                    for _,sl in ipairs(slots(c)) do if sl=='FullOutfit' then fit,look=c.fit,worn() end end
+                end
+                if not fit then
+                    if o.sound then o.sound('refuse') end
+                    log('equip: colour: no suit hovered or worn')
+                    return true
+                end
+            end
+            open(function() pm.open_outfit(fit,look) end,row.id)
         elseif row.preset then
             o.presets.wear(row.preset)
             mark_worn(now.target,now.kind)
@@ -309,7 +364,10 @@ function EquipPage.new(o)
     -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it), a preset's
     -- page; else nothing of ours.
     local function colour()
-        local row=cur and cur.target==list and cur.row
+        if not (cur and cur.target==list) then return false end
+        local row=cur.row
+        -- An SB suit row: the Global colours alone, the studio keeps SB's preview.
+        if not row and cur.kind=='suit' then return open(function() pm.open_outfit(nil,nil) end,nil) end
         if not row then return false end
         if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
         if not (row.fit and cur.kind=='suit') then return false end
@@ -374,7 +432,7 @@ function EquipPage.new(o)
         if #stack>0 then
             if button=='right' then return back() end
             kit.click(clock())
-            run_todo()
+            if not gone() then run_todo() end
             return true
         end
         if button~='left' then return false end
@@ -404,7 +462,9 @@ function EquipPage.new(o)
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
-            if #stack>0 then kit.tick(clock())
+            if #stack>0 then
+                kit.tick(clock())
+                gone()
             else
                 if r==1 and r3==0 then fav() end
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]
@@ -440,8 +500,13 @@ function EquipPage.new(o)
     -- coop off: our rows and tiles out of SB's widgets, SB's look back on the studio; one that raises skips nothing.
     function self.stop()
         reset()
-        if kit then
-            local ok,e=pcall(kit.remove)
+        if kit then -- The canvas out of the master, every reference of the online page dropped.
+            local c=canvas
+            canvas=nil
+            local ok,e=pcall(function()
+                if c and U.valid(c.w) and full(c.w)==c.full then c.w:RemoveFromParent() end
+                kit.forget()
+            end)
             if not ok then log('equip: page stop: '..tostring(e)) end
         end
         for _,p in ipairs({{'list',list},{'salon',salon},{'studio',studio}}) do
