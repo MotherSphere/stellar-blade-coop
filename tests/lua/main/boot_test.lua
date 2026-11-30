@@ -1341,6 +1341,35 @@ do
     assert(pe.calls==0 and pp.calls==0 and ps.calls==0 and pa.calls==0)
 end
 pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
+-- The closet's hold (main/boot.lua's M.pause_hold): one export a level, 0 off, 1 all, 2 camera, each called with 2
+-- arguments; 1 back is 'set', 2 'off', any other count nil and why. An older DLL without them: nil and why, nothing
+-- called.
+;(function()
+    local Loader=require('main.loader')
+    local run=Loader.run
+    local function loaded()
+        local M
+        Loader.run=function(state,list) M=state; return run(state,list) end
+        load_main(true)
+        Loader.run=run
+        return M
+    end
+    local M=loaded()
+    eh.answer=1
+    assert(M.pause_hold(1)=='set' and M.pause_hold(0)=='set' and M.pause_hold(2)=='set')
+    assert(table.concat(eh.names,' ')=='coop_equip_hold_all coop_equip_hold_off coop_equip_hold_camera',
+        table.concat(eh.names,' '))
+    eh.answer=2; assert(M.pause_hold(1)=='off')
+    eh.answer=0
+    local word,why=M.pause_hold(1)
+    assert(word==nil and why=='coop_equip_hold_all answered 0',tostring(why))
+    eh.answer,eh.missing=1,true
+    M=loaded()
+    word,why=M.pause_hold(1)
+    assert(word==nil and why=='the native part has no coop_equip_hold_all (not exported)',tostring(why))
+    assert(#eh.names==0,'nothing called')
+    eh.missing=false
+end)()
 
 -- the_sbo_menu_keys: closet_key (F1 unless set) opens the function wheel at its F-key, or closes the SBO menu while it
 -- is open; menu_key (F5 unless set) toggles the SBO menu on its Online tab, or runs the lobby's key in the SBO lobby.

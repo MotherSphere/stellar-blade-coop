@@ -139,6 +139,26 @@ function M.pause_page()
     if TAB[n] then return TAB[n] end
     return nil,'coop_pause_page answered '..n
 end
+-- The closet's hold on SB's Equipment and Hair Salon input (closet/equip/page.lua, native/src/closet/equip_hold.h), run
+-- by the native part on the game thread: one export a level, n 0 (coop_equip_hold_off: SB gets every action), 1
+-- (_all: none but the pause key) or 2 (_camera: none of the triggers and Cancel). How many of two arguments come back
+-- is the answer: 'set', or 'off' (not the pinned game build, coop off, a slot another mod holds, or after its fault).
+-- An older DLL without the export: nil and why.
+local HOLDS={[0]='coop_equip_hold_off','coop_equip_hold_all','coop_equip_hold_camera'}
+local native_hold,hold_why={},{}
+if loaded then
+    for n,name in pairs(HOLDS) do native_hold[n],hold_why[n]=package.loadlib(M.folder..'\\StellarCoop.dll',name) end
+end
+function M.pause_hold(n)
+    local f=native_hold[n]
+    if type(f)~='function' then
+        return nil,'the native part has no '..tostring(HOLDS[n])..' ('..tostring(hold_why[n] or why)..')'
+    end
+    local got=select('#',f(0,0))
+    if got==1 then return 'set' end
+    if got==2 then return 'off' end
+    return nil,HOLDS[n]..' answered '..got
+end
 M.link=loaded and require('core.link').new(M.folder) or nil
 M.settings=nil
 if M.link then

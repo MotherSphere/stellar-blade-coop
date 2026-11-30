@@ -1,0 +1,63 @@
+// Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+// SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+// SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+// The closet's hold on SB's Equipment and Hair Salon input (closet/equip_hold.h), checked on the build machine (no
+// Windows): the verdict for each hold level and action, coop off passing everything, the action from the event's FName
+// and the pinned slots, functions and FName globals of build 26123051.
+#include "closet/equip_hold.h"
+
+#include <cassert>
+#include <cstdio>
+
+using namespace coop::equip_hold;
+
+int main() {
+  const Action actions[] = {Action::game_menu, Action::left_trigger, Action::right_trigger, Action::cancel,
+                            Action::other};
+  const Hold holds[] = {Hold::off, Hold::all, Hold::camera};
+  // all: every action but the pause key is kept from SB.
+  assert(decide(Hold::all, true, Action::other) == Verdict::held);
+  assert(decide(Hold::all, true, Action::cancel) == Verdict::held);
+  assert(decide(Hold::all, true, Action::left_trigger) == Verdict::held);
+  assert(decide(Hold::all, true, Action::game_menu) == Verdict::pass);
+  // camera: the two triggers and Cancel are kept, the rest (Confirm among them) reaches SB.
+  assert(decide(Hold::camera, true, Action::cancel) == Verdict::held);
+  assert(decide(Hold::camera, true, Action::left_trigger) == Verdict::held);
+  assert(decide(Hold::camera, true, Action::right_trigger) == Verdict::held);
+  assert(decide(Hold::camera, true, Action::other) == Verdict::pass);
+  assert(decide(Hold::camera, true, Action::game_menu) == Verdict::pass);
+  // off: everything reaches SB.
+  for (Action a : actions)
+    assert(decide(Hold::off, true, a) == Verdict::pass);
+  // coop_off_passes_everything
+  for (Hold h : holds)
+    for (Action a : actions)
+      assert(decide(h, false, a) == Verdict::pass);
+  // A level Lua never sends (a stray byte) passes.
+  assert(decide(static_cast<Hold>(7), true, Action::other) == Verdict::pass);
+
+  // to_action_maps_the_four_globals: the event's FName against UI_GameMenu, UI_LeftTrigger, UI_RightTrigger and the
+  // Cancel name SB builds for the call; any other name, and NAME_None (0) before SB filled a global, is other.
+  const Names n{0x11, 0x22, 0x33, 0x44};
+  assert(to_action(0x11, n) == Action::game_menu);
+  assert(to_action(0x22, n) == Action::left_trigger);
+  assert(to_action(0x33, n) == Action::right_trigger);
+  assert(to_action(0x44, n) == Action::cancel);
+  assert(to_action(0x55, n) == Action::other);
+  assert(to_action(0, Names{0, 0, 0, 0}) == Action::other);
+
+  // the_salon_slot_uses_the_same_decide: both hooks are one table of {slot, input}, each slot SB's logic's vtable
+  // slot 14, and each hook asks decide (equip_hold_game.inc). The equip logic's vtable 0x145c28570 (FUN_14bd2af00
+  // writes it), its slot 14 holding FUN_141db2c60; the Hair Salon logic's vtable 0x145c31e78 (FUN_141e23350 writes
+  // it), its slot 14 holding FUN_141e25f10.
+  static_assert(kSlots.size() == 2);
+  static_assert(kEquipVtable == 0x145c28570 && kSalonVtable == 0x145c31e78);
+  static_assert(kSlots[0].slot == kEquipVtable + 14 * 8 && kSlots[0].slot == 0x145c285e0);
+  static_assert(kSlots[0].input == 0x141db2c60);
+  static_assert(kSlots[1].slot == kSalonVtable + 14 * 8 && kSlots[1].slot == 0x145c31ee8);
+  static_assert(kSlots[1].input == 0x141e25f10);
+  static_assert(kGameMenu == 0x146f52f38 && kLeftTrigger == 0x146f52ee8 && kRightTrigger == 0x146f52ef0);
+  static_assert(kCancelName == 0x1424fb070 && kEventName == 0x28);
+  std::puts("closet_equip_hold_test: ok");
+  return 0;
+}

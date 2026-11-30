@@ -52,7 +52,8 @@ end
 -- A page over fakes. w: the worn look {[slot]=fit}.
 local function make(w)
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
-        favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {}}
+        favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {},
+        holds = {}}
     -- The list: SB's n rows then ours (s.rows); s.at the engine index under the cursor; s.kind its kind.
     local L = {n = 3, rows = {}, at = 0, kind = 'suit', alias = 'BS_01', wi = 0, ticks = 0, stops = 0, refreshes = 0}
     function L.tick() L.ticks = L.ticks + 1; return L.kind end
@@ -103,7 +104,8 @@ local function make(w)
     local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
     local p = EquipPage.new({list = L, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
         thumbs = TH, pause_page = function() return s.page end, pad_bits = function() return s.bits end,
-        dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end})
+        dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
+        pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end})
     return p, s, L, S, ST
 end
 local function count(lines, needle)
@@ -112,7 +114,56 @@ local function count(lines, needle)
     return n
 end
 
+-- The last level handed to M.pause_hold, or nil.
+local function held(s) return s.holds[#s.holds] end
+
 return run('page', {
+    -- The native hold (main/boot.lua's M.pause_hold) goes back to 0 on forget, stop, the menu closing and a tab change.
+    forget_drops_the_hold = function()
+        local p, s, _, S = make({})
+        p.tick()
+        eq(held(s), 0, 'the first tick sends 0: a Lua reload leaves no hold')
+        p.hold(1) eq(held(s), 1)
+        p.tick() eq(held(s), 1, 'kept while the page shows') eq(#s.holds, 2, 'sent once')
+        p.forget() eq(held(s), 0, 'forget')
+        p.hold(1) p.stop() eq(held(s), 0, 'stop')
+        p.tick() p.hold(1)
+        s.page, S.up = nil, false
+        p.tick() eq(held(s), 0, 'the menu closed')
+        s.page = 1
+        p.tick() p.hold(1)
+        s.page = 2
+        p.tick() eq(held(s), 0, 'another tab')
+    end,
+    -- On our salon tile Confirm, Cancel and the triggers reach only Lua: hold 1. On SB's tiles SB's Apply, dyes and
+    -- Back work: hold 0.
+    the_salon_holds_on_our_tile = function()
+        local p, s, L, S = make({FullOutfit = 'x'})
+        L.kind, S.up = nil, true
+        S.sel = row('pack:h2'); p.tick()
+        eq(held(s), 1, 'our tile')
+        eq(p.pad('select'), true) eq(p.key('select'), true) eq(#s.wears, 2, 'Confirm wears ours')
+        S.sel = nil; p.tick()
+        eq(held(s), 0, 'an SB tile')
+        S.sel = row('pack:h2'); p.tick() eq(held(s), 1)
+        S.up = false; p.tick()
+        eq(held(s), 0, 'the salon went down')
+    end,
+    the_salon_is_known_only_by_shown = function()
+        local p, s, L, S = make({})
+        L.kind, S.up = nil, false
+        S.sel = row('pack:h2')
+        for _ = 1, 3 do p.tick() end
+        for _, n in ipairs(s.holds) do ok(n ~= 1, 'no hold without salon.shown()') end
+    end,
+    an_off_answer_is_logged_once = function()
+        local p, s, L, S = make({})
+        s.hold_answer = 'off'
+        L.kind, S.up = nil, true
+        S.sel = row('pack:h2'); p.tick()
+        S.sel = nil; p.tick()
+        eq(count(s.logs, 'equip: the native hold is off: SB gets every action'), 1)
+    end,
     hover_previews_our_row = function()
         local p, _, L, _, ST = make({Hair = 'h'})
         L.on('custom:x'); p.tick()

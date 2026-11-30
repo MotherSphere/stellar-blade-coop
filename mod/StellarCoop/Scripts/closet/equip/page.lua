@@ -8,8 +8,8 @@
 -- o: {list, salon, studio (built by the wiring), model (closet/ui/model.lua's, no filter), rows=closet/equip/rows.lua,
 --     closet=M.closet (choices, wear, off), presets=M.closet_presets (wear, save, fav, is_fav), thumbs=M.closet_thumbs,
 --     pause_page=fn -> the pause menu's tab or nil, pad_bits=fn -> X/L3/R3 bits (4 R3), dpad_held=fn -> coop_held's
---     answer (3 D-pad Right alone), log, clock}
--- EquipPage.new(o) -> {shown, pad, key, click, tick, forget, stop, filter}
+--     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (main/boot.lua's M.pause_hold), log, clock}
+-- EquipPage.new(o) -> {shown, pad, key, click, tick, forget, stop, filter, hold}
 --
 -- Rules, each list read at most every TICK s:
 --   Hover: our row -> the studio shows the worn choices with that row. An SB row -> the worn choices without the
@@ -22,6 +22,10 @@
 --     going to 3) and the Right arrow are the Colour key (Task 7b). The pad's left and right (the left stick makes
 --     them too) are swallowed.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
+--   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: 1 (all but
+--     the pause key) while the Hair Salon is up with our tile selected (salon.shown() and salon.selected()), else the
+--     level hold(n) asked (1 a closet page or button, 2 the camera). 0 on forget, stop, the menu closing, a tab change
+--     and the salon going down. Sent only on a change; the first tick sends 0, so a Lua reload leaves no hold.
 local Fits=require('closet.fits')
 local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 
@@ -39,6 +43,9 @@ function EquipPage.new(o)
     local r3,dpad=nil,nil -- The last R3 bit and coop_held answer (nil: no read yet).
     local shown_sig=nil -- The look the studio was asked to show.
     local reselect=nil -- The id of our row to select again after the refill a refresh asked for.
+    local asked=0 -- The hold level hold(n) asked.
+    local sent=nil -- The hold level last handed to pause_hold (nil: none yet).
+    local said_off=false -- The native hold's 'off' logged.
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -170,10 +177,25 @@ function EquipPage.new(o)
         return true
     end
     local function colour() log('colour: needs Task 7b'); return true end
+    local function level() return (salon.shown() and salon.selected()~=nil) and 1 or asked end
+    local function send(n)
+        if n==sent then return end
+        sent=n
+        local got=o.pause_hold and o.pause_hold(n)
+        if got~='set' and n~=0 and not said_off then
+            said_off=true
+            log('equip: the native hold is off: SB gets every action')
+        end
+    end
 
     local self={}
     function self.shown() return up end
     function self.filter() return Rows.FILTERS[filter] end
+    -- 0 off, 1 every SB action but the pause key, 2 the triggers and Cancel (closet/equip_hold.h's Hold).
+    function self.hold(n)
+        asked=n
+        send(level())
+    end
     function self.pad(word)
         if not up then return false end
         if word=='select' then return select() end
@@ -210,6 +232,7 @@ function EquipPage.new(o)
                 equip_rules(kind)
                 hover(read(kind))
             end
+            send(up and level() or 0)
         end
         if up then
             local bits=o.pad_bits and o.pad_bits() or 0
@@ -224,8 +247,9 @@ function EquipPage.new(o)
     end
     local function reset()
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
-        reselect=nil
+        reselect,asked=nil,0
         at=-math.huge
+        send(0)
     end
     -- The pause menu closed, rebuilt or on another tab: the studio drops its look with no engine call.
     function self.forget()

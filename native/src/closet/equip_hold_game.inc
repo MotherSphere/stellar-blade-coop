@@ -1,0 +1,108 @@
+// Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+// SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+// SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+// Part of glue/tick.cpp, one translation unit with it (see there). After fight_worker_shared.inc: its swap_slot and
+// Filter.
+// The closet's hold on SB's Equipment and Hair Salon input (closet/equip_hold.h), all on the game thread: the first
+// coop_equip_hold_* call on the pinned build before coop off swaps both logics' slot 14 for our hooks, both or neither,
+// each by a compare-and-swap from SB's function only (another mod's value is never overwritten). A hook asks decide
+// under its own SEH latch and runs SB's function with the same arguments unless the verdict is held. Coop off and a
+// fault give both slots back at the next coop_tick (compare-and-swap from our hook only) and the level goes back to
+// off. The DLL is pinned, so a call still inside a hook after the give-back is safe. Nothing is logged here: the
+// worker's log is not the game thread's, so Lua logs the exports' answer (closet/equip/page.lua).
+
+namespace coop::pose {
+namespace {
+using LogicInput = void (*)(void *logic, void *event);   // FUN_141db2c60 and FUN_141e25f10: (logic, event).
+using CancelName = uint64_t *(*)(uint64_t *out);          // FUN_1424fb070: writes the Cancel FName, returns out.
+std::atomic<uint8_t> equip_hold_level{0};                 // coop::equip_hold::Hold, Lua's last.
+std::atomic<bool> equip_hold_live{false}, equip_hold_faulted{false};
+std::atomic<uint64_t> equip_hold_fault_code{0}, equip_hold_fault_rva{0}, equip_hold_fault_address{0};
+Filter equip_hold_state = Filter::untried; // The game thread's.
+
+// The reads of the decision, from SB's own event in SB's own call: the event's FName against the three FName globals
+// and the Cancel name (0 when the level does not need it).
+__declspec(noinline) coop::equip_hold::Verdict equip_hold_decide(uintptr_t event, coop::equip_hold::Hold h,
+                                                                 uint64_t cancel) {
+  using namespace coop::equip_hold;
+  const auto global = [](uint64_t g) { return at<uint64_t>(base + (g - game::kImageBase)); };
+  const Names names{global(kGameMenu), global(kLeftTrigger), global(kRightTrigger), cancel};
+  return decide(h, true, to_action(at<uint64_t>(event + kEventName), names));
+}
+// True when the action is kept from SB. Cancel's name is SB's own call, outside the guard as SB makes it, and only in
+// camera mode: all keeps every name but the pause key's.
+bool equip_hold_keeps(void *event) {
+  using namespace coop::equip_hold;
+  const Hold h = static_cast<Hold>(equip_hold_level.load());
+  if (h == Hold::off || !equip_hold_live || equip_hold_faulted || blocked)
+    return false;
+  uint64_t cancel[2] = {}; // SB compares 8 bytes; 16 so a longer FName write stays in the buffer.
+  if (h == Hold::camera)
+    game_function<CancelName>(kCancelName)(cancel);
+  Verdict verdict = Verdict::pass;
+  __try {
+    verdict = equip_hold_decide(reinterpret_cast<uintptr_t>(event), h, cancel[0]);
+  } __except (fault_filter(GetExceptionInformation(), equip_hold_fault_code, equip_hold_fault_rva,
+                           equip_hold_fault_address)) {
+    equip_hold_faulted = true;
+    verdict = Verdict::pass;
+  }
+  return verdict == Verdict::held;
+}
+void equip_hold_equip(void *logic, void *event) { // In 0x145c285e0, the Equipment logic's slot 14.
+  if (!equip_hold_keeps(event))
+    game_function<LogicInput>(coop::equip_hold::kSlots[0].input)(logic, event);
+}
+void equip_hold_salon(void *logic, void *event) { // In 0x145c31ee8, the Hair Salon logic's slot 14.
+  if (!equip_hold_keeps(event))
+    game_function<LogicInput>(coop::equip_hold::kSlots[1].input)(logic, event);
+}
+uint64_t equip_hold_hook(size_t i) {
+  return reinterpret_cast<uintptr_t>(i == 0 ? &equip_hold_equip : &equip_hold_salon);
+}
+uint64_t equip_hold_original(size_t i) { return base + (coop::equip_hold::kSlots[i].input - game::kImageBase); }
+
+// Once a run: both slots ours, or neither (a refused second swap puts the first back).
+void equip_hold_install() {
+  using coop::equip_hold::kSlots;
+  equip_hold_state = Filter::refused;
+  for (size_t i = 0; i < kSlots.size(); ++i)
+    if (*reinterpret_cast<const volatile uint64_t *>(base + (kSlots[i].slot - game::kImageBase)) !=
+        equip_hold_original(i))
+      return; // Another mod's hook, or not SB's function: left as it is.
+  uint64_t held = 0;
+  if (!swap_slot(kSlots[0].slot, equip_hold_original(0), equip_hold_hook(0), held) || held != equip_hold_original(0))
+    return;
+  if (!swap_slot(kSlots[1].slot, equip_hold_original(1), equip_hold_hook(1), held) || held != equip_hold_original(1)) {
+    swap_slot(kSlots[0].slot, equip_hold_hook(0), equip_hold_original(0), held);
+    return;
+  }
+  equip_hold_state = Filter::on;
+  equip_hold_live = true;
+}
+// Each coop_tick: after coop off or a fault, the level off and the slots back, once.
+void equip_hold_tick() {
+  if (!(blocked || equip_hold_faulted) || equip_hold_state != Filter::on)
+    return;
+  equip_hold_live = false;
+  equip_hold_level = 0;
+  equip_hold_state = Filter::off;
+  uint64_t held = 0;
+  for (size_t i = 0; i < coop::equip_hold::kSlots.size(); ++i)
+    swap_slot(coop::equip_hold::kSlots[i].slot, equip_hold_hook(i), equip_hold_original(i), held);
+}
+} // namespace
+
+// coop_equip_hold_*'s answer: 1 the level is set, 2 off (not the pinned build, coop off, a slot refused or after a
+// fault: SB gets every action).
+int equip_hold_set(coop::equip_hold::Hold h) {
+  if (!game_pinned || blocked || equip_hold_faulted)
+    return 2;
+  if (equip_hold_state == Filter::untried)
+    equip_hold_install();
+  if (equip_hold_state != Filter::on)
+    return 2;
+  equip_hold_level = static_cast<uint8_t>(h);
+  return 1;
+}
+} // namespace coop::pose

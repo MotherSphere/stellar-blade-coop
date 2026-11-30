@@ -1,0 +1,82 @@
+// Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+// SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+// SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+// The closet's hold on SB's Equipment and Hair Salon input: while a closet row, tile, button or page is under the
+// cursor, SB's Confirm and Cancel must reach only Lua (closet/equip/page.lua sets the level through coop_equip_hold).
+// The pause menu's GameMenu logic sees only Back on SB's pages (ui/pause_tab.h). Each page logic takes its UI actions
+// through its own vtable slot 14, the slot the GameMenu logic uses for its input (ui/pause_tab.h's kSlot):
+// - The Equipment logic (vtable 0x145c28570, written by its constructor FUN_14bd2af00) holds FUN_141db2c60 there. It
+//   acts only when event+0x30 is 0 (a press) and compares event+0x28, an action FName, with seven names: Confirm and
+//   Cancel (each built for the call by FUN_1424fafc0 and FUN_1424fb070, UI_FaceButton_Bottom or UI_FaceButton_Right as
+//   the confirm button setting swaps them), DAT_146f52eb8, DAT_146f52ec8, UI_LeftTrigger DAT_146f52ee8,
+//   UI_RightTrigger DAT_146f52ef0 and DAT_146f52f08. It then calls the shown state's handler for that name.
+// - The Hair Salon logic (vtable 0x145c31e78, written by FUN_141e23350) holds FUN_141e25f10 there. It looks the
+//   event's FName up in its own action maps (+0xd0, +0x170 on a tile with its +0x40 byte set), which FUN_141e234f0
+//   fills with Cancel (Back), Confirm (Apply: press and hold), UI_LeftTrigger and UI_RightTrigger (the dyes).
+//   The salon has no Apply name of its own: Apply is Confirm.
+// equip_hold_game.inc swaps both slots for one hook each, both asking decide below. Neither logic compares UI_GameMenu
+// (the pause key), so passing it changes nothing in them. The mouse reaches neither slot: a list click goes through
+// the list's own listeners (FUN_141df1220, FUN_141df12c0) and a salon tile through Blueprint events. The addresses are
+// for Stellar Blade's Steam build 26123051. This part has no Windows call; tests/native/closet/equip_hold_test.cpp
+// checks it.
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace coop::equip_hold {
+
+// Lua's level: SB gets every action, none but the pause key (a closet page, button or tile under the cursor), or none
+// of the two triggers and Cancel (the closet camera: SB's page keys and Back).
+enum class Hold : uint8_t { off = 0, all = 1, camera = 2 };
+enum class Action : uint8_t { game_menu, left_trigger, right_trigger, cancel, other };
+enum class Verdict : uint8_t { pass, held };
+
+// on: false after coop off, when everything reaches SB.
+constexpr Verdict decide(Hold h, bool on, Action a) {
+  if (!on || a == Action::game_menu)
+    return Verdict::pass;
+  if (h == Hold::all)
+    return Verdict::held;
+  if (h == Hold::camera && a != Action::other)
+    return Verdict::held;
+  return Verdict::pass;
+}
+
+// The FNames to compare an event's with, read for the call: three globals and the Cancel name SB builds.
+struct Names {
+  uint64_t game_menu, left_trigger, right_trigger, cancel;
+};
+// NAME_None (0) matches nothing: a global SB has not filled yet, or a Cancel name not asked for.
+constexpr Action to_action(uint64_t name, const Names &n) {
+  if (!name)
+    return Action::other;
+  if (name == n.game_menu)
+    return Action::game_menu;
+  if (name == n.left_trigger)
+    return Action::left_trigger;
+  if (name == n.right_trigger)
+    return Action::right_trigger;
+  if (name == n.cancel)
+    return Action::cancel;
+  return Action::other;
+}
+
+constexpr uint64_t kEquipVtable = 0x145c28570; // .rdata: the Equipment logic's vtable (FUN_14bd2af00 writes it).
+constexpr uint64_t kSalonVtable = 0x145c31e78; // .rdata: the Hair Salon logic's vtable (FUN_141e23350 writes it).
+struct Slot {
+  uint64_t slot;  // A vtable's slot 14: the logic's UI action input.
+  uint64_t input; // What SB put there.
+};
+constexpr std::array<Slot, 2> kSlots{{
+    {kEquipVtable + 14 * 8, 0x141db2c60}, // 0x145c285e0: FUN_141db2c60, the Equipment logic's dispatcher.
+    {kSalonVtable + 14 * 8, 0x141e25f10}, // 0x145c31ee8: FUN_141e25f10, the Hair Salon logic's dispatcher.
+}};
+constexpr uint64_t kGameMenu = 0x146f52f38;     // The FName global of UI_GameMenu (FUN_14076f4d0 fills it).
+constexpr uint64_t kLeftTrigger = 0x146f52ee8;  // The FName global of UI_LeftTrigger (FUN_14076edf0 fills it).
+constexpr uint64_t kRightTrigger = 0x146f52ef0; // The FName global of UI_RightTrigger (FUN_14076eea0 fills it).
+constexpr uint64_t kCancelName = 0x1424fb070;   // FName *(FName *out): SB's Cancel name, as both dispatchers ask it.
+constexpr size_t kEventName = 0x28;             // The action event's FName.
+
+} // namespace coop::equip_hold

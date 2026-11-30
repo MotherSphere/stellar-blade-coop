@@ -289,7 +289,10 @@
 // subclasses SB's game window (UnrealWindow) at coop_wheel's first call with it in front: our window procedure counts
 // WM_MOUSEWHEEL and hands every message on. After coop off nothing is subclassed. coop_tick then gives the window's
 // procedure back. No game memory is read or written. Lua's closet on or off (Command::closet) turns the pad's D-pad
-// Left tap on or off (ui/pad.h's kCloset).
+// Left tap on or off (ui/pad.h's kCloset). coop_equip_hold_off, _all and _camera set the closet's hold on SB's
+// Equipment and Hair Salon input (closet/equip_hold.h): the first call swaps both logics' input slot for a hook on the
+// game thread, which keeps an action from SB as the level says (all: every action but the pause key; camera: the
+// triggers and Cancel). Coop off and a fault of the hook give both slots back at the next coop_tick, the level off.
 //
 // This file is one translation unit made of the parts in the module folders and glue/tick/, included below in this
 // order: a part sees what the parts before it declare, and the game thread's parts share one anonymous namespace. Each
@@ -357,6 +360,7 @@
 #include "world/maps/sboxion/sboxion.h"
 #include "online/modes/photohunt/photohunt.h"
 #include "closet/keys.h"
+#include "closet/equip_hold.h"
 #include "game/codec.h"
 #include "game/events.h"
 #include "game/partner/engine.h"
@@ -450,6 +454,7 @@
 #include "online/partner/sound_worker.inc"
 #include "online/group/region_tabs_worker.inc"
 #include "ui/pause_tab_worker.inc" // After pause_tab_game.inc: its hook and flags.
+#include "closet/equip_hold_game.inc" // After the pause tab's part and fight_worker_shared.inc: swap_slot, Filter.
 #include "glue/tick/sbo_worker_shared.inc"
 #include "online/lobby/sbo_worker.inc"
 #include "online/modes/nightop/nightop_worker.inc"
@@ -587,6 +592,21 @@ extern "C" __declspec(dllexport) int coop_wheel(void *) noexcept {
   return wheel_read(game_in_front());
 }
 
+// Called by Lua on the game thread while its closet page shows in SB's Equipment page or Hair Salon
+// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera"), in lua_CFunction's shape, the Lua state ignored.
+// One export a level, as the DLL links no Lua and cannot read its arguments: each sets closet/equip_hold.h's Hold.
+// The answer is the result count: Lua passes 2 arguments and gets back 1 when the level is set, 2 when the hold is off
+// (not the pinned build, coop off, a slot that held another value, or after the hook's fault). Never throws, never
+// waits.
+extern "C" __declspec(dllexport) int coop_equip_hold_off(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::off);
+}
+extern "C" __declspec(dllexport) int coop_equip_hold_all(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::all);
+}
+extern "C" __declspec(dllexport) int coop_equip_hold_camera(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::camera);
+}
 // Called by Lua on the game thread when the pause menu's Online tab closes the pause menu (package.loadlib(dll,
 // "coop_pause_close")), in lua_CFunction's shape, the Lua state ignored. The DLL links no Lua, so the answer is the
 // result count, ui/pause_tab.h's Close: Lua passes 3 arguments and gets back 1 when SB's own close ran, 2 when SB has
@@ -636,6 +656,7 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   QueryPerformanceCounter(&entry);
   if (blocked) // The closet's subclass of the game window, given back once after coop off.
     wheel_give_back();
+  equip_hold_tick(); // The closet's hold: its slots back once after coop off or its fault.
   if (engine_on && !blocked)
     guarded_tick();
   // Her drone for the capture, its own latch: a look each second while her capture is live, none after coop off or its

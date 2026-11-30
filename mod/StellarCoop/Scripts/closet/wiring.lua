@@ -235,13 +235,15 @@ end,
 build={
 -- The Equipment page's controller (closet/equip/page.lua) over the parts new made: hover, select, wear and favourite
 -- on our rows and tiles; main/input.lua's pad_event and main/keys.lua's binds hand it their words while it shows.
--- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held).
+-- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held). The native hold
+-- on SB's input goes through its M.pause_hold.
 equip=function(M,Ui) -- Ui: not used yet (Task 7b builds its pages on the kit).
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
         pause_page=equip.pause_page,log=equip.log,
         pad_bits=function() return M.pad_bits and M.pad_bits() end,
-        dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end})
+        dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end,
+        pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})
 end,
 -- coop closet menu (closet/ui/menu.lua) on the kit: its group added before the first slow. Its camera
 -- (closet/ui/camera.lua) keeps its path, mode, free pose and light preset in coop-closet-camera.txt and reads the kit's

@@ -1833,6 +1833,11 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   window's, kept under another procedure put on top of ours, nothing for a window gone), X, L3 and R3 as `pad_bits`
   (1, 2, 4) and the right stick and triggers as `pad_level`'s `1 + 65 * which + level` (at rest, the ends, 260 at
   most);
+- `closet_equip_hold_test`: the closet's hold on the game's Equipment and Hair Salon input (`closet/equip_hold.h`):
+  `all` keeps every action but the pause key from the game, `camera` keeps the two triggers and Cancel, `off` and a
+  level never sent keep nothing, coop off keeps nothing at any level; the event's FName mapped against the pause key,
+  the two triggers and the Cancel name (any other name and NAME_None are `other`); both pinned slots (each logic's
+  vtable slot 14), their functions and the FName globals;
 - `closet_packs_test`: the CNS pack list for `closet/packs.lua` (`closet/packs.h`, `coop-cns-packs.txt`): only CNS
   packs, `<size> <time> <path>` in decimal, sorted by path, the path's spaces and `\` kept, empty text without packs,
   256 lines at most; a path with letters outside ASCII ending in a tab and its copy's name (`coop-cns-pack-<n>.json`,

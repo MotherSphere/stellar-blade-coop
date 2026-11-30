@@ -1164,6 +1164,9 @@ pe={answer=1,calls=0,missing=false}
 ps={answer=1,calls=0,missing=false}
 pp={answer=12,calls=0,missing=false}
 pa={answer=9,calls=0,missing=false}
+-- The native part's closet hold (coop_equip_hold_off, _all, _camera): each call hands back answer of its 2 arguments
+-- (1 set, 2 off); names: the exports called, in order; missing: an older DLL without them.
+eh={answer=1,names={},missing=false}
 -- source: the chunk name main.lua gets instead of its path in the repository, as UE4SS gives it ('@<path>'), which sets
 -- the mod folder.
 function load_main(with_native,no_folder,source)
@@ -1188,6 +1191,14 @@ function load_main(with_native,no_folder,source)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
                 fake.calls=fake.calls+1
                 return table.unpack({...},1,fake.answer)
+            end
+        end
+        if name:find('^coop_equip_hold_') then
+            if eh.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==2,name..': 2 arguments, the most it hands back')
+                eh.names[#eh.names+1]=name
+                return table.unpack({...},1,eh.answer)
             end
         end
         if name=='coop_stick' or name=='coop_held' or name=='coop_fkey' then
@@ -1241,6 +1252,7 @@ function load_main(with_native,no_folder,source)
     end
     pd.q,pd.calls,pc.calls,kit_lost={},0,0,nil
     pe.calls,pp.calls,ps.calls,pa.calls=0,0,0,0
+    eh.names={}
     wh.stick,wh.held,wh.fkey,wh.mouse,wh.centred=0,0,0,{1920,1080},0
     pr.bits,pr.levels,pr.calls=0,{1+32,1+65+32,1+130,1+195},0 -- At rest: the sticks centred, the triggers let go.
     kh.bits=0
