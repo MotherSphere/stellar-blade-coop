@@ -30,7 +30,7 @@ mod does not ship it and the repository cannot build it: the map tools stay outs
 The module looks for the pak once a Lua load, in `SB/Content/Paks/~mods`, then in `SB/Content/Paks/LogicMods`. The
 `.utoc` must name `SBO_World` and `Xion_P.umap`, with its `.pak` and `.ucas` beside it.
 
-There are twelve builds of the pak, under the same three file names. Only one of them is installed at a time.
+There are thirteen builds of the pak, under the same three file names. Only one of them is installed at a time.
 
 | Pak | Packages | Levels listed | `.utoc` | `.ucas` | Version in `coop xion status` |
 | --- | --- | --- | --- | --- | --- |
@@ -46,8 +46,9 @@ There are twelve builds of the pak, under the same three file names. Only one of
 | 27 November 2026, full test, seventh build | `Xion_P`, the fifteen room levels and the two district levels, rebuilt | 173 | 2560 bytes | 2,612,399 bytes | `2560_2612399` |
 | 28 November 2026, full test, eighth build | `Xion_P`, the fifteen room levels and the three plate levels | 174 | 2999 bytes | 4,509,629 bytes | `2999_4509629` |
 | 28 November 2026, full test, ninth build | `Xion_P`, the fifteen room levels and the three plate levels, rebuilt | 174 | 2987 bytes | 4,387,443 bytes | `2987_4387443` |
+| 30 November 2026, full test, tenth build | `Xion_P` with four more levels streamed by volume, the fifteen room levels and the three plate levels, rebuilt | 174 | 2987 bytes | 4,433,912 bytes | `2987_4433912` |
 
-All twelve pass the check above. The module looks for package paths, never for a version: `self.gate()` in
+All thirteen pass the check above. The module looks for package paths, never for a version: `self.gate()` in
 `sboxion.lua` hands the version to `coop xion status`, which prints it. Nothing else reads it. Two rebuilds of the
 third full test build, made on 25 November 2026 with pieces turned inside the rooms, read the same version: it is
 made of two sizes. At the first arrival
@@ -80,6 +81,12 @@ district levels it holds the three levels of [the underground district](#the-und
 The ninth build holds the same levels. `Xion_P` and the fifteen room levels are the same bytes as in the eighth build.
 Only the three plate levels are new: the plate as fixed after the eighth build's game test ([What the ninth build
 changes](#what-the-ninth-build-changes)). The module works with it as with the eighth build.
+
+The tenth build holds the same levels. The fifteen room levels are the same bytes as in the ninth build. `Xion_P`
+gives four always-loaded levels back to the volumes they name in E04: `E04_Area02_Object_B_03`,
+`E04_Area02_Object_D_09`, `E04_Area02_Object_E_01` and `E04_Area05_Architecture_A_01`. It streams 38 levels by volume
+and keeps 136 always loaded, so its level line reads `174 listed, 136 of 136`. The three plate levels are new ([What
+the tenth build changes](#what-the-tenth-build-changes)).
 
 ## Commands
 
@@ -666,7 +673,9 @@ now sets the profile by its name and no channel of its own. Which of those chann
 The ship's level is loaded by volume, so it may come in after EVE. After the way in the module watches her until
 she walks. It asks the ship again on each pass while its last call made no part solid. When she reads 60 cm under
 the point, it puts her on the point again. A black that is up at once comes every 1.5 s while that lasts. After 8 s
-with no floor she is put back outside.
+with no floor she is put back outside. The watch reads the ship's level each pass. The time before it reads loaded
+and visible does not count to the 8 s, up to 30 s. With the tenth build `E04_Area05_Architecture_A_01` (174 MB of
+built data) streams in at the same point as the ship's level.
 
 In the third game test (26 November 2026, build v0.11.0-1202) EVE came back from a death in the ship and walked in
 again. After the respawn SB showed `E04_Area05_B_LD` only once she was inside, so the call before the move made
@@ -682,6 +691,8 @@ the call writes no part.
 | `sboxion: tetrapod: in: ship solid after n passes: 124 parts` | The call at the move made no part solid. A later one did |
 | `sboxion: tetrapod: in: no floor yet under EVE at (x, y, z): on the point again (...)` | She fell 60 cm. Said once a way in |
 | `sboxion: tetrapod: in: no floor under EVE after 32 passes (...): back outside` | 8 s with no floor. She is at SB's point in front of the Tetrapod |
+| `sboxion: tetrapod: in: E04_Area05_B_LD loaded and visible after n passes` | The ship's level came in after EVE. The 8 s count from here |
+| `sboxion: tetrapod: in: E04_Area05_B_LD not loaded and visible after 120 passes: back outside` | 30 s without the ship's level. She is at SB's point in front of the Tetrapod |
 | `sboxion: tetrapod: in: EVE is out of the ship at (x, y, z) before she stood: the watch ends` | The recovery moved her |
 | `sboxion: tetrapod: ship as SB ships it again: 124 parts` | The way out or `coop off` |
 | `sboxion: tetrapod: ship: unread (...)` | The call on the ship's parts raised. Said once a stay |
@@ -842,11 +853,11 @@ Send the `npcs:` lines of `UE4SS.log`.
 
 ## The underground district
 
-The eighth and ninth full test builds (28 November 2026) hold a district of SBO's own under the lower street: a plate
-hung under the city, made of Stellar Blade's own pieces. The eighth build ran in game once. The ninth holds the plate as
-fixed after that test. The sixth and seventh builds held an
-earlier district on the same spot (`Under_D1_Arch` and `Under_D1_ArchHomes`). The module no longer asks for those two
-levels.
+The eighth, ninth and tenth full test builds (28 and 30 November 2026) hold a district of SBO's own under the lower
+street: a plate hung under the city, made of Stellar Blade's own pieces. The eighth build ran in game once. The ninth
+holds the plate as fixed after that test. The tenth holds it as fixed after a look at the editor's shots. The sixth
+and seventh builds held an earlier district on the same spot (`Under_D1_Arch` and `Under_D1_ArchHomes`). The module no
+longer asks for those two levels.
 
 The way down starts at the gate G18 on the lower street (`MainStreet_04`), at (252, 4408, -228). Behind the gate,
 SB's brick tunnel runs 14.9 m (4.4 m wide, 5.8 m high) to a far arch at (1300, 5308). Past that arch the plate's walk
@@ -990,6 +1001,34 @@ No NPC moved.
 - `coop xion rooms off` puts G18's pieces back too. With EVE below the gate she then cannot walk out until
   `coop xion rooms on`.
 
+### What the tenth build changes
+
+The tenth build's plate holds 3,148 pieces (3,082 in the ninth). It changes these places and nothing else:
+
+- The stairwell under the stone flight at the arch lost its top wall. The wall was 5 cm thick. Its top edge came up
+  through the treads and read as a rod across the flight.
+- Rail bays: 59 lost the tilt of their base. 70 stand on the floor found under their base, moved up to 80 cm across
+  their line and set up to 24 cm lower or higher. 3 bays of the ninth build stood over no floor. They are gone. 21
+  bays are new along rims over a drop. One of them closes a 59 cm gap in the yard's rail.
+- A post of SB's block kit stands under the terrace band over the placette. The band's free end hung in the air.
+- Kaya's batteries stand on the floor in two stacks. The two top ones sit 3.9 cm higher, on the ones under them.
+- Three cafe tables are back on free floor of the placette.
+- A duct elbow 2.8 m over the lane is gone. Nothing held it.
+- 36 pieces of SB's facades dress the bare walls of the alley beside the cantine and the tailor's back wall. A shelf
+  of SB's passcode shop stands against the tailor's back wall.
+- 14 sunk props stand 5 to 9 cm higher, on the floor drawn over them. The plank fence across the lane is gone.
+
+No NPC moved. The layout's walk check from E1 reaches all 10 NPC places (1,126 m2 of walk).
+
+### What the tenth build leaves open
+
+- Nothing of the tenth build ran in game.
+- The layout's rim check finds 18.4 m of walked rim over a drop of 1 m or more with no rail, 4.0 m of it where SB's
+  collision does not close it (57.4 m and 43.0 m by the same check on the ninth build). The 4.0 m: 1.8 m and 0.6 m
+  beside two steel flights, 1.4 m on a rubble mat with no collision and 0.2 m at the top step of the tailor's dais.
+- `E04_Area02_Object_B_03` shows and hides with SB's volumes at G18 and on the plate's side of G18. The log has
+  `levels changed` lines for it there.
+
 ### Testing the district in game
 
 With the ninth build in `SB/Content/Paks/~mods`, on a co-op save, alone.
@@ -1064,11 +1103,12 @@ What the 47 level-design levels hold, read in the paks of build 26123051:
 ### What the module does with it
 
 The same as with the rooms pak. The rooms open as before. The recovery catches EVE under Z -3275 while the zone is
-`Zone_SBO_Xion` and waits while it is another. The levels line counts the 34 volume levels apart. The look lines say
-what wakes up ([What the log shows](#what-the-log-shows)). Nothing pins the pak's version: `coop xion status` prints
-`pak 1203_1501548`, `pak 1203_1546008` for the second build, `pak 1863_1918741` for the third, `pak 2719_2331195`
-for the fourth, `pak 2303_2267202` for the fifth, `pak 2560_2610974` for the sixth, `pak 2560_2612399` for the
-seventh, `pak 2999_4509629` for the eighth and `pak 2987_4387443` for the ninth.
+`Zone_SBO_Xion` and waits while it is another. The levels line counts the 34 volume levels apart (38 with the tenth
+build). The look lines say what wakes up ([What the log shows](#what-the-log-shows)). Nothing pins the pak's version:
+`coop xion status` prints `pak 1203_1501548`, `pak 1203_1546008` for the second build, `pak 1863_1918741` for the
+third, `pak 2719_2331195` for the fourth, `pak 2303_2267202` for the fifth, `pak 2560_2610974` for the sixth, `pak
+2560_2612399` for the seventh, `pak 2999_4509629` for the eighth, `pak 2987_4387443` for the ninth and `pak
+2987_4433912` for the tenth.
 
 ### What is not known
 
