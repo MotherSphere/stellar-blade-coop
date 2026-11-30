@@ -408,7 +408,8 @@ function RegionList.new(o)
         local c=cur
         cur=nil
         if c.refills>0 then
-            log(('region list: %s: our rows put in again %d times while it showed'):format(tostring(c.region),c.refills))
+            log(('region list: %s: our rows put in again %d times while it showed'):format(tostring(c.region),
+                c.refills))
         end
         pcall(give_back)
         texts_back()

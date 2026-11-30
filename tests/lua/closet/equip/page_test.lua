@@ -321,7 +321,8 @@ return run('page', {
         same(R.opens, {'head'}) eq(held(s), 1)
         eq(s.W.inven.vis, 4, "SB's list frame shown: ours stands in for its ListView")
         eq(s.W.lv.vis, HIDDEN, "SB's ListView hidden") eq(R.into, s.W.lv, 'our list into its place')
-        eq(s.W.main.vis, HIDDEN) eq(p.showing(), true)
+        -- SB's own lists keep its Equipment grid on screen (game check of 470769e0): it draws, the mouse passes it.
+        eq(s.W.main.vis, 3, "SB's grid shown, HitTestInvisible") eq(p.showing(), true)
         same(R.rows, s.pm.region_rows('head'), 'page_model.region_rows')
         -- An unworn tile under the cursor shows on the studio with the worn look.
         R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}

@@ -83,9 +83,9 @@
 --     the click may run after Slate moved the hover or the focus), or on the one the click focused (its focus changed
 --     since the last frame's read: by this click; or at a frame up to CLICK_FOCUS s after a click that found none,
 --     each such click logged with buttons.info()), opens its region's page: the first entry of the stack
---     (SB's grid and hint bar hidden; SB's list frame shown at its place with its ListView hidden), closet/equip/
---     region_list.lua's ListView in SB's ListView's place (INTO) with page_model.region_rows, SB's header the page's
---     name and its sort label blank (region_list TITLE). SB refills the list frame our page shows: its ListView
+--     (SB's hint bar hidden, SB's grid drawn HitTestInvisible; SB's list frame shown with its ListView hidden),
+--     closet/equip/region_list.lua's ListView in SB's ListView's place (INTO) with page_model.region_rows, SB's
+--     header the page's name and its sort label blank (region_list TITLE). SB refills the list frame our page shows: its ListView
 --     showing again under a region page is Hidden again. A page opened over a region page hides SB's list frame as
 --     a first entry.
 --     Back (B, Esc) on our button is SB's.
@@ -152,6 +152,9 @@ local HIDDEN=2 -- ESlateVisibility.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
 local SHOWN=4
+-- ESlateVisibility::HitTestInvisible [V Ghidra: enum table 0x1461f6f20 pairs the name at 0x1461f3e28 with 3]: SB's
+-- Equipment grid drawn under a region page, the mouse passing it (no click reaches SB's grid buttons there).
+local DRAWN=3
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 local MENU='WB_GameMenu_Master_C' -- SB's pause menu class [V P3 log step 5: master WB_GameMenu_Master_C].
 local SET='WB_Equip_Set_C' -- The Equipment page's class in the pause menu [V P3 log step 5: WB_Equip_Set_C].
@@ -414,15 +417,20 @@ function EquipPage.new(o)
         local hide_list={}
         if e.region=='custom' then hide_list[1]=lv
         elseif e.region then
-            -- A region page stands in for SB's list (region_list.lua TITLE): SB's list frame shown at its place (the
-            -- grid Hidden keeps its room, so the frame draws where SB's Nano Suit list does), SB's ListView hidden,
-            -- our ListView in its place.
+            -- A region page stands in for SB's list (region_list.lua TITLE): SB's list frame shown at its place, SB's
+            -- ListView hidden, our ListView in its place. SB's Equipment grid stays drawn as under SB's own lists
+            -- (game check of 470769e0: it was gone on region pages only), HitTestInvisible: a click there reaches no
+            -- SB grid button.
             hide_list[1]=lv
-            hide_list[2]=U.valid(set.WB_Equip_MainTab)
             for _,w in ipairs(hint_bars(m)) do if w:IsVisible() then hide_list[#hide_list+1]=w end end
             if inven then
                 e.hid[#e.hid+1]={w=inven,full=full(inven),vis=inven:GetVisibility()}
                 inven:SetVisibility(SHOWN)
+            end
+            local tab=U.valid(set.WB_Equip_MainTab)
+            if tab then
+                e.hid[#e.hid+1]={w=tab,full=full(tab),vis=tab:GetVisibility()}
+                tab:SetVisibility(DRAWN)
             end
         else
             for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do
@@ -1220,8 +1228,9 @@ function EquipPage.new(o)
             -- SB's refill shows its list again: after its own sort over the Custom list (game check of 58cd56e5: SB's
             -- rows and sort label over it) and at once under a region page, whose shown list frame SB fills with the
             -- focused slot's rows (game log after 9db1edbe: Exospine under the Presets page). SB's ListView Hidden
-            -- again on each frame; the page stays. The entry keeps SB's visibility to give back. SB's grid is Hidden
-            -- under a region page and the native hold keeps SB's Confirm: no user action of SB's opens its list there.
+            -- again on each frame; the page stays. The entry keeps SB's visibility to give back. SB's grid takes no
+            -- click under a region page (HitTestInvisible) and the native hold keeps SB's Confirm: no user action of
+            -- SB's opens its list there.
             local r=on_region()
             local sb=r and sb_view()
             if sb and sb:IsVisible() then
