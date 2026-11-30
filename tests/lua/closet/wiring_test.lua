@@ -22,7 +22,10 @@ local function wire(raising, real)
             given.dress = o
             local d = part('dress'); d.installed = function() end; d.choices = function() return {} end; return d
         end},
-        ['closet.head.wear'] = {new = function(o) given.head = o; return part('head') end},
+        ['closet.head.wear'] = {new = function(o)
+            given.head = o
+            local h = part('head'); h.ponytail = function() return 'SB.Ponytail_Long' end; return h
+        end},
         ['closet.equip.studio'] = {new = function(o)
             given.studio = o
             local p = part('studio')
@@ -127,6 +130,7 @@ local tests = {
         eq(given.presets.colour, M.closet_colour, 'the colour layer') eq(given.presets.shape, M.closet_shape)
         eq(given.presets.options, M.closet_options) eq(given.presets.dress, M.closet)
         ok(given.presets.colour ~= nil and given.presets.shape ~= nil, 'built before the presets')
+        eq(given.presets.ponytail(), 'SB.Ponytail_Long', "the head part's ponytail read")
     end,
     coop_off_stops_every_part = function()
         local M, stopped, logged = wire({})

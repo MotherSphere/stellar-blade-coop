@@ -54,7 +54,7 @@ local function rig()
     r.new = function()
         return Presets.new({store = r.pstore, backup = r.bstore, options = r.options, dress = r.dress,
             colour = r.colour, shape = r.shape, log = log,
-            sb = function() return r.sb, 'coop_closet_sb is off' end})
+            sb = function() return r.sb, 'coop_closet_sb is off' end, ponytail = r.ponytail})
     end
     r.p = r.new()
     return r
@@ -360,6 +360,76 @@ run('presets', {
             Fits.PACKS['SB.BS_05_E'] = nil
             r.sb = '5=BS_05_E:0'
             eq(r.p.save(), 6) same(r.p.choices(6), {}) ok(has(r.log, "SB's BS_05_E has no stock fit"), 'a suit too')
+        end)
+        Fits.use(nil)
+        Fits.CHOSEN = {}
+        ok(good, why)
+    end,
+    -- An exact snapshot (Schizo, 30 Nov 2026): a slot SB leaves empty is kept as nothing there (the earring and face
+    -- accessory as closet/head/stock.lua's empty fits, which hide SB's piece at Load); an SB row with no stock fit yet
+    -- is kept as its row ('<n> sb <word>') and worn once the catalogue has its fit; SB's ponytail as worn (o.ponytail)
+    -- when the look has no ponytail of its own. A slot with a closet choice keeps the closet's.
+    an_exact_snapshot_keeps_empty_slots_rows_and_the_ponytail = function()
+        local function stock(id, slot, variants)
+            local it = hair(id, slot)
+            it.Origin, it.Variants = 'original', variants or {{Mesh = '/Game/S/V.V', HiddenMats = {}, Materials = {},
+                Parameters = {}}}
+            return it
+        end
+        local function v(index) return {Mesh = '/Game/S/V.V', HiddenMats = {}, Materials = {}, Parameters = {},
+            VariationIndex = index} end
+        local function none(id, slot)
+            local it = stock(id, slot, {{Mesh = '', HiddenMats = {}, Materials = {}, Parameters = {}}})
+            it.Unlisted = true
+            return it
+        end
+        local base = {['SB.EarringL_None'] = none('SB.EarringL_None', 'EarringL'),
+            ['SB.Glasses_None'] = none('SB.Glasses_None', 'Glasses'),
+            ['SB.Ponytail_Short'] = stock('SB.Ponytail_Short', 'Ponytail'), e = hair('e', 'EarringL'),
+            p = hair('p', 'Ponytail')}
+        local function catalogue(extra)
+            local c = {}
+            for k, x in pairs(base) do c[k] = x end
+            for k, x in pairs(extra or {}) do c[k] = x end
+            Fits.use(c)
+        end
+        local good, why = pcall(function()
+            catalogue()
+            local r = rig()
+            r.ponytail = function() return 'SB.Ponytail_Short' end
+            r.p = r.new()
+            r.choices, r.sb = {}, '5=- 8=HR_Later:2 10=- 11=-'
+            eq(r.p.save(), 1)
+            same(r.p.choices(1), {{fit = 'SB.EarringL_None', slots = {'EarringL'}},
+                {fit = 'SB.Glasses_None', slots = {'Glasses'}}, {fit = 'SB.Ponytail_Short', slots = {'Ponytail'}}},
+                'empty earring and face accessory, the ponytail as worn')
+            ok(r.pstore.file:find('1 sb 8=HR_Later:2', 1, true), 'the row kept: ' .. r.pstore.file)
+            ok(r.pstore.file:find('1 sb 5=-', 1, true), 'the empty suit slot kept: ' .. r.pstore.file)
+            -- At Load with no fit yet: SB's own stays, said.
+            ok(r.p.wear(1))
+            ok(has(r.log, "SB's HR_Later has no stock fit yet: SB's own stays in its slot"), 'logged')
+            ok(has(r.log, "SB's NanoSuit slot was empty: no closet piece shows nothing there"), 'logged')
+            -- The catalogue has its fit now (read after the save): worn at Load in its VariationIndex's variant, read
+            -- back from the file too.
+            catalogue({['SB.HR_Later'] = stock('SB.HR_Later', 'Hair', {v(0), v(2)})})
+            r.p = r.new()
+            same(r.p.choices(1), {{fit = 'SB.EarringL_None', slots = {'EarringL'}},
+                {fit = 'SB.Glasses_None', slots = {'Glasses'}}, {fit = 'SB.Ponytail_Short', slots = {'Ponytail'}},
+                {fit = 'SB.HR_Later', slots = {'Hair'}}}, 'the row worn once it has a fit')
+            ok(r.p.wear(1))
+            eq(r.options.variant('SB.HR_Later'), 2, 'its VariationIndex 2: variant 2')
+            -- Closet choices in those slots keep the closet's: no empty earring, no SB ponytail.
+            r.choices = {{fit = 'e', slots = {'EarringL'}}, {fit = 'p', slots = {'Ponytail'}}}
+            r.sb = '10=- 11=-'
+            eq(r.p.save(), 2)
+            same(r.p.choices(2), {{fit = 'e', slots = {'EarringL'}}, {fit = 'p', slots = {'Ponytail'}},
+                {fit = 'SB.Glasses_None', slots = {'Glasses'}}}, "the closet's own kept")
+            -- No ponytail read: none added, said once.
+            r.ponytail = function() return nil, 'no EVE' end
+            r.p = r.new()
+            r.choices, r.sb = {}, ''
+            eq(r.p.save(), 3) same(r.p.choices(3), {})
+            ok(has(r.log, "SB's ponytail not read (no EVE): left out"), 'logged')
         end)
         Fits.use(nil)
         Fits.CHOSEN = {}

@@ -382,6 +382,19 @@ local function studio_of()
 end
 
 local tests = {
+    -- SB's ponytail as she shows it now (a preset's snapshot): long, short (its mesh's name), none while hidden; nil
+    -- with no EVE.
+    ponytail_reads_her_ponytail_as_shown = function()
+        local w = world()
+        eq(w.head.ponytail(), 'SB.Ponytail_Long')
+        w.eve.pony.SkeletalMesh = pony_short
+        eq(w.head.ponytail(), 'SB.Ponytail_Short')
+        w.eve.pony.visible = false
+        eq(w.head.ponytail(), 'SB.Ponytail_None')
+        player = nil
+        local id, why = w.head.ponytail()
+        eq(id, nil) eq(why, 'no EVE in the world')
+    end,
     -- An empty earring slot in a preset (SB.EarringL_None): SB's SBAccSlot1 hidden by SetVisibility (SB's equip step
     -- FUN_1424c12e0 never writes its visibility), kept hidden when SB puts another earring on it, shown again by
     -- give_back; an earring worn on it later shows.

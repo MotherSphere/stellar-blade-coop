@@ -14,23 +14,27 @@
 -- closet choice outside the head) become choices of the closet's stock fit of that ItemTable row (closet/suits.lua's
 -- SB.<row>, a _VarN row as its base suit's variant; closet/head/stock.lua's SB.<row> in Hair, EarringL or Glasses, the
 -- hair's colour as the variant of its VariationIndex). Load shows them through the closet like any choice: SB's save
--- is never written. A row with no stock fit (the catalogue not read yet) is left out, logged; o.sb answering nil (an
--- older DLL, coop off) leaves them all out, logged once.
--- Limit (open for Schizo): a slot SB leaves empty ('<type>=-') or a row left out is not kept as "nothing here". Load
--- then shows what SB has equipped in that slot now: an earring or face accessory saved as none comes back, a suit or
--- hair with no stock fit leaves SB's current one. The closet has no display-only hide for SB's SBAccSlot1 or its face
--- accessory (head/wear.lua hides only the ponytail). Upgrade: such a hide path, once its game facts are read.
--- Not in a snapshot: the dress's body mode and skin (never kept in a file) and SB's ponytail (no ESBEquipType of its
--- own: its hair row's second part, the Short swap read by SB from a setting not identified).
+-- is never written. o.sb answering nil (an older DLL, coop off) leaves them all out, logged once.
+-- An exact snapshot (Schizo, 30 Nov 2026: "the preset should be an exact snapshot of how Eve appeared"):
+--   An earring or face accessory slot SB leaves empty ('10=-', '11=-') becomes closet/head/stock.lua's EARRING_NONE or
+--   FACE_NONE choice: Load hides what SB has there then (closet/head/wear.lua).
+--   A row with no stock fit at save (the catalogue not read yet) is kept as its word ('<n> sb <type>=<row>:<v>') and
+--   worn at Load once the catalogue has its fit; until then SB's own stays in that slot, logged at Load. So is an
+--   empty slot whose empty fit is not known yet.
+--   SB's ponytail as worn at save (o.ponytail: SB.Ponytail_None, _Short or _Long, closet/head/wear.lua's ponytail())
+--   becomes a Ponytail choice when the look has none of its own.
+--   Limit: an empty suit or hair slot ('5=-', '8=-') is kept as its word only: the closet has no piece that shows
+--   nothing there, so Load leaves SB's own (logged).
+-- Not in a snapshot: the dress's body mode and skin (never kept in a file).
 -- wear(n, put) gives each worn fit its variant and values (set_variant, take), then the colours and the shape (take),
 -- then wears the choices with put (default dress.wear; no choice: dress.off). A fit whose pack is gone is left out
 -- (logged), the rest worn; a preset with none of its fits left is refused. A wear that fails puts every layer back.
 -- A favourite is an outfit's UniqueFitID; fav turns it on or off.
 -- Both are kept in coop-closet-presets.txt (link.store, one line) as items split by tabs, sorted: 'v2' (the format),
 -- 'fav <fit>', '<n> name=<name>', '<n> look <Dress.words>' ('<n> look' alone: no closet choice), '<n> o:<fit>
--- variant=<v>', '<n> o:<fit> <key>=<value>', '<n> c:<colour word>', '<n> s:<morph>=<value>' and, on a converted older
--- preset only, '<n> keep=<colour|shape|head>' (wear leaves that layer as it is: the older preset held none). Each fit
--- id as Fits.word gives it. They are read once at new.
+-- variant=<v>', '<n> o:<fit> <key>=<value>', '<n> c:<colour word>', '<n> s:<morph>=<value>', '<n> sb <SB word>'
+-- and, on a converted older preset only, '<n> keep=<colour|shape|head>' (wear leaves that layer as it is: the older
+-- preset held none). Each fit id as Fits.word gives it. They are read once at new.
 -- A look line Dress.parse refuses keeps its preset as it is in the file: listed as gone, refused at wear and in
 -- choices (never worn as no look). A read of the file that is refused (errno not 2) is tried again at each use; until
 -- it reads nothing is written.
@@ -40,10 +44,11 @@
 -- o: {store=link.store(Presets.FILE), backup=link.store(Presets.BACKUP), options=closet/options.lua's (variant,
 --     set_variant, words, take), dress=closet/dress.lua's (choices, installed, wear, off), colour=closet/colour.lua's
 --     (words, take), shape=closet/shape.lua's (words, take), sb=fn -> text|nil, why (main/boot.lua's M.closet_sb),
---     log=}.
+--     ponytail=fn -> fit id|nil, why (closet/head/wear.lua's ponytail), log=}.
 local Fits=require('closet.fits')
 local Slots=require('closet.slots')
 local Dress=require('closet.dress')
+local Stock=require('closet.head.stock')
 local Presets={}
 Presets.FILE='coop-closet-presets.txt'
 Presets.BACKUP='coop-closet-presets-v1.txt'
@@ -52,6 +57,9 @@ Presets.USE='Use: coop closet preset save [name] | coop closet preset wear|overw
 local NONE={words=function() return '' end,take=function() return true end}
 -- ESBEquipType -> the closet slot of its stock fit (native/src/closet/sb_equip.h's types).
 Presets.SB={[5]='FullOutfit',[8]='Hair',[10]='EarringL',[11]='Glasses'}
+-- The closet piece that shows nothing in an empty slot of ESBEquipType t (none for the suit and the hair).
+Presets.EMPTY={[10]=Stock.EARRING_NONE,[11]=Stock.FACE_NONE}
+local NAMES={[5]='NanoSuit',[8]='Hair1',[10]='Accessory1',[11]='Accessory2'} -- ESBEquipType's (0x145e2cf70).
 -- The stock fit and variant of SB's item of ESBEquipType t (ItemTable row, VariationIndex v), or nil. A suit or a head
 -- row counts only with its fit (Fits.get).
 function Presets.stock(t,row,v)
@@ -136,6 +144,7 @@ function Presets.new(o)
             end
             for _,w in ipairs(p.colour) do out[#out+1]=n..' c:'..w end
             for _,w in ipairs(p.shape) do out[#out+1]=n..' s:'..w end
+            for _,w in ipairs(p.sb or {}) do out[#out+1]=n..' sb '..w end
             for what in pairs(p.keep or {}) do out[#out+1]=n..' keep='..what end
         end
         table.sort(out)
@@ -152,7 +161,7 @@ function Presets.new(o)
                 local n=tonumber(item:match('^(%d+) '))
                 if fit then favs[Fits.unword(fit)]=true
                 elseif n then
-                    local p=presets[n] or {opts={},colour={},shape={},keep={}}
+                    local p=presets[n] or {opts={},colour={},shape={},keep={},sb={}}
                     presets[n]=p
                     local rest=item:match('^%d+ (.*)$')
                     local name=rest:match('^name=(.+)$')
@@ -177,6 +186,7 @@ function Presets.new(o)
                         table.insert(p.opts[wfit].words,word)
                     elseif rest:match('^c:') then table.insert(p.colour,rest:sub(3))
                     elseif rest:match('^s:') then table.insert(p.shape,rest:sub(3))
+                    elseif rest:match('^sb %S+$') then table.insert(p.sb,rest:sub(4))
                     elseif rest:match('^keep=') then p.keep[rest:sub(6)]=true end
                 end
             end
@@ -242,34 +252,62 @@ function Presets.new(o)
         for w in (text or ''):gmatch(sep) do out[#out+1]=w end
         return out
     end
-    local said_sb=false
-    -- SB's equipped items to add to look (Presets.SB): {fit, slots, variant} for each slot the closet leaves to SB.
-    local function sb_choices(look)
-        local text,why=nil,'no read'
-        if o.sb then text,why=o.sb() end
-        if not text then
-            if not said_sb then said_sb=true; log("presets: SB's own items not read ("..tostring(why)..'): left out') end
-            return {}
-        end
+    local said_sb,said_pony=false,false
+    -- The slots a list of choices takes, and whether one is outside the head (SB's suit then stays out).
+    local function taken_of(list)
         local taken,body={},false
-        for _,c in ipairs(look) do
+        for _,c in ipairs(list) do
             local f=Fits.get(c.fit)
             for _,slot in ipairs(c.slots or {f and f.Slot or 'FullOutfit'}) do
                 taken[slot]=true
                 body=body or Slots.group(slot)~='head'
             end
         end
-        local out={}
-        for t,row,v in text:gmatch('(%d+)=([^%s:]+):(%-?%d+)') do
-            t,v=tonumber(t),tonumber(v)
-            local slot=Presets.SB[t]
-            if slot and not taken[slot] and not (slot=='FullOutfit' and body) then
-                local fit,variant=Presets.stock(t,row,v)
-                if fit then out[#out+1]={fit=fit,slots=slot~='FullOutfit' and {slot} or nil,variant=variant}
-                else log("presets: SB's "..row..' has no stock fit: left out') end
-            end
+        return taken,body
+    end
+    -- SB's word '<t>=<row>:<v>' or '<t>=-' as a choice {fit, slots, variant}, or nil and why.
+    local function resolve(t,val)
+        local slot=Presets.SB[t]
+        if val=='-' then
+            local id=Presets.EMPTY[t]
+            if id and Fits.get(id) then return {fit=id,slots={slot},variant=1} end
+            return nil,id and id..' is not known yet' or "SB's "..NAMES[t]..' slot was empty: no closet piece shows '..
+                'nothing there'
         end
-        return out
+        local row,v=val:match('^([^:]+):(%-?%d+)$')
+        local fit,variant
+        if row then fit,variant=Presets.stock(t,row,tonumber(v)) end
+        if fit then return {fit=fit,slots=slot~='FullOutfit' and {slot} or nil,variant=variant} end
+        return nil,"SB's "..tostring(row or val)..' has no stock fit yet'
+    end
+    -- Each SB word of text ('<t>=...') for a slot list leaves to SB, with resolve's answer: each_one(t, val, choice,
+    -- why).
+    local function sb_words(list,text,each_one)
+        local taken,body=taken_of(list)
+        for t,val in text:gmatch('(%d+)=(%S+)') do
+            t=tonumber(t)
+            local slot=Presets.SB[t]
+            if slot and not taken[slot] and not (slot=='FullOutfit' and body) then each_one(t,val,resolve(t,val)) end
+        end
+    end
+    -- SB's equipped items to add to look (Presets.SB): {fit, slots, variant} for each slot the closet leaves to SB
+    -- that resolves now, then the words of the others (tried again at Load).
+    local function sb_choices(look)
+        local text,why=nil,'no read'
+        if o.sb then text,why=o.sb() end
+        if not text then
+            if not said_sb then said_sb=true; log("presets: SB's own items not read ("..tostring(why)..'): left out') end
+            return {},{}
+        end
+        local out,rest={},{}
+        sb_words(look,text,function(t,val,c,why_not)
+            if c then out[#out+1]=c
+            else
+                rest[#rest+1]=t..'='..val
+                log('presets: '..why_not..': kept as its word')
+            end
+        end)
+        return out,rest
     end
     -- EVE's look now as a snapshot (no name).
     local function snapshot()
@@ -282,11 +320,25 @@ function Presets.new(o)
                 opts[c.fit]={variant=v,words=options.words(c.fit,v)}
             end
         end
-        for _,c in ipairs(sb_choices(look)) do
+        local sb,rest=sb_choices(look)
+        for _,c in ipairs(sb) do
             table.insert(look,c.slots and #look+1 or 1,{fit=c.fit,slots=c.slots}) -- A whole suit first.
             if not opts[c.fit] then opts[c.fit]={variant=c.variant,words=options.words(c.fit,c.variant)} end
         end
-        return {look=look,opts=opts,colour=split(colour.words(),'%S+'),shape=split(shape.words(),'[^\t]+'),keep={}}
+        if not taken_of(look).Ponytail then -- SB's ponytail as worn now.
+            local id,why=nil,'no read'
+            if o.ponytail then id,why=o.ponytail() end
+            if id and Fits.get(id) then
+                look[#look+1]={fit=id,slots={'Ponytail'}}
+                local v=options.variant(id)
+                opts[id]=opts[id] or {variant=v,words=options.words(id,v)}
+            elseif not said_pony then
+                said_pony=true
+                log("presets: SB's ponytail not read ("..tostring(id and id..' is not known' or why)..'): left out')
+            end
+        end
+        return {look=look,opts=opts,colour=split(colour.words(),'%S+'),shape=split(shape.words(),'[^\t]+'),keep={},
+            sb=rest}
     end
     local function installed(fit) return Fits.get(fit)~=nil and dress.installed(fit) end
     -- A choice of a head piece (its slots, or its fit's own, of group head).
@@ -297,8 +349,9 @@ function Presets.new(o)
         return #list>0
     end
     -- Preset p's choices that wear puts on: its installed ones (gone(fit) hears of each left out); an older preset with
-    -- keep=head adds the worn head pieces. nil when it had choices and none is installed.
-    local function pick(p,gone)
+    -- keep=head adds the worn head pieces; then each SB word kept for a slot still free that resolves now (its fit's
+    -- variant set in p.opts; say(why) hears of each that does not). nil when it had choices and none is installed.
+    local function pick(p,gone,say)
         if p.raw then return nil end -- Its look did not read.
         local out={}
         for _,c in ipairs(p.look) do
@@ -309,6 +362,14 @@ function Presets.new(o)
         if p.keep.head then
             for _,c in ipairs(dress.choices() or {}) do if is_head(c) then out[#out+1]=c end end
         end
+        local added={}
+        sb_words(out,table.concat(p.sb or {},' '),function(_,_,c,why)
+            if c and installed(c.fit) then
+                added[#added+1]=c
+                p.opts[c.fit]=p.opts[c.fit] or {variant=c.variant,words={}}
+            elseif say then say(c and c.fit..' is not installed' or why) end
+        end)
+        for _,c in ipairs(added) do table.insert(out,c.slots and #out+1 or 1,{fit=c.fit,slots=c.slots}) end
         return out
     end
 
@@ -352,7 +413,8 @@ function Presets.new(o)
         local p=presets[n]
         if not p then return false,'closet: no preset '..tostring(n) end
         if p.raw then return false,'closet: '..label(n)..': its look does not read ('..p.raw..')' end
-        local choices=pick(p,function(fit) log('presets: '..label(n)..': '..fit..' is not installed, left out') end)
+        local choices=pick(p,function(fit) log('presets: '..label(n)..': '..fit..' is not installed, left out') end,
+            function(why) log('presets: '..label(n)..': '..why..": SB's own stays in its slot") end)
         if not choices then return false,'closet: '..label(n)..': its pieces are not installed' end
         -- Each layer as it was, for back.
         local pieces={}

@@ -935,6 +935,18 @@ function Head.new(o)
         list,stopped,hide_pony={},false,false
     end
     function self.applied() return applied end
+    -- Her ponytail as she shows it now, as the stock fit that shows the same (closet/presets.lua's snapshot):
+    -- SB.Ponytail_None while SBPonytail is hidden (bHidePonyTail, a suit's row, the closet's hide), SB.Ponytail_Short
+    -- while it wears the short mesh (the game marks it by that name, see the header), else SB.Ponytail_Long. nil and why
+    -- with no EVE or no SBPonytail.
+    function self.ponytail()
+        local eve=her()
+        if not eve then return nil,'no EVE in the world' end
+        local c=components(eve)[PONY]
+        if not c then return nil,'EVE has no '..PONY end
+        if not visible(c) then return Stock.PONYTAIL_NONE end
+        return (mesh_of(c) or ''):find(SHORT_MESH,1,true) and SHORT_ID or LONG_ID
+    end
     function self.worn()
         local out,any={},false
         for _,p in pairs(parts) do any=any or p.worn~=nil end

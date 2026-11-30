@@ -85,6 +85,7 @@ M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
     backup=M.link and M.link.store(Presets.BACKUP),options=options,dress=M.closet,colour=colour,shape=shape,
     -- SB's equipped suit, hair, earring and face accessory (main/boot.lua's M.closet_sb, read only).
     sb=function() if M.closet_sb then return M.closet_sb() end return nil,'no native part' end,
+    ponytail=head.ponytail, -- Her ponytail as shown: SB's goes into a preset whose look has no ponytail of its own.
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
 -- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it.
