@@ -12,9 +12,9 @@ local run = dofile('tests/lua/closet/run.lua')
 local Cam = require('closet.equip.camera')
 
 local SCENE, RECT, CINE = {name = 'SceneComponent'}, {name = 'RectLightComponent'}, {name = 'CineCameraComponent'}
-local POINT, MATH = {name = 'PointLightComponent'}, {name = 'KismetMathLibrary'}
+local POINT, MATH, SPOT = {name = 'PointLightComponent'}, {name = 'KismetMathLibrary'}, {name = 'SpotLightComponent'}
 function MATH:MakeTransform(l, r, sc) return {l = l, r = r, s = sc} end
-for _, c in ipairs({SCENE, RECT, CINE, POINT, MATH}) do
+for _, c in ipairs({SCENE, RECT, CINE, POINT, MATH, SPOT}) do
     c.type = function() return 'UObject' end
     c.IsValid = function() return true end
 end
@@ -24,6 +24,7 @@ StaticFindObject = function(path)
     if path == Cam.CINE then return CINE end
     if path == Cam.POINT then return POINT end
     if path == Cam.MATH then return MATH end
+    if path == Cam.SPOT then return SPOT end
 end
 FName = function(s) return s end
 
@@ -57,6 +58,9 @@ local function studio()
     a.lights = {light('CH_Hair_RectLight', 15, {255, 255, 255}), light('Hair_RectLight_Right', 10, {255, 255, 255}),
         light('Hair_Rim_RectLight_Left', 5, {255, 222, 199}), light('Hair_Rim_RectLight_Right', 5, {255, 222, 199}),
         light('Other_RectLight', 3, {1, 2, 3})}
+    -- Two of SB's body spot lights and a background one [V P3 log:138-140].
+    a.spots = {light('Ch_Fill_SpotLight', 400, {203, 222, 255}), light('Ch_Main_SpotLight', 30, {255, 255, 255}),
+        light('BG_Light', 300, {184, 202, 255})}
     function a:GetComponentsByTag(cls, tag)
         assert(cls == SCENE and tag == 'Spline_Root', 'the Spline_Root scene components')
         return self.roots
@@ -85,6 +89,7 @@ local function studio()
     function a:FinishAddComponent(c) c.finished = true end
     function a:K2_GetComponentsByClass(cls)
         if cls == CINE then return {self.camera} end
+        if cls == SPOT then return self.spots end
         assert(cls == RECT, 'the rect lights')
         return self.lights
     end
@@ -214,10 +219,44 @@ return run('camera', {
         local z = zoom(s)
         s.bits, s.levels = 1, {0, 0, 0, 0, 0, 0}; cam.tick(0.1)
         s.levels = {0, 0, 0, 1, 0, 0}; cam.tick(0.1) cam.tick(0.1)
-        _, f = cam.light() eq(f, 1.25, 'Square + RT: one step a press')
+        _, f = cam.light() eq(f, 2, 'Square + RT: one step a press')
         s.levels = {0, 0, 1, 0, 0, 0}; cam.tick(0.1)
         _, f = cam.light() eq(f, 1, 'Square + LT')
         near(zoom(s), z, 'no zoom while Square is held')
+    end,
+    -- A trigger held across many frames (144 fps) steps once; Square's first hold in a mode session logs once.
+    square_steps_once_a_press_at_any_frame_rate = function()
+        local cam, s = make()
+        cam.toggle()
+        s.bits = 1
+        for _ = 1, 30 do cam.tick(1 / 144) end
+        same(s.logs, {'camera: Square held'}, 'logged once')
+        s.levels = {0, 0, 0, 1, 0, 0}
+        for _ = 1, 144 do cam.tick(1 / 144) end
+        local _, f = cam.light() eq(f, 2, 'one step for one held press')
+        s.levels = {0, 0, 0, 0, 0, 0}; cam.tick(1 / 144)
+        s.levels = {0, 0, 0, 1, 0, 0}; cam.tick(1 / 144)
+        _, f = cam.light() eq(f, 4, 'the next press steps again')
+        same(s.logs, {'camera: Square held', 'camera: brightness 2', 'camera: brightness 4'})
+        cam.toggle() cam.toggle() cam.tick(1 / 144)
+        eq(s.logs[#s.logs], 'camera: Square held', 'logged again in the next session')
+    end,
+    -- The factor scales SB's body spot lights too (they light her body), near dark to strongly lit in 8 steps.
+    brightness_scales_sbs_body_lights = function()
+        local cam, s = make()
+        local sp = s.actor.spots
+        for _ = 1, 10 do cam.word('light_down') end
+        local _, f = cam.light() eq(f, Cam.LEVELS[1])
+        ok(f <= 0.05, 'near dark')
+        near(sp[1].Intensity, 400 * f) near(sp[2].Intensity, 30 * f)
+        eq(sp[3].Intensity, 300, 'the background light untouched')
+        near(s.actor.lights[1].Intensity, 15 * f, "game: SB's hair lights along")
+        for _ = 1, 8 do cam.word('light_up') end
+        _, f = cam.light() eq(f, Cam.LEVELS[#Cam.LEVELS], '8 steps from near dark to the top')
+        ok(f >= 4, 'strongly lit') near(sp[1].Intensity, 400 * f)
+        eq(s.logs[1], 'camera: brightness 0.5') eq(#s.logs, 13, 'one line a change, none at the ends')
+        cam.stop()
+        near(sp[1].Intensity, 400, "stop: SB's values back") near(sp[2].Intensity, 30)
     end,
     -- The reset goes back to the carrier's base read when the camera mode starts (SB may move the carrier before it)
     -- and re-poses by the nudge, with or without an offset of ours.
@@ -313,8 +352,8 @@ return run('camera', {
         near(a.added[3].at.X, 1 + 300 + 90, 'the rim behind her')
         local turned = Cam.where('key', {X = 0, Y = 0, Z = 0}, {X = 0, Y = 1, Z = 0}, {X = 0, Y = 300, Z = 0})
         near(turned.X, 100, 'left of a +Y front is +X') near(turned.Y, 180)
-        cam.word('light_up') eq(key.SetIntensity_v, 50, 'the factor on ours')
-        near(a.lights[1].Intensity, 15 * Cam.DIM * 1.25, "SB's hair lights dimmed along")
+        cam.word('light_up') eq(key.SetIntensity_v, 80, 'the factor on ours')
+        near(a.lights[1].Intensity, 15 * Cam.DIM * 2, "SB's hair lights dimmed along")
         cam.word('light_next') -- warm: made again.
         eq(a.destroyed, 3) eq(#a.added, 5)
         same(a.added[4].colour, {R = 1, G = 0.72, B = 0.45, A = 1})
@@ -335,7 +374,7 @@ return run('camera', {
         s.actor.GetFullName = function() return 'BP_Studio_GameMenu_C /Game/Other.Level:BP_Studio_GameMenu_3' end
         cam.tick(0.1)
         eq(a.destroyed, was, 'no call on the old studio') eq(#s.actor.added, 3)
-        eq(#s.logs, 0)
+        same(s.logs, {'camera: brightness 2'})
     end,
     -- SB moved the studio itself (its Rotate and Zoom, its list): our steps go from the live values.
     steps_go_from_the_live_values = function()
@@ -370,13 +409,13 @@ return run('camera', {
         same(got, {'studio', 'warm', 'cool', 'rim', 'game'})
         cam.word('light_prev') eq(cam.light(), 'rim')
         local _, f = cam.light() eq(f, 1)
-        cam.word('light_up') _, f = cam.light() eq(f, 1.25)
+        cam.word('light_up') _, f = cam.light() eq(f, 2)
         for _ = 1, 10 do cam.word('light_up') end
-        _, f = cam.light() eq(f, 2)
+        _, f = cam.light() eq(f, 8)
         for _ = 1, 20 do cam.word('light_down') end
-        _, f = cam.light() eq(f, 0.25)
+        _, f = cam.light() eq(f, 0.03)
         -- Rim: SB's rim lights kept, the others dimmed, times the factor.
-        near(s.actor.lights[3].Intensity, 5 * 0.25) near(s.actor.lights[1].Intensity, 15 * Cam.DIM * 0.25)
+        near(s.actor.lights[3].Intensity, 5 * 0.03) near(s.actor.lights[1].Intensity, 15 * Cam.DIM * 0.03)
         eq(s.actor.lights[5].Intensity, 3, 'another light untouched')
     end,
     the_presets_set_the_four_lights = function()
@@ -396,12 +435,12 @@ return run('camera', {
         local cam, s = make()
         cam.word('light_next') cam.word('light_next')
         cam.word('light_up')
-        eq(s.saved, 'warm\t1.25')
+        eq(s.saved, 'warm\t2')
         -- A new camera reads it back at its first tick.
         local cam2, s2 = make()
-        s2.file = 'warm\t1.25'
+        s2.file = 'warm\t2.2'
         cam2.tick(0.1)
-        local p, f = cam2.light() eq(p, 'warm') eq(f, 1.25)
+        local p, f = cam2.light() eq(p, 'warm') eq(f, 2, 'snapped to the nearest level')
         same(s2.actor.lights[2].LightColor, {R = 255, G = 200, B = 150, A = 255}, 'applied to the studio')
         local cam3, s3 = make()
         s3.file = 'disco\tlots'

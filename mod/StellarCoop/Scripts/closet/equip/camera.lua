@@ -17,9 +17,12 @@
 --   of its own to the studio around EVE (candelas in the range of the old closet's closet/ui/lights.lua, 8 to 40, in
 --   the studio camera's frame around her look point: a front key, a side fill, back rims at body and head height),
 --   with SB's hair lights dimmed (DIM of each one's Intensity read at the first use) so ours light her. Both times the
---   factor (LOW to HIGH). game: SB's own, none added; studio: a white key, fill and rim; warm: a warm key and fill;
---   cool: a cool key and fill; rim: two strong back lights and a weak key, SB's rim lights kept. Starting values to
---   tune in game, not game facts. Ours go on a preset
+--   factor, one of LEVELS (near dark to strongly lit, x2 a step). The factor also scales SB's body spot lights (BODY,
+--   each from its Intensity read at the first use): they light her body (Ch_Fill_SpotLight 400), so a factor on the
+--   hair lights and ours alone only dimmed her slightly. Each factor change logs 'camera: brightness <factor>'.
+--   game: SB's own, none added; studio: a white key, fill and rim; warm: a warm key and fill; cool: a cool key and
+--   fill; rim: two strong back lights and a weak key, SB's rim lights kept. Starting values to tune in game, not game
+--   facts. Ours go on a preset
 --   change, on stop (page close, tab change, coop off) and with the studio (a map change frees it: no call then).
 -- Zoom and yaw steps go from the studio's live values (SB's own Rotate and Zoom on the right stick move them too); a
 -- reset writes 0 and 0. The nudge goes from the live progress and puts that value back.
@@ -29,8 +32,9 @@
 -- turns (MOUSE degrees a layout unit), a middle drag pans (MPAN cm). In the camera mode only: the right stick pans (X)
 -- and raises (Y) (SLIDE cm/s at full, DEAD ignored; SB's own right stick turn and zoom is paused natively by the page),
 -- LT and RT held zoom out and in (ZRATE a second at full, from the live value), with Square (pad X) held they step the
--- factor on their press instead, each mouse wheel notch zooms ZOOM (up in). The left stick is never read (it walks SB's
--- list). L3's press toggles the mode; R3 is read by closet/equip/page.lua only (its camera reset).
+-- factor on their press instead (the first Square seen held in a camera mode session logs once), each mouse wheel
+-- notch zooms ZOOM (up in). The left stick is never read (it walks SB's list). L3's press toggles the mode; R3 is
+-- read by closet/equip/page.lua only (its camera reset).
 -- The preset and factor are written to FILE (preset \t factor) at each change and read before the first tick or word.
 -- forget() (Reset Stellar Closet): pose 0, SB's lights back, Game at x1, the file cleared. stop() (the page forgets or
 -- coop off): SB's lights and carrier back and our lights off a studio that still lives, pose 0, mode off; the preset
@@ -54,6 +58,8 @@
 --     TargetSplineProgress nudge [V probe log P5 PAN, NUDGE].
 --   RectLightComponents CH_Hair_RectLight, Hair_RectLight_Right, Hair_Rim_RectLight_Left, Hair_Rim_RectLight_Right on
 --     the studio, Intensity 15/10/5/5, LightColor bytes, Mobility 2 [V P3 log:106-109].
+--   SpotLightComponents on the studio under Ch_Light_Root, Light and Mesh_Frindge, Mobility 2 [V P3 log:138-160]; BODY
+--     names those that light EVE (not BG_Light, Stage_*, SpotLight_Item_*, SpotLight_ACC*, *_notuse).
 --   ULightComponent.SetIntensity (params 0x146e52ca0) and SetLightColor(FLinearColor, bSRGB) (params 0x146e52cf0)
 --     [R closet/ui/lights.lua, read in Ghidra 26 Nov 2026]; bSRGB false keeps the bytes given (FLinearColor
 --     ToFColor(false) [UE source]). USceneComponent.K2_SetRelativeLocation(NewLocation, bSweep, SweepHitResult,
@@ -82,7 +88,9 @@
 local U=require('core.unreal')
 local Cam={}
 Cam.LIGHTS={'game','studio','warm','cool','rim'}
-Cam.STEP,Cam.LOW,Cam.HIGH=0.25,0.25,2 -- The light factor.
+-- The light factor's levels, x2 a step: 0.03 near dark to 8 strongly lit (SB uses auto exposure: a smaller range
+-- showed little). Starting values to tune in game.
+Cam.LEVELS={0.03,0.06,0.125,0.25,0.5,1,2,4,8}
 Cam.FILE='coop-closet-studio.txt'
 Cam.YAW,Cam.ZOOM,Cam.MOVE=10,0.1,5 -- A J or L press in degrees, a U or O press or wheel notch, an I or K press in cm.
 -- cm/s: Shift + I/J/K/L held and the stick at full. 100 pushed EVE to the screen's edge in 1.5 s (game check of
@@ -97,6 +105,7 @@ Cam.NUDGE_T=0.1 -- s the nudge stays on after the last carrier write (about 6 fr
 Cam.TAG='Spline_Root' -- [V pass2 string 0x145d00998]
 Cam.SCENE='/Script/Engine.SceneComponent'
 Cam.RECT='/Script/Engine.RectLightComponent' -- [V P3 log:106-109]
+Cam.SPOT='/Script/Engine.SpotLightComponent' -- [V P3 log:138-160]
 Cam.CINE='/Script/CinematicCamera.CineCameraComponent' -- The studio camera's class [V pass2 FUN_143d90260].
 Cam.POINT='/Script/Engine.PointLightComponent' -- [R closet/ui/lights.lua: FUN_1448e6280]
 Cam.MATH='/Script/Engine.Default__KismetMathLibrary' -- MakeTransform [R closet/ui/lights.lua: params 0x146e42e90]
@@ -104,6 +113,9 @@ Cam.LOOK=100 -- cm along the camera's front: the look point closet/thumbs.lua's 
 Cam.SENSOR=13.5/24 -- SensorHeight over SensorWidth when the Filmback does not read [V P3 log:91].
 Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_Left=true,
     Hair_Rim_RectLight_Right=true} -- [V P3 log:106-109]
+Cam.BODY={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_Fill_SpotLight1=true,Ch_L_Rim_SpotLight=true,
+    Ch_Main_SpotLight=true,Ch_Main_Sub_SpotLight=true,Ch_R_Rim_SpotLight=true,Ch_R_Rim_SpotLight1=true,
+    Leg_Rim_SpotLight=true,Leg_Rim_SpotLight1=true,Hair_SpotLight_Left=true} -- [V P3 log:139-150]
 -- Our lights: a SOURCE cm source, radius 2.5 REACH. Candelas in the old closet's tested range (closet/ui/lights.lua:
 -- 8 to 40), placed near her so they light the whole body. Starting values to tune in game (SB uses auto exposure).
 Cam.SOURCE,Cam.REACH=20,300
@@ -133,10 +145,13 @@ local function dead(v)
     if math.abs(v)<=Cam.DEAD then return 0 end
     return (v>0 and 1 or -1)*(math.abs(v)-Cam.DEAD)/(1-Cam.DEAD)
 end
+-- The level nearest f by ratio; 1 for no number.
 local function snap(f)
     f=tonumber(f)
-    if not f or f~=f then return 1 end
-    return clamp(math.floor(f/Cam.STEP+0.5)*Cam.STEP,Cam.LOW,Cam.HIGH)
+    if not f or f~=f or f<=0 then return 1 end
+    local best=1
+    for _,l in ipairs(Cam.LEVELS) do if math.abs(math.log(f/l))<math.abs(math.log(f/best)) then best=l end end
+    return best
 end
 -- Where a light of place goes in the world for the camera at c looking along f and EVE's body at b: her look point is
 -- level with the camera, along its level front as far as her body (REACH with no body).
@@ -159,7 +174,8 @@ function Cam.new(o)
     local preset,factor='game',1
     local on=false -- The camera mode.
     local loaded=false -- The file read.
-    -- at: {a=actor, full, roots={{c, base}}, lights={{c, name, i, col}}, cine, body} for the studio last read.
+    -- at: {a=actor, full, roots={{c, base}}, lights={{c, name, i, col}}, spots={{c, i}}, cine, body} for the studio
+    -- last read.
     local at=nil
     -- Our lights on it {{c, def}}; built: the preset they are for (nil: none built); placed: the camera they were put
     -- for; restep: their factor due.
@@ -170,6 +186,7 @@ function Cam.new(o)
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local said=false -- An engine error logged.
+    local square=false -- Square seen held in this camera mode session (logged).
 
     local function full(x) return U.text(x:GetFullName()) end
     local function fail(why) if not said then said=true; log('camera: '..tostring(why)) end end
@@ -180,7 +197,7 @@ function Cam.new(o)
         if not a then return nil end
         local name=full(a)
         if at and at.full==name and U.valid(at.a) then return at end
-        at={a=a,full=name,roots={},lights={}}
+        at={a=a,full=name,roots={},lights={},spots={}}
         added,built,placed={},nil,nil
         U.each(a:GetComponentsByTag(U.find(Cam.SCENE),FName(Cam.TAG)),function(_,c)
             c=U.valid(c)
@@ -193,6 +210,13 @@ function Cam.new(o)
                 local col=c.LightColor
                 at.lights[#at.lights+1]={c=c,name=n,i=c.Intensity,col={col.R,col.G,col.B}}
             end
+        end)
+        pcall(function()
+            U.each(a:K2_GetComponentsByClass(U.find(Cam.SPOT)),function(_,c)
+                c=U.valid(c)
+                local n=c and U.text(c:GetFName())
+                if n and Cam.BODY[n] then at.spots[#at.spots+1]={c=c,i=c.Intensity} end
+            end)
         end)
         pcall(function()
             U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) at.cine=at.cine or U.valid(x) end)
@@ -307,6 +331,9 @@ function Cam.new(o)
                         else local i,col=PRESETS[preset](l.name,l); set_light(l,i*factor,col) end
                     end
                 end
+                for _,l in ipairs(s.spots) do
+                    if U.valid(l.c) then l.c:SetIntensity(base and l.i or l.i*factor) end
+                end
             end
         end)
         carrier,lit,dyaw,dzoom,zero=false,false,0,0,false
@@ -333,8 +360,12 @@ function Cam.new(o)
         write()
     end
     local function step(sign)
-        factor=clamp(factor+sign*Cam.STEP,Cam.LOW,Cam.HIGH)
-        lit,restep=true,true
+        local i=1
+        for k,l in ipairs(Cam.LEVELS) do if l==factor then i=k end end
+        local f=Cam.LEVELS[clamp(i+sign,1,#Cam.LEVELS)]
+        if f==factor then return end
+        factor,lit,restep=f,true,true
+        log('camera: brightness '..string.format('%g',factor))
         write()
     end
     local function move(dp,dh)
@@ -349,6 +380,7 @@ function Cam.new(o)
     local function set_mode(v)
         on=v
         if not v then return end
+        square=false
         local s=studio()
         if not s then return end
         local ran,why=pcall(function()
@@ -376,6 +408,7 @@ function Cam.new(o)
         if on then
             move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
             if held(bits,1) then -- Square (pad X) held [R main/boot.lua M.pad_bits: 1 X]: the triggers step the factor.
+                if not square then square=true; log('camera: Square held') end
                 if r~=0 and not rt then step(1) end
                 if l~=0 and not lt then step(-1) end
             elseif r~=l then turn(0,(r-l)*Cam.ZRATE*dt) end
