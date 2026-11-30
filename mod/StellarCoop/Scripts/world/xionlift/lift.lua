@@ -223,9 +223,9 @@ function L.new(o)
                         fail('the game refused the put at the top cabin'..(put and '' or ': '..tostring(said)))
                     else
                         hold(true)
-                        start('arrive',{wait=D.TOP_BLACK})
                         log('lift: arrived in Xion at '..place(p.at)..(black and '' or ' (no black)'))
                     end
+                    start('arrive',{wait=D.TOP_BLACK}) -- The gate rises even when she stands elsewhere.
                 end
                 return
             end

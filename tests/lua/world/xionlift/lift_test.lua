@@ -8,9 +8,9 @@
 -- logs once and waits for FAR; the press out of reach, with no bottom end, with SBO Xion refusing before the gate
 -- moves; the ride down's steps on the game clock (gate, cabin, sounds, black, enter_at with the bottom end), the
 -- arrival in SBO Xion with the gate rising and the input given back; a refusal of enter_at sends the cabin back up;
--- the ride up calls leave and the E04 arrival puts EVE on the top cabin under SB's black; no reload after the ride up
--- sends the cabin back down; a map change mid-ride that is not the lift's stops the ride; coop off mid-ride; the
--- sweep of an earlier load's actors.
+-- the ride up calls leave and the E04 arrival puts EVE on the top cabin under SB's black, its gate rising even when
+-- the put is refused; no reload after the ride up sends the cabin back down; a map change mid-ride that is not the
+-- lift's stops the ride; coop off mid-ride; the sweep of an earlier load's actors.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local D=require('world.xionlift.data')
 local L=require('world.xionlift.lift')
@@ -277,7 +277,7 @@ assert(said[#said]=='failed SBO Xion refused: no map change in 20 s',said[#said]
 run(lift,5)
 assert(holds[#holds]==false and lift.hint(),'Back up after the wait')
 
--- A refused put at the top: her input stays hers, one line.
+-- A refused put at the top: her input stays hers, one line, the gate rises.
 x_ok=true
 me={at={X=BOTTOM_AT.X,Y=BOTTOM_AT.Y,Z=BOTTOM_AT.Z},map=D.BOTTOM_MAP}
 eve_at(BOTTOM_AT,45)
@@ -294,6 +294,7 @@ clock=clock+0.25
 lift.tick()
 assert(logged('the game refused the put at the top cabin') and #holds==held,'No hold after a refused put')
 engine.refuse_put=nil
+run(lift,6) -- The top gate rises.
 
 -- remove, then coop off mid-ride and the sweep at the next load.
 ok,why=lift.remove()
@@ -381,4 +382,17 @@ in_e04()
 run(lift,2)
 ok,why=lift.press()
 assert(alive()==3 and ok,'The lift runs again: '..tostring(why))
+-- A refused put at the top arrival: the top cabin's gate still rises, so she can walk in.
+lift=both_ends()
+assert(lift.press())
+run(lift,10.8)
+engine.refuse_put=true
+me={at={X=0,Y=0,Z=0},map=D.TOP_MAP}
+clock=clock+0.25
+lift.tick()
+engine.refuse_put=nil
+assert(logged('the game refused the put at the top cabin') and made[#made-1].gate==-224.2)
+in_e04()
+run(lift,8)
+assert(made[#made-1].gate==0 and alive()==3 and lift.hint(),'The top gate up: '..made[#made-1].gate)
 print('xionlift_lift_test ok')
