@@ -43,9 +43,19 @@ function U.each(array,callback)
     end
     array:ForEach(function(index,element) callback(index,U.value_of(element:get())) end)
 end
+-- A name's text, or nil when its ToString is there but not callable: UE4SS answers a method an object lacks with a
+-- TrivialObject (truthy, not callable), and name:ToString() then raised in the caller's read each tick. A value with
+-- no ToString at all (nil, a stale object) still raises: callers read that under pcall.
+local function method(name) return name.ToString end
 function U.text(name)
     name=U.value_of(name)
-    return type(name)=='string' and name or name:ToString()
+    if type(name)=='string' then return name end
+    local ok,f=pcall(method,name)
+    if ok and f~=nil and type(f)~='function' then
+        local mt=getmetatable(f)
+        if not (type(mt)=='table' and mt.__call) then return nil end
+    end
+    return name:ToString()
 end
 -- StaticFindObject finds an object in memory at once, but a path that is not in memory cost 4 to 35 ms a call in game
 -- (2026-10-24, more as the session loads more): each path is looked up once while its object lives.

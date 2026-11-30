@@ -2,7 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- core/unreal.lua's kind: the UE4SS type name of a typed object, nil for an object whose __index raises (a stale
--- one), a table with no type, a number or nil; a wrapped parameter opened by value_of and valid; no garbage per call.
+-- one), a table with no type, a number or nil; a wrapped parameter opened by value_of and valid; text nil for a value
+-- whose ToString is not callable; no garbage per call.
 -- The helpers the modules share: why without the file and line, metres from cm, her for an SBCharacter only; game_text,
 -- a StringTable_UI word in the game's language: nil while the table is not loaded or its id is no name (nothing asked
 -- then), for a key it does not hold, an empty text or any error.
@@ -20,6 +21,18 @@ assert(U.kind(stale)==nil and U.kind({})==nil and U.kind(3)==nil and U.kind('UOb
 local param=object({type=function() return 'RemoteUnrealParam' end,get=function() return obj end})
 assert(U.value_of(param)==obj and U.valid(param)==obj and U.valid(stale)==nil)
 assert(U.valid(object({IsValid=function() return false end}))==nil)
+
+-- text: a string as it is, an object's ToString; nil for a value whose ToString is not callable. In game, a UE4SS object
+-- answers a missing method with a TrivialObject (truthy, not callable): name:ToString() raised every tick
+-- ('core\unreal.lua:48: attempt to call a TrivialObject value (method 'ToString')').
+assert(U.text('BS_01')=='BS_01' and U.text(object({ToString=function() return 'BS_02' end}))=='BS_02')
+assert(U.text(object({type=function() return 'RemoteUnrealParam' end,get=function()
+    return object({ToString=function() return 'BS_03' end}) end}))=='BS_03','a wrapped name opened first')
+local trivial=setmetatable({},{__name='TrivialObject'})
+assert(U.text(object({ToString=trivial}))==nil,'a TrivialObject in place of ToString: nil')
+assert(U.text(object({ToString=setmetatable({},{__call=function() return 'BS_04' end})}))=='BS_04',
+    'a callable UFunction object: its answer')
+assert(not pcall(U.text,nil) and not pcall(U.text,stale),'nil or a stale object still raise (callers pcall them)')
 
 -- No garbage: a function made in each call was 80 B a call (800 KB here).
 collectgarbage('collect'); collectgarbage('stop')
