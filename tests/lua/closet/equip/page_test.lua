@@ -1382,7 +1382,7 @@ return run('page', {
         ok(h, 'the keyboard hint') eq(h.id, 'colour') ok(has({'C  Camera', 'None'}), 'beside the camera hint')
         s.pad_dev = true; p.tick()
         ok(has({'Colour & options', 'UI_DPad_Right'}), 'the pad hint')
-        L.sb(); p.tick() ok(has({'Colour & options', 'UI_DPad_Right'}), "on SB's suit row")
+        L.sb(); p.tick() ok(not has({'Colour & options', 'UI_DPad_Right'}), "not on SB's suit row (no options)")
         L.on('preset:1'); p.tick() ok(not has({'Colour & options', 'UI_DPad_Right'}), 'not on a preset row')
         L.on('custom:x'); p.tick()
         p.key('right') eq(p.showing(), true) p.tick()
@@ -1441,20 +1441,36 @@ return run('page', {
         p.pad('back'); L.on('save_preset'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look again')
     end,
-    -- An SB suit row: the Global colours alone, by the D-pad, the Right arrow and the Colour & options hint's click.
-    an_sb_row_opens_the_global_colours = function()
-        local p, s, L, _, ST = make({FullOutfit = 'x'})
-        L.sb(); p.tick()
-        local n = ST.shows
-        s.held = 0; p.tick(); s.held = 3; p.tick()
-        eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], nil, 'no outfit: Global colours only') eq(opened(s)[3], nil)
-        eq(ST.shows, n, 'the studio keeps SB\'s preview') eq(held(s), 1)
-        p.pad('back')
-        eq(p.key('right'), true) eq(#s.opens, 2) eq(opened(s)[2], nil)
+    -- Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows. A base-game row (SB's
+    -- own, our stock row, a stock hair tile) has no options: no hint, and the D-pad Right, the Right arrow and a click
+    -- where the hint would be open no page. A custom outfit row of SB's list keeps both.
+    a_base_game_row_has_no_colour_hint_or_page = function()
+        local p, s, L, S = make({FullOutfit = 'x'})
+        local function hint() for _, h in ipairs(s.hint_line or {}) do if h.id == 'colour' then return true end end end
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), 'stock')
+        for _, at in ipairs({'sb', 'stock:y'}) do
+            if at == 'sb' then L.sb() else L.on(at) end
+            p.tick()
+            ok(not hint(), at .. ': no Colour hint')
+            s.held = 0; p.tick(); s.held = 3; p.tick()
+            eq(#s.opens, 0, at .. ': no page by the D-pad')
+            p.key('right') eq(#s.opens, 0, at .. ': no page by the Right arrow')
+            s.hint_hover = 'colour'; p.click('left'); s.hint_hover = nil
+            eq(#s.opens, 0, at .. ': no page by a click') eq(p.showing(), false)
+        end
+        L.on('custom:x'); p.tick()
+        ok(hint(), 'a custom outfit row keeps the hint')
+        eq(p.key('right'), true) eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], 'x')
         p.key('back')
-        L.sb(); p.tick()
-        s.hint_hover = 'colour'
-        eq(p.click('left'), true) eq(#s.opens, 3, 'the hint on an SB row') eq(opened(s)[2], nil)
+        -- The Hair Salon: a stock tile has no hint or page, a pack tile has both.
+        local n = #s.opens
+        L.kind = nil; S.up = true; S.sel = row('stock:h2'); p.tick()
+        ok(not hint(), 'a stock hair tile: no hint')
+        p.key('right'); p.click('right') eq(#s.opens, n, 'a stock hair tile: no page')
+        S.sel = row('pack:h'); p.tick()
+        ok(hint(), 'a pack hair tile keeps the hint')
     end,
     -- An online page that turned itself off (an engine error): the stack closes, SB's list back, hold 0.
     an_off_page_closes_its_stack = function()
@@ -1834,9 +1850,9 @@ return run('page', {
         local p, s, L, _, _, B, R = make({}, nil, {cam = c, hints = H})
         local h = T.en.closet.equip.hints
         s.pad_dev = true
-        L.sb(); p.tick()
+        L.on('custom:x'); p.tick()
         same(shows[#shows], {{h.colour, 'UI_DPad_Right', id = 'colour'}, {h.camera, 'UI_LeftThumbstick'}},
-            'L3 Camera on SB\'s list, Colour & options beside it')
+            'L3 Camera on a custom outfit row of SB\'s list, Colour & options beside it')
         p.key('cam_mode'); p.tick()
         local line = shows[#shows]
         -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, D-pad Right light, R3 reset,
@@ -1961,7 +1977,7 @@ return run('page', {
         end
     end,
     -- Game check of 28aab25a: on the Colour page opened from a Custom row SB's detail panel (its title and text) drew
-    -- over the page. It is Hidden while the page shows (from the Custom list and from SB's list) and given back on back.
+    -- over the page. It is Hidden while the page shows (from the Custom list and from SB's list), given back on back.
     sbs_detail_panel_hides_under_the_colour_page = function()
         local p, s, L, _, _, _, R = make({})
         L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()

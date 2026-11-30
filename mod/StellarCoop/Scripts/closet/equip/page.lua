@@ -32,15 +32,15 @@
 --   An SB equip: worn_alias() changed between two reads of the same kind (or of the salon while it stays up). Only
 --     that kind's closet choice comes off. A rebuild, a sort or an LB/RB list switch keeps the alias: nothing.
 --   R3 (a press edge of pad_bits' 4) and G (SB's own Favorite keys; F is SB's sort key) mark a custom outfit as a
---     favourite. The D-pad Right press (coop_held going to 3) and the Right arrow are the Colour key: on a custom or
---     stock outfit row its Colour and options page,
---     on an SB suit row the Global colours alone (the studio keeps SB's preview), on a preset row its preset page,
---     on our hair tile in the Hair Salon its options page (a right click on the tile is the mouse's way). SB has no
+--     favourite. The D-pad Right press (coop_held going to 3) and the Right arrow are the Colour key: on a custom
+--     outfit row its Colour and options page, on a preset row its preset page, on our pack hair tile in the Hair Salon
+--     its options page (a right click on the tile is the mouse's way). A base-game row (SB's own, a stock row) has no
+--     options: no page (game check of 28aab25a: the hint showed on base-game rows in Stock). SB has no
 --     pause menu there: the page goes into the salon's WB_HairSalon_Master_C when its root is a canvas (salon.master).
 --     The pad's left and right (the left stick makes them too) are swallowed. The hint line shows 'Colour & options'
---     (the D-pad Right glyph on a pad, 'Right arrow' on the keyboard) beside the camera hint while one of SB's or our
---     Nano Suit rows or our hair tile is under the cursor and no closet page shows; a left click on that hint is the
---     Colour key (the mouse path, Schizo's decision: no Colour and options row).
+--     (the D-pad Right glyph on a pad, 'Right arrow' on the keyboard) beside the camera hint while a row of ours with
+--     options (a custom outfit, a pack hair tile) is under the cursor and no closet page shows; a left click on that
+--     hint is the Colour key (the mouse path, Schizo's decision: no Colour and options row).
 --   The closet's sorts (Schizo's decision: the Nano Suit sort is SB's own Triangle control): SB's SortIndex is read on
 --     its Nano Suit list each tick; once it comes back to a value seen in this cycle (SB went round its own modes) the
 --     Custom sort opens: the custom outfits (o.custom_rows) in the closet's own region list over SB's hidden list,
@@ -498,8 +498,8 @@ function EquipPage.new(o)
             if (not top or top.region=='custom') and not first(e) then return false end
         end
         if top and top.region then popped(top,'a page opened over it'); region.close(); e.over=true end
-        -- SB's detail panel (WB_Equip_Set > WB_DetailSelect [V P3 log:364]) Hidden under the page as a first entry, after
-        -- the region list gave SB's texts back (game check of 28aab25a: SB's item title and text over the Colour page).
+        -- SB's detail panel (WB_Equip_Set > WB_DetailSelect [V P3 log:364]) Hidden under the page as a first entry,
+        -- after the region list gave SB's texts back (game check of 28aab25a: SB's item title and text over the Colour page).
         if e.hid then
             pcall(function()
                 local d=U.valid(menu().WB_Equip_Set.WB_DetailSelect)
@@ -952,8 +952,11 @@ function EquipPage.new(o)
         if o.tell then o.tell(function(t) return t.closet.picture.saved:format(name) end) end
         return true
     end
+    -- A row with options to open: our custom outfit or pack row (fit), not a base-game row (a stock row: display; SB's
+    -- own rows are nil). Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows.
+    local function has_options(row) return row~=nil and row.fit~=nil and not row.display and not row.preset end
     -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it), a preset's
-    -- page; else nothing of ours.
+    -- page; else nothing of ours (SB's rows and the stock rows: no page, as no hint).
     local function colour()
         if custom_only() then -- A custom outfit row of the Custom list: its Colour and options page over it.
             local row=region.selected()
@@ -964,28 +967,26 @@ function EquipPage.new(o)
         -- Our pack hair tile in the Hair Salon: its options page (pack hair options, Global colours on top).
         if cur and cur.target==salon then
             local row=cur.row
-            if not (row and row.fit) then return false end
+            if not has_options(row) then return false end
             local fit,look=row.fit,with(worn(),row,'hair')
             return open(function() pm.open_outfit(fit,look) end,row.id,true)
         end
         if not (cur and cur.target==list) then return false end
         local row=cur.row
-        -- An SB suit row: the Global colours alone, the studio keeps SB's preview.
-        if not row and cur.kind=='suit' then return open(function() pm.open_outfit(nil,nil) end,nil,true) end
         if not row then return false end
         if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
-        if not (row.fit and cur.kind=='suit') then return false end
+        if not (has_options(row) and cur.kind=='suit') then return false end
         local fit,look=row.fit,with(worn(),row,'suit')
         return open(function() pm.open_outfit(fit,look) end,row.id,true)
     end
-    -- The Colour & options hint shows: no closet page, one of SB's or our Nano Suit rows or our hair tile under the
-    -- cursor (colour() opens its page; a preset row's page has no hint).
+    -- The Colour & options hint shows: no closet page, our Nano Suit row or hair tile with options under the cursor
+    -- (colour() opens its page; a preset row's page has no hint).
     local function can_colour()
         if cam_on then return false end
-        if custom_only() then local row=region.selected(); return row~=nil and row.fit~=nil end
+        if custom_only() then return has_options(region.selected()) end
         if #stack>0 or not cur then return false end
-        if cur.target==salon then return cur.row~=nil and cur.row.fit~=nil end
-        return cur.target==list and cur.kind=='suit' and (cur.row==nil or (cur.row.fit~=nil and not cur.row.preset))
+        if cur.target==salon then return has_options(cur.row) end
+        return cur.target==list and cur.kind=='suit' and has_options(cur.row)
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()
