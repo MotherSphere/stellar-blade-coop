@@ -489,7 +489,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Tallenna ulkoasu esiasetukseksi',filter='Näytä: %s',
             filters={all='Kaikki',favourites='Suosikit',original='Alkuperäiset',custom='Omat'},
-            reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)'},
+            reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
+            colour='Väri ja asetukset',global='Yleiset värit',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
+            name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',
+            reset_ask='Palautetaanko Stellar Closet? Kaikki asut, esiasetukset ja värit poistuvat.',
+            clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?'},
         beta='%s (Beta)',
         original='Alkuperäiset puvut',
         tabs={head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',

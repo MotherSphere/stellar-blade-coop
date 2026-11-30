@@ -53,7 +53,17 @@ local function wire(raising, real)
         ['closet.equip.rows'] = {FILTERS = {'all', 'custom'}, SLOTS = {suit = {'FullOutfit'}},
             list = function(model, kind, o)
                 given.rows = {model = model, kind = kind, o = o}; return given.rows_out or {} end},
-        ['closet.ui.model'] = {new = function(o) given.model = o; return {} end},
+        ['closet.ui.model'] = {new = function(o)
+            given.model = o
+            return {whole = function(fit) return {{fit = fit}} end}
+        end},
+        -- The online page the closet's pages show on: its options in given.page_opts, removes counted.
+        ['ui.kit.online_page'] = {new = function(o)
+            given.page_opts = o
+            local function none() end
+            return {build = function() return true end, show = function(on) given.page_up = on end, nav = none,
+                click = none, tick = none, remove = function() given.removed = (given.removed or 0) + 1 end}
+        end},
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.ui.camera'] = {FILE = 'cam', new = function() return {} end},
@@ -403,14 +413,52 @@ local tests = {
         M.closet.stop()
         eq(ours(), 0) eq(F.count('RemoveItem'), 3, 'taken out once') same(logged, {}, 'nothing raised')
     end,
+    -- coop off (closet off) with the Colour page up: the native hold 0, SB's list and tab strip back, the page's canvas
+    -- out of the master, our rows out of SB's list.
+    off_drops_the_hold_and_shows_sbs_list = function()
+        local F = dofile('tests/lua/closet/equip/fakes.lua')
+        F.reset()
+        local p = F.page({items = {F.row(0), F.row(1)}, focused = 1})
+        p.main = F.widget('WB_Equip_MainTab', 4)
+        p.set.WB_Equip_MainTab = p.main
+        local M, _, logged, given = wire({}, {['closet.equip.list'] = true})
+        given.rows_out = F.rows(3)
+        for _, r in ipairs(given.rows_out) do r.fit = 'c.suit' end
+        local holds = {}
+        M.pause_hold = function(n) holds[#holds + 1] = n; return 'set' end
+        M.pause_tab, M.kit.paused = {master = function() return p.master end}, function() return true end
+        M.pause_page = function() return 1 end
+        local Page = require('closet.equip.page')
+        local tick = Page.TICK
+        Page.TICK = 0 -- Each tick reads the list.
+        M.closet.tick()
+        p.lv.select(2) -- Our first row.
+        M.closet.tick()
+        Page.TICK = tick
+        eq(M.closet_equip.key('right'), true, 'the Colour key opens the page')
+        eq(holds[#holds], 1) eq(p.inven.vis, 2, 'SB list Hidden') eq(p.main.vis, 2) eq(given.page_up, true)
+        M.closet.tick()
+        eq(p.inven.vis, 2, 'still Hidden') eq(F.count('AddItem'), 3, 'the list keeps its state: no refill')
+        M.closet.stop()
+        eq(holds[#holds], 0, 'the hold off') eq(p.inven.vis, 4, 'SB list as it was') eq(p.main.vis, 4)
+        eq(given.removed, 1, 'the page canvas out') eq(F.count('RemoveItem'), 3, 'our rows out')
+        same(logged, {}, 'nothing raised')
+        local inputs = given.page_opts
+        eq(type(inputs.guide_words), 'function') eq(type(inputs.ctx), 'function') eq(type(inputs.act), 'function')
+    end,
     -- Until main/ui.lua's step equip builds the page, M.closet_equip answers nothing; the rows read the page's filter.
     the_page_owns_the_filter = function()
         local M, _, _, given = wire({})
         given.list.rows('suit', {})
         eq(given.rows.o.filter, 'all')
+        eq(given.list.hiding(), false, 'no page shows')
         M.closet_equip = {filter = function() return 'custom' end}
         given.list.rows('suit', {})
         eq(given.rows.o.filter, 'custom')
+        eq(given.rows.o.colour_row, true, 'HINT no: the Colour and options row')
+        -- A closet page that hides SB's list keeps the list's state (closet/equip/list.lua's hiding).
+        M.closet_equip.showing = function() return true end
+        eq(given.list.hiding(), true)
         ok(contains(require('closet.wiring').exports, 'closet_equip'), 'listed in exports')
     end,
     thumbs_wait_while_the_sbo_menu_is_open = function()

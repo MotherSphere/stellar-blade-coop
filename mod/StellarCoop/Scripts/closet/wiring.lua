@@ -90,7 +90,9 @@ local studio=require('closet.equip.studio').new({log=function(m) print('[Stellar
 -- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
 -- only on the Equipment page. The salon's page may not read as tab 1, so its walk (two FindAllOf) runs at most every
 -- FIND s while the game stays paused since the Equipment page showed, never while SB's list shows. coop off takes their rows out of
--- SB's lists. The filter is the page's (M.closet_equip.filter); until the page is built it reads 'all'.
+-- SB's lists. The filter is the page's (M.closet_equip.filter); until the page is built it reads 'all'. The Nano Suit
+-- rows carry the Colour and options row (the HINT pick is no). While a closet page hides SB's list (showing) the list
+-- keeps its state.
 local Rows=require('closet.equip.rows')
 local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
@@ -110,12 +112,13 @@ local function rows_of(kind,owned)
     local w=words()
     return Rows.list(model,kind,{filter=M.closet_equip.filter() or 'all',owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
-        choices=worn(),words=w.equip,preset_name=w.presets.name})
+        choices=worn(),words=w.equip,preset_name=w.presets.name,colour_row=true})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
-local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row})
+local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
+    hiding=function() return M.closet_equip.showing()==true end})
 local Salon=require('closet.equip.salon')
 local FIND=0.5
 local find_at,listed,grid=0,false,nil
@@ -156,7 +159,8 @@ local paced=setmetatable({tick=function()
 end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
-equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,
+equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master=menu_up,words=function()
+        return M.words and M.words() or T.en end,
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
 -- coop closet probe (closet/ui/probe.lua) and the closet menu: their ticks run each frame after the dress watchdog's,
@@ -260,11 +264,23 @@ build={
 -- The Equipment page's controller (closet/equip/page.lua) over the parts new made: hover, select, wear and favourite
 -- on our rows and tiles; main/input.lua's pad_event and main/keys.lua's binds hand it their words while it shows.
 -- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held). The native hold
--- on SB's input goes through its M.pause_hold.
-equip=function(M,Ui) -- Ui: not used yet (Task 7b builds its pages on the kit).
+-- on SB's input goes through its M.pause_hold. The closet's pages (closet/equip/page_model.lua over the four layers,
+-- presets, thumbs and the studio) show on a ui/kit/online_page.lua page in the paused pause menu; their notices go
+-- through M.tell.
+equip=function(M,Ui)
+    local pm=require('closet.equip.page_model').new({model=equip.model,options=M.closet_options,
+        colour=M.closet_colour,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
+        words=equip.words,studio=equip.studio,tell=function(key) -- 'closet.reset_done': that text of each language.
+            if M.tell then M.tell(function(t) for k in key:gmatch('[^.]+') do t=t[k] end return t end) end
+        end})
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
-        pause_page=equip.pause_page,log=equip.log,
+        pause_page=equip.pause_page,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
+        guide_words=function()
+            return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
+        end,
+        theme=Ui and Ui.THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
+        sound=function(name) if M.kit then M.kit.sound(name) end end,
         pad_bits=function() return M.pad_bits and M.pad_bits() end,
         dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end,
         pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})

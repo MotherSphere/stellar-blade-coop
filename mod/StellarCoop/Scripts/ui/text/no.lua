@@ -477,7 +477,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Lagre look som forhåndsinnstilling',filter='Vis: %s',
             filters={all='Alle',favourites='Favoritter',original='Original',custom='Egne'},
-            reset='Nullstill Stellar Closet',make_thumbs='Lag forhåndsbilder',clear_thumbs='Slett forhåndsbilder',stock='(kun forhåndsvisning)'},
+            reset='Nullstill Stellar Closet',make_thumbs='Lag forhåndsbilder',clear_thumbs='Slett forhåndsbilder',stock='(kun forhåndsvisning)',
+            colour='Farge og valg',global='Globale farger',wear='Bruk',rename='Gi nytt navn',delete='Slett',
+            name='Navn',save='Lagre',yes='Ja',no='Nei',
+            reset_ask='Nullstille Stellar Closet? Alle antrekk, forhåndsvalg og farger forsvinner.',
+            clear_ask='Slette alle forhåndsbilder?',delete_ask='Slette %s?'},
         beta='%s (Beta)',
         original='Originale drakter',
         tabs={head='Hode',torso='Overkropp',arms='Armer',hips='Hofter',intimate='Intimt',legs='Bein',body='Kropp',

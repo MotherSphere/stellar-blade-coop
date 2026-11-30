@@ -494,7 +494,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Salva look come preset',filter='Mostra: %s',
             filters={all='Tutti',favourites='Preferiti',original='Originali',custom='Personalizzati'},
-            reset='Reimposta Stellar Closet',make_thumbs='Crea immagini di anteprima',clear_thumbs='Cancella immagini di anteprima',stock='(solo anteprima)'},
+            reset='Reimposta Stellar Closet',make_thumbs='Crea immagini di anteprima',clear_thumbs='Cancella immagini di anteprima',stock='(solo anteprima)',
+            colour='Colore e opzioni',global='Colori globali',wear='Indossa',rename='Rinomina',delete='Elimina',
+            name='Nome',save='Salva',yes='Sì',no='No',
+            reset_ask='Reimpostare Stellar Closet? Ogni look, preset e colore va perso.',
+            clear_ask='Cancellare tutte le immagini di anteprima?',delete_ask='Eliminare %s?'},
         beta='%s (Beta)',
         original='Tute originali',
         tabs={head='Testa',torso='Busto',arms='Braccia',hips='Fianchi',intimate='Intimo',legs='Gambe',body='Corpo',

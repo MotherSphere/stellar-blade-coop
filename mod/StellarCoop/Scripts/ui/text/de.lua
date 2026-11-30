@@ -502,7 +502,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Look als Preset speichern',filter='Zeige: %s',
             filters={all='Alle',favourites='Favoriten',original='Original',custom='Eigene'},
-            reset='Stellar Closet zurücksetzen',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)'},
+            reset='Stellar Closet zurücksetzen',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)',
+            colour='Farbe und Optionen',global='Globale Farben',wear='Tragen',rename='Umbenennen',delete='Löschen',
+            name='Name',save='Speichern',yes='Ja',no='Nein',
+            reset_ask='Stellar Closet zurücksetzen? Jeder Look, jede Vorlage und jede Farbe geht verloren.',
+            clear_ask='Alle Vorschaubilder löschen?',delete_ask='%s löschen?'},
         beta='%s (Beta)',
         original='Originalanzüge',
         tabs={head='Kopf',torso='Torso',arms='Arme',hips='Hüfte',intimate='Intim',legs='Beine',body='Körper',

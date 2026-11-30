@@ -522,6 +522,15 @@ for name in pairs(R.TEXT) do
         fits(name..'.closet.equip.filters.'..k,eq.filter:format(text),LABEL)
         assert(Chat.clean(text)==text,name..'.closet.equip.filters.'..k..': not clean chat text')
     end
+    -- The closet's pages (closet/equip/page_model.lua): each row's label within a row's title column, a clean chat line
+    -- each; the three Yes/No questions (header rows) clean chat lines, the preset's name a 12-place one.
+    for _,k in ipairs({'colour','global','wear','rename','delete','name','save','yes','no'}) do
+        fits(name..'.closet.equip.'..k,eq[k],LABEL)
+        assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
+    end
+    for _,text in ipairs({eq.reset_ask,eq.clear_ask,eq.delete_ask:format(('W'):rep(12))}) do
+        assert(Chat.clean(text)==text,name..'.closet.equip: '..text..': not clean chat text')
+    end
     -- The Head tab (closet/ui/menu.lua): Game's own as the Hair or Ponytail row's value and No ponytail as a tile's
     -- name within the value column, the pack ponytail's detail line.
     local hd=w.closet.head

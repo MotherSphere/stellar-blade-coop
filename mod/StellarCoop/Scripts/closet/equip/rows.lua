@@ -8,12 +8,13 @@
 --   kind  'suit', 'hair' or 'earring'
 --   o     {filter='all'|'favourites'|'original'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's
 --         list holds, by item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it), is_fav=function(fit)->bool,
---         choices={[slot]=fit} (the worn choices), words=closet.equip's language table, colour_row=bool (Task 7b),
+--         choices={[slot]=fit} (the worn choices), words=closet.equip's language table, colour_row=bool (a Colour and options row after
+--         the filter row: the mouse path to an outfit's Colour page),
 --         preset_name=closet.presets.name ('Preset %d': a preset with no name)}
 -- model must be built with no filter (or 'all'): the filter here hides our rows only, SB's own rows always show.
 -- A stock row SB does not own has display = true (shown for preview only: it counts as Original). Ids: 'save_preset',
 -- 'preset:<n>', 'filter', 'custom:<fit>', 'stock:<fit>', 'pack:<fit>' (a hair, ponytail or earring pack fit),
--- 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
+-- 'colour' (with colour_row), 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
 local Fits = require('closet.fits')
 local Rows = {}
 
@@ -59,6 +60,7 @@ function Rows.list(model, kind, o)
                     text = row.name or (o.preset_name or '%d'):format(row.preset)})
             elseif row.filter then
                 action('filter', words.filter:format(words.filters[show]))
+                if o.colour_row then action('colour', words.colour) end
             elseif row.whole then
                 local fav = is_fav(row.whole)
                 local keep = show == 'all' or show == 'favourites' and fav

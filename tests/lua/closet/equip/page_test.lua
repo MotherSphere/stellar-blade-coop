@@ -4,9 +4,15 @@
 -- The Equipment page's controller (closet/equip/page.lua) over a fake list, salon, studio, dress and presets, the real
 -- model, rows and fits: hover previews on the studio, select wears by pad, key and click, R3 and F mark a favourite,
 -- an SB equip drops only that list's closet choice, a rebuild or sort is not an SB equip, the page ticks and stops the
--- wiring's instances. Choices are compared by slot ({[slot]=fit}).
+-- wiring's instances. The closet's sub-pages (closet/equip/page_model.lua, real, over a fake online page that runs a
+-- press on its cursor's row through the model's owner): opened by the Colour key, the Colour and options row, Save look
+-- as preset, Reset and Clear preview pictures; a stack that back pops one level; SB's list hidden under them and its
+-- index kept. Choices are compared by slot ({[slot]=fit}).
 local run = dofile('tests/lua/closet/run.lua')
 package.loaded.UEHelpers = {GetPlayer = function() return nil end}
+local F = dofile('tests/lua/closet/equip/fakes.lua')
+local T = require('ui.text')
+local PageModel = require('closet.equip.page_model')
 local Fits = require('closet.fits')
 local Slots = require('closet.slots')
 local Model = require('closet.ui.model')
@@ -53,7 +59,7 @@ end
 local function make(w)
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
         favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {},
-        holds = {}}
+        holds = {}, opens = {}, now = 0}
     -- The list: SB's n rows then ours (s.rows); s.at the engine index under the cursor; s.kind its kind.
     local L = {n = 3, rows = {}, at = 0, kind = 'suit', alias = 'BS_01', wi = 0, ticks = 0, stops = 0, refreshes = 0}
     function L.tick() L.ticks = L.ticks + 1; return L.kind end
@@ -84,8 +90,8 @@ local function make(w)
     function S.mark(prop, fn) S.marks = S.marks + 1; if S.sel then S.sel[prop] = fn(S.sel) end end
     function S.forget() S.forgets = S.forgets + 1 end
     function S.stop() S.stops = S.stops + 1 end
-    local ST = {shown = nil, ticks = 0, stops = 0, forgets = 0}
-    function ST.show(c) ST.shown = c; return true end
+    local ST = {shown = nil, ticks = 0, stops = 0, forgets = 0, shows = 0}
+    function ST.show(c) ST.shown = c; ST.shows = ST.shows + 1; return true end
     function ST.showing() return ST.shown end
     function ST.tick() ST.ticks = ST.ticks + 1 end
     function ST.forget() ST.shown = nil; ST.forgets = ST.forgets + 1 end
@@ -100,15 +106,71 @@ local function make(w)
     function P.save(name) s.saves[#s.saves + 1] = name == nil and 'nil' or name; return 1 end
     function P.wear(n) s.preset_wears[#s.preset_wears + 1] = n; return true end
     function P.choices(n) return s.preset_choices[n] end
+    function P.list() return {{n = 1, fit = 'x'}} end
+    function P.rename(n, name) s.renames = (s.renames or 0) + 1; return true end
+    function P.delete() end
     local TH = {run = function() s.thumbs[#s.thumbs + 1] = 'run' end,
         clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end}
     local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
+    -- SB's Equipment page (fakes.lua): 8 SB rows, the cursor on index 5; WB_Equip_MainTab with a visibility.
+    local items = {}
+    for i = 0, 7 do items[#items + 1] = F.row(i) end
+    local W = F.page({items = items})
+    W.main = F.widget('WB_Equip_MainTab', 4)
+    W.set.WB_Equip_MainTab = W.main
+    function W.lv:SetSelectedIndex(i) F.call('SetSelectedIndex ' .. i); self.sel = self.items[i + 1] end
+    W.lv.select(5)
+    local NOOP = function() return true end
+    local pm = PageModel.new({model = model, options = {off = NOOP, variant = function() return 1 end},
+        colour = {off = NOOP,
+            get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
+        shape = {off = NOOP}, presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
+        tell = function() end})
+    for _, k in ipairs({'open_outfit', 'open_preset', 'open_name', 'open_confirm'}) do
+        local f = pm[k]
+        pm[k] = function(a, b) s.opens[#s.opens + 1] = {k, a, b}; return f(a, b) end
+    end
+    -- The online page: K.at is the id of its cursor's row (nil: the first row); select, left, right and a click press
+    -- it through the model's owner and hand the answer to the page's act, as online_page's press does.
+    local K = {navs = {}, shows = {}, clicks = 0, ticks = 0, removes = 0, builds = 0}
+    local function press(word)
+        local r
+        for _, c in ipairs(K.opts.model.categories({})) do
+            for _, sec in ipairs(c.sections) do
+                for _, x in ipairs(sec.rows) do if not r and (K.at == nil or x.id == K.at) then r = x end end
+            end
+        end
+        if not r then return end
+        local m = K.opts.model.owner(r)
+        m.point({}, r)
+        local a, k, t
+        if word == 'select' then a, k, t = m.select({}, 0, nil)
+        elseif r.key then a, k, t = m.change({}, nil, word == 'left' and -1 or 1) end
+        if a then K.opts.act(a, k, t, {}) end
+    end
+    local online_page = {new = function(opts)
+        K.opts = opts
+        return {build = function() K.builds = K.builds + 1; return true end,
+            show = function(on) K.shows[#K.shows + 1] = on; K.up = on end, shown = function() return K.up end,
+            nav = function(word, now)
+                K.navs[#K.navs + 1] = word
+                if word == 'select' or word == 'left' or word == 'right' then press(word) end
+            end,
+            click = function() K.clicks = K.clicks + 1; press('select') end,
+            tick = function() K.ticks = K.ticks + 1 end, remove = function() K.removes = K.removes + 1 end}
+    end}
     local p = EquipPage.new({list = L, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
         thumbs = TH, pause_page = function() return s.page end, pad_bits = function() return s.bits end,
         dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
-        pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end})
+        pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
+        clock = function() return s.now end, page_model = pm, online_page = online_page,
+        master = function() return W.master end, words = function() return T.en end})
+    s.W, s.K, s.pm = W, K, pm
     return p, s, L, S, ST
 end
+-- The last sub-page opened: {'open_outfit', fit, look}, ...
+local function opened(s) return s.opens[#s.opens] end
+local HIDDEN = 2
 local function count(lines, needle)
     local n = 0
     for _, l in ipairs(lines) do if l == needle then n = n + 1 end end
@@ -135,6 +197,13 @@ return run('page', {
         p.tick() p.hold(1)
         s.page = 2
         p.tick() eq(held(s), 0, 'another tab')
+        -- A shown page closes with it: SB's list back, the hold 0.
+        local q, t, L = make({})
+        q.tick() L.on('custom:x'); q.tick()
+        q.key('right') eq(held(t), 1) eq(t.W.inven.vis, HIDDEN)
+        q.forget()
+        eq(held(t), 0) eq(t.W.inven.vis, 4, 'SB list as it was') eq(t.K.shows[#t.K.shows], false)
+        eq(q.showing(), false)
     end,
     -- On our salon tile Confirm and the triggers reach only Lua: hold 3 (pick). SB's Back (B, Esc) still leaves the
     -- salon: the page does not take it and pick passes Cancel. On SB's tiles SB's Apply, dyes and Back work: hold 0.
@@ -449,24 +518,49 @@ return run('page', {
         eq(p.pad('select'), true) same(s.preset_wears, {1})
         eq(p.key('select'), true) same(s.preset_wears, {1, 1})
     end,
-    save_preset_saves = function()
+    -- Save look as preset saves, then the name page of the new preset; its close fills our rows again and puts the
+    -- selection back on the row.
+    save_preset_opens_the_name_page = function()
         local p, s, L = make({})
         L.on('save_preset'); p.tick()
-        eq(p.pad('select'), true) same(s.saves, {'nil'})
-        eq(p.key('select'), true) same(s.saves, {'nil', 'nil'})
-        eq(L.refreshes, 2, 'the presets changed: our rows again')
+        eq(p.pad('select'), true) same(s.saves, {'nil'}) same(opened(s), {'open_name', 1})
+        eq(held(s), 1) eq(p.key('back'), true)
+        eq(L.refreshes, 1, 'the presets changed: our rows again')
+        p.tick() eq(s.selects[#s.selects], 'save_preset', 'the selection back on the row')
+        eq(p.key('select'), true) same(s.saves, {'nil', 'nil'}) eq(#s.opens, 2)
     end,
-    make_and_clear_wait_for_their_tasks = function()
+    make_waits_for_its_task = function()
         local p, s, L = make({})
         L.on('make_thumbs'); p.tick()
         eq(p.pad('select'), true) eq(p.key('select'), true)
         eq(count(s.logs, 'make_thumbs: needs Task 10'), 2) same(s.thumbs, {})
-        L.on('clear_thumbs'); p.tick()
-        eq(p.pad('select'), true) eq(p.key('select'), true)
-        eq(count(s.logs, 'clear_thumbs: needs Task 7b'), 2) same(s.thumbs, {})
+    end,
+    reset_asks_first = function()
+        local p, s, L = make({FullOutfit = 'x'})
         L.on('reset'); p.tick()
-        eq(p.pad('select'), true) eq(count(s.logs, 'reset: needs Task 7b'), 1)
-        eq(#s.wears, 0) eq(s.offs, 0)
+        eq(p.pad('select'), true) same(opened(s), {'open_confirm', 'reset'}) eq(s.offs, 0)
+        p.pad('back')
+        eq(p.key('select'), true) eq(#s.opens, 2) eq(s.offs, 0)
+        s.K.at = 'yes'; p.key('select')
+        eq(s.offs, 1, 'Yes resets') eq(p.showing(), false)
+    end,
+    clear_asks_first_by_pad_key_and_click = function()
+        local p, s, L = make({})
+        L.on('clear_thumbs'); p.tick()
+        eq(p.pad('select'), true) same(opened(s), {'open_confirm', 'clear'}) same(s.thumbs, {})
+        s.K.at = 'yes'; p.pad('select')
+        same(s.thumbs, {'clear'}, 'Yes by pad') eq(p.showing(), false)
+        s.K.at = nil; L.on('clear_thumbs'); p.tick()
+        eq(p.key('select'), true) eq(#s.opens, 2) same(s.thumbs, {'clear'})
+        s.K.at = 'yes'; p.key('select')
+        same(s.thumbs, {'clear', 'clear'}, 'Yes by key')
+        s.K.at = nil; L.on('clear_thumbs'); p.tick()
+        eq(p.click('left'), true) eq(#s.opens, 3, 'a click on the row') same(s.thumbs, {'clear', 'clear'})
+        s.K.at = 'yes'; eq(p.click('left'), true)
+        same(s.thumbs, {'clear', 'clear', 'clear'}, 'Yes by a click')
+        s.K.at = nil; L.on('clear_thumbs'); p.tick()
+        p.pad('select'); p.pad('back')
+        eq(#s.thumbs, 3, 'back makes no call') eq(p.showing(), false)
     end,
     off_the_page_nothing_is_ours = function()
         local p, s, L = make({})
@@ -486,18 +580,105 @@ return run('page', {
         L.on('custom:x'); p.tick()
         eq(p.pad('back'), false) eq(p.key('back'), false) eq(p.click('right'), false)
     end,
-    a_stick_right_opens_nothing = function()
+    a_stick_right_does_not_open_the_page = function()
         local p, s, L, _, ST = make({})
         L.on('custom:x'); p.tick()
         local shows = ST.shown
         eq(p.pad('right'), true, 'swallowed') eq(p.pad('left'), true)
-        eq(count(s.logs, 'colour: needs Task 7b'), 0) eq(#s.wears, 0) eq(ST.shown, shows)
+        eq(#s.opens, 0) eq(#s.wears, 0) eq(ST.shown, shows) eq(p.showing(), false)
+    end,
+    right_opens_the_colour_page_by_pad_and_key = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
         s.held = 0; p.tick()
         s.held = 3; p.tick()
-        eq(count(s.logs, 'colour: needs Task 7b'), 1, 'one D-pad Right press')
-        p.tick() p.tick() p.tick()
-        eq(count(s.logs, 'colour: needs Task 7b'), 1, 'held: nothing more')
-        eq(p.key('right'), true, 'the Right arrow')
-        eq(count(s.logs, 'colour: needs Task 7b'), 2)
+        eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], 'x') same(map(opened(s)[3]), {FullOutfit = 'x'})
+        eq(held(s), 1) eq(s.W.inven.vis, HIDDEN, 'SB list Hidden') eq(s.W.main.vis, HIDDEN)
+        p.tick() p.tick() eq(#s.opens, 1, 'held: nothing more')
+        eq(p.pad('back'), true)
+        eq(p.showing(), false) eq(held(s), 3, 'hold(0) asked: back to pick on our row')
+        eq(s.W.inven.vis, 4, 'SB list shows') eq(s.W.main.vis, 4)
+        eq(p.key('right'), true, 'the Right arrow') eq(#s.opens, 2) eq(held(s), 1) eq(s.W.inven.vis, HIDDEN)
+        eq(p.key('back'), true) eq(p.showing(), false) eq(s.W.inven.vis, 4)
+    end,
+    -- The press that opened the page by the D-pad also comes as the pad word right: it does not change the first row.
+    a_dpad_open_drops_its_own_right = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        s.held = 0; p.tick(); s.held = 3; p.tick()
+        eq(p.showing(), true)
+        eq(p.pad('right'), true) same(s.K.navs, {}, 'dropped')
+        s.now = 1
+        p.pad('right') same(s.K.navs, {'right'}, 'a later press reaches the page')
+    end,
+    a_preset_page_by_pad_and_key = function()
+        local p, s, L = make({})
+        L.on('preset:1'); p.tick()
+        s.held = 3; p.tick()
+        same(opened(s), {'open_preset', 1})
+        p.pad('back')
+        eq(p.key('right'), true) same(opened(s), {'open_preset', 1}) eq(#s.opens, 2)
+    end,
+    -- HINT no: the Colour and options row opens the page of the last outfit hovered, by select and a click.
+    mouse_opens_and_closes = function()
+        local p, s, L = make({})
+        L.on('custom:y'); p.tick()
+        L.on('colour'); p.tick()
+        eq(p.pad('select'), true) eq(opened(s)[2], 'y') eq(p.showing(), true)
+        eq(p.click('right'), true, 'a right click goes back') eq(p.showing(), false)
+        eq(p.key('select'), true) eq(#s.opens, 2) p.key('back')
+        p.tick()
+        eq(p.click('left'), true) eq(#s.opens, 3, 'a click on the row') eq(opened(s)[2], 'y')
+        eq(p.click('right'), true) eq(p.showing(), false)
+        eq(p.click('right'), false, 'no page: SB gets it')
+    end,
+    page_nav_reaches_online_page = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        p.key('right')
+        for _, w in ipairs({'down', 'left'}) do eq(p.pad(w), true) eq(p.key(w), true) end
+        same(s.K.navs, {'down', 'down', 'left', 'left'})
+        eq(p.click('left'), true) eq(s.K.clicks, 1)
+        p.tick() ok(s.K.ticks >= 1, 'the page ticks while it shows')
+    end,
+    a_hidden_list_keeps_its_index = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        p.key('right')
+        s.W.lv.select(6)
+        p.key('back')
+        eq(F.count('SetSelectedIndex 5'), 1, 'SB index back')
+    end,
+    a_shown_page_skips_the_hover_rules = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        L.on('custom:y'); p.tick()
+        p.key('right')
+        local n = ST.shows
+        L.sb(); p.tick(); p.tick()
+        eq(ST.shows, n, 'no show from the hover rules')
+        L.alias = 'BS_Raven'; p.tick()
+        eq(#s.wears, 0, 'no SB-equip rule either')
+    end,
+    back_pops_one_level = function()
+        local p, s, L = make({})
+        L.on('preset:1'); p.tick()
+        p.key('right')
+        s.K.at = 'rename'; p.key('select')
+        same(opened(s), {'open_name', 1}) eq(s.W.inven.vis, HIDDEN)
+        s.K.at = nil
+        eq(p.key('back'), true)
+        same(opened(s), {'open_preset', 1}, 'the preset page again') eq(p.showing(), true)
+        eq(s.W.inven.vis, HIDDEN, 'SB list stays Hidden') eq(held(s), 1)
+        eq(p.pad('back'), true) eq(p.showing(), false) eq(s.W.inven.vis, 4)
+    end,
+    page_new_gets_its_inputs = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        p.key('right')
+        local o = s.K.opts
+        eq(type(o.guide_words), 'function') eq(type(o.ctx), 'function') eq(type(o.act), 'function')
+        eq(type(o.words), 'function') eq(o.model, s.pm) eq(o.at.list, nil) eq(o.at.detail, nil)
+        ok(o.at.rows.x and o.at.rows.bottom, 'rows in the list box') eq(o.mouse_wheel, nil)
+        eq(s.K.builds, 1)
     end,
 })

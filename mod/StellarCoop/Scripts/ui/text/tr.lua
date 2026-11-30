@@ -487,7 +487,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Görünümü ön ayar olarak kaydet',filter='Göster: %s',
             filters={all='Tümü',favourites='Favoriler',original='Orijinal',custom='Özel'},
-            reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)'},
+            reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
+            colour='Renk ve seçenekler',global='Genel renkler',wear='Giy',rename='Yeniden adlandır',delete='Sil',
+            name='Ad',save='Kaydet',yes='Evet',no='Hayır',
+            reset_ask='Stellar Closet sıfırlansın mı? Her görünüm, hazır ayar ve renk silinir.',
+            clear_ask='Tüm önizleme resimleri silinsin mi?',delete_ask='%s silinsin mi?'},
         beta='%s (Beta)',
         original='Orijinal kıyafetler',
         tabs={head='Baş',torso='Gövde',arms='Kollar',hips='Kalça',intimate='Mahrem',legs='Bacaklar',body='Vücut',

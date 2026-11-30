@@ -421,7 +421,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='룩을 프리셋으로 저장',filter='표시: %s',
             filters={all='전체',favourites='즐겨찾기',original='오리지널',custom='커스텀'},
-            reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)'},
+            reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
+            colour='색상 및 옵션',global='전체 색상',wear='착용',rename='이름 변경',delete='삭제',
+            name='이름',save='저장',yes='예',no='아니요',
+            reset_ask='Stellar Closet을 초기화할까요? 모든 룩, 프리셋, 색상이 사라집니다.',
+            clear_ask='미리보기 이미지를 모두 지울까요?',delete_ask='%s을(를) 삭제할까요?'},
         beta='%s (베타)',
         original='오리지널 슈트',
         tabs={head='머리',torso='몸통',arms='팔',hips='엉덩이',intimate='은밀한 곳',legs='다리',body='몸',

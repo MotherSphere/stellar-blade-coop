@@ -591,7 +591,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Save look as preset',filter='Show: %s',
             filters={all='All',favourites='Favourites',original='Original',custom='Custom'},
-            reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)'},
+            reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
+            -- The Colour and options row and the closet's pages on the Equipment page (closet/equip/page_model.lua).
+            colour='Colour and options',global='Global colours',wear='Wear',rename='Rename',delete='Delete',name='Name',
+            save='Save',yes='Yes',no='No',reset_ask='Reset Stellar Closet? Every look, preset and colour goes.',
+            clear_ask='Clear every preview picture?',delete_ask='Delete %s?'},
         beta='%s (Beta)', -- a fitting tab's label (Head..Body, Intimate): its tabs word in %s
         original='Original suits', -- Full outfit's header row above Shift Up's own suits
         tabs={head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',

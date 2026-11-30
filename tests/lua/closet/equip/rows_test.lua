@@ -11,6 +11,7 @@ local Rows = require('closet.equip.rows')
 
 local WORDS = {save_preset = 'Save look as preset', filter = 'Show: %s', reset = 'Reset Stellar Closet',
     make_thumbs = 'Make preview pictures', clear_thumbs = 'Clear preview pictures', stock = '(preview only)',
+    colour = 'Colour and options',
     filters = {all = 'All', favourites = 'Favourites', original = 'Original', custom = 'Custom'}}
 
 local function suit(name, origin)
@@ -50,6 +51,16 @@ local function opts(o)
 end
 
 return run('rows', {
+    -- HINT no: the Colour and options row comes right after the header rows (the mouse path to the Colour page).
+    the_colour_row_comes_after_the_headers = function()
+        with(packs(), presets(PRESETS), function(m)
+            local rows = Rows.list(m, 'suit', opts({colour_row = true}))
+            same({table.unpack(ids(rows), 1, 6)}, {'save_preset', 'preset:1', 'preset:2', 'filter', 'colour',
+                'custom:c.a'})
+            eq(rows[5].action, 'colour') eq(rows[5].text, 'Colour and options')
+            for _, r in ipairs(Rows.list(m, 'suit', opts())) do ok(r.id ~= 'colour', 'no colour row by default') end
+        end)
+    end,
     suit_rows_in_order = function()
         with(packs(), presets(PRESETS), function(m)
             same(ids(Rows.list(m, 'suit', opts({owned = {s3 = true}}))), {'save_preset', 'preset:1', 'preset:2',

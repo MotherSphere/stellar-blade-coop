@@ -1,0 +1,258 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- Stellar Closet inside SB's Equipment page: the model of its sub-pages for ui/kit/online_page.lua (o.model). Pure Lua,
+-- no engine call. One page at a time, opened by closet/equip/page.lua (its stack):
+--   open_outfit(fit, look): Global colours (each role of closet/colour.lua a rolling On/Off row, then its R, G and B
+--     sliders in 0-255), then closet/ui/model.lua's options(fit) rows by section (the outfit's name over its variant
+--     row, each section under its name, a piece's controls below it once select opened them), then Reset this outfit.
+--     look is the preview look (the worn choices with fit): each change shows it on the studio.
+--   open_preset(n): Wear, Rename, Delete.
+--   open_name(n): 12 rolling places of PageModel.CHARS from the preset's label (cut to 12), then Save.
+--   open_confirm(what): Yes, No. what: 'reset' (every layer off), 'clear' (the preview pictures), {delete=n}.
+-- Each category has one section and a label: the page has no list (at.list nil), so a category is a header row.
+-- A change writes through its layer at once and answers 'set'. A select that leaves the page answers 'closet' and
+-- what page.lua does: 'back' (one level), 'close' (every level), 'name' and n, 'confirm' and what. nil: refused.
+--
+-- o: {model=closet/ui/model.lua's, options, colour, shape, presets (wear, delete, rename, list), thumbs (clear),
+--     dress=M.closet (off), words=fn -> ui/text's words, studio (show), tell=fn(key: 'closet.reset_done'),
+--     cam=nil (Task 9: forget on reset)}
+local Fits = require('closet.fits')
+local Colour = require('closet.colour')
+local PageModel = {PLACES = 12, CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -'}
+
+local function byte(x) return math.floor(x * 255 + 0.5) end
+local function digits(step) return math.min(3, #((('%g'):format(step or 1)):match('%.(%d+)$') or '')) end
+
+function PageModel.new(o)
+    local self = {LIST = 0} -- No list widgets.
+    local page = nil -- {kind, fit, look, open} | {kind='preset', n} | {kind='name', n, chars} | {kind='confirm', what}
+    local rows, mine = {}, {} -- The page's row tables by id (the page keeps its cursor by identity); ours.
+    local function w() return o.words() end
+    local function label(n)
+        for _, p in ipairs(o.presets.list()) do if p.n == n and p.name then return p.name end end
+        return 'Preset ' .. n -- closet/presets.lua's label rule.
+    end
+    local function show()
+        local look = page.look or {}
+        o.studio.show(#look > 0 and look or nil)
+        return 'set'
+    end
+    -- Row id with these fields (run: fn(dir, select) -> the owner's answer).
+    local function row(id, fields)
+        local r = rows[id] or {id = id}
+        rows[id], mine[r] = r, true
+        for k, v in pairs(fields) do r[k] = v end
+        if r.kind ~= 'option' then r.key = id end -- left and right change a row with a key (Page.press).
+        return r
+    end
+    local function rolling(id, text, shown, run)
+        return row(id, {kind = 'rolling', text = text, shown = shown, run = run})
+    end
+    local function option(id, text, run) return row(id, {kind = 'option', text = text, run = run}) end
+    local function slider(id, text, x, lo, hi, shown, run)
+        return row(id, {kind = 'slider', text = text, shown = shown, default = x, min = lo, max = hi, run = run})
+    end
+    local function cat(id, text, list)
+        return {id = id, label = text, sections = {{id = id, label = text, rows = list}}}
+    end
+    -- A layer call that answers ok: shown on the studio; a refusal: nil.
+    local function wrote(ok) if ok then return show() end end
+    local function open(p) page, rows, mine = p, {}, {} end
+
+    local function global(t)
+        local list = {}
+        for _, role in ipairs(Colour.ROLES) do
+            local on, c = o.colour.get(role)
+            list[#list + 1] = rolling('role:' .. role, t.closet.colour.roles[role], on and t.closet.options.on or
+                t.closet.options.off, function() return wrote(o.colour.turn(role, not on)) end)
+            for _, ch in ipairs(Colour.CHANNELS) do
+                local x = byte(c[ch:upper()])
+                list[#list + 1] = slider('rgb:' .. role .. ':' .. ch, t.closet.options.channels[ch], x, 0, 255,
+                    tostring(x), function(dir, sel) if not sel then return wrote(o.colour.step(role, ch, dir)) end end)
+            end
+        end
+        return cat('global', t.closet.equip.global, list)
+    end
+    -- The options rows of the outfit, as closet/ui/menu.lua drew and changed them.
+    local function outfit(t, out)
+        local fit, opt = page.fit, o.options
+        local v = opt.variant(fit)
+        local f = Fits.get(fit) or {}
+        local ctl = f.Controls or {}
+        local to = t.closet.options
+        local function kind_title(item, kind)
+            local name = item.name
+            if name and name ~= '' and name ~= item.of then return to.named:format(to.kinds[kind], name) end
+            return to.kinds[kind]
+        end
+        local function toggles(list)
+            local all = true
+            for _, i in ipairs(list) do all = all and opt.get(fit, v, 'toggle:' .. i) == true end
+            local ok = true
+            for _, i in ipairs(list) do ok = opt.set(fit, v, 'toggle:' .. i, not all) and ok end
+            return wrote(ok)
+        end
+        local cur
+        local function custom(n) return opt.choice(fit, v, n) == 'custom' end
+        for _, item in ipairs(o.model.options(fit, page.open, custom)) do
+            if item.header then
+                cur = cat('outfit', item.header, {})
+                out[#out + 1] = cur
+            elseif item.reset_fit then
+                out[#out + 1] = cat('reset_fit', to.reset, {option('reset_fit', to.reset,
+                    function() return wrote(opt.reset(fit)) end)})
+            elseif item.toggles then -- A section row (a piece names its section too).
+                local name = item.section == 'Shape' and to.shape or t.closet.slots[item.section] or to.other
+                cur = cat('section:' .. item.section, name, {})
+                out[#out + 1] = cur
+                if #item.toggles > 0 then
+                    local on = 0
+                    for _, i in ipairs(item.toggles) do if opt.get(fit, v, 'toggle:' .. i) then on = on + 1 end end
+                    table.insert(cur.sections[1].rows, rolling('section:' .. item.section, name,
+                        ('%d/%d'):format(on, #item.toggles), function() return toggles(item.toggles) end))
+                end
+            else
+                local r
+                if item.variant then
+                    local all = f.Variants or {}
+                    r = rolling('variant', to.variant, all[v] and all[v].Name or ('%d/%d'):format(v, #all),
+                        function(dir)
+                            for k = 1, #all - 1 do
+                                if opt.set_variant(fit, (v - 1 + dir * k) % #all + 1) then return show() end
+                            end
+                        end)
+                elseif item.toggle then
+                    local on = opt.get(fit, v, 'toggle:' .. item.toggle)
+                    r = rolling('toggle:' .. item.toggle, item.name or '', on and to.on or to.off, function(_, sel)
+                        if sel and item.controls then -- Select shows or hides its controls.
+                            page.open = page.open ~= item.toggle and item.toggle or nil
+                            return 'set'
+                        end
+                        return toggles({item.toggle})
+                    end)
+                elseif item.colour or item.channel then
+                    local n = item.colour or item.channel
+                    local key = 'colour:' .. n
+                    local c = opt.get(fit, v, key)
+                    if item.channel then
+                        local x = byte(c[item.c:upper()])
+                        r = slider('channel:' .. n .. ':' .. item.c, to.channels[item.c], x, 0, 255, tostring(x),
+                            function(dir, sel) if not sel then return wrote(opt.step(fit, v, key, dir, item.c)) end end)
+                    else
+                        local choice = opt.choice(fit, v, n)
+                        local shown = choice == 'pack' and to.pack or choice == 'custom' and
+                            byte(c.R) .. ' ' .. byte(c.G) .. ' ' .. byte(c.B) or t.closet.colour.swatches[choice]
+                        r = rolling('colour:' .. n, kind_title(item, 'colour'), shown,
+                            function(dir) return wrote(opt.cycle(fit, v, n, dir)) end)
+                    end
+                elseif item.finish then
+                    local key = 'finish:' .. item.finish
+                    local at = opt.get(fit, v, key)
+                    local names = type((ctl.TextureOptions or {})[item.finish]) == 'table'
+                        and ctl.TextureOptions[item.finish].OptionNames
+                    local name = type(names) == 'table' and names[at + 1]
+                    r = rolling(key, kind_title(item, 'finish'), type(name) == 'string' and name or tostring(at + 1),
+                        function(dir)
+                            local list, k = opt.finishes(fit, item.finish), nil
+                            for j, i in ipairs(list) do if i == at then k = j end end
+                            local to_i = k and list[(k - 1 + dir) % #list + 1] or list[dir > 0 and 1 or #list]
+                            if to_i then return wrote(opt.set(fit, v, key, to_i)) end
+                        end)
+                elseif item.number or item.shape then
+                    local key = item.number and 'number:' .. item.number or 'shape:' .. item.shape
+                    local lo, hi, step = opt.range(fit, key)
+                    local x = opt.get(fit, v, key)
+                    r = slider(key, item.number and kind_title(item, 'number') or item.name or '', x, lo or 0, hi or 1,
+                        ('%.' .. digits(step) .. 'f'):format(x),
+                        function(dir, sel) if not sel then return wrote(opt.step(fit, v, key, dir)) end end)
+                end
+                if r then
+                    if not cur then cur = cat('outfit', f.Outfit or fit, {}); out[#out + 1] = cur end
+                    table.insert(cur.sections[1].rows, r)
+                end
+            end
+        end
+    end
+
+    function self.categories()
+        local t = w()
+        local eq = t.closet.equip
+        if not page then return {} end
+        if page.kind == 'outfit' then
+            local out = {global(t)}
+            outfit(t, out)
+            return out
+        elseif page.kind == 'preset' then
+            local n = page.n
+            return {cat('preset', label(n), {
+                option('wear', eq.wear, function() o.presets.wear(n); return 'closet', 'close' end),
+                option('rename', eq.rename, function() return 'closet', 'name', n end),
+                option('delete', eq.delete, function() return 'closet', 'confirm', {delete = n} end)})}
+        elseif page.kind == 'name' then
+            local list, C = {}, PageModel.CHARS
+            for i = 1, PageModel.PLACES do
+                local k = page.chars[i]
+                local ch = C:sub(k, k)
+                local r = rolling('c' .. i, tostring(i), ch == ' ' and '_' or ch, function(dir)
+                    page.chars[i] = (k - 1 + dir) % #C + 1
+                    return 'set'
+                end)
+                r.char = ch
+                list[i] = r
+            end
+            local name = ''
+            for i = 1, PageModel.PLACES do name = name .. list[i].char end
+            name = name:match('^(.-)%s*$')
+            list[#list + 1] = row('save', {kind = 'option', text = eq.save, shown = name, run = function()
+                o.presets.rename(page.n, name)
+                return 'closet', 'back'
+            end})
+            return {cat('name', eq.name, list)}
+        end
+        local what = page.what
+        local ask = what == 'reset' and eq.reset_ask or what == 'clear' and eq.clear_ask or
+            eq.delete_ask:format(label(what.delete))
+        return {cat('confirm', ask, {
+            option('yes', eq.yes, function()
+                if what == 'reset' then
+                    o.dress.off()
+                    o.colour.off()
+                    o.shape.off()
+                    o.options.off()
+                    o.tell('closet.reset_done')
+                    if o.cam then o.cam.forget() end
+                elseif what == 'clear' then
+                    local ran, good = pcall(o.thumbs.clear)
+                    o.tell(ran and good and 'closet.thumbs.cleared' or 'closet.thumbs.failed')
+                else o.presets.delete(what.delete) end
+                return 'closet', 'close'
+            end),
+            option('no', eq.no, function() return 'closet', 'back' end)})}
+    end
+    -- online_page's owner of one of our rows (online_model.lua's contract): change for left and right, select.
+    function self.owner(r)
+        if not mine[r] then return nil end
+        local pointed = nil
+        return {point = function(_, x) pointed = x end, current = function() return pointed end,
+            change = function(_, _, dir) return r.run(dir, false) end,
+            select = function() return r.run(1, true) end}
+    end
+    function self.forget() end -- No confirm window: Yes and No are rows.
+
+    function self.open_outfit(fit, look) open({kind = 'outfit', fit = fit, look = look}) end
+    function self.open_preset(n) open({kind = 'preset', n = n}) end
+    function self.open_name(n)
+        local chars, C = {}, PageModel.CHARS
+        local text = label(n):sub(1, PageModel.PLACES)
+        for i = 1, PageModel.PLACES do
+            local ch = text:sub(i, i)
+            chars[i] = C:find(ch ~= '' and ch or ' ', 1, true) or C:find(' ', 1, true) -- Outside CHARS: a space.
+        end
+        open({kind = 'name', n = n, chars = chars})
+    end
+    function self.open_confirm(what) open({kind = 'confirm', what = what}) end
+    return self
+end
+
+return PageModel

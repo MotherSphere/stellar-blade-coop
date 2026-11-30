@@ -421,7 +421,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='ルックをプリセットに保存',filter='表示: %s',
             filters={all='すべて',favourites='お気に入り',original='オリジナル',custom='カスタム'},
-            reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)'},
+            reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
+            colour='カラーとオプション',global='グローバルカラー',wear='着用',rename='名前を変更',delete='削除',
+            name='名前',save='保存',yes='はい',no='いいえ',
+            reset_ask='Stellar Closetをリセットしますか？すべてのルック、プリセット、カラーが消えます。',
+            clear_ask='プレビュー画像をすべて消去しますか？',delete_ask='%sを削除しますか？'},
         beta='%s（ベータ）',
         original='オリジナルスーツ',
         tabs={head='頭',torso='胴',arms='腕',hips='腰',intimate='秘部',legs='脚',body='体',colour='色',weapon='武器',

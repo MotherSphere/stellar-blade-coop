@@ -445,7 +445,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='บันทึกลุคเป็นพรีเซ็ต',filter='แสดง: %s',
             filters={all='ทั้งหมด',favourites='รายการโปรด',original='ของเดิม',custom='กำหนดเอง'},
-            reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)'},
+            reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
+            colour='สีและตัวเลือก',global='สีรวม',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
+            name='ชื่อ',save='บันทึก',yes='ใช่',no='ไม่',
+            reset_ask='รีเซ็ต Stellar Closet หรือไม่ ลุค พรีเซ็ต และสีทั้งหมดจะหายไป',
+            clear_ask='ล้างภาพตัวอย่างทั้งหมดหรือไม่',delete_ask='ลบ %s หรือไม่'},
         beta='%s (เบต้า)',
         original='ชุดดั้งเดิม',
         tabs={head='ศีรษะ',torso='ลำตัว',arms='แขน',hips='สะโพก',intimate='จุดซ่อนเร้น',legs='ขา',body='ร่างกาย',

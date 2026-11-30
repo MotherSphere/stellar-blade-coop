@@ -486,7 +486,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Look opslaan als preset',filter='Toon: %s',
             filters={all='Alle',favourites='Favorieten',original='Origineel',custom='Eigen'},
-            reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)'},
+            reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)',
+            colour='Kleur en opties',global='Algemene kleuren',wear='Dragen',rename='Hernoemen',delete='Verwijderen',
+            name='Naam',save='Opslaan',yes='Ja',no='Nee',
+            reset_ask='Stellar Closet resetten? Elke look, voorinstelling en kleur verdwijnt.',
+            clear_ask='Alle voorbeeldafbeeldingen wissen?',delete_ask='%s verwijderen?'},
         beta='%s (Beta)',
         original='Originele pakken',
         tabs={head='Hoofd',torso='Romp',arms='Armen',hips='Heupen',intimate='Intiem',legs='Benen',body='Lichaam',

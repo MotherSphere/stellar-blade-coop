@@ -478,7 +478,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='Сохранить образ как пресет',filter='Показать: %s',
             filters={all='Все',favourites='Избранное',original='Оригинальные',custom='Свои'},
-            reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)'},
+            reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
+            colour='Цвет и параметры',global='Общие цвета',wear='Надеть',rename='Переименовать',delete='Удалить',
+            name='Имя',save='Сохранить',yes='Да',no='Нет',
+            reset_ask='Сбросить Stellar Closet? Все образы, наборы и цвета пропадут.',
+            clear_ask='Очистить все превью?',delete_ask='Удалить %s?'},
         beta='%s (бета)',
         original='Оригинальные костюмы',
         tabs={head='Голова',torso='Торс',arms='Руки',hips='Таз',intimate='Интимное',legs='Ноги',body='Тело',

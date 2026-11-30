@@ -386,7 +386,11 @@ return {
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
         equip={save_preset='將造型儲存為預設',filter='顯示：%s',
             filters={all='全部',favourites='收藏',original='原版',custom='自訂'},
-            reset='重設 Stellar Closet',make_thumbs='產生預覽圖',clear_thumbs='清除預覽圖',stock='（僅預覽）'},
+            reset='重設 Stellar Closet',make_thumbs='產生預覽圖',clear_thumbs='清除預覽圖',stock='（僅預覽）',
+            colour='顏色與選項',global='全域顏色',wear='穿上',rename='重新命名',delete='刪除',
+            name='名稱',save='儲存',yes='是',no='否',
+            reset_ask='重設 Stellar Closet？所有造型、預設與顏色都會消失。',
+            clear_ask='清除所有預覽圖？',delete_ask='刪除 %s？'},
         beta='%s（測試版）',
         original='原版服裝',
         tabs={head='頭部',torso='軀幹',arms='手臂',hips='臀部',intimate='私密',legs='腿部',body='身體',colour='顏色',weapon='武器',
