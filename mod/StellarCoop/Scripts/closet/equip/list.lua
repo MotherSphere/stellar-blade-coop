@@ -100,7 +100,7 @@ function List.new(o)
     local cls=nil -- SB's row class, kept for the session.
     local mname,lname=nil,nil -- The master's and the list's full names at the last tick.
     local kept,kind,filled,dirty={},nil,false,false -- Our rows {o,full,row}, their kind, added, refresh asked.
-    local up=false -- State 2 at the last read (kept while our sub-page hides SB's list).
+    local up=false -- State 2 at the last read (kept while a closet page shows).
     local button=nil -- The last focused WB_Equip_LookButtonN off a list.
     local hid=nil -- {full, vis}: SB's detail panel we showed and its own visibility.
     local detail=Detail.new() -- Our texts in SB's detail panel.
@@ -270,7 +270,8 @@ function List.new(o)
         local _,set,inven,lv=widgets(true)
         if not m then hid=nil; return off(nil) end
         if not lv then note_button(set); return off(set) end -- The Hair Salon: no WB_Equip_Inven.
-        if not (hiding() and up) then up=inven:IsVisible() end
+        -- Under a closet page the state stays as before it: a region page shows SB's list frame over the grid itself.
+        if not hiding() then up=inven:IsVisible() end
         if not up then note_button(set); return off(set) end
         if full(lv)~=lname then kept,filled,lname=({}),false,full(lv) end
         local sb,mine=split(lv)

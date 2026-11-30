@@ -457,8 +457,9 @@ return run('page', {
         p.tick()
         eq(R.closes, 1) eq(R.up, false) eq(s.W.inven.vis, 1) eq(held(s), 0)
     end,
-    -- A click on our button that SB's own button took too (SB's list shows): no region page; SB's list showing under
-    -- a region page closes it and leaves SB's list as SB put it.
+    -- A click on our button that SB's own button took too (SB's list shows): no region page. SB's ListView showing
+    -- under a region page is SB's refill of the list frame our page showed (game log after 9db1edbe: the Presets page
+    -- closed 0.1 s after its open): hidden again, the page stays.
     a_click_sb_took_too_leaves_sbs_list = function()
         local p, s, _, _, _, B, R = on_button({}, nil)
         B.hover_id = 'head'
@@ -466,13 +467,19 @@ return run('page', {
         eq(p.click('left'), true) eq(#R.opens, 0) eq(s.W.inven.vis, 4)
         s.W.inven.vis = 1 -- The grid.
         eq(p.click('left'), true) eq(#R.opens, 1) eq(s.W.lv.vis, HIDDEN)
-        s.W.lv.vis = 0 -- SB showed its list after our open: its ListView shows again.
-        p.tick()
-        eq(R.up, false, 'the region page closed') eq(s.W.inven.vis, 4, "SB's list as SB put it")
-        eq(s.W.main.vis, 4, 'the tab strip back') eq(p.showing(), false)
-        local n = 0
-        for _, l in ipairs(s.logs) do if l:find("SB's list opened", 1, true) then n = n + 1 end end
-        eq(n, 2)
+        for _ = 1, 2 do
+            s.W.lv.vis = 0 -- SB refilled its list under our page: its ListView shows again.
+            p.tick()
+            eq(R.up, true, 'the region page stays') eq(s.W.lv.vis, HIDDEN, "SB's ListView hidden again")
+            eq(s.W.inven.vis, 4, "SB's list frame still shown") eq(p.showing(), true)
+        end
+        local n, again = 0, 0
+        for _, l in ipairs(s.logs) do
+            if l:find("SB's list opened", 1, true) then n = n + 1 end
+            if l == "equip: SB's list showed under the head page: hidden again" then again = again + 1 end
+        end
+        eq(n, 1) eq(again, 1, 'one line a Lua load')
+        eq(p.pad('back'), true) eq(s.W.inven.vis, 1, 'back: the grid as before the page')
     end,
     -- In game the first Esc on the grid right after a region page was swallowed: the focus was back on our button,
     -- whose hold 1 kept SB's Cancel and whose back only moved the focus. Now back there is SB's (pick passes Cancel).

@@ -85,8 +85,9 @@
 --     each such click logged with buttons.info()), opens its region's page: the first entry of the stack
 --     (SB's grid and hint bar hidden; SB's list frame shown at its place with its ListView hidden), closet/equip/
 --     region_list.lua's ListView in SB's ListView's place (INTO) with page_model.region_rows, SB's header the page's
---     name and its sort label blank (region_list TITLE). SB's ListView showing again under a region page means SB
---     opened its own list: the page closes. A page opened over a region page hides SB's list frame as a first entry.
+--     name and its sort label blank (region_list TITLE). SB refills the list frame our page shows: its ListView
+--     showing again under a region page is Hidden again. A page opened over a region page hides SB's list frame as
+--     a first entry.
 --     Back (B, Esc) on our button is SB's.
 --   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
 --     header: the worn look); select on a piece or None (pad A, Enter, Space, a left click) wears it (model.choose
@@ -102,7 +103,7 @@
 --     opened them selected; Load and Delete's Yes close every page (the focus back on the Presets button). The Colour
 --     key does nothing there.
 --     A click on our button that SB's own button took too (not seen in the probe, kept safe): SB's list showing at the
---     click opens no region page; SB's list showing under a region page closes it and leaves SB's list as SB put it.
+--     click opens no region page.
 --   The studio camera (closet/equip/camera.lua) works on SB's Equipment page with no closet page and no Hair Salon up:
 --     SB's Exterior grid and its lists (SB's studio damps zoom and yaw only on a list [research]; pan and lights work
 --     on both). There it ticks each frame and takes the camera words of the keys (cam_*, light_*). Elsewhere those
@@ -184,7 +185,7 @@ function EquipPage.new(o)
     local said_off=false -- The native hold's 'off' logged.
     local said_buttons=false -- Our buttons' tick raised (its line logged).
     local said_custom=false -- The Custom sort's open logged.
-    local said_reshow=false -- SB's list shown again under the Custom sort logged.
+    local said_reshow={} -- [region id]: SB's list shown again under that page logged.
     local said_menu=false -- The pause menu the Custom sort found at its open logged.
     local pinned=nil -- {m, full}: the pause menu the Custom sort found drawn at its open, used until a page ends.
     local failed=false -- A list read raised and none ran clean since (its line logged; every hold given back).
@@ -938,24 +939,6 @@ function EquipPage.new(o)
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
         return true
     end
-    -- SB showed its list under the region page (a click on our button that SB's own Blueprint took too: not seen,
-    -- kept safe): the region page closed, what it hid back except SB's list, which stays as SB put it.
-    local function yield_to_sb()
-        local e=table.remove(stack)
-        popped(e,"SB's list showed under it")
-        region.close()
-        local inven=nil
-        pcall(function() inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven) end)
-        local lv=sb_view() -- SB's list frame and ListView as SB put them: neither is given our recorded visibility.
-        local keep={}
-        for _,h in ipairs(e.hid or {}) do
-            if not (inven and h.w==inven or lv and h.w==lv) then keep[#keep+1]=h end
-        end
-        e.hid,e.index=keep,nil
-        put_back(e)
-        ended(e,true)
-        log("equip: SB's list opened under the region page: the region page closed")
-    end
     -- Every page closed with no refill (forget, stop): what each entry hid back, top first.
     local function drop(cause)
         pinned=nil
@@ -1217,8 +1200,6 @@ function EquipPage.new(o)
             if not up then
                 if was then self.forget(('pause page %s, salon %s'):format(tostring(o.pause_page()),
                     salon.shown() and 'up' or 'down')) end
-            -- SB opened its own list under a region page: its ListView, hidden by the region entry, shows again.
-            elseif on_region() and on_region()~='custom' and (function() local lv=sb_view(); return lv and lv:IsVisible() end)() then yield_to_sb()
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
                 region.tick()
@@ -1231,15 +1212,19 @@ function EquipPage.new(o)
             clean=true -- A list read in this pass: a clean end of the pass ends the error state.
         end
         if up then
-            -- SB's refill after its own sort shows its list again (game check of 58cd56e5: SB's rows and sort label
-            -- over the Custom list): SB's ListView Hidden again on each frame. The Custom entry keeps SB's visibility
-            -- to give back.
-            local sb=on_region()=='custom' and sb_view()
+            -- SB's refill shows its list again: after its own sort over the Custom list (game check of 58cd56e5: SB's
+            -- rows and sort label over it) and at once under a region page, whose shown list frame SB fills with the
+            -- focused slot's rows (game log after 9db1edbe: Exospine under the Presets page). SB's ListView Hidden
+            -- again on each frame; the page stays. The entry keeps SB's visibility to give back. SB's grid is Hidden
+            -- under a region page and the native hold keeps SB's Confirm: no user action of SB's opens its list there.
+            local r=on_region()
+            local sb=r and sb_view()
             if sb and sb:IsVisible() then
                 pcall(function() sb:SetVisibility(HIDDEN) end)
-                if not said_reshow then
-                    said_reshow=true
-                    log("equip: SB's list showed under the Custom sort: hidden again")
+                if not said_reshow[r] then
+                    said_reshow[r]=true
+                    log(r=='custom' and "equip: SB's list showed under the Custom sort: hidden again"
+                        or "equip: SB's list showed under the "..r.." page: hidden again")
                 end
             end
             local bits=o.pad_bits and o.pad_bits() or 0

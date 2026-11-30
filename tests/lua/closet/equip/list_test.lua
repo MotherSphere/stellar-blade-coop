@@ -50,6 +50,18 @@ return run('list', {
         same(spy.logs, {'equip: list shows but no kind: SlotType 6 of the first of 4 SB rows, focused LookButton none'})
         eq(ours(p.lv), 0, 'no rows of ours')
     end,
+    -- Game log after 9db1edbe: a region page shows SB's list frame (SelfHitTestInvisible) over the grid, SB refills
+    -- its ListView with the focused slot's rows (Exospine, SlotType 3). The frame our page showed is no SB list.
+    a_list_frame_our_page_showed_is_not_sbs_list = function()
+        F.reset()
+        local p = F.page({items = sb(16, 3), list = false})
+        local hiding = false
+        local l, spy = make(p, {hiding = function() return hiding end})
+        eq(l.tick(), nil)
+        hiding, p.inven.vis = true, 4
+        eq(l.tick(), nil) eq(l.tick(), nil)
+        same(spy.logs, {}, 'no list read under our page') eq(#spy.rows, 0) eq(ours(p.lv), 0)
+    end,
     a_rebuild_adds_our_rows_once = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})
