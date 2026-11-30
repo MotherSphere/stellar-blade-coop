@@ -428,7 +428,7 @@ return {
             reset_ask='Stellar Closet을 초기화할까요? 옷장의 모든 파츠와 색상이 EVE에게서 벗겨집니다.',
             clear_ask='미리보기 이미지를 모두 지울까요?',delete_ask='%s을(를) 삭제할까요?',
             save_look='현재 룩 저장',load='불러오기',overwrite='현재 룩으로 덮어쓰기',
-            overwrite_ask='%s을(를) 현재 룩으로 덮어쓸까요?',missing='없는 파츠',
+            overwrite_ask='%s을(를) 현재 룩으로 덮어쓸까요?',missing='없는 파츠',load_failed='이 프리셋을 불러오지 못했습니다. 이유는 UE4SS.log에 있습니다.',
             hints={colour='색상 및 옵션',camera='카메라',pan='이동/높이',light='조명',bright='밝기',reset='초기화',leave='나가기',sort='정렬: %s',
                 zoom='줌',bright_hold='누른 채 줌: 밝기'}},
         tabs={presets='프리셋',head='머리',torso='몸통',arms='팔',hips='엉덩이',intimate='은밀한 곳',legs='다리',body='몸',

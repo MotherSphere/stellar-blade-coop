@@ -497,7 +497,7 @@ return {
             reset_ask='Redefinir Stellar Closet? Todas as peças e cores do armário saem de EVE.',
             clear_ask='Limpar todas as imagens de prévia?',delete_ask='Excluir %s?',
             save_look='Salvar visual atual',load='Carregar',overwrite='Substituir pelo visual atual',
-            overwrite_ask='Substituir %s pelo visual atual?',missing='Peças ausentes',
+            overwrite_ask='Substituir %s pelo visual atual?',missing='Peças ausentes',load_failed='Esta predefinição não foi carregada. O UE4SS.log diz por quê.',
             hints={colour='Cor e opções',camera='Câmera',pan='Mover/Altura',light='Luz',bright='Brilho',reset='Redefinir',leave='Sair',sort='Ordem: %s',
                 zoom='Zoom',bright_hold='Segure + zoom: Brilho'}},
         tabs={presets='Predefinições',head='Cabeça',torso='Tronco',arms='Braços',hips='Quadris',intimate='Íntimo',legs='Pernas',body='Corpo',

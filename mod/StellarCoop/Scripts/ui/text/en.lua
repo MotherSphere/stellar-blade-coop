@@ -598,7 +598,7 @@ return {
             -- The Presets page (closet/equip/page_model.lua): its Save row, a preset's Load and Overwrite rows,
             -- the Overwrite question (%s the preset's name) and the line of a preset with a pack removed.
             save_look='Save current look',load='Load',overwrite='Overwrite with current look',
-            overwrite_ask='Overwrite %s with the current look?',missing='Missing pieces',
+            overwrite_ask='Overwrite %s with the current look?',missing='Missing pieces',load_failed='This preset did not load. UE4SS.log says why.',
             -- The hint line of the studio camera (closet/equip/page.lua over closet/equip/hints.lua): a key's word after
             -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name); colour:
             -- the D-pad Right or Right arrow hint on a highlighted suit row or salon tile (its Colour and options page).

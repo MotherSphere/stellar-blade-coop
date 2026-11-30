@@ -209,7 +209,13 @@ function PageModel.new(o)
         elseif page.kind == 'preset' then
             local n = page.n
             return {cat('preset', label(n), {
-                option('load', eq.load, function() o.presets.wear(n); return 'closet', 'close' end),
+                option('load', eq.load, function()
+                    -- A refused Load (pieces gone, no EVE, a look that does not read) says so and keeps the page.
+                    local good, why = o.presets.wear(n)
+                    if good then return 'closet', 'close' end
+                    log('presets: Load refused: ' .. tostring(why))
+                    o.tell('closet.equip.load_failed')
+                end),
                 option('overwrite', eq.overwrite, function() return 'closet', 'confirm', {overwrite = n} end),
                 option('rename', eq.rename, function() return 'closet', 'name', n end),
                 option('delete', eq.delete, function() return 'closet', 'confirm', {delete = n} end)})}

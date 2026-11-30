@@ -501,7 +501,7 @@ return {
             reset_ask='Réinitialiser Stellar Closet ? Chaque pièce et couleur du dressing quitte EVE.',
             clear_ask='Effacer tous les aperçus ?',delete_ask='Supprimer %s ?',
             save_look='Enregistrer le look actuel',load='Charger',overwrite='Remplacer par le look actuel',
-            overwrite_ask='Remplacer %s par le look actuel ?',missing='Pièces manquantes',
+            overwrite_ask='Remplacer %s par le look actuel ?',missing='Pièces manquantes',load_failed="Ce préréglage n'a pas été chargé. UE4SS.log indique pourquoi.",
             hints={colour='Couleur et options',camera='Caméra',pan='Bouger/Hauteur',light='Lumière',bright='Luminosité',reset='Réinitialiser',leave='Quitter',sort='Tri : %s',
                 zoom='Zoom',bright_hold='Maintenir + zoom : Luminosité'}},
         tabs={presets='Préréglages',head='Tête',torso='Torse',arms='Bras',hips='Hanches',intimate='Intime',legs='Jambes',body='Corps',

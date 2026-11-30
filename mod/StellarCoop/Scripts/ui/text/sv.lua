@@ -481,7 +481,7 @@ return {
             reset_ask='Återställa Stellar Closet? Alla garderobsdelar och färger tas av EVE.',
             clear_ask='Rensa alla förhandsbilder?',delete_ask='Ta bort %s?',
             save_look='Spara nuvarande look',load='Läs in',overwrite='Skriv över med nuvarande look',
-            overwrite_ask='Skriva över %s med nuvarande look?',missing='Saknade delar',
+            overwrite_ask='Skriva över %s med nuvarande look?',missing='Saknade delar',load_failed='Den här förinställningen lästes inte in. UE4SS.log säger varför.',
             hints={colour='Färg och alternativ',camera='Kamera',pan='Panorera/Höjd',light='Ljus',bright='Ljusstyrka',reset='Återställ',leave='Lämna',sort='Sortering: %s',
                 zoom='Zoom',bright_hold='Håll + zoom: Ljusstyrka'}},
         tabs={presets='Förval',head='Huvud',torso='Bål',arms='Armar',hips='Höfter',intimate='Intimt',legs='Ben',body='Kropp',

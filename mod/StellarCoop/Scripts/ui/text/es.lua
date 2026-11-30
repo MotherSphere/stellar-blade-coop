@@ -497,7 +497,7 @@ return {
             reset_ask='¿Restablecer Stellar Closet? Todas las piezas y colores del armario se quitan de EVE.',
             clear_ask='¿Borrar todas las imágenes de vista previa?',delete_ask='¿Eliminar %s?',
             save_look='Guardar look actual',load='Cargar',overwrite='Sobrescribir con el look actual',
-            overwrite_ask='¿Sobrescribir %s con el look actual?',missing='Faltan piezas',
+            overwrite_ask='¿Sobrescribir %s con el look actual?',missing='Faltan piezas',load_failed='Este preajuste no se ha cargado. UE4SS.log indica por qué.',
             hints={colour='Color y opciones',camera='Cámara',pan='Mover/Altura',light='Luz',bright='Brillo',reset='Restablecer',leave='Salir',sort='Orden: %s',
                 zoom='Zoom',bright_hold='Mantén + zoom: Brillo'}},
         tabs={presets='Preajustes',head='Cabeza',torso='Torso',arms='Brazos',hips='Caderas',intimate='Íntimo',legs='Piernas',body='Cuerpo',

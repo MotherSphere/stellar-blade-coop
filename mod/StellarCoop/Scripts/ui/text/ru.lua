@@ -485,7 +485,7 @@ return {
             reset_ask='Сбросить Stellar Closet? Все вещи и цвета гардероба снимаются с EVE.',
             clear_ask='Очистить все превью?',delete_ask='Удалить %s?',
             save_look='Сохранить текущий образ',load='Загрузить',overwrite='Заменить текущим образом',
-            overwrite_ask='Заменить %s текущим образом?',missing='Недостающие части',
+            overwrite_ask='Заменить %s текущим образом?',missing='Недостающие части',load_failed='Этот пресет не загружен. Причина указана в UE4SS.log.',
             hints={colour='Цвет и параметры',camera='Камера',pan='Сдвиг/Высота',light='Свет',bright='Яркость',reset='Сброс',leave='Выход',sort='Сортировка: %s',
                 zoom='Масштаб',bright_hold='Удерживать + масштаб: Яркость'}},
         tabs={presets='Пресеты',head='Голова',torso='Торс',arms='Руки',hips='Таз',intimate='Интимное',legs='Ноги',body='Тело',

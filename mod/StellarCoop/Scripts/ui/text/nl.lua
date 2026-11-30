@@ -493,7 +493,7 @@ return {
             reset_ask='Stellar Closet resetten? Elk kledingstuk en elke kleur van de kast gaat van EVE af.',
             clear_ask='Alle voorbeeldafbeeldingen wissen?',delete_ask='%s verwijderen?',
             save_look='Huidige look opslaan',load='Laden',overwrite='Overschrijven met huidige look',
-            overwrite_ask='%s overschrijven met de huidige look?',missing='Ontbrekende delen',
+            overwrite_ask='%s overschrijven met de huidige look?',missing='Ontbrekende delen',load_failed='Deze voorinstelling is niet geladen. UE4SS.log zegt waarom.',
             hints={colour='Kleur en opties',camera='Camera',pan='Schuif/Hoogte',light='Licht',bright='Helderheid',reset='Herstellen',leave='Verlaten',sort='Sorteren: %s',
                 zoom='Zoom',bright_hold='Vasthouden + zoom: Helderheid'}},
         tabs={presets='Voorkeuzes',head='Hoofd',torso='Romp',arms='Armen',hips='Heupen',intimate='Intiem',legs='Benen',body='Lichaam',

@@ -496,7 +496,7 @@ return {
             reset_ask='Palautetaanko Stellar Closet? Kaikki vaatekaapin osat ja värit poistuvat EVEltä.',
             clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?',
             save_look='Tallenna nykyinen ulkoasu',load='Lataa',overwrite='Korvaa nykyisellä ulkoasulla',
-            overwrite_ask='Korvataanko %s nykyisellä ulkoasulla?',missing='Puuttuvia osia',
+            overwrite_ask='Korvataanko %s nykyisellä ulkoasulla?',missing='Puuttuvia osia',load_failed='Tätä esiasetusta ei ladattu. UE4SS.log kertoo syyn.',
             hints={colour='Väri ja asetukset',camera='Kamera',pan='Siirto/Korkeus',light='Valo',bright='Kirkkaus',reset='Nollaa',leave='Poistu',sort='Järjestys: %s',
                 zoom='Zoomaus',bright_hold='Pidä + zoomaus: Kirkkaus'}},
         tabs={presets='Esiasetukset',head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',

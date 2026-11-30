@@ -496,7 +496,7 @@ return {
             reset_ask='Repor Stellar Closet? Todas as peças e cores do roupeiro saem de EVE.',
             clear_ask='Limpar todas as imagens de pré-visualização?',delete_ask='Eliminar %s?',
             save_look='Guardar visual atual',load='Carregar',overwrite='Substituir pelo visual atual',
-            overwrite_ask='Substituir %s pelo visual atual?',missing='Peças em falta',
+            overwrite_ask='Substituir %s pelo visual atual?',missing='Peças em falta',load_failed='Esta predefinição não foi carregada. O UE4SS.log indica porquê.',
             hints={colour='Cor e opções',camera='Câmara',pan='Mover/Altura',light='Luz',bright='Brilho',reset='Repor',leave='Sair',sort='Ordem: %s',
                 zoom='Zoom',bright_hold='Manter + zoom: Brilho'}},
         tabs={presets='Predefinições',head='Cabeça',torso='Tronco',arms='Braços',hips='Ancas',intimate='Íntimo',legs='Pernas',body='Corpo',

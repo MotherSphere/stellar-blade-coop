@@ -34,7 +34,7 @@ local function make(list, cam)
     local pm = PageModel.new({model = {options = function(fit) return OPTIONS[fit] or {} end}, options = options,
         colour = colour, shape = {off = function() log('shape.off') end},
         presets = {list = function() return list or {{n = 1, fit = 'x'}} end,
-            wear = function(n) log('presets.wear ' .. n) end, delete = function(n) log('presets.delete ' .. n) end,
+            wear = function(n) log('presets.wear ' .. n); if s.wear_fails then return false, 'gone' end return true end, delete = function(n) log('presets.delete ' .. n) end,
             overwrite = function(n) log('presets.overwrite ' .. n); return true end,
             rename = function(n, name) log('presets.rename ' .. n .. ' ' .. name); return true end},
         thumbs = {clear = function() log('thumbs.clear'); return not s.clear_fails, 'busy now' end,
@@ -245,6 +245,15 @@ return run('page_model', {
         a, k, t = pick(pm, 'overwrite')
         eq(a, 'closet') eq(k, 'confirm') eq(t.overwrite, 1)
         same(s.calls, {'presets.wear 1'}, 'no overwrite before Yes')
+    end,
+    -- A refused Load says so on screen (all languages) and keeps the preset's page.
+    a_refused_load_tells_and_keeps_the_page = function()
+        local pm, s = make()
+        s.wear_fails = true
+        pm.open_preset(1)
+        same({pick(pm, 'load')}, {}, 'no close')
+        same(s.tells, {'closet.equip.load_failed'})
+        eq(pm.categories({})[1].label, 'Preset 1', 'the page stays')
     end,
     -- Overwrite's Yes takes the look now and goes back to the preset's page; No only goes back.
     confirm_overwrite = function()

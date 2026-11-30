@@ -428,7 +428,7 @@ return {
             reset_ask='Stellar Closetをリセットしますか？クローゼットのパーツとカラーはすべてEVEから外れます。',
             clear_ask='プレビュー画像をすべて消去しますか？',delete_ask='%sを削除しますか？',
             save_look='現在のルックを保存',load='読み込む',overwrite='現在のルックで上書き',
-            overwrite_ask='%sを現在のルックで上書きしますか？',missing='足りないパーツ',
+            overwrite_ask='%sを現在のルックで上書きしますか？',missing='足りないパーツ',load_failed='このプリセットは読み込めませんでした。理由は UE4SS.log にあります。',
             hints={colour='カラーとオプション',camera='カメラ',pan='移動/高さ',light='ライト',bright='明るさ',reset='リセット',leave='終了',sort='並び替え: %s',
                 zoom='ズーム',bright_hold='長押し＋ズーム：明るさ'}},
         tabs={presets='プリセット',head='頭',torso='胴',arms='腕',hips='腰',intimate='秘部',legs='脚',body='体',colour='色',weapon='武器',

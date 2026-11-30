@@ -487,7 +487,7 @@ return {
             reset_ask='Zresetować Stellar Closet? Wszystkie części i kolory z szafy zostaną zdjęte z EVE.',
             clear_ask='Wyczyścić wszystkie obrazy podglądu?',delete_ask='Usunąć %s?',
             save_look='Zapisz obecny wygląd',load='Wczytaj',overwrite='Nadpisz obecnym wyglądem',
-            overwrite_ask='Nadpisać %s obecnym wyglądem?',missing='Brakujące elementy',
+            overwrite_ask='Nadpisać %s obecnym wyglądem?',missing='Brakujące elementy',load_failed='Ten zestaw nie został wczytany. Przyczyna jest w UE4SS.log.',
             hints={colour='Kolor i opcje',camera='Kamera',pan='Ruch/Wysokość',light='Światło',bright='Jasność',reset='Reset',leave='Wyjście',sort='Sortuj: %s',
                 zoom='Zoom',bright_hold='Przytrzymaj + zoom: Jasność'}},
         tabs={presets='Presety',head='Głowa',torso='Tułów',arms='Ręce',hips='Biodra',intimate='Intymne',legs='Nogi',body='Ciało',
