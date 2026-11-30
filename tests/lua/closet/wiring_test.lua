@@ -218,6 +218,26 @@ local tests = {
         M.pause_page = nil
         eq(given.dress.paused(), true, 'no pause_page at all')
     end,
+    -- Task 10: coop closet thumbs' run from Make preview pictures (menu=true) on the Equipment page is not refused for
+    -- the pause (closet/thumbs.lua's 'screen' wait reads the wiring's paused); on another tab it is. The real
+    -- closet/thumbs.lua over the options the wiring gave, with a folder and no EVE (its next wait: loading).
+    thumbs_run_on_the_equipment_page = function()
+        local M, _, _, given = wire({})
+        package.loaded['closet.thumbs'] = nil
+        local helpers = package.loaded.UEHelpers
+        package.loaded.UEHelpers = helpers or {GetPlayer = function() return nil end} -- core/player.lua's require.
+        local o = {folder = 'F', her = function() return nil end}
+        for k, v in pairs(given.thumbs) do if o[k] == nil then o[k] = v end end
+        local thumbs = require('closet.thumbs').new(o)
+        M.kit.paused, M.hud_shown = function() return true end, true
+        M.pause_page = function() return 1 end
+        local good, why = thumbs.run(false, nil, true)
+        eq(good, false) ok(not why:find('paused', 1, true), why) ok(why:find('not in the world', 1, true), why)
+        M.pause_page = function() return 2 end
+        good, why = thumbs.run(false, nil, true)
+        eq(good, false) eq(why, 'closet thumbs: not while the game is paused or shows a screen')
+        package.loaded['closet.thumbs'], package.loaded.UEHelpers = nil, helpers
+    end,
     -- The studio part (closet/equip/studio.lua): one, with added parts (the PARTS pick: yes), ticked by the page
     -- after the list and the salon, after the options layer, under the page's guard.
     the_studio_ticks_after_the_options_layer = function()

@@ -26,8 +26,10 @@
 -- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (2 L3), pad_levels=fn ->
 -- right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the right stick is SB's, never read here), held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn ->
 -- notches since the last call, pointer=fn -> x, y, log}
--- Cam.new(o) -> {tick(dt), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> nil, light() -> preset,
--- factor, forget(), stop()}
+-- shot(): the studio's CineCamera for closet/thumbs.lua's snap: {at=its world location, look=LOOK cm along its front,
+-- tanv=tan(FieldOfView/2)}, or nil (no studio, no camera, an engine error: logged once).
+-- Cam.new(o) -> {tick(dt), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look, tanv}|nil,
+-- light() -> preset, factor, forget(), stop()}
 -- Facts:
 --   ASBStudioActor.TargetSplineProgress float +0x810 (clamped 0..1), TargetCameraRotationYaw float +0x820, written by
 --     reflected name [V pass2; P3 log step 4: damped, moves in SB's list only].
@@ -40,6 +42,11 @@
 --     [R closet/ui/lights.lua, read in Ghidra 26 Nov 2026]; bSRGB false keeps the bytes given (FLinearColor
 --     ToFColor(false) [UE source]). USceneComponent.K2_SetRelativeLocation(NewLocation, bSweep, SweepHitResult,
 --     bTeleport) [R closet/ui/lights.lua params 0x146e68370].
+--   The studio camera: the CineCameraComponent named CineCamera under Root, FieldOfView 29.8629 [V P3 log:90-91];
+--     class registered by FUN_143d90260 in /Script/CinematicCamera [V pass2]. UCameraComponent.FieldOfView (name
+--     0x145b2b848, next to SetFieldOfView and GetFieldOfView) and USceneComponent.GetForwardVector (native entry
+--     0x14664b980, name 0x14657c500) read in Ghidra on 29 Nov 2026; K2_GetComponentLocation (native entry
+--     0x14664bb30) [R closet/thumbs.lua]. A SceneCapture2D there wrote a 512x640 PNG while paused [V P4 log P9].
 local U=require('core.unreal')
 local Cam={}
 Cam.LIGHTS={'game','studio','warm','cool','rim'}
@@ -54,6 +61,8 @@ Cam.NUDGE,Cam.NUDGE_BY=true,0.002 -- [P5 NUDGE yes]
 Cam.TAG='Spline_Root' -- [V pass2 string 0x145d00998]
 Cam.SCENE='/Script/Engine.SceneComponent'
 Cam.RECT='/Script/Engine.RectLightComponent' -- [V P3 log:106-109]
+Cam.CINE='/Script/CinematicCamera.CineCameraComponent' -- The studio camera's class [V pass2 FUN_143d90260].
+Cam.LOOK=100 -- cm along the camera's front: the look point closet/thumbs.lua's aim turns the capture to.
 Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_Left=true,
     Hair_Rim_RectLight_Right=true} -- [V P3 log:106-109]
 local RIM={Hair_Rim_RectLight_Left=true,Hair_Rim_RectLight_Right=true}
@@ -256,7 +265,21 @@ function Cam.new(o)
         if pan~=0 or height~=0 then pan,height,carrier=0,0,true end
         apply()
     end
-    function self.shot() return nil end -- Task 10 fills it.
+    function self.shot()
+        local ran,got=pcall(function()
+            local a=U.valid(o.studio and o.studio())
+            if not a then return nil end
+            local c
+            U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) c=c or U.valid(x) end)
+            if not c then return nil end
+            local at,f=U.value_of(c:K2_GetComponentLocation()),U.value_of(c:GetForwardVector())
+            return {at={X=at.X,Y=at.Y,Z=at.Z},look={X=at.X+f.X*Cam.LOOK,Y=at.Y+f.Y*Cam.LOOK,Z=at.Z+f.Z*Cam.LOOK},
+                tanv=math.tan(math.rad(c.FieldOfView/2))}
+        end)
+        if ran then return got end
+        if not said then said=true; log('camera: '..tostring(got)) end
+        return nil
+    end
     function self.light() if not loaded then load() end return preset,factor end
     function self.forget()
         preset,factor,lit='game',1,true

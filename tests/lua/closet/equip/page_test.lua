@@ -144,8 +144,16 @@ local function make(w, real, opts)
     function R.mark(slot, fit) R.marked = {slot, fit} end
     function R.forget() R.forgets = R.forgets + 1; R.up = false end
     function R.stop() R.stops = R.stops + 1; R.up = false end
-    local TH = {run = function() s.thumbs[#s.thumbs + 1] = 'run' end,
-        clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end}
+    local TH = {run = function(redo, only, menu)
+            s.thumbs[#s.thumbs + 1] = {'run', redo, only, menu}
+            return true, 'closet thumbs: 2 picture(s) of 1 outfit(s) to make'
+        end,
+        clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end,
+        snap = function(fit, shot, slot)
+            s.thumbs[#s.thumbs + 1] = {'snap', fit, shot, slot}
+            if s.snap_fails then return false, 'closet thumbs: no closet camera' end
+            return true
+        end}
     local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
     -- SB's Equipment page (fakes.lua): 8 SB rows, the cursor on index 5; WB_Equip_MainTab with a visibility.
     local items = {}
@@ -733,11 +741,41 @@ return run('page', {
         p.tick() eq(s.selects[#s.selects], 'save_preset', 'the selection back on the row')
         eq(p.key('select'), true) same(s.saves, {'nil', 'nil'}) eq(#s.opens, 2)
     end,
-    make_waits_for_its_task = function()
+    -- Task 10: Make preview pictures starts the bulk run while paused (menu=true: it skips the SBO menu's wait) by pad
+    -- A, Enter or Space and a click on the row.
+    make_thumbs_by_pad_and_key = function()
         local p, s, L = make({})
         L.on('make_thumbs'); p.tick()
-        eq(p.pad('select'), true) eq(p.key('select'), true)
-        eq(count(s.logs, 'make_thumbs: needs Task 10'), 2) same(s.thumbs, {})
+        eq(p.pad('select'), true) same(s.thumbs, {{'run', false, nil, true}}, 'pad A')
+        eq(p.key('select'), true) same(s.thumbs[2], {'run', false, nil, true}, 'Enter or Space')
+        eq(p.click('left'), true) same(s.thumbs[3], {'run', false, nil, true}, 'a click on the row')
+        eq(#s.thumbs, 3) eq(count(s.logs, 'make_thumbs: needs Task 10'), 0)
+    end,
+    -- Task 10: the picture word (P, pad View held: the pad word menu) on a custom outfit takes its picture from the
+    -- studio camera; on a preset the worn whole outfit's; on an SB row nothing and false. Told.
+    picture_by_p_and_view_held = function()
+        local c = fake_cam()
+        local SHOT = {at = {X = 1, Y = 2, Z = 3}, look = {X = 101, Y = 2, Z = 3}, tanv = 0.2666}
+        function c.shot() return SHOT end
+        local p, s, L = make({FullOutfit = 'y'}, nil, {cam = c})
+        L.on('custom:x'); p.tick()
+        eq(p.key('picture'), true) same(s.thumbs, {{'snap', 'x', SHOT}}, 'P')
+        eq(p.pad('menu'), true) same(s.thumbs[2], {'snap', 'x', SHOT}, 'View held')
+        eq(#s.thumbs, 2, 'once each') eq(s.tells[#s.tells], T.en.closet.picture.saved:format('X'))
+        L.on('preset:1'); p.tick()
+        eq(p.key('picture'), true) same(s.thumbs[3], {'snap', 'y', SHOT}, 'a preset: the worn outfit')
+        L.sb(); p.tick()
+        eq(p.key('picture'), false, 'SB row: P') eq(p.pad('menu'), false, 'SB row: View held') eq(#s.thumbs, 3)
+        s.snap_fails = true
+        L.on('custom:x'); p.tick()
+        eq(p.key('picture'), true) eq(s.tells[#s.tells], T.en.closet.picture.failed)
+    end,
+    picture_on_a_preset_with_no_whole_outfit_says_so = function()
+        local c = fake_cam()
+        function c.shot() return {} end
+        local p, s, L = make({}, nil, {cam = c})
+        L.on('preset:1'); p.tick()
+        eq(p.pad('menu'), true) same(s.thumbs, {}) eq(s.tells[#s.tells], T.en.closet.picture.none)
     end,
     reset_asks_first = function()
         local p, s, L = make({FullOutfit = 'x'})

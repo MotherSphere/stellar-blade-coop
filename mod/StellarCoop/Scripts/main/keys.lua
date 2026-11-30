@@ -173,8 +173,8 @@ if M.settings then
     end
     -- The studio camera's keys (closet/equip/camera.lua), only while the pause menu's Equipment page shows
     -- (closet/equip/page.lua's key takes the word): J and L turn, U and O zoom, I and K raise, C the camera mode,
-    -- Backspace resets; its lights: V the next preset, Shift+U and Shift+O the intensity down and up; P the worn
-    -- outfit's preview picture. Nothing anywhere else.
+    -- Backspace resets; its lights: V the next preset, Shift+U and Shift+O the intensity down and up; P the
+    -- hovered custom outfit's preview picture (a preset row: the worn outfit's). Nothing anywhere else.
     -- Shift+U and Shift+O are bound before the plain U and O: a plain press within 0.2 s after one of them, if UE4SS
     -- also calls the plain bind for it, is the same press, dropped (as an F-key's).
     local shifted={} -- U or O to when it was last pressed with Shift (os.clock).

@@ -9,14 +9,15 @@
 local run = dofile('tests/lua/closet/run.lua')
 local Cam = require('closet.equip.camera')
 
-local SCENE, RECT = {name = 'SceneComponent'}, {name = 'RectLightComponent'}
-for _, c in ipairs({SCENE, RECT}) do
+local SCENE, RECT, CINE = {name = 'SceneComponent'}, {name = 'RectLightComponent'}, {name = 'CineCameraComponent'}
+for _, c in ipairs({SCENE, RECT, CINE}) do
     c.type = function() return 'UObject' end
     c.IsValid = function() return true end
 end
 StaticFindObject = function(path)
     if path == Cam.SCENE then return SCENE end
     if path == Cam.RECT then return RECT end
+    if path == Cam.CINE then return CINE end
 end
 FName = function(s) return s end
 
@@ -54,7 +55,12 @@ local function studio()
         assert(cls == SCENE and tag == 'Spline_Root', 'the Spline_Root scene components')
         return self.roots
     end
+    -- The CineCamera at (1, 2, 3) facing +X, FieldOfView 29.86 [V P3 log:90-91].
+    a.camera = obj('CineCamera', {FieldOfView = 29.86})
+    function a.camera:K2_GetComponentLocation() return {X = 1, Y = 2, Z = 3} end
+    function a.camera:GetForwardVector() return {X = 1, Y = 0, Z = 0} end
     function a:K2_GetComponentsByClass(cls)
+        if cls == CINE then return {self.camera} end
         assert(cls == RECT, 'the rect lights')
         return self.lights
     end
@@ -279,6 +285,15 @@ return run('camera', {
             cam.tick(0.1) -- The nudge back.
             near(zoom(s), 0, how) near(yaw(s), 0, how) near(pan(s), 0, how) near(height(s), 0, how)
         end
+    end,
+    -- Task 10: the preview picture's camera is the studio's CineCamera: its place, a look point along its front and
+    -- the tangent of half its FieldOfView.
+    shot_is_the_studio_camera = function()
+        local cam = make()
+        local shot = cam.shot()
+        same(shot.at, {X = 1, Y = 2, Z = 3}, 'at the CineCamera')
+        near(shot.look.X, 1 + Cam.LOOK, 'along its front') near(shot.look.Y, 2) near(shot.look.Z, 3)
+        ok(math.abs(shot.tanv - 0.2666) < 1e-4, 'tanv ' .. tostring(shot.tanv))
     end,
     no_studio_keeps_the_state = function()
         local cam, s = make()

@@ -6,7 +6,8 @@
 -- the look goes on the real EVE through M.closet (coop-closet.txt), never into SB's equipment, inventory or save.
 --
 -- o: {list, salon, studio (built by the wiring), model (closet/ui/model.lua's, no filter), rows=closet/equip/rows.lua,
---     closet=M.closet (choices, wear, off), presets=M.closet_presets (wear, save, fav, is_fav), thumbs=M.closet_thumbs,
+--     closet=M.closet (choices, wear, off), presets=M.closet_presets (wear, save, fav, is_fav),
+--     thumbs=M.closet_thumbs (run, snap, clear),
 --     pause_page=fn -> the pause menu's tab or nil, pad_bits=fn -> X/L3/R3 bits (4 R3), dpad_held=fn -> coop_held's
 --     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (main/boot.lua's M.pause_hold), log, clock,
 --     page_model=closet/equip/page_model.lua's, master=fn -> the pause menu (M.pause_tab.master) or nil,
@@ -63,6 +64,11 @@
 --     camera line; leaving it (L3, C, B, Esc, the list going away) asks hold 0. In camera mode R3 resets the camera in
 --     place of the favourite, the D-pad Right and Left presses (coop_held 3 and 1) and the Right and Left arrows step
 --     the light preset in place of the Colour key.
+--   Preview pictures (closet/thumbs.lua): the picture word (P, pad View held: the pad word menu) on SB's list with no
+--     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot());
+--     on a preset row the one whole outfit worn now (none: closet.picture.none). Told saved or failed (logged). On an
+--     SB row or anything else of ours: nothing, false. Make preview pictures (pad A, Enter, Space, a click) starts the
+--     bulk run while paused: thumbs.run(false, nil, true), its answer logged.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
 --     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
@@ -73,7 +79,7 @@
 local Fits=require('closet.fits')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
-for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset'}) do NONE[k]=function() end end
+for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot'}) do NONE[k]=function() end end
 NONE.mode=function() return false end
 -- The camera's words from the keys (main/keys.lua).
 local CAM_WORDS={cam_left=true,cam_right=true,cam_up=true,cam_down=true,cam_in=true,cam_out=true,cam_reset=true,
@@ -541,7 +547,9 @@ function EquipPage.new(o)
             filter=filter%#Rows.FILTERS+1
             list.refresh()
             reselect=row.id
-        elseif row.action=='make_thumbs' then log('make_thumbs: needs Task 10')
+        elseif row.action=='make_thumbs' then
+            local _,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
+            log('equip: '..tostring(line))
         elseif row.action=='clear_thumbs' then open(function() pm.open_confirm('clear') end,row.id)
         elseif row.action=='reset' then open(function() pm.open_confirm('reset') end,row.id)
         elseif row.fit then
@@ -557,6 +565,29 @@ function EquipPage.new(o)
         list.mark('bFavorites',function(r) return r.fit~=nil and o.presets.is_fav(r.fit) end)
         -- Only the Favourites filter changes which rows show: a refill there, the selection back on this row.
         if Rows.FILTERS[filter]=='favourites' then list.refresh(); reselect=row.id end
+        return true
+    end
+    -- The picture word on our list row: a custom outfit's picture, on a preset the worn whole outfit's; told.
+    local function picture()
+        local row=cur and cur.target==list and cur.row
+        if not row then return false end
+        local fit=nil
+        if row.preset then
+            for _,c in ipairs(worn()) do if slots(c)[1]=='FullOutfit' and #slots(c)==1 then fit=c.fit end end
+            if not fit then
+                if o.tell then o.tell(function(t) return t.closet.picture.none end) end
+                return true
+            end
+        elseif row.fit and row.id:find('^custom:') then fit=row.fit
+        else return false end
+        local ran,good,why=pcall(o.thumbs.snap,fit,cam.shot())
+        if not (ran and good) then
+            log('equip: preview picture not taken: '..tostring(ran and why or good))
+            if o.tell then o.tell(function(t) return t.closet.picture.failed end) end
+            return true
+        end
+        local name=Fits.get(fit) and Fits.get(fit).Outfit or fit
+        if o.tell then o.tell(function(t) return t.closet.picture.saved:format(name) end) end
         return true
     end
     -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it), a preset's
@@ -649,6 +680,7 @@ function EquipPage.new(o)
             return paged(word)
         end
         if word=='select' then return select() end
+        if word=='menu' then return picture() end -- View held.
         return word=='left' or word=='right' -- The left stick makes them too: they do nothing here.
     end
     function self.key(word)
@@ -665,6 +697,7 @@ function EquipPage.new(o)
         if word=='select' then return select() end
         if word=='right' then return colour() end
         if word=='fav' then return fav() end
+        if word=='picture' then return picture() end -- P.
         return false
     end
     -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.

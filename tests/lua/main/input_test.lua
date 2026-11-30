@@ -942,7 +942,7 @@ end)()
 end)()
 
 -- The pause menu's Equipment page (closet/equip/page.lua, M.closet_equip): while it shows, the pad's words go to its
--- pad first (before the pause tab's nav); Enter, Space, the Right arrow, Esc and F go to its key as select, select,
+-- pad first (before the pause tab's nav), View held among them as menu; Enter, Space, the Right arrow, Esc and F go to its key as select, select,
 -- right, back and fav; the left and right mouse buttons to its click. D (W, A, S, Z and Q alike) never reaches it.
 -- While it does not show, the old routes run.
 ;(function()
@@ -952,8 +952,8 @@ end)()
     kit_ready=true; quarter()
     assert(ce.o and ce.o.list and ce.o.studio and ce.o.salon,'The page, built with the parts of the wiring')
     ce.shown,pt.page=true,true
-    pad(5,6,4)
-    assert(table.concat(ce.pads,' ')=='select back right' and #pt.navs==0,table.concat(ce.pads,' '))
+    pad(5,6,4,7) -- 7: View held, the page's picture word menu (Task 10).
+    assert(table.concat(ce.pads,' ')=='select back right menu' and #pt.navs==0,table.concat(ce.pads,' '))
     key('RETURN'); key('SPACE'); key('RIGHT_ARROW'); key('ESCAPE'); key('F')
     assert(table.concat(ce.keys,' ')=='select select right back fav' and #pt.navs==0,table.concat(ce.keys,' '))
     key('D')
@@ -962,7 +962,7 @@ end)()
     assert(table.concat(ce.clicks,' ')=='left right',table.concat(ce.clicks,' '))
     ce.shown,pt.navs=false,{}
     pad(5); key('RETURN'); key('ESCAPE')
-    assert(#ce.pads==3 and #ce.keys==5 and table.concat(pt.navs,' ')=='select select back','Not shown: the old routes')
+    assert(#ce.pads==4 and #ce.keys==5 and table.concat(pt.navs,' ')=='select select back','Not shown: the old routes')
     pt.page=false
 end)()
 
