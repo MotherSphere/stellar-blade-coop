@@ -386,7 +386,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='請開啟暫停選單：Stellar Closet 位於裝備分頁。',save_preset='將造型儲存為預設',
-            sorts={custom='自訂',stock='原版'},
+            sorts={custom='自訂',stock='原版',sb='預設'},
             reset='重設 Stellar Closet',make_thumbs='產生預覽圖',clear_thumbs='清除預覽圖',stock='（僅預覽）',
             colour='顏色與選項',global='全域顏色',wear='穿上',rename='重新命名',delete='刪除',
             name='名稱',save='儲存',yes='是',no='否',

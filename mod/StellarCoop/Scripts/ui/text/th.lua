@@ -445,7 +445,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',save_preset='บันทึกลุคเป็นพรีเซ็ต',
-            sorts={custom='กำหนดเอง',stock='มาตรฐาน'},
+            sorts={custom='กำหนดเอง',stock='มาตรฐาน',sb='ค่าเริ่มต้น'},
             reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
             colour='สีและตัวเลือก',global='สีรวม',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
             name='ชื่อ',save='บันทึก',yes='ใช่',no='ไม่',

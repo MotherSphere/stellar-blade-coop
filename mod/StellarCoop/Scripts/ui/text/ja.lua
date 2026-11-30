@@ -421,7 +421,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',save_preset='ルックをプリセットに保存',
-            sorts={custom='カスタム',stock='ノーマル'},
+            sorts={custom='カスタム',stock='ノーマル',sb='デフォルト'},
             reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
             colour='カラーとオプション',global='グローバルカラー',wear='着用',rename='名前を変更',delete='削除',
             name='名前',save='保存',yes='はい',no='いいえ',

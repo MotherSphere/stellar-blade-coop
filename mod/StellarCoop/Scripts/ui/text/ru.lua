@@ -478,7 +478,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',save_preset='Сохранить образ как пресет',
-            sorts={custom='Свои',stock='Стандартные'},
+            sorts={custom='Свои',stock='Стандартные',sb='По умолчанию'},
             reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
             colour='Цвет и параметры',global='Общие цвета',wear='Надеть',rename='Переименовать',delete='Удалить',
             name='Имя',save='Сохранить',yes='Да',no='Нет',

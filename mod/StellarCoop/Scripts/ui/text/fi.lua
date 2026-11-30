@@ -489,7 +489,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',save_preset='Tallenna ulkoasu esiasetukseksi',
-            sorts={custom='Omat',stock='Vakio'},
+            sorts={custom='Omat',stock='Vakio',sb='Oletus'},
             reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
             colour='Väri ja asetukset',global='Yleiset värit',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
             name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',

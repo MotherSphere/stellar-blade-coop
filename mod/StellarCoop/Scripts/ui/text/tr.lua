@@ -487,7 +487,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Duraklatma menüsünü açın: Stellar Closet, Ekipman sekmesinde.',save_preset='Görünümü ön ayar olarak kaydet',
-            sorts={custom='Özel',stock='Standart'},
+            sorts={custom='Özel',stock='Standart',sb='Varsayılan'},
             reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
             colour='Renk ve seçenekler',global='Genel renkler',wear='Giy',rename='Yeniden adlandır',delete='Sil',
             name='Ad',save='Kaydet',yes='Evet',no='Hayır',

@@ -494,7 +494,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Ouvre le menu pause : Stellar Closet est sur son onglet Équipement.',save_preset='Enregistrer en préréglage',
-            sorts={custom='Perso',stock='Standard'},
+            sorts={custom='Perso',stock='Standard',sb='Par défaut'},
             reset='Réinitialiser Stellar Closet',make_thumbs='Créer les aperçus',clear_thumbs='Effacer les aperçus',stock='(aperçu seul)',
             colour='Couleur et options',global='Couleurs globales',wear='Porter',rename='Renommer',delete='Supprimer',
             name='Nom',save='Enregistrer',yes='Oui',no='Non',

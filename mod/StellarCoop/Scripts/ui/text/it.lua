@@ -494,7 +494,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Apri il menu di pausa: Stellar Closet è nella scheda Equipaggiamento.',save_preset='Salva look come preset',
-            sorts={custom='Personalizzati',stock='Di serie'},
+            sorts={custom='Personalizzati',stock='Di serie',sb='Predefinito'},
             reset='Reimposta Stellar Closet',make_thumbs='Crea immagini di anteprima',clear_thumbs='Cancella immagini di anteprima',stock='(solo anteprima)',
             colour='Colore e opzioni',global='Colori globali',wear='Indossa',rename='Rinomina',delete='Elimina',
             name='Nome',save='Salva',yes='Sì',no='No',

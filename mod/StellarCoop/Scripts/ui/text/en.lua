@@ -588,7 +588,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',save_preset='Save look as preset',
-            sorts={custom='Custom',stock='Stock'},
+            sorts={custom='Custom',stock='Stock',sb='Default'},
             reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
             -- The Colour and options row and the closet's pages on the Equipment page (closet/equip/page_model.lua).
             colour='Colour and options',global='Global colours',wear='Wear',rename='Rename',delete='Delete',name='Name',

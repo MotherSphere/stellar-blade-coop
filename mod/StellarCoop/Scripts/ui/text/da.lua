@@ -476,7 +476,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Åbn pausemenuen: Stellar Closet er på fanen Udstyr.',save_preset='Gem look som forudindstilling',
-            sorts={custom='Egen',stock='Standard'},
+            sorts={custom='Egen',stock='Standard',sb='Standard'},
             reset='Nulstil Stellar Closet',make_thumbs='Lav forhåndsbilleder',clear_thumbs='Ryd forhåndsbilleder',stock='(kun forhåndsvisning)',
             colour='Farve og indstillinger',global='Globale farver',wear='Bær',rename='Omdøb',delete='Slet',
             name='Navn',save='Gem',yes='Ja',no='Nej',

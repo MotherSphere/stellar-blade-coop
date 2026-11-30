@@ -461,7 +461,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',save_preset='حفظ المظهر كإعداد مسبق',
-            sorts={custom='المخصصة',stock='الأساسية'},
+            sorts={custom='المخصصة',stock='الأساسية',sb='افتراضي'},
             reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
             colour='اللون والخيارات',global='الألوان العامة',wear='ارتداء',rename='إعادة تسمية',delete='حذف',
             name='الاسم',save='حفظ',yes='نعم',no='لا',

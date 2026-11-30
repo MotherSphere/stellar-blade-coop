@@ -421,7 +421,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='일시 정지 메뉴를 여세요: Stellar Closet은 장비 탭에 있습니다.',save_preset='룩을 프리셋으로 저장',
-            sorts={custom='커스텀',stock='기본'},
+            sorts={custom='커스텀',stock='기본',sb='기본'},
             reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
             colour='색상 및 옵션',global='전체 색상',wear='착용',rename='이름 변경',delete='삭제',
             name='이름',save='저장',yes='예',no='아니요',

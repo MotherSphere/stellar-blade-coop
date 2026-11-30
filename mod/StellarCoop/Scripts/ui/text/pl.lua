@@ -480,7 +480,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Otwórz menu pauzy: Stellar Closet jest na karcie Ekwipunek.',save_preset='Zapisz wygląd jako preset',
-            sorts={custom='Własne',stock='Standardowe'},
+            sorts={custom='Własne',stock='Standardowe',sb='Domyślne'},
             reset='Resetuj Stellar Closet',make_thumbs='Utwórz obrazy podglądu',clear_thumbs='Wyczyść obrazy podglądu',stock='(tylko podgląd)',
             colour='Kolor i opcje',global='Kolory globalne',wear='Załóż',rename='Zmień nazwę',delete='Usuń',
             name='Nazwa',save='Zapisz',yes='Tak',no='Nie',
