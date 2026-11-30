@@ -1559,12 +1559,17 @@ end)()
     np.answer=1
     assert(M.nav_presses()==nil,'not in front: nil')
     np.answer=2
-    np.missing=true
+    -- M.nav_presses_drop(): coop_navdrop forgets every press counted so far.
+    nd.drops=0
+    M.nav_presses_drop()
+    assert(nd.drops==1,'dropped once')
+    np.missing,nd.missing=true,true
     load_main(true)
     Loader.run=run
-    assert(M.nav_presses==nil and M.nav_held~=nil and logged('Native arrow presses unavailable: coop_navpress: not exported'),
-        table.concat(printed,'|'))
-    np.missing=false
+    assert(M.nav_presses==nil and M.nav_presses_drop==nil and M.nav_held~=nil,'no count without the exports')
+    assert(logged('Native arrow presses unavailable: coop_navpress: not exported'),table.concat(printed,'|'))
+    assert(logged('Native arrow presses unavailable: coop_navdrop: not exported'),table.concat(printed,'|'))
+    np.missing,nd.missing=false,false
 end)()
 
 -- Without the native tick export, the pose path's commands say so.

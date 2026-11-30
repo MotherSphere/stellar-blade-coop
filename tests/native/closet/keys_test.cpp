@@ -3,8 +3,9 @@
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // The closet's native reads as glue/tick.cpp's exports hand them to Lua (closet/keys.h), checked on the build machine
 // (no Windows): the camera's held keys (1 + one bit a key held, 1 alone when no window of SB's is in front), the mouse
-// wheel's notches, the menu's held up and down and the Up and Down arrow presses, the game window's subclass for the wheel with its give-back at coop
-// off, the pad's X, L3 and R3 as bits and its right stick and triggers as levels.
+// wheel's notches, the menu's held up and down and the Up and Down arrow presses (counted, read, dropped), the game
+// window's subclass for the wheel with its give-back at coop off, the pad's X, L3 and R3 as bits and its right stick
+// and triggers as levels.
 #include "closet/keys.h"
 
 #include <cassert>
@@ -68,6 +69,21 @@ int main() {
   assert(press_answer(true, up, down) == 290); // The most: Lua passes 290 arguments.
   up = 5, down = 7;
   assert(press_answer(false, up, down) == 1 && up == 0 && down == 0);
+  // The counts the window procedure adds to (VK_UP 0x26, VK_DOWN 0x28; other keys nothing), read 16 of each at a
+  // time; drop (coop_navdrop, a closet page opening) forgets a backlog of any size.
+  {
+    coop::closet::NavPresses presses;
+    for (int i = 0; i < 2000; ++i)
+      presses.add(0x28);
+    presses.add(0x26);
+    presses.add(0x25);
+    assert(presses.read(true) == 2 + 1 + 17 * 16);
+    assert(presses.read(true) == 2 + 17 * 16);
+    presses.drop();
+    assert(presses.read(true) == 2);
+    presses.add(0x26);
+    assert(presses.read(false) == 1 && presses.read(true) == 2);
+  }
   // The menu's held up and down (coop_nav): 1 + 1 for up (Up arrow, W, Z), + 2 for down (Down arrow, S).
   using coop::closet::nav_keys;
   assert(nav_keys(true, none) == 1 && nav_keys(true, all) == 4);

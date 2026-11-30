@@ -447,11 +447,14 @@ local tests = {
         p.lv.select(2) -- Our first row.
         M.closet.tick()
         Page.TICK = tick
+        M.nav_presses_drop = function() given.drops = (given.drops or 0) + 1 end
         eq(M.closet_equip.key('right'), true, 'the Colour key opens the page')
         eq(holds[#holds], 1) eq(p.inven.vis, 2, 'SB list Hidden') eq(p.main.vis, 2) eq(given.page_up, true)
         M.closet.tick()
         eq(p.inven.vis, 2, 'still Hidden') eq(F.count('AddItem'), 3, 'the list keeps its state: no refill')
-        -- The native arrow presses (main/boot.lua's M.nav_presses) walk the page's rows.
+        -- The native arrow presses (main/boot.lua's M.nav_presses) walk the page's rows; the open dropped the older
+        -- ones (M.nav_presses_drop).
+        eq(given.drops, 1, 'dropped at the open')
         M.nav_presses = function() return 1, 2 end
         M.closet.tick()
         M.nav_presses = nil

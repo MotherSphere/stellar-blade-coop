@@ -286,6 +286,7 @@ equip=function(M,Ui)
         pad_bits=function() return M.pad_bits and M.pad_bits() end,
         dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end,
         nav_presses=function() if M.nav_presses then return M.nav_presses() end end,
+        nav_drop=function() if M.nav_presses_drop then M.nav_presses_drop() end end,
         pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})
 end,
 -- coop closet menu (closet/ui/menu.lua) on the kit: its group added before the first slow. Its camera

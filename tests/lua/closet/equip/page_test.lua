@@ -198,12 +198,14 @@ local function make(w, real, opts)
         sound = function(n) s.sounds[#s.sounds + 1] = n end, guide_words = function() return {} end,
         theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end,
         -- The native arrow presses since the last read (s.up, s.down) while s.counting, else nil (no count).
+        -- 16 of each a read, the rest kept, as the native part; nav_drop forgets them (coop_navdrop).
         nav_presses = function()
             if not s.counting then return nil end
-            local u, d = s.up or 0, s.down or 0
-            s.up, s.down = 0, 0
+            local u, d = math.min(s.up or 0, 16), math.min(s.down or 0, 16)
+            s.up, s.down = (s.up or 0) - u, (s.down or 0) - d
             return u, d
-        end})
+        end,
+        nav_drop = function() s.drops = (s.drops or 0) + 1; s.up, s.down = 0, 0 end})
     s.W, s.K, s.pm = W, K, pm
     return p, s, L, S, ST
 end
@@ -635,7 +637,9 @@ return run('page', {
         eq(held(s), 1) eq(s.W.inven.vis, HIDDEN, 'SB list Hidden') eq(s.W.main.vis, HIDDEN)
         p.tick() p.tick() eq(#s.opens, 1, 'held: nothing more')
         eq(p.pad('back'), true)
-        eq(p.showing(), false) eq(held(s), 3, 'hold(0) asked: back to pick on our row')
+        eq(p.showing(), false) eq(held(s), 1, 'the same B kept from SB')
+        s.now = s.now + EquipPage.DROP; p.tick()
+        eq(held(s), 3, 'hold(0) asked: back to pick on our row')
         eq(s.W.inven.vis, 4, 'SB list shows') eq(s.W.main.vis, 4)
         eq(p.key('right'), true, 'the Right arrow') eq(#s.opens, 2) eq(held(s), 1) eq(s.W.inven.vis, HIDDEN)
         eq(p.key('back'), true) eq(p.showing(), false) eq(s.W.inven.vis, 4)
@@ -800,11 +804,11 @@ return run('page', {
         local p, s, L = make({})
         s.counting = true
         L.on('custom:x'); p.tick()
-        s.down = 5 -- Made on SB's list.
-        p.key('right') eq(p.showing(), true)
+        s.down = 2000 -- A backlog made on SB's list.
+        p.key('right') eq(p.showing(), true) eq(s.drops, 1, 'dropped at the open')
         p.tick() eq(#s.K.navs, 0, 'the presses before the page dropped')
         s.down, s.up = 20, 1
-        p.tick()
+        p.tick() p.tick()
         eq(count(s.K.navs, 'down'), 20, 'every press') eq(count(s.K.navs, 'up'), 1)
         p.key('down') p.key('up') eq(#s.K.navs, 21, 'the binds dropped while counted')
         p.pad('down') eq(#s.K.navs, 22, 'the pad still walks')
@@ -918,6 +922,47 @@ return run('page', {
             same(calls, {'turn primary true', 'step primary r 1'}, 'the cursor stayed on the role row')
         end)
         StaticFindObject, StaticConstructObject = find, construct
+        if not good then error(why, 0) end
+    end,
+    -- One Esc, one B or one right click pops one level: the press that closes the last page leaves the hold at all
+    -- (1) for EquipPage.DROP s, so SB's Cancel of that same press (read before or after ours in the frame) never
+    -- leaves SB's list. Then the hold follows the cursor again (pick on our row).
+    one_back_closes_only_the_page = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, L = make({})
+            L.on('custom:x'); p.tick()
+            p.key('right') eq(held(s), 1, how)
+            if how == 'pad' then p.pad('back') elseif how == 'key' then p.key('back') else p.click('right') end
+            eq(p.showing(), false, how) eq(held(s), 1, how .. ': the Cancel of the same press held from SB')
+            s.now = s.now + EquipPage.DROP / 2; p.tick() eq(held(s), 1, how .. ': still held')
+            s.now = s.now + EquipPage.DROP; p.tick() eq(held(s), 3, how .. ': pick on our row')
+        end
+    end,
+    -- The hint bars are walked again when one of them died or the pause menu is another one.
+    the_hint_bars_are_found_again = function()
+        local walks = 0
+        local a, b = F.widget('WB_Common_Indicator_C', 4), F.widget('WB_Common_Indicator_C', 4)
+        local found = {a, b}
+        FindAllOf = function(cls)
+            if cls ~= 'WB_Common_Indicator_C' then return nil end
+            walks = walks + 1
+            return found
+        end
+        local good, why = pcall(function()
+            local p, s, L = make({})
+            L.on('custom:x'); p.tick()
+            p.key('right') p.key('back') eq(walks, 1)
+            F.free(b)
+            local c = F.widget('WB_Common_Indicator_C', 4)
+            found = {a, c}
+            s.now = s.now + 1
+            p.key('right') eq(walks, 2, 'one bar died: walked again') eq(c.vis, HIDDEN) eq(a.vis, HIDDEN)
+            p.key('back')
+            p.key('right') p.key('back') eq(walks, 2, 'all live: no walk')
+            s.W.master.GetFullName = function() return 'Class WB_GameMenu_Master_new' end
+            p.key('right') eq(walks, 3, 'another pause menu: walked again')
+        end)
+        FindAllOf = nil
         if not good then error(why, 0) end
     end,
     page_new_gets_its_inputs = function()

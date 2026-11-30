@@ -11,7 +11,8 @@
 --     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (main/boot.lua's M.pause_hold), log, clock,
 --     page_model=closet/equip/page_model.lua's, master=fn -> the pause menu (M.pause_tab.master) or nil,
 --     words, guide_words, theme, pointer, sound (ui/kit/online_page.lua's inputs), online_page=nil (the kit's),
---     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil}
+--     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil,
+--     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten) or nil}
 -- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -25,20 +26,20 @@
 --     going to 3) and the Right arrow are the Colour key: on a custom or stock outfit row its Colour and options page,
 --     on an SB suit row the Global colours alone (the studio keeps SB's preview), on a preset row its preset page.
 --     The pad's left and right (the left stick makes them too) are swallowed.
---   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's
---     list box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn
---     suit, else SB's refusal sound; the HINT pick is no, so this row is the mouse path), Save look as preset (saved,
---     then the name page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad
---     B, Esc, a right click) pops one; the first entry hid SB's WB_Equip_Inven, WB_Equip_MainTab and its shown hint bar
---     (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the index
---     (SetSelectedIndex). While a page shows: hold(1), no hover,
---     SB-equip, favourite or Colour key rule, the pad's and keys' words go to the page. The keys' up and down come from
---     nav_presses while it counts (one row a press: UE4SS's binds miss a press shorter than their poll), the binds'
---     then dropped; the presses made before the first page opened are dropped. Its close fills our rows again,
---     the selection back on the row that opened it; the Colour and options page changes no row, so its close keeps
---     SB's list as it was. The hover rules then show the look again. An online page that
---     turned itself off closes the stack the same way (one line). forget and stop close it; stop also takes its canvas
---     (the master root's child its build added) out of the master.
+--   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
+--     box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn suit,
+--     else SB's refusal sound; the HINT pick is no, so this row is the mouse path), Save look as preset (saved, then
+--     the name page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad B,
+--     Esc, a right click) pops one (the press that closes the last page keeps the hold at 1 for DROP s: SB's Cancel of
+--     that press never leaves its list); the first entry hid SB's WB_Equip_Inven, WB_Equip_MainTab and its shown hint
+--     bar (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the
+--     index (SetSelectedIndex). While a page shows: hold(1), no hover, SB-equip, favourite or Colour key rule, the
+--     pad's and keys' words go to the page. The keys' up and down come from nav_presses while it counts (one row a
+--     press: UE4SS's binds miss a press shorter than their poll), the binds' then dropped; the presses made before the
+--     first page opened are dropped. Its close fills our rows again, the selection back on the row that opened it; the
+--     Colour and options page changes no row, so its close keeps SB's list as it was. The hover rules then show the
+--     look again. An online page that turned itself off closes the stack the same way (one line). forget and stop close
+--     it; stop also takes its canvas (the master root's child its build added) out of the master.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
 --     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
@@ -88,7 +89,9 @@ function EquipPage.new(o)
     local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
     local counted=false -- nav_presses counted the arrow presses at its last read: the binds' up and down dropped.
-    local bars={} -- SB's hint bars {w, full} found by the last FindAllOf walk (one walk while one lives).
+    local bars={} -- SB's hint bars {w, full} found by the last FindAllOf walk (walked again when one died).
+    local bars_in=nil -- The pause menu's full name at that walk (another menu: walked again).
+    local release_at=-math.huge -- Until this clock the hold stays 1: the press that closed the last page.
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -189,12 +192,13 @@ function EquipPage.new(o)
     end
 
     local function full(x) return U.text(x:GetFullName()) end
-    -- SB's hint bars that still live; none: a FindAllOf walk (25 to 80 ms, once while they live).
-    local function hint_bars()
-        local live={}
+    -- SB's hint bars in master m: the last walk's while each lives and m is the same menu, else a FindAllOf walk (25 to
+    -- 80 ms).
+    local function hint_bars(m)
+        local live,menu={},full(m)
         for _,b in ipairs(bars) do if U.valid(b.w) and full(b.w)==b.full then live[#live+1]=b.w end end
-        if #live>0 then return live end
-        bars={}
+        if #live>0 and #live==#bars and menu==bars_in then return live end
+        bars,bars_in,live={},menu,{}
         U.each(FindAllOf and FindAllOf(INDICATOR) or {},function(_,w)
             w=U.valid(w)
             if w then bars[#bars+1]={w=w,full=full(w)}; live[#live+1]=w end
@@ -215,7 +219,7 @@ function EquipPage.new(o)
         if sel then e.index={lv=lv,full=full(lv),i=lv:GetIndexForItem(sel)} end
         local hide_list={}
         for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do hide_list[#hide_list+1]=U.valid(set[name]) end
-        for _,w in ipairs(hint_bars()) do if w:IsVisible() then hide_list[#hide_list+1]=w end end
+        for _,w in ipairs(hint_bars(m)) do if w:IsVisible() then hide_list[#hide_list+1]=w end end
         for _,w in ipairs(hide_list) do
             e.hid[#e.hid+1]={w=w,full=full(w),vis=w:GetVisibility()}
             w:SetVisibility(HIDDEN)
@@ -249,15 +253,10 @@ function EquipPage.new(o)
         end
         return built,why
     end
-    -- The arrow presses counted so far dropped (made on SB's list); true while nav_presses counts them.
+    -- The arrow presses counted so far dropped (made on SB's list, any number); true while nav_presses counts them.
     local function drain()
-        if not o.nav_presses then return false end
-        for _=1,64 do -- At most 16 of each a read.
-            local u,d=o.nav_presses()
-            if not u then return false end
-            if u+d==0 then return true end
-        end
-        return true
+        if o.nav_drop then o.nav_drop() end
+        return o.nav_presses~=nil and o.nav_presses()~=nil
     end
     local closed -- Forward: every page closed after the online page turned itself off.
     -- true when the online page turned itself off (an engine error): the stack closed with one line.
@@ -299,8 +298,11 @@ function EquipPage.new(o)
     -- The stack emptied (root: its first entry): the page collapsed, our rows filled again with the selection back on
     -- the row that opened it unless no row changed (the Colour and options page: SB's list stays as put_back left it,
     -- its index back), the page's preview look gone (the next tick shows the hover look), hold 0.
-    local function ended(root)
+    -- release: the press was a back (Esc, B, a right click, a Yes/No answer): the hold stays 1 for DROP s, so SB's own
+    -- Cancel or Confirm of that same press, read before or after ours in the frame, never reaches SB's list.
+    local function ended(root,release)
         pcall(kit.show,false)
+        if release then release_at=clock()+EquipPage.DROP end
         if not (root and root.same) then
             list.refresh()
             reselect=root and root.from
@@ -318,7 +320,7 @@ function EquipPage.new(o)
             stack[#stack].how()
             kit.show(true)
             gone()
-        else ended(e) end
+        else ended(e,true) end
         return true
     end
     closed=function()
@@ -418,6 +420,7 @@ function EquipPage.new(o)
     end
     local function level()
         if asked~=0 then return asked end
+        if clock()<release_at then return 1 end
         return ours() and 3 or 0
     end
     local function send(n)
@@ -534,7 +537,7 @@ function EquipPage.new(o)
         drop()
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
-        reselect,asked=nil,0
+        reselect,asked,release_at=nil,0,-math.huge
         at=-math.huge
         send(0)
     end

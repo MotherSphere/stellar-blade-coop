@@ -91,6 +91,29 @@ inline int press_answer(bool front, int &up, int &down) {
   down -= d;
   return 2 + u + (kPressMost + 1) * d;
 }
+// The counts themselves: add from the window procedure (a key message's virtual-key code: VK_UP and VK_DOWN count,
+// kNavUp[0] and kNavDown[0]), read by coop_navpress (press_answer, the rest kept), drop by coop_navdrop when a closet
+// page opens (a backlog of any size made on SB's list is forgotten at once).
+struct NavPresses {
+  std::atomic<int> up{0}, down{0};
+  void add(int vk) {
+    if (vk == kNavUp[0])
+      up.fetch_add(1, std::memory_order_relaxed);
+    else if (vk == kNavDown[0])
+      down.fetch_add(1, std::memory_order_relaxed);
+  }
+  int read(bool front) {
+    int u = up.exchange(0, std::memory_order_relaxed), d = down.exchange(0, std::memory_order_relaxed);
+    const int answer = press_answer(front, u, d);
+    up.fetch_add(u, std::memory_order_relaxed);
+    down.fetch_add(d, std::memory_order_relaxed);
+    return answer;
+  }
+  void drop() {
+    up.store(0, std::memory_order_relaxed);
+    down.store(0, std::memory_order_relaxed);
+  }
+};
 
 // The game window's subclass that coop_wheel puts on for the wheel's messages (closet/wheel_game.inc), free of Windows.
 // Win gives, for a window H and a window procedure P: front() (the foreground window, or none), game(h) (its class is
