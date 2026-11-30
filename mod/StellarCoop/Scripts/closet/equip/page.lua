@@ -16,7 +16,8 @@
 --     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten) or nil,
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
 --     nil, controller=fn -> the player controller (default core/unreal.lua's), cam=closet/equip/camera.lua's or nil,
---     tell=fn(picker) (M.tell: a notice in the player's language) or nil}
+--     tell=fn(picker) (M.tell: a notice in the player's language) or nil, snapped=fn(fit) (a new preview picture
+--     of fit: its icon imported again, our rows filled again) or nil}
 -- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -67,8 +68,9 @@
 --   Preview pictures (closet/thumbs.lua): the picture word (P, pad View held: the pad word menu) on SB's list with no
 --     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot());
 --     on a preset row the one whole outfit worn now (none: closet.picture.none). Told saved or failed (logged). On an
---     SB row or anything else of ours: nothing, false. Make preview pictures (pad A, Enter, Space, a click) starts the
---     bulk run while paused: thumbs.run(false, nil, true), its answer logged.
+--     SB row or anything else of ours: nothing, false. The camera mode takes neither word. A good picture calls
+--     snapped(fit). Make preview pictures (pad A, Enter, Space, a click) starts the bulk run while paused:
+--     thumbs.run(false, nil, true), its answer logged; when a run it started ends, list.refresh() once.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
 --     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
@@ -128,6 +130,7 @@ function EquipPage.new(o)
     local last=nil -- The last suit row hovered ({fit} ours, {sb=true} SB's): the Colour and options row's.
     local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
+    local bulk=false -- A bulk run Make preview pictures started may still run.
     local counted=false -- nav_presses counted the arrow presses at its last read: the binds' up and down dropped.
     local bars={} -- SB's hint bars {w, full} found by the last FindAllOf walk (walked again when one died).
     local bars_in=nil -- The pause menu's full name at that walk (another menu: walked again).
@@ -548,7 +551,8 @@ function EquipPage.new(o)
             list.refresh()
             reselect=row.id
         elseif row.action=='make_thumbs' then
-            local _,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
+            local good,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
+            bulk=bulk or good==true
             log('equip: '..tostring(line))
         elseif row.action=='clear_thumbs' then open(function() pm.open_confirm('clear') end,row.id)
         elseif row.action=='reset' then open(function() pm.open_confirm('reset') end,row.id)
@@ -586,6 +590,7 @@ function EquipPage.new(o)
             if o.tell then o.tell(function(t) return t.closet.picture.failed end) end
             return true
         end
+        if o.snapped then o.snapped(fit) end
         local name=Fits.get(fit) and Fits.get(fit).Outfit or fit
         if o.tell then o.tell(function(t) return t.closet.picture.saved:format(name) end) end
         return true
@@ -796,6 +801,7 @@ function EquipPage.new(o)
     end
     -- An error in the reads never leaves SB's Confirm and Cancel held: hold 0 and one line until a tick runs clean.
     function self.tick()
+        if bulk and not (o.thumbs.running and o.thumbs.running()) then bulk=false; list.refresh() end
         local fine,e=pcall(pass)
         if fine then failed=false
         else

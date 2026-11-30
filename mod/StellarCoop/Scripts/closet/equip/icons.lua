@@ -11,7 +11,7 @@
 -- o: {import=fn(file) -> Texture2D|nil (default: ImportFileAsTexture2D, kept as above), log, folder=the mod folder
 --     (the preview pictures), exists=fn(file) -> bool (default io.open)}
 -- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\''|nil, glyph(name) -> the path of
---     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, forget()}
+--     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, drop(file), forget()}
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Thumbs=require('closet.thumbs')
@@ -98,6 +98,8 @@ function Icons.new(o)
         if g then return g end
         if not HAIR[slot] then return Icons.DEFAULT end
     end
+    -- One file's texture dropped (a new preview picture of it): the next path imports it again. Its holder stays.
+    function self.drop(file) cache[file]=nil end
     -- The cache dropped, no engine call (the holders stay in the root set).
     function self.forget() cache={} end
     return self

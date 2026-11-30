@@ -186,7 +186,7 @@ local paced=setmetatable({tick=function()
 end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
-equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,
+equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     region_list=region_list,words=function()
         return M.words and M.words() or T.en end,
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
@@ -315,6 +315,11 @@ equip=function(M,Ui)
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
         buttons=equip.buttons,region_list=equip.region_list,cam=cam,
         tell=function(pick) if M.tell then M.tell(pick) end end,
+        snapped=function(fit) -- The new full.png imported again, our rows filled again.
+            local Thumbs=require('closet.thumbs')
+            equip.icons.drop(Thumbs.file(M.folder,fit,Thumbs.FULL))
+            equip.list.refresh()
+        end,
         pause_page=equip.pause_page,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
         guide_words=function()
             return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)

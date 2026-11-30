@@ -62,6 +62,10 @@ return run('icons', {
         t.IsValid = function() return false end -- collected: imported again
         icons.path('a.png') eq(#spy.imports, 2)
         icons.forget() icons.path('a.png') eq(#spy.imports, 3, 'forget drops the cache')
+        -- Task 10 fix: a new preview picture of the file: drop makes the next path import it again.
+        t.IsValid = function() return true end -- live again
+        icons.drop('a.png') icons.path('a.png') eq(#spy.imports, 4, 'drop: imported again')
+        icons.path('a.png') eq(#spy.imports, 4, 'then cached')
     end,
     an_import_failure_is_nil_and_logged_once = function()
         local icons, spy = make({textures = {['b.png'] = 'raise'}})

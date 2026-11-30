@@ -27,7 +27,9 @@
 -- right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the right stick is SB's, never read here), held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn ->
 -- notches since the last call, pointer=fn -> x, y, log}
 -- shot(): the studio's CineCamera for closet/thumbs.lua's snap: {at=its world location, look=LOOK cm along its front,
--- tanv=tan(FieldOfView/2)}, or nil (no studio, no camera, an engine error: logged once).
+-- tanv=the tangent of its vertical half-angle}, or nil (no studio, no camera, an engine error: logged once).
+-- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
+-- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
 -- Cam.new(o) -> {tick(dt), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look, tanv}|nil,
 -- light() -> preset, factor, forget(), stop()}
 -- Facts:
@@ -47,6 +49,11 @@
 --     0x145b2b848, next to SetFieldOfView and GetFieldOfView) and USceneComponent.GetForwardVector (native entry
 --     0x14664b980, name 0x14657c500) read in Ghidra on 29 Nov 2026; K2_GetComponentLocation (native entry
 --     0x14664bb30) [R closet/thumbs.lua]. A SceneCapture2D there wrote a 512x640 PNG while paused [V P4 log P9].
+--   UCineCameraComponent.Filmback (FCameraFilmbackSettings, name 0x14620f5a0, property record 0x14620ffb0, offset
+--     0x8ec; the older FilmbackSettings, name 0x145b50b40, is at 0x8e0) read in Ghidra on 29 Nov 2026; its
+--     SensorWidth 24 and SensorHeight 13.5 read by these names in Lua [V P3 log:91]. FUN_1424c5fe0 writes
+--     SensorHeight (+0x8f0) 13.5 and SensorWidth (+0x8ec) 13.5*min(aspect, UIStudioAspectRatioMaxium, default
+--     1.7778) (Ghidra, 29 Nov 2026).
 local U=require('core.unreal')
 local Cam={}
 Cam.LIGHTS={'game','studio','warm','cool','rim'}
@@ -63,6 +70,7 @@ Cam.SCENE='/Script/Engine.SceneComponent'
 Cam.RECT='/Script/Engine.RectLightComponent' -- [V P3 log:106-109]
 Cam.CINE='/Script/CinematicCamera.CineCameraComponent' -- The studio camera's class [V pass2 FUN_143d90260].
 Cam.LOOK=100 -- cm along the camera's front: the look point closet/thumbs.lua's aim turns the capture to.
+Cam.SENSOR=13.5/24 -- SensorHeight over SensorWidth when the Filmback does not read [V P3 log:91].
 Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_Left=true,
     Hair_Rim_RectLight_Right=true} -- [V P3 log:106-109]
 local RIM={Hair_Rim_RectLight_Left=true,Hair_Rim_RectLight_Right=true}
@@ -273,8 +281,10 @@ function Cam.new(o)
             U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) c=c or U.valid(x) end)
             if not c then return nil end
             local at,f=U.value_of(c:K2_GetComponentLocation()),U.value_of(c:GetForwardVector())
+            local read,ratio=pcall(function() local b=c.Filmback; return b.SensorHeight/b.SensorWidth end)
+            if not (read and type(ratio)=='number' and ratio>0 and ratio<math.huge) then ratio=Cam.SENSOR end
             return {at={X=at.X,Y=at.Y,Z=at.Z},look={X=at.X+f.X*Cam.LOOK,Y=at.Y+f.Y*Cam.LOOK,Z=at.Z+f.Z*Cam.LOOK},
-                tanv=math.tan(math.rad(c.FieldOfView/2))}
+                tanv=math.tan(math.rad(c.FieldOfView/2))*ratio}
         end)
         if ran then return got end
         if not said then said=true; log('camera: '..tostring(got)) end

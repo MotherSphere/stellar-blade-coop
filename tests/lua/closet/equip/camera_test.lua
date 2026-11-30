@@ -56,7 +56,7 @@ local function studio()
         return self.roots
     end
     -- The CineCamera at (1, 2, 3) facing +X, FieldOfView 29.86 [V P3 log:90-91].
-    a.camera = obj('CineCamera', {FieldOfView = 29.86})
+    a.camera = obj('CineCamera', {FieldOfView = 29.86, Filmback = {SensorWidth = 24, SensorHeight = 13.5}})
     function a.camera:K2_GetComponentLocation() return {X = 1, Y = 2, Z = 3} end
     function a.camera:GetForwardVector() return {X = 1, Y = 0, Z = 0} end
     function a:K2_GetComponentsByClass(cls)
@@ -287,13 +287,20 @@ return run('camera', {
         end
     end,
     -- Task 10: the preview picture's camera is the studio's CineCamera: its place, a look point along its front and
-    -- the tangent of half its FieldOfView.
+    -- the tangent of its vertical half-angle: FieldOfView is horizontal, so tan(FOV/2) * SensorHeight / SensorWidth
+    -- (6.75 / 45 = 0.150 with the P3 log's 24 x 13.5 filmback). A filmback that does not read: 13.5 / 24.
     shot_is_the_studio_camera = function()
-        local cam = make()
+        local cam, s = make()
         local shot = cam.shot()
         same(shot.at, {X = 1, Y = 2, Z = 3}, 'at the CineCamera')
         near(shot.look.X, 1 + Cam.LOOK, 'along its front') near(shot.look.Y, 2) near(shot.look.Z, 3)
-        ok(math.abs(shot.tanv - 0.2666) < 1e-4, 'tanv ' .. tostring(shot.tanv))
+        ok(math.abs(shot.tanv - 0.150) < 1e-3, 'tanv ' .. tostring(shot.tanv))
+        s.actor.camera.Filmback = {SensorWidth = 13.5 * 1.5, SensorHeight = 13.5} -- A 3:2 screen.
+        ok(math.abs(cam.shot().tanv - math.tan(math.rad(29.86 / 2)) / 1.5) < 1e-6, 'the filmback read')
+        s.actor.camera.Filmback = nil
+        local t = cam.shot().tanv
+        ok(math.abs(t - math.tan(math.rad(29.86 / 2)) * 13.5 / 24) < 1e-6, 'fallback 13.5 / 24: ' .. tostring(t))
+        eq(#s.logs, 0, 'the fallback logs nothing')
     end,
     no_studio_keeps_the_state = function()
         local cam, s = make()

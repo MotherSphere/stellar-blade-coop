@@ -149,6 +149,7 @@ local function make(w, real, opts)
             return true, 'closet thumbs: 2 picture(s) of 1 outfit(s) to make'
         end,
         clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end,
+        running = function() return s.running == true end,
         snap = function(fit, shot, slot)
             s.thumbs[#s.thumbs + 1] = {'snap', fit, shot, slot}
             if s.snap_fails then return false, 'closet thumbs: no closet camera' end
@@ -230,7 +231,9 @@ local function make(w, real, opts)
         buttons = B, region_list = R, controller = function() return PC end, cam = opts and opts.cam,
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() return W.master end, words = function() return T.en end,
-        sound = function(n) s.sounds[#s.sounds + 1] = n end, guide_words = function() return {} end,
+        sound = function(n) s.sounds[#s.sounds + 1] = n end,
+        snapped = function(fit) s.snapped = s.snapped or {}; s.snapped[#s.snapped + 1] = fit end,
+        guide_words = function() return {} end,
         theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end,
         -- The native arrow presses since the last read (s.up, s.down) while s.counting, else nil (no count).
         -- 16 of each a read, the rest kept, as the native part; nav_drop forgets them (coop_navdrop).
@@ -751,6 +754,16 @@ return run('page', {
         eq(p.click('left'), true) same(s.thumbs[3], {'run', false, nil, true}, 'a click on the row')
         eq(#s.thumbs, 3) eq(count(s.logs, 'make_thumbs: needs Task 10'), 0)
     end,
+    -- Task 10 fix: once a bulk run the row started ends, our rows are filled again (their pictures may be new).
+    a_bulk_run_end_refreshes_the_rows = function()
+        local p, s, L = make({})
+        L.on('make_thumbs'); p.tick()
+        s.running = true
+        p.pad('select'); local before = L.refreshes
+        p.tick() eq(L.refreshes, before, 'still running')
+        s.running = false
+        p.tick() eq(L.refreshes, before + 1, 'ended: refreshed') p.tick() eq(L.refreshes, before + 1, 'once')
+    end,
     -- Task 10: the picture word (P, pad View held: the pad word menu) on a custom outfit takes its picture from the
     -- studio camera; on a preset the worn whole outfit's; on an SB row nothing and false. Told.
     picture_by_p_and_view_held = function()
@@ -762,6 +775,7 @@ return run('page', {
         eq(p.key('picture'), true) same(s.thumbs, {{'snap', 'x', SHOT}}, 'P')
         eq(p.pad('menu'), true) same(s.thumbs[2], {'snap', 'x', SHOT}, 'View held')
         eq(#s.thumbs, 2, 'once each') eq(s.tells[#s.tells], T.en.closet.picture.saved:format('X'))
+        same(s.snapped, {'x', 'x'}, 'snapped once a good picture')
         L.on('preset:1'); p.tick()
         eq(p.key('picture'), true) same(s.thumbs[3], {'snap', 'y', SHOT}, 'a preset: the worn outfit')
         L.sb(); p.tick()
@@ -769,6 +783,7 @@ return run('page', {
         s.snap_fails = true
         L.on('custom:x'); p.tick()
         eq(p.key('picture'), true) eq(s.tells[#s.tells], T.en.closet.picture.failed)
+        eq(#s.snapped, 3, 'never on a failure')
     end,
     picture_on_a_preset_with_no_whole_outfit_says_so = function()
         local c = fake_cam()
