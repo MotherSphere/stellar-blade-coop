@@ -99,7 +99,8 @@ local function make(w, real, opts)
         return L.rows[1]
     end
     function L.sb() L.at = 1 end
-    local S = {up = false, sel = nil, alias = 'HR_01', ticks = 0, stops = 0, forgets = 0, marks = 0}
+    local S = {up = false, sel = nil, alias = 'HR_01', ticks = 0, stops = 0, forgets = 0, marks = 0, steps = {}}
+    function S.step(word) S.steps[#S.steps + 1] = word; return true end
     function S.tick() S.ticks = S.ticks + 1 end
     function S.shown() return S.up end
     function S.hovered() return S.sel end -- The mouse's entry or the selection: tests set S.sel.
@@ -928,6 +929,22 @@ return run('page', {
         S.alias = 'HR_02'; p.tick()
         eq(#s.wears, 1) same(map(s.wears[1]), {FullOutfit = 'x'})
     end,
+    -- Face Decorations (SlotType 6): an SB equip drops the closet Glasses overlay so only the selected pair shows.
+    sb_face_equip_drops_the_closet_glasses = function()
+        local p, s, L = make({FullOutfit = 'x', Glasses = 'g'})
+        L.kind, L.alias = 'face', 'FaceAccessory_001'
+        p.tick()
+        L.alias = 'FaceAccessory_029'; p.tick()
+        eq(#s.wears, 1) same(map(s.wears[1]), {FullOutfit = 'x'})
+    end,
+    -- A Lily CNS row is not worn on EVE. It does not preview on EVE's studio.
+    a_lily_row_is_not_worn_on_eve = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        L.kind = 'lily'
+        L.on('custom:y'); p.tick()
+        same(map(ST.showing()), {FullOutfit = 'x'}, 'EVE preview unchanged')
+        eq(p.pad('select'), true) eq(#s.wears, 0, 'not worn on EVE') eq(s.offs, 0)
+    end,
     a_salon_rebuild_is_not_an_sb_equip = function()
         local p, s, L, S = make({Hair = 'h'})
         L.kind, S.up = nil, true
@@ -1585,6 +1602,22 @@ return run('page', {
     end,
     -- The Colour & options hint beside the camera hint: the D-pad Right glyph on a pad, the Right arrow word on the
     -- keyboard; shown on SB's and our Nano Suit rows with no closet page, hidden under a page.
+    -- Lily's Clothes list: the Colour & options hint on our CNS row, not on SB's stock row.
+    the_colour_hint_shows_on_a_lily_cns_row = function()
+        local p, s, L = make({})
+        local function has(want)
+            for _, h in ipairs(s.hint_line or {}) do if h[1] == want[1] and h[2] == want[2] then return h end end
+        end
+        L.kind = 'lily'
+        L.on('custom:y'); p.tick()
+        local h = has({'Right arrow  Colour & options', 'None'})
+        ok(h, 'the keyboard hint on our Lily row') eq(h.id, 'colour')
+        eq(p.key('right'), true) eq(p.showing(), true) eq(opened(s)[2], 'y')
+        p.key('back') eq(p.showing(), false)
+        L.sb(); p.tick()
+        ok(not has({'Right arrow  Colour & options', 'None'}), "not on SB's Lily stock row")
+        eq(p.key('right'), false, 'Right does not open Global colours on Lily\'s stock rows')
+    end,
     the_colour_hint_shows_on_a_suit_row = function()
         local p, s, L = make({})
         local function has(want)
@@ -2102,9 +2135,9 @@ return run('page', {
         B.focus_id = 'head'; p.tick(); p.pad('select'); p.tick()
         eq(shows[#shows], false, 'none on a region page')
     end,
-    -- In game the Colour key did nothing on our pack hair tiles. D-pad Right, the Right arrow and a right click on
-    -- one open its options page (pack hair options under Global colours), as on suit rows. SB has no pause menu
-    -- while the salon shows: the page goes into the salon's master when its root is a canvas.
+    -- In the Hair Salon, Colour & options is F (keyboard) and Y (pad, UI_FaceButton_Top / refresh): Right and the
+    -- D-pad move the hairstyle grid. A right click on our tile and a click on the hint still open the options page.
+    -- SB has no pause menu while the salon shows: the page goes into the salon's master when its root is a canvas.
     hair_tile_opens_its_options_by_pad_key_and_mouse = function()
         F.paths['/Script/UMG.CanvasPanel'] = F.paths['/Script/UMG.CanvasPanel'] or F.obj('CanvasPanel')
         -- The salon root answers IsA for the canvas class (U.find may hold another test's class object).
@@ -2127,8 +2160,8 @@ return run('page', {
             s.salon_grid = F.widget('WB_HairSalonGridList_C', 4)
             S.sel = row('pack:h2'); p.tick()
             eq(colour_hint(s), true, how .. ': the Colour & options hint on our tile')
-            if how == 'pad' then s.held = 0; p.tick(); s.held = 3; p.tick()
-            elseif how == 'key' then eq(p.key('right'), true)
+            if how == 'pad' then eq(p.pad('refresh'), true)
+            elseif how == 'key' then eq(p.key('refresh'), true)
             elseif how == 'hint' then s.hint_hover = 'colour'; eq(p.click('left'), true)
             else eq(p.click('right'), true) end
             local o = opened(s)
@@ -2143,7 +2176,8 @@ return run('page', {
             s.now = s.now + 1
             S.sel = nil; p.tick()
             eq(colour_hint(s), false, how .. ": no hint on SB's tile")
-            eq(p.key('right'), false, how) eq(p.click('right'), false, how)
+            eq(p.key('right'), true, how .. ': Right walks the grid') eq(#s.opens, 1, how .. ': Right does not open options')
+            eq(p.click('right'), false, how)
         end
         -- A salon master whose root is no canvas: no page, one line, the refusal sound.
         local p, s, L, S = make({})
@@ -2151,9 +2185,29 @@ return run('page', {
         s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget =
             F.obj('Overlay', {IsA = function() return false end})})})
         S.sel = row('pack:h2'); p.tick()
-        eq(p.key('right'), false) eq(p.showing(), false)
+        eq(p.key('refresh'), false) eq(p.showing(), false)
         eq(count(s.logs, "equip: the Hair Salon's root is not a canvas: no closet page there"), 1)
         same(s.sounds, {'refuse'})
+    end,
+    -- In the Hair Salon, Right walks the grid (it is not Colour & options). Y / F (refresh) opens options.
+    -- The pad's left and right are not swallowed, so SB can move the grid too.
+    salon_arrows_walk_the_grid_and_y_opens_options = function()
+        local p, s, L, S = make({FullOutfit = 'x'})
+        L.kind = nil; S.up = true
+        S.sel = row('pack:h2'); p.tick()
+        local function has(label, icon)
+            for _, h in ipairs(s.hint_line or {}) do
+                if h[1] == label and h[2] == icon and h.id == 'colour' then return true end
+            end
+        end
+        ok(has('F  Colour & options', 'None'), 'the keyboard salon hint')
+        s.pad_dev = true; p.tick()
+        ok(has('Colour & options', 'UI_FaceButton_Top'), 'the pad salon hint (Y)')
+        eq(p.key('right'), true) same(S.steps, {'right'}) eq(p.showing(), false, 'Right does not open options')
+        eq(p.key('left'), true) eq(p.pad('left'), false, 'the pad\'s Left is SB\'s') eq(p.pad('right'), false)
+        eq(p.key('refresh'), true) eq(p.showing(), true)
+        s.held = 0; p.tick(); s.held = 3; p.tick()
+        eq(#s.opens, 1, 'D-pad Right does not open options in the salon')
     end,
     camera_mode_then_a_region_page_keeps_the_page_hold = function()
         local c = fake_cam()

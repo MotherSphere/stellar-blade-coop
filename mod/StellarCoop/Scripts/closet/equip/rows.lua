@@ -2,10 +2,11 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet inside SB's Equipment page: the rows we add after SB's own rows in its Nano Suit, Hair and Earring
--- lists. Pure Lua, no engine calls: closet/ui/model.lua's rows and tiles, in SB's order, with their text.
+-- lists and on Lily's Clothes list. Pure Lua, no engine calls: closet/ui/model.lua's rows and tiles, in SB's
+-- order, with their text.
 --
 -- Rows.list(model, kind, o) -> {{id, text, icon, fit | action, worn, fav, display}, ...}
---   kind  'suit', 'hair' or 'earring'
+--   kind  'suit', 'lily', 'hair' or 'earring'
 --   o     {filter='all'|'stock'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's list holds, by
 --         item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it),
 --         is_fav=function(fit)->bool, choices={[slot]=fit} (the worn choices), words=closet.equip's language table,
@@ -22,7 +23,10 @@ local Rows = {}
 
 Rows.FILTERS = {'all', 'stock', 'custom'}
 -- The slots whose choice marks a row as worn.
-Rows.SLOTS = {suit = {'FullOutfit'}, hair = {'Hair', 'Ponytail', 'PonytailShort'}, earring = {'EarringL'}}
+Rows.SLOTS = {suit = {'FullOutfit'}, lily = {'FullOutfit'}, hair = {'Hair', 'Ponytail', 'PonytailShort'},
+    earring = {'EarringL'}, face = {'Glasses'}}
+-- A pack fit's CharacterID (closet/cns_import.lua): EVE's Nano Suit list and Lily's Clothes list share FullOutfit.
+local function who(fit) return (Fits.get(fit) or {}).CharacterID or 'EVE' end
 
 -- A stock fit's ItemAlias name: its fit id without the 'SB.' of closet/suits.lua and closet/head/stock.lua.
 local function alias(fit) return (fit:gsub('^SB%.', '')) end
@@ -42,22 +46,25 @@ function Rows.list(model, kind, o)
         row = row or {}
         row.id, row.fit, row.worn = prefix .. ':' .. fit, fit, worn[fit] or nil
         row.text = row.display and text .. ' ' .. words.stock or text
-        row.icon = (Fits.get(fit) or {}).Image
+        local f = Fits.get(fit) or {}
+        row.icon = f.Image
+        if f.Description and f.Description ~= '' then row.line = f.Description end
         return add(row)
     end
     -- A stock row SB's own list holds is skipped (SB shows it).
     -- SB's ItemAlias may be the item row (the fit id) or the equipment alias (fit.Alias): either one counts.
     local function has_owned(fit)
-        return (kind == 'suit' or kind == 'hair' or kind == 'earring')
+        return (kind == 'suit' or kind == 'lily' or kind == 'hair' or kind == 'earring')
             and (owned[alias(fit)] or owned[(Fits.get(fit) or {}).Alias or false]) or false
     end
 
-    if kind == 'suit' then
+    if kind == 'suit' or kind == 'lily' then
+        local want = kind == 'lily' and 'LILY' or 'EVE'
         local custom, stock = {}, {}
         for _, row in ipairs(model.rows('full')) do
             if row.filter then -- The model's filter row: no row (the sort is SB's control).
                 if (all or show == 'stock') and o.sort_row then action('sort', o.sort_row) end
-            elseif row.whole then
+            elseif row.whole and who(row.whole) == want then
                 local fav = is_fav(row.whole)
                 if row.display then
                     if (all or show == 'stock') and not has_owned(row.whole) then
@@ -82,6 +89,9 @@ function Rows.list(model, kind, o)
         end
         return out
     end
+
+    -- Face Decorations (SlotType 6): no extra rows. The page watches SB's worn alias and drops our Glasses overlay.
+    if kind == 'face' then return out end
 
     -- Hair and earring: the pack fits of each slot, then the stock hairs SB does not own.
     local stock = {}

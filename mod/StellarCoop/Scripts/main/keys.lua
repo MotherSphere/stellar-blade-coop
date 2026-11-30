@@ -141,14 +141,22 @@ if M.settings then
         if word and screen then screen.nav(word) end -- Closed on the game thread meanwhile: nothing.
     end
     -- The navigation keys the Equipment page takes, each with its word there. Its favourite is G, SB's own Favorite key
-    -- (its hint reads 'G Favorite'); F is SB's sort key on the Nano Suit list and stays SB's there.
+    -- (its hint reads 'G Favorite'); F is SB's sort key on the Nano Suit list and stays SB's there. In the Hair Salon
+    -- F is Colour & options (the same UI_FaceButton_Top action as Y / refresh on a pad), so Right can move the grid.
     local EQUIP={UP_ARROW='up',DOWN_ARROW='down',LEFT_ARROW='left',RIGHT_ARROW='right',SPACE='select',G='fav'}
     for _,nav in ipairs({{'UP_ARROW','up'},{'W','up'},{'Z','up'},{'DOWN_ARROW','down'},{'S','down'},
             {'LEFT_ARROW','left'},{'A','left'},{'Q','left'},{'RIGHT_ARROW','right'},{'D','right'},
             {'SPACE','select'},{'E'},{'F'},{'G'}}) do
         local equip=EQUIP[nav[1]]
         bind(nav[1],nil,function()
+            -- F is SB's Nano Suit sort. In the Hair Salon it is Colour & options (page.key 'refresh').
+            if nav[1]=='F' and M.closet_equip.shown() and M.closet_equip.in_salon and M.closet_equip.in_salon() then
+                ExecuteInGameThread(function() M.closet_equip.key('refresh') end)
+                return
+            end
             if equip and M.closet_equip.shown() then -- The Equipment page: its words only.
+                -- In the Hair Salon the arrows move SB's grid: the bind still runs (UE4SS cannot drop it), so the
+                -- page walks the TileView itself (page.key left/right/up/down).
                 ExecuteInGameThread(function() M.closet_equip.key(equip) end)
             elseif M.pause_tab.page_shown() then -- The pause menu's Online page: its words only.
                 if nav[2] then ExecuteInGameThread(function() M.pause_tab.nav(nav[2],os.clock()) end) end

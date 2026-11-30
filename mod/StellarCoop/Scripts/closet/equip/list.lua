@@ -1,7 +1,8 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Stellar Closet inside SB's Equipment page: our rows (closet/equip/rows.lua) in SB's Nano Suit and Earring lists,
+-- Stellar Closet inside SB's Equipment page: our rows (closet/equip/rows.lua) in SB's Nano Suit, Lily Clothes and
+-- Earring lists,
 -- display only. Each tick on an open list (STATE) it appends copies of SB's row object (BP_EquipInvenData_C) with
 -- DataIndex -1 after SB's rows. It adds them again once after SB rebuilds the list (Y sort, an equip, LB/RB, a
 -- reopen). SB equips by the selected index into its native array. Its equip, favourite and hover ignore an index
@@ -23,9 +24,11 @@
 --   STATE: WB_Equip_Inven Collapsed on the grid, SelfHitTestInvisible on a list; gone on the Hair Salon [V P4 log].
 --   SortIndex: an int of WB_Equip_Inven that SB's sort writes by name before its UpdateSort event (FUN_141dca650,
 --     called by FUN_141dcda10, the UI_FaceButton_Top handler's step) [V Ghidra 29 Nov 2026].
---   KIND: SlotType 1 NanoSuit, 6 Acc, 7 EarRing; WB_Equip_LookButton1 NanoSuit, 3 EarRing, 7 Hair (the Hair Salon)
---     [V research slot table] [V P4 log]. The last focused LookButton lags one open behind [V P4 log KIND], so SB's
---     first row's SlotType answers first and the button answers only for an empty list.
+--   KIND: SlotType 1 NanoSuit, 6 Acc (Face Decorations), 7 EarRing, 9 Lily; WB_Equip_LookButton1 NanoSuit,
+--     2 Acc, 3 EarRing, 5 Lily, 7 Hair (the Hair Salon). FUN_141dcffd0 binds each LookButton with FUN_141dd08a0's
+--     fourth argument as that SlotType (LookButton5, 9; LookButton2, 6) [V Ghidra 30 Nov 2026] [V P4 log]
+--     [V log 2026-11-30 13:56:24: SlotType 9, LookButton 5]. The last focused LookButton lags one open behind
+--     [V P4 log KIND], so SB's first row's SlotType answers first and the button answers only for an empty list.
 --   HOVER: keys and pad move the selection (BP_GetSelectedItem, GetIndexForItem), the mouse only the hovered entry
 --     (GetDisplayedEntryWidgets, IsHovered, UserObjectListEntryLibrary.GetListItemObject) [V P4 log HOVER].
 --   DETAIL: SB's WB_DetailSelect shows nothing useful on a DataIndex -1 row [V P4 log DETAIL]. On ours its
@@ -44,9 +47,9 @@ local List={}
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
     'RedDotState','ItemAlias','StoreCount','ChargeCount','OverrideHide','bFavorites'} -- [V P3 log:597-611]
 List.MARK=-1 -- Our rows' DataIndex.
-List.BY_SLOT={[1]='suit',[7]='earring'} -- SlotType -> kind [V research slot table].
-List.SLOT={suit=1,earring=7}
-List.BUTTONS={[1]='suit',[3]='earring'} -- WB_Equip_LookButtonN -> kind; LookButton7 opens the salon, 2 Acc.
+List.BY_SLOT={[1]='suit',[6]='face',[7]='earring',[9]='lily'} -- SlotType -> kind [V FUN_141dcffd0].
+List.SLOT={suit=1,face=6,earring=7,lily=9}
+List.BUTTONS={[1]='suit',[2]='face',[3]='earring',[5]='lily'} -- WB_Equip_LookButtonN -> kind; LookButton7 the salon.
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -263,7 +266,8 @@ function List.new(o)
             if x and full(x)==k.full then x[prop]=fn(k.row)==true end
         end
     end
-    -- On an open Nano Suit or Earring list: our rows added when missing, the detail panel hidden on ours; the kind.
+    -- On an open Nano Suit, Lily Clothes, Earring or Face Decorations list: our rows added when missing (none on
+    -- Face Decorations), the detail panel written on ours; the kind.
     function self.tick()
         local m=o.master and U.valid(o.master())
         if m and full(m)~=mname then self.forget(); mname,missing=full(m),{} end

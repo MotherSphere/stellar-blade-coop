@@ -347,7 +347,10 @@ equip=function(M,Ui)
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
         buttons=equip.buttons,region_list=equip.region_list,cam=cam,
-        hints=require('closet.equip.hints').new({master=equip.master,log=equip.log}),
+        hints=require('closet.equip.hints').new({master=function()
+        if equip.salon.shown() then return equip.salon.master() end
+        return equip.master()
+    end,log=equip.log}),
         custom_rows=equip.custom_rows,
         pause_top=function(on) if M.pause_top then return M.pause_top(on) end end,
         top_presses=function() if M.top_presses then return (M.top_presses()) end end,

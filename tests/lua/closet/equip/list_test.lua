@@ -44,10 +44,10 @@ return run('list', {
     -- Fix round 3's root cause 1 was unproven: a visible list that reads no kind says once what it read.
     a_visible_list_with_no_kind_logs_once = function()
         F.reset()
-        local p = F.page({items = sb(4, 6), focused = 2})
+        local p = F.page({items = sb(4, 3), focused = 2})
         local l, spy = make(p)
         eq(l.tick(), nil) eq(l.tick(), nil)
-        same(spy.logs, {'equip: list shows but no kind: SlotType 6 of the first of 4 SB rows, focused LookButton none'})
+        same(spy.logs, {'equip: list shows but no kind: SlotType 3 of the first of 4 SB rows, focused LookButton none'})
         eq(ours(p.lv), 0, 'no rows of ours')
     end,
     -- Game log after 9db1edbe: a region page shows SB's list frame (SelfHitTestInvisible) over the grid, SB refills
@@ -409,11 +409,20 @@ return run('list', {
         l.tick() l.tick()
         eq(p.detail.vis, 2, 'stays Hidden under the page') eq(p.title.t, 'kept', 'no text written under the page')
     end,
-    an_acc_list_gets_no_rows = function()
+    -- Face Decorations (SlotType 6, LookButton 2): kind 'face', no extra rows (the page watches SB's worn alias).
+    a_face_list_has_kind_and_no_extra_rows = function()
         F.reset()
         local p = F.page({items = sb(4, 6), focused = 2})
+        local l, spy = make(p, {n = 0})
+        eq(l.tick(), 'face') eq(spy.rows[1][1], 'face') eq(ours(p.lv), 0, 'SB\'s rows only')
+    end,
+    -- Lily's Clothes (SlotType 9, LookButton 5) [V FUN_141dcffd0] [V log 2026-11-30 13:56:24].
+    a_lily_list_gets_our_rows = function()
+        F.reset()
+        local p = F.page({items = sb(9, 9), focused = 5})
         local l, spy = make(p)
-        eq(l.tick(), nil) eq(#spy.rows, 0)
+        eq(l.tick(), 'lily') eq(spy.rows[1][1], 'lily') eq(ours(p.lv), 10)
+        eq(p.lv.items[#p.lv.items].SlotType, 9)
     end,
     a_new_master_forgets_with_no_call = function()
         F.reset()

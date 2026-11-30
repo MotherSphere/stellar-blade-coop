@@ -43,6 +43,16 @@ local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItem
 
 local function full(x) return U.text(x:GetFullName()) end
 local function ours(t) return (tonumber(t.Index) or -1)>=Salon.BASE end
+local HIDDEN,SHOWN=1,4 -- ESlateVisibility Collapsed, SelfHitTestInvisible.
+Salon.COLOR_GROUP='OL_ColorSlot_Group' -- The swatch row under the description [V Ghidra FUN_141e2b3d0].
+Salon.TITLE,Salon.DESC='Text_Name','Text_Desc' -- The detail name and text under the salon master.
+local function child(w,name)
+    if not w then return nil end
+    local x=U.valid(w[name])
+    if x then return x end
+    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
+    return ok and U.valid(y) or nil
+end
 
 -- The visible salon grid while the hint bar says the salon is up, else nil and why. Two FindAllOf walks; the hint bar
 -- is read only while a grid shows.
@@ -108,6 +118,7 @@ function Salon.new(o)
     local sb_name=nil -- The ItemName of the SB tile the cursor was on last.
     local title=nil -- {w, full}: the detail panel's TextBlock that showed sb_name.
     local looked=false -- The walk for it ran in this view.
+    local color_vis=nil -- OL_ColorSlot_Group visibility before we hid it.
 
     local grid=nil -- {w, full}: the grid the last find gave.
     local function view()
@@ -193,17 +204,106 @@ function Salon.new(o)
         if full(tv)~=vname then kept,filled,vname,title,looked=({}),false,full(tv),nil,false; detail.forget() end
         local sb,mine=split(tv)
         if not intact(sb,mine) then fill(tv,sb,mine) end
+        -- Fit our tile icons to SB's Image_Icon size (pack images can be larger than the framed thumbnail).
+        pcall(function()
+            local found,lib=pcall(U.find,ENTRY_LIB)
+            lib=found and lib or nil
+            if not lib then return end
+            local src
+            local ours_imgs={}
+            U.each(tv:GetDisplayedEntryWidgets(),function(_,e)
+                e=U.valid(e)
+                if not (e and lib) then return end
+                local it=U.valid(lib:GetListItemObject(e))
+                local img=child(e,'Image_Icon') or child(e,'Image_Item')
+                if not (it and img and img.SetBrushSize) then return end
+                if ours(it) then ours_imgs[#ours_imgs+1]=img
+                elseif not src then src=img end
+            end)
+            if not src then return end
+            local ok,sz=pcall(function() return src.Brush and src.Brush.ImageSize or src.ImageSize end)
+            if not (ok and sz and sz.X) then
+                ok,sz=pcall(function() return src:GetDesiredSize() end)
+            end
+            if not (ok and sz and sz.X and sz.X>0) then return end
+            for _,img in ipairs(ours_imgs) do pcall(function() img:SetBrushSize(sz) end) end
+        end)
         local row,item=self.hovered()
+        -- SB's colour swatches (OL_ColorSlot_Group) are hidden on our custom tiles; given back on SB's.
+        local master=self.master()
+        local colors=master and child(master,Salon.COLOR_GROUP)
+        if colors then
+            if row then
+                if color_vis==nil then color_vis=colors:GetVisibility() end
+                if colors:GetVisibility()~=HIDDEN then colors:SetVisibility(HIDDEN) end
+            elseif color_vis~=nil then
+                colors:SetVisibility(color_vis)
+            end
+        end
         if not row then
             detail.give_back()
             if item then sb_name=U.text(item.ItemName) end
             return
         end
-        if not (title and U.valid(title.w) and full(title.w)==title.full) then
+        -- Prefer the named detail widgets under the salon master (Text_Name, Text_Desc). The older walk finds a
+        -- TextBlock by the last SB style's name and can lock onto a tile label (game check: every custom hair
+        -- showed 'Noble Elegance').
+        local name_w=master and child(master,Salon.TITLE)
+        local desc_w=master and child(master,Salon.DESC)
+        if name_w then
+            title={w=name_w,full=full(name_w)}
+        elseif not (title and U.valid(title.w) and full(title.w)==title.full) then
             title=nil
             if sb_name and not looked then looked=true; title=find_title(tv,sb_name) end
         end
-        if title then detail.put({title.w},{row.text or ''}) end
+        if title then
+            local f=row.fit and require('closet.fits').get(row.fit)
+            local line=row.line or (f and ((f.Description or '')~='' and f.Description or f.Pack)) or ''
+            if desc_w then detail.put({title.w,desc_w},{row.text or '',line})
+            else detail.put({title.w},{row.text or ''}) end
+        end
+    end
+    -- Move the grid selection by one tile (left/right) or one row (up/down). The Hair Salon's Colour & options key
+    -- is no longer Right, so the arrows can walk the grid. The UE4SS bind still eats the arrows: this walks the
+    -- live TileView instead. No wrap. Returns true when the salon is up (the bind is ours).
+    function self.step(word)
+        local tv=up and live_view(current)
+        if not tv then return false end
+        local sel=U.valid(tv:BP_GetSelectedItem())
+        local at=sel and tv:GetIndexForItem(sel) or -1
+        if at<0 then return true end
+        local items={}
+        U.each(tv:GetListItems(),function(_,x) x=U.valid(x); if x then items[#items+1]=x end end)
+        local n=#items
+        local cols=1
+        -- Visible tiles that share the first tile's Y count as one row (no layout number is read from Ghidra).
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        lib=found and lib or nil
+        local first_y,row_n=nil,0
+        U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
+            e=U.valid(e)
+            if not e then return end
+            local y
+            local ok,pos=pcall(function()
+                local slot=e.Slot
+                if slot and slot.GetPosition then return slot:GetPosition().Y end
+                if e.GetRenderTransform then return e:GetRenderTransform().Translation.Y end
+            end)
+            if ok then y=pos end
+            if y~=nil then
+                if first_y==nil then first_y,row_n=y,1
+                elseif y==first_y then row_n=row_n+1 end
+            end
+        end)
+        if row_n>1 then cols=row_n end
+        local nxt=at
+        if word=='right' then nxt=at+1
+        elseif word=='left' then nxt=at-1
+        elseif word=='down' then nxt=at+cols
+        elseif word=='up' then nxt=at-cols
+        else return false end
+        if nxt>=0 and nxt<n then tv:BP_SetSelectedItem(items[nxt+1]) end
+        return true
     end
     function self.shown() return up end
     -- The WB_HairSalon_Master_C that holds the live grid (the first outer of its view with that class), or nil: the
@@ -278,7 +378,7 @@ function Salon.new(o)
     function self.forget()
         kept,filled,vname,current,up,grid=({}),false,nil,nil,false,nil
         last_hover,last_sel,by_mouse=nil,nil,false
-        title,looked,sb_name=nil,false,nil
+        title,looked,sb_name,color_vis=nil,false,nil,nil
         detail.forget()
     end
     -- Our tiles out of the live view, SB's detail text back, then forget.

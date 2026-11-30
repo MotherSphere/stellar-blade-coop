@@ -310,4 +310,45 @@ return run('salon', {
         s.tick() s.tick()
         eq(F.count('AddItem'), 0) same(spy.logs, {'salon: no tile class yet'})
     end,
+
+    -- The arrows walk the live TileView (the UE4SS bind eats them in the salon).
+    step_moves_the_selection = function()
+        F.reset()
+        local g = grid(sb(8))
+        local tv = g.TileView_ItemList
+        local s = make({now = g})
+        s.tick()
+        tv.select(0)
+        eq(s.step('right'), true) eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 1)
+        eq(s.step('left'), true) eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 0)
+        eq(s.step('left'), true) eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 0, 'no wrap')
+        eq(s.step('down'), true) -- cols default 1: moves one tile
+        eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 1)
+    end,
+    -- Named Text_Name / Text_Desc under the salon master get the custom hair's own text, not the last SB style.
+    named_detail_widgets_get_the_tile_name_and_line = function()
+        F.reset()
+        local g = grid(sb(3))
+        local tv = g.TileView_ItemList
+        local s = make({now = g}, {rows = function()
+            return {{id = 'pack:h', text = 'Isobel', fit = 'h', line = 'A custom braid'}}
+        end})
+        local title = F.text('Text_Name', 'Noble Elegance')
+        local desc = F.text('Text_Desc', 'A stock style')
+        local colors = F.widget('OL_ColorSlot_Group', 0)
+        local master = F.obj('WB_HairSalon_Master_C', {Text_Name = title, Text_Desc = desc,
+            OL_ColorSlot_Group = colors, GetFullName = function()
+                return 'WB_HairSalon_Master_C /T.WB_HairSalon_Master_C_1' end})
+        local tree = F.obj('WidgetTree', {GetOuter = function() return master end})
+        local gridw = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
+        tv.GetOuter = function() return gridw end
+        tv.GetFullName = function() return 'TileView /T.WB_HairSalon_Master_C_1.WidgetTree.TileView_ItemList' end
+        s.tick()
+        tv.select(3) -- first of ours (3 SB + 1)
+        s.tick()
+        eq(title.t, 'Isobel') eq(desc.t, 'A custom braid')
+        eq(colors.vis, 1, 'the colour swatches hidden on our tile')
+        tv.select(0); s.tick()
+        eq(colors.vis, 0, 'the swatches given back on an SB tile')
+    end,
 })

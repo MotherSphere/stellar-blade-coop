@@ -61,8 +61,10 @@ local tests={
     end,
     character_case_and_other_characters = function()
         eq(one('[{"UniqueFitID":"a","CharacterID":"Eve","OutfitPaths":["/Game/M/A.A"]}]').CharacterID, 'EVE', 'Eve')
-        local out = CnsImport.parse('[{"UniqueFitID":"l","CharacterID":"Lily","OutfitPaths":["/Game/M/A.A"]},' ..
-            '{"UniqueFitID":"d","CharacterID":"DRONE","OutfitPaths":["/Game/M/A.A"]}]', 's')
+        local lily = one('[{"UniqueFitID":"l","CharacterID":"Lily","OutfitPaths":["/Game/M/A.A"]}]')
+        eq(lily.CharacterID, 'LILY', 'Lily is imported')
+        local out = CnsImport.parse('[{"UniqueFitID":"d","CharacterID":"DRONE","OutfitPaths":["/Game/M/A.A"]},' ..
+            '{"UniqueFitID":"a","CharacterID":"ADAM","OutfitPaths":["/Game/M/A.A"]}]', 's')
         eq(#out.items, 0, 'none imported') eq(#out.skipped, 2, 'both skipped') same(out.errors, {}, 'not errors')
     end,
     outfit_datas_win = function()

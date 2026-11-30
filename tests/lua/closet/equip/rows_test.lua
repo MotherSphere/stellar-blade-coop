@@ -207,6 +207,21 @@ return run('rows', {
             end
         end)
     end,
+    -- Lily's Clothes list shows only LILY FullOutfit fits; Eve's Nano Suit list does not.
+    lily_outfits_are_on_her_list_only = function()
+        local packs = packs()
+        packs['c.lily'] = suit('Raincoat', 'custom')
+        packs['c.lily'].CharacterID = 'LILY'
+        with(packs, presets(PRESETS), function(m)
+            same(ids(Rows.list(m, 'lily', opts({filter = 'custom'}))), {'custom:c.lily'})
+            local eve = ids(Rows.list(m, 'suit', opts({filter = 'custom'})))
+            same(eve, {'custom:c.a', 'custom:c.b'})
+            for _, id in ipairs(eve) do ok(id ~= 'custom:c.lily', id) end
+        end)
+    end,
+    a_face_list_has_no_rows = function()
+        with(packs(), nil, function(m) same(Rows.list(m, 'face', opts()), {}) end)
+    end,
     worn_marks_the_chosen_row = function()
         with(packs(), presets(PRESETS), function(m)
             for _, r in ipairs(Rows.list(m, 'suit', opts({choices = {FullOutfit = 'c.b'}}))) do

@@ -15,7 +15,7 @@
 --   Eyes, Ears                -> Mask, Glasses, EarringL or Headwear (CnsImport.head_slot)
 --   Hair                      -> Hair, or Ponytail when MeshSubType is PonyTail (any case)
 -- Its variants (OutfitPaths, or OutfitDatas, which wins when it has entries) stay together on the item, as do its
--- UserConfigs. Entries for other characters are skipped (Stellar Closet dresses EVE only for now).
+-- UserConfigs. Entries for EVE and Lily are imported (Lily's outfits show on her Clothes list). Entries for other characters are skipped.
 -- A Body outfit's MaterialToggles become PieceHints: a guess, from each toggle's name, at which slot that material
 -- slot's piece belongs to. The options page sorts the outfit's pieces into sections by them (closet/ui/model.lua).
 -- On the outfit worn whole they give a closet slot to each material slot the hand fit map leaves without one
@@ -223,7 +223,7 @@ function CnsImport.parse(text_in, source)
                 err(where, 'no UniqueFitID')
             elseif seen[id] then
                 err(where, 'UniqueFitID repeats ' .. seen[id])
-            elseif character ~= 'EVE' then
+            elseif character ~= 'EVE' and character ~= 'LILY' then
                 seen[id] = where
                 out.skipped[#out.skipped + 1] = ('%s: %s: %s is for %s'):format(source, where, id, character)
             elseif not slot then
@@ -242,7 +242,7 @@ function CnsImport.parse(text_in, source)
                     UniqueFitID = id,
                     DisplayName = text(entry.DisplayName) or id,
                     Description = text(entry.Description) or '',
-                    CharacterID = 'EVE',
+                    CharacterID = character,
                     Slot = slot,
                     Requirement = text(entry.Requirement) or 'None',
                     OutfitTypes = strings(entry.OutfitTypes),

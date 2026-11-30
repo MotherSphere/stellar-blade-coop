@@ -278,7 +278,7 @@ function EquipPage.new(o)
     end
     -- choices with row's fit: a suit worn whole (the head choices stay), a head piece in its own slot.
     local function with(choices,row,kind)
-        if kind=='suit' then return model.whole(row.fit,choices) end
+        if kind=='suit' or kind=='lily' then return model.whole(row.fit,choices) end
         local f=Fits.get(row.fit)
         if not f then return choices end
         return model.choose(choices,f.Slot,row.fit)
@@ -325,6 +325,8 @@ function EquipPage.new(o)
     local function hover(now)
         cur=now
         local w=worn()
+        -- Lily's Clothes: the preview stays EVE's worn look. A Lily outfit is not dressed on EVE.
+        if now.kind=='lily' then return show(w) end
         if not now.kind then return show(w) end
         local row=now.row
         if row then return show(row.fit and with(w,row,now.kind) or w) end
@@ -1047,7 +1049,8 @@ function EquipPage.new(o)
         elseif row.action=='clear_thumbs' then open(function() pm.open_confirm('clear') end,row.id)
         elseif row.action=='reset' then open(function() pm.open_confirm('reset') end,row.id)
         elseif row.fit then
-            o.closet.wear(with(worn(),row,now.kind))
+            -- A Lily outfit is not worn on EVE (closet/dress.lua dresses EVE only).
+            if now.kind~='lily' then o.closet.wear(with(worn(),row,now.kind)) end
             mark_worn(now.target,now.kind)
         else return false end
         return true
@@ -1101,8 +1104,10 @@ function EquipPage.new(o)
             return open(function() pm.open_outfit(nil,nil) end,nil,true)
         end
         if not row then return false end
-        if not (has_options(row) and cur.kind=='suit') then return false end
-        local fit,look=row.fit,with(worn(),row,'suit')
+        if not (has_options(row) and (cur.kind=='suit' or cur.kind=='lily')) then return false end
+        -- A Lily outfit's options page uses that outfit alone: it is not mixed into EVE's worn look.
+        local look=cur.kind=='lily' and {{fit=row.fit}} or with(worn(),row,'suit')
+        local fit=row.fit
         return open(function() pm.open_outfit(fit,look) end,row.id,true)
     end
     -- The Colour & options hint shows: no closet page, our Nano Suit row or hair tile with options under the cursor
@@ -1112,7 +1117,9 @@ function EquipPage.new(o)
         if custom_only() then return has_options(region.selected()) end
         if #stack>0 or not cur then return false end
         if cur.target==salon then return has_options(cur.row) end
-        return cur.target==list and cur.kind=='suit' and (has_options(cur.row) or (cur.row==nil and sort~='stock'))
+        if cur.target~=list then return false end
+        if cur.kind=='lily' then return has_options(cur.row) end
+        return cur.kind=='suit' and (has_options(cur.row) or (cur.row==nil and sort~='stock'))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()
@@ -1156,6 +1163,7 @@ function EquipPage.new(o)
     end
 
     function self.shown() return up end
+    function self.in_salon() return salon.shown() end
     function self.showing() return #stack>0 end
     -- The rows' filter (closet/equip/rows.lua) for SB's list: 'stock' in the Stock sort, else 'all' (the Custom sort's
     -- rows are in the closet's own list).
@@ -1185,8 +1193,12 @@ function EquipPage.new(o)
             return paged(word)
         end
         if word=='select' then return select() end
+        if word=='refresh' then return salon.shown() and colour() or false end -- Y: salon Colour & options.
         if word=='menu' then return picture() end -- View held.
-        return word=='left' or word=='right' -- The left stick makes them too: they do nothing here.
+        -- On a list, left and right are swallowed (the left stick makes them too). In the Hair Salon they move
+        -- SB's grid, so they are not taken here.
+        if salon.shown() then return false end
+        return word=='left' or word=='right'
     end
     function self.key(word)
         if not up then return false end
@@ -1200,7 +1212,16 @@ function EquipPage.new(o)
             return paged(word)
         end
         if word=='select' then return select() end
+        -- In the Hair Salon the arrows move the grid (the UE4SS bind would otherwise eat them).
+        if salon.shown() then
+            if word=='left' or word=='right' or word=='up' or word=='down' then
+                return salon.step and salon.step(word) or true
+            end
+            if word=='refresh' then return colour() end -- F: Colour & options (UI_FaceButton_Top).
+            return false
+        end
         if word=='right' then return colour() end
+        if word=='refresh' then return false end
         if word=='fav' then return fav() end
         if word=='picture' then return picture() end -- P.
         return false
@@ -1353,8 +1374,13 @@ function EquipPage.new(o)
                 local c=eq and eq.hints and eq.hints.colour
                 if c then
                     line=line or {}
-                    line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour'}
-                        or {'Right arrow  '..c,'None',id='colour'}
+                    if salon.shown() then
+                        line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_FaceButton_Top',id='colour'}
+                            or {'F  '..c,'None',id='colour'}
+                    else
+                        line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour'}
+                            or {'Right arrow  '..c,'None',id='colour'}
+                    end
                 end
             end
             if sort and (#stack==0 or on_region()=='custom') then
@@ -1400,7 +1426,8 @@ function EquipPage.new(o)
                 if cam_on then
                     if h==3 and dpad~=nil and dpad~=3 then cam.word('light_next')
                     elseif h==1 and dpad~=nil and dpad~=1 then cam.word('light_prev') end
-                elseif h==3 and dpad~=nil and dpad~=3 and colour() then dropped_at=clock()+EquipPage.DROP end
+                elseif (not salon.shown()) and h==3 and dpad~=nil and dpad~=3 and colour() then
+                    dropped_at=clock()+EquipPage.DROP end
             end
             r3,dpad=r,h
         end

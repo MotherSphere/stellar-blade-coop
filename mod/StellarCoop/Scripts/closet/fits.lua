@@ -109,7 +109,8 @@ function Fits.pack(item, v)
     -- closet/dress.lua puts on the mesh it wears; Hints: the item's PieceHints (the options page's sections).
     local head = item.Slot ~= nil and item.Slot ~= 'FullOutfit'
     return {Outfit = item.DisplayName, Pack = hand.Pack or pack_name(item.File or item.Pack),
-        Origin = item.Origin or 'custom', Slot = item.Slot, AnimationBP = item.AnimationBP,
+        Origin = item.Origin or 'custom', Slot = item.Slot, CharacterID = (item.CharacterID or 'EVE'):upper(),
+        Description = item.Description or '', AnimationBP = item.AnimationBP,
         PonyPhysics = variant.PonyPhysics, PhysicsAsset = item.PhysicsAsset, Rotation = item.Rotation,
         Alias = item.Alias, HidePonytail = item.HidePonytail, Ponytail = item.Ponytail, Glyph = item.Glyph,
         Unlisted = item.Unlisted,
