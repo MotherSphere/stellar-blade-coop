@@ -118,28 +118,33 @@ return run('page_model', {
     region_rows_lists_its_slots = function()
         local pm, _, model = region_make()
         local rows = pm.region_rows('head')
-        local want, headers = {}, {}
-        for _, slot in ipairs(Slots.in_menu('head')) do if not HAIRS[slot] then want[#want + 1] = 'slot:' .. slot end end
-        local at = {}
-        for i, r in ipairs(rows) do if r.header then headers[#headers + 1] = r.id; at[#at + 1] = i end end
-        same(headers, want, 'Slots.in_menu order without hair and earring')
-        same(headers, {'slot:Face', 'slot:Eyes', 'slot:Glasses', 'slot:Headwear', 'slot:Mask'})
-        for k, i in ipairs(at) do
-            local h = rows[i]
-            eq(h.text, T.en.closet.slots[h.slot]) eq(h.line, T.en.closet.tabs.head)
-            local tiles = model.tiles(h.slot)
-            for j, tile in ipairs(tiles) do
-                local r = rows[i + j]
-                eq(r.slot, h.slot)
-                if tile.none then eq(r.id, 'none:' .. h.slot) eq(r.none, true)
-                else eq(r.fit, tile.fit) eq(r.text, tile.name) eq(r.line, 'Pk') end
-            end
-            eq(at[k + 1] or #rows + 1, i + #tiles + 1, 'the next header after the tiles')
+        local want, starts = {}, {}
+        for _, slot in ipairs(Slots.in_menu('head')) do
+            if not HAIRS[slot] then want[#want + 1] = 'none:' .. slot end
         end
-        eq(rows[3].worn, true, 'the worn face') eq(rows[2].worn, nil, 'None is not worn')
+        local at = {}
+        for i, r in ipairs(rows) do
+            ok(not r.header, 'no header row: SB draws it as a blank selected row')
+            if r.none then starts[#starts + 1] = r.id; at[#at + 1] = i end
+        end
+        same(starts, want, 'Slots.in_menu order without hair and earring, each slot opened by its None row')
+        same(starts, {'none:Face', 'none:Eyes', 'none:Glasses', 'none:Headwear', 'none:Mask'})
+        for k, i in ipairs(at) do
+            local n = rows[i]
+            local name = T.en.closet.slots[n.slot]
+            eq(n.text, name .. ': None') eq(n.line, T.en.closet.tabs.head)
+            local tiles = model.tiles(n.slot)
+            for j, tile in ipairs(tiles) do
+                local r = rows[i + j - 1]
+                eq(r.slot, n.slot)
+                if not tile.none then eq(r.fit, tile.fit) eq(r.text, tile.name) eq(r.line, name .. ': Pk') end
+            end
+            eq(at[k + 1] or #rows + 1, i + #tiles, 'the next slot after the tiles')
+        end
+        eq(rows[2].worn, true, 'the worn face') eq(rows[1].worn, nil, 'None is not worn')
         local body = pm.region_rows('body')
         for _, r in ipairs(body) do
-            ok(r.header or r.none or r.fit or r.id == 'shape', 'only slot rows and the Shape page row: ' .. r.id)
+            ok(r.none or r.fit or r.id == 'shape', 'only slot rows and the Shape page row: ' .. r.id)
             ok(not r.id:find('^morph:'), 'no shape slider row')
         end
         eq(body[#body].id, 'shape') eq(body[#body].action, 'shape')

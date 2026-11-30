@@ -44,6 +44,9 @@ return run('region_list', {
         local w = ours(p)
         eq(F.count('AddChildToCanvas CanvasPanel_0'), 1)
         same(w.slot.SetPosition_v, {X = RegionList.AT.x, Y = RegionList.AT.y})
+        -- In game the list ran up over the pause menu's tab strip: it now starts below the strip (SB's list area from
+        -- y 452 to 1900) and clips to its box.
+        same(w.slot.SetSize_v, {X = 1640, Y = 1448}) eq(RegionList.AT.y, 452) eq(w.clip, 1, 'ClipToBounds')
         local lv = w.ListView_Inven
         eq(#lv.items, 8) eq(spy.made, 8, 'made through make_row')
         for _, x in ipairs(lv.items) do eq(x.DataIndex, -1) eq(x.ItemAlias, 'None') end

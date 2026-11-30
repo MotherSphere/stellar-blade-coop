@@ -30,10 +30,13 @@ local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
 local RegionList={}
 
--- In the pause menu's root canvas units (3840 by 2160), the same box as the closet's pages (closet/equip/page.lua's
--- EquipPage.AT): left of the studio EVE, where SB's list draws.
--- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
-RegionList.AT={x=100,y=300,w=1640,h=1600}
+-- In the pause menu's root canvas units (3840 by 2160): left of the studio EVE, where SB's list draws, from below the
+-- pause menu's tab strip to above the key hints: y 452 to 1900, the rows window of SB's pause menu pages
+-- [R ui/kit/online_page.lua Page.AT, from SB's Settings layout]. At y 300 the list ran up over the tab strip in game.
+-- The list clips to its box (SetClipping 1, ClipToBounds), so a long list scrolls inside it.
+-- shortcut: SB's Nano Suit list box has no readable geometry while paused [V P4 log P11], tune at the game check.
+RegionList.AT={x=100,y=452,w=1640,h=1448}
+local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
@@ -112,6 +115,7 @@ function RegionList.new(o)
             slot:SetPosition({X=RegionList.AT.x,Y=RegionList.AT.y})
             slot:SetSize({X=RegionList.AT.w,Y=RegionList.AT.h})
         end
+        pcall(function() w:SetClipping(CLIP_TO_BOUNDS) end)
         cur={w=w,full=full(w),region=region,rows=rows or {},kept={}}
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()

@@ -212,6 +212,7 @@ function F.panel(name)
         for i, x in ipairs(up and up.children or {}) do if x == self then table.remove(up.children, i) break end end
     end
     function w:SetUserFocus() call('SetUserFocus ' .. name) end
+    function w:SetClipping(v) self.clip = v end
     function w:HasKeyboardFocus() return self.focus == true end
     function w:HasFocusedDescendants() return false end
     function w:IsHovered() return self.hover == true end

@@ -160,6 +160,30 @@ return run('list', {
         l.tick() eq(p.detail.vis, 2, 'its visibility back off the list') eq(p.title.t, 'Name 2')
         Fits.PACKS = nil
     end,
+    -- In game SB's stats and skill lines of its last row stayed under our row's name: hidden on ours, back on SB's
+    -- rows unless SB set them itself, back off the list.
+    sbs_other_detail_lines_hide_on_our_row = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local lines = {}
+        for i, name in ipairs(List.SB_LINES) do
+            lines[i] = F.widget(name, i == 3 and 1 or 4) -- WB_EnhanceLevel Collapsed by SB, the others shown.
+            p.detail[name] = lines[i]
+        end
+        local l = make(p, {rows = function() return {{id = 'custom:c1', text = 'Ours 1'}} end})
+        l.tick()
+        p.lv.select(48) l.tick()
+        for i, w in ipairs(lines) do eq(w.vis, 2, List.SB_LINES[i] .. ' hidden on our row') end
+        p.lv.select(2) l.tick()
+        eq(lines[1].vis, 4, 'back on an SB row') eq(lines[3].vis, 1, 'Collapsed as SB had it')
+        p.lv.select(48) l.tick()
+        lines[2].vis = 1 -- SB's next row collapsed it itself.
+        p.lv.select(3) l.tick()
+        eq(lines[2].vis, 1, "SB's own visibility kept") eq(lines[1].vis, 4)
+        p.lv.select(48) l.tick()
+        p.inven.vis = 1
+        l.tick() eq(lines[1].vis, 4, 'back off the list')
+    end,
     off_a_list_does_nothing = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1, list = false})

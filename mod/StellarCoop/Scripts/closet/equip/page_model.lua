@@ -17,10 +17,11 @@
 --   open_shape(): the Body region's Shape page: one slider per closet/shape.lua row (0-100 %), each change a
 --     shape.step then the worn look on the studio.
 -- region_rows(id): the rows of a region's page (closet/equip/region_list.lua, SB's list style), pure: per slot of the
---   region (closet/equip/buttons.lua's Buttons.slots: Head without hair and earring) a header row {id='slot:<slot>',
---   text=closet.slots.<slot>, header=true, slot, line=closet.tabs.<region>}, then that slot's closet/ui/model.lua
---   tiles: None {id='none:<slot>', none=true, slot, worn} and each piece {id='<slot>:<fit>', text, icon, slot, fit,
---   worn, line=its pack}. Body ends with a Shape row {id='shape', action='shape'} while shape.rows() is not empty: the
+--   region (closet/equip/buttons.lua's Buttons.slots: Head without hair and earring) that slot's closet/ui/model.lua
+--   tiles, no header row (SB's list draws one as a selected blank row): None {id='none:<slot>', text='<slot name>:
+--   None' (closet.options.named), none=true, slot, worn, line=closet.tabs.<region>} first, then each piece
+--   {id='<slot>:<fit>', text, icon, slot, fit, worn, line='<slot name>: <pack>'}. Body ends with a Shape row
+--   {id='shape', action='shape'} while shape.rows() is not empty: the
 --   mouse's way to the Shape page (the HINT pick is no, as the Colour and options row).
 -- Each category has one section and a label: the page has no list (at.list nil), so a category is a header row.
 -- A change writes through its layer at once and answers 'set'. A select that leaves the page answers 'closet' and
@@ -294,17 +295,16 @@ function PageModel.new(o)
         local region = t.closet.tabs[id]
         local out = {}
         for _, slot in ipairs(Buttons.slots(id, Slots)) do
-            out[#out + 1] = {id = 'slot:' .. slot, text = t.closet.slots[slot] or slot, header = true, slot = slot,
-                line = region}
+            local name = t.closet.slots[slot] or slot
             local on = o.model.worn(worn, slot)
             for _, tile in ipairs(o.model.tiles(slot)) do
                 if tile.none then
-                    out[#out + 1] = {id = 'none:' .. slot, text = t.closet.row.none, none = true, slot = slot,
-                        worn = on == nil or nil, line = region}
+                    local none = t.closet.options.named:format(name, t.closet.row.none)
+                    out[#out + 1] = {id = 'none:' .. slot, text = none, none = true, slot = slot, worn = on == nil or nil, line = region}
                 else
                     out[#out + 1] = {id = slot .. ':' .. tile.fit, text = tile.name or tile.outfit or tile.fit,
                         icon = (Fits.get(tile.fit) or {}).Image, slot = slot, fit = tile.fit,
-                        worn = on == tile.fit or nil, line = tile.pack}
+                        worn = on == tile.fit or nil, line = t.closet.options.named:format(name, tile.pack or region)}
                 end
             end
         end

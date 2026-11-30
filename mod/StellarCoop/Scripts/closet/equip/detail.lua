@@ -5,16 +5,31 @@
 -- its own data, so on our rows (DataIndex -1) it shows nothing useful [V P4 log DETAIL]. put writes our texts into the
 -- panel's TextBlocks and keeps SB's own text of each. give_back puts SB's text back on each block that still shows
 -- ours (SB may have written its next row's text first: that one is left alone). A freed block is never read (U.valid
--- then the full name).
--- Detail.new() -> {put(blocks, texts), give_back()}: blocks {TextBlock|nil, ...}, texts {string|nil, ...} by place.
+-- then the full name). hide makes SB's other detail lines (its stats, skills, enhance level) Hidden while ours shows;
+-- give_back puts back the visibility of each one still Hidden (SB set its own on its next row: left alone). SB's
+-- detail lines use Collapsed and its visible kinds, so Hidden marks ours.
+-- Detail.new() -> {put(blocks, texts), hide(widgets), give_back(), forget()}: blocks {TextBlock|nil, ...}, texts
+-- {string|nil, ...} by place, widgets {widget, ...}.
 local U=require('core.unreal')
 local Detail={}
 
 local function full(x) return U.text(x:GetFullName()) end
+local HIDDEN=2 -- ESlateVisibility.
 
 function Detail.new()
     local kept={} -- {w, full, sb (SB's FText), ours (our string)}
+    local hidden={} -- {w, full, vis (SB's visibility)} by full name.
     local self={}
+    function self.hide(widgets)
+        for _,w in ipairs(widgets) do
+            w=U.valid(w)
+            if w then
+                local name=full(w)
+                if not hidden[name] then hidden[name]={w=w,full=name,vis=w:GetVisibility()} end
+                if w:GetVisibility()~=HIDDEN then w:SetVisibility(HIDDEN) end
+            end
+        end
+    end
     function self.put(blocks,texts)
         for i,w in pairs(blocks) do
             w=U.valid(w)
@@ -38,9 +53,15 @@ function Detail.new()
             end)
         end
         kept={}
+        for _,h in pairs(hidden) do
+            pcall(function()
+                if U.valid(h.w) and full(h.w)==h.full and h.w:GetVisibility()==HIDDEN then h.w:SetVisibility(h.vis) end
+            end)
+        end
+        hidden={}
     end
     -- Every kept block dropped with no engine call (the menu was freed).
-    function self.forget() kept={} end
+    function self.forget() kept,hidden={},{} end
     return self
 end
 

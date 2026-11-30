@@ -29,7 +29,10 @@
 --   DETAIL: SB's WB_DetailSelect shows nothing useful on a DataIndex -1 row [V P4 log DETAIL]. On ours its
 --     Text_ItemName gets the row's text and its Text_Desc the pack's name (WB_DetailSelect > ... > Text_ItemName and
 --     VB_Description > ... > Text_Desc [V P4 log P2b detail]) through closet/equip/detail.lua; a panel SB hid is shown
---     (SelfHitTestInvisible). On an SB row SB's texts go back (SB sets the visibility for its row); off the list and
+--     (SelfHitTestInvisible). SB's other lines there stay from its last row: VB_Skill, SB_Option and WB_EnhanceLevel
+--     in VerticalBox_235, and their Arabic layout's VB_Skill_ar, SB_Option_Ar and WB_EnhanceLevel_ar [V P3 log
+--     WB_DetailSelect tree, P4 log P2b detail]: hidden while ours shows, given back on SB's rows. On an SB row
+--     SB's texts go back (SB sets the visibility for its row); off the list and
 --     on stop its visibility too.
 local U=require('core.unreal')
 local Fits=require('closet.fits')
@@ -75,11 +78,15 @@ end
 
 -- Our row's text and its pack's name in SB's detail panel d through detail (closet/equip/detail.lua); a panel SB hid
 -- is shown, its visibility handed to shown(vis) first. closet/equip/region_list.lua writes its rows the same way.
+List.SB_LINES={'VB_Skill','SB_Option','WB_EnhanceLevel','VB_Skill_ar','SB_Option_Ar','WB_EnhanceLevel_ar'}
 function List.detail(d,detail,row,shown)
     if not d:IsVisible() then
         shown(d:GetVisibility())
         d:SetVisibility(SHOWN)
     end
+    local lines={}
+    for _,name in ipairs(List.SB_LINES) do lines[#lines+1]=child(d,name) end
+    detail.hide(lines)
     local f=row.fit and Fits.get(row.fit)
     detail.put({child(d,'Text_ItemName'),child(d,'Text_Desc')},{row.text or '',row.line or (f and f.Pack) or ''})
 end
