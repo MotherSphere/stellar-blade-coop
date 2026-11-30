@@ -139,8 +139,8 @@ local function make(w, real, opts)
     function B.stop() B.stops = B.stops + 1 end
     -- The region list: R.opens the regions opened, R.sel the row under its cursor.
     local R = {opens = {}, closes = 0, up = false, ticks = 0, stops = 0, forgets = 0}
-    function R.open(id, rows, _, _, at)
-        R.opens[#R.opens + 1] = id; R.rows, R.up, R.at = rows, true, at; return true
+    function R.open(id, rows, _, into, at)
+        R.opens[#R.opens + 1] = id; R.rows, R.up, R.at, R.into = rows, true, at, into; return true
     end
     function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
     function R.shown() return R.up end
@@ -318,7 +318,9 @@ return run('page', {
         local p, s, _, _, ST, B, R = on_button({FullOutfit = 'x'}, 'head')
         eq(held(s), 3, "our button: pick holds SB's Confirm, its Cancel passes")
         eq(p.pad('select'), true)
-        same(R.opens, {'head'}) eq(held(s), 1) eq(s.W.inven.vis, HIDDEN, "SB's list hidden")
+        same(R.opens, {'head'}) eq(held(s), 1)
+        eq(s.W.inven.vis, 4, "SB's list frame shown: ours stands in for its ListView")
+        eq(s.W.lv.vis, HIDDEN, "SB's ListView hidden") eq(R.into, s.W.lv, 'our list into its place')
         eq(s.W.main.vis, HIDDEN) eq(p.showing(), true)
         same(R.rows, s.pm.region_rows('head'), 'page_model.region_rows')
         -- An unworn tile under the cursor shows on the studio with the worn look.
@@ -338,7 +340,7 @@ return run('page', {
         eq(p.pad('back'), true) eq(R.up, false) same(B.focuses, {'head'}, 'the focus back on our button')
         -- The keys.
         s.now = 1
-        eq(p.key('select'), true) same(R.opens, {'head', 'head'}) eq(s.W.inven.vis, HIDDEN)
+        eq(p.key('select'), true) same(R.opens, {'head', 'head'}) eq(s.W.lv.vis, HIDDEN)
         R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
         eq(p.key('select'), true) eq(#s.wears, 3)
         eq(p.key('up'), true, 'the list moves itself') eq(p.key('back'), true) eq(R.up, false)
@@ -367,7 +369,8 @@ return run('page', {
             end
             if how == 'click' then B.hover_id = 'presets'; p.tick() end
             eq(press(), true)
-            same(R.opens, {'presets'}, how) eq(held(s), 1) eq(s.W.inven.vis, HIDDEN, how .. ": SB's list hidden")
+            same(R.opens, {'presets'}, how) eq(held(s), 1) eq(s.W.lv.vis, HIDDEN, how .. ": SB's ListView hidden")
+            eq(s.W.inven.vis, 4, how .. ": SB's list frame shown") eq(R.into, s.W.lv, how)
             same(R.rows, s.pm.region_rows('presets'), how .. ': page_model.region_rows')
             same(ids_of(R.rows), {'save', 'preset:1'}, how)
             B.hover_id = nil
@@ -415,7 +418,7 @@ return run('page', {
     back_on_a_region_page_shows_sbs_list = function()
         for _, how in ipairs({'pad', 'key', 'click'}) do
             local p, s, _, _, _, B, R = on_button({}, 'arms')
-            p.pad('select') eq(s.W.inven.vis, HIDDEN)
+            p.pad('select') eq(s.W.lv.vis, HIDDEN)
             if how == 'pad' then eq(p.pad('back'), true)
             elseif how == 'key' then eq(p.key('back'), true)
             else eq(p.click('right'), true) end
@@ -436,10 +439,10 @@ return run('page', {
             elseif how == 'key' then eq(p.key('right'), true)
             else R.sel = {id = 'shape', action = 'shape'}; eq(p.click('left'), true) end
             eq(opened(s)[1], 'open_shape', how) eq(R.up, false, how .. ': the region list hidden')
-            eq(s.W.inven.vis, HIDDEN, how)
+            eq(s.W.inven.vis, HIDDEN, how .. ": SB's list frame hidden under the Shape page")
             eq(p.pad('back'), true)
             eq(R.up, true, how .. ': the region list again') eq(R.opens[#R.opens], 'body')
-            eq(s.W.inven.vis, HIDDEN, how .. ": SB's list still hidden") eq(held(s), 1)
+            eq(s.W.inven.vis, 4, how .. ": SB's list frame again") eq(s.W.lv.vis, HIDDEN, how) eq(held(s), 1)
             eq(p.pad('back'), true) eq(s.W.inven.vis, 1, how)
         end
         -- Only Body has the Shape page.
@@ -462,8 +465,8 @@ return run('page', {
         s.W.inven.vis = 4 -- SB's Nano Suit list opened by the same click.
         eq(p.click('left'), true) eq(#R.opens, 0) eq(s.W.inven.vis, 4)
         s.W.inven.vis = 1 -- The grid.
-        eq(p.click('left'), true) eq(#R.opens, 1) eq(s.W.inven.vis, HIDDEN)
-        s.W.inven.vis = 4 -- SB showed its list after our open.
+        eq(p.click('left'), true) eq(#R.opens, 1) eq(s.W.lv.vis, HIDDEN)
+        s.W.lv.vis = 0 -- SB showed its list after our open: its ListView shows again.
         p.tick()
         eq(R.up, false, 'the region page closed') eq(s.W.inven.vis, 4, "SB's list as SB put it")
         eq(s.W.main.vis, 4, 'the tab strip back') eq(p.showing(), false)

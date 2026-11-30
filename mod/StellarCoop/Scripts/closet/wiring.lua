@@ -169,9 +169,11 @@ local buttons=Buttons.new({log=log,master=menu_up,glyph=icons.glyph,shown=functi
     return shown_ids
 end})
 -- A region's page (closet/equip/region_list.lua): our instance of SB's live list class with copies of SB's row (the
--- class kept by the list, else the class of a row SB's list still holds on the grid), the icons of icons.lua.
+-- class kept by the list, else the class of a row SB's list still holds on the grid), the icons of icons.lua. In SB's
+-- list frame its header reads the page's name (ui/text's closet.tabs).
 local function sb_list() return menu_up().WB_Equip_Set.WB_Equip_Inven end
 local region_list=require('closet.equip.region_list').new({log=log,master=menu_up,icon=icons.row,
+    title=function(id) return words().tabs[id] end,
     make_row=require('closet.equip.list').make_row,
     class=function() local ok,c=pcall(function() return sb_list():GetClass() end); return ok and c or nil end,
     row_class=function()

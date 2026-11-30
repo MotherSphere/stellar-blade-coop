@@ -30,7 +30,7 @@ local function make(p, o)
         make_row = function(cls, lv, src) spy.made = spy.made + 1; return List.make_row(cls, lv, src) end,
         row_class = function() return F.CLASS end, controller = function() return PC end,
         icon = o.icon or function(row) spy.icons[#spy.icons + 1] = row.id; return "Texture2D'/G/" .. row.id .. "'" end,
-        log = function(m) spy.logs[#spy.logs + 1] = m end})
+        title = o.title, log = function(m) spy.logs[#spy.logs + 1] = m end})
     return r, spy
 end
 local function ours(p) return p.root.children[#p.root.children] end
@@ -246,5 +246,33 @@ return run('region_list', {
         local said = false
         for _, l in ipairs(spy.logs) do said = said or l:find("no parent of SB's list", 1, true) ~= nil end
         ok(said, "one line says why")
+    end,
+    -- TITLE: a region page in SB's place writes SB's list texts: the header (the first text outside the ListView and
+    -- the sort labels) the page's name, Text_Sort and Text_Sort_ar blank, every text logged once; close gives SB's
+    -- texts back. The Custom sort leaves them (its label is page.lua's).
+    a_region_page_takes_sbs_header_and_blanks_its_sort_label = function()
+        F.reset()
+        local p = F.page({})
+        local sort, sort_ar = F.text('Text_Sort', 'By Stats'), F.text('Text_Sort_ar', 'By Stats')
+        table.insert(p.list_root.children, 2, sort)
+        table.insert(p.list_root.children, 3, sort_ar)
+        p.label.t = '' -- The fakes' other label empty: not the header.
+        local r, spy = make(p, {title = function(id) return id == 'presets' and 'Presets' or id end})
+        eq(r.open('presets', rows(), nil, p.lv), true)
+        eq(p.header.t, 'Presets', 'the header: the page name')
+        eq(sort.t, '', 'sort label blank') eq(sort_ar.t, '', 'its Arabic twin blank')
+        local said = false
+        for _, l in ipairs(spy.logs) do
+            said = said or l:find("SB's list texts: Text_Header='Nano Suit', Text_Sort='By Stats'", 1, true) ~= nil
+                and l:find('header Text_Header', 1, true) ~= nil
+        end
+        ok(said, 'the texts logged once')
+        r.close()
+        eq(p.header.t, 'Nano Suit', "SB's header back") eq(sort.t, 'By Stats') eq(sort_ar.t, 'By Stats')
+        r.open('custom', rows(), nil, p.lv)
+        eq(p.header.t, 'Nano Suit', 'the Custom sort keeps SB header') eq(sort.t, 'By Stats')
+        r.close()
+        r.open('head', rows(), nil, p.lv) eq(p.header.t, 'head') r.forget()
+        eq(p.header.t, 'Nano Suit', 'forget gives it back too')
     end,
 })

@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet inside SB's Equipment page: a region's page (Head, Torso, Arms, Hips, Legs, Body) in SB's suit-list
--- style. open makes our own instance of SB's list widget in the pause menu at SB's list box and fills its
--- ListView_Inven with copies of SB's row object (closet/equip/list.lua's make_row, DataIndex -1): a header row per
+-- style. open makes our own instance of SB's list widget and puts its ListView_Inven in SB's list in place of SB's
+-- ListView (INTO; without SB's ListView: the whole copy in the pause menu's root canvas at AT) and fills it with
+-- copies of SB's row object (closet/equip/list.lua's make_row, DataIndex -1): a header row per
 -- slot, then that slot's tiles (closet/equip/page_model.lua's region_rows). Display only: SB's equip logic is bound to
 -- its own list, so a click or a Confirm on ours reaches no SB equip; the native hold keeps SB's Confirm and Cancel
 -- while it shows. Hiding SB's list is closet/equip/page.lua's job. The row under the cursor goes into SB's detail
@@ -22,7 +23,7 @@
 --
 -- o: {master=fn -> the pause menu|nil, class=fn -> the class of SB's live WB_Equip_Inven, make_row=List.make_row,
 --     row_class=fn -> SB's row class (list.row_class), icon=fn(row) -> IconAssetPath|nil, controller=fn (default
---     core/unreal.lua's), log}
+--     core/unreal.lua's), title=fn(region) -> the page's name (TITLE; none: SB's texts are left as they are), log}
 --   REFILL: under the Custom sort (opened right after SB's own sort, SB's list on screen) the game showed SB's Nano
 --     Suit rows and its label Default with our list on top and SB's own list Hidden, the arrows moving nothing (game
 --     check of bb5bb6aa): SB's refill after its sort reaches our copy of SB's list class too (shortcut: read from the
@@ -35,6 +36,15 @@
 --     puts only our ListView_Inven in that ListView's parent panel (WB_Equip_Inven > ... > Overlay_2 [V P3 log:363]),
 --     with SB's ListView's slot alignment and padding: it draws at SB's list's place under SB's own header and sort
 --     label, and our copy of SB's list widget is never drawn. Hiding SB's ListView is closet/equip/page.lua's job.
+--
+--   TITLE: a region page (Presets, Head, Torso, ...) stands in for SB's list the same way (game check of b2183eca: our
+--     floating copy drew top-left with its own header 'Gear' and sort label 'By Stats'). Over a region (not the Custom
+--     sort) open also writes SB's list texts and gives them back at close: SB's sort label Text_Sort and Text_Sort_ar
+--     (WB_Equip_Inven.WidgetTree.Text_Sort, Text_Sort_ar [V game log of 5f09eac1, progress.md fix 11]) blank, and the
+--     header the page's name (o.title(region)). The header's name is not read yet: it is the first TextBlock with a
+--     text in WB_Equip_Inven's tree order outside ListView_Inven and the sort labels; every text of that tree is
+--     logged once (name='text') so the game check names it.
+--     shortcut: header picked by tree order, pin its name from the open line at the game check.
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at), close(), shown() -> bool, selected() -> row|nil,
 --     mark(slot, fit), tick(),
@@ -56,6 +66,9 @@ local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class,
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local REFOCUS=5 -- Focus retakes an open at most: a focus read that never answers true must not refocus each frame.
+local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class.
+RegionList.SORT={Text_Sort=true,Text_Sort_ar=true} -- SB's sort labels in WB_Equip_Inven (TITLE).
+local WALK_CAP=500 -- Widgets read at most by one walk of SB's list's tree.
 
 local function full(x) return U.text(x:GetFullName()) end
 local function child(w,name)
@@ -80,6 +93,50 @@ function RegionList.new(o)
     local function panel()
         local m=cur and cur.m and U.valid(cur.m) or o.master and U.valid(o.master())
         return m and child(child(m,'WB_Equip_Set'),'WB_DetailSelect')
+    end
+    -- SB's list texts written by TITLE back, on the ones that still live.
+    local texts={} -- {w, full, was}
+    local function texts_back()
+        for _,t in ipairs(texts) do
+            pcall(function() if live(t.w,t.full) then t.w:SetText(t.was) end end)
+        end
+        texts={}
+    end
+    -- TITLE: the TextBlocks of SB's WB_Equip_Inven in menu m in tree order (ListView_Inven not entered; a user widget
+    -- inside through its own tree); SB's sort labels blank, the header the page's name.
+    local function titled(m,region)
+        local inven=child(child(m,'WB_Equip_Set'),'WB_Equip_Inven')
+        if not (inven and o.title) then return end
+        local cls=U.find(TEXT)
+        local list,seen={},0
+        local function go(v)
+            v=U.valid(v)
+            if not v or seen>=WALK_CAP then return end
+            seen=seen+1
+            local name=U.text(v:GetFName())
+            if name=='ListView_Inven' then return end
+            if v:IsA(cls) then list[#list+1]={w=v,name=name,text=U.text(v:GetText()) or ''}; return end
+            local n=0
+            pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+            for i=0,n-1 do go(v:GetChildAt(i)) end
+            local tree=nil
+            pcall(function() tree=U.valid(U.valid(v.WidgetTree).RootWidget) end)
+            if tree then go(tree) end
+        end
+        go(U.valid(inven.WidgetTree) and inven.WidgetTree.RootWidget)
+        local function put(t,text)
+            texts[#texts+1]={w=t.w,full=full(t.w),was=t.w:GetText()}
+            t.w:SetText(FText(text))
+        end
+        local said,header={},nil
+        for _,t in ipairs(list) do
+            said[#said+1]=t.name.."='"..t.text.."'"
+            if RegionList.SORT[t.name] then put(t,'')
+            elseif not header and t.text~='' then header=t end
+        end
+        if header then put(header,o.title(region) or '') end
+        once("region list: SB's list texts: "..(#said>0 and table.concat(said,', ') or 'none')..'; header '..
+            (header and header.name or 'none'))
     end
     local function give_back()
         detail.give_back()
@@ -208,6 +265,10 @@ function RegionList.new(o)
         end
         cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot,m=m,at=at,
             moved=moved and {w=moved,full=full(moved)}}
+        if moved and region~='custom' then
+            local fine,e=pcall(titled,m,region)
+            if not fine then once("region list: SB's list texts not written: "..tostring(e)) end
+        end
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()
         return true
@@ -286,7 +347,7 @@ function RegionList.new(o)
     function self.tick()
         if cur and not alive() then
             local c=cur
-            cur=nil; detail.forget(); hid=nil
+            cur=nil; detail.forget(); hid=nil; texts_back()
             -- Our ListView in SB's list (INTO) out of it when it still lives: no list of ours left over SB's.
             if c.moved and live(c.moved.w,c.moved.full) then pcall(function() c.moved.w:RemoveFromParent() end) end
             return
@@ -312,6 +373,7 @@ function RegionList.new(o)
         local c=cur
         cur=nil
         pcall(give_back)
+        texts_back()
         if c.moved and live(c.moved.w,c.moved.full) then c.moved.w:RemoveFromParent() end
         if live(c.w,c.full) then c.w:RemoveFromParent() end
     end
@@ -322,6 +384,7 @@ function RegionList.new(o)
         local c=cur
         cur,hid=nil,nil
         detail.forget()
+        texts_back()
         if c and c.moved and live(c.moved.w,c.moved.full) then pcall(function() c.moved.w:RemoveFromParent() end) end
         if c and live(c.w,c.full) then pcall(function() c.w:RemoveFromParent() end) end
     end

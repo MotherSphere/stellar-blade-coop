@@ -82,8 +82,11 @@
 --     (pad A, Enter, Space) or a left click on the button under the mouse (at the click or at the last frame's read:
 --     the click may run after Slate moved the hover or the focus), or on the one the click focused (its focus changed
 --     since the last frame's read: by this click), opens its region's page: the first entry of the stack
---     (SB's list, tab strip and hint bar hidden as above), closet/equip/region_list.lua's list with
---     page_model.region_rows. Back (B, Esc) on our button is SB's.
+--     (SB's grid and hint bar hidden; SB's list frame shown at its place with its ListView hidden), closet/equip/
+--     region_list.lua's ListView in SB's ListView's place (INTO) with page_model.region_rows, SB's header the page's
+--     name and its sort label blank (region_list TITLE). SB's ListView showing again under a region page means SB
+--     opened its own list: the page closes. A page opened over a region page hides SB's list frame as a first entry.
+--     Back (B, Esc) on our button is SB's.
 --   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
 --     header: the worn look); select on a piece or None (pad A, Enter, Space, a left click) wears it (model.choose
 --     then closet.wear); on a header nothing; the pad's and arrows' moves are the list's own (UMG). Back (B, Esc, a
@@ -143,6 +146,9 @@ EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=
 EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 local HIDDEN=2 -- ESlateVisibility.
+-- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
+-- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
+local SHOWN=4
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 local MENU='WB_GameMenu_Master_C' -- SB's pause menu class [V P3 log step 5: master WB_GameMenu_Master_C].
 local SET='WB_Equip_Set_C' -- The Equipment page's class in the pause menu [V P3 log step 5: WB_Equip_Set_C].
@@ -397,7 +403,19 @@ function EquipPage.new(o)
         local sel=lv and U.valid(lv:BP_GetSelectedItem())
         if sel then e.index={lv=lv,full=full(lv),i=lv:GetIndexForItem(sel)} end
         local hide_list={}
-        if e.region=='custom' then hide_list[1]=lv else
+        if e.region=='custom' then hide_list[1]=lv
+        elseif e.region then
+            -- A region page stands in for SB's list (region_list.lua TITLE): SB's list frame shown at its place (the
+            -- grid Hidden keeps its room, so the frame draws where SB's Nano Suit list does), SB's ListView hidden,
+            -- our ListView in its place.
+            hide_list[1]=lv
+            hide_list[2]=U.valid(set.WB_Equip_MainTab)
+            for _,w in ipairs(hint_bars(m)) do if w:IsVisible() then hide_list[#hide_list+1]=w end end
+            if inven then
+                e.hid[#e.hid+1]={w=inven,full=full(inven),vis=inven:GetVisibility()}
+                inven:SetVisibility(SHOWN)
+            end
+        else
             for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do
                 hide_list[#hide_list+1]=U.valid(set[name])
             end
@@ -503,8 +521,8 @@ function EquipPage.new(o)
                 end})
             local built,why=build(m)
             if not built then log('equip: the closet page is off: '..tostring(why)); return false end
-            -- Over the Custom list (SB's list frame, tab strip and hint bar shown) it hides them as a first entry.
-            if (not top or top.region=='custom') and not first(e) then return false end
+            -- Over a region page or the Custom list (SB's list frame shown) it hides SB's list as a first entry.
+            if not first(e) then return false end
         end
         if top and top.region then popped(top,'a page opened over it'); region.close(); e.over=true end
         -- SB's detail panel (WB_Equip_Set > WB_DetailSelect [V P3 log:364]) Hidden under the page as a first entry,
@@ -554,8 +572,7 @@ function EquipPage.new(o)
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
             -- The row that opened the page selected again (game check of 28aab25a: back came to row 1).
-            region.open(top.region,top.rows or pm.region_rows(top.region),menu(),
-                top.region=='custom' and sb_view() or nil,e.from)
+            region.open(top.region,top.rows or pm.region_rows(top.region),menu(),sb_view(),e.from)
         else
             stack[#stack].how()
             kit.show(true)
@@ -583,8 +600,8 @@ function EquipPage.new(o)
         local e={region=id,same=true,rows=rows}
         if not first(e) then return false end
         cam_said=nil -- The camera's refusal is logged again on this page.
-        -- The Custom list stands in for SB's ListView (closet/equip/region_list.lua INTO).
-        if not region.open(id,rows or pm.region_rows(id),m,id=='custom' and sb_view(m) or nil) then
+        -- Our list stands in for SB's ListView (closet/equip/region_list.lua INTO, TITLE).
+        if not region.open(id,rows or pm.region_rows(id),m,sb_view(m)) then
             put_back(e)
             shown_sig=nil
             return false
@@ -926,8 +943,11 @@ function EquipPage.new(o)
         region.close()
         local inven=nil
         pcall(function() inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven) end)
+        local lv=sb_view() -- SB's list frame and ListView as SB put them: neither is given our recorded visibility.
         local keep={}
-        for _,h in ipairs(e.hid or {}) do if not (inven and h.w==inven) then keep[#keep+1]=h end end
+        for _,h in ipairs(e.hid or {}) do
+            if not (inven and h.w==inven or lv and h.w==lv) then keep[#keep+1]=h end
+        end
         e.hid,e.index=keep,nil
         put_back(e)
         ended(e,true)
@@ -1188,7 +1208,8 @@ function EquipPage.new(o)
             if not up then
                 if was then self.forget(('pause page %s, salon %s'):format(tostring(o.pause_page()),
                     salon.shown() and 'up' or 'down')) end
-            elseif on_region() and on_region()~='custom' and sb_list_shown() then yield_to_sb()
+            -- SB opened its own list under a region page: its ListView, hidden by the region entry, shows again.
+            elseif on_region() and on_region()~='custom' and (function() local lv=sb_view(); return lv and lv:IsVisible() end)() then yield_to_sb()
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
                 region.tick()
