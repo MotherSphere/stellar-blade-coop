@@ -258,6 +258,25 @@ return run('camera', {
         for _ = 1, 5 do cam.tick(0.016) end
         near(zoom(s), 0, 'then put back') near(pan(s), 0) near(height(s), 0)
     end,
+    -- SB's studio tick re-poses the camera only while |TargetSplineProgress - LastSplineProgress| > 0.001 and sets Last
+    -- to Target under a 0.01 gap [V Ghidra FUN_1424c3960]. A held stick ticked each frame re-poses on each frame and
+    -- pans SLIDE cm a second at full, at any frame rate.
+    held_stick_re_poses_on_each_frame = function()
+        for _, fps in ipairs({60, 144}) do
+            local cam, s = make()
+            cam.toggle()
+            s.levels = {1, 0, 0, 0, 0, 0}
+            local last, posed, frames = 0, 0, 0
+            for _ = 1, fps do
+                cam.tick(1 / fps)
+                local t = zoom(s)
+                if math.abs(t - last) > 0.001 then last = t; posed = posed + 1 end
+                frames = frames + 1
+            end
+            eq(posed, frames, fps .. ' fps: a re-pose on each frame')
+            ok(math.abs(pan(s) - Cam.SLIDE) < 1e-6, fps .. ' fps: ' .. pan(s) .. ' cm in 1 s')
+        end
+    end,
     -- Each preset other than game is its own set of our lights: distinct places, colours or strengths, in the old
     -- closet's tested range.
     the_presets_are_distinct = function()

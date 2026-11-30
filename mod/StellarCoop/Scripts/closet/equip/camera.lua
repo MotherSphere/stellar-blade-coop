@@ -9,7 +9,10 @@
 --   the camera mode starts (the live location less our offset). After such a write TargetSplineProgress is nudged by
 --   NUDGE_BY for NUDGE_T seconds of ticks, then put back (NUDGE: the camera re-poses only after a spline progress
 --   change; a key's word and the frame's tick run in one frame, so a one-tick nudge was undone before SB's studio
---   ticked). A reset writes the base back and nudges.
+--   ticked). A run of carrier writes (a held stick or key) turns the nudge on and off on each write: SB's studio tick
+--   re-poses only while |TargetSplineProgress - LastSplineProgress| > 0.001 and sets Last to Target under a 0.01 gap
+--   [V Ghidra FUN_1424c3960: studio tick, +0x810 Target, +0x814 Last; FUN_1424c5380 writes +0x814], so a nudge held
+--   still re-posed once and the pan moved in steps. A reset writes the base back and nudges.
 --   Lights: SB's four RectLights hang under Mesh_Frindge and light only the hair and head. A preset adds point lights
 --   of its own to the studio around EVE (candelas in the range of the old closet's closet/ui/lights.lua, 8 to 40, in
 --   the studio camera's frame around her look point: a front key, a side fill, back rims at body and head height),
@@ -163,6 +166,7 @@ function Cam.new(o)
     local added,built,placed,restep={},nil,nil,false
     local carrier,lit,nudged=false,false,false -- Writes due; the nudge on.
     local nudge_t=0 -- s the nudge stays on.
+    local flip=false -- The nudge written at the last carrier write (off: the live progress).
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local said=false -- An engine error logged.
@@ -280,13 +284,15 @@ function Cam.new(o)
                     if U.valid(r.c) then r.c:K2_SetRelativeLocation({X=b.X,Y=b.Y+dy,Z=b.Z+dz},false,{},false) end
                 end
                 if Cam.NUDGE and not base then
+                    -- On and off on each write of a run (the first one on): SB re-poses only on a progress change.
+                    flip=not (nudged and flip)
                     saved=tsp
-                    a.TargetSplineProgress=tsp+(tsp+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
+                    a.TargetSplineProgress=flip and tsp+(tsp+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY) or tsp
                     nudged,nudge_t=true,Cam.NUDGE_T
                 end
             elseif nudged and nudge_t>0 and not base then
                 if tsp~=saved then -- A zoom step while nudged: the nudge from the new progress.
-                    saved=tsp
+                    saved,flip=tsp,true
                     a.TargetSplineProgress=tsp+(tsp+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
                 end
             elseif nudged then
