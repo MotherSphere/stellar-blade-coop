@@ -470,6 +470,21 @@ return run('page', {
         p.click('left')
         eq(s.K.clicks, n + 1, 'the bind presses') same(opened(s), {'open_name', 1})
     end,
+    -- A burst of counted clicks ends at the click that opened another page: the rest never press Yes on the question.
+    a_click_burst_never_answers_the_page_it_opened = function()
+        local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
+        s.clicking = true
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.pad('select')
+        same(opened(s), {'open_preset', 1})
+        local open_confirm = s.pm.open_confirm
+        s.pm.open_confirm = function(a, b) s.K.at = 'yes'; return open_confirm(a, b) end
+        s.K.at, s.clicks = 'delete', 2
+        p.tick()
+        same(opened(s), {'open_confirm', {delete = 1}}) eq(s.deletes, nil, 'no preset deleted')
+        eq(p.showing(), true, 'the question stays') eq(s.K.clicks, 1, 'the second click dropped')
+    end,
     -- A click that finds no row on a Yes/No page runs nothing: the cursor starts on Yes (Delete cannot be undone).
     a_missed_click_on_a_confirm_page_runs_no_yes = function()
         local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
@@ -519,6 +534,17 @@ return run('page', {
         eq(W.title.t, 'Presets')
         p.stop()
         eq(W.title.t, 'SB name', 'coop off') eq(skill.vis, 0)
+    end,
+    -- The pause menu leaving the equip tab with our tile in the panel gives SB's name and lines back.
+    forget_gives_sbs_detail_panel_back = function()
+        local p, s, _, _, _, B = on_button({FullOutfit = 'x'}, 'presets')
+        local W = s.W
+        local skill = F.widget('VB_Skill', 0)
+        W.detail.VB_Skill = skill
+        B.focus_id = 'presets'; p.tick()
+        eq(W.title.t, 'Presets') eq(skill.vis, HIDDEN)
+        s.page = 2; s.now = s.now + 1; p.tick()
+        eq(W.title.t, 'SB name', "SB's title back") eq(skill.vis, 0, "SB's line shown")
     end,
     -- The Colour key does nothing on the Presets page: no preset page by D-pad Right or the Right arrow.
     no_colour_key_on_the_presets_page = function()

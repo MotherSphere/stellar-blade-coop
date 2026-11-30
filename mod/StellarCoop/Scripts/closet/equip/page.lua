@@ -514,6 +514,14 @@ function EquipPage.new(o)
     -- Exospine's name under Presets). id nil: SB's texts, lines and visibility back.
     local tile_detail=Detail.new()
     local tile_on,tile_hid=false,nil -- Our texts in the panel; {d, full, vis}: the panel shown for them.
+    local function tile_back()
+        tile_on=false
+        tile_detail.give_back()
+        local h=tile_hid
+        -- A page over the grid Hid the panel: its visibility is given back at the next one.
+        if h and not (U.valid(h.d) and full(h.d)==h.full) then tile_hid=nil
+        elseif h and h.d:GetVisibility()==SHOWN then h.d:SetVisibility(h.vis); tile_hid=nil end
+    end
     local function tile_panel(id)
         local t=o.words and o.words() or {}
         local title=id and t.closet and t.closet.tabs and t.closet.tabs[id]
@@ -524,14 +532,7 @@ function EquipPage.new(o)
             List.detail(d,tile_detail,{text=title,line=lines[id=='presets' and 'presets' or 'region'] or ''},
                 function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end)
             tile_on=true
-        elseif tile_on then
-            tile_on=false
-            tile_detail.give_back()
-            local h=tile_hid
-            -- A page over the grid Hid the panel: its visibility is given back at the next one.
-            if h and not (U.valid(h.d) and full(h.d)==h.full) then tile_hid=nil
-            elseif h and h.d:GetVisibility()==SHOWN then h.d:SetVisibility(h.vis); tile_hid=nil end
-        end
+        elseif tile_on then tile_back() end
     end
     -- The page how opens (a pm.open_* call) on top of the stack; the first one builds the online page in the master
     -- and hides SB's list. same: no row of ours changes under it. false when no master takes it.
@@ -1362,10 +1363,12 @@ function EquipPage.new(o)
                 for _=1,d or 0 do if #stack>0 then nav('down') end end
                 local c=o.left_clicks and o.left_clicks()
                 clicks_counted=c~=nil
-                for _=1,c or 0 do -- A click that closed the pages or opened a region page ends the clicks.
+                local top0=stack[#stack]
+                for _=1,c or 0 do -- A click that closed the pages, opened a region page or another page ends the clicks.
                     if #stack==0 or on_region() or custom_only() then break end
                     clicks_at=clock()
                     page_click()
+                    if stack[#stack]~=top0 then break end -- The rest would press the new page (Yes on Delete).
                 end
                 if #stack>0 then kit.tick(clock()) end
                 gone()
@@ -1415,6 +1418,7 @@ function EquipPage.new(o)
     -- The pause menu closed, rebuilt or on another tab: the studio drops its look with no engine call.
     function self.forget(cause)
         reset('forget'..(cause and ' ('..cause..')' or ''))
+        pcall(tile_back) -- SB's panel back while it lives (give_back checks the widget and its name).
         tile_detail.forget()
         tile_on,tile_hid=false,nil
         pcall(hints.stop)
