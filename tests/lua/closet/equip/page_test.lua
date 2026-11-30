@@ -2086,6 +2086,31 @@ return run('page', {
         end
         eq(said, 1, 'one candidate line')
     end,
+    -- Game log after 5f09eac1: SB's sort step changed Text_Sort and Text_Sort_ar, both 'Default' to 'By Name', and no
+    -- label was found. Texts that all changed from one same text to one same text are all labels: each shows Custom
+    -- and Stock, each gets SB's text back after. What was taken is logged once.
+    sbs_two_sort_labels_with_one_text_both_show_the_closet_sort = function()
+        local p, s = make({}, nil, {real_list = function() return {} end})
+        local W = s.W
+        local ar = F.text('Text_Sort_ar', 'Default')
+        table.insert(W.list_root.children, ar)
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; ar.t = 'By Name'; p.tick()
+        W.inven.SortIndex = 0; W.label.t = 'Default'; ar.t = 'Default'; p.tick(); p.tick()
+        eq(p.sort(), 'custom') eq(W.label.t, 'Custom', 'the first label') eq(ar.t, 'Custom', 'the second label')
+        eq(W.header.t, 'Nano Suit', 'the header is not a label')
+        W.label.t = 'Default'; ar.t = 'Default'; p.tick()
+        eq(W.label.t, 'Custom', "again after SB's UpdateSort") eq(ar.t, 'Custom', "again after SB's UpdateSort")
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), 'stock') eq(W.label.t, 'Stock') eq(ar.t, 'Stock')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), nil) eq(W.label.t, 'Default', "SB's text back") eq(ar.t, 'Default', "SB's text back")
+        local names = {W.label:GetFullName(), ar:GetFullName()}
+        table.sort(names)
+        eq(count(s.logs, ("equip: SB's sort label: %s, %s ('Default' to 'By Name')"):format(names[1], names[2])), 1,
+            'both logged once')
+        for _, l in ipairs(s.logs) do ok(not l:find('the sort label not found', 1, true), 'no not-found line') end
+    end,
     -- Two texts change on a later step: the label learned on an earlier step is kept.
     sbs_sort_label_learned_earlier_wins_over_a_second_text = function()
         local p, s = make({}, nil, {real_list = function() return {} end})

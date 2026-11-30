@@ -200,9 +200,10 @@ function EquipPage.new(o)
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
     -- step changed (texts_at: the texts at the last SortIndex read), or of several the one back at its text for that
-    -- SortIndex (texts_by). Under a closet sort it shows the closet sort's
-    -- name (SB's text kept to give back).
-    local label=nil -- {w, full, sb (SB's FText while ours shows), ours}.
+    -- SortIndex (texts_by), or all of several that changed from one same text to one same text (game log after
+    -- 5f09eac1: SB's Text_Sort and Text_Sort_ar both went 'Default' to 'By Name'). Under a closet sort each shows the
+    -- closet sort's name (SB's text kept to give back).
+    local label=nil -- {{w, full, sb (SB's FText while ours shows), ours}, ...}: the label set.
     local texts_at=nil -- {[full]={w, text}}: WB_Equip_Inven's TextBlocks at the last SortIndex read.
     local said_label=false -- A sort step that changed no single text logged.
     local texts_by={} -- {[full]={[SortIndex]=text}}: each TextBlock's first text at each SortIndex in this cycle.
@@ -720,22 +721,38 @@ function EquipPage.new(o)
                     changed[#changed+1]={w=x.w,full=k,was=texts_at[k].text,text=x.text}
                 end
             end
-            local c=#changed==1 and changed[1] or nil
-            for _,x in ipairs(#changed>1 and label and changed or {}) do if x.full==label.full then c=x end end
+            table.sort(changed,function(a,b) return a.full<b.full end)
+            local c=#changed==1 and {changed[1]} or nil
+            if not c and #changed>1 and label then
+                local known={}
+                for _,l in ipairs(label) do known[l.full]=true end
+                for _,x in ipairs(changed) do if known[x.full] then c=c or {}; c[#c+1]=x end end
+            end
+            if not c and #changed>1 then
+                local same=true
+                for _,x in ipairs(changed) do
+                    if x.was~=changed[1].was or x.text~=changed[1].text then same=false end
+                end
+                if same then c=changed end
+            end
             if not c and #changed>1 then
                 local back={}
                 for _,x in ipairs(changed) do
                     if texts_by[x.full] and texts_by[x.full][v]==x.text then back[#back+1]=x end
                 end
-                if #back==1 then c=back[1] end
+                if #back==1 then c=back end
             end
             if c then
-                if not (label and label.full==c.full) then label={w=c.w,full=c.full} end
-                why('label found',("SB's sort label: %s ('%s' to '%s')"):format(c.full,tostring(c.was),
-                    tostring(c.text)))
+                local fulls={}
+                for i,x in ipairs(c) do fulls[i]=x.full end
+                if not (label and table.concat(fulls,'|')==label.key) then
+                    label={key=table.concat(fulls,'|')}
+                    for i,x in ipairs(c) do label[i]={w=x.w,full=x.full} end
+                end
+                why('label found',("SB's sort label: %s ('%s' to '%s')"):format(table.concat(fulls,', '),
+                    tostring(c[1].was),tostring(c[1].text)))
             elseif not said_label then
                 said_label=true
-                table.sort(changed,function(a,b) return a.full<b.full end)
                 local all={}
                 for i,x in ipairs(changed) do
                     all[i]=("%s ('%s' to '%s')"):format(x.full,tostring(x.was),tostring(x.text))
@@ -747,17 +764,21 @@ function EquipPage.new(o)
         texts_at=now
         keep_texts(now,v)
     end
-    -- SB's sort label shows text (a closet sort's name); nil: SB's own text back (when ours still shows).
+    -- Each of SB's sort labels shows text (a closet sort's name); nil: SB's own text back (when ours still shows).
     local function label_show(text)
-        if not (label and U.valid(label.w) and full(label.w)==label.full) then return end
-        local w=label.w
-        if text then
-            if not label.sb then label.sb=w:GetText() end
-            if U.text(w:GetText())~=text then w:SetText(FText(text)) end -- Again after SB's UpdateSort wrote it.
-            label.ours=text
-        elseif label.sb then
-            if U.text(w:GetText())==label.ours then w:SetText(label.sb) end
-            label.sb,label.ours=nil,nil
+        for _,l in ipairs(label or {}) do
+            local w=l.w
+            if U.valid(w) and full(w)==l.full then
+                if text then
+                    if not l.sb then l.sb=w:GetText() end
+                    -- Again after SB's UpdateSort wrote it.
+                    if U.text(w:GetText())~=text then w:SetText(FText(text)) end
+                    l.ours=text
+                elseif l.sb then
+                    if U.text(w:GetText())==l.ours then w:SetText(l.sb) end
+                    l.sb,l.ours=nil,nil
+                end
+            end
         end
     end
     -- SB's sort read on its Nano Suit list (SB writes SortIndex at each sort [V Ghidra FUN_141dca650]): a value seen
