@@ -45,6 +45,7 @@ category folders (`online/`, `online/modes/`, `fight/`, `world/`, `world/maps/`,
 | `online.modes.photohunt` | Photo hunt | `online/modes/photohunt/` | `online/modes/photohunt/` | [Photo hunt](../online/modes/photohunt.md) | `online/modes/photohunt/records.lua`, its copy of score attack's records |
 | `world.maps.sboxion` | SBO Xion | `world/maps/sboxion/` | `world/maps/sboxion/` | [SBO Xion](../world/maps/sboxion.md) | Its rows in `world/maps/sboxion/sboxion_rows.h`; `world/maps/sboxion/recover.lua`, its copy of score attack's in-place respawn and of the group's ground read; `world/maps/sboxion/engine.lua`, its copy of the lobby's black call |
 | `closet` | Stellar Closet | `closet/` | `closet/` (`keys.h`, `packs.h` and the mouse wheel's part `wheel_game.inc`; and the shared `ui/pad.h`'s D-pad Left tap, which `closet on` turns on) | [Stellar Closet](../closet/closet.md) | `closet/dress.lua` (the ghost's resolve and skeleton guard), `closet/colour.lua`, `closet/shape.lua`, `closet/thumbs.lua`, `closet/ui/camera.lua` and `closet/ui/hud.lua` (gun mode's HUD entry and its helpers), its copies |
+| `world.xionlift` | Xion lift | `world/xionlift/` | none | [Xion lift](../world/xionlift.md) | |
 
 ## Shared pieces
 

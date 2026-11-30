@@ -145,7 +145,7 @@ return {
         ['world.teamshop']='Sklep zespołu',['fight.gunmode']='Tryb karabinu',
         ['online.modes.scoreattack']='Pogoń za punktami',['online.modes.fishing']='Turniej wędkarski',
         ['online.modes.photohunt']='Polowanie na zdjęcia',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet'},
+        ['closet']='Stellar Closet',['world.xionlift']='Xion lift'},
     fight={on='Wspólni wrogowie: włączono, połączono %d wrogów.',one='Wspólni wrogowie: włączono, połączono 1 wroga.',
         scale='PŻ wrogów %d%%, równowaga %d%% (ustawienie hosta).',
         off='Wspólni wrogowie: wyłączono. coop-link.log podaje powód.',

@@ -148,7 +148,7 @@ return {
         ['world.teamshop']='Loja da equipa',['fight.gunmode']='Modo espingarda',
         ['online.modes.scoreattack']='Corrida aos pontos',['online.modes.fishing']='Torneio de pesca',
         ['online.modes.photohunt']='Caça fotográfica',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet'},
+        ['closet']='Stellar Closet',['world.xionlift']='Xion lift'},
     fight={on='Inimigos partilhados ativados: %d inimigos ligados.',
         one='Inimigos partilhados ativados: 1 inimigo ligado.',
         scale='PV dos inimigos %d %%, equilíbrio %d %% (definição do anfitrião).',

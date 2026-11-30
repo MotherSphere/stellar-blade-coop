@@ -133,7 +133,7 @@ return {
         ['online.saves']='코옵 세이브',
         ['world.teamshop']='팀 상점',['fight.gunmode']='소총 모드',['online.modes.scoreattack']='스코어 어택',
         ['online.modes.fishing']='낚시 대회',['online.modes.photohunt']='포토 헌트',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet'},
+        ['closet']='Stellar Closet',['world.xionlift']='Xion lift'},
     fight={on='적 공유 켜짐: 적 %d마리 연결.',one='적 공유 켜짐: 적 1마리 연결.',
         scale='적 생명력 %d%%, 균형 %d%%(호스트 설정).',
         off='적 공유 꺼짐. 이유는 coop-link.log 참고.',

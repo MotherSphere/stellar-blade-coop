@@ -313,6 +313,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/presets', 'closet/ui/hud', 'closet/head/cut', 'closet/head/stock',
                               'closet/head/wear', 'closet/head/made', 'closet/suits', 'closet/pin',
                               'world/maps/sboxion/npcs/npcs',
+                              'world/xionlift/commands',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',
                                                                    'online/modes/race', 'eve', 'story/scenes',
@@ -324,7 +325,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'online/saves', 'world/teamshop',
                                                                    'fight/gunmode', 'online/modes/scoreattack',
                                                                    'online/modes/fishing', 'online/modes/photohunt',
-                                                                   'world/maps/sboxion', 'closet')),
+                                                                   'world/maps/sboxion', 'closet', 'world/xionlift')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files
