@@ -51,6 +51,12 @@ return run('region_list', {
         local lv = w.ListView_Inven
         eq(#lv.items, 8) eq(spy.made, 8, 'made through make_row')
         for _, x in ipairs(lv.items) do eq(x.DataIndex, -1) eq(x.ItemAlias, 'None') end
+        -- The selected style of SB's row reads the row's other fields: all 15 are set as SB's suit rows have them
+        -- (Rarity 3, counts 0 [V P3 log:596-611]), not left at a new object's defaults.
+        for _, x in ipairs(lv.items) do
+            eq(x.Rarity, 3) eq(x.ShowCount, false) eq(x.Count, 0) eq(x.EnhanceLevel, 0) eq(x.StoreCount, 0)
+            eq(x.ChargeCount, 0) eq(x.OverrideHide, false)
+        end
         eq(lv.items[1].ItemName, 'Face') eq(lv.items[2].ItemName, 'Face 1') eq(lv.items[5].ItemName, 'Eyes')
         eq(lv.sel, lv.items[2], 'the first tile selected') eq(F.count('SetUserFocus ListView_Inven'), 1)
         eq(r.selected().id, 'Face:f1')
@@ -157,12 +163,19 @@ return run('region_list', {
         local p = F.page({})
         local r, spy = make(p)
         local was = FindAllOf
-        FindAllOf = function(c) return c == 'WB_Equip_InvenList_C' and {p.root.children[#p.root.children]} or nil end
+        local sb = F.widget('WB_Equip_Inven', 4)
+        FindAllOf = function(c)
+            if c ~= 'WB_Equip_InvenList_C' then return nil end
+            return {p.root.children[#p.root.children], sb}
+        end
         r.open('head', rows()) r.open('torso', rows())
         FindAllOf = was
         local n = 0
         for _, m in ipairs(spy.logs) do
-            if m:find('WB_Equip_InvenList_C visible', 1, true) then n = n + 1; eq(m:match('(%d+) WB'), '1') end
+            if m:find('WB_Equip_InvenList_C visible', 1, true) then
+                n = n + 1
+                ok(m:find('ours 1', 1, true), m) ok(m:find("SB's 1 (" .. sb:GetFullName() .. ')', 1, true), m)
+            end
         end
         eq(n, 1, 'one line')
     end,

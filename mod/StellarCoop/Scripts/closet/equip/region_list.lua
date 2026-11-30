@@ -86,6 +86,12 @@ function RegionList.new(o)
                 x.ItemAlias=FName('None')
                 x.IconAssetPath=o.icon(row) or x.IconAssetPath
                 x.Equiped=row.worn==true
+                -- SB's suit rows: Rarity 3, counts 0 [V P3 log:596-611]. A new object has Rarity 0: the selected
+                -- row drew its stars only, no name (game check of c01782e7).
+                x.Rarity=3
+                x.ShowCount=false
+                x.Count,x.EnhanceLevel,x.StoreCount,x.ChargeCount=0,0,0,0
+                x.OverrideHide=false
                 x.bFavorites=false
                 x.SlotType=1 -- NanoSuit's: the row draws as SB's suit rows [V research slot table].
                 x.RedDotState=2 -- No red dot [V P3 log:556-595, 606].
@@ -119,12 +125,16 @@ function RegionList.new(o)
         pcall(function() w:SetClipping(CLIP_TO_BOUNDS) end)
         if not told.lists then -- One line a Lua load: the lists of SB's list class drawn now, ours included.
             told.lists=true
-            local n=0
+            local mine,theirs=0,{}
+            local ours=full(w)
             U.each(FindAllOf and FindAllOf('WB_Equip_InvenList_C') or {},function(_,x)
                 x=U.valid(x)
-                if x and x:IsVisible() then n=n+1 end
+                if x and x:IsVisible() then
+                    if full(x)==ours then mine=mine+1 else theirs[#theirs+1]=full(x) end
+                end
             end)
-            log('region list: '..n..' WB_Equip_InvenList_C visible at open (ours included)')
+            log('region list: WB_Equip_InvenList_C visible at open: ours '..mine..", SB's "..#theirs..
+                ' ('..table.concat(theirs,'; ')..')')
         end
         cur={w=w,full=full(w),region=region,rows=rows or {},kept={}}
         last_hover,last_sel,by_mouse=nil,nil,false
