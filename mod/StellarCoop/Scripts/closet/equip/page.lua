@@ -498,6 +498,14 @@ function EquipPage.new(o)
             if (not top or top.region=='custom') and not first(e) then return false end
         end
         if top and top.region then popped(top,'a page opened over it'); region.close(); e.over=true end
+        -- SB's detail panel (WB_Equip_Set > WB_DetailSelect [V P3 log:364]) Hidden under the page as a first entry, after
+        -- the region list gave SB's texts back (game check of 28aab25a: SB's item title and text over the Colour page).
+        if e.hid then
+            pcall(function()
+                local d=U.valid(menu().WB_Equip_Set.WB_DetailSelect)
+                if d then e.hid[#e.hid+1]={w=d,full=full(d),vis=d:GetVisibility()}; d:SetVisibility(HIDDEN) end
+            end)
+        end
         counted=drain() -- Presses made on SB's list or the region list are dropped.
         how()
         stack[#stack+1]=e

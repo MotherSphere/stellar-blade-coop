@@ -1958,6 +1958,24 @@ return run('page', {
             p.key('right') eq(#s.opens, n, how .. ': no page')
         end
     end,
+    -- Game check of 28aab25a: on the Colour page opened from a Custom row SB's detail panel (its title and text) drew
+    -- over the page. It is Hidden while the page shows (from the Custom list and from SB's list) and given back on back.
+    sbs_detail_panel_hides_under_the_colour_page = function()
+        local p, s, L, _, _, _, R = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        R.sel = {id = 'custom:x', fit = 'x', slot = 'FullOutfit'}; p.tick()
+        s.W.detail.vis = 4 -- Shown by the region list's detail.
+        eq(p.key('right'), true) eq(opened(s)[1], 'open_outfit')
+        eq(s.W.detail.vis, HIDDEN, "SB's detail panel hidden under the page")
+        eq(p.key('back'), true) eq(R.up, true)
+        eq(s.W.detail.vis, 4, 'given back')
+        -- From SB's list.
+        p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        eq(p.key('right'), true) eq(s.W.detail.vis, HIDDEN, "from SB's list too")
+        eq(p.key('back'), true) eq(s.W.detail.vis, 0, 'given back')
+    end,
     -- Game check of 70c7d235: SB's sort label showed SB's mode in Custom. The label is the one text of SB's list that
     -- SB's own sort step changed: it shows Custom and Stock under the closet's sorts, SB's own text after them.
     sbs_sort_label_shows_the_closet_sort = function()
