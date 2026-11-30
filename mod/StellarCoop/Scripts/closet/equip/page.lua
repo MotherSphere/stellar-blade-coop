@@ -29,8 +29,9 @@
 --     list box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn
 --     suit, else SB's refusal sound; the HINT pick is no, so this row is the mouse path), Save look as preset (saved,
 --     then the name page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad
---     B, Esc, a right click) pops one; the first entry hid SB's WB_Equip_Inven and WB_Equip_MainTab and kept the list's
---     index, its pop puts back what it hid and the index (SetSelectedIndex). While a page shows: hold(1), no hover,
+--     B, Esc, a right click) pops one; the first entry hid SB's WB_Equip_Inven, WB_Equip_MainTab and its shown hint bar
+--     (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the index
+--     (SetSelectedIndex). While a page shows: hold(1), no hover,
 --     SB-equip, favourite or Colour key rule, the pad's and keys' words go to the page. The keys' up and down come from
 --     nav_presses while it counts (one row a press: UE4SS's binds miss a press shorter than their poll), the binds'
 --     then dropped; the presses made before the first page opened are dropped. Its close fills our rows again,
@@ -55,6 +56,7 @@ local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=60}}
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 local HIDDEN=2 -- ESlateVisibility.
+local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 
 function EquipPage.new(o)
     local list,salon,studio,model=o.list,o.salon,o.studio,o.model
@@ -86,6 +88,7 @@ function EquipPage.new(o)
     local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
     local counted=false -- nav_presses counted the arrow presses at its last read: the binds' up and down dropped.
+    local bars={} -- SB's hint bars {w, full} found by the last FindAllOf walk (one walk while one lives).
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -186,8 +189,21 @@ function EquipPage.new(o)
     end
 
     local function full(x) return U.text(x:GetFullName()) end
-    -- The list's selected index into e.index, then SB's list and its tab strip Hidden, each recorded in e.hid
-    -- ({w, full, vis}) before its write, so a raise midway leaves e with what to put back.
+    -- SB's hint bars that still live; none: a FindAllOf walk (25 to 80 ms, once while they live).
+    local function hint_bars()
+        local live={}
+        for _,b in ipairs(bars) do if U.valid(b.w) and full(b.w)==b.full then live[#live+1]=b.w end end
+        if #live>0 then return live end
+        bars={}
+        U.each(FindAllOf and FindAllOf(INDICATOR) or {},function(_,w)
+            w=U.valid(w)
+            if w then bars[#bars+1]={w=w,full=full(w)}; live[#live+1]=w end
+        end)
+        return live
+    end
+    -- The list's selected index into e.index, then SB's list, its tab strip and its shown hint bar (the list's hints)
+    -- Hidden, each recorded in e.hid ({w, full, vis}) before its write, so a raise midway leaves e with what to put
+    -- back.
     local function hide(e)
         e.hid={}
         local m=o.master and U.valid(o.master())
@@ -197,12 +213,12 @@ function EquipPage.new(o)
         local lv=inven and U.valid(inven.ListView_Inven)
         local sel=lv and U.valid(lv:BP_GetSelectedItem())
         if sel then e.index={lv=lv,full=full(lv),i=lv:GetIndexForItem(sel)} end
-        for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do
-            local w=U.valid(set[name])
-            if w then
-                e.hid[#e.hid+1]={w=w,full=full(w),vis=w:GetVisibility()}
-                w:SetVisibility(HIDDEN)
-            end
+        local hide_list={}
+        for _,name in ipairs({'WB_Equip_Inven','WB_Equip_MainTab'}) do hide_list[#hide_list+1]=U.valid(set[name]) end
+        for _,w in ipairs(hint_bars()) do if w:IsVisible() then hide_list[#hide_list+1]=w end end
+        for _,w in ipairs(hide_list) do
+            e.hid[#e.hid+1]={w=w,full=full(w),vis=w:GetVisibility()}
+            w:SetVisibility(HIDDEN)
         end
     end
     -- What an entry hid back, on the widgets that still live (by full name); the list's index back.

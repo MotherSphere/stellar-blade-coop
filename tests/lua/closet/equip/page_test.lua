@@ -867,6 +867,28 @@ return run('page', {
         p.key('back') p.tick()
         eq(L.refreshes, 1, 'a preset page refills') eq(s.selects[#s.selects], 'preset:1')
     end,
+    -- SB's hint bar (WB_Common_Indicator_C) keeps the list's hints (Favorite, Equip, View Stats, Back): Hidden while a
+    -- closet page shows, its own visibility back after; a bar not shown is left alone. Found by one FindAllOf walk,
+    -- kept while it lives.
+    sbs_hint_bar_hides_under_a_page = function()
+        local walks = 0
+        local bar, off = F.widget('WB_Common_Indicator_C', 4), F.widget('WB_Common_Indicator_C', 1)
+        FindAllOf = function(cls)
+            if cls ~= 'WB_Common_Indicator_C' then return nil end
+            walks = walks + 1
+            return {bar, off}
+        end
+        local good, why = pcall(function()
+            local p, s, L = make({})
+            L.on('custom:x'); p.tick()
+            p.key('right') eq(bar.vis, HIDDEN, 'hidden under the page') eq(off.vis, 1, 'a bar not shown left alone')
+            p.key('back') eq(bar.vis, 4, 'its own visibility back')
+            p.key('right') eq(bar.vis, HIDDEN) eq(walks, 1, 'kept while it lives')
+            p.forget() eq(bar.vis, 4, 'forget puts it back')
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
     page_new_gets_its_inputs = function()
         local p, s, L = make({})
         L.on('custom:x'); p.tick()
