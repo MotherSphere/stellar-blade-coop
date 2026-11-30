@@ -24,7 +24,7 @@ D.DOOR_AT={X=95.955,Y=3.246,Z=83.32}
 -- The cable over the cabin, Xion's own (E04_Area04_Architecture_A_01: Deco/TowerCrane/001_L_SM at Z 778.7 over the
 -- cage, yaw the cage's - 180, scale (0.9702, 0.7101, 0.6949)), taken into the body's frame (cage yaw -88.26).
 D.CABLE='/Game/Art/BG/Actor/Deco/TowerCrane/001_L_SM.001_L_SM'
-D.CABLE_AT={X=4.3,Y=4.2,Z=557.9}
+D.CABLE_AT={X=1.16,Y=-6.02,Z=558.0}
 D.CABLE_YAW=91.74
 D.CABLE_SCALE={X=0.9702061,Y=0.71008676,Z=0.69488984}
 -- The floor's top under the body's root: the floor 004_B_SM at -162.08, 3.3 thick above its pivot. A lift's root is
