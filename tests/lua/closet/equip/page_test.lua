@@ -235,6 +235,7 @@ local function make(w, real, opts)
         hints = opts and opts.hints, pad_device = function() return s.pad_dev end,
         custom_rows = function() return {row('custom:x'), row('custom:y')} end,
         pause_top = function(on) s.tops = s.tops or {}; s.tops[#s.tops + 1] = on; return s.top_answer or 'set' end,
+        pause_sticks = function(on) s.sticks = s.sticks or {}; s.sticks[#s.sticks + 1] = on; return 'set' end,
         top_presses = function() local n = s.top_n or 0; s.top_n = 0; return n end,
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
@@ -1342,15 +1343,15 @@ return run('page', {
     end,
     intensity_by_pad_and_key = function()
         local Cam = require('closet.equip.camera')
-        local lv = {0, 0, 0, 0}
+        local lv, bits = {0, 0, 0, 0}, 1 -- Square (pad X) held: the triggers step the factor.
         local cam = Cam.new({studio = function() return nil end,
             store = {save = function() return true end, load = function() return nil end},
-            pad_bits = function() return 0 end, pad_levels = function() return table.unpack(lv) end})
+            pad_bits = function() return bits end, pad_levels = function() return table.unpack(lv) end})
         local p, s, L = make({}, nil, {cam = cam})
         L.sb(); p.tick()
         p.key('cam_mode'); p.tick()
         lv = {0, 0, 0, 1}; p.tick()
-        local _, f = cam.light() eq(f, 1.25, 'RT under the camera hold')
+        local _, f = cam.light() eq(f, 1.25, 'Square + RT under the camera hold')
         lv = {0, 0, 0, 0}; p.tick()
         eq(p.key('light_up'), true) _, f = cam.light() eq(f, 1.5, 'Shift+O')
         lv = {0, 0, 1, 0}; p.tick()
@@ -1423,6 +1424,23 @@ return run('page', {
     end,
     -- The camera's keys show as SB's key hints (closet/equip/hints.lua) above SB's hint bar, never as a notice: the
     -- pad's glyphs while SB reads a pad, else the keyboard's words; none on a region page.
+    -- The camera mode pans with the right stick: SB's own right stick turn and zoom is paused natively (pause_sticks)
+    -- while it is on; off again on leaving it, at the first tick (a Lua reload) and on forget.
+    camera_mode_pauses_sbs_right_stick = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.sb(); p.tick()
+        same(s.sticks, {false}, 'the first tick: off')
+        p.key('cam_mode'); p.tick()
+        same(s.sticks, {false, true}, 'on with the camera mode')
+        p.pad('back'); p.tick()
+        same(s.sticks, {false, true, false}, 'off with B')
+        s.bits = 2; p.tick() -- L3 in the camera.
+        c.on = true; p.tick()
+        same(s.sticks, {false, true, false, true})
+        p.forget()
+        same(s.sticks, {false, true, false, true, false}, 'forget')
+    end,
     camera_keys_show_in_the_hint_line = function()
         local shows = {}
         local H = {show = function(list) shows[#shows + 1] = list or false end, stop = function() end}
@@ -1434,10 +1452,14 @@ return run('page', {
         same(shows[#shows], {{h.camera, 'UI_LeftThumbstick'}}, 'L3 Camera on SB\'s list')
         p.key('cam_mode'); p.tick()
         local line = shows[#shows]
-        eq(#line, 5) same(line[5], {h.pan, 'UI_LeftThumbstick'}, 'reading order left to right: pan first')
-        same(line[3], {h.bright, 'UI_LeftTrigger', 'UI_RightTrigger'}) same(line[1], {h.leave, 'Negative'})
+        -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, D-pad Right light, R3 reset,
+        -- B leave (the left stick stays SB's list).
+        same(line, {{h.leave, 'Negative'}, {h.reset, 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
+            {h.bright_hold, 'UI_FaceButton_Left'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
+            {h.pan, 'UI_RightThumbstick'}}, 'reading order left to right: pan first')
         s.pad_dev = false; p.tick()
         line = shows[#shows]
+        eq(#line, 5, 'the keyboard line as before')
         eq(line[5][1], 'Shift+I J K L  ' .. h.pan) eq(line[5][2], 'None') eq(line[1][1], 'C  ' .. h.leave)
         p.key('cam_mode'); p.tick()
         same(shows[#shows], {{'C  ' .. h.camera, 'None'}})

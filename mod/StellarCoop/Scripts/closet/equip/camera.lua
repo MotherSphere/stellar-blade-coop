@@ -1,37 +1,45 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- The Equipment page's studio camera and lights, driven by closet/equip/page.lua while SB's Nano Suit or Earring list
--- shows (SB's studio moves its zoom and yaw only there). It spawns nothing: it writes SB's studio actor.
+-- The Equipment page's studio camera and lights, driven by closet/equip/page.lua on SB's Equipment page (SB's studio
+-- moves its zoom and yaw only on a list). It writes SB's studio actor and adds its own point lights to it.
 --   Zoom: TargetSplineProgress (0..1), yaw: TargetCameraRotationYaw (degrees); the studio damps both.
---   Pan and height: the RelativeLocation of every SceneComponent tagged Spline_Root (the PAN carrier), each from the
---   location read at the first use on this studio: Y + pan, Z + height. After such a write TargetSplineProgress is
---   nudged by NUDGE_BY for one tick, then put back (NUDGE: the camera re-poses only after a spline progress change).
---   Lights: the studio's four RectLights; a preset is a multiplier of each one's Intensity and LightColor read at the
---   first use, times the factor. game: SB's own; studio: 1.5x, white; warm and cool: their colour; rim: the two rim
---   lights 3x, the others 0.5x. Starting values to tune in game, not game facts.
+--   Pan and height: the RelativeLocation of every SceneComponent tagged Spline_Root (the PAN carrier), each from its
+--   base: Y + pan, Z + height, each within PAN. The base is read at the first use on this studio and again each time
+--   the camera mode starts (the live location less our offset). After such a write TargetSplineProgress is nudged by
+--   NUDGE_BY for one tick, then put back (NUDGE: the camera re-poses only after a spline progress change). A reset
+--   writes the base back and nudges.
+--   Lights: SB's four RectLights hang under Mesh_Frindge and light only the hair and head. A preset adds up to two
+--   point lights of its own to the studio around EVE (the old closet's closet/ui/lights.lua presets, in the studio
+--   camera's frame around her look point: key, fill, rim), with SB's hair lights scaled along by a multiplier of each
+--   one's Intensity and LightColor read at the first use. Both times the factor (LOW to HIGH). game: SB's own, none
+--   added; studio: a white key and fill, SB's 1.5x white; warm and cool: their colour; rim: a back light and a weak
+--   key, SB's rim lights 3x, the others 0.5x. Starting values to tune in game, not game facts. Ours go on a preset
+--   change, on stop (page close, tab change, coop off) and with the studio (a map change frees it: no call then).
 -- Zoom and yaw steps go from the studio's live values (SB's own Rotate and Zoom on the right stick move them too); a
 -- reset writes 0 and 0. The nudge goes from the live progress and puts that value back.
 -- Inputs: the words of closet/equip/page.lua (the keys: J/L turn YAW, U/O zoom ZOOM, I/K raise MOVE; Backspace reset;
--- V and the D-pad the presets, Shift+O/U and the triggers the factor; C the mode). Shift + I/K held raise, Shift + J/L
--- held pan (SLIDE cm/s); a word made while Shift is held moves nothing (UE4SS may call the plain bind for the same
--- press). A right drag turns (MOUSE degrees a layout unit), a middle drag pans (MPAN cm). In the camera mode only:
--- the left stick pans and raises (SLIDE cm/s at full, DEAD ignored, as the old closet camera's stick), LT and RT
--- step the factor on their press, each mouse wheel notch zooms ZOOM (up in). L3's press toggles the mode; R3 is read
--- by closet/equip/page.lua only (its camera reset).
+-- V and the D-pad the presets, Shift+O/U the factor; C the mode). Shift + I/K held raise, Shift + J/L held pan (SLIDE
+-- cm/s); a word made while Shift is held moves nothing (UE4SS may call the plain bind for the same press). A right drag
+-- turns (MOUSE degrees a layout unit), a middle drag pans (MPAN cm). In the camera mode only: the right stick pans (X)
+-- and raises (Y) (SLIDE cm/s at full, DEAD ignored; SB's own right stick turn and zoom is paused natively by the page),
+-- LT and RT held zoom out and in (ZRATE a second at full, from the live value), with Square (pad X) held they step the
+-- factor on their press instead, each mouse wheel notch zooms ZOOM (up in). The left stick is never read (it walks SB's
+-- list). L3's press toggles the mode; R3 is read by closet/equip/page.lua only (its camera reset).
 -- The preset and factor are written to FILE (preset \t factor) at each change and read before the first tick or word.
 -- forget() (Reset Stellar Closet): pose 0, SB's lights back, Game at x1, the file cleared. stop() (the page forgets or
--- coop off): SB's lights and carrier back on a studio that still lives, pose 0, mode off; the preset stays and goes on
--- again at the next tick. A studio that changed (by full name) is read again. The first engine error logs once.
--- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (2 L3), pad_levels=fn ->
--- right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the right stick is SB's, never read here), held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn ->
--- notches since the last call, pointer=fn -> x, y, log}
+-- coop off): SB's lights and carrier back and our lights off a studio that still lives, pose 0, mode off; the preset
+-- stays and goes on again at the next tick. A studio that changed (by full name) is read again. The first engine error logs once.
+-- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (1 X: Square, 2 L3),
+-- pad_levels=fn -> right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the left stick is never read here),
+-- held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn -> notches since the
+-- last call, pointer=fn -> x, y, log}
 -- shot(): the studio's CineCamera for closet/thumbs.lua's snap: {at=its world location, look=LOOK cm along its front,
 -- tanv=the tangent of its vertical half-angle}, or nil (no studio, no camera, an engine error: logged once).
 -- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
 -- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
 -- Cam.new(o) -> {tick(dt), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look, tanv}|nil,
--- light() -> preset, factor, forget(), stop()}
+-- light() -> preset, factor, forget(), stop()}. Cam.where(place, camera at, front, body at) -> where a light goes.
 -- Facts:
 --   ASBStudioActor.TargetSplineProgress float +0x810 (clamped 0..1), TargetCameraRotationYaw float +0x820, written by
 --     reflected name [V pass2; P3 log step 4: damped, moves in SB's list only].
@@ -44,6 +52,17 @@
 --     [R closet/ui/lights.lua, read in Ghidra 26 Nov 2026]; bSRGB false keeps the bytes given (FLinearColor
 --     ToFColor(false) [UE source]). USceneComponent.K2_SetRelativeLocation(NewLocation, bSweep, SweepHitResult,
 --     bTeleport) [R closet/ui/lights.lua params 0x146e68370].
+--   Our lights, as the old closet's closet/ui/lights.lua added them (read in Ghidra 26 Nov 2026, tested in game):
+--     /Script/Engine.PointLightComponent (FUN_1448e6280); AActor.AddComponentByClass(Class, bManualAttachment,
+--     RelativeTransform, bDeferredFinish) (params 0x146e19150) deferred, then FinishAddComponent(Component,
+--     bManualAttachment, RelativeTransform) (params 0x146e193d0, attaches to the actor's root); KismetMathLibrary
+--     MakeTransform (params 0x146e42e90); SetMobility (params 0x146e68870, 2 Movable, before the setters);
+--     SetIntensityUnits (params 0x146e53700, 1 Candelas); SetSourceRadius (params 0x146e62140); SetCastShadows
+--     (params 0x146e53350); SetAttenuationRadius (params 0x146e536b0, Movable and registered only);
+--     K2_DestroyComponent(Object) (params 0x146e1be50). Placed in the world by
+--     USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep, SweepHitResult, bTeleport)
+--     [R core/actors.lua:141, closet/thumbs.lua:278]. EVE's place: the studio's MeshBody (+0x358, Mesh_Body
+--     [V pass2]) by K2_GetComponentLocation (native entry 0x14664bb30 [R closet/thumbs.lua]).
 --   The studio camera: the CineCameraComponent named CineCamera under Root, FieldOfView 29.8629 [V P3 log:90-91];
 --     class registered by FUN_143d90260 in /Script/CinematicCamera [V pass2]. UCameraComponent.FieldOfView (name
 --     0x145b2b848, next to SetFieldOfView and GetFieldOfView) and USceneComponent.GetForwardVector (native entry
@@ -59,23 +78,39 @@ local Cam={}
 Cam.LIGHTS={'game','studio','warm','cool','rim'}
 Cam.STEP,Cam.LOW,Cam.HIGH=0.25,0.25,2 -- The light factor.
 Cam.FILE='coop-closet-studio.txt'
-Cam.YAW,Cam.ZOOM,Cam.MOVE=10,0.1,10 -- A J or L press in degrees, a U or O press or wheel notch, an I or K press in cm.
-Cam.SLIDE=100 -- cm/s: Shift + I/J/K/L held and the stick at full.
-Cam.PAN=100 -- cm either way, pan and height. shortcut: a guess, tune it at the game check.
+Cam.YAW,Cam.ZOOM,Cam.MOVE=10,0.1,5 -- A J or L press in degrees, a U or O press or wheel notch, an I or K press in cm.
+-- cm/s: Shift + I/J/K/L held and the stick at full. 100 pushed EVE to the screen's edge in 1.5 s (game check of
+-- 6b1fa8d): about a tenth of the frame a second now.
+Cam.SLIDE=20
+Cam.PAN=40 -- cm either way, pan and height: EVE stays in the frame. shortcut: by the game check's 100 cm edge.
+Cam.ZRATE=0.5 -- TargetSplineProgress a second, a trigger held at full.
 Cam.DEAD=0.2 -- of each stick axis and trigger; the rest rescaled to 0..1.
-Cam.MOUSE,Cam.MPAN=0.25,0.25 -- degrees a right drag turns, cm a middle drag pans, per layout unit.
+Cam.MOUSE,Cam.MPAN=0.25,0.05 -- degrees a right drag turns, cm a middle drag pans, per layout unit.
 Cam.NUDGE,Cam.NUDGE_BY=true,0.002 -- [P5 NUDGE yes]
 Cam.TAG='Spline_Root' -- [V pass2 string 0x145d00998]
 Cam.SCENE='/Script/Engine.SceneComponent'
 Cam.RECT='/Script/Engine.RectLightComponent' -- [V P3 log:106-109]
 Cam.CINE='/Script/CinematicCamera.CineCameraComponent' -- The studio camera's class [V pass2 FUN_143d90260].
+Cam.POINT='/Script/Engine.PointLightComponent' -- [R closet/ui/lights.lua: FUN_1448e6280]
+Cam.MATH='/Script/Engine.Default__KismetMathLibrary' -- MakeTransform [R closet/ui/lights.lua: params 0x146e42e90]
 Cam.LOOK=100 -- cm along the camera's front: the look point closet/thumbs.lua's aim turns the capture to.
 Cam.SENSOR=13.5/24 -- SensorHeight over SensorWidth when the Filmback does not read [V P3 log:91].
 Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_Left=true,
     Hair_Rim_RectLight_Right=true} -- [V P3 log:106-109]
+-- Our lights (the old closet's closet/ui/lights.lua, tested in game): a SOURCE cm source, radius 2.5 REACH, the key
+-- and fill REACH parts from EVE's look point. Starting values to tune in game (SB uses auto exposure).
+Cam.SOURCE,Cam.REACH=20,300
+Cam.ADDED={game={},
+    studio={{'key',{1,1,1},30},{'fill',{0.85,0.92,1},10}},
+    warm={{'key',{1,0.8,0.6},30},{'fill',{1,0.8,0.6},8}},
+    cool={{'key',{0.7,0.85,1},30},{'fill',{0.7,0.85,1},8}},
+    rim={{'rim',{1,1,1},40},{'key',{1,1,1},10}}} -- {place, colour R G B, candelas}
+-- Each place from EVE's look point in the camera's frame (X away from the camera, Y right, Z up): key and fill in
+-- parts of REACH (the key above, left and nearer; the fill right), the rim in cm past her.
+local PLACES={key={-0.7,-0.6,0.5,far=true},fill={-0.8,0.7,0,far=true},rim={150,-50,100}}
 local RIM={Hair_Rim_RectLight_Left=true,Hair_Rim_RectLight_Right=true}
 local WHITE={255,255,255}
--- Each preset's light: its intensity and colour bytes from SB's own (base {i, col}).
+-- Each preset's multiplier of SB's hair lights: their intensity and colour bytes from SB's own (base {i, col}).
 local PRESETS={
     game=function(_,b) return b.i,b.col end,
     studio=function(_,b) return b.i*1.5,WHITE end,
@@ -95,6 +130,18 @@ local function snap(f)
     if not f or f~=f then return 1 end
     return clamp(math.floor(f/Cam.STEP+0.5)*Cam.STEP,Cam.LOW,Cam.HIGH)
 end
+-- Where a light of place goes in the world for the camera at c looking along f and EVE's body at b: her look point is
+-- level with the camera, along its level front as far as her body (REACH with no body).
+function Cam.where(place,c,f,b)
+    local n=math.sqrt(f.X*f.X+f.Y*f.Y)
+    local fx,fy=1,0
+    if n>1e-6 then fx,fy=f.X/n,f.Y/n end
+    local d=b and ((b.X-c.X)*fx+(b.Y-c.Y)*fy) or Cam.REACH
+    local p=PLACES[place]
+    local m=p.far and Cam.REACH or 1
+    local x,y,z=d+p[1]*m,p[2]*m,p[3]*m
+    return {X=c.X+fx*x-fy*y,Y=c.Y+fy*x+fx*y,Z=c.Z+z} -- Right of a level front (fx, fy) is (-fy, fx).
+end
 
 function Cam.new(o)
     local log=o.log or function() end
@@ -105,21 +152,27 @@ function Cam.new(o)
     local preset,factor='game',1
     local on=false -- The camera mode.
     local loaded=false -- The file read.
-    -- at: {a=actor, full, roots={{c, base}}, lights={{c, name, i, col}}} for the studio last read.
+    -- at: {a=actor, full, roots={{c, base}}, lights={{c, name, i, col}}, cine, body} for the studio last read.
     local at=nil
+    -- Our lights on it {{c, def}}; built: the preset they are for (nil: none built); placed: the camera they were put
+    -- for; restep: their factor due.
+    local added,built,placed,restep={},nil,nil,false
     local carrier,lit,nudged=false,false,false -- Writes due; the nudge on.
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local said=false -- An engine error logged.
 
     local function full(x) return U.text(x:GetFullName()) end
-    -- The studio read: its carrier and lights with SB's values, once a studio (by full name).
+    local function fail(why) if not said then said=true; log('camera: '..tostring(why)) end end
+    -- The studio read: its carrier and lights with SB's values, its camera and EVE's body, once a studio (by full
+    -- name). A new studio drops our lights on the old one with no call (they went with it).
     local function studio()
         local a=U.valid(o.studio and o.studio())
         if not a then return nil end
         local name=full(a)
         if at and at.full==name and U.valid(at.a) then return at end
         at={a=a,full=name,roots={},lights={}}
+        added,built,placed={},nil,nil
         U.each(a:GetComponentsByTag(U.find(Cam.SCENE),FName(Cam.TAG)),function(_,c)
             c=U.valid(c)
             if c then local r=c.RelativeLocation; at.roots[#at.roots+1]={c=c,base={X=r.X,Y=r.Y,Z=r.Z}} end
@@ -132,6 +185,10 @@ function Cam.new(o)
                 at.lights[#at.lights+1]={c=c,name=n,i=c.Intensity,col={col.R,col.G,col.B}}
             end
         end)
+        pcall(function()
+            U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) at.cine=at.cine or U.valid(x) end)
+        end)
+        pcall(function() at.body=U.valid(a.MeshBody) end) -- [V pass2] MeshBody +0x358, Mesh_Body.
         carrier=pan~=0 or height~=0
         lit=preset~='game' or factor~=1
         return at
@@ -140,7 +197,63 @@ function Cam.new(o)
         l.c:SetIntensity(i)
         l.c:SetLightColor({R=col[1]/255,G=col[2]/255,B=col[3]/255,A=1},false)
     end
-    -- The writes due on the studio; base: SB's own values back (carrier and lights).
+    -- Our lights off the studio s while both live.
+    local function clear(s)
+        for _,l in ipairs(added) do
+            pcall(function() if U.valid(l.c) and U.valid(s.a) then l.c:K2_DestroyComponent(s.a) end end)
+        end
+        added,built,placed={},nil,nil
+    end
+    -- The preset's lights on the studio, as the old closet added them: deferred, Movable before the setters, then
+    -- finished on the actor's root.
+    local function build(s)
+        clear(s)
+        built=preset
+        local defs=Cam.ADDED[preset] or {}
+        if #defs==0 then return end
+        local id=U.find(Cam.MATH):MakeTransform({X=0,Y=0,Z=0},{Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1})
+        for _,def in ipairs(defs) do
+            local c=assert(U.valid(s.a:AddComponentByClass(U.find(Cam.POINT),false,id,true)),'no light added')
+            added[#added+1]={c=c,def=def}
+            c:SetMobility(2) -- Movable: before the setters, which a registered Static light refuses.
+            c:SetIntensityUnits(1) -- Candelas.
+            c:SetIntensity(def[3]*factor)
+            c:SetLightColor({R=def[2][1],G=def[2][2],B=def[2][3],A=1},true)
+            c:SetSourceRadius(Cam.SOURCE)
+            c:SetCastShadows(false)
+            s.a:FinishAddComponent(c,false,id)
+        end
+    end
+    -- Our lights around EVE in the camera's frame, put again only once the camera moved 1 cm or turned.
+    local function place(s)
+        if #added==0 or not U.valid(s.cine) then return end
+        local c,f=U.value_of(s.cine:K2_GetComponentLocation()),U.value_of(s.cine:GetForwardVector())
+        local b=U.valid(s.body) and U.value_of(s.body:K2_GetComponentLocation()) or nil
+        local key=string.format('%.0f %.0f %.0f %.2f %.2f',c.X,c.Y,c.Z,f.X,f.Y)
+        if key==placed then return end
+        placed=key
+        for _,l in ipairs(added) do
+            if U.valid(l.c) then
+                l.c:K2_SetWorldLocationAndRotation(Cam.where(l.def[1],c,f,b),{Pitch=0,Yaw=0,Roll=0},false,{},true)
+                l.c:SetAttenuationRadius(2.5*Cam.REACH)
+            end
+        end
+    end
+    -- Our lights: off (base), built again on a preset change, their factor on a step, placed. An engine error logs
+    -- once and takes them off.
+    local function ours(s,base)
+        local ran,why=pcall(function()
+            if base then clear(s); return end
+            if built~=preset then build(s)
+            elseif restep then
+                for _,l in ipairs(added) do if U.valid(l.c) then l.c:SetIntensity(l.def[3]*factor) end end
+            end
+            place(s)
+        end)
+        restep=false
+        if not ran then fail(why); clear(s) end
+    end
+    -- The writes due on the studio; base: SB's own values back (carrier and lights) and our lights off.
     local function apply(base)
         local s=studio()
         if not s then return end
@@ -181,7 +294,8 @@ function Cam.new(o)
             end
         end)
         carrier,lit,dyaw,dzoom,zero=false,false,0,0,false
-        if not ran and not said then said=true; log('camera: '..tostring(why)) end
+        if not ran then fail(why) end
+        ours(s,base)
     end
     local function write()
         if not o.store then return end
@@ -204,7 +318,7 @@ function Cam.new(o)
     end
     local function step(sign)
         factor=clamp(factor+sign*Cam.STEP,Cam.LOW,Cam.HIGH)
-        lit=true
+        lit,restep=true,true
         write()
     end
     local function move(dp,dh)
@@ -214,21 +328,40 @@ function Cam.new(o)
     end
     local function turn(dy,dz) dyaw,dzoom=dyaw+dy,dzoom+dz end
     local function held(bits,b) return bits//b%2==1 end
+    -- The camera mode on or off. On: the carrier's base read again (its live location less our offset), so a reset
+    -- goes back to where SB has the studio now.
+    local function set_mode(v)
+        on=v
+        if not v then return end
+        local s=studio()
+        if not s then return end
+        local ran,why=pcall(function()
+            for _,r in ipairs(s.roots) do
+                if U.valid(r.c) then
+                    local l=r.c.RelativeLocation
+                    r.base={X=l.X,Y=l.Y-pan,Z=l.Z-height}
+                end
+            end
+        end)
+        if not ran then fail(why) end
+    end
 
     function self.tick(dt)
         dt=clamp(tonumber(dt) or 0,0,0.1)
         if not loaded then load() end
         local bits=o.pad_bits and o.pad_bits() or 0
         local now=bits//2%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
-        if now==1 and l3==0 then on=not on end
+        if now==1 and l3==0 then set_mode(not on) end
         l3=now
         local sx,sy,l,r=0,0,0,0
-        if o.pad_levels then local _; _,_,l,r,sx,sy=o.pad_levels() end -- The left stick: 5th and 6th.
+        if o.pad_levels then sx,sy,l,r=o.pad_levels() end -- The right stick and the triggers; never the left stick.
         sx,sy,l,r=dead(sx),dead(sy),dead(l),dead(r)
         if on then
             move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
-            if r~=0 and not rt then step(1) end
-            if l~=0 and not lt then step(-1) end
+            if held(bits,1) then -- Square (pad X) held [R main/boot.lua M.pad_bits: 1 X]: the triggers step the factor.
+                if r~=0 and not rt then step(1) end
+                if l~=0 and not lt then step(-1) end
+            elseif r~=l then turn(0,(r-l)*Cam.ZRATE*dt) end
         end
         lt,rt=l~=0,r~=0
         local keys=o.held_keys and o.held_keys() or 0
@@ -267,10 +400,11 @@ function Cam.new(o)
         return true
     end
     function self.mode() return on end
-    function self.toggle() on=not on; return on end
+    function self.toggle() set_mode(not on); return on end
+    -- Zoom and yaw 0, the carrier back on its base and re-posed by the nudge (even with no offset of ours).
     function self.reset()
         dyaw,dzoom,zero=0,0,true
-        if pan~=0 or height~=0 then pan,height,carrier=0,0,true end
+        pan,height,carrier=0,0,true
         apply()
     end
     function self.shot()

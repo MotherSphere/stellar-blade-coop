@@ -5,12 +5,16 @@
 -- and TargetCameraRotationYaw, two Spline_Root components (the PAN carrier) and the four RectLights of the probe log.
 -- The keys' words zoom, turn and raise; Shift + I/J/K/L held pan and raise the carrier, followed by a 0.002 nudge; L3
 -- toggles the camera mode on its press; the stick and the wheel move only in the mode; R3 is never read here; the light
--- presets cycle, the factor steps and both go to the file; forget puts SB's lights back.
+-- presets cycle, the factor steps and both go to the file; forget puts SB's lights back. In the camera mode the right
+-- stick pans and raises, LT/RT zoom, Square + LT/RT step the factor; the left stick moves nothing. A preset adds our
+-- point lights around EVE; they go on stop and with the studio.
 local run = dofile('tests/lua/closet/run.lua')
 local Cam = require('closet.equip.camera')
 
 local SCENE, RECT, CINE = {name = 'SceneComponent'}, {name = 'RectLightComponent'}, {name = 'CineCameraComponent'}
-for _, c in ipairs({SCENE, RECT, CINE}) do
+local POINT, MATH = {name = 'PointLightComponent'}, {name = 'KismetMathLibrary'}
+function MATH:MakeTransform(l, r, sc) return {l = l, r = r, s = sc} end
+for _, c in ipairs({SCENE, RECT, CINE, POINT, MATH}) do
     c.type = function() return 'UObject' end
     c.IsValid = function() return true end
 end
@@ -18,6 +22,8 @@ StaticFindObject = function(path)
     if path == Cam.SCENE then return SCENE end
     if path == Cam.RECT then return RECT end
     if path == Cam.CINE then return CINE end
+    if path == Cam.POINT then return POINT end
+    if path == Cam.MATH then return MATH end
 end
 FName = function(s) return s end
 
@@ -59,6 +65,24 @@ local function studio()
     a.camera = obj('CineCamera', {FieldOfView = 29.86, Filmback = {SensorWidth = 24, SensorHeight = 13.5}})
     function a.camera:K2_GetComponentLocation() return {X = 1, Y = 2, Z = 3} end
     function a.camera:GetForwardVector() return {X = 1, Y = 0, Z = 0} end
+    -- EVE's body 300 cm ahead of the camera [V pass2 MeshBody]; our point lights in a.added, each call in .calls.
+    a.MeshBody = obj('Mesh_Body')
+    function a.MeshBody:K2_GetComponentLocation() return {X = 301, Y = 2, Z = -80} end
+    a.added, a.destroyed = {}, 0
+    function a:AddComponentByClass(cls, manual, t, deferred)
+        assert(cls == POINT and manual == false and deferred == true, 'a deferred point light')
+        local c = obj('PointLight', {calls = {}})
+        for _, k in ipairs({'SetMobility', 'SetIntensityUnits', 'SetIntensity', 'SetSourceRadius', 'SetCastShadows',
+                'SetAttenuationRadius'}) do
+            c[k] = function(self, v) self.calls[#self.calls + 1] = k; self[k .. '_v'] = v end
+        end
+        function c:SetLightColor(v) self.colour = v end
+        function c:K2_SetWorldLocationAndRotation(v) self.at = v end
+        function c:K2_DestroyComponent(owner) assert(owner == a); a.destroyed = a.destroyed + 1; self.gone = true end
+        self.added[#self.added + 1] = c
+        return c
+    end
+    function a:FinishAddComponent(c) c.finished = true end
     function a:K2_GetComponentsByClass(cls)
         if cls == CINE then return {self.camera} end
         assert(cls == RECT, 'the rect lights')
@@ -95,34 +119,34 @@ return run('camera', {
         near(zoom(s), 1, 'clamped at 1')
         for _ = 1, 15 do cam.word('cam_out') end
         near(zoom(s), 0, 'clamped at 0')
-        cam.word('cam_up') near(height(s), 10, 'I raises the carrier')
-        cam.word('cam_down') cam.word('cam_down') near(height(s), -10)
+        cam.word('cam_up') near(height(s), Cam.MOVE, 'I raises the carrier')
+        cam.word('cam_down') cam.word('cam_down') near(height(s), -Cam.MOVE)
         eq(cam.word('nonsense'), false)
     end,
     shift_ijkl_pans_the_carrier = function()
         local cam, s = make()
         s.keys = 4 + 8 -- Shift + I
         cam.tick(0.1)
-        near(height(s), 10, 'Shift+I held one tick')
-        near(s.actor.roots[2].RelativeLocation.Z - 559, 10, 'every Spline_Root component')
+        near(height(s), Cam.SLIDE * 0.1, 'Shift+I held one tick')
+        near(s.actor.roots[2].RelativeLocation.Z - 559, Cam.SLIDE * 0.1, 'every Spline_Root component')
         near(zoom(s), 0.002, 'the nudge')
         s.keys = 0
         cam.tick(0.1)
         near(zoom(s), 0, 'and back')
         s.keys = 4 + 64 -- Shift + L
         cam.tick(0.1)
-        near(pan(s), 10, 'Shift+L pans')
+        near(pan(s), Cam.SLIDE * 0.1, 'Shift+L pans')
         s.keys = 0; cam.tick(0.1)
         -- A word with Shift held (UE4SS may call the plain bind too) moves nothing.
         s.keys = 4
-        cam.word('cam_up') near(height(s), 10)
+        cam.word('cam_up') near(height(s), Cam.SLIDE * 0.1)
         -- NUDGE no: TargetSplineProgress stays.
         local was = Cam.NUDGE
         Cam.NUDGE = false
         local cam2, s2 = make()
         s2.keys = 4 + 8
         cam2.tick(0.1)
-        near(height(s2), 10) near(zoom(s2), 0, 'no nudge')
+        near(height(s2), Cam.SLIDE * 0.1) near(zoom(s2), 0, 'no nudge')
         Cam.NUDGE = was
     end,
     l3_toggles_on_press_only = function()
@@ -137,29 +161,123 @@ return run('camera', {
         cam.word('cam_in') cam.word('cam_left') cam.word('cam_up')
         s.bits = 0; cam.tick(0.1)
         s.bits = 4; cam.tick(0.1)
-        near(zoom(s), 0.1) near(yaw(s), -10) near(height(s), 10)
+        near(zoom(s), 0.1) near(yaw(s), -10) near(height(s), Cam.MOVE)
         eq(cam.mode(), true)
     end,
+    -- Schizo: the left stick selects outfits. The right stick pans (X) and raises (Y) in the camera mode (SB's own
+    -- right stick turn and zoom paused natively by the page).
     stick_pans_in_camera_mode_only = function()
         local cam, s = make()
-        s.levels = {0, 0, 0, 0, 1, 0} -- The left stick (main/boot.lua's 5th and 6th levels).
+        s.levels = {1, 0, 0, 0, 0, 0} -- The right stick (main/boot.lua's 1st and 2nd levels).
         for _ = 1, 10 do cam.tick(0.1) end
         near(pan(s), 0, 'mode off')
         cam.toggle()
         for _ = 1, 10 do cam.tick(0.1) end
-        ok(pan(s) > 0, 'mode on pans')
-        near(pan(s), math.min(Cam.SLIDE * 1, Cam.PAN), 'SLIDE cm/s at full stick')
-        s.levels = {0, 0, 0, 0, 0, 1}
+        near(pan(s), Cam.SLIDE * 1, 'SLIDE cm/s at full stick')
+        s.levels = {0, 1, 0, 0, 0, 0}
         cam.tick(0.1)
         near(height(s), Cam.SLIDE * 0.1, 'up raises')
     end,
-    -- The right stick is SB's own Rotate and Zoom: it never moves our carrier.
-    the_right_stick_moves_nothing_of_ours = function()
+    the_left_stick_moves_nothing_of_ours = function()
         local cam, s = make()
         cam.toggle()
-        s.levels = {1, 1, 0, 0, 0, 0}
+        s.levels = {0, 0, 0, 0, 1, 1}
         for _ = 1, 5 do cam.tick(0.1) end
         near(pan(s), 0) near(height(s), 0) near(yaw(s), 0) near(zoom(s), 0)
+    end,
+    -- The game check of 6b1fa8d: 1.5 s of Shift+J pushed EVE to the screen's edge. A tenth of the frame a second now,
+    -- the offset within PAN either way.
+    pan_is_slow_and_clamped = function()
+        ok(Cam.SLIDE <= 25, 'SLIDE ' .. Cam.SLIDE) ok(Cam.PAN <= 50, 'PAN ' .. Cam.PAN)
+        local cam, s = make()
+        s.keys = 4 + 16 -- Shift + J
+        for _ = 1, 15 do cam.tick(0.1) end
+        near(pan(s), -Cam.SLIDE * 1.5, '1.5 s of Shift+J')
+        for _ = 1, 100 do cam.tick(0.1) end
+        near(pan(s), -Cam.PAN, 'clamped')
+        cam.toggle()
+        s.keys, s.levels = 0, {0, 1, 0, 0, 0, 0}
+        for _ = 1, 100 do cam.tick(0.1) end
+        near(height(s), Cam.PAN, 'the height too')
+    end,
+    -- LT and RT held zoom out and in from the live value; with Square (pad X, bit 1) held their press steps the factor.
+    triggers_zoom_and_square_steps_the_light = function()
+        local cam, s = make()
+        s.levels = {0, 0, 0, 1, 0, 0}
+        cam.tick(0.1) near(zoom(s), 0, "mode off: SB's page keys")
+        cam.toggle()
+        s.actor.TargetSplineProgress = 0.5
+        cam.tick(0.1) near(zoom(s), 0.5 + Cam.ZRATE * 0.1, 'RT zooms in from the live value')
+        s.levels = {0, 0, 1, 0, 0, 0}
+        cam.tick(0.1) cam.tick(0.1) near(zoom(s), 0.5 - Cam.ZRATE * 0.1, 'LT zooms out')
+        local _, f = cam.light() eq(f, 1, 'no factor step without Square')
+        local z = zoom(s)
+        s.bits, s.levels = 1, {0, 0, 0, 0, 0, 0}; cam.tick(0.1)
+        s.levels = {0, 0, 0, 1, 0, 0}; cam.tick(0.1) cam.tick(0.1)
+        _, f = cam.light() eq(f, 1.25, 'Square + RT: one step a press')
+        s.levels = {0, 0, 1, 0, 0, 0}; cam.tick(0.1)
+        _, f = cam.light() eq(f, 1, 'Square + LT')
+        near(zoom(s), z, 'no zoom while Square is held')
+    end,
+    -- The reset goes back to the carrier's base read when the camera mode starts (SB may move the carrier before it)
+    -- and re-poses by the nudge, with or without an offset of ours.
+    reset_restores_the_base_of_the_mode_start = function()
+        local cam, s = make()
+        cam.tick(0.1) -- The studio read: base Y 15.5.
+        s.actor.roots[1].RelativeLocation = {X = -31, Y = 40, Z = 600} -- SB moved its carrier.
+        cam.toggle()
+        s.levels = {1, 0, 0, 0, 0, 0}
+        for _ = 1, 5 do cam.tick(0.1) end
+        near(s.actor.roots[1].RelativeLocation.Y, 40 + Cam.SLIDE * 0.5, 'panned from the live base')
+        s.levels = {0, 0, 0, 0, 0, 0}
+        cam.tick(0.1)
+        s.actor.TargetSplineProgress = 0
+        cam.reset()
+        same(s.actor.roots[1].RelativeLocation, {X = -31, Y = 40, Z = 600}, 'back on the base')
+        near(zoom(s), Cam.NUDGE_BY, 're-posed by the nudge')
+        cam.tick(0.1) near(zoom(s), 0)
+        cam.reset() near(zoom(s), Cam.NUDGE_BY, 'a reset with no offset nudges too')
+    end,
+    -- The old closet's presets (closet/ui/lights.lua): point lights of our own on the studio around EVE, SB's hair
+    -- lights scaled along; a preset change makes them again, a step sets their intensity, stop takes them off.
+    our_lights_light_the_whole_body = function()
+        local cam, s = make()
+        cam.word('light_next') -- studio: a key and a fill.
+        local a = s.actor
+        eq(#a.added, 2, 'two lights')
+        local key = a.added[1]
+        same(key.calls, {'SetMobility', 'SetIntensityUnits', 'SetIntensity', 'SetSourceRadius', 'SetCastShadows',
+            'SetAttenuationRadius'}, 'Movable before the setters, the radius once placed')
+        eq(key.SetMobility_v, 2) eq(key.SetIntensityUnits_v, 1) eq(key.SetIntensity_v, 30) eq(key.finished, true)
+        -- EVE 300 cm ahead along X: the key 210 cm in front of her, 180 cm left, 150 cm up from the camera's height.
+        local w = Cam.where('key', {X = 1, Y = 2, Z = 3}, {X = 1, Y = 0, Z = 0}, {X = 301, Y = 2, Z = -80})
+        near(w.X, 1 + 300 - 210) near(w.Y, 2 - 180) near(w.Z, 3 + 150)
+        same(key.at, w, 'placed in the camera frame around her')
+        near(a.added[2].at.Y, 2 + 210, 'the fill right')
+        local turned = Cam.where('key', {X = 0, Y = 0, Z = 0}, {X = 0, Y = 1, Z = 0}, {X = 0, Y = 300, Z = 0})
+        near(turned.X, 180, 'left of a +Y front is +X') near(turned.Y, 90)
+        cam.word('light_up') eq(key.SetIntensity_v, 37.5, 'the factor on ours')
+        near(a.lights[1].Intensity, 15 * 1.5 * 1.25, "SB's hair lights along")
+        cam.word('light_next') -- warm: made again.
+        eq(a.destroyed, 2) eq(#a.added, 4)
+        same(a.added[3].colour, {R = 1, G = 0.8, B = 0.6, A = 1})
+        cam.word('light_next') cam.word('light_next') -- cool, then rim: a back light past her.
+        near(a.added[#a.added - 1].at.X, 1 + 300 + 150, 'the rim past her')
+        cam.word('light_next') -- game: none.
+        eq(a.destroyed, 8) for _, c in ipairs(a.added) do eq(c.gone, true) end
+        cam.word('light_next')
+        local n = #a.added
+        cam.stop()
+        eq(a.destroyed, 10, 'stop takes ours off') eq(#a.added, n)
+        cam.tick(0.1)
+        eq(#a.added, n + 2, 'on again at the next tick')
+        -- A new studio (a map change): ours on the old one are dropped with no call.
+        local was = a.destroyed
+        s.actor = studio()
+        s.actor.GetFullName = function() return 'BP_Studio_GameMenu_C /Game/Other.Level:BP_Studio_GameMenu_3' end
+        cam.tick(0.1)
+        eq(a.destroyed, was, 'no call on the old studio') eq(#s.actor.added, 2)
+        eq(#s.logs, 0)
     end,
     -- SB moved the studio itself (its Rotate and Zoom, its list): our steps go from the live values.
     steps_go_from_the_live_values = function()
@@ -236,6 +354,7 @@ return run('camera', {
         cam.word('light_next') cam.word('light_next') cam.word('light_up')
         cam.word('cam_in') cam.word('cam_up')
         cam.forget()
+        for _, c in ipairs(s.actor.added) do eq(c.gone, true, 'ours off') end
         same(s.actor.lights[3].LightColor, {R = 255, G = 222, B = 199, A = 255})
         near(s.actor.lights[1].Intensity, 15) near(s.actor.lights[3].Intensity, 5)
         local p, f = cam.light() eq(p, 'game') eq(f, 1)

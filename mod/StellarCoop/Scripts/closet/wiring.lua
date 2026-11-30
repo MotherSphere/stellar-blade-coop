@@ -332,6 +332,7 @@ equip=function(M,Ui)
         custom_rows=equip.custom_rows,
         pause_top=function(on) if M.pause_top then return M.pause_top(on) end end,
         top_presses=function() if M.top_presses then return (M.top_presses()) end end,
+        pause_sticks=function(on) if M.pause_sticks then return M.pause_sticks(on) end end,
         -- SB's input device: 3 to 6 a pad, 1 or 2 a keyboard [R ui/kit/kit.lua device()].
         pad_device=function() local d=M.link and M.link.uidev and M.link.uidev(); return d~=nil and d>=3 and d<=6 end,
         tell=function(pick) if M.tell then M.tell(pick) end end,

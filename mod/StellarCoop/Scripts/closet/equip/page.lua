@@ -21,7 +21,7 @@
 --     pad_device=fn -> true while SB reads a pad, or nil,
 --     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
 --     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
---     nil}
+--     nil, pause_sticks=fn(on) -> 'set'|'off'|nil (main/boot.lua's M.pause_sticks)}
 -- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, sort, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -83,8 +83,9 @@
 --     open). Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
 --     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
 --     0, 1 under a closet page. In camera mode R3 resets the camera in place of the favourite, the D-pad Right and Left
---     presses (coop_held 3 and 1) and the Right and Left arrows step the light preset in place of the Colour key. Its
---     keys show in a hint line of SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's
+--     presses (coop_held 3 and 1) and the Right and Left arrows step the light preset in place of the Colour key; the
+--     right stick pans (closet/equip/camera.lua), so SB's own right stick turn and zoom is paused natively
+--     (o.pause_sticks, on a change; off at the first tick, on leaving and on forget). Its keys show in a hint line of SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's
 --     glyphs while SB reads a pad (o.pad_device), else the keyboard's key names; out of camera mode only its L3 or C.
 --   Preview pictures (closet/thumbs.lua): the picture word (P, pad View held: the pad word menu) on SB's list with no
 --     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot());
@@ -162,6 +163,7 @@ function EquipPage.new(o)
     local bars_in=nil -- The pause menu's full name at that walk (another menu: walked again).
     local release_at=-math.huge -- Until this clock the hold stays 1: the press that closed the last page.
     local cam_on=false -- The camera mode as last handed to the hold.
+    local sticks_on=nil -- The stick hold as last handed to pause_sticks (nil: none yet; the first tick sends false).
     local l3=nil -- The last L3 bit (the camera reads its own; this one only logs a refused press).
     local cam_said=nil -- The camera's refusal last logged (nil again once the camera works).
     local cam_at=nil -- The clock of the camera's last tick (nil: none since it last worked).
@@ -551,10 +553,17 @@ function EquipPage.new(o)
     -- The camera's mode handed to the hold: 1 on (every SB action held: R3 is SB's favourite, Triangle its sort,
     -- Square its stats, Confirm its equip [V Ghidra FUN_141db0f80 state 2 handlers]; Lua takes Back), 0 off. Its keys
     -- show in the hint line (camera_hints), never as a notice.
+    -- SB's right stick turn and zoom paused natively while the camera mode is on (the right stick pans then).
+    local function sticks(on)
+        if on==sticks_on then return end
+        sticks_on=on
+        if o.pause_sticks then o.pause_sticks(on) end
+    end
     local function sync()
         local m=cam.mode()==true
         if m==cam_on then return end
         cam_on=m
+        sticks(m)
         self.hold((m or #stack>0) and 1 or 0)
     end
     -- The hint line (closet/equip/hints.lua) in reading order, or nil: in camera mode its keys, else the key that turns
@@ -568,8 +577,9 @@ function EquipPage.new(o)
         local pad=o.pad_device and o.pad_device()
         if pad then
             if not cam_on then return {{h.camera,'UI_LeftThumbstick'}} end
-            return {{h.pan,'UI_LeftThumbstick'},{h.light,'UI_DPad_Right'},{h.bright,'UI_LeftTrigger','UI_RightTrigger'},
-                {h.reset,'UI_RightThumbstick'},{h.leave,'Negative'}}
+            return {{h.pan,'UI_RightThumbstick'},{h.zoom,'UI_LeftTrigger','UI_RightTrigger'},
+                {h.bright_hold,'UI_FaceButton_Left'},{h.light,'UI_DPad_Right'},{h.reset,'UI_RightThumbstick'},
+                {h.leave,'Negative'}}
         end
         if not cam_on then return {{'C  '..h.camera,'None'}} end
         return {{'Shift+I J K L  '..h.pan,'None'},{'V  '..h.light,'None'},{'Shift+U O  '..h.bright,'None'},
@@ -884,6 +894,7 @@ function EquipPage.new(o)
     end
     local function pass()
         if top_on==nil then top(false) end -- A Lua reload under a closet sort leaves no native top hold on.
+        if sticks_on==nil then sticks(false) end -- Nor a stick hold of the camera mode.
         local t=clock()
         if t>=at then
             at=t+EquipPage.TICK
@@ -988,6 +999,7 @@ function EquipPage.new(o)
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen=nil,nil,{}
         top(false)
+        sticks(false)
         at=-math.huge
         send(0)
     end
