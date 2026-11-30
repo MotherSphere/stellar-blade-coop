@@ -392,7 +392,7 @@ return {
             name='名称',save='保存',yes='是',no='否',
             reset_ask='重置 Stellar Closet？衣橱的所有部件和颜色都会从 EVE 身上移除。',
             clear_ask='清除所有预览图？',delete_ask='删除 %s？',
-            camera='相机：右摇杆移动，十字键灯光，%s 亮度，R3 重置，L3 或 B 退出'},
+            camera='相机：左摇杆移动，十字键灯光，%s 亮度，R3 重置，L3 或 B 退出'},
         beta='%s（测试版）',
         original='原版服装',
         tabs={head='头部',torso='躯干',arms='手臂',hips='臀部',intimate='私密',legs='腿部',body='身体',colour='颜色',weapon='武器',

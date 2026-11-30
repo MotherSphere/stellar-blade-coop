@@ -62,7 +62,7 @@ local function studio()
 end
 
 local function make()
-    local s = {bits = 0, levels = {0, 0, 0, 0}, keys = nil, wheel = 0, logs = {}, saved = nil, at = {0, 0}}
+    local s = {bits = 0, levels = {0, 0, 0, 0, 0, 0}, keys = nil, wheel = 0, logs = {}, saved = nil, at = {0, 0}}
     s.actor = studio()
     s.cam = Cam.new({studio = function() return s.actor end, log = function(m) s.logs[#s.logs + 1] = m end,
         store = {save = function(line) s.saved = line; return true end, load = function() return s.file end,
@@ -136,16 +136,50 @@ return run('camera', {
     end,
     stick_pans_in_camera_mode_only = function()
         local cam, s = make()
-        s.levels = {1, 0, 0, 0}
+        s.levels = {0, 0, 0, 0, 1, 0} -- The left stick (main/boot.lua's 5th and 6th levels).
         for _ = 1, 10 do cam.tick(0.1) end
         near(pan(s), 0, 'mode off')
         cam.toggle()
         for _ = 1, 10 do cam.tick(0.1) end
         ok(pan(s) > 0, 'mode on pans')
         near(pan(s), math.min(Cam.SLIDE * 1, Cam.PAN), 'SLIDE cm/s at full stick')
-        s.levels = {0, 1, 0, 0}
+        s.levels = {0, 0, 0, 0, 0, 1}
         cam.tick(0.1)
         near(height(s), Cam.SLIDE * 0.1, 'up raises')
+    end,
+    -- The right stick is SB's own Rotate and Zoom: it never moves our carrier.
+    the_right_stick_moves_nothing_of_ours = function()
+        local cam, s = make()
+        cam.toggle()
+        s.levels = {1, 1, 0, 0, 0, 0}
+        for _ = 1, 5 do cam.tick(0.1) end
+        near(pan(s), 0) near(height(s), 0) near(yaw(s), 0) near(zoom(s), 0)
+    end,
+    -- SB moved the studio itself (its Rotate and Zoom, its list): our steps go from the live values.
+    steps_go_from_the_live_values = function()
+        local cam, s = make()
+        s.actor.TargetCameraRotationYaw = 90
+        cam.word('cam_left') near(yaw(s), 80, 'J from 90')
+        s.actor.TargetSplineProgress = 0.5
+        cam.word('cam_in') near(zoom(s), 0.6, 'U from 0.5')
+        s.actor.TargetSplineProgress = 0.95
+        cam.word('cam_in') near(zoom(s), 1, 'clamped')
+        cam.toggle()
+        s.actor.TargetSplineProgress = 0.3
+        s.wheel = -1; cam.tick(0.1) near(zoom(s), 0.2, 'the wheel too')
+        -- A carrier move nudges from the live value and puts that value back.
+        s.actor.TargetSplineProgress = 0.4
+        s.keys = 4 + 8; cam.tick(0.1)
+        near(zoom(s), 0.402, 'the nudge from the live value')
+        s.keys = 0; cam.tick(0.1)
+        near(zoom(s), 0.4, 'the saved value back')
+        -- A zoom step while nudged goes from the saved value.
+        s.keys = 4 + 8; cam.tick(0.1)
+        s.keys = 0
+        cam.word('cam_out') cam.tick(0.1)
+        near(zoom(s), 0.3, 'from the saved 0.4')
+        cam.reset() cam.tick(0.1)
+        near(yaw(s), 0) near(zoom(s), 0, 'reset writes 0 and 0')
     end,
     lights_cycle_and_step = function()
         local cam, s = make()
@@ -205,9 +239,12 @@ return run('camera', {
     end,
     stop_puts_the_studio_back_and_keeps_the_preset = function()
         local cam, s = make()
+        s.actor.TargetSplineProgress = 0.5
         cam.word('light_next') cam.word('cam_up') cam.toggle()
+        near(zoom(s), 0.502, 'nudged')
         cam.stop()
         near(height(s), 0) near(s.actor.lights[1].Intensity, 15) eq(cam.mode(), false)
+        near(zoom(s), 0.5, 'the pre-nudge value written back')
         eq(cam.light(), 'studio', 'kept for the next open')
         cam.tick(0.1)
         near(s.actor.lights[1].Intensity, 22.5, 'put on again at the next tick')

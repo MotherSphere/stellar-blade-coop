@@ -1141,7 +1141,7 @@ pd={q={},calls=0,missing=false}
 -- without them.
 wh={stick=0,held=0,fkey=0,missing=false,mouse={1920,1080},centred=0}
 -- The native part's pad reads for the closet: coop_padbits hands back 1 + bits of its 8 arguments (bits: 1 X, 2 L3, 4
--- R3), coop_levels the next of levels in turn of its 260 (1 + 65 * which + the level, ui/pad.h's pad_level); calls:
+-- R3), coop_levels the next of levels in turn of its 390 (1 + 65 * which + the level, closet/keys.h's pad_level); calls:
 -- coop_levels' calls; missing: an older DLL without them.
 pr={bits=0,levels={},calls=0,missing=false}
 -- The native part's held keys for the closet camera: coop_keys hands back 1 + bits of its 512 arguments (bits: 1 right
@@ -1216,12 +1216,12 @@ function load_main(with_native,no_folder,source)
         end
         if name=='coop_padbits' or name=='coop_levels' then
             if pr.missing then return nil,'not exported' end
-            local most=name=='coop_padbits' and 8 or 260
+            local most=name=='coop_padbits' and 8 or 390
             return function(...)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
                 if name=='coop_padbits' then return table.unpack({...},1,1+pr.bits) end
                 pr.calls=pr.calls+1
-                return table.unpack({...},1,pr.levels[(pr.calls-1)%4+1])
+                return table.unpack({...},1,pr.levels[(pr.calls-1)%6+1])
             end
         end
         if name=='coop_nav' then

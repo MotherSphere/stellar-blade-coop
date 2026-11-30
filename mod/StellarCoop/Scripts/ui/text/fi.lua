@@ -494,7 +494,7 @@ return {
             name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',
             reset_ask='Palautetaanko Stellar Closet? Kaikki vaatekaapin osat ja värit poistuvat EVEltä.',
             clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?',
-            camera='Kamera: oikea sauva siirtää, ristiohjain valo, %s voimakkuus, R3 nollaa, L3 tai B poistu'},
+            camera='Kamera: vasen sauva siirtää, ristiohjain valo, %s voimakkuus, R3 nollaa, L3 tai B poistu'},
         beta='%s (Beta)',
         original='Alkuperäiset puvut',
         tabs={head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',

@@ -164,14 +164,15 @@ inline int pad_bits(uint16_t buttons) {
          ((buttons & PadState::RIGHT_THUMB) ? 4 : 0);
 }
 
-// The right stick and the triggers as coop_levels hands them to Lua, one a call: which 0 right x, 1 right y, 2 left
-// trigger, 3 right trigger. The answer is 1 + 65 * which + the level, so it says which it is (260 at most). A stick
-// axis's level is 0 to 64, 32 at rest, 1/32 of full scale a level (up and right above 32); a trigger's 0 to 64, 0 at
-// rest.
+// The sticks and the triggers as coop_levels hands them to Lua, one a call: which 0 right x, 1 right y, 2 left
+// trigger, 3 right trigger, 4 left x, 5 left y. The answer is 1 + 65 * which + the level, so it says which it is (390
+// at most). A stick axis's level is 0 to 64, 32 at rest, 1/32 of full scale a level (up and right above 32); a
+// trigger's 0 to 64, 0 at rest.
 inline int pad_level(const PadState &s, int which) {
-  const int level = which < 2 ? 32 + int(std::lround((which ? s.ry : s.rx) * 32.0 / 32767))
-                              : int(std::lround((which == 2 ? s.lt : s.rt) * 64.0 / 255));
-  return 1 + 65 * which + level;
+  if (which == 2 || which == 3)
+    return 1 + 65 * which + int(std::lround((which == 2 ? s.lt : s.rt) * 64.0 / 255));
+  const int16_t axis = which == 0 ? s.rx : which == 1 ? s.ry : which == 4 ? s.lx : s.ly;
+  return 1 + 65 * which + 32 + int(std::lround(axis * 32.0 / 32767));
 }
 
 } // namespace coop::closet

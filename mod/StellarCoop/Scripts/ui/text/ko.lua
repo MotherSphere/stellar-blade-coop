@@ -426,7 +426,7 @@ return {
             name='이름',save='저장',yes='예',no='아니요',
             reset_ask='Stellar Closet을 초기화할까요? 옷장의 모든 파츠와 색상이 EVE에게서 벗겨집니다.',
             clear_ask='미리보기 이미지를 모두 지울까요?',delete_ask='%s을(를) 삭제할까요?',
-            camera='카메라: 오른쪽 스틱 이동, 방향 패드 조명, %s 밝기, R3 초기화, L3 또는 B 나가기'},
+            camera='카메라: 왼쪽 스틱 이동, 방향 패드 조명, %s 밝기, R3 초기화, L3 또는 B 나가기'},
         beta='%s (베타)',
         original='오리지널 슈트',
         tabs={head='머리',torso='몸통',arms='팔',hips='엉덩이',intimate='은밀한 곳',legs='다리',body='몸',

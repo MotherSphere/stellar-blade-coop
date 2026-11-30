@@ -553,15 +553,15 @@ extern "C" __declspec(dllexport) int coop_padbits(void *) noexcept {
   using namespace coop::pose;
   return 1 + (game_in_front() ? coop::closet::pad_bits(pad.held()) : 0);
 }
-// coop_levels (Lua passes 260): one of four levels a call, in turn: closet/keys.h's pad_level, 1 + 65 * which + the
-// level (which 0 the right stick's x, 1 its y, 2 the left trigger, 3 the right one), so each answer says which it is
-// and four calls give all four. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0 to 64 (0 at rest); at rest
+// coop_levels (Lua passes 390): one of six levels a call, in turn: closet/keys.h's pad_level, 1 + 65 * which + the
+// level (which 0 the right stick's x, 1 its y, 2 the left trigger, 3 the right one, 4 the left stick's x, 5 its y), so
+// each answer says which it is and six calls give all six. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0 to 64 (0 at rest); at rest
 // when no window of SB's is in front. Called by Lua on the game thread only.
 extern "C" __declspec(dllexport) int coop_levels(void *) noexcept {
   using namespace coop::pose;
   static int which = 0;
   const int answer = coop::closet::pad_level(game_in_front() ? pad.read() : coop::PadState{}, which);
-  which = (which + 1) % 4;
+  which = (which + 1) % 6;
   return answer;
 }
 // coop_keys (Lua passes 512): 1 + closet/keys.h's held_keys bits of the keys held now (GetAsyncKeyState): 1 right

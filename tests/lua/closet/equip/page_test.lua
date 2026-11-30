@@ -1196,6 +1196,10 @@ return run('page', {
         local _, f = cam.light() eq(f, 1.25, 'RT under the camera hold')
         lv = {0, 0, 0, 0}; p.tick()
         eq(p.key('light_up'), true) _, f = cam.light() eq(f, 1.5, 'Shift+O')
+        lv = {0, 0, 1, 0}; p.tick()
+        _, f = cam.light() eq(f, 1.25, 'LT')
+        lv = {0, 0, 0, 0}; p.tick()
+        eq(p.key('light_down'), true) _, f = cam.light() eq(f, 1, 'Shift+U')
         eq(held(s), 2)
     end,
     r3_is_favourite_outside_camera_mode = function()

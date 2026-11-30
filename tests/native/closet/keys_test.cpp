@@ -177,6 +177,15 @@ int main() {
   assert(pad_level(full, 3) == 260); // The most: Lua passes 260 arguments.
   s.rx = 16384, s.ry = -1000;
   assert(pad_level(s, 0) == 1 + 48 && pad_level(s, 1) == 1 + 65 + 31);
+  // which 4 the left stick's x, 5 its y, by the same rule (the closet camera's pan and height).
+  PadState left;
+  assert(pad_level(left, 4) == 1 + 260 + 32 && pad_level(left, 5) == 1 + 325 + 32);
+  left.lx = 32767, left.ly = -32768, left.rx = 0;
+  assert(pad_level(left, 4) == 1 + 260 + 64 && pad_level(left, 5) == 1 + 325 && pad_level(left, 0) == 1 + 32);
+  left.lx = 16384;
+  assert(pad_level(left, 4) == 1 + 260 + 48);
+  left.ly = 32767;
+  assert(pad_level(left, 5) == 390); // The most: Lua passes 390 arguments.
   std::puts("keys_test: ok");
   return 0;
 }

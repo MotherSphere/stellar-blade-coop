@@ -31,9 +31,9 @@ function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) en
 -- 1 for both), coop_fkey the
 -- lowest F-key held (13: 13 not in front). An older DLL without them: said once, the wheel refuses to open.
 -- The closet's pad reads the same way: M.pad_bits() X, L3 and R3 held as bits, 1 X, 2 L3, 4 R3 (coop_padbits, 8
--- arguments: 1 + the bits, 1 not in front); M.pad_levels() the right stick's x and y (-1 to 1, up and right positive)
--- and the left and right triggers (0 to 1), from four coop_levels calls of 260 arguments (1 + 65 * which + a level of 0
--- to 64, which 0 to 3 in that order; at rest not in front). An older DLL without them: said once, both nil.
+-- arguments: 1 + the bits, 1 not in front); M.pad_levels() the right stick's x and y (-1 to 1, up and right positive),
+-- the left and right triggers (0 to 1) and the left stick's x and y (-1 to 1), from six coop_levels calls of 390
+-- arguments (1 + 65 * which + a level of 0 to 64, which 0 to 5 in that order; at rest not in front). An older DLL without them: said once, both nil.
 -- The closet camera's held keys: M.held_keys() the keys and mouse buttons held as bits, 1 right mouse, 2 middle mouse,
 -- 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O (coop_keys, 512 arguments: 1 + the bits, 1 not in front). UE4SS's binds
 -- see a key's press only. An older DLL without it: said once, nil. M.mouse_wheel() the mouse wheel's notches since the
@@ -68,12 +68,12 @@ if loaded then
     else
         function M.pad_bits() return select('#',fns.coop_padbits(table.unpack(zeros,1,8)))-1 end
         function M.pad_levels()
-            local got={32,32,0,0}
-            for _=1,4 do
-                local n=select('#',fns.coop_levels(table.unpack(zeros,1,260)))-1
+            local got={32,32,0,0,32,32}
+            for _=1,6 do
+                local n=select('#',fns.coop_levels(table.unpack(zeros,1,390)))-1
                 got[n//65+1]=n%65
             end
-            return (got[1]-32)/32,(got[2]-32)/32,got[3]/64,got[4]/64
+            return (got[1]-32)/32,(got[2]-32)/32,got[3]/64,got[4]/64,(got[5]-32)/32,(got[6]-32)/32
         end
     end
     if missing.coop_keys then log('Native held keys unavailable: '..missing.coop_keys)

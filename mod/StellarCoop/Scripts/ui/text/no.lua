@@ -482,7 +482,7 @@ return {
             name='Navn',save='Lagre',yes='Ja',no='Nei',
             reset_ask='Nullstille Stellar Closet? Alle klesdeler og farger fra skapet tas av EVE.',
             clear_ask='Slette alle forhåndsbilder?',delete_ask='Slette %s?',
-            camera='Kamera: høyre spak flytter, D-pad lys, %s styrke, R3 tilbakestill, L3 eller B avslutt'},
+            camera='Kamera: venstre spak flytter, D-pad lys, %s styrke, R3 tilbakestill, L3 eller B avslutt'},
         beta='%s (Beta)',
         original='Originale drakter',
         tabs={head='Hode',torso='Overkropp',arms='Armer',hips='Hofter',intimate='Intimt',legs='Bein',body='Kropp',

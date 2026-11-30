@@ -10,19 +10,21 @@
 --   Lights: the studio's four RectLights; a preset is a multiplier of each one's Intensity and LightColor read at the
 --   first use, times the factor. game: SB's own; studio: 1.5x, white; warm and cool: their colour; rim: the two rim
 --   lights 3x, the others 0.5x. Starting values to tune in game, not game facts.
+-- Zoom and yaw steps go from the studio's live values (SB's own Rotate and Zoom on the right stick move them too); a
+-- reset writes 0 and 0. The nudge goes from the live progress and puts that value back.
 -- Inputs: the words of closet/equip/page.lua (the keys: J/L turn YAW, U/O zoom ZOOM, I/K raise MOVE; Backspace reset;
 -- V and the D-pad the presets, Shift+O/U and the triggers the factor; C the mode). Shift + I/K held raise, Shift + J/L
 -- held pan (SLIDE cm/s); a word made while Shift is held moves nothing (UE4SS may call the plain bind for the same
 -- press). A right drag turns (MOUSE degrees a layout unit), a middle drag pans (MPAN cm). In the camera mode only:
--- the right stick pans and raises (SLIDE cm/s at full, DEAD ignored, as the old closet camera's stick), LT and RT
+-- the left stick pans and raises (SLIDE cm/s at full, DEAD ignored, as the old closet camera's stick), LT and RT
 -- step the factor on their press, each mouse wheel notch zooms ZOOM (up in). L3's press toggles the mode; R3 is read
 -- by closet/equip/page.lua only (its camera reset).
 -- The preset and factor are written to FILE (preset \t factor) at each change and read before the first tick or word.
 -- forget() (Reset Stellar Closet): pose 0, SB's lights back, Game at x1, the file cleared. stop() (the page forgets or
 -- coop off): SB's lights and carrier back on a studio that still lives, pose 0, mode off; the preset stays and goes on
 -- again at the next tick. A studio that changed (by full name) is read again. The first engine error logs once.
--- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (2 L3), pad_levels=fn -> right stick x,
--- y, LT, RT, held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn ->
+-- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (2 L3), pad_levels=fn ->
+-- right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the right stick is SB's, never read here), held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn ->
 -- notches since the last call, pointer=fn -> x, y, log}
 -- Cam.new(o) -> {tick(dt), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> nil, light() -> preset,
 -- factor, forget(), stop()}
@@ -80,13 +82,15 @@ end
 function Cam.new(o)
     local log=o.log or function() end
     local self={}
-    local zoom,yaw,pan,height=0,0,0,0
+    local pan,height=0,0
+    local dyaw,dzoom,zero=0,0,false -- Steps due on the live yaw and progress; zero: both to 0 (reset).
+    local saved=nil -- The live progress before the nudge, while it is on.
     local preset,factor='game',1
     local on=false -- The camera mode.
     local loaded=false -- The file read.
     -- at: {a=actor, full, roots={{c, base}}, lights={{c, name, i, col}}} for the studio last read.
     local at=nil
-    local pose,carrier,lit,nudged=false,false,false,false -- Writes due; the nudge on.
+    local carrier,lit,nudged=false,false,false -- Writes due; the nudge on.
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local said=false -- An engine error logged.
@@ -125,21 +129,31 @@ function Cam.new(o)
         if not s then return end
         local ran,why=pcall(function()
             local a=s.a
-            if pose then a.TargetSplineProgress=zoom; a.TargetCameraRotationYaw=yaw end
+            local tsp=nudged and saved or a.TargetSplineProgress -- The live progress, the nudge left out.
+            if zero then
+                a.TargetCameraRotationYaw,tsp=0,0
+                a.TargetSplineProgress=0
+            elseif dyaw~=0 or dzoom~=0 then
+                a.TargetCameraRotationYaw=a.TargetCameraRotationYaw+dyaw
+                tsp=clamp(tsp+dzoom,0,1)
+                a.TargetSplineProgress=tsp
+            end
             if carrier then
                 for _,r in ipairs(s.roots) do
                     local b=r.base
                     local dy,dz=base and 0 or pan,base and 0 or height
                     if U.valid(r.c) then r.c:K2_SetRelativeLocation({X=b.X,Y=b.Y+dy,Z=b.Z+dz},false,{},false) end
                 end
-                if Cam.NUDGE then
-                    a.TargetSplineProgress=zoom+(zoom+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
+                if Cam.NUDGE and not base then
+                    saved=tsp
+                    a.TargetSplineProgress=tsp+(tsp+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
                     nudged=true
                 end
             elseif nudged then
-                a.TargetSplineProgress=zoom
-                nudged=false
+                a.TargetSplineProgress=tsp
+                nudged,saved=false,nil
             end
+            if base and nudged then a.TargetSplineProgress=saved; nudged,saved=false,nil end
             if lit then
                 for _,l in ipairs(s.lights) do
                     if U.valid(l.c) then
@@ -149,7 +163,7 @@ function Cam.new(o)
                 end
             end
         end)
-        pose,carrier,lit=false,false,false
+        carrier,lit,dyaw,dzoom,zero=false,false,0,0,false
         if not ran and not said then said=true; log('camera: '..tostring(why)) end
     end
     local function write()
@@ -181,11 +195,7 @@ function Cam.new(o)
         pan,height=clamp(pan+dp,-Cam.PAN,Cam.PAN),clamp(height+dh,-Cam.PAN,Cam.PAN)
         carrier=true
     end
-    local function turn(dy,dz)
-        yaw=yaw+dy
-        zoom=clamp(zoom+dz,0,1)
-        pose=true
-    end
+    local function turn(dy,dz) dyaw,dzoom=dyaw+dy,dzoom+dz end
     local function held(bits,b) return bits//b%2==1 end
 
     function self.tick(dt)
@@ -196,7 +206,7 @@ function Cam.new(o)
         if now==1 and l3==0 then on=not on end
         l3=now
         local sx,sy,l,r=0,0,0,0
-        if o.pad_levels then sx,sy,l,r=o.pad_levels() end
+        if o.pad_levels then local _; _,_,l,r,sx,sy=o.pad_levels() end -- The left stick: 5th and 6th.
         sx,sy,l,r=dead(sx),dead(sy),dead(l),dead(r)
         if on then
             move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
@@ -242,8 +252,7 @@ function Cam.new(o)
     function self.mode() return on end
     function self.toggle() on=not on; return on end
     function self.reset()
-        zoom,yaw=0,0
-        pose=true
+        dyaw,dzoom,zero=0,0,true
         if pan~=0 or height~=0 then pan,height,carrier=0,0,true end
         apply()
     end
@@ -256,9 +265,11 @@ function Cam.new(o)
     end
     function self.stop()
         on=false
+        dyaw,dzoom,zero=0,0,false
+        -- SB's carrier and lights back; the progress from before a nudge back (no new nudge).
         if at then carrier,lit=true,true; apply(true) end
-        zoom,yaw,pan,height=0,0,0,0
-        pose,carrier,nudged=false,false,false
+        pan,height=0,0
+        carrier,nudged,saved=false,false,nil
         at=nil -- Read again next time: SB's values are back.
         px,py=nil,nil
     end

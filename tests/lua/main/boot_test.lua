@@ -1445,8 +1445,8 @@ end)()
 end)()
 
 -- The pad reads for the closet: M.pad_bits() gives X, L3 and R3 held as bits (1, 2, 4) from coop_padbits' 8 arguments,
--- M.pad_levels() the right stick's x and y (-1 to 1) and the triggers (0 to 1) from four coop_levels calls of 260, each
--- answer saying which level it is. An older DLL without them: one log line, both nil, the wheel's reads still load.
+-- M.pad_levels() the right stick's x and y (-1 to 1), the triggers (0 to 1) and the left stick's x and y (-1 to 1) from
+-- six coop_levels calls of 390, each answer saying which level it is. An older DLL without them: one log line, both nil, the wheel's reads still load.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -1457,11 +1457,13 @@ end)()
     assert(M.pad_bits()==0,'nothing held')
     pr.bits=5
     assert(M.pad_bits()==5,'X and R3')
-    local rx,ry,lt,rt=M.pad_levels()
-    assert(rx==0 and ry==0 and lt==0 and rt==0 and pr.calls==4,'at rest, in four calls')
-    pr.levels={1+130+64,1+195+16,1+64,1+65} -- Out of order: each answer says which level it is.
-    rx,ry,lt,rt=M.pad_levels()
-    assert(rx==1 and ry==-1 and lt==1 and rt==0.25,table.concat({rx,ry,lt,rt},' '))
+    pr.levels={1+32,1+65+32,1+130,1+195,1+260+32,1+325+32}
+    local rx,ry,lt,rt,lx,ly=M.pad_levels()
+    assert(rx==0 and ry==0 and lt==0 and rt==0 and lx==0 and ly==0 and pr.calls==6,'at rest, in six calls')
+    -- Out of order: each answer says which level it is.
+    pr.levels={1+130+64,1+195+16,1+325+64,1+64,1+65,1+260}
+    rx,ry,lt,rt,lx,ly=M.pad_levels()
+    assert(rx==1 and ry==-1 and lt==1 and rt==0.25 and lx==-1 and ly==1,table.concat({rx,ry,lt,rt,lx,ly},' '))
     pr.missing=true
     load_main(true)
     Loader.run=run
