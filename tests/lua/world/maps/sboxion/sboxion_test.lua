@@ -116,6 +116,11 @@ built.say('repairer')
 assert(#told==1 and told[1]:find('^Réparateur : Si ça bourdonne') ,told[1])
 ok,line=wired.xion('status')
 assert(ok and line=='wired' and M.sboxion,'The commands reach the module the wiring built')
+-- together: an online session holds while another member is linked (the respawn's wait for a friend).
+M.link.others=function() return 0 end
+assert(built.together()==false)
+M.link.others=function() return 1 end
+assert(built.together()==true)
 M.link=nil
 wired=Wiring.new(M)
 assert(not M.sboxion and #names==2,'No store is asked without the Steam link')

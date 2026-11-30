@@ -144,6 +144,9 @@ D.STREAK,D.JUMP=4,1500
 -- long the respawn is tried for and how long after its call the result is read. SCREEN, of real time: after it the
 -- respawn is asked with no death screen playing.
 D.CHECK,D.TRY,D.AFTER,D.SCREEN=3,10,2,5
+-- FRIEND, s of real time: while an online session holds, how long the respawn waits so a friend's revive
+-- (online/group) can come first. TRY then counts from the end of it.
+D.FRIEND=10
 -- The black over a put-back (recover.lua's black, engine.lua's call). By the values its code falls back to
 -- (0x141b1b8e0 on build 26123051: ActorShowUI_FadeIn 0.3, ActorShowUI_Duration 2.0, ActorShowUI_FadeOut 0.5), SB's own
 -- fall warp fades its loading widget to black over 0.3 s, lets it stand 2.0 s and fades the picture back over 0.5 s.

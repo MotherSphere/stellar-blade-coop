@@ -18,7 +18,7 @@ M.sboxion=M.link and require('world.maps.sboxion.sboxion').new({
     log=function(m) print('[StellarCoop][SX] '..tostring(m)..'\n') end,
     status=function() return M.link.status() end,ask=function(line) return M.ask(line)() end,
     paks=require('core.pak_gate').paks_of(M.folder),read=require('core.link').files.read,
-    slot=M.coop_slot,me=require('core.where').me,
+    slot=M.coop_slot,me=require('core.where').me,together=function() return M.link.others()>0 end,
     photo=function() return M.photo_state() end,world=require('world.maps.sboxion.engine'),
     rooms_store=M.link.store('coop-xion-rooms.txt'),npcs_store=M.link.store('coop-xion-npcs.txt'),
     say=function(name)

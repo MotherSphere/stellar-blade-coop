@@ -884,4 +884,30 @@ assert(#made==2 and made[2].clip==N1.clips[2],'Back with the pick at the next ar
 x.stop()
 assert(went==2,'The body goes at coop off')
 world.levels=levels_before
+-- The follow's way in (online/group/travel.lua): ready() gives enter's refusal or nil; enter('host', point) asks the
+-- warp to that point in whole centimetres; the arrival hands it to the recovery as the stay's arrival point and says
+-- the pak's version. friend_wait() is the respawn's wait in an online session.
+fresh()
+pak(true)
+rows_line,warp_line='sboxion=rows added=2/2 asks=1 spawns=? char=0/0 skills=0/0 stance=0/0','sboxionwarp=off'
+me={at={X=0,Y=0,Z=0},map=SB_XION}
+x=new()
+slot_ok=false
+assert(x.ready()=='coop xion runs only on a co-op save',tostring(x.ready()))
+slot_ok=true
+assert(x.ready()==nil,tostring(x.ready()))
+pak(false)
+assert(new().ready():find('coop xion needs the zSBO_Xion test pak',1,true))
+pak(true)
+x=new()
+ok,why=x.enter('host',{X=100,Y=-200,Z=300,Yaw=45})
+assert(ok and asked[1]=='sboxion enter 4660 100 -200 300 45',tostring(asked[1])..' '..tostring(why))
+assert(why:find('the warp to the host point is asked',1,true),why)
+me=at({X=100,Y=-200,Z=300})
+pass(x,0.25)
+assert(logged('sboxion: recovery on: floor Z -3275, arrival point host (100, -200, 300)'),logs[2])
+assert(logged('sboxion: pak '),'The pak line at the arrival')
+assert(x.ready()=='coop xion: EVE is in SBO Xion already; way out: coop xion leave',tostring(x.ready()))
+assert(x.friend_wait()==D.FRIEND and D.FRIEND==10)
+x.stop()
 print('sboxion_world_test ok')
