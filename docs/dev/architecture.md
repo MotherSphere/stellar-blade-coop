@@ -27,9 +27,11 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
     D-pad press (`PadFocus::cancels`, so a wheel held across it closes and plays nothing), else the real read
     (`pad_reads_live`). They read no game memory.
   - `coop_padbits` and `coop_levels`, exported functions for the closet's pad reads (`main/boot.lua`'s `M.pad_bits`
-    and `M.pad_levels`): X, L3 and R3 held as `1 +` bits (1 X, 2 L3, 4 R3; 8 arguments). The right stick's x and y
-    and the two triggers come one level a call in turn as `1 + 65 * which + level` (260 arguments), so each answer says
-    which it is. Not in front: nothing held, at rest. They read no game memory.
+    and `M.pad_levels`): X, L3 and R3 held as `1 +` bits (1 X, 2 L3, 4 R3; 8 arguments). Six levels come one a call in
+    turn as `1 + 65 * which + level` (390 arguments), so each answer says which it is: the right stick's x and y, the
+    left and right triggers, the left stick's x and y (which 0 to 5). Lua makes six calls a read. The studio camera
+    (`closet/equip/camera.lua`) reads the left stick for its pan and height and the triggers for the light's
+    intensity, in its camera mode only. Not in front: nothing held, at rest. They read no game memory.
   - `coop_keys`, `coop_nav` and `coop_wheel`, exported functions for the closet's keyboard and mouse reads
     (`main/boot.lua`'s `M.held_keys`, `M.nav_held` and `M.mouse_wheel`): the keys and mouse buttons the closet camera
     holds as `1 +` bits (right mouse, middle mouse, Shift, I, J, K, L, U, O; 512 arguments) and the menu's held up and
@@ -41,7 +43,7 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
     it with `SetWindowLongPtrW`. That procedure counts each `WM_MOUSEWHEEL` and hands every message on to the game's
     own procedure. A new game window is subclassed at the next call. After `coop off` nothing is subclassed. Then
     `coop_tick` gives the game's procedure back. The procedure reads and writes no game memory. Lua reads the wheel
-    through `M.mouse_wheel` in three files: `closet/ui/camera.lua` (the closet camera), `ui/kit/hub_online.lua` (the
+    through `M.mouse_wheel` in three files: `closet/equip/camera.lua` (the studio camera), `ui/kit/hub_online.lua` (the
     SBO menu's Online tab with its friend picker) and `ui/kit/online_page.lua` (the pause menu's Online page and Shop
     page). Nothing is subclassed before the first of them reads the wheel.
   - `coop_pause_close`, an exported function that Lua calls on the game thread when the pause menu's Online tab or its
@@ -516,7 +518,7 @@ from the game.
   its range, released under 30 %), a D-pad diagonal read as up or down and the stick along its main axis (up or down
   when both are equal; an axis already pressed stays until the other is more than 10 % larger, so a stick held near 45
   degrees does not switch at each read), up and down repeating after 400 ms then every 120 ms, A for select, B for back,
-  View held 1000 ms (it closes the SBO menu, takes the Closet tab's Preview picture or sits EVE near a lobby seat), once
+  View held 1000 ms (it closes the SBO menu, takes the Equipment page's Preview picture or sits EVE near a lobby seat), once
   a hold, LB and RB for the tab to the left and right and Y for the Sessions screen's Refresh, once a press. D-pad Right
   held 1000 ms gives the function wheel's event (10), once a hold, after its right. `coop_held` returns 3 while D-pad
   Right is held alone, so the function wheel stays open until its release. It returns 4 while D-pad Left and Right are

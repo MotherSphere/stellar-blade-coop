@@ -6,9 +6,10 @@ is in [Settings](settings.md). How the menu takes the game's input is in
 
 ## SBO menu
 
-The SBO menu opens on the left of the screen, in the closet's style: a strip of tabs at the top, the tab's rows under
-it, EVE visible on the right. Its tabs are Online, Closet, Shop, Settings and Help, in that order. A tab whose module
-is off is not in the strip (the Closet tab with the Stellar Closet module off, the Shop tab with no shop module on).
+The SBO menu opens on the left of the screen: a strip of tabs at the top, the tab's rows under it, EVE visible on the
+right. Its tabs are Online, Shop, Settings and Help, in that order. The Shop tab is not in the strip with no shop
+module on. Stellar Closet has a row on the Online tab, no tab: it opens the pause menu's
+[Equipment page](#equipment-page).
 The [Online page](#pause-menu) of the game's pause menu stays as it was.
 
 | Opener | Keyboard | Controller |
@@ -26,7 +27,7 @@ The menu opens in a world only. It does not open on the title screen, while a ma
 shows the mouse cursor for one of its own screens, in photo mode, during a cutscene, in combat or while another screen
 of the mod holds the input. A notice says why. It opens on the bike and with the rifle out. While it is open, the game
 ignores its own keys and controller buttons, so EVE stands still. Combat (read once a second), a cutscene, photo mode,
-a map change or a pause closes it from any tab. On the Closet tab the outfit preview is reverted first. The game gets
+a map change or a pause closes it from any tab. The game gets
 its input back 0.15 s after the menu closes, so the key that closed it never reaches the game.
 
 | Key | Controller | In the menu |
@@ -38,10 +39,9 @@ its input back 0.15 s after the menu closes, so the key that closed it never rea
 | Right arrow or D | D-pad or left stick right | The next value of a setting |
 | Enter or Space | A | Select |
 | Esc, or a right click | B | Back inside the tab, then close |
-| F1, F5 | View held 1 s | Close. View held on the Closet tab takes the preview picture. On another tab it closes the menu |
+| F1, F5 | View held 1 s | Close |
 
-A switch of tab or a close first asks the tab to leave: on the Closet tab with a look not kept, the Keep this look?
-popup asks first. The key hints at the bottom of the menu (Move, Select, Back) are the game's own hint widget
+The key hints at the bottom of the menu (Move, Select, Back) are the game's own hint widget
 (`WB_Common_IndicatorBtnDefault`, as on the Sessions screen), with the icons of the device you used last. On a keyboard
 the icons are the keys the game's own key map gives those actions. If that widget cannot be made, the menu shows its
 own key images instead and `UE4SS.log` says that the part is left out until the mod reloads.
@@ -64,6 +64,7 @@ The Online tab shows the session rows that fit your session, then the chat rows,
 | Join with a code | Outside a session | Closes the menu and opens the [code box](playing-with-a-friend.md#join-codes) |
 | Lobby menu | In the SBO lobby world | Closes the menu and opens the [lobby menu](../online/lobby.md#the-lobby-menu) |
 | Chat | During a session, with chat on | Closes the menu and opens the [chat](#session-chat) box |
+| Closet | With the Stellar Closet module on, under STELLAR CLOSET | Closes the menu and opens the pause menu on its [Equipment page](#equipment-page). When the game does not open it, a notice says to open the pause menu |
 
 The focus skips the headers. Under the rows, the detail line shows the row's message, such as
 `Select again within 3 s to leave.`. With no such message it shows the newest chat notice under 8 s old (for example a
@@ -83,15 +84,6 @@ The list is read again every 5 s while it shows, so friends who come online or g
 Steam answers, the one row reads `Reading your Steam friends...`. With no friend online it reads `No Steam friend is
 online.` When Steam gives no list within 3 s, the one row is `Invite with the Steam overlay`. It closes the menu and
 opens Steam's invite overlay, as `coop invite`.
-
-### Closet tab
-
-The Closet tab is the [Stellar Closet](../closet/closet.md#the-closet-menu) menu. Its own tabs (Full, Colour, Head and
-the others) sit on a second row under the SBO menu's strip. Up on the first row enters that row. Left and right then
-change the closet's tab. Down goes back to the rows. A click on one of its tabs works too. The closet camera, the
-preview lights and the outfit preview run only while the Closet tab is active. When the closet refuses (EVE on the
-bike, in a Tachy look and the like), the tab shows why in its body and the camera stays off.
-`coop closet menu` opens the SBO menu on this tab.
 
 ### Shop tab
 
@@ -291,7 +283,7 @@ focus, so a stray Enter or A declines. A direction less than 0.5 s after the las
 D-pad held to run or fight (it repeats every 0.12 s) moves the focus once at most. The mouse over a button does not
 move the focus. The highlight stays on the focused button, which Enter and A answer. W, S and Space never answer a
 popup. While a popup is open the mouse cursor shows (as it does for the game's own popups) and the game ignores its own
-keys and controller. A popup opens in a world only and closes the SBO menu as it opens (on its Closet tab the menu stays open under it). It waits while the game is
+keys and controller. A popup opens in a world only and closes the SBO menu as it opens. It waits while the game is
 paused or the chat box is open.
 
 If the game's popup cannot be made, a panel of the mod in the middle of the screen shows the same words with Accept
@@ -315,7 +307,7 @@ world with none of the mod's screens or the game's menus open; the game still ge
 | LB, RB | Previous or next tab |
 | A | Select |
 | B | Back, then close |
-| View held 1 s | On the Closet tab, the preview picture; on another tab, close the menu |
+| View held 1 s | Close the menu |
 
 - A D-pad diagonal counts as up or down. The stick counts along the axis it is pushed further on (up or down when both
   are equal), as pressed past half of its range and as released under 30 %. Once an axis counts, it keeps counting
@@ -821,6 +813,41 @@ pause menu. The shop opens once the game runs. If the shop refuses, a notice say
 2 s, the shop does not open and a notice says so. Outside a [co-op save](playing-with-a-friend.md#co-op-saves) both
 rows read `Co-op save only`: Enter, A or a click then plays the refusal beep and the pane says `Co-op save only`. Esc
 or B goes from the rows back to the list, then closes the pause menu.
+
+### Equipment page
+
+With the Stellar Closet module on, the game's Equipment page (the first tab) holds all of
+[Stellar Closet](../closet/closet.md#the-equipment-page). The closet is display only: it never writes the game's
+equipment, inventory or save. Open it from the game's pause menu, from the Closet row of the SBO menu's Online tab or
+with `coop closet menu`.
+
+- The Nano Suit list gets our rows after the game's suits: Save look as preset, the presets, Show (All, Favourites,
+  Original, Custom), Colour and options, the custom outfits, the game's suits you do not own ("(preview only)"), Make
+  preview pictures, Clear preview pictures and Reset Stellar Closet. The Earring list gets the pack earrings after the
+  game's.
+- The Hair slot opens the game's Hair Salon. Our hairs and ponytails are extra tiles after the game's styles.
+- Our Exterior icons Head, Torso, Arms, Hips, Legs and Body sit under the game's seven, each only when its region has
+  pieces. Each opens its region's page in the game's suit-list style: a header row per slot, then its pieces with None
+  first. On Body the Colour key or the Shape row opens the Shape page.
+- The studio EVE shows the row or tile under the cursor. Select on ours wears it at once.
+
+| Action | Controller | Keyboard and mouse |
+| --- | --- | --- |
+| Wear our row, tile or piece; run an action row | A | Enter, Space or a click |
+| Favourite a custom outfit | R3 | F |
+| The Colour key: the Colour and options page (Global colours alone on a game suit), a preset's page, the Shape page on Body | D-pad Right | Right arrow, or the Colour and options row (or the Shape row) with a click |
+| Back one page | B | Esc or a right click |
+| Preview picture of the outfit under the cursor | View held 1 s | P |
+| Camera mode on and off | L3 | C |
+| Turn, zoom, raise the studio camera | Camera mode: the left stick pans and raises, the mouse wheel zooms | J and L turn, U and O zoom, I and K raise; Shift with I, J, K or L held pans and raises; a right drag turns, a middle drag pans |
+| Reset the studio camera | Camera mode: R3 | Backspace |
+| Next light preset | Camera mode: D-pad Left or Right | V (camera mode: the Left and Right arrows too) |
+| Light intensity down and up | Camera mode: LT, RT | Shift+U, Shift+O |
+
+The closet's pages (Colour and options, a preset's page, the name page, the Yes/No pages, the Shape page) show in
+the game's settings style over the game's list, the studio EVE still visible. Up and down walk the rows, left and
+right change a value, A or Enter runs a row, B or Esc goes back one page. The camera works on the Nano Suit and
+Earring lists only. A closing pause menu, a tab change, `coop ui reset` or `coop off` closes every closet page.
 
 ### Find a session, Join with a code and Guide
 

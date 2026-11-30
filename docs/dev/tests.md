@@ -29,8 +29,10 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `mask`, `pak_gate`, `picks`, `player`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`, `where`, `worlds`;
 `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`, `flight`,
 `glide`, `off`, `wear`, `wiring`;
-`closet/`: `camera`, `closet`, `cns_import`, `colour`, `dress`, `fits`, `json`, `lights`, `menu`, `model`,
-`off`, `options`, `packs`, `presets`, `probe`, `shape`, `slots`, `thumbs`, `wiring`; `cutmenus/`: `devmenu`,
+`closet/`: `closet`, `cns_import`, `colour`, `dress`, `fits`, `json`, `model`, `off`, `options`,
+`packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`: `made`,
+`stock`, `wear`; `closet/equip/`: `buttons`, `camera`, `icons`, `list`, `page`, `page_model`, `region_list`,
+`rows`, `salon`, `studio`; `cutmenus/`: `devmenu`,
 `mailbox`, `off`; `story/scenes/`: `lines`, `off`, `scene`; `fight/enemies/`: `off`, `wiring`, `wiring_notices`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
@@ -858,7 +860,7 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   at once, and a hidden world's root left collapsed), the menu's mouse cursor, the focus put back after a click, the
   focus watchdog and the focus line it logs as it fires, text shadows and wrap, fixed groups, SB parts and the keyboard
   layout from the game's device. When the game clears the cursor and takes the input back, only a holder that asked for
-  it (the closet menu) takes the input again, at most once each half second; the menu, the guide and the chat box do
+  it (the SBO menu) takes the input again, at most once each half second; the menu, the guide and the chat box do
   not. It also checks that a root built while its look warms holds each texture it wanted once
   warmed, so a GC before the next build frees none of them. With the keep, every asset path and part class is wanted,
   no warm-up lookup runs until the keep settled (the root is built in its flat look meanwhile) and no `LoadAsset` runs

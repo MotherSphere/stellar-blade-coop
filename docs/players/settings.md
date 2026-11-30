@@ -337,7 +337,7 @@ Rules:
   `[StellarCoop] settings: F4 is leave_key: gun_key has no key`. `coop gun` and a tap of D-pad Right still work.
 - A file with no `closet_key` line whose other keys already use `F1`: `closet_key` reads `none` the same way, for
   example `[StellarCoop] settings: F1 is status_key: closet_key has no key`. `coop closet menu` still opens the
-  closet menu.
+  pause menu's Equipment page.
 - A file with no `menu_key` line (one written before the menu existed): the menu takes `host_key`'s key, and
   `host_key` counts as `none`. The first `menu_key` that the menu writes into such a file also writes `host_key=none`.
 - A file from a version that sent at most 30 poses a second and still says `send_rate=20`, the old default, reads

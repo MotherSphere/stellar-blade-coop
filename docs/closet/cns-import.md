@@ -36,7 +36,7 @@ Clean-room rules for this code (`mod/StellarCoop/Scripts/closet/cns_import.lua`)
    code page, so it cannot open a path with letters outside ASCII, such as an accented letter. For such a pack the
    DLL first writes a copy, `coop-cns-pack-<n>.json`, in the mod folder, then ends the pack's line with a tab and that
    name. The catalogue reads that pack from its copy. The pack keeps its own path in the catalogue and the log.
-2. The catalogue reads that list at the closet menu's first open and at each `coop closet rescan`. It keeps the lines
+2. The catalogue reads that list at the Equipment page's first show, at the restore of a kept look and at each `coop closet rescan`. It keeps the lines
    `CnsImport.should_read` accepts. It reads each pack (at most 1 MiB) and parses it with `CnsImport.parse`.
 3. A pack whose size and time match the last scan's keeps its outfits without a read.
 4. Two packs with one `UniqueFitID`: the first by sorted path wins. The other is logged.
