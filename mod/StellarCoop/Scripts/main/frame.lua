@@ -75,6 +75,7 @@ LoopInGameThreadWithDelay(1,function()
     -- The bike's frame, before the native tick too: her drive's yaw, her lean and pitch. Its end said on screen.
     ok,message=M.guarded('bike',M.bike.steer)
     if message then M.report(ok,message); M.say(message) end
+    if M.lift then M.guarded('lift',M.lift.frame) end -- The Xion lift's ride: its cabin, gate and steps.
     steered=os.clock()-steered -- The race column carries the bike's frame: the first ride gives its real cost.
     if M.native_tick then M.native_tick() end
     local placed=os.clock()

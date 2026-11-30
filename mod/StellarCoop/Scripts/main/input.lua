@@ -127,6 +127,7 @@ end
 -- module page to open it on (the pause tab's 'open_menu' answer; the Online page has no Test tools row any more).
 local function open_menu(p)
     if M.sbo.in_lobby() then return M.lobby_key() end
+    if not p and not M.menu.is_open() and M.lift and M.lift.near() then return M.report(M.lift.press()) end -- Xion lift.
     local ok,why,shown,en=M.menu.toggle(not p and M.booth.near(require('core.where').me()) or nil,p)
     if why then M.report(ok,why); M.say(shown or why,en) end
 end

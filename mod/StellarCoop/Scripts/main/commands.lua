@@ -56,6 +56,10 @@ for _,list in ipairs({{
             stopped,e=pcall(M.sboxion.stop)
             if not stopped then log('sboxion: '..tostring(e)) end
         end
+        if M.lift then -- The Xion lift: a ride ended with her input back, its cabin removed.
+            stopped,e=pcall(M.lift.stop)
+            if not stopped then log('lift: '..tostring(e)) end
+        end
         if M.gunrounds then -- Gun mode's rounds: the batch ask and the inventory reads ended; rows already in stay.
             stopped,e=pcall(M.gunrounds.stop)
             if not stopped then log('gun rounds: '..tostring(e)) end
