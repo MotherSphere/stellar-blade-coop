@@ -46,10 +46,11 @@
 -- the last state. The revive waits while we are in one and leaves out a member in one. The guest asks no cutscene
 -- pause while the host or she is in one. Her down notice waits while either side is in one.
 -- SBO Xion (world/maps/sboxion; the engine line's area=Zone_SBO_Xion): its zone row has type 5 for SB's arrival rules
--- only, so while we stand there it is no solo area for us nor for a member whose ghost is on our map. The shared fight
--- does not run there (the native part pauses it in a solo zone), so the revive and the down notice take a co-op save
--- in place of its boss=0, and any member can be revived, the host and the pair or not. The wait notice then gives
--- sboxion's own respawn wait (o.xion_wait, when it answers). No return offer: SB refuses its spot warp in a type-5 zone.
+-- only, so while we stand there it is no solo area for us nor for a member whose ghost is on our map. A member
+-- whose ghost is on its map gets no solo notice from us either. The shared fight does not run there (the native part
+-- pauses it in a solo zone), so the revive and the down notice take a co-op save in place of its boss=0,
+-- and any member can be revived, the host and the pair or not. The wait notice then gives sboxion's own respawn wait
+-- (o.xion_wait, when it answers). No return offer: SB refuses its spot warp in a type-5 zone.
 -- coop revive test, the solo probe: refused while linked, it makes the same call at the death screen with life 3 to 5,
 -- with the same lines (online/group/commands.lua runs it on a co-op save only).
 -- During a Night Operation run (o.night()), the run owns the revive (online/modes/nightop/run.lua): the 3 s rule and
@@ -88,6 +89,8 @@ local RECENT,AUTO,PAUSE=10,5,10
 -- ESBZoneType 2 to 6 (Zone_TrainningRoom, Zone_SpiritRoom, Zone_TestZone, Zone_BossChallenge, Zone_Nikke; its value
 -- table at 0x145e29730 on 26123051) to ui/text's group.places.
 local PLACE={[2]='training',[3]='spirit',[4]='test',[5]='boss',[6]='nikke'}
+-- SBO Xion's map as core/unreal.lua's map_of gives it (world/maps/sboxion/data.lua's D.MAP).
+local XION_MAP='/game/sbo_world/xion_p'
 local ACROSS,UP,NEAR=200,100,300 -- cm: her ghost from our EVE across and up or down; our EVE from hers, for our revive.
 local LOOK=10 -- s between two lookups of the death screen while it is not found.
 local HIDDEN=2 -- ESlateVisibility Hidden.
@@ -485,14 +488,15 @@ function G.new(o)
     end
     -- Each other member's stay in a solo area, from her vitals' zone type: said once on the way in, back once a public
     -- type (1) reads after it; no vitals and type 0 keep the last state. Nothing is said while we stand in SBO Xion
-    -- (world/maps/sboxion/data.lua's D.ZONE): its type 5 is for SB's arrival rules, and both players meet there.
+    -- (world/maps/sboxion/data.lua's D.ZONE) or while her ghost's map is SBO Xion's (its D.MAP): its type 5 is for SB's
+    -- arrival rules. Players meet there.
     local function stays()
         local seen={}
-        local xion=select(2,link.zone())=='Zone_SBO_Xion'
+        local here=xion()
         for _,m in ipairs(mates()) do
             seen[m.id]=true
             local t=m.vit and m.vit.zone
-            if Link.solo(t) and not solos[m.id] and not xion then
+            if Link.solo(t) and not solos[m.id] and not here and m.ghost.her_map()~=XION_MAP then
                 solos[m.id]=true
                 o.tell(function(w) return w.group.solo:format(o.name(w,m.name),w.group.places[PLACE[t]]) end)
             elseif t==1 and solos[m.id] then

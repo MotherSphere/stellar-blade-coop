@@ -856,6 +856,10 @@ W.zonetype=2; run(g,0.5); assert(W.said[#W.said]=='Kaanta is back.','Our own sta
 W.zonetype,W.area=5,'Zone_SBO_Xion'; n=#W.said
 W.mate.zone=5; run(g,0.5); assert(#W.said==n,'No Boss Challenge notice in SBO Xion')
 W.zonetype,W.area,W.mate.zone=nil,nil,1; run(g,0.25)
+-- She stands in SBO Xion (her ghost's map) while we stand elsewhere: no notice either, as the follow offers to go in.
+n=#W.said; W.her_map='/game/sbo_world/xion_p'
+W.mate.zone=5; run(g,0.5); assert(#W.said==n,'No Boss Challenge notice for a member in SBO Xion: '..W.said[#W.said])
+W.her_map,W.mate.zone=W.map,1; run(g,0.25)
 -- The revive and the cutscene wait leave a member in a solo area out.
 g=world(function(w) w.mate.zone=6 end); run(g,4); assert(#W.calls==0 and logged('revive waits: friend in a solo area'))
 g=world(function(w) w.zonetype=3 end); run(g,4); assert(#W.calls==0 and logged('revive waits: solo area'))
