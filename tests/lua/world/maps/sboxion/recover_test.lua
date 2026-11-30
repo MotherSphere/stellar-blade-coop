@@ -834,6 +834,7 @@ pass(r,2)
 warp_line='sboxionwarp=entered asks=1 life=1'
 pass(r)
 assert(last()=='death: over before the respawn was asked (life 1)',last())
+assert(tolds==0,'Out of an online session the death screen is not told')
 pass(r,60)
 assert(#respawns==0 and not logged('failure'))
 assert(count('death: over before')==1,'Said once: the death is over, not read again on each pass')
@@ -1008,8 +1009,22 @@ die()
 pass(r,16)
 warp_line='sboxionwarp=entered asks=1 life=1' -- The friend's revive at 4 s.
 pass(r)
-assert(last()=='death: over before the respawn was asked (life 1)' and #respawns==0,last())
+assert(logs[#logs-1]=='death: over before the respawn was asked (life 1)' and #respawns==0,logs[#logs-1])
+-- Her revive is the same in-place call: SB's dead HUD still holds the cursor, so it is told its revival ended.
+assert(tolds==1 and last()=='respawn: death screen told its revival ended',last())
 assert(not logged('failure'),'No failure')
+pass(r,12)
+assert(tolds==1,'Told once')
+-- A raise of that call is one line: the death still ends.
+r=fresh()
+walk(r,6)
+playing=true
+die()
+pass(r,16)
+warp_line='sboxionwarp=entered asks=1 life=1'
+told_error='boom'
+pass(r)
+assert(last()=='respawn: death screen not told its revival ended: boom',last())
 r=fresh()
 walk(r,6)
 playing,standalone=true,false

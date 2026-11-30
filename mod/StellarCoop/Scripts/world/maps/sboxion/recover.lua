@@ -64,7 +64,8 @@
 -- never made: it needs the GUID.
 -- While an online session holds (o.together), the call first waits FRIEND s, so a friend's revive (online/group,
 -- the same SB call) can come first; TRY then counts from the end of that wait. A revive within the wait reads life 1
--- or 6 before our call: the death ends with one line and no failure.
+-- or 6 before our call: the death ends with one line and no failure. The death screen is then told that its revival
+-- ended, as after our own call, since her revive was the same in-place respawn.
 -- tests/lua/world/maps/sboxion/recover_test.lua covers it.
 local U=require('core.unreal')
 local D=require('world.maps.sboxion.data')
@@ -192,6 +193,13 @@ function Recover.new(o)
         if not up and dead.ticks*TICK<D.SCREEN then return 'no death screen' end
         return nil,tonumber(me),pc,up
     end
+    -- After an in-place respawn SB's dead HUD still holds the cursor: it is told its revival ended. A raise of that
+    -- call must not lose what follows.
+    local function revived()
+        local ok,told=pcall(world.revived)
+        log('respawn: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
+            ..(ok and 'no widget' or tostring(told))))
+    end
     -- A death being handled, each pass: SB's in-place respawn of our EVE, once, as soon as every check holds, tried
     -- for TRY s. AFTER s after the call, the result. waits: a guard waits on this pass.
     local function respawn(m,line,life,waits)
@@ -200,6 +208,8 @@ function Recover.new(o)
             if life==1 or life==6 then
                 dead=nil
                 log('death: over before the respawn was asked (life '..life..')')
+                -- In an online session a friend's revive (online/group) made the same in-place call.
+                if together() then revived() end
                 return
             end
             local why,me,pc,up=blocker(m,line,life)
@@ -226,11 +236,7 @@ function Recover.new(o)
         local screen=screen_word(up)
         local alive=life==1 or life==6
         if alive then
-            -- SB's dead HUD still holds the cursor: it is told its revival ended. A raise of that call or of the hide
-            -- must not lose the result.
-            local ok,told=pcall(world.revived)
-            log('respawn: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
-                ..(ok and 'no widget' or tostring(told))))
+            revived()
             if up then
                 local hid,back=pcall(world.hide)
                 if hid then hidden=back else log('respawn: death screen not hidden: '..U.why(back)) end
