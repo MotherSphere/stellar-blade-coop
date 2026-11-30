@@ -59,11 +59,6 @@ local Options=require('closet.options')
 local options=Options.new({dress=M.closet,store=M.link and M.link.store(Options.FILE),head=head,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_options=options
--- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt: the Nano Suit list's preset rows, G or R3 on
--- an outfit's row, coop closet preset and coop closet favourite. It has no tick.
-local Presets=require('closet.presets')
-M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),options=options,dress=M.closet,
-    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The colour layer (closet/colour.lua): its palette in coop-closet-colour.txt; its tick runs each frame right after the
 -- dress's, page open or not, so a look the dress puts on gets the palette in the same frame. The Colour and options
 -- page and coop closet colour set it. A slot whose pack colour control is set away from the pack's colour is the
@@ -80,6 +75,14 @@ local Shape=require('closet.shape')
 local shape=Shape.new({dress=M.closet,store=M.link and M.link.store(Shape.FILE),options=options,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_shape=shape
+-- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt (an older file copied to
+-- coop-closet-presets-v1.txt before it is converted): the Equipment page's Presets button and page, G or R3 on an
+-- outfit's row, coop closet preset and coop closet favourite. A preset takes the dress's choices and the options,
+-- colour and shape layers, so it is made after them. It has no tick.
+local Presets=require('closet.presets')
+M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
+    backup=M.link and M.link.store(Presets.BACKUP),options=options,dress=M.closet,colour=colour,shape=shape,
+    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
 -- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it.
 local studio=require('closet.equip.studio').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,

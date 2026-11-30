@@ -1,13 +1,17 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Presets and favourites (closet/presets.lua) over the real options layer (closet/options.lua), a fake dress and fake
--- stores: a preset keeps the worn outfit, its variant and its values; wear puts them back; a preset of a gone outfit
--- stays in the file and is greyed; coop closet preset and coop closet favourite.
+-- Presets and favourites (closet/presets.lua) over the real options, colour and shape layers (closet/options.lua,
+-- colour.lua, shape.lua), a fake dress and fake stores: a preset is a snapshot of every closet choice, each worn fit's
+-- variant and values, the global colours and the shape; wear puts every layer back, then wears; a failed wear puts the
+-- layers as before; a gone fit is left out; overwrite keeps the name; an older file is backed up, then converted;
+-- coop closet preset and coop closet favourite.
 local run = dofile('tests/lua/closet/run.lua')
-package.loaded.UEHelpers = {GetPlayer = function() return nil end} -- closet/commands.lua's dress needs it to load
+package.loaded.UEHelpers = {GetPlayer = function() return nil end} -- closet/dress.lua needs it to load
 local Fits = require('closet.fits')
 local Options = require('closet.options')
+local Colour = require('closet.colour')
+local Shape = require('closet.shape')
 local Presets = require('closet.presets')
 
 -- A pack suit: two variants; Jacket (3) and Boots (4) on, a colour on slot 3.
@@ -36,14 +40,21 @@ local function store()
     return s
 end
 local function rig()
-    local r = {log = {}, worn = {}, choices = {{fit = 's'}}, ostore = store(), pstore = store()}
+    local r = {log = {}, worn = {}, offs = 0, choices = {{fit = 's'}}, ostore = store(), pstore = store(),
+        bstore = store(), cstore = store(), sstore = store()}
     r.dress = {plan = function() end, again = function() return true end, reshow = function() return true end,
         loads = function() return true end, choices = function() return r.choices end,
         installed = function(fit) return Fits.get(fit) ~= nil end,
-        wear = function(c) r.worn[#r.worn + 1] = c; return true, 'closet: worn' end}
+        wear = function(c) r.worn[#r.worn + 1] = c; return true, 'closet: worn' end,
+        off = function() r.offs = r.offs + 1 end}
     local log = function(m) r.log[#r.log + 1] = m end
     r.options = Options.new({store = r.ostore, dress = r.dress, log = log})
-    r.new = function() return Presets.new({store = r.pstore, options = r.options, dress = r.dress, log = log}) end
+    r.colour = Colour.new({dress = r.dress, store = r.cstore, log = log})
+    r.shape = Shape.new({dress = r.dress, store = r.sstore, log = log})
+    r.new = function()
+        return Presets.new({store = r.pstore, backup = r.bstore, options = r.options, dress = r.dress,
+            colour = r.colour, shape = r.shape, log = log})
+    end
     r.p = r.new()
     return r
 end
@@ -54,135 +65,182 @@ local function with_suit(f)
     Fits.CHOSEN = {}
     ok(good, why)
 end
+local function has(log, text)
+    for _, m in ipairs(log) do if m:find(text, 1, true) then return true end end
+    return false
+end
 
 run('presets', {
-    save_names_preset_n_and_wear_restores_outfit_variant_and_values = function()
+    -- The whole look: the suit and a hair, their variants and values, the global colours and the shape.
+    save_is_a_snapshot_and_wear_puts_every_layer_back = function()
         with_suit(function()
+            Fits.use({s = suit('s'), t = suit('t'), h = hair('h')})
             local r = rig()
+            r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
             r.options.set_variant('s', 2)
             r.options.set('s', 2, 'toggle:4', false)
             r.options.set('s', 2, 'colour:1', {R = 0.5, G = 0.25, B = 1, A = 1, custom = true})
-            local n = r.p.save()
-            eq(n, 1, 'the first preset is 1')
+            r.options.set_variant('h', 2)
+            r.colour.turn('primary', true)
+            r.colour.channel('primary', 'r', 0.5)
+            r.shape.set('Breasts', 40)
+            eq(r.p.save(), 1, 'the first preset is 1')
             eq(r.p.save('Night out'), 2, 'the next is 2')
+            local file = r.pstore.file
+            ok(file:find('^v2\t') or file:find('\tv2\t') or file:find('\tv2$'), 'the v2 marker: ' .. file)
+            ok(file:find('1 look s h:Hair', 1, true), 'the look: ' .. file)
+            ok(file:find('1 o:s variant=2', 1, true) and file:find('1 o:s toggle:4=off', 1, true), file)
+            ok(file:find('1 o:h variant=2', 1, true), 'the hair variant: ' .. file)
+            ok(file:find('1 c:primary=on:0.5,', 1, true), 'the colour: ' .. file)
+            ok(file:find('1 s:Breasts=40', 1, true), 'the shape: ' .. file)
             local list = r.p.list()
-            eq(#list, 2, 'two presets')
-            eq(list[1].n, 1, 'number') eq(list[1].name, nil, 'no name: the menu shows Preset 1')
-            eq(list[1].fit, 's', 'outfit') eq(list[1].variant, 2, 'variant') eq(list[1].gone, false, 'not gone')
-            eq(list[2].name, 'Night out', 'named')
-            -- Another look, then the preset back.
+            eq(#list, 2) eq(list[1].n, 1) eq(list[1].name, nil, 'no name: the menu shows Preset 1')
+            eq(list[1].fit, 's', 'its whole outfit') eq(list[1].gone, false) eq(list[2].name, 'Night out')
+            -- Another look, then preset 1 back.
             r.options.set_variant('s', 1)
             r.options.reset('s')
+            r.options.set_variant('h', 1)
+            r.colour.off()
+            r.shape.set('Breasts', 0)
+            r.shape.set('Waist', 30)
             r.choices = {{fit = 't'}}
             local good, line = r.p.wear(1)
             ok(good, line)
-            same(r.worn[#r.worn], {{fit = 's'}}, 'the outfit worn whole')
-            eq(r.options.variant('s'), 2, 'its variant')
-            eq(r.options.get('s', 2, 'toggle:4'), false, 'its toggle')
+            same(r.worn[#r.worn], {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'every choice worn')
+            eq(r.options.variant('s'), 2, 'its variant') eq(r.options.get('s', 2, 'toggle:4'), false, 'its toggle')
             same(r.options.get('s', 2, 'colour:1'), {R = 0.5, G = 0.25, B = 1, A = 1, custom = true}, 'its colour')
-            eq(r.options.get('s', 2, 'toggle:3'), true, 'a value it did not change: the pack\'s')
-            -- Kept across Lua loads.
+            eq(r.options.variant('h'), 2, 'the hair variant')
+            local on, c = r.colour.get('primary')
+            eq(on, true, 'the global colour on') eq(c.R, 0.5, 'its red')
+            eq(r.shape.get('Breasts'), 40, 'the shape') eq(r.shape.get('Waist'), 0, 'a value it did not hold: 0')
+            -- Read back across Lua loads.
             local again = r.new().list()
-            eq(#again, 2, 'read back') eq(again[2].name, 'Night out', 'name read back')
-            eq(again[1].variant, 2, 'variant read back')
-            -- A wear with another put (the menu's preview).
+            eq(#again, 2) eq(again[2].name, 'Night out')
+            same(r.new().choices(1), {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'its choices read back')
+            -- A wear with another put.
             local put
-            r.p.wear(2, function(c) put = c; return true end)
-            same(put, {{fit = 's'}}, 'the given put wears it')
-            eq(#r.worn, 1, 'not through the dress')
+            r.p.wear(2, function(cc) put = cc; return true end)
+            same(put, {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'the given put wears it')
         end)
     end,
-    a_failed_wear_gives_the_outfit_its_options_back = function()
+    -- No closet choice is a look too (SB's own pieces): wear takes the closet look off, colours and shape still set.
+    an_empty_look_takes_the_closet_look_off = function()
+        with_suit(function()
+            local r = rig()
+            r.choices = {}
+            r.shape.set('Breasts', 20)
+            eq(r.p.save(), 1, 'a preset with no choice')
+            ok(r.pstore.file:find('1 look', 1, true), r.pstore.file)
+            r.shape.set('Breasts', 0)
+            r.choices = {{fit = 's'}}
+            ok(r.p.wear(1))
+            eq(r.offs, 1, 'dress.off') eq(#r.worn, 0, 'nothing worn') eq(r.shape.get('Breasts'), 20, 'its shape')
+        end)
+    end,
+    a_failed_wear_puts_every_layer_back = function()
         with_suit(function()
             local r = rig()
             r.options.set_variant('s', 2)
             r.options.set('s', 2, 'toggle:4', false)
+            r.colour.turn('accent', true)
+            r.shape.set('Breasts', 60)
             r.p.save()
-            -- Other options before the wear: variant 1, another value on variant 2.
             r.options.reset('s')
             r.options.set('s', 2, 'toggle:3', false)
             r.options.set_variant('s', 1)
-            local before = r.options.words('s', 2)
+            r.colour.off()
+            r.colour.turn('glow', true)
+            r.shape.set('Breasts', 10)
+            local before, cbefore, sbefore = r.options.words('s', 2), r.colour.words(), r.shape.words()
             r.dress.wear = function() return false, 'no EVE in the world' end
             local good, why = r.p.wear(1)
             eq(good, false, 'not worn') eq(why, 'no EVE in the world', 'the dress says why')
             eq(r.options.variant('s'), 1, 'the variant from before')
             same(r.options.words('s', 2), before, 'the values from before')
-            eq(r.options.get('s', 2, 'toggle:4'), true, 'not the preset\'s value')
+            eq(r.colour.words(), cbefore, 'the colours from before')
+            eq(r.shape.words(), sbefore, 'the shape from before')
         end)
     end,
-    -- A preset keeps the worn hair as extra items: its slot, variant and values come back with the suit.
-    a_preset_keeps_the_hair = function()
-        with_suit(function()
-            Fits.use({s = suit('s'), h = hair('h')})
-            local r = rig()
-            r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
-            r.options.set_variant('h', 2)
-            r.options.set('h', 2, 'colour:1', {R = 0.5, G = 0.25, B = 1, A = 1, custom = true})
-            eq(r.p.save(), 1, 'saved with the hair')
-            ok(r.pstore.file:find('1 head h Hair 2', 1, true), 'the head item: ' .. r.pstore.file)
-            ok(r.pstore.file:find('1 h:h colour:1=', 1, true), 'the hair value: ' .. r.pstore.file)
-            r.options.reset('h')
-            r.choices = {{fit = 't'}}
-            local p = r.new()
-            ok(p.wear(1))
-            same(r.worn[#r.worn], {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'the suit and the hair put')
-            eq(r.options.variant('h'), 2, 'its variant')
-            same(r.options.get('h', 2, 'colour:1'), {R = 0.5, G = 0.25, B = 1, A = 1, custom = true}, 'its colour')
-            -- A hair pack removed: the suit still wears.
-            Fits.use({s = suit('s')})
-            ok(r.new().wear(1)) same(r.worn[#r.worn], {{fit = 's'}}, 'the gone hair left out')
-            -- Head choices alone are no outfit.
-            r.choices = {{fit = 'h', slots = {'Hair'}}}
-            eq((r.p.save()), nil, 'no suit: no preset')
-        end)
-    end,
-    -- The Equipment page previews a preset row with what wear would put on, nothing worn or set.
-    preset_choices_are_what_wear_puts = function()
+    a_gone_fit_is_left_out_and_the_rest_worn = function()
         with_suit(function()
             Fits.use({s = suit('s'), h = hair('h')})
             local r = rig()
             r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
             eq(r.p.save(), 1)
-            r.choices = {{fit = 't'}}
-            local worn = #(r.worn or {})
-            same(r.p.choices(1), {{fit = 's'}, {fit = 'h', slots = {'Hair'}}})
-            eq(#(r.worn or {}), worn, 'nothing worn') eq(r.p.choices(9), nil, 'no preset 9')
-            Fits.use({s = suit('s')})
-            same(r.p.choices(1), {{fit = 's'}}, 'the gone hair left out')
+            Fits.use({s = suit('s')}) -- The hair pack removed.
+            local p = r.new()
+            eq(p.list()[1].gone, true, 'marked: a piece is missing')
+            same(p.choices(1), {{fit = 's'}}, 'the gone hair left out')
+            ok(p.wear(1)) same(r.worn[#r.worn], {{fit = 's'}}, 'the rest worn')
+            ok(has(r.log, 'h is not installed, left out'), 'logged')
+            Fits.use({t = suit('t')}) -- Every piece of it gone.
+            local good, why = r.new().wear(1)
+            eq(good, false) ok(why:find('not installed', 1, true), why)
+            eq(r.new().choices(1), nil, 'no choices to preview')
+            ok(r.pstore.file:find('1 look s h:Hair', 1, true), 'the file keeps it: ' .. r.pstore.file)
         end)
     end,
-    an_old_preset_leaves_the_worn_hair_alone = function()
+    overwrite_takes_the_look_now_and_keeps_the_name = function()
+        with_suit(function()
+            local r = rig()
+            eq(r.p.save('Beach'), 1)
+            r.choices = {{fit = 't'}}
+            r.shape.set('Breasts', 50)
+            ok(r.p.overwrite(1))
+            local list = r.p.list()
+            eq(list[1].name, 'Beach', 'the name stays') eq(list[1].fit, 't', 'the new look')
+            same(r.p.choices(1), {{fit = 't'}})
+            ok(r.pstore.file:find('1 s:Breasts=50', 1, true), r.pstore.file)
+            eq((r.p.overwrite(9)), false, 'no preset 9')
+        end)
+    end,
+    -- An older file: copied to the backup first, then each preset converted (its outfit and head pieces, variants
+    -- and values; keep=colour and keep=shape, keep=head with no head line), favourites kept, written as v2.
+    an_older_file_is_backed_up_then_converted = function()
         with_suit(function()
             Fits.use({s = suit('s'), h = hair('h')})
             local r = rig()
-            r.p.save()
-            ok(not r.pstore.file:find('head', 1, true), 'no head item with no hair worn')
+            local old = 'fav s\t1 s 2\t1 name=Old\t1 toggle:4=off\t2 s 1\t2 head h Hair 2\t2 h:h colour:1=0.5,0.25,1,1'
+            r.pstore.file = old
+            r.p = r.new()
+            eq(r.bstore.file, old, 'the old line backed up whole')
+            ok(r.pstore.file:find('v2', 1, true), 'written as v2: ' .. r.pstore.file)
+            ok(r.pstore.file:find('1 keep=colour', 1, true) and r.pstore.file:find('1 keep=shape', 1, true) and
+                r.pstore.file:find('1 keep=head', 1, true), r.pstore.file)
+            ok(not r.pstore.file:find('2 keep=head', 1, true), 'preset 2 held its hair')
+            ok(has(r.log, '2 presets converted to v2, old file in coop-closet-presets-v1.txt'), 'logged')
+            eq(r.p.is_fav('s'), true, 'the favourite kept')
+            local list = r.p.list()
+            eq(#list, 2) eq(list[1].name, 'Old')
+            same(r.p.choices(2), {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'the hair kept')
+            -- keep=colour/shape: the live colours and shape stay; keep=head: the worn hair stays.
+            r.colour.turn('glow', true)
+            r.shape.set('Breasts', 30)
             r.choices = {{fit = 'h', slots = {'Hair'}}}
             ok(r.p.wear(1))
             same(r.worn[#r.worn], {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'the worn hair stays')
+            eq(r.options.variant('s'), 2) eq(r.options.get('s', 2, 'toggle:4'), false)
+            eq((r.colour.get('glow')), true, 'the colours left as they are') eq(r.shape.get('Breasts'), 30)
+            -- Overwrite drops the keep flags.
+            r.p.overwrite(1)
+            ok(not r.pstore.file:find('1 keep=', 1, true), r.pstore.file)
+            -- Read again: no second conversion.
+            local logs = #r.log
+            r.new()
+            ok(not has({table.unpack(r.log, logs + 1)}, 'converted'), 'once')
         end)
     end,
-    an_old_file_still_reads = function()
+    a_backup_not_written_leaves_the_file = function()
         with_suit(function()
             local r = rig()
-            r.pstore.file = 'fav s	1 s 2	1 name=Old	1 toggle:4=0'
+            local old = '1 s 2\t1 name=Old'
+            r.pstore.file = old
+            r.bstore.save = function() return false, 'disk full' end
             r.p = r.new()
-            local list = r.p.list()
-            eq(#list, 1, 'read') eq(list[1].variant, 2, 'variant') eq(list[1].name, 'Old', 'name')
-            r.p.rename(1, 'New')
-            ok(r.pstore.file:find('1 s 2', 1, true) and not r.pstore.file:find('head', 1, true), r.pstore.file)
-        end)
-    end,
-    save_needs_one_whole_outfit = function()
-        with_suit(function()
-            local r = rig()
-            r.choices = {{fit = 's', slots = {'Chest'}}}
-            local n, why = r.p.save()
-            eq(n, nil, 'no preset') ok(why:find('whole outfit', 1, true), why)
-            r.choices = nil
-            eq((r.p.save()), nil, 'nothing worn: no preset')
-            eq(r.pstore.file, nil, 'nothing written')
+            eq(r.pstore.file, old, 'the file as it was')
+            ok(has(r.log, 'coop-closet-presets-v1.txt not written (disk full)'), 'logged')
+            eq(r.p.list()[1].name, 'Old', 'read in memory')
+            ok(r.p.wear(1))
         end)
     end,
     delete_and_rename_keep_the_other_numbers = function()
@@ -201,7 +259,7 @@ run('presets', {
             eq((r.p.wear(9)), false, 'no preset 9 to wear')
         end)
     end,
-    rename_by_command = function()
+    preset_by_command = function()
         with_suit(function()
             local r = rig()
             local cmd = require('closet.commands').new({presets = r.p, dress = r.dress})
@@ -213,6 +271,9 @@ run('presets', {
             eq(r.p.list()[2].name, 'Day', 'save takes a name')
             ok(cmd.closet('preset', 'wear', '2'))
             same(r.worn[1], {{fit = 's'}}, 'preset wear wears it through the dress')
+            r.choices = {{fit = 't'}}
+            ok(cmd.closet('preset', 'overwrite', '2'))
+            eq(r.p.list()[2].fit, 't', 'overwritten')
             ok(cmd.closet('preset', 'delete', '2'))
             eq(#r.p.list(), 1, 'deleted')
             ok(cmd.closet('favourite', 's'))
@@ -222,22 +283,6 @@ run('presets', {
             eq((cmd.closet('favourite')), false, 'no fit')
         end)
     end,
-    a_preset_of_a_gone_outfit_is_kept_and_greyed = function()
-        with_suit(function()
-            local r = rig()
-            r.p.save()
-            local file = r.pstore.file
-            Fits.use({t = suit('t')}) -- The pack of s is removed.
-            local p = r.new()
-            local list = p.list()
-            eq(#list, 1, 'kept')
-            eq(list[1].gone, true, 'greyed')
-            local good, why = p.wear(1)
-            eq(good, false, 'not worn') ok(why:find('not installed', 1, true), why)
-            eq(#r.worn, 0, 'nothing worn')
-            eq(r.pstore.file, file, 'the file keeps it')
-        end)
-    end,
     -- Any UniqueFitID: its file word is Fits.word's, read back as the same id in a favourite and in a preset.
     any_pack_id_survives_the_file = function()
         local odd = '1 name=Ocean Maid:v2,(Shadow)+\195\136ve%01\t'
@@ -245,12 +290,15 @@ run('presets', {
         local good, why = pcall(function()
             local r = rig()
             r.choices = {{fit = odd}}
+            r.options.set_variant(odd, 2)
             ok(r.p.fav(odd))
             eq(r.p.save('Look'), 1)
             local p = r.new()
             eq(p.is_fav(odd), true, 'the favourite read back')
             local list = p.list()
             eq(#list, 1) eq(list[1].fit, odd, 'the preset\'s outfit') eq(list[1].name, 'Look') eq(list[1].gone, false)
+            r.options.set_variant(odd, 1)
+            ok(p.wear(1)) eq(r.options.variant(odd), 2, 'its variant by its odd id')
         end)
         Fits.use(nil)
         Fits.CHOSEN = {}

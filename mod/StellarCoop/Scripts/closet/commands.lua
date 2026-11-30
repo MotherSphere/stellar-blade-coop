@@ -29,8 +29,8 @@
 --   coop closet option <fit> variant <n>              the variant a pack outfit wears (closet/options.lua)
 --   coop closet option <fit> toggle <slot> on|off     shows or hides one piece of a pack outfit in its variant,
 --                                                      both kept in coop-closet-options.txt
---   coop closet preset save [name]                    the worn whole outfit, its variant and options as a preset
---   coop closet preset wear|delete <n>                wears or deletes preset n (closet/presets.lua)
+--   coop closet preset save [name]                    EVE's whole closet look as a preset (closet/presets.lua)
+--   coop closet preset wear|overwrite|delete <n>      wears preset n, gives it the look now or deletes it
 --   coop closet preset rename <n> [name]              names preset n (no name: "Preset n" again)
 --   coop closet favourite <fit>                       marks an outfit as a favourite or not, both kept in
 --                                                      coop-closet-presets.txt
@@ -46,7 +46,7 @@ local Commands={}
 Commands.USE='Use: coop closet [status|wear <fit>[:<Slot>,...] ...|off|fits|menu|thumbs [redo] [<fit>]|'..
     'probe <1-10|off>|body <auto|shoes|first|<fit>>|skin <fit> <slot> on|off|colour <role> <on|off|swatch|r g b>|'..
     'colour off|shape <morph> <0-100>|shape off|rescan|option <fit> variant <n>|option <fit> toggle <slot> on|off|'..
-    'preset save [name]|preset wear|delete <n>|preset rename <n> [name]|favourite <fit>]'
+    'preset save [name]|preset wear|overwrite|delete <n>|preset rename <n> [name]|favourite <fit>]'
 function Commands.new(o)
     local self={}
     function self.closet(sub,...)
@@ -123,7 +123,7 @@ function Commands.new(o)
             if word=='rename' and math.tointeger(tonumber(n)) then
                 return o.presets.rename(tonumber(n),table.concat({select(3,...)},' '))
             end
-            if (word=='wear' or word=='delete') and math.tointeger(tonumber(n)) and select(3,...)==nil then
+            if (word=='wear' or word=='overwrite' or word=='delete') and math.tointeger(tonumber(n)) and select(3,...)==nil then
                 return o.presets[word](tonumber(n))
             end
             return false,Presets.USE

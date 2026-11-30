@@ -70,16 +70,29 @@ function Shape.new(o)
         table.sort(list)
         return table.concat(list,'\t')
     end
-    for item in (store.load() or ''):gmatch('[^\t]+') do
-        local name,v=item:match('^(.+)=(%d+)$')
-        if name and clamp(tonumber(v))>0 then values[name]=clamp(tonumber(v)) end
+    -- The values from words split by tabs (the file's form); a name left out is 0.
+    local function parse(text)
+        values={}
+        for item in (text or ''):gmatch('[^\t]+') do
+            local name,v=item:match('^(.+)=(%d+)$')
+            if name and clamp(tonumber(v))>0 then values[name]=clamp(tonumber(v)) end
+        end
     end
+    parse(store.load())
     wanted=words()
     local function keep()
         wanted=words()
         if wanted=='' then return store.clear() end
         local saved,why=store.save(wanted)
         if saved==false then log('shape: '..Shape.FILE..' not written: '..tostring(why)) end
+    end
+    -- The values as words (closet/presets.lua's snapshot) and those words back: every name they leave out is 0;
+    -- kept in the file.
+    function self.words() return words() end
+    function self.take(text)
+        parse(text)
+        keep()
+        return true
     end
     local function fname(text)
         names[text]=names[text] or FName(text)

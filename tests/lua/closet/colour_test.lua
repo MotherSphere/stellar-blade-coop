@@ -610,4 +610,30 @@ local tests = {
         ok(not good and line:find('pink', 1, true), line)
     end,
 }
+-- Words and take (closet/presets.lua's snapshot): the palette as words, those words back (a role left out off with no
+-- colour), kept in the file.
+tests.words_and_take_round_trip = function()
+    local Colour = require('closet.colour')
+    local st = {}
+    st.save = function(l) st.file = l; return true end
+    st.load = function() return st.file end
+    st.clear = function() st.file = nil end
+    local c = Colour.new({dress = {}, store = st})
+    eq(c.words(), '', 'no role yet')
+    c.turn('primary', true)
+    c.channel('primary', 'r', 0.5)
+    c.turn('glow', true)
+    c.turn('glow', false)
+    local words = c.words()
+    ok(words:find('primary=on:0.5,', 1, true) and words:find('glow=off:', 1, true), words)
+    local d = Colour.new({dress = {}, store = {save = function() return true end, load = function() end,
+        clear = function() end}})
+    d.turn('accent', true)
+    ok(d.take(words))
+    eq(d.words(), words, 'the same palette')
+    eq((d.get('accent')), false, 'a role the words leave out is off')
+    eq(c.take(''), true) eq(c.words(), '', 'no words: every role off') eq(st.file, nil, 'the file cleared')
+    c.take(words)
+    eq(st.file, words, 'kept in the file')
+end
 run('colour_test', tests)

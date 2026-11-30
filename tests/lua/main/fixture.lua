@@ -604,11 +604,13 @@ end}
 -- The closet's presets and favourites (closet/presets.lua; closet/presets_test tests it):
 -- what new got. No preset and no favourite. It never reads: link.store here gives a name, not a file.
 pr={}
-package.loaded['closet.presets']={FILE='coop-closet-presets.txt',USE='Use: coop closet preset',new=function(o)
+package.loaded['closet.presets']={FILE='coop-closet-presets.txt',BACKUP='coop-closet-presets-v1.txt',
+    USE='Use: coop closet preset',new=function(o)
     pr.o=o
     return {list=function() return {} end,is_fav=function() return false end,fav=function() return true,'pr fav' end,
         save=function() return 1,'pr save' end,wear=function() return true,'pr wear' end,
-        delete=function() return true,'pr delete' end,rename=function() return true,'pr rename' end}
+        delete=function() return true,'pr delete' end,rename=function() return true,'pr rename' end,
+        overwrite=function() return true,'pr overwrite' end,choices=function() return nil end}
 end}
 -- The studio camera (closet/equip/camera.lua; closet/equip/camera_test tests it): what new got. Each of its fields
 -- does nothing.

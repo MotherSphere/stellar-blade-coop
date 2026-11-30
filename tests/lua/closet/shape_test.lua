@@ -380,4 +380,27 @@ local tests = {
         eq(r.body.curves.Butt, nil, 'a name options does not hold is removed')
     end,
 }
+-- Words and take (closet/presets.lua's snapshot): the values as words split by tabs, those words back (a name left out
+-- 0), kept in the file.
+tests.words_and_take_round_trip = function()
+    local Shape = require('closet.shape')
+    local st = {}
+    st.save = function(l) st.file = l; return true end
+    st.load = function() return st.file end
+    st.clear = function() st.file = nil end
+    local s = Shape.new({dress = {}, store = st})
+    s.set('Breasts', 40)
+    s.set('Big Butt', 70)
+    local words = s.words()
+    eq(words, 'Big Butt=70\tBreasts=40')
+    local t = Shape.new({dress = {}, store = {save = function() return true end, load = function() end,
+        clear = function() end}})
+    t.set('Waist', 30)
+    ok(t.take(words))
+    eq(t.get('Big Butt'), 70) eq(t.get('Breasts'), 40) eq(t.get('Waist'), 0, 'a name the words leave out is 0')
+    s.take('')
+    eq(s.get('Breasts'), 0) eq(st.file, nil, 'no words: the file cleared')
+    s.take(words)
+    eq(st.file, words, 'kept in the file')
+end
 run('shape_test', tests)

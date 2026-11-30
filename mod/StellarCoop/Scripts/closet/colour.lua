@@ -145,20 +145,33 @@ function Colour.new(o)
         end
         return table.concat(out,' ')
     end
-    for role,value in (store.load() or ''):gmatch('(%w+)=(%S+)') do
-        local state,r,g,b=value:match('^(%a+):([%d.]+),([%d.]+),([%d.]+)$')
-        r,g,b=tonumber(r),tonumber(g),tonumber(b)
-        if not r then state,r,g,b='on',Colour.swatch(value) end -- The swatch file before.
-        if IS_ROLE[role] and r and (state=='on' or state=='off') then
-            palette[role]={on=state=='on',R=tidy(r),G=tidy(g),B=tidy(b)}
+    -- The palette from words (the file's form); a word that does not read is left out.
+    local function parse(text)
+        palette={}
+        for role,value in (text or ''):gmatch('(%w+)=(%S+)') do
+            local state,r,g,b=value:match('^(%a+):([%d.]+),([%d.]+),([%d.]+)$')
+            r,g,b=tonumber(r),tonumber(g),tonumber(b)
+            if not r then state,r,g,b='on',Colour.swatch(value) end -- The swatch file before.
+            if IS_ROLE[role] and r and (state=='on' or state=='off') then
+                palette[role]={on=state=='on',R=tidy(r),G=tidy(g),B=tidy(b)}
+            end
         end
     end
+    parse(store.load())
     wanted=words()
     local function keep()
         wanted=words()
         if wanted=='' then return store.clear() end
         local saved,why=store.save(wanted)
         if saved==false then log('colour: '..Colour.FILE..' not written: '..tostring(why)) end
+    end
+    -- The palette as words (closet/presets.lua's snapshot) and those words back: every role they leave out is off with
+    -- no colour; kept in the file.
+    function self.words() return words() end
+    function self.take(text)
+        parse(text)
+        keep()
+        return true
     end
 
     -- A slot's dynamic instance (an instance already there is reused), its material before and the values it had;

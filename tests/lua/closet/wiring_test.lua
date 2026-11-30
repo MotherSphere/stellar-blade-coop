@@ -74,7 +74,7 @@ local function wire(raising, real)
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
-        ['closet.presets'] = {FILE = 'p', new = function() return {} end},
+        ['closet.presets'] = {FILE = 'p', BACKUP = 'p1', new = function(o) given.presets = o; return {} end},
         ['closet.colour'] = {FILE = 'c', new = function() return part('colour') end},
         ['closet.shape'] = {FILE = 's', new = function() return part('shape') end},
         ['closet.ui.probe'] = {new = function() return part('probe') end},
@@ -120,6 +120,14 @@ end
 local ALL = {'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
 
 local tests = {
+    -- A preset is a snapshot of the dress's choices and the options, colour and shape layers: made after them, given
+    -- them; the older file's copy goes to its own store.
+    presets_get_every_layer = function()
+        local M, _, _, given = wire({})
+        eq(given.presets.colour, M.closet_colour, 'the colour layer') eq(given.presets.shape, M.closet_shape)
+        eq(given.presets.options, M.closet_options) eq(given.presets.dress, M.closet)
+        ok(given.presets.colour ~= nil and given.presets.shape ~= nil, 'built before the presets')
+    end,
     coop_off_stops_every_part = function()
         local M, stopped, logged = wire({})
         M.closet.stop()
