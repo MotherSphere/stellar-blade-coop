@@ -544,8 +544,9 @@ function EquipPage.new(o)
         elseif e.over then -- The region page under it again.
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
+            -- The row that opened the page selected again (game check of 28aab25a: back came to row 1).
             region.open(top.region,top.rows or pm.region_rows(top.region),menu(),
-                top.region=='custom' and sb_view() or nil)
+                top.region=='custom' and sb_view() or nil,e.from)
         else
             stack[#stack].how()
             kit.show(true)

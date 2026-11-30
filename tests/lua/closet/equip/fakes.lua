@@ -94,6 +94,7 @@ function F.view(items)
         return -1
     end
     function lv:RegenerateAllEntries() call('RegenerateAllEntries') end
+    function lv:BP_ScrollItemIntoView(x) call('BP_ScrollItemIntoView'); self.scrolled = x end
     function lv:ClearListItems() call('ClearListItems'); self.items, self.sel = {}, nil end
     -- lv.first: the 0-based index of the first entry drawn (a scroll), lv.shown: how many are drawn (nil: all).
     function lv:GetDisplayedEntryWidgets()

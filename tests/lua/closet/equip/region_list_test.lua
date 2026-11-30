@@ -202,6 +202,20 @@ return run('region_list', {
         cls = F.CLASS
         r.tick() eq(#ours(p).ListView_Inven.items, 8)
     end,
+    -- Game check of 28aab25a: back from a Colour page opened on a Custom row came to row 1. open's at selects the row
+    -- with that id and scrolls it into view; an id not in the rows selects the first tile, no scroll.
+    open_at_selects_and_scrolls_to_its_row = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('custom', rows(), nil, p.lv, 'Eyes:f2')
+        local lv = p.overlay.children[2]
+        eq(lv.sel, lv.items[7], 'the row with that id selected') eq(lv.scrolled, lv.items[7], 'scrolled into view')
+        eq(r.selected().id, 'Eyes:f2')
+        r.open('custom', rows(), nil, p.lv, 'gone')
+        lv = p.overlay.children[2]
+        eq(lv.sel, lv.items[2], 'the first tile') eq(lv.scrolled, nil, 'no scroll')
+    end,
     -- INTO (the Custom sort, game check of 70c7d235: our whole copy drawn in the root canvas showed a second list
     -- over SB's place): open with SB's ListView puts only our ListView in its parent panel with its slot's alignment
     -- and padding; nothing goes in the root canvas; close, forget and a second open leave SB's panel with SB's ListView

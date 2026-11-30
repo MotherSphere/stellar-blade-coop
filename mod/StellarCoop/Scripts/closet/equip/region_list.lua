@@ -36,7 +36,7 @@
 --     with SB's ListView's slot alignment and padding: it draws at SB's list's place under SB's own header and sort
 --     label, and our copy of SB's list widget is never drawn. Hiding SB's ListView is closet/equip/page.lua's job.
 --
--- RegionList.new(o) -> {open(region, rows, menu, into), close(), shown() -> bool, selected() -> row|nil,
+-- RegionList.new(o) -> {open(region, rows, menu, into, at), close(), shown() -> bool, selected() -> row|nil,
 --     mark(slot, fit), tick(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
@@ -86,14 +86,16 @@ function RegionList.new(o)
         if hid and live(hid.d,hid.full) and hid.d:GetVisibility()==SHOWN then hid.d:SetVisibility(hid.vis) end
         hid=nil
     end
-    -- Our rows in our ListView once it exists, the first tile selected, the keys' and pad's focus on it.
+    -- Our rows in our ListView once it exists, the row with id cur.at (else the first tile) selected and scrolled into
+    -- view (UListView's BP_ScrollItemIntoView, an engine UFunction [V Ghidra string 0x1461e7050]), the keys' and pad's
+    -- focus on it.
     local function fill()
         local lv=child(cur.w,'ListView_Inven')
         if not lv then return end
         local cls=o.row_class()
         if not cls then once('region list: no row class yet (open an SB list first)'); return end
         cur.lv,cur.lfull=lv,full(lv)
-        local first=nil
+        local first,picked=nil,nil
         for _,row in ipairs(cur.rows) do
             local x=o.make_row(cls,lv,nil)
             if x then
@@ -113,9 +115,12 @@ function RegionList.new(o)
                 lv:AddItem(x)
                 cur.kept[#cur.kept+1]={o=x,full=full(x),row=row}
                 if not first and not row.header then first=x end
+                if cur.at and row.id==cur.at then picked=x end
             end
         end
+        first=picked or first
         if first then lv:BP_SetSelectedItem(first) end
+        if picked then pcall(function() lv:BP_ScrollItemIntoView(picked) end) end
         local pc=controller()
         if pc then lv:SetUserFocus(pc) end
     end
@@ -164,8 +169,9 @@ function RegionList.new(o)
         return lv
     end
     -- region's page with rows: our list in the pause menu's root canvas at AT, filled now or at a later tick. menu: the
-    -- pause menu to use (default o.master's). into: SB's ListView_Inven our ListView stands in for (INTO), or nil.
-    function self.open(region,rows,menu,into)
+    -- pause menu to use (default o.master's). into: SB's ListView_Inven our ListView stands in for (INTO), or nil. at:
+    -- the id of the row to select (a page closed over this list goes back to the row that opened it), or nil.
+    function self.open(region,rows,menu,into,at)
         self.close()
         local m=menu and U.valid(menu) or o.master and U.valid(o.master())
         local root=m and U.valid(m.WidgetTree) and U.valid(m.WidgetTree.RootWidget)
@@ -200,7 +206,7 @@ function RegionList.new(o)
             log('region list: WB_Equip_InvenList_C visible at open: ours '..mine..", SB's "..#theirs..
                 ' ('..table.concat(theirs,'; ')..')')
         end
-        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot,m=m,
+        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot,m=m,at=at,
             moved=moved and {w=moved,full=full(moved)}}
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()

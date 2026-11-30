@@ -139,7 +139,9 @@ local function make(w, real, opts)
     function B.stop() B.stops = B.stops + 1 end
     -- The region list: R.opens the regions opened, R.sel the row under its cursor.
     local R = {opens = {}, closes = 0, up = false, ticks = 0, stops = 0, forgets = 0}
-    function R.open(id, rows) R.opens[#R.opens + 1] = id; R.rows, R.up = rows, true; return true end
+    function R.open(id, rows, _, _, at)
+        R.opens[#R.opens + 1] = id; R.rows, R.up, R.at = rows, true, at; return true
+    end
     function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
     function R.shown() return R.up end
     function R.selected() return R.sel end
@@ -1975,6 +1977,16 @@ return run('page', {
         L.on('custom:x'); p.tick()
         eq(p.key('right'), true) eq(s.W.detail.vis, HIDDEN, "from SB's list too")
         eq(p.key('back'), true) eq(s.W.detail.vis, 0, 'given back')
+    end,
+    -- Game check of 28aab25a: back from the Colour page reopened the Custom list at row 1. It opens again on the
+    -- outfit that opened the page.
+    back_from_the_colour_page_keeps_the_custom_row = function()
+        local p, s, L, _, _, _, R = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(R.at, nil, 'the first open: the first row')
+        R.sel = {id = 'custom:y', fit = 'y', slot = 'FullOutfit'}; p.tick()
+        eq(p.key('right'), true) eq(p.pad('back'), true)
+        eq(R.up, true) eq(R.at, 'custom:y', 'the Custom list again on the outfit that opened the page')
     end,
     -- Game check of 70c7d235: SB's sort label showed SB's mode in Custom. The label is the one text of SB's list that
     -- SB's own sort step changed: it shows Custom and Stock under the closet's sorts, SB's own text after them.
