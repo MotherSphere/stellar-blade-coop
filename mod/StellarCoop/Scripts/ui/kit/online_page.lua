@@ -126,8 +126,8 @@ local function lines(cat)
 end
 local function first(list) for i,line in ipairs(list) do if not line.head then return i end end end
 Page.lines,Page.first=lines,first -- The SBO menu's Settings tab (ui/kit/hub_settings.lua) places its cursor with them.
--- The cursor (at: the layout its window scrolls in; nil is Page.AT): in the left list (list) or in the rows, its category, its line in that category and the first line
--- shown (top).
+-- The cursor (at: the layout its window scrolls in; nil is Page.AT): in the left list (list) or in the rows, its
+-- category, its line in that category and the first line shown (top).
 function Page.cursor() return {list=true,cat=1,row=2,top=0} end
 -- The lines of list shown from line top+1 down the rows window, as SB's Settings rows: each line's index i, its y and
 -- its height h. A header is head high with a band above it unless it is the first line shown, a row h high; the lines
@@ -273,7 +273,7 @@ function Page.flat(cats,w)
     end
     return {{id='flat',flat=true,sections=secs}}
 end
--- What to draw: list {kind='tab'", label=, look=} per category; rows, one per slot ({kind='header', head=true,
+-- What to draw: list {kind='tab', label=, look=} per category; rows, one per slot ({kind='header', head=true,
 -- label=, y=}, {kind=, label=, value=, percent= (a slider's), row=, look=, y=} or false; y: Page.place's); detail
 -- {title=, desc=}. look:
 -- 'focus' (the cursor), 'select' (the category the rows show while the cursor is in them, and the list item under
@@ -383,9 +383,13 @@ function Page.new(o)
     local self={}
     local off=nil -- Why the page is off for the Lua load, or nil.
     local master,tree,canvas=nil,nil,nil
-    local shown,cur,ctx,cats=false,Page.cursor(),{},{}
-    cur.at=AT -- The layout the cursor scrolls in.
-    if not AT.list then cur.list=false end -- No list to be in.
+    -- A cursor at the start: in the layout it scrolls in, in the rows when there is no list to be in.
+    local function start()
+        local c=Page.cursor()
+        c.at,c.list=AT,AT.list~=nil
+        return c
+    end
+    local shown,cur,ctx,cats=false,start(),{},{}
     local slots={list={},rows={}}
     -- The item under the mouse at the last look ('list1', 'row3'; nil: none; false: no look yet); when to look again.
     local hover,hover_at=false,0
@@ -691,6 +695,7 @@ function Page.new(o)
     -- the category's first row.
     local function categories()
         local list=model.categories(ctx)
+        if not AT.list then return Page.flat(list,o.words()) end -- No sub-pages with no list: one folded set.
         local sub=cur.sub
         if not sub then return list end
         cur.sub=nil
@@ -714,7 +719,6 @@ function Page.new(o)
     local function draw()
         local w,gw=o.words(),o.guide_words()
         cats=categories()
-        if not AT.list then cats=Page.flat(cats,w) end
         local s=Page.specs(cats,cur,w,gw,ctx,AT)
         local A=AT
         if A.list then
@@ -785,7 +789,7 @@ function Page.new(o)
         if off or not canvas then shown=false; return end
         local ok,why=pcall(function()
             if on then
-                ctx,cur,hover,refresh_at=o.ctx(),Page.cursor(),false,0
+                ctx,cur,hover,refresh_at=o.ctx(),start(),false,0
                 if o.mouse_wheel then o.mouse_wheel() end -- Turns made while the page was hidden are dropped.
                 model.forget()
                 draw()
@@ -1048,6 +1052,12 @@ function Page.new(o)
         slots={list={},rows={}}
     end
     function self.off() return off~=nil end
+    -- The page's canvas out of the master (its owner stops: coop off), every reference dropped.
+    function self.remove()
+        pcall(leave_sub)
+        pcall(function() if U.valid(canvas) then canvas:RemoveFromParent() end end)
+        self.forget()
+    end
     return self
 end
 return Page

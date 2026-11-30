@@ -1564,8 +1564,64 @@ do
         local s=Page.specs(cats,Page.cursor(),w,gw,ctx,at)
         assert(#s.list==0 and s.rows[1].head and s.rows[1].label==(cats[1].label or w.online_page.cat[cats[1].id]))
     end
+    -- A model of two categories (A: a1, a2; B: b1) with no list: the flat rows A, a1, a2, B, b1. picked: the row
+    -- each select reached.
+    local function two()
+        local rows={a1={id='a1',text='a1'},a2={id='a2',text='a2'},b1={id='b1',text='b1'}}
+        local picked={}
+        local model={LIST=0,forget=function() end,categories=function()
+            return {{id='a',label='A',sections={{id='a',rows={rows.a1,rows.a2}}}},
+                {id='b',label='B',sections={{id='b',rows={rows.b1}}}}}
+        end,owner=function(r)
+            local at
+            return {point=function(_,x) at=x end,current=function() return at end,
+                select=function() picked[#picked+1]=r.id; return 'run' end}
+        end}
+        local at=layout(function(a) a.list=nil; a.detail=nil end)
+        local p=new({at=at,model=model,act=function() return true end})
+        p.build(master())
+        p.show(true)
+        return p,picked,at
+    end
+    -- The cursor stays on its row in the second category through a press and a refresh (the categories folded the
+    -- same way each time).
+    local function a_flat_cursor_keeps_its_row()
+        local p,picked=two()
+        p.nav('down',1); p.nav('down',2)
+        p.nav('select',3)
+        p.tick(10) -- A refresh (Page.REFRESH).
+        p.nav('select',11)
+        assert(table.concat(picked,' ')=='b1 b1','Picked '..table.concat(picked,' '))
+    end
+    -- A click on a row in flat mode: the row under the mouse (Page.under with the layout) is selected.
+    local function a_flat_click_reaches_a_row()
+        local p,picked,at=two()
+        local flat=Page.flat({{id='a',label='A',sections={{id='a',rows={{},{}}}}},
+            {id='b',label='B',sections={{id='b',rows={{}}}}}},w)
+        local spot=Page.place(Page.lines(flat[1]),0,at)[5] -- b1's slot.
+        mouse={at.rows.x+at.rows.shift+10,spot.y+10}
+        assert(Page.under(flat,{cat=1,top=0},mouse[1],mouse[2],at)=='row','Under the mouse: a row')
+        p.click(1)
+        assert(table.concat(picked,' ')=='b1','Clicked '..table.concat(picked,' '))
+        mouse=nil
+    end
+    -- remove: the page's canvas out of the master; the page collapsed and built again at the next build.
+    local function remove_takes_the_canvas_out()
+        local p=new({at=layout(function(a) a.list=nil end)})
+        local m,root=master()
+        p.build(m)
+        p.show(true)
+        local canvas=root.props.children[1]
+        p.remove()
+        assert(called(canvas,'RemoveFromParent')==1 and not p.shown(),'Removed')
+        p.remove()
+        assert(called(canvas,'RemoveFromParent')==1,'Once')
+    end
     a_layout_override_moves_the_rows()
     no_detail_makes_no_detail_widget()
     no_list_puts_categories_in_the_rows()
+    a_flat_cursor_keeps_its_row()
+    a_flat_click_reaches_a_row()
+    remove_takes_the_canvas_out()
 end
 print('online_page_test ok')
