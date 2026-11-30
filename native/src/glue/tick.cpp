@@ -300,6 +300,8 @@
 // coop_pause_open_equip opens SB's pause menu on its
 // Equipment page for the SBO menu's Closet row (closet/pause_open.h): SB's own request, the one SB's pause key makes,
 // or SB's tab change when the menu is already open. It runs on the pinned build before coop off, under its latch.
+// coop_closet_sb hands Lua SB's equipped suit, hair, earring and face accessory of our EVE (closet/sb_equip.h), one
+// character a call, for the closet's presets: a read of SB's own map, never a write.
 //
 // This file is one translation unit made of the parts in the module folders and glue/tick/, included below in this
 // order: a part sees what the parts before it declare, and the game thread's parts share one anonymous namespace. Each
@@ -369,6 +371,7 @@
 #include "closet/keys.h"
 #include "closet/equip_hold.h"
 #include "closet/pause_open.h"
+#include "closet/sb_equip.h"
 #include "game/codec.h"
 #include "game/events.h"
 #include "game/partner/engine.h"
@@ -464,6 +467,7 @@
 #include "online/group/region_tabs_worker.inc"
 #include "ui/pause_tab_worker.inc" // After pause_tab_game.inc: its hook and flags.
 #include "closet/equip_hold_game.inc" // After the pause tab's part and fight_worker_shared.inc: swap_slot, Filter.
+#include "closet/sb_equip_game.inc"    // After fight_game_shared.inc: its fault_filter.
 #include "glue/tick/sbo_worker_shared.inc"
 #include "online/lobby/sbo_worker.inc"
 #include "online/modes/nightop/nightop_worker.inc"
@@ -700,6 +704,15 @@ extern "C" __declspec(dllexport) int coop_pause_page(void *) noexcept {
 extern "C" __declspec(dllexport) int coop_pause_open_equip(void *) noexcept {
   using namespace coop::pose;
   return static_cast<int>(game_pinned && !blocked ? pause_open_equip() : coop::pause_open::Open::off);
+}
+
+// Called by Lua on the game thread when the closet takes a preset (package.loadlib(dll, "coop_closet_sb")), in
+// lua_CFunction's shape, the Lua state ignored. The answer is the result count: Lua passes 129 arguments and gets back
+// 1 + the next character of closet/sb_equip.h's text (2 to 128), 1 at its end (the next call reads a new text), 0
+// when the part is off (not the pinned build, coop off, or after its fault). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_closet_sb(void *) noexcept {
+  using namespace coop::pose;
+  return game_pinned && !blocked ? sb_equip_next() : 0;
 }
 
 // Called by Lua once per frame (package.loadlib(dll, "coop_tick")), in lua_CFunction's shape: the Lua state is

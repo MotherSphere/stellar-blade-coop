@@ -1845,6 +1845,11 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   (`closet/pause_open.h`): the four answer codes Lua reads, the plan for each state (no menu and playing: the game's
   request; not playing or a request waiting: nothing; the menu open on Equipment: nothing; on another tab: the game's
   tab change; the tab lock on: nothing), the answer read back after the request and the pinned addresses;
+- `closet_sb_equip_test`: the game's equipped suit, hair, earring and face accessory of our EVE for the closet's presets
+  (`closet/sb_equip.h`) over a fake memory: EVE through the world's actor manager, the map lookup (a bucket, a chain,
+  the hash pointer or the inline hash, an empty map), the text Lua reads (`<type>=<row>:<variation>`, `-` for no item
+  or a None name, `?` for a name that does not read, `none` with no EVE), the stream of one character a call and the
+  pinned offsets;
 - `closet_packs_test`: the CNS pack list for `closet/packs.lua` (`closet/packs.h`, `coop-cns-packs.txt`): only CNS
   packs, `<size> <time> <path>` in decimal, sorted by path, the path's spaces and `\` kept, empty text without packs,
   256 lines at most; a path with letters outside ASCII ending in a tab and its copy's name (`coop-cns-pack-<n>.json`,
