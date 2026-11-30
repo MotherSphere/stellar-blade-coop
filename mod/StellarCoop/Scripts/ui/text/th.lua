@@ -441,16 +441,17 @@ return {
         remove='นำออก',nothing='ไม่มีที่แสดง',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='เครื่องจักร NieR',orcal='ต้นแบบ Orcal',enya='ต้นแบบ Enya'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',save_preset='บันทึกลุคเป็นพรีเซ็ต',filter='แสดง: %s',
-            filters={all='ทั้งหมด',favourites='รายการโปรด',original='ของเดิม',custom='กำหนดเอง'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',save_preset='บันทึกลุคเป็นพรีเซ็ต',
+            sorts={custom='กำหนดเอง',stock='มาตรฐาน'},
             reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
             colour='สีและตัวเลือก',global='สีรวม',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
             name='ชื่อ',save='บันทึก',yes='ใช่',no='ไม่',
             reset_ask='รีเซ็ต Stellar Closet หรือไม่ ชุดและสีจากตู้จะถูกถอดจาก EVE',
             clear_ask='ล้างภาพตัวอย่างทั้งหมดหรือไม่',delete_ask='ลบ %s หรือไม่',
-            hints={camera='กล้อง',pan='เลื่อน/ความสูง',light='แสง',bright='ความสว่าง',reset='รีเซ็ต',leave='ออก'}},
+            hints={camera='กล้อง',pan='เลื่อน/ความสูง',light='แสง',bright='ความสว่าง',reset='รีเซ็ต',leave='ออก',sort='เรียง: %s'}},
         tabs={head='ศีรษะ',torso='ลำตัว',arms='แขน',hips='สะโพก',intimate='จุดซ่อนเร้น',legs='ขา',body='ร่างกาย',
             colour='สี',weapon='อาวุธ',full='ชุดทั้งชุด'},
         slots={Face='ใบหน้า',Hair='ผม',Ponytail='หางม้า',Ears='หู',Eyes='ดวงตา',Makeup='เมคอัพ',

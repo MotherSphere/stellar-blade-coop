@@ -6,19 +6,21 @@
 --
 -- Rows.list(model, kind, o) -> {{id, text, icon, fit | preset | action, worn, fav, display}, ...}
 --   kind  'suit', 'hair' or 'earring'
---   o     {filter='all'|'favourites'|'original'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's
---         list holds, by item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it), is_fav=function(fit)->bool,
---         choices={[slot]=fit} (the worn choices), words=closet.equip's language table, colour_row=bool (a Colour and options row after
---         the filter row: the mouse path to an outfit's Colour page),
+--   o     {filter='all'|'stock'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's list holds, by
+--         item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it),
+--         is_fav=function(fit)->bool, choices={[slot]=fit} (the worn choices), words=closet.equip's language table,
+--         colour_row=bool (a Colour and options row after the presets: the mouse path to an outfit's Colour page),
 --         preset_name=closet.presets.name ('Preset %d': a preset with no name)}
--- model must be built with no filter (or 'all'): the filter here hides our rows only, SB's own rows always show.
--- A stock row SB does not own has display = true (shown for preview only: it counts as Original). Ids: 'save_preset',
--- 'preset:<n>', 'filter', 'custom:<fit>', 'stock:<fit>', 'pack:<fit>' (a hair, ponytail or earring pack fit),
--- 'colour' (with colour_row), 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
+-- The filter is the closet's sort on SB's Nano Suit list (closet/equip/page.lua): 'all' (SB's own sorts) every row of
+-- ours; 'stock' only the base-game suits SB does not own (SB's own rows show beside them); 'custom' only the custom
+-- outfits (shown in the closet's own list over SB's hidden one). model must be built with no filter (or 'all').
+-- A stock row SB does not own has display = true (shown for preview only). Ids: 'save_preset', 'preset:<n>',
+-- 'custom:<fit>', 'stock:<fit>', 'pack:<fit>' (a hair, ponytail or earring pack fit), 'colour' (with colour_row),
+-- 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
 local Fits = require('closet.fits')
 local Rows = {}
 
-Rows.FILTERS = {'all', 'favourites', 'original', 'custom'}
+Rows.FILTERS = {'all', 'stock', 'custom'}
 -- The slots whose choice marks a row as worn.
 Rows.SLOTS = {suit = {'FullOutfit'}, hair = {'Hair', 'Ponytail', 'PonytailShort'}, earring = {'EarringL'}}
 
@@ -28,6 +30,7 @@ local function alias(fit) return (fit:gsub('^SB%.', '')) end
 function Rows.list(model, kind, o)
     local words, owned, choices = o.words, o.owned or {}, o.choices or {}
     local show, is_fav = o.filter or 'all', o.is_fav or function() return false end
+    local all = show == 'all'
     local worn = {}
     for _, slot in ipairs(Rows.SLOTS[kind]) do
         if choices[slot] then worn[choices[slot]] = true end
@@ -53,36 +56,38 @@ function Rows.list(model, kind, o)
         local custom, stock = {}, {}
         for _, row in ipairs(model.rows('full')) do
             if row.save_preset then
-                action('save_preset', words.save_preset)
+                if all then action('save_preset', words.save_preset) end
             elseif row.preset then
                 -- A preset saved with no name reads 'Preset n', as on the closet menu.
-                add({id = 'preset:' .. row.preset, preset = row.preset, fit = row.fit,
-                    text = row.name or (o.preset_name or '%d'):format(row.preset)})
-            elseif row.filter then
-                action('filter', words.filter:format(words.filters[show]))
-                if o.colour_row then action('colour', words.colour) end
+                if all then
+                    add({id = 'preset:' .. row.preset, preset = row.preset, fit = row.fit,
+                        text = row.name or (o.preset_name or '%d'):format(row.preset)})
+                end
+            elseif row.filter then -- The model's filter row: no row (the sort is SB's control).
+                if all and o.colour_row then action('colour', words.colour) end
             elseif row.whole then
                 local fav = is_fav(row.whole)
-                local keep = show == 'all' or show == 'favourites' and fav
                 if row.display then
-                    if (keep or show == 'original') and not has_owned(row.whole) then
+                    if (all or show == 'stock') and not has_owned(row.whole) then
                         table.insert(stock, {row.whole, row, fav})
                     end
-                elseif keep or show == 'custom' then
+                elseif all or show == 'custom' then
                     table.insert(custom, {row.whole, row, fav})
                 end
             end
         end
-        -- Custom outfits come after the filter row, stock suits after them, then the picture rows and Reset.
+        -- Custom outfits come after the presets, stock suits after them, then the picture rows and Reset.
         for _, c in ipairs(custom) do
             fit_row('custom', c[1], c[2].outfit, {fav = c[3] or nil})
         end
         for _, c in ipairs(stock) do
             fit_row('stock', c[1], c[2].outfit, {display = true, fav = c[3] or nil})
         end
-        action('make_thumbs', words.make_thumbs)
-        action('clear_thumbs', words.clear_thumbs)
-        action('reset', words.reset)
+        if all then
+            action('make_thumbs', words.make_thumbs)
+            action('clear_thumbs', words.clear_thumbs)
+            action('reset', words.reset)
+        end
         return out
     end
 

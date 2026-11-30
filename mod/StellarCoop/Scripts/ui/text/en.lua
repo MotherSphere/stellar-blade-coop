@@ -584,10 +584,11 @@ return {
     -- None row (row), the answers of Clear preview pictures (thumbs) and the reset done. Outfit, pack, piece and morph
     -- names stay as their pack writes them.
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',save_preset='Save look as preset',filter='Show: %s',
-            filters={all='All',favourites='Favourites',original='Original',custom='Custom'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',save_preset='Save look as preset',
+            sorts={custom='Custom',stock='Stock'},
             reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
             -- The Colour and options row and the closet's pages on the Equipment page (closet/equip/page_model.lua).
             colour='Colour and options',global='Global colours',wear='Wear',rename='Rename',delete='Delete',name='Name',
@@ -595,8 +596,8 @@ return {
             reset_ask='Reset Stellar Closet? Every closet piece and colour comes off EVE.',
             clear_ask='Clear every preview picture?',delete_ask='Delete %s?',
             -- The hint line of the studio camera (closet/equip/page.lua over closet/equip/hints.lua): a key's word after
-            -- its glyph (the pad) or its key name (the keyboard).
-            hints={camera='Camera',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave'}},
+            -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name).
+            hints={camera='Camera',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s'}},
         tabs={head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
             colour='Colour',weapon='Weapon',full='Full outfit'},
         slots={Face='Face',Hair='Hair',Ponytail='Ponytail',Ears='Ears',Eyes='Eyes',Makeup='Makeup',

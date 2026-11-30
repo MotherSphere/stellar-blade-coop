@@ -507,9 +507,14 @@ for name in pairs(R.TEXT) do
         fits(name..'.closet.equip.'..k,eq[k],LABEL)
         assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
     end
-    for k,text in pairs(eq.filters) do
-        fits(name..'.closet.equip.filters.'..k,eq.filter:format(text),LABEL)
-        assert(Chat.clean(text)==text,name..'.closet.equip.filters.'..k..': not clean chat text')
+    -- The closet's sorts after SB's (closet/equip/page.lua): each name in its hint ('Sort: %s') within a label (the
+    -- hint line lays its hints out by their width).
+    assert(eq.filter==nil and eq.filters==nil,name..'.closet.equip: no Show: row any more')
+    assert(select(2,eq.hints.sort:gsub('%%s',''))==1,name..'.closet.equip.hints.sort: one %s')
+    for _,k in ipairs({'custom','stock'}) do
+        local text=eq.hints.sort:format(eq.sorts[k])
+        fits(name..'.closet.equip.sorts.'..k,text,LABEL)
+        assert(Chat.clean(text)==text,name..'.closet.equip.sorts.'..k..': not clean chat text')
     end
     -- The closet's pages (closet/equip/page_model.lua): each row's label within a row's title column, a clean chat line
     -- each; the three Yes/No questions (header rows) clean chat lines, the preset's name a 12-place one.

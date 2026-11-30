@@ -476,16 +476,17 @@ return {
         remove='Usuń',nothing='Nic nie pokazano',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='Maszyna z NieR',orcal='Prototyp Orcala',enya='Prototyp Enyi'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Otwórz menu pauzy: Stellar Closet jest na karcie Ekwipunek.',save_preset='Zapisz wygląd jako preset',filter='Pokaż: %s',
-            filters={all='Wszystkie',favourites='Ulubione',original='Oryginalne',custom='Własne'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Otwórz menu pauzy: Stellar Closet jest na karcie Ekwipunek.',save_preset='Zapisz wygląd jako preset',
+            sorts={custom='Własne',stock='Standardowe'},
             reset='Resetuj Stellar Closet',make_thumbs='Utwórz obrazy podglądu',clear_thumbs='Wyczyść obrazy podglądu',stock='(tylko podgląd)',
             colour='Kolor i opcje',global='Kolory globalne',wear='Załóż',rename='Zmień nazwę',delete='Usuń',
             name='Nazwa',save='Zapisz',yes='Tak',no='Nie',
             reset_ask='Zresetować Stellar Closet? Wszystkie części i kolory z szafy zostaną zdjęte z EVE.',
             clear_ask='Wyczyścić wszystkie obrazy podglądu?',delete_ask='Usunąć %s?',
-            hints={camera='Kamera',pan='Ruch/Wysokość',light='Światło',bright='Jasność',reset='Reset',leave='Wyjście'}},
+            hints={camera='Kamera',pan='Ruch/Wysokość',light='Światło',bright='Jasność',reset='Reset',leave='Wyjście',sort='Sortuj: %s'}},
         tabs={head='Głowa',torso='Tułów',arms='Ręce',hips='Biodra',intimate='Intymne',legs='Nogi',body='Ciało',
             colour='Kolor',weapon='Broń',full='Cały strój'},
         slots={Face='Twarz',Hair='Włosy',Ponytail='Kucyk',Ears='Uszy',Eyes='Oczy',Makeup='Makijaż',

@@ -473,16 +473,17 @@ return {
         remove='Fjern',nothing='Ingenting vist',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='NieR-maskin',orcal='Orcal-prototype',enya='Enya-prototype'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Åpne pausemenyen: Stellar Closet er på fanen Utstyr.',save_preset='Lagre look som forhåndsinnstilling',filter='Vis: %s',
-            filters={all='Alle',favourites='Favoritter',original='Original',custom='Egne'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Åpne pausemenyen: Stellar Closet er på fanen Utstyr.',save_preset='Lagre look som forhåndsinnstilling',
+            sorts={custom='Egne',stock='Standard'},
             reset='Nullstill Stellar Closet',make_thumbs='Lag forhåndsbilder',clear_thumbs='Slett forhåndsbilder',stock='(kun forhåndsvisning)',
             colour='Farge og valg',global='Globale farger',wear='Bruk',rename='Gi nytt navn',delete='Slett',
             name='Navn',save='Lagre',yes='Ja',no='Nei',
             reset_ask='Nullstille Stellar Closet? Alle klesdeler og farger fra skapet tas av EVE.',
             clear_ask='Slette alle forhåndsbilder?',delete_ask='Slette %s?',
-            hints={camera='Kamera',pan='Panorer/Høyde',light='Lys',bright='Lysstyrke',reset='Tilbakestill',leave='Avslutt'}},
+            hints={camera='Kamera',pan='Panorer/Høyde',light='Lys',bright='Lysstyrke',reset='Tilbakestill',leave='Avslutt',sort='Sortering: %s'}},
         tabs={head='Hode',torso='Overkropp',arms='Armer',hips='Hofter',intimate='Intimt',legs='Bein',body='Kropp',
             colour='Farge',weapon='Våpen',full='Helt antrekk'},
         slots={Face='Ansikt',Hair='Hår',Ponytail='Hestehale',Ears='Ører',Eyes='Øyne',Makeup='Sminke',

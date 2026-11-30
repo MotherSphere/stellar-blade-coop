@@ -498,16 +498,17 @@ return {
         remove='Entfernen',nothing='Nichts gezeigt',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='NieR-Maschine',orcal='Orcal-Prototyp',enya='Enya-Prototyp'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Öffne das Pausenmenü: Stellar Closet ist im Tab Ausrüstung.',save_preset='Look als Preset speichern',filter='Zeige: %s',
-            filters={all='Alle',favourites='Favoriten',original='Original',custom='Eigene'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Öffne das Pausenmenü: Stellar Closet ist im Tab Ausrüstung.',save_preset='Look als Preset speichern',
+            sorts={custom='Eigene',stock='Standard'},
             reset='Stellar Closet zurücksetzen',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)',
             colour='Farbe und Optionen',global='Globale Farben',wear='Tragen',rename='Umbenennen',delete='Löschen',
             name='Name',save='Speichern',yes='Ja',no='Nein',
             reset_ask='Stellar Closet zurücksetzen? Jedes Closet-Teil und jede Farbe kommt von EVE herunter.',
             clear_ask='Alle Vorschaubilder löschen?',delete_ask='%s löschen?',
-            hints={camera='Kamera',pan='Schwenken/Höhe',light='Licht',bright='Helligkeit',reset='Zurücksetzen',leave='Verlassen'}},
+            hints={camera='Kamera',pan='Schwenken/Höhe',light='Licht',bright='Helligkeit',reset='Zurücksetzen',leave='Verlassen',sort='Sortierung: %s'}},
         tabs={head='Kopf',torso='Torso',arms='Arme',hips='Hüfte',intimate='Intim',legs='Beine',body='Körper',
             colour='Farbe',weapon='Waffe',full='Ganzes Outfit'},
         slots={Face='Gesicht',Hair='Haare',Ponytail='Pferdeschwanz',Ears='Ohren',Eyes='Augen',Makeup='Make-up',

@@ -483,16 +483,17 @@ return {
         gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieR makinesi',orcal='Orcal prototipi',
         enya='Enya prototipi'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Duraklatma menüsünü açın: Stellar Closet, Ekipman sekmesinde.',save_preset='Görünümü ön ayar olarak kaydet',filter='Göster: %s',
-            filters={all='Tümü',favourites='Favoriler',original='Orijinal',custom='Özel'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Duraklatma menüsünü açın: Stellar Closet, Ekipman sekmesinde.',save_preset='Görünümü ön ayar olarak kaydet',
+            sorts={custom='Özel',stock='Standart'},
             reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
             colour='Renk ve seçenekler',global='Genel renkler',wear='Giy',rename='Yeniden adlandır',delete='Sil',
             name='Ad',save='Kaydet',yes='Evet',no='Hayır',
             reset_ask='Stellar Closet sıfırlansın mı? Dolaptaki her parça ve renk EVE\'den çıkar.',
             clear_ask='Tüm önizleme resimleri silinsin mi?',delete_ask='%s silinsin mi?',
-            hints={camera='Kamera',pan='Taşı/Yükseklik',light='Işık',bright='Parlaklık',reset='Sıfırla',leave='Çık'}},
+            hints={camera='Kamera',pan='Taşı/Yükseklik',light='Işık',bright='Parlaklık',reset='Sıfırla',leave='Çık',sort='Sıralama: %s'}},
         tabs={head='Baş',torso='Gövde',arms='Kollar',hips='Kalça',intimate='Mahrem',legs='Bacaklar',body='Vücut',
             colour='Renk',weapon='Silah',full='Tüm kıyafet'},
         slots={Face='Yüz',Hair='Saç',Ponytail='At kuyruğu',Ears='Kulaklar',Eyes='Gözler',Makeup='Makyaj',

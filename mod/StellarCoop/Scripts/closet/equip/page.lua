@@ -18,8 +18,11 @@
 --     nil, cam=closet/equip/camera.lua's or nil,
 --     tell=fn(picker) (M.tell: a notice in the player's language) or nil, snapped=fn(fit) (a new preview picture
 --     of fit: its icon imported again, our rows filled again) or nil, hints=closet/equip/hints.lua's or nil,
---     pad_device=fn -> true while SB reads a pad, or nil}
--- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, hold}
+--     pad_device=fn -> true while SB reads a pad, or nil,
+--     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
+--     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
+--     nil}
+-- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, sort, hold}
 --
 -- Rules, each list read at most every TICK s:
 --   Hover: our row -> the studio shows the worn choices with that row. An SB row -> the worn choices without the
@@ -34,6 +37,17 @@
 --     on our hair tile in the Hair Salon its options page (a right click on the tile is the mouse's way). SB has no
 --     pause menu there: the page goes into the salon's WB_HairSalon_Master_C when its root is a canvas (salon.master).
 --     The pad's left and right (the left stick makes them too) are swallowed.
+--   The closet's sorts (Schizo's decision: the Nano Suit sort is SB's own Triangle control): SB's SortIndex is read on
+--     its Nano Suit list each tick; once it comes back to a value seen in this cycle (SB went round its own modes) the
+--     Custom sort opens: the custom outfits (o.custom_rows) in the closet's own region list over SB's hidden list,
+--     hold 1 (SB's list and indices untouched: no Confirm, click or shifted index reaches an SB item). The top hold
+--     (o.pause_top) is on while a closet sort is: SB's sort presses (Triangle, SB's keyboard key) are kept from SB
+--     and counted (o.top_presses): one goes to Stock (SB's rows and our unowned stock rows only:
+--     filter 'stock'), the next back to SB's own sort, at the mode SB had. Without the top hold each SortIndex change
+--     is the step, as is a SortIndex change under a closet sort (SB sorted past the hold: a click). The Custom list
+--     ends with a 'Sort: Stock' row (select, a click) that steps too. Select, hover and back on it work as on a
+--     region page (back: SB's own sort again).
+--     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
 --     box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn suit,
 --     else SB's refusal sound; the HINT pick is no, so this row is the mouse path), Save look as preset (saved, then
@@ -113,7 +127,11 @@ function EquipPage.new(o)
     local Rows=o.rows or require('closet.equip.rows')
     local log=o.log or function() end
     local clock=o.clock or function() return os.clock() end
-    local filter=1 -- Index in Rows.FILTERS.
+    local sort=nil -- The closet's own sort on SB's Nano Suit list: nil (SB's), 'custom' or 'stock'.
+    local sort_last,sort_seen=nil,{} -- SB's SortIndex at the last read; the ones seen since SB's cycle started.
+    local top_on=false -- The top hold as last handed to pause_top.
+    local top_ok=false -- The top hold is set: SB's sort presses reach only Lua (else read from SortIndex).
+    local said_top=false -- The top hold's refusal logged.
     local up=false -- The page (or the salon) shows: set by tick.
     local at=-math.huge -- No list read before this clock.
     local cur=nil -- {row, kind} under the cursor at the last read (row nil: SB's).
@@ -316,6 +334,7 @@ function EquipPage.new(o)
         return o.nav_presses~=nil and o.nav_presses()~=nil
     end
     local closed -- Forward: every page closed after the online page turned itself off.
+    local sort_off -- Forward: the closet's sort off (SB's own sort again).
     -- true when the online page turned itself off (an engine error): the stack closed with one line.
     local function gone()
         if not (kit and kit.off()) then return false end
@@ -398,7 +417,8 @@ function EquipPage.new(o)
         put_back(e)
         if #stack==0 then
             ended(e,true)
-            if e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
+            if e.region=='custom' then sort_off() -- Back on the Custom sort: SB's list as SB sorted it.
+            elseif e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
         elseif e.over then -- The region page under it again.
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
@@ -439,6 +459,79 @@ function EquipPage.new(o)
         return true
     end
     local function on_region() local top=stack[#stack]; return top and top.region or nil end
+    -- The top hold handed to pause_top on a change: on while the closet's sort is on (SB's sort presses then reach
+    -- only Lua, counted natively); without it (an older DLL, the hold off) the sort follows SB's SortIndex instead.
+    local function top(on)
+        if on==top_on then return end
+        top_on=on
+        local got,why=nil,'no pause_top'
+        if o.pause_top then got,why=o.pause_top(on) end
+        top_ok=on and got=='set'
+        if on and not top_ok and not said_top then
+            said_top=true
+            log('equip: the sort hold is off ('..tostring(got or why)..'): the closet sort follows SB\'s sort')
+        end
+    end
+    -- The Custom sort: the custom outfits in the closet's own list over SB's hidden one (SB's list and its indices
+    -- stay as SB has them, so no Confirm, click or index of SB's reaches an SB item from these rows); hold 1.
+    local function open_custom()
+        local rows={}
+        for _,r in ipairs(o.custom_rows and o.custom_rows() or {}) do r.slot=r.slot or 'FullOutfit'; rows[#rows+1]=r end
+        -- Its last row steps to Stock: the way that needs no SB key (a click, Space, A).
+        local t=(o.words and o.words() or {}).closet
+        local eq=t and t.equip
+        if eq and eq.hints and eq.sorts then
+            rows[#rows+1]={id='sort',action='sort',text=eq.hints.sort:format(eq.sorts.stock)}
+        end
+        local m=o.master and U.valid(o.master())
+        if #stack>0 or not m then return false end
+        local e={region='custom',same=true}
+        if not first(e) then return false end
+        if not region.open('custom',rows) then put_back(e); shown_sig=nil; return false end
+        counted=drain()
+        stack[#stack+1]=e
+        self.hold(1)
+        return true
+    end
+    sort_off=function()
+        sort=nil
+        sort_seen={}
+        if sort_last~=nil then sort_seen[sort_last]=true end
+        list.refresh()
+        top(false)
+    end
+    -- One step of the closet's sort after SB's own: Custom (SB's cycle wrapped), then Stock, then SB's own again.
+    local function sort_step()
+        if sort==nil then
+            if not open_custom() then return end
+            sort='custom'
+            top(true)
+        elseif sort=='custom' then
+            local e=stack[#stack]
+            if e and e.region=='custom' then table.remove(stack); region.close(); put_back(e); ended(e) end
+            sort='stock'
+            list.refresh()
+            top(true)
+        else sort_off() end
+    end
+    -- SB's sort read on its Nano Suit list (SB writes SortIndex at each sort [V Ghidra FUN_141dca650]): a value seen
+    -- before in this cycle means SB's cycle wrapped: the Custom sort. Under the closet's sort a change is a step only
+    -- without the top hold. Off the Nano Suit list the closet's sort ends.
+    local function sort_read(kind)
+        if kind~='suit' and on_region()~='custom' then
+            if sort then sort_off() end
+            sort_last,sort_seen=nil,{}
+            return
+        end
+        local v=list.sort_index and list.sort_index()
+        if v==nil then return end
+        if sort_last==nil then sort_last,sort_seen=v,{[v]=true}; return end
+        if v==sort_last then return end
+        sort_last=v
+        if sort then sort_step() -- SB sorted past the top hold (a click, or no top hold): a step.
+        elseif sort_seen[v] then sort_step()
+        else sort_seen[v]=true end
+    end
     -- Why the camera does nothing here, or nil on SB's list with no closet page.
     local function cam_where()
         if stack[1] and stack[1].region then return 'camera: not on a region page' end
@@ -507,6 +600,7 @@ function EquipPage.new(o)
     -- The worn choices with a region row: a piece or None in its slot; a header or the Shape row: the worn look.
     local function region_look(row)
         local w=worn()
+        if on_region()=='custom' then return row and row.fit and with(w,row,'suit') or w end
         if row and row.slot and (row.fit or row.none) then return model.choose(w,row.slot,row.fit) end
         return w
     end
@@ -514,6 +608,7 @@ function EquipPage.new(o)
     local function region_select()
         local row=region.selected()
         if not row or row.header then return true end
+        if row.action=='sort' then sort_step(); return true end
         if row.action=='shape' then return open(function() pm.open_shape() end) end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
@@ -597,10 +692,6 @@ function EquipPage.new(o)
         elseif row.preset then
             o.presets.wear(row.preset)
             mark_worn(now.target,now.kind)
-        elseif row.action=='filter' then
-            filter=filter%#Rows.FILTERS+1
-            list.refresh()
-            reselect=row.id
         elseif row.action=='make_thumbs' then
             local good,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
             bulk=bulk or good==true
@@ -618,8 +709,6 @@ function EquipPage.new(o)
         if not (row and row.fit and row.id:find('^custom:')) then return false end
         o.presets.fav(row.fit)
         list.mark('bFavorites',function(r) return r.fit~=nil and o.presets.is_fav(r.fit) end)
-        -- Only the Favourites filter changes which rows show: a refill there, the selection back on this row.
-        if Rows.FILTERS[filter]=='favourites' then list.refresh(); reselect=row.id end
         return true
     end
     -- The picture word on our list row: a custom outfit's picture, on a preset the worn whole outfit's; told.
@@ -708,7 +797,10 @@ function EquipPage.new(o)
 
     function self.shown() return up end
     function self.showing() return #stack>0 end
-    function self.filter() return Rows.FILTERS[filter] end
+    -- The rows' filter (closet/equip/rows.lua) for SB's list: 'stock' in the Stock sort, else 'all' (the Custom sort's
+    -- rows are in the closet's own list).
+    function self.filter() return sort=='stock' and 'stock' or 'all' end
+    function self.sort() return sort end
     -- 0 off, 1 every SB action but the pause key, 2 the triggers and Cancel, 3 Confirm and the triggers
     -- (closet/equip_hold.h's Hold).
     function self.hold(n)
@@ -803,11 +895,13 @@ function EquipPage.new(o)
             end
             if not up then
                 if was then self.forget() end
-            elseif on_region() and sb_list_shown() then yield_to_sb()
+            elseif on_region() and on_region()~='custom' and sb_list_shown() then yield_to_sb()
             elseif on_region() then -- A region page: its row under the cursor on the studio.
+                if on_region()=='custom' then sort_read(kind) end
                 region.tick()
                 show(region_look(region.selected()))
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
+                sort_read(kind)
                 equip_rules(kind)
                 hover(read(kind))
             end
@@ -831,7 +925,20 @@ function EquipPage.new(o)
             l3=l
             local f=#stack==0 and buttons.focused and buttons.focused() or nil
             if f~=focus.id then focus={id=f,at=clock()} end
-            show_hints(camera_hints())
+            if sort and top_ok and o.top_presses then
+                for _=1,math.min(o.top_presses() or 0,2) do if sort then sort_step() end end
+            end
+            local line=camera_hints()
+            if sort and (#stack==0 or on_region()=='custom') then
+                local t=(o.words and o.words() or {}).closet
+                local eq=t and t.equip
+                if eq and eq.hints and eq.sorts then
+                    local h={eq.hints.sort:format(eq.sorts[sort]),'UI_FaceButton_Top'}
+                    line=line or {}
+                    table.insert(line,1,h)
+                end
+            end
+            show_hints(line)
             if on_region() then
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: Body's Shape page.
                 if h==3 and dpad~=nil and dpad~=3 and on_region()=='body' and open(function() pm.open_shape() end) then
@@ -875,6 +982,8 @@ function EquipPage.new(o)
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
         reselect,asked,release_at=nil,0,-math.huge
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
+        sort,sort_last,sort_seen=nil,nil,{}
+        top(false)
         at=-math.huge
         send(0)
     end

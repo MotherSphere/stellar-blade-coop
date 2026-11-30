@@ -417,16 +417,17 @@ return {
         leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieRの機械',orcal='Orcalの試作',
         enya='Enyaの試作'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',save_preset='ルックをプリセットに保存',filter='表示: %s',
-            filters={all='すべて',favourites='お気に入り',original='オリジナル',custom='カスタム'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',save_preset='ルックをプリセットに保存',
+            sorts={custom='カスタム',stock='ノーマル'},
             reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
             colour='カラーとオプション',global='グローバルカラー',wear='着用',rename='名前を変更',delete='削除',
             name='名前',save='保存',yes='はい',no='いいえ',
             reset_ask='Stellar Closetをリセットしますか？クローゼットのパーツとカラーはすべてEVEから外れます。',
             clear_ask='プレビュー画像をすべて消去しますか？',delete_ask='%sを削除しますか？',
-            hints={camera='カメラ',pan='移動/高さ',light='ライト',bright='明るさ',reset='リセット',leave='終了'}},
+            hints={camera='カメラ',pan='移動/高さ',light='ライト',bright='明るさ',reset='リセット',leave='終了',sort='並び替え: %s'}},
         tabs={head='頭',torso='胴',arms='腕',hips='腰',intimate='秘部',legs='脚',body='体',colour='色',weapon='武器',
             full='衣装一式'},
         slots={Face='顔',Hair='髪',Ponytail='ポニーテール',Ears='耳',Eyes='目',Makeup='メイク',

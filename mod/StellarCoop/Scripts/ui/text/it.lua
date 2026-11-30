@@ -490,16 +490,17 @@ return {
         cam='Telecamera libera',remove='Rimuovi',nothing='Niente mostrato',leviathan='Leviathan',gardener='Gardener',
         tendril='Tendril',mann='Mann',nier='Macchina di NieR',orcal='Prototipo di Orcal',enya='Prototipo di Enya'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Apri il menu di pausa: Stellar Closet è nella scheda Equipaggiamento.',save_preset='Salva look come preset',filter='Mostra: %s',
-            filters={all='Tutti',favourites='Preferiti',original='Originali',custom='Personalizzati'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Apri il menu di pausa: Stellar Closet è nella scheda Equipaggiamento.',save_preset='Salva look come preset',
+            sorts={custom='Personalizzati',stock='Di serie'},
             reset='Reimposta Stellar Closet',make_thumbs='Crea immagini di anteprima',clear_thumbs='Cancella immagini di anteprima',stock='(solo anteprima)',
             colour='Colore e opzioni',global='Colori globali',wear='Indossa',rename='Rinomina',delete='Elimina',
             name='Nome',save='Salva',yes='Sì',no='No',
             reset_ask='Reimpostare Stellar Closet? Ogni capo e colore del guardaroba viene tolto a EVE.',
             clear_ask='Cancellare tutte le immagini di anteprima?',delete_ask='Eliminare %s?',
-            hints={camera='Telecamera',pan='Sposta/Altezza',light='Luce',bright='Luminosità',reset='Ripristina',leave='Esci'}},
+            hints={camera='Telecamera',pan='Sposta/Altezza',light='Luce',bright='Luminosità',reset='Ripristina',leave='Esci',sort='Ordine: %s'}},
         tabs={head='Testa',torso='Busto',arms='Braccia',hips='Fianchi',intimate='Intimo',legs='Gambe',body='Corpo',
             colour='Colore',weapon='Arma',full='Outfit completo'},
         slots={Face='Viso',Hair='Capelli',Ponytail='Coda di cavallo',Ears='Orecchie',Eyes='Occhi',Makeup='Trucco',

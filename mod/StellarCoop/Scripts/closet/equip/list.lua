@@ -12,8 +12,8 @@
 -- o: {master=fn -> widget|nil, rows=fn(kind, owned) -> Rows.list result, icon=fn(row) -> IconAssetPath string|nil
 --     (nil keeps the icon copied from SB's row), hiding=fn -> bool (our sub-page hides SB's list), log}
 -- owned: the set of ItemAlias names of SB's own rows read this tick.
--- List.new(o) -> {row_class, tick, hovered, native, worn_alias, mark, refresh, select_id, forget, stop}: see each
--- function.
+-- List.new(o) -> {row_class, tick, hovered, native, worn_alias, sort_index, mark, refresh, select_id, forget, stop}:
+-- see each function.
 --
 -- Facts:
 --   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:641 path of the copy row],
@@ -21,6 +21,8 @@
 --   BP_EquipInvenData_C's 15 props [V P3 log:597-611]; a copy made by StaticConstructObject(class, list), its props
 --     copied, DataIndex -1, then AddItem drew it after SB's rows [V P3 log:641, 649].
 --   STATE: WB_Equip_Inven Collapsed on the grid, SelfHitTestInvisible on a list; gone on the Hair Salon [V P4 log].
+--   SortIndex: an int of WB_Equip_Inven that SB's sort writes by name before its UpdateSort event (FUN_141dca650,
+--     called by FUN_141dcda10, the UI_FaceButton_Top handler's step) [V Ghidra 29 Nov 2026].
 --   KIND: SlotType 1 NanoSuit, 6 Acc, 7 EarRing; WB_Equip_LookButton1 NanoSuit, 3 EarRing, 7 Hair (the Hair Salon)
 --     [V research slot table] [V P4 log]. The last focused LookButton lags one open behind [V P4 log KIND], so SB's
 --     first row's SlotType answers first and the button answers only for an empty list.
@@ -235,6 +237,13 @@ function List.new(o)
         if not lv then return 0 end
         local sb=split(lv)
         return #sb
+    end
+    -- SB's sort mode now (WB_Equip_Inven's SortIndex), or nil off a list or when it does not read.
+    function self.sort_index()
+        local _,_,inven=widgets()
+        if not inven then return nil end
+        local ok,v=pcall(function() return tonumber(inven.SortIndex) end)
+        return ok and v or nil
     end
     -- SB's worn row's ItemAlias and its engine index (0-based), or nil.
     function self.worn_alias()

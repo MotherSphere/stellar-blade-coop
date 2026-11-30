@@ -108,9 +108,9 @@ local function worn()
     end
     return out
 end
-local function rows_of(kind,owned)
+local function rows_of(kind,owned,filter)
     local w=words()
-    return Rows.list(model,kind,{filter=M.closet_equip.filter() or 'all',owned=owned,
+    return Rows.list(model,kind,{filter=filter or M.closet_equip.filter() or 'all',owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
         choices=worn(),words=w.equip,preset_name=w.presets.name,colour_row=true})
 end
@@ -187,6 +187,7 @@ end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
 equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
+    custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=function()
         return M.words and M.words() or T.en end,
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
@@ -327,6 +328,9 @@ equip=function(M,Ui)
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
         buttons=equip.buttons,region_list=equip.region_list,cam=cam,
         hints=require('closet.equip.hints').new({master=equip.master,log=equip.log}),
+        custom_rows=equip.custom_rows,
+        pause_top=function(on) if M.pause_top then return M.pause_top(on) end end,
+        top_presses=function() if M.top_presses then return (M.top_presses()) end end,
         -- SB's input device: 3 to 6 a pad, 1 or 2 a keyboard [R ui/kit/kit.lua device()].
         pad_device=function() local d=M.link and M.link.uidev and M.link.uidev(); return d~=nil and d>=3 and d<=6 end,
         tell=function(pick) if M.tell then M.tell(pick) end end,

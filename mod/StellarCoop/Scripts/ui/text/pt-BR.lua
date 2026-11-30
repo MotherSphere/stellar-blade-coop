@@ -486,16 +486,17 @@ return {
         remove='Remover',nothing='Nada mostrado',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='Máquina de NieR',orcal='Protótipo de Orcal',enya='Protótipo de Enya'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Abra o menu de pausa: o Stellar Closet fica na aba Equipamento.',save_preset='Salvar visual como predefinição',filter='Mostrar: %s',
-            filters={all='Todos',favourites='Favoritos',original='Originais',custom='Personalizados'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Abra o menu de pausa: o Stellar Closet fica na aba Equipamento.',save_preset='Salvar visual como predefinição',
+            sorts={custom='Personalizados',stock='Padrão'},
             reset='Redefinir Stellar Closet',make_thumbs='Criar imagens de prévia',clear_thumbs='Limpar imagens de prévia',stock='(somente prévia)',
             colour='Cor e opções',global='Cores globais',wear='Vestir',rename='Renomear',delete='Excluir',
             name='Nome',save='Salvar',yes='Sim',no='Não',
             reset_ask='Redefinir Stellar Closet? Todas as peças e cores do armário saem de EVE.',
             clear_ask='Limpar todas as imagens de prévia?',delete_ask='Excluir %s?',
-            hints={camera='Câmera',pan='Mover/Altura',light='Luz',bright='Brilho',reset='Redefinir',leave='Sair'}},
+            hints={camera='Câmera',pan='Mover/Altura',light='Luz',bright='Brilho',reset='Redefinir',leave='Sair',sort='Ordem: %s'}},
         tabs={head='Cabeça',torso='Tronco',arms='Braços',hips='Quadris',intimate='Íntimo',legs='Pernas',body='Corpo',
             colour='Cor',weapon='Arma',full='Roupa completa'},
         slots={Face='Rosto',Hair='Cabelo',Ponytail='Rabo de cavalo',Ears='Orelhas',Eyes='Olhos',Makeup='Maquiagem',

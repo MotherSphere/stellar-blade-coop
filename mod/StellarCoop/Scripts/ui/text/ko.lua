@@ -417,16 +417,17 @@ return {
         leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieR 기계',orcal='Orcal 시제품',
         enya='Enya 시제품'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='일시 정지 메뉴를 여세요: Stellar Closet은 장비 탭에 있습니다.',save_preset='룩을 프리셋으로 저장',filter='표시: %s',
-            filters={all='전체',favourites='즐겨찾기',original='오리지널',custom='커스텀'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='일시 정지 메뉴를 여세요: Stellar Closet은 장비 탭에 있습니다.',save_preset='룩을 프리셋으로 저장',
+            sorts={custom='커스텀',stock='기본'},
             reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
             colour='색상 및 옵션',global='전체 색상',wear='착용',rename='이름 변경',delete='삭제',
             name='이름',save='저장',yes='예',no='아니요',
             reset_ask='Stellar Closet을 초기화할까요? 옷장의 모든 파츠와 색상이 EVE에게서 벗겨집니다.',
             clear_ask='미리보기 이미지를 모두 지울까요?',delete_ask='%s을(를) 삭제할까요?',
-            hints={camera='카메라',pan='이동/높이',light='조명',bright='밝기',reset='초기화',leave='나가기'}},
+            hints={camera='카메라',pan='이동/높이',light='조명',bright='밝기',reset='초기화',leave='나가기',sort='정렬: %s'}},
         tabs={head='머리',torso='몸통',arms='팔',hips='엉덩이',intimate='은밀한 곳',legs='다리',body='몸',
             colour='색상',weapon='무기',full='의상 전체'},
         slots={Face='얼굴',Hair='머리카락',Ponytail='포니테일',Ears='귀',Eyes='눈',Makeup='메이크업',

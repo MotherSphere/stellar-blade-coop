@@ -485,16 +485,17 @@ return {
         remove='Poista',nothing='Ei mitään näkyvissä',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='NieR-kone',orcal='Orcal-prototyyppi',enya='Enya-prototyyppi'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',save_preset='Tallenna ulkoasu esiasetukseksi',filter='Näytä: %s',
-            filters={all='Kaikki',favourites='Suosikit',original='Alkuperäiset',custom='Omat'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',save_preset='Tallenna ulkoasu esiasetukseksi',
+            sorts={custom='Omat',stock='Vakio'},
             reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
             colour='Väri ja asetukset',global='Yleiset värit',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
             name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',
             reset_ask='Palautetaanko Stellar Closet? Kaikki vaatekaapin osat ja värit poistuvat EVEltä.',
             clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?',
-            hints={camera='Kamera',pan='Siirto/Korkeus',light='Valo',bright='Kirkkaus',reset='Nollaa',leave='Poistu'}},
+            hints={camera='Kamera',pan='Siirto/Korkeus',light='Valo',bright='Kirkkaus',reset='Nollaa',leave='Poistu',sort='Järjestys: %s'}},
         tabs={head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',
             colour='Väri',weapon='Ase',full='Koko asu'},
         slots={Face='Kasvot',Hair='Hiukset',Ponytail='Poninhäntä',Ears='Korvat',Eyes='Silmät',Makeup='Meikki',

@@ -472,16 +472,17 @@ return {
         remove='Fjern',nothing='Intet vist',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='NieR-maskine',orcal='Orcal-prototype',enya='Enya-prototype'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Åbn pausemenuen: Stellar Closet er på fanen Udstyr.',save_preset='Gem look som forudindstilling',filter='Vis: %s',
-            filters={all='Alle',favourites='Favoritter',original='Original',custom='Egen'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Åbn pausemenuen: Stellar Closet er på fanen Udstyr.',save_preset='Gem look som forudindstilling',
+            sorts={custom='Egen',stock='Standard'},
             reset='Nulstil Stellar Closet',make_thumbs='Lav forhåndsbilleder',clear_thumbs='Ryd forhåndsbilleder',stock='(kun forhåndsvisning)',
             colour='Farve og indstillinger',global='Globale farver',wear='Bær',rename='Omdøb',delete='Slet',
             name='Navn',save='Gem',yes='Ja',no='Nej',
             reset_ask='Nulstil Stellar Closet? Alle garderobedele og farver tages af EVE.',
             clear_ask='Ryd alle forhåndsbilleder?',delete_ask='Slet %s?',
-            hints={camera='Kamera',pan='Panorer/højde',light='Lys',bright='Lysstyrke',reset='Nulstil',leave='Forlad'}},
+            hints={camera='Kamera',pan='Panorer/højde',light='Lys',bright='Lysstyrke',reset='Nulstil',leave='Forlad',sort='Sortering: %s'}},
         tabs={head='Hoved',torso='Overkrop',arms='Arme',hips='Hofter',intimate='Intimt',legs='Ben',body='Krop',
             colour='Farve',weapon='Våben',full='Hel dragt'},
         slots={Face='Ansigt',Hair='Hår',Ponytail='Hestehale',Ears='Ører',Eyes='Øjne',Makeup='Makeup',

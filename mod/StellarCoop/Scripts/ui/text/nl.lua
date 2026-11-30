@@ -482,16 +482,17 @@ return {
         cam='Vrije camera',remove='Weghalen',nothing='Niets getoond',leviathan='Leviathan',gardener='Gardener',
         tendril='Tendril',mann='Mann',nier='NieR-machine',orcal='Orcal-prototype',enya='Enya-prototype'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Open het pauzemenu: Stellar Closet staat op het tabblad Uitrusting.',save_preset='Look opslaan als preset',filter='Toon: %s',
-            filters={all='Alle',favourites='Favorieten',original='Origineel',custom='Eigen'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Open het pauzemenu: Stellar Closet staat op het tabblad Uitrusting.',save_preset='Look opslaan als preset',
+            sorts={custom='Eigen',stock='Standaard'},
             reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)',
             colour='Kleur en opties',global='Algemene kleuren',wear='Dragen',rename='Hernoemen',delete='Verwijderen',
             name='Naam',save='Opslaan',yes='Ja',no='Nee',
             reset_ask='Stellar Closet resetten? Elk kledingstuk en elke kleur van de kast gaat van EVE af.',
             clear_ask='Alle voorbeeldafbeeldingen wissen?',delete_ask='%s verwijderen?',
-            hints={camera='Camera',pan='Schuif/Hoogte',light='Licht',bright='Helderheid',reset='Herstellen',leave='Verlaten'}},
+            hints={camera='Camera',pan='Schuif/Hoogte',light='Licht',bright='Helderheid',reset='Herstellen',leave='Verlaten',sort='Sorteren: %s'}},
         tabs={head='Hoofd',torso='Romp',arms='Armen',hips='Heupen',intimate='Intiem',legs='Benen',body='Lichaam',
             colour='Kleur',weapon='Wapen',full='Hele outfit'},
         slots={Face='Gezicht',Hair='Haar',Ponytail='Paardenstaart',Ears='Oren',Eyes='Ogen',Makeup='Make-up',

@@ -116,7 +116,8 @@ The files in `mod/StellarCoop/Scripts/closet/equip/` put the closet on the pause
 | `equip/salon.lua` | Our hair tiles in SB's Hair Salon grid after SB's styles, with an inert index past SB's own |
 | `equip/studio.lua` | The studio EVE on the Equipment page (`BP_Studio_GameMenu_C`), dressed with the closet's look through a dress and head part of its own. No file, no watchdog |
 | `equip/buttons.lua` | Our Exterior icons Head, Torso, Arms, Hips, Legs and Body under SB's seven, each shown only when its region has pieces |
-| `equip/region_list.lua` | A region's page: our own instance of SB's list widget in SB's list box, a header row per slot, then that slot's pieces |
+| `equip/region_list.lua` | A region's page or the Custom sort: our own instance of SB's list widget in SB's list box, each slot's None row then its pieces |
+| `equip/hints.lua` | A line of the game's key hints above its hint bar: the studio camera's keys and the closet's sort |
 | `equip/detail.lua` | Our row's or tile's name in SB's detail panel. SB's text goes back when the cursor leaves |
 | `equip/icons.lua` | The icons of our rows and tiles: a preview picture or a glyph imported once as a texture |
 | `equip/page_model.lua` | The closet's pages: Colour and options, a preset's page, the name page, the Yes/No pages, the Shape page and a region page's rows |
@@ -160,12 +161,21 @@ The Nano Suit list (the suit's Exterior button) gets these rows after the game's
 
 - Save look as preset: keeps the worn whole outfit as a new preset, then opens the name page.
 - The presets, each by its name ("Preset n" with no name).
-- Show: All, Favourites, Original or Custom. Select steps to the next value. The filter hides our rows only. The game's
-  rows always show.
 - Colour and options: opens the Colour and options page of the suit row hovered last, else of the worn suit.
 - The custom outfits of the installed packs, then the game's own suits the player does not own, marked "(preview
   only)". Such a suit is shown for preview only: it is never added to the inventory.
 - Make preview pictures, Clear preview pictures and Reset Stellar Closet, last.
+
+The list's sort is the game's own control (Triangle on a pad, the game's sort key on the keyboard). After the game's
+own sort modes come two of the closet's:
+
+- Custom: only the custom outfits, in the closet's own list over the game's list (the game's list and its order stay
+  as the game has them, so no Confirm or click of the game's reaches a game item). Its last row, Sort: Stock, steps
+  on too. Back returns to the game's list.
+- Stock: the game's own suits and the game's suits the player does not own (preview only).
+
+The next sort press returns to the game's own sort. A line above the game's hint bar names the closet's sort. Without
+the native hold of the sort key (an older DLL) each sort of the game's steps the closet's sort.
 
 The Earring list gets the pack earrings after the game's earrings. A row of ours shows its preview picture, else the
 outfit's own picture from its pack, else the slot's glyph. The game's detail panel shows our row's name.
@@ -192,13 +202,14 @@ drops the closet's hair choice, as an equipped suit drops the custom suit.
 
 ### Exterior icons and region pages
 
-Our Exterior icons Head, Torso, Arms, Hips, Legs and Body sit under the game's seven, in the game's style. Each shows
-only when its region has wearable pieces. Select on an icon (A, Enter, Space) or a click opens its region's page in
-the game's suit-list style: our own list in the game's list box, a header row per slot (the slot's name), then the
-slot's pieces with None first. Head has no hair and no earrings: hairs live in the Hair Salon, earrings in the
-Earring list. The row under the cursor shows on the studio. Select on a piece or None wears it. Back (B, Esc, a right click)
-closes the page, the game's list and grid come back and the focus goes back to the icon. Back on an icon moves the
-focus to the game's Hair button.
+Our Exterior icons Head, Torso, Arms, Hips, Legs and Body sit under the game's Exterior section, two to a row as the
+game's own, before the Comrades title, in the game's style with our glyphs. Each shows only when its region has
+wearable pieces. Select on an icon (A, Enter, Space) or one click opens its region's page in the game's suit-list
+style: our own list in the game's list box, below the tab strip. Each slot starts with its None row ("Glasses:
+None"), then its pieces. Head has no hair and no earrings: hairs live in the Hair Salon, earrings in the Earring list.
+The row under the cursor shows on the studio and in the detail panel (the game's stat and skill lines hide). Select on
+a piece or None wears it. Back (B, Esc, a right click) closes the page, the game's list and grid come back and the
+focus goes back to the icon. Back on an icon is the game's own Back.
 
 On the Body page the Colour key (D-pad Right, the Right arrow) or the Shape row opens the Shape page: one slider per
 body shape value (see [Body shape](#body-shape)). Its Back returns to the Body page.
@@ -284,15 +295,16 @@ release zip. The framing values are starting values, to tune in game.
 
 ### The studio camera
 
-The studio camera works on the game's Nano Suit and Earring lists with no closet page up (the game's studio moves its
-zoom and yaw only there). It spawns nothing: it moves the game's own studio camera. On a region page or the Shape page
-its keys do nothing (one log line).
+The studio camera works on the game's Equipment page with no closet page and no Hair Salon up: the Exterior grid and
+the game's lists (the game's studio moves its zoom and yaw only on a list; pan and lights work on both). It spawns
+nothing: it moves the game's own studio camera. On a region page or the Shape page its keys do nothing (one log line).
 
 - Keyboard and mouse, at any time on those lists: J and L turn 10 degrees, U and O zoom, I and K raise and lower 10 cm.
   Shift with I or K held raises, Shift with J or L held pans (100 cm/s). A right drag turns, a middle drag pans.
   Backspace resets the camera.
-- Camera mode: L3 on a pad or C on the keyboard turns it on and off. B or Esc leaves it too, as does the list going
-  away. A line says the pad's keys. In camera mode the left stick pans and raises (100 cm/s at full), the mouse wheel
+- Camera mode: L3 on a pad or C on the keyboard turns it on and off. B or Esc leaves it too, as does a closet page or
+  the Hair Salon. A line of the game's key hints above its hint bar shows the keys (pad glyphs, or key names after a
+  keyboard press); out of camera mode it shows L3 or C Camera. In camera mode the left stick pans and raises (100 cm/s at full), the mouse wheel
   zooms, R3 resets the camera in place of the favourite, D-pad Left and Right (or the Left and Right arrows) step the
   light preset in place of the Colour key and LT and RT step the light's intensity. The native hold keeps the game's
   own actions away while camera mode is on.
@@ -416,7 +428,7 @@ outfit, variant or material slot that is no longer installed is ignored and logg
 
 ### Presets and favourites
 
-The Nano Suit list's rows of ours start with Save look as preset, then the presets, then the filter row:
+The Nano Suit list's rows of ours start with Save look as preset, then the presets:
 
 - Save look as preset (Select) keeps the worn whole outfit, its variant and its option values as preset n, the first
   free number, then opens the name page. With no name it shows as "Preset n". `coop closet preset rename <n> <name>`
@@ -424,11 +436,9 @@ The Nano Suit list's rows of ours start with Save look as preset, then the prese
 - Each preset row shows its name. Select wears it at once: the outfit gets the preset's variant and values. The
   Colour key on it opens its page: Wear, Rename (the name page) and Delete (a Yes/No page). A preset whose outfit is
   no longer installed stays in the file and does not wear.
-- Show steps through All, Favourites, Original and Custom (Select). Favourites lists the favourite outfits only.
-  Original lists the game's suits only. Custom lists the pack outfits only. The game's own rows always show.
 - On an outfit's row R3 (pad) or F (keyboard) marks the outfit as a favourite or takes the mark off.
 
-Presets and favourites are kept in `coop-closet-presets.txt`. The filter is kept until the next Lua load.
+Presets and favourites are kept in `coop-closet-presets.txt`.
 
 ### Body shape
 

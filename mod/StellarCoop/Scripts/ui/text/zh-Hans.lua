@@ -383,16 +383,17 @@ return {
         leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieR机械',orcal='Orcal原型',
         enya='Enya原型'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='请打开暂停菜单：Stellar Closet 位于装备标签页。',save_preset='将造型保存为预设',filter='显示：%s',
-            filters={all='全部',favourites='收藏',original='原版',custom='自定义'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='请打开暂停菜单：Stellar Closet 位于装备标签页。',save_preset='将造型保存为预设',
+            sorts={custom='自定义',stock='原版'},
             reset='重置 Stellar Closet',make_thumbs='生成预览图',clear_thumbs='清除预览图',stock='（仅预览）',
             colour='颜色和选项',global='全局颜色',wear='穿上',rename='重命名',delete='删除',
             name='名称',save='保存',yes='是',no='否',
             reset_ask='重置 Stellar Closet？衣橱的所有部件和颜色都会从 EVE 身上移除。',
             clear_ask='清除所有预览图？',delete_ask='删除 %s？',
-            hints={camera='相机',pan='平移/高度',light='灯光',bright='亮度',reset='重置',leave='退出'}},
+            hints={camera='相机',pan='平移/高度',light='灯光',bright='亮度',reset='重置',leave='退出',sort='排序：%s'}},
         tabs={head='头部',torso='躯干',arms='手臂',hips='臀部',intimate='私密',legs='腿部',body='身体',colour='颜色',weapon='武器',
             full='整套服装'},
         slots={Face='脸',Hair='头发',Ponytail='马尾',Ears='耳朵',Eyes='眼睛',Makeup='妆容',FaceTattoo='面部纹身',

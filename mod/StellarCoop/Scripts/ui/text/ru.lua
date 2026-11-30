@@ -474,16 +474,17 @@ return {
         cam='Свободная камера',remove='Убрать',nothing='Ничего не показано',leviathan='Leviathan',gardener='Gardener',
         tendril='Tendril',mann='Mann',nier='Машина NieR',orcal='Прототип Оркала',enya='Прототип Энии'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',save_preset='Сохранить образ как пресет',filter='Показать: %s',
-            filters={all='Все',favourites='Избранное',original='Оригинальные',custom='Свои'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',save_preset='Сохранить образ как пресет',
+            sorts={custom='Свои',stock='Стандартные'},
             reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
             colour='Цвет и параметры',global='Общие цвета',wear='Надеть',rename='Переименовать',delete='Удалить',
             name='Имя',save='Сохранить',yes='Да',no='Нет',
             reset_ask='Сбросить Stellar Closet? Все вещи и цвета гардероба снимаются с EVE.',
             clear_ask='Очистить все превью?',delete_ask='Удалить %s?',
-            hints={camera='Камера',pan='Сдвиг/Высота',light='Свет',bright='Яркость',reset='Сброс',leave='Выход'}},
+            hints={camera='Камера',pan='Сдвиг/Высота',light='Свет',bright='Яркость',reset='Сброс',leave='Выход',sort='Сортировка: %s'}},
         tabs={head='Голова',torso='Торс',arms='Руки',hips='Таз',intimate='Интимное',legs='Ноги',body='Тело',
             colour='Цвет',weapon='Оружие',full='Весь костюм'},
         slots={Face='Лицо',Hair='Волосы',Ponytail='Хвост',Ears='Уши',Eyes='Глаза',Makeup='Макияж',

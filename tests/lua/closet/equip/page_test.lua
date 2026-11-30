@@ -91,6 +91,7 @@ local function make(w, real, opts)
     function L.select_id(id) s.selects[#s.selects + 1] = id end
     function L.mark(prop, fn) for _, r in ipairs(L.rows) do r[prop] = fn(r) end end
     function L.stop() L.stops = L.stops + 1 end
+    function L.sort_index() return L.sort end -- SB's SortIndex (nil: none read).
     -- On our row: L.on('custom:x').
     function L.on(id)
         L.rows = {row(id)}
@@ -231,6 +232,9 @@ local function make(w, real, opts)
         clock = function() return s.now end, page_model = pm, online_page = online_page,
         buttons = B, region_list = R, controller = function() return PC end, cam = opts and opts.cam,
         hints = opts and opts.hints, pad_device = function() return s.pad_dev end,
+        custom_rows = function() return {row('custom:x'), row('custom:y')} end,
+        pause_top = function(on) s.tops = s.tops or {}; s.tops[#s.tops + 1] = on; return s.top_answer or 'set' end,
+        top_presses = function() local n = s.top_n or 0; s.top_n = 0; return n end,
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
@@ -246,7 +250,7 @@ local function make(w, real, opts)
             return u, d
         end,
         nav_drop = function() s.drops = (s.drops or 0) + 1; s.up, s.down = 0, 0 end})
-    s.W, s.K, s.pm = W, K, pm
+    s.W, s.K, s.pm, s.R = W, K, pm, R
     return p, s, L, S, ST, B, R
 end
 -- The last sub-page opened: {'open_outfit', fit, look}, ...
@@ -273,6 +277,7 @@ end
 
 -- The last level handed to M.pause_hold, or nil.
 local function held(s) return s.holds[#s.holds] end
+local function ids_of(rows) local out = {} for i, r in ipairs(rows or {}) do out[i] = r.id end return out end
 
 -- A page on the Exterior grid (no list kind) with our button id focused.
 local function on_button(w, id, opts)
@@ -706,17 +711,87 @@ return run('page', {
         L.kind, L.alias = 'hair', 'HR_02'; p.tick()
         eq(#s.wears, 0) eq(s.offs, 0)
     end,
-    filter_cycles_by_pad_and_key = function()
+    -- Schizo's decision: the Nano Suit sort is SB's own control (Triangle, SB's keyboard sort key, its label's click:
+    -- all SB's input, kept natively by the top hold). After SB's own modes (SB's SortIndex coming back to one seen in
+    -- this cycle) come Custom (only our custom outfits, in the closet's own list over SB's hidden one) and Stock (SB's
+    -- rows and our unowned stock rows), then SB's own again. No 'Show:' row.
+    sorts_follow_sbs_own_cycle = function()
         local p, s, L = make({})
-        eq(p.filter(), 'all')
-        L.on('filter'); p.tick()
-        eq(p.pad('select'), true) eq(p.filter(), 'favourites')
-        eq(p.key('select'), true) eq(p.filter(), 'original')
-        eq(L.refreshes, 2)
-        p.tick()
-        same(s.selects, {'filter'}, 'after the refill the selection is back on the filter row')
-        p.tick()
-        same(s.selects, {'filter'}, 'once')
+        L.sort = 0; L.sb(); p.tick()
+        eq(p.sort(), nil) eq(p.filter(), 'all')
+        L.sort = 1; p.tick() L.sort = 2; p.tick()
+        eq(p.sort(), nil, "SB's own modes")
+        L.sort = 0; p.tick() -- SB's cycle wrapped.
+        eq(p.sort(), 'custom') same(s.tops, {true}, 'the top hold on')
+        eq(s.W.inven.vis, HIDDEN, "SB's list hidden under ours") same(s.R.opens, {'custom'})
+        same(ids_of(s.R.rows), {'custom:x', 'custom:y', 'sort'}, 'only the custom outfits, then Sort: Stock')
+        eq(s.R.rows[3].text, 'Sort: Stock')
+        eq(held(s), 1, "every SB action held: no Confirm reaches SB's equip")
+        local items = #s.W.lv.items
+        -- Triangle (kept by the top hold, counted): Stock.
+        s.top_n = 1; p.tick()
+        eq(p.sort(), 'stock') eq(p.filter(), 'stock') eq(s.W.inven.vis, 4, "SB's list back") eq(s.R.up, false)
+        eq(#s.W.lv.items, items, "SB's list items untouched")
+        -- Again: SB's own sort; the rows refilled each time.
+        local n = L.refreshes
+        s.top_n = 1; p.tick()
+        eq(p.sort(), nil) eq(p.filter(), 'all') eq(L.refreshes, n + 1) same(s.tops, {true, false})
+        -- The next cycle needs SB to go round again.
+        L.sort = 1; p.tick() eq(p.sort(), nil)
+    end,
+    custom_sort_rows_by_pad_key_and_mouse = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, L, _, ST, _, R = make({FullOutfit = 'y'})
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            eq(p.sort(), 'custom', how)
+            R.sel = {id = 'custom:x', fit = 'x', slot = 'FullOutfit'}
+            p.tick()
+            same(map(ST.showing()), {FullOutfit = 'x'}, how .. ': the row under the cursor on the studio')
+            if how == 'pad' then eq(p.pad('select'), true)
+            elseif how == 'key' then eq(p.key('select'), true) else eq(p.click('left'), true) end
+            same(map(s.wears[#s.wears]), {FullOutfit = 'x'}, how .. ': worn') same(R.marked, {'FullOutfit', 'x'})
+            eq(held(s), 1, how)
+            -- Back leaves the Custom sort: SB's list as SB sorted it.
+            if how == 'pad' then p.pad('back') elseif how == 'key' then p.key('back') else p.click('right') end
+            eq(p.sort(), nil, how) eq(R.up, false) eq(s.W.inven.vis, 4)
+        end
+    end,
+    -- The Custom list's Sort: Stock row steps by pad, key and click; a SortIndex change under a closet sort (SB's sort
+    -- clicked past the top hold) steps too.
+    sort_row_and_sbs_click_step = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, L, _, _, _, R = make({})
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            R.sel = R.rows[3]; p.tick()
+            if how == 'pad' then p.pad('select') elseif how == 'key' then p.key('select') else p.click('left') end
+            eq(p.sort(), 'stock', how) eq(#s.wears, 0, how .. ': nothing worn')
+            L.sort = 1; p.tick()
+            eq(p.sort(), nil, how .. ': a SortIndex change steps')
+        end
+    end,
+    -- Without the top hold (an older DLL) SB's own sort runs under ours: each SortIndex change is a step.
+    sorts_follow_sortindex_without_the_top_hold = function()
+        local p, s, L = make({})
+        s.top_answer = 'off'
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        L.sort = 1; p.tick() eq(p.sort(), 'stock')
+        L.sort = 2; p.tick() eq(p.sort(), nil)
+        eq(count(s.logs, "equip: the sort hold is off (off): the closet sort follows SB's sort"), 1)
+    end,
+    the_sort_shows_in_the_hint_line = function()
+        local shows = {}
+        local H = {show = function(list) shows[#shows + 1] = list or false end, stop = function() end}
+        local p, s, L = make({}, nil, {hints = H})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick(); p.tick()
+        local line = shows[#shows]
+        same(line[#line], {'Sort: Custom', 'UI_FaceButton_Top'}, 'first in reading order')
+        s.top_n = 1; p.tick(); p.tick()
+        line = shows[#shows]
+        same(line[#line], {'Sort: Stock', 'UI_FaceButton_Top'})
+        -- Leaving the Nano Suit list ends the closet's sort.
+        L.kind = nil; p.tick()
+        eq(p.sort(), nil)
     end,
     favourite_by_pad_and_key = function()
         local p, s, L = make({})
@@ -729,18 +804,6 @@ return run('page', {
         eq(p.key('fav'), true) same(s.fav_calls, {'x', 'x'})
         L.sb(); s.bits = 0; p.tick(); s.bits = 4; p.tick()
         eq(p.key('fav'), false) eq(#s.fav_calls, 2, 'an SB row: no call')
-    end,
-    -- Under the Favourites filter a favourite changes which rows show: refilled, the selection back on its row.
-    a_favourite_under_the_favourites_filter_refills = function()
-        local p, s, L = make({})
-        L.on('filter'); p.tick()
-        p.key('select')
-        eq(p.filter(), 'favourites')
-        L.on('custom:x'); p.tick()
-        local n = L.refreshes
-        eq(p.key('fav'), true) eq(L.refreshes, n + 1)
-        p.tick()
-        eq(s.selects[#s.selects], 'custom:x', 'the selection kept')
     end,
     a_favourite_needs_a_custom_outfit = function()
         local p, s, L = make({})

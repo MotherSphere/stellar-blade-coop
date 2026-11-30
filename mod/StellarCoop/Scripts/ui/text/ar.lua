@@ -457,16 +457,17 @@ return {
         remove='أزل',nothing='لا شيء معروض',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='آلة NieR',orcal='نموذج Orcal الأولي',enya='نموذج Enya الأولي'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
-        -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',save_preset='حفظ المظهر كإعداد مسبق',filter='عرض: %s',
-            filters={all='الكل',favourites='المفضلة',original='الأصلية',custom='المخصصة'},
+        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
+        -- the suffix of a stock row SB does not own.
+        equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',save_preset='حفظ المظهر كإعداد مسبق',
+            sorts={custom='المخصصة',stock='الأساسية'},
             reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
             colour='اللون والخيارات',global='الألوان العامة',wear='ارتداء',rename='إعادة تسمية',delete='حذف',
             name='الاسم',save='حفظ',yes='نعم',no='لا',
             reset_ask='إعادة ضبط Stellar Closet؟ تُزال كل قطع الخزانة وألوانها عن EVE.',
             clear_ask='مسح كل صور المعاينة؟',delete_ask='حذف %s؟',
-            hints={camera='الكاميرا',pan='تحريك/ارتفاع',light='الإضاءة',bright='السطوع',reset='إعادة الضبط',leave='خروج'}},
+            hints={camera='الكاميرا',pan='تحريك/ارتفاع',light='الإضاءة',bright='السطوع',reset='إعادة الضبط',leave='خروج',sort='الفرز: %s'}},
         tabs={head='الرأس',torso='الجذع',arms='الذراعان',hips='الوركان',intimate='الحميمية',legs='الساقان',
             body='الجسم',colour='اللون',weapon='السلاح',full='الزي كاملًا'},
         slots={Face='الوجه',Hair='الشعر',Ponytail='ذيل الحصان',Ears='الأذنان',Eyes='العينان',Makeup='المكياج',

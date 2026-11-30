@@ -9,10 +9,9 @@ local Slots = require('closet.slots')
 local Fits = require('closet.fits')
 local Rows = require('closet.equip.rows')
 
-local WORDS = {save_preset = 'Save look as preset', filter = 'Show: %s', reset = 'Reset Stellar Closet',
+local WORDS = {save_preset = 'Save look as preset', reset = 'Reset Stellar Closet',
     make_thumbs = 'Make preview pictures', clear_thumbs = 'Clear preview pictures', stock = '(preview only)',
-    colour = 'Colour and options',
-    filters = {all = 'All', favourites = 'Favourites', original = 'Original', custom = 'Custom'}}
+    colour = 'Colour and options', sorts = {custom = 'Custom', stock = 'Stock'}}
 
 local function suit(name, origin)
     return {Outfit = name, Pack = 'p', Origin = origin, Slot = 'FullOutfit', Mesh = '/Game/S.S', Whole = true,
@@ -51,33 +50,32 @@ local function opts(o)
 end
 
 return run('rows', {
-    -- HINT no: the Colour and options row comes right after the header rows (the mouse path to the Colour page).
+    -- HINT no: the Colour and options row comes right after the presets (the mouse path to the Colour page). No
+    -- 'Show:' filter row: the sort is SB's own control (closet/equip/page.lua's Custom and Stock steps).
     the_colour_row_comes_after_the_headers = function()
         with(packs(), presets(PRESETS), function(m)
             local rows = Rows.list(m, 'suit', opts({colour_row = true}))
-            same({table.unpack(ids(rows), 1, 6)}, {'save_preset', 'preset:1', 'preset:2', 'filter', 'colour',
-                'custom:c.a'})
-            eq(rows[5].action, 'colour') eq(rows[5].text, 'Colour and options')
+            same({table.unpack(ids(rows), 1, 5)}, {'save_preset', 'preset:1', 'preset:2', 'colour', 'custom:c.a'})
+            eq(rows[4].action, 'colour') eq(rows[4].text, 'Colour and options')
             for _, r in ipairs(Rows.list(m, 'suit', opts())) do ok(r.id ~= 'colour', 'no colour row by default') end
         end)
     end,
     suit_rows_in_order = function()
         with(packs(), presets(PRESETS), function(m)
             same(ids(Rows.list(m, 'suit', opts({owned = {s3 = true}}))), {'save_preset', 'preset:1', 'preset:2',
-                'filter', 'custom:c.a', 'custom:c.b', 'stock:SB.s1', 'stock:SB.s2', 'make_thumbs', 'clear_thumbs',
-                'reset'})
+                'custom:c.a', 'custom:c.b', 'stock:SB.s1', 'stock:SB.s2', 'make_thumbs', 'clear_thumbs', 'reset'})
         end)
     end,
-    the_filter_hides_only_our_rows = function()
+    -- Custom: only the custom outfits; Stock: only the base-game suits SB does not own (SB's rows show beside them).
+    the_sorts_keep_only_their_rows = function()
         with(packs(), presets(PRESETS), function(m)
-            same(ids(Rows.list(m, 'suit', opts({filter = 'custom'}))), {'save_preset', 'preset:1', 'preset:2',
-                'filter', 'custom:c.a', 'custom:c.b', 'make_thumbs', 'clear_thumbs', 'reset'})
-            same(ids(Rows.list(m, 'suit', opts({filter = 'original'}))), {'save_preset', 'preset:1', 'preset:2',
-                'filter', 'stock:SB.s1', 'stock:SB.s2', 'stock:SB.s3', 'make_thumbs', 'clear_thumbs', 'reset'})
-            local fav = Rows.list(m, 'suit', opts({filter = 'favourites', is_fav = function(f) return f == 'c.b' end}))
-            same(ids(fav), {'save_preset', 'preset:1', 'preset:2', 'filter', 'custom:c.b', 'make_thumbs',
-                'clear_thumbs', 'reset'})
-            ok(fav[5].fav, 'a favourite row says so')
+            local custom = Rows.list(m, 'suit', opts({filter = 'custom', colour_row = true,
+                is_fav = function(f) return f == 'c.b' end}))
+            same(ids(custom), {'custom:c.a', 'custom:c.b'})
+            ok(custom[2].fav, 'a favourite row says so')
+            same(ids(Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true}, colour_row = true}))),
+                {'stock:SB.s1', 'stock:SB.s2'})
+            eq(Rows.FILTERS[2], 'stock') eq(#Rows.FILTERS, 3)
         end)
     end,
     owned_stock_gets_no_row = function()
@@ -134,19 +132,6 @@ return run('rows', {
             same(ids(Rows.list(m, 'hair', opts({owned = {Hair_A = true}}))), {})
         end)
     end,
-    favourites_keep_a_stock_row_only_when_it_is_a_favourite = function()
-        with(packs(), presets({}), function(m)
-            local function stock(is_fav)
-                local out = {}
-                for _, r in ipairs(Rows.list(m, 'suit', opts({filter = 'favourites', is_fav = is_fav}))) do
-                    if r.id:find('^stock:') then out[#out + 1] = r.id end
-                end
-                return out
-            end
-            same(stock(function() return false end), {})
-            same(stock(function(f) return f == 'SB.s2' end), {'stock:SB.s2'})
-        end)
-    end,
     rows_do_not_load_meshes = function()
         local loads = 0
         Fits.BY_ID, Fits.PACKS = {}, packs()
@@ -188,18 +173,16 @@ return run('rows', {
     no_packs_no_hair_rows = function()
         with({}, nil, function(m) same(Rows.list(m, 'hair', opts()), {}) end)
     end,
-    a_nil_presets_with_favourites_is_safe = function()
+    a_nil_presets_is_safe = function()
         with(packs(), nil, function(m)
-            same(ids(Rows.list(m, 'suit', opts({filter = 'favourites'}))), {'make_thumbs', 'clear_thumbs', 'reset'})
+            same(ids(Rows.list(m, 'suit', opts({filter = 'custom'}))), {'custom:c.a', 'custom:c.b'})
         end)
     end,
     text_comes_from_words = function()
         with(packs(), presets(PRESETS), function(m)
-            local rows = Rows.list(m, 'suit', opts({filter = 'original'}))
+            local rows = Rows.list(m, 'suit', opts())
             eq(rows[1].text, 'Save look as preset')
             eq(rows[1].action, 'save_preset')
-            eq(rows[4].text, 'Show: Original')
-            eq(rows[4].action, 'filter')
             eq(rows[2].text, 'One')
             eq(rows[2].preset, 1)
         end)
