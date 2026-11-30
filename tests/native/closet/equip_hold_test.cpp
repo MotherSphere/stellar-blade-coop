@@ -13,8 +13,8 @@ using namespace coop::equip_hold;
 
 int main() {
   const Action actions[] = {Action::game_menu, Action::left_trigger, Action::right_trigger, Action::cancel,
-                            Action::other};
-  const Hold holds[] = {Hold::off, Hold::all, Hold::camera};
+                            Action::confirm,   Action::other};
+  const Hold holds[] = {Hold::off, Hold::all, Hold::camera, Hold::pick};
   // all: every action but the pause key is kept from SB.
   assert(decide(Hold::all, true, Action::other) == Verdict::held);
   assert(decide(Hold::all, true, Action::cancel) == Verdict::held);
@@ -26,6 +26,15 @@ int main() {
   assert(decide(Hold::camera, true, Action::right_trigger) == Verdict::held);
   assert(decide(Hold::camera, true, Action::other) == Verdict::pass);
   assert(decide(Hold::camera, true, Action::game_menu) == Verdict::pass);
+  assert(decide(Hold::camera, true, Action::confirm) == Verdict::pass);
+  // pick (our row or tile under the cursor): Confirm and the triggers are kept, Cancel reaches SB (its Back).
+  assert(decide(Hold::pick, true, Action::confirm) == Verdict::held);
+  assert(decide(Hold::pick, true, Action::left_trigger) == Verdict::held);
+  assert(decide(Hold::pick, true, Action::right_trigger) == Verdict::held);
+  assert(decide(Hold::pick, true, Action::cancel) == Verdict::pass);
+  assert(decide(Hold::pick, true, Action::other) == Verdict::pass);
+  assert(decide(Hold::pick, true, Action::game_menu) == Verdict::pass);
+  static_assert(static_cast<int>(Hold::pick) == 3);
   // off: everything reaches SB.
   for (Action a : actions)
     assert(decide(Hold::off, true, a) == Verdict::pass);
@@ -38,13 +47,14 @@ int main() {
 
   // to_action_maps_the_four_globals: the event's FName against UI_GameMenu, UI_LeftTrigger, UI_RightTrigger and the
   // Cancel name SB builds for the call; any other name, and NAME_None (0) before SB filled a global, is other.
-  const Names n{0x11, 0x22, 0x33, 0x44};
+  const Names n{0x11, 0x22, 0x33, 0x44, 0x66};
   assert(to_action(0x11, n) == Action::game_menu);
   assert(to_action(0x22, n) == Action::left_trigger);
   assert(to_action(0x33, n) == Action::right_trigger);
   assert(to_action(0x44, n) == Action::cancel);
+  assert(to_action(0x66, n) == Action::confirm);
   assert(to_action(0x55, n) == Action::other);
-  assert(to_action(0, Names{0, 0, 0, 0}) == Action::other);
+  assert(to_action(0, Names{0, 0, 0, 0, 0}) == Action::other);
 
   // the_salon_slot_uses_the_same_decide: both hooks are one table of {slot, input}, each slot SB's logic's vtable
   // slot 14, and each hook asks decide (equip_hold_game.inc). The equip logic's vtable 0x145c28570 (FUN_14bd2af00
@@ -57,7 +67,7 @@ int main() {
   static_assert(kSlots[1].slot == kSalonVtable + 14 * 8 && kSlots[1].slot == 0x145c31ee8);
   static_assert(kSlots[1].input == 0x141e25f10);
   static_assert(kGameMenu == 0x146f52f38 && kLeftTrigger == 0x146f52ee8 && kRightTrigger == 0x146f52ef0);
-  static_assert(kCancelName == 0x1424fb070 && kEventName == 0x28);
+  static_assert(kCancelName == 0x1424fb070 && kConfirmName == 0x1424fafc0 && kEventName == 0x28);
   std::puts("closet_equip_hold_test: ok");
   return 0;
 }

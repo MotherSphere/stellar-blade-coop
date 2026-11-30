@@ -62,6 +62,7 @@ local function make(w)
         if r then return r, L.at end
         return nil, L.at
     end
+    function L.selected() return (L.hovered()) end -- The pad's selection: the fake's cursor.
     function L.worn_alias() return L.alias, L.wi end
     function L.refresh() L.refreshes = L.refreshes + 1 end
     function L.select_id(id) s.selects[#s.selects + 1] = id end
@@ -135,26 +136,66 @@ return run('page', {
         s.page = 2
         p.tick() eq(held(s), 0, 'another tab')
     end,
-    -- On our salon tile Confirm, Cancel and the triggers reach only Lua: hold 1. On SB's tiles SB's Apply, dyes and
-    -- Back work: hold 0.
+    -- On our salon tile Confirm and the triggers reach only Lua: hold 3 (pick). SB's Back (B, Esc) still leaves the
+    -- salon: the page does not take it and pick passes Cancel. On SB's tiles SB's Apply, dyes and Back work: hold 0.
     the_salon_holds_on_our_tile = function()
         local p, s, L, S = make({FullOutfit = 'x'})
         L.kind, S.up = nil, true
         S.sel = row('pack:h2'); p.tick()
-        eq(held(s), 1, 'our tile')
+        eq(held(s), 3, 'our tile')
         eq(p.pad('select'), true) eq(p.key('select'), true) eq(#s.wears, 2, 'Confirm wears ours')
+        eq(p.pad('back'), false, 'B reaches SB') eq(p.key('back'), false, 'Esc reaches SB')
         S.sel = nil; p.tick()
         eq(held(s), 0, 'an SB tile')
-        S.sel = row('pack:h2'); p.tick() eq(held(s), 1)
+        S.sel = row('pack:h2'); p.tick() eq(held(s), 3)
         S.up = false; p.tick()
         eq(held(s), 0, 'the salon went down')
+    end,
+    our_list_row_holds_pick = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        eq(held(s), 3, 'our row')
+        eq(p.pad('back'), false, 'B reaches SB') eq(p.key('back'), false, 'Esc reaches SB')
+        L.sb(); p.tick()
+        eq(held(s), 0, 'an SB row')
+        L.on('custom:x'); p.tick() eq(held(s), 3)
+        L.kind = nil; p.tick()
+        eq(held(s), 0, 'the grid')
     end,
     the_salon_is_known_only_by_shown = function()
         local p, s, L, S = make({})
         L.kind, S.up = nil, false
         S.sel = row('pack:h2')
         for _ = 1, 3 do p.tick() end
-        for _, n in ipairs(s.holds) do ok(n ~= 1, 'no hold without salon.shown()') end
+        for _, n in ipairs(s.holds) do eq(n, 0, 'no hold without salon.shown()') end
+    end,
+    -- The level is read every frame (the list and salon reads keep their 0.1 s pace): a Confirm in the frame after a
+    -- move onto our tile or row is already held.
+    the_hold_follows_the_cursor_every_frame = function()
+        EquipPage.TICK = 100
+        local p, s, L, S = make({})
+        L.kind, S.up = nil, true
+        p.tick() eq(held(s), 0)
+        S.sel = row('pack:h2'); p.tick()
+        eq(held(s), 3, 'the next frame, inside the 0.1 s pace')
+        eq(p.pad('select'), true)
+        local q, t, L2 = make({})
+        q.tick() eq(held(t), 0)
+        L2.on('custom:x'); q.tick()
+        eq(held(t), 3, 'our list row the next frame')
+        EquipPage.TICK = 0
+    end,
+    -- An error in the page's reads drops the hold (SB's Confirm and Cancel work again) and logs one line.
+    a_tick_error_drops_the_hold = function()
+        local p, s, L, S = make({})
+        L.kind, S.up = nil, true
+        S.sel = row('pack:h2'); p.tick() eq(held(s), 3)
+        S.selected = function() error('salon gone') end
+        p.tick() p.tick()
+        eq(held(s), 0, 'hold dropped')
+        local n = 0
+        for _, l in ipairs(s.logs) do if l:find('salon gone', 1, true) then n = n + 1 end end
+        eq(n, 1, 'one line')
     end,
     an_off_answer_is_logged_once = function()
         local p, s, L, S = make({})

@@ -169,6 +169,16 @@ function List.new(o)
     function self.row_class() return U.valid(cls) end
     -- Our row under the cursor and its index, or nil and SB's index (-1: none). The mouse's hovered entry while it
     -- moved last, else the selection.
+    -- Our row at the selection (the pad's and keys' cursor), or nil. No walk of the list's items (only our kept rows),
+    -- so page.lua reads it every frame.
+    function self.selected()
+        local lv=live_list()
+        local sel=lv and U.valid(lv:BP_GetSelectedItem())
+        if not (sel and ours(sel)) then return nil end
+        local name=full(sel)
+        for _,k in ipairs(kept) do if k.full==name then return k.row end end
+        return nil
+    end
     function self.hovered()
         local lv=live_list()
         if not lv then return nil,-1 end

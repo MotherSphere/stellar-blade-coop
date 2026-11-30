@@ -85,6 +85,21 @@ return run('list', {
         row, at = l.hovered()
         eq(row, nil) eq(at, 2)
     end,
+    -- The page's hold reads the selection alone every frame: the mouse's hovered entry does not count, a freed list is
+    -- not read.
+    selected_reads_the_selection_only = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        p.lv.select(49)
+        eq(l.selected().id, 'custom:c2', 'our row 2')
+        p.lv.select(3) p.lv.hover(50)
+        eq(l.selected(), nil, 'the mouse on our row, the selection on SB\'s')
+        F.free(p.lv)
+        F.reset()
+        eq(l.selected(), nil) eq(F.touched, 0, 'no read of a freed list')
+    end,
     -- HOVER: the mouse moves only the hovered entry, keys and pad the selection: the last one that moved counts.
     hovered_follows_the_mouse_then_the_pad = function()
         F.reset()

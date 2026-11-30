@@ -22,10 +22,12 @@
 --     going to 3) and the Right arrow are the Colour key (Task 7b). The pad's left and right (the left stick makes
 --     them too) are swallowed.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
---   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: 1 (all but
---     the pause key) while the Hair Salon is up with our tile selected (salon.shown() and salon.selected()), else the
---     level hold(n) asked (1 a closet page or button, 2 the camera). 0 on forget, stop, the menu closing, a tab change
---     and the salon going down. Sent only on a change; the first tick sends 0, so a Lua reload leaves no hold.
+--   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
+--     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
+--     SB's Back still works) while our row is selected in SB's list (list.selected()) or our tile in the Hair Salon
+--     (salon.shown() and salon.selected()), else 0. Read every frame (a Confirm right after a move is held), sent
+--     only on a change. 0 on forget, stop, the menu closing, a tab change, the salon going down and an error in the
+--     page's reads (one log line). The first tick sends 0, so a Lua reload leaves no hold.
 local Fits=require('closet.fits')
 local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 
@@ -46,6 +48,7 @@ function EquipPage.new(o)
     local asked=0 -- The hold level hold(n) asked.
     local sent=nil -- The hold level last handed to pause_hold (nil: none yet).
     local said_off=false -- The native hold's 'off' logged.
+    local failed=false -- The last tick raised (its line logged).
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -177,7 +180,15 @@ function EquipPage.new(o)
         return true
     end
     local function colour() log('colour: needs Task 7b'); return true end
-    local function level() return (salon.shown() and salon.selected()~=nil) and 1 or asked end
+    -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
+    local function ours()
+        if salon.shown() then return salon.selected()~=nil end
+        return cur~=nil and cur.kind~=nil and list.selected()~=nil
+    end
+    local function level()
+        if asked~=0 then return asked end
+        return ours() and 3 or 0
+    end
     local function send(n)
         if n==sent then return end
         sent=n
@@ -191,7 +202,8 @@ function EquipPage.new(o)
     local self={}
     function self.shown() return up end
     function self.filter() return Rows.FILTERS[filter] end
-    -- 0 off, 1 every SB action but the pause key, 2 the triggers and Cancel (closet/equip_hold.h's Hold).
+    -- 0 off, 1 every SB action but the pause key, 2 the triggers and Cancel, 3 Confirm and the triggers
+    -- (closet/equip_hold.h's Hold).
     function self.hold(n)
         asked=n
         send(level())
@@ -217,7 +229,7 @@ function EquipPage.new(o)
         hover(now)
         return now.row~=nil
     end
-    function self.tick()
+    local function pass()
         local t=clock()
         if t>=at then
             at=t+EquipPage.TICK
@@ -232,7 +244,6 @@ function EquipPage.new(o)
                 equip_rules(kind)
                 hover(read(kind))
             end
-            send(up and level() or 0)
         end
         if up then
             local bits=o.pad_bits and o.pad_bits() or 0
@@ -242,6 +253,16 @@ function EquipPage.new(o)
             local h=o.dpad_held and o.dpad_held() or 0
             if h==3 and dpad~=nil and dpad~=3 then colour() end -- 3 D-pad Right alone [R main/boot.lua coop_held]
             dpad=h
+        end
+        send(up and level() or 0)
+    end
+    -- An error in the reads never leaves SB's Confirm and Cancel held: hold 0 and one line until a tick runs clean.
+    function self.tick()
+        local fine,e=pcall(pass)
+        if fine then failed=false
+        else
+            send(0)
+            if not failed then failed=true; log('equip: tick: '..tostring(e)) end
         end
         studio.tick()
     end

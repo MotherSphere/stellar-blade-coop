@@ -14,34 +14,37 @@
 namespace coop::pose {
 namespace {
 using LogicInput = void (*)(void *logic, void *event);   // FUN_141db2c60 and FUN_141e25f10: (logic, event).
-using CancelName = uint64_t *(*)(uint64_t *out);          // FUN_1424fb070: writes the Cancel FName, returns out.
+// FUN_1424fb070 (Cancel) and FUN_1424fafc0 (Confirm): write the FName to out, return out.
+using EquipHoldName = uint64_t *(*)(uint64_t *out);
 std::atomic<uint8_t> equip_hold_level{0};                 // coop::equip_hold::Hold, Lua's last.
 std::atomic<bool> equip_hold_live{false}, equip_hold_faulted{false};
 std::atomic<uint64_t> equip_hold_fault_code{0}, equip_hold_fault_rva{0}, equip_hold_fault_address{0};
 Filter equip_hold_state = Filter::untried; // The game thread's.
 
 // The reads of the decision, from SB's own event in SB's own call: the event's FName against the three FName globals
-// and the Cancel name (0 when the level does not need it).
+// and the Cancel and Confirm names (0 when the level does not need one).
 __declspec(noinline) coop::equip_hold::Verdict equip_hold_decide(uintptr_t event, coop::equip_hold::Hold h,
-                                                                 uint64_t cancel) {
+                                                                 uint64_t cancel, uint64_t confirm) {
   using namespace coop::equip_hold;
   const auto global = [](uint64_t g) { return at<uint64_t>(base + (g - game::kImageBase)); };
-  const Names names{global(kGameMenu), global(kLeftTrigger), global(kRightTrigger), cancel};
+  const Names names{global(kGameMenu), global(kLeftTrigger), global(kRightTrigger), cancel, confirm};
   return decide(h, true, to_action(at<uint64_t>(event + kEventName), names));
 }
-// True when the action is kept from SB. Cancel's name is SB's own call, outside the guard as SB makes it, and only in
-// camera mode: all keeps every name but the pause key's.
+// True when the action is kept from SB. Cancel's and Confirm's names are SB's own calls, outside the guard as SB makes
+// them, each only at the level that needs it (Cancel: camera, Confirm: pick); all keeps every name but the pause key's.
 bool equip_hold_keeps(void *event) {
   using namespace coop::equip_hold;
   const Hold h = static_cast<Hold>(equip_hold_level.load());
   if (h == Hold::off || !equip_hold_live || equip_hold_faulted || blocked)
     return false;
-  uint64_t cancel[2] = {}; // SB compares 8 bytes; 16 so a longer FName write stays in the buffer.
+  uint64_t cancel[2] = {}, confirm[2] = {}; // SB compares 8 bytes; 16 so a longer FName write stays in the buffer.
   if (h == Hold::camera)
-    game_function<CancelName>(kCancelName)(cancel);
+    game_function<EquipHoldName>(kCancelName)(cancel);
+  if (h == Hold::pick)
+    game_function<EquipHoldName>(kConfirmName)(confirm);
   Verdict verdict = Verdict::pass;
   __try {
-    verdict = equip_hold_decide(reinterpret_cast<uintptr_t>(event), h, cancel[0]);
+    verdict = equip_hold_decide(reinterpret_cast<uintptr_t>(event), h, cancel[0], confirm[0]);
   } __except (fault_filter(GetExceptionInformation(), equip_hold_fault_code, equip_hold_fault_rva,
                            equip_hold_fault_address)) {
     equip_hold_faulted = true;

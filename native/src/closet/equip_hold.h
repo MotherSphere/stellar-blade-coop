@@ -27,10 +27,11 @@
 
 namespace coop::equip_hold {
 
-// Lua's level: SB gets every action, none but the pause key (a closet page, button or tile under the cursor), or none
-// of the two triggers and Cancel (the closet camera: SB's page keys and Back).
-enum class Hold : uint8_t { off = 0, all = 1, camera = 2 };
-enum class Action : uint8_t { game_menu, left_trigger, right_trigger, cancel, other };
+// Lua's level: SB gets every action, none but the pause key (a closet page where Lua takes Back), none of the two
+// triggers and Cancel (the closet camera: SB's page keys and Back), or none of Confirm and the two triggers (our row
+// or tile under the cursor: SB's Back still leaves its list or the salon).
+enum class Hold : uint8_t { off = 0, all = 1, camera = 2, pick = 3 };
+enum class Action : uint8_t { game_menu, left_trigger, right_trigger, cancel, confirm, other };
 enum class Verdict : uint8_t { pass, held };
 
 // on: false after coop off, when everything reaches SB.
@@ -39,16 +40,19 @@ constexpr Verdict decide(Hold h, bool on, Action a) {
     return Verdict::pass;
   if (h == Hold::all)
     return Verdict::held;
-  if (h == Hold::camera && a != Action::other)
+  const bool trigger = a == Action::left_trigger || a == Action::right_trigger;
+  if (h == Hold::camera && (trigger || a == Action::cancel))
+    return Verdict::held;
+  if (h == Hold::pick && (trigger || a == Action::confirm))
     return Verdict::held;
   return Verdict::pass;
 }
 
-// The FNames to compare an event's with, read for the call: three globals and the Cancel name SB builds.
+// The FNames to compare an event's with, read for the call: three globals and the Cancel and Confirm names SB builds.
 struct Names {
-  uint64_t game_menu, left_trigger, right_trigger, cancel;
+  uint64_t game_menu, left_trigger, right_trigger, cancel, confirm;
 };
-// NAME_None (0) matches nothing: a global SB has not filled yet, or a Cancel name not asked for.
+// NAME_None (0) matches nothing: a global SB has not filled yet, or a Cancel or Confirm name not asked for.
 constexpr Action to_action(uint64_t name, const Names &n) {
   if (!name)
     return Action::other;
@@ -60,6 +64,8 @@ constexpr Action to_action(uint64_t name, const Names &n) {
     return Action::right_trigger;
   if (name == n.cancel)
     return Action::cancel;
+  if (name == n.confirm)
+    return Action::confirm;
   return Action::other;
 }
 
@@ -77,6 +83,7 @@ constexpr uint64_t kGameMenu = 0x146f52f38;     // The FName global of UI_GameMe
 constexpr uint64_t kLeftTrigger = 0x146f52ee8;  // The FName global of UI_LeftTrigger (FUN_14076edf0 fills it).
 constexpr uint64_t kRightTrigger = 0x146f52ef0; // The FName global of UI_RightTrigger (FUN_14076eea0 fills it).
 constexpr uint64_t kCancelName = 0x1424fb070;   // FName *(FName *out): SB's Cancel name, as both dispatchers ask it.
+constexpr uint64_t kConfirmName = 0x1424fafc0;  // FName *(FName *out): SB's Confirm name (the salon's Apply), the same.
 constexpr size_t kEventName = 0x28;             // The action event's FName.
 
 } // namespace coop::equip_hold

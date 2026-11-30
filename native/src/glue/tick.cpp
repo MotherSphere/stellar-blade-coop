@@ -289,10 +289,11 @@
 // subclasses SB's game window (UnrealWindow) at coop_wheel's first call with it in front: our window procedure counts
 // WM_MOUSEWHEEL and hands every message on. After coop off nothing is subclassed. coop_tick then gives the window's
 // procedure back. No game memory is read or written. Lua's closet on or off (Command::closet) turns the pad's D-pad
-// Left tap on or off (ui/pad.h's kCloset). coop_equip_hold_off, _all and _camera set the closet's hold on SB's
+// Left tap on or off (ui/pad.h's kCloset). coop_equip_hold_off, _all, _camera and _pick set the closet's hold on SB's
 // Equipment and Hair Salon input (closet/equip_hold.h): the first call swaps both logics' input slot for a hook on the
 // game thread, which keeps an action from SB as the level says (all: every action but the pause key; camera: the
-// triggers and Cancel). Coop off and a fault of the hook give both slots back at the next coop_tick, the level off.
+// triggers and Cancel; pick: Confirm and the triggers). Coop off and a fault of the hook give both slots back at the
+// next coop_tick, the level off.
 //
 // This file is one translation unit made of the parts in the module folders and glue/tick/, included below in this
 // order: a part sees what the parts before it declare, and the game thread's parts share one anonymous namespace. Each
@@ -593,7 +594,7 @@ extern "C" __declspec(dllexport) int coop_wheel(void *) noexcept {
 }
 
 // Called by Lua on the game thread while its closet page shows in SB's Equipment page or Hair Salon
-// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera"), in lua_CFunction's shape, the Lua state ignored.
+// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera", "_pick"), in lua_CFunction's shape, the Lua state ignored.
 // One export a level, as the DLL links no Lua and cannot read its arguments: each sets closet/equip_hold.h's Hold.
 // The answer is the result count: Lua passes 2 arguments and gets back 1 when the level is set, 2 when the hold is off
 // (not the pinned build, coop off, a slot that held another value, or after the hook's fault). Never throws, never
@@ -606,6 +607,9 @@ extern "C" __declspec(dllexport) int coop_equip_hold_all(void *) noexcept {
 }
 extern "C" __declspec(dllexport) int coop_equip_hold_camera(void *) noexcept {
   return coop::pose::equip_hold_set(coop::equip_hold::Hold::camera);
+}
+extern "C" __declspec(dllexport) int coop_equip_hold_pick(void *) noexcept {
+  return coop::pose::equip_hold_set(coop::equip_hold::Hold::pick);
 }
 // Called by Lua on the game thread when the pause menu's Online tab closes the pause menu (package.loadlib(dll,
 // "coop_pause_close")), in lua_CFunction's shape, the Lua state ignored. The DLL links no Lua, so the answer is the

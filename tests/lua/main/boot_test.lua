@@ -1341,8 +1341,8 @@ do
     assert(pe.calls==0 and pp.calls==0 and ps.calls==0 and pa.calls==0)
 end
 pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
--- The closet's hold (main/boot.lua's M.pause_hold): one export a level, 0 off, 1 all, 2 camera, each called with 2
--- arguments; 1 back is 'set', 2 'off', any other count nil and why. An older DLL without them: nil and why, nothing
+-- The closet's hold (main/boot.lua's M.pause_hold): one export a level, 0 off, 1 all, 2 camera, 3 pick, each called
+-- with 2 arguments; 1 back is 'set', 2 'off', any other count nil and why. An older DLL without them: nil and why, nothing
 -- called.
 ;(function()
     local Loader=require('main.loader')
@@ -1356,8 +1356,9 @@ pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
     end
     local M=loaded()
     eh.answer=1
-    assert(M.pause_hold(1)=='set' and M.pause_hold(0)=='set' and M.pause_hold(2)=='set')
-    assert(table.concat(eh.names,' ')=='coop_equip_hold_all coop_equip_hold_off coop_equip_hold_camera',
+    assert(M.pause_hold(1)=='set' and M.pause_hold(0)=='set' and M.pause_hold(2)=='set' and M.pause_hold(3)=='set')
+    assert(table.concat(eh.names,' ')
+        =='coop_equip_hold_all coop_equip_hold_off coop_equip_hold_camera coop_equip_hold_pick',
         table.concat(eh.names,' '))
     eh.answer=2; assert(M.pause_hold(1)=='off')
     eh.answer=0
