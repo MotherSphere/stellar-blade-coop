@@ -389,10 +389,9 @@ function Xion.new(o)
                 ..'): coop-link.log says why')
         end
     end
-    -- coop xion [city|gate]: the checks, the rows (asked when they are not in yet), then the native request.
-    function self.enter(name)
-        local at=D.ARRIVALS[name]
-        if not at then return false,'coop xion: no arrival point '..tostring(name) end
+    -- The checks of coop xion before its rows: true, or false and why. world/xionlift's lift asks it before its gate
+    -- moves.
+    function self.can_enter()
         local ok,why=o.slot('coop xion')
         if not ok then return false,why end
         local version,none=self.gate()
@@ -406,6 +405,14 @@ function Xion.new(o)
         if stay then return false,'coop xion: EVE is in SBO Xion already; way out: coop xion leave' end
         local busy=e.busy()
         if busy then return false,busy end
+        return true
+    end
+    -- The checks, the rows (asked when they are not in yet), then the native request for the place at ({X,Y,Z,Yaw}),
+    -- named label in the answer and in the recovery (a label that is no point of data.lua's ARRIVALS recovers at
+    -- city). world/xionlift's lift asks it with its bottom place.
+    function self.enter_at(at,label)
+        local ok,why=self.can_enter()
+        if not ok then return false,why end
         return e.rows(function(fine,message)
             decided(fine)
             if not fine then return false,message end
@@ -416,10 +423,16 @@ function Xion.new(o)
             local asked,said=request(string.format('sboxion enter %d %d %d %d %d',index,round(at.X),round(at.Y),
                 round(at.Z),round(at.Yaw)),os.clock())
             if not asked then return false,'coop xion: '..said end
-            asked_point=name
-            return true,'coop xion: the rows are in and the warp to the '..name..' point is asked ([SX] lines follow); '
+            asked_point=label
+            return true,'coop xion: the rows are in and the warp to the '..label..' point is asked ([SX] lines follow); '
                 ..'way out: coop xion leave'
         end)
+    end
+    -- coop xion [city|gate]: enter_at with that point of data.lua's ARRIVALS.
+    function self.enter(name)
+        local at=D.ARRIVALS[name]
+        if not at then return false,'coop xion: no arrival point '..tostring(name) end
+        return self.enter_at(at,name)
     end
     -- coop xion leave: the native part reloads the co-op save only from SBO Xion and refuses with zone elsewhere.
     function self.leave()
