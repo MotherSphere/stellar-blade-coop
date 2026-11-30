@@ -40,7 +40,8 @@
 -- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
 --     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
--- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, focus(region), forget(), stop()}
+-- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, info() -> string, focus(region), forget(),
+--     stop()}
 local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
 local Buttons={}
@@ -348,8 +349,9 @@ function Buttons.new(o)
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
     -- game check of 1f93a90: a click on our button read no hover on the user widget), else our SizeBox's or ScaleBox's
-    -- around a small tile (game check of b2183eca: a click on a small tile read no hover on the copy or its Button;
-    -- Slate marks each widget on the path to the one under the mouse hovered).
+    -- around a small tile (game check of b2183eca: a click on a small tile read no hover on the copy or its Button).
+    -- Not proven: Slate marks hovered the widgets on the path to the one under the mouse, so the boxes read hovered
+    -- only when the hit stops at them. info() logs each read at a click that finds none.
     function self.hovered()
         for _,k in ipairs(kept) do
             if live(k) then
@@ -364,6 +366,33 @@ function Buttons.new(o)
                 end
             end
         end
+    end
+    -- Each kept button's reads for the log: '<id> copy h/f, button h, box h' (1 yes, 0 no, ? the read failed), or
+    -- 'no buttons'.
+    function self.info()
+        local function bit(w,f)
+            local ok,v=pcall(function() return U.valid(w) and f(w) end)
+            return not ok and '?' or v and '1' or '0'
+        end
+        local function any(list,f)
+            local out='0'
+            for _,b in ipairs(list or {}) do
+                local v=bit(b,f)
+                if v=='1' then return '1' end
+                if v=='?' then out='?' end
+            end
+            return out
+        end
+        local hov=function(w) return w:IsHovered() end
+        local out={}
+        for _,k in ipairs(kept) do
+            if live(k) then
+                out[#out+1]=('%s copy %s/%s, button %s, box %s'):format(k.id,bit(k.w,hov),
+                    bit(k.w,function(w) return w:HasKeyboardFocus() or w:HasFocusedDescendants() end),
+                    any(k.inner,hov),any(k.wrap,hov))
+            end
+        end
+        return #out>0 and table.concat(out,'; ') or 'no buttons'
     end
     function self.focus(id)
         local pc=controller()

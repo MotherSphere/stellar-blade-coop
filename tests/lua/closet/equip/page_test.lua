@@ -516,6 +516,22 @@ return run('page', {
         p.pad('back'); s.now = 5; p.tick()
         eq(p.click('left'), false) same(R.opens, {'arms', 'legs', 'hips'}, 'no hover at that frame: nothing')
     end,
+    -- A click whose focus on our small tile shows only at a later frame (game check of b2183eca: a click on a small
+    -- tile only focused it) opens that tile; the click logs what our buttons read.
+    a_click_that_focuses_our_button_a_frame_later_opens_it = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        B.info = function() return 'presets copy 0/0, button 0, box 0' end
+        s.now = 1; p.tick()
+        eq(p.click('left'), false) eq(#R.opens, 0, 'no hover, no focus yet')
+        eq(count(s.logs, 'equip: left click on none of our buttons: presets copy 0/0, button 0, box 0'), 1)
+        B.focus_id = 'presets'; s.now = 1.2; p.tick()
+        same(R.opens, {'presets'}, 'focused by the click at the next frame')
+        p.pad('back'); B.focus_id = nil; s.now = 3; p.tick()
+        eq(p.click('left'), false)
+        B.focus_id = 'head'; s.now = 3 + EquipPage.CLICK_FOCUS + 0.1; p.tick()
+        same(R.opens, {'presets'}, 'a focus after the window is the pad\'s: nothing opens')
+    end,
     the_page_ticks_and_stops_the_buttons_and_region_list = function()
         local p, _, L, _, _, B, R = make({})
         p.tick() eq(B.ticks, 1, 'on the Equipment page')

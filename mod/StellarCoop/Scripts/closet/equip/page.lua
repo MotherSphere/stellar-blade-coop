@@ -81,7 +81,8 @@
 --     SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from SB's own buttons). Select on it
 --     (pad A, Enter, Space) or a left click on the button under the mouse (at the click or at the last frame's read:
 --     the click may run after Slate moved the hover or the focus), or on the one the click focused (its focus changed
---     since the last frame's read: by this click), opens its region's page: the first entry of the stack
+--     since the last frame's read: by this click; or at a frame up to CLICK_FOCUS s after a click that found none,
+--     each such click logged with buttons.info()), opens its region's page: the first entry of the stack
 --     (SB's grid and hint bar hidden; SB's list frame shown at its place with its ListView hidden), closet/equip/
 --     region_list.lua's ListView in SB's ListView's place (INTO) with page_model.region_rows, SB's header the page's
 --     name and its sort label blank (region_list TITLE). SB's ListView showing again under a region page means SB
@@ -144,6 +145,7 @@ local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
 EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=60}}
 EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
+EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 local HIDDEN=2 -- ESlateVisibility.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
@@ -209,6 +211,7 @@ function EquipPage.new(o)
     local cam_at=nil -- The clock of the camera's last tick (nil: none since it last worked).
     local focus={id=nil} -- Our Exterior button with the focus at the last frame's read.
     local hov=nil -- Our Exterior button under the mouse at the last frame's read.
+    local clicked=nil -- When a left click found none of our buttons: a focus it gives at a later frame opens it.
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
     -- step changed (texts_at: the texts at the last SortIndex read), or of several the one back at its text for that
@@ -1166,6 +1169,12 @@ function EquipPage.new(o)
         local hovered=#stack==0 and button=='left' and buttons.hovered and (buttons.hovered() or hov)
         local f=not hovered and #stack==0 and button=='left' and buttons.focused and buttons.focused()
         if f and f~=focus.id then hovered=f end -- Focused by this click: the last frame's read had another.
+        if #stack==0 and button=='left' and not hovered then
+            clicked=clock()
+            -- What our buttons read at a click that found none (the game check of b2183eca: a click on a small tile
+            -- only focused it): the next game check shows which widget had the hover or the focus.
+            if buttons.info then log('equip: left click on none of our buttons: '..buttons.info()) end
+        end
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
             if sb_list_shown() then log("equip: SB's list opened by the click: no region page"); return true end
@@ -1250,7 +1259,15 @@ function EquipPage.new(o)
             end
             l3=l
             local f=#stack==0 and buttons.focused and buttons.focused() or nil
-            if f~=focus.id then focus={id=f} end
+            if f~=focus.id then
+                focus={id=f}
+                -- Focused after a left click that found no button (Slate's focus came after the click's read).
+                if f and clicked and clock()-clicked<=EquipPage.CLICK_FOCUS then
+                    clicked=nil
+                    if sb_list_shown() then log("equip: SB's list opened by the click: no region page")
+                    else log('equip: '..f..' focused by the click a frame later: opened'); open_region(f) end
+                end
+            end
             hov=#stack==0 and buttons.hovered and buttons.hovered() or nil
             if sort and top_ok and o.top_presses then
                 local n=o.top_presses() or 0

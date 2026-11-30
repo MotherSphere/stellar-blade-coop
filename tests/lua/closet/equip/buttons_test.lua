@@ -296,6 +296,15 @@ return run('buttons', {
         vb.children[4].children[2].children[1].hover = true
         eq(b.hovered(), 'head', 'the ScaleBox hovered')
         vb.children[4].children[2].children[1].hover = false
+        -- What each tile reads, for the log of a click that finds none.
+        btn.focus = true
+        vb.children[4].children[2].children[1].hover = true
+        local info = b.info()
+        eq(info:find('presets copy 0/1, button 0, box 0', 1, true) ~= nil, true, info)
+        eq(info:find('head copy 0/0, button 0, box 1', 1, true) ~= nil, true, info)
+        eq(select(2, info:gsub('; ', '')), 6, 'seven tiles')
+        btn.focus = false
+        vb.children[4].children[2].children[1].hover = false
         -- Our rows sit left like SB's (HAlign_Left 1): a short last row is not centred.
         eq(vb.children[4].Slot.SetHorizontalAlignment_v, 1) eq(vb.children[5].Slot.SetHorizontalAlignment_v, 1)
         same(spy.logs, {'equip buttons: SB tile 200x240, padding 20: ours 90x108, 4 to a row'})
