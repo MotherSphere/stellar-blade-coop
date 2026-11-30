@@ -330,7 +330,8 @@ function EquipPage.new(o)
         if not now.kind then return show(w) end
         local row=now.row
         if row then return show(row.fit and with(w,row,now.kind) or w) end
-        if now.sb_worn then return show(w) end
+        -- An SB row, including the one marked Equiped: preview SB's piece, not the closet overlay of this kind.
+        -- Game check of aae42b6a: Keyhole Suit showed Equiped while the closet body (LKE_SF6MaiBiker) stayed on.
         show((without(w,now.kind)))
     end
     -- An SB equip: after the baseline (nil allowed: nothing worn) a nil read is a rebuild in progress and is
@@ -883,7 +884,7 @@ function EquipPage.new(o)
             if kind=='suit' and not said_sort then
                 said_sort=true
                 log("equip: SB's SortIndex does not read on the Nano Suit list: "
-                    .."only the Sort row steps the closet's sort")
+                    .."the Triangle hint steps the closet's sort")
             end
             return
         end
@@ -1099,8 +1100,8 @@ function EquipPage.new(o)
         end
         if not (cur and cur.target==list) then return false end
         local row=cur.row
-        -- An SB suit row outside Stock: the Global colours alone, the studio keeps SB's preview.
-        if not row and cur.kind=='suit' and sort~='stock' then
+        -- An SB suit or Lily stock row outside Stock: the Global colours alone, the studio keeps SB's preview.
+        if not row and (cur.kind=='suit' or cur.kind=='lily') and sort~='stock' then
             return open(function() pm.open_outfit(nil,nil) end,nil,true)
         end
         if not row then return false end
@@ -1118,8 +1119,8 @@ function EquipPage.new(o)
         if #stack>0 or not cur then return false end
         if cur.target==salon then return has_options(cur.row) end
         if cur.target~=list then return false end
-        if cur.kind=='lily' then return has_options(cur.row) end
-        return cur.kind=='suit' and (has_options(cur.row) or (cur.row==nil and sort~='stock'))
+        return (cur.kind=='suit' or cur.kind=='lily')
+            and (has_options(cur.row) or (cur.row==nil and sort~='stock'))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()
@@ -1375,7 +1376,10 @@ function EquipPage.new(o)
                 if c then
                     line=line or {}
                     if salon.shown() then
-                        line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_FaceButton_Top',id='colour'}
+                        -- UI_FaceButton_Top also paints the keyboard F next to its glyph (game check of
+                        -- aae42b6a: a white circle and F crowded together). A text-only hint matches SB's
+                        -- own salon prompts (ESC Back).
+                        line[#line+1]=o.pad_device and o.pad_device() and {'Y  '..c,'None',id='colour'}
                             or {'F  '..c,'None',id='colour'}
                     else
                         line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour'}

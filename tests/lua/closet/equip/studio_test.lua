@@ -277,8 +277,13 @@ run('studio_test', {
         eq(w.studio.showing(), nil)
         w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT]
         local sets = #w.sets
+        w.L.paints = {}
         w.studio.tick()
         eq(#w.sets, sets, 'no SetSkeletalMesh') eq(path(w.s1.MeshBody), SB_SUIT, "SB's re-dress stays")
+        eq(#w.L.paints, 1, 'Global colours paint SB\'s own look')
+        eq(w.L.paints[1].layer, 'colour')
+        eq(w.L.paints[1].parts[1].c, w.s1.MeshBody)
+        eq(w.L.paints[1].parts[1].slots[0], 'FullOutfit')
     end),
     a_freed_studio_is_not_read = done(function()
         local w = world()

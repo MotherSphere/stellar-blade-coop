@@ -92,6 +92,19 @@ function Studio.new(o)
         end
         return false
     end
+    -- The live studio body's material slots as FullOutfit (Global colours Primary) when SB's own look is showing.
+    -- Game check of aae42b6a: sliders moved on a stock Nano Suit but the studio was not painted (tick returned
+    -- early when choices was nil). 'Base Color Tint' is the palette's cloth parameter (closet/colour.lua).
+    local function stock_body_parts(a)
+        local body=U.valid(body_of(a))
+        if not body then return nil end
+        local n=0
+        pcall(function() n=body:GetNumMaterials() or 0 end)
+        if n<=0 then return nil end
+        local slots={}
+        for i=0,n-1 do slots[i]='FullOutfit' end
+        return {{c=body,fit=nil,mesh=mesh_of(body),slots=slots}}
+    end
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -117,7 +130,14 @@ function Studio.new(o)
     -- Each tick while a look is shown: put on (a new studio) or put on again (SB changed a component the plan set),
     -- then painted by the studio's painters, from scratch after each new look (its materials and curves are new).
     function self.tick()
-        if not choices then return end
+        if not choices then
+            -- Global colours on SB's own studio look (a stock Nano Suit): the layers' ticks serve the real EVE.
+            local a=live()
+            if not a then return end
+            local parts=stock_body_parts(a)
+            if parts then paint_colour(parts,false) end
+            return
+        end
         local a=studio()
         if not a then return end
         local ok,why=true,nil

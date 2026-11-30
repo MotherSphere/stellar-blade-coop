@@ -10,8 +10,7 @@
 --   o     {filter='all'|'stock'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's list holds, by
 --         item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it),
 --         is_fav=function(fit)->bool, choices={[slot]=fit} (the worn choices), words=closet.equip's language table,
--- --         sort_row=text (a row of the action sort after it, in 'all' and 'stock': the mouse path into the closet's
---         sorts on SB's Nano Suit list)}
+--         sort_row is ignored (the Triangle hint steps the sorts; a Sort row is not added)}
 -- No preset rows: presets live only on the Presets page (closet/equip/page_model.lua's region_rows('presets')).
 -- The filter is the closet's sort on SB's Nano Suit list (closet/equip/page.lua): 'all' (SB's own sorts) every row of
 -- ours; 'stock' only the base-game suits SB does not own (SB's own rows show beside them); 'custom' only the custom
@@ -62,8 +61,7 @@ function Rows.list(model, kind, o)
         local want = kind == 'lily' and 'LILY' or 'EVE'
         local custom, stock = {}, {}
         for _, row in ipairs(model.rows('full')) do
-            if row.filter then -- The model's filter row: no row (the sort is SB's control).
-                if (all or show == 'stock') and o.sort_row then action('sort', o.sort_row) end
+            if row.filter then -- The model's filter row: no row (the sort is SB's Triangle hint).
             elseif row.whole and who(row.whole) == want then
                 local fav = is_fav(row.whole)
                 if row.display then
@@ -75,7 +73,7 @@ function Rows.list(model, kind, o)
                 end
             end
         end
-        -- Custom outfits after the sort row, stock suits after them, then the picture rows and Reset.
+        -- Custom outfits first, stock suits after them, then the picture rows and Reset.
         for _, c in ipairs(custom) do
             fit_row('custom', c[1], c[2].outfit, {fav = c[3] or nil})
         end

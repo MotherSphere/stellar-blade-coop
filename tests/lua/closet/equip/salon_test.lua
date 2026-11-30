@@ -322,8 +322,8 @@ return run('salon', {
         eq(s.step('right'), true) eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 1)
         eq(s.step('left'), true) eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 0)
         eq(s.step('left'), true) eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 0, 'no wrap')
-        eq(s.step('down'), true) -- cols default 1: moves one tile
-        eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 1)
+        eq(s.step('down'), true) -- five columns (Salon.COLS): index 0 goes to 5
+        eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 5)
     end,
     -- Named Text_Name / Text_Desc under the salon master get the custom hair's own text, not the last SB style.
     named_detail_widgets_get_the_tile_name_and_line = function()

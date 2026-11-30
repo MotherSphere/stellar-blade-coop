@@ -823,7 +823,7 @@ return run('page', {
         L.sb(); L.wi = 0; p.tick()
         same(map(ST.showing()), {Hair = 'h'}, 'another SB row: the custom suit off')
         L.at = 0; p.tick()
-        same(map(ST.showing()), {FullOutfit = 'x', Hair = 'h'}, 'SB\'s worn row: the worn look')
+        same(map(ST.showing()), {Hair = 'h'}, 'SB\'s Equiped row: the stock suit, the kept head')
     end,
     the_grid_shows_the_worn_look = function()
         local p, _, L, _, ST = make({FullOutfit = 'x'})
@@ -1404,30 +1404,24 @@ return run('page', {
             eq(p.sort(), nil, how .. ': a SortIndex change steps')
         end
     end,
-    -- HARD RULE: the Sort row on SB's Nano Suit list steps into Custom (in SB's modes) and out of Stock by pad, key and
-    -- click.
+    -- No Sort row on SB's list (game check of aae42b6a: it sat between Lily's stock outfits and her CNS rows).
+    -- The Triangle hint and SortIndex still step Custom, then Stock, then SB's own sort.
     the_sort_row_on_sbs_list_steps_by_pad_key_and_click = function()
-        for _, how in ipairs({'pad', 'key', 'click'}) do
-            local p, s, L = make({})
-            L.sort = 0; L.on('sort'); p.tick()
-            local function press()
-                if how == 'pad' then return p.pad('select') elseif how == 'key' then return p.key('select') end
-                return p.click('left')
-            end
-            eq(press(), true, how) eq(p.sort(), 'custom', how .. ': Custom') eq(#s.wears, 0, how)
-            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
-            eq(p.sort(), 'stock', how)
-            L.on('sort'); p.tick()
-            eq(press(), true, how) eq(p.sort(), nil, how .. ": SB's own sort again")
-        end
+        local p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick()
+        for _, r in ipairs(L.rows) do ok(r.action ~= 'sort', 'no Sort row on SB list') end
+        L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom', 'SortIndex wraps into Custom')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), 'stock')
     end,
-    -- SortIndex not read on an open Nano Suit list: the closet sort cannot follow SB's control (only the Sort row);
+        -- SortIndex not read on an open Nano Suit list: the closet sort cannot follow SB's control (only the Sort row);
     -- said once.
     an_unread_sortindex_logs_once = function()
         local p, s, L = make({})
         L.sort = nil; L.sb(); p.tick(); p.tick()
         eq(count(s.logs, "equip: SB's SortIndex does not read on the Nano Suit list: "
-            .. "only the Sort row steps the closet's sort"), 1)
+            .. "the Triangle hint steps the closet's sort"), 1)
     end,
     -- Without the top hold (an older DLL) SB's own sort runs under ours: each SortIndex change is a step.
     sorts_follow_sortindex_without_the_top_hold = function()
@@ -1602,7 +1596,7 @@ return run('page', {
     end,
     -- The Colour & options hint beside the camera hint: the D-pad Right glyph on a pad, the Right arrow word on the
     -- keyboard; shown on SB's and our Nano Suit rows with no closet page, hidden under a page.
-    -- Lily's Clothes list: the Colour & options hint on our CNS row, not on SB's stock row.
+    -- Lily's Clothes list: the Colour & options hint on our CNS row and on SB's stock row (same as Eve's Nano Suit).
     the_colour_hint_shows_on_a_lily_cns_row = function()
         local p, s, L = make({})
         local function has(want)
@@ -1615,8 +1609,9 @@ return run('page', {
         eq(p.key('right'), true) eq(p.showing(), true) eq(opened(s)[2], 'y')
         p.key('back') eq(p.showing(), false)
         L.sb(); p.tick()
-        ok(not has({'Right arrow  Colour & options', 'None'}), "not on SB's Lily stock row")
-        eq(p.key('right'), false, 'Right does not open Global colours on Lily\'s stock rows')
+        ok(has({'Right arrow  Colour & options', 'None'}), "on SB's Lily stock row, as on Eve's")
+        eq(p.key('right'), true, 'Right opens Global colours on Lily stock rows')
+        eq(p.showing(), true) eq(opened(s)[2], nil)
     end,
     the_colour_hint_shows_on_a_suit_row = function()
         local p, s, L = make({})
@@ -2202,7 +2197,7 @@ return run('page', {
         end
         ok(has('F  Colour & options', 'None'), 'the keyboard salon hint')
         s.pad_dev = true; p.tick()
-        ok(has('Colour & options', 'UI_FaceButton_Top'), 'the pad salon hint (Y)')
+        ok(has('Y  Colour & options', 'None'), 'the pad salon hint (Y, no crowded glyph)')
         eq(p.key('right'), true) same(S.steps, {'right'}) eq(p.showing(), false, 'Right does not open options')
         eq(p.key('left'), true) eq(p.pad('left'), false, 'the pad\'s Left is SB\'s') eq(p.pad('right'), false)
         eq(p.key('refresh'), true) eq(p.showing(), true)

@@ -59,21 +59,19 @@ return run('rows', {
             for _, r in ipairs(rows) do ok(r.id ~= 'colour', 'no colour row') end
         end)
     end,
-    -- The mouse path into the closet's sorts (HARD RULE): a 'Sort: Custom' row in SB's own modes and a 'Sort: <SB's
-    -- default>' row in Stock, first; none in Custom (its own list ends with Sort: Stock).
+    -- No Sort row on SB's lists, even when a sort_row text is passed (the Triangle hint steps the sorts).
     the_sort_row_comes_first = function()
         with(packs(), presets(PRESETS), function(m)
             local rows = Rows.list(m, 'suit', opts({sort_row = 'Sort: Custom'}))
-            same({table.unpack(ids(rows), 1, 2)}, {'sort', 'custom:c.a'})
-            eq(rows[1].action, 'sort') eq(rows[1].text, 'Sort: Custom')
+            same({table.unpack(ids(rows), 1, 2)}, {'custom:c.a', 'custom:c.b'})
+            for _, r in ipairs(rows) do ok(r.id ~= 'sort', 'no Sort: Custom row') end
             local stock = Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true},
                 sort_row = 'Sort: Default'}))
-            same(ids(stock), {'sort', 'stock:SB.s1', 'stock:SB.s2'}) eq(stock[1].text, 'Sort: Default')
+            same(ids(stock), {'stock:SB.s1', 'stock:SB.s2'})
             same(ids(Rows.list(m, 'suit', opts({filter = 'custom', sort_row = 'x'}))), {'custom:c.a', 'custom:c.b'})
-            for _, r in ipairs(Rows.list(m, 'suit', opts())) do ok(r.id ~= 'sort', 'no sort row by default') end
         end)
     end,
-    suit_rows_in_order = function()
+        suit_rows_in_order = function()
         with(packs(), presets(PRESETS), function(m)
             same(ids(Rows.list(m, 'suit', opts({owned = {s3 = true}}))), {
                 'custom:c.a', 'custom:c.b', 'stock:SB.s1', 'stock:SB.s2', 'make_thumbs', 'clear_thumbs', 'reset'})
