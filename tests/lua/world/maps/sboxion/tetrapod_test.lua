@@ -15,14 +15,19 @@
 -- move and the way out and coop off put them back. After the way in EVE is watched until she stands: under the point
 -- by more than 60 cm she is put on it again, the ship is asked again on each pass while its last call wrote no part
 -- (not found, or 0 parts) and a black that is up at once comes every 6 passes. After 32 passes with no floor she is
--- put back outside with the ship as SB ships it. A recovery that moved her out of the ship ends the watch. No other
--- part of the module waits for this door, so it has no busy().
+-- put back outside with the ship as SB ships it. The passes before the ship's level reads loaded and visible do not
+-- count: a level that comes in after 40 passes still lets her stand; one that does not come in 120 passes sends her
+-- back outside. A recovery that moved her out of the ship ends the watch. No other part of the module waits for this
+-- door, so it has no busy().
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Tetrapod=require('world.maps.sboxion.tetrapod')
 local D=require('world.maps.sboxion.data')
 local T=D.TETRAPOD
 assert(T.STAY==2 and T.HOLD==8 and D.LEAD==2 and D.LIFT==10 and T.DROP==60 and T.AGAIN==6 and T.SETTLE==32
-    and T.PARTS==124)
+    and T.PARTS==124 and T.LEVEL=='E04_Area05_B_LD' and T.STREAM==120)
+local volumed=false
+for _,name in ipairs(D.VOLUMED) do volumed=volumed or name==T.LEVEL end
+assert(volumed,'The ship\'s level is streamed by volume')
 
 local function near(a,b,by) return math.abs(a-b)<=(by or 0.01) end
 -- The frame. SB's point inside, SBSpawnPoint43 of E04_LD_Respawn, in the ship frame.
@@ -49,6 +54,7 @@ local ships,parts,ship_error,lands={},124,nil,1
 -- world.part answers (nil: the ship not in memory) and EVE's life in the status text (nil: no life= word). renamed:
 -- the names the engine gives some parts now, in place of C<n> (a list in another order).
 local list,writes,profile,life,asks,renamed=nil,{},'BlockAll',1,0,{}
+local ship_in=true -- The ship's level reads loaded and visible.
 local function ship_list(n)
     local l={}
     for i=1,n do l[i]={index=i,component='C'..i,mesh='M'..i,profile='NoCollision'} end
@@ -82,6 +88,10 @@ local world={
         asks=asks+1
         return list
     end,
+    probes=function(names)
+        assert(#names==1 and names[1]==T.LEVEL,'The watch reads the ship\'s level only')
+        return {{name=names[1],loaded=ship_in,visible=ship_in}}
+    end,
     part=function(i,on,name)
         assert(on==true,'The probe makes parts solid')
         local now=renamed[i] or 'C'..i -- As engine.lua's part: another name raises before the write.
@@ -107,6 +117,7 @@ local function fresh()
     logs,puts,blacks,order,ships={},{},{},{},{}
     refuse,black_error,broken,parts,ship_error,lands=false,nil,nil,124,nil,1
     list,writes,profile,life,asks,renamed=nil,{},'BlockAll',1,0,{}
+    ship_in=true
     door.arrive()
 end
 
@@ -318,6 +329,42 @@ assert(logged('tetrapod: in: no floor under EVE after 32 passes (124 parts solid
 local n=#puts
 pass(20)
 assert(#puts==n,'Nothing more')
+-- The ship's level streams in by volume: the passes before it reads loaded and visible do not count. It comes in after
+-- 40 passes, past SETTLE: she is still inside, then stands.
+fresh()
+ship_in,lands=false,3
+eve=DOOR
+pass(4)
+for _=1,40 do drop() end
+assert(not logged('back outside'),'40 passes waiting for the ship\'s level: still inside')
+assert(logged('tetrapod: in: no floor yet under EVE at (16638, -24558, -1942): on the point again '
+    ..'(E04_Area05_B_LD not in yet)'),logs[#logs])
+assert(#blacks==1+40//6,'A black that is up at once every 6 passes while she waits')
+ship_in,lands=true,1
+drop()
+assert(logged('tetrapod: in: E04_Area05_B_LD loaded and visible after 40 passes'),logs[#logs])
+pass()
+assert(logged('tetrapod: in: EVE stands in the ship after 2 passes, 124 parts solid'),logs[#logs])
+-- A level that does not come in 120 passes: back outside, the ship as SB ships it.
+fresh()
+ship_in,lands=false,3
+eve=DOOR
+pass(4)
+for _=1,119 do drop() end
+assert(not logged('back outside'))
+drop()
+assert(logged('tetrapod: in: E04_Area05_B_LD not loaded and visible after 120 passes: back outside'),logs[#logs])
+assert(puts[#puts].at.X==T.OUT.X and ships[#ships]==false,'Outside at SB\'s point')
+-- A level state that does not read counts the pass, as before the wait: 32 passes, then back outside.
+fresh()
+local probes=world.probes
+world.probes=function() error('no streaming list') end
+lands=3
+eve=DOOR
+pass(4)
+for _=1,32 do drop() end
+assert(logged('tetrapod: in: no floor under EVE after 32 passes (124 parts solid): back outside'),logs[#logs])
+world.probes=probes
 -- The recovery moved her out of the ship while she was watched: the watch ends, the ship is put back.
 fresh()
 lands=3

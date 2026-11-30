@@ -709,7 +709,16 @@ assert(#puts==1 and math.abs(puts[1].at.X-16637.5)<0.5 and math.abs(puts[1].at.Y
     and math.abs(puts[1].at.Z+1841.7)<0.1 and math.abs(puts[1].yaw+132.19)<0.01,'Inside, 10 cm over the point')
 assert(#ships==1 and ships[1]==true,'The way in made the ship solid')
 her_at=puts[1].at -- This file's put leaves her where she was since the fall right before the map change.
+-- The ship's level is streamed by volume: the watch waits while it is not in, then SB's volume at the point inside
+-- shows it.
+local ship_level
+for _,l in ipairs(levels) do if l.name==D.TETRAPOD.LEVEL then ship_level=l end end
+assert(ship_level and not ship_level.loaded,'The ship\'s level is not in at the arrival')
 pass(x,0.25)
+assert(not logged('sboxion: tetrapod: in: EVE stands in the ship'),'No standing counted while the ship\'s level is out')
+ship_level.loaded,ship_level.visible=true,true
+pass(x,0.25)
+assert(logged('sboxion: tetrapod: in: E04_Area05_B_LD loaded and visible after 1 passes'),logs[#logs])
 assert(logged('sboxion: tetrapod: in: EVE stands in the ship after 1 passes, 124 parts solid'),logs[#logs])
 ok,why=x.tetrapod()
 assert(ok and why=='coop xion tetrapod: EVE is inside the Tetrapod, door on',why)

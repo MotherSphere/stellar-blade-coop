@@ -19,8 +19,11 @@
 -- coop off ask world.ship(false): the ship as SB ships it.
 -- E04_Area05_B_LD is streamed by volume as SB ships it (data.lua's VOLUMED), so the ship may come in after EVE. After
 -- the way in she is watched until she walks: DROP cm under the point she is put on it again, the ship is asked again
--- on each pass while its last call wrote no part and a black that is up at once comes every AGAIN passes. After SETTLE
--- passes with no floor she is put back outside. A recovery that moved her out of the ship ends the watch.
+-- on each pass while its last call wrote no part and a black that is up at once comes every AGAIN passes. The watch
+-- reads the ship's level (data.lua's TETRAPOD.LEVEL) each pass: the passes before it reads loaded and visible do not
+-- count. After SETTLE counted passes with no floor, or STREAM passes with the level not in, she is put back outside. A
+-- level state that does not read counts the pass, as before the wait. A recovery that moved her out of the ship ends
+-- the watch.
 -- No part written is not only a ship not found: after a respawn in the game test of 26 November 2026 the actor was in
 -- memory and the call before the move wrote 0 parts. SB showed E04_Area05_B_LD only once she was inside.
 -- The probe (coop xion tetrapod probe), a test tool to find what kills EVE in the ship: with the 124 parts made solid
@@ -139,7 +142,7 @@ function Tetrapod.new(o)
             return
         end
         log(string.format('tetrapod: %s: EVE at %s, yaw %.1f',to,place(at),yaw))
-        if to=='in' then settle={passes=0}
+        if to=='in' then settle={passes=0,wait=0}
         elseif to=='probe' then probe={passes=0,from=ask.from,only=ask.only,made=0,after=0,still=0}
         else back() end
     end
@@ -158,16 +161,37 @@ function Tetrapod.new(o)
                 state))
         end
         world.put({X=at.X,Y=at.Y,Z=at.Z+D.LIFT},(T.SHIP.Yaw+T.IN.yaw+180)%360-180)
-        if w.passes%T.AGAIN==0 then black(0) end
+        if (w.passes+(w.wait or 0))%T.AGAIN==0 then black(0) end
+    end
+    -- The ship's level loaded and visible: true, false, or nil when its state does not read (world.probes raises or
+    -- has no answer).
+    local function level_in()
+        local ok,l=pcall(world.probes,{T.LEVEL})
+        if not ok or type(l)~='table' or not l[1] then return nil end
+        return l[1].loaded==true and l[1].visible==true
     end
     -- A pass of the watch after the way in.
     local function settling(m)
-        settle.passes=settle.passes+1
         if not within(Tetrapod.ship(m.at),T.CABIN,'x','y','z') then
             settle=nil
             log('tetrapod: in: EVE is out of the ship at '..place(m.at)..' before she stood: the watch ends')
             return back()
         end
+        local here=level_in()
+        if here==false then
+            settle.wait=settle.wait+1
+            if settle.wait>=T.STREAM then
+                log(string.format('tetrapod: in: %s not loaded and visible after %d passes: back outside',T.LEVEL,
+                    settle.wait))
+                return put('out')
+            end
+            return again(m,settle,'in',T.LEVEL..' not in yet')
+        end
+        if here and settle.wait>0 and not settle.came then
+            settle.came=true
+            log(string.format('tetrapod: in: %s loaded and visible after %d passes',T.LEVEL,settle.wait))
+        end
+        settle.passes=settle.passes+1
         local at=Tetrapod.world(T.IN)
         local low=m.at.Z<at.Z-T.DROP
         if GROUND[m.mode] and not low then
