@@ -217,6 +217,7 @@ return {
         rest_guest="Shared area: only %s's camp rest brings its enemies back.",
         down='%s is down. Stand next to them for 3 s to revive them.',
         wait='%s can revive you: wait, or respawn at a camp.',
+        wait_xion="%s can revive you. Otherwise you get up here in %d s.",
         revived='Revived by %s.',
         you_revived='You revived %s.',
         cutscene='%s is watching a cutscene. Your game waits until it ends.',
@@ -238,6 +239,7 @@ return {
         auto='Following %s in 5 s. Press %s to stay.',going='Travelling to %s.',
         none='No camp you have found is near %s.',busy='You cannot travel now. Try again in a moment.',
         air='%s is not on solid ground. Try again in a moment.',
+        noxion="SBO Xion is not ready on this PC: you cannot follow %s there.",
         failed='The travel did not start. UE4SS.log says why.'},
     -- The parked bike (vehicles/bike/ride.lua): a mount refused with the bike's distance and side from her camera (%d
     -- metres, then one of the four side words), refused before it is back on her map (2 s after her arrival) or while

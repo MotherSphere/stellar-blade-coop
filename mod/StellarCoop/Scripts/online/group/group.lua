@@ -45,6 +45,11 @@
 -- each other member in one is said once a stay, then back once her type reads public (1); no vitals and type 0 keep
 -- the last state. The revive waits while we are in one and leaves out a member in one. The guest asks no cutscene
 -- pause while the host or she is in one. Her down notice waits while either side is in one.
+-- SBO Xion (world/maps/sboxion; the engine line's area=Zone_SBO_Xion): its zone row has type 5 for SB's arrival rules
+-- only, so while we stand there it is no solo area for us nor for a member whose ghost is on our map. The shared fight
+-- does not run there (the native part pauses it in a solo zone), so the revive and the down notice take a co-op save
+-- in place of its boss=0, and any member can be revived, the host and the pair or not. The wait notice then gives
+-- sboxion's own respawn wait (o.xion_wait, when it answers). No return offer: SB refuses its spot warp in a type-5 zone.
 -- coop revive test, the solo probe: refused while linked, it makes the same call at the death screen with life 3 to 5,
 -- with the same lines (online/group/commands.lua runs it on a co-op save only).
 -- During a Night Operation run (o.night()), the run owns the revive (online/modes/nightop/run.lua): the 3 s rule and
@@ -104,7 +109,8 @@ end
 -- o: {link=, puppet=, settings= (revive, cutscene_wait, follow_host, follow_key), tell(build), name(words, name) (that
 -- name cleaned, or with none the slot-0 member's, else the words' friend), log(text), night() (a Night Operation run
 -- is on; nil: never), ghost(k) (ghost slot k's puppet, 1 to 6, or nil), go(id) (online/group/travel.lua's spot warp
--- next to member id: true, or false and why), paused() (the game paused, in photo mode or in a menu)}.
+-- next to member id: true, or false and why), paused() (the game paused, in photo mode or in a menu), xion_wait() (the
+-- s world/maps/sboxion's death respawn waits for a friend's revive, or nil while it is off)}.
 function G.new(o)
     local link,puppet,settings,log=o.link,o.puppet,o.settings,o.log
     local function tell(key,name,...) -- Her name first, then the other arguments of the word.
@@ -166,8 +172,12 @@ function G.new(o)
         if h then return member(h.id) end
         for _,m in ipairs(link.members()) do if m.slot==0 then return member(m.id) end end
     end
-    -- A solo area on our side, or on member m's (her vitals' zone type; none read: not hers).
+    -- We stand in SBO Xion (world/maps/sboxion/data.lua's D.ZONE).
+    local function xion() return select(2,link.zone())=='Zone_SBO_Xion' end
+    -- A solo area on our side, or on member m's (her vitals' zone type; none read: not hers). None in SBO Xion: a
+    -- member on our map there is in SBO Xion too.
     local function away(m)
+        if xion() then return false end
         return Link.solo((link.zone())) or (m~=nil and m.vit~=nil and Link.solo(m.vit.zone))
     end
     local function same_map(ghost)
@@ -182,10 +192,13 @@ function G.new(o)
     end
     local function boss_free() return (link.fight() or ''):find(' boss=0',1,true)~=nil end
     local function coop_save() return ('\n'..(link.status() or '')):find('\nslot=coop ',1,true)~=nil end
-    -- A member whose own game can make the revive's call: outside an online session any, in one the host or the pair.
+    -- The revive may run: in SBO Xion on a co-op save, elsewhere while the shared fight reads boss=0.
+    local function free() if xion() then return coop_save() end return boss_free() end
+    -- A member whose own game can make the revive's call: outside an online session any, in one the host or the pair,
+    -- in SBO Xion any.
     local function revivable(m)
         local h=link.host()
-        return not h or m.id==h.id or m.id==h.pair
+        return xion() or not h or m.id==h.id or m.id==h.pair
     end
     -- The screen we hid comes back as it was.
     local function show(reason)
@@ -223,7 +236,7 @@ function G.new(o)
         if life.state<3 or life.state>(probe and 5 or 3) then return 'life '..life.state end
         local near={} -- The members alive on our map, outside a solo area.
         if not probe then
-            if Link.solo((link.zone())) then return 'solo area' end
+            if Link.solo((link.zone())) and not xion() then return 'solo area' end
             local list=mates()
             if not list[1] then return 'no friend linked' end
             local up,solo=false,false
@@ -237,8 +250,9 @@ function G.new(o)
             end
             if not up then return 'friend not alive' end
             if not near[1] then return solo and 'friend in a solo area' or 'friend on another map' end
-            if not boss_free() then
-                return (link.fight() or ''):find(' boss=',1,true) and 'boss fight' or 'no shared fight'
+            if not free() then
+                return xion() and 'not a co-op save'
+                    or (link.fight() or ''):find(' boss=',1,true) and 'boss fight' or 'no shared fight'
             end
         end
         local line=engine()
@@ -348,7 +362,8 @@ function G.new(o)
         end
         if (not reason or reason=='friend far') and not d.waited then
             d.waited=true
-            tell('wait',by)
+            local secs=xion() and o.xion_wait and o.xion_wait()
+            if secs then tell('wait_xion',by,secs) else tell('wait',by) end
         end
         if reason then d.since=nil; return end
         d.since=d.since or now
@@ -365,7 +380,7 @@ function G.new(o)
                     hers[m.id]=h
                     local life=link.life()
                     local ours_down=life and life.state>=3 and life.state<=5
-                    if not h.said and not ours_down and same_map(m.ghost) and boss_free() and not away(m) then
+                    if not h.said and not ours_down and same_map(m.ghost) and free() and not away(m) then
                         h.said=true
                         if not night() then tell('down',m.name) end -- The run gives its own: her key, not 3 s near.
                     end
@@ -384,6 +399,7 @@ function G.new(o)
     end
     -- Why the return cannot go toward member m now, or nil.
     local function why_not(m)
+        if xion() then return 'SBO Xion has no spot warp' end
         if not alive(m.vit) then return 'they are down' end
         if not same_map(m.ghost) then return 'they are on another map' end
         if away(m) then return 'a solo area on their side or ours' end

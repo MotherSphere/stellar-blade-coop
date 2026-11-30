@@ -118,7 +118,7 @@ local function world(change)
         name=function() return 'Kaanta' end,log=function(m) W.logs[#W.logs+1]=m end,
         paused=function() return W.paused end,night=function() return W.night end,
         cutscene=function() return W.cutscene end,follow=W.follow,
-        back=function() if W.back then return W.back() end end})
+        back=function() if W.back then return W.back() end end,xion=function() return W.xion end})
 end
 local function run(t,seconds) -- Ticks of 250 ms, as main.lua's loop gives them.
     for _=1,math.floor(seconds/0.25+0.5) do
@@ -975,4 +975,59 @@ assert(logged('travel off for this run') and #W.requests==1)
 assert(not t.press())
 -- The FName number lives in core/line.lua, the worlds' maps in core/worlds.lua: these names are theirs.
 assert(Travel.number==require('core.line').number and Travel.WORLDS==require('core.worlds'))
+-- SBO Xion (world/maps/sboxion through o.xion): the host there, us elsewhere: the press asks his spot (no camps?, no
+-- activated read needed), then sboxion's enter('host', his point), with the going notice; no travel spot request.
+local XMAP='/game/sbo_world/xion_p'
+local function sboxion(w)
+    w.xion={ready=function() return w.xion_why end,
+        enter=function(name,at) w.entered={name=name,at=at}; return true,'asked' end,
+        leave=function() w.left=(w.left or 0)+1; return true,'leave asked' end}
+end
+t=world(function(w) sboxion(w); w.her_map=XMAP; w.mate.zone=5; w.camps=nil end)
+assert(t.press(),last(W.logs))
+assert(last(W.requests):find('^spot%? %d+ 2$') and not table.concat(W.requests,'|'):find('camps%?'),last(W.requests))
+W.spot=spot_id()..' 10 20 30 40'
+run(t,0.25)
+assert(W.entered and W.entered.name=='host' and W.entered.at.X==10 and W.entered.at.Y==20 and W.entered.at.Z==30
+    and W.entered.at.Yaw==40,last(W.logs))
+assert(last(W.said)==GOING and not table.concat(W.requests,'|'):find('travel spot'),last(W.said))
+run(t,3)
+assert(not t.press() and logged('the last travel was under 10 s ago'),'No second ask at once')
+-- always: the way in starts by itself 5 s after the notice.
+t=world(function(w) sboxion(w); w.her_map=XMAP; w.mate.zone=5; w.settings.follow_host='always' end)
+run(t,5.25)
+assert(last(W.requests):find('^spot%? %d+ 2$'),tostring(last(W.requests)))
+-- SBO Xion not ready on this PC (no pak, rows refused): the noxion notice, nothing asked.
+t=world(function(w) sboxion(w); w.xion_why='no pak'; w.her_map=XMAP; w.mate.zone=5 end)
+ok,why=t.press()
+assert(not ok and why=='no pak' and #W.requests==0 and last(W.said)==W_.noxion:format('Kaanta'),last(W.said))
+-- sboxion off (no export): the host's type 5 is a solo area, as before.
+t=world(function(w) w.her_map=XMAP; w.mate.zone=5 end)
+assert(not t.press() and #W.requests==0 and last(W.said)==BUSY and logged('the host is in a solo area'))
+-- The host's type 5 on another map than SBO Xion's: still a solo area.
+t=world(function(w) sboxion(w); w.her_map=XION; w.mate.zone=5 end)
+assert(not t.press() and #W.requests==0 and logged('the host is in a solo area'))
+-- Us in SBO Xion, the host elsewhere: the way out is sboxion's leave (the reload of the co-op save), no camps?. Once
+-- our map is another, the offer for his map shows again.
+t=world(function(w) sboxion(w); w.her_map=DEDA; w.me={at={X=0,Y=0,Z=0},map=XMAP}; w.zonetype=5
+    w.area='Zone_SBO_Xion'; w.camps=nil end)
+run(t,0.25)
+local DOFFER=W_.offer:format('Kaanta',DEDA:match('([^/]+)$'),'F7')
+assert(last(W.said)==DOFFER,tostring(last(W.said)))
+assert(t.press() and W.left==1 and #W.requests==0 and last(W.said)==GOING,last(W.logs))
+W.me=nil; run(t,1) -- The reload.
+W.me,W.zonetype,W.area={at={X=0,Y=0,Z=0},map=XION},1,'Zone_Xion_10'
+W.camps=EVERY -- The native read of the activated camps, on her save's map.
+local before=#W.said
+run(t,0.25)
+assert(#W.said==before+1 and last(W.said)==DOFFER,'The offer again: '..tostring(last(W.said)))
+-- Both in SBO Xion, 200 m apart: no offer, and a press moves nothing (no teleport inside SBO Xion).
+t=world(function(w) sboxion(w); w.her_map=XMAP; w.me={at={X=0,Y=0,Z=0},map=XMAP}; w.ghost={X=20000,Y=0,Z=0}
+    w.zonetype=5; w.area='Zone_SBO_Xion'; w.mate.zone=5 end)
+run(t,6)
+assert(#W.said==0 and #W.requests==0,tostring(last(W.said)))
+assert(not t.press() and #W.requests==0 and logged('travel refused: SBO Xion has no travel inside it'))
+-- Every member's answer in SBO Xion: its ground point. In another type-5 zone: none solo.
+assert(answer(function(w) w.zonetype=5; w.area='Zone_SBO_Xion' end)=='spot 4 0 0 0 0')
+assert(answer(function(w) w.zonetype=5; w.area='Zone_BossChallenge_X' end)=='spot 4 none solo')
 print('travel_test ok')

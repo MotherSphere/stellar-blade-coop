@@ -164,6 +164,7 @@ local function world(change,reload)
         name=function(_,name) return name and name~='' and name or 'Kaanta' end,night=function() return W.night end,
         -- The return's warp (online/group/travel.lua's go) and the follow's pause read.
         go=function(id) W.gone[#W.gone+1]=id; return true end,paused=function() return W.paused end,
+        xion_wait=function() return W.xion_wait end, -- sboxion's respawn wait in an online session, or nil.
         -- Ghost slot k (W.ghosts[k]: {map=, feet=}), as main.lua's ghost(k) gives it.
         ghost=function(k)
             local gh=W.ghosts and W.ghosts[k]
@@ -971,4 +972,41 @@ W.paused=false; run(g,1); assert(#W.resets==1)
 g=world(function(w) ready(w); w.paused=true end); run(g,0.25); g.rest('Zone_A','2'); run(g,2)
 W.rest='rest=1:Zone_A:1 starts=1'; run(g,0.25); W.paused=false; run(g,1)
 assert(#W.requests==1 and #W.resets==0 and logged('rest: Zone_A already reset'),'Our own rest while hers waited')
+-- SBO Xion (area Zone_SBO_Xion, type 5 on both sides, her ghost on our map): no solo area. The shared fight does not
+-- run there (no boss= on the fight line), so a co-op save takes its place: the respawn call after 3 s, for any member,
+-- the host and the pair or not. The wait notice gives sboxion's seconds. Another type-5 zone stays a solo area; SBO
+-- Xion off a co-op save waits. No return offer: SB has no spot warp there.
+local XMAP='/game/sbo_world/xion_p'
+local function xion(w)
+    w.zonetype,w.area,w.mate.zone,w.map,w.her_map=5,'Zone_SBO_Xion',5,XMAP,XMAP
+    w.fight,w.slot,w.host='fight=waiting mode=on why=no shared fight here',COOP,{id='9',pair='8'}
+    w.respawn=function() w.life={state=1,hp=1600} end
+end
+g=world(function(w) xion(w); w.xion_wait=10 end)
+run(g,0.25)
+assert(W.said[1]=='Kaanta can revive you. Otherwise you get up here in 10 s.',tostring(W.said[1]))
+run(g,3)
+assert(#W.calls==1 and W.calls[1]==RESPAWN,table.concat(W.logs,'|'))
+g=world(xion); run(g,0.25)
+assert(W.said[1]==WAIT,'No sboxion wait: the usual notice')
+g=world(function(w) xion(w); w.area='Zone_BossChallenge_X' end); run(g,4)
+assert(#W.calls==0 and logged('revive waits: solo area'))
+g=world(function(w) xion(w); w.slot=nil end); run(g,4)
+assert(#W.calls==0 and logged('revive waits: not a co-op save'),table.concat(W.logs,'|'))
+-- The friend's side in SBO Xion: a member who is neither host nor pair is said down, then revived by us.
+g=world(function(w)
+    xion(w)
+    w.life,w.members={state=1,hp=1600},{{id='9',slot=0,linked=true,name='Host'},{id='3',slot=1,linked=true,name='Cara'}}
+    w.vits={['3']={life=3,hp=0,max_hp=1600,zone=5}}
+    w.ghosts={[1]={map=XMAP,feet={X=1100,Y=2000,Z=300}}}
+end)
+run(g,2)
+assert(W.said[1]=='Cara is down. Stand next to them for 3 s to revive them.',table.concat(W.said,'|'))
+W.vits['3']={life=1,hp=1600,max_hp=1600,zone=5}
+run(g,0.25)
+assert(W.said[#W.said]=='You revived Cara.',table.concat(W.said,'|'))
+-- No return offer in SBO Xion.
+g=world(function(w) xion(w); far(w); w.respawn=nil end); run(g,1)
+for _,said in ipairs(W.said) do assert(said~=BACK,'No return offer in SBO Xion') end
+assert(g.back()==nil)
 print('group_test ok')
