@@ -103,7 +103,8 @@
 --     triggers, SB's Back still works) while our row is selected in SB's list (list.selected()) or our tile in the Hair
 --     Salon (salon.shown() and salon.selected()), else 0. Read every frame (a Confirm right after a move is held), sent
 --     only on a change. 0 on forget, stop, the menu closing, a tab change, the salon going down and an error in the
---     page's reads (one log line). The first tick sends 0, so a Lua reload leaves no hold.
+--     page's reads (one log line; 0 and the top hold off on every frame until a list read runs clean). The first
+--     tick sends 0, so a Lua reload leaves no hold.
 local Fits=require('closet.fits')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
@@ -149,7 +150,7 @@ function EquipPage.new(o)
     local sent=nil -- The hold level last handed to pause_hold (nil: none yet).
     local said_off=false -- The native hold's 'off' logged.
     local said_buttons=false -- Our buttons' tick raised (its line logged).
-    local failed=false -- The last tick raised (its line logged).
+    local failed=false -- A list read raised and none ran clean since (its line logged; every hold given back).
     local self={}
     local Page=o.online_page or require('ui.kit.online_page')
     local pm=o.page_model
@@ -910,6 +911,7 @@ function EquipPage.new(o)
         if top_on==nil then top(false) end -- A Lua reload under a closet sort leaves no native top hold on.
         if sticks_on==nil then sticks(false) end -- Nor a stick hold of the camera mode.
         local t=clock()
+        local clean=false
         if t>=at then
             at=t+EquipPage.TICK
             local kind=list.tick()
@@ -934,6 +936,7 @@ function EquipPage.new(o)
                 equip_rules(kind)
                 hover(read(kind))
             end
+            clean=true -- A list read in this pass: a clean end of the pass ends the error state.
         end
         if up then
             local bits=o.pad_bits and o.pad_bits() or 0
@@ -993,16 +996,20 @@ function EquipPage.new(o)
             end
             r3,dpad=r,h
         end
-        send(up and level() or 0)
+        local n=up and level() or 0
+        if clean then failed=false end
+        send(failed and 0 or n)
     end
-    -- An error in the reads never leaves SB's Confirm and Cancel held: hold 0 and one line until a tick runs clean.
+    -- An error in the reads never leaves an SB action held: hold 0, the top hold off and SB's arrow presses its own on
+    -- every frame until a list read runs clean (the frames between two list reads too); one line with its traceback.
     function self.tick()
         if bulk and not (o.thumbs.running and o.thumbs.running()) then bulk=false; list.refresh() end
-        local fine,e=pcall(pass)
-        if fine then failed=false
-        else
-            send(0)
+        local fine,e=xpcall(pass,debug.traceback)
+        if not fine then
             if not failed then failed=true; log('equip: tick: '..tostring(e)) end
+            send(0)
+            top(false)
+            counted=false
         end
         studio.tick()
     end

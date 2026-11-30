@@ -177,7 +177,7 @@ function List.new(o)
             return
         end
         local owned={}
-        for _,s in ipairs(sb) do owned[U.text(s.o.ItemAlias)]=true end
+        for _,s in ipairs(sb) do local a=U.text(s.o.ItemAlias); if a then owned[a]=true end end -- nil: not read.
         for _,row in ipairs(o.rows(kind,owned) or {}) do
             local x=List.make_row(cls,lv,src)
             if x then

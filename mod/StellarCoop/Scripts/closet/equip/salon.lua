@@ -149,7 +149,7 @@ function Salon.new(o)
         end
         local owned,top={},-1
         for _,s in ipairs(sb) do
-            owned[U.text(s.o.ItemAlias)]=true
+            local a=U.text(s.o.ItemAlias); if a then owned[a]=true end -- nil: not read.
             top=math.max(top,tonumber(s.o.Index) or -1)
         end
         local base=math.max(top+1000,Salon.BASE)

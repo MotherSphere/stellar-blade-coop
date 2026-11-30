@@ -76,6 +76,17 @@ return run('salon', {
         FindAllOf = nil
         if not good then error(why, 0) end
     end,
+    -- A tile whose alias reads as a TrivialObject (U.text nil) is left out of owned: our tiles still go in.
+    an_unread_alias_is_left_out_of_owned = function()
+        F.reset()
+        local items = sb(3)
+        items[2].ItemAlias = {ToString = setmetatable({}, {__name = 'TrivialObject'})}
+        local g = grid(items)
+        local s, spy = make({now = g})
+        s.tick()
+        eq(#g.TileView_ItemList.items, 6, "our 3 tiles after SB's 3")
+        eq(spy.rows[1].HR_0, true) eq(spy.rows[1].HR_2, true)
+    end,
     tiles_are_added_once_after_sbs = function()
         F.reset()
         local g = grid(sb(12))

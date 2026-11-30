@@ -226,7 +226,15 @@ local function make(w, real, opts)
             tick = function() K.ticks = K.ticks + 1 end}
     end}
     if real then online_page = require('ui.kit.online_page') end
-    local p = EquipPage.new({list = L, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
+    -- opts.real_list: the real closet/equip/list.lua over W (its rows from opts.real_list(kind, owned)) in place of L.
+    local p
+    local list = L
+    if opts and opts.real_list then
+        list = require('closet.equip.list').new({log = function(m) s.logs[#s.logs + 1] = m end,
+            master = function() return W.master end, rows = opts.real_list,
+            hiding = function() return p.showing() end})
+    end
+    p = EquipPage.new({list = list, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
         thumbs = TH, pause_page = function() return s.page end, pad_bits = function() return s.bits end,
         dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
@@ -748,6 +756,72 @@ return run('page', {
         eq(p.sort(), nil) eq(p.filter(), 'all') eq(L.refreshes, n + 1) same(s.tops, {false, true, false})
         -- The next cycle needs SB to go round again.
         L.sort = 1; p.tick() eq(p.sort(), nil)
+    end,
+    -- In game SB's own sort key (F on the keyboard) rebuilt SB's Nano Suit list and a row's read then raised in our
+    -- list read on every tick ('unreal.lua:48: attempt to call a TrivialObject value (method 'ToString')'): the sort
+    -- read after it never ran (no Custom), the preview kept the last look. The real list over SB's rebuilt rows: the
+    -- whole cycle Default, By Name, By Stats, Custom, Stock, Default; the preview follows SB's selection.
+    sbs_sort_rebuild_keeps_the_cycle_and_the_preview = function()
+        local trivial = setmetatable({}, {__name = 'TrivialObject'})
+        local p, s, _, _, ST, _, R = make({}, nil, {real_list = function()
+            return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+        end})
+        local W = s.W
+        W.inven.SortIndex = 0
+        p.tick()
+        eq(#W.lv.items, 9, "our row after SB's 8")
+        W.lv.select(8); p.tick()
+        same(map(ST.showing()), {FullOutfit = 'y'}, 'our row on the studio')
+        -- SB sorts: new row objects, one whose alias reads as a TrivialObject, the selection on an SB row.
+        local function sb_sort(mode)
+            local items = {}
+            for i = 0, 7 do items[#items + 1] = F.row(i) end
+            items[3].ItemAlias = {ToString = trivial}
+            W.lv.items = items
+            W.lv.select(2)
+            W.inven.SortIndex = mode
+            p.tick()
+        end
+        sb_sort(1)
+        for _, l in ipairs(s.logs) do ok(not l:find('^equip: tick:'), l) end
+        eq(ST.showing(), nil, "SB's row: SB's own look, not the stale one")
+        eq(#W.lv.items, 9, 'our row added again')
+        sb_sort(2)
+        eq(p.sort(), nil, "SB's own modes")
+        sb_sort(0)
+        eq(p.sort(), 'custom', 'SB went round: Custom') same(R.opens, {'custom'}) eq(s.tops[#s.tops], true)
+        s.top_n = 1; p.tick()
+        eq(p.sort(), 'stock')
+        s.top_n = 1; p.tick()
+        eq(p.sort(), nil, "SB's own sort again") eq(s.tops[#s.tops], false)
+        for _, l in ipairs(s.logs) do ok(not l:find('^equip: tick:'), l) end
+    end,
+    -- In game a read raised on every list read (each TICK s): the frames between them ran clean, so the hold went back
+    -- to the camera mode's 1 there and the line was logged 536 times. Until a list read runs clean: hold 0 on every
+    -- frame, the top hold off, one line with where it raised.
+    an_error_in_the_reads_gives_every_hold_back = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        local tick = L.tick
+        L.sb(); p.tick()
+        p.key('cam_mode') eq(held(s), 1, 'camera mode')
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            L.tick = function() error('a read') end
+            s.now = 1; p.tick()
+            eq(held(s), 0, 'the error: hold 0') eq(s.tops[#s.tops], false, 'the top hold off')
+            s.now = 1.05; p.tick()
+            eq(held(s), 0, 'a frame with no list read: still 0')
+            s.now = 1.2; p.tick()
+            local n = 0
+            for _, l in ipairs(s.logs) do if l:find('^equip: tick:') then n = n + 1; ok(l:find('traceback'), l) end end
+            eq(n, 1, 'one line until a list read runs clean')
+            L.tick = tick
+            s.now = 1.4; p.tick()
+            eq(held(s), 1, 'clean again: the camera mode holds again')
+        end)
+        EquipPage.TICK = 0
+        if not good then error(why, 0) end
     end,
     -- A Lua reload during a closet sort left the native top hold on: a new page's first tick hands pause_top false.
     a_new_pages_first_tick_calls_pause_top_false = function()
