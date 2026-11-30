@@ -9,10 +9,11 @@
 -- view or grid that SB freed is never read (U.valid then the full name).
 --
 -- o: {rows=fn(owned) -> Rows.list(model,'hair',...) result, icon=fn(row) -> IconAssetPath string|nil (nil keeps the
---     icon copied from SB's tile), find=fn -> grid|nil (default Salon.find: SALON_UP), log}
+--     icon copied from SB's tile), find=fn -> grid|nil (default Salon.find: SALON_UP), hiding=fn -> bool (the closet's
+--     options page hides the grid: the salon stays up on the live view while it does), log}
 -- log: one line per fill (its count), once a Lua load when there is no hair row or a tile is not made.
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
--- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, master, forget, stop}: see each function.
+-- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, master, grid, forget, stop}: see each function.
 --
 -- Facts:
 --   SALON: grid WB_HairSalonGridList_C (in WB_HairSalon_Master_C), child TileView_ItemList (a UMG TileView), tiles
@@ -108,8 +109,10 @@ function Salon.new(o)
     local title=nil -- {w, full}: the detail panel's TextBlock that showed sb_name.
     local looked=false -- The walk for it ran in this view.
 
+    local grid=nil -- {w, full}: the grid the last find gave.
     local function view()
         local g=U.valid(find())
+        grid=g and {w=g,full=full(g)} or nil
         return g and U.valid(g.TileView_ItemList)
     end
     local function split(tv)
@@ -183,7 +186,8 @@ function Salon.new(o)
     local self={}
     -- Salon up: our tiles added when missing, our tile's text in the detail panel. Salon down: forget.
     function self.tick()
-        local tv=view()
+        -- While the closet's page hides the grid, find sees no visible grid: the live view stays.
+        local tv=up and o.hiding and o.hiding() and live_view(current) or view()
         if not tv then self.forget(); return end
         up,current=true,tv
         if full(tv)~=vname then kept,filled,vname,title,looked=({}),false,full(tv),nil,false; detail.forget() end
@@ -213,6 +217,11 @@ function Salon.new(o)
             if full(x):find('^WB_HairSalon_Master_C ') then return x end
         end
         return nil
+    end
+    -- The live grid WB_HairSalonGridList_C while the salon is up, or nil (the closet's page hides it).
+    function self.grid()
+        local g=up and grid and U.valid(grid.w)
+        if g and full(g)==grid.full then return g end
     end
     -- Our tile's row under the cursor, or nil and SB's tile there: the mouse's hovered entry while it moved last, else
     -- the selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).
@@ -267,7 +276,7 @@ function Salon.new(o)
     end
     -- Every kept object dropped, no engine call; the tile class stays.
     function self.forget()
-        kept,filled,vname,current,up=({}),false,nil,nil,false
+        kept,filled,vname,current,up,grid=({}),false,nil,nil,false,nil
         last_hover,last_sel,by_mouse=nil,nil,false
         title,looked,sb_name=nil,false,nil
         detail.forget()

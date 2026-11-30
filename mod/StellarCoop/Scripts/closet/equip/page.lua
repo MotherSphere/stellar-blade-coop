@@ -286,7 +286,11 @@ function EquipPage.new(o)
         e.hid={}
         local m=o.master and U.valid(o.master())
         local set=m and U.valid(m.WB_Equip_Set)
-        if not set then return end
+        if not set then -- The Hair Salon (no pause menu): its grid Hidden while our page shows over it.
+            local g=salon.shown() and salon.grid and U.valid(salon.grid())
+            if g then e.hid[1]={w=g,full=full(g),vis=g:GetVisibility()}; g:SetVisibility(HIDDEN) end
+            return
+        end
         local inven=U.valid(set.WB_Equip_Inven)
         local lv=inven and U.valid(inven.ListView_Inven)
         local sel=lv and U.valid(lv:BP_GetSelectedItem())

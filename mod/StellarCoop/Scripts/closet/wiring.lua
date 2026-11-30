@@ -135,6 +135,7 @@ local function none(why) note(why); grid=nil; return nil end
 -- No pause menu needed: SB takes WB_GameMenu_Master out while the Hair Salon shows [V P4 log 15:09:49.974: no master,
 -- no LookButton, indicator HairSalon_Back].
 local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
+    hiding=function() return M.closet_equip.showing()==true end,
     find=function()
         if listed then return none("no walk while SB's list shows") end
         if not (M.kit~=nil and M.kit.paused(true)) then return none('no walk while the game is not paused') end

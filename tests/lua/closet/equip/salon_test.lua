@@ -22,7 +22,7 @@ local function make(g, o)
     o = o or {}
     local spy = {rows = {}, logs = {}}
     local s = Salon.new({find = function() return g.now end, log = function(m) spy.logs[#spy.logs + 1] = m end,
-        icon = o.icon,
+        icon = o.icon, hiding = o.hiding,
         rows = o.rows or function(owned)
             spy.rows[#spy.rows + 1] = owned
             return F.rows(o.n or 3, 'pack:h')
@@ -138,6 +138,19 @@ return run('salon', {
         g.TileView_ItemList.items = sb(12)
         box.now = g
         s.tick() eq(#g.TileView_ItemList.items, 15, 'added again')
+    end,
+    -- The closet's options page hides the grid (find then sees none visible): the salon stays up on the live view
+    -- and grid() gives the grid to give back; with the page gone a missing grid is the salon going.
+    the_grid_hidden_by_our_page_keeps_the_salon = function()
+        F.reset()
+        local g = grid(sb(12))
+        local box, hid = {now = g}, false
+        local s = make(box, {hiding = function() return hid end})
+        s.tick() eq(s.grid(), g, 'the live grid')
+        hid, box.now = true, nil
+        s.tick() eq(s.shown(), true, 'still up') eq(s.grid(), g) eq(#g.TileView_ItemList.items, 15, 'no refill')
+        hid = false
+        s.tick() eq(s.shown(), false) eq(s.grid(), nil)
     end,
     selected_reads_our_tile = function()
         F.reset()

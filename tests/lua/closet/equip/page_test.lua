@@ -109,6 +109,7 @@ local function make(w, real, opts)
     function S.forget() S.forgets = S.forgets + 1 end
     function S.stop() S.stops = S.stops + 1 end
     function S.master() return s.salon_master end
+    function S.grid() return s.salon_grid end
     local ST = {shown = nil, ticks = 0, stops = 0, forgets = 0, shows = 0}
     function ST.show(c) ST.shown = c; ST.shows = ST.shows + 1; return true end
     function ST.showing() return ST.shown end
@@ -1462,6 +1463,7 @@ return run('page', {
             function root:GetChildAt(i) return self.children[i + 1] end
             function root:AddChildToCanvas(c) self.children[#self.children + 1] = c; return any('slot') end
             s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+            s.salon_grid = F.widget('WB_HairSalonGridList_C', 4)
             S.sel = row('pack:h2'); p.tick()
             if how == 'pad' then s.held = 0; p.tick(); s.held = 3; p.tick()
             elseif how == 'key' then eq(p.key('right'), true)
@@ -1471,7 +1473,9 @@ return run('page', {
             same(map(o[3]), {FullOutfit = 'x', Hair = 'h2'}, how .. ': the look with the hair')
             eq(p.showing(), true) eq(held(s), 1, how .. ': every salon action held')
             eq(#root.children, 1, how .. ": the page's canvas in the salon's master")
+            eq(s.salon_grid.vis, HIDDEN, how .. ": SB's salon grid hidden under the page")
             eq(p.pad('back'), true) eq(p.showing(), false)
+            eq(s.salon_grid.vis, 4, how .. ': the grid given back')
             -- SB's own tile: nothing.
             s.now = s.now + 1
             S.sel = nil; p.tick()
