@@ -243,6 +243,55 @@ run('presets', {
             ok(r.p.wear(1))
         end)
     end,
+    -- The installed file of the game check (one converted preset of a pack outfit not installed here): listed, on the
+    -- Presets page too. A first read refused by a lock (errno 13) leaves the presets unread, logged, tried again at
+    -- the next use; nothing is written while unread.
+    the_installed_file_lists_its_preset_after_a_refused_read = function()
+        local line = '1 keep=colour\t1 keep=head\t1 keep=shape\t1 look AiK_VIPGuard_9099.dekcnsAiK_Weapon_VIP_12008\t' ..
+            '1 o:AiK_VIPGuard_9099.dekcnsAiK_Weapon_VIP_12008 colour:1=custom:0.75,0.75,0.75,1\t' ..
+            '1 o:AiK_VIPGuard_9099.dekcnsAiK_Weapon_VIP_12008 variant=1\tfav AncientAngel719_P\tv2'
+        with_suit(function()
+            local r = rig()
+            r.pstore.file = line
+            local locked = true
+            local load = r.pstore.load
+            r.pstore.load = function()
+                if locked then return nil, 'Permission denied', 13 end
+                return load()
+            end
+            local p = r.new()
+            ok(has(r.log, 'coop-closet-presets.txt not read (Permission denied)'), 'logged')
+            eq(#p.list(), 0, 'nothing read yet')
+            eq((p.save('x')), nil, 'no save while unread')
+            eq(r.pstore.file, line, 'the file untouched')
+            locked = false
+            local list = p.list()
+            eq(#list, 1, 'read at the next use')
+            eq(list[1].n, 1) eq(list[1].fit, 'AiK_VIPGuard_9099.dekcnsAiK_Weapon_VIP_12008') eq(list[1].gone, true)
+            eq(p.is_fav('AncientAngel719_P'), true)
+            -- The Presets page's rows of that file.
+            local T = require('ui.text')
+            local pm = require('closet.equip.page_model').new({model = {}, presets = p, words = function() return T.en end,
+                dress = r.dress})
+            local rows = pm.region_rows('presets')
+            eq(#rows, 2) eq(rows[2].id, 'preset:1') eq(rows[2].text, 'Preset 1') eq(rows[2].line, T.en.closet.equip.missing)
+        end)
+    end,
+    -- A look line Dress.parse refuses: the preset is refused (no dress.off, nothing worn), kept in the file as it was.
+    a_look_that_does_not_read_refuses_the_preset = function()
+        with_suit(function()
+            local r = rig()
+            r.pstore.file = '1 look s b@d\t1 name=Odd\tv2'
+            local p = r.new()
+            eq(p.list()[1].gone, true, 'listed as gone')
+            local good, why = p.wear(1)
+            eq(good, false) ok(why:find('does not read', 1, true), why)
+            eq(r.offs, 0, 'no piece taken off') eq(#r.worn, 0, 'nothing worn')
+            eq(p.choices(1), nil, 'no preview')
+            p.save('Other')
+            ok(r.pstore.file:find('1 look s b@d', 1, true), 'its look kept: ' .. r.pstore.file)
+        end)
+    end,
     delete_and_rename_keep_the_other_numbers = function()
         with_suit(function()
             local r = rig()

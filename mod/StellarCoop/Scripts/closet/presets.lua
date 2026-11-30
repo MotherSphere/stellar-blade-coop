@@ -21,6 +21,9 @@
 -- variant=<v>', '<n> o:<fit> <key>=<value>', '<n> c:<colour word>', '<n> s:<morph>=<value>' and, on a converted older
 -- preset only, '<n> keep=<colour|shape|head>' (wear leaves that layer as it is: the older preset held none). Each fit
 -- id as Fits.word gives it. They are read once at new.
+-- A look line Dress.parse refuses keeps its preset as it is in the file: listed as gone, refused at wear and in
+-- choices (never worn as no look). A read of the file that is refused (errno not 2) is tried again at each use; until
+-- it reads nothing is written.
 -- An older file (no 'v2': '<n> <fit> <variant>', '<n> <key>=<value>', '<n> head <fit> <slot> <variant>', '<n>
 -- h:<fit> <key>=<value>') is copied whole to coop-closet-presets-v1.txt (o.backup) first, then converted and written
 -- as v2. A copy that is not written leaves the file as it is (the presets read in memory, logged once).
@@ -89,13 +92,13 @@ function Presets.new(o)
     local self={}
     -- n -> {name, look=choices, opts={[fit]={variant, words}}, colour={words}, shape={words}, keep={...}}; fit -> true.
     local presets,favs={},{}
-    local line=store.load() or ''
+    local loaded,said_unread=false,false
     local function keep()
         local out={'v2'}
         for fit in pairs(favs) do out[#out+1]='fav '..Fits.word(fit) end
         for n,p in pairs(presets) do
             if p.name then out[#out+1]=n..' name='..p.name end
-            local look=Dress.words(p.look)
+            local look=p.raw or Dress.words(p.look)
             out[#out+1]=n..' look'..(look~='' and ' '..look or '')
             for fit,x in pairs(p.opts) do
                 out[#out+1]=n..' o:'..Fits.word(fit)..' variant='..x.variant
@@ -110,60 +113,85 @@ function Presets.new(o)
         local saved,why=store.save(table.concat(out,'\t'))
         if saved==false then log('presets: '..Presets.FILE..' not written: '..tostring(why)) end
     end
-    local v2=false
-    for item in line:gmatch('[^\t]+') do if item=='v2' then v2=true end end
-    if v2 then
-        for item in line:gmatch('[^\t]+') do
-            local fit=item:match('^fav (%S+)$')
-            local n=tonumber(item:match('^(%d+) '))
-            if fit then favs[Fits.unword(fit)]=true
-            elseif n then
-                local p=presets[n] or {opts={},colour={},shape={},keep={}}
-                presets[n]=p
-                local rest=item:match('^%d+ (.*)$')
-                local name=rest:match('^name=(.+)$')
-                local look=rest:match('^look ?(.*)$')
-                local ofit,ov=rest:match('^o:(%S+) variant=(%d+)$')
-                local wfit,word=rest:match('^o:(%S+) (%S+=%S+)$')
-                if name then p.name=name
-                elseif look then
-                    local words={}
-                    for w in look:gmatch('%S+') do words[#words+1]=w end
-                    p.look=Dress.parse(words) or {}
-                elseif ofit then
-                    ofit=Fits.unword(ofit)
-                    p.opts[ofit]=p.opts[ofit] or {words={}}
-                    p.opts[ofit].variant=tonumber(ov)
-                elseif wfit then
-                    wfit=Fits.unword(wfit)
-                    p.opts[wfit]=p.opts[wfit] or {words={}}
-                    table.insert(p.opts[wfit].words,word)
-                elseif rest:match('^c:') then table.insert(p.colour,rest:sub(3))
-                elseif rest:match('^s:') then table.insert(p.shape,rest:sub(3))
-                elseif rest:match('^keep=') then p.keep[rest:sub(6)]=true end
+    local function read(line)
+        local v2=false
+        for item in line:gmatch('[^\t]+') do if item=='v2' then v2=true end end
+        if v2 then
+            for item in line:gmatch('[^\t]+') do
+                local fit=item:match('^fav (%S+)$')
+                local n=tonumber(item:match('^(%d+) '))
+                if fit then favs[Fits.unword(fit)]=true
+                elseif n then
+                    local p=presets[n] or {opts={},colour={},shape={},keep={}}
+                    presets[n]=p
+                    local rest=item:match('^%d+ (.*)$')
+                    local name=rest:match('^name=(.+)$')
+                    local look=rest:match('^look ?(.*)$')
+                    local ofit,ov=rest:match('^o:(%S+) variant=(%d+)$')
+                    local wfit,word=rest:match('^o:(%S+) (%S+=%S+)$')
+                    if name then p.name=name
+                    elseif look then
+                        local words={}
+                        for w in look:gmatch('%S+') do words[#words+1]=w end
+                        -- A look Dress.parse refuses: the preset is kept as it is in the file and refused at wear,
+                        -- never worn as no look (that takes every closet piece off).
+                        p.look=Dress.parse(words)
+                        if not p.look then p.look,p.raw={},look end
+                    elseif ofit then
+                        ofit=Fits.unword(ofit)
+                        p.opts[ofit]=p.opts[ofit] or {words={}}
+                        p.opts[ofit].variant=tonumber(ov)
+                    elseif wfit then
+                        wfit=Fits.unword(wfit)
+                        p.opts[wfit]=p.opts[wfit] or {words={}}
+                        table.insert(p.opts[wfit].words,word)
+                    elseif rest:match('^c:') then table.insert(p.colour,rest:sub(3))
+                    elseif rest:match('^s:') then table.insert(p.shape,rest:sub(3))
+                    elseif rest:match('^keep=') then p.keep[rest:sub(6)]=true end
+                end
             end
-        end
-        for n,p in pairs(presets) do
-            if not p.look then presets[n]=nil end -- Items with no look line.
-            for _,x in pairs(p.opts) do x.variant=x.variant or 1 end
-        end
-    else
-        local old=read_v1(line,favs)
-        if old then
-            local saved,why=false,'no backup store'
-            if o.backup then saved,why=o.backup.save(line) end
-            for n,p in pairs(old) do presets[n]=convert(p) end
-            local count=0
-            for _ in pairs(presets) do count=count+1 end
-            if saved~=true then
-                log('presets: '..Presets.BACKUP..' not written ('..tostring(why)..'): '..Presets.FILE..
-                    ' left as it is, '..count..' older presets read')
-            else
-                keep()
-                log('presets: '..count..' presets converted to v2, old file in '..Presets.BACKUP)
+            for n,p in pairs(presets) do
+                if not p.look then presets[n]=nil end -- Items with no look line.
+                for _,x in pairs(p.opts) do x.variant=x.variant or 1 end
+            end
+        else
+            local old=read_v1(line,favs)
+            if old then
+                local saved,why=false,'no backup store'
+                if o.backup then saved,why=o.backup.save(line) end
+                for n,p in pairs(old) do presets[n]=convert(p) end
+                local count=0
+                for _ in pairs(presets) do count=count+1 end
+                if saved~=true then
+                    log('presets: '..Presets.BACKUP..' not written ('..tostring(why)..'): '..Presets.FILE..
+                        ' left as it is, '..count..' older presets read')
+                else
+                    keep()
+                    log('presets: '..count..' presets converted to v2, old file in '..Presets.BACKUP)
+                end
             end
         end
     end
+    -- The file read once it reads: a read refused (a lock of another program, errno not 2) leaves the presets unread,
+    -- logged once, and is tried again at each use; until then nothing is written (the file is never overwritten by an
+    -- empty list) and the presets list is empty.
+    local function ensure()
+        if loaded then return true end
+        local line,why,code=store.load()
+        if line==nil and code~=nil and code~=2 then
+            if not said_unread then
+                said_unread=true
+                log('presets: '..Presets.FILE..' not read ('..tostring(why)..'): tried again at the next use')
+            end
+            return false
+        end
+        loaded=true
+        read(line or '')
+        if said_unread then log('presets: '..Presets.FILE..' read') end
+        return true
+    end
+    ensure()
+    local UNREAD='closet: '..Presets.FILE..' is not read yet: try again'
     local function label(n) return presets[n].name or 'Preset '..n end
     -- A name with its tabs and line ends as spaces, nil when empty.
     local function clean(name)
@@ -199,6 +227,7 @@ function Presets.new(o)
     -- Preset p's choices that wear puts on: its installed ones (gone(fit) hears of each left out); an older preset with
     -- keep=head adds the worn head pieces. nil when it had choices and none is installed.
     local function pick(p,gone)
+        if p.raw then return nil end -- Its look did not read.
         local out={}
         for _,c in ipairs(p.look) do
             if installed(c.fit) then out[#out+1]={fit=c.fit,slots=c.slots}
@@ -213,6 +242,7 @@ function Presets.new(o)
 
     -- EVE's whole look as preset n (the first free number), named or not.
     function self.save(name)
+        if not ensure() then return nil,UNREAD end
         local n=1
         while presets[n] do n=n+1 end
         local p=snapshot()
@@ -225,6 +255,7 @@ function Presets.new(o)
     end
     -- Preset n takes EVE's whole look now; its name stays, an older preset's keep flags go.
     function self.overwrite(n)
+        if not ensure() then return false,UNREAD end
         n=tonumber(n)
         if not presets[n] then return false,'closet: no preset '..tostring(n) end
         local p=snapshot()
@@ -237,15 +268,18 @@ function Presets.new(o)
     -- The choices wear(n) would put on, nothing worn or set (the Presets page's hover); nil for no preset n or one with
     -- none of its fits installed.
     function self.choices(n)
+        ensure()
         local p=presets[tonumber(n)]
         return p and pick(p) or nil
     end
     -- Preset n on EVE: each fit's variant and values, the colours and the shape, then its choices worn by put (default
     -- dress.wear; none: dress.off). put also gets back, which puts every layer as it was.
     function self.wear(n,put)
+        if not ensure() then return false,UNREAD end
         n=tonumber(n)
         local p=presets[n]
         if not p then return false,'closet: no preset '..tostring(n) end
+        if p.raw then return false,'closet: '..label(n)..': its look does not read ('..p.raw..')' end
         local choices=pick(p,function(fit) log('presets: '..label(n)..': '..fit..' is not installed, left out') end)
         if not choices then return false,'closet: '..label(n)..': its pieces are not installed' end
         -- Each layer as it was, for back.
@@ -286,6 +320,7 @@ function Presets.new(o)
         return good,why
     end
     function self.delete(n)
+        if not ensure() then return false,UNREAD end
         n=tonumber(n)
         if not presets[n] then return false,'closet: no preset '..tostring(n) end
         local was=label(n)
@@ -296,6 +331,7 @@ function Presets.new(o)
     end
     -- A preset's name (nil or empty: none, so "Preset n").
     function self.rename(n,name)
+        if not ensure() then return false,UNREAD end
         n=tonumber(n)
         if not presets[n] then return false,'closet: no preset '..tostring(n) end
         presets[n].name=clean(name)
@@ -306,9 +342,10 @@ function Presets.new(o)
     -- The presets by number: {n, name (nil: none), fit (its whole outfit, else its first choice's, else nil),
     -- gone=a fit of it is not installed}.
     function self.list()
+        ensure()
         local out={}
         for n,p in pairs(presets) do
-            local fit,gone=nil,false
+            local fit,gone=nil,p.raw~=nil
             for _,c in ipairs(p.look) do
                 local f=Fits.get(c.fit)
                 if not c.slots and f and (f.Slot or 'FullOutfit')=='FullOutfit' then fit=fit or c.fit end
@@ -321,13 +358,14 @@ function Presets.new(o)
     end
     function self.fav(fit)
         if type(fit)~='string' or fit=='' then return false,Presets.USE end
+        if not ensure() then return false,UNREAD end
         favs[fit]=not favs[fit] or nil
         keep()
         local line2='closet: '..fit..(favs[fit] and ' is a favourite' or ' is not a favourite')
         log('presets: '..line2)
         return true,line2
     end
-    function self.is_fav(fit) return favs[fit]==true end
+    function self.is_fav(fit) ensure(); return favs[fit]==true end
     return self
 end
 
