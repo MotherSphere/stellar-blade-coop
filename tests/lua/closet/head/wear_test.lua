@@ -391,6 +391,9 @@ local tests = {
         eq(w.head.ponytail(), 'SB.Ponytail_Short')
         w.eve.pony.visible = false
         eq(w.head.ponytail(), 'SB.Ponytail_None')
+        -- Shown with no mesh (the game can clear the slot's mesh): none shows, so none is saved.
+        w.eve.pony.visible, w.eve.pony.SkeletalMesh = true, nil
+        eq(w.head.ponytail(), 'SB.Ponytail_None')
         player = nil
         local id, why = w.head.ponytail()
         eq(id, nil) eq(why, 'no EVE in the world')
