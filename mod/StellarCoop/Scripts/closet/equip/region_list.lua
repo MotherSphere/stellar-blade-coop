@@ -117,6 +117,15 @@ function RegionList.new(o)
             slot:SetSize({X=RegionList.AT.w,Y=RegionList.AT.h})
         end
         pcall(function() w:SetClipping(CLIP_TO_BOUNDS) end)
+        if not told.lists then -- One line a Lua load: the lists of SB's list class drawn now, ours included.
+            told.lists=true
+            local n=0
+            U.each(FindAllOf and FindAllOf('WB_Equip_InvenList_C') or {},function(_,x)
+                x=U.valid(x)
+                if x and x:IsVisible() then n=n+1 end
+            end)
+            log('region list: '..n..' WB_Equip_InvenList_C visible at open (ours included)')
+        end
         cur={w=w,full=full(w),region=region,rows=rows or {},kept={}}
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()
@@ -198,8 +207,15 @@ function RegionList.new(o)
         pcall(give_back)
         if live(c.w,c.full) then c.w:RemoveFromParent() end
     end
-    -- Every kept widget dropped with no engine call (the menu may be freed).
-    function self.forget() cur,hid=nil,nil; detail.forget() end
+    -- Every kept widget dropped; our list out of the menu while it still lives (U.valid then the full name, so a freed
+    -- menu is not touched). The page forgets on a tab change with the menu kept: a list left there drew under the
+    -- next open's list, two rows' texts stacked after a scroll (game check of 8f8ef9a7).
+    function self.forget()
+        local c=cur
+        cur,hid=nil,nil
+        detail.forget()
+        if c and live(c.w,c.full) then pcall(function() c.w:RemoveFromParent() end) end
+    end
     function self.stop() self.close(); self.forget() end
     return self
 end

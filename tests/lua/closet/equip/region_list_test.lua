@@ -137,6 +137,35 @@ return run('region_list', {
         r.tick() eq(r.selected(), nil) r.close() r.stop()
         eq(F.touched, 0) same(F.calls, {})
     end,
+    -- In game two lists drew in one place (two rows' texts stacked after a scroll): forget (the page on another tab,
+    -- the menu kept) dropped our list with no RemoveFromParent, so the next open added a second one.
+    forget_then_open_leaves_one_list = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        local function lists()
+            local n = 0
+            for _, c in ipairs(p.root.children) do if c.ListView_Inven then n = n + 1 end end
+            return n
+        end
+        r.open('head', rows()) r.forget() eq(lists(), 0, 'forget takes a live list out')
+        r.open('head', rows()) r.close() r.open('torso', rows()) eq(lists(), 1)
+        F.free(ours(p)) F.reset() r.forget() eq(F.touched, 0, 'a freed list is not touched')
+    end,
+    open_logs_the_visible_lists_once = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        local was = FindAllOf
+        FindAllOf = function(c) return c == 'WB_Equip_InvenList_C' and {p.root.children[#p.root.children]} or nil end
+        r.open('head', rows()) r.open('torso', rows())
+        FindAllOf = was
+        local n = 0
+        for _, m in ipairs(spy.logs) do
+            if m:find('WB_Equip_InvenList_C visible', 1, true) then n = n + 1; eq(m:match('(%d+) WB'), '1') end
+        end
+        eq(n, 1, 'one line')
+    end,
     stop_removes_it = function()
         F.reset()
         local p = F.page({})
@@ -154,7 +183,8 @@ return run('region_list', {
             make_row = List.make_row, row_class = function() return cls end, controller = function() return PC end,
             icon = function() end, log = function(m) spy.logs[#spy.logs + 1] = m end})
         r.open('head', rows())
-        eq(#ours(p).ListView_Inven.items, 0) eq(#spy.logs, 1)
+        eq(#ours(p).ListView_Inven.items, 0)
+        eq(#spy.logs, 2) eq(spy.logs[2], 'region list: no row class yet (open an SB list first)')
         cls = F.CLASS
         r.tick() eq(#ours(p).ListView_Inven.items, 8)
     end,
