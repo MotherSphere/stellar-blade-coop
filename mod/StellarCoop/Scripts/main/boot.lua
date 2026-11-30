@@ -201,6 +201,27 @@ function M.top_presses()
     if got>=2 then return got-2 end
     return nil,'coop_equip_top_read answered '..got
 end
+-- The closet's stick hold (closet/equip/page.lua's camera mode, native/src/closet/equip_hold.h pauses_sticks): while
+-- on, SB's right stick turns and zooms the studio no more (the closet camera pans with it). M.pause_sticks(on)
+-- answers as M.pause_hold (coop_equip_sticks_on or _off, 2 arguments). An older DLL without them: nil and why.
+local STICKS={[true]='coop_equip_sticks_on',[false]='coop_equip_sticks_off'}
+local native_sticks,sticks_why={},{}
+if loaded then
+    for k,name in pairs(STICKS) do
+        native_sticks[k],sticks_why[k]=package.loadlib(M.folder..'\\StellarCoop.dll',name)
+    end
+end
+function M.pause_sticks(on)
+    local k=on==true
+    local name,f=STICKS[k],native_sticks[k]
+    if type(f)~='function' then
+        return nil,'the native part has no '..name..' ('..tostring(sticks_why[k] or why)..')'
+    end
+    local got=select('#',f(0,0))
+    if got==1 then return 'set' end
+    if got==2 then return 'off' end
+    return nil,name..' answered '..got
+end
 -- The SBO menu's Closet row (closet/wiring.lua's closet_open, native/src/closet/pause_open.h), run by the native part on
 -- the game thread: SB's pause menu asked for on its Equipment page. How many of four arguments come back is the
 -- answer: 'opened' (SB took the request, or one already waits: the menu opens at its next UI tick unless SB's

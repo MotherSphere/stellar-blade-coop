@@ -1167,7 +1167,8 @@ pe={answer=1,calls=0,missing=false}
 ps={answer=1,calls=0,missing=false}
 pp={answer=12,calls=0,missing=false}
 pa={answer=9,calls=0,missing=false}
--- The native part's closet hold (coop_equip_hold_off, _all, _camera, _pick, coop_equip_top_on, _off): each call hands
+-- The native part's closet hold (coop_equip_hold_off, _all, _camera, _pick, coop_equip_top_on, _off,
+-- coop_equip_sticks_on, _off): each call hands
 -- back answer of its 2 arguments (1 set, 2 off); coop_equip_top_read top of its 18; names: the exports called, in
 -- order; missing: an older DLL without them.
 eh={answer=1,names={},missing=false,top=2}
@@ -1208,7 +1209,7 @@ function load_main(with_native,no_folder,source)
                 return table.unpack({...},1,eh.top)
             end
         end
-        if name:find('^coop_equip_hold_') or name:find('^coop_equip_top_') then
+        if name:find('^coop_equip_hold_') or name:find('^coop_equip_top_') or name:find('^coop_equip_sticks_') then
             if eh.missing then return nil,'not exported' end
             return function(...)
                 assert(select('#',...)==2,name..': 2 arguments, the most it hands back')

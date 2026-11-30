@@ -8,7 +8,10 @@
 // each by a compare-and-swap from SB's function only (another mod's value is never overwritten). A hook asks decide
 // under its own SEH latch and runs SB's function with the same arguments unless the verdict is held. Coop off and a
 // fault give both slots back at the next coop_tick (compare-and-swap from our hook only) and the level goes back to
-// off. The DLL is pinned, so a call still inside a hook after the give-back is safe. Nothing is logged here: the
+// off. The stick hold (closet/equip_hold.h) swaps the Equipment logic's slot 9 the same way at the first
+// coop_equip_sticks_* call, alone, with its own state and SEH latch; coop off and its fault give it back the same way.
+// Its hook runs SB's tick each time, so a map change, a cutscene or photo mode (no Equipment page ticking) calls it
+// not at all. The DLL is pinned, so a call still inside a hook after the give-back is safe. Nothing is logged here: the
 // worker's log is not the game thread's, so Lua logs the exports' answer (closet/equip/page.lua).
 
 namespace coop::pose {
@@ -73,6 +76,54 @@ uint64_t equip_hold_hook(size_t i) {
 }
 uint64_t equip_hold_original(size_t i) { return base + (coop::equip_hold::kSlots[i].input - game::kImageBase); }
 
+using LogicTick = void (*)(void *logic, float dt); // FUN_141db2960: (logic, delta seconds).
+std::atomic<bool> equip_sticks_on{false};          // The stick hold: Lua's camera mode is on.
+std::atomic<bool> equip_sticks_live{false}, equip_sticks_faulted{false};
+std::atomic<uint64_t> equip_sticks_fault_code{0}, equip_sticks_fault_rva{0}, equip_sticks_fault_address{0};
+Filter equip_sticks_state = Filter::untried; // The game thread's.
+uint64_t equip_sticks_original() { return base + (coop::equip_hold::kEquipTick.input - game::kImageBase); }
+// The singleton's right stick floats written 0 (FUN_1421343b0's global read, never the function: it would make one).
+__declspec(noinline) void equip_sticks_zero() {
+  using coop::equip_hold::kInputSingleton;
+  coop::equip_hold::zero_sticks(reinterpret_cast<void *>(at<uintptr_t>(base + (kInputSingleton - game::kImageBase))));
+}
+void equip_sticks_tick(void *logic, float dt) { // In 0x145c285b8, the Equipment logic's slot 9.
+  if (coop::equip_hold::pauses_sticks(equip_sticks_on, !blocked) && equip_sticks_live && !equip_sticks_faulted) {
+    __try {
+      equip_sticks_zero();
+    } __except (fault_filter(GetExceptionInformation(), equip_sticks_fault_code, equip_sticks_fault_rva,
+                             equip_sticks_fault_address)) {
+      equip_sticks_faulted = true;
+    }
+  }
+  game_function<LogicTick>(coop::equip_hold::kEquipTick.input)(logic, dt);
+}
+// Once a run: slot 9 ours by a compare-and-swap from SB's function only.
+void equip_sticks_install() {
+  using coop::equip_hold::kEquipTick;
+  equip_sticks_state = Filter::refused;
+  if (*reinterpret_cast<const volatile uint64_t *>(base + (kEquipTick.slot - game::kImageBase)) !=
+      equip_sticks_original())
+    return; // Another mod's hook, or not SB's function: left as it is.
+  uint64_t held = 0;
+  const uint64_t hook = reinterpret_cast<uintptr_t>(&equip_sticks_tick);
+  if (!swap_slot(kEquipTick.slot, equip_sticks_original(), hook, held) || held != equip_sticks_original())
+    return;
+  equip_sticks_state = Filter::on;
+  equip_sticks_live = true;
+}
+// Each coop_tick: after coop off or its fault, the hold off and slot 9 back, once.
+void equip_sticks_give_back() {
+  if (!(blocked || equip_sticks_faulted) || equip_sticks_state != Filter::on)
+    return;
+  equip_sticks_live = false;
+  equip_sticks_on = false;
+  equip_sticks_state = Filter::off;
+  uint64_t held = 0;
+  swap_slot(coop::equip_hold::kEquipTick.slot, reinterpret_cast<uintptr_t>(&equip_sticks_tick),
+            equip_sticks_original(), held);
+}
+
 // Once a run: both slots ours, or neither (a refused second swap puts the first back).
 void equip_hold_install() {
   using coop::equip_hold::kSlots;
@@ -93,6 +144,7 @@ void equip_hold_install() {
 }
 // Each coop_tick: after coop off or a fault, the level off and the slots back, once.
 void equip_hold_tick() {
+  equip_sticks_give_back();
   if (!(blocked || equip_hold_faulted) || equip_hold_state != Filter::on)
     return;
   equip_hold_live = false;
@@ -130,6 +182,17 @@ int equip_top_set(bool on) {
   equip_hold_top = on;
   if (!on)
     equip_top_presses.drop();
+  return 1;
+}
+// coop_equip_sticks_on and _off's answer, as equip_hold_set's: 1 the stick hold is set, 2 off.
+int equip_sticks_set(bool on) {
+  if (!game_pinned || blocked || equip_sticks_faulted)
+    return 2;
+  if (equip_sticks_state == Filter::untried)
+    equip_sticks_install();
+  if (equip_sticks_state != Filter::on)
+    return 2;
+  equip_sticks_on = on;
   return 1;
 }
 // coop_equip_top_read's answer: 2 + the kept top presses since the last read (0 to kTopRead, the rest kept), 1 off.

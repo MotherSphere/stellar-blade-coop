@@ -18,6 +18,12 @@
 // FUN_141db72a0 steps SB's sort (FUN_141dcda10: the next of the slot's sort modes, then the refill). While the closet's
 // own Custom or Stock sort is on, Lua turns the top hold on: each press of it (event+0x30 0, as the dispatcher acts
 // only then) is kept from SB and counted for Lua (TopPresses), at any level.
+// The stick hold (the closet camera mode, where the right stick pans the studio): SB's studio turns and zooms from its
+// input singleton's right stick floats, +0x410 (written by FUN_142500bc0, bound to UI_RightStick_XAxis by
+// FUN_1425002f0) and +0x414 (FUN_142500c00, UI_RightStick_YAxis), read on a pad by FUN_141dbe790. Only the Equipment
+// logic's tick, its vtable slot 9 FUN_141db2960, calls FUN_141dbe790. While the stick hold is on, a hook in slot 9 writes
+// both floats 0 and then runs SB's tick, so SB's read sees a still stick; the next axis event writes them again. The
+// singleton is DAT_1470375a8, made by FUN_1421343b0 (0x588 bytes); the hook only reads the global, a null one is skipped.
 // equip_hold_game.inc swaps both slots for one hook each, both asking decide below. Neither logic compares UI_GameMenu
 // (the pause key), so passing it changes nothing in them. The mouse reaches neither slot: a list click goes through
 // the list's own listeners (FUN_141df1220, FUN_141df12c0) and a salon tile through Blueprint events. The addresses are
@@ -104,6 +110,23 @@ constexpr std::array<Slot, 2> kSlots{{
     {kEquipVtable + 14 * 8, 0x141db2c60}, // 0x145c285e0: FUN_141db2c60, the Equipment logic's dispatcher.
     {kSalonVtable + 14 * 8, 0x141e25f10}, // 0x145c31ee8: FUN_141e25f10, the Hair Salon logic's dispatcher.
 }};
+// The stick hold's slot: the Equipment logic's tick (0x145c285b8, slot 9: FUN_141db2960, SB's per-frame update of the
+// page, which calls the studio's input read FUN_141dbe790).
+constexpr Slot kEquipTick{kEquipVtable + 9 * 8, 0x141db2960};
+constexpr uint64_t kInputSingleton = 0x1470375a8; // DAT_1470375a8: FUN_1421343b0's input singleton, null until made.
+constexpr size_t kInputSingletonSize = 0x588;      // FUN_1421343b0 allocates 0x588 bytes for it.
+constexpr size_t kRightStickX = 0x410;             // float: UI_RightStick_XAxis (FUN_142500bc0 writes it).
+constexpr size_t kRightStickY = 0x414;             // float: UI_RightStick_YAxis (FUN_142500c00 writes it).
+// sticks: Lua's stick hold (the camera mode); on: false after coop off.
+constexpr bool pauses_sticks(bool sticks, bool on) { return on && sticks; }
+// Both right stick floats of the singleton at s written 0; no singleton: nothing.
+inline void zero_sticks(void *s) {
+  if (!s)
+    return;
+  auto *const p = static_cast<unsigned char *>(s);
+  *reinterpret_cast<volatile float *>(p + kRightStickX) = 0.f;
+  *reinterpret_cast<volatile float *>(p + kRightStickY) = 0.f;
+}
 constexpr uint64_t kGameMenu = 0x146f52f38;     // The FName global of UI_GameMenu (FUN_14076f4d0 fills it).
 constexpr uint64_t kLeftTrigger = 0x146f52ee8;  // The FName global of UI_LeftTrigger (FUN_14076edf0 fills it).
 constexpr uint64_t kRightTrigger = 0x146f52ef0; // The FName global of UI_RightTrigger (FUN_14076eea0 fills it).

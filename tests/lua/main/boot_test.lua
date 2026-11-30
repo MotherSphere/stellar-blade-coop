@@ -1385,6 +1385,17 @@ pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
     assert(table.concat(eh.names,' ')=='coop_equip_top_on coop_equip_top_off coop_equip_top_on coop_equip_top_read'
         ..' coop_equip_top_read coop_equip_top_read',table.concat(eh.names,' '))
     eh.top,eh.answer=2,1
+    -- The stick hold (M.pause_sticks): on and off as the levels; an older DLL without it: nil and why.
+    eh.names={}
+    assert(M.pause_sticks(true)=='set' and M.pause_sticks(false)=='set')
+    eh.answer=2; assert(M.pause_sticks(true)=='off')
+    assert(table.concat(eh.names,' ')=='coop_equip_sticks_on coop_equip_sticks_off coop_equip_sticks_on',
+        table.concat(eh.names,' '))
+    eh.answer,eh.missing=1,true
+    M=loaded()
+    word,why=M.pause_sticks(true)
+    assert(word==nil and why=='the native part has no coop_equip_sticks_on (not exported)',tostring(why))
+    eh.missing=false
 end)()
 -- pause_open_equip_maps_the_answers (main/boot.lua's M.pause_open_equip): coop_pause_open_equip called with 4
 -- arguments; 1 back is 'opened', 2 'shown', 3 'locked', 4 'off', any other count nil and why. An older DLL without it:

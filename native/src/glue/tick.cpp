@@ -294,7 +294,10 @@
 // and _pick set the closet's hold on SB's Equipment and Hair Salon input (closet/equip_hold.h): the first call swaps
 // both logics' input slot for a hook on the game thread, which keeps an action from SB as the level says (all: every
 // action but the pause key; camera: the triggers and Cancel; pick: Confirm and the triggers). Coop off and a fault of
-// the hook give both slots back at the next coop_tick, the level off. coop_pause_open_equip opens SB's pause menu on its
+// the hook give both slots back at the next coop_tick, the level off. coop_equip_sticks_on and _off set the stick hold
+// of the closet camera mode: the first call swaps the Equipment logic's tick slot for a hook that writes SB's right
+// stick floats 0 before SB's tick reads them; coop off and its fault give the slot back the same way.
+// coop_pause_open_equip opens SB's pause menu on its
 // Equipment page for the SBO menu's Closet row (closet/pause_open.h): SB's own request, the one SB's pause key makes,
 // or SB's tab change when the menu is already open. It runs on the pinned build before coop off, under its latch.
 //
@@ -640,6 +643,13 @@ extern "C" __declspec(dllexport) int coop_equip_hold_pick(void *) noexcept {
 extern "C" __declspec(dllexport) int coop_equip_top_on(void *) noexcept { return coop::pose::equip_top_set(true); }
 extern "C" __declspec(dllexport) int coop_equip_top_off(void *) noexcept { return coop::pose::equip_top_set(false); }
 extern "C" __declspec(dllexport) int coop_equip_top_read(void *) noexcept { return coop::pose::equip_top_read(); }
+// The stick hold (closet/equip_hold.h's pauses_sticks: SB's right stick rotate and zoom paused in the closet camera
+// mode), called by Lua on the game thread like the levels: coop_equip_sticks_on and _off (Lua passes 2: 1 set, 2 off).
+// Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_equip_sticks_on(void *) noexcept { return coop::pose::equip_sticks_set(true); }
+extern "C" __declspec(dllexport) int coop_equip_sticks_off(void *) noexcept {
+  return coop::pose::equip_sticks_set(false);
+}
 // Called by Lua on the game thread when the pause menu's Online tab closes the pause menu (package.loadlib(dll,
 // "coop_pause_close")), in lua_CFunction's shape, the Lua state ignored. The DLL links no Lua, so the answer is the
 // result count, ui/pause_tab.h's Close: Lua passes 3 arguments and gets back 1 when SB's own close ran, 2 when SB has
