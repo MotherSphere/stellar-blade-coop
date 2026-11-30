@@ -67,7 +67,8 @@ local function any(name)
 end
 
 -- A page over fakes. w: the worn look {[slot]=fit}. real: the real ui/kit/online_page.lua (engine calls on any()).
-local function make(w, real)
+-- opts: {options=} the page model's options layer (default: off and variant only).
+local function make(w, real, opts)
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
         favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {},
         holds = {}, opens = {}, now = 0, sounds = {}}
@@ -139,7 +140,8 @@ local function make(w, real)
     W.master.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
     W.root = root
     local NOOP = function() return true end
-    local pm = PageModel.new({model = model, options = {off = NOOP, variant = function() return 1 end},
+    local pm = PageModel.new({model = model,
+        options = opts and opts.options or {off = NOOP, variant = function() return 1 end},
         colour = {off = NOOP,
             get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
         shape = {off = NOOP}, presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
@@ -193,7 +195,14 @@ local function make(w, real)
         clock = function() return s.now end, page_model = pm, online_page = online_page,
         master = function() return W.master end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end, guide_words = function() return {} end,
-        theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end})
+        theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end,
+        -- The native arrow presses since the last read (s.up, s.down) while s.counting, else nil (no count).
+        nav_presses = function()
+            if not s.counting then return nil end
+            local u, d = s.up or 0, s.down or 0
+            s.up, s.down = 0, 0
+            return u, d
+        end})
     s.W, s.K, s.pm = W, K, pm
     return p, s, L, S, ST
 end
@@ -780,6 +789,60 @@ return run('page', {
             p.pad('down'); p.pad('select')
             eq(p.showing(), false, 'No: back') same(s.thumbs, {}, 'no call') eq(s.W.inven.vis, 4)
         end)
+        StaticFindObject, StaticConstructObject = find, construct
+        if not good then error(why, 0) end
+    end,
+    -- UE4SS's binds poll the keys held and miss a press shorter than their poll: while a page shows, the native part's
+    -- count of Up and Down arrow presses walks the rows, one row a press, and the binds' up and down are dropped. The
+    -- presses made on SB's list before the page opened are dropped. Without the count the binds walk the rows.
+    every_arrow_press_moves_one_row = function()
+        local p, s, L = make({})
+        s.counting = true
+        L.on('custom:x'); p.tick()
+        s.down = 5 -- Made on SB's list.
+        p.key('right') eq(p.showing(), true)
+        p.tick() eq(#s.K.navs, 0, 'the presses before the page dropped')
+        s.down, s.up = 20, 1
+        p.tick()
+        eq(count(s.K.navs, 'down'), 20, 'every press') eq(count(s.K.navs, 'up'), 1)
+        p.key('down') p.key('up') eq(#s.K.navs, 21, 'the binds dropped while counted')
+        p.pad('down') eq(#s.K.navs, 22, 'the pad still walks')
+        s.counting = false
+        p.tick()
+        p.key('down') eq(s.K.navs[#s.K.navs], 'down', 'no count: the binds walk') eq(#s.K.navs, 23)
+        s.down = 3
+        p.key('back') p.tick() eq(#s.K.navs, 23, 'no page: no walk')
+    end,
+    -- A pack outfit with toggles and colours (no variant): its sections come after the 16 Global colour rows. The real
+    -- online page scrolls its 11 lines to them: 16 Down presses put the cursor on the section's on/off row.
+    a_pack_with_toggles_and_colours_reaches_its_sections = function()
+        local find, construct = StaticFindObject, StaticConstructObject
+        StaticFindObject = function(path) if path:find('^/Script/UMG%.') then return any(path) end return find(path) end
+        StaticConstructObject = function() return any('widget') end
+        local t = suit('T')
+        t.Controls = {MaterialToggles = {{MaterialIndex = 2, DisplayName = 'Jacket', Value = true}},
+            VectorControls = {{MaterialIndex = 2, DisplayName = 'Tint'}}, TextureOptions = {}, ScalarControls = {},
+            ShapeKeys = {}}
+        Fits.PACKS.t = t
+        local sets = {}
+        local options = {off = function() end, variant = function() return 1 end, get = function() return true end,
+            choice = function() return 'pack' end,
+            set = function(_, _, key, v) sets[#sets + 1] = key .. '=' .. tostring(v); return true end}
+        local good, why = pcall(function()
+            local p, s, L = make({}, true, {options = options})
+            s.counting = true
+            L.on('custom:t'); p.tick()
+            p.key('right') eq(p.showing(), true)
+            local cats = s.pm.categories({})
+            eq(cats[1].id, 'global') eq(cats[2].id, 'outfit') eq(#cats[2].sections[1].rows, 0, 'one variant: no row')
+            eq(cats[3].id, 'section:Other') eq(cats[3].sections[1].rows[1].id, 'section:Other')
+            eq(cats[3].sections[1].rows[2].id, 'toggle:2') eq(cats[#cats].id, 'reset_fit')
+            s.down = 16
+            p.tick()
+            p.key('right')
+            same(sets, {'toggle:2=false'}, 'the on/off row of the section turned its piece off')
+        end)
+        Fits.PACKS.t = nil
         StaticFindObject, StaticConstructObject = find, construct
         if not good then error(why, 0) end
     end,

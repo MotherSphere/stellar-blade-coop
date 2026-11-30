@@ -10,7 +10,8 @@
 --     pause_page=fn -> the pause menu's tab or nil, pad_bits=fn -> X/L3/R3 bits (4 R3), dpad_held=fn -> coop_held's
 --     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (main/boot.lua's M.pause_hold), log, clock,
 --     page_model=closet/equip/page_model.lua's, master=fn -> the pause menu (M.pause_tab.master) or nil,
---     words, guide_words, theme, pointer, sound (ui/kit/online_page.lua's inputs), online_page=nil (the kit's)}
+--     words, guide_words, theme, pointer, sound (ui/kit/online_page.lua's inputs), online_page=nil (the kit's),
+--     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil}
 -- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -30,7 +31,9 @@
 --     then the name page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad
 --     B, Esc, a right click) pops one; the first entry hid SB's WB_Equip_Inven and WB_Equip_MainTab and kept the list's
 --     index, its pop puts back what it hid and the index (SetSelectedIndex). While a page shows: hold(1), no hover,
---     SB-equip, favourite or Colour key rule, the pad's and keys' words go to the page. Its close fills our rows again,
+--     SB-equip, favourite or Colour key rule, the pad's and keys' words go to the page. The keys' up and down come from
+--     nav_presses while it counts (one row a press: UE4SS's binds miss a press shorter than their poll), the binds'
+--     then dropped; the presses made before the first page opened are dropped. Its close fills our rows again,
 --     the selection back on the row that opened it. The hover rules then show the look again. An online page that
 --     turned itself off closes the stack the same way (one line). forget and stop close it; stop also takes its canvas
 --     (the master root's child its build added) out of the master.
@@ -79,6 +82,7 @@ function EquipPage.new(o)
     local last=nil -- The last suit row hovered ({fit} ours, {sb=true} SB's): the Colour and options row's.
     local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
+    local counted=false -- nav_presses counted the arrow presses at its last read: the binds' up and down dropped.
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -226,6 +230,16 @@ function EquipPage.new(o)
         end
         return built,why
     end
+    -- The arrow presses counted so far dropped (made on SB's list); true while nav_presses counts them.
+    local function drain()
+        if not o.nav_presses then return false end
+        for _=1,64 do -- At most 16 of each a read.
+            local u,d=o.nav_presses()
+            if not u then return false end
+            if u+d==0 then return true end
+        end
+        return true
+    end
     local closed -- Forward: every page closed after the online page turned itself off.
     -- true when the online page turned itself off (an engine error): the stack closed with one line.
     local function gone()
@@ -255,6 +269,7 @@ function EquipPage.new(o)
                 return false
             end
             shown_sig=nil -- The hover rules show the look again once the stack empties.
+            counted=drain()
         end
         how()
         stack[#stack+1]=e
@@ -420,7 +435,10 @@ function EquipPage.new(o)
     end
     function self.key(word)
         if not up then return false end
-        if #stack>0 then return paged(word) end
+        if #stack>0 then
+            if counted and (word=='up' or word=='down') then return true end -- nav_presses walks them.
+            return paged(word)
+        end
         if word=='select' then return select() end
         if word=='right' then return colour() end
         if word=='fav' then return fav() end
@@ -463,7 +481,13 @@ function EquipPage.new(o)
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
             if #stack>0 then
-                kit.tick(clock())
+                -- shortcut: the ups of a frame walk before its downs, the order of both in one frame is not counted.
+                local u,d=nil,nil
+                if o.nav_presses then u,d=o.nav_presses() end
+                counted=u~=nil
+                for _=1,u or 0 do if #stack>0 then nav('up') end end
+                for _=1,d or 0 do if #stack>0 then nav('down') end end
+                if #stack>0 then kit.tick(clock()) end
                 gone()
             else
                 if r==1 and r3==0 then fav() end

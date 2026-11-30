@@ -1153,6 +1153,9 @@ mw={notches=0,missing=false}
 -- The native part's held menu keys: coop_nav hands back 1 + bits of its 4 arguments (1 up, 2 down); missing: an older
 -- DLL without it.
 nk={bits=0,missing=false}
+-- The native part's Up and Down arrow presses: coop_navpress hands back answer of its 290 arguments (2 + up + 17 *
+-- down; 1 not in front or no subclass); missing: an older DLL without it.
+np={answer=2,missing=false}
 -- The native part's pause menu close (coop_pause_close): each call hands back answer of its three arguments (1 closed,
 -- 2 no pause menu, 3 off); calls: how often it was called; missing: an older DLL without it.
 pc={answer=1,calls=0,missing=false}
@@ -1224,6 +1227,13 @@ function load_main(with_native,no_folder,source)
             return function(...)
                 assert(select('#',...)==4,'coop_nav: 4 arguments, the most it hands back')
                 return table.unpack({...},1,1+nk.bits)
+            end
+        end
+        if name=='coop_navpress' then
+            if np.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==290,'coop_navpress: 290 arguments, the most it hands back')
+                return table.unpack({...},1,np.answer)
             end
         end
         if name=='coop_wheel' then

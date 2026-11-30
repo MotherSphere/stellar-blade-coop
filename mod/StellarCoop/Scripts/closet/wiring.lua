@@ -263,7 +263,8 @@ end,
 build={
 -- The Equipment page's controller (closet/equip/page.lua) over the parts new made: hover, select, wear and favourite
 -- on our rows and tiles; main/input.lua's pad_event and main/keys.lua's binds hand it their words while it shows.
--- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held). The native hold
+-- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held), the arrow
+-- presses on a closet page from its nav_presses. The native hold
 -- on SB's input goes through its M.pause_hold. The closet's pages (closet/equip/page_model.lua over the four layers,
 -- presets, thumbs and the studio) show on a ui/kit/online_page.lua page in the paused pause menu; their notices go
 -- through M.tell.
@@ -284,6 +285,7 @@ equip=function(M,Ui)
         sound=function(name) if M.kit then M.kit.sound(name) end end,
         pad_bits=function() return M.pad_bits and M.pad_bits() end,
         dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end,
+        nav_presses=function() if M.nav_presses then return M.nav_presses() end end,
         pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})
 end,
 -- coop closet menu (closet/ui/menu.lua) on the kit: its group added before the first slow. Its camera

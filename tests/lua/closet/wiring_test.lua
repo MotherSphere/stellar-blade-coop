@@ -67,7 +67,8 @@ local function wire(raising, real)
                         m.WidgetTree.RootWidget:AddChildToCanvas(given.canvas)
                     end
                     return true
-                end, show = function(on) given.page_up = on end, nav = none, click = none, tick = none,
+                end, show = function(on) given.page_up = on end, click = none, tick = none,
+                nav = function(w) given.navs = (given.navs or '') .. w .. ' ' end,
                 off = function() return false end, forget = none}
         end},
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
@@ -450,6 +451,11 @@ local tests = {
         eq(holds[#holds], 1) eq(p.inven.vis, 2, 'SB list Hidden') eq(p.main.vis, 2) eq(given.page_up, true)
         M.closet.tick()
         eq(p.inven.vis, 2, 'still Hidden') eq(F.count('AddItem'), 3, 'the list keeps its state: no refill')
+        -- The native arrow presses (main/boot.lua's M.nav_presses) walk the page's rows.
+        M.nav_presses = function() return 1, 2 end
+        M.closet.tick()
+        M.nav_presses = nil
+        eq(given.navs, 'up down down ', 'one row a press')
         M.closet.stop()
         eq(holds[#holds], 0, 'the hold off') eq(p.inven.vis, 4, 'SB list as it was') eq(p.main.vis, 4)
         eq(given.removed, 1, 'the page canvas out') eq(F.count('RemoveItem'), 3, 'our rows out')

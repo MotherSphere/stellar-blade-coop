@@ -1541,6 +1541,32 @@ end)()
     nk.missing=false
 end)()
 
+-- The Up and Down arrow presses for the closet's Equipment page: M.nav_presses() gives up and down from coop_navpress's
+-- 290 arguments (2 + up + 17 * down), nil while it answers 1 (not in front, no subclass). An older DLL without it: one
+-- log line, nil.
+;(function()
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    settings_text=''
+    load_main(true)
+    local u,d=M.nav_presses()
+    assert(u==0 and d==0,'no press')
+    np.answer=2+3+17*16
+    u,d=M.nav_presses()
+    assert(u==3 and d==16,'3 up, 16 down: '..tostring(u)..' '..tostring(d))
+    np.answer=1
+    assert(M.nav_presses()==nil,'not in front: nil')
+    np.answer=2
+    np.missing=true
+    load_main(true)
+    Loader.run=run
+    assert(M.nav_presses==nil and M.nav_held~=nil and logged('Native arrow presses unavailable: coop_navpress: not exported'),
+        table.concat(printed,'|'))
+    np.missing=false
+end)()
+
 -- Without the native tick export, the pose path's commands say so.
 native_ok=true
 package.loadlib=function(_,name) if name=='coop_tick' then return nil,'not exported' end return true end

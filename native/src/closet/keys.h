@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // The closet's native reads as glue/tick.cpp's exports hand them to Lua, free of Windows: the keyboard keys and mouse
-// buttons held now (coop_keys), the keys that walk the menu's rows (coop_nav), the mouse wheel's notches (coop_wheel)
-// with the game window's subclass that gets them (WheelHook) and the pad's X, L3, R3, right stick and triggers
-// (coop_padbits, coop_levels). UE4SS's binds see a key's press only:
+// buttons held now (coop_keys), the keys that walk the menu's rows (coop_nav) and their presses (coop_navpress), the
+// mouse wheel's notches (coop_wheel) with the game window's subclass that gets the presses and the notches (WheelHook)
+// and the pad's X, L3, R3, right stick and triggers (coop_padbits, coop_levels). UE4SS's binds see a key's press only:
 // the closet camera reads its held keys here (right mouse drag orbits, middle mouse drag pans, I, J, K, L, U and O held
 // orbit and zoom, Shift + I, J, K, L pans). It reads the mouse wheel here too, which GetAsyncKeyState cannot see.
 // tests/native/closet/keys_test.cpp checks this file on the build machine.
@@ -73,6 +73,23 @@ inline int wheel_answer(bool front, int &carry, int delta) {
   if (notches < -kWheelMost)
     notches = -kWheelMost;
   return 1 + kWheelMost + static_cast<int>(notches);
+}
+
+// The Up and Down arrow presses as coop_navpress hands them to Lua. The game window's subclass counts each WM_KEYDOWN
+// of VK_UP and VK_DOWN (a held key's repeats too). UE4SS's binds poll the keys held, so a press shorter than their poll
+// is never seen; SB's own list reads the messages. The answer is 2 + up + (kPressMost + 1) * down, each 0 to
+// kPressMost, the rest kept in up and down for the next read: 2 to 290. Not in front: 1, the counts dropped.
+inline constexpr int kPressMost = 16;
+inline int press_answer(bool front, int &up, int &down) {
+  if (!front) {
+    up = down = 0;
+    return 1;
+  }
+  const int u = up < kPressMost ? up : kPressMost;
+  const int d = down < kPressMost ? down : kPressMost;
+  up -= u;
+  down -= d;
+  return 2 + u + (kPressMost + 1) * d;
 }
 
 // The game window's subclass that coop_wheel puts on for the wheel's messages (closet/wheel_game.inc), free of Windows.

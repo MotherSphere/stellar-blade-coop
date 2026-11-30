@@ -40,14 +40,18 @@ function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) en
 -- last call, up positive (coop_wheel, 130 arguments: 65 + the notches, -64 to 64; 65 not in front). An older DLL
 -- without it: said once, nil. M.nav_held() the keys that walk a menu's rows held now, 1 up (Up arrow, W, Z), 2 down
 -- (Down arrow, S), 3 both, 0 none (coop_nav, 4 arguments: 1 + the bits, 1 not in front). An older DLL without it:
--- said once, nil.
+-- said once, nil. M.nav_presses() the Up and Down arrow presses since the last call, as up and down (0 to 16 each, the
+-- rest at the next call), counted from the game window's key messages: UE4SS's binds miss a press shorter than their
+-- poll (coop_navpress, 290 arguments: 2 + up + 17 * down; 1 not in front or no subclass of the game window, then nil).
+-- An older DLL without it: said once, nil.
 M.wheel_reads,M.pad_bits,M.pad_levels,M.held_keys,M.mouse_wheel,M.nav_held=nil,nil,nil,nil,nil,nil
+M.nav_presses=nil
 if loaded then
     local zeros={}
     for i=1,512 do zeros[i]=0 end
     local fns,missing={},{}
     for _,name in ipairs({'coop_stick','coop_held','coop_fkey','coop_padbits','coop_levels','coop_keys',
-        'coop_wheel','coop_nav'}) do
+        'coop_wheel','coop_nav','coop_navpress'}) do
         local f,fn_why=package.loadlib(M.folder..'\\StellarCoop.dll',name)
         if type(f)=='function' then fns[name]=f else missing[name]=name..': '..tostring(fn_why) end
     end
@@ -77,6 +81,13 @@ if loaded then
     else function M.mouse_wheel() return select('#',fns.coop_wheel(table.unpack(zeros,1,130)))-65 end end
     if missing.coop_nav then log('Native menu keys unavailable: '..missing.coop_nav)
     else function M.nav_held() return select('#',fns.coop_nav(0,0,0,0))-1 end end
+    if missing.coop_navpress then log('Native arrow presses unavailable: '..missing.coop_navpress)
+    else
+        function M.nav_presses()
+            local n=select('#',fns.coop_navpress(table.unpack(zeros,1,290)))-2
+            if n>=0 then return n%17,n//17 end
+        end
+    end
 end
 -- The pause menu's close for its Online tab (ui/kit/pause_tab.lua): SB's own close, run by the native part on the game
 -- thread. Its answer is how many of three arguments it hands back: 1 closed, 2 SB has no pause menu open, 3 off. An
