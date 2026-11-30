@@ -558,20 +558,10 @@ package.loaded['closet.dress']={USE='Use: coop closet wear',parse=function(w) re
     return {wear=function(c) cl.wears[#cl.wears+1]=c; return true,'cl wear' end,off=function() return true,'cl off' end,
         restore=function() cl.restores=cl.restores+1 end,tick=function() cl.ticks=cl.ticks+1 end,
         stop=function() cl.stops=cl.stops+1 end,status=function() return 'closet: nothing worn' end,
-        -- What the closet menu reads to enter on her own look (main/menu_test's Closet tab).
         installed=function() return true end,game_look=function() end,previewing=function() return false end,
         choices=function() return {} end,plan=function() end,revert=function() return true end}
 end}
--- The closet menu's camera (closet/ui/camera.lua; closet/camera_test tests it, closet/menu_test its wiring): what new
--- got. It never runs: link.store here gives a name, not a file.
-cc={}
-package.loaded['closet.ui.camera']={FILE='coop-closet-camera.txt',region=function() return 'full' end,new=function(o)
-    cc.o=o
-    return {open=function() end,close=function() end,stop=function() end,tick=function() end,word=function() end,
-        running=function() return false end,mode=function() return 'region' end,
-        hold_back=function() return false end,take_back=function() return false end}
-end}
--- coop closet thumbs (closet/thumbs.lua; closet/thumbs_test tests it, closet/menu_test the tiles' pictures): what new
+-- coop closet thumbs (closet/thumbs.lua; closet/thumbs_test tests it): what new
 -- got, its ticks and stops. No picture is there. It never runs: link.store here gives a name, not a file.
 th={ticks=0,stops=0}
 package.loaded['closet.thumbs']={FILE='coop-closet-thumbs.txt',FULL='full',fs={exists=function() return false end},
@@ -580,7 +570,7 @@ package.loaded['closet.thumbs']={FILE='coop-closet-thumbs.txt',FULL='full',fs={e
     return {run=function() return true,'th run' end,tick=function() th.ticks=th.ticks+1 end,
         stop=function() th.stops=th.stops+1 end,running=function() return false end}
 end}
--- The closet's colour layer (closet/colour.lua; closet/colour_test tests it, closet/menu_test its wiring): what new
+-- The closet's colour layer (closet/colour.lua; closet/colour_test tests it): what new
 -- got, its ticks and stops. Every role is off. It never runs: link.store here gives a name, not a file.
 co={ticks=0,stops=0}
 package.loaded['closet.colour']={FILE='coop-closet-colour.txt',ROLES={'primary','secondary','accent','glow'},
@@ -590,7 +580,7 @@ package.loaded['closet.colour']={FILE='coop-closet-colour.txt',ROLES={'primary',
         get=function() return 'off' end,set=function() return true,'co set' end,step=function() return true end,
         off=function() return true,'co off' end,painter=function() return function() return 0 end end}
 end}
--- The closet's shape layer (closet/shape.lua; closet/shape_test tests it, closet/menu_test its wiring): what new got,
+-- The closet's shape layer (closet/shape.lua; closet/shape_test tests it): what new got,
 -- its ticks and stops. No row, every value 0. It never runs: link.store here gives a name, not a file.
 sh={ticks=0,stops=0}
 package.loaded['closet.shape']={FILE='coop-closet-shape.txt',STEP=10,USE='Use: coop closet shape',new=function(o)
@@ -600,7 +590,7 @@ package.loaded['closet.shape']={FILE='coop-closet-shape.txt',STEP=10,USE='Use: c
         step=function() return true end,off=function() return true,'sh off' end,
         painter=function() return function() return 0 end end}
 end}
--- The closet's options layer (closet/options.lua; closet/options_test tests it, closet/menu_test its wiring): what new
+-- The closet's options layer (closet/options.lua; closet/options_test tests it): what new
 -- got, its ticks and stops. No outfit has a kept value. It never runs: link.store here gives a name, not a file.
 op={ticks=0,stops=0}
 package.loaded['closet.options']={FILE='coop-closet-options.txt',USE='Use: coop closet option',new=function(o)
@@ -611,7 +601,7 @@ package.loaded['closet.options']={FILE='coop-closet-options.txt',USE='Use: coop 
         reset=function() return true,'op reset' end,off=function() return true,'op off' end,
         painter=function() return function() return 0 end,{} end}
 end}
--- The closet's presets and favourites (closet/presets.lua; closet/presets_test tests it, closet/menu_test its rows):
+-- The closet's presets and favourites (closet/presets.lua; closet/presets_test tests it):
 -- what new got. No preset and no favourite. It never reads: link.store here gives a name, not a file.
 pr={}
 package.loaded['closet.presets']={FILE='coop-closet-presets.txt',USE='Use: coop closet preset',new=function(o)
@@ -620,15 +610,23 @@ package.loaded['closet.presets']={FILE='coop-closet-presets.txt',USE='Use: coop 
         save=function() return 1,'pr save' end,wear=function() return true,'pr wear' end,
         delete=function() return true,'pr delete' end,rename=function() return true,'pr rename' end}
 end}
+-- The studio camera (closet/equip/camera.lua; closet/equip/camera_test tests it): what new got. Each of its fields
+-- does nothing.
+cc={}
+package.loaded['closet.equip.camera']={FILE='coop-closet-studio.txt',new=function(o)
+    cc.o=o
+    return setmetatable({},{__index=function() return function() end end})
+end}
 -- The Equipment page's controller (closet/equip/page.lua; closet/equip/page_test tests it): what new got, shown()
--- (ce.shown), the words its pad, key and click got while it shows and what they answer then (ce.answer).
+-- (ce.shown), the words its pad, key and click got while it shows and what they answer then (ce.answer), its forgets
+-- (ce.forgets).
 ce={}
 package.loaded['closet.equip.page']={TICK=0.1,new=function(o)
-    ce.o,ce.shown,ce.answer,ce.pads,ce.keys,ce.clicks=o,false,true,{},{},{}
+    ce.o,ce.shown,ce.answer,ce.pads,ce.keys,ce.clicks,ce.forgets=o,false,true,{},{},{},0
     local function got(list,w) if not ce.shown then return false end list[#list+1]=w; return ce.answer end
     return {shown=function() return ce.shown end,pad=function(w) return got(ce.pads,w) end,
         key=function(w) return got(ce.keys,w) end,click=function(b) return got(ce.clicks,b) end,
-        tick=function() end,forget=function() end,stop=function() end,filter=function() return 'all' end}
+        tick=function() end,forget=function() ce.forgets=ce.forgets+1 end,stop=function() end,filter=function() return 'all' end}
 end}
 -- The SBO menu's HUD entry (ui/kit/menu_hud.lua; ui/kit/menu_hud_test tests it): the keys its ticks got and its hides.
 hu={keys={},hides=0}

@@ -6,7 +6,8 @@
 -- coop closet thumbs [redo] [<fit>]: a 256x256 picture of every piece of every installed outfit with a fit map
 -- (closet/fits.lua's Fits.all: the hand fits and the installed packs' suits, a pack suit with no hand map only its
 -- full picture, worn whole as Fits.shows says), made once in game and kept in <mod folder>\closet-thumbs\<fit>\<slot>.png, the whole outfit as
--- full.png (the menu's tiles show them: closet/ui/menu.lua). <fit> is the fit id, or for an id with characters a
+-- full.png (our rows and tiles on the Equipment page show them: closet/equip/icons.lua). <fit> is the fit id, or for
+-- an id with characters a
 -- folder name may not hold, those turned into _ and 8 hex digits of its hash. <fit>\stamp.txt names the fit's mesh and
 -- pieces: a fit whose stamp changed (its pack's mesh, its fit map) is captured again; redo captures all. The pictures
 -- show creators' assets: they stay on the player's PC and are never shipped.
@@ -18,10 +19,10 @@
 -- per picture its sections shown on every LOD (every other section hidden), then in the next frame the capture framed
 -- on its region's two bones (REGIONS), CaptureScene and ExportRenderTarget. A file still missing after the export gets
 -- its folder made and one more export; then it counts as failed. A fit's stamp is written once all its files are there.
--- It logs a line a fit and the count. It waits (looked at once a second) while the closet menu is open, the game is
+-- It logs a line a fit and the count. It waits (looked at once a second) while the SBO menu is open, the game is
 -- paused or shows a screen, EVE is not in the world, in a cutscene or in combat; a run refuses to start then, or while
--- one runs. The closet menu's Make preview pictures row (closet/ui/menu.lua) starts one while the menu is open: that
--- run waits for the close. The rig goes, its target released, at the end, at coop off (stop) and with its world (a
+-- one runs. The Equipment page's Make preview pictures row (closet/equip/page_model.lua) starts one. The rig goes, its
+-- target released, at the end, at coop off (stop) and with its world (a
 -- map change). Its path is kept in coop-closet-thumbs.txt (link.store): the next Lua load's first tick removes a rig a
 -- reload left.
 -- o: {log=, folder=M.folder, installed=function(fit id) (dress.installed), store=link.store(Thumbs.FILE),
@@ -50,7 +51,7 @@
 --   AActor, its FClassFunctionLinkInfo entries {CreateFuncPtr, Name} (16 bytes each), each constructor building the
 --   function's FFunctionParams, whose name is the entry's:
 --     AddComponentByClass: link entry 0x1464cb810, constructor 0x1446be8d0, FFunctionParams 0x146e19150, name
---       0x1464d0868; its exec 0x1446b9010 (closet/ui/lights.lua's).
+--       0x1464d0868; its exec 0x1446b9010.
 --     K2_SetActorLocationAndRotation: link entry 0x1464cbcf0, constructor 0x1446bf770, FFunctionParams 0x146e1a9b0,
 --       name 0x1464d1178.
 --     K2_DestroyActor: link entry 0x1464cbc40, constructor 0x1446bf560 (a jump to 0x152e7db40), FFunctionParams
@@ -62,7 +63,6 @@ local Player=require('core.player')
 local Fits=require('closet.fits')
 local Slots=require('closet.slots')
 local Dress=require('closet.dress')
-local Camera=require('closet.ui.camera')
 local Thumbs={}
 Thumbs.DIR='closet-thumbs'
 Thumbs.FULL='full' -- The whole outfit's picture: full.png.
@@ -153,6 +153,12 @@ function Thumbs.stamp(fit)
 end
 -- A fit's pictures: {slot, show={[material index]=true}, region} a piece, then full (the pieces it shows by default
 -- and its skin; a Whole fit's full has whole=fit instead: Fits.shows on the loaded mesh's slot count).
+-- A piece's region: SLOT for the slots of the hands and the feet, else TAB of its closet/slots.lua menu, else full.
+local TAB={full='full',head='head',torso='torso',arms='arms',hips='hips',intimate='hips',legs='legs',body='full',
+    weapon='full'}
+local SLOT={Gloves='hands',Fingernails='hands',TattooHand='hands',BraceletL='hands',BraceletR='hands',Rings='hands',
+    Shoes='feet',Toenails='feet',TattooFoot='feet',AnkletL='feet',AnkletR='feet'}
+local function region(slot) return SLOT[slot] or TAB[Slots.menu(slot) or slot] or 'full' end
 function Thumbs.pictures(fit)
     local out,whole={},{}
     for index in pairs(fit.Skin or {}) do whole[index]=true end
@@ -162,7 +168,7 @@ function Thumbs.pictures(fit)
             show[index]=true
             if not p.Off then whole[index]=true end
         end
-        out[#out+1]={slot=p.Slot,show=show,region=Camera.region(p.Slot)}
+        out[#out+1]={slot=p.Slot,show=show,region=region(p.Slot)}
     end
     out[#out+1]={slot=Thumbs.FULL,show=whole,region='full',whole=fit.Whole and fit or nil}
     return out
@@ -212,7 +218,7 @@ function Thumbs.new(o)
         if o.world and not o.world() then return 'loading' end
         local eve=her()
         if not eve then return 'loading' end
-        local theater=(o.status and o.status() or ''):match('theater=(%S+)') -- closet/ui/menu.lua's cutscene.
+        local theater=(o.status and o.status() or ''):match('theater=(%S+)') -- The link's cutscene state.
         if theater and theater~='none' and theater~='fault' or eve:IsAttachedToLevelSequenceWithoutPlayable()==true then
             return 'cutscene'
         end
@@ -329,8 +335,8 @@ function Thumbs.new(o)
         shoot(job)
     end
 
-    -- coop closet thumbs: the pictures to make queued, the run started; or why not. menu: from the closet menu's row,
-    -- which is open then: the run waits for its close.
+    -- coop closet thumbs: the pictures to make queued, the run started; or why not. menu: from the Equipment page's
+    -- row, which skips the SBO menu's wait.
     function self.run(redo,only,menu)
         if run then return false,'closet thumbs: already running' end
         if only and not fits.get(only) then return false,'closet thumbs: no fit map for '..tostring(only) end
@@ -388,7 +394,8 @@ function Thumbs.new(o)
     -- coop off: the run ends, its rig removed.
     function self.stop() if run then finish('stopped') end end
     function self.running() return run~=nil end
-    -- The closet menu's Clear preview pictures: <mod folder>\closet-thumbs deleted with every picture and stamp in it;
+    -- The Equipment page's Clear preview pictures: <mod folder>\closet-thumbs deleted with every picture and stamp in
+    -- it;
     -- or why not (a run going would leave half its files).
     function self.clear()
         if run then return false,'closet thumbs: running' end
@@ -397,9 +404,9 @@ function Thumbs.new(o)
         log('closet thumbs: every picture deleted')
         return true
     end
-    -- The closet menu's Preview picture: fit's full.png (with slot, a head piece's <slot>.png, the picture its tile
-    -- shows) as the closet camera shows EVE now (shot: the camera's
-    -- {at, look, tanv}, closet/ui/camera.lua's shot): a SceneCapture2D at the camera looking at its look point, the
+    -- The Equipment page's Preview picture: fit's full.png (with slot, a head piece's <slot>.png, the picture its tile
+    -- shows) as the studio camera shows EVE now (shot: the camera's
+    -- {at, look, tanv}, closet/equip/camera.lua's shot): a SceneCapture2D at the camera looking at its look point, the
     -- whole scene, a SNAP_W x SNAP_H target, exported, then the capture and the target go. The file is there, or why
     -- not.
     function self.snap(fit,shot,slot)

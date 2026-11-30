@@ -3,8 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop closet: Stellar Closet's console words, on any save (nothing of it is saved). closet/wiring.lua builds it with
 -- new(o) at each Lua load and main/loader.lua merges it into the command table. o: dress (closet/dress.lua's), fits
--- (closet/fits.lua), probe (closet/ui/probe.lua's), menu (a function giving closet/ui/menu.lua's, nil without the
--- Steam link: main/ui.lua builds it later), thumbs (closet/thumbs.lua's), colour (closet/colour.lua's), shape
+-- (closet/fits.lua), probe (closet/ui/probe.lua's), thumbs (closet/thumbs.lua's), colour (closet/colour.lua's), shape
 -- (closet/shape.lua's), packs (closet/packs.lua's loader), options (closet/options.lua's), presets
 -- (closet/presets.lua's), closet_open (closet/wiring.lua's M.closet_open: open() -> ok, line).
 --   coop closet [status]                              what is worn

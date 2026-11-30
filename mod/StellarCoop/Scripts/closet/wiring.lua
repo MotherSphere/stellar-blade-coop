@@ -10,17 +10,15 @@
 -- pages (closet/equip/buttons.lua, closet/equip/region_list.lua), the page's controller
 -- (M.closet_equip, closet/equip/page.lua, built at main/ui.lua's step equip with the native part loaded (M.link)),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
--- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
--- built at main/ui.lua's step menu with the Steam link only) and the SBO menu's Closet row (M.closet_open, which opens
--- the pause menu on its Equipment page through main/boot.lua's M.pause_open_equip). main/frame.lua runs its restore at the first tick and its tick each frame; coop
--- off stops it.
+-- closet rescan) and the SBO menu's Closet row (M.closet_open, which opens the pause menu on its Equipment page
+-- through main/boot.lua's M.pause_open_equip). main/frame.lua runs its restore at the first tick and its tick each
+-- frame; coop off stops it.
 local stopped=false -- M.closet.stop ran: closet_open.shown answers nil, so the SBO menu drops the Closet row.
-local head -- closet/head/wear.lua's head part: made in new, handed to the menu in build.menu.
 local equip -- The Equipment page's parts made in new ({list, salon, studio, model, rows, log}), handed to build.equip.
--- SBO's own state that holds EVE's body or her rig, read at each call: the menu does not open, coop closet wear and
--- the menu's previews refuse, while it is on. Its key in closet.refused, then the console's words. An off module's
--- stub reads nil: it holds nothing. A coop wear hair alone holds nothing the closet sets (SBHair). coop wear refuses
--- a suit the other way round (eve/wiring.lua reads M.closet.worn).
+-- SBO's own state that holds EVE's body or her rig, read at each call: coop closet wear and the dress refuse while it
+-- is on. Its key, then the console's words. An off module's stub reads nil: it holds nothing. A coop wear hair
+-- alone holds nothing the closet sets (SBHair). coop wear refuses a suit the other way round (eve/wiring.lua reads
+-- M.closet.worn).
 local function busy_of(M)
     if M.riding() then return 'bike','EVE rides the bike: bike_key gets her off' end
     if M.doro.active() then return 'doro','the Doro look is on: coop race look off ends it' end
@@ -30,7 +28,7 @@ local function busy_of(M)
 end
 return {
 uses={'eve','fight.gunmode','online.modes.race'},
-exports={'closet','closet_menu','closet_thumbs','closet_colour','closet_shape','closet_packs','closet_options',
+exports={'closet','closet_thumbs','closet_colour','closet_shape','closet_packs','closet_options',
     'closet_presets','closet_open','closet_equip'},
 new=function(M)
 local print=M.print
@@ -44,7 +42,7 @@ local function paused() return M.kit~=nil and M.kit.paused(true) and not equip_p
 -- goes on again while the game is paused or shows one of its screens (its wardrobe among them). The pack catalogue is
 -- read before a kept look is worn again (it may be a pack's suit). Its head part (closet/head/wear.lua) wears the Hair
 -- and Ponytail choices on EVE's own head components; the dress keeps its line in coop-closet.txt.
-head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),paused=paused,
     tell=function(build) if M.tell then M.tell(build) end end})
 M.closet=require('closet.dress').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
@@ -55,28 +53,29 @@ M.closet=require('closet.dress').new({log=function(m) print('[StellarCoop][CL] '
     pin=require('closet.pin').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})})
 -- The options layer (closet/options.lua): each pack outfit's variant and piece toggles in coop-closet-options.txt; the
 -- dress's plans take its toggles. Its tick runs each frame right after the dress's, before the colour layer's, so a
--- variant or toggle change shows before the palette paints. The menu's options page and coop closet option set it.
+-- variant or toggle change shows before the palette paints. The Colour and options page and coop closet option set
+-- it.
 local Options=require('closet.options')
 local options=Options.new({dress=M.closet,store=M.link and M.link.store(Options.FILE),head=head,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_options=options
--- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt: the Full outfit tab's Presets rows, F on an
--- outfit's row, coop closet preset and coop closet favourite. It has no tick.
+-- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt: the Nano Suit list's preset rows, F or R3 on
+-- an outfit's row, coop closet preset and coop closet favourite. It has no tick.
 local Presets=require('closet.presets')
 M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),options=options,dress=M.closet,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The colour layer (closet/colour.lua): its palette in coop-closet-colour.txt; its tick runs each frame right after the
--- dress's, menu open or not, so a look the dress puts on gets the palette in the same frame. The menu's Colour tab and
--- coop closet colour set it. A slot whose pack colour control is set away from the pack's colour is the options
--- layer's (options.owns): options ticks before colour, so on a slot on the pack's colour the palette writes last.
--- The palette paints again in the frame of each options paint (options.revision).
+-- dress's, page open or not, so a look the dress puts on gets the palette in the same frame. The Colour and options
+-- page and coop closet colour set it. A slot whose pack colour control is set away from the pack's colour is the
+-- options layer's (options.owns): options ticks before colour, so on a slot on the pack's colour the palette writes
+-- last. The palette paints again in the frame of each options paint (options.revision).
 local Colour=require('closet.colour')
 local colour=Colour.new({dress=M.closet,store=M.link and M.link.store(Colour.FILE),options=options,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_colour=colour
 -- The shape layer (closet/shape.lua): its values in coop-closet-shape.txt; its tick runs each frame right after the
--- colour layer's, menu open or not. The menu's Body tab and coop closet shape set it. A name its Body row lets go of
--- gets back the value the options layer wrote there (options.shaped).
+-- colour layer's, page open or not. The Shape page and coop closet shape set it. A name its row lets go of gets
+-- back the value the options layer wrote there (options.shaped).
 local Shape=require('closet.shape')
 local shape=Shape.new({dress=M.closet,store=M.link and M.link.store(Shape.FILE),options=options,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
@@ -180,6 +179,7 @@ local region_list=require('closet.equip.region_list').new({log=log,master=menu_u
 local paced=setmetatable({tick=function()
     if not (menu_up() and equip_page()) then listed=false; return nil end
     armed=true
+    M.closet_packs.once() -- Our rows list the packs' outfits: the catalogue read at the page's first show.
     local kind=list.tick()
     listed=kind~=nil
     return kind
@@ -191,9 +191,8 @@ equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master
         return M.words and M.words() or T.en end,
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
--- coop closet probe (closet/ui/probe.lua) and the closet menu: their ticks run each frame after the dress watchdog's,
--- each under main/frame.lua's guard of its own, so one that raises never skips the others (the menu's guards drop the
--- game's parts that hold EVE still). coop off stops them with the dress.
+-- coop closet probe (closet/ui/probe.lua): its tick runs each frame after the dress watchdog's, under main/frame.lua's
+-- guard of its own, so one that raises never skips the others. coop off stops it with the dress.
 local probe=require('closet.ui.probe').new({kit=function() return M.kit end,world=function() return M.hud_shown end,
     own=function() return M.closet.own() end,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
@@ -205,10 +204,10 @@ local thumbs=Thumbs.new({log=function(m) print('[StellarCoop][CL] '..tostring(m)
     paused=paused,
     menu_open=function() return M.menu~=nil and M.menu.is_open() end,
     status=function() return M.link and M.link.status() end})
-M.closet_thumbs=thumbs -- The menu's Make preview pictures row starts it.
+M.closet_thumbs=thumbs -- The Equipment page's Make preview pictures row starts it.
 -- The pack catalogue (closet/packs.lua): every installed *.dekcns.json pack from the DLL's list coop-cns-packs.txt,
--- read at the menu's first open or the dress's restore of a kept look (never at boot: up to 256 packs of pure-Lua
--- JSON) and again by coop closet rescan.
+-- read at the Equipment page's first show or the dress's restore of a kept look (never at boot: up to 256 packs of
+-- pure-Lua JSON) and again by coop closet rescan.
 -- It has no tick.
 M.closet_packs=require('closet.packs').new({paks=require('core.pak_gate').paks_of(M.folder),
     list=M.folder and M.folder..'\\coop-cns-packs.txt',read=require('core.link').files.read,
@@ -243,8 +242,8 @@ M.closet_packs.scan=function()
     merge()
     return catalogue,report
 end
--- The first scan, once, under a guard of its own: at the menu's first open or the dress's restore of a kept look. A
--- stock read that failed is made again at the next call in a world (a map load).
+-- The first scan, once, under a guard of its own: at the Equipment page's first show or the dress's restore of a
+-- kept look. A stock read that failed is made again at the next call in a world (a map load).
 local scanned=false
 M.closet_packs.once=function()
     if not scanned then scanned=true; M.guarded('closet packs',M.closet_packs.scan)
@@ -283,13 +282,11 @@ M.closet.tick=function()
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)
     M.guarded('closet thumbs',thumbs.tick)
-    if M.closet_menu then M.guarded('closet menu',M.closet_menu.tick) end
 end
 -- coop off: each part stopped under a guard of its own, as the tick does, so one that raises never skips the others.
--- The menu goes first: its camera gives SB's view back. The Closet row goes first, a waiting open with it.
+-- The Closet row goes first, a waiting open with it.
 M.closet.stop=function()
     stopped,open_asked=true,false
-    if M.closet_menu then M.guarded('closet menu',M.closet_menu.stop) end
     M.guarded('closet',dress_stop)
     M.guarded('closet head',head.stop)
     M.guarded('closet options',options.stop)
@@ -300,7 +297,7 @@ M.closet.stop=function()
     M.guarded('closet equip',M.closet_equip.stop) -- Each of list, salon and studio under a guard of its own.
 end
 return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'),probe=probe,thumbs=thumbs,
-    menu=function() return M.closet_menu end,colour=colour,shape=shape,packs=M.closet_packs,options=options,
+    colour=colour,shape=shape,packs=M.closet_packs,options=options,
     presets=M.closet_presets,closet_open=M.closet_open})
 end,
 build={
@@ -346,34 +343,6 @@ equip=function(M,Ui)
         nav_presses=function() if M.nav_presses then return M.nav_presses() end end,
         nav_drop=function() if M.nav_presses_drop then M.nav_presses_drop() end end,
         pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})
-end,
--- coop closet menu (closet/ui/menu.lua) on the kit: its group added before the first slow. Its camera
--- (closet/ui/camera.lua) keeps its path, mode, free pose and light preset in coop-closet-camera.txt and reads the kit's
--- screen and mouse position and main/boot.lua's pad reads and held keys (nil with an older DLL: the key steps only). The menu's tiles show coop closet
--- thumbs' pictures from the mod folder; its Make preview pictures row starts coop closet thumbs. Its Colour tab sets
--- M.closet_colour's palette, its Body tab's shape rows M.closet_shape's values; Reset Stellar Closet turns both off.
--- Its prompts follow SB's input device, read through the link (M.link.uidev).
-menu=function(M,Ui)
-    local log=function(m) M.print('[StellarCoop][CL] '..tostring(m)..'\n') end
-    local Camera=require('closet.ui.camera')
-    local camera=Camera.new({store=M.link.store(Camera.FILE),log=log,screen=M.kit.screen,
-        pad_bits=function() return M.pad_bits and M.pad_bits() end,
-        pad_levels=function() if M.pad_levels then return M.pad_levels() end end,
-        held_keys=function() return M.held_keys and M.held_keys() end,
-        mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
-        pointer=M.kit.pointer,project=M.kit.project})
-    M.closet_menu=require('closet.ui.menu').new({kit=M.kit,dress=M.closet,words=M.words,tell=M.tell,log=log,
-        world=function() return M.hud_shown end,photo=M.photo_state,status=function() return M.link and M.link.status() end,
-        camera=camera,folder=M.folder,thumbs=M.closet_thumbs,colour=M.closet_colour,shape=M.closet_shape,
-        options=M.closet_options,presets=M.closet_presets,uidev=M.link.uidev,head=head,
-        nav_held=function() return M.nav_held and M.nav_held() end,busy=function() return busy_of(M) end,
-        close_menu=function() if M.menu then M.menu.close() end end})
-    -- The first enter (the SBO menu calls the field) reads every pack once, under a guard of its own.
-    local enter=M.closet_menu.enter
-    M.closet_menu.enter=function(...)
-        M.closet_packs.once()
-        return enter(...)
-    end
 end,
 },
 }

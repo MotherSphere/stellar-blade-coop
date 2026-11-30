@@ -753,9 +753,9 @@ end)()
     pt.page,in_world,kit_ready=false,false,false
 end)()
 
--- The closet menu (closet/ui/menu.lua) is no screen of main/base.lua's open_screen: it is a tab of the SBO menu, which
--- gets the keys (spec 6.3). The camera keys reach it through the SBO menu's nav; coop ui reset closes it. Off, its
--- loader stub answers nothing: no screen, no key.
+-- The Equipment page's camera keys reach it only while it shows (closet/equip/page.lua's key), never the SBO menu.
+-- coop ui reset and coop ui off forget its closet pages (M.closet_equip.forget). Off, its loader stub answers nothing:
+-- no key, no error.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -765,23 +765,10 @@ end)()
     load_main(true)
     Loader.run=run
     kit_ready=true; quarter()
-    local function spy()
-        local c={words={},closes=0,up=true}
-        c.is_open=function() return c.up end
-        c.nav=function(word) c.words[#c.words+1]=word end
-        c.finish=function(how,why) c.closes,c.how,c.why=c.closes+1,how,why; c.up=false end
-        return c
-    end
-    local c=spy()
-    M.closet_menu=c
-    -- the_closet_menu_is_no_screen: open, it gets no key straight from the binds (the SBO menu's frame gets them).
-    assert(M.open_screen()~=c,'open_screen never gives the closet menu')
-    for _,k in ipairs({'E','Q','F','SPACE','UP_ARROW','ESCAPE'}) do key(k) end
-    assert(#c.words==0,'no key reaches the closet menu straight: '..table.concat(c.words,' '))
     -- the_camera_keys_reach_the_equipment_page (closet/equip/camera.lua through closet/equip/page.lua's key), only
-    -- while the Equipment page shows (closet_equip.shown()), never the SBO menu's Closet tab.
+    -- while the Equipment page shows (closet_equip.shown()), never the SBO menu.
     local real_menu=M.menu
-    local hub={up=true,tab='closet',words={},closes=0}
+    local hub={up=true,tab='online',words={},closes=0}
     M.menu={is_open=function() return hub.up end,tab=function() return hub.tab end,
         nav=function(w) hub.words[#hub.words+1]=w end,close=function() hub.closes=hub.closes+1 end,stop=function() end,
         capturing=function() return false end,capture=function() return false end}
@@ -789,7 +776,7 @@ end)()
     for _,k in ipairs({'J','L','I','K','U','O','C','BACKSPACE'}) do key(k) end
     assert(table.concat(ce.keys,' ')=='cam_left cam_right cam_up cam_down cam_in cam_out cam_mode cam_reset',
         table.concat(ce.keys,' '))
-    assert(#hub.words==0,'the Closet tab gets no camera key')
+    assert(#hub.words==0,'the SBO menu gets no camera key')
     -- the_light_keys_reach_the_equipment_page: V the next preset, Shift+U and Shift+O the intensity; a plain U or O
     -- that UE4SS may also call for the same press (within 0.2 s) is dropped, a later one zooms.
     ce.keys={}
@@ -803,7 +790,7 @@ end)()
     ce.keys={}
     key('P')
     assert(table.concat(ce.keys,' ')=='picture','P: the preview picture') ce.keys={}
-    -- The Equipment page not shown: the camera keys go nowhere, the Closet tab open or not.
+    -- The Equipment page not shown: the camera keys go nowhere.
     ce.shown=false
     local page_key,calls=M.closet_equip.key,0
     M.closet_equip.key=function(w) calls=calls+1; return page_key(w) end
@@ -812,32 +799,30 @@ end)()
     key('U','SHIFT'); key('O','SHIFT')
     assert(calls==0 and #hub.words==0,'not shown: the camera keys do nothing')
     M.closet_equip.key=page_key
-    hub.words={}
-    -- View held on the pad: the Closet tab's preview picture; on another tab it closes the SBO menu.
-    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
-    pad(7)
-    assert(table.concat(hub.words,' ')=='picture' and hub.closes==0,'View held on the Closet tab: the picture')
-    hub.words={}
-    hub.tab='online'
-    pad(7)
-    assert(#hub.words==0 and hub.closes==1,'View held on another tab: the SBO menu closes')
-    hub.closes=0
     hub.up,hub.tab=false,nil
     M.menu=real_menu
-    -- ui_reset_closes_the_closet_menu
-    c.up=true; M.ui_reset()
-    assert(c.closes==1 and not c.up,'coop ui reset closes the closet menu')
-    -- an_off_closet_gets_no_keys (the loader stub)
-    M.closet_menu=Loader.STUB
-    assert(M.open_screen()==nil,'the stub is no screen')
+    -- ui_reset_forgets_the_closet_pages
+    ce.forgets=0; M.ui_reset()
+    assert(ce.forgets==1,'coop ui reset forgets the closet pages')
+    -- coop_ui_off_forgets_the_closet_pages: as coop ui reset does, before the kit stops.
+    coop('ui','off')
+    assert(ce.forgets==2,'coop ui off forgets the closet pages')
+end)()
+
+-- an_off_closet_gets_no_keys: the loader stub as M.closet_equip takes no key, and coop ui reset raises nothing.
+;(function()
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    Loader.run=run
+    kit_ready=true; quarter()
+    M.closet_equip=Loader.STUB
     for _,k in ipairs({'E','Q','F','SPACE','ESCAPE','J','C','BACKSPACE'}) do key(k) end
     M.ui_reset()
     assert(not logged('error'),'the stub takes no key and raises nothing')
-    -- coop_ui_off_closes_the_closet_menu: as coop ui reset does (its preview turned down), before the kit stops.
-    M.closet_menu=c
-    c.up=true
-    coop('ui','off')
-    assert(c.closes==2 and not c.up and c.how=='revert' and c.why=='coop ui off','coop ui off closes the closet menu')
 end)()
 
 -- the_closet_tap_opens_the_chat_keyboard: the pad's closet event (D-pad Left tapped, the native part's 14) opens the
@@ -905,8 +890,7 @@ end)()
 
 -- View held 1 s (event 7) on the routes of spec 6.9: nothing open, nothing; in the lobby world near a seat (seat_hint
 -- has a word) lobby_key, away from one nothing; the chat box open, the pad words go to its pad layer and View held is
--- dropped; the SBO menu on its Closet tab, the Preview picture; on another tab the menu closes and nothing else
--- opens; while the menu waits for a key, nothing.
+-- dropped; the SBO menu open, on any tab, closes and nothing else opens; while the menu waits for a key, nothing.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -935,8 +919,9 @@ end)()
     M.seat_hint=function() return nil end; calls={}; pad(7); assert(#calls==0,'lobby, away from a seat: nothing')
     box_open=true; calls={}; pad(1,5,8,9,11,6,7)
     assert(table.concat(calls,',')=='pad up,pad select,pad tab_left,pad tab_right,pad refresh,pad back','View held dropped')
-    box_open,menu_open,tab=false,true,'closet'; calls={}; pad(7); assert(table.concat(calls,',')=='nav picture')
-    tab='online'; calls={}; pad(7); assert(table.concat(calls,',')=='close')
+    box_open,menu_open,tab=false,true,'closet'; calls={}; pad(7)
+    assert(table.concat(calls,',')=='close','no Closet tab takes View held: the menu closes')
+    menu_open,tab=true,'online'; calls={}; pad(7); assert(table.concat(calls,',')=='close')
     menu_open,capturing=true,true; calls={}; pad(7); assert(#calls==0,'waiting for a key: nothing')
     M.box.open_pad,M.box.pad,M.box.is_open=real.open_pad,real.pad,real.is_open
     M.lobby_key,M.seat_hint,M.menu,M.open_screen=real.lobby_key,real.seat_hint,real.menu,real.open_screen

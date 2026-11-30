@@ -54,7 +54,7 @@ if M.settings then
             if M.off_modules['online.session'] then return false,'online sessions are off until the mod reloads' end
             return M.sessions.open(...)
         end},{__index=require('main.loader').view(M,'sessions')})})
-    -- The SBO menu's body (ui/kit/hub_view.lua), before the closet's group, and its three sets of rows
+    -- The SBO menu's body (ui/kit/hub_view.lua) and its three sets of rows
     -- (ui/kit/rows.lua): main for the Online and Help tabs, list and side for the Settings tab.
     local HubView,Rows=require('ui.kit.hub_view'),require('ui.kit.rows')
     HubView.body{kit=M.kit,theme=Ui.THEME}
@@ -126,9 +126,6 @@ if M.settings then
             {__index=require('main.loader').STUB})
     end
     M.wheel=wheel
-    -- The closet menu before the host's question (online.session's create step adds it): the question draws over the
-    -- closet and takes its clicks.
-    require('main.loader').build(M,'closet','menu',Ui)
     -- The pause menu's Equipment page controller (M.closet_equip): main/input.lua's pad_event and main/keys.lua's
     -- binds hand it their words while it shows.
     require('main.loader').build(M,'closet','equip',Ui)
@@ -159,7 +156,7 @@ if M.settings then
     M.functions=Functions.new({wheel=function() return M.wheel end,words=M.words,
         entry=function(n) return M[n] end,
         guard=function() return fight() and 'a fight' or cutscene() and 'a cutscene' or nil end,log=log,say=M.say})
-    -- The SBO menu (ui/kit/hub.lua) after the closet's group: it adds the booth hint and its strip (sbo_menu).
+    -- The SBO menu (ui/kit/hub.lua): it adds the booth hint and its strip (sbo_menu).
     M.menu=require('ui.kit.hub').new({kit=M.kit,words=M.words,settings=M.settings,theme=Ui.THEME,actions=actions,
         tabs=M.hub_tabs,combat=combat,cutscene=cutscene,photo=function() return M.photo_state()~='0' end,
         loading=function() return not M.hud_shown end,booth=booth,log=log})

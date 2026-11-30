@@ -28,9 +28,9 @@ end
 -- gives the view back to EVE with the room's overlay, as Back does. With why (the watchdog's): it is logged. A co-op
 -- saves pass under way is kept.
 function M.ui_reset(why)
-    -- The closet tab finished first (its preview turned down), then the menu closed forced (its stop): a tab's waiting
-    -- leave (the closet's Keep popup) never outlives the reset.
-    M.closet_menu.finish('revert')
+    -- The Equipment page's closet pages and camera mode forgotten first (its hold dropped, SB's list shown), then the
+    -- menu closed forced (its stop).
+    M.closet_equip.forget()
     M.menu.stop(); M.box.close(); M.code_box.close(); M.approval.close(); M.saves_ui.close(why~=nil); M.wheel.close()
     M.sessions.close(); M.create.close()
     local was=M.lobby.is_open()

@@ -1514,7 +1514,10 @@ end)()
     assert(M.held_keys()==0,'nothing held')
     kh.bits=1+4+64
     assert(M.held_keys()==69,'right mouse, Shift and L')
-    assert(cc.o.held_keys()==69 and cc.o.pointer~=nil and cc.o.pointer==M.kit.pointer,'the closet camera reads them and the kit\'s mouse')
+    assert(cc.o.held_keys()==69,'the studio camera reads them')
+    local x,y=cc.o.pointer()
+    local kx,ky=M.kit.pointer()
+    assert(x==kx and y==ky,"and the kit's mouse")
     kh.bits=511
     assert(M.held_keys()==511,'all nine')
     kh.missing=true
@@ -1537,7 +1540,7 @@ end)()
     assert(M.mouse_wheel()==0,'no turn')
     mw.notches=3
     assert(M.mouse_wheel()==3,'three notches up')
-    assert(cc.o.mouse_wheel()==3,'the closet camera reads them')
+    assert(cc.o.mouse_wheel()==3,'the studio camera reads them')
     mw.notches=-64
     assert(M.mouse_wheel()==-64,'64 notches down')
     mw.notches=0

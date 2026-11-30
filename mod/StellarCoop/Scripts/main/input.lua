@@ -184,8 +184,6 @@ function M.pad_event(what)
         if screen==M.menu then
             if M.menu.capturing() then return end
             log('pad: menu')
-            -- On the Closet tab View held is its Preview picture (the keyboard's P): B closes the menu.
-            if M.menu.tab()=='closet' then return M.menu.nav('picture') end
             return M.menu.close()
         end
         log('pad: menu')

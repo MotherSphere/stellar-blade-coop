@@ -15,8 +15,8 @@ for _,list in ipairs({{
         if (sub=='reset' or sub=='off') and arg==nil then
             if not M.kit then return false,'the co-op UI needs the Steam link' end
             if sub=='off' then -- The host's question waits for its 30 s: no answer from a UI that is gone.
-                -- The closet menu closes as coop ui reset closes it (its preview turned down, the view given back).
-                M.closet_menu.finish('revert','coop ui off')
+                -- The Equipment page's closet pages are forgotten as coop ui reset forgets them.
+                M.closet_equip.forget()
                 M.menu.stop(); M.box.stop(); M.code_box.stop(); M.wheel.stop(); M.kit.stop()
                 return true,'co-op UI off until the mod reloads: notices on the line above EVE'
             end

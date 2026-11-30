@@ -1,9 +1,9 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- The closet's wiring (closet/wiring.lua) over stub parts: coop off stops each part under a guard of its own, the menu
--- first, so a part whose stop raises never skips the others (the menu's camera gives SB's view back). The dress and the
--- menu refuse while SBO's own state holds EVE's body, read through its modules' exports.
+-- The closet's wiring (closet/wiring.lua) over stub parts: coop off stops each part under a guard of its own, so a part
+-- whose stop raises never skips the others. The dress refuses while SBO's own state holds EVE's body, read through its
+-- modules' exports.
 local run = dofile('tests/lua/closet/run.lua')
 local Loader = require('main.loader')
 
@@ -73,20 +73,6 @@ local function wire(raising, real)
         end},
         ['closet.head.stock'] = {build = function() return {} end, env = function() end},
         ['closet.pin'] = {new = function() return {} end},
-        ['closet.ui.camera'] = {FILE = 'cam', new = function() return {} end},
-        -- The menu's stop counted in stopped and in given.stops; ticks counted in given.ticks.
-        ['closet.ui.menu'] = {new = function(o)
-            given.menu = o
-            local m = part('menu')
-            local stop = m.stop
-            m.stop = function() given.stops = (given.stops or 0) + 1; stop() end
-            m.tick = function() given.ticks = (given.ticks or 0) + 1 end
-            m.enter = function() return 'bike' end
-            m.leave = function(d, f) given.forced = f; d(true) end
-            m.nav = function(w) return w == 'back' and 'close' or nil end
-            m.draw, m.drop = function() end, function() end
-            return m
-        end},
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', new = function() return {} end},
         ['closet.colour'] = {FILE = 'c', new = function() return part('colour') end},
@@ -113,7 +99,6 @@ local function wire(raising, real)
     local wiring = require('closet.wiring')
     wiring.new(M)
     M.link, M.kit = {store = function() end}, {}
-    wiring.build.menu(M, {})
     wiring.build.equip(M, {})
     for name in pairs(stubs) do package.loaded[name] = nil end
     return M, stopped, logged, given
@@ -132,13 +117,13 @@ local function arm(M, master)
     M.closet.tick()
 end
 
-local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
+local ALL = {'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
 
 local tests = {
-    coop_off_stops_every_part_menu_first = function()
+    coop_off_stops_every_part = function()
         local M, stopped, logged = wire({})
         M.closet.stop()
-        same(stopped, ALL, 'every part, the menu first') same(logged, {}, 'nothing raised')
+        same(stopped, ALL, 'every part, in order') same(logged, {}, 'nothing raised')
     end,
     a_stop_that_raises_never_skips_the_others = function()
         local M, stopped, logged = wire({dress = true, options = true})
@@ -147,18 +132,15 @@ local tests = {
         eq(#logged, 2, 'both errors logged')
         ok(logged[1]:find('^closet: .*dress raised'), logged[1])
         ok(logged[2]:find('^closet options: .*options raised'), logged[2])
-        M, stopped = wire({menu = true})
-        M.closet.stop()
-        same(stopped, ALL, 'a menu that raises skips nothing either')
     end,
     -- The bike ride (the runtime's riding), the Doro look, the rifle out, an emote, a coop wear suit (eve/wear.lua's
-    -- worn() leaves a hair alone out): each one's key (closet.refused) and its words, for the dress and the menu alike.
-    -- Off modules' stubs hold nothing.
+    -- worn() leaves a hair alone out): each one's key (closet.refused) and its words, for the dress. Off modules' stubs
+    -- hold nothing.
     sbo_state_that_holds_her_body_refuses = function()
         local M, _, _, given = wire({})
         M.riding = function() return false end
         M.doro, M.gun, M.emote, M.wear = Loader.STUB, Loader.STUB, Loader.STUB, Loader.STUB
-        eq(given.dress.busy(), nil, 'off modules hold nothing') eq(given.menu.busy(), nil, 'nor for the menu')
+        eq(given.dress.busy(), nil, 'off modules hold nothing')
         local on = {}
         M.riding = function() return on.bike end
         M.doro = {active = function() return on.doro end}
@@ -171,7 +153,6 @@ local tests = {
             local got, why = given.dress.busy()
             eq(got, key, key) eq(type(why), 'string', key .. ': its words')
             if key == 'wear' then ok(why:find('coop wear off suit', 1, true), why) end
-            eq((given.menu.busy()), key, key .. ': the menu')
         end
     end,
     -- The SBO menu's Closet row (M.closet_open, ui/kit/hub_online.lua's has.closet): shown answers true while the closet
@@ -189,12 +170,21 @@ local tests = {
         eq(M.closet_tab, nil, 'no Closet tab after new')
         ok(not contains(require('closet.wiring').exports, 'closet_tab'), 'not in exports')
     end,
-    -- One tick of the closet menu a frame: M.closet.tick ticks it, open or not.
-    the_closet_menu_ticks_once_a_frame = function()
+    -- The old F5 Closet screen is gone: no closet_menu export.
+    no_closet_menu = function()
+        local M = wire({})
+        eq(M.closet_menu, nil, 'no closet menu after new')
+        ok(not contains(require('closet.wiring').exports, 'closet_menu'), 'not in exports')
+    end,
+    -- The pack catalogue is read once the Equipment page shows (our rows list the packs' outfits), not before, and
+    -- not again at the next tick.
+    the_equipment_page_reads_the_packs_once = function()
         local M, _, _, given = wire({})
-        given.ticks = 0
+        eq(given.scans, nil, 'no scan at new')
+        arm(M)
+        eq(given.scans, 1, 'the Equipment page: one scan')
         M.closet.tick()
-        eq(given.ticks, 1, 'one tick a frame')
+        eq(given.scans, 1, 'not again')
     end,
     -- The Equipment page (the pause menu's tab 1, M.pause_page) opens the head, dress and thumbs gates while paused;
     -- another tab, or no export (nil and why), keeps them shut.
