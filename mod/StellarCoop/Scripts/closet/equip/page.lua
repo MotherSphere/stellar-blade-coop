@@ -126,7 +126,7 @@ local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- near x 166-314 [P4 log mouse]): SB's Settings rows (1640 wide, drawn 60 right) from y 300 down to y 1900.
 -- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
 EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=60}}
-EquipPage.TOP_SETTLE=0.3 -- s after the top hold turns on in which its counted presses are dropped.
+EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 local HIDDEN=2 -- ESlateVisibility.
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].

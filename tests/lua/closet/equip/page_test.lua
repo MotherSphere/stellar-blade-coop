@@ -784,11 +784,21 @@ return run('page', {
         L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
         eq(p.sort(), 'custom')
         s.top_n = 1; s.now = s.now + 0.1; p.tick()
-        eq(p.sort(), 'custom', 'a count in the first 0.3 s dropped')
+        eq(p.sort(), 'custom', 'a count in the first TOP_SETTLE s dropped')
         s.now = s.now + EquipPage.TOP_SETTLE; p.tick()
         eq(p.sort(), 'custom', 'not kept for later')
         s.top_n = 1; p.tick()
         eq(p.sort(), 'stock', 'the next press steps')
+    end,
+    -- Game log 06:11:41-43: Custom opened, then SB sent one more press 1.5 s later with no key pressed: Custom stays.
+    a_late_press_with_no_user_press_keeps_custom = function()
+        local p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        s.now = s.now + 1.5; s.top_n = 1; p.tick()
+        eq(p.sort(), 'custom', 'the late press 1.5 s after Custom opened dropped')
+        s.now = s.now + 0.6; s.top_n = 1; p.tick()
+        eq(p.sort(), 'stock', 'a press after the settle steps')
     end,
     -- In game SB's own sort key (F on the keyboard) rebuilt SB's Nano Suit list and a row's read then raised in our
     -- list read on every tick ('unreal.lua:48: attempt to call a TrivialObject value (method 'ToString')'): the sort
@@ -1059,7 +1069,7 @@ return run('page', {
         eq(W.inven.vis, HIDDEN, "SB's list hidden") eq(W.main.vis, HIDDEN, "SB's tab strip hidden")
         eq(#lines('page entry'), 0, 'no entry closed')
         W.lv.focus = false
-        s.top_n = 1; s.now = s.now + 0.2; p.tick() -- The next F, kept by the top hold.
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE; p.tick() -- The next F, kept by the top hold.
         eq(p.sort(), 'stock') eq(ours(), nil) eq(W.inven.vis, 4)
         same(lines('page entry'), {'equip: page entry custom closed: sort step to Stock (top hold presses 1)'})
         eq(#lines('closet sort step from custom: top hold presses 1'), 1)
