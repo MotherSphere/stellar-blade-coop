@@ -12,7 +12,18 @@ local T=require('ui.text')
 -- longest call of mxiii, lion and scene (each frame) and of booth and kit.slow (each 250 ms).
 function M.new_timed(since)
     return {ghost=0,doro=0,race=0,ui=0,frames=0,since=since,frame={0,0,0},pass={0,0,0},mxiii=0,lion=0,scene=0,booth=0,
-        slow=0}
+        slow=0,calls={}}
+end
+-- The minute line's tail: the three guarded calls that took longest (16 ms or more, main/frame.lua's M.guarded), by
+-- their names, longest first; '' when none did.
+function M.slowest(calls)
+    local list={}
+    for name,spent in pairs(calls) do list[#list+1]={name,spent} end
+    if not list[1] then return '' end
+    table.sort(list,function(a,b) return a[2]>b[2] or a[2]==b[2] and a[1]<b[1] end)
+    local out={}
+    for k=1,math.min(3,#list) do out[k]=string.format('%s %.1f ms',list[k][1],list[k][2]*1000) end
+    return '; slowest calls: '..table.concat(out,', ')
 end
 M.timed=M.new_timed(nil)
 -- os.clock steps by whole ms in game (the booths' slow scan lines read 31.0, 44.0, 56.0 ms): over 16 ms reads 17 or

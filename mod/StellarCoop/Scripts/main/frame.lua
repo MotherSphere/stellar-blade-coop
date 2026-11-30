@@ -21,7 +21,14 @@ local function traced(message)
 end
 function M.guarded(name,f,...)
     running=f
+    local began=os.clock()
     local ran,ok,message=xpcall(f,traced,...)
+    -- A call of 16 ms or more is kept by its name for the minute's line (a call inside it counts in both).
+    local spent=os.clock()-began
+    if spent>=0.016 and M.timed then
+        local calls=M.timed.calls
+        if spent>(calls[name] or 0) then calls[name]=spent end
+    end
     if ran then return ok,message end
     local key=f or name -- A nil index would raise here.
     if not escaped[key] then
@@ -164,7 +171,7 @@ LoopInGameThreadWithDelay(1,function()
                     ..'ms, kit.slow %.1f ms',ms(M.timed.ghost),ms(M.timed.doro),ms(M.timed.race),ms(M.timed.ui),
                     M.timed.frames,
                     f[1]*1000,f[2],f[3],M.timed.mxiii*1000,M.timed.lion*1000,M.timed.scene*1000,p[1]*1000,p[2],p[3],
-                    M.timed.booth*1000,M.timed.slow*1000))
+                    M.timed.booth*1000,M.timed.slow*1000)..M.slowest(M.timed.calls))
             end
             M.timed=M.new_timed(t)
         end
