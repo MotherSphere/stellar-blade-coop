@@ -33,7 +33,8 @@ The two ends are kept per Steam account and co-op save in `coop-lift-<steamid>-<
 
 In the cabin the menu's hint line shows menu_key's name and Operate. menu_key, or View held 1 s on a pad, starts the
 ride. The press is refused when the other end is not placed, during a cutscene, a warp or photo mode, on the bike and,
-going down, when SBO Xion's own checks refuse (`coop xion`'s co-op save, test pak, rows and busy checks).
+going down, when SBO Xion's own checks refuse (`coop xion`'s co-op save, test pak, rows and busy checks). After a
+refused press menu_key opens the co-op menu as elsewhere. The pause tab's way to the co-op menu never presses the lift.
 
 Going down, EVE's move input is held. The gate drops in 2.73 s and the cabin goes down 213.8 cm between 4.27 s and
 6.07 s, with SB's sounds of its outside lift at SB's times. SB's black comes at 8.067 s. At 9.067 s the lift asks
@@ -45,8 +46,9 @@ Going up is the same with the cabin rising and SB's `GoingUp_Enter` sounds. At 1
 out (`M.sboxion.leave`), SB's reload of the co-op save. Back in SB's Xion the top cabin is spawned under SB's black,
 EVE is put on its floor and the gate rises.
 
-When SBO Xion refuses the warp or the map does not change within 20 s, the cabin goes back to its place, the gate
-rises and a notice says why. In an online session each player rides alone on their own lift, as with `coop xion`.
+When SBO Xion refuses the warp, or the map does not change within 20 s going down (40 s for the reload going up),
+the cabin goes back to its place. The gate rises and a notice says the lift went back. A map change that is not the
+lift's own (a fast travel, a death) ends the ride there with EVE's input given back. In an online session each player rides alone on their own lift, as with `coop xion`.
 
 `coop off` ends a ride with EVE's input given back and removes the cabin.
 
