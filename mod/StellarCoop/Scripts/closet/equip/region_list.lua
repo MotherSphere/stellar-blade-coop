@@ -28,7 +28,13 @@
 --     Suit rows and its label Default with our list on top and SB's own list Hidden, the arrows moving nothing (game
 --     check of bb5bb6aa): SB's refill after its sort reaches our copy of SB's list class too (shortcut: read from the
 --     symptoms, not in Ghidra; the open line and the lines below say what the game does). A count of our ListView's
---     items that is not ours means rows not ours: ours are put in again. Our list without the focus takes it again.
+--     rows (items of SB's row class, o.row_class) that is not ours means rows not ours: ours are put in again (the
+--     count of such refills logged once at close). Our list without the focus takes it again.
+--   EMPTY: SBListViewWidget (the class of ListView_Inven) pads its list with empty slots: with bFillEmptySlot (+0x8a4,
+--     its reflected bool) set, FUN_142530c30 appends objects of USBListViewEmptyItem (not SB's row class) to the
+--     ListView's items (+0x810, count +0x818) to fill its height [V Ghidra: FUN_142530bd0 tests +0x8a4, setter at
+--     0x142741640 writes +0x8a4; MinEmptySlotAmount +0x8a0]. They are SB's empty row frames (the game showed 7 under
+--     the Presets page's 2 rows): not rows, so they never count as rows not ours.
 --
 --   INTO: the Custom sort stands in for SB's own Nano Suit list (game check of 70c7d235: our whole copy of SB's list
 --     drawn in the root canvas at AT showed a second list over SB's place, its own header 'Gear' and sort label, sat
@@ -196,11 +202,21 @@ function RegionList.new(o)
         local ok,yes=pcall(function() return lv:HasKeyboardFocus() or lv:HasFocusedDescendants() end)
         return ok and yes==true
     end
+    -- The rows in our ListView: its items of SB's row class (SB's empty slots are not, EMPTY); all items without the
+    -- class.
+    local function rows_in(lv)
+        local cls=o.row_class()
+        if not cls then return tonumber(lv:GetNumItems()) end
+        local n=0
+        U.each(lv:GetListItems(),function(_,x) x=U.valid(x); if x and x:IsA(cls) then n=n+1 end end)
+        return n
+    end
     -- REFILL: rows not ours in our ListView out, ours in again (fill selects the first tile and focuses the list);
     -- our list without the focus takes it again.
     local function keep(lv)
-        local n=tonumber(lv:GetNumItems())
+        local n=rows_in(lv)
         if n and n~=#cur.kept then
+            cur.refills=cur.refills+1
             once(('region list: %d rows not ours in our list (%d of ours): ours put in again'):format(n-#cur.kept,
                 #cur.kept))
             lv:ClearListItems()
@@ -273,7 +289,7 @@ function RegionList.new(o)
             log('region list: WB_Equip_InvenList_C visible at open: ours '..mine..", SB's "..#theirs..
                 ' ('..table.concat(theirs,'; ')..')')
         end
-        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot,m=m,at=at,
+        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,refills=0,slot=slot,m=m,at=at,
             moved=moved and {w=moved,full=full(moved)}}
         if moved and region~='custom' then
             local fine,e=pcall(titled,m,region)
@@ -382,6 +398,9 @@ function RegionList.new(o)
         if not cur then return end
         local c=cur
         cur=nil
+        if c.refills>0 then
+            log(('region list: %s: our rows put in again %d times while it showed'):format(tostring(c.region),c.refills))
+        end
         pcall(give_back)
         texts_back()
         if c.moved and live(c.moved.w,c.moved.full) then c.moved.w:RemoveFromParent() end

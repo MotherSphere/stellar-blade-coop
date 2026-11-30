@@ -235,6 +235,11 @@ function EquipPage.new(o)
     local function entry_id(e) return e and (e.region or 'page') or 'none' end
     local function popped(e,cause)
         why('pop '..cause..' '..entry_id(e),('page entry %s closed: %s'):format(entry_id(e),cause))
+        -- SB's list hidden again under this region page: the count once at its close, not a line a frame.
+        if e and e.rehid then
+            log(("equip: SB's list hidden again %d times under the %s page"):format(e.rehid,tostring(e.region)))
+            e.rehid=nil
+        end
     end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
     local function slots(c)
@@ -1221,6 +1226,8 @@ function EquipPage.new(o)
             local sb=r and sb_view()
             if sb and sb:IsVisible() then
                 pcall(function() sb:SetVisibility(HIDDEN) end)
+                local e=stack[#stack]
+                e.rehid=(e.rehid or 0)+1
                 if not said_reshow[r] then
                     said_reshow[r]=true
                     log(r=='custom' and "equip: SB's list showed under the Custom sort: hidden again"

@@ -301,4 +301,36 @@ return run('region_list', {
         r.open('head', rows(), nil, p.lv) eq(p.header.t, 'head') r.forget()
         eq(p.header.t, 'Nano Suit', 'forget gives it back too') eq(name_ar.t, 'Nano Suit')
     end,
+    -- SBListViewWidget pads its list with empty slots (bFillEmptySlot +0x8a4, USBListViewEmptyItem rows [V Ghidra
+    -- FUN_142530c30]): the game showed 7 empty frames under the Presets page's 2 rows and our fill ran each tick
+    -- (game log after 470769e0). Those slots are not rows: our rows stay, no fill again. SB's own rows still go out,
+    -- the count of such refills logged once at close.
+    sbs_empty_slots_are_not_rows_not_ours = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        r.open('presets', rows(), nil, p.lv)
+        local lv = p.overlay.children[2]
+        eq(#lv.items, 8)
+        local empty = F.obj('SBListViewEmptyItem')
+        for _ = 1, 7 do lv.items[#lv.items + 1] = F.item({}, empty) end
+        local adds = F.count('AddItem')
+        for _ = 1, 5 do r.tick() end
+        eq(F.count('ClearListItems'), 0, 'no refill') eq(F.count('AddItem'), adds, 'no fill again')
+        eq(#lv.items, 15, "SB's empty slots left as SB put them")
+        local fills = 0
+        for _, l in ipairs(spy.logs) do if l:find('presets: 8 rows', 1, true) then fills = fills + 1 end end
+        eq(fills, 1, 'one fill, one line')
+        for i = 0, 2 do lv.items[#lv.items + 1] = F.row(i) end
+        r.tick() eq(F.count('ClearListItems'), 1, "SB's rows: ours put in again") eq(#lv.items, 8)
+        for i = 0, 2 do lv.items[#lv.items + 1] = F.row(i) end
+        r.tick() eq(F.count('ClearListItems'), 2)
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('rows not ours', 1, true) then said = said + 1 end end
+        eq(said, 1, 'one line at the first')
+        r.close()
+        local closed = nil
+        for _, l in ipairs(spy.logs) do if l:find('our rows put in again 2 times', 1, true) then closed = l end end
+        ok(closed ~= nil, 'the count logged at close')
+    end,
 })

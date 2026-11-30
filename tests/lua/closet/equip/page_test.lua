@@ -480,6 +480,11 @@ return run('page', {
         end
         eq(n, 1) eq(again, 1, 'one line a Lua load')
         eq(p.pad('back'), true) eq(s.W.inven.vis, 1, 'back: the grid as before the page')
+        local count = 0
+        for _, l in ipairs(s.logs) do
+            if l == "equip: SB's list hidden again 2 times under the head page" then count = count + 1 end
+        end
+        eq(count, 1, 'the count once at close')
     end,
     -- In game the first Esc on the grid right after a region page was swallowed: the focus was back on our button,
     -- whose hold 1 kept SB's Cancel and whose back only moved the focus. Now back there is SB's (pick passes Cancel).

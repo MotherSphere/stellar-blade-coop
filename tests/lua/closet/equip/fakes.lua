@@ -51,6 +51,7 @@ function F.item(props, cls)
     local o = F.obj('Item', props or {})
     local c = cls or F.CLASS
     o.GetClass = function() return c end
+    o.IsA = function(_, k) return k == c end
     return o
 end
 -- An SB row of the Nano Suit list: alias, DataIndex i, the 15 props.
