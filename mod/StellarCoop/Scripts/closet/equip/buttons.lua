@@ -80,7 +80,10 @@ local function images(w)
         v=U.valid(v)
         if not v then return end
         if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
-        local n=v.GetChildrenCount and tonumber(v:GetChildrenCount()) or 0
+        -- Only a UPanelWidget has children: UE4SS answers the name on any other widget (an Image) with a
+        -- TrivialObject that is not callable, so the count is read under pcall as find's walk reads it.
+        local n=0
+        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
         for i=0,n-1 do go(v:GetChildAt(i)) end
     end
     local tree=U.valid(w and w.WidgetTree)

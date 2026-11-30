@@ -180,6 +180,26 @@ return run('buttons', {
         b.stop()
         same(F.calls, {}, 'a freed row: no call') eq(F.touched, 0)
     end,
+    -- In game an Image is no UPanelWidget: UE4SS answers its GetChildrenCount with a TrivialObject, which is not
+    -- callable ('buttons.lua:83: attempt to call a TrivialObject value (method GetChildrenCount)').
+    a_leaf_without_children_calls_still_draws = function()
+        F.reset()
+        local p = F.page({})
+        local trivial = setmetatable({}, {__name = 'TrivialObject'})
+        local function leaf(w) w.GetChildrenCount, w.GetChildAt = trivial, trivial end
+        for _, i in ipairs({1, 3}) do leaf(p.buttons[i].img) leaf(p.buttons[i].bg) end
+        local made = F.BUTTON_CLASS.make
+        F.BUTTON_CLASS.make = function() local w = made(); leaf(w.img); leaf(w.bg); return w end
+        local good, why = pcall(function()
+            local b, spy = make(p, {'head'})
+            b.tick()
+            eq(F.count('Create'), 1, 'the button made')
+            eq(p.main.VerticalBox_0.children[4].children[1].img.tex, TEX, 'its glyph')
+            same(spy.logs, {})
+        end)
+        F.BUTTON_CLASS.make = made
+        if not good then error(why, 0) end
+    end,
     an_icon_not_told_apart_draws_no_glyph = function()
         F.reset()
         local p = F.page({})
