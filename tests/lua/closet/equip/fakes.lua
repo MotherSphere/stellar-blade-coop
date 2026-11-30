@@ -150,7 +150,7 @@ function F.page(o)
     p.inven.ListView_Inven = p.lv
     -- WB_Equip_Inven's tree [V P3 log:363, names cut short]: Overlay_1 > the header 'Nano Suit', the sort label
     -- 'Default' (the fakes' names) and Overlay_2 > ListView_Inven; put in with no call logged.
-    p.header, p.label = F.text('Text_Header', 'Nano Suit'), F.text('Text_SortLabel', 'Default')
+    p.header, p.label = F.text('Text_ListName', 'Nano Suit'), F.text('Text_SortLabel', 'Default')
     p.overlay, p.list_root = F.panel('Overlay_2'), F.panel('Overlay_1')
     p.list_root.children = {p.header, p.label, p.overlay}
     p.overlay.children = {p.lv}

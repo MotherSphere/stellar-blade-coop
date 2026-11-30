@@ -39,12 +39,11 @@
 --
 --   TITLE: a region page (Presets, Head, Torso, ...) stands in for SB's list the same way (game check of b2183eca: our
 --     floating copy drew top-left with its own header 'Gear' and sort label 'By Stats'). Over a region (not the Custom
---     sort) open also writes SB's list texts and gives them back at close: SB's sort label Text_Sort and Text_Sort_ar
---     (WB_Equip_Inven.WidgetTree.Text_Sort, Text_Sort_ar [V game log of 5f09eac1, progress.md fix 11]) blank, and the
---     header the page's name (o.title(region)). The header's name is not read yet: it is the first TextBlock with a
---     text in WB_Equip_Inven's tree order outside ListView_Inven and the sort labels; every text of that tree is
---     logged once (name='text') so the game check names it.
---     shortcut: header picked by tree order, pin its name from the open line at the game check.
+--     sort) open also writes SB's list texts and gives them back at close. The TextBlocks of WB_Equip_Inven's tree
+--     outside ListView_Inven, by name [V game log after 9db1edbe: Text_ListName='Exospine', Text_Sort='Default',
+--     Text_Sort_ar='Default', Text_ListName_ar='Exospine', Text_Message='No exospines available to Equip.']: the
+--     headers Text_ListName and Text_ListName_ar the page's name (o.title(region)); the sort labels Text_Sort and
+--     Text_Sort_ar and SB's empty-list line Text_Message blank. Every text of that tree is logged once (name='text').
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at), close(), shown() -> bool, selected() -> row|nil,
 --     mark(slot, fit), tick(),
@@ -67,7 +66,8 @@ local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItem
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local REFOCUS=5 -- Focus retakes an open at most: a focus read that never answers true must not refocus each frame.
 local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class.
-RegionList.SORT={Text_Sort=true,Text_Sort_ar=true} -- SB's sort labels in WB_Equip_Inven (TITLE).
+-- SB's list texts in WB_Equip_Inven (TITLE): true the page's name, false blank.
+RegionList.TEXTS={Text_ListName=true,Text_ListName_ar=true,Text_Sort=false,Text_Sort_ar=false,Text_Message=false}
 local WALK_CAP=500 -- Widgets read at most by one walk of SB's list's tree.
 
 local function full(x) return U.text(x:GetFullName()) end
@@ -103,7 +103,7 @@ function RegionList.new(o)
         texts={}
     end
     -- TITLE: the TextBlocks of SB's WB_Equip_Inven in menu m in tree order (ListView_Inven not entered; a user widget
-    -- inside through its own tree); SB's sort labels blank, the header the page's name.
+    -- inside through its own tree); the ones named in TEXTS written.
     local function titled(m,region)
         local inven=child(child(m,'WB_Equip_Set'),'WB_Equip_Inven')
         if not (inven and o.title) then return end
@@ -128,15 +128,14 @@ function RegionList.new(o)
             texts[#texts+1]={w=t.w,full=full(t.w),was=t.w:GetText()}
             t.w:SetText(FText(text))
         end
-        local said,header={},nil
+        local said,wrote={},{}
         for _,t in ipairs(list) do
             said[#said+1]=t.name.."='"..t.text.."'"
-            if RegionList.SORT[t.name] then put(t,'')
-            elseif not header and t.text~='' then header=t end
+            local named=RegionList.TEXTS[t.name]
+            if named~=nil then put(t,named and o.title(region) or ''); wrote[#wrote+1]=t.name end
         end
-        if header then put(header,o.title(region) or '') end
-        once("region list: SB's list texts: "..(#said>0 and table.concat(said,', ') or 'none')..'; header '..
-            (header and header.name or 'none'))
+        once("region list: SB's list texts: "..(#said>0 and table.concat(said,', ') or 'none')..'; written '..
+            (#wrote>0 and table.concat(wrote,', ') or 'none'))
     end
     local function give_back()
         detail.give_back()

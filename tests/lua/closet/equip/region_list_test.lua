@@ -269,32 +269,36 @@ return run('region_list', {
         for _, l in ipairs(spy.logs) do said = said or l:find("no parent of SB's list", 1, true) ~= nil end
         ok(said, "one line says why")
     end,
-    -- TITLE: a region page in SB's place writes SB's list texts: the header (the first text outside the ListView and
-    -- the sort labels) the page's name, Text_Sort and Text_Sort_ar blank, every text logged once; close gives SB's
-    -- texts back. The Custom sort leaves them (its label is page.lua's).
+    -- TITLE: a region page in SB's place writes SB's list texts by name (game log after 9db1edbe): the headers
+    -- Text_ListName and Text_ListName_ar the page's name; Text_Sort, Text_Sort_ar and Text_Message blank; every text
+    -- logged once; close gives SB's texts back. Another text, even first in tree order, is left. The Custom sort leaves
+    -- them (its label is page.lua's).
     a_region_page_takes_sbs_header_and_blanks_its_sort_label = function()
         F.reset()
         local p = F.page({})
+        local gear = F.text('Text_Other', 'Gear')
         local sort, sort_ar = F.text('Text_Sort', 'By Stats'), F.text('Text_Sort_ar', 'By Stats')
-        table.insert(p.list_root.children, 2, sort)
-        table.insert(p.list_root.children, 3, sort_ar)
-        p.label.t = '' -- The fakes' other label empty: not the header.
+        local name_ar = F.text('Text_ListName_ar', 'Nano Suit')
+        local msg = F.text('Text_Message', 'No exospines available to Equip.')
+        table.insert(p.list_root.children, 1, gear)
+        for _, t in ipairs({sort, sort_ar, name_ar, msg}) do table.insert(p.list_root.children, t) end
         local r, spy = make(p, {title = function(id) return id == 'presets' and 'Presets' or id end})
         eq(r.open('presets', rows(), nil, p.lv), true)
-        eq(p.header.t, 'Presets', 'the header: the page name')
-        eq(sort.t, '', 'sort label blank') eq(sort_ar.t, '', 'its Arabic twin blank')
-        local said = false
+        eq(p.header.t, 'Presets', 'the header: the page name') eq(name_ar.t, 'Presets', 'its Arabic twin too')
+        eq(sort.t, '', 'sort label blank') eq(sort_ar.t, '', 'its Arabic twin blank') eq(msg.t, '', 'message blank')
+        eq(gear.t, 'Gear', 'a text of another name left') eq(p.label.t, 'Default')
+        local said = 0
         for _, l in ipairs(spy.logs) do
-            said = said or l:find("SB's list texts: Text_Header='Nano Suit', Text_Sort='By Stats'", 1, true) ~= nil
-                and l:find('header Text_Header', 1, true) ~= nil
+            if l:find("SB's list texts: Text_Other='Gear', Text_ListName='Nano Suit'", 1, true) then said = said + 1 end
         end
-        ok(said, 'the texts logged once')
+        eq(said, 1, 'the texts logged once')
         r.close()
-        eq(p.header.t, 'Nano Suit', "SB's header back") eq(sort.t, 'By Stats') eq(sort_ar.t, 'By Stats')
+        eq(p.header.t, 'Nano Suit', "SB's header back") eq(name_ar.t, 'Nano Suit') eq(sort.t, 'By Stats')
+        eq(sort_ar.t, 'By Stats') eq(msg.t, 'No exospines available to Equip.')
         r.open('custom', rows(), nil, p.lv)
-        eq(p.header.t, 'Nano Suit', 'the Custom sort keeps SB header') eq(sort.t, 'By Stats')
+        eq(p.header.t, 'Nano Suit', 'the Custom sort keeps SB header') eq(sort.t, 'By Stats') eq(msg.t ~= '', true)
         r.close()
         r.open('head', rows(), nil, p.lv) eq(p.header.t, 'head') r.forget()
-        eq(p.header.t, 'Nano Suit', 'forget gives it back too')
+        eq(p.header.t, 'Nano Suit', 'forget gives it back too') eq(name_ar.t, 'Nano Suit')
     end,
 })
