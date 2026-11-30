@@ -1427,6 +1427,32 @@ end)()
     po.missing=false
 end)()
 
+-- closet_sb_reads_the_text (main/boot.lua's M.closet_sb): coop_closet_sb called with 129 arguments until it answers 1;
+-- each answer before is 1 + a character. Off (0 back): nil and why. An older DLL without it: nil and why.
+;(function()
+    local Loader=require('main.loader')
+    local run=Loader.run
+    local function loaded()
+        local M
+        Loader.run=function(state,list) M=state; return run(state,list) end
+        load_main(true)
+        Loader.run=run
+        return M
+    end
+    local M=loaded()
+    assert(M.closet_sb()=='5=BS_05:0 8=- 10=- 11=-')
+    cs.text='none'
+    assert(M.closet_sb()=='none','a second read: a new text')
+    cs.off=true
+    local text,why=M.closet_sb()
+    assert(text==nil and why:find('is off',1,true),tostring(why))
+    cs.off,cs.missing=false,true
+    M=loaded()
+    text,why=M.closet_sb()
+    assert(text==nil and why=='the native part has no coop_closet_sb (not exported)',tostring(why))
+    cs.missing,cs.text=false,'5=BS_05:0 8=- 10=- 11=-'
+end)()
+
 -- the_sbo_menu_keys: closet_key (F1 unless set) opens the function wheel at its F-key, or closes the SBO menu while it
 -- is open; menu_key (F5 unless set) toggles the SBO menu on its Online tab, or runs the lobby's key in the SBO lobby.
 -- An off closet module does not matter: the key is the function wheel's. closet_key=none: F1 does nothing.

@@ -239,6 +239,24 @@ function M.pause_open_equip()
     if OPEN[n] then return OPEN[n] end
     return nil,'coop_pause_open_equip answered '..n
 end
+-- The closet's presets (closet/presets.lua): the game's equipped suit, hair, earring and face accessory of our EVE
+-- (native/src/closet/sb_equip.h), read by the native part on the game thread, one character a call: how many of 129
+-- arguments come back is 1 + the character, 1 at the text's end, 0 off (not the pinned game build, coop off, or after
+-- its fault). The text ('5=BS_05:0 8=- 10=- 11=-', 'none' with no EVE), or nil and why (off, an older DLL).
+local native_sb,sb_why=nil,why
+if loaded then native_sb,sb_why=package.loadlib(M.folder..'\\StellarCoop.dll','coop_closet_sb') end
+function M.closet_sb()
+    if type(native_sb)~='function' then return nil,'the native part has no coop_closet_sb ('..tostring(sb_why)..')' end
+    local zeros,out={},{}
+    for i=1,129 do zeros[i]=0 end
+    for _=1,600 do -- The native text holds 511 characters at most.
+        local n=select('#',native_sb(table.unpack(zeros)))
+        if n==0 then return nil,'coop_closet_sb is off (not the pinned game build, coop off, or after its fault)' end
+        if n==1 then return table.concat(out) end
+        out[#out+1]=string.char(n-1)
+    end
+    return nil,'coop_closet_sb gave no end'
+end
 M.link=loaded and require('core.link').new(M.folder) or nil
 M.settings=nil
 if M.link then

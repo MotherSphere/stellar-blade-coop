@@ -322,6 +322,7 @@ local tests = {
         eq(#it.Variants, 4, 'variants')
         eq(it.Variants[2].Materials[1], '/Game/A/MI_H07_V1', 'variant 2 material')
         eq(it.Variants[2].Mesh, '/Game/A/H07.H07', 'variant mesh')
+        eq(it.Variants[1].VariationIndex, 0) eq(it.Variants[2].VariationIndex, 1, "the game's colour number")
         eq(it.Mesh, '/Game/A/H07.H07', 'item mesh')
         eq(it.AnimationBP, '/Game/A/H07_AnimBP.H07_AnimBP_C', 'anim class')
         same(it.Rotation, {Pitch = -90, Yaw = 0, Roll = -90}, 'rotation')

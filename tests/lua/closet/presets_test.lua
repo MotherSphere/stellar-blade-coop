@@ -53,7 +53,8 @@ local function rig()
     r.shape = Shape.new({dress = r.dress, store = r.sstore, log = log})
     r.new = function()
         return Presets.new({store = r.pstore, backup = r.bstore, options = r.options, dress = r.dress,
-            colour = r.colour, shape = r.shape, log = log})
+            colour = r.colour, shape = r.shape, log = log,
+            sb = function() return r.sb, 'coop_closet_sb is off' end})
     end
     r.p = r.new()
     return r
@@ -291,6 +292,53 @@ run('presets', {
             p.save('Other')
             ok(r.pstore.file:find('1 look s b@d', 1, true), 'its look kept: ' .. r.pstore.file)
         end)
+    end,
+    -- SB's own equipped items (o.sb) go into the snapshot as the stock fits of their rows, in the slots the closet
+    -- leaves to SB: a suit's _VarN row as its base suit's variant, a hair's VariationIndex as its variant; a slot with a
+    -- closet choice keeps the closet's; a row with no stock fit and an unread text are left out, logged.
+    sb_items_are_in_the_snapshot = function()
+        local function stock(id, slot, variants)
+            local it = hair(id, slot)
+            it.Origin, it.Variants = 'original', variants
+            return it
+        end
+        local function v(extra)
+            local x = {Mesh = '/Game/S/V.V', HiddenMats = {}, Materials = {}, Parameters = {}}
+            for k, val in pairs(extra) do x[k] = val end
+            return x
+        end
+        local good, why = pcall(function()
+            Fits.use({['SB.BS_05_E'] = stock('SB.BS_05_E', 'FullOutfit', {v({Row = 'BS_05_E'}), v({Row = 'BS_05_Var2_E'})}),
+                ['SB.HR_1'] = stock('SB.HR_1', 'Hair', {v({VariationIndex = 0}), v({VariationIndex = 3})}),
+                ['SB.Acc_7'] = stock('SB.Acc_7', 'Glasses', {v({VariationIndex = 0})}),
+                h = hair('h')})
+            local r = rig()
+            r.choices = {}
+            r.sb = '5=BS_05_Var2_E:0 8=HR_1:3 10=- 11=Acc_7:0'
+            eq(r.p.save(), 1)
+            same(r.p.choices(1), {{fit = 'SB.BS_05_E'}, {fit = 'SB.HR_1', slots = {'Hair'}},
+                {fit = 'SB.Acc_7', slots = {'Glasses'}}}, "SB's suit, hair and face accessory")
+            ok(r.pstore.file:find('1 o:SB.BS_05_E variant=2', 1, true), 'the _Var2 row: variant 2: ' .. r.pstore.file)
+            ok(r.pstore.file:find('1 o:SB.HR_1 variant=2', 1, true), 'VariationIndex 3: variant 2: ' .. r.pstore.file)
+            -- A closet hair: SB's hair left out; a closet piece outside the head: SB's suit left out.
+            r.choices = {{fit = 'h', slots = {'Hair'}}}
+            eq(r.p.save(), 2)
+            same(r.p.choices(2), {{fit = 'SB.BS_05_E'}, {fit = 'h', slots = {'Hair'}},
+                {fit = 'SB.Acc_7', slots = {'Glasses'}}}, "the closet's hair kept")
+            r.choices = {{fit = 'h', slots = {'Torso'}}}
+            eq(r.p.save(), 3)
+            same(r.p.choices(3), {{fit = 'h', slots = {'Torso'}}, {fit = 'SB.HR_1', slots = {'Hair'}},
+                {fit = 'SB.Acc_7', slots = {'Glasses'}}}, 'no SB suit under closet pieces')
+            -- A row with no stock fit: left out, logged; no text: none, logged once.
+            r.choices, r.sb = {}, '8=HR_Gone:0'
+            eq(r.p.save(), 4) same(r.p.choices(4), {}) ok(has(r.log, "SB's HR_Gone has no stock fit"), 'logged')
+            r.sb = nil
+            eq(r.p.save(), 5) same(r.p.choices(5), {})
+            ok(has(r.log, "SB's own items not read (coop_closet_sb is off)"), 'logged')
+        end)
+        Fits.use(nil)
+        Fits.CHOSEN = {}
+        ok(good, why)
     end,
     delete_and_rename_keep_the_other_numbers = function()
         with_suit(function()

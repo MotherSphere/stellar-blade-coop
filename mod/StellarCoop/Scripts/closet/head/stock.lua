@@ -81,7 +81,7 @@ local function group_variations(materials, group)
     for _, m in ipairs(materials) do
         if m.Group == group then
             local v = by[m.VariationIndex]
-            if not v then v = {slots = {}} by[m.VariationIndex] = v order[#order + 1] = m.VariationIndex end
+            if not v then v = {slots = {}, index = m.VariationIndex} by[m.VariationIndex] = v order[#order + 1] = m.VariationIndex end
             local path = plain(m.MaterialAssetPath)
             if path then v.slots[m.MaterialIndex + 1] = path end
             v.icon = v.icon or plain(m.IconColorAssetPath)
@@ -308,7 +308,8 @@ local function variants_of(rows, group, mesh, lost, controls)
         -- from those (rows.mesh_mats), none while they are not known.
         local own = next(v.slots) ~= nil
         local slots = own and v.slots or (rows.mesh_mats or {})[mesh] or {}
-        variants[#variants + 1] = {Mesh = mesh, Materials = v.slots, Icon = v.icon,
+        -- VariationIndex: the game's own number of this colour (an equipped hair's, closet/presets.lua's SB items).
+        variants[#variants + 1] = {Mesh = mesh, Materials = v.slots, Icon = v.icon, VariationIndex = v.index,
             UserConfigs = controls(slots, rows.mats or {}, lost)}
     end
     if #variants == 0 then

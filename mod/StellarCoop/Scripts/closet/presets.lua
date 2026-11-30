@@ -9,9 +9,15 @@
 -- words: toggles, colours, finishes, numbers, shape keys, hair options), the four global colour roles
 -- (closet/colour.lua's words) and every Body Shape value (closet/shape.lua's words). save takes the first free number;
 -- overwrite takes a new snapshot under the same number and name.
--- Not in a snapshot: the dress's body mode and skin (never kept in a file) and SB's own equipment (an SB suit, face
--- accessory, earring or hair chosen on SB's own rows is SB's save, which the closet never writes): a slot with no closet
--- choice shows what SB has equipped there.
+-- SB's own equipment is in it too: the suit, hair, earring and face accessory SB has equipped on EVE (o.sb's text,
+-- native/src/closet/sb_equip.h) in each slot the closet leaves to SB (no closet choice there; the suit only with no
+-- closet choice outside the head) become choices of the closet's stock fit of that ItemTable row (closet/suits.lua's
+-- SB.<row>, a _VarN row as its base suit's variant; closet/head/stock.lua's SB.<row> in Hair, EarringL or Glasses, the
+-- hair's colour as the variant of its VariationIndex). Load shows them through the closet like any choice: SB's save
+-- is never written. A row with no stock fit (the catalogue not read yet) is left out, logged; o.sb answering nil (an
+-- older DLL, coop off) leaves them all out, logged once.
+-- Not in a snapshot: the dress's body mode and skin (never kept in a file) and SB's ponytail (no ESBEquipType of its
+-- own: its hair row's second part, the Short swap read by SB from a setting not identified).
 -- wear(n, put) gives each worn fit its variant and values (set_variant, take), then the colours and the shape (take),
 -- then wears the choices with put (default dress.wear; no choice: dress.off). A fit whose pack is gone is left out
 -- (logged), the rest worn; a preset with none of its fits left is refused. A wear that fails puts every layer back.
@@ -29,7 +35,8 @@
 -- as v2. A copy that is not written leaves the file as it is (the presets read in memory, logged once).
 -- o: {store=link.store(Presets.FILE), backup=link.store(Presets.BACKUP), options=closet/options.lua's (variant,
 --     set_variant, words, take), dress=closet/dress.lua's (choices, installed, wear, off), colour=closet/colour.lua's
---     (words, take), shape=closet/shape.lua's (words, take), log=}.
+--     (words, take), shape=closet/shape.lua's (words, take), sb=fn -> text|nil, why (main/boot.lua's M.closet_sb),
+--     log=}.
 local Fits=require('closet.fits')
 local Slots=require('closet.slots')
 local Dress=require('closet.dress')
@@ -39,6 +46,24 @@ Presets.BACKUP='coop-closet-presets-v1.txt'
 Presets.USE='Use: coop closet preset save [name] | coop closet preset wear|overwrite|delete <n> | '..
     'coop closet preset rename <n> [name] | coop closet favourite <fit>'
 local NONE={words=function() return '' end,take=function() return true end}
+-- ESBEquipType -> the closet slot of its stock fit (native/src/closet/sb_equip.h's types).
+Presets.SB={[5]='FullOutfit',[8]='Hair',[10]='EarringL',[11]='Glasses'}
+-- The stock fit and variant of SB's item of ESBEquipType t (ItemTable row, VariationIndex v), or nil.
+function Presets.stock(t,row,v)
+    local items=Fits.ITEMS or {}
+    if t==5 then
+        for id,item in pairs(items) do
+            if item.Origin=='original' and item.Slot=='FullOutfit' then
+                for k,x in ipairs(item.Variants or {}) do if x.Row==row then return id,k end end
+            end
+        end
+    end
+    local id='SB.'..row
+    local item=items[id]
+    if not (item and Fits.get(id)) then return nil end
+    for k,x in ipairs(item.Variants or {}) do if x.VariationIndex==v then return id,k end end
+    return id,1
+end
 
 -- The older format's presets: n -> {fit, variant, name, values, heads={{fit, slot, variant, values}}}; nil when the
 -- line holds none.
@@ -203,6 +228,35 @@ function Presets.new(o)
         for w in (text or ''):gmatch(sep) do out[#out+1]=w end
         return out
     end
+    local said_sb=false
+    -- SB's equipped items to add to look (Presets.SB): {fit, slots, variant} for each slot the closet leaves to SB.
+    local function sb_choices(look)
+        local text,why=nil,'no read'
+        if o.sb then text,why=o.sb() end
+        if not text then
+            if not said_sb then said_sb=true; log("presets: SB's own items not read ("..tostring(why)..'): left out') end
+            return {}
+        end
+        local taken,body={},false
+        for _,c in ipairs(look) do
+            local f=Fits.get(c.fit)
+            for _,slot in ipairs(c.slots or {f and f.Slot or 'FullOutfit'}) do
+                taken[slot]=true
+                body=body or Slots.group(slot)~='head'
+            end
+        end
+        local out={}
+        for t,row,v in text:gmatch('(%d+)=([^%s:]+):(%-?%d+)') do
+            t,v=tonumber(t),tonumber(v)
+            local slot=Presets.SB[t]
+            if slot and not taken[slot] and not (slot=='FullOutfit' and body) then
+                local fit,variant=Presets.stock(t,row,v)
+                if fit then out[#out+1]={fit=fit,slots=slot~='FullOutfit' and {slot} or nil,variant=variant}
+                else log("presets: SB's "..row..' has no stock fit: left out') end
+            end
+        end
+        return out
+    end
     -- EVE's look now as a snapshot (no name).
     local function snapshot()
         local look={}
@@ -213,6 +267,10 @@ function Presets.new(o)
                 local v=options.variant(c.fit)
                 opts[c.fit]={variant=v,words=options.words(c.fit,v)}
             end
+        end
+        for _,c in ipairs(sb_choices(look)) do
+            table.insert(look,c.slots and #look+1 or 1,{fit=c.fit,slots=c.slots}) -- A whole suit first.
+            if not opts[c.fit] then opts[c.fit]={variant=c.variant,words=options.words(c.fit,c.variant)} end
         end
         return {look=look,opts=opts,colour=split(colour.words(),'%S+'),shape=split(shape.words(),'[^\t]+'),keep={}}
     end

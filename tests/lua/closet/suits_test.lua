@@ -80,6 +80,7 @@ local tests = {
         local s = items['SB.BS_05_E'].Variants
         eq(#s, 2, 'by equipment alias: BS_05_Var2_E is BS_05_E\'s')
         eq(s[2].Mesh, '/Game/C/E09/V02_B.V02_B', 'its mesh')
+        same({s[1].Row, s[2].Row}, {'BS_05_E', 'BS_05_Var2_E'}, "each variant's ItemTable row (an equipped suit's)")
     end,
 
     a_suit_variant_swaps_the_mesh_through_fits = function()

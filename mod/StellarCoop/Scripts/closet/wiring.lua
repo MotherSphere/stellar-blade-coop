@@ -77,11 +77,14 @@ local shape=Shape.new({dress=M.closet,store=M.link and M.link.store(Shape.FILE),
 M.closet_shape=shape
 -- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt (an older file copied to
 -- coop-closet-presets-v1.txt before it is converted): the Equipment page's Presets button and page, G or R3 on an
--- outfit's row, coop closet preset and coop closet favourite. A preset takes the dress's choices and the options,
+-- outfit's row, coop closet preset and coop closet favourite. A preset takes the dress's choices (SB's equipped
+-- items in the slots the closet leaves to SB among them) and the options,
 -- colour and shape layers, so it is made after them. It has no tick.
 local Presets=require('closet.presets')
 M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
     backup=M.link and M.link.store(Presets.BACKUP),options=options,dress=M.closet,colour=colour,shape=shape,
+    -- SB's equipped suit, hair, earring and face accessory (main/boot.lua's M.closet_sb, read only).
+    sb=function() if M.closet_sb then return M.closet_sb() end return nil,'no native part' end,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
 -- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it.

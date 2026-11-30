@@ -1177,6 +1177,9 @@ eh={answer=1,names={},missing=false,top=2}
 -- The native part's open of the pause menu on Equipment (coop_pause_open_equip): answer of its 4 arguments (1 opened,
 -- 2 shown, 3 locked, 4 off); calls: how often it was called; missing: an older DLL without it.
 po={answer=1,calls=0,missing=false}
+-- The native part's read of the game's equipped items for the closet (coop_closet_sb): one character of text a call
+-- (1 + its byte of 129 arguments), 1 at its end; off: 0 back; missing: an older DLL without it.
+cs={text='5=BS_05:0 8=- 10=- 11=-',off=false,missing=false,at=0}
 -- source: the chunk name main.lua gets instead of its path in the repository, as UE4SS gives it ('@<path>'), which sets
 -- the mod folder.
 function load_main(with_native,no_folder,source)
@@ -1201,6 +1204,16 @@ function load_main(with_native,no_folder,source)
                 assert(select('#',...)==most,name..': '..most..' arguments, the most it hands back')
                 fake.calls=fake.calls+1
                 return table.unpack({...},1,fake.answer)
+            end
+        end
+        if name=='coop_closet_sb' then
+            if cs.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==129,name..': 129 arguments, the most it hands back')
+                if cs.off then return end
+                cs.at=cs.at+1
+                if cs.at>#cs.text then cs.at=0; return (...) end
+                return table.unpack({...},1,1+cs.text:byte(cs.at))
             end
         end
         if name=='coop_equip_top_read' then
