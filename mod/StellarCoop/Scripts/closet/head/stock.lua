@@ -42,6 +42,9 @@ Stock.HAIR_MASTER = '/Game/Art/Character/Generic/GlobalMasterMaterials/MA_CH_Hai
 local PONYTAILS = {{id = 'SB.Ponytail_Long', alias = 'Hair_Default_Part2', glyph = 'ponytail_long'},
     {id = 'SB.Ponytail_Short', alias = 'Hair_Default_Part2_Short', glyph = 'ponytail_short'}}
 Stock.PONYTAIL_NONE = 'SB.Ponytail_None'
+-- Nothing in the earring or face accessory slot: a preset of a slot SB leaves empty (closet/presets.lua) wears it, so
+-- closet/head/wear.lua hides SB's own piece there. Unlisted: no tile and no row offers it.
+Stock.EARRING_NONE, Stock.FACE_NONE = 'SB.EarringL_None', 'SB.Glasses_None'
 
 local COLOURS = {{'RootColor', 'Root colour'}, {'TipColor', 'Tip colour'}, {'DyeColor', 'Dye colour'}}
 -- The hair's main numbers (MA_CH_Hair's scalar parameters that change its look): only these are controls; the
@@ -372,6 +375,12 @@ function Stock.items(rows)
         DisplayName = names[Stock.PONYTAIL_NONE] or 'Ponytail_None', HidePonytail = false, Mesh = '',
         Glyph = 'ponytail_none',
         Variants = {{Mesh = '', Materials = {}, UserConfigs = none}}, UserConfigs = none, PieceHints = {}}
+    for id, slot in pairs({[Stock.EARRING_NONE] = 'EarringL', [Stock.FACE_NONE] = 'Glasses'}) do
+        local empty = lists()
+        items[id] = {UniqueFitID = id, Slot = slot, Origin = 'original', DisplayName = id:gsub('^SB%.', ''),
+            HidePonytail = false, Mesh = '', Unlisted = true,
+            Variants = {{Mesh = '', Materials = {}, UserConfigs = empty}}, UserConfigs = empty, PieceHints = {}}
+    end
 
     for row, it in pairs(rows.items or {}) do
         local slot = slot_of(it)

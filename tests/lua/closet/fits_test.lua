@@ -89,6 +89,17 @@ local tests = {
         Fits.use(nil)
         ok(ok_use and good, why)
     end,
+    -- An Unlisted head item (closet/head/stock.lua's EARRING_NONE, FACE_NONE: a preset's empty SB slot) is a fit no
+    -- slot lists (no tile, no row).
+    unlisted_heads_are_fits_no_slot_lists = function()
+        local ok_use = pcall(Fits.use, {e = item('e', {Slot = 'EarringL', Origin = 'original'}),
+            n = item('n', {Slot = 'EarringL', Origin = 'original', Unlisted = true})})
+        local good, why = pcall(function()
+            same(Fits.heads('EarringL'), {'e'}) eq(Fits.get('n').Unlisted, true) eq(Fits.get('n').Slot, 'EarringL')
+        end)
+        Fits.use(nil)
+        ok(ok_use and good, why)
+    end,
     every_head_slot_reaches_the_packs = function()
         local catalogue = {s = item('s')}
         for _, slot in ipairs({'Face', 'Glasses', 'Mask', 'Headwear', 'EarringL'}) do

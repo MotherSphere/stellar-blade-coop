@@ -112,6 +112,7 @@ function Fits.pack(item, v)
         Origin = item.Origin or 'custom', Slot = item.Slot, AnimationBP = item.AnimationBP,
         PonyPhysics = variant.PonyPhysics, PhysicsAsset = item.PhysicsAsset, Rotation = item.Rotation,
         Alias = item.Alias, HidePonytail = item.HidePonytail, Ponytail = item.Ponytail, Glyph = item.Glyph,
+        Unlisted = item.Unlisted,
         Mesh = variant.Mesh, Image = item.Image or hand.Image, Variant = v, Hidden = variant.HiddenMats,
         Materials = variant.Materials, Parameters = variant.Parameters, Variants = item.Variants,
         Toggles = toggles, Controls = variant.UserConfigs or item.UserConfigs, Hints = item.PieceHints, Whole = true,
@@ -174,11 +175,11 @@ function Fits.all(catalogue)
 end
 
 -- The ids of the head fits in a slot ('Hair' or 'Ponytail'): the stock ones (Origin 'original') first, then the packs',
--- each by name (lower case) then id.
+-- each by name (lower case) then id. An Unlisted fit (closet/head/stock.lua's empty slots) is in none.
 function Fits.heads(slot)
     local stock, custom = {}, {}
     for id, fit in pairs(Fits.PACKS) do
-        if fit.Slot == slot then table.insert(fit.Origin == 'original' and stock or custom, id) end
+        if fit.Slot == slot and not fit.Unlisted then table.insert(fit.Origin == 'original' and stock or custom, id) end
     end
     local function by_name(a, b)
         local x, y = (Fits.PACKS[a].Outfit or ''):lower(), (Fits.PACKS[b].Outfit or ''):lower()

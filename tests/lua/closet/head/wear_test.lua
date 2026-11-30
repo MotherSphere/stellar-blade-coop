@@ -185,6 +185,11 @@ local ITEMS = {
         Controls = {VectorControls = {{ParamName = 'IrisHueTint', MaterialIndex = 4},
             {ParamName = 'BaseColour', MaterialIndex = 7}}, ScalarControls = {{ParamName = 'IrisBrightness',
             MaterialIndex = 4}}}},
+    -- Nothing in the slot (closet/head/stock.lua's EARRING_NONE and FACE_NONE): a preset of an empty SB slot.
+    ['SB.EarringL_None'] = {Slot = 'EarringL', Origin = 'original', Mesh = '', Unlisted = true,
+        Variants = {{Mesh = '', Materials = {}}}},
+    ['SB.Glasses_None'] = {Slot = 'Glasses', Origin = 'original', Mesh = '', Unlisted = true,
+        Variants = {{Mesh = '', Materials = {}}}},
     ['SB.FaceAccessory_001'] = {Slot = 'Glasses', Origin = 'original', Mesh = glasses.at_path,
         Variants = {{Mesh = glasses.at_path, Materials = {}}}},
     ['SB.FaceAccessory_029'] = {Slot = 'Glasses', Origin = 'original', Mesh = glasses2.at_path,
@@ -377,6 +382,64 @@ local function studio_of()
 end
 
 local tests = {
+    -- An empty earring slot in a preset (SB.EarringL_None): SB's SBAccSlot1 hidden by SetVisibility (SB's equip step
+    -- FUN_1424c12e0 never writes its visibility), kept hidden when SB puts another earring on it, shown again by
+    -- give_back; an earring worn on it later shows.
+    no_earring_hides_sbs_earring_until_given_back = function()
+        local w = world()
+        w.eve.acc.SkeletalMesh = ear01 -- SB's earring.
+        ok(w.wear({{fit = 'SB.EarringL_None', slot = 'EarringL'}}))
+        eq(w.eve.acc.visible, false, 'hidden')
+        eq(w.eve.acc.SkeletalMesh, ear01, 'its mesh left as SB set it')
+        ok(w.head.line():find('|SBAccSlot1;-;', 1, true), w.head.line())
+        w.eve.acc.SkeletalMesh = nil -- SB clears its earring: read as SB's own from now on, still hidden.
+        w.tick(1) w.tick(1)
+        eq(w.eve.acc.visible, false)
+        ok(w.wear({{fit = 'SB.Earring_001', slot = 'EarringL'}}))
+        eq(w.eve.acc.visible, true, 'an earring worn shows') eq(w.eve.acc.SkeletalMesh, ear01)
+        ok(w.wear({{fit = 'SB.EarringL_None', slot = 'EarringL'}}))
+        eq(w.eve.acc.visible, false)
+        ok(w.head.give_back())
+        eq(w.eve.acc.visible, true, 'given back: shown') eq(w.eve.acc.SkeletalMesh, nil, "SB's own (none) back")
+        -- SB shows it again on its own: the watchdog hides it again after 2 s.
+        ok(w.wear({{fit = 'SB.EarringL_None', slot = 'EarringL'}}))
+        w.eve.acc.visible = true
+        w.tick(1) w.tick(1)
+        eq(w.eve.acc.visible, false, 'hidden again')
+    end,
+    -- An empty face accessory slot (SB.Glasses_None): SB's face accessory has no Blueprint component (FUN_1424c12e0
+    -- makes one for slot 10 per equip), so the components of hers wearing a stock Glasses fit's mesh are hidden: not
+    -- the closet's own (tagged), not her named ones. A new one SB makes is hidden at the next second; give_back and
+    -- another choice show them again.
+    no_face_accessory_hides_sbs_own = function()
+        local w = world()
+        local sb = part('EVE_1', 'SBSkeletalMeshComponent_7', {SkeletalMesh = glasses})
+        local ours = part('EVE_1', 'SBSkeletalMeshComponent_8', {SkeletalMesh = glasses2,
+            ComponentTags = {'SBO_ClosetHead'}})
+        w.eve.parts[#w.eve.parts + 1] = sb
+        w.eve.parts[#w.eve.parts + 1] = ours
+        ok(w.wear({{fit = 'SB.Glasses_None', slot = 'Glasses'}}))
+        eq(sb.visible, false, "SB's hidden") eq(ours.visible, true, "the closet's tagged one left")
+        eq(#w.eve.made, 0, 'no component made')
+        ok(w.last():find("SB's face accessory hidden (1)", 1, true), w.last())
+        -- SB drops it and makes a new one (an equip): hidden at the next second.
+        sb.destroyed = true
+        local again = part('EVE_1', 'SBSkeletalMeshComponent_9', {SkeletalMesh = glasses2})
+        w.eve.parts[#w.eve.parts + 1] = again
+        w.tick(1)
+        eq(again.visible, false, 'the new one hidden')
+        -- Another choice: shown again.
+        ok(w.wear({hair('SB.Hair_001')}))
+        eq(again.visible, true, 'shown again')
+        ok(w.wear({{fit = 'SB.Glasses_None', slot = 'Glasses'}}))
+        eq(again.visible, false)
+        ok(w.head.give_back())
+        eq(again.visible, true, 'given back')
+        -- None of SB's on her: said once a wear.
+        w = world()
+        ok(w.wear({{fit = 'SB.Glasses_None', slot = 'Glasses'}}))
+        ok(w.last():find("SB's face accessory: none shown on her to hide", 1, true), w.last())
+    end,
     -- o.names maps EVE's component names to the studio's; o.her and o.body pick the studio and its Mesh_Body. Its
     -- missing SBPonytailShort is said once and left: the ponytail itself goes on Mesh_Ponytail.
     names_map_the_studio_components = function()

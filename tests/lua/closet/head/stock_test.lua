@@ -470,6 +470,17 @@ local tests = {
         eq(items['SB.Ponytail_None'].Glyph, 'ponytail_none')
     end,
 
+    -- Nothing in the earring or face accessory slot (a preset of an empty SB slot): no mesh, listed nowhere.
+    empty_earring_and_face_accessory_fits = function()
+        local items = Stock.items(rows())
+        for id, slot in pairs({[Stock.EARRING_NONE] = 'EarringL', [Stock.FACE_NONE] = 'Glasses'}) do
+            local it = items[id]
+            ok(it, id)
+            eq(it.Slot, slot, id) eq(it.Mesh, '', id) eq(it.Variants[1].Mesh, '', id) eq(it.Unlisted, true, id)
+            eq(it.Origin, 'original', id)
+        end
+        eq(Stock.EARRING_NONE, 'SB.EarringL_None') eq(Stock.FACE_NONE, 'SB.Glasses_None')
+    end,
     stock_ponytails_follow_their_hair = function()
         local items = Stock.items(rows())
         eq(items['SB.Hair_001'].Ponytail, 'SB.Ponytail_Long', 'the hair brings the long ponytail')
