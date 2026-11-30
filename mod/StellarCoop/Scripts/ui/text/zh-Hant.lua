@@ -474,14 +474,15 @@ return {
             busy='正在產生預覽圖。請在完成後再清除。',
             failed='無法刪除預覽圖。原因請見UE4SS.log。'},
         reset_done='Stellar Closet已重設。EVE恢復了自己的造型。'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='升降梯已放在這裡。',removed='升降梯已移除。',
         no_bottom='升降梯在SBO Xion還沒有站點。',
         no_top='升降梯在曦安還沒有站點。',
         busy='升降梯現在無法運行。',trigger='離劇情使用的地點太近。',
         guest='線上工作階段中只有房主能放置升降梯。',
         solo='升降梯只能在合作存檔中使用。',
-        failed='升降梯已返回：%s'},
+        failed='升降梯已返回。',
+        arrival='升降梯沒能把EVE帶進轎廂。'},
     xion={says='%s：%s',repairer='修理工',
         repairer_hello='要是它嗡嗡響或者冒火花，就拿過來。我一般都能讓它重新轉起來。',
         plate_gate_guard='守門人',plate_gate_guard_hello='你是從拱門那道樓梯下來的？那你算是找到我們了。',

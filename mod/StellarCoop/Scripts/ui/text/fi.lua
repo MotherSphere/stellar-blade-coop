@@ -607,14 +607,15 @@ return {
             busy='Esikatselukuvia luodaan. Tyhjennä ne, kun se on valmis.',
             failed='Esikatselukuvia ei voitu poistaa. UE4SS.log kertoo syyn.'},
         reset_done='Stellar Closet on nollattu. EVEllä on oma tyylinsä.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Hissi asetettu tähän.',removed='Hissi poistettu.',
         no_bottom='Hissillä ei ole vielä pysäkkiä SBO Xionissa.',
         no_top='Hissillä ei ole vielä pysäkkiä Xionissa.',
         busy='Hissi ei voi lähteä nyt.',trigger='Liian lähellä paikkaa, jota tarina käyttää.',
         guest='Verkkoistunnossa vain isäntä asettaa hissin.',
         solo='Hissi toimii vain yhteistyötallennuksissa.',
-        failed='Hissi palasi takaisin: %s'},
+        failed='Hissi palasi takaisin.',
+        arrival='Hissi ei saanut EVEä hissikoriin.'},
     xion={says='%s: %s',repairer='Korjaaja',
         repairer_hello='Jos se hurisee tai kipinöi, tuo se tänne. Yleensä saan sen taas toimimaan.',
         plate_gate_guard='Portinvartija',plate_gate_guard_hello='Tulitko alas kaarirappusia? Sitten löysit meidät.',

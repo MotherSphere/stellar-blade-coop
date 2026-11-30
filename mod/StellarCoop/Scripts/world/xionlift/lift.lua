@@ -17,7 +17,7 @@
 -- gate drops, the cabin goes down, SB's sounds at SB's times, SB's black, then M.sboxion.enter_at(the bottom end):
 -- SB's map change into SBO Xion. There the bottom cabin is spawned at once with the gate down, which rises. Up: the
 -- same, then M.sboxion.leave(), SB's reload of the co-op save; in E04 under SB's black the top cabin is spawned, EVE
--- put on its floor and the gate rises. A refusal, or no map change in time, brings the cabin back with the reason said.
+-- put on its floor and the gate rises. A refusal, or no map change in time, brings the cabin back with a notice.
 -- Each frame (frame): the ride's motion and its steps on the game's clock, so photo mode pauses it.
 local D=require('world.xionlift.data')
 local S=require('world.xionlift.spot')
@@ -75,8 +75,8 @@ local function place(at) return string.format('(%.0f, %.0f, %.0f)',at.X,at.Y,at.
 -- o: log(m), status() the native status text, me() core/where.lua's {at, map} or nil, slot(what) the co-op save check
 -- (ok, why), mode() the link's mode ('none', 'host', 'guest' or nil), photo() main/base.lua's photo_state, busy() why
 -- EVE cannot ride now (the bike) or nil, read(name) and write(name, text) of the mod's files, store (core/link.lua's,
--- for the actors' paths), sboxion() M.sboxion as read now (nil or a stub when off), say(key, extra) a notice of
--- T.lift[key] in the menu's language, engine (world/xionlift/engine.lua).
+-- for the actors' paths), sboxion() M.sboxion as read now (nil or a stub when off), say(key) a notice of T.lift[key] in
+-- the menu's language, engine (world/xionlift/engine.lua).
 function L.new(o)
     local log,e=o.log,o.engine
     local self={}
@@ -173,9 +173,10 @@ function L.new(o)
         if not on then holding={} elseif ok and why then holding[#holding+1]=why end
         keep_paths()
     end
-    local function fail(why)
+    -- why logged; the notice key said: 'failed' (the lift went back) unless given ('arrival').
+    local function fail(why,key)
         log('lift: '..why)
-        if o.say then o.say('failed',why) end
+        if o.say then o.say(key or 'failed') end
     end
     -- The cabin moved to dz and its gate to gate, only when they changed.
     local function show(dz,gate)
@@ -233,20 +234,20 @@ function L.new(o)
             if not key and os.clock()<=pending.landed then return end
             local to,black=pending.to,pending.black
             pending=nil
-            if not key then return fail('no '..to..' cabin at the arrival: the slot line read no co-op save') end
+            if not key then return fail('no '..to..' cabin at the arrival: no co-op save read','arrival') end
             if to=='bottom' then
                 local ok,why=arrival_cab('bottom')
-                if not ok then return fail('no bottom cabin at the arrival: '..why) end
+                if not ok then return fail('no bottom cabin at the arrival: '..why,'arrival') end
                 hold(true)
                 start('arrive',{wait=D.ARRIVE_WAIT})
                 log('lift: arrived in SBO Xion at '..place(m.at))
             else
                 local ok,why=arrival_cab('top')
-                if not ok then return fail('no top cabin at the arrival: '..why) end
+                if not ok then return fail('no top cabin at the arrival: '..why,'arrival') end
                 local p=ends.top
                 local put,said=pcall(e.put,p.at,p.yaw)
                 if not put or said==false then
-                    fail('the game refused the put at the top cabin'..(put and '' or ': '..tostring(said)))
+                    fail('the game refused the put at the top cabin'..(put and '' or ': '..tostring(said)),'arrival')
                 else
                     hold(true)
                     log('lift: arrived in Xion at '..place(p.at)..(black and '' or ' (no black)'))

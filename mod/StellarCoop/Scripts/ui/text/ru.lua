@@ -595,14 +595,15 @@ return {
             busy='Превью сейчас создаются. Очистите их, когда это закончится.',
             failed='Не удалось удалить превью. Причина в UE4SS.log.'},
         reset_done='Stellar Closet сброшен. На EVE её собственный образ.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Лифт установлен здесь.',removed='Лифт убран.',
         no_bottom='У лифта ещё нет остановки в SBO Xion.',
         no_top='У лифта ещё нет остановки в Ксионе.',
         busy='Лифт сейчас не может ехать.',trigger='Слишком близко к месту, которое использует сюжет.',
         guest='В онлайн-сеансе лифт ставит только хост.',
         solo='Лифт работает только с кооперативными сохранениями.',
-        failed='Лифт вернулся: %s'},
+        failed='Лифт вернулся.',
+        arrival='Лифт не смог доставить EVE в кабину.'},
     xion={says='%s: %s',repairer='Мастер',
         repairer_hello='Если что-то гудит или искрит, неси сюда. Обычно я могу это снова запустить.',
         plate_gate_guard='Страж ворот',plate_gate_guard_hello='Ты спустилась по лестнице у арки? Значит, ты нас нашла.',

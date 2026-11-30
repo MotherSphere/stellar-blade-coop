@@ -600,14 +600,15 @@ return {
             busy='De voorbeeldafbeeldingen worden gemaakt. Wis ze zodra dat klaar is.',
             failed='De voorbeeldafbeeldingen konden niet worden gewist. UE4SS.log zegt waarom.'},
         reset_done='Stellar Closet is gereset. EVE draagt haar eigen look.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Lift hier geplaatst.',removed='Lift verwijderd.',
         no_bottom='De lift heeft nog geen halte in SBO Xion.',
         no_top='De lift heeft nog geen halte in Xion.',
         busy='De lift kan nu niet rijden.',trigger='Te dicht bij een plek die het verhaal gebruikt.',
         guest='In een onlinesessie plaatst alleen de host de lift.',
         solo='De lift werkt alleen met co-opsaves.',
-        failed='De lift is teruggegaan: %s'},
+        failed='De lift is teruggegaan.',
+        arrival='De lift kon EVE niet naar de cabine brengen.'},
     xion={says='%s: %s',repairer='Reparateur',
         repairer_hello='Als het zoemt of vonkt, breng het maar hier. Meestal krijg ik het weer aan de praat.',
         plate_gate_guard='Poortwacht',plate_gate_guard_hello='Ben je via de boogtrap naar beneden gekomen? Dan heb je ons gevonden.',

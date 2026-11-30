@@ -591,14 +591,15 @@ return {
             busy='Forhåndsvisningsbillederne bliver lavet. Ryd dem, når det er færdigt.',
             failed='Forhåndsvisningsbillederne kunne ikke slettes. UE4SS.log forklarer hvorfor.'},
         reset_done='Stellar Closet er nulstillet. EVE har sit eget look på.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Elevator sat her.',removed='Elevator fjernet.',
         no_bottom='Elevatoren har endnu intet stop i SBO Xion.',
         no_top='Elevatoren har endnu intet stop i Xion.',
         busy='Elevatoren kan ikke køre nu.',trigger='For tæt på et sted, som historien bruger.',
         guest='I en onlinesession sætter kun værten elevatoren.',
         solo='Elevatoren virker kun med co-op-gemte spil.',
-        failed='Elevatoren kørte tilbage: %s'},
+        failed='Elevatoren kørte tilbage.',
+        arrival='Elevatoren kunne ikke bringe EVE ind i kabinen.'},
     xion={says='%s: %s',repairer='Reparatør',
         repairer_hello='Hvis den summer eller slår gnister, så kom med den. Jeg får den som regel i gang igen.',
         plate_gate_guard='Portvagt',plate_gate_guard_hello='Kom du ned ad buetrappen? Så har du fundet os.',

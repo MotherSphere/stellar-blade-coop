@@ -716,16 +716,18 @@ return {
             busy='Preview pictures are being made. Clear them once that is done.',
             failed='The preview pictures could not be deleted. UE4SS.log says why.'},
         reset_done='Stellar Closet is reset. EVE wears her own look.'},
-    -- SBO Xion's NPCs (world/maps/sboxion/npcs/npcs.lua): says is the line with its speaker (%s the name, %s the
-    -- words), then each NPC's name and what it says when EVE comes close.
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices; failed when the cabin went back, arrival when the lift
+    -- could not bring EVE to its cabin after the map change.
     lift={placed='Lift placed here.',removed='Lift removed.',
         no_bottom='The lift has no end in SBO Xion yet.',
         no_top='The lift has no end in Xion yet.',
         busy='The lift cannot run now.',trigger='Too close to a place the story uses.',
         guest='Only the host places the lift in an online session.',
         solo='The lift works on the co-op saves only.',
-        failed='The lift went back: %s'},
+        failed='The lift went back.',
+        arrival='The lift could not bring EVE to its cabin.'},
+    -- SBO Xion's NPCs (world/maps/sboxion/npcs/npcs.lua): says is the line with its speaker (%s the name, %s the
+    -- words), then each NPC's name and what it says when EVE comes close.
     xion={says='%s: %s',repairer='Repairer',
         repairer_hello='If it hums or throws sparks, bring it over. I can usually get it running again.',
         plate_gate_guard='Gate guard',plate_gate_guard_hello='You came down the arch stair? Then you found us.',

@@ -609,14 +609,15 @@ return {
             busy='Se están creando las imágenes de vista previa. Bórralas cuando termine.',
             failed='No se pudieron borrar las imágenes de vista previa. UE4SS.log dice por qué.'},
         reset_done='Stellar Closet restablecido. EVE lleva su propio look.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Elevador colocado aquí.',removed='Elevador retirado.',
         no_bottom='El elevador aún no tiene parada en SBO Xion.',
         no_top='El elevador aún no tiene parada en Xion.',
         busy='El elevador no puede funcionar ahora.',trigger='Demasiado cerca de un lugar que usa la historia.',
         guest='En una sesión en línea solo el anfitrión coloca el elevador.',
         solo='El elevador solo funciona en las partidas cooperativas.',
-        failed='El elevador regresó: %s'},
+        failed='El elevador regresó.',
+        arrival='El elevador no pudo llevar a EVE a su cabina.'},
     xion={says='%s: %s',repairer='Reparador',
         repairer_hello='Si zumba o saca chispas, tráemelo. Casi siempre logro que vuelva a funcionar.',
         plate_gate_guard='Guardia de la puerta',plate_gate_guard_hello='¿Bajaste por la escalera del arco? Entonces nos encontraste.',

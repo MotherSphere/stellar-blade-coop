@@ -586,14 +586,15 @@ return {
             busy='Förhandsbilderna håller på att skapas. Rensa dem när det är klart.',
             failed='Förhandsbilderna kunde inte tas bort. UE4SS.log säger varför.'},
         reset_done='Stellar Closet är återställd. EVE bär sin egen look.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Hissen placerad här.',removed='Hissen borttagen.',
         no_bottom='Hissen har ännu inget stopp i SBO Xion.',
         no_top='Hissen har ännu inget stopp i Xion.',
         busy='Hissen kan inte åka nu.',trigger='För nära en plats som berättelsen använder.',
         guest='I en onlinesession placerar bara värden hissen.',
         solo='Hissen fungerar bara med co-op-sparfiler.',
-        failed='Hissen åkte tillbaka: %s'},
+        failed='Hissen åkte tillbaka.',
+        arrival='Hissen kunde inte föra in EVE i hisskorgen.'},
     xion={says='%s: %s',repairer='Reparatör',
         repairer_hello='Om den surrar eller slår gnistor, kom hit med den. Jag brukar få igång den igen.',
         plate_gate_guard='Portvakt',plate_gate_guard_hello='Kom du ner för valvtrappan? Då har du hittat oss.',

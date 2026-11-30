@@ -266,7 +266,7 @@ assert(made[#made-1].gate==0 and holds[#holds]==false and lift.hint(),'The gate 
 x_ok=false
 ok=lift.press()
 run(lift,9.2)
-assert(said[#said]=='failed SBO Xion refused: rows refused',said[#said])
+assert(said[#said]=='failed' and logged('lift: SBO Xion refused: rows refused'),said[#said])
 run(lift,5)
 assert(made[#made-2].at.Z==L.root(ends.top).Z and made[#made-1].gate==0 and holds[#holds]==false,'Back up')
 x_ok=true
@@ -275,7 +275,7 @@ ok=lift.press()
 run(lift,9.2)
 clock=clock+D.WARP_WAIT+1
 lift.tick()
-assert(said[#said]=='failed SBO Xion refused: no map change in 20 s',said[#said])
+assert(said[#said]=='failed' and logged('lift: SBO Xion refused: no map change in 20 s'),said[#said])
 run(lift,5)
 assert(holds[#holds]==false and lift.hint(),'Back up after the wait')
 
@@ -358,7 +358,7 @@ assert(x_calls[#x_calls]=='leave')
 clock=clock+D.RELOAD_WAIT+1
 lift.tick()
 run(lift,5)
-assert(cab_at_root('bottom') and holds[#holds]==false and said[#said]:find('^failed') and lift.hint(),
+assert(cab_at_root('bottom') and holds[#holds]==false and said[#said]=='failed' and lift.hint(),
     'Back after no reload: '..tostring(made[#made-1].gate))
 -- A map change mid-ride that is not the lift's (SB's fast travel, a death, a warp): the ride stops there with her input
 -- back, no warp to SBO Xion follows and the new world's clock (it starts near 0) does not hold the lift.
@@ -393,7 +393,8 @@ me={at={X=0,Y=0,Z=0},map=D.TOP_MAP}
 clock=clock+0.25
 lift.tick()
 engine.refuse_put=nil
-assert(logged('the game refused the put at the top cabin') and made[#made-1].gate==-224.2)
+assert(logged('the game refused the put at the top cabin') and made[#made-1].gate==-224.2 and said[#said]=='arrival',
+    'Nothing went back: '..said[#said])
 in_e04()
 run(lift,8)
 assert(made[#made-1].gate==0 and alive()==3 and lift.hint(),'The top gate up: '..made[#made-1].gate)
@@ -431,5 +432,5 @@ MOD=COOP:gsub('slot=coop','slot=none')
 me={at={X=0,Y=0,Z=0},map=D.TOP_MAP}
 for _=1,20 do clock=clock+0.25; lift.tick() end
 MOD=COOP
-assert(#puts==before_puts and logged('no top cabin at the arrival'),'Given up')
+assert(#puts==before_puts and logged('no top cabin at the arrival') and said[#said]=='arrival','Given up')
 print('xionlift_lift_test ok')

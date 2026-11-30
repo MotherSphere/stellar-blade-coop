@@ -592,14 +592,15 @@ return {
             busy='Forhåndsvisningsbildene lages. Fjern dem når det er ferdig.',
             failed='Forhåndsvisningsbildene kunne ikke slettes. UE4SS.log sier hvorfor.'},
         reset_done='Stellar Closet er tilbakestilt. EVE har sitt eget utseende.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Heis satt her.',removed='Heis fjernet.',
         no_bottom='Heisen har ennå ikke noe stopp i SBO Xion.',
         no_top='Heisen har ennå ikke noe stopp i Xion.',
         busy='Heisen kan ikke kjøre nå.',trigger='For nær et sted som historien bruker.',
         guest='I en nettøkt setter bare verten heisen.',
         solo='Heisen virker bare med co-op-lagringer.',
-        failed='Heisen kjørte tilbake: %s'},
+        failed='Heisen kjørte tilbake.',
+        arrival='Heisen kunne ikke få EVE inn i heiskabinen.'},
     xion={says='%s: %s',repairer='Reparatør',
         repairer_hello='Hvis den summer eller slår gnister, så kom hit med den. Som regel får jeg den i gang igjen.',
         plate_gate_guard='Portvakt',plate_gate_guard_hello='Kom du ned buetrappen? Da har du funnet oss.',

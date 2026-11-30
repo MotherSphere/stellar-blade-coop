@@ -35,8 +35,10 @@ local M={print=function() end,coop_slot=function() return true end,photo_state=f
 local wired=require('world.xionlift.wiring').new(M)
 assert(names[1]=='coop-lift-actors.txt' and #names==1 and built.store,'The actors\' store')
 built.say('placed')
-built.say('failed','no pak')
-assert(told[1]=='Ascenseur posé ici.' and told[2]=='L\'ascenseur est revenu : no pak',tostring(told[2]))
+built.say('failed')
+built.say('arrival')
+assert(told[1]=='Ascenseur posé ici.' and told[2]=='L\'ascenseur est revenu.'
+    and told[3]=='L\'ascenseur n\'a pas pu amener EVE dans sa cabine.',tostring(told[3]))
 ok,line=wired.lift('status')
 assert(ok and line=='wired' and M.lift)
 M.link=nil

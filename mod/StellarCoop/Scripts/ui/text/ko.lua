@@ -527,14 +527,15 @@ return {
             busy='미리보기 이미지를 만드는 중입니다. 끝난 뒤에 지워 주세요.',
             failed='미리보기 이미지를 지울 수 없습니다. 이유는 UE4SS.log에서 확인.'},
         reset_done='Stellar Closet을 초기화했습니다. EVE가 원래 모습으로 돌아갔습니다.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='여기에 리프트를 설치했습니다.',removed='리프트를 제거했습니다.',
         no_bottom='리프트에 아직 SBO Xion 정류장이 없습니다.',
         no_top='리프트에 아직 자이온 정류장이 없습니다.',
         busy='지금은 리프트를 움직일 수 없습니다.',trigger='스토리에서 쓰는 장소와 너무 가깝습니다.',
         guest='온라인 세션에서는 호스트만 리프트를 설치합니다.',
         solo='리프트는 코옵 세이브에서만 작동합니다.',
-        failed='리프트가 돌아왔습니다: %s'},
+        failed='리프트가 돌아왔습니다.',
+        arrival='리프트가 EVE를 리프트 안으로 데려오지 못했습니다.'},
     xion={says='%s: %s',repairer='수리공',
         repairer_hello='웅웅거리거나 불꽃이 튀면 가져와. 웬만하면 다시 돌아가게 해 줄 수 있어.',
         plate_gate_guard='문지기',plate_gate_guard_hello='아치 계단으로 내려왔어? 그럼 우릴 찾은 거야.',

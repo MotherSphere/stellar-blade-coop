@@ -22,9 +22,7 @@ M.lift=M.link and require('world.xionlift.lift').new({
     write=function(name,text) return M.link.write_file(name,text) end,
     store=M.link.store('coop-lift-actors.txt'),
     sboxion=function() return M.sboxion end,
-    say=function(key,extra)
-        M.tell(function(w) return extra and string.format(w.lift[key],extra) or w.lift[key] end)
-    end,
+    say=function(key) M.tell(function(w) return w.lift[key] end) end,
     engine=require('world.xionlift.engine')})
 return require('world.xionlift.commands').new({lift=M.lift})
 end,

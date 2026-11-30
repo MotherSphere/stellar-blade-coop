@@ -572,14 +572,15 @@ return {
             busy='صور المعاينة قيد الإنشاء. امسحها بعد انتهاء ذلك.',
             failed='تعذّر حذف صور المعاينة. السبب في UE4SS.log.'},
         reset_done='أُعيد ضبط Stellar Closet. ترتدي EVE مظهرها الخاص.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='وُضع المصعد هنا.',removed='أُزيل المصعد.',
         no_bottom='ليس للمصعد محطة في SBO Xion بعد.',
         no_top='ليس للمصعد محطة في زيون بعد.',
         busy='لا يمكن تشغيل المصعد الآن.',trigger='قريب جدًا من مكان تستخدمه القصة.',
         guest='في الجلسة عبر الإنترنت يضع المضيف وحده المصعد.',
         solo='يعمل المصعد مع حفظات اللعب التعاوني فقط.',
-        failed='عاد المصعد: %s'},
+        failed='عاد المصعد.',
+        arrival='تعذّر على المصعد إيصال EVE إلى مقصورته.'},
     xion={says='%s: %s',repairer='المصلّح',
         repairer_hello='إذا كان يطنّ أو يُطلق شررًا فأحضره إليّ. في الغالب أستطيع تشغيله من جديد.',
         plate_gate_guard='حارس البوابة',plate_gate_guard_hello='نزلتِ من درج القوس؟ إذن فقد وجدتِنا.',

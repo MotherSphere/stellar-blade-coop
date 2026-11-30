@@ -598,14 +598,15 @@ return {
             busy='Podglądy są właśnie tworzone. Wyczyść je, gdy to się skończy.',
             failed='Nie udało się usunąć podglądów. Powód podaje UE4SS.log.'},
         reset_done='Stellar Closet zresetowany. EVE ma swój własny wygląd.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Winda postawiona tutaj.',removed='Winda usunięta.',
         no_bottom='Winda nie ma jeszcze przystanku w SBO Xion.',
         no_top='Winda nie ma jeszcze przystanku w Xionie.',
         busy='Winda nie może teraz jechać.',trigger='Zbyt blisko miejsca używanego przez fabułę.',
         guest='W sesji online tylko gospodarz stawia windę.',
         solo='Winda działa tylko na zapisach co-op.',
-        failed='Winda wróciła: %s'},
+        failed='Winda wróciła.',
+        arrival='Winda nie mogła przenieść EVE do kabiny.'},
     xion={says='%s: %s',repairer='Serwisant',
         repairer_hello='Jeśli coś buczy albo iskrzy, przynieś to do mnie. Zwykle udaje mi się to znowu uruchomić.',
         plate_gate_guard='Strażnik bramy',plate_gate_guard_hello='Zeszłaś schodami pod łukiem? To znaczy, że nas znalazłaś.',

@@ -549,14 +549,15 @@ return {
             busy='กำลังสร้างภาพตัวอย่าง ให้ล้างหลังจากเสร็จแล้ว',
             failed='ลบภาพตัวอย่างไม่ได้ ดูสาเหตุใน UE4SS.log'},
         reset_done='รีเซ็ต Stellar Closet แล้ว EVE กลับมาใช้ลุคของเธอเอง'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='วางลิฟต์ไว้ที่นี่แล้ว',removed='นำลิฟต์ออกแล้ว',
         no_bottom='ลิฟต์ยังไม่มีจุดจอดใน SBO Xion',
         no_top='ลิฟต์ยังไม่มีจุดจอดในไซโยน',
         busy='ลิฟต์ทำงานตอนนี้ไม่ได้',trigger='ใกล้สถานที่ที่เนื้อเรื่องใช้เกินไป',
         guest='ในเซสชันออนไลน์ มีเพียงโฮสต์ที่วางลิฟต์ได้',
         solo='ลิฟต์ใช้ได้กับเซฟโคออปเท่านั้น',
-        failed='ลิฟต์กลับมาแล้ว: %s'},
+        failed='ลิฟต์กลับมาแล้ว',
+        arrival='ลิฟต์พา EVE เข้าห้องโดยสารไม่ได้'},
     xion={says='%s: %s',repairer='ช่างซ่อม',
         repairer_hello='ถ้ามันหึ่งหรือมีประกายไฟ เอามานี่ ฉันมักซ่อมได้',
         plate_gate_guard='ยามประตู',plate_gate_guard_hello='ลงมาทางบันไดซุ้มประตูเหรอ งั้นก็เจอพวกเราแล้วล่ะ',

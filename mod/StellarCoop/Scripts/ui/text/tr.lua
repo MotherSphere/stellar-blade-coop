@@ -601,14 +601,15 @@ return {
             busy='Önizleme resimleri oluşturuluyor. Bu bitince temizle.',
             failed='Önizleme resimleri silinemedi. Nedeni UE4SS.log içinde.'},
         reset_done='Stellar Closet sıfırlandı. EVE kendi görünümünde.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Asansör buraya kuruldu.',removed='Asansör kaldırıldı.',
         no_bottom='Asansörün SBO Xion\'da henüz durağı yok.',
         no_top='Asansörün Xion\'da henüz durağı yok.',
         busy='Asansör şu anda çalışamaz.',trigger='Hikâyenin kullandığı bir yere çok yakın.',
         guest='Çevrim içi oturumda asansörü yalnızca ev sahibi kurar.',
         solo='Asansör yalnızca ortak oyun kayıtlarında çalışır.',
-        failed='Asansör geri döndü: %s'},
+        failed='Asansör geri döndü.',
+        arrival='Asansör EVE\'i kabinine getiremedi.'},
     xion={says='%s: %s',repairer='Tamirci',
         repairer_hello='Vızıldıyorsa ya da kıvılcım saçıyorsa bana getir. Çoğu zaman yeniden çalıştırırım.',
         plate_gate_guard='Kapı nöbetçisi',plate_gate_guard_hello='Kemer merdiveninden mi indin? O zaman bizi buldun.',

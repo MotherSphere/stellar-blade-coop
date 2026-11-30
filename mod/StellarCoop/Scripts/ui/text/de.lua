@@ -623,14 +623,15 @@ return {
             busy='Die Vorschaubilder werden erstellt. Lösche sie, sobald das fertig ist.',
             failed='Die Vorschaubilder konnten nicht gelöscht werden. UE4SS.log nennt den Grund.'},
         reset_done='Stellar Closet ist zurückgesetzt. EVE trägt ihren eigenen Look.'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='Aufzug hier aufgestellt.',removed='Aufzug entfernt.',
         no_bottom='Der Aufzug hat noch keine Station in SBO Xion.',
         no_top='Der Aufzug hat noch keine Station in Xion.',
         busy='Der Aufzug kann gerade nicht fahren.',trigger='Zu nah an einem Ort, den die Geschichte nutzt.',
         guest='In einer Online-Sitzung stellt nur der Host den Aufzug auf.',
         solo='Der Aufzug funktioniert nur mit Koop-Spielständen.',
-        failed='Der Aufzug ist zurückgefahren: %s'},
+        failed='Der Aufzug ist zurückgefahren.',
+        arrival='Der Aufzug konnte EVE nicht in seine Kabine bringen.'},
     xion={says='%s: %s',repairer='Reparateur',
         repairer_hello='Wenn es brummt oder Funken sprüht, bring es her. Meistens kriege ich es wieder zum Laufen.',
         plate_gate_guard='Torwache',plate_gate_guard_hello='Du bist die Bogentreppe heruntergekommen? Dann hast du uns gefunden.',

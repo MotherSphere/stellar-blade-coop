@@ -526,14 +526,15 @@ return {
             busy='プレビュー画像を作成中です。完了してから消去してください。',
             failed='プレビュー画像を削除できませんでした。理由はUE4SS.logで確認。'},
         reset_done='Stellar Closetをリセットしました。EVEは自分の見た目に戻りました。'},
-    -- The Xion lift (world/xionlift/lift.lua): its notices; failed is said with the reason (%s).
+    -- The Xion lift (world/xionlift/lift.lua): its notices.
     lift={placed='ここにリフトを設置しました。',removed='リフトを撤去しました。',
         no_bottom='リフトにはまだSBO Xionの乗り場がありません。',
         no_top='リフトにはまだザイオンの乗り場がありません。',
         busy='今はリフトを動かせません。',trigger='ストーリーで使われる場所に近すぎます。',
         guest='オンラインセッションではホストだけがリフトを設置できます。',
         solo='リフトは協力プレイ用セーブでのみ動きます。',
-        failed='リフトが戻りました：%s'},
+        failed='リフトが戻りました。',
+        arrival='リフトはEVEをかごに乗せられませんでした。'},
     xion={says='%s：%s',repairer='修理屋',
         repairer_hello='うなったり火花を散らしたりするなら持ってきな。たいていはまた動くようにしてやれる。',
         plate_gate_guard='門番',plate_gate_guard_hello='アーチの階段を下りてきたのか？　なら、ここを見つけたってことだ。',
