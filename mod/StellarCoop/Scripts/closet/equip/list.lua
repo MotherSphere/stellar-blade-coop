@@ -288,7 +288,8 @@ function List.new(o)
         if dirty or not intact(sb,mine) then fill(lv,sb,mine) end
         local row=self.hovered()
         local d=child(set,'WB_DetailSelect')
-        if row and d then List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end)
+        -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
+        if row and d and not hiding() then List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end)
         elseif not row then show_detail(set,true) end
         return kind
     end

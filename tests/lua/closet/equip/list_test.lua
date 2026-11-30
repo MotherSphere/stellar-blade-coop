@@ -382,6 +382,21 @@ return run('list', {
         hiding, p.inven.vis = true, 2
         eq(l.tick(), 'suit') eq(F.count('RemoveItem'), 0) eq(#p.lv.items, 58)
     end,
+    -- Review of c29981ad: the Colour page hides SB's detail panel; the list ticks under it on our selected row and
+    -- never shows the panel again while the page hides SB's list.
+    the_detail_panel_stays_hidden_under_a_closet_page = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local hiding = false
+        local l = make(p, {hiding = function() return hiding end})
+        l.tick()
+        p.detail.vis = 2
+        p.lv.select(49) l.tick() eq(p.detail.vis, 4, 'shown on our row')
+        hiding, p.inven.vis, p.detail.vis = true, 2, 2
+        p.title.t = 'kept'
+        l.tick() l.tick()
+        eq(p.detail.vis, 2, 'stays Hidden under the page') eq(p.title.t, 'kept', 'no text written under the page')
+    end,
     an_acc_list_gets_no_rows = function()
         F.reset()
         local p = F.page({items = sb(4, 6), focused = 2})
