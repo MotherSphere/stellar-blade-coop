@@ -7,14 +7,16 @@
 --   Pan and height: the RelativeLocation of every SceneComponent tagged Spline_Root (the PAN carrier), each from its
 --   base: Y + pan, Z + height, each within PAN. The base is read at the first use on this studio and again each time
 --   the camera mode starts (the live location less our offset). After such a write TargetSplineProgress is nudged by
---   NUDGE_BY for one tick, then put back (NUDGE: the camera re-poses only after a spline progress change). A reset
---   writes the base back and nudges.
---   Lights: SB's four RectLights hang under Mesh_Frindge and light only the hair and head. A preset adds up to two
---   point lights of its own to the studio around EVE (the old closet's closet/ui/lights.lua presets, in the studio
---   camera's frame around her look point: key, fill, rim), with SB's hair lights scaled along by a multiplier of each
---   one's Intensity and LightColor read at the first use. Both times the factor (LOW to HIGH). game: SB's own, none
---   added; studio: a white key and fill, SB's 1.5x white; warm and cool: their colour; rim: a back light and a weak
---   key, SB's rim lights 3x, the others 0.5x. Starting values to tune in game, not game facts. Ours go on a preset
+--   NUDGE_BY for NUDGE_T seconds of ticks, then put back (NUDGE: the camera re-poses only after a spline progress
+--   change; a key's word and the frame's tick run in one frame, so a one-tick nudge was undone before SB's studio
+--   ticked). A reset writes the base back and nudges.
+--   Lights: SB's four RectLights hang under Mesh_Frindge and light only the hair and head. A preset adds point lights
+--   of its own to the studio around EVE (candelas in the range of the old closet's closet/ui/lights.lua, 8 to 40, in
+--   the studio camera's frame around her look point: a front key, a side fill, back rims at body and head height),
+--   with SB's hair lights dimmed (DIM of each one's Intensity read at the first use) so ours light her. Both times the
+--   factor (LOW to HIGH). game: SB's own, none added; studio: a white key, fill and rim; warm: a warm key and fill;
+--   cool: a cool key and fill; rim: two strong back lights and a weak key, SB's rim lights kept. Starting values to
+--   tune in game, not game facts. Ours go on a preset
 --   change, on stop (page close, tab change, coop off) and with the studio (a map change frees it: no call then).
 -- Zoom and yaw steps go from the studio's live values (SB's own Rotate and Zoom on the right stick move them too); a
 -- reset writes 0 and 0. The nudge goes from the live progress and puts that value back.
@@ -88,6 +90,7 @@ Cam.ZRATE=0.5 -- TargetSplineProgress a second, a trigger held at full.
 Cam.DEAD=0.2 -- of each stick axis and trigger; the rest rescaled to 0..1.
 Cam.MOUSE,Cam.MPAN=0.25,0.05 -- degrees a right drag turns, cm a middle drag pans, per layout unit.
 Cam.NUDGE,Cam.NUDGE_BY=true,0.002 -- [P5 NUDGE yes]
+Cam.NUDGE_T=0.1 -- s the nudge stays on after the last carrier write (about 6 frames).
 Cam.TAG='Spline_Root' -- [V pass2 string 0x145d00998]
 Cam.SCENE='/Script/Engine.SceneComponent'
 Cam.RECT='/Script/Engine.RectLightComponent' -- [V P3 log:106-109]
@@ -98,26 +101,27 @@ Cam.LOOK=100 -- cm along the camera's front: the look point closet/thumbs.lua's 
 Cam.SENSOR=13.5/24 -- SensorHeight over SensorWidth when the Filmback does not read [V P3 log:91].
 Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_Left=true,
     Hair_Rim_RectLight_Right=true} -- [V P3 log:106-109]
--- Our lights (the old closet's closet/ui/lights.lua, tested in game): a SOURCE cm source, radius 2.5 REACH, the key
--- and fill REACH parts from EVE's look point. Starting values to tune in game (SB uses auto exposure).
+-- Our lights: a SOURCE cm source, radius 2.5 REACH. Candelas in the old closet's tested range (closet/ui/lights.lua:
+-- 8 to 40), placed near her so they light the whole body. Starting values to tune in game (SB uses auto exposure).
 Cam.SOURCE,Cam.REACH=20,300
 Cam.ADDED={game={},
-    studio={{'key',{1,1,1},30},{'fill',{0.85,0.92,1},10}},
-    warm={{'key',{1,0.8,0.6},30},{'fill',{1,0.8,0.6},8}},
-    cool={{'key',{0.7,0.85,1},30},{'fill',{0.7,0.85,1},8}},
-    rim={{'rim',{1,1,1},40},{'key',{1,1,1},10}}} -- {place, colour R G B, candelas}
--- Each place from EVE's look point in the camera's frame (X away from the camera, Y right, Z up): key and fill in
--- parts of REACH (the key above, left and nearer; the fill right), the rim in cm past her.
-local PLACES={key={-0.7,-0.6,0.5,far=true},fill={-0.8,0.7,0,far=true},rim={150,-50,100}}
+    studio={{'key',{1,1,1},40},{'fill',{0.85,0.92,1},15},{'rim_l',{1,1,1},30}},
+    warm={{'key',{1,0.72,0.45},40},{'fill',{1,0.8,0.6},12}},
+    cool={{'key',{0.55,0.75,1},40},{'fill',{0.6,0.8,1},12}},
+    rim={{'rim_l',{1,1,1},40},{'rim_r',{1,1,1},40},{'key',{1,1,1},8}}} -- {place, colour R G B, candelas}
+-- Each place in cm from EVE's look point in the camera's frame (X away from the camera, Y right, Z up): the key in
+-- front of her, left and above; the fill in front and right at her height; the rims behind her, high, either side.
+local PLACES={key={-120,-100,40},fill={-110,130,-20},rim_l={90,-80,60},rim_r={90,80,60}}
 local RIM={Hair_Rim_RectLight_Left=true,Hair_Rim_RectLight_Right=true}
 local WHITE={255,255,255}
+Cam.DIM=0.3 -- SB's hair lights under one of our presets: ours light her.
 -- Each preset's multiplier of SB's hair lights: their intensity and colour bytes from SB's own (base {i, col}).
 local PRESETS={
     game=function(_,b) return b.i,b.col end,
-    studio=function(_,b) return b.i*1.5,WHITE end,
-    warm=function(_,b) return b.i,{255,214,170} end,
-    cool=function(_,b) return b.i,{190,215,255} end,
-    rim=function(name,b) return b.i*(RIM[name] and 3 or 0.5),b.col end}
+    studio=function(_,b) return b.i*Cam.DIM,WHITE end,
+    warm=function(_,b) return b.i*Cam.DIM,{255,200,150} end,
+    cool=function(_,b) return b.i*Cam.DIM,{170,205,255} end,
+    rim=function(name,b) return b.i*(RIM[name] and 1 or Cam.DIM),b.col end}
 
 local function clamp(v,lo,hi) return math.max(lo,math.min(hi,v)) end
 -- The dead zone off a stick axis or trigger, the rest rescaled (closet/ui/camera.lua's rule).
@@ -139,8 +143,7 @@ function Cam.where(place,c,f,b)
     if n>1e-6 then fx,fy=f.X/n,f.Y/n end
     local d=b and ((b.X-c.X)*fx+(b.Y-c.Y)*fy) or Cam.REACH
     local p=PLACES[place]
-    local m=p.far and Cam.REACH or 1
-    local x,y,z=d+p[1]*m,p[2]*m,p[3]*m
+    local x,y,z=d+p[1],p[2],p[3]
     return {X=c.X+fx*x-fy*y,Y=c.Y+fy*x+fx*y,Z=c.Z+z} -- Right of a level front (fx, fy) is (-fy, fx).
 end
 
@@ -159,6 +162,7 @@ function Cam.new(o)
     -- for; restep: their factor due.
     local added,built,placed,restep={},nil,nil,false
     local carrier,lit,nudged=false,false,false -- Writes due; the nudge on.
+    local nudge_t=0 -- s the nudge stays on.
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local said=false -- An engine error logged.
@@ -278,7 +282,12 @@ function Cam.new(o)
                 if Cam.NUDGE and not base then
                     saved=tsp
                     a.TargetSplineProgress=tsp+(tsp+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
-                    nudged=true
+                    nudged,nudge_t=true,Cam.NUDGE_T
+                end
+            elseif nudged and nudge_t>0 and not base then
+                if tsp~=saved then -- A zoom step while nudged: the nudge from the new progress.
+                    saved=tsp
+                    a.TargetSplineProgress=tsp+(tsp+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
                 end
             elseif nudged then
                 a.TargetSplineProgress=tsp
@@ -349,6 +358,7 @@ function Cam.new(o)
 
     function self.tick(dt)
         dt=clamp(tonumber(dt) or 0,0,0.1)
+        nudge_t=nudge_t-dt
         if not loaded then load() end
         local bits=o.pad_bits and o.pad_bits() or 0
         local now=bits//2%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]

@@ -316,21 +316,22 @@ game's own studio camera. On a region page or the Shape page its keys do nothing
 Out of camera mode the game's own rotate and zoom on the right stick keep working: the closet's steps go from the
 studio's live values. Pan and height move the studio's camera carrier (the components tagged `Spline_Root`) up to
 40 cm either way from where it stood when camera mode started. A reset puts zoom and yaw back to 0 and the carrier
-back there. Leaving the page puts the carrier back.
+back there, then nudges the zoom for 0.1 s so the studio camera moves back. Leaving the page puts the carrier back.
 
 ### Preview lighting
 
 The studio's own four lights hang on EVE's hair and light only her head. A preset adds the old closet's point lights
-around her (in the studio camera's frame, so they follow its turn) and scales the studio's hair lights along. V, or
+close around her (in the studio camera's frame, so they follow its turn: a key in front, a fill at her side, rims
+behind her) and dims the studio's hair lights so ours light her whole body. V, or
 D-pad Left and Right in camera mode, takes the next one:
 
 | Preset | Our lights | The studio's hair lights |
 | --- | --- | --- |
 | Game (the default) | None | Their own |
-| Studio | A white key light and a fill light | 1.5 times as bright, white |
-| Warm | A warm key and fill | The game's intensities in a warm colour |
-| Cool | A cool key and fill | The game's intensities in a cool colour |
-| Rim | A back light and a weak key | The two rim lights 3 times as bright, the others half |
+| Studio | A white key, a fill and a back rim | 0.3 times as bright, white |
+| Warm | A warm key and fill | 0.3 times as bright, warm |
+| Cool | A cool key and fill | 0.3 times as bright, cool |
+| Rim | Two strong back lights and a weak key | The two rim lights as they are, the others 0.3 times |
 
 Shift+O and Shift+U step the intensity of both up and down by 0.25, from x0.25 to x2. On a pad Square held with LT
 or RT steps it in camera mode. The preset and the intensity are saved in `coop-closet-studio.txt` at each change and

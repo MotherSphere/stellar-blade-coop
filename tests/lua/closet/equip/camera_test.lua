@@ -238,45 +238,84 @@ return run('camera', {
         cam.tick(0.1) near(zoom(s), 0)
         cam.reset() near(zoom(s), Cam.NUDGE_BY, 'a reset with no offset nudges too')
     end,
+    -- A reset from a key runs in the same frame as the page's tick: the carrier stays on its base and the nudge stays on
+    -- for NUDGE_T, so SB's studio re-poses the camera after the reset.
+    pan_reset_tick_leaves_the_carrier_on_its_base = function()
+        local cam, s = make()
+        cam.toggle()
+        s.levels = {1, 0.5, 0, 0, 0, 0}
+        for _ = 1, 5 do cam.tick(0.016) end
+        ok(pan(s) > 0 and height(s) > 0, 'panned')
+        s.levels = {0, 0, 0, 0, 0, 0}
+        for _ = 1, 10 do cam.tick(0.016) end
+        near(zoom(s), 0, 'the pan nudge put back')
+        cam.reset()
+        cam.tick(0.016)
+        near(pan(s), 0, 'pan back') near(height(s), 0, 'height back')
+        near(zoom(s), Cam.NUDGE_BY, 'still nudged after the frame tick')
+        for _ = 1, 3 do cam.tick(0.016) end
+        near(pan(s), 0) near(zoom(s), Cam.NUDGE_BY, 'nudged for NUDGE_T')
+        for _ = 1, 5 do cam.tick(0.016) end
+        near(zoom(s), 0, 'then put back') near(pan(s), 0) near(height(s), 0)
+    end,
+    -- Each preset other than game is its own set of our lights: distinct places, colours or strengths, in the old
+    -- closet's tested range.
+    the_presets_are_distinct = function()
+        local seen = {}
+        for _, p in ipairs({'studio', 'warm', 'cool', 'rim'}) do
+            local defs = Cam.ADDED[p]
+            ok(#defs >= 2, p .. ': two lights or more')
+            local sig = {}
+            for _, d in ipairs(defs) do
+                ok(d[3] >= 8 and d[3] <= 40, p .. ': candelas in 8..40')
+                sig[#sig + 1] = d[1] .. table.concat(d[2], ',') .. d[3]
+            end
+            sig = table.concat(sig, ';')
+            ok(not seen[sig], p .. ': distinct') seen[sig] = true
+        end
+        eq(#Cam.ADDED.game, 0, "game: SB's own")
+    end,
     -- The old closet's presets (closet/ui/lights.lua): point lights of our own on the studio around EVE, SB's hair
     -- lights scaled along; a preset change makes them again, a step sets their intensity, stop takes them off.
     our_lights_light_the_whole_body = function()
         local cam, s = make()
-        cam.word('light_next') -- studio: a key and a fill.
+        cam.word('light_next') -- studio: a key, a fill and a rim.
         local a = s.actor
-        eq(#a.added, 2, 'two lights')
+        eq(#a.added, 3, 'three lights')
         local key = a.added[1]
         same(key.calls, {'SetMobility', 'SetIntensityUnits', 'SetIntensity', 'SetSourceRadius', 'SetCastShadows',
             'SetAttenuationRadius'}, 'Movable before the setters, the radius once placed')
-        eq(key.SetMobility_v, 2) eq(key.SetIntensityUnits_v, 1) eq(key.SetIntensity_v, 30) eq(key.finished, true)
-        -- EVE 300 cm ahead along X: the key 210 cm in front of her, 180 cm left, 150 cm up from the camera's height.
+        eq(key.SetMobility_v, 2) eq(key.SetIntensityUnits_v, 1) eq(key.SetIntensity_v, 40) eq(key.finished, true)
+        -- EVE 300 cm ahead along X: the key 120 cm in front of her, 100 cm left, 40 cm up from the camera's height.
         local w = Cam.where('key', {X = 1, Y = 2, Z = 3}, {X = 1, Y = 0, Z = 0}, {X = 301, Y = 2, Z = -80})
-        near(w.X, 1 + 300 - 210) near(w.Y, 2 - 180) near(w.Z, 3 + 150)
+        near(w.X, 1 + 300 - 120) near(w.Y, 2 - 100) near(w.Z, 3 + 40)
         same(key.at, w, 'placed in the camera frame around her')
-        near(a.added[2].at.Y, 2 + 210, 'the fill right')
+        near(a.added[2].at.Y, 2 + 130, 'the fill right')
+        near(a.added[3].at.X, 1 + 300 + 90, 'the rim behind her')
         local turned = Cam.where('key', {X = 0, Y = 0, Z = 0}, {X = 0, Y = 1, Z = 0}, {X = 0, Y = 300, Z = 0})
-        near(turned.X, 180, 'left of a +Y front is +X') near(turned.Y, 90)
-        cam.word('light_up') eq(key.SetIntensity_v, 37.5, 'the factor on ours')
-        near(a.lights[1].Intensity, 15 * 1.5 * 1.25, "SB's hair lights along")
+        near(turned.X, 100, 'left of a +Y front is +X') near(turned.Y, 180)
+        cam.word('light_up') eq(key.SetIntensity_v, 50, 'the factor on ours')
+        near(a.lights[1].Intensity, 15 * Cam.DIM * 1.25, "SB's hair lights dimmed along")
         cam.word('light_next') -- warm: made again.
-        eq(a.destroyed, 2) eq(#a.added, 4)
-        same(a.added[3].colour, {R = 1, G = 0.8, B = 0.6, A = 1})
-        cam.word('light_next') cam.word('light_next') -- cool, then rim: a back light past her.
-        near(a.added[#a.added - 1].at.X, 1 + 300 + 150, 'the rim past her')
+        eq(a.destroyed, 3) eq(#a.added, 5)
+        same(a.added[4].colour, {R = 1, G = 0.72, B = 0.45, A = 1})
+        cam.word('light_next') cam.word('light_next') -- cool, then rim: two back lights past her.
+        near(a.added[#a.added - 2].at.X, 1 + 300 + 90, 'a rim past her')
+        near(a.added[#a.added - 1].at.Y, 2 + 80, 'the other rim right')
         cam.word('light_next') -- game: none.
-        eq(a.destroyed, 8) for _, c in ipairs(a.added) do eq(c.gone, true) end
+        eq(a.destroyed, 10) for _, c in ipairs(a.added) do eq(c.gone, true) end
         cam.word('light_next')
         local n = #a.added
         cam.stop()
-        eq(a.destroyed, 10, 'stop takes ours off') eq(#a.added, n)
+        eq(a.destroyed, 13, 'stop takes ours off') eq(#a.added, n)
         cam.tick(0.1)
-        eq(#a.added, n + 2, 'on again at the next tick')
+        eq(#a.added, n + 3, 'on again at the next tick')
         -- A new studio (a map change): ours on the old one are dropped with no call.
         local was = a.destroyed
         s.actor = studio()
         s.actor.GetFullName = function() return 'BP_Studio_GameMenu_C /Game/Other.Level:BP_Studio_GameMenu_3' end
         cam.tick(0.1)
-        eq(a.destroyed, was, 'no call on the old studio') eq(#s.actor.added, 2)
+        eq(a.destroyed, was, 'no call on the old studio') eq(#s.actor.added, 3)
         eq(#s.logs, 0)
     end,
     -- SB moved the studio itself (its Rotate and Zoom, its list): our steps go from the live values.
@@ -317,21 +356,22 @@ return run('camera', {
         _, f = cam.light() eq(f, 2)
         for _ = 1, 20 do cam.word('light_down') end
         _, f = cam.light() eq(f, 0.25)
-        -- Rim: the rim lights 3x, the others 0.5x, times the factor.
-        near(s.actor.lights[3].Intensity, 5 * 3 * 0.25) near(s.actor.lights[1].Intensity, 15 * 0.5 * 0.25)
+        -- Rim: SB's rim lights kept, the others dimmed, times the factor.
+        near(s.actor.lights[3].Intensity, 5 * 0.25) near(s.actor.lights[1].Intensity, 15 * Cam.DIM * 0.25)
         eq(s.actor.lights[5].Intensity, 3, 'another light untouched')
     end,
     the_presets_set_the_four_lights = function()
         local cam, s = make()
-        cam.word('light_next') -- studio
-        near(s.actor.lights[1].Intensity, 22.5) near(s.actor.lights[3].Intensity, 7.5)
+        cam.word('light_next') -- studio: SB's hair lights dimmed so ours light her.
+        near(s.actor.lights[1].Intensity, 15 * Cam.DIM) near(s.actor.lights[3].Intensity, 5 * Cam.DIM)
+        ok(Cam.DIM <= 0.5, 'dimmed to half or less')
         same(s.actor.lights[3].LightColor, {R = 255, G = 255, B = 255, A = 255}, 'white')
         cam.word('light_next') -- warm
-        near(s.actor.lights[1].Intensity, 15)
-        same(s.actor.lights[2].LightColor, {R = 255, G = 214, B = 170, A = 255})
+        near(s.actor.lights[1].Intensity, 15 * Cam.DIM)
+        same(s.actor.lights[2].LightColor, {R = 255, G = 200, B = 150, A = 255})
         eq(s.actor.lights[2].srgb, false, 'the bytes as given')
         cam.word('light_next') -- cool
-        same(s.actor.lights[4].LightColor, {R = 190, G = 215, B = 255, A = 255})
+        same(s.actor.lights[4].LightColor, {R = 170, G = 205, B = 255, A = 255})
     end,
     the_file_keeps_preset_and_factor = function()
         local cam, s = make()
@@ -343,7 +383,7 @@ return run('camera', {
         s2.file = 'warm\t1.25'
         cam2.tick(0.1)
         local p, f = cam2.light() eq(p, 'warm') eq(f, 1.25)
-        same(s2.actor.lights[2].LightColor, {R = 255, G = 214, B = 170, A = 255}, 'applied to the studio')
+        same(s2.actor.lights[2].LightColor, {R = 255, G = 200, B = 150, A = 255}, 'applied to the studio')
         local cam3, s3 = make()
         s3.file = 'disco\tlots'
         cam3.tick(0.1)
@@ -372,7 +412,7 @@ return run('camera', {
         near(zoom(s), 0.5, 'the pre-nudge value written back')
         eq(cam.light(), 'studio', 'kept for the next open')
         cam.tick(0.1)
-        near(s.actor.lights[1].Intensity, 22.5, 'put on again at the next tick')
+        near(s.actor.lights[1].Intensity, 15 * Cam.DIM, 'put on again at the next tick')
     end,
     the_wheel_zooms_in_camera_mode = function()
         local cam, s = make()
@@ -429,6 +469,6 @@ return run('camera', {
         eq(cam.shot(), nil)
         s.actor = studio()
         cam.tick(0.1)
-        near(s.actor.lights[1].Intensity, 22.5, 'the preset on the studio that came')
+        near(s.actor.lights[1].Intensity, 15 * Cam.DIM, 'the preset on the studio that came')
     end,
 })
