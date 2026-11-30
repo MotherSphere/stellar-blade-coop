@@ -424,9 +424,15 @@ function EquipPage.new(o)
         e.hid={}
         local m=menu()
         local set=m and U.valid(m.WB_Equip_Set)
-        if not set then -- The Hair Salon (no pause menu): its grid Hidden while our page shows over it.
+        if not set then -- The Hair Salon (no pause menu): its grid and SelectDetail Hidden while our page shows
+            -- over it. SelectDetail is the name, desc and swatch panel that drew through the colour page
+            -- [V P5 log 15:38:29: WB_HairSalon_SelectDetail vis 0 shown, RichTextBlock_Item 'Standard Long'].
+            -- The grid is hidden the same way; put_back restores each saved visibility (game check of 7fa3a457:
+            -- a second hide of the grid that was not put back left the icons gone).
             local g=salon.shown() and salon.grid and U.valid(salon.grid())
-            if g then e.hid[1]={w=g,full=full(g),vis=g:GetVisibility()}; g:SetVisibility(HIDDEN) end
+            if g then e.hid[#e.hid+1]={w=g,full=full(g),vis=g:GetVisibility()}; g:SetVisibility(HIDDEN) end
+            local d=salon.shown() and salon.detail and U.valid(salon.detail())
+            if d then e.hid[#e.hid+1]={w=d,full=full(d),vis=d:GetVisibility()}; d:SetVisibility(HIDDEN) end
             return
         end
         local inven=U.valid(set.WB_Equip_Inven)

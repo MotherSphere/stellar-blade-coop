@@ -102,6 +102,24 @@ function Studio.new(o)
         if not body then return nil end
         local n=0
         pcall(function() n=body:GetNumMaterials() or 0 end)
+        if n<=0 then
+            pcall(function()
+                local m=body.SkeletalMesh
+                local mats=m and m.Materials
+                if mats then
+                    local k=0
+                    U.each(mats,function() k=k+1 end)
+                    n=k
+                end
+            end)
+        end
+        if n<=0 then
+            pcall(function()
+                for i=0,31 do
+                    if U.valid(body:GetMaterial(i)) then n=i+1 else break end
+                end
+            end)
+        end
         if n<=0 then return nil end
         local slots={}
         for i=0,n-1 do slots[i]='FullOutfit' end
@@ -123,6 +141,30 @@ function Studio.new(o)
         dumped_mats[key]=true
         local n=0
         pcall(function() n=c:GetNumMaterials() or 0 end)
+        if n<=0 then
+            dumped_mats[key]=nil
+            pcall(function()
+                local m=c.SkeletalMesh
+                local mats=m and m.Materials
+                if mats then
+                    local k=0
+                    U.each(mats,function() k=k+1 end)
+                    n=k
+                end
+            end)
+        end
+        if n<=0 then
+            pcall(function()
+                for i=0,31 do
+                    if U.valid(c:GetMaterial(i)) then n=i+1 else break end
+                end
+            end)
+        end
+        if n<=0 then
+            log('studio: material dump '..tostring(tag)..' mesh '..tostring(path)..' 0 slot(s) on '..full_name(c)
+                ..' (will try again)')
+            return
+        end
         log('studio: material dump '..tostring(tag)..' mesh '..tostring(path)..' '..n..' slot(s) on '..full_name(c))
         for i=0,math.max(n-1,0) do
             local mat

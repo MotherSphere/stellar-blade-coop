@@ -69,7 +69,7 @@ return run('salon', {
             tv.select(12) s.tick() eq(name.t, 'Ours 1') eq(walks, 1, 'found once')
             tv.select(4) s.tick() eq(name.t, 'Hair 3', "SB's text back")
             local found = 0
-            for _, l in ipairs(spy.logs) do if l == 'salon: the detail name found' then found = found + 1 end end
+            for _, l in ipairs(spy.logs) do if l:find('salon: the detail name found', 1, true) then found = found + 1 end end
             eq(found, 1)
             s.stop()
         end)
@@ -348,10 +348,13 @@ return run('salon', {
         local s = make({now = g}, {rows = function()
             return {{id = 'pack:h', text = 'Isobel', fit = 'h', line = 'A custom braid'}}
         end})
-        local title = F.text('Text_Name', 'Noble Elegance')
-        local desc = F.text('Text_Desc', 'A stock style')
+        local title = F.text('RichTextBlock_Item', 'Noble Elegance')
+        local desc = F.text('RichTextBlock_Desc', 'A stock style')
         local colors = F.widget('OL_ColorSlot_Group', 0)
-        local master = F.obj('WB_HairSalon_Master_C', {Text_Name = title, Text_Desc = desc,
+        local panel = F.obj('WB_HairSalon_SelectDetail', {RichTextBlock_Item = title, RichTextBlock_Desc = desc,
+            OL_ColorSlot_Group = colors, GetFullName = function()
+                return 'WB_HairSalon_SelectDetail_C /T.WB_HairSalon_Master_C_1.WidgetTree.WB_HairSalon_SelectDetail' end})
+        local master = F.obj('WB_HairSalon_Master_C', {WB_HairSalon_SelectDetail = panel,
             OL_ColorSlot_Group = colors, GetFullName = function()
                 return 'WB_HairSalon_Master_C /T.WB_HairSalon_Master_C_1' end})
         local tree = F.obj('WidgetTree', {GetOuter = function() return master end})

@@ -111,6 +111,7 @@ local function make(w, real, opts)
     function S.stop() S.stops = S.stops + 1 end
     function S.master() return s.salon_master end
     function S.grid() return s.salon_grid end
+    function S.detail() return s.salon_detail end
     local ST = {shown = nil, ticks = 0, stops = 0, forgets = 0, shows = 0}
     function ST.show(c) ST.shown = c; ST.shows = ST.shows + 1; return true end
     function ST.showing() return ST.shown end
@@ -2175,7 +2176,10 @@ return run('page', {
             function root:AddChildToCanvas(c)
         self.children[#self.children + 1] = c; c.parent = self; return any('slot')
     end
-            s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+            local detail = F.widget('WB_HairSalon_SelectDetail', 0)
+            s.salon_detail = detail
+            s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget = root}),
+                WB_HairSalon_SelectDetail = detail})
             s.salon_grid = F.widget('WB_HairSalonGridList_C', 4)
             S.sel = row('pack:h2'); p.tick()
             eq(colour_hint(s), true, how .. ': the Colour & options hint on our tile')
@@ -2189,8 +2193,10 @@ return run('page', {
             eq(p.showing(), true) eq(held(s), 1, how .. ': every salon action held')
             eq(#root.children, 1, how .. ": the page's canvas in the salon's master")
             eq(s.salon_grid.vis, HIDDEN, how .. ": SB's salon grid hidden under the page")
+            eq(detail.vis, HIDDEN, how .. ': the SelectDetail panel hidden under the page')
             eq(p.pad('back'), true) eq(p.showing(), false)
             eq(s.salon_grid.vis, 4, how .. ': the grid given back')
+            eq(detail.vis, 0, how .. ': the SelectDetail panel given back')
             -- SB's own tile: nothing.
             s.now = s.now + 1
             S.sel = nil; p.tick()

@@ -45,8 +45,12 @@ local function full(x) return U.text(x:GetFullName()) end
 local function ours(t) return (tonumber(t.Index) or -1)>=Salon.BASE end
 local HIDDEN,SHOWN=1,4 -- ESlateVisibility Collapsed, SelfHitTestInvisible.
 Salon.COLOR_GROUP='OL_ColorSlot_Group' -- The swatch row under the description [V Ghidra FUN_141e2b3d0].
-Salon.TITLE,Salon.DESC='Text_Name','Text_Desc' -- Tried first; not a named child of the master (game check of aae42b6a).
-Salon.ITEM_NAME='Text_ItemName' -- The Equipment detail name; some salon widgets use this instead of Text_Name.
+Salon.DETAIL='WB_HairSalon_SelectDetail' -- The name, desc and swatch panel [V P5 log 15:37:58].
+-- Proven name and desc (game check of eb84151f: RichTextBlock_Item / RichTextBlock_Desc on SelectDetail, text
+-- 'Planet Diving Tail'; Text_Name was not in the tree, so custom tiles kept SB's last style).
+Salon.ITEM_TITLE,Salon.ITEM_DESC='RichTextBlock_Item','RichTextBlock_Desc'
+Salon.TITLE,Salon.DESC='Text_Name','Text_Desc' -- Older guesses, used only if the proven blocks are missing.
+Salon.ITEM_NAME='Text_ItemName'
 Salon.COLS=5 -- Game check of aae42b6a: the Hair Salon grid is 5 columns (22 SB tiles: four full rows and two).
 -- FUN_141e234f0 binds TileView_ItemList on WB_GridList [V Ghidra 30 Nov 2026]. Measuring displayed Y failed in game
 -- (up and down moved by one tile).
@@ -147,6 +151,8 @@ function Salon.new(o)
     local looked=false -- The walk for it ran in this view.
     local color_vis=nil -- OL_ColorSlot_Group visibility before we hid it.
     local stepped_at=nil -- The selected index at the last tick or our last step (note 27).
+    local said_thumb=false -- One line of the SB frame size vs a pack brush (note 15).
+    local said_cols=false -- One line of how many tiles share the first visible row's Y.
     local dumped={} -- Widget-tree dumps already said this Lua load (the salon, the colour page).
 
     local grid=nil -- {w, full}: the grid the last find gave.
@@ -229,19 +235,23 @@ function Salon.new(o)
         local tag=full(tv):match('(WB_HairSalon_Master_C_%d+)') or (master and full(master):match('(WB_HairSalon_Master_C_%d+)'))
         if not tag then return {} end
         local got={}
-        U.each(FindAllOf and FindAllOf('TextBlock') or {},function(_,w)
-            w=U.valid(w)
-            if not w then return end
-            local n=full(w)
-            if not n:find(tag,1,true) then return end
-            if n:find('TileView_ItemList',1,true) or n:find('GridList',1,true) then return end
-            if n:find('Text_Name_material',1,true) then return end
-            for name in pairs(missing) do
-                if not got[name] and (n:find('.'..name,1,true) or n:sub(-#name)==name) then
-                    got[name]=w
+        local function take(cls)
+            U.each(FindAllOf and FindAllOf(cls) or {},function(_,w)
+                w=U.valid(w)
+                if not w then return end
+                local n=full(w)
+                if not n:find(tag,1,true) then return end
+                if n:find('TileView_ItemList',1,true) or n:find('GridList',1,true) then return end
+                if n:find('Text_Name_material',1,true) then return end
+                for name in pairs(missing) do
+                    if not got[name] and (n:find('.'..name,1,true) or n:sub(-#name)==name) then
+                        got[name]=w
+                    end
                 end
-            end
-        end)
+            end)
+        end
+        take('RichTextBlock')
+        take('TextBlock')
         return got
     end
     -- One walk of WB_HairSalon_Master_C (name, class, visibility, its text). Once when the salon first shows,
@@ -293,9 +303,10 @@ function Salon.new(o)
         if full(tv)~=vname then kept,filled,vname,title,desc,looked=({}),false,full(tv),nil,nil,false; detail.forget() end
         local sb,mine=split(tv)
         if not intact(sb,mine) then fill(tv,sb,mine) end
-        -- Fit our tile icons to SB's Image_Icon size (pack images can be larger than the framed thumbnail).
-        -- SetBrushSize only: SetSize on the thumbnail slot made custom entries wider, so their rows wrapped at
-        -- four tiles with a blank fifth slot in the 5-column frame (game check of 7fa3a457).
+        -- Fit our tile icons to SB's framed thumbnail size. Pack images can be larger than the frame (game check
+        -- of eb84151f: custom thumbs still overflowed). SetSize on the slot made entries wider and wrapped at four
+        -- (7fa3a457). SetBrushFromTexture(..., false) keeps the texture from matching its own size; ImageSize is
+        -- set to the SB frame. The slot size is left alone.
         pcall(function()
             local found,lib=pcall(U.find,ENTRY_LIB)
             lib=found and lib or nil
@@ -307,7 +318,7 @@ function Salon.new(o)
                 if not (e and lib) then return end
                 local it=U.valid(lib:GetListItemObject(e))
                 local img=thumb(e)
-                if not (it and img and img.SetBrushSize) then return end
+                if not (it and img) then return end
                 if ours(it) then ours_imgs[#ours_imgs+1]=img
                 elseif not src then src=img end
             end)
@@ -317,7 +328,25 @@ function Salon.new(o)
                 ok,sz=pcall(function() return src:GetDesiredSize() end)
             end
             if not (ok and sz and sz.X and sz.X>0) then return end
-            for _,img in ipairs(ours_imgs) do pcall(function() img:SetBrushSize(sz) end) end
+            if not said_thumb then
+                said_thumb=true
+                local ours_sz
+                pcall(function()
+                    local b=ours_imgs[1] and ours_imgs[1].Brush
+                    ours_sz=b and b.ImageSize
+                end)
+                log('salon: thumb frame '..tostring(sz.X)..'x'..tostring(sz.Y)
+                    ..(ours_sz and (' pack brush '..tostring(ours_sz.X)..'x'..tostring(ours_sz.Y)) or '')
+                    ..', '..#ours_imgs..' custom')
+            end
+            for _,img in ipairs(ours_imgs) do
+                pcall(function()
+                    local tex=img.Brush and U.valid(img.Brush.ResourceObject)
+                    if tex and img.SetBrushFromTexture then img:SetBrushFromTexture(tex,false) end
+                    if img.SetBrushSize then img:SetBrushSize(sz) end
+                    if img.Brush and img.Brush.ImageSize then img.Brush.ImageSize=sz end
+                end)
+            end
         end)
         local row,item=self.hovered()
         local sel=U.valid(tv:BP_GetSelectedItem())
@@ -337,23 +366,33 @@ function Salon.new(o)
             if item then sb_name=U.text(item.ItemName) end
             return
         end
-        -- Named detail widgets: Text_ItemName / Text_Name and Text_Desc, on the master or a descendant (GetWidgetFromName
-        -- does not see a child UserWidget's tree). Never match a TextBlock only by the last SB ItemName: that locked
-        -- onto a tile label (game check of aae42b6a: every custom hair showed 'Poppin' Twin Tails').
-        -- Text_Name_material is the dye label in OL_ColorSlot_Group, not the style name [V Ghidra FUN_141e2b3d0].
+        -- Proven detail widgets on WB_HairSalon_SelectDetail: RichTextBlock_Item and RichTextBlock_Desc
+        -- [V P5 log 15:37:58]. GetWidgetFromName on the master may miss a child UserWidget's tree, so the
+        -- SelectDetail is asked first. Older Text_Name / Text_Desc / Text_ItemName guesses are last. Never match
+        -- a block only by the last SB ItemName: that locked onto a tile label (game check of aae42b6a).
         local live_title=title and U.valid(title.w) and full(title.w)==title.full
         local live_desc=desc and U.valid(desc.w) and full(desc.w)==desc.full
-        local name_w=master and (named(master,Salon.ITEM_NAME) or named(master,Salon.TITLE))
-        local desc_w=master and named(master,Salon.DESC)
+        local panel=master and (named(master,Salon.DETAIL) or child(master,Salon.DETAIL))
+        local function first_named(host,names)
+            if not host then return nil end
+            for _,n in ipairs(names) do
+                local w=named(host,n)
+                if w then return w end
+            end
+        end
+        local name_w=first_named(panel,{Salon.ITEM_TITLE}) or first_named(master,{Salon.ITEM_TITLE,Salon.ITEM_NAME,Salon.TITLE})
+        local desc_w=first_named(panel,{Salon.ITEM_DESC}) or first_named(master,{Salon.ITEM_DESC,Salon.DESC})
         if not looked and ((not name_w and not live_title) or (not desc_w and not live_desc)) then
             looked=true
             local miss={}
-            if not name_w and not live_title then miss[Salon.ITEM_NAME]=true; miss[Salon.TITLE]=true end
-            if not desc_w and not live_desc then miss[Salon.DESC]=true end
+            if not name_w and not live_title then
+                miss[Salon.ITEM_TITLE]=true; miss[Salon.ITEM_NAME]=true; miss[Salon.TITLE]=true
+            end
+            if not desc_w and not live_desc then miss[Salon.ITEM_DESC]=true; miss[Salon.DESC]=true end
             local found=find_named_blocks(tv,master,miss)
-            name_w=name_w or found[Salon.ITEM_NAME] or found[Salon.TITLE]
-            desc_w=desc_w or found[Salon.DESC]
-            if name_w then log('salon: the detail name found') end
+            name_w=name_w or found[Salon.ITEM_TITLE] or found[Salon.ITEM_NAME] or found[Salon.TITLE]
+            desc_w=desc_w or found[Salon.ITEM_DESC] or found[Salon.DESC]
+            if name_w then log('salon: the detail name found on '..full(name_w)) end
         end
         if name_w then
             title={w=name_w,full=full(name_w)}
@@ -407,6 +446,10 @@ function Salon.new(o)
             end
         end)
         if row_n>1 then cols=row_n end
+        if not said_cols and row_n>0 then
+            said_cols=true
+            log('salon: a visible row has '..row_n..' tile(s), walk uses '..cols)
+        end
         local nxt=at
         if word=='right' then nxt=at+1
         elseif word=='left' then nxt=at-1
@@ -433,6 +476,11 @@ function Salon.new(o)
     function self.grid()
         local g=up and grid and U.valid(grid.w)
         if g and full(g)==grid.full then return g end
+    end
+    -- The SelectDetail panel (name, desc, swatches) on the live master, or nil.
+    function self.detail()
+        local m=self.master()
+        return m and (named(m,Salon.DETAIL) or child(m,Salon.DETAIL))
     end
     -- Our tile's row under the cursor, or nil and SB's tile there: the mouse's hovered entry while it moved last, else
     -- the selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).
@@ -490,6 +538,7 @@ function Salon.new(o)
         kept,filled,vname,current,up,grid=({}),false,nil,nil,false,nil
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
+        -- said_thumb and said_cols stay: one line a Lua load.
         detail.forget()
     end
     -- Our tiles out of the live view, SB's detail text back, then forget.
