@@ -16,7 +16,7 @@
 -- gate drops, the cabin goes down, SB's sounds at SB's times, SB's black, then M.sboxion.enter_at(the bottom end):
 -- SB's map change into SBO Xion. There the bottom cabin is spawned at once with the gate down, which rises. Up: the
 -- same, then M.sboxion.leave(), SB's reload of the co-op save; in E04 under SB's black the top cabin is spawned, EVE
--- put on its floor and the gate rises. A refusal brings the cabin back up with the reason said.
+-- put on its floor and the gate rises. A refusal, or no map change in time, brings the cabin back with the reason said.
 -- Each frame (frame): the ride's motion and its steps on the game's clock, so photo mode pauses it.
 local D=require('world.xionlift.data')
 local S=require('world.xionlift.spot')
@@ -234,7 +234,7 @@ function L.new(o)
             pending=nil
             ride=nil
             if to=='bottom' then back('SBO Xion refused: no map change in '..D.WARP_WAIT..' s')
-            else hold(false); log('lift: no reload in '..D.RELOAD_WAIT..' s') end
+            else back('the way out reloaded nothing in '..D.RELOAD_WAIT..' s') end
             return
         end
         if ride then return end

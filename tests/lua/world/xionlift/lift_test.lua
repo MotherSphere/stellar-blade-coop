@@ -8,8 +8,8 @@
 -- logs once and waits for FAR; the press out of reach, with no bottom end, with SBO Xion refusing before the gate
 -- moves; the ride down's steps on the game clock (gate, cabin, sounds, black, enter_at with the bottom end), the
 -- arrival in SBO Xion with the gate rising and the input given back; a refusal of enter_at sends the cabin back up;
--- the ride up calls leave and the E04 arrival puts EVE on the top cabin under SB's black; coop off mid-ride; the
--- sweep of an earlier load's actors.
+-- the ride up calls leave and the E04 arrival puts EVE on the top cabin under SB's black; no reload after the ride up
+-- sends the cabin back down; coop off mid-ride; the sweep of an earlier load's actors.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local D=require('world.xionlift.data')
 local L=require('world.xionlift.lift')
@@ -324,4 +324,36 @@ slot_ok=false
 in_e04()
 lift.tick()
 assert(alive()==0,'No cabin off a co-op save')
+
+-- A lift with both ends placed, its cabin whole round EVE at the bottom end in SBO Xion.
+local function at_bottom()
+    me={at={X=BOTTOM_AT.X,Y=BOTTOM_AT.Y,Z=BOTTOM_AT.Z},map=D.BOTTOM_MAP}
+    eve_at(BOTTOM_AT,45)
+end
+local function both_ends()
+    fresh(); in_e04(); eve_at(TOP_AT,-140)
+    local l=new()
+    l.tick(); assert(l.place())
+    at_bottom()
+    l.tick(); assert(l.place())
+    for _=1,4 do l.tick() end
+    assert(alive()==3)
+    return l
+end
+local function cab_at_root(which)
+    local p=S.read(files[KEY])[which]
+    return near(made[#made-2].at.Z,L.root(p).Z) and made[#made-1].gate==0
+end
+
+-- The ride up with no reload in RELOAD_WAIT s (the way out asked, then refused or lost): the cabin back down, the gate
+-- up, her input back and the reason said.
+lift=both_ends()
+assert(lift.press())
+run(lift,10.8)
+assert(x_calls[#x_calls]=='leave')
+clock=clock+D.RELOAD_WAIT+1
+lift.tick()
+run(lift,5)
+assert(cab_at_root('bottom') and holds[#holds]==false and said[#said]:find('^failed') and lift.hint(),
+    'Back after no reload: '..tostring(made[#made-1].gate))
 print('xionlift_lift_test ok')
