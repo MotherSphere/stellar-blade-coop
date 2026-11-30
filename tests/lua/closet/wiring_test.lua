@@ -403,8 +403,8 @@ local tests = {
         local r = given.rows
         eq(r.kind, 'suit') same(r.o.owned, {BS_01 = true}) eq(r.o.filter, 'all')
         same(r.o.choices, {FullOutfit = 'c.suit', Hair = 'h.x', Ponytail = 'h.x'})
-        eq(r.o.is_fav('c.suit'), true) eq(r.o.words.save_preset, require('ui.text').en.closet.equip.save_preset)
-        eq(r.o.preset_name, require('ui.text').en.closet.presets.name, 'a preset with no name')
+        eq(r.o.is_fav('c.suit'), true) eq(r.o.words.reset, require('ui.text').en.closet.equip.reset)
+        eq(r.o.preset_name, nil, 'no preset rows: presets live only on the Presets page')
         given.salon.rows({HR_01 = true})
         eq(given.rows.kind, 'hair') same(given.rows.o.owned, {HR_01 = true})
         M.closet.choices = function() return nil end

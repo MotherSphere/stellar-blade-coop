@@ -486,10 +486,10 @@ return {
         remove='Remover',nothing='Nada mostrado',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='Máquina de NieR',orcal='Protótipo de Orcal',enya='Protótipo de Enya'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='Abra o menu de pausa: o Stellar Closet fica na aba Equipamento.',save_preset='Salvar visual como predefinição',
+        equip={no_open='Abra o menu de pausa: o Stellar Closet fica na aba Equipamento.',
             sorts={custom='Personalizados',stock='Padrão',sb='Padrão'},
             reset='Redefinir Stellar Closet',make_thumbs='Criar imagens de prévia',clear_thumbs='Limpar imagens de prévia',stock='(somente prévia)',
             global='Cores globais',wear='Vestir',rename='Renomear',delete='Excluir',

@@ -5,11 +5,11 @@
 -- model, rows and fits: hover previews on the studio, select wears by pad, key and click, R3 and G mark a favourite,
 -- an SB equip drops only that list's closet choice, a rebuild or sort is not an SB equip, the page ticks and stops the
 -- wiring's instances. The closet's sub-pages (closet/equip/page_model.lua, real, over a fake online page that runs a
--- press on its cursor's row through the model's owner): opened by the Colour key, the Colour and options row, Save look
--- as preset, Reset and Clear preview pictures; a stack that back pops one level; SB's list hidden under them and its
+-- press on its cursor's row through the model's owner): opened by the Colour key, the Colour and options row, Reset and
+-- Clear preview pictures, the Presets page's rows; a stack that back pops one level; SB's list hidden under them and its
 -- index kept. Our Exterior buttons and region pages (fake buttons and region list): select by pad, key and click
--- opens a region, back closes it, a tile wears, Body's Colour key and Shape row open the Shape page. Choices are
--- compared by slot ({[slot]=fit}).
+-- opens a region, back closes it, a tile wears, Body's Colour key and Shape row open the Shape page, the Presets
+-- button opens the Presets page. Choices are compared by slot ({[slot]=fit}).
 local run = dofile('tests/lua/closet/run.lua')
 package.loaded.UEHelpers = {GetPlayer = function() return nil end}
 local F = dofile('tests/lua/closet/equip/fakes.lua')
@@ -1259,32 +1259,6 @@ return run('page', {
         L.on('stock:y'); p.tick()
         eq(p.key('fav'), false) eq(#s.fav_calls, 0)
     end,
-    a_preset_row_previews_the_whole_preset = function()
-        local p, s, L, _, ST = make({FullOutfit = 'x'})
-        s.preset_choices[1] = {{fit = 'y'}, {fit = 'h2', slots = {'Hair'}}}
-        L.on('preset:1'); p.tick()
-        same(map(ST.showing()), {FullOutfit = 'y', Hair = 'h2'}, 'the preset with its hair')
-        s.preset_choices[1] = nil
-        L.on('preset:1'); p.forget(); p.tick()
-        same(map(ST.showing()), {FullOutfit = 'x'}, 'no choices from presets: the worn look')
-    end,
-    a_preset_row_wears_it = function()
-        local p, s, L = make({})
-        L.on('preset:1'); p.tick()
-        eq(p.pad('select'), true) same(s.preset_wears, {1})
-        eq(p.key('select'), true) same(s.preset_wears, {1, 1})
-    end,
-    -- Save look as preset saves, then the name page of the new preset; its close fills our rows again and puts the
-    -- selection back on the row.
-    save_preset_opens_the_name_page = function()
-        local p, s, L = make({})
-        L.on('save_preset'); p.tick()
-        eq(p.pad('select'), true) same(s.saves, {'nil'}) same(opened(s), {'open_name', 1})
-        eq(held(s), 1) eq(p.key('back'), true)
-        eq(L.refreshes, 1, 'the presets changed: our rows again')
-        p.tick() eq(s.selects[#s.selects], 'save_preset', 'the selection back on the row')
-        eq(p.key('select'), true) same(s.saves, {'nil', 'nil'}) eq(#s.opens, 2)
-    end,
     -- Task 10: Make preview pictures starts the bulk run while paused (menu=true: it skips the SBO menu's wait) by pad
     -- A, Enter or Space and a click on the row.
     make_thumbs_by_pad_and_key = function()
@@ -1306,7 +1280,7 @@ return run('page', {
         p.tick() eq(L.refreshes, before + 1, 'ended: refreshed') p.tick() eq(L.refreshes, before + 1, 'once')
     end,
     -- Task 10: the picture word (P, pad View held: the pad word menu) on a custom outfit takes its picture from the
-    -- studio camera; on a preset the worn whole outfit's; on an SB row nothing and false. Told.
+    -- studio camera; on an SB row nothing and false. Told.
     picture_by_p_and_view_held = function()
         local c = fake_cam()
         local SHOT = {at = {X = 1, Y = 2, Z = 3}, look = {X = 101, Y = 2, Z = 3}, tanv = 0.2666}
@@ -1317,21 +1291,12 @@ return run('page', {
         eq(p.pad('menu'), true) same(s.thumbs[2], {'snap', 'x', SHOT}, 'View held')
         eq(#s.thumbs, 2, 'once each') eq(s.tells[#s.tells], T.en.closet.picture.saved:format('X'))
         same(s.snapped, {'x', 'x'}, 'snapped once a good picture')
-        L.on('preset:1'); p.tick()
-        eq(p.key('picture'), true) same(s.thumbs[3], {'snap', 'y', SHOT}, 'a preset: the worn outfit')
         L.sb(); p.tick()
-        eq(p.key('picture'), false, 'SB row: P') eq(p.pad('menu'), false, 'SB row: View held') eq(#s.thumbs, 3)
+        eq(p.key('picture'), false, 'SB row: P') eq(p.pad('menu'), false, 'SB row: View held') eq(#s.thumbs, 2)
         s.snap_fails = true
         L.on('custom:x'); p.tick()
         eq(p.key('picture'), true) eq(s.tells[#s.tells], T.en.closet.picture.failed)
-        eq(#s.snapped, 3, 'never on a failure')
-    end,
-    picture_on_a_preset_with_no_whole_outfit_says_so = function()
-        local c = fake_cam()
-        function c.shot() return {} end
-        local p, s, L = make({}, nil, {cam = c})
-        L.on('preset:1'); p.tick()
-        eq(p.pad('menu'), true) same(s.thumbs, {}) eq(s.tells[#s.tells], T.en.closet.picture.none)
+        eq(#s.snapped, 2, 'never on a failure')
     end,
     reset_asks_first = function()
         local p, s, L = make({FullOutfit = 'x'})
@@ -1411,14 +1376,6 @@ return run('page', {
         s.now = 1
         p.pad('right') same(s.K.navs, {'right'}, 'a later press reaches the page')
     end,
-    a_preset_page_by_pad_and_key = function()
-        local p, s, L = make({})
-        L.on('preset:1'); p.tick()
-        s.held = 3; p.tick()
-        same(opened(s), {'open_preset', 1})
-        p.pad('back')
-        eq(p.key('right'), true) same(opened(s), {'open_preset', 1}) eq(#s.opens, 2)
-    end,
     -- Schizo's decision: no Colour and options row; a left click on the hint line's Colour & options hint opens the
     -- highlighted outfit's page (the mouse path), a right click goes back.
     mouse_opens_and_closes = function()
@@ -1433,7 +1390,7 @@ return run('page', {
         eq(p.click('right'), false, 'no page: SB gets it')
     end,
     -- The Colour & options hint beside the camera hint: the D-pad Right glyph on a pad, the Right arrow word on the
-    -- keyboard; shown on SB's and our Nano Suit rows with no closet page, hidden on a preset row and under a page.
+    -- keyboard; shown on SB's and our Nano Suit rows with no closet page, hidden under a page.
     the_colour_hint_shows_on_a_suit_row = function()
         local p, s, L = make({})
         local function has(want)
@@ -1445,7 +1402,6 @@ return run('page', {
         s.pad_dev = true; p.tick()
         ok(has({'Colour & options', 'UI_DPad_Right'}), 'the pad hint')
         L.sb(); p.tick() ok(has({'Colour & options', 'UI_DPad_Right'}), "on SB's suit row in SB's sort")
-        L.on('preset:1'); p.tick() ok(not has({'Colour & options', 'UI_DPad_Right'}), 'not on a preset row')
         L.on('custom:x'); p.tick()
         p.key('right') eq(p.showing(), true) p.tick()
         ok(not has({'Colour & options', 'UI_DPad_Right'}), 'not under a closet page')
@@ -1480,27 +1436,29 @@ return run('page', {
         eq(#s.wears, 0, 'no SB-equip rule either')
     end,
     back_pops_one_level = function()
-        local p, s, L = make({})
-        L.on('preset:1'); p.tick()
-        p.key('right')
+        local p, s, _, _, _, _, R = on_button({}, 'presets')
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.key('select')
         s.K.at = 'rename'; p.key('select')
         same(opened(s), {'open_name', 1}) eq(s.W.inven.vis, HIDDEN)
         s.K.at = nil
         eq(p.key('back'), true)
         same(opened(s), {'open_preset', 1}, 'the preset page again') eq(p.showing(), true)
         eq(s.W.inven.vis, HIDDEN, 'SB list stays Hidden') eq(held(s), 1)
-        eq(p.pad('back'), true) eq(p.showing(), false) eq(s.W.inven.vis, 4)
+        eq(p.pad('back'), true) eq(R.up, true, 'the Presets list again')
+        eq(p.pad('back'), true) eq(p.showing(), false) eq(s.W.inven.vis, 1, "SB's grid")
     end,
     -- The page's preview look goes with the page: the next tick shows the hover look (the worn one on an action row).
     closing_shows_the_hover_look_again = function()
         local p, s, L, _, ST = make({FullOutfit = 'x'})
-        L.on('save_preset'); p.tick()
+        L.on('reset'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look on the row')
         L.on('custom:y'); p.tick()
         p.key('right')
         same(map(ST.showing()), {FullOutfit = 'y'}, 'the edited outfit at once')
         s.K.at = 'rgb:primary:r'; p.pad('right')
-        p.pad('back'); L.on('save_preset'); p.tick()
+        p.pad('back'); L.on('reset'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look again')
     end,
     -- An SB suit row in SB's own sort: the Global colours alone, by the D-pad, the Right arrow and the Colour & options
@@ -1659,7 +1617,7 @@ return run('page', {
     end,
     -- The Colour and options page changes no row of ours: its close keeps SB's list as it was (no refill, the list's
     -- index back). A refill there (RemoveItem and AddItem right after SB's list showed again) left an unnamed row
-    -- and another order in game. A page that changes the presets still refills, the selection back on its row.
+    -- and another order in game. Another page (Reset's Yes/No) still refills, the selection back on its row.
     closing_the_colour_page_keeps_our_rows = function()
         F.reset()
         local p, s, L = make({})
@@ -1673,10 +1631,10 @@ return run('page', {
         p.click('left') eq(p.showing(), true) eq(opened(s)[2], 'x', 'the hint on the highlighted suit')
         p.pad('back') p.tick()
         eq(L.refreshes, 0, 'the hint: no refill')
-        L.on('preset:1'); p.tick()
-        p.key('right') eq(p.showing(), true)
+        L.on('reset'); p.tick()
+        p.key('select') eq(p.showing(), true)
         p.key('back') p.tick()
-        eq(L.refreshes, 1, 'a preset page refills') eq(s.selects[#s.selects], 'preset:1')
+        eq(L.refreshes, 1, "Reset's page refills") eq(s.selects[#s.selects], 'reset')
     end,
     -- SB's hint bar (WB_Common_Indicator_C) keeps the list's hints (Favorite, Equip, View Stats, Back): Hidden while a
     -- closet page shows, its own visibility back after; a bar not shown is left alone. Found by one FindAllOf walk,

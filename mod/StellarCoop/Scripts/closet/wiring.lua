@@ -119,7 +119,7 @@ local function rows_of(kind,owned,filter)
     local next_sort=({all=e.sorts.custom,stock=e.sorts.sb})[f]
     return Rows.list(model,kind,{filter=f,owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
-        choices=worn(),words=e,preset_name=w.presets.name,
+        choices=worn(),words=e,
         sort_row=next_sort and e.hints.sort:format(next_sort) or nil})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end

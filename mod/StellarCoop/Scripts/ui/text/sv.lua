@@ -470,10 +470,10 @@ return {
         remove='Ta bort',nothing='Inget visas',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='NieR-maskin',orcal='Orcal-prototyp',enya='Enya-prototyp'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='Öppna pausmenyn: Stellar Closet finns på fliken Utrustning.',save_preset='Spara look som förinställning',
+        equip={no_open='Öppna pausmenyn: Stellar Closet finns på fliken Utrustning.',
             sorts={custom='Egna',stock='Standard',sb='Standard'},
             reset='Återställ Stellar Closet',make_thumbs='Skapa förhandsbilder',clear_thumbs='Rensa förhandsbilder',stock='(endast förhandsvisning)',
             global='Globala färger',wear='Bär',rename='Byt namn',delete='Ta bort',

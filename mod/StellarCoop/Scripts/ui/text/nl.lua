@@ -482,10 +482,10 @@ return {
         cam='Vrije camera',remove='Weghalen',nothing='Niets getoond',leviathan='Leviathan',gardener='Gardener',
         tendril='Tendril',mann='Mann',nier='NieR-machine',orcal='Orcal-prototype',enya='Enya-prototype'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='Open het pauzemenu: Stellar Closet staat op het tabblad Uitrusting.',save_preset='Look opslaan als preset',
+        equip={no_open='Open het pauzemenu: Stellar Closet staat op het tabblad Uitrusting.',
             sorts={custom='Eigen',stock='Standaard',sb='Standaard'},
             reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)',
             global='Algemene kleuren',wear='Dragen',rename='Hernoemen',delete='Verwijderen',

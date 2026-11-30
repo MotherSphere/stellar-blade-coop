@@ -474,10 +474,10 @@ return {
         cam='Свободная камера',remove='Убрать',nothing='Ничего не показано',leviathan='Leviathan',gardener='Gardener',
         tendril='Tendril',mann='Mann',nier='Машина NieR',orcal='Прототип Оркала',enya='Прототип Энии'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',save_preset='Сохранить образ как пресет',
+        equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',
             sorts={custom='Свои',stock='Стандартные',sb='По умолчанию'},
             reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
             global='Общие цвета',wear='Надеть',rename='Переименовать',delete='Удалить',

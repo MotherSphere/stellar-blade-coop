@@ -417,10 +417,10 @@ return {
         leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieRの機械',orcal='Orcalの試作',
         enya='Enyaの試作'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',save_preset='ルックをプリセットに保存',
+        equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',
             sorts={custom='カスタム',stock='ノーマル',sb='デフォルト'},
             reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
             global='グローバルカラー',wear='着用',rename='名前を変更',delete='削除',

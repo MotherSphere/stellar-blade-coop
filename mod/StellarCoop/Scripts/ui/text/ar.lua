@@ -457,10 +457,10 @@ return {
         remove='أزل',nothing='لا شيء معروض',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='آلة NieR',orcal='نموذج Orcal الأولي',enya='نموذج Enya الأولي'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',save_preset='حفظ المظهر كإعداد مسبق',
+        equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',
             sorts={custom='المخصصة',stock='الأساسية',sb='افتراضي'},
             reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
             global='الألوان العامة',wear='ارتداء',rename='إعادة تسمية',delete='حذف',

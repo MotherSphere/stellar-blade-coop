@@ -503,7 +503,8 @@ for name in pairs(R.TEXT) do
     -- The Equipment page's rows (closet/equip/rows.lua): each label within a row's title column (the filter row with
     -- its longest value), a clean chat line each.
     local eq=w.closet.equip
-    for _,k in ipairs({'save_preset','reset','make_thumbs','clear_thumbs','stock'}) do
+    assert(eq.save_preset==nil,name..'.closet.equip.save_preset: presets live only on the Presets page')
+    for _,k in ipairs({'reset','make_thumbs','clear_thumbs','stock'}) do
         fits(name..'.closet.equip.'..k,eq[k],LABEL)
         assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
     end

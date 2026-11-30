@@ -29,8 +29,8 @@ local function sorted_fits(fits, custom)
 end
 
 -- o = {slots=closet.slots, fits=closet.fits, installed=function(fit)->bool, adult=bool,
--- shapes=function()->morph names or nil, presets=closet/presets.lua's or nil (no Presets rows, filter or favourite
--- marks then), filter=function()->the filter row's list: 'all', 'favourites', 'original' (Shift Up's own suits) or
+-- shapes=function()->morph names or nil, presets=closet/presets.lua's or nil (its favourites: no filter row or
+-- favourite marks without it; presets live only on the Equipment page's Presets page), filter=function()->the filter row's list: 'all', 'favourites', 'original' (Shift Up's own suits) or
 -- 'custom' (the pack and hand outfits), pictures=true with coop closet thumbs (a Clear preview pictures row then),
 -- colour_on=function(role)->bool or nil (a role that is on gets its Red, Green and Blue rows below its row)}
 function Model.new(o)
@@ -71,15 +71,9 @@ function Model.new(o)
     function m.rows(tab)
         local out = {}
         if tab == 'full' then
-            -- With presets: Save look as preset, each preset (locked: its outfit is not installed), the filter row.
+            -- With presets (their favourites): the filter row.
             local presets = o.presets
-            if presets then
-                out[1] = {save_preset = true}
-                for _, p in ipairs(presets.list()) do
-                    out[#out + 1] = {preset = p.n, name = p.name, fit = p.fit, locked = p.gone}
-                end
-                out[#out + 1] = {filter = true}
-            end
+            if presets then out[#out + 1] = {filter = true} end
             local show = presets and o.filter and o.filter() or 'all'
             -- Every suit (the pack fits and the hand fits, Fits.all) by name in any case, then by id; Shift Up's own
             -- suits after the others, under the Original header. The filter on Favourites keeps the favourites only,

@@ -441,10 +441,10 @@ return {
         remove='นำออก',nothing='ไม่มีที่แสดง',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',
         nier='เครื่องจักร NieR',orcal='ต้นแบบ Orcal',enya='ต้นแบบ Enya'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',save_preset='บันทึกลุคเป็นพรีเซ็ต',
+        equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',
             sorts={custom='กำหนดเอง',stock='มาตรฐาน',sb='ค่าเริ่มต้น'},
             reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
             global='สีรวม',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',

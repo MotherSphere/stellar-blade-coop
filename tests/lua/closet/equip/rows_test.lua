@@ -9,7 +9,7 @@ local Slots = require('closet.slots')
 local Fits = require('closet.fits')
 local Rows = require('closet.equip.rows')
 
-local WORDS = {save_preset = 'Save look as preset', reset = 'Reset Stellar Closet',
+local WORDS = {reset = 'Reset Stellar Closet',
     make_thumbs = 'Make preview pictures', clear_thumbs = 'Clear preview pictures', stock = '(preview only)',
     sorts = {custom = 'Custom', stock = 'Stock'}}
 
@@ -55,17 +55,17 @@ return run('rows', {
     no_colour_row = function()
         with(packs(), presets(PRESETS), function(m)
             local rows = Rows.list(m, 'suit', opts({colour_row = true}))
-            same({table.unpack(ids(rows), 1, 4)}, {'save_preset', 'preset:1', 'preset:2', 'custom:c.a'})
+            same({table.unpack(ids(rows), 1, 2)}, {'custom:c.a', 'custom:c.b'})
             for _, r in ipairs(rows) do ok(r.id ~= 'colour', 'no colour row') end
         end)
     end,
     -- The mouse path into the closet's sorts (HARD RULE): a 'Sort: Custom' row in SB's own modes and a 'Sort: <SB's
-    -- default>' row in Stock, after the presets; none in Custom (its own list ends with Sort: Stock).
-    the_sort_row_follows_the_presets = function()
+    -- default>' row in Stock, first; none in Custom (its own list ends with Sort: Stock).
+    the_sort_row_comes_first = function()
         with(packs(), presets(PRESETS), function(m)
             local rows = Rows.list(m, 'suit', opts({sort_row = 'Sort: Custom'}))
-            same({table.unpack(ids(rows), 3, 5)}, {'preset:2', 'sort', 'custom:c.a'})
-            eq(rows[4].action, 'sort') eq(rows[4].text, 'Sort: Custom')
+            same({table.unpack(ids(rows), 1, 2)}, {'sort', 'custom:c.a'})
+            eq(rows[1].action, 'sort') eq(rows[1].text, 'Sort: Custom')
             local stock = Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true},
                 sort_row = 'Sort: Default'}))
             same(ids(stock), {'sort', 'stock:SB.s1', 'stock:SB.s2'}) eq(stock[1].text, 'Sort: Default')
@@ -75,7 +75,7 @@ return run('rows', {
     end,
     suit_rows_in_order = function()
         with(packs(), presets(PRESETS), function(m)
-            same(ids(Rows.list(m, 'suit', opts({owned = {s3 = true}}))), {'save_preset', 'preset:1', 'preset:2',
+            same(ids(Rows.list(m, 'suit', opts({owned = {s3 = true}}))), {
                 'custom:c.a', 'custom:c.b', 'stock:SB.s1', 'stock:SB.s2', 'make_thumbs', 'clear_thumbs', 'reset'})
         end)
     end,
@@ -194,17 +194,17 @@ return run('rows', {
     text_comes_from_words = function()
         with(packs(), presets(PRESETS), function(m)
             local rows = Rows.list(m, 'suit', opts())
-            eq(rows[1].text, 'Save look as preset')
-            eq(rows[1].action, 'save_preset')
-            eq(rows[2].text, 'One')
-            eq(rows[2].preset, 1)
+            eq(rows[#rows].text, 'Reset Stellar Closet') eq(rows[#rows].action, 'reset')
         end)
     end,
-    -- A preset saved with no name (the Save look as preset row saves none) reads 'Preset n', as on the closet menu.
-    a_preset_with_no_name_reads_preset_n = function()
-        with(packs(), presets({{n = 3, fit = 'c.a'}}), function(m)
-            local rows = Rows.list(m, 'suit', opts({preset_name = 'Preset %d'}))
-            eq(rows[2].id, 'preset:3') eq(rows[2].text, 'Preset 3')
+    -- Presets live only on the Presets page: no Save row or preset row in SB's lists, with presets saved.
+    no_preset_rows_in_sbs_lists = function()
+        with(packs(), presets(PRESETS), function(m)
+            for _, kind in ipairs({'suit', 'hair', 'earring'}) do
+                for _, r in ipairs(Rows.list(m, kind, opts({sort_row = 'Sort: Custom'}))) do
+                    ok(r.preset == nil and r.id ~= 'save_preset' and not r.id:find('^preset:'), kind .. ': ' .. r.id)
+                end
+            end
         end)
     end,
     worn_marks_the_chosen_row = function()

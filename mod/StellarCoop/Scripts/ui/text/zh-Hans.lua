@@ -383,10 +383,10 @@ return {
         leviathan='Leviathan',gardener='Gardener',tendril='Tendril',mann='Mann',nier='NieR机械',orcal='Orcal原型',
         enya='Enya原型'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='请打开暂停菜单：Stellar Closet 位于装备标签页。',save_preset='将造型保存为预设',
+        equip={no_open='请打开暂停菜单：Stellar Closet 位于装备标签页。',
             sorts={custom='自定义',stock='原版',sb='默认'},
             reset='重置 Stellar Closet',make_thumbs='生成预览图',clear_thumbs='清除预览图',stock='（仅预览）',
             global='全局颜色',wear='穿上',rename='重命名',delete='删除',

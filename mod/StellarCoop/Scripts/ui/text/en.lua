@@ -584,10 +584,10 @@ return {
     -- None row (row), the answers of Clear preview pictures (thumbs) and the reset done. Outfit, pack, piece and morph
     -- names stay as their pack writes them.
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',save_preset='Save look as preset',
+        equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',
             sorts={custom='Custom',stock='Stock',sb='Default'},
             reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
             -- The closet's pages on the Equipment page (closet/equip/page_model.lua).
@@ -628,7 +628,7 @@ return {
         row={none='None'},
         -- The notice on a pack face not built on EVE's skeleton (closet/head/wear.lua).
         head={face_rig="This face is not built on EVE's skeleton, so it may not move."},
-        -- A preset with no name (closet/equip/rows.lua's preset rows).
+        -- A preset with no name (the Presets page, closet/equip/page_model.lua).
         presets={name='Preset %d'},
         -- An outfit's rows on the Colour and options page (closet/equip/page_model.lua over closet/options.lua): the
         -- Variant row, a piece's value, the Other section, a control row's kind and the title of one whose name differs

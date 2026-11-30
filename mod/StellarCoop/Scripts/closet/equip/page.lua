@@ -33,7 +33,7 @@
 --     that kind's closet choice comes off. A rebuild, a sort or an LB/RB list switch keeps the alias: nothing.
 --   R3 (a press edge of pad_bits' 4) and G (SB's own Favorite keys; F is SB's sort key) mark a custom outfit as a
 --     favourite. The D-pad Right press (coop_held going to 3) and the Right arrow are the Colour key: on a custom
---     outfit row its Colour and options page, on a preset row its preset page, on our pack hair tile in the Hair Salon
+--     outfit row its Colour and options page, on our pack hair tile in the Hair Salon
 --     its options page (a right click on the tile is the mouse's way), on an SB suit row in SB's own sort the Global
 --     colours alone (the studio keeps SB's preview). In Stock a base-game row (SB's own, a stock row) opens no page
 --     (game check of 28aab25a: the hint showed on base-game rows in Stock). SB has no
@@ -52,8 +52,8 @@
 --     filter 'stock'), the next back to SB's own sort, at the mode SB had. Without the top hold each SortIndex change
 --     is the step, as is a SortIndex change under a closet sort (SB sorted past the hold: a click). The Custom list
 --     ends with a 'Sort: Stock' row (select, a click) that steps too. Select, hover and back on it work as on a
---     region page (back: SB's own sort again). SB's list carries a Sort row too (rows.lua's sort_row, after the
---     presets): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
+--     region page (back: SB's own sort again). SB's list carries a Sort row too (rows.lua's sort_row, before our
+--     outfits): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
 --     way in and out). A SortIndex that does not read on an open Nano Suit list is said once.
 --     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
 --     The Custom list stands in for SB's ListView alone (closet/equip/region_list.lua INTO): SB's list frame with its
@@ -65,8 +65,8 @@
 --     The Custom list closing (Stock, back) gives SB's list the focus again. Each sort step and each closed page entry
 --     logs its cause once a Lua load ('closet sort step from ...', 'page entry <id> closed: <cause>').
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
---     box at EquipPage.AT): the Colour key (its hint's click the mouse path), Save look as preset (saved, then the name
---     page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad B,
+--     box at EquipPage.AT): the Colour key (its hint's click the mouse path), Reset and Clear preview pictures (Yes/No
+--     first), the Presets page's preset and name pages. A stack: each page opened on it; back (pad B,
 --     Esc, a right click) pops one (the press that closes the last page keeps the hold at 1 for DROP s: SB's Cancel of
 --     that press never leaves its list); the first entry hid SB's WB_Equip_Inven, WB_Equip_MainTab and its shown hint
 --     bar (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the
@@ -112,9 +112,8 @@
 --     SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's glyphs while SB reads a pad
 --     (o.pad_device), else the keyboard's key names; out of camera mode only its L3 or C.
 --   Preview pictures (closet/thumbs.lua): the picture word (P, pad View held: the pad word menu) on SB's list with no
---     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot());
---     on a preset row the one whole outfit worn now (none: closet.picture.none). Told saved or failed (logged). On an
---     SB row or anything else of ours: nothing, false. The camera mode takes neither word. A good picture calls
+--     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot()).
+--     Told saved or failed (logged). On an SB row or anything else of ours: nothing, false. The camera mode takes neither word. A good picture calls
 --     snapped(fit). Make preview pictures (pad A, Enter, Space, a click) starts the bulk run while paused:
 --     thumbs.run(false, nil, true), its answer logged; when a run it started ends, list.refresh() once.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
@@ -270,7 +269,7 @@ function EquipPage.new(o)
         local by={}
         for _,c in ipairs(worn()) do for _,s in ipairs(slots(c)) do by[s]=c.fit end end
         target.mark('Equiped',function(r)
-            if r.preset or not r.fit then return false end
+            if not r.fit then return false end
             for _,s in ipairs(Rows.SLOTS[kind] or {}) do if by[s]==r.fit then return true end end
             return false
         end)
@@ -296,8 +295,6 @@ function EquipPage.new(o)
         local w=worn()
         if not now.kind then return show(w) end
         local row=now.row
-        -- A preset row: what wearing it would put on (presets.choices), else the worn look.
-        if row and row.preset then return show(o.presets.choices and o.presets.choices(row.preset) or w) end
         if row then return show(row.fit and with(w,row,now.kind) or w) end
         if now.sb_worn then return show(w) end
         show((without(w,now.kind)))
@@ -969,14 +966,7 @@ function EquipPage.new(o)
         local now=read(cur and cur.kind)
         local row=now.row
         if not row then return false end
-        if row.action=='save_preset' then
-            local n,why=o.presets.save(nil)
-            if n then open(function() pm.open_name(n) end,row.id)
-            else log('equip: no preset saved: '..tostring(why)) end
-        elseif row.preset then
-            o.presets.wear(row.preset)
-            mark_worn(now.target,now.kind)
-        elseif row.action=='make_thumbs' then
+        if row.action=='make_thumbs' then
             local good,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
             bulk=bulk or good==true
             log('equip: '..tostring(line))
@@ -997,19 +987,11 @@ function EquipPage.new(o)
         list.mark('bFavorites',function(r) return r.fit~=nil and o.presets.is_fav(r.fit) end)
         return true
     end
-    -- The picture word on our list row: a custom outfit's picture, on a preset the worn whole outfit's; told.
+    -- The picture word on our list row: a custom outfit's picture; told.
     local function picture()
         local row=cur and cur.target==list and cur.row
-        if not row then return false end
-        local fit=nil
-        if row.preset then
-            for _,c in ipairs(worn()) do if slots(c)[1]=='FullOutfit' and #slots(c)==1 then fit=c.fit end end
-            if not fit then
-                if o.tell then o.tell(function(t) return t.closet.picture.none end) end
-                return true
-            end
-        elseif row.fit and row.id:find('^custom:') then fit=row.fit
-        else return false end
+        if not (row and row.fit and row.id:find('^custom:')) then return false end
+        local fit=row.fit
         local ran,good,why=pcall(o.thumbs.snap,fit,cam.shot())
         if not (ran and good) then
             log('equip: preview picture not taken: '..tostring(ran and why or good))
@@ -1023,9 +1005,9 @@ function EquipPage.new(o)
     end
     -- A row with options to open: our custom outfit or pack row (fit), not a base-game row (a stock row: display; SB's
     -- own rows are nil). Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows.
-    local function has_options(row) return row~=nil and row.fit~=nil and not row.display and not row.preset end
-    -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it), a preset's
-    -- page; else nothing of ours (SB's rows and the stock rows: no page, as no hint).
+    local function has_options(row) return row~=nil and row.fit~=nil and not row.display end
+    -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it); else
+    -- nothing of ours (SB's rows and the stock rows: no page, as no hint).
     local function colour()
         if custom_only() then -- A custom outfit row of the Custom list: its Colour and options page over it.
             local row=region.selected()
@@ -1047,13 +1029,12 @@ function EquipPage.new(o)
             return open(function() pm.open_outfit(nil,nil) end,nil,true)
         end
         if not row then return false end
-        if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
         if not (has_options(row) and cur.kind=='suit') then return false end
         local fit,look=row.fit,with(worn(),row,'suit')
         return open(function() pm.open_outfit(fit,look) end,row.id,true)
     end
     -- The Colour & options hint shows: no closet page, our Nano Suit row or hair tile with options under the cursor
-    -- (colour() opens its page; a preset row's page has no hint).
+    -- (colour() opens its page).
     local function can_colour()
         if cam_on then return false end
         if custom_only() then return has_options(region.selected()) end

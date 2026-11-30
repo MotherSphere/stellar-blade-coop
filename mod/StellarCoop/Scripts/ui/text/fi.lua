@@ -485,10 +485,10 @@ return {
         remove='Poista',nothing='Ei mitään näkyvissä',leviathan='Leviathan',gardener='Gardener',tendril='Tendril',
         mann='Mann',nier='NieR-kone',orcal='Orcal-prototyyppi',enya='Enya-prototyyppi'}},
     closet={
-        -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the closet's own sorts after
+        -- The Equipment page's rows (closet/equip/rows.lua): the closet's own sorts after
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
-        equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',save_preset='Tallenna ulkoasu esiasetukseksi',
+        equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',
             sorts={custom='Omat',stock='Vakio',sb='Oletus'},
             reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
             global='Yleiset värit',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
