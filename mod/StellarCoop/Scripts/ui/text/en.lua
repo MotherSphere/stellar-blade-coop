@@ -590,14 +590,15 @@ return {
         equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',save_preset='Save look as preset',
             sorts={custom='Custom',stock='Stock',sb='Default'},
             reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
-            -- The Colour and options row and the closet's pages on the Equipment page (closet/equip/page_model.lua).
-            colour='Colour and options',global='Global colours',wear='Wear',rename='Rename',delete='Delete',name='Name',
+            -- The closet's pages on the Equipment page (closet/equip/page_model.lua).
+            global='Global colours',wear='Wear',rename='Rename',delete='Delete',name='Name',
             save='Save',yes='Yes',no='No',
             reset_ask='Reset Stellar Closet? Every closet piece and colour comes off EVE.',
             clear_ask='Clear every preview picture?',delete_ask='Delete %s?',
             -- The hint line of the studio camera (closet/equip/page.lua over closet/equip/hints.lua): a key's word after
-            -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name).
-            hints={camera='Camera',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
+            -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name); colour:
+            -- the D-pad Right or Right arrow hint on a highlighted suit row or salon tile (its Colour and options page).
+            hints={colour='Colour & options',camera='Camera',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
                 zoom='Zoom',bright_hold='Hold + Zoom: Brightness'}},
         tabs={head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
             colour='Colour',weapon='Weapon',full='Full outfit'},

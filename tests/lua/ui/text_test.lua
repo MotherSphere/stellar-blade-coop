@@ -518,7 +518,7 @@ for name in pairs(R.TEXT) do
     end
     -- The closet's pages (closet/equip/page_model.lua): each row's label within a row's title column, a clean chat line
     -- each; the three Yes/No questions (header rows) clean chat lines, the preset's name a 12-place one.
-    for _,k in ipairs({'colour','global','wear','rename','delete','name','save','yes','no'}) do
+    for _,k in ipairs({'global','wear','rename','delete','name','save','yes','no'}) do
         fits(name..'.closet.equip.'..k,eq[k],LABEL)
         assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
     end
@@ -532,6 +532,12 @@ for name in pairs(R.TEXT) do
         fits(name..'.closet.equip.hints.'..k,text,HINT)
         assert(Chat.clean('Shift+I J K L  '..text)=='Shift+I J K L  '..text,name..'.closet.equip.hints.'..k..': not clean')
     end
+    -- The Colour & options hint (D-pad Right, Right arrow) on a highlighted suit row: within a label (the hint line lays
+    -- its hints out by their width), clean with its keyboard key name in front. No Colour and options row any more.
+    fits(name..'.closet.equip.hints.colour',eq.hints.colour,LABEL)
+    assert(Chat.clean('Right arrow  '..eq.hints.colour)=='Right arrow  '..eq.hints.colour,
+        name..'.closet.equip.hints.colour: not clean')
+    assert(eq.colour==nil,name..'.closet.equip.colour: no Colour and options row any more')
 end
 -- Stellar Closet's names: a slot name for each Slots.LIST id, a region page label for each Slots.MENUS id, and no
 -- other (the other tables have T.en's keys, checked above).
