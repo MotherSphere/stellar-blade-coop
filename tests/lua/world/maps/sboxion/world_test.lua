@@ -598,8 +598,8 @@ assert(opens==opened and hidden_rows()==12 and times('this pak holds 2 of 16')==
 x.stop()
 pak('rooms')
 
--- full_pak: the full test pak lists 161 levels. The 34 of data.lua's VOLUMED load and show where SB's volumes say:
--- they are counted, never named as missing. Only the other 127 must read loaded and visible. 155 characters of SB's
+-- full_pak: the full test pak lists 161 levels. The 38 of data.lua's VOLUMED load and show where SB's volumes say:
+-- they are counted, never named as missing. Only the other 123 must read loaded and visible. 155 characters of SB's
 -- spawn rows beside EVE are counted by class, the most first. Only the five nearest are named, with class and
 -- distance. The pak of build3 holds eleven rooms of the list, D039 among them: the eleven open.
 pak(ROOMS3)
@@ -616,7 +616,7 @@ for _,room in ipairs(Rooms.LIST) do
 end
 for i=#levels+1,161-#D.VOLUMED do levels[i]={name='E04_Level_'..i,loaded=true,visible=true} end
 for i,name in ipairs(D.VOLUMED) do levels[#levels+1]={name=name,loaded=i<=20,visible=i<=8} end
-assert(#levels==161 and #D.VOLUMED==34)
+assert(#levels==161 and #D.VOLUMED==38)
 local city=D.ARRIVALS.city
 for i=1,155 do -- NPC_i stands i m east of the city point.
     names[#names+1]={name='NPC_'..i,class=i<=100 and 'N_CitizenMaleA_C' or i<=150 and 'N_XionGuardA_C' or 'N_Kaya_C',
@@ -627,8 +627,8 @@ rows_hidden,her_at,her_mode={},nil,1
 warp_line='sboxionwarp=entered asks=9 life=1'
 me=at(D.ARRIVALS.city)
 pass(x,0.25)
-assert(logged('sboxion: levels: 161 listed, 127 of 127 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: levels: 161 listed, 123 of 123 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
 local CROWD='sboxion: characters: 156 by class: N_CitizenMaleA_C 100, N_XionGuardA_C 50, N_Kaya_C 5, '
     ..'CH_P_EVE_01_Blueprint_C 1; nearest: NPC_1 (N_CitizenMaleA_C) 1.0 m, NPC_2 (N_CitizenMaleA_C) 2.0 m, NPC_3 '
     ..'(N_CitizenMaleA_C) 3.0 m, NPC_4 (N_CitizenMaleA_C) 4.0 m, NPC_5 (N_CitizenMaleA_C) 5.0 m'
@@ -676,7 +676,7 @@ assert(times('sboxion: characters: 158 by class: N_CitizenMaleA_C 100, N_XionGua
 ok,why=x.status()
 assert(why:find('; rooms 11 of 11 open'..NPCS..'%d+ s ago: 158 characters, '
     ..'nearest Lyle_1 %(N_Lyle_C%) 0%.5 m, levels '
-    ..'126 of 127 always%-loaded, 20 of 34 by volume loaded, 9 visible, zonetype 1 area Zone_Xion_10, life 3$'),why)
+    ..'122 of 123 always%-loaded, 20 of 38 by volume loaded, 9 visible, zonetype 1 area Zone_Xion_10, life 3$'),why)
 -- eyes_quiet: nothing changes for 30 s, nothing more is said.
 said=#logs
 pass(x,30)
@@ -752,7 +752,7 @@ x.stop()
 her_at,world.parts,world.part=nil,nil,nil
 
 -- paks_4_and_5: the room levels each build lists, the sublevels of the list's rows, SB's other levels up to the
--- build's count, then the 34 levels streamed by volume.
+-- build's count, then the 38 levels streamed by volume.
 local ELEVEN={'D011','D031','D081','D107','D158','D009','D049','D092','D036','D106','D039'}
 local CLOSED={'D111','D157','D109','D029','D030','D037','D163','D164'} -- The fourth build's eight closed rooms.
 local function build(more,total)
@@ -780,8 +780,8 @@ local function build(more,total)
     pass(x,0.25)
 end
 build(CLOSED,175)
-assert(logged('sboxion: levels: 175 listed, 141 of 141 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: levels: 175 listed, 137 of 137 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
 assert(logged('sboxion: rooms: this pak holds 11 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039') and pieces_asked==42 and hidden_rows()==42 and times('sboxion: rooms: D')==11,logs[#logs])
 for _,l in ipairs(logs) do
@@ -790,8 +790,8 @@ end
 assert(select(2,x.status()):find('; rooms 11 of 11 open'..NPCS,1,true),select(2,x.status()))
 x.stop()
 build({'D087','D111','D109','D029'},171)
-assert(logged('sboxion: levels: 171 listed, 137 of 137 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: levels: 171 listed, 133 of 133 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
 assert(logged('sboxion: rooms: this pak holds 15 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039, D087, D111, D109, D029') and pieces_asked==62 and hidden_rows()==62
     and times('sboxion: rooms: D')==15,logs[#logs])
@@ -809,16 +809,16 @@ assert(logs[#logs]=='sboxion: rooms: closed (coop off): 62 rows put back',logs[#
 -- paks_7: the seventh build lists the fifth build's levels and the two of the district before the plate. G18 stays
 -- shut.
 build({'D087','D111','D109','D029','Under_D1_Arch','Under_D1_ArchHomes'},173)
-assert(logged('sboxion: levels: 173 listed, 139 of 139 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: levels: 173 listed, 135 of 135 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
 assert(logged('sboxion: rooms: this pak holds 15 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039, D087, D111, D109, D029') and not logged('G18') and pieces_asked==62 and hidden_rows()==62,
     logs[#logs])
 x.stop()
 -- paks_8: the eighth build lists the fifth build's levels and the plate's three.
 build({'D087','D111','D109','D029','Under_P1_Streets','Under_P1_Shops','Under_P1_Blocks'},174)
-assert(logged('sboxion: levels: 174 listed, 140 of 140 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: levels: 174 listed, 136 of 136 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
 assert(logged('sboxion: rooms: this pak holds 16 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039, D087, D111, D109, D029, G18') and logged('sboxion: rooms: G18 open: 6 rows hidden')
     and pieces_asked==68 and hidden_rows()==68,logs[#logs])

@@ -83,8 +83,9 @@ D.TIED='CountDown_Posing_ENV'
 -- The two probe levels of the test of 2026-11-23: the only levels the paks of 2026-11-23 and of the rooms leave volume
 -- streamed, as shipped. The watch reads them each second.
 D.PROBES={'E04_DistantView_A_01','E04_DistantView_A_03'}
--- Every level a pak leaves volume streamed, as shipped (LevelStreamingDynamic with the volumes it names in E04): the 34
--- 'dynamic' levels of the full test pak's set file (full-sets.json, private to the map tools). Its
+-- Every level a pak leaves volume streamed, as shipped (LevelStreamingDynamic with the volumes it names in E04): the 38
+-- 'dynamic' levels of the full test pak's set file (full12-sets.json, private to the map tools; 34 before the ninth
+-- build). Its
 -- build read the same 34 slots back from the pak. The two probes are among them. The paks of 2026-11-23 and of the
 -- rooms list only those two of them. Every other listed level is always loaded: 93 with the first pak, 98 with the
 -- rooms pak, 127 with the full test pak, 133 with the full test pak of build3 (167 listed, six more rooms), 141 with
@@ -95,12 +96,17 @@ D.PROBES={'E04_DistantView_A_01','E04_DistantView_A_03'}
 -- the underground district's plate in their place: /Game/SBO_World/Rooms/Under_P1_Streets, Under_P1_Shops and
 -- Under_P1_Blocks. They ride on the slots LevelStreamingDynamic_54, _56 and _58 of Xion_P, which name volumes in E04
 -- as shipped and which that build makes always loaded, so none is in VOLUMED. The rooms (rooms/list.lua, G18) and the
--- NPCs (npcs/npcs.lua) ask the pak gate for the level each of them names.
+-- NPCs (npcs/npcs.lua) ask the pak gate for the level each of them names. The ninth build (174 listed) gives four of
+-- the always-loaded levels back to the volumes they name in E04: E04_Area02_Object_B_03, E04_Area02_Object_D_09,
+-- E04_Area02_Object_E_01 and E04_Area05_Architecture_A_01. SB's volumes leave them unloaded at the city arrival, the
+-- gate and the plate. No room row, NPC, arrival point or the Tetrapod names one of them. That build streams 38 levels
+-- by volume and keeps 136 always loaded.
 D.VOLUMED={
-    'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area03_A_LD',
+    'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area02_Object_B_03',
+    'E04_Area02_Object_D_09','E04_Area02_Object_E_01','E04_Area03_A_LD',
     'E04_Area03_A_LD_UnLoad','E04_Area04_A_LD','E04_Area04_A_LD_UnLoad','E04_Area04_B_LD','E04_Area04_B_LD_UnLoad',
     'E04_Area04_C_LD','E04_Area04_C_LD_UnLoad','E04_Area05_A_LD','E04_Area05_A_LD_UnLoad',
-    'E04_Area05_Architecture_C_01','E04_Area05_Architecture_C_02','E04_Area05_B_LD','E04_Area05_B_LD_UnLoad',
+    'E04_Area05_Architecture_A_01','E04_Area05_Architecture_C_01','E04_Area05_Architecture_C_02','E04_Area05_B_LD','E04_Area05_B_LD_UnLoad',
     'E04_Area05_C_LD','E04_Area05_C_LD_UnLoad','E04_Area06_A_LD','E04_Area06_A_LD_UnLoad',
     'E04_Area06_Architecture_A_01_Battle','E04_Area06_Foliage_A_01_Peace','E04_Area06_Light_A_00','E04_Area07_A_LD',
     'E04_Area07_A_LD_UnLoad','E04_Area07_Architecture_A_01','E04_Area07_Architecture_A_02',
