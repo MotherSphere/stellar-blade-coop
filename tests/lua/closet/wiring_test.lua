@@ -107,6 +107,14 @@ local function contains(list, x)
     return false
 end
 
+-- The Equipment page shows while paused (pause menu tab 1): one closet tick lets the salon's walk run after it.
+local function arm(M, master)
+    M.pause_tab = {master = function() return master or {} end}
+    M.kit.paused = function() return true end
+    M.pause_page = function() return 1 end
+    M.closet.tick()
+end
+
 local ALL = {'menu', 'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
 
 local tests = {
@@ -207,12 +215,12 @@ local tests = {
             'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
-    -- Our rows and salon tiles (closet/equip/list.lua, salon.lua) read the pause menu only while the game is paused and
-    -- a pause menu lives; the salon's walk does not run otherwise.
+    -- Our rows (closet/equip/list.lua) read the pause menu only while the game is paused and a pause menu lives. The
+    -- salon's walk (closet/equip/salon.lua) runs only while the game is paused.
     the_list_and_salon_read_the_menu_only_while_paused = function()
         local M, _, _, given = wire({})
         local master = {}
-        M.pause_tab = {master = function() return master end}
+        arm(M, master)
         M.kit.paused = function() return false end
         eq(given.list.master(), nil, 'not paused') eq(given.salon.find(), nil) eq(given.finds, nil, 'no walk')
         M.kit.paused = function() return true end
@@ -222,12 +230,14 @@ local tests = {
     end,
     -- SB takes its pause menu out while the Hair Salon shows (probe 4 log 15:09:49.974: no WB_GameMenu_Master and no
     -- LookButton while the hint bar reads HairSalon_Back): the salon's walk runs while paused with no pause menu.
-    -- Each reason for no grid is logged once.
+    -- A reason for no grid is logged when it changes.
     the_salon_walks_with_no_pause_menu = function()
         local M, _, _, given = wire({})
         local clock, now = os.clock, 100
         os.clock = function() return now end
         local good, why = pcall(function()
+            arm(M)
+            given.printed = {}
             M.pause_tab = {master = function() return nil end}
             M.kit.paused = function() return true end
             eq(given.list.master(), nil, 'the list needs the pause menu')
@@ -241,10 +251,75 @@ local tests = {
             eq(given.salon.find(), nil)
             now = now + 1
             eq(given.salon.find(), nil)
-            same(given.printed, {'[StellarCoop][CL] salon: no grid\n'}, 'each reason once')
+            same(given.printed, {'[StellarCoop][CL] salon: no grid\n'}, 'a reason once while it stays')
             M.pause_tab = nil
             now = now + 1
             eq(given.salon.find(), nil, 'no pause tab: still a walk, still no grid')
+        end)
+        os.clock = clock
+        if not good then error(why, 0) end
+    end,
+    -- A reason is logged again after another one: a 'not paused' line in the world does not use up the salon's lines.
+    -- A shown grid clears the reason.
+    the_salon_logs_a_reason_on_change = function()
+        local M, _, _, given = wire({})
+        local clock, now = os.clock, 100
+        os.clock = function() return now end
+        local good, why = pcall(function()
+            local function walk(paused)
+                now = now + 1
+                M.kit.paused = function() return paused end
+                return given.salon.find()
+            end
+            arm(M)
+            given.printed = {}
+            walk(false) walk(false)
+            same(given.printed, {'[StellarCoop][CL] salon: no walk while the game is not paused\n'})
+            arm(M)
+            given.printed, given.find_why = {}, 'no grid'
+            walk(true) walk(true)
+            given.find_why = nil
+            eq(walk(true), 'grid')
+            given.find_why = 'no grid'
+            walk(true)
+            same(given.printed, {'[StellarCoop][CL] salon: no grid\n', '[StellarCoop][CL] salon: no grid\n'},
+                'again after a shown grid')
+        end)
+        os.clock = clock
+        if not good then error(why, 0) end
+    end,
+    -- Our tiles go only into the Hair Salon opened from the Equipment page: the game paused on that page and still
+    -- paused since. A world shop's salon (no Equipment page before) or an unpaused frame in between: no walk.
+    the_salon_walks_only_after_the_equipment_page = function()
+        local M, _, _, given = wire({})
+        local clock, now = os.clock, 100
+        os.clock = function() return now end
+        local good, why = pcall(function()
+            local master = {}
+            M.pause_tab = {master = function() return master end}
+            M.kit.paused = function() return true end
+            M.pause_page = function() return 2 end
+            M.closet.tick()
+            master = nil
+            given.printed = {}
+            eq(given.salon.find(), nil, 'a world shop: no walk') eq(given.finds, nil)
+            now = now + 1
+            eq(given.salon.find(), nil)
+            same(given.printed, {'[StellarCoop][CL] salon: no walk: the game was not paused on the Equipment page '
+                .. 'since\n'}, 'one line')
+            arm(M)
+            M.pause_tab = {master = function() return nil end}
+            M.closet.tick() M.closet.tick()
+            now = now + 1
+            eq(given.salon.find(), 'grid', 'the salon from the Equipment page') eq(given.finds, 1)
+            arm(M)
+            M.kit.paused = function() return false end
+            M.closet.tick()
+            M.kit.paused = function() return true end
+            M.pause_tab = {master = function() return nil end}
+            M.closet.tick()
+            now = now + 1
+            eq(given.salon.find(), nil, 'an unpaused frame in between') eq(given.finds, 1)
         end)
         os.clock = clock
         if not good then error(why, 0) end

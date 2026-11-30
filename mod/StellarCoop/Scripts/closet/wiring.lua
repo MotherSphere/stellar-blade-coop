@@ -89,7 +89,7 @@ local studio=require('closet.equip.studio').new({log=function(m) print('[Stellar
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
 -- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
 -- only on the Equipment page. The salon's page may not read as tab 1, so its walk (two FindAllOf) runs at most every
--- FIND s while the game is paused, never while SB's list shows. coop off takes their rows out of
+-- FIND s while the game stays paused since the Equipment page showed, never while SB's list shows. coop off takes their rows out of
 -- SB's lists. The filter is the page's (M.closet_equip.filter); until the page is built it reads 'all'.
 local Rows=require('closet.equip.rows')
 local equip_fits=require('closet.fits')
@@ -107,9 +107,10 @@ local function worn()
     return out
 end
 local function rows_of(kind,owned)
+    local w=words()
     return Rows.list(model,kind,{filter=M.closet_equip.filter() or 'all',owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
-        choices=worn(),words=words().equip,preset_name=words().presets.name})
+        choices=worn(),words=w.equip,preset_name=w.presets.name})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
@@ -118,8 +119,15 @@ local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of
 local Salon=require('closet.equip.salon')
 local FIND=0.5
 local find_at,listed,grid=0,false,nil
-local said={} -- Each reason the salon's walk gave no grid, logged once a Lua load.
-local function note(why) if why and not said[why] then said[why]=true; log('salon: '..why) end end
+-- The salon's walk is allowed only for the Hair Salon opened from the Equipment page: set when the list ticks on that
+-- page, dropped at any frame the game is not paused (M.closet.tick). A world shop's salon never gets our tiles: its
+-- buy runs through Blueprint events the native hold does not see.
+local armed=false
+local last_why=nil -- The reason the salon's walk gave no grid, logged when it changes; nil once a grid shows.
+local function note(why)
+    if why and why~=last_why then log('salon: '..why) end
+    last_why=why
+end
 local function none(why) note(why); grid=nil; return nil end
 -- No pause menu needed: SB takes WB_GameMenu_Master out while the Hair Salon shows [V P4 log 15:09:49.974: no master,
 -- no LookButton, indicator HairSalon_Back].
@@ -127,19 +135,21 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
     find=function()
         if listed then return none("no walk while SB's list shows") end
         if not (M.kit~=nil and M.kit.paused(true)) then return none('no walk while the game is not paused') end
+        if not armed then return none('no walk: the game was not paused on the Equipment page since') end
         local now=os.clock()
         if now>=find_at then
             local why
             find_at=now+FIND
             grid,why=Salon.find()
             if not grid then return none(why) end
-            if not menu_up() then note('the grid shows with no pause menu') end
+            note(not menu_up() and 'the grid shows with no pause menu' or nil)
         end
         return grid
     end})
 -- The list the page ticks: read only on the Equipment page; its kind also tells the salon's walk to wait.
 local paced=setmetatable({tick=function()
     if not (menu_up() and equip_page()) then listed=false; return nil end
+    armed=true
     local kind=list.tick()
     listed=kind~=nil
     return kind
@@ -213,6 +223,8 @@ M.closet.tick=function()
     M.guarded('closet',dress_tick)
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     M.guarded('closet options',options.tick)
+    -- The salon's permission dropped at an unpaused frame (no engine call while it is not set).
+    if armed and not (M.kit~=nil and M.kit.paused(true)) then armed=false end
     M.guarded('closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     M.guarded('closet colour',colour.tick)
     M.guarded('closet shape',shape.tick)
