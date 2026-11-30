@@ -85,7 +85,7 @@ if M.settings then
                     if M.lobby.is_open()~='popup' then M.lobby_room() end
                 elseif M.open_screen() then M.open_screen().close()
                 elseif M.sbo.in_lobby() and not M.menu.is_open() then M.lobby_key()
-                elseif not M.menu.is_open() and M.lift and M.lift.near() then M.report(M.lift.press())
+                elseif M.lift_press() then -- The Xion lift rides (main/input.lua).
                 else
                     local ok,why,shown,en=M.menu.toggle(M.booth.near(require('core.where').me()))
                     if why then M.report(ok,why); M.say(shown or why,en) end

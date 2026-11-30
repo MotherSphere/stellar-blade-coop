@@ -123,11 +123,20 @@ function M.bike_press(by)
     M.report(ok,message)
     if not ok then M.say(tostring(message)) end
 end
+-- menu_key or View held in the Xion lift's cabin (world/xionlift) with the co-op menu shut: the lift's press, reported.
+-- true when the ride starts; after a refusal the co-op menu opens as elsewhere.
+function M.lift_press()
+    if M.menu.is_open() or not (M.lift and M.lift.near()) then return false end
+    local ok,why=M.lift.press()
+    M.report(ok,why)
+    return ok
+end
 -- menu_key's path with nothing open in a world: B in the lobby world, the co-op menu elsewhere, its refusals said. p: a
 -- module page to open it on (the pause tab's 'open_menu' answer; the Online page has no Test tools row any more).
-local function open_menu(p)
+-- by_key: View held, which presses the Xion lift in its cabin; the pause tab's way never does.
+local function open_menu(p,by_key)
     if M.sbo.in_lobby() then return M.lobby_key() end
-    if not p and not M.menu.is_open() and M.lift and M.lift.near() then return M.report(M.lift.press()) end -- Xion lift.
+    if by_key and M.lift_press() then return end
     local ok,why,shown,en=M.menu.toggle(not p and M.booth.near(require('core.where').me()) or nil,p)
     if why then M.report(ok,why); M.say(shown or why,en) end
 end
@@ -210,7 +219,7 @@ function M.pad_event(what)
         if what=='up' or what=='down' or what=='select' or what=='back' then M.saves_ui.nav(what) end
     elseif what=='menu' and M.hud_shown then
         log('pad: menu')
-        open_menu()
+        open_menu(nil,true)
     elseif (what=='left' or what=='right') and M.spectate and M.spectate.watching() then
         M.spectate.switch(what)
     end

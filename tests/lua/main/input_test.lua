@@ -619,6 +619,28 @@ end)()
     key('ESCAPE'); in_world,kit_ready=false,false
 end)()
 
+-- In the Xion lift's cabin (world/xionlift/lift.lua's near): menu_key presses the lift; a refused press opens the
+-- co-op menu as elsewhere; the pause tab's way to the co-op menu never presses it.
+;(function()
+    local presses,answer=0,{false,'coop lift: the lift has no bottom end yet'}
+    local real=package.loaded['world.xionlift.lift']
+    local function none() end
+    package.loaded['world.xionlift.lift']={new=function() return {near=function() return true end,
+        press=function() presses=presses+1; return table.unpack(answer) end,hint=none,tick=none,frame=none,stop=none}
+    end}
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    package.loaded['world.xionlift.lift']=real
+    kit_ready=true; quarter()
+    pt.o.open(); assert(presses==0 and kit_shown.menu,'The pause tab opens the co-op menu in the cabin')
+    key('ESCAPE')
+    key('F5'); assert(presses==1 and kit_shown.menu,'A refused press: the co-op menu opens')
+    key('ESCAPE')
+    answer={true,'coop lift: the ride down to SBO Xion starts'}
+    key('F5'); assert(presses==2 and not kit_shown.menu,'menu_key rides')
+    in_world,kit_ready=false,false
+end)()
+
 -- An F-key while a key row of the pause menu's Online page waits for a key: the pause tab's capture takes it and no
 -- action of ours runs; with no wait the key runs as before.
 ;(function()
