@@ -105,6 +105,7 @@ function List.new(o)
     local hid=nil -- {full, vis}: SB's detail panel we showed and its own visibility.
     local detail=Detail.new() -- Our texts in SB's detail panel.
     local said=false
+    local said_kind=false -- The visible list that read no kind logged.
     local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
 
@@ -275,7 +276,14 @@ function List.new(o)
         local sb,mine=split(lv)
         local k=sb[1] and List.BY_SLOT[tonumber(sb[1].o.SlotType)]
         if not sb[1] then k=List.BUTTONS[button] end
-        if not k then return off(set) end
+        if not k then
+            if not said_kind then -- What the read saw, once a Lua load (the refused camera of fix round 3).
+                said_kind=true
+                log(('equip: list shows but no kind: SlotType %s of the first of %d SB rows, focused LookButton %s')
+                    :format(sb[1] and tostring(sb[1].o.SlotType) or 'none',#sb,tostring(button or 'none')))
+            end
+            return off(set)
+        end
         if k~=kind then kind,filled=k,false end
         if dirty or not intact(sb,mine) then fill(lv,sb,mine) end
         local row=self.hovered()

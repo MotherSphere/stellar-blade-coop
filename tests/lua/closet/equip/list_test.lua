@@ -41,6 +41,15 @@ return run('list', {
         for i = 49, 58 do eq(p.lv.items[i].DataIndex, -1, 'ours after SB\'s') eq(p.lv.items[i].ItemAlias, 'None') end
         eq(p.lv.items[49].ItemName, 'Ours 1')
     end,
+    -- Fix round 3's root cause 1 was unproven: a visible list that reads no kind says once what it read.
+    a_visible_list_with_no_kind_logs_once = function()
+        F.reset()
+        local p = F.page({items = sb(4, 6), focused = 2})
+        local l, spy = make(p)
+        eq(l.tick(), nil) eq(l.tick(), nil)
+        same(spy.logs, {'equip: list shows but no kind: SlotType 6 of the first of 4 SB rows, focused LookButton none'})
+        eq(ours(p.lv), 0, 'no rows of ours')
+    end,
     a_rebuild_adds_our_rows_once = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})
