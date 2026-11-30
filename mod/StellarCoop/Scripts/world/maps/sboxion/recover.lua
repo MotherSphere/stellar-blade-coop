@@ -62,10 +62,10 @@
 -- or no call in TRY s, is a failure: the next pass starts the death again unless the recovery stopped. TRY, AFTER and
 -- SCREEN count passes, so they run in real time whatever the world's time does. Without a warp= word the call is
 -- never made: it needs the GUID.
--- While an online session holds (o.together), the call first waits FRIEND s, so a friend's revive (online/group,
--- the same SB call) can come first; TRY then counts from the end of that wait. A revive within the wait reads life 1
--- or 6 before our call: the death ends with one line and no failure. The death screen is then told that its revival
--- ended, as after our own call, since her revive was the same in-place respawn.
+-- While another member stands in SBO Xion (o.together), the call first waits FRIEND s, so a friend's revive
+-- (online/group, the same SB call) can come first; TRY then counts from the end of that wait. A revive within the wait
+-- reads life 1 or 6 before our call: the death ends with one line and no failure. The death screen is then told that
+-- its revival ended, as after our own call, since her revive was the same in-place respawn.
 -- tests/lua/world/maps/sboxion/recover_test.lua covers it.
 local U=require('core.unreal')
 local D=require('world.maps.sboxion.data')
@@ -86,7 +86,8 @@ end
 
 -- o: log(m), status() the native status text, photo() main/base.lua's photo_state ('0' out of photo mode; optional)
 -- world, the engine calls (world/maps/sboxion/engine.lua's move, put, black, controller, standalone, respawn,
--- screen, hide and revived; a fake in the tests) and together() (optional): true while an online session holds.
+-- screen, hide and revived; a fake in the tests) and together() (optional): true while another member stands in SBO
+-- Xion.
 function Recover.new(o)
     local log,world=o.log,o.world
     local function together() return o.together~=nil and o.together()==true end
@@ -208,7 +209,7 @@ function Recover.new(o)
             if life==1 or life==6 then
                 dead=nil
                 log('death: over before the respawn was asked (life '..life..')')
-                -- In an online session a friend's revive (online/group) made the same in-place call.
+                -- With another member in SBO Xion a friend's revive (online/group) made the same in-place call.
                 if together() then revived() end
                 return
             end
@@ -357,7 +358,7 @@ function Recover.new(o)
                 or 'no ground point',fails)
     end
     -- The s left before the death respawn is asked while it waits for a friend's revive: FRIEND counted from the
-    -- death's first read, all of it before that read. nil when no such wait comes: no online session, the mode off,
+    -- death's first read, all of it before that read. nil when no such wait comes: no other member here, the mode off,
     -- the recovery stopped, the call asked or the wait over.
     function self.friend_wait()
         if not together() or mode=='off' or stopped or dead and dead.call then return nil end

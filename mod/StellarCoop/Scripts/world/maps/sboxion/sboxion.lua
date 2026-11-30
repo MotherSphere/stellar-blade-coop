@@ -40,8 +40,8 @@
 -- coop xion rooms off put them back. The pak of 2026-11-23 holds no room: one log line an arrival and nothing else.
 -- The follow of an online session (online/group/travel.lua) asks ready() first, then enter('host', point): the same
 -- request with the host's last ground point in place of one of data.lua's points. That point is the stay's arrival
--- point for the recovery. Each arrival logs the pak's version, so two players can compare theirs. In an online session
--- the death respawn waits data.lua's FRIEND s for a friend's revive (friend_wait()).
+-- point for the recovery. Each arrival logs the pak's version, so two players can compare theirs. While another member
+-- stands in SBO Xion the death respawn waits data.lua's FRIEND s for a friend's revive (friend_wait()).
 -- coop xion leave: the request "sboxion leave <zone FName index>". The native part compares the zone with the
 -- client's and calls SB's reload of the co-op save only from SBO Xion, so the request is sent from any map.
 -- coop xion status: the pak, the rows, the native part's last answer, EVE's place, the nearest waypoint, the
@@ -84,7 +84,7 @@ local function round(v) return math.floor(v+0.5) end
 -- o: log(m), status() the native status text, ask(line) its request (ok, why), paks (SB/Content/Paks, or nil) and
 -- read (core/link.lua's files.read) for the pak gate; slot(command) the co-op save check (ok, why), me() our EVE as
 -- core/where.lua last read her ({at=, map=}, or nil), photo() main/base.lua's photo_state (optional), together()
--- true while an online session holds (optional), world, the
+-- true while another member stands in SBO Xion (optional), world, the
 -- engine reads (world/maps/sboxion/engine.lua; a fake in the tests),
 -- rooms_store, core/link.lua's store for the rooms' hidden rows (optional), npcs_store, its store for the NPC bodies'
 -- actor paths (optional) and say(name), which shows an NPC's line (optional).
@@ -413,7 +413,7 @@ function Xion.new(o)
         if stay then return 'coop xion: EVE is in SBO Xion already; way out: coop xion leave' end
         return e.busy()
     end
-    -- The s left of the death respawn's wait for a friend's revive in an online session (data.lua's FRIEND at most),
+    -- The s left of the death respawn's wait for a friend's revive (data.lua's FRIEND at most),
     -- or nil when no respawn of the recovery will come (recover.lua's friend_wait).
     function self.friend_wait() return recover.friend_wait() end
     -- coop xion [city|gate], or name with point to ({X=,Y=,Z=,Yaw=} whole cm and degrees; the follow's 'host'): the
