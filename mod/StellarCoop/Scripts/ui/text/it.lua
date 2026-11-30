@@ -502,6 +502,7 @@ return {
             clear_ask='Cancellare tutte le immagini di anteprima?',delete_ask='Eliminare %s?',
             save_look='Salva il look attuale',load='Carica',overwrite='Sovrascrivi con il look attuale',
             overwrite_ask='Sovrascrivere %s con il look attuale?',missing='Pezzi mancanti',load_failed='Questo preset non è stato caricato. UE4SS.log spiega perché.',
+            tiles={presets="Salva e carica l'intero aspetto di EVE.",region='I capi per questa parte del corpo.'},
             hints={colour='Colore e opzioni',camera='Telecamera',pan='Sposta/Altezza',light='Luce',bright='Luminosità',reset='Ripristina',leave='Esci',sort='Ordine: %s',
                 zoom='Zoom',bright_hold='Tieni + zoom: Luminosità'}},
         tabs={presets='Preset',head='Testa',torso='Busto',arms='Braccia',hips='Fianchi',intimate='Intimo',legs='Gambe',body='Corpo',

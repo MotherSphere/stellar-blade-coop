@@ -469,6 +469,7 @@ return {
             clear_ask='مسح كل صور المعاينة؟',delete_ask='حذف %s؟',
             save_look='حفظ المظهر الحالي',load='تحميل',overwrite='استبدال بالمظهر الحالي',
             overwrite_ask='استبدال %s بالمظهر الحالي؟',missing='قطع مفقودة',load_failed='لم يتم تحميل هذا الإعداد المسبق. يوضح UE4SS.log السبب.',
+            tiles={presets='احفظ مظهر EVE الكامل وحمّله.',region='قطع الملابس لهذا الجزء من الجسم.'},
             hints={colour='اللون والخيارات',camera='الكاميرا',pan='تحريك/ارتفاع',light='الإضاءة',bright='السطوع',reset='إعادة الضبط',leave='خروج',sort='الفرز: %s',
                 zoom='تكبير',bright_hold='اضغط مع التكبير: السطوع'}},
         tabs={presets='إعدادات مسبقة',head='الرأس',torso='الجذع',arms='الذراعان',hips='الوركان',intimate='الحميمية',legs='الساقان',

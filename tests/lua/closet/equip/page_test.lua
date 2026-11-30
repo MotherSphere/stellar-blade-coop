@@ -489,6 +489,37 @@ return run('page', {
         p.click('left')
         eq(s.deletes, 1, 'a click on Yes deletes')
     end,
+    -- SB's detail panel keeps SB's last item on our small tiles (Schizo: 'Chain-Type Exospine Mk2' under Presets). Our
+    -- tile focused or under the mouse: its name and one line about it, SB's other lines Hidden. An SB tile focused
+    -- again, a page opened over it or coop off: SB's texts and lines back.
+    our_tile_writes_sbs_detail_panel = function()
+        local p, s, _, _, _, B = on_button({FullOutfit = 'x'}, 'presets')
+        local W = s.W
+        local skill = F.widget('VB_Skill', 0)
+        W.detail.VB_Skill = skill
+        p.tick()
+        eq(W.title.t, 'Presets') eq(W.desc.t, T.en.closet.equip.tiles.presets) eq(skill.vis, HIDDEN, 'SB lines hidden')
+        B.focus_id = 'torso'; p.tick()
+        eq(W.title.t, 'Torso') eq(W.desc.t, T.en.closet.equip.tiles.region)
+        -- An SB tile focused: SB's texts and lines back.
+        B.focus_id = nil; p.tick()
+        eq(W.title.t, 'SB name') eq(W.desc.t, 'SB desc') eq(skill.vis, 0)
+        -- The mouse on our tile writes it too.
+        B.hover_id = 'head'; p.tick()
+        eq(W.title.t, 'Head')
+        B.hover_id = nil; p.tick()
+        eq(W.title.t, 'SB name')
+        -- A page over the grid gives SB's texts back; coop off too.
+        B.focus_id = 'presets'; p.tick()
+        eq(W.title.t, 'Presets')
+        p.pad('select') eq(p.showing(), true)
+        p.tick()
+        eq(W.title.t, 'SB name', 'a page shows: SB text back')
+        p.pad('back') p.tick()
+        eq(W.title.t, 'Presets')
+        p.stop()
+        eq(W.title.t, 'SB name', 'coop off') eq(skill.vis, 0)
+    end,
     -- The Colour key does nothing on the Presets page: no preset page by D-pad Right or the Right arrow.
     no_colour_key_on_the_presets_page = function()
         local p, s, _, _, _, _, R = on_button({}, 'presets')

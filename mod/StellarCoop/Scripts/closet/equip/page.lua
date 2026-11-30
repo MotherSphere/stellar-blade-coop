@@ -136,6 +136,8 @@
 --     page's reads (one log line; 0 and the top hold off on every frame until a list read runs clean). The first
 --     tick sends 0, so a Lua reload leaves no hold.
 local Fits=require('closet.fits')
+local List=require('closet.equip.list')
+local Detail=require('closet.equip.detail')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
 for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot','show'}) do
@@ -506,10 +508,36 @@ function EquipPage.new(o)
         closed()
         return true
     end
+    -- SB's detail panel (WB_Equip_Set > WB_DetailSelect [V P3 log:364]) on our small tile id (focused or under the
+    -- mouse): the tile's name (ui/text's closet.tabs) and one line about it (closet.equip.tiles), SB's other lines
+    -- Hidden (List.detail). SB writes the panel on its own tiles only, so its last item stayed there (Schizo: the
+    -- Exospine's name under Presets). id nil: SB's texts, lines and visibility back.
+    local tile_detail=Detail.new()
+    local tile_on,tile_hid=false,nil -- Our texts in the panel; {d, full, vis}: the panel shown for them.
+    local function tile_panel(id)
+        local t=o.words and o.words() or {}
+        local title=id and t.closet and t.closet.tabs and t.closet.tabs[id]
+        if title then
+            local d=U.valid(menu() and U.valid(menu().WB_Equip_Set) and menu().WB_Equip_Set.WB_DetailSelect)
+            if not d then return end
+            local lines=t.closet.equip and t.closet.equip.tiles or {}
+            List.detail(d,tile_detail,{text=title,line=lines[id=='presets' and 'presets' or 'region'] or ''},
+                function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end)
+            tile_on=true
+        elseif tile_on then
+            tile_on=false
+            tile_detail.give_back()
+            local h=tile_hid
+            -- A page over the grid Hid the panel: its visibility is given back at the next one.
+            if h and not (U.valid(h.d) and full(h.d)==h.full) then tile_hid=nil
+            elseif h and h.d:GetVisibility()==SHOWN then h.d:SetVisibility(h.vis); tile_hid=nil end
+        end
+    end
     -- The page how opens (a pm.open_* call) on top of the stack; the first one builds the online page in the master
     -- and hides SB's list. same: no row of ours changes under it. false when no master takes it.
     -- The first entry hides SB's list (e.hid, e.index); false (with what it hid back) when it does not.
     local function first(e)
+        pcall(tile_panel,nil) -- SB's texts back before a page or region list keeps them as SB's.
         local hidden,err=pcall(hide,e)
         if hidden then
             shown_sig=nil -- The hover rules show the look again once the stack empties.
@@ -1288,6 +1316,9 @@ function EquipPage.new(o)
                 end
             end
             hov=#stack==0 and buttons.hovered and buttons.hovered() or nil
+            local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
+            local fine_tile,e_tile=pcall(tile_panel,tile)
+            if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
             if sort and top_ok and o.top_presses then
                 local n=o.top_presses() or 0
                 if clock()-top_at<EquipPage.TOP_SETTLE then n=0 end -- Read and dropped: no press of the user yet.
@@ -1384,6 +1415,8 @@ function EquipPage.new(o)
     -- The pause menu closed, rebuilt or on another tab: the studio drops its look with no engine call.
     function self.forget(cause)
         reset('forget'..(cause and ' ('..cause..')' or ''))
+        tile_detail.forget()
+        tile_on,tile_hid=false,nil
         pcall(hints.stop)
         region.forget()
         buttons.forget()
@@ -1393,6 +1426,7 @@ function EquipPage.new(o)
     end
     -- coop off: our rows and tiles out of SB's widgets, SB's look back on the studio; one that raises skips nothing.
     function self.stop()
+        pcall(tile_panel,nil) -- SB's detail panel back.
         reset('stop')
         if kit then -- The canvas out of the master, every reference of the online page dropped.
             local c=canvas

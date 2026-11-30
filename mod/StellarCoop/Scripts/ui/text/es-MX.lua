@@ -497,6 +497,7 @@ return {
             clear_ask='¿Borrar todas las imágenes de vista previa?',delete_ask='¿Eliminar %s?',
             save_look='Guardar look actual',load='Cargar',overwrite='Sobrescribir con el look actual',
             overwrite_ask='¿Sobrescribir %s con el look actual?',missing='Faltan piezas',load_failed='Este preajuste no se cargó. UE4SS.log dice por qué.',
+            tiles={presets='Guarda y carga el aspecto completo de EVE.',region='Las piezas de atuendo para esta parte del cuerpo.'},
             hints={colour='Color y opciones',camera='Cámara',pan='Mover/Altura',light='Luz',bright='Brillo',reset='Restablecer',leave='Salir',sort='Orden: %s',
                 zoom='Zoom',bright_hold='Mantén + zoom: Brillo'}},
         tabs={presets='Preajustes',head='Cabeza',torso='Torso',arms='Brazos',hips='Caderas',intimate='Íntimo',legs='Piernas',body='Cuerpo',

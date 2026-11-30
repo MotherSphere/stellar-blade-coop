@@ -495,6 +495,7 @@ return {
             clear_ask='Tüm önizleme resimleri silinsin mi?',delete_ask='%s silinsin mi?',
             save_look='Mevcut görünümü kaydet',load='Yükle',overwrite='Mevcut görünümle değiştir',
             overwrite_ask='%s mevcut görünümle değiştirilsin mi?',missing='Eksik parçalar',load_failed='Bu ön ayar yüklenmedi. Nedeni UE4SS.log dosyasında.',
+            tiles={presets="EVE'in tüm görünümünü kaydet ve yükle.",region='Vücudun bu bölümü için kıyafet parçaları.'},
             hints={colour='Renk ve seçenekler',camera='Kamera',pan='Taşı/Yükseklik',light='Işık',bright='Parlaklık',reset='Sıfırla',leave='Çık',sort='Sıralama: %s',
                 zoom='Yakınlaştır',bright_hold='Tut + yakınlaştır: Parlaklık'}},
         tabs={presets='Hazır ayarlar',head='Baş',torso='Gövde',arms='Kollar',hips='Kalça',intimate='Mahrem',legs='Bacaklar',body='Vücut',

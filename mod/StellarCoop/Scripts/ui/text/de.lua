@@ -510,6 +510,7 @@ return {
             clear_ask='Alle Vorschaubilder löschen?',delete_ask='%s löschen?',
             save_look='Aktuellen Look speichern',load='Laden',overwrite='Mit aktuellem Look überschreiben',
             overwrite_ask='%s mit dem aktuellen Look überschreiben?',missing='Fehlende Teile',load_failed='Diese Vorlage wurde nicht geladen. UE4SS.log nennt den Grund.',
+            tiles={presets='Speichere und lade EVEs gesamten Look.',region='Die Outfitteile für diesen Körperbereich.'},
             hints={colour='Farbe und Optionen',camera='Kamera',pan='Schwenken/Höhe',light='Licht',bright='Helligkeit',reset='Zurücksetzen',leave='Verlassen',sort='Sortierung: %s',
                 zoom='Zoom',bright_hold='Halten + Zoom: Helligkeit'}},
         tabs={presets='Vorlagen',head='Kopf',torso='Torso',arms='Arme',hips='Hüfte',intimate='Intim',legs='Beine',body='Körper',
