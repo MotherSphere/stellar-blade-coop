@@ -99,6 +99,9 @@ Cam.SLIDE=20
 Cam.PAN=40 -- cm either way, pan and height: EVE stays in the frame. shortcut: by the game check's 100 cm edge.
 Cam.ZRATE=0.5 -- TargetSplineProgress a second, a trigger held at full.
 Cam.DEAD=0.2 -- of each stick axis and trigger; the rest rescaled to 0..1.
+-- A trigger's brightness press (Square held): pressed above PRESS, let go below RELEASE, so a slow pull that wavers
+-- around one level gives one step (game log of b2183eca: one slow press stepped 4 times).
+Cam.PRESS,Cam.RELEASE=0.3,0.15
 Cam.MOUSE,Cam.MPAN=0.25,0.05 -- degrees a right drag turns, cm a middle drag pans, per layout unit.
 Cam.NUDGE,Cam.NUDGE_BY=true,0.002 -- [P5 NUDGE yes]
 Cam.NUDGE_T=0.1 -- s the nudge stays on after the last carrier write (about 6 frames).
@@ -404,16 +407,18 @@ function Cam.new(o)
         l3=now
         local sx,sy,l,r=0,0,0,0
         if o.pad_levels then sx,sy,l,r=o.pad_levels() end -- The right stick and the triggers; never the left stick.
+        local function pressed(was,v) v=tonumber(v) or 0; if was then return v>=Cam.RELEASE end return v>Cam.PRESS end
+        local pl,pr=pressed(lt,l),pressed(rt,r)
         sx,sy,l,r=dead(sx),dead(sy),dead(l),dead(r)
         if on then
             move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
             if held(bits,1) then -- Square (pad X) held [R main/boot.lua M.pad_bits: 1 X]: the triggers step the factor.
                 if not square then square=true; log('camera: Square held') end
-                if r~=0 and not rt then step(1) end
-                if l~=0 and not lt then step(-1) end
+                if pr and not rt then step(1) end
+                if pl and not lt then step(-1) end
             elseif r~=l then turn(0,(r-l)*Cam.ZRATE*dt) end
         end
-        lt,rt=l~=0,r~=0
+        lt,rt=pl,pr
         local keys=o.held_keys and o.held_keys() or 0
         if held(keys,4) then
             local kx=(held(keys,64) and 1 or 0)-(held(keys,16) and 1 or 0) -- L right, J left.

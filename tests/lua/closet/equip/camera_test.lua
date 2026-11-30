@@ -241,6 +241,19 @@ return run('camera', {
         cam.toggle() cam.toggle() cam.tick(1 / 144)
         eq(s.logs[#s.logs], 'camera: Square held', 'logged again in the next session')
     end,
+    -- A slow trigger pull that wavers between the dead zone and 0.3 steps once: pressed above 0.3, let go below 0.15.
+    a_wavering_trigger_steps_once = function()
+        local cam, s = make()
+        cam.toggle()
+        s.bits = 1
+        for _, v in ipairs({0.1, 0.25, 0.31, 0.22, 0.35, 0.18, 0.5, 0.2, 0.9}) do
+            s.levels = {0, 0, 0, v, 0, 0}; cam.tick(1 / 144)
+        end
+        local _, f = cam.light() eq(f, 2, 'one step for one slow press')
+        s.levels = {0, 0, 0, 0.1, 0, 0}; cam.tick(1 / 144)
+        s.levels = {0, 0, 0, 0.31, 0, 0}; cam.tick(1 / 144)
+        _, f = cam.light() eq(f, 4, 'let go below 0.15, then pressed again')
+    end,
     -- The factor scales SB's body spot lights too (they light her body), near dark to strongly lit in 8 steps.
     brightness_scales_sbs_body_lights = function()
         local cam, s = make()
