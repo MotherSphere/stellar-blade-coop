@@ -1605,23 +1605,10 @@ do
         assert(table.concat(picked,' ')=='b1','Clicked '..table.concat(picked,' '))
         mouse=nil
     end
-    -- remove: the page's canvas out of the master; the page collapsed and built again at the next build.
-    local function remove_takes_the_canvas_out()
-        local p=new({at=layout(function(a) a.list=nil end)})
-        local m,root=master()
-        p.build(m)
-        p.show(true)
-        local canvas=root.props.children[1]
-        p.remove()
-        assert(called(canvas,'RemoveFromParent')==1 and not p.shown(),'Removed')
-        p.remove()
-        assert(called(canvas,'RemoveFromParent')==1,'Once')
-    end
     a_layout_override_moves_the_rows()
     no_detail_makes_no_detail_widget()
     no_list_puts_categories_in_the_rows()
     a_flat_cursor_keeps_its_row()
     a_flat_click_reaches_a_row()
-    remove_takes_the_canvas_out()
 end
 print('online_page_test ok')

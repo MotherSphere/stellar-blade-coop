@@ -1052,12 +1052,6 @@ function Page.new(o)
         slots={list={},rows={}}
     end
     function self.off() return off~=nil end
-    -- The page's canvas out of the master (its owner stops: coop off), every reference dropped.
-    function self.remove()
-        pcall(leave_sub)
-        pcall(function() if U.valid(canvas) then canvas:RemoveFromParent() end end)
-        self.forget()
-    end
     return self
 end
 return Page
