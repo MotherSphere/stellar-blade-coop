@@ -662,7 +662,9 @@ function EquipPage.new(o)
         else sort_off() end
     end
     -- The TextBlocks of SB's WB_Equip_Inven by full name ({w, text}); its ListView's entries are not walked (a
-    -- ListView has no panel children). nil when the tree does not read.
+    -- ListView has no panel children). A widget of SB's own inside it (a UserWidget: no panel children, its own
+    -- WidgetTree) is walked through its tree: the game check of 28aab25a showed SB's label unchanged with no line. nil
+    -- when the tree does not read (its error logged once).
     local function inven_texts()
         local ok,out=pcall(function()
             local inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven)
@@ -676,22 +678,31 @@ function EquipPage.new(o)
                 local n=0
                 pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
                 for i=0,n-1 do go(v:GetChildAt(i)) end
+                local tree=nil
+                pcall(function() tree=U.valid(U.valid(v.WidgetTree).RootWidget) end)
+                if tree then go(tree) end
             end
             go(U.valid(inven.WidgetTree).RootWidget)
             return out
         end)
+        if not ok then why('texts',"SB's list texts not read: "..tostring(out)) end
         return ok and out or nil
     end
-    -- After SB's own sort step: the one text that changed since the last read is SB's sort label.
+    -- After SB's own sort step: the one text that changed since the last read is SB's sort label (logged once).
     local function learn_label()
         local now=inven_texts()
         if now and texts_at then
             local changed={}
             for k,x in pairs(now) do
-                if texts_at[k] and texts_at[k].text~=x.text then changed[#changed+1]={w=x.w,full=k} end
+                if texts_at[k] and texts_at[k].text~=x.text then
+                    changed[#changed+1]={w=x.w,full=k,was=texts_at[k].text,text=x.text}
+                end
             end
             if #changed==1 then
-                if not (label and label.full==changed[1].full) then label=changed[1] end
+                local c=changed[1]
+                if not (label and label.full==c.full) then label={w=c.w,full=c.full} end
+                why('label found',("SB's sort label: %s ('%s' to '%s')"):format(c.full,tostring(c.was),
+                    tostring(c.text)))
             elseif not said_label then
                 said_label=true
                 log(("equip: SB's sort step changed %d texts of its list: the sort label not found"):format(#changed))

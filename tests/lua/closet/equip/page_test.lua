@@ -1982,4 +1982,34 @@ return run('page', {
         eq(p.sort(), 'custom') eq(W.label.t, 'By Name', 'no label found: left as SB has it')
         eq(count(s.logs, "equip: SB's sort step changed 2 texts of its list: the sort label not found"), 1)
     end,
+    -- Game check of 28aab25a: SB's label read Default in Custom and Stock with no label line. SB's label inside a
+    -- widget of SB's own (a UserWidget: its own WidgetTree, no panel children) is found through its tree, and what
+    -- was found is logged once; a tree that raises is logged once.
+    sbs_sort_label_inside_its_own_widget_is_found_and_logged = function()
+        local p, s = make({}, nil, {real_list = function() return {} end})
+        local W = s.W
+        local inner = F.panel('Overlay_Sort')
+        local sort = F.obj('WB_Common_Sort', {WidgetTree = F.obj('WidgetTree', {RootWidget = inner}),
+            IsA = function() return false end})
+        W.list_root.children = {W.header, sort, W.overlay}
+        inner.children = {W.label}
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; p.tick()
+        W.inven.SortIndex = 2; W.label.t = 'By Stats'; p.tick()
+        W.inven.SortIndex = 0; W.label.t = 'Default'; p.tick(); p.tick()
+        eq(p.sort(), 'custom') eq(W.label.t, 'Custom', 'the nested label shows Custom')
+        local n = 0
+        for _, l in ipairs(s.logs) do if l:find("equip: SB's sort label: ", 1, true) then n = n + 1 end end
+        eq(n, 1, 'what was found logged once')
+        ok(count(s.logs, ("equip: SB's sort label: %s ('Default' to 'By Name')"):format(W.label:GetFullName())) == 1,
+            'its name and texts')
+        -- A tree that raises: one line.
+        p, s = make({}, nil, {real_list = function() return {} end})
+        s.W.inven.WidgetTree = nil
+        s.W.inven.SortIndex = 0; p.tick()
+        s.W.inven.SortIndex = 1; p.tick(); s.W.inven.SortIndex = 2; p.tick()
+        local m = 0
+        for _, l in ipairs(s.logs) do if l:find("equip: SB's list texts not read: ", 1, true) then m = m + 1 end end
+        eq(m, 1, 'the unread tree logged once')
+    end,
 })
