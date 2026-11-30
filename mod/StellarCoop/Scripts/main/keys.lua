@@ -39,7 +39,8 @@ local print,log=M.print,M.log
 -- (closet/equip/page.lua, M.closet_equip.shown, read off the game thread), the arrows, Space, Enter, F, Esc and the
 -- mouse buttons go to it before anything else, on the game thread: the arrows as up, down, left and right (the Right
 -- arrow is the Colour key), Space and Enter as select, F as fav, Esc as back, a left or right click to its click.
--- W, A, S, D, Z and Q never go to it (they may be SB's keys there). An off closet's stub answers nil.
+-- W, A, S, D, Z and Q never go to it (they may be SB's keys there). The studio camera's keys (J, L, I, K, U, O, C,
+-- Backspace, V, Shift+U, Shift+O and P) go to it only while it shows. An off closet's stub answers nil.
 if M.settings then
     local K=require('core.keybind')
     local ACTIONS={'menu','host','status','leave','follow','race','bike','emote','closet'}
@@ -170,10 +171,10 @@ if M.settings then
             end
         end)
     end
-    -- The closet camera's keys (closet/ui/camera.lua), only while the SBO menu is open on its Closet tab (the SBO menu
-    -- hands the word to the tab): J, L, I and K orbit, U and O zoom, C switches region and free, Backspace resets the
-    -- free camera; its lights (closet/ui/lights.lua): V the next preset, Shift+U and Shift+O the intensity down and
-    -- up; P the worn outfit's preview picture (closet/thumbs.lua's snap). Nothing anywhere else.
+    -- The studio camera's keys (closet/equip/camera.lua), only while the pause menu's Equipment page shows
+    -- (closet/equip/page.lua's key takes the word): J and L turn, U and O zoom, I and K raise, C the camera mode,
+    -- Backspace resets; its lights: V the next preset, Shift+U and Shift+O the intensity down and up; P the worn
+    -- outfit's preview picture. Nothing anywhere else.
     -- Shift+U and Shift+O are bound before the plain U and O: a plain press within 0.2 s after one of them, if UE4SS
     -- also calls the plain bind for it, is the same press, dropped (as an F-key's).
     local shifted={} -- U or O to when it was last pressed with Shift (os.clock).
@@ -181,12 +182,12 @@ if M.settings then
             {'I','cam_up'},{'K','cam_down'},{'U','cam_in'},{'O','cam_out'},{'C','cam_mode'},{'BACKSPACE','cam_reset'},
             {'V','light_next'},{'P','picture'}}) do
         bind(cam[1],cam[3],function()
-            if not (M.menu.is_open() and M.menu.tab()=='closet') then return end
+            if not M.closet_equip.shown() then return end
             ExecuteInGameThread(function()
                 if cam[3] then shifted[cam[1]]=os.clock()
                 elseif shifted[cam[1]] and os.clock()-shifted[cam[1]]<0.2 then return end
-                -- Still open on the Closet tab on the game thread.
-                if M.menu.is_open() and M.menu.tab()=='closet' then M.menu.nav(cam[2]) end
+                -- Still shown on the game thread.
+                if M.closet_equip.shown() then M.closet_equip.key(cam[2]) end
             end)
         end)
     end

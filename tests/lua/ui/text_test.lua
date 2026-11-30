@@ -531,6 +531,10 @@ for name in pairs(R.TEXT) do
     for _,text in ipairs({eq.reset_ask,eq.clear_ask,eq.delete_ask:format(('W'):rep(12))}) do
         assert(Chat.clean(text)==text,name..'.closet.equip: '..text..': not clean chat text')
     end
+    -- The studio camera mode's line (closet/equip/page.lua, told as a notice): a clean chat line within 200 bytes.
+    assert(type(eq.camera)=='string' and select(2,eq.camera:gsub('%%s',''))==1,name..'.closet.equip.camera: one %s')
+    local cam_line=eq.camera:format('LT/RT')
+    assert(Chat.clean(cam_line)==cam_line,name..'.closet.equip.camera: over 200 bytes or not clean chat text')
     -- The Head tab (closet/ui/menu.lua): Game's own as the Hair or Ponytail row's value and No ponytail as a tile's
     -- name within the value column, the pack ponytail's detail line.
     local hd=w.closet.head

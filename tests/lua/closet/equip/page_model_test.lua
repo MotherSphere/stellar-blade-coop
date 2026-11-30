@@ -17,7 +17,7 @@ local Buttons = require('closet.equip.buttons')
 local OPTIONS = {x = {{header = 'X'}, {variant = true}, {section = 'Chest', toggles = {1}},
     {toggle = 1, name = 'Top', section = 'Chest', depth = 1}, {reset_fit = true}}}
 
-local function make(list)
+local function make(list, cam)
     local s = {calls = {}, shows = {}, tells = {}, worn = {{fit = 'x'}, {fit = 'h', slots = {'Hair'}}}}
     local function log(x) s.calls[#s.calls + 1] = x end
     local options = {variant = function() return 1 end, get = function() return true end,
@@ -44,7 +44,7 @@ local function make(list)
             return true
         end, choices = function() return s.worn end},
         words = function() return T.en end, studio = {show = function(c) s.shows[#s.shows + 1] = c; return true end},
-        tell = function(key) s.tells[#s.tells + 1] = key end,
+        tell = function(key) s.tells[#s.tells + 1] = key end, cam = cam,
         log = function(m) s.calls[#s.calls + 1] = 'log ' .. m end})
     s.options = options
     return pm, s
@@ -268,6 +268,14 @@ return run('page_model', {
         for _, c in ipairs({'dress.off', 'options.off', 'colour.off', 'shape.off'}) do eq(count(s.calls, c), 1, c) end
         same(s.tells, {'closet.reset_done'})
         for _, c in ipairs(s.calls) do ok(not c:find('^presets'), 'no presets call') end
+    end,
+    confirm_yes_resets_forgets_the_camera = function()
+        local forgets = 0
+        local pm = make(nil, {forget = function() forgets = forgets + 1 end})
+        pm.open_confirm('reset')
+        pick(pm, 'yes')
+        eq(forgets, 1, 'cam.forget once')
+        pm.open_confirm('clear') pick(pm, 'yes') eq(forgets, 1, 'clear does not forget the camera')
     end,
     -- A dress.off that raises (no EVE during a map change) stops the reset with one line, as the old menu did.
     a_reset_that_raises_stops = function()

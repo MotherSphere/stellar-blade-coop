@@ -112,6 +112,8 @@ function Studio.new(o)
         return true,why
     end
     function self.showing() return choices end
+    -- The studio actor (the kept one, else a walk at most once a FIND s), or nil: closet/equip/camera.lua's.
+    function self.actor() return studio() end
     -- Each tick while a look is shown: put on (a new studio) or put on again (SB changed a component the plan set),
     -- then painted by the studio's painters, from scratch after each new look (its materials and curves are new).
     function self.tick()

@@ -186,6 +186,13 @@ local SUIT_LOOK, HAIR_LOOK, EAR_LOOK = {{fit = 'p.suit'}}, {{fit = 'h.hair', slo
     {{fit = 'e.ear', slots = {'EarringL'}}}
 
 run('studio_test', {
+    actor_gives_the_studio = done(function()
+        local w = world()
+        eq(w.studio.actor(), w.s1, 'the studio found')
+        eq(w.studio.actor(), w.s1) eq(w.finds, 1, 'kept: one walk')
+        w.s1.alive, w.found = false, nil
+        eq(w.studio.actor(), nil, 'a freed studio: nil')
+    end),
     show_dresses_the_studio_body = done(function()
         local w = world()
         ok(w.studio.show(SUIT_LOOK))

@@ -76,7 +76,7 @@ local function make(w, real, opts)
     F.reset() -- F.count reads this page's engine calls only.
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
         favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {},
-        holds = {}, opens = {}, now = 0, sounds = {}}
+        holds = {}, opens = {}, now = 0, sounds = {}, tells = {}}
     -- The list: SB's n rows then ours (s.rows); s.at the engine index under the cursor; s.kind its kind.
     local L = {n = 3, rows = {}, at = 0, kind = 'suit', alias = 'BS_01', wi = 0, ticks = 0, stops = 0, refreshes = 0}
     function L.tick() L.ticks = L.ticks + 1; return L.kind end
@@ -219,7 +219,8 @@ local function make(w, real, opts)
         dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
-        buttons = B, region_list = R, controller = function() return PC end,
+        buttons = B, region_list = R, controller = function() return PC end, cam = opts and opts.cam,
+        tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() return W.master end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end, guide_words = function() return {} end,
         theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end,
@@ -244,12 +245,25 @@ local function count(lines, needle)
     return n
 end
 
+-- A camera (closet/equip/camera.lua's shape): c.on its mode, its words, ticks, toggles, resets and stops counted.
+local function fake_cam()
+    local c = {on = false, words = {}, ticks = 0, toggles = 0, resets = 0, stops = 0}
+    function c.tick() c.ticks = c.ticks + 1 end
+    function c.word(w) c.words[#c.words + 1] = w; return true end
+    function c.mode() return c.on end
+    function c.toggle() c.toggles = c.toggles + 1; c.on = not c.on; return c.on end
+    function c.reset() c.resets = c.resets + 1 end
+    function c.forget() end
+    function c.stop() c.stops = c.stops + 1; c.on = false end
+    return c
+end
+
 -- The last level handed to M.pause_hold, or nil.
 local function held(s) return s.holds[#s.holds] end
 
 -- A page on the Exterior grid (no list kind) with our button id focused.
-local function on_button(w, id)
-    local p, s, L, S, ST, B, R = make(w)
+local function on_button(w, id, opts)
+    local p, s, L, S, ST, B, R = make(w, nil, opts)
     L.kind = nil
     s.W.inven.vis = 1 -- SB's grid: WB_Equip_Inven Collapsed (STATE).
     p.tick()
@@ -1123,5 +1137,89 @@ return run('page', {
         eq(type(o.words), 'function') eq(o.model, s.pm) eq(o.at.list, nil) eq(o.at.detail, nil)
         ok(o.at.rows.x and o.at.rows.bottom, 'rows in the list box') eq(o.mouse_wheel, nil)
         eq(s.K.builds, 1)
+    end,
+    -- Studio camera (closet/equip/camera.lua): camera mode on SB's list only, B or C leaves it there.
+    back_in_camera_mode_stays_on_the_list = function()
+        for _, how in ipairs({'pad', 'key', 'c'}) do
+            local c = fake_cam()
+            local p, s, L = make({}, nil, {cam = c})
+            L.sb(); p.tick()
+            eq(p.key('cam_mode'), true, how) eq(c.on, true) eq(held(s), 2, 'camera: triggers and Cancel held')
+            same(s.tells, {T.en.closet.equip.camera:format('LT/RT')}, 'the camera line told')
+            local r
+            if how == 'pad' then r = p.pad('back') elseif how == 'key' then r = p.key('back') else r = p.key('cam_mode') end
+            eq(r, true, how) eq(c.on, false, how)
+            eq(s.holds[#s.holds - 1], 2, 'the hold was camera when B came') eq(held(s), 0, 'leaving: hold 0')
+            p.tick() eq(c.ticks > 0, true, 'the camera ticks on SB\'s list')
+        end
+        -- The list going (SB's grid) turns the mode off.
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.sb(); p.tick()
+        p.key('cam_mode')
+        L.kind = nil; p.tick()
+        eq(c.on, false) eq(held(s), 0)
+        -- The page forgetting stops the camera.
+        p.forget() ok(c.stops >= 1, 'forget stops the camera')
+    end,
+    camera_keys_reach_the_camera_on_sbs_list = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.sb(); p.tick()
+        for _, w in ipairs({'cam_left', 'cam_in', 'cam_reset', 'light_next', 'light_down'}) do eq(p.key(w), true, w) end
+        same(c.words, {'cam_left', 'cam_in', 'cam_reset', 'light_next', 'light_down'})
+        p.stop() eq(c.stops, 1, 'stop stops the camera')
+    end,
+    dpad_right_in_camera_mode_cycles_lights = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.on('custom:x'); p.tick()
+        p.key('cam_mode')
+        s.held = 0; p.tick(); s.held = 3; p.tick()
+        same(c.words, {'light_next'}) eq(#s.opens, 0, 'no Colour page')
+        eq(p.key('right'), true) same(c.words, {'light_next', 'light_next'}) eq(#s.opens, 0)
+        s.held = 0; p.tick(); s.held = 1; p.tick()
+        same(c.words, {'light_next', 'light_next', 'light_prev'})
+        eq(p.key('left'), true) eq(c.words[4], 'light_prev')
+        eq(p.pad('right'), true) eq(p.pad('left'), true) eq(#c.words, 4, 'the stick\'s words call nothing')
+    end,
+    intensity_by_pad_and_key = function()
+        local Cam = require('closet.equip.camera')
+        local lv = {0, 0, 0, 0}
+        local cam = Cam.new({studio = function() return nil end,
+            store = {save = function() return true end, load = function() return nil end},
+            pad_bits = function() return 0 end, pad_levels = function() return table.unpack(lv) end})
+        local p, s, L = make({}, nil, {cam = cam})
+        L.sb(); p.tick()
+        p.key('cam_mode'); p.tick()
+        lv = {0, 0, 0, 1}; p.tick()
+        local _, f = cam.light() eq(f, 1.25, 'RT under the camera hold')
+        lv = {0, 0, 0, 0}; p.tick()
+        eq(p.key('light_up'), true) _, f = cam.light() eq(f, 1.5, 'Shift+O')
+        eq(held(s), 2)
+    end,
+    r3_is_favourite_outside_camera_mode = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.on('custom:x'); s.bits = 0; p.tick(); s.bits = 4; p.tick()
+        same(s.fav_calls, {'x'}) eq(c.resets, 0)
+        s.bits = 0; p.tick()
+        p.key('cam_mode')
+        s.bits = 4; p.tick()
+        eq(c.resets, 1) same(s.fav_calls, {'x'}, 'no favourite in camera mode')
+    end,
+    camera_keys_do_nothing_on_a_region_page = function()
+        local c = fake_cam()
+        local p, s = on_button({}, 'head', {cam = c})
+        eq(p.pad('select'), true)
+        eq(p.key('cam_left'), true) eq(p.key('cam_mode'), true)
+        s.bits = 0; p.tick(); s.bits = 2; p.tick()
+        same(c.words, {}) eq(c.toggles, 0) eq(c.ticks, 0)
+        eq(count(s.logs, 'camera: not on a region page'), 1, 'once a page open')
+        s.bits = 0; p.tick()
+        p.pad('back'); s.now = 1; p.pad('select')
+        p.key('cam_left')
+        eq(count(s.logs, 'camera: not on a region page'), 2, 'again on the next open')
+        eq(held(s), 1)
     end,
 })

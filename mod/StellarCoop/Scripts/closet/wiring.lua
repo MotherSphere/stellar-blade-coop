@@ -295,17 +295,26 @@ build={
 -- presses on a closet page from its nav_presses. The native hold
 -- on SB's input goes through its M.pause_hold. The closet's pages (closet/equip/page_model.lua over the four layers,
 -- presets, thumbs and the studio) show on a ui/kit/online_page.lua page in the paused pause menu; their notices go
--- through M.tell.
+-- through M.tell. The studio camera and lights (closet/equip/camera.lua) write the studio actor, keep their preset in
+-- coop-closet-studio.txt and read main/boot.lua's pad bits and levels, held keys and mouse wheel and the kit's mouse.
 equip=function(M,Ui)
+    local Cam=require('closet.equip.camera')
+    local cam=Cam.new({studio=equip.studio.actor,store=M.link and M.link.store(Cam.FILE),log=equip.log,
+        pad_bits=function() return M.pad_bits and M.pad_bits() end,
+        pad_levels=function() if M.pad_levels then return M.pad_levels() end end,
+        held_keys=function() return M.held_keys and M.held_keys() end,
+        mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
+        pointer=function() if M.kit then return M.kit.pointer() end end})
     local pm=require('closet.equip.page_model').new({model=equip.model,options=M.closet_options,
         colour=M.closet_colour,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
-        words=equip.words,studio=equip.studio,log=equip.log,
+        words=equip.words,studio=equip.studio,log=equip.log,cam=cam,
         tell=function(key) -- 'closet.reset_done': that text of each language.
             if M.tell then M.tell(function(t) for k in key:gmatch('[^.]+') do t=t[k] end return t end) end
         end})
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
-        buttons=equip.buttons,region_list=equip.region_list,
+        buttons=equip.buttons,region_list=equip.region_list,cam=cam,
+        tell=function(pick) if M.tell then M.tell(pick) end end,
         pause_page=equip.pause_page,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
         guide_words=function()
             return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)

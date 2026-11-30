@@ -596,7 +596,9 @@ return {
             colour='Colour and options',global='Global colours',wear='Wear',rename='Rename',delete='Delete',name='Name',
             save='Save',yes='Yes',no='No',
             reset_ask='Reset Stellar Closet? Every closet piece and colour comes off EVE.',
-            clear_ask='Clear every preview picture?',delete_ask='Delete %s?'},
+            clear_ask='Clear every preview picture?',delete_ask='Delete %s?',
+            -- The studio camera mode's line (closet/equip/page.lua): the pad's intensity keys in %s.
+            camera='Camera: right stick move, D-pad light, %s intensity, R3 reset, L3 or B leave'},
         beta='%s (Beta)', -- a fitting tab's label (Head..Body, Intimate): its tabs word in %s
         original='Original suits', -- Full outfit's header row above Shift Up's own suits
         tabs={head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
