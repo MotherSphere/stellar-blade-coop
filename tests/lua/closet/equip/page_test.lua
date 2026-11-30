@@ -250,7 +250,8 @@ local function make(w, real, opts)
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
         buttons = B, region_list = region, controller = function() return PC end, cam = opts and opts.cam,
-        hints = opts and opts.hints, pad_device = function() return s.pad_dev end,
+        hints = opts and opts.hints or {show = function(l) s.hint_line = l end, stop = NOOP,
+            hovered = function() return s.hint_hover end}, pad_device = function() return s.pad_dev end,
         custom_rows = function() return {row('custom:x'), row('custom:y')} end,
         pause_top = function(on) s.tops = s.tops or {}; s.tops[#s.tops + 1] = on; return s.top_answer or 'set' end,
         pause_sticks = function(on) s.sticks = s.sticks or {}; s.sticks[#s.sticks + 1] = on; return 'set' end,
@@ -1309,18 +1310,38 @@ return run('page', {
         p.pad('back')
         eq(p.key('right'), true) same(opened(s), {'open_preset', 1}) eq(#s.opens, 2)
     end,
-    -- HINT no: the Colour and options row opens the page of the last outfit hovered, by select and a click.
+    -- Schizo's decision: no Colour and options row; a left click on the hint line's Colour & options hint opens the
+    -- highlighted outfit's page (the mouse path), a right click goes back.
     mouse_opens_and_closes = function()
         local p, s, L = make({})
         L.on('custom:y'); p.tick()
-        L.on('colour'); p.tick()
-        eq(p.pad('select'), true) eq(opened(s)[2], 'y') eq(p.showing(), true)
+        s.hint_hover = 'colour'
+        eq(p.click('left'), true) eq(opened(s)[2], 'y') eq(p.showing(), true)
         eq(p.click('right'), true, 'a right click goes back') eq(p.showing(), false)
-        eq(p.key('select'), true) eq(#s.opens, 2) p.key('back')
         p.tick()
-        eq(p.click('left'), true) eq(#s.opens, 3, 'a click on the row') eq(opened(s)[2], 'y')
+        eq(p.click('left'), true) eq(#s.opens, 2, 'the hint again') eq(opened(s)[2], 'y')
         eq(p.click('right'), true) eq(p.showing(), false)
         eq(p.click('right'), false, 'no page: SB gets it')
+    end,
+    -- The Colour & options hint beside the camera hint: the D-pad Right glyph on a pad, the Right arrow word on the
+    -- keyboard; shown on SB's and our Nano Suit rows with no closet page, hidden on a preset row and under a page.
+    the_colour_hint_shows_on_a_suit_row = function()
+        local p, s, L = make({})
+        local function has(want)
+            for _, h in ipairs(s.hint_line or {}) do if h[1] == want[1] and h[2] == want[2] then return h end end
+        end
+        L.on('custom:x'); p.tick()
+        local h = has({'Right arrow  Colour & options', 'None'})
+        ok(h, 'the keyboard hint') eq(h.id, 'colour') ok(has({'C  Camera', 'None'}), 'beside the camera hint')
+        s.pad_dev = true; p.tick()
+        ok(has({'Colour & options', 'UI_DPad_Right'}), 'the pad hint')
+        L.sb(); p.tick() ok(has({'Colour & options', 'UI_DPad_Right'}), "on SB's suit row")
+        L.on('preset:1'); p.tick() ok(not has({'Colour & options', 'UI_DPad_Right'}), 'not on a preset row')
+        L.on('custom:x'); p.tick()
+        p.key('right') eq(p.showing(), true) p.tick()
+        ok(not has({'Colour & options', 'UI_DPad_Right'}), 'not under a closet page')
+        s.hint_hover = 'colour'
+        eq(p.click('left'), true) eq(#s.opens, 1, "a click under a page is the page's, not the hint's")
     end,
     page_nav_reaches_online_page = function()
         local p, s, L = make({})
@@ -1364,16 +1385,16 @@ return run('page', {
     -- The page's preview look goes with the page: the next tick shows the hover look (the worn one on an action row).
     closing_shows_the_hover_look_again = function()
         local p, s, L, _, ST = make({FullOutfit = 'x'})
-        L.on('custom:y'); p.tick()
-        L.on('colour'); p.tick()
+        L.on('save_preset'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look on the row')
-        p.pad('select')
+        L.on('custom:y'); p.tick()
+        p.key('right')
         same(map(ST.showing()), {FullOutfit = 'y'}, 'the edited outfit at once')
         s.K.at = 'rgb:primary:r'; p.pad('right')
-        p.pad('back'); p.tick()
+        p.pad('back'); L.on('save_preset'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look again')
     end,
-    -- An SB suit row: the Global colours alone, by the D-pad, the Right arrow and the Colour and options row's click.
+    -- An SB suit row: the Global colours alone, by the D-pad, the Right arrow and the Colour & options hint's click.
     an_sb_row_opens_the_global_colours = function()
         local p, s, L, _, ST = make({FullOutfit = 'x'})
         L.sb(); p.tick()
@@ -1385,17 +1406,8 @@ return run('page', {
         eq(p.key('right'), true) eq(#s.opens, 2) eq(opened(s)[2], nil)
         p.key('back')
         L.sb(); p.tick()
-        L.on('colour'); p.tick()
-        eq(p.click('left'), true) eq(#s.opens, 3, 'the row after an SB row') eq(opened(s)[2], nil)
-    end,
-    the_colour_row_falls_back_to_the_worn_suit = function()
-        local p, s, L = make({FullOutfit = 'x', Hair = 'h'})
-        L.on('colour'); p.tick()
-        eq(p.pad('select'), true) eq(opened(s)[2], 'x', 'nothing hovered: the worn suit')
-        same(map(opened(s)[3]), {FullOutfit = 'x', Hair = 'h'})
-        local q, t, L2 = make({Hair = 'h'})
-        L2.on('colour'); q.tick()
-        eq(q.key('select'), true) eq(#t.opens, 0, 'no suit: nothing') same(t.sounds, {'refuse'})
+        s.hint_hover = 'colour'
+        eq(p.click('left'), true) eq(#s.opens, 3, 'the hint on an SB row') eq(opened(s)[2], nil)
     end,
     -- An online page that turned itself off (an engine error): the stack closes, SB's list back, hold 0.
     an_off_page_closes_its_stack = function()
@@ -1516,10 +1528,10 @@ return run('page', {
         p.tick()
         eq(L.refreshes, 0, 'no refill') same(s.selects, {}, 'no reselect')
         eq(F.count('SetSelectedIndex 5'), 1, 'the index back')
-        L.on('colour'); p.tick()
-        p.pad('select') eq(p.showing(), true) eq(opened(s)[2], 'x', 'the suit hovered last')
+        s.hint_hover = 'colour'
+        p.click('left') eq(p.showing(), true) eq(opened(s)[2], 'x', 'the hint on the highlighted suit')
         p.pad('back') p.tick()
-        eq(L.refreshes, 0, 'the Colour and options row: no refill')
+        eq(L.refreshes, 0, 'the hint: no refill')
         L.on('preset:1'); p.tick()
         p.key('right') eq(p.showing(), true)
         p.key('back') p.tick()
@@ -1776,7 +1788,8 @@ return run('page', {
         local h = T.en.closet.equip.hints
         s.pad_dev = true
         L.sb(); p.tick()
-        same(shows[#shows], {{h.camera, 'UI_LeftThumbstick'}}, 'L3 Camera on SB\'s list')
+        same(shows[#shows], {{h.colour, 'UI_DPad_Right', id = 'colour'}, {h.camera, 'UI_LeftThumbstick'}},
+            'L3 Camera on SB\'s list, Colour & options beside it')
         p.key('cam_mode'); p.tick()
         local line = shows[#shows]
         -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, D-pad Right light, R3 reset,
@@ -1789,7 +1802,7 @@ return run('page', {
         eq(#line, 5, 'the keyboard line as before')
         eq(line[5][1], 'Shift+I J K L  ' .. h.pan) eq(line[5][2], 'None') eq(line[1][1], 'C  ' .. h.leave)
         p.key('cam_mode'); p.tick()
-        same(shows[#shows], {{'C  ' .. h.camera, 'None'}})
+        same(shows[#shows], {{'Right arrow  ' .. h.colour, 'None', id = 'colour'}, {'C  ' .. h.camera, 'None'}})
         same(s.tells, {}, 'no notice')
         -- A region page: no camera line.
         L.kind = nil; s.W.inven.vis = 1; p.tick()
@@ -1802,7 +1815,11 @@ return run('page', {
     hair_tile_opens_its_options_by_pad_key_and_mouse = function()
         F.paths['/Script/UMG.CanvasPanel'] = F.paths['/Script/UMG.CanvasPanel'] or F.obj('CanvasPanel')
         -- The salon root answers IsA for the canvas class (U.find may hold another test's class object).
-        for _, how in ipairs({'pad', 'key', 'mouse'}) do
+        local function colour_hint(s)
+            for _, h in ipairs(s.hint_line or {}) do if h.id == 'colour' then return true end end
+            return false
+        end
+        for _, how in ipairs({'pad', 'key', 'mouse', 'hint'}) do
             local p, s, L, S = make({FullOutfit = 'x'})
             L.kind = nil; S.up = true
             s.no_menu = true
@@ -1816,8 +1833,10 @@ return run('page', {
             s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
             s.salon_grid = F.widget('WB_HairSalonGridList_C', 4)
             S.sel = row('pack:h2'); p.tick()
+            eq(colour_hint(s), true, how .. ': the Colour & options hint on our tile')
             if how == 'pad' then s.held = 0; p.tick(); s.held = 3; p.tick()
             elseif how == 'key' then eq(p.key('right'), true)
+            elseif how == 'hint' then s.hint_hover = 'colour'; eq(p.click('left'), true)
             else eq(p.click('right'), true) end
             local o = opened(s)
             eq(o and o[1], 'open_outfit', how) eq(o[2], 'h2', how .. ': the hair fit')
@@ -1830,6 +1849,7 @@ return run('page', {
             -- SB's own tile: nothing.
             s.now = s.now + 1
             S.sel = nil; p.tick()
+            eq(colour_hint(s), false, how .. ": no hint on SB's tile")
             eq(p.key('right'), false, how) eq(p.click('right'), false, how)
         end
         -- A salon master whose root is no canvas: no page, one line, the refusal sound.

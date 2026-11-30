@@ -37,7 +37,10 @@
 --     on an SB suit row the Global colours alone (the studio keeps SB's preview), on a preset row its preset page,
 --     on our hair tile in the Hair Salon its options page (a right click on the tile is the mouse's way). SB has no
 --     pause menu there: the page goes into the salon's WB_HairSalon_Master_C when its root is a canvas (salon.master).
---     The pad's left and right (the left stick makes them too) are swallowed.
+--     The pad's left and right (the left stick makes them too) are swallowed. The hint line shows 'Colour & options'
+--     (the D-pad Right glyph on a pad, 'Right arrow' on the keyboard) beside the camera hint while one of SB's or our
+--     Nano Suit rows or our hair tile is under the cursor and no closet page shows; a left click on that hint is the
+--     Colour key (the mouse path, Schizo's decision: no Colour and options row).
 --   The closet's sorts (Schizo's decision: the Nano Suit sort is SB's own Triangle control): SB's SortIndex is read on
 --     its Nano Suit list each tick; once it comes back to a value seen in this cycle (SB went round its own modes) the
 --     Custom sort opens: the custom outfits (o.custom_rows) in the closet's own region list over SB's hidden list,
@@ -47,16 +50,15 @@
 --     filter 'stock'), the next back to SB's own sort, at the mode SB had. Without the top hold each SortIndex change
 --     is the step, as is a SortIndex change under a closet sort (SB sorted past the hold: a click). The Custom list
 --     ends with a 'Sort: Stock' row (select, a click) that steps too. Select, hover and back on it work as on a
---     region page (back: SB's own sort again). SB's list carries a Sort row too (rows.lua's sort_row, after the colour
---     row): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
+--     region page (back: SB's own sort again). SB's list carries a Sort row too (rows.lua's sort_row, after the
+--     presets): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
 --     way in and out). A SortIndex that does not read on an open Nano Suit list is said once.
 --     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
 --     The Custom list closing (Stock, back) gives SB's list the focus again. Each sort step and each closed page entry
 --     logs its cause once a Lua load ('closet sort step from ...', 'page entry <id> closed: <cause>').
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
---     box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn suit,
---     else SB's refusal sound; the HINT pick is no, so this row is the mouse path), Save look as preset (saved, then
---     the name page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad B,
+--     box at EquipPage.AT): the Colour key (its hint's click the mouse path), Save look as preset (saved, then the name
+--     page), Reset and Clear preview pictures (Yes/No first). A stack: each page opened on it; back (pad B,
 --     Esc, a right click) pops one (the press that closes the last page keeps the hold at 1 for DROP s: SB's Cancel of
 --     that press never leaves its list); the first entry hid SB's WB_Equip_Inven, WB_Equip_MainTab and its shown hint
 --     bar (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the
@@ -142,7 +144,7 @@ function EquipPage.new(o)
     local sort_last,sort_seen=nil,{} -- SB's SortIndex at the last read; the ones seen since SB's cycle started.
     local top_on=nil -- The top hold as last handed to pause_top (nil: none yet; the first tick sends false).
     local top_ok=false -- The top hold is set: SB's sort presses reach only Lua (else read from SortIndex).
-    local top_at=-math.huge -- clock() when the top hold turned on: presses read before TOP_SETTLE s after it are dropped.
+    local top_at=-math.huge -- clock() when the top hold turned on: presses read in the TOP_SETTLE s after are dropped.
     local said_top=false -- The top hold's refusal logged.
     local said_sort=false -- SortIndex not read on an open Nano Suit list logged.
     local up=false -- The page (or the salon) shows: set by tick.
@@ -171,7 +173,6 @@ function EquipPage.new(o)
     -- over=true (an online page over a region page: it hid the region list)}.
     local stack={}
     local todo=nil -- What a page's answer asked ({key, arg}), run after the press.
-    local last=nil -- The last suit row hovered ({fit} ours, {sb=true} SB's): the Colour and options row's.
     local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
     local bulk=false -- A bulk run Make preview pictures started may still run.
@@ -271,7 +272,6 @@ function EquipPage.new(o)
         local row=now.row
         -- A preset row: what wearing it would put on (presets.choices), else the worn look.
         if row and row.preset then return show(o.presets.choices and o.presets.choices(row.preset) or w) end
-        if now.kind=='suit' and (row==nil or row.fit) then last=row and {fit=row.fit} or {sb=true} end
         if row then return show(row.fit and with(w,row,now.kind) or w) end
         if now.sb_worn then return show(w) end
         show((without(w,now.kind)))
@@ -798,21 +798,6 @@ function EquipPage.new(o)
             local n,why=o.presets.save(nil)
             if n then open(function() pm.open_name(n) end,row.id)
             else log('equip: no preset saved: '..tostring(why)) end
-        elseif row.action=='colour' then
-            -- The suit row hovered last, else the worn suit (its look as worn), else nothing to colour.
-            local fit,look=last and last.fit,nil
-            if fit then look=model.whole(fit,worn())
-            elseif not (last and last.sb) then
-                for _,c in ipairs(worn()) do
-                    for _,sl in ipairs(slots(c)) do if sl=='FullOutfit' then fit,look=c.fit,worn() end end
-                end
-                if not fit then
-                    if o.sound then o.sound('refuse') end
-                    log('equip: colour: no suit hovered or worn')
-                    return true
-                end
-            end
-            open(function() pm.open_outfit(fit,look) end,row.id,true)
         elseif row.preset then
             o.presets.wear(row.preset)
             mark_worn(now.target,now.kind)
@@ -880,6 +865,13 @@ function EquipPage.new(o)
         if not (row.fit and cur.kind=='suit') then return false end
         local fit,look=row.fit,with(worn(),row,'suit')
         return open(function() pm.open_outfit(fit,look) end,row.id,true)
+    end
+    -- The Colour & options hint shows: no closet page, one of SB's or our Nano Suit rows or our hair tile under the
+    -- cursor (colour() opens its page; a preset row's page has no hint).
+    local function can_colour()
+        if #stack>0 or cam_on or not cur then return false end
+        if cur.target==salon then return cur.row~=nil and cur.row.fit~=nil end
+        return cur.target==list and cur.kind=='suit' and (cur.row==nil or (cur.row.fit~=nil and not cur.row.preset))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()
@@ -978,6 +970,7 @@ function EquipPage.new(o)
             if button=='right' then return back() end
             return button=='left' and region_select()
         end
+        if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
         -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;
         -- a hover read that misses the click must not leave it focused only).
         local hovered=#stack==0 and button=='left' and buttons.hovered and (buttons.hovered() or hov)
@@ -1072,6 +1065,15 @@ function EquipPage.new(o)
                 for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
             local line=camera_hints()
+            if can_colour() then
+                local eq=((o.words and o.words() or {}).closet or {}).equip
+                local c=eq and eq.hints and eq.hints.colour
+                if c then
+                    line=line or {}
+                    line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour'}
+                        or {'Right arrow  '..c,'None',id='colour'}
+                end
+            end
             if sort and (#stack==0 or on_region()=='custom') then
                 local t=(o.words and o.words() or {}).closet
                 local eq=t and t.equip

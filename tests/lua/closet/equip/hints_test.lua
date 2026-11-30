@@ -15,6 +15,7 @@ F.paths[Parts.CLASS.hint] = F.class('WB_Common_IndicatorBtnDefault', function(w)
     function w:SetResourceAction(a) self.icon = a end
     function w:SetResourceAction2(a) self.icon2 = a end
     function w:SetButtonClickable(b) self.clickable = b end
+    function w:IsHovered() return self.hover == true end
 end)
 local PC = F.obj('PlayerController')
 
@@ -43,6 +44,19 @@ return run('hints', {
         eq(F.count('RemoveFromParent WB_Common_IndicatorBtnDefault'), 3) eq(h.shown(), nil)
         h.show({{'C  Camera', 'None'}}) h.stop()
         eq(F.count('RemoveFromParent WB_Common_IndicatorBtnDefault'), 4)
+    end,
+    -- The Colour & options hint is the mouse path to the Colour page: a hint with an id is clickable and hovered()
+    -- names it under the mouse; a hint without one is never clickable and never named.
+    a_hint_with_an_id_is_clickable = function()
+        local h, p = make()
+        eq(h.hovered(), nil, 'no line')
+        h.show({{'C  Camera', 'None'}, {'Right arrow  Colour & options', 'None', id = 'colour'}})
+        local kids = p.root.children
+        eq(kids[1].clickable, false) eq(kids[2].clickable, true)
+        eq(h.hovered(), nil, 'the mouse elsewhere')
+        kids[1].hover = true eq(h.hovered(), nil, 'a hint without an id')
+        kids[2].hover = true eq(h.hovered(), 'colour')
+        h.show(nil) eq(h.hovered(), nil, 'gone with the line')
     end,
     a_long_label_keeps_its_neighbour_clear = function()
         local list = {{'C  Leave', 'None'}, {'Shift+I J K L  Pan/Height', 'None'}}

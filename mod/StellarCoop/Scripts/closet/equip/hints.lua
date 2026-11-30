@@ -2,16 +2,18 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet inside SB's Equipment page: one line of key hints above SB's own hint bar (the studio camera's keys,
--- the Custom or Stock sort). Each hint is SB's WB_Common_IndicatorBtnDefault (ui/kit/parts.lua's hint part: its
--- label, its glyph by SB's resource action, never clickable) made by WidgetBlueprintLibrary's Create in the pause
--- menu's root canvas at fixed numbers: no geometry reads while paused [V P4 log P11]. The line is made again when the
--- hints or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
+-- the Custom or Stock sort, Colour & options). Each hint is SB's WB_Common_IndicatorBtnDefault (ui/kit/parts.lua's
+-- hint part: its label, its glyph by SB's resource action, not clickable unless it has an id) made by
+-- WidgetBlueprintLibrary's Create in the pause menu's root canvas at fixed numbers: no geometry reads while paused
+-- [V P4 log P11]. The line is made again when the hints or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
 --
 -- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log}
--- Hints.new(o) -> {show(list), shown() -> list|nil, stop()}: list {{label, icon, icon2}, ...} right to left from
--- Hints.RIGHT (nil or empty: no line). icon 'None' draws the label alone (the keyboard's words). Hints.layout(list) ->
--- {x, y} of each: right to left from RIGHT on the row at Y; a hint that would pass LEFT starts the next row up (ROW
--- higher) from RIGHT again. Hints.width(hint) -> its width by its glyphs and label columns, so a long label never
+-- Hints.new(o) -> {show(list), shown() -> list|nil, hovered() -> id|nil, stop()}: list {{label, icon, icon2, id=}, ...}
+-- right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the label alone (the keyboard's words). A
+-- hint with an id is clickable: hovered() gives the id of the one under the mouse (its IsHovered), for the page's click.
+-- shortcut: IsHovered on SB's indicator made clickable is not seen in game yet, check it at the game check.
+-- Hints.layout(list) -> {x, y} of each: right to left from RIGHT on the row at Y; a hint that would pass LEFT starts
+-- the next row up (ROW higher) from RIGHT again. Hints.width(hint) -> its width by its glyphs and label columns, so a long label never
 -- runs under its neighbour.
 local U=require('core.unreal')
 local Parts=require('ui.kit.parts')
@@ -72,7 +74,7 @@ function Hints.new(o)
         local s=nil
         if list then
             local parts={}
-            for _,h in ipairs(list) do parts[#parts+1]=h[1]..'|'..h[2]..'|'..(h[3] or '') end
+            for _,h in ipairs(list) do parts[#parts+1]=h[1]..'|'..h[2]..'|'..(h[3] or '')..'|'..(h.id or '') end
             s=table.concat(parts,';')
         end
         local m=o.master and U.valid(o.master())
@@ -94,6 +96,7 @@ function Hints.new(o)
                 slot:SetPosition({X=spec.x,Y=spec.y})
                 slot:SetAutoSize(true)
                 spec.fill(w)
+                if h.id then w:SetButtonClickable(true) end
             end
         end)
         if ok then sig,mname=s,menu return end
@@ -101,6 +104,16 @@ function Hints.new(o)
         if not said then said=true; log('equip hints: '..tostring(why)) end
     end
     function self.shown() return now end
+    function self.hovered()
+        for i,k in ipairs(kept) do
+            local id=now and now[i] and now[i].id
+            if id then
+                local ok,on=pcall(function() return U.valid(k.w) and full(k.w)==k.full and k.w:IsHovered() end)
+                if ok and on then return id end
+            end
+        end
+        return nil
+    end
     function self.stop() drop(); now=nil end
     return self
 end

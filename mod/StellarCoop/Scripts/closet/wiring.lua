@@ -90,9 +90,8 @@ local studio=require('closet.equip.studio').new({log=function(m) print('[Stellar
 -- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
 -- only on the Equipment page. The salon's page may not read as tab 1, so its walk (two FindAllOf) runs at most every
 -- FIND s while the game stays paused since the Equipment page showed, never while SB's list shows. coop off takes their rows out of
--- SB's lists. The filter is the page's (M.closet_equip.filter); until the page is built it reads 'all'. The Nano Suit
--- rows carry the Colour and options row (the HINT pick is no). While a closet page hides SB's list (showing) the list
--- keeps its state.
+-- SB's lists. The filter is the page's (M.closet_equip.filter); until the page is built it reads 'all'. While a closet
+-- page hides SB's list (showing) the list keeps its state.
 local Rows=require('closet.equip.rows')
 local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
@@ -117,7 +116,7 @@ local function rows_of(kind,owned,filter)
     local next_sort=({all=e.sorts.custom,stock=e.sorts.sb})[f]
     return Rows.list(model,kind,{filter=f,owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
-        choices=worn(),words=e,preset_name=w.presets.name,colour_row=true,
+        choices=worn(),words=e,preset_name=w.presets.name,
         sort_row=next_sort and e.hints.sort:format(next_sort) or nil})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end

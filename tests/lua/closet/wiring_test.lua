@@ -479,7 +479,7 @@ local tests = {
         M.closet_equip = {filter = function() return 'custom' end}
         given.list.rows('suit', {})
         eq(given.rows.o.filter, 'custom')
-        eq(given.rows.o.colour_row, true, 'HINT no: the Colour and options row')
+        eq(given.rows.o.colour_row, nil, "no Colour and options row: the hint line's Colour & options is the mouse path")
         -- A closet page that hides SB's list keeps the list's state (closet/equip/list.lua's hiding).
         M.closet_equip.showing = function() return true end
         eq(given.list.hiding(), true)

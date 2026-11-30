@@ -11,7 +11,7 @@ local Rows = require('closet.equip.rows')
 
 local WORDS = {save_preset = 'Save look as preset', reset = 'Reset Stellar Closet',
     make_thumbs = 'Make preview pictures', clear_thumbs = 'Clear preview pictures', stock = '(preview only)',
-    colour = 'Colour and options', sorts = {custom = 'Custom', stock = 'Stock'}}
+    sorts = {custom = 'Custom', stock = 'Stock'}}
 
 local function suit(name, origin)
     return {Outfit = name, Pack = 'p', Origin = origin, Slot = 'FullOutfit', Mesh = '/Game/S.S', Whole = true,
@@ -50,24 +50,23 @@ local function opts(o)
 end
 
 return run('rows', {
-    -- HINT no: the Colour and options row comes right after the presets (the mouse path to the Colour page). No
+    -- Schizo's decision: no Colour and options row (the hint line's Colour & options hint is the mouse path). No
     -- 'Show:' filter row: the sort is SB's own control (closet/equip/page.lua's Custom and Stock steps).
-    the_colour_row_comes_after_the_headers = function()
+    no_colour_row = function()
         with(packs(), presets(PRESETS), function(m)
             local rows = Rows.list(m, 'suit', opts({colour_row = true}))
-            same({table.unpack(ids(rows), 1, 5)}, {'save_preset', 'preset:1', 'preset:2', 'colour', 'custom:c.a'})
-            eq(rows[4].action, 'colour') eq(rows[4].text, 'Colour and options')
-            for _, r in ipairs(Rows.list(m, 'suit', opts())) do ok(r.id ~= 'colour', 'no colour row by default') end
+            same({table.unpack(ids(rows), 1, 4)}, {'save_preset', 'preset:1', 'preset:2', 'custom:c.a'})
+            for _, r in ipairs(rows) do ok(r.id ~= 'colour', 'no colour row') end
         end)
     end,
     -- The mouse path into the closet's sorts (HARD RULE): a 'Sort: Custom' row in SB's own modes and a 'Sort: <SB's
-    -- default>' row in Stock, after the colour row; none in Custom (its own list ends with Sort: Stock).
-    the_sort_row_follows_the_colour_row = function()
+    -- default>' row in Stock, after the presets; none in Custom (its own list ends with Sort: Stock).
+    the_sort_row_follows_the_presets = function()
         with(packs(), presets(PRESETS), function(m)
-            local rows = Rows.list(m, 'suit', opts({colour_row = true, sort_row = 'Sort: Custom'}))
-            same({table.unpack(ids(rows), 4, 6)}, {'colour', 'sort', 'custom:c.a'})
-            eq(rows[5].action, 'sort') eq(rows[5].text, 'Sort: Custom')
-            local stock = Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true}, colour_row = true,
+            local rows = Rows.list(m, 'suit', opts({sort_row = 'Sort: Custom'}))
+            same({table.unpack(ids(rows), 3, 5)}, {'preset:2', 'sort', 'custom:c.a'})
+            eq(rows[4].action, 'sort') eq(rows[4].text, 'Sort: Custom')
+            local stock = Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true},
                 sort_row = 'Sort: Default'}))
             same(ids(stock), {'sort', 'stock:SB.s1', 'stock:SB.s2'}) eq(stock[1].text, 'Sort: Default')
             same(ids(Rows.list(m, 'suit', opts({filter = 'custom', sort_row = 'x'}))), {'custom:c.a', 'custom:c.b'})
@@ -83,11 +82,11 @@ return run('rows', {
     -- Custom: only the custom outfits; Stock: only the base-game suits SB does not own (SB's rows show beside them).
     the_sorts_keep_only_their_rows = function()
         with(packs(), presets(PRESETS), function(m)
-            local custom = Rows.list(m, 'suit', opts({filter = 'custom', colour_row = true,
+            local custom = Rows.list(m, 'suit', opts({filter = 'custom',
                 is_fav = function(f) return f == 'c.b' end}))
             same(ids(custom), {'custom:c.a', 'custom:c.b'})
             ok(custom[2].fav, 'a favourite row says so')
-            same(ids(Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true}, colour_row = true}))),
+            same(ids(Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true}}))),
                 {'stock:SB.s1', 'stock:SB.s2'})
             eq(Rows.FILTERS[2], 'stock') eq(#Rows.FILTERS, 3)
         end)

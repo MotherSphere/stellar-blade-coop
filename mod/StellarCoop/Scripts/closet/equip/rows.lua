@@ -9,16 +9,14 @@
 --   o     {filter='all'|'stock'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's list holds, by
 --         item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it),
 --         is_fav=function(fit)->bool, choices={[slot]=fit} (the worn choices), words=closet.equip's language table,
---         colour_row=bool (a Colour and options row after the presets: the mouse path to an outfit's Colour page),
---         sort_row=text (a row of the action sort after it, in 'all' and 'stock': the mouse path into the closet's
+-- --         sort_row=text (a row of the action sort after it, in 'all' and 'stock': the mouse path into the closet's
 --         sorts on SB's Nano Suit list),
 --         preset_name=closet.presets.name ('Preset %d': a preset with no name)}
 -- The filter is the closet's sort on SB's Nano Suit list (closet/equip/page.lua): 'all' (SB's own sorts) every row of
 -- ours; 'stock' only the base-game suits SB does not own (SB's own rows show beside them); 'custom' only the custom
 -- outfits (shown in the closet's own list over SB's hidden one). model must be built with no filter (or 'all').
 -- A stock row SB does not own has display = true (shown for preview only). Ids: 'save_preset', 'preset:<n>',
--- 'custom:<fit>', 'stock:<fit>', 'pack:<fit>' (a hair, ponytail or earring pack fit), 'colour' (with colour_row),
--- 'sort' (with sort_row),
+-- 'custom:<fit>', 'stock:<fit>', 'pack:<fit>' (a hair, ponytail or earring pack fit), 'sort' (with sort_row),
 -- 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
 local Fits = require('closet.fits')
 local Rows = {}
@@ -67,7 +65,6 @@ function Rows.list(model, kind, o)
                         text = row.name or (o.preset_name or '%d'):format(row.preset)})
                 end
             elseif row.filter then -- The model's filter row: no row (the sort is SB's control).
-                if all and o.colour_row then action('colour', words.colour) end
                 if (all or show == 'stock') and o.sort_row then action('sort', o.sort_row) end
             elseif row.whole then
                 local fav = is_fav(row.whole)
