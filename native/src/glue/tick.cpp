@@ -633,6 +633,13 @@ extern "C" __declspec(dllexport) int coop_equip_hold_camera(void *) noexcept {
 extern "C" __declspec(dllexport) int coop_equip_hold_pick(void *) noexcept {
   return coop::pose::equip_hold_set(coop::equip_hold::Hold::pick);
 }
+// The top hold (closet/equip_hold.h's keeps_top: SB's UI_FaceButton_Top kept and counted while the closet's own sort is
+// on), called by Lua on the game thread like the levels: coop_equip_top_on and _off (Lua passes 2: 1 set, 2 off) and
+// coop_equip_top_read (Lua passes 18: 2 + the kept presses since the last read, 0 to 16, the rest kept; 1 off). Never
+// throws, never waits.
+extern "C" __declspec(dllexport) int coop_equip_top_on(void *) noexcept { return coop::pose::equip_top_set(true); }
+extern "C" __declspec(dllexport) int coop_equip_top_off(void *) noexcept { return coop::pose::equip_top_set(false); }
+extern "C" __declspec(dllexport) int coop_equip_top_read(void *) noexcept { return coop::pose::equip_top_read(); }
 // Called by Lua on the game thread when the pause menu's Online tab closes the pause menu (package.loadlib(dll,
 // "coop_pause_close")), in lua_CFunction's shape, the Lua state ignored. The DLL links no Lua, so the answer is the
 // result count, ui/pause_tab.h's Close: Lua passes 3 arguments and gets back 1 when SB's own close ran, 2 when SB has

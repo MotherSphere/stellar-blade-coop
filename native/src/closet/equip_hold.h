@@ -14,6 +14,10 @@
 //   event's FName up in its own action maps (+0xd0, +0x170 on a tile with its +0x40 byte set), which FUN_141e234f0
 //   fills with Cancel (Back), Confirm (Apply: press and hold), UI_LeftTrigger and UI_RightTrigger (the dyes).
 //   The salon has no Apply name of its own: Apply is Confirm.
+// The Nano Suit list's sort is UI_FaceButton_Top (DAT_146f52eb8, filled by FUN_14076e9d0): state 2's handler
+// FUN_141db72a0 steps SB's sort (FUN_141dcda10: the next of the slot's sort modes, then the refill). While the closet's
+// own Custom or Stock sort is on, Lua turns the top hold on: each press of it (event+0x30 0, as the dispatcher acts
+// only then) is kept from SB and counted for Lua (TopPresses), at any level.
 // equip_hold_game.inc swaps both slots for one hook each, both asking decide below. Neither logic compares UI_GameMenu
 // (the pause key), so passing it changes nothing in them. The mouse reaches neither slot: a list click goes through
 // the list's own listeners (FUN_141df1220, FUN_141df12c0) and a salon tile through Blueprint events. The addresses are
@@ -31,7 +35,7 @@ namespace coop::equip_hold {
 // triggers and Cancel (the closet camera: SB's page keys and Back), or none of Confirm and the two triggers (our row
 // or tile under the cursor: SB's Back still leaves its list or the salon).
 enum class Hold : uint8_t { off = 0, all = 1, camera = 2, pick = 3 };
-enum class Action : uint8_t { game_menu, left_trigger, right_trigger, cancel, confirm, other };
+enum class Action : uint8_t { game_menu, left_trigger, right_trigger, cancel, confirm, face_top, other };
 enum class Verdict : uint8_t { pass, held };
 
 // on: false after coop off, when everything reaches SB.
@@ -48,9 +52,28 @@ constexpr Verdict decide(Hold h, bool on, Action a) {
   return Verdict::pass;
 }
 
-// The FNames to compare an event's with, read for the call: three globals and the Cancel and Confirm names SB builds.
+// The top hold (the closet's own sort on): UI_FaceButton_Top kept from SB whatever the level, unless coop is off.
+constexpr bool keeps_top(bool top, bool on, Action a) { return on && top && a == Action::face_top; }
+
+// The top hold's presses for Lua: at most kTopRead a read, the rest kept for the next one.
+constexpr int kTopRead = 16;
+struct TopPresses {
+  int n = 0;
+  void add() {
+    if (n < 1000)
+      ++n;
+  }
+  int read() {
+    const int r = n < kTopRead ? n : kTopRead;
+    n -= r;
+    return r;
+  }
+  void drop() { n = 0; }
+};
+
+// The FNames to compare an event's with, read for the call: four globals and the Cancel and Confirm names SB builds.
 struct Names {
-  uint64_t game_menu, left_trigger, right_trigger, cancel, confirm;
+  uint64_t game_menu, left_trigger, right_trigger, cancel, confirm, face_top;
 };
 // NAME_None (0) matches nothing: a global SB has not filled yet, or a Cancel or Confirm name not asked for.
 constexpr Action to_action(uint64_t name, const Names &n) {
@@ -66,6 +89,8 @@ constexpr Action to_action(uint64_t name, const Names &n) {
     return Action::cancel;
   if (name == n.confirm)
     return Action::confirm;
+  if (name == n.face_top)
+    return Action::face_top;
   return Action::other;
 }
 
@@ -82,8 +107,10 @@ constexpr std::array<Slot, 2> kSlots{{
 constexpr uint64_t kGameMenu = 0x146f52f38;     // The FName global of UI_GameMenu (FUN_14076f4d0 fills it).
 constexpr uint64_t kLeftTrigger = 0x146f52ee8;  // The FName global of UI_LeftTrigger (FUN_14076edf0 fills it).
 constexpr uint64_t kRightTrigger = 0x146f52ef0; // The FName global of UI_RightTrigger (FUN_14076eea0 fills it).
+constexpr uint64_t kFaceTop = 0x146f52eb8;      // The FName global of UI_FaceButton_Top (FUN_14076e9d0 fills it).
 constexpr uint64_t kCancelName = 0x1424fb070;   // FName *(FName *out): SB's Cancel name, as both dispatchers ask it.
 constexpr uint64_t kConfirmName = 0x1424fafc0;  // FName *(FName *out): SB's Confirm name (the salon's Apply), the same.
 constexpr size_t kEventName = 0x28;             // The action event's FName.
+constexpr size_t kEventPhase = 0x30;            // The action event's phase: 0 a press (FUN_141db2c60 acts only then).
 
 } // namespace coop::equip_hold

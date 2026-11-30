@@ -1167,9 +1167,10 @@ pe={answer=1,calls=0,missing=false}
 ps={answer=1,calls=0,missing=false}
 pp={answer=12,calls=0,missing=false}
 pa={answer=9,calls=0,missing=false}
--- The native part's closet hold (coop_equip_hold_off, _all, _camera): each call hands back answer of its 2 arguments
--- (1 set, 2 off); names: the exports called, in order; missing: an older DLL without them.
-eh={answer=1,names={},missing=false}
+-- The native part's closet hold (coop_equip_hold_off, _all, _camera, _pick, coop_equip_top_on, _off): each call hands
+-- back answer of its 2 arguments (1 set, 2 off); coop_equip_top_read top of its 18; names: the exports called, in
+-- order; missing: an older DLL without them.
+eh={answer=1,names={},missing=false,top=2}
 -- The native part's open of the pause menu on Equipment (coop_pause_open_equip): answer of its 4 arguments (1 opened,
 -- 2 shown, 3 locked, 4 off); calls: how often it was called; missing: an older DLL without it.
 po={answer=1,calls=0,missing=false}
@@ -1199,7 +1200,15 @@ function load_main(with_native,no_folder,source)
                 return table.unpack({...},1,fake.answer)
             end
         end
-        if name:find('^coop_equip_hold_') then
+        if name=='coop_equip_top_read' then
+            if eh.missing then return nil,'not exported' end
+            return function(...)
+                assert(select('#',...)==18,name..': 18 arguments, the most it hands back')
+                eh.names[#eh.names+1]=name
+                return table.unpack({...},1,eh.top)
+            end
+        end
+        if name:find('^coop_equip_hold_') or name:find('^coop_equip_top_') then
             if eh.missing then return nil,'not exported' end
             return function(...)
                 assert(select('#',...)==2,name..': 2 arguments, the most it hands back')

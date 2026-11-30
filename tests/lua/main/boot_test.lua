@@ -1369,7 +1369,22 @@ pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
     word,why=M.pause_hold(1)
     assert(word==nil and why=='the native part has no coop_equip_hold_all (not exported)',tostring(why))
     assert(#eh.names==0,'nothing called')
+    word,why=M.pause_top(true)
+    assert(word==nil and why=='the native part has no coop_equip_top_on (not exported)',tostring(why))
+    assert(M.top_presses()==nil and #eh.names==0)
     eh.missing=false
+    -- The top hold (M.pause_top, M.top_presses): on and off as the levels; the presses are 2 less than the count back,
+    -- 1 back (off) is nil.
+    M=loaded()
+    eh.names,eh.answer={},1
+    assert(M.pause_top(true)=='set' and M.pause_top(false)=='set')
+    eh.answer=2; assert(M.pause_top(true)=='off')
+    eh.top=5; assert(M.top_presses()==3)
+    eh.top=2; assert(M.top_presses()==0)
+    eh.top=1; assert(M.top_presses()==nil)
+    assert(table.concat(eh.names,' ')=='coop_equip_top_on coop_equip_top_off coop_equip_top_on coop_equip_top_read'
+        ..' coop_equip_top_read coop_equip_top_read',table.concat(eh.names,' '))
+    eh.top,eh.answer=2,1
 end)()
 -- pause_open_equip_maps_the_answers (main/boot.lua's M.pause_open_equip): coop_pause_open_equip called with 4
 -- arguments; 1 back is 'opened', 2 'shown', 3 'locked', 4 'off', any other count nil and why. An older DLL without it:

@@ -173,6 +173,34 @@ function M.pause_hold(n)
     if got==2 then return 'off' end
     return nil,HOLDS[n]..' answered '..got
 end
+-- The closet's top hold (closet/equip/page.lua's Custom and Stock sort, native/src/closet/equip_hold.h keeps_top): while
+-- on, SB's UI_FaceButton_Top (its sort) is kept from SB and its presses counted. M.pause_top(on) answers as
+-- M.pause_hold (coop_equip_top_on or _off, 2 arguments). M.top_presses() the kept presses since the last call (0 to
+-- 16, the rest at the next call; coop_equip_top_read, 18 arguments: 2 + presses, 1 off then nil). An older DLL
+-- without them: nil and why.
+local TOPS={[true]='coop_equip_top_on',[false]='coop_equip_top_off',read='coop_equip_top_read'}
+local native_top,top_why={},{}
+if loaded then
+    for k,name in pairs(TOPS) do native_top[k],top_why[k]=package.loadlib(M.folder..'\\StellarCoop.dll',name) end
+end
+function M.pause_top(on)
+    local k=on==true -- Its own local: t[on==true] inside a concatenation read nil under Lua 5.4.5 here.
+    local name,f=TOPS[k],native_top[k]
+    if type(f)~='function' then
+        return nil,'the native part has no '..name..' ('..tostring(top_why[k] or why)..')'
+    end
+    local got=select('#',f(0,0))
+    if got==1 then return 'set' end
+    if got==2 then return 'off' end
+    return nil,name..' answered '..got
+end
+function M.top_presses()
+    local f=native_top.read
+    if type(f)~='function' then return nil,'the native part has no coop_equip_top_read' end
+    local got=select('#',f(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0))
+    if got>=2 then return got-2 end
+    return nil,'coop_equip_top_read answered '..got
+end
 -- The SBO menu's Closet row (closet/wiring.lua's closet_open, native/src/closet/pause_open.h), run by the native part on
 -- the game thread: SB's pause menu asked for on its Equipment page. How many of four arguments come back is the
 -- answer: 'opened' (SB took the request, or one already waits: the menu opens at its next UI tick unless SB's

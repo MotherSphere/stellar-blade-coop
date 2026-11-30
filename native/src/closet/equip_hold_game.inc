@@ -17,25 +17,33 @@ using LogicInput = void (*)(void *logic, void *event);   // FUN_141db2c60 and FU
 // FUN_1424fb070 (Cancel) and FUN_1424fafc0 (Confirm): write the FName to out, return out.
 using EquipHoldName = uint64_t *(*)(uint64_t *out);
 std::atomic<uint8_t> equip_hold_level{0};                 // coop::equip_hold::Hold, Lua's last.
+std::atomic<bool> equip_hold_top{false};                  // The top hold: the closet's own sort is on.
+coop::equip_hold::TopPresses equip_top_presses;           // Its kept presses; game thread only (hooks and exports).
 std::atomic<bool> equip_hold_live{false}, equip_hold_faulted{false};
 std::atomic<uint64_t> equip_hold_fault_code{0}, equip_hold_fault_rva{0}, equip_hold_fault_address{0};
 Filter equip_hold_state = Filter::untried; // The game thread's.
 
-// The reads of the decision, from SB's own event in SB's own call: the event's FName against the three FName globals
-// and the Cancel and Confirm names (0 when the level does not need one).
+// The reads of the decision, from SB's own event in SB's own call: the event's FName against the four FName globals
+// and the Cancel and Confirm names (0 when the level does not need one). A kept top press is counted.
 __declspec(noinline) coop::equip_hold::Verdict equip_hold_decide(uintptr_t event, coop::equip_hold::Hold h,
                                                                  uint64_t cancel, uint64_t confirm) {
   using namespace coop::equip_hold;
   const auto global = [](uint64_t g) { return at<uint64_t>(base + (g - game::kImageBase)); };
-  const Names names{global(kGameMenu), global(kLeftTrigger), global(kRightTrigger), cancel, confirm};
-  return decide(h, true, to_action(at<uint64_t>(event + kEventName), names));
+  const Names names{global(kGameMenu), global(kLeftTrigger), global(kRightTrigger), cancel, confirm, global(kFaceTop)};
+  const Action a = to_action(at<uint64_t>(event + kEventName), names);
+  if (keeps_top(equip_hold_top, true, a)) {
+    if (at<int32_t>(event + kEventPhase) == 0)
+      equip_top_presses.add();
+    return Verdict::held;
+  }
+  return decide(h, true, a);
 }
 // True when the action is kept from SB. Cancel's and Confirm's names are SB's own calls, outside the guard as SB makes
 // them, each only at the level that needs it (Cancel: camera, Confirm: pick); all keeps every name but the pause key's.
 bool equip_hold_keeps(void *event) {
   using namespace coop::equip_hold;
   const Hold h = static_cast<Hold>(equip_hold_level.load());
-  if (h == Hold::off || !equip_hold_live || equip_hold_faulted || blocked)
+  if ((h == Hold::off && !equip_hold_top) || !equip_hold_live || equip_hold_faulted || blocked)
     return false;
   uint64_t cancel[2] = {}, confirm[2] = {}; // SB compares 8 bytes; 16 so a longer FName write stays in the buffer.
   if (h == Hold::camera)
@@ -89,6 +97,8 @@ void equip_hold_tick() {
     return;
   equip_hold_live = false;
   equip_hold_level = 0;
+  equip_hold_top = false;
+  equip_top_presses.drop();
   equip_hold_state = Filter::off;
   uint64_t held = 0;
   for (size_t i = 0; i < coop::equip_hold::kSlots.size(); ++i)
@@ -107,5 +117,25 @@ int equip_hold_set(coop::equip_hold::Hold h) {
     return 2;
   equip_hold_level = static_cast<uint8_t>(h);
   return 1;
+}
+// coop_equip_top_on and _off's answer, as equip_hold_set's: 1 the top hold is set (off drops the presses not read),
+// 2 off.
+int equip_top_set(bool on) {
+  if (!game_pinned || blocked || equip_hold_faulted)
+    return 2;
+  if (equip_hold_state == Filter::untried)
+    equip_hold_install();
+  if (equip_hold_state != Filter::on)
+    return 2;
+  equip_hold_top = on;
+  if (!on)
+    equip_top_presses.drop();
+  return 1;
+}
+// coop_equip_top_read's answer: 2 + the kept top presses since the last read (0 to kTopRead, the rest kept), 1 off.
+int equip_top_read() {
+  if (!game_pinned || blocked || equip_hold_faulted || equip_hold_state != Filter::on)
+    return 1;
+  return 2 + equip_top_presses.read();
 }
 } // namespace coop::pose
