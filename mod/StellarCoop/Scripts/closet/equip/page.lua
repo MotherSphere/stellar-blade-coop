@@ -34,12 +34,14 @@
 --   R3 (a press edge of pad_bits' 4) and G (SB's own Favorite keys; F is SB's sort key) mark a custom outfit as a
 --     favourite. The D-pad Right press (coop_held going to 3) and the Right arrow are the Colour key: on a custom
 --     outfit row its Colour and options page, on a preset row its preset page, on our pack hair tile in the Hair Salon
---     its options page (a right click on the tile is the mouse's way). A base-game row (SB's own, a stock row) has no
---     options: no page (game check of 28aab25a: the hint showed on base-game rows in Stock). SB has no
+--     its options page (a right click on the tile is the mouse's way), on an SB suit row in SB's own sort the Global
+--     colours alone (the studio keeps SB's preview). In Stock a base-game row (SB's own, a stock row) opens no page
+--     (game check of 28aab25a: the hint showed on base-game rows in Stock). SB has no
 --     pause menu there: the page goes into the salon's WB_HairSalon_Master_C when its root is a canvas (salon.master).
 --     The pad's left and right (the left stick makes them too) are swallowed. The hint line shows 'Colour & options'
 --     (the D-pad Right glyph on a pad, 'Right arrow' on the keyboard) beside the camera hint while a row of ours with
---     options (a custom outfit, a pack hair tile) is under the cursor and no closet page shows; a left click on that
+--     options (a custom outfit, a pack hair tile) or an SB suit row outside Stock is under the cursor and no closet
+--     page shows; a left click on that
 --     hint is the Colour key (the mouse path, Schizo's decision: no Colour and options row).
 --   The closet's sorts (Schizo's decision: the Nano Suit sort is SB's own Triangle control): SB's SortIndex is read on
 --     its Nano Suit list each tick; once it comes back to a value seen in this cycle (SB went round its own modes) the
@@ -973,6 +975,10 @@ function EquipPage.new(o)
         end
         if not (cur and cur.target==list) then return false end
         local row=cur.row
+        -- An SB suit row outside Stock: the Global colours alone, the studio keeps SB's preview.
+        if not row and cur.kind=='suit' and sort~='stock' then
+            return open(function() pm.open_outfit(nil,nil) end,nil,true)
+        end
         if not row then return false end
         if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
         if not (has_options(row) and cur.kind=='suit') then return false end
@@ -986,7 +992,7 @@ function EquipPage.new(o)
         if custom_only() then return has_options(region.selected()) end
         if #stack>0 or not cur then return false end
         if cur.target==salon then return has_options(cur.row) end
-        return cur.target==list and cur.kind=='suit' and has_options(cur.row)
+        return cur.target==list and cur.kind=='suit' and (has_options(cur.row) or (cur.row==nil and sort~='stock'))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()

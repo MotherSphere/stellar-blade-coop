@@ -1382,7 +1382,7 @@ return run('page', {
         ok(h, 'the keyboard hint') eq(h.id, 'colour') ok(has({'C  Camera', 'None'}), 'beside the camera hint')
         s.pad_dev = true; p.tick()
         ok(has({'Colour & options', 'UI_DPad_Right'}), 'the pad hint')
-        L.sb(); p.tick() ok(not has({'Colour & options', 'UI_DPad_Right'}), "not on SB's suit row (no options)")
+        L.sb(); p.tick() ok(has({'Colour & options', 'UI_DPad_Right'}), "on SB's suit row in SB's sort")
         L.on('preset:1'); p.tick() ok(not has({'Colour & options', 'UI_DPad_Right'}), 'not on a preset row')
         L.on('custom:x'); p.tick()
         p.key('right') eq(p.showing(), true) p.tick()
@@ -1440,6 +1440,22 @@ return run('page', {
         s.K.at = 'rgb:primary:r'; p.pad('right')
         p.pad('back'); L.on('save_preset'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look again')
+    end,
+    -- An SB suit row in SB's own sort: the Global colours alone, by the D-pad, the Right arrow and the Colour & options
+    -- hint's click (review of 5ceba273: only Stock loses them).
+    an_sb_row_opens_the_global_colours = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        L.sb(); p.tick()
+        local n = ST.shows
+        s.held = 0; p.tick(); s.held = 3; p.tick()
+        eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], nil, 'no outfit: Global colours only') eq(opened(s)[3], nil)
+        eq(ST.shows, n, "the studio keeps SB's preview") eq(held(s), 1)
+        p.pad('back')
+        eq(p.key('right'), true) eq(#s.opens, 2) eq(opened(s)[2], nil)
+        p.key('back')
+        L.sb(); p.tick()
+        s.hint_hover = 'colour'
+        eq(p.click('left'), true) eq(#s.opens, 3, 'the hint on an SB row') eq(opened(s)[2], nil)
     end,
     -- Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows. A base-game row (SB's
     -- own, our stock row, a stock hair tile) has no options: no hint, and the D-pad Right, the Right arrow and a click
