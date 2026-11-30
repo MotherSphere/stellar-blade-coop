@@ -24,8 +24,8 @@ together. A full-body outfit overrides the body slots. It leaves the head, the h
 | `coop closet rescan` | Reads every installed CNS-format pack again and answers how many packs, reused packs, outfits and failed packs it found. See [Importing CNS-format packs](cns-import.md#the-pack-catalogue) |
 | `coop closet option <fit> variant <n>` | Sets the variant a pack outfit wears (1 is the pack's first). See [Outfit options](#outfit-options) |
 | `coop closet option <fit> toggle <slot> on\|off` | Shows or hides the piece on one material slot (a number) of a pack outfit in the variant it wears. See [Outfit options](#outfit-options) |
-| `coop closet preset save [name]` | Keeps the worn whole outfit, its variant and its options as a new preset. See [Presets and favourites](#presets-and-favourites) |
-| `coop closet preset wear\|delete <n>` | Wears or deletes preset n |
+| `coop closet preset save [name]` | Keeps the closet's whole look as a new preset. See [Presets and favourites](#presets-and-favourites) |
+| `coop closet preset wear\|overwrite\|delete <n>` | Wears preset n, gives it the look now or deletes it |
 | `coop closet preset rename <n> [name]` | Names preset n. No name gives it "Preset n" again |
 | `coop closet favourite <fit>` | Marks an outfit as a favourite, or takes the mark off |
 
@@ -159,8 +159,6 @@ the game equips. A native hold keeps the game's Confirm (and on a closet page it
 
 The Nano Suit list (the suit's Exterior button) gets these rows after the game's suits:
 
-- Save look as preset: keeps the worn whole outfit as a new preset, then opens the name page.
-- The presets, each by its name ("Preset n" with no name).
 - Colour and options: opens the Colour and options page of the suit row hovered last, else of the worn suit.
 - Sort: Custom (in the game's own sort modes) or Sort: Default (in the Stock sort): steps the closet's sort, the way
   in and out for the mouse.
@@ -227,7 +225,8 @@ last one closes.
 - Colour and options: Global colours first (see [Colours](#colours)), then the outfit's options (see
   [Outfit options](#outfit-options)) for an outfit that has some. The outfit shows on the studio while it is edited.
   On a game suit or an outfit with no options the page has Global colours only.
-- A preset's page: Wear, Rename and Delete. Rename opens the name page. Delete asks with a Yes/No page.
+- A preset's page: Load, Overwrite with current look, Rename and Delete. Rename opens the name page. Overwrite and
+  Delete ask with a Yes/No page.
 - The name page: 12 places, each a rolling value of A to Z, a to z, 0 to 9, space and `-`, then Save. It starts from
   the preset's name, cut to 12. Left and right change a place, up and down move between places. Save names the preset.
 - Yes/No pages: Reset Stellar Closet ("Every closet piece and colour comes off EVE"), Clear preview pictures and a
@@ -437,14 +436,22 @@ outfit, variant or material slot that is no longer installed is ignored and logg
 
 ### Presets and favourites
 
-The Nano Suit list's rows of ours start with Save look as preset, then the presets:
+The Presets button, first on the Exterior page, opens the Presets page: Save current look, then one row per preset.
 
-- Save look as preset (Select) keeps the worn whole outfit, its variant and its option values as preset n, the first
-  free number, then opens the name page. With no name it shows as "Preset n". `coop closet preset rename <n> <name>`
+- Save current look (pad A, Enter, Space or a left click) keeps the closet's whole look as preset n, the first free
+  number, then opens the name page. With no name it shows as "Preset n". `coop closet preset rename <n> <name>`
   names a preset too.
-- Each preset row shows its name. Select wears it at once: the outfit gets the preset's variant and values. The
-  Colour key on it opens its page: Wear, Rename (the name page) and Delete (a Yes/No page). A preset whose outfit is
-  no longer installed stays in the file and does not wear.
+- A preset row shows its look on the studio. A, Enter, Space or a left click opens its page: Load, Overwrite with
+  current look, Rename and Delete. B, Esc or a right click goes back. A preset with a piece whose pack is gone shows
+  "Missing pieces": Load wears the rest. A preset with none of its pieces left does not wear.
+
+A preset holds every closet choice (whole outfit, region pieces, head pieces, pack earrings), each worn piece's
+variant and option values, the four global colours and every Body Shape value. Load sets each of them, then wears
+the choices. A failed wear puts every layer back.
+
+A preset does not hold SB's own equipment. A suit, hair, earring or face accessory picked on SB's own rows is in SB's
+save, which the closet never writes. Load leaves it as SB has it now: a slot with no closet choice in the preset
+shows what SB has equipped there. To keep a hair in a preset, pick it on the closet's tiles in the Hair Salon.
 - On an outfit's row R3 (pad) or G (keyboard) marks the outfit as a favourite or takes the mark off.
 
 Presets and favourites are kept in `coop-closet-presets.txt`.
@@ -526,9 +533,8 @@ not load is left out and logged: the suit and the rest of the look are worn and 
 leaves the file for a later Lua load. When the head part refuses five tries in a row, the look is worn without its
 head pieces.
 
-Presets keep the worn head pieces with their variants and values (`<n> head <fit> <slot> <variant>` and
-`<n> h:<fit> <key>=<value>` in `coop-closet-presets.txt`). A preset head piece whose pack is gone is left out and
-logged: the preset still wears. A preset with no head piece (an older file) leaves the worn ones on.
+Presets keep the worn head pieces with their variants and values. A preset head piece whose pack is gone is left
+out and logged: the preset still wears. A preset from an older file with no head piece leaves the worn ones on.
 `coop closet thumbs` makes no picture of a head piece. A head piece has no body shape.
 
 ## Online sessions
