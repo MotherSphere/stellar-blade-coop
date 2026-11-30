@@ -129,7 +129,7 @@ function EquipPage.new(o)
     local clock=o.clock or function() return os.clock() end
     local sort=nil -- The closet's own sort on SB's Nano Suit list: nil (SB's), 'custom' or 'stock'.
     local sort_last,sort_seen=nil,{} -- SB's SortIndex at the last read; the ones seen since SB's cycle started.
-    local top_on=false -- The top hold as last handed to pause_top.
+    local top_on=nil -- The top hold as last handed to pause_top (nil: none yet; the first tick sends false).
     local top_ok=false -- The top hold is set: SB's sort presses reach only Lua (else read from SortIndex).
     local said_top=false -- The top hold's refusal logged.
     local up=false -- The page (or the salon) shows: set by tick.
@@ -880,6 +880,7 @@ function EquipPage.new(o)
         return now.row~=nil
     end
     local function pass()
+        if top_on==nil then top(false) end -- A Lua reload under a closet sort leaves no native top hold on.
         local t=clock()
         if t>=at then
             at=t+EquipPage.TICK

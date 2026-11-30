@@ -722,7 +722,7 @@ return run('page', {
         L.sort = 1; p.tick() L.sort = 2; p.tick()
         eq(p.sort(), nil, "SB's own modes")
         L.sort = 0; p.tick() -- SB's cycle wrapped.
-        eq(p.sort(), 'custom') same(s.tops, {true}, 'the top hold on')
+        eq(p.sort(), 'custom') same(s.tops, {false, true}, 'the first tick off, then the top hold on')
         eq(s.W.inven.vis, HIDDEN, "SB's list hidden under ours") same(s.R.opens, {'custom'})
         same(ids_of(s.R.rows), {'custom:x', 'custom:y', 'sort'}, 'only the custom outfits, then Sort: Stock')
         eq(s.R.rows[3].text, 'Sort: Stock')
@@ -735,9 +735,17 @@ return run('page', {
         -- Again: SB's own sort; the rows refilled each time.
         local n = L.refreshes
         s.top_n = 1; p.tick()
-        eq(p.sort(), nil) eq(p.filter(), 'all') eq(L.refreshes, n + 1) same(s.tops, {true, false})
+        eq(p.sort(), nil) eq(p.filter(), 'all') eq(L.refreshes, n + 1) same(s.tops, {false, true, false})
         -- The next cycle needs SB to go round again.
         L.sort = 1; p.tick() eq(p.sort(), nil)
+    end,
+    -- A Lua reload during a closet sort left the native top hold on: a new page's first tick hands pause_top false.
+    a_new_pages_first_tick_calls_pause_top_false = function()
+        local p, s = make({})
+        p.tick()
+        same(s.tops, {false}, 'sent once at the first tick')
+        p.tick()
+        same(s.tops, {false}, 'not again')
     end,
     custom_sort_rows_by_pad_key_and_mouse = function()
         for _, how in ipairs({'pad', 'key', 'click'}) do
