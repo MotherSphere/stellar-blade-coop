@@ -112,14 +112,20 @@ local function images(w)
     if tree then go(tree.RootWidget) end
     return out
 end
--- The UMG Buttons of w's own tree (user widgets inside it are not entered), read once at its creation.
+-- The UMG Buttons of w's tree and of the user widgets inside it (the game check of fc15cdc1: the mouse lit our tile
+-- while hovered() read none on the copy and its own Buttons), read once at its creation.
 local function inner_buttons(w)
     local out={}
     local cls=U.find(BUTTON)
+    local seen=0
     local function go(v)
         v=U.valid(v)
-        if not v then return end
+        if not v or seen>=WALK_CAP then return end
+        seen=seen+1
         if cls and v:IsA(cls) then out[#out+1]=v end
+        local sub=nil
+        pcall(function() sub=U.valid(v.WidgetTree) end)
+        if sub then go(sub.RootWidget) end
         local n=0
         pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
         for i=0,n-1 do go(v:GetChildAt(i)) end

@@ -314,6 +314,32 @@ return run('buttons', {
         same(names(vb), {'HB_Look_Title', 'HorizontalBox_3', 'HorizontalBox_4', 'HB_Patrner_Title',
             'HorizontalBox_6', 'HorizontalBox_7'})
     end,
+    -- The game check of fc15cdc1: the mouse lit our tile while hovered() read none. A Button inside a user widget of
+    -- the copy's tree is read too.
+    hover_reads_a_button_inside_a_nested_user_widget = function()
+        F.reset()
+        local p = F.page({})
+        local made = F.BUTTON_CLASS.make
+        local nested
+        F.BUTTON_CLASS.make = function()
+            local w = made()
+            local inner = F.panel('WB_Common_Button')
+            nested = F.panel('Button_Deep')
+            function nested:IsA(c) return c == F.UMG_BUTTON end
+            inner.WidgetTree = F.obj('WidgetTree', {RootWidget = nested})
+            w.WidgetTree.RootWidget.children[#w.WidgetTree.RootWidget.children + 1] = inner
+            return w
+        end
+        local good, why = pcall(function()
+            local b = make(p, {'head'})
+            b.tick()
+            eq(b.hovered(), nil)
+            nested.hover = true
+            eq(b.hovered(), 'head', 'the nested Button hovered')
+        end)
+        F.BUTTON_CLASS.make = made
+        if not good then error(why, 0) end
+    end,
     no_master_reads_nothing = function()
         F.reset()
         local b = Buttons.new({master = function() return nil end, shown = function() error('read') end})
