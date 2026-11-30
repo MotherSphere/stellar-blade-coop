@@ -59,6 +59,7 @@ return run('region_list', {
         end
         eq(lv.items[1].ItemName, 'Face') eq(lv.items[2].ItemName, 'Face 1') eq(lv.items[5].ItemName, 'Eyes')
         eq(lv.sel, lv.items[2], 'the first tile selected') eq(F.count('SetUserFocus ListView_Inven'), 1)
+        eq(r.info(), 'visible yes, pos 100,452 size 1240,1448 z 0, focus yes', 'the open line: slot and focus')
         eq(r.selected().id, 'Face:f1')
         lv.select(4) eq(r.selected().id, 'slot:Eyes', 'a header row')
     end,

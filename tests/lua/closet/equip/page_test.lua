@@ -853,6 +853,64 @@ return run('page', {
         n = names(W.lv)
         eq(n[#n], 'Y')
     end,
+    -- In game (bb5bb6aa) the Custom open logged our list shown and SB's list hidden, yet SB's Nano Suit rows and the
+    -- label Default showed and the arrows moved nothing: SB's refill after its sort reached our copy of SB's list class
+    -- (its rows put in our ListView) and the focus went off our list. Custom opens as a region page does (the same
+    -- widgets hidden, our list focused); a refill of our list gives our rows back and our list takes the focus again.
+    custom_opens_like_a_region_page_and_keeps_our_rows_and_focus = function()
+        local function lines_with(logs, needle)
+            local n = 0
+            for _, l in ipairs(logs) do if l:find(needle, 1, true) then n = n + 1 end end
+            return n
+        end
+        local function hid_names()
+            local out = {}
+            for _, c in ipairs(F.calls) do
+                local name, v = c:match('^SetVisibility (%S+) (%d+)$')
+                if name and tonumber(v) == HIDDEN then out[#out + 1] = name end
+            end
+            table.sort(out)
+            return out
+        end
+        -- A region page from our button.
+        local rp = on_button({}, 'head', {real_region = true})
+        F.calls = {}
+        rp.pad('select')
+        local region_hid = hid_names()
+        ok(#region_hid >= 2, "a region page hides SB's list and its tab strip")
+        -- The Custom sort from SB's wrapped cycle.
+        local p, s = make({}, nil, {real_region = true, real_list = function()
+            return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+        end})
+        local W = s.W
+        local function ours() for _, c in ipairs(W.root.children) do if c.ListView_Inven then return c end end end
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; p.tick()
+        F.calls = {}
+        W.inven.SortIndex = 0; p.tick()
+        eq(p.sort(), 'custom')
+        same(hid_names(), region_hid, 'Custom hides the widgets a region page hides')
+        local lv = ours().ListView_Inven
+        eq(F.count('SetUserFocus ListView_Inven'), 1, 'our list focused at the open') eq(lv.focus, true)
+        local line
+        for _, l in ipairs(s.logs) do if l:find('^equip: Custom sort open:') then line = l end end
+        ok(line:find('hid WB_Equip_Inven', 1, true), line) ok(line:find('WB_Equip_MainTab', 1, true), line)
+        ok(line:find('pos ', 1, true) and line:find(' z ', 1, true), line) ok(line:find('focus yes', 1, true), line)
+        ok(line:find('visible yes', 1, true), line)
+        -- SB's refill puts SB's rows in our list and takes the focus: our rows and the focus back.
+        local n = #lv.items
+        for i = 0, 4 do lv.items[#lv.items + 1] = F.row(i) end
+        lv.focus = false
+        p.tick()
+        eq(#lv.items, n, 'only our rows') eq(lv.items[1].DataIndex, -1, 'ours first')
+        eq(lv.focus, true, 'our list has the focus again') eq(F.count('SetUserFocus ListView_Inven'), 2)
+        eq(lines_with(s.logs, 'rows not ours'), 1, 'one line')
+        p.tick() eq(F.count('SetUserFocus ListView_Inven'), 2, 'focused: no call')
+        -- The focus alone taken: our list takes it again.
+        lv.focus = false
+        p.tick() eq(lv.focus, true) eq(F.count('SetUserFocus ListView_Inven'), 3)
+        eq(lines_with(s.logs, 'took the focus again'), 1, 'one line')
+    end,
     -- In game a read raised on every list read (each TICK s): the frames between them ran clean, so the hold went back
     -- to the camera mode's 1 there and the line was logged 536 times. Until a list read runs clean: hold 0 on every
     -- frame, the top hold off, one line with where it raised.

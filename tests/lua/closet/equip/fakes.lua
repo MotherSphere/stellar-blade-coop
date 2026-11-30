@@ -94,6 +94,7 @@ function F.view(items)
         return -1
     end
     function lv:RegenerateAllEntries() call('RegenerateAllEntries') end
+    function lv:ClearListItems() call('ClearListItems'); self.items, self.sel = {}, nil end
     -- lv.first: the 0-based index of the first entry drawn (a scroll), lv.shown: how many are drawn (nil: all).
     function lv:GetDisplayedEntryWidgets()
         local out = {}
@@ -195,6 +196,9 @@ function F.panel(name)
                 'SetHorizontalAlignment', 'SetVerticalAlignment'}) do
             sl[k] = function(_, v) sl[k .. '_v'] = v end
         end
+        function sl:GetPosition() return self.SetPosition_v end
+        function sl:GetSize() return self.SetSize_v end
+        function sl:GetZOrder() return self.SetZOrder_v or 0 end
         return sl
     end
     function w:AddChild(c) call('AddChild ' .. name); self.children[#self.children + 1] = c; c.parent = self
@@ -258,10 +262,13 @@ F.UMG_BUTTON = F.obj('Button')
 found_paths['/Script/UMG.Button'] = F.UMG_BUTTON
 -- SB's WB_Equip_LookButton_C: SB's default triangle on its icon Image (b.img).
 F.BUTTON_CLASS = F.class('WB_Equip_LookButton_C', function(b) F.button_tree(b, F.TRIANGLE) end)
--- SB's WB_Equip_InvenList_C: a panel with its own ListView_Inven (SetUserFocus logged).
+-- SB's WB_Equip_InvenList_C: a panel with its own ListView_Inven (SetUserFocus logged; it gives the list the focus,
+-- lv.focus, read by HasKeyboardFocus).
 F.LIST_CLASS = F.class('WB_Equip_InvenList_C', function(w)
     w.ListView_Inven = F.view({})
-    function w.ListView_Inven:SetUserFocus() call('SetUserFocus ListView_Inven') end
+    function w.ListView_Inven:SetUserFocus() call('SetUserFocus ListView_Inven'); self.focus = true end
+    function w.ListView_Inven:HasKeyboardFocus() return self.focus == true end
+    function w.ListView_Inven:HasFocusedDescendants() return false end
 end)
 
 function F.rows(n, prefix)

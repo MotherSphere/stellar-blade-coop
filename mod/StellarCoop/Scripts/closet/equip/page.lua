@@ -455,15 +455,16 @@ function EquipPage.new(o)
         end
         ended(root)
     end
-    -- A region's page: the first entry (SB's list hidden), our region list with its rows; hold 1.
-    local function open_region(id)
+    -- A region's page: the first entry (SB's list hidden), our region list with its rows (default
+    -- page_model.region_rows); hold 1. The Custom sort opens through it too.
+    local function open_region(id,rows)
         if #stack>0 then return false end
         local m=o.master and U.valid(o.master())
         if not m then log('equip: no pause menu for the region page'); return false end
         local e={region=id,same=true}
         if not first(e) then return false end
         cam_said=nil -- The camera's refusal is logged again on this page.
-        if not region.open(id,pm.region_rows(id)) then
+        if not region.open(id,rows or pm.region_rows(id)) then
             put_back(e)
             shown_sig=nil
             return false
@@ -508,19 +509,17 @@ function EquipPage.new(o)
         if eq and eq.hints and eq.sorts then
             rows[#rows+1]={id='sort',action='sort',text=eq.hints.sort:format(eq.sorts.stock)}
         end
-        local m=o.master and U.valid(o.master())
-        if #stack>0 or not m then return false end
-        local e={region='custom',same=true}
-        if not first(e) then return false end
-        if not region.open('custom',rows) then put_back(e); shown_sig=nil; return false end
+        if not open_region('custom',rows) then return false end
         if not said_custom then -- One line a Lua load: what the Custom open left on screen.
             said_custom=true
-            log(("equip: Custom sort open: %d rows, our list %s, SB's list %s"):format(#rows,
-                region.shown() and 'shown' or 'not shown',sb_list_shown() and 'visible' or 'hidden'))
+            local hid={}
+            for _,h in ipairs(stack[#stack].hid or {}) do
+                hid[#hid+1]=U.valid(h.w) and U.text(h.w:GetFName()) or h.full
+            end
+            log(("equip: Custom sort open: %d rows, our list %s, SB's list %s; hid %s; %s"):format(#rows,
+                region.shown() and 'shown' or 'not shown',sb_list_shown() and 'visible' or 'hidden',
+                table.concat(hid,', '),region.info and region.info() or 'no info'))
         end
-        counted=drain()
-        stack[#stack+1]=e
-        self.hold(1)
         return true
     end
     sort_off=function()

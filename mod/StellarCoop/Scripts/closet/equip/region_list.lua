@@ -23,8 +23,14 @@
 -- o: {master=fn -> the pause menu|nil, class=fn -> the class of SB's live WB_Equip_Inven, make_row=List.make_row,
 --     row_class=fn -> SB's row class (list.row_class), icon=fn(row) -> IconAssetPath|nil, controller=fn (default
 --     core/unreal.lua's), log}
+--   REFILL: under the Custom sort (opened right after SB's own sort, SB's list on screen) the game showed SB's Nano
+--     Suit rows and its label Default with our list on top and SB's own list Hidden, the arrows moving nothing (game
+--     check of bb5bb6aa): SB's refill after its sort reaches our copy of SB's list class too (shortcut: read from the
+--     symptoms, not in Ghidra; the open line and the lines below say what the game does). A count of our ListView's
+--     items that is not ours means rows not ours: ours are put in again. Our list without the focus takes it again.
+--
 -- RegionList.new(o) -> {open(region, rows), close(), shown() -> bool, selected() -> row|nil, mark(slot, fit), tick(),
---     forget(), stop()}
+--     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
@@ -41,6 +47,7 @@ local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
+local REFOCUS=5 -- Focus retakes an open at most: a focus read that never answers true must not refocus each frame.
 
 local function full(x) return U.text(x:GetFullName()) end
 local function child(w,name)
@@ -105,6 +112,29 @@ function RegionList.new(o)
         if pc then lv:SetUserFocus(pc) end
     end
     local function list_live() return alive() and cur.lv and live(cur.lv,cur.lfull) and cur.lv or nil end
+    local function focused(lv)
+        local ok,yes=pcall(function() return lv:HasKeyboardFocus() or lv:HasFocusedDescendants() end)
+        return ok and yes==true
+    end
+    -- REFILL: rows not ours in our ListView out, ours in again (fill selects the first tile and focuses the list);
+    -- our list without the focus takes it again.
+    local function keep(lv)
+        local n=tonumber(lv:GetNumItems())
+        if n and n~=#cur.kept then
+            once(('region list: %d rows not ours in our list (%d of ours): ours put in again'):format(n-#cur.kept,
+                #cur.kept))
+            lv:ClearListItems()
+            cur.kept,cur.lv={},nil
+            fill()
+            return
+        end
+        if focused(lv) or cur.refocus>=REFOCUS then return end
+        local pc=controller()
+        if not pc then return end
+        cur.refocus=cur.refocus+1
+        lv:SetUserFocus(pc)
+        once('region list: our list took the focus again')
+    end
 
     local self={}
     -- region's page with rows: our list in the pause menu's root canvas at AT, filled now or at a later tick.
@@ -136,7 +166,7 @@ function RegionList.new(o)
             log('region list: WB_Equip_InvenList_C visible at open: ours '..mine..", SB's "..#theirs..
                 ' ('..table.concat(theirs,'; ')..')')
         end
-        cur={w=w,full=full(w),region=region,rows=rows or {},kept={}}
+        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot}
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()
         return true
@@ -163,6 +193,18 @@ function RegionList.new(o)
         local at=(by_mouse and h) or s
         local k=at and at>=0 and cur.kept[at+1]
         return k and k.row or nil
+    end
+    -- Our list at the open: its visibility, its canvas slot's position, size and ZOrder, its ListView's focus.
+    function self.info()
+        if not alive() then return 'our list gone' end
+        local function xy(v) return v and ('%s,%s'):format(tostring(v.X),tostring(v.Y)) or '?' end
+        local function get(f) local ok,v=pcall(f); return ok and v or nil end
+        local sl=U.valid(cur.slot)
+        local lv=list_live()
+        return ('visible %s, pos %s size %s z %s, focus %s'):format(get(function() return cur.w:IsVisible() end)
+            and 'yes' or 'no',xy(sl and get(function() return sl:GetPosition() end)),
+            xy(sl and get(function() return sl:GetSize() end)),tostring(sl and get(function() return sl:GetZOrder() end)),
+            lv and focused(lv) and 'yes' or 'no')
     end
     -- After a wear: slot's rows marked Equiped for fit (nil: its None row), on our live rows only.
     function self.mark(slot,fit)
@@ -198,6 +240,7 @@ function RegionList.new(o)
         if not cur then return end
         if not cur.lv then fill() end
         local lv=list_live()
+        if lv then keep(lv); lv=list_live() end
         if lv then
             local t=top(lv)
             if t and cur.top and t~=cur.top then pcall(function() lv:RegenerateAllEntries() end) end
