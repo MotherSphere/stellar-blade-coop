@@ -10,7 +10,8 @@
 -- near any of SB's zone triggers (its lifts' and its story's). coop lift remove: that end gone.
 -- Each 250 ms pass (tick): the cabin of this map's end spawned within NEAR of EVE, one piece a pass, removed past FAR,
 -- removed while a cutscene plays, spawned only on a co-op save. A map change drops the handles (the actors went with
--- the world). The actors' paths are kept in a store, so the next Lua load sweeps what this one left.
+-- the world). One that is not the lift's own ends a ride with her input back. The actors' paths are kept in a store,
+-- so the next Lua load sweeps what this one left.
 -- The press (menu_key, or coop lift ride): in reach of the cabin, with the other end placed, no cutscene, warp, photo
 -- mode or bike, and going down SBO Xion's own checks passed (M.sboxion.can_enter). Down: her move input held, the
 -- gate drops, the cabin goes down, SB's sounds at SB's times, SB's black, then M.sboxion.enter_at(the bottom end):
@@ -227,6 +228,11 @@ function L.new(o)
                     end
                 end
                 return
+            end
+            if ride then -- Not the lift's map change (SB's fast travel, a death, a warp): the ride ends there.
+                log('lift: the map changed to '..map..' during the ride: the ride stops')
+                ride=nil
+                hold(false)
             end
         end
         if pending and os.clock()>pending.due then

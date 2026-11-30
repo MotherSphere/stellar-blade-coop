@@ -9,7 +9,8 @@
 -- moves; the ride down's steps on the game clock (gate, cabin, sounds, black, enter_at with the bottom end), the
 -- arrival in SBO Xion with the gate rising and the input given back; a refusal of enter_at sends the cabin back up;
 -- the ride up calls leave and the E04 arrival puts EVE on the top cabin under SB's black; no reload after the ride up
--- sends the cabin back down; coop off mid-ride; the sweep of an earlier load's actors.
+-- sends the cabin back down; a map change mid-ride that is not the lift's stops the ride; coop off mid-ride; the
+-- sweep of an earlier load's actors.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local D=require('world.xionlift.data')
 local L=require('world.xionlift.lift')
@@ -356,4 +357,28 @@ lift.tick()
 run(lift,5)
 assert(cab_at_root('bottom') and holds[#holds]==false and said[#said]:find('^failed') and lift.hint(),
     'Back after no reload: '..tostring(made[#made-1].gate))
+-- A map change mid-ride that is not the lift's (SB's fast travel, a death, a warp): the ride stops there with her input
+-- back, no warp to SBO Xion follows and the new world's clock (it starts near 0) does not hold the lift.
+local DESERT='/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p'
+lift=both_ends()
+in_e04(); eve_at(TOP_AT,-140)
+for _=1,4 do lift.tick() end
+assert(lift.press())
+run(lift,3)
+local calls_before=#x_calls
+me={at={X=0,Y=0,Z=0},map=DESERT}
+run(lift,8)
+assert(#x_calls==calls_before and holds[#holds]==false and logged('during the ride'),'No warp after a map change')
+in_e04()
+for _=1,4 do lift.tick() end
+game=5000
+assert(lift.press())
+run(lift,3)
+me={at={X=0,Y=0,Z=0},map=DESERT}
+game=1
+run(lift,2)
+in_e04()
+run(lift,2)
+ok,why=lift.press()
+assert(alive()==3 and ok,'The lift runs again: '..tostring(why))
 print('xionlift_lift_test ok')
