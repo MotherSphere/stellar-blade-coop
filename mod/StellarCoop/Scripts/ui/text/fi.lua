@@ -494,7 +494,7 @@ return {
             name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',
             reset_ask='Palautetaanko Stellar Closet? Kaikki vaatekaapin osat ja värit poistuvat EVEltä.',
             clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?',
-            camera='Kamera: vasen sauva siirtää, ristiohjain valo, %s voimakkuus, R3 nollaa, L3 tai B poistu'},
+            hints={camera='Kamera',pan='Siirto/Korkeus',light='Valo',bright='Kirkkaus',reset='Nollaa',leave='Poistu'}},
         tabs={head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',
             colour='Väri',weapon='Ase',full='Koko asu'},
         slots={Face='Kasvot',Hair='Hiukset',Ponytail='Poninhäntä',Ears='Korvat',Eyes='Silmät',Makeup='Meikki',

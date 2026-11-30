@@ -229,6 +229,7 @@ local function make(w, real, opts)
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
         buttons = B, region_list = R, controller = function() return PC end, cam = opts and opts.cam,
+        hints = opts and opts.hints, pad_device = function() return s.pad_dev end,
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() return W.master end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
@@ -1197,20 +1198,20 @@ return run('page', {
             local c = fake_cam()
             local p, s, L = make({}, nil, {cam = c})
             L.sb(); p.tick()
-            eq(p.key('cam_mode'), true, how) eq(c.on, true) eq(held(s), 2, 'camera: triggers and Cancel held')
-            same(s.tells, {T.en.closet.equip.camera:format('LT/RT')}, 'the camera line told')
+            eq(p.key('cam_mode'), true, how) eq(c.on, true) eq(held(s), 1, 'camera: every SB action held')
+            same(s.tells, {}, 'no notice: the keys show in the hint line')
             local r
             if how == 'pad' then r = p.pad('back') elseif how == 'key' then r = p.key('back') else r = p.key('cam_mode') end
             eq(r, true, how) eq(c.on, false, how)
-            eq(s.holds[#s.holds - 1], 2, 'the hold was camera when B came') eq(held(s), 0, 'leaving: hold 0')
+            eq(s.holds[#s.holds - 1], 1, 'the hold was camera when B came') eq(held(s), 0, 'leaving: hold 0')
             p.tick() eq(c.ticks > 0, true, 'the camera ticks on SB\'s list')
         end
-        -- The list going (SB's grid) turns the mode off.
+        -- The Hair Salon coming up turns the mode off.
         local c = fake_cam()
-        local p, s, L = make({}, nil, {cam = c})
+        local p, s, L, S = make({}, nil, {cam = c})
         L.sb(); p.tick()
         p.key('cam_mode')
-        L.kind = nil; p.tick()
+        S.up = true; p.tick()
         eq(c.on, false) eq(held(s), 0)
         -- The page forgetting stops the camera.
         p.forget() ok(c.stops >= 1, 'forget stops the camera')
@@ -1253,7 +1254,7 @@ return run('page', {
         _, f = cam.light() eq(f, 1.25, 'LT')
         lv = {0, 0, 0, 0}; p.tick()
         eq(p.key('light_down'), true) _, f = cam.light() eq(f, 1, 'Shift+U')
-        eq(held(s), 2)
+        eq(held(s), 1)
     end,
     r3_is_favourite_outside_camera_mode = function()
         local c = fake_cam()
@@ -1269,14 +1270,87 @@ return run('page', {
         local c = fake_cam()
         local p, s = on_button({}, 'head', {cam = c})
         eq(p.pad('select'), true)
+        local before = c.ticks -- The camera works on the grid: it ticked there.
         eq(p.key('cam_left'), true) eq(p.key('cam_mode'), true)
         s.bits = 0; p.tick(); s.bits = 2; p.tick()
-        same(c.words, {}) eq(c.toggles, 0) eq(c.ticks, 0)
+        same(c.words, {}) eq(c.toggles, 0) eq(c.ticks, before, 'no camera tick on the region page')
         eq(count(s.logs, 'camera: not on a region page'), 1, 'once a page open')
         s.bits = 0; p.tick()
         p.pad('back'); s.now = 1; p.pad('select')
         p.key('cam_left')
         eq(count(s.logs, 'camera: not on a region page'), 2, 'again on the next open')
         eq(held(s), 1)
+    end,
+    -- The in-game case: SB's real Nano Suit list or Exterior grid read by closet/equip/list.lua (fakes of the pause
+    -- menu), the real camera: L3's press turns the camera mode on (every SB action held) and off, by pad; C by key.
+    -- Before, the page refused the camera on the grid ('camera: only on SB's Nano Suit and Earring lists').
+    camera_mode_works_on_sbs_grid_and_list = function()
+        local List = require('closet.equip.list')
+        local Cam = require('closet.equip.camera')
+        for _, where in ipairs({'list', 'grid'}) do
+            for _, how in ipairs({'pad', 'key'}) do
+                local items = {}
+                for i = 0, 7 do items[#items + 1] = F.row(i) end
+                local W = F.page({items = items, list = where == 'list'})
+                W.lv.select(where == 'list' and 2 or nil)
+                local bits, holds, logs = 0, {}, {}
+                local list = List.new({log = function(m) logs[#logs + 1] = m end,
+                    master = function() return W.master end, rows = function() return {} end})
+                local cam = Cam.new({studio = function() return nil end, pad_bits = function() return bits end})
+                local stub = function() end
+                local S = {tick = stub, shown = function() return false end, hovered = stub, selected = stub,
+                    worn_alias = stub, forget = stub, stop = stub}
+                local ST = {show = function() return true end, tick = stub, forget = stub, stop = stub}
+                local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
+                local p = EquipPage.new({list = list, salon = S, studio = ST, model = model,
+                    closet = {choices = function() return {} end}, presets = {}, thumbs = {},
+                    pause_page = function() return 1 end, pad_bits = function() return bits end,
+                    dpad_held = function() return 0 end, log = function(m) logs[#logs + 1] = m end,
+                    pause_hold = function(n) holds[#holds + 1] = n; return 'set' end, clock = function() return 0 end,
+                    cam = cam, master = function() return W.master end})
+                p.tick()
+                eq(list.tick() == 'suit', where == 'list', where)
+                if how == 'pad' then bits = 2; p.tick() else eq(p.key('cam_mode'), true) end
+                eq(cam.mode(), true, where .. ' ' .. how) eq(holds[#holds], 1, 'camera mode: hold 1')
+                if how == 'pad' then bits = 0; p.tick(); bits = 2; p.tick() else p.key('cam_mode') end
+                eq(cam.mode(), false, 'off again') eq(holds[#holds], 0)
+                for _, l in ipairs(logs) do ok(not l:find('^camera: only'), l) end
+            end
+        end
+    end,
+    -- The camera's keys show as SB's key hints (closet/equip/hints.lua) above SB's hint bar, never as a notice: the
+    -- pad's glyphs while SB reads a pad, else the keyboard's words; none on a region page.
+    camera_keys_show_in_the_hint_line = function()
+        local shows = {}
+        local H = {show = function(list) shows[#shows + 1] = list or false end, stop = function() end}
+        local c = fake_cam()
+        local p, s, L, _, _, B, R = make({}, nil, {cam = c, hints = H})
+        local h = T.en.closet.equip.hints
+        s.pad_dev = true
+        L.sb(); p.tick()
+        same(shows[#shows], {{h.camera, 'UI_LeftThumbstick'}}, 'L3 Camera on SB\'s list')
+        p.key('cam_mode'); p.tick()
+        local line = shows[#shows]
+        eq(#line, 5) same(line[5], {h.pan, 'UI_LeftThumbstick'}, 'reading order left to right: pan first')
+        same(line[3], {h.bright, 'UI_LeftTrigger', 'UI_RightTrigger'}) same(line[1], {h.leave, 'Negative'})
+        s.pad_dev = false; p.tick()
+        line = shows[#shows]
+        eq(line[5][1], 'Shift+I J K L  ' .. h.pan) eq(line[5][2], 'None') eq(line[1][1], 'C  ' .. h.leave)
+        p.key('cam_mode'); p.tick()
+        same(shows[#shows], {{'C  ' .. h.camera, 'None'}})
+        same(s.tells, {}, 'no notice')
+        -- A region page: no camera line.
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        B.focus_id = 'head'; p.tick(); p.pad('select'); p.tick()
+        eq(shows[#shows], false, 'none on a region page')
+    end,
+    camera_mode_then_a_region_page_keeps_the_page_hold = function()
+        local c = fake_cam()
+        local p, s, L, _, _, B = make({}, nil, {cam = c})
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        p.key('cam_mode') eq(c.on, true, 'the camera works on the grid') eq(held(s), 1)
+        B.focus_id = 'head'; p.tick()
+        eq(p.pad('select'), true) p.tick()
+        eq(c.on, false, 'the region page leaves the camera mode') eq(held(s), 1, 'the page keeps its hold')
     end,
 })

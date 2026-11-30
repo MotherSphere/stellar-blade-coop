@@ -594,8 +594,9 @@ return {
             save='Save',yes='Yes',no='No',
             reset_ask='Reset Stellar Closet? Every closet piece and colour comes off EVE.',
             clear_ask='Clear every preview picture?',delete_ask='Delete %s?',
-            -- The studio camera mode's line (closet/equip/page.lua): the pad's intensity keys in %s.
-            camera='Camera: left stick move, D-pad light, %s intensity, R3 reset, L3 or B leave'},
+            -- The hint line of the studio camera (closet/equip/page.lua over closet/equip/hints.lua): a key's word after
+            -- its glyph (the pad) or its key name (the keyboard).
+            hints={camera='Camera',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave'}},
         tabs={head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
             colour='Colour',weapon='Weapon',full='Full outfit'},
         slots={Face='Face',Hair='Hair',Ponytail='Ponytail',Ears='Ears',Eyes='Eyes',Makeup='Makeup',

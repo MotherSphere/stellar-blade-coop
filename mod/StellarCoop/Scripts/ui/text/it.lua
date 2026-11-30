@@ -499,7 +499,7 @@ return {
             name='Nome',save='Salva',yes='Sì',no='No',
             reset_ask='Reimpostare Stellar Closet? Ogni capo e colore del guardaroba viene tolto a EVE.',
             clear_ask='Cancellare tutte le immagini di anteprima?',delete_ask='Eliminare %s?',
-            camera='Telecamera: levetta sinistra sposta, croce direzionale luce, %s intensità, R3 ripristina, L3 o B esci'},
+            hints={camera='Telecamera',pan='Sposta/Altezza',light='Luce',bright='Luminosità',reset='Ripristina',leave='Esci'}},
         tabs={head='Testa',torso='Busto',arms='Braccia',hips='Fianchi',intimate='Intimo',legs='Gambe',body='Corpo',
             colour='Colore',weapon='Arma',full='Outfit completo'},
         slots={Face='Viso',Hair='Capelli',Ponytail='Coda di cavallo',Ears='Orecchie',Eyes='Occhi',Makeup='Trucco',

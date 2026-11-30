@@ -483,7 +483,7 @@ return {
             name='Имя',save='Сохранить',yes='Да',no='Нет',
             reset_ask='Сбросить Stellar Closet? Все вещи и цвета гардероба снимаются с EVE.',
             clear_ask='Очистить все превью?',delete_ask='Удалить %s?',
-            camera='Камера: левый стик двигает, крестовина свет, %s яркость, R3 сброс, L3 или B выход'},
+            hints={camera='Камера',pan='Сдвиг/Высота',light='Свет',bright='Яркость',reset='Сброс',leave='Выход'}},
         tabs={head='Голова',torso='Торс',arms='Руки',hips='Таз',intimate='Интимное',legs='Ноги',body='Тело',
             colour='Цвет',weapon='Оружие',full='Весь костюм'},
         slots={Face='Лицо',Hair='Волосы',Ponytail='Хвост',Ears='Уши',Eyes='Глаза',Makeup='Макияж',

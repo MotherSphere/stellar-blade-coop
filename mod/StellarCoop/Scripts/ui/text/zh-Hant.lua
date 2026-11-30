@@ -391,7 +391,7 @@ return {
             name='名稱',save='儲存',yes='是',no='否',
             reset_ask='重設 Stellar Closet？衣櫥的所有部件與顏色都會從 EVE 身上移除。',
             clear_ask='清除所有預覽圖？',delete_ask='刪除 %s？',
-            camera='相機：左搖桿移動，十字鍵燈光，%s 亮度，R3 重設，L3 或 B 退出'},
+            hints={camera='相機',pan='平移/高度',light='燈光',bright='亮度',reset='重設',leave='退出'}},
         tabs={head='頭部',torso='軀幹',arms='手臂',hips='臀部',intimate='私密',legs='腿部',body='身體',colour='顏色',weapon='武器',
             full='整套服裝'},
         slots={Face='臉',Hair='頭髮',Ponytail='馬尾',Ears='耳朵',Eyes='眼睛',Makeup='妝容',FaceTattoo='臉部刺青',

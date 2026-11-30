@@ -17,7 +17,8 @@
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
 --     nil, controller=fn -> the player controller (default core/unreal.lua's), cam=closet/equip/camera.lua's or nil,
 --     tell=fn(picker) (M.tell: a notice in the player's language) or nil, snapped=fn(fit) (a new preview picture
---     of fit: its icon imported again, our rows filled again) or nil}
+--     of fit: its icon imported again, our rows filled again) or nil, hints=closet/equip/hints.lua's or nil,
+--     pad_device=fn -> true while SB reads a pad, or nil}
 -- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -58,13 +59,16 @@
 --     hides only the region list; its back opens the region list again, SB's list still hidden.
 --     A click on our button that SB's own button took too (not seen in the probe, kept safe): SB's list showing at the
 --     click opens no region page; SB's list showing under a region page closes it and leaves SB's list as SB put it.
---   The studio camera (closet/equip/camera.lua) works only on SB's Nano Suit and Earring lists with no closet page up
---     (SB's studio moves its zoom and yaw only in that state): there it ticks each frame and takes the camera words of
---     the keys (cam_*, light_*). Elsewhere those words and L3 do nothing and log once ('camera: not on a region page' on
---     a region or Shape page, once a page open). Camera mode (L3 in the camera, C, cam_mode) asks hold 2 and tells the
---     camera line; leaving it (L3, C, B, Esc, the list going away) asks hold 0. In camera mode R3 resets the camera in
---     place of the favourite, the D-pad Right and Left presses (coop_held 3 and 1) and the Right and Left arrows step
---     the light preset in place of the Colour key.
+--   The studio camera (closet/equip/camera.lua) works on SB's Equipment page with no closet page and no Hair Salon up:
+--     SB's Exterior grid and its lists (SB's studio damps zoom and yaw only on a list [research]; pan and lights work
+--     on both). There it ticks each frame and takes the camera words of the keys (cam_*, light_*). Elsewhere those
+--     words and L3 do nothing and log once ('camera: not on a region page' on a region or Shape page, once a page
+--     open). Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
+--     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
+--     0, 1 under a closet page. In camera mode R3 resets the camera in place of the favourite, the D-pad Right and Left
+--     presses (coop_held 3 and 1) and the Right and Left arrows step the light preset in place of the Colour key. Its
+--     keys show in a hint line of SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's
+--     glyphs while SB reads a pad (o.pad_device), else the keyboard's key names; out of camera mode only its L3 or C.
 --   Preview pictures (closet/thumbs.lua): the picture word (P, pad View held: the pad word menu) on SB's list with no
 --     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot());
 --     on a preset row the one whole outfit worn now (none: closet.picture.none). Told saved or failed (logged). On an
@@ -73,20 +77,21 @@
 --     thumbs.run(false, nil, true), its answer logged; when a run it started ends, list.refresh() once.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
---     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
---     SB's Back still works) while our row is selected in SB's list (list.selected()) or our tile in the Hair Salon
---     (salon.shown() and salon.selected()), else 0. Read every frame (a Confirm right after a move is held), sent
+--     hold(n) asked (1 all: a closet page or the camera mode, where Lua takes Back), else 3 (pick: Confirm and the
+--     triggers, SB's Back still works) while our row is selected in SB's list (list.selected()) or our tile in the Hair
+--     Salon (salon.shown() and salon.selected()), else 0. Read every frame (a Confirm right after a move is held), sent
 --     only on a change. 0 on forget, stop, the menu closing, a tab change, the salon going down and an error in the
 --     page's reads (one log line). The first tick sends 0, so a Lua reload leaves no hold.
 local Fits=require('closet.fits')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
-for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot'}) do NONE[k]=function() end end
+for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot','show'}) do
+    NONE[k]=function() end
+end
 NONE.mode=function() return false end
 -- The camera's words from the keys (main/keys.lua).
 local CAM_WORDS={cam_left=true,cam_right=true,cam_up=true,cam_down=true,cam_in=true,cam_out=true,cam_reset=true,
     cam_mode=true,light_next=true,light_up=true,light_down=true}
-local INTENSITY='LT/RT' -- The pad's intensity keys in the camera line [picks INTENSITY: LT/RT under the camera hold].
 local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- The closet's pages in SB's list box, in the online page's 3840 by 2160 units. SB's list box has no readable geometry
 -- while paused [P11: GetCachedGeometry 0], so these are fixed numbers left of the studio EVE (the Exterior buttons sit
@@ -100,6 +105,7 @@ local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; res
 function EquipPage.new(o)
     local list,salon,studio,model=o.list,o.salon,o.studio,o.model
     local buttons,region,cam=o.buttons or NONE,o.region_list or NONE,o.cam or NONE
+    local hints=o.hints or NONE
     local controller=o.controller or U.controller
     local Rows=o.rows or require('closet.equip.rows')
     local log=o.log or function() end
@@ -417,8 +423,8 @@ function EquipPage.new(o)
     -- Why the camera does nothing here, or nil on SB's list with no closet page.
     local function cam_where()
         if stack[1] and stack[1].region then return 'camera: not on a region page' end
-        if #stack==0 and not salon.shown() and cur and cur.kind then return nil end
-        return "camera: only on SB's Nano Suit and Earring lists"
+        if #stack==0 and not salon.shown() then return nil end -- SB's Exterior grid or one of its lists.
+        return "camera: only on SB's Equipment page"
     end
     -- true when the camera does nothing here (its reason logged once).
     local function refused()
@@ -427,13 +433,39 @@ function EquipPage.new(o)
         if why~=cam_said then cam_said=why; log(why) end
         return true
     end
-    -- The camera's mode handed to the hold: 2 on (the camera line told), 0 off.
+    -- The camera's mode handed to the hold: 1 on (every SB action held: R3 is SB's favourite, Triangle its sort,
+    -- Square its stats, Confirm its equip [V Ghidra FUN_141db0f80 state 2 handlers]; Lua takes Back), 0 off. Its keys
+    -- show in the hint line (camera_hints), never as a notice.
     local function sync()
         local m=cam.mode()==true
         if m==cam_on then return end
         cam_on=m
-        self.hold(m and 2 or 0)
-        if m and o.tell then o.tell(function(t) return t.closet.equip.camera:format(INTENSITY) end) end
+        self.hold((m or #stack>0) and 1 or 0)
+    end
+    -- The hint line (closet/equip/hints.lua) in reading order, or nil: in camera mode its keys, else the key that turns
+    -- it on, where the camera works (no closet page, no salon); the pad's glyphs while SB reads a pad (o.pad_device),
+    -- else the keyboard's words (closet keys of main/keys.lua).
+    local function camera_hints()
+        if cam_where() then return nil end
+        local t=(o.words and o.words() or {}).closet
+        local h=t and t.equip and t.equip.hints
+        if not h then return nil end
+        local pad=o.pad_device and o.pad_device()
+        if pad then
+            if not cam_on then return {{h.camera,'UI_LeftThumbstick'}} end
+            return {{h.pan,'UI_LeftThumbstick'},{h.light,'UI_DPad_Right'},{h.bright,'UI_LeftTrigger','UI_RightTrigger'},
+                {h.reset,'UI_RightThumbstick'},{h.leave,'Negative'}}
+        end
+        if not cam_on then return {{'C  '..h.camera,'None'}} end
+        return {{'Shift+I J K L  '..h.pan,'None'},{'V  '..h.light,'None'},{'Shift+U O  '..h.bright,'None'},
+            {'Backspace  '..h.reset,'None'},{'C  '..h.leave,'None'}}
+    end
+    -- The hint line shown: reading order to the hints' right-to-left slots.
+    local function show_hints(list)
+        local out=nil
+        if list then out={} for i=#list,1,-1 do out[#out+1]=list[i] end end
+        local ok,e=pcall(hints.show,out)
+        if not ok then log('equip: hints: '..tostring(e)) end
     end
     local function leave()
         if cam.mode() then cam.toggle() end
@@ -773,6 +805,7 @@ function EquipPage.new(o)
                 if l==1 and l3==0 then refused() end
             end
             l3=l
+            show_hints(camera_hints())
             if on_region() then
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: Body's Shape page.
                 if h==3 and dpad~=nil and dpad~=3 and on_region()=='body' and open(function() pm.open_shape() end) then
@@ -822,6 +855,7 @@ function EquipPage.new(o)
     -- The pause menu closed, rebuilt or on another tab: the studio drops its look with no engine call.
     function self.forget()
         reset()
+        pcall(hints.stop)
         region.forget()
         buttons.forget()
         local ok,e=pcall(cam.stop) -- SB's lights and carrier back, the mode off.
@@ -840,7 +874,8 @@ function EquipPage.new(o)
             end)
             if not ok then log('equip: page stop: '..tostring(e)) end
         end
-        local parts={{'camera',cam},{'region list',region},{'buttons',buttons},{'list',list},{'salon',salon},
+        local parts={{'hints',hints},{'camera',cam},{'region list',region},{'buttons',buttons},{'list',list},
+            {'salon',salon},
             {'studio',studio}}
         for _,p in ipairs(parts) do
             local ok,e=pcall(p[2].stop)

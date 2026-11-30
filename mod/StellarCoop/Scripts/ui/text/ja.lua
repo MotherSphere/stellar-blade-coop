@@ -426,7 +426,7 @@ return {
             name='名前',save='保存',yes='はい',no='いいえ',
             reset_ask='Stellar Closetをリセットしますか？クローゼットのパーツとカラーはすべてEVEから外れます。',
             clear_ask='プレビュー画像をすべて消去しますか？',delete_ask='%sを削除しますか？',
-            camera='カメラ: 左スティックで移動、十字キーでライト、%sで明るさ、R3でリセット、L3かBで終了'},
+            hints={camera='カメラ',pan='移動/高さ',light='ライト',bright='明るさ',reset='リセット',leave='終了'}},
         tabs={head='頭',torso='胴',arms='腕',hips='腰',intimate='秘部',legs='脚',body='体',colour='色',weapon='武器',
             full='衣装一式'},
         slots={Face='顔',Hair='髪',Ponytail='ポニーテール',Ears='耳',Eyes='目',Makeup='メイク',

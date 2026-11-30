@@ -494,7 +494,7 @@ return {
             name='Nombre',save='Guardar',yes='Sí',no='No',
             reset_ask='¿Restablecer Stellar Closet? Todas las piezas y colores del armario se quitan de EVE.',
             clear_ask='¿Borrar todas las imágenes de vista previa?',delete_ask='¿Eliminar %s?',
-            camera='Cámara: stick izquierdo mover, cruceta luz, %s intensidad, R3 restablecer, L3 o B salir'},
+            hints={camera='Cámara',pan='Mover/Altura',light='Luz',bright='Brillo',reset='Restablecer',leave='Salir'}},
         tabs={head='Cabeza',torso='Torso',arms='Brazos',hips='Caderas',intimate='Íntimo',legs='Piernas',body='Cuerpo',
             colour='Color',weapon='Arma',full='Atuendo completo'},
         slots={Face='Cara',Hair='Cabello',Ponytail='Cola de caballo',Ears='Orejas',Eyes='Ojos',Makeup='Maquillaje',

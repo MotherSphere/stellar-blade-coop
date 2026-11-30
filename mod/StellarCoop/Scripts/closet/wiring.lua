@@ -326,6 +326,9 @@ equip=function(M,Ui)
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
         buttons=equip.buttons,region_list=equip.region_list,cam=cam,
+        hints=require('closet.equip.hints').new({master=equip.master,log=equip.log}),
+        -- SB's input device: 3 to 6 a pad, 1 or 2 a keyboard [R ui/kit/kit.lua device()].
+        pad_device=function() local d=M.link and M.link.uidev and M.link.uidev(); return d~=nil and d>=3 and d<=6 end,
         tell=function(pick) if M.tell then M.tell(pick) end end,
         snapped=function(fit) -- The new full.png imported again, our rows filled again.
             local Thumbs=require('closet.thumbs')

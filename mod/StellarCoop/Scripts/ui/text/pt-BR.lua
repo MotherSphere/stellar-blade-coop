@@ -495,7 +495,7 @@ return {
             name='Nome',save='Salvar',yes='Sim',no='Não',
             reset_ask='Redefinir Stellar Closet? Todas as peças e cores do armário saem de EVE.',
             clear_ask='Limpar todas as imagens de prévia?',delete_ask='Excluir %s?',
-            camera='Câmera: analógico esquerdo move, direcional luz, %s intensidade, R3 redefine, L3 ou B sai'},
+            hints={camera='Câmera',pan='Mover/Altura',light='Luz',bright='Brilho',reset='Redefinir',leave='Sair'}},
         tabs={head='Cabeça',torso='Tronco',arms='Braços',hips='Quadris',intimate='Íntimo',legs='Pernas',body='Corpo',
             colour='Cor',weapon='Arma',full='Roupa completa'},
         slots={Face='Rosto',Hair='Cabelo',Ponytail='Rabo de cavalo',Ears='Orelhas',Eyes='Olhos',Makeup='Maquiagem',

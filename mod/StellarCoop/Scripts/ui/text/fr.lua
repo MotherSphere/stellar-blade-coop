@@ -499,7 +499,7 @@ return {
             name='Nom',save='Enregistrer',yes='Oui',no='Non',
             reset_ask='Réinitialiser Stellar Closet ? Chaque pièce et couleur du dressing quitte EVE.',
             clear_ask='Effacer tous les aperçus ?',delete_ask='Supprimer %s ?',
-            camera='Caméra : stick gauche déplacer, croix lumière, %s intensité, R3 réinitialiser, L3 ou B quitter'},
+            hints={camera='Caméra',pan='Bouger/Hauteur',light='Lumière',bright='Luminosité',reset='Réinitialiser',leave='Quitter'}},
         tabs={head='Tête',torso='Torse',arms='Bras',hips='Hanches',intimate='Intime',legs='Jambes',body='Corps',
             colour='Couleur',weapon='Arme',full='Tenue complète'},
         slots={Face='Visage',Hair='Cheveux',Ponytail='Queue de cheval',Ears='Oreilles',Eyes='Yeux',Makeup='Maquillage',

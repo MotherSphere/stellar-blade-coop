@@ -520,10 +520,13 @@ for name in pairs(R.TEXT) do
     for _,text in ipairs({eq.reset_ask,eq.clear_ask,eq.delete_ask:format(('W'):rep(12))}) do
         assert(Chat.clean(text)==text,name..'.closet.equip: '..text..': not clean chat text')
     end
-    -- The studio camera mode's line (closet/equip/page.lua, told as a notice): a clean chat line within 200 bytes.
-    assert(type(eq.camera)=='string' and select(2,eq.camera:gsub('%%s',''))==1,name..'.closet.equip.camera: one %s')
-    local cam_line=eq.camera:format('LT/RT')
-    assert(Chat.clean(cam_line)==cam_line,name..'.closet.equip.camera: over 200 bytes or not clean chat text')
+    -- The studio camera's hint line (closet/equip/page.lua over SB's key hints): each word within a key hint's cell,
+    -- clean text with its longest keyboard key name in front.
+    for _,k in ipairs({'camera','pan','light','bright','reset','leave'}) do
+        local text=eq.hints[k]
+        fits(name..'.closet.equip.hints.'..k,text,HINT)
+        assert(Chat.clean('Shift+I J K L  '..text)=='Shift+I J K L  '..text,name..'.closet.equip.hints.'..k..': not clean')
+    end
 end
 -- Stellar Closet's names: a slot name for each Slots.LIST id, a region page label for each Slots.MENUS id, and no
 -- other (the other tables have T.en's keys, checked above).

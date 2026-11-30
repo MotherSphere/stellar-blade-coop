@@ -491,7 +491,7 @@ return {
             name='Naam',save='Opslaan',yes='Ja',no='Nee',
             reset_ask='Stellar Closet resetten? Elk kledingstuk en elke kleur van de kast gaat van EVE af.',
             clear_ask='Alle voorbeeldafbeeldingen wissen?',delete_ask='%s verwijderen?',
-            camera='Camera: linkerstick verplaatsen, D-pad licht, %s intensiteit, R3 herstellen, L3 of B verlaten'},
+            hints={camera='Camera',pan='Schuif/Hoogte',light='Licht',bright='Helderheid',reset='Herstellen',leave='Verlaten'}},
         tabs={head='Hoofd',torso='Romp',arms='Armen',hips='Heupen',intimate='Intiem',legs='Benen',body='Lichaam',
             colour='Kleur',weapon='Wapen',full='Hele outfit'},
         slots={Face='Gezicht',Hair='Haar',Ponytail='Paardenstaart',Ears='Oren',Eyes='Ogen',Makeup='Make-up',

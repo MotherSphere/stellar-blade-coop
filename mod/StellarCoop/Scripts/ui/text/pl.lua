@@ -485,7 +485,7 @@ return {
             name='Nazwa',save='Zapisz',yes='Tak',no='Nie',
             reset_ask='Zresetować Stellar Closet? Wszystkie części i kolory z szafy zostaną zdjęte z EVE.',
             clear_ask='Wyczyścić wszystkie obrazy podglądu?',delete_ask='Usunąć %s?',
-            camera='Kamera: lewa gałka ruch, krzyżak światło, %s jasność, R3 reset, L3 lub B wyjście'},
+            hints={camera='Kamera',pan='Ruch/Wysokość',light='Światło',bright='Jasność',reset='Reset',leave='Wyjście'}},
         tabs={head='Głowa',torso='Tułów',arms='Ręce',hips='Biodra',intimate='Intymne',legs='Nogi',body='Ciało',
             colour='Kolor',weapon='Broń',full='Cały strój'},
         slots={Face='Twarz',Hair='Włosy',Ponytail='Kucyk',Ears='Uszy',Eyes='Oczy',Makeup='Makijaż',

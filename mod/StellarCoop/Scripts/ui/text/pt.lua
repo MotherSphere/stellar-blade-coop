@@ -494,7 +494,7 @@ return {
             name='Nome',save='Guardar',yes='Sim',no='Não',
             reset_ask='Repor Stellar Closet? Todas as peças e cores do roupeiro saem de EVE.',
             clear_ask='Limpar todas as imagens de pré-visualização?',delete_ask='Eliminar %s?',
-            camera='Câmara: analógico esquerdo move, direcional luz, %s intensidade, R3 repõe, L3 ou B sai'},
+            hints={camera='Câmara',pan='Mover/Altura',light='Luz',bright='Brilho',reset='Repor',leave='Sair'}},
         tabs={head='Cabeça',torso='Tronco',arms='Braços',hips='Ancas',intimate='Íntimo',legs='Pernas',body='Corpo',
             colour='Cor',weapon='Arma',full='Roupa completa'},
         slots={Face='Rosto',Hair='Cabelo',Ponytail='Rabo de cavalo',Ears='Orelhas',Eyes='Olhos',Makeup='Maquilhagem',

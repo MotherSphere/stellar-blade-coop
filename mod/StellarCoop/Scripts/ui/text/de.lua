@@ -507,7 +507,7 @@ return {
             name='Name',save='Speichern',yes='Ja',no='Nein',
             reset_ask='Stellar Closet zurücksetzen? Jedes Closet-Teil und jede Farbe kommt von EVE herunter.',
             clear_ask='Alle Vorschaubilder löschen?',delete_ask='%s löschen?',
-            camera='Kamera: linker Stick bewegen, Steuerkreuz Licht, %s Helligkeit, R3 zurücksetzen, L3 oder B verlassen'},
+            hints={camera='Kamera',pan='Schwenken/Höhe',light='Licht',bright='Helligkeit',reset='Zurücksetzen',leave='Verlassen'}},
         tabs={head='Kopf',torso='Torso',arms='Arme',hips='Hüfte',intimate='Intim',legs='Beine',body='Körper',
             colour='Farbe',weapon='Waffe',full='Ganzes Outfit'},
         slots={Face='Gesicht',Hair='Haare',Ponytail='Pferdeschwanz',Ears='Ohren',Eyes='Augen',Makeup='Make-up',

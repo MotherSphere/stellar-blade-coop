@@ -481,7 +481,7 @@ return {
             name='Navn',save='Gem',yes='Ja',no='Nej',
             reset_ask='Nulstil Stellar Closet? Alle garderobedele og farver tages af EVE.',
             clear_ask='Ryd alle forhåndsbilleder?',delete_ask='Slet %s?',
-            camera='Kamera: venstre stik flytter, D-pad lys, %s lysstyrke, R3 nulstil, L3 eller B forlad'},
+            hints={camera='Kamera',pan='Panorer/højde',light='Lys',bright='Lysstyrke',reset='Nulstil',leave='Forlad'}},
         tabs={head='Hoved',torso='Overkrop',arms='Arme',hips='Hofter',intimate='Intimt',legs='Ben',body='Krop',
             colour='Farve',weapon='Våben',full='Hel dragt'},
         slots={Face='Ansigt',Hair='Hår',Ponytail='Hestehale',Ears='Ører',Eyes='Øjne',Makeup='Makeup',

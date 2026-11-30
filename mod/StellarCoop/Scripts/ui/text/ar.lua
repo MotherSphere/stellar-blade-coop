@@ -466,7 +466,7 @@ return {
             name='الاسم',save='حفظ',yes='نعم',no='لا',
             reset_ask='إعادة ضبط Stellar Closet؟ تُزال كل قطع الخزانة وألوانها عن EVE.',
             clear_ask='مسح كل صور المعاينة؟',delete_ask='حذف %s؟',
-            camera='الكاميرا: العصا اليسرى للتحريك، D-pad للإضاءة، %s للشدة، R3 لإعادة الضبط، L3 أو B للخروج'},
+            hints={camera='الكاميرا',pan='تحريك/ارتفاع',light='الإضاءة',bright='السطوع',reset='إعادة الضبط',leave='خروج'}},
         tabs={head='الرأس',torso='الجذع',arms='الذراعان',hips='الوركان',intimate='الحميمية',legs='الساقان',
             body='الجسم',colour='اللون',weapon='السلاح',full='الزي كاملًا'},
         slots={Face='الوجه',Hair='الشعر',Ponytail='ذيل الحصان',Ears='الأذنان',Eyes='العينان',Makeup='المكياج',

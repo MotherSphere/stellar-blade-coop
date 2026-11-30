@@ -450,7 +450,7 @@ return {
             name='ชื่อ',save='บันทึก',yes='ใช่',no='ไม่',
             reset_ask='รีเซ็ต Stellar Closet หรือไม่ ชุดและสีจากตู้จะถูกถอดจาก EVE',
             clear_ask='ล้างภาพตัวอย่างทั้งหมดหรือไม่',delete_ask='ลบ %s หรือไม่',
-            camera='กล้อง: สติกซ้ายเลื่อน, D-pad แสง, %s ความสว่าง, R3 รีเซ็ต, L3 หรือ B ออก'},
+            hints={camera='กล้อง',pan='เลื่อน/ความสูง',light='แสง',bright='ความสว่าง',reset='รีเซ็ต',leave='ออก'}},
         tabs={head='ศีรษะ',torso='ลำตัว',arms='แขน',hips='สะโพก',intimate='จุดซ่อนเร้น',legs='ขา',body='ร่างกาย',
             colour='สี',weapon='อาวุธ',full='ชุดทั้งชุด'},
         slots={Face='ใบหน้า',Hair='ผม',Ponytail='หางม้า',Ears='หู',Eyes='ดวงตา',Makeup='เมคอัพ',

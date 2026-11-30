@@ -479,7 +479,7 @@ return {
             name='Namn',save='Spara',yes='Ja',no='Nej',
             reset_ask='Återställa Stellar Closet? Alla garderobsdelar och färger tas av EVE.',
             clear_ask='Rensa alla förhandsbilder?',delete_ask='Ta bort %s?',
-            camera='Kamera: vänster spak flyttar, styrkors ljus, %s ljusstyrka, R3 återställ, L3 eller B lämna'},
+            hints={camera='Kamera',pan='Panorera/Höjd',light='Ljus',bright='Ljusstyrka',reset='Återställ',leave='Lämna'}},
         tabs={head='Huvud',torso='Bål',arms='Armar',hips='Höfter',intimate='Intimt',legs='Ben',body='Kropp',
             colour='Färg',weapon='Vapen',full='Hel dräkt'},
         slots={Face='Ansikte',Hair='Hår',Ponytail='Hästsvans',Ears='Öron',Eyes='Ögon',Makeup='Smink',
