@@ -16,6 +16,10 @@
 -- hair's colour as the variant of its VariationIndex). Load shows them through the closet like any choice: SB's save
 -- is never written. A row with no stock fit (the catalogue not read yet) is left out, logged; o.sb answering nil (an
 -- older DLL, coop off) leaves them all out, logged once.
+-- Limit (open for Schizo): a slot SB leaves empty ('<type>=-') or a row left out is not kept as "nothing here". Load
+-- then shows what SB has equipped in that slot now: an earring or face accessory saved as none comes back, a suit or
+-- hair with no stock fit leaves SB's current one. The closet has no display-only hide for SB's SBAccSlot1 or its face
+-- accessory (head/wear.lua hides only the ponytail). Upgrade: such a hide path, once its game facts are read.
 -- Not in a snapshot: the dress's body mode and skin (never kept in a file) and SB's ponytail (no ESBEquipType of its
 -- own: its hair row's second part, the Short swap read by SB from a setting not identified).
 -- wear(n, put) gives each worn fit its variant and values (set_variant, take), then the colours and the shape (take),
