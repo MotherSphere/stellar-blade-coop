@@ -128,7 +128,7 @@ local function make(w, real, opts)
     function P.choices(n) return s.preset_choices[n] end
     function P.list() return {{n = 1, fit = 'x'}} end
     function P.rename(n, name) s.renames = (s.renames or 0) + 1; return true end
-    function P.delete() end
+    function P.delete(n) s.deletes = (s.deletes or 0) + 1 end
     -- Our Exterior buttons: B.focus_id has the focus, B.hover_id the mouse.
     local B = {focuses = {}, ticks = 0, stops = 0, forgets = 0}
     function B.tick() B.ticks = B.ticks + 1 end
@@ -430,6 +430,25 @@ return run('page', {
         s.K.at = 'load'
         p.click('left')
         same(s.preset_wears, {1}, 'once')
+    end,
+    -- A click that finds no row on a Yes/No page runs nothing: the cursor starts on Yes (Delete cannot be undone).
+    a_missed_click_on_a_confirm_page_runs_no_yes = function()
+        local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.pad('select')
+        s.K.at = 'delete'
+        p.click('left')
+        same(opened(s), {'open_confirm', {delete = 1}})
+        s.K.miss, s.K.at = true, 'yes'
+        eq(p.click('left'), true)
+        eq(s.deletes, nil, 'no preset deleted') eq(p.showing(), true, 'the question stays')
+        eq(count(s.logs, "equip: a left click found no row of the page under the mouse: the cursor's row runs"
+            .. ' (no mouse position)'), 0)
+        -- A click on Yes itself still answers.
+        s.K.miss = false
+        p.click('left')
+        eq(s.deletes, 1, 'a click on Yes deletes')
     end,
     -- The Colour key does nothing on the Presets page: no preset page by D-pad Right or the Right arrow.
     no_colour_key_on_the_presets_page = function()

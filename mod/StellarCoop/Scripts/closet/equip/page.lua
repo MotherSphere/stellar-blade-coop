@@ -72,8 +72,8 @@
 --     bar (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the
 --     index (SetSelectedIndex). While a page shows: hold(1), no hover, SB-equip, favourite or Colour key rule, the
 --     pad's and keys' words go to the page. A left click presses the page's row under the mouse; a click that finds
---     no row there runs the cursor's row (logged with the mouse's place), as a click on a region page runs its
---     selected row. The keys' up and down come from nav_presses while it counts (one row a
+--     no row there runs the cursor's row on the preset page only (logged with the mouse's place), as a click on a
+--     region page runs its selected row. The keys' up and down come from nav_presses while it counts (one row a
 --     press: UE4SS's binds miss a press shorter than their poll), the binds' then dropped; the presses made before the
 --     first page opened are dropped. Its close fills our rows again, the selection back on the row that opened it; the
 --     Colour and options page changes no row, so its close keeps SB's list as it was. The hover rules then show the
@@ -200,7 +200,8 @@ function EquipPage.new(o)
     local kit=nil -- The online page the closet's pages show on, made at the first open.
     -- The pages shown, last on top: {how=fn (opens it in pm), hid={{w, full, vis}}, index, from, same=true (an outfit's
     -- Colour and options page or a region page: no row of ours changes), region=id (a region page: no online page),
-    -- over=true (an online page over a region page: it hid the region list)}.
+    -- over=true (an online page over a region page: it hid the region list), miss=true (the preset page: a left click
+    -- that finds no row runs the cursor's row)}.
     local stack={}
     local todo=nil -- What a page's answer asked ({key, arg}), run after the press.
     -- Whether the kit's last press reached a row (its act ran or it refused): a click that reached none runs the
@@ -529,8 +530,8 @@ function EquipPage.new(o)
         log("equip: the Hair Salon's root is not a canvas: no closet page there")
         return nil
     end
-    local function open(how,from,same)
-        local e={how=how,from=from,same=same}
+    local function open(how,from,same,miss)
+        local e={how=how,from=from,same=same,miss=miss}
         local top=stack[#stack]
         if not top or top.region then
             local m=host()
@@ -953,7 +954,7 @@ function EquipPage.new(o)
             if not n then log('equip: no preset saved: '..tostring(why)); return true end
             return open(function() pm.open_name(n) end,'preset:'..n)
         end
-        if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
+        if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id,nil,true) end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
@@ -1192,8 +1193,11 @@ function EquipPage.new(o)
             pressed,heard=false,nil
             kit.click(clock())
             -- No row of the page under the mouse (the game check of c6cf001: a click on the preset page's Load row did
-            -- nothing, Enter worked): the cursor's row runs, as a click on a region page runs its selected row.
-            if not pressed and heard~='refuse' and not gone() then
+            -- nothing, Enter worked): the cursor's row runs, as a click on a region page runs its selected row. Only
+            -- on the preset page: on a Yes/No page a stray click would run Yes (Delete, Overwrite, Reset cannot be
+            -- undone). shortcut: a stray click on the preset page runs its cursor's row (Load on open), until
+            -- EquipPage.AT is fixed from the logged mouse place of a game check; then drop this fallback.
+            if not pressed and heard~='refuse' and not gone() and stack[#stack].miss then
                 local x,y=(o.pointer or function() end)()
                 log("equip: a left click found no row of the page under the mouse: the cursor's row runs"
                     ..(x and (' (mouse at %s, %s)'):format(x,y) or ' (no mouse position)'))
