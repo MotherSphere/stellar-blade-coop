@@ -226,7 +226,8 @@ local function make(w, real, opts)
                 K.navs[#K.navs + 1] = word
                 if word == 'select' or word == 'left' or word == 'right' then press(word) end
             end,
-            click = function() K.clicks = K.clicks + 1; press('select') end,
+            -- K.miss: the click finds no row under the mouse (the game check of c6cf001 on the preset page).
+            click = function() K.clicks = K.clicks + 1; if not K.miss then press('select') end end,
             tick = function() K.ticks = K.ticks + 1 end}
     end}
     if real then online_page = require('ui.kit.online_page') end
@@ -407,6 +408,28 @@ return run('page', {
             press()
             eq(go_back(), true) eq(p.showing(), false) same(B.focuses, {'presets', 'presets'}, how)
         end
+    end,
+    -- A left click on a page that finds no row under the mouse runs the cursor's row, as a click on a region page runs
+    -- its selected row (the game check of c6cf001: a click on the preset page's Load row did nothing, Enter worked).
+    one_click_runs_the_cursor_row_when_the_page_finds_none = function()
+        local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.pad('select')
+        same(opened(s), {'open_preset', 1})
+        s.K.miss, s.K.at = true, 'load'
+        eq(p.click('left'), true)
+        same(s.preset_wears, {1}, 'one click: Load ran') eq(p.showing(), false, 'every page closed')
+        local line = "equip: a left click found no row of the page under the mouse: the cursor's row runs"
+        eq(count(s.logs, line .. ' (no mouse position)'), 1)
+        -- A click the page took (its row under the mouse) runs that row once.
+        p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.pad('select')
+        s.K.at = 'load'
+        p.click('left')
+        same(s.preset_wears, {1}, 'once')
     end,
     -- The Colour key does nothing on the Presets page: no preset page by D-pad Right or the Right arrow.
     no_colour_key_on_the_presets_page = function()

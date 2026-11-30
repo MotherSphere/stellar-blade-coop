@@ -71,7 +71,9 @@
 --     that press never leaves its list); the first entry hid SB's WB_Equip_Inven, WB_Equip_MainTab and its shown hint
 --     bar (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the
 --     index (SetSelectedIndex). While a page shows: hold(1), no hover, SB-equip, favourite or Colour key rule, the
---     pad's and keys' words go to the page. The keys' up and down come from nav_presses while it counts (one row a
+--     pad's and keys' words go to the page. A left click presses the page's row under the mouse; a click that finds
+--     no row there runs the cursor's row (logged with the mouse's place), as a click on a region page runs its
+--     selected row. The keys' up and down come from nav_presses while it counts (one row a
 --     press: UE4SS's binds miss a press shorter than their poll), the binds' then dropped; the presses made before the
 --     first page opened are dropped. Its close fills our rows again, the selection back on the row that opened it; the
 --     Colour and options page changes no row, so its close keeps SB's list as it was. The hover rules then show the
@@ -201,6 +203,9 @@ function EquipPage.new(o)
     -- over=true (an online page over a region page: it hid the region list)}.
     local stack={}
     local todo=nil -- What a page's answer asked ({key, arg}), run after the press.
+    -- Whether the kit's last press reached a row (its act ran or it refused): a click that reached none runs the
+    -- cursor's row.
+    local pressed,heard=false,nil
     local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
     local bulk=false -- A bulk run Make preview pictures started may still run.
@@ -531,8 +536,10 @@ function EquipPage.new(o)
             local m=host()
             if not m then if o.sound then o.sound('refuse') end return false end
             kit=kit or Page.new({log=log,words=o.words,guide_words=o.guide_words or function() return {} end,
-                ctx=function() return {} end,theme=o.theme,pointer=o.pointer or function() end,sound=o.sound,
+                ctx=function() return {} end,theme=o.theme,pointer=o.pointer or function() end,
+                sound=function(n) heard=n; if o.sound then o.sound(n) end end,
                 model=pm,at=EquipPage.AT,act=function(action,key,arg)
+                    pressed=true
                     if action=='closet' then todo={key,arg} end
                     return action=='set' or action=='closet'
                 end})
@@ -1182,7 +1189,16 @@ function EquipPage.new(o)
         end
         if #stack>0 then
             if button=='right' then return back() end
+            pressed,heard=false,nil
             kit.click(clock())
+            -- No row of the page under the mouse (the game check of c6cf001: a click on the preset page's Load row did
+            -- nothing, Enter worked): the cursor's row runs, as a click on a region page runs its selected row.
+            if not pressed and heard~='refuse' and not gone() then
+                local x,y=(o.pointer or function() end)()
+                log("equip: a left click found no row of the page under the mouse: the cursor's row runs"
+                    ..(x and (' (mouse at %s, %s)'):format(x,y) or ' (no mouse position)'))
+                kit.nav('select',clock())
+            end
             if not gone() then run_todo() end
             return true
         end
