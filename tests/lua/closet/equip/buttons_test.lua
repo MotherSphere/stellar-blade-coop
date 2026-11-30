@@ -364,13 +364,43 @@ return run('buttons', {
         eq(t1.nav[D], t3.btn) eq(t3.nav[U], t1.btn)
         eq(t3.nav[D], p.buttons[4], 'last row Down: Comrades') eq(p.buttons[4].nav[U], t3.btn, 'and back Up')
         eq(p.buttons[5].nav[U], t3.btn, 'the second Comrades tile: the short row clamped')
+        eq(p.buttons[4].nav[R], p.buttons[5], 'Drone Right: Lily')
+        eq(p.buttons[5].nav[L], p.buttons[4], 'Lily Left: Drone')
+        eq(p.buttons[4].nav[D], p.buttons[6], 'Drone Down: the mask tile')
+        eq(p.buttons[5].nav[D], p.buttons[6], 'Lily Down: the mask tile (only tile on that row)')
+        eq(p.buttons[6].nav[U], p.buttons[4], 'the mask tile Up: Drone')
         eq(p.buttons[1].nav[D], nil, "SB's upper row untouched")
         same(spy.logs[2], 'equip buttons: SB rules before ours (not Escape): WB_Equip_LookButton3 Down 4')
         b.stop()
         eq(p.buttons[3].base[D], 0, 'the Custom rule back as Escape') eq(p.buttons[7].base[D], 0)
         eq(p.buttons[4].base[U], 0, 'Comrades Up back')
+        eq(p.buttons[4].base[R], 0, 'Drone Right back') eq(p.buttons[5].base[L], 0, 'Lily Left back')
         ok(spy.logs[#spy.logs]:find('SB rule WB_Equip_LookButton3 Down 4 given back as Escape', 1, true),
             spy.logs[#spy.logs])
+    end,
+    -- Game check of 53f7a686: Right from Drone stayed there when Lily was locked. FUN_141dd0f00 sets
+    -- bLocked through FUN_141dafb90 [V Ghidra 26123051]; FUN_143d036b0 then rejects the nav target.
+    -- A later tick (the tiles already built) still clears the lock, because SB may set it again.
+    a_later_tick_unlocks_a_locked_comrades_tile = function()
+        F.reset()
+        local p = F.page({})
+        local lily = p.buttons[5]
+        lily.bLocked = true
+        lily.enabled = false
+        function lily:GetIsEnabled() return self.enabled ~= false end
+        function lily:SetIsEnabled(v) self.enabled = v == true end
+        local b, spy = make(p, {'presets', 'head'})
+        b.tick()
+        eq(lily.bLocked, false, 'cleared on the first tick') eq(lily.enabled, true)
+        lily.bLocked = true
+        lily.enabled = false
+        b.tick()
+        eq(lily.bLocked, false, 'cleared again while the tiles stay') eq(lily.enabled, true)
+        local said = 0
+        for _, l in ipairs(spy.logs) do
+            if l:find('unlocked WB_Equip_LookButton5', 1, true) then said = said + 1 end
+        end
+        eq(said, 1, 'one line a Lua load')
     end,
     no_tile_left_gives_sb_rules_back = function()
         F.reset()

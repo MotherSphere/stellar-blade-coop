@@ -398,6 +398,78 @@ function Buttons.new(o)
         sb_rules={}
     end
 
+
+    -- SB's Comrades tiles (LookButton4 and 5 on HorizontalBox_6, LookButton6 on HorizontalBox_7
+    -- [V P3 log tree]). FUN_141dd0f00 writes bLocked on a LookButton through FUN_141dafb90 when
+    -- that slot's unlock check fails [V Ghidra 26123051]. A locked tile is not a valid Slate nav
+    -- target: FUN_143d036b0 returns false unless flags at the Slate widget +0x1c0 & 0x19 are set,
+    -- so Right from Drone (LookButton4) stays on Drone when Lily (LookButton5) is locked (game
+    -- check of 53f7a686). Clear bLocked and enable the widget and its inner Buttons each tick
+    -- (SB may lock them again). Explicit Left/Right on a Comrades row and Up/Down between its
+    -- rows, so a move does not depend on SB's nav map.
+    local LOOK={
+        'WB_Equip_LookButton1','WB_Equip_LookButton2','WB_Equip_LookButton3','WB_Equip_LookButton4',
+        'WB_Equip_LookButton5','WB_Equip_LookButton6','WB_Equip_LookButton7',
+    }
+    local function unlock_one(w,said)
+        w=U.valid(w)
+        if not w then return end
+        local name=U.text(w:GetFName())
+        pcall(function()
+            if w.bLocked==true then w.bLocked=false; said[#said+1]=name..' bLocked' end
+        end)
+        pcall(function() if w.SetIsLocked then w:SetIsLocked(false) end end)
+        pcall(function()
+            if w.GetIsEnabled and w:GetIsEnabled()==false then
+                w:SetIsEnabled(true); said[#said+1]=name..' enabled'
+            end
+        end)
+    end
+    local function unlock(w,said)
+        unlock_one(w,said)
+        for _,b in ipairs(inner_buttons(w)) do unlock_one(b,said) end
+    end
+    local function unlock_look(main)
+        if not main then return end
+        for _,name in ipairs(LOOK) do
+            local w=find(main,name)
+            if w then
+                local said={}
+                unlock(w,said)
+                if #said>0 then once('equip buttons: unlocked '..table.concat(said,', ')) end
+            end
+        end
+    end
+    local function set_link(a,dir,b,said)
+        if not (a and b) then return end
+        local into=inner_buttons(b)[1] or b
+        for _,h in ipairs(holders(a)) do
+            keep_sb(h,dir,said)
+            pcall(function() h:SetNavigationRuleExplicit(Buttons.DIR[dir],into) end)
+        end
+    end
+    local function comrades_nav(vb)
+        local title=find(vb,TITLE)
+        local at=title and tonumber(vb:GetChildIndex(title)) or -1
+        if at<0 then return end
+        local rows,n={},0
+        pcall(function() n=tonumber(vb:GetChildrenCount()) or 0 end)
+        for i=at+1,n-1 do
+            local row=sb_row(vb:GetChildAt(i))
+            if #row>0 then rows[#rows+1]=row end
+        end
+        local said={}
+        for r,row in ipairs(rows) do
+            for c,w in ipairs(row) do
+                if c>1 then set_link(w,'Left',row[c-1],said) end
+                if c<#row then set_link(w,'Right',row[c+1],said) end
+                if r>1 then set_link(w,'Up',rows[r-1][math.min(c,#rows[r-1])],said) end
+                if r<#rows then set_link(w,'Down',rows[r+1][math.min(c,#rows[r+1])],said) end
+            end
+        end
+        if #said>0 then log('equip buttons: SB rules before ours (not Escape): '..table.concat(said,', ')) end
+    end
+
     local self={}
     -- The buttons for o.shown() on the live pause menu, made again when the menu or the regions changed.
     function self.tick()
@@ -409,11 +481,17 @@ function Buttons.new(o)
         local ids=o.shown() or {}
         local same=#ids==#kept
         for i,id in ipairs(ids) do same=same and kept[i].id==id and live(kept[i]) end
-        if same then return end
+        local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
+        unlock_look(main)
+        if same then
+            local vb=main and find(main,'VerticalBox_0')
+            if vb then comrades_nav(vb) end
+            return
+        end
         remove_all()
         if #ids==0 then give_back() end -- No tile of ours: SB's tiles move as before.
         if #ids==0 or clock()<miss_at then return end
-        local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
+        main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
         local vb,lb=find(main,'VerticalBox_0'),find(main,'WB_Equip_LookButton1')
         local lb3=find(main,'WB_Equip_LookButton3')
         local pc=controller()
@@ -457,6 +535,7 @@ function Buttons.new(o)
             else once('equip buttons: Create gave no button') end
         end
         navigate(vb,lb3,per)
+        comrades_nav(vb)
     end
     -- The region of our button with the pad's or keys' focus, or nil.
     function self.focused()
