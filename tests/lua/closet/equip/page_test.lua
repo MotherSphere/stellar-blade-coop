@@ -846,6 +846,27 @@ return run('page', {
         StaticFindObject, StaticConstructObject = find, construct
         if not good then error(why, 0) end
     end,
+    -- The Colour and options page changes no row of ours: its close keeps SB's list as it was (no refill, the list's
+    -- index back). A refill there (RemoveItem and AddItem right after SB's list showed again) left an unnamed row
+    -- and another order in game. A page that changes the presets still refills, the selection back on its row.
+    closing_the_colour_page_keeps_our_rows = function()
+        F.reset()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        p.key('right') eq(p.showing(), true)
+        p.key('back') eq(p.showing(), false)
+        p.tick()
+        eq(L.refreshes, 0, 'no refill') same(s.selects, {}, 'no reselect')
+        eq(F.count('SetSelectedIndex 5'), 1, 'the index back')
+        L.on('colour'); p.tick()
+        p.pad('select') eq(p.showing(), true) eq(opened(s)[2], 'x', 'the suit hovered last')
+        p.pad('back') p.tick()
+        eq(L.refreshes, 0, 'the Colour and options row: no refill')
+        L.on('preset:1'); p.tick()
+        p.key('right') eq(p.showing(), true)
+        p.key('back') p.tick()
+        eq(L.refreshes, 1, 'a preset page refills') eq(s.selects[#s.selects], 'preset:1')
+    end,
     page_new_gets_its_inputs = function()
         local p, s, L = make({})
         L.on('custom:x'); p.tick()
