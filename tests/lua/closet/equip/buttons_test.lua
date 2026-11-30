@@ -209,7 +209,8 @@ return run('buttons', {
         F.free(box)
         F.reset()
         b.stop()
-        same(F.calls, {}, 'a freed row: no call') eq(F.touched, 0)
+        for _, c in ipairs(F.calls) do ok(c:find(' base$'), "a freed row: no call (SB's rules back only): " .. c) end
+        eq(F.count('WB_Equip_LookButton3 base'), 1, "SB's live tile gets its rule back") eq(F.touched, 0)
     end,
     -- In game an Image is no UPanelWidget: UE4SS answers its GetChildrenCount with a TrivialObject, which is not
     -- callable ('buttons.lua:83: attempt to call a TrivialObject value (method GetChildrenCount)').
@@ -249,7 +250,8 @@ return run('buttons', {
         local b, spy = make(p, {'head'})
         b.tick()
         eq(p.main.VerticalBox_0.children[6]:GetFName(), 'HorizontalBox')
-        same(spy.logs, {BIG, "equip buttons: no HB_Patrner_Title: our rows after SB's"})
+        same(spy.logs, {BIG, "equip buttons: no HB_Patrner_Title: our rows after SB's",
+            "equip buttons: SB's tiles around ours: 2 above, 0 below"})
     end,
     -- Half SB's tile: w = (W - p) / 2, h = w * H / W; no override (or none read): no size guessed.
     tile_is_half_sb_width_less_padding = function()
@@ -313,6 +315,73 @@ return run('buttons', {
         eq(F.count('RemoveFromParent HorizontalBox'), 2, 'both rows out')
         same(names(vb), {'HB_Look_Title', 'HorizontalBox_3', 'HorizontalBox_4', 'HB_Patrner_Title',
             'HorizontalBox_6', 'HorizontalBox_7'})
+    end,
+    -- Seven tiles four to a row under Earring and Hair (2 columns), above LookButton4 and 5: each column of SB's
+    -- spans two of ours; a short row clamps the column; a row's ends have no Left or Right.
+    links_match_columns_both_ways = function()
+        local got = {}
+        for _, l in ipairs(Buttons.links(7, 4, 2, 2)) do
+            got[l.from[1] .. l.from[2] .. ' ' .. l.dir] = l.to[1] .. l.to[2]
+        end
+        same(got, {
+            ['top1 Down'] = 'ours1', ['top2 Down'] = 'ours3', ['low1 Up'] = 'ours5', ['low2 Up'] = 'ours7',
+            ['ours1 Up'] = 'top1', ['ours2 Up'] = 'top1', ['ours3 Up'] = 'top2', ['ours4 Up'] = 'top2',
+            ['ours1 Down'] = 'ours5', ['ours2 Down'] = 'ours6', ['ours3 Down'] = 'ours7', ['ours4 Down'] = 'ours7',
+            ['ours5 Up'] = 'ours1', ['ours6 Up'] = 'ours2', ['ours7 Up'] = 'ours3',
+            ['ours5 Down'] = 'low1', ['ours6 Down'] = 'low1', ['ours7 Down'] = 'low2',
+            ['ours1 Right'] = 'ours2', ['ours2 Right'] = 'ours3', ['ours3 Right'] = 'ours4',
+            ['ours2 Left'] = 'ours1', ['ours3 Left'] = 'ours2', ['ours4 Left'] = 'ours3',
+            ['ours5 Right'] = 'ours6', ['ours6 Right'] = 'ours7', ['ours6 Left'] = 'ours5', ['ours7 Left'] = 'ours6',
+        })
+        got = {}
+        for _, l in ipairs(Buttons.links(1, 2, 2, 2)) do
+            got[l.from[1] .. l.from[2] .. ' ' .. l.dir] = l.to[1] .. l.to[2]
+        end
+        same(got, {['top1 Down'] = 'ours1', ['top2 Down'] = 'ours1', ['low1 Up'] = 'ours1', ['low2 Up'] = 'ours1',
+            ['ours1 Up'] = 'top1', ['ours1 Down'] = 'low1'}, "one tile at SB's size")
+        same(Buttons.links(0, 4, 2, 2), {}, 'no tile: no move')
+    end,
+    -- The pad's D-pad and stick and the keyboard's arrows are all Slate navigation: one explicit rule per direction
+    -- on each tile and its inner Buttons, landing on the target's inner Button. stop gives SB's rules back: Escape as
+    -- read, a Custom one as Escape (logged).
+    tick_sets_explicit_moves_and_stop_gives_sb_rules_back = function()
+        F.reset()
+        local p = F.page({})
+        p.buttons[3].Navigation = F.obj('WidgetNavigation', {Down = {Rule = 4}})
+        local b, spy = make(p, {'presets', 'head', 'body'})
+        b.tick()
+        local row = p.main.VerticalBox_0.children[4]
+        local t1, t2 = row.children[1], row.children[2]
+        local U, D, L, R = Buttons.DIR.Up, Buttons.DIR.Down, Buttons.DIR.Left, Buttons.DIR.Right
+        eq(U, 2) eq(D, 3) eq(L, 0) eq(R, 1)
+        eq(p.buttons[3].nav[D], t1.btn, 'Earring Down: our first tile')
+        eq(p.buttons[3].btn.nav[D], t1.btn, "and on Earring's inner Button (Slate asks the leaf first)")
+        eq(p.buttons[7].nav[D], t2.btn, 'Hair Down: our second tile (two of ours to a row at SB size)')
+        eq(t1.nav[U], p.buttons[3].btn, 'Up: back to Earring') eq(t1.btn.nav[U], p.buttons[3].btn)
+        eq(t2.nav[U], p.buttons[7], 'Up to Hair (no inner Button: the tile)')
+        eq(t1.nav[R], t2.btn) eq(t2.nav[L], t1.btn) eq(t1.nav[L], nil, 'a row end')
+        local t3 = p.main.VerticalBox_0.children[5].children[1]
+        eq(t1.nav[D], t3.btn) eq(t3.nav[U], t1.btn)
+        eq(t3.nav[D], p.buttons[4], 'last row Down: Comrades') eq(p.buttons[4].nav[U], t3.btn, 'and back Up')
+        eq(p.buttons[5].nav[U], t3.btn, 'the second Comrades tile: the short row clamped')
+        eq(p.buttons[1].nav[D], nil, "SB's upper row untouched")
+        same(spy.logs[2], 'equip buttons: SB rules before ours (not Escape): WB_Equip_LookButton3 Down 4')
+        b.stop()
+        eq(p.buttons[3].base[D], 0, 'the Custom rule back as Escape') eq(p.buttons[7].base[D], 0)
+        eq(p.buttons[4].base[U], 0, 'Comrades Up back')
+        ok(spy.logs[#spy.logs]:find('SB rule WB_Equip_LookButton3 Down 4 given back as Escape', 1, true),
+            spy.logs[#spy.logs])
+    end,
+    no_tile_left_gives_sb_rules_back = function()
+        F.reset()
+        local p = F.page({})
+        local ids = {'presets'}
+        local b = Buttons.new({master = function() return p.master end, shown = function() return ids end,
+            controller = function() return PC end})
+        b.tick()
+        ids = {}
+        b.tick()
+        eq(p.buttons[3].base[Buttons.DIR.Down], 0, 'Earring Down back') eq(F.count('WB_Equip_LookButton3 base'), 1)
     end,
     -- The game check of fc15cdc1: the mouse lit our tile while hovered() read none. A Button inside a user widget of
     -- the copy's tree is read too.

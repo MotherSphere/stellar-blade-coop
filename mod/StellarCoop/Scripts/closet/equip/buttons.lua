@@ -16,6 +16,10 @@
 -- not move from Earring or Hair into a wrapped tile and the mouse hover read nothing on it. The copies placed directly
 -- in our rows (fix 4 and fix 5 checks) took both. The size goes on the copy's own SizeBox_0 after the copy is in the
 -- row (its Construct has run then), so Slate's navigation and hover meet the same tree as on SB's own tiles.
+-- Moves (game check of fc15cdc1: Down on Earring stayed on Earring; SB's grid moves are Slate navigation, SB's own
+-- slot table and nav map know only its 13 tiles [V Ghidra 26123051, grid-nav notes]): explicit rules on our tiles,
+-- on Earring and Hair (Down into our first row) and on SB's first Comrades row (Up into our last row), by
+-- Buttons.links. One rule set serves the D-pad, the left stick and the arrows. stop gives SB's rules back.
 -- The rows and buttons go again when the menu is rebuilt or the ids change. A freed row or button is never read
 -- (U.valid then the full name). closet/equip/page.lua opens an id's page from the focused or hovered button.
 -- SB keeps WB_Equip_MainTab across the pause menu's tabs: forget keeps the rows and their buttons; the next tick checks
@@ -63,6 +67,17 @@ local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two
 -- 0, HAlign_Left (name 0x145fd8be8) 1]. Our rows sit left in the column as SB's rows do: a row of two small tiles
 -- drew centred (game check of b2183eca).
 local HALIGN_LEFT=1
+-- EUINavigation [V Ghidra 26123051: enumerator table 0x145fe1900: Left 0, Right 1, Up 2, Down 3].
+Buttons.DIR={Left=0,Right=1,Up=2,Down=3}
+-- EUINavigationRule [V Ghidra 26123051: enumerator table 0x145fe1b90: Escape 0, Explicit 1, Wrap 2, Stop 3, Custom 4,
+-- CustomBoundary 5].
+local ESCAPE,EXPLICIT=0,1
+-- UWidget.SetNavigationRuleExplicit(Direction, Widget) [V Ghidra 26123051: name 0x1461fffb0, exec FUN_143d735f0: sets
+-- the rule Explicit with that widget and an empty custom delegate (FUN_143d04450 into the UWidgetNavigation at
+-- widget+0xc8), then rebuilds the Slate widget's navigation at once (FUN_143d06080, only while widget+0xc8 is set)].
+-- UWidget.SetNavigationRuleBase(Direction, Rule) [V Ghidra 26123051: name 0x146200008, exec FUN_143d737b0: refuses
+-- Explicit 1, Custom 4 and CustomBoundary 5]. So a rule given back is Escape, Wrap or Stop. Any other one comes back
+-- as Escape (logged once).
 
 local function full(x) return U.text(x:GetFullName()) end
 -- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
@@ -210,6 +225,34 @@ function Buttons.shown(model,slots,shape)
     return out
 end
 
+-- The explicit moves between SB's Exterior row (top: Earring, Hair), our n tiles per to a row and SB's first Comrades
+-- row (low: LookButton4, 5): {from={kind, i}, dir, to={kind, i}} with kind 'top', 'ours' or 'low' and i from 1.
+-- A column of SB's row of PER_ROW spans per/PER_ROW of ours: Down from SB's column c lands on our first tile under it,
+-- Up from our tile on the SB tile over it. Our rows step Up, Down, Left and Right one tile (the column clamped on a
+-- short row). Our last row goes Down to SB's Comrades tile under it, which comes back Up to it. A row's ends have no
+-- Left or Right of ours. The same rules serve the pad's D-pad and left stick and the keyboard's arrows: all three are
+-- Slate navigation (SB's Equipment logic FUN_141db2c60 reads none of them [V Ghidra 26123051, grid-nav notes]).
+function Buttons.links(n,per,ntop,nlow)
+    local out={}
+    if n<1 then return out end
+    local function add(a,i,dir,b,j) out[#out+1]={from={a,i},dir=dir,to={b,j}} end
+    local rows=math.ceil(n/per)
+    local function len(r) return math.min(per,n-(r-1)*per) end
+    local function at(r,c) return (r-1)*per+math.min(c,len(r)) end
+    local function sb(c,count) return math.min(math.floor((c-1)*PER_ROW/per)+1,count) end
+    local function ours(c) return math.floor((c-1)*per/PER_ROW)+1 end
+    for c=1,ntop do add('top',c,'Down','ours',at(1,ours(c))) end
+    for c=1,nlow do add('low',c,'Up','ours',at(rows,ours(c))) end
+    for i=1,n do
+        local r,c=math.ceil(i/per),(i-1)%per+1
+        if r>1 then add('ours',i,'Up','ours',at(r-1,c)) elseif ntop>0 then add('ours',i,'Up','top',sb(c,ntop)) end
+        if r<rows then add('ours',i,'Down','ours',at(r+1,c)) elseif nlow>0 then add('ours',i,'Down','low',sb(c,nlow)) end
+        if c>1 then add('ours',i,'Left','ours',i-1) end
+        if c<len(r) then add('ours',i,'Right','ours',i+1) end
+    end
+    return out
+end
+
 function Buttons.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
@@ -220,6 +263,7 @@ function Buttons.new(o)
     local rows={} -- {w, full}: our HorizontalBoxes.
     local kept={} -- {id, w, full}: our buttons in order.
     local icon=false -- The icon Image's name read from SB's buttons (false: not read in this menu yet, nil: none).
+    local sb_rules={} -- {w, full, dir, rule (nil: not read)} by full name and direction: SB's rules before ours.
     local told={}
     local function once(m) if not told[m] then told[m]=true; log(m) end end
     local function live(k) return k~=nil and U.valid(k.w)~=nil and full(k.w)==k.full end
@@ -283,19 +327,91 @@ function Buttons.new(o)
         return out
     end
 
+    -- The widgets of one of SB's tile rows in order ({} when it is not found).
+    local function sb_row(row)
+        local out={}
+        row=U.valid(row)
+        local count=0
+        pcall(function() count=tonumber(row:GetChildrenCount()) or 0 end)
+        for i=0,count-1 do out[#out+1]=U.valid(row:GetChildAt(i)) end
+        return out
+    end
+    -- A tile's widget and its inner Buttons: the rule goes on each (Slate asks the focused leaf first, then its
+    -- parents). The move lands on the tile's first inner Button (the focusable one), else on the tile.
+    local function holders(w) local out={w} for _,b in ipairs(inner_buttons(w)) do out[#out+1]=b end return out end
+    -- SB's rule in direction dir on h before ours: kept once per widget and direction. One that is not Escape (or
+    -- not read) goes into said for the log.
+    local function keep_sb(h,dir,said)
+        local key=full(h)..' '..dir
+        if sb_rules[key] then return end
+        local ok,rule=pcall(function()
+            local nav=U.valid(h.Navigation)
+            if not nav then return ESCAPE end -- No UWidgetNavigation: Slate's own (Escape) rules.
+            return tonumber(nav[dir].Rule)
+        end)
+        sb_rules[key]={w=h,full=full(h),dir=dir,rule=ok and rule or nil}
+        if not (ok and rule==ESCAPE) then
+            said[#said+1]=('%s %s %s'):format(U.text(h:GetFName()),dir,ok and tostring(rule) or 'not read')
+        end
+    end
+    -- The explicit moves of Buttons.links on our tiles, SB's Earring and Hair row (the row of LookButton3) and SB's
+    -- first row after the Comrades title.
+    local function navigate(vb,lb3,per)
+        local top=sb_row(lb3:GetParent())
+        local title=find(vb,TITLE)
+        local at=title and tonumber(vb:GetChildIndex(title)) or -1
+        local low=at>=0 and sb_row(vb:GetChildAt(at+1)) or {}
+        local ours={}
+        for i,k in ipairs(kept) do ours[i]=k.w end
+        local list={top=top,low=low,ours=ours}
+        local bad,said=0,{}
+        for _,l in ipairs(Buttons.links(#ours,per,#top,#low)) do
+            local a,b=list[l.from[1]][l.from[2]],list[l.to[1]][l.to[2]]
+            if a and b then
+                local into=inner_buttons(b)[1] or b
+                for _,h in ipairs(holders(a)) do
+                    if l.from[1]~='ours' then keep_sb(h,l.dir,said) end
+                    local ok=pcall(function() h:SetNavigationRuleExplicit(Buttons.DIR[l.dir],into) end)
+                    if not ok then bad=bad+1 end
+                end
+            end
+        end
+        if #said>0 then log('equip buttons: SB rules before ours (not Escape): '..table.concat(said,', ')) end
+        if bad>0 then once('equip buttons: '..bad..' SetNavigationRuleExplicit calls failed') end
+        if #top==0 or #low==0 then
+            once("equip buttons: SB's tiles around ours: "..#top..' above, '..#low..' below')
+        end
+    end
+    -- SB's rules back on its live tiles (Escape, Wrap and Stop as they were, any other as Escape).
+    local function give_back()
+        for _,r in pairs(sb_rules) do
+            if U.valid(r.w) and full(r.w)==r.full then
+                local rule=r.rule
+                if rule==nil or rule==EXPLICIT or rule>3 then
+                    once(('equip buttons: SB rule %s %s %s given back as Escape'):format(U.text(r.w:GetFName()),
+                        r.dir,tostring(rule)))
+                    rule=ESCAPE
+                end
+                pcall(function() r.w:SetNavigationRuleBase(Buttons.DIR[r.dir],rule) end)
+            end
+        end
+        sb_rules={}
+    end
+
     local self={}
     -- The buttons for o.shown() on the live pause menu, made again when the menu or the regions changed.
     function self.tick()
         local m=o.master and U.valid(o.master())
         if not m then return end
         menu=m
-        if full(m)~=mname then mname,rows,kept,icon=full(m),{},{},false end
+        if full(m)~=mname then mname,rows,kept,icon,sb_rules=full(m),{},{},false,{} end
         for _,r in ipairs(rows) do if not live(r) then rows,kept={},{}; break end end
         local ids=o.shown() or {}
         local same=#ids==#kept
         for i,id in ipairs(ids) do same=same and kept[i].id==id and live(kept[i]) end
         if same then return end
         remove_all()
+        if #ids==0 then give_back() end -- No tile of ours: SB's tiles move as before.
         if #ids==0 or clock()<miss_at then return end
         local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
         local vb,lb=find(main,'VerticalBox_0'),find(main,'WB_Equip_LookButton1')
@@ -340,6 +456,7 @@ function Buttons.new(o)
                 kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
             else once('equip buttons: Create gave no button') end
         end
+        navigate(vb,lb3,per)
     end
     -- The region of our button with the pad's or keys' focus, or nil.
     function self.focused()
@@ -398,6 +515,7 @@ function Buttons.new(o)
     -- coop off: our buttons and their rows out of SB's grid while they live (SB's Comrades rows stay after its
     -- Exterior rows), then forget.
     function self.stop()
+        give_back()
         remove_all()
         mname,rows,kept,menu,icon=nil,{},{},nil,false
     end

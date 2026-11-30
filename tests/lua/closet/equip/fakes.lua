@@ -131,6 +131,14 @@ local found_paths = {['/Script/UMG.Default__UserObjectListEntryLibrary'] = LIB}
 F.paths = found_paths
 StaticFindObject = function(path) return found_paths[path] end
 
+-- UWidget's navigation setters on w: SetNavigationRuleExplicit(dir, target) into w.nav[dir], SetNavigationRuleBase(dir,
+-- rule) into w.base[dir], each logged as '<name> <setter>'.
+function F.navigable(w)
+    w.nav, w.base = {}, {}
+    function w:SetNavigationRuleExplicit(d, t) call(self:GetFName() .. ' explicit'); self.nav[d] = t end
+    function w:SetNavigationRuleBase(d, r) call(self:GetFName() .. ' base'); self.base[d] = r end
+    return w
+end
 -- A widget with a visibility (ESlateVisibility: 0 Visible, 1 Collapsed, 2 Hidden, 4 SelfHitTestInvisible).
 function F.widget(name, vis)
     local w = F.obj(name)
@@ -173,6 +181,7 @@ function F.page(o)
         b.HasKeyboardFocus = function() return p.focused == i end
         b.HasFocusedDescendants = function() return false end
         b.GetParent = function(self) return self.parent end
+        F.navigable(b)
         p.main['WB_Equip_LookButton' .. i] = b
         p.buttons[i] = b
     end
@@ -216,7 +225,7 @@ found_paths['/Script/UMG.Image'] = F.IMAGE
 -- A panel widget named name: its children (AddChild, AddChildToCanvas answer a slot), RemoveFromParent, SetUserFocus,
 -- focus (HasKeyboardFocus) and hover (IsHovered) flags, a WidgetTree whose root panel holds an Image (img).
 function F.panel(name)
-    local w = F.widget(name, 0)
+    local w = F.navigable(F.widget(name, 0))
     w.children = {}
     local function slot()
         local sl = F.obj('Slot', {Padding = {Left = 0, Top = 0, Right = 0, Bottom = 0}, HorizontalAlignment = 0,
