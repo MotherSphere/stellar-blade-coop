@@ -228,8 +228,21 @@ return run('page_model', {
         pm.open_outfit(nil, nil)
         local cats = pm.categories({})
         eq(#cats, 1) eq(cats[1].id, 'global')
-        eq(change(pm, 'rgb:accent:g', 1), 'set') eq(count(s.calls, 'colour.step accent g 1'), 1)
+        same(ids(pm), {'no_tint'})
+        eq(rows_of(pm)[1].text, T.en.closet.equip.no_tint)
         eq(#s.shows, 0, 'no show call')
+    end,
+    hair_global_shows_only_mapped_roles = function()
+        local Fits = require('closet.fits')
+        Fits.PACKS = Fits.PACKS or {}
+        Fits.PACKS.hair_x = {Slot = 'Hair', Controls = {VectorControls = {
+            {DisplayName = 'Root Color', ParamName = 'RootColor'},
+            {DisplayName = 'Tip Color', ParamName = 'TipColor'},
+        }}}
+        local pm = make()
+        pm.open_outfit('hair_x', {{fit = 'hair_x', slots = {'Hair'}}})
+        same(ids(pm), {'role:primary', 'role:secondary'}, 'Accent and Glow hidden when the pack has no param')
+        Fits.PACKS.hair_x = nil
     end,
     -- A preset's page over the Presets list: Load wears it and closes every page; Overwrite and Delete ask first.
     preset_page_rows = function()

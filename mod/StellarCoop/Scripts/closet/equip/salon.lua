@@ -30,6 +30,7 @@
 --     80 ms), one line. On our tile it gets the tile's text (closet/equip/detail.lua); on an SB tile SB's text goes
 --     back unless SB wrote its own first.
 local U=require('core.unreal')
+local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Salon={}
 
@@ -407,9 +408,32 @@ function Salon.new(o)
         if desc then desc_w=desc.w end
         if title then
             local f=row.fit and require('closet.fits').get(row.fit)
-            local line=row.line or (f and ((f.Description or '')~='' and f.Description or f.Pack)) or ''
+            local line=row.line or (f and Fits.pack_line(f,row.fit)) or ''
             if desc_w then detail.put({title.w,desc_w},{row.text or '',line})
             else detail.put({title.w},{row.text or ''}) end
+        end
+    end
+    -- Scroll the selected tile into view (note 31). BP_SetSelectedItem alone left the grid static after 8059b19a
+    -- when the highlight moved past the three visible rows. Each engine name is tried in a pcall.
+    local said_scroll=false
+    local function scroll_into_view(tv,index,item)
+        if not tv or index==nil then return end
+        local tried={}
+        local function try(name,call)
+            if type(tv[name])~='function' then return end
+            local ok,err=pcall(call)
+            tried[#tried+1]=name..(ok and ' ok' or (' '..tostring(err)))
+        end
+        try('NavigateToIndex',function() tv:NavigateToIndex(index) end)
+        try('ScrollIndexIntoView',function() tv:ScrollIndexIntoView(index) end)
+        try('SetSelectedIndex',function() tv:SetSelectedIndex(index) end)
+        if item then
+            try('BP_ScrollItemIntoView',function() tv:BP_ScrollItemIntoView(item) end)
+            try('BP_NavigateToItem',function() tv:BP_NavigateToItem(item) end)
+        end
+        if not said_scroll then
+            said_scroll=true
+            log('salon: scroll into view '..(#tried>0 and table.concat(tried,', ') or 'no scroll function'))
         end
     end
     -- Move the grid selection by one tile (left/right) or one row (up/down). The Hair Salon's Colour & options key
@@ -423,7 +447,11 @@ function Salon.new(o)
         local sel=U.valid(tv:BP_GetSelectedItem())
         local at=sel and tv:GetIndexForItem(sel) or -1
         if at<0 then return true end
-        if stepped_at~=nil and at~=stepped_at then stepped_at=at; return true end
+        if stepped_at~=nil and at~=stepped_at then
+            scroll_into_view(tv,at,sel)
+            stepped_at=at
+            return true
+        end
         local items={}
         U.each(tv:GetListItems(),function(_,x) x=U.valid(x); if x then items[#items+1]=x end end)
         local n=#items
@@ -456,7 +484,11 @@ function Salon.new(o)
         elseif word=='down' then nxt=at+cols
         elseif word=='up' then nxt=at-cols
         else return false end
-        if nxt>=0 and nxt<n then tv:BP_SetSelectedItem(items[nxt+1]); stepped_at=nxt else stepped_at=at end
+        if nxt>=0 and nxt<n then
+            tv:BP_SetSelectedItem(items[nxt+1])
+            stepped_at=nxt
+            scroll_into_view(tv,nxt,items[nxt+1])
+        else stepped_at=at end
         return true
     end
     function self.shown() return up end

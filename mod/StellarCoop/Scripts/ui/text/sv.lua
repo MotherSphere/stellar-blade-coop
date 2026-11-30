@@ -476,7 +476,7 @@ return {
         equip={no_open='Öppna pausmenyn: Stellar Closet finns på fliken Utrustning.',
             sorts={custom='Egna',stock='Standard',sb='Standard'},
             reset='Återställ Stellar Closet',make_thumbs='Skapa förhandsbilder',clear_thumbs='Rensa förhandsbilder',stock='(endast förhandsvisning)',
-            global='Globala färger',wear='Bär',rename='Byt namn',delete='Ta bort',
+            global='Globala färger',no_tint='Denna standardoutfit har ingen nyansparameter på kroppsmaterialet.',wear='Bär',rename='Byt namn',delete='Ta bort',
             name='Namn',save='Spara',yes='Ja',no='Nej',
             reset_ask='Återställa Stellar Closet? Alla garderobsdelar och färger tas av EVE.',
             clear_ask='Rensa alla förhandsbilder?',delete_ask='Ta bort %s?',

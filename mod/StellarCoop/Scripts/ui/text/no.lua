@@ -479,7 +479,7 @@ return {
         equip={no_open='Åpne pausemenyen: Stellar Closet er på fanen Utstyr.',
             sorts={custom='Egne',stock='Standard',sb='Standard'},
             reset='Nullstill Stellar Closet',make_thumbs='Lag forhåndsbilder',clear_thumbs='Slett forhåndsbilder',stock='(kun forhåndsvisning)',
-            global='Globale farger',wear='Bruk',rename='Gi nytt navn',delete='Slett',
+            global='Globale farger',no_tint='Dette standardantrekket har ingen nyanseparameter på kroppsmaterialet.',wear='Bruk',rename='Gi nytt navn',delete='Slett',
             name='Navn',save='Lagre',yes='Ja',no='Nei',
             reset_ask='Nullstille Stellar Closet? Alle klesdeler og farger fra skapet tas av EVE.',
             clear_ask='Slette alle forhåndsbilder?',delete_ask='Slette %s?',

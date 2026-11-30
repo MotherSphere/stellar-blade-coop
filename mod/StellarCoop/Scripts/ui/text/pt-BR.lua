@@ -492,7 +492,7 @@ return {
         equip={no_open='Abra o menu de pausa: o Stellar Closet fica na aba Equipamento.',
             sorts={custom='Personalizados',stock='Padrão',sb='Padrão'},
             reset='Redefinir Stellar Closet',make_thumbs='Criar imagens de prévia',clear_thumbs='Limpar imagens de prévia',stock='(somente prévia)',
-            global='Cores globais',wear='Vestir',rename='Renomear',delete='Excluir',
+            global='Cores globais',no_tint='Esta roupa original não tem um parâmetro de tonalidade no material do corpo.',wear='Vestir',rename='Renomear',delete='Excluir',
             name='Nome',save='Salvar',yes='Sim',no='Não',
             reset_ask='Redefinir Stellar Closet? Todas as peças e cores do armário saem de EVE.',
             clear_ask='Limpar todas as imagens de prévia?',delete_ask='Excluir %s?',

@@ -488,7 +488,7 @@ return {
         equip={no_open='Open het pauzemenu: Stellar Closet staat op het tabblad Uitrusting.',
             sorts={custom='Eigen',stock='Standaard',sb='Standaard'},
             reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)',
-            global='Algemene kleuren',wear='Dragen',rename='Hernoemen',delete='Verwijderen',
+            global='Algemene kleuren',no_tint='Dit standaardoutfit heeft geen tintparameter op het lichaamsmateriaal.',wear='Dragen',rename='Hernoemen',delete='Verwijderen',
             name='Naam',save='Opslaan',yes='Ja',no='Nee',
             reset_ask='Stellar Closet resetten? Elk kledingstuk en elke kleur van de kast gaat van EVE af.',
             clear_ask='Alle voorbeeldafbeeldingen wissen?',delete_ask='%s verwijderen?',

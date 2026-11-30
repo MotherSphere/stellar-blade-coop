@@ -90,11 +90,21 @@ function Icons.new(o)
         local slot=row.slot or row.fit and (Fits.get(row.fit) or {}).Slot
         if row.fit and not row.slot then
             if o.folder then
-                local file=Thumbs.file(o.folder,row.fit,Slots.group(slot)=='head' and slot or Thumbs.FULL)
-                local p=exists(file) and self.path(file)
+                -- Square 256x256 cache first (note 32): pack thumbs are taller and overflowed SB's frame.
+                local framed=Thumbs.framed_file(o.folder,row.fit)
+                local p=exists(framed) and self.path(framed)
                 if p then return p end
-            end
-            if type(row.icon)=='string' and row.icon~='' then
+                local file=Thumbs.file(o.folder,row.fit,Slots.group(slot)=='head' and slot or Thumbs.FULL)
+                p=exists(file) and self.path(file)
+                if p then return p end
+                if type(row.icon)=='string' and row.icon~='' then
+                    local world=o.world and o.world()
+                    local made=Thumbs.ensure_framed(o.folder,row.fit,row.icon,world)
+                    p=made and exists(made) and self.path(made)
+                    if p then return p end
+                    return row.icon:find("'",1,true) and row.icon or "Texture2D'"..row.icon.."'"
+                end
+            elseif type(row.icon)=='string' and row.icon~='' then
                 return row.icon:find("'",1,true) and row.icon or "Texture2D'"..row.icon.."'"
             end
         end

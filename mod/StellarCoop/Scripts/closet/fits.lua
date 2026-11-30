@@ -244,6 +244,32 @@ end
 
 -- A fit id as a word of the closet's files and back: each byte outside [A-Za-z0-9_.-] is %XX, so a pack's UniqueFitID
 -- with a space, ':', ',', a tab or a non-ASCII letter survives the files' splits. A plain id is its own word.
+
+-- A readable pack/author line for a list or salon description (not the raw UniqueFitID).
+-- looks_id: a pack field that is only the fit id or a file stem with a trailing _digits tag.
+local function looks_id(s, fit_id)
+    if type(s) ~= 'string' or s == '' then return true end
+    if fit_id and s == fit_id then return true end
+    return s:find('_%d+$') ~= nil
+end
+
+function Fits.pack_line(fit, fit_id)
+    local f = type(fit) == 'table' and fit or Fits.get(fit) or {}
+    local id = fit_id or (type(fit) == 'string' and fit) or f.UniqueFitID
+    local desc = f.Description
+    if type(desc) == 'string' and desc ~= '' and not looks_id(desc, id) then return desc end
+    local pack, author = f.Pack or '', f.Author or ''
+    local outfit = f.Outfit or ''
+    local prefix = outfit:match('^([^:]+)%s*:')
+    if type(prefix) == 'string' then prefix = prefix:match('^%s*(.-)%s*$') end
+    if author ~= '' and pack ~= '' and not looks_id(pack, id) then return pack .. ' / ' .. author end
+    if author ~= '' then return author end
+    if prefix and prefix ~= '' then return prefix end
+    if pack ~= '' and not looks_id(pack, id) then return pack end
+    if outfit ~= '' then return outfit end
+    return ''
+end
+
 function Fits.word(fit_id)
     return (tostring(fit_id):gsub('[^%w_%.%-]', function(c) return ('%%%02X'):format(c:byte()) end))
 end

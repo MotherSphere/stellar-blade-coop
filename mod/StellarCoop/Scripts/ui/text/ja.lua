@@ -423,7 +423,7 @@ return {
         equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',
             sorts={custom='カスタム',stock='ノーマル',sb='デフォルト'},
             reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
-            global='グローバルカラー',wear='着用',rename='名前を変更',delete='削除',
+            global='グローバルカラー',no_tint='この標準衣装のボディ素材には色調パラメータがありません。',wear='着用',rename='名前を変更',delete='削除',
             name='名前',save='保存',yes='はい',no='いいえ',
             reset_ask='Stellar Closetをリセットしますか？クローゼットのパーツとカラーはすべてEVEから外れます。',
             clear_ask='プレビュー画像をすべて消去しますか？',delete_ask='%sを削除しますか？',

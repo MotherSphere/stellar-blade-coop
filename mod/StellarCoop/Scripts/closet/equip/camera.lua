@@ -174,7 +174,7 @@ function Cam.new(o)
     local pan,height=0,0
     local dyaw,dzoom,zero=0,0,false -- Steps due on the live yaw and progress; zero: both to 0 (reset).
     local saved=nil -- The live progress before the nudge, while it is on.
-    local preset,factor='game',1
+    local preset,factor='studio',1 -- Front key, fill and rim, so her face is lit (note 36). 'game' left her face dark.
     local on=false -- The camera mode.
     local loaded=false -- The file read.
     -- at: {a=actor, full, roots={{c, base}}, lights={{c, name, i, col}}, spots={{c, i}}, cine, body} for the studio
@@ -351,7 +351,7 @@ function Cam.new(o)
     local function load()
         loaded=true
         local p,f=((o.store and o.store.load() or '')..'\t\t'):match('^([^\t]*)\t([^\t]*)')
-        preset=PRESETS[p] and p or 'game'
+        preset=PRESETS[p] and p or 'studio'
         factor=snap(f)
         lit=true
     end
@@ -460,6 +460,9 @@ function Cam.new(o)
     function self.reset()
         dyaw,dzoom,zero=0,0,true
         pan,height,carrier=0,0,true
+        -- Backspace also restores the default front light, not only the camera pose (note 36).
+        preset,factor,lit,restep='studio',1,true,true
+        write()
         apply()
     end
     function self.shot()
@@ -481,8 +484,12 @@ function Cam.new(o)
     end
     function self.light() if not loaded then load() end return preset,factor end
     function self.forget()
+        -- Coop off / Reset Stellar Closet: SB's own lights back (ours off) and the file cleared.
+        -- The next open with no file uses the default front (studio) preset.
         preset,factor,lit='game',1,true
-        self.reset()
+        dyaw,dzoom,zero=0,0,true
+        pan,height,carrier=0,0,true
+        apply()
         if o.store and o.store.clear then o.store.clear() else write() end
     end
     function self.stop()

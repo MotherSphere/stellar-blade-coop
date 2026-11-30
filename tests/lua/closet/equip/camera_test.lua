@@ -258,6 +258,8 @@ return run('camera', {
     brightness_scales_sbs_body_lights = function()
         local cam, s = make()
         local sp = s.actor.spots
+        for _ = 1, 4 do cam.word('light_next') end -- game: hair lights not dimmed
+        eq(cam.light(), 'game')
         for _ = 1, 10 do cam.word('light_down') end
         local _, f = cam.light() eq(f, Cam.LEVELS[1])
         ok(f <= 0.05, 'near dark')
@@ -350,7 +352,7 @@ return run('camera', {
     -- lights scaled along; a preset change makes them again, a step sets their intensity, stop takes them off.
     our_lights_light_the_whole_body = function()
         local cam, s = make()
-        cam.word('light_next') -- studio: a key, a fill and a rim.
+        cam.tick(0.1) -- studio (the default): a key, a fill and a rim.
         local a = s.actor
         eq(#a.added, 3, 'three lights')
         local key = a.added[1]
@@ -419,8 +421,8 @@ return run('camera', {
         local cam, s = make()
         local got = {}
         for _ = 1, 5 do cam.word('light_next'); got[#got + 1] = cam.light() end
-        same(got, {'studio', 'warm', 'cool', 'rim', 'game'})
-        cam.word('light_prev') eq(cam.light(), 'rim')
+        same(got, {'warm', 'cool', 'rim', 'game', 'studio'})
+        cam.word('light_prev') cam.word('light_prev') eq(cam.light(), 'rim')
         local _, f = cam.light() eq(f, 1)
         cam.word('light_up') _, f = cam.light() eq(f, 2)
         for _ = 1, 10 do cam.word('light_up') end
@@ -433,7 +435,7 @@ return run('camera', {
     end,
     the_presets_set_the_four_lights = function()
         local cam, s = make()
-        cam.word('light_next') -- studio: SB's hair lights dimmed so ours light her.
+        cam.tick(0.1) -- studio is the default: SB's hair lights dimmed so ours light her.
         near(s.actor.lights[1].Intensity, 15 * Cam.DIM) near(s.actor.lights[3].Intensity, 5 * Cam.DIM)
         ok(Cam.DIM <= 0.5, 'dimmed to half or less')
         same(s.actor.lights[3].LightColor, {R = 255, G = 255, B = 255, A = 255}, 'white')
@@ -446,7 +448,7 @@ return run('camera', {
     end,
     the_file_keeps_preset_and_factor = function()
         local cam, s = make()
-        cam.word('light_next') cam.word('light_next')
+        cam.word('light_next')
         cam.word('light_up')
         eq(s.saved, 'warm\t2')
         -- A new camera reads it back at its first tick.
@@ -458,7 +460,7 @@ return run('camera', {
         local cam3, s3 = make()
         s3.file = 'disco\tlots'
         cam3.tick(0.1)
-        p, f = cam3.light() eq(p, 'game') eq(f, 1)
+        p, f = cam3.light() eq(p, 'studio') eq(f, 1)
     end,
     forget_puts_the_lights_back = function()
         local cam, s = make()
@@ -481,7 +483,7 @@ return run('camera', {
         cam.stop()
         near(height(s), 0) near(s.actor.lights[1].Intensity, 15) eq(cam.mode(), false)
         near(zoom(s), 0.5, 'the pre-nudge value written back')
-        eq(cam.light(), 'studio', 'kept for the next open')
+        eq(cam.light(), 'warm', 'kept for the next open')
         cam.tick(0.1)
         near(s.actor.lights[1].Intensity, 15 * Cam.DIM, 'put on again at the next tick')
     end,
@@ -536,7 +538,7 @@ return run('camera', {
         local cam, s = make()
         s.actor = nil
         cam.word('light_next') cam.word('cam_left') cam.tick(0.1)
-        eq(cam.light(), 'studio') eq(#s.logs, 0)
+        eq(cam.light(), 'warm') eq(#s.logs, 0)
         eq(cam.shot(), nil)
         s.actor = studio()
         cam.tick(0.1)

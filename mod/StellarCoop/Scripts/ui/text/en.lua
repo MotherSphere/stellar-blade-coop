@@ -591,7 +591,7 @@ return {
             sorts={custom='Custom',stock='Stock',sb='Default'},
             reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
             -- The closet's pages on the Equipment page (closet/equip/page_model.lua).
-            global='Global colours',wear='Wear',rename='Rename',delete='Delete',name='Name',
+            global='Global colours',no_tint='This stock outfit has no tint parameter on the body material.',wear='Wear',rename='Rename',delete='Delete',name='Name',
             save='Save',yes='Yes',no='No',
             reset_ask='Reset Stellar Closet? Every closet piece and colour comes off EVE.',
             clear_ask='Clear every preview picture?',delete_ask='Delete %s?',

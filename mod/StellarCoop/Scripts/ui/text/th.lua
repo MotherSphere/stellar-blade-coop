@@ -447,7 +447,7 @@ return {
         equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',
             sorts={custom='กำหนดเอง',stock='มาตรฐาน',sb='ค่าเริ่มต้น'},
             reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
-            global='สีรวม',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
+            global='สีรวม',no_tint='ชุดมาตรฐานนี้ไม่มีพารามิเตอร์สีบนวัสดุลำตัว',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
             name='ชื่อ',save='บันทึก',yes='ใช่',no='ไม่',
             reset_ask='รีเซ็ต Stellar Closet หรือไม่ ชุดและสีจากตู้จะถูกถอดจาก EVE',
             clear_ask='ล้างภาพตัวอย่างทั้งหมดหรือไม่',delete_ask='ลบ %s หรือไม่',

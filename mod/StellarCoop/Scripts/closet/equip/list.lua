@@ -93,7 +93,7 @@ function List.detail(d,detail,row,shown)
     for _,name in ipairs(List.SB_LINES) do lines[#lines+1]=child(d,name) end
     detail.hide(lines)
     local f=row.fit and Fits.get(row.fit)
-    detail.put({child(d,'Text_ItemName'),child(d,'Text_Desc')},{row.text or '',row.line or (f and f.Pack) or ''})
+    detail.put({child(d,'Text_ItemName'),child(d,'Text_Desc')},{row.text or '',row.line or (f and Fits.pack_line(f,row.fit)) or ''})
 end
 
 function List.new(o)

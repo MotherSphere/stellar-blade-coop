@@ -482,7 +482,7 @@ return {
         equip={no_open='Otwórz menu pauzy: Stellar Closet jest na karcie Ekwipunek.',
             sorts={custom='Własne',stock='Standardowe',sb='Domyślne'},
             reset='Resetuj Stellar Closet',make_thumbs='Utwórz obrazy podglądu',clear_thumbs='Wyczyść obrazy podglądu',stock='(tylko podgląd)',
-            global='Kolory globalne',wear='Załóż',rename='Zmień nazwę',delete='Usuń',
+            global='Kolory globalne',no_tint='Ten standardowy strój nie ma parametru odcienia na materiale ciała.',wear='Załóż',rename='Zmień nazwę',delete='Usuń',
             name='Nazwa',save='Zapisz',yes='Tak',no='Nie',
             reset_ask='Zresetować Stellar Closet? Wszystkie części i kolory z szafy zostaną zdjęte z EVE.',
             clear_ask='Wyczyścić wszystkie obrazy podglądu?',delete_ask='Usunąć %s?',

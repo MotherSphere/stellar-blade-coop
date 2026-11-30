@@ -640,6 +640,13 @@ local tests = {
             ok(b and b[1] and b[2], region)
         end
     end,
+    framed_file_is_a_square_cache_path = function()
+        eq(Thumbs.FRAMED, 'framed')
+        eq(Thumbs.SIZE, 256)
+        eq(Thumbs.framed_file('M', 'AiK_SplitHair_Classic_6300'),
+            'M\\closet-thumbs\\framed\\AiK_SplitHair_Classic_6300.png')
+        eq(Thumbs.framed_originals('M'), 'M\\closet-thumbs\\framed-originals')
+    end,
 }
 
 run('thumbs_test', tests)

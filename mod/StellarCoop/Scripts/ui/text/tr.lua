@@ -489,7 +489,7 @@ return {
         equip={no_open='Duraklatma menüsünü açın: Stellar Closet, Ekipman sekmesinde.',
             sorts={custom='Özel',stock='Standart',sb='Varsayılan'},
             reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
-            global='Genel renkler',wear='Giy',rename='Yeniden adlandır',delete='Sil',
+            global='Genel renkler',no_tint='Bu stok kıyafetin vücut materyalinde ton parametresi yok.',wear='Giy',rename='Yeniden adlandır',delete='Sil',
             name='Ad',save='Kaydet',yes='Evet',no='Hayır',
             reset_ask='Stellar Closet sıfırlansın mı? Dolaptaki her parça ve renk EVE\'den çıkar.',
             clear_ask='Tüm önizleme resimleri silinsin mi?',delete_ask='%s silinsin mi?',

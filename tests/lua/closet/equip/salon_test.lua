@@ -324,6 +324,8 @@ return run('salon', {
         eq(s.step('left'), true) eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 0, 'no wrap')
         eq(s.step('down'), true) -- five columns (Salon.COLS): index 0 goes to 5
         eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 5)
+        eq(tv.scroll_index, 5, 'the grid scrolls the highlight into view')
+        eq(tv.scrolled, tv:BP_GetSelectedItem())
     end,
     -- The bind does not always swallow the key: when SB already moved the selection, we do not step again.
     step_skips_when_the_selection_already_moved = function()
@@ -337,6 +339,7 @@ return run('salon', {
         tv.select(2) -- SB already moved this press.
         eq(s.step('right'), true)
         eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 2, 'SB already moved: we do not step again')
+        eq(tv.scroll_index, 2, 'a move SB already made still scrolls into view')
         eq(s.step('right'), true)
         eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 3, 'the next press with no SB move steps once')
     end,

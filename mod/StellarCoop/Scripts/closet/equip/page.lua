@@ -986,8 +986,9 @@ function EquipPage.new(o)
         end
         if not cam_on then return nil end
         if word=='back' then return leave() end
-        if word=='right' then cam.word('light_next'); return true end
-        if word=='left' then cam.word('light_prev'); return true end
+        -- Left and Right used to step the light presets in camera mode, with no prompt (note 36).
+        -- V still cycles them. The arrows are swallowed so they do not walk the list under the camera.
+        if word=='right' or word=='left' then return true end
         return nil
     end
     -- The worn choices with a region row: a piece or None in its slot; a header or the Shape row: the worn look; a
@@ -1011,9 +1012,23 @@ function EquipPage.new(o)
             return open(function() pm.open_name(n) end,'preset:'..n)
         end
         if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
+        -- Custom sort: Space on a worn custom outfit takes it off, like stock Unequip (note 38).
+        -- Hover only previews (studio.show in the tick). Equiped follows closet.choices, not the highlight (note 37).
+        if custom_only() and row.fit then
+            local worn_on=false
+            for _,x in ipairs(worn()) do if x.fit==row.fit then worn_on=true; break end end
+            if worn_on then
+                local c=without(worn(),'suit')
+                if #c==0 then o.closet.off() else o.closet.wear(c) end
+                if region.mark then region.mark(row.slot,nil) end
+                log('equip: took custom '..tostring(row.fit)..' off')
+                return true
+            end
+        end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
+        if custom_only() and row.fit then log('equip: wore custom '..tostring(row.fit)) end
         return true
     end
     -- Every page closed with no refill (forget, stop): what each entry hid back, top first.
@@ -1305,14 +1320,15 @@ function EquipPage.new(o)
                     salon.shown() and 'up' or 'down')) end
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
-        if kind=='lily' and not lily_scanned and o.studio and o.studio.scan then
-            lily_scanned=true
-            pcall(o.studio.scan, 'lily')
-        end
                 region.tick()
                 show(region_look(region.selected()))
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 sort_read(kind)
+                -- Lily's Clothes (not a region page): one preview-mesh walk, even with no name hit (notes 23, 35).
+                if kind=='lily' and not lily_scanned and o.studio and o.studio.scan then
+                    lily_scanned=true
+                    pcall(o.studio.scan, 'lily')
+                end
                 equip_rules(kind)
                 hover(read(kind))
             end
@@ -1446,8 +1462,7 @@ function EquipPage.new(o)
                 if r==1 and r3==0 then if cam_on then cam.reset() elseif not custom_only() then fav() end end
                 -- 3 D-pad Right alone, 1 D-pad Left alone [R main/boot.lua coop_held]
                 if cam_on then
-                    if h==3 and dpad~=nil and dpad~=3 then cam.word('light_next')
-                    elseif h==1 and dpad~=nil and dpad~=1 then cam.word('light_prev') end
+                    -- D-pad Left/Right no longer step the light presets (note 36). V still does.
                 elseif (not salon.shown()) and h==3 and dpad~=nil and dpad~=3 and colour() then
                     dropped_at=clock()+EquipPage.DROP end
             end

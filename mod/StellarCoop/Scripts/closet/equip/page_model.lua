@@ -83,9 +83,9 @@ function PageModel.new(o)
     local function wrote(ok) if ok then return show() end end
     local function open(p) page, rows, mine = p, {}, {} end
 
-    local function global(t)
+    local function global_rows(t, roles)
         local list = {}
-        for _, role in ipairs(Colour.ROLES) do
+        for _, role in ipairs(roles) do
             local on, c = o.colour.get(role)
             list[#list + 1] = rolling('role:' .. role, t.closet.colour.roles[role], on and t.closet.options.on or
                 t.closet.options.off, function() return wrote(o.colour.turn(role, not on)) end)
@@ -95,7 +95,28 @@ function PageModel.new(o)
                     tostring(x), function(dir, sel) if not sel then return wrote(o.colour.step(role, ch, dir)) end end)
             end
         end
-        return cat('global', t.closet.equip.global, list)
+        return list
+    end
+    -- Global colours: a stock suit with no outfit (fit nil) has no body tint param in the material dump (notes 33, 34),
+    -- so the page says so and offers no sliders. A hair pack shows only the roles that map onto its VectorControls
+    -- (Primary -> Root Color, Secondary -> Tip Color); roles with no param are hidden (note 30). A body pack keeps
+    -- every role, as those sliders still write Base Color Tint on its cloth slots.
+    local function global(t, fit)
+        local f = fit and Fits.get(fit) or nil
+        local hair = f and (f.Slot == 'Hair' or f.Slot == 'Ponytail' or f.Slot == 'PonytailShort'
+            or Slots.group(f.Slot or '') == 'head')
+        if not fit then
+            return cat('global', t.closet.equip.global, {
+                option('no_tint', t.closet.equip.no_tint, function() end)})
+        end
+        if hair then
+            local maps = Colour.maps_for(fit)
+            local roles = {}
+            for _, role in ipairs(Colour.ROLES) do if maps[role] then roles[#roles + 1] = role end end
+            if #roles == 0 then return nil end
+            return cat('global', t.closet.equip.global, global_rows(t, roles))
+        end
+        return cat('global', t.closet.equip.global, global_rows(t, Colour.ROLES))
     end
     -- The options rows of the outfit, as closet/ui/menu.lua drew and changed them.
     local function outfit(t, out)
@@ -203,7 +224,9 @@ function PageModel.new(o)
         local eq = t.closet.equip
         if not page then return {} end
         if page.kind == 'outfit' then
-            local out = {global(t)}
+            local out = {}
+            local g = global(t, page.fit)
+            if g then out[#out + 1] = g end
             if page.fit then outfit(t, out) end
             return out
         elseif page.kind == 'preset' then

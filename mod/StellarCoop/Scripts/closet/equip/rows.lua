@@ -47,7 +47,8 @@ function Rows.list(model, kind, o)
         row.text = row.display and text .. ' ' .. words.stock or text
         local f = Fits.get(fit) or {}
         row.icon = f.Image
-        if f.Description and f.Description ~= '' then row.line = f.Description end
+        local line = Fits.pack_line(f, fit)
+        if line ~= '' then row.line = line end
         return add(row)
     end
     -- A stock row SB's own list holds is skipped (SB shows it).

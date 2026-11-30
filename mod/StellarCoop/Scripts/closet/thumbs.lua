@@ -68,6 +68,8 @@ Thumbs.DIR='closet-thumbs'
 Thumbs.FULL='full' -- The whole outfit's picture: full.png.
 Thumbs.FILE='coop-closet-thumbs.txt'
 Thumbs.SIZE=256 -- px: the hair salon grid slot's icon size (its Image_Icon brush, widget JSON).
+Thumbs.FRAMED='framed' -- Square 256x256 copies under closet-thumbs/framed (note 32).
+Thumbs.FRAMED_ORIG='framed-originals' -- Backups of source PNGs, never pack files.
 Thumbs.UP=5000 -- cm above EVE.
 Thumbs.WAIT=1 -- s after an outfit's mesh goes on, for its textures to stream in.
 Thumbs.CHECK=1 -- s between two looks at the waits during a run.
@@ -134,6 +136,86 @@ function Thumbs.key(id)
 end
 function Thumbs.folder(root,id) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.key(id) end
 function Thumbs.file(root,id,slot) return Thumbs.folder(root,id)..'\\'..slot..'.png' end
+function Thumbs.framed_folder(root) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.FRAMED end
+function Thumbs.framed_originals(root) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.FRAMED_ORIG end
+function Thumbs.framed_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.png' end
+
+-- Draw source (a Texture2D) letterboxed into a SIZE x SIZE PNG at dest, with a transparent pad (note 32).
+-- Pack OutfitImage assets live in user paks and are not edited. The copy is written to our cache only.
+-- begin/end canvas names are tried in a pcall: a missing engine function leaves the cache unwritten (one log).
+local framed_said
+function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
+    if not (world and tex and dest_dir and dest_name) then return nil,'no world, texture or path' end
+    local lib=U.find(RENDER)
+    if not lib then return nil,'no KismetRenderingLibrary' end
+    local file=dest_dir..'\\'..dest_name
+    local rt
+    local ran,why=pcall(function()
+        Thumbs.fs.mkdir(dest_dir)
+        rt=lib:CreateRenderTarget2D(world,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=0},false)
+        if not rt then error('no render target',0) end
+        local src_w=tex.SizeX or tex.Blueprint_GetSizeX and tex:Blueprint_GetSizeX() or Thumbs.SIZE
+        local src_h=tex.SizeY or tex.Blueprint_GetSizeY and tex:Blueprint_GetSizeY() or Thumbs.SIZE
+        src_w,src_h=tonumber(src_w) or Thumbs.SIZE, tonumber(src_h) or Thumbs.SIZE
+        local scale=math.min(Thumbs.SIZE/src_w,Thumbs.SIZE/src_h)
+        local w,h=math.floor(src_w*scale+0.5),math.floor(src_h*scale+0.5)
+        local x,y=math.floor((Thumbs.SIZE-w)/2),math.floor((Thumbs.SIZE-h)/2)
+        local canvas,ctx
+        if lib.BeginDrawCanvasToRenderTarget then
+            canvas,_,_,ctx=lib:BeginDrawCanvasToRenderTarget(world,rt)
+        end
+        if canvas and canvas.K2_DrawTexture then
+            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=0,Y=0},{X=1,Y=1},{R=1,G=1,B=1,A=1},0,0,{X=0.5,Y=0.5})
+        elseif canvas and canvas.DrawTexture then
+            canvas:DrawTexture(tex,x,y,w,h)
+        else
+            error('no canvas draw function',0)
+        end
+        if lib.EndDrawCanvasToRenderTarget then lib:EndDrawCanvasToRenderTarget(world,ctx) end
+        lib:ExportRenderTarget(world,rt,dest_dir,dest_name)
+        if not Thumbs.fs.exists(file) then
+            Thumbs.fs.mkdir(dest_dir)
+            lib:ExportRenderTarget(world,rt,dest_dir,dest_name)
+        end
+        if not Thumbs.fs.exists(file) then error(file..' not written',0) end
+    end)
+    if rt then pcall(function() lib:ReleaseRenderTarget2D(rt) end) end
+    if not ran then
+        if not framed_said then framed_said=true; print('[StellarCoop][CL] closet thumbs: frame failed: '..tostring(why)..'\n') end
+        return nil,why
+    end
+    return file
+end
+
+-- Build or reuse the square cache PNG for fit. source is a pack OutfitImage object path or a Texture2D.
+-- User pak files are never written. nil when the engine cannot draw or export (logged once inside frame_texture).
+function Thumbs.ensure_framed(root, id, source, world)
+    if not (root and id) then return nil end
+    local dest = Thumbs.framed_file(root, id)
+    if Thumbs.fs.exists(dest) then return dest end
+    local tex
+    if type(source) == 'string' and source ~= '' then
+        local path = source:gsub("^Texture2D'", ''):gsub("'$", '')
+        local ok, got = pcall(function() return U.valid(U.find(path)) end)
+        tex = ok and got or nil
+        if not tex then
+            ok, got = pcall(function() return U.valid(StaticFindObject(path)) end)
+            tex = ok and got or nil
+        end
+    elseif source then
+        tex = U.valid(source)
+    end
+    if not world then
+        local ok, got = pcall(function()
+            local p = require('core.player')
+            local pawn = p.pawn and p.pawn() or p.get and p.get() or p.her and p.her()
+            return pawn and pawn.GetWorld and pawn:GetWorld()
+        end)
+        world = ok and got or nil
+    end
+    if not (tex and world) then return nil end
+    return Thumbs.frame_texture(world, tex, Thumbs.framed_folder(root), Thumbs.key(id) .. '.png')
+end
 -- What a fit's pictures show: v1, its mesh, its skin slots, each piece's slot, materials and off mark.
 function Thumbs.stamp(fit)
     local skin,pieces={},{}

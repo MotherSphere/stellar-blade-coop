@@ -496,7 +496,7 @@ return {
         equip={no_open='Apri il menu di pausa: Stellar Closet è nella scheda Equipaggiamento.',
             sorts={custom='Personalizzati',stock='Di serie',sb='Predefinito'},
             reset='Reimposta Stellar Closet',make_thumbs='Crea immagini di anteprima',clear_thumbs='Cancella immagini di anteprima',stock='(solo anteprima)',
-            global='Colori globali',wear='Indossa',rename='Rinomina',delete='Elimina',
+            global='Colori globali',no_tint='Questo outfit originale non ha un parametro di tinta sul materiale del corpo.',wear='Indossa',rename='Rinomina',delete='Elimina',
             name='Nome',save='Salva',yes='Sì',no='No',
             reset_ask='Reimpostare Stellar Closet? Ogni capo e colore del guardaroba viene tolto a EVE.',
             clear_ask='Cancellare tutte le immagini di anteprima?',delete_ask='Eliminare %s?',

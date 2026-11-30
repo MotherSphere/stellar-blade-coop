@@ -636,4 +636,20 @@ tests.words_and_take_round_trip = function()
     c.take(words)
     eq(st.file, words, 'kept in the file')
 end
+tests.maps_for_hair_root_and_tip = function()
+    local Colour = require('closet.colour')
+    local Fits = require('closet.fits')
+    Fits.PACKS = Fits.PACKS or {}
+    Fits.PACKS.hair_x = {Slot = 'Hair', Controls = {VectorControls = {
+        {DisplayName = 'Root Color', ParamName = 'RootColor'},
+        {DisplayName = 'Tip Color', ParamName = 'TipColor'},
+        {DisplayName = 'Scatter', ParamName = 'Scatter'},
+    }}}
+    local m = Colour.maps_for('hair_x')
+    eq(m.primary, 'RootColor')
+    eq(m.secondary, 'TipColor')
+    eq(m.accent, nil, 'no Accent control: hidden')
+    eq(m.glow, nil, 'no Glow control: hidden')
+    Fits.PACKS.hair_x = nil
+end
 run('colour_test', tests)

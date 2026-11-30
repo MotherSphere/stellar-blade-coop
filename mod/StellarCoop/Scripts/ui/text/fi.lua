@@ -491,7 +491,7 @@ return {
         equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',
             sorts={custom='Omat',stock='Vakio',sb='Oletus'},
             reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
-            global='Yleiset värit',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
+            global='Yleiset värit',no_tint='Tässä vakiovasussa ei ole sävytysparametria kehon materiaalissa.',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
             name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',
             reset_ask='Palautetaanko Stellar Closet? Kaikki vaatekaapin osat ja värit poistuvat EVEltä.',
             clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?',

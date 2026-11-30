@@ -174,5 +174,12 @@ local tests = {
         eq(Fits.piece('AiK_CH27_14595', 'Mask'), nil) eq(Fits.get('nope'), nil) eq(Fits.piece('nope', 'Shoes'), nil)
         eq(Fits.piece('AiK_CH27_14595', 'BaseBody'), nil, 'BaseBody is a pseudo slot of every fit with Skin')
     end,
+    pack_line_is_readable_not_the_raw_id = function()
+        eq(Fits.pack_line({Pack = 'AiK_CH55_9855', Outfit = 'AiK : Neurolink Prototype Suit'}, 'AiK_CH55_9855'), 'AiK')
+        eq(Fits.pack_line({Pack = 'AiK', Author = 'AiK', Outfit = 'Ocean Maid'}, 'AiK_CH27_14595'), 'AiK / AiK')
+        eq(Fits.pack_line({Pack = 'AiK_CH55_9855', Description = 'A custom suit', Outfit = 'X'}, 'AiK_CH55_9855'),
+            'A custom suit')
+        eq(Fits.pack_line({Pack = 'AiK_CH55_9855'}, 'AiK_CH55_9855'), '', 'no readable line: not the raw id')
+    end,
 }
 run('fits_test', tests)

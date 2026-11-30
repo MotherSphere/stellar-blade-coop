@@ -114,6 +114,40 @@ end
 
 -- A slot's role, nil for none.
 function Colour.role(slot) return ROLE[slot] end
+
+-- A Global role -> the pack VectorControl ParamName it should write (note 30).
+-- Primary maps to Root Color / RootColor, Secondary to Tip Color / TipColor, when those controls exist.
+-- Accent and Glow map only when a control of that name exists. Names are compared without spaces or case.
+local function norm_param(s)
+    return (tostring(s or ''):lower():gsub('[^%w]',''))
+end
+Colour.MAP_NAMES={
+    primary={'rootcolor','rootcolour','primary'},
+    secondary={'tipcolor','tipcolour','secondary'},
+    accent={'accent','accentcolor','accentcolour'},
+    glow={'glow','emissivecolor','emissivecolour'},
+}
+function Colour.maps_for(fit)
+    local f=type(fit)=='table' and fit or require('closet.fits').get(fit)
+    local ctrls=f and f.Controls and f.Controls.VectorControls
+    local out={}
+    if type(ctrls)~='table' then return out end
+    for _,role in ipairs(Colour.ROLES) do
+        for _,c in ipairs(ctrls) do
+            if type(c)=='table' and not out[role] then
+                local names={norm_param(c.ParamName),norm_param(c.DisplayName)}
+                for _,want in ipairs(Colour.MAP_NAMES[role]) do
+                    for _,n in ipairs(names) do
+                        if n==want then
+                            out[role]=c.ParamName or c.DisplayName
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
 -- A swatch's linear R, G, B; nothing for off or an unknown id.
 function Colour.swatch(id)
     for _,s in ipairs(Colour.SWATCHES) do if s[1]==id then return s[2],s[3],s[4] end end
@@ -174,6 +208,17 @@ function Colour.new(o)
         return true
     end
 
+    -- The worn hair (or other head) fit's Global -> ParamName map, or empty.
+    local function hair_maps()
+        local choices=dress.choices and dress.choices()
+        if not choices then return {} end
+        local found={}
+        for _,c in ipairs(choices) do
+            local maps=Colour.maps_for(c.fit)
+            for role,param in pairs(maps) do found[role]=param end
+        end
+        return found
+    end
     -- A slot's dynamic instance (an instance already there is reused), its material before and the values it had;
     -- nil when the slot has no material or the engine refuses (said in the log).
     local function instance(c,index)
@@ -183,9 +228,16 @@ function Colour.new(o)
             local mid=U.valid(c:CreateDynamicMaterialInstance(index,original,fname('None')))
             if not mid then return nil end
             local was={}
-            for _,name in ipairs({TINT,GLOW}) do
-                local v=mid:K2_GetVectorParameterValue(fname(name))
-                was[name]={R=v.R,G=v.G,B=v.B,A=v.A}
+            local names={TINT,GLOW}
+            for _,param in pairs(hair_maps()) do names[#names+1]=param end
+            for _,extra in ipairs({'RootColor','TipColor','Root Color','Tip Color'}) do
+                names[#names+1]=extra
+            end
+            for _,name in ipairs(names) do
+                if not was[name] then
+                    local v=mid:K2_GetVectorParameterValue(fname(name))
+                    was[name]={R=v.R,G=v.G,B=v.B,A=v.A}
+                end
             end
             return {c=c,index=index,original=original,mid=mid,was=was,set={}}
         end)
@@ -237,15 +289,27 @@ function Colour.new(o)
                 p=p and p.on and p or nil
                 local tint=role~='glow' and p
                 local glow=role=='glow' and p
+                local maps=Slots.group(slot)=='head' and hair_maps() or nil
+                local hair_paint=maps and next(maps)~=nil
                 local key=i..':'..index
-                local s=(tint or glow) and not owned(part.c,index)
+                local s=(tint or glow or hair_paint) and not owned(part.c,index)
                     and (mine(st.slots[key],part.c) or part.c and instance(part.c,index))
                 if s then
                     kept[key],coloured,hit=s,coloured+1,true
-                    put(s,TINT,tint and {R=tint.R,G=tint.G,B=tint.B,A=s.was[TINT].A} or nil)
-                    local was=s.was[GLOW]
-                    local bright=math.max(was.R,was.G,was.B)
-                    put(s,GLOW,glow and bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
+                    if hair_paint then
+                        -- Head slots: Global roles write the pack's real params (note 30), not Base Color Tint.
+                        for map_role,param in pairs(maps) do
+                            local rp=palette[map_role]
+                            rp=rp and rp.on and rp or nil
+                            local was=s.was[param] or {R=1,G=1,B=1,A=1}
+                            put(s,param,rp and {R=rp.R,G=rp.G,B=rp.B,A=was.A} or nil)
+                        end
+                    else
+                        put(s,TINT,tint and {R=tint.R,G=tint.G,B=tint.B,A=s.was[TINT].A} or nil)
+                        local was=s.was[GLOW]
+                        local bright=math.max(was.R,was.G,was.B)
+                        put(s,GLOW,glow and bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
+                    end
                 end
             end
             if hit then n=n+1 end

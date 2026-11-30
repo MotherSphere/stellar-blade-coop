@@ -271,17 +271,27 @@ function Studio.new(o)
         tag=tag or 'scan'
         local a=studio()
         if a then scan_actor(a, tag) end
+        -- Always log every nearby preview mesh, even with no name hit (notes 23, 35): the Batch 6 log had
+        -- no lily-hit line because the walk ran only on a region page, and name filters hid everything else.
+        local seen,hits,cap=0,0,40
         pcall(function()
             U.each(FindAllOf('SkeletalMeshComponent') or {}, function(_, c)
                 c=U.valid(c)
                 if not c then return end
+                seen=seen+1
                 local n=(mesh_of(c) or '')..' '..full_name(c)
-                if n:find('Lily',1,true) or n:find('LILY',1,true) or n:find('Comrade',1,true)
-                    or n:find('Partner',1,true) or n:find('OffDuty',1,true) or n:find('Off_Duty',1,true) then
+                local hit=n:find('Lily',1,true) or n:find('LILY',1,true) or n:find('Comrade',1,true)
+                    or n:find('Partner',1,true) or n:find('OffDuty',1,true) or n:find('Off_Duty',1,true)
+                if hit then
+                    hits=hits+1
                     dump_materials(c, tag..'-hit')
+                elseif seen<=cap then
+                    log(tag..': mesh '..seen..' '..n)
                 end
             end)
         end)
+        log(tag..': scanned '..seen..' mesh(es), '..hits..' name-hit(s)'
+            ..(seen>cap and (', first '..cap..' listed') or ''))
     end
     function self.forget()
         actor,named,choices=nil,nil,nil

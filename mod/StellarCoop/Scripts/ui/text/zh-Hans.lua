@@ -389,7 +389,7 @@ return {
         equip={no_open='请打开暂停菜单：Stellar Closet 位于装备标签页。',
             sorts={custom='自定义',stock='原版',sb='默认'},
             reset='重置 Stellar Closet',make_thumbs='生成预览图',clear_thumbs='清除预览图',stock='（仅预览）',
-            global='全局颜色',wear='穿上',rename='重命名',delete='删除',
+            global='全局颜色',no_tint='这套原版服装的身体材质没有染色参数。',wear='穿上',rename='重命名',delete='删除',
             name='名称',save='保存',yes='是',no='否',
             reset_ask='重置 Stellar Closet？衣橱的所有部件和颜色都会从 EVE 身上移除。',
             clear_ask='清除所有预览图？',delete_ask='删除 %s？',

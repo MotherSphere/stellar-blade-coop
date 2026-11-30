@@ -96,6 +96,10 @@ function F.view(items)
     end
     function lv:RegenerateAllEntries() call('RegenerateAllEntries') end
     function lv:BP_ScrollItemIntoView(x) call('BP_ScrollItemIntoView'); self.scrolled = x end
+    function lv:NavigateToIndex(i) call('NavigateToIndex'); self.navigated = i end
+    function lv:ScrollIndexIntoView(i) call('ScrollIndexIntoView'); self.scroll_index = i end
+    function lv:SetSelectedIndex(i) call('SetSelectedIndex'); self.sel = self.items[i + 1] end
+    function lv:BP_NavigateToItem(x) call('BP_NavigateToItem'); self.navigated_item = x end
     function lv:ClearListItems() call('ClearListItems'); self.items, self.sel = {}, nil end
     -- lv.first: the 0-based index of the first entry drawn (a scroll), lv.shown: how many are drawn (nil: all).
     function lv:GetDisplayedEntryWidgets()
