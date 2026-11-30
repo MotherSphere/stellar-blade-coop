@@ -155,8 +155,8 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
         end
         return grid
     end})
--- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: the regions with pieces, read at most once a second
--- (closet/ui/model.lua's tiles walk every fit), each with its glyph (closet/ui/icons/<region>.png).
+-- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: Presets, then the regions with pieces, read at most
+-- once a second (closet/ui/model.lua's tiles walk every fit), each with its glyph (closet/ui/icons/<id>.png).
 local Buttons=require('closet.equip.buttons')
 local SHOWN_EVERY=1 -- s between two reads of the regions with pieces.
 local shown_at,shown_ids=-math.huge,{}

@@ -2,9 +2,10 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Our Exterior buttons (closet/equip/buttons.lua) over fakes of the Equipment page (tests/lua/closet/equip/fakes.lua):
--- the regions with pieces show (Body while there are shape rows), each button is made once, two to a row, between SB's
--- Exterior rows and its Comrades title with SB's slot values, its glyph on the icon Image told apart in SB's buttons;
--- made again on a rebuilt menu, a freed row is never read, stop takes them out.
+-- Presets always first, the regions with pieces (Body while there are shape rows), each button is made once, two to a
+-- row at SB's size (SB's SizeBox_0 without overrides) or four to a row in our SizeBox > ScaleBox at half SB's tile,
+-- between SB's Exterior rows and its Comrades title with SB's slot values, its glyph on the icon Image told apart in
+-- SB's buttons; made again on a rebuilt menu, a freed row is never read, stop takes them out.
 local run = dofile('tests/lua/closet/run.lua')
 local F = dofile('tests/lua/closet/equip/fakes.lua')
 local Fits = require('closet.fits')
@@ -22,6 +23,24 @@ local TEX = F.obj('Texture2D')
 F.paths['/T/glyph'] = TEX
 -- VerticalBox_0's children by name.
 local function names(vb) local out = {} for i, c in ipairs(vb.children) do out[i] = c:GetFName() end return out end
+-- The line of SB's SizeBox_0 without overrides (the fakes' default): our buttons at SB's size.
+local BIG = "equip buttons: SB's SizeBox_0 in WB_Equip_LookButton3 has no width and height override: ours at SB's size, "
+    .. '2 to a row'
+-- Our SizeBox and ScaleBox classes: their setters kept on the widget.
+F.paths['/Script/UMG.SizeBox'] = F.class('SizeBox', function(w)
+    function w:SetWidthOverride(v) F.call('SetWidthOverride'); self.wo = v end
+    function w:SetHeightOverride(v) F.call('SetHeightOverride'); self.ho = v end
+end)
+F.paths['/Script/UMG.ScaleBox'] = F.class('ScaleBox', function(w)
+    function w:SetStretch(v) F.call('SetStretch'); self.stretch = v end
+end)
+-- SB's LookButton3 with a SizeBox_0 of W by H (overrides on) and slot padding left and right.
+local function sized(p, W, H, left, right)
+    p.buttons[3].SizeBox_0 = F.obj('SizeBox_0', {bOverride_WidthOverride = true, bOverride_HeightOverride = true,
+        WidthOverride = W, HeightOverride = H})
+    p.buttons[3].Slot = F.obj('Slot', {Padding = {Left = left, Top = 0, Right = right, Bottom = 0},
+        HorizontalAlignment = 0, VerticalAlignment = 0, Size = {Value = 1, SizeRule = 0}})
+end
 local function make(p, ids)
     local spy = {logs = {}}
     local b = Buttons.new({master = function() return p.master end, shown = function() return ids end,
@@ -89,14 +108,18 @@ return run('buttons', {
         -- No pack: the stock eyes (Head) and the shape rows (Body). Stock hairs never show Head.
         Fits.BY_ID, Fits.PACKS = {}, {['SB.eyes'] = fit('Eyes', 'Eyes', 'original'),
             ['SB.hair'] = fit('Hair', 'Hair', 'original')}
-        same(Buttons.shown(model(), Slots, shape), {'head', 'body'})
+        same(Buttons.shown(model(), Slots, shape), {'presets', 'head', 'body'})
         Fits.PACKS = {['SB.hair'] = fit('Hair', 'Hair', 'original')}
-        same(Buttons.shown(model(), Slots, shape), {'body'}, 'a hair alone shows no Head')
+        same(Buttons.shown(model(), Slots, shape), {'presets', 'body'}, 'a hair alone shows no Head')
         Fits.PACKS['SB.eyes'] = fit('Eyes', 'Eyes', 'original')
         Fits.BY_ID.top = {Outfit = 'Top', Pack = 'p', Origin = 'custom', Slot = 'FullOutfit', Mesh = '/Game/T.T',
             Pieces = {{Slot = 'Chest', Name = 'Top'}}} -- A hand fit with a piece map: its pieces have slots.
-        same(Buttons.shown(model(), Slots, shape), {'head', 'torso', 'body'}, 'a Torso piece adds torso')
-        same(Buttons.shown(model(), Slots, {rows = function() return {} end}), {'head', 'torso'}, 'no shape row')
+        same(Buttons.shown(model(), Slots, shape), {'presets', 'head', 'torso', 'body'}, 'a Torso piece adds torso')
+        same(Buttons.shown(model(), Slots, {rows = function() return {} end}), {'presets', 'head', 'torso'},
+            'no shape row')
+        Fits.BY_ID, Fits.PACKS = {}, {}
+        same(Buttons.shown(model(), Slots, {rows = function() return {} end}), {'presets'},
+            'no region content: Presets alone (the home of presets)')
         Fits.BY_ID, Fits.PACKS = {}, nil
     end,
     head_has_no_hair_or_earring = function()
@@ -201,7 +224,7 @@ return run('buttons', {
             b.tick()
             eq(F.count('Create'), 1, 'the button made')
             eq(p.main.VerticalBox_0.children[4].children[1].img.tex, TEX, 'its glyph')
-            same(spy.logs, {})
+            same(spy.logs, {BIG})
         end)
         F.BUTTON_CLASS.make = made
         if not good then error(why, 0) end
@@ -213,8 +236,9 @@ return run('buttons', {
         local b, spy = make(p, {'head'})
         b.tick()
         eq(F.count('SetBrushFromTexture Image_Icon') + F.count('SetBrushFromTexture Image_BG'), 0, 'no glyph')
-        eq(#spy.logs, 1)
-        ok(spy.logs[1]:find("no icon Image told apart in SB's buttons: Image_BG=", 1, true), spy.logs[1])
+        eq(#spy.logs, 2)
+        eq(spy.logs[1], BIG)
+        ok(spy.logs[2]:find("no icon Image told apart in SB's buttons: Image_BG=", 1, true), spy.logs[2])
     end,
     without_the_comrades_title_the_rows_go_last = function()
         F.reset()
@@ -223,7 +247,52 @@ return run('buttons', {
         local b, spy = make(p, {'head'})
         b.tick()
         eq(p.main.VerticalBox_0.children[6]:GetFName(), 'HorizontalBox')
-        same(spy.logs, {"equip buttons: no HB_Patrner_Title: our rows after SB's"})
+        same(spy.logs, {BIG, "equip buttons: no HB_Patrner_Title: our rows after SB's"})
+    end,
+    -- Half SB's tile: w = (W - p) / 2, h = w * H / W; no override (or none read): no size guessed.
+    tile_is_half_sb_width_less_padding = function()
+        local t = Buttons.tile(F.obj('SizeBox_0', {bOverride_WidthOverride = true, bOverride_HeightOverride = true,
+            WidthOverride = 200, HeightOverride = 240}), {pad = {Left = 6, Right = 14}})
+        eq(t.w, 90) eq(t.h, 108) eq(t.p, 20)
+        eq(4 * (t.w + t.p), 2 * (200 + 20), "a row of four as wide as SB's row of two")
+        eq(Buttons.tile(F.obj('SizeBox_0', {bOverride_WidthOverride = false, bOverride_HeightOverride = true,
+            WidthOverride = 200, HeightOverride = 240}), nil), nil, 'width override off')
+        eq(Buttons.tile(nil, nil), nil, 'no SizeBox_0')
+        eq(Buttons.tile(F.obj('SizeBox_0', {bOverride_WidthOverride = true, bOverride_HeightOverride = true,
+            WidthOverride = 0, HeightOverride = 240}), nil), nil, 'no width')
+    end,
+    -- Seven ids at half size: two rows of four and three, each copy in our SizeBox > ScaleBox (ScaleToFit), the rows
+    -- right under Earring and Hair, Comrades after them; focus and hover still read on the copy.
+    seven_small_tiles_make_two_rows_before_comrades = function()
+        F.reset()
+        local p = F.page({})
+        sized(p, 200, 240, 6, 14)
+        local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs', 'body'}
+        local b, spy = make(p, ids)
+        b.tick()
+        eq(F.count('Create'), 7) eq(F.count('AddChild HorizontalBox'), 7)
+        local vb = p.main.VerticalBox_0
+        same(names(vb), {'HB_Look_Title', 'HorizontalBox_3', 'HorizontalBox_4', 'HorizontalBox', 'HorizontalBox',
+            'HB_Patrner_Title', 'HorizontalBox_6', 'HorizontalBox_7'}, 'two rows between Earring/Hair and Comrades')
+        eq(#vb.children[4].children, 4, 'four to the first row') eq(#vb.children[5].children, 3, 'three to the next')
+        local sb = vb.children[4].children[1]
+        eq(sb:GetFName(), 'SizeBox') eq(sb.wo, 90) eq(sb.ho, 108)
+        same(sb.Slot.SetPadding_v, {Left = 6, Top = 0, Right = 14, Bottom = 0}, "SB's button padding kept")
+        local sc = sb.children[1]
+        eq(sc:GetFName(), 'ScaleBox') eq(sc.stretch, 2, 'EStretch::ScaleToFit')
+        local btn = sc.children[1]
+        eq(btn:GetFName(), 'WB_Equip_LookButton_C')
+        eq(btn.img.tex, TEX, 'its glyph')
+        btn.focus = true
+        eq(b.focused(), 'presets', 'the copy reads the focus')
+        btn.focus = false
+        vb.children[5].children[3].children[1].children[1].hover = true
+        eq(b.hovered(), 'body')
+        same(spy.logs, {'equip buttons: SB tile 200x240, padding 20: ours 90x108, 4 to a row'})
+        b.stop()
+        eq(F.count('RemoveFromParent HorizontalBox'), 2, 'both rows out')
+        same(names(vb), {'HB_Look_Title', 'HorizontalBox_3', 'HorizontalBox_4', 'HB_Patrner_Title',
+            'HorizontalBox_6', 'HorizontalBox_7'})
     end,
     no_master_reads_nothing = function()
         F.reset()

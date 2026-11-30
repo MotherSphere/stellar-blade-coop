@@ -194,7 +194,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'makeup', 'mask', 'nails', 'necklace', 'none', 'original', 'piercing', 'ponytail',
                               'ponytail_long', 'ponytail_none', 'ponytail_short', 'ring',
                               'shine', 'shoes', 'skin_suit', 'skin_tone', 'sleeves', 'tan_lines', 'tattoo', 'top',
-                              'underwear', 'weapon', 'head', 'torso', 'arms', 'hips', 'legs')),
+                              'underwear', 'weapon', 'head', 'torso', 'arms', 'hips', 'legs', 'presets')),
                'Scripts/ui/kit/icons/chat.png',
                *(f'Scripts/{name}.lua' for name in ('ui/kit/commands', 'ui/kit/guide', 'ui/text/guide')),
                *(f'Scripts/{name}.lua'

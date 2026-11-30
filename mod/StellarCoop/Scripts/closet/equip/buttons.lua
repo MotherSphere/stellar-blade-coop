@@ -1,14 +1,19 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Stellar Closet inside SB's Equipment page: our Exterior buttons Head, Torso, Arms, Hips, Legs and Body under SB's
--- Exterior section, in SB's style. Each tick on the live pause menu it adds a copy of SB's own WB_Equip_LookButton_C
--- per region with pieces, two to a HorizontalBox as SB's Exterior rows hold them, between SB's last Exterior row and
--- its Comrades title in WB_Equip_MainTab's VerticalBox_0: the Comrades title and rows are taken out and added again
--- after ours (UPanelWidget has no insert Lua can call), each with its slot's padding, alignments and size; our rows and
--- buttons take the slot values of SB's LookButton3 row and button. SB's own buttons keep their rows. The rows and
--- buttons go again when the menu is rebuilt or a region gains or loses its pieces. A freed row or button is never read
--- (U.valid then the full name). closet/equip/page.lua opens a region's page from the focused or hovered button.
+-- Stellar Closet inside SB's Equipment page: our Exterior buttons Presets (always), then Head, Torso, Arms, Hips, Legs
+-- and Body (each only with pieces) under SB's Exterior section, in SB's style. Each tick on the live pause menu it adds
+-- a copy of SB's own WB_Equip_LookButton_C per id between SB's last Exterior row (Earring, Hair) and its Comrades title
+-- in WB_Equip_MainTab's VerticalBox_0: the Comrades title and rows are taken out and added again after ours
+-- (UPanelWidget has no insert Lua can call), each with its slot's padding, alignments and size; our rows and buttons
+-- take the slot values of SB's LookButton3 row and button. SB's own buttons keep their rows.
+-- Compact tiles (Schizo: the Comrades row with Adam was cut off at the bottom): four of ours to a row at half SB's tile
+-- width. Each copy sits in our ScaleBox (ScaleToFit) in our SizeBox of w = (W - p) / 2 by h = w * H / W, where W and H
+-- are the overrides of SB's LookButton3's SizeBox_0 and p its slot's Left + Right padding: a row of four is as wide as
+-- SB's row of two, so SB's column keeps its width. SB's SizeBox_0 without both overrides: no size is guessed, our
+-- copies stay SB's size two to a row as before, logged once.
+-- The rows and buttons go again when the menu is rebuilt or the ids change. A freed row or button is never read
+-- (U.valid then the full name). closet/equip/page.lua opens an id's page from the focused or hovered button.
 -- SB keeps WB_Equip_MainTab across the pause menu's tabs: forget keeps the rows and their buttons; the next tick checks
 -- them again (live, same master) and makes them only when they went.
 --
@@ -26,8 +31,13 @@
 --     the Image name that LookButton1 and LookButton3 both have with another brush resource (the worn suit's icon and
 --     the earring's). Our button's Image of that name takes our texture (SetBrushFromTexture). No such single name:
 --     no glyph, the Image names and resources logged once.
+--   USizeBox SetWidthOverride, SetHeightOverride, its bOverride_WidthOverride, bOverride_HeightOverride, WidthOverride,
+--     HeightOverride; UScaleBox SetStretch; EStretch::ScaleToFit = 2 [V Ghidra 26123051: names at 0x1461f3250,
+--     0x1461f32e0, 0x1461f35c0, 0x1461f35a0, 0x1461f3648, 0x1461f3638, 0x1461f3850; EStretch enumerator table at
+--     0x145ff76c0: None 0, Fill 1, ScaleToFit 2]. SB's SizeBox_0 inside each WB_Equip_LookButton_C [V P3 log:348
+--     .../WB_Equip_LookButton1/SizeBox_0/Overlay_37]. Its override values were never logged: read in game, logged once.
 --
--- o: {master=fn -> the pause menu|nil, shown=fn -> region ids, glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
+-- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
 --     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
 -- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, focus(region), forget(), stop()}
@@ -36,12 +46,17 @@ local Rows=require('closet.equip.rows')
 local Buttons={}
 
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
+Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
 local IMAGE='/Script/UMG.Image'
 local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C: Slate's hover lives on it.
 local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
 local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
+local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two.
+local SIZEBOX='/Script/UMG.SizeBox'
+local SCALEBOX='/Script/UMG.ScaleBox'
+local SCALE_TO_FIT=2 -- EStretch::ScaleToFit [V Ghidra 26123051: enumerator table 0x145ff76c0].
 
 local function full(x) return U.text(x:GetFullName()) end
 -- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
@@ -143,6 +158,22 @@ local function default_controller(m)
     return pc
 end
 local MISS_EVERY=1 -- s between two looks for a missing piece (each may walk).
+-- Our tile's size {w, h, W, H, p} from SB's LookButton3's SizeBox_0 (box: its overrides W and H) and slot (its
+-- padding p); nil and why when an override is off or reads no positive number.
+function Buttons.tile(box,slot)
+    local ok,v=pcall(function()
+        if not (box.bOverride_WidthOverride and box.bOverride_HeightOverride) then return nil end
+        return {W=tonumber(box.WidthOverride),H=tonumber(box.HeightOverride)}
+    end)
+    if not (ok and v and v.W and v.H and v.W>0 and v.H>0) then
+        return nil,"SB's SizeBox_0 in WB_Equip_LookButton3 has no width and height override"
+    end
+    local pad=slot and slot.pad or {}
+    local p=(tonumber(pad.Left) or 0)+(tonumber(pad.Right) or 0)
+    local w=(v.W-p)/2
+    if w<=0 then return nil,'padding '..p..' leaves no width in '..v.W end
+    return {w=w,h=w*v.H/v.W,W=v.W,H=v.H,p=p}
+end
 
 -- The slots a region's page lists (slots: closet/slots.lua). Head has no hair (SB's Hair Salon holds hairs and
 -- ponytails) and no earring (SB's Earring list holds it).
@@ -155,10 +186,10 @@ function Buttons.slots(id,slots)
     for _,s in ipairs(slots.in_menu(id)) do if not skip[s] then out[#out+1]=s end end
     return out
 end
--- The regions with a button, in REGIONS order: one of its slots has a tile past 'none' (model: closet/ui/model.lua's
--- tiles); Body always while shape.rows() is not empty.
+-- The ids with a button: Presets first (always: the home of presets), then the regions in REGIONS order whose slots
+-- have a tile past 'none' (model: closet/ui/model.lua's tiles); Body always while shape.rows() is not empty.
 function Buttons.shown(model,slots,shape)
-    local out={}
+    local out={Buttons.PRESETS}
     for _,id in ipairs(Buttons.REGIONS) do
         local has=id=='body' and #(shape.rows() or {})>0
         for _,s in ipairs(Buttons.slots(id,slots)) do has=has or #model.tiles(s)>1 end
@@ -212,9 +243,9 @@ function Buttons.new(o)
         for _,r in ipairs(rows) do if live(r) then r.w:RemoveFromParent() end end
         kept,rows={},{}
     end
-    -- New rows for n buttons between SB's Exterior rows and its Comrades title (without the title: after SB's rows);
+    -- New rows for n buttons, per to a row, between SB's Exterior rows and its Comrades title (without the title: after SB's rows);
     -- their boxes in order.
-    local function add_rows(main,vb,lb3,n)
+    local function add_rows(main,vb,lb3,n,per)
         local tail={}
         local title=find(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
@@ -227,7 +258,7 @@ function Buttons.new(o)
         else once("equip buttons: no "..TITLE..": our rows after SB's") end
         local ref=slot_of(U.valid(lb3:GetParent()))
         local out={}
-        for _=1,math.ceil(n/PER_ROW) do
+        for _=1,math.ceil(n/per) do
             local hb=U.valid(StaticConstructObject(U.find(HBOX),U.valid(main.WidgetTree) or main))
             if not hb then once('equip buttons: no HorizontalBox made'); break end
             put_slot(vb:AddChild(hb),ref)
@@ -267,14 +298,36 @@ function Buttons.new(o)
             once('equip buttons: no '..table.concat(missing,', '))
             return
         end
-        local boxes=add_rows(main,vb,lb3,#ids)
-        local name=icon_name(main)
         local bslot=slot_of(lb3)
+        local size,why=Buttons.tile(find(lb3,'SizeBox_0'),bslot)
+        if size then
+            once(('equip buttons: SB tile %gx%g, padding %g: ours %gx%g, %d to a row'):format(size.W,size.H,size.p,
+                size.w,size.h,SMALL_ROW))
+        else once('equip buttons: '..tostring(why)..": ours at SB's size, "..PER_ROW..' to a row') end
+        local per=size and SMALL_ROW or PER_ROW
+        local boxes=add_rows(main,vb,lb3,#ids,per)
+        local name=icon_name(main)
+        local tree=U.valid(main.WidgetTree) or main
+        -- Our SizeBox > ScaleBox around a copy, sized to the tile; nil (one line) when one is not made.
+        local function wrap(btn)
+            local ok,e=pcall(function()
+                local sb=assert(U.valid(StaticConstructObject(U.find(SIZEBOX),tree)),'no SizeBox made')
+                local sc=assert(U.valid(StaticConstructObject(U.find(SCALEBOX),tree)),'no ScaleBox made')
+                sb:SetWidthOverride(size.w)
+                sb:SetHeightOverride(size.h)
+                sc:SetStretch(SCALE_TO_FIT)
+                sc:AddChild(btn)
+                sb:AddChild(sc)
+                return sb
+            end)
+            if ok then return e end
+            once('equip buttons: no small tile: '..tostring(e))
+        end
         for i,id in ipairs(ids) do
-            local hb=boxes[math.ceil(i/PER_ROW)]
+            local hb=boxes[math.ceil(i/per)]
             local btn=hb and U.valid(U.find(WIDGETS):Create(pc,lb:GetClass(),pc))
             if btn then
-                put_slot(hb:AddChild(btn),bslot)
+                put_slot(hb:AddChild(size and wrap(btn) or btn),bslot)
                 glyph(btn,id,name)
                 kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
             else once('equip buttons: Create gave no button') end
