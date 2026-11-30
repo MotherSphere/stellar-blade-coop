@@ -449,9 +449,15 @@ A preset holds every closet choice (whole outfit, region pieces, head pieces, pa
 variant and option values, the four global colours and every Body Shape value. Load sets each of them, then wears
 the choices. A failed wear puts every layer back.
 
-A preset does not hold SB's own equipment. A suit, hair, earring or face accessory picked on SB's own rows is in SB's
-save, which the closet never writes. Load leaves it as SB has it now: a slot with no closet choice in the preset
-shows what SB has equipped there. To keep a hair in a preset, pick it on the closet's tiles in the Hair Salon.
+A preset is a snapshot of how EVE looks. It holds SB's own suit, hair, earring and face accessory too, in each slot
+with no closet choice, as the closet's stock piece of the same row. Load shows them through the closet: SB's save is
+never written.
+- An earring or face accessory slot SB leaves empty stays empty at Load: the closet hides what SB has equipped there
+  then. Another closet choice in that slot, coop closet off and coop off show SB's piece again.
+- An SB row the closet has no stock piece for yet is kept as its row. Load wears it once the closet knows it. Until
+  then SB's own stays in that slot, and the log says so.
+- SB's ponytail is kept as shown: long, short or none, unless the preset has a ponytail of the closet's.
+- An empty suit or hair slot is kept as its row only. No closet piece shows nothing there, so Load leaves SB's own.
 - On an outfit's row R3 (pad) or G (keyboard) marks the outfit as a favourite or takes the mark off.
 
 Presets and favourites are kept in `coop-closet-presets.txt`.
