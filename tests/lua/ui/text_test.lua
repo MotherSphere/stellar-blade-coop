@@ -27,12 +27,11 @@
 -- the fetch's other lines with a 32-byte money name, within 200 bytes; coop gift's notices with a 32-byte name and
 -- alias within 200 bytes; the 25 module names in every table; the notice
 -- of a module that failed to load with the longest of them within 200 bytes; the Online page's words, one for each
--- category and section of ui/kit/online_model.lua, each within its column; Stellar Closet's menu words: a slot name
--- for each of closet/slots.lua's Slots.LIST ids, a tab for each Slots.MENUS id and a region for each Slots.REGIONS
--- name, each tab within 16 columns, each key hint within 14, its notices within 200 bytes, the Colour tab's name and
--- about line for each closet/colour.lua role and a name for Off and each swatch, the roles within a row's title column,
--- the swatches within its value column, the Body tab's shape value (closet/shape.lua) at 100 within its value column,
--- the presets rows' titles (closet/presets.lua) within the title column and the filter's values within the value one.
+-- category and section of ui/kit/online_model.lua, each within its column; Stellar Closet's Equipment page words: a
+-- slot name for each of closet/slots.lua's Slots.LIST ids and a region page label for each Slots.MENUS id, each label
+-- within 16 columns, its notices within 200 bytes, a name for each closet/colour.lua role and for Off and each swatch,
+-- the roles within a row's title column, the swatches within its value column, the Shape page's value
+-- (closet/shape.lua) at 100 within its value column, a preset with no name within the title column.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
 local R=require('online.modes.nightop.recruiter_text')
@@ -252,21 +251,16 @@ local function notices(w)
     local longest=''
     for _,name in pairs(w.modules) do if #name>#longest then longest=name end end
     lines[#lines+1]=w.module_off:format(longest)
-    -- Stellar Closet's notices (closet/ui/menu.lua): each refused open, each close, each answer of Make preview
-    -- pictures, the save, the failed wear and the reset, the body switched to a 32-byte outfit name and the clipping
-    -- limbs.
-    for _,group in ipairs({'refused','closed','thumbs'}) do
-        for _,text in pairs(w.closet[group]) do lines[#lines+1]=text end
-    end
-    lines[#lines+1]=w.closet.saved
-    lines[#lines+1]=w.closet.failed
+    -- Stellar Closet's notices (closet/equip/page.lua and page_model.lua): each answer of Clear preview pictures, the
+    -- reset, the Preview picture's answers (saved with a 32-byte outfit name) and a pack face not built on EVE's
+    -- skeleton (closet/head/wear.lua).
+    for _,text in pairs(w.closet.thumbs) do lines[#lines+1]=text end
     lines[#lines+1]=w.closet.reset_done
     lines[#lines+1]=w.closet.equip.no_open -- The SBO menu's Closet row when the pause menu does not open.
-    lines[#lines+1]=fill(w.closet.presets.saved) -- A preset's name: a 32-byte one.
-    lines[#lines+1]=w.closet.presets.none
-    lines[#lines+1]=fill(w.closet.switched)
-    local r=w.closet.regions
-    lines[#lines+1]=w.closet.clips:format(table.concat({r.ArmUpper,r.Forearm,r.Hand,r.Calf,r.Foot},', '))
+    lines[#lines+1]=fill(w.closet.picture.saved)
+    lines[#lines+1]=w.closet.picture.none
+    lines[#lines+1]=w.closet.picture.failed
+    lines[#lines+1]=w.closet.head.face_rig
     return lines
 end
 -- Columns a word takes: an East Asian wide character two, a combining mark none, any other one.
@@ -497,27 +491,15 @@ for name in pairs(R.TEXT) do
     assert(Chat.clean(pt.stuck)==pt.stuck,name..'.pause_tab.stuck: '..#pt.stuck..' bytes or a control')
     assert(Chat.clean(pt.shop_stuck)==pt.shop_stuck,
         name..'.pause_tab.shop_stuck: '..#pt.shop_stuck..' bytes or a control')
-    -- Stellar Closet's menu (closet/ui/view.lua): a tab's word within the game's tab button (16 columns, as the
-    -- Online tab's), a key hint within the menu's hint cell (HINT).
+    -- A region page's label (closet/equip/page_model.lua's region rows): within 16 columns, as a tab button's word.
     for k,text in pairs(w.closet.tabs) do fits(name..'.closet.tabs.'..k,text,16) end
-    -- A fitting tab's label is its word through closet.beta ("%s (Beta)"), within the same 16 columns.
-    for _,menu in ipairs(require('closet.slots').MENUS) do
-        if menu[3] then fits(name..'.closet.beta '..menu[1],w.closet.beta:format(w.closet.tabs[menu[1]]),16) end
-    end
-    for k,text in pairs(w.closet.hints) do fits(name..'.closet.hints.'..k,text,HINT) end
-    -- The Colour tab's rows: a role's name within a row's title column, a swatch's name within its value column.
+    -- The Global colours rows: a role's name within a row's title column, a swatch's name within its value column.
     for k,text in pairs(w.closet.colour.roles) do fits(name..'.closet.colour.roles.'..k,text,LABEL) end
     for k,text in pairs(w.closet.colour.swatches) do fits(name..'.closet.colour.swatches.'..k,text,VALUE) end
-    -- The Body tab's shape rows (closet/shape.lua): a value of 100 within a row's value column.
+    -- The Shape page's rows (closet/shape.lua): a value of 100 within a row's value column.
     fits(name..'.closet.shape.value',w.closet.shape.value:format(100),VALUE)
-    -- The Full tab's presets rows (closet/presets.lua): Save look as preset, Preset 99 and the filter row's title
-    -- within a row's title column, its values within the value column.
-    local pr=w.closet.presets
-    fits(name..'.closet.presets.save',pr.save,LABEL)
-    fits(name..'.closet.presets.name',pr.name:format(99),LABEL)
-    fits(name..'.closet.presets.filter',pr.filter,LABEL)
-    fits(name..'.closet.presets.all',pr.all,VALUE)
-    fits(name..'.closet.presets.favourites',pr.favourites,VALUE)
+    -- A preset row with no name (closet/equip/rows.lua): Preset 99 within a row's title column.
+    fits(name..'.closet.presets.name',w.closet.presets.name:format(99),LABEL)
     -- The Equipment page's rows (closet/equip/rows.lua): each label within a row's title column (the filter row with
     -- its longest value), a clean chat line each.
     local eq=w.closet.equip
@@ -542,15 +524,9 @@ for name in pairs(R.TEXT) do
     assert(type(eq.camera)=='string' and select(2,eq.camera:gsub('%%s',''))==1,name..'.closet.equip.camera: one %s')
     local cam_line=eq.camera:format('LT/RT')
     assert(Chat.clean(cam_line)==cam_line,name..'.closet.equip.camera: over 200 bytes or not clean chat text')
-    -- The Head tab (closet/ui/menu.lua): Game's own as the Hair or Ponytail row's value and No ponytail as a tile's
-    -- name within the value column, the pack ponytail's detail line.
-    local hd=w.closet.head
-    fits(name..'.closet.head.own',hd.own,VALUE)
-    fits(name..'.closet.head.no_ponytail',hd.no_ponytail,VALUE)
-    assert(type(hd.pack_ponytail)=='string' and hd.pack_ponytail~='',name..'.closet.head.pack_ponytail: missing')
 end
--- Stellar Closet's names: a slot name for each Slots.LIST id, a tab for each Slots.MENUS id, a region for each
--- Slots.REGIONS name, and no other (the other tables have T.en's keys, checked above).
+-- Stellar Closet's names: a slot name for each Slots.LIST id, a region page label for each Slots.MENUS id, and no
+-- other (the other tables have T.en's keys, checked above).
 local Slots=require('closet.slots')
 local function keys_are(at,words,list)
     local want={}
@@ -566,13 +542,11 @@ for _,menu in ipairs(Slots.MENUS) do menu_ids[#menu_ids+1]=menu[1] end
 assert(#slot_ids==73 and #menu_ids==10 and #Slots.REGIONS==10,'closet/slots.lua: '..#slot_ids..' slots')
 keys_are('T.en.closet.slots.',T.en.closet.slots,slot_ids)
 keys_are('T.en.closet.tabs.',T.en.closet.tabs,menu_ids)
-keys_are('T.en.closet.regions.',T.en.closet.regions,Slots.REGIONS)
--- The Colour tab (closet/colour.lua): a name and an about line for each role, a name for Off and each swatch.
+-- The Global colours rows (closet/colour.lua): a name for each role, a name for Off and each swatch.
 local Colour=require('closet.colour')
 local swatch_ids={'off'}
 for _,s in ipairs(Colour.SWATCHES) do swatch_ids[#swatch_ids+1]=s[1] end
 keys_are('T.en.closet.colour.roles.',T.en.closet.colour.roles,Colour.ROLES)
-keys_are('T.en.closet.colour.about.',T.en.closet.colour.about,Colour.ROLES)
 keys_are('T.en.closet.colour.swatches.',T.en.closet.colour.swatches,swatch_ids)
 -- Thai writes a leading vowel (U+0E40 to U+0E44) before its consonant: no word ends on one.
 local function thai(t,at)

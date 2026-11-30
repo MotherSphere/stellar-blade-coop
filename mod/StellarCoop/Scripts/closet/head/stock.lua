@@ -46,7 +46,7 @@ Stock.PONYTAIL_NONE = 'SB.Ponytail_None'
 local COLOURS = {{'RootColor', 'Root colour'}, {'TipColor', 'Tip colour'}, {'DyeColor', 'Dye colour'}}
 -- The hair's main numbers (MA_CH_Hair's scalar parameters that change its look): only these are controls; the
 -- technical ones (MipBias, MaskedAlpha, EdgeMask*, Occlusion*, LowQualityScatter) crowded the options page (Schizo,
--- 27 Nov 2026). Their on-screen names are ui/text's closet.head.params, by parameter name.
+-- 27 Nov 2026).
 local NUMBERS = {Brightness = true, Scatter = true, Roughness = true, Specular = true, TipPower = true,
     DyeRoughness = true, DyeScatter = true}
 -- Vectors that place or clip the hair, not colour it (MA_CH_Hair's ClipMask*, ExclusivePlane*, Tangent*): no control.
