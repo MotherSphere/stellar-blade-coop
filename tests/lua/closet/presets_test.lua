@@ -356,6 +356,10 @@ run('presets', {
             r.sb = nil
             eq(r.p.save(), 5) same(r.p.choices(5), {})
             ok(has(r.log, "SB's own items not read (coop_closet_sb is off)"), 'logged')
+            -- A suit row of the catalogue with no fit (as a hair's): no stock fit either.
+            Fits.PACKS['SB.BS_05_E'] = nil
+            r.sb = '5=BS_05_E:0'
+            eq(r.p.save(), 6) same(r.p.choices(6), {}) ok(has(r.log, "SB's BS_05_E has no stock fit"), 'a suit too')
         end)
         Fits.use(nil)
         Fits.CHOSEN = {}

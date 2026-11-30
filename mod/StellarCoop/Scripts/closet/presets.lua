@@ -48,12 +48,13 @@ Presets.USE='Use: coop closet preset save [name] | coop closet preset wear|overw
 local NONE={words=function() return '' end,take=function() return true end}
 -- ESBEquipType -> the closet slot of its stock fit (native/src/closet/sb_equip.h's types).
 Presets.SB={[5]='FullOutfit',[8]='Hair',[10]='EarringL',[11]='Glasses'}
--- The stock fit and variant of SB's item of ESBEquipType t (ItemTable row, VariationIndex v), or nil.
+-- The stock fit and variant of SB's item of ESBEquipType t (ItemTable row, VariationIndex v), or nil. A suit or a head
+-- row counts only with its fit (Fits.get).
 function Presets.stock(t,row,v)
     local items=Fits.ITEMS or {}
     if t==5 then
         for id,item in pairs(items) do
-            if item.Origin=='original' and item.Slot=='FullOutfit' then
+            if item.Origin=='original' and item.Slot=='FullOutfit' and Fits.get(id) then
                 for k,x in ipairs(item.Variants or {}) do if x.Row==row then return id,k end end
             end
         end
@@ -200,8 +201,8 @@ function Presets.new(o)
             return line=='' and 'empty' or 'no v2 marker, no older preset'
         end
     end
-    -- The file read once it reads: a read refused (a lock of another program, errno not 2) leaves the presets unread,
-    -- logged once, and is tried again at each use; until then nothing is written (the file is never overwritten by an
+    -- The file read once it reads: a read refused (a lock of another program, errno not 2) leaves the presets unread
+    -- (logged once). It is tried again at each use; until then nothing is written (the file is never overwritten by an
     -- empty list) and the presets list is empty.
     local function ensure()
         if loaded then return true end

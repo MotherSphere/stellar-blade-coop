@@ -35,7 +35,7 @@
 --     higher than SB's list and needed SB's tab strip and hint bar hidden). open(..., into) with SB's ListView_Inven
 --     puts only our ListView_Inven in that ListView's parent panel (WB_Equip_Inven > ... > Overlay_2 [V P3 log:363]),
 --     with SB's ListView's slot alignment and padding: it draws at SB's list's place under SB's own header and sort
---     label, and our copy of SB's list widget is never drawn. Hiding SB's ListView is closet/equip/page.lua's job.
+--     label. Our copy of SB's list widget is never drawn. Hiding SB's ListView is closet/equip/page.lua's job.
 --
 --   TITLE: a region page (Presets, Head, Torso, ...) stands in for SB's list the same way (game check of b2183eca: our
 --     floating copy drew top-left with its own header 'Gear' and sort label 'By Stats'). Over a region (not the Custom
