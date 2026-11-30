@@ -46,7 +46,9 @@
 --     filter 'stock'), the next back to SB's own sort, at the mode SB had. Without the top hold each SortIndex change
 --     is the step, as is a SortIndex change under a closet sort (SB sorted past the hold: a click). The Custom list
 --     ends with a 'Sort: Stock' row (select, a click) that steps too. Select, hover and back on it work as on a
---     region page (back: SB's own sort again).
+--     region page (back: SB's own sort again). SB's list carries a Sort row too (rows.lua's sort_row, after the colour
+--     row): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
+--     way in and out). A SortIndex that does not read on an open Nano Suit list is said once.
 --     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
 --     box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn suit,
@@ -65,9 +67,9 @@
 --   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 3 (pick:
 --     SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from SB's own buttons). Select on it
 --     (pad A, Enter, Space) or a left click on the button under the mouse, or on the one the click focused (its focus
---     changed since the last frame's read: by this click), opens its region's page: the first entry of the stack (SB's list, tab strip and
---     hint bar hidden as above), closet/equip/region_list.lua's list with page_model.region_rows. Back (B, Esc) on our
---     button is SB's.
+--     changed since the last frame's read: by this click), opens its region's page: the first entry of the stack
+--     (SB's list, tab strip and hint bar hidden as above), closet/equip/region_list.lua's list with
+--     page_model.region_rows. Back (B, Esc) on our button is SB's.
 --   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
 --     header: the worn look); select on a piece or None (pad A, Enter, Space, a left click) wears it (model.choose
 --     then closet.wear); on a header nothing; the pad's and arrows' moves are the list's own (UMG). Back (B, Esc, a
@@ -85,8 +87,9 @@
 --     0, 1 under a closet page. In camera mode R3 resets the camera in place of the favourite, the D-pad Right and Left
 --     presses (coop_held 3 and 1) and the Right and Left arrows step the light preset in place of the Colour key; the
 --     right stick pans (closet/equip/camera.lua), so SB's own right stick turn and zoom is paused natively
---     (o.pause_sticks, on a change; off at the first tick, on leaving and on forget). Its keys show in a hint line of SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's
---     glyphs while SB reads a pad (o.pad_device), else the keyboard's key names; out of camera mode only its L3 or C.
+--     (o.pause_sticks, on a change; off at the first tick, on leaving and on forget). Its keys show in a hint line of
+--     SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's glyphs while SB reads a pad
+--     (o.pad_device), else the keyboard's key names; out of camera mode only its L3 or C.
 --   Preview pictures (closet/thumbs.lua): the picture word (P, pad View held: the pad word menu) on SB's list with no
 --     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot());
 --     on a preset row the one whole outfit worn now (none: closet.picture.none). Told saved or failed (logged). On an
@@ -132,6 +135,7 @@ function EquipPage.new(o)
     local top_on=nil -- The top hold as last handed to pause_top (nil: none yet; the first tick sends false).
     local top_ok=false -- The top hold is set: SB's sort presses reach only Lua (else read from SortIndex).
     local said_top=false -- The top hold's refusal logged.
+    local said_sort=false -- SortIndex not read on an open Nano Suit list logged.
     local up=false -- The page (or the salon) shows: set by tick.
     local at=-math.huge -- No list read before this clock.
     local cur=nil -- {row, kind} under the cursor at the last read (row nil: SB's).
@@ -529,7 +533,14 @@ function EquipPage.new(o)
             return
         end
         local v=list.sort_index and list.sort_index()
-        if v==nil then return end
+        if v==nil then
+            if kind=='suit' and not said_sort then
+                said_sort=true
+                log("equip: SB's SortIndex does not read on the Nano Suit list: "
+                    .."only the Sort row steps the closet's sort")
+            end
+            return
+        end
         if sort_last==nil then sort_last,sort_seen=v,{[v]=true}; return end
         if v==sort_last then return end
         sort_last=v
@@ -709,6 +720,7 @@ function EquipPage.new(o)
             local good,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
             bulk=bulk or good==true
             log('equip: '..tostring(line))
+        elseif row.action=='sort' then sort_step() -- The Sort row: the mouse's way into Custom and out of Stock.
         elseif row.action=='clear_thumbs' then open(function() pm.open_confirm('clear') end,row.id)
         elseif row.action=='reset' then open(function() pm.open_confirm('reset') end,row.id)
         elseif row.fit then

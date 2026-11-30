@@ -60,6 +60,20 @@ return run('rows', {
             for _, r in ipairs(Rows.list(m, 'suit', opts())) do ok(r.id ~= 'colour', 'no colour row by default') end
         end)
     end,
+    -- The mouse path into the closet's sorts (HARD RULE): a 'Sort: Custom' row in SB's own modes and a 'Sort: <SB's
+    -- default>' row in Stock, after the colour row; none in Custom (its own list ends with Sort: Stock).
+    the_sort_row_follows_the_colour_row = function()
+        with(packs(), presets(PRESETS), function(m)
+            local rows = Rows.list(m, 'suit', opts({colour_row = true, sort_row = 'Sort: Custom'}))
+            same({table.unpack(ids(rows), 4, 6)}, {'colour', 'sort', 'custom:c.a'})
+            eq(rows[5].action, 'sort') eq(rows[5].text, 'Sort: Custom')
+            local stock = Rows.list(m, 'suit', opts({filter = 'stock', owned = {s3 = true}, colour_row = true,
+                sort_row = 'Sort: Default'}))
+            same(ids(stock), {'sort', 'stock:SB.s1', 'stock:SB.s2'}) eq(stock[1].text, 'Sort: Default')
+            same(ids(Rows.list(m, 'suit', opts({filter = 'custom', sort_row = 'x'}))), {'custom:c.a', 'custom:c.b'})
+            for _, r in ipairs(Rows.list(m, 'suit', opts())) do ok(r.id ~= 'sort', 'no sort row by default') end
+        end)
+    end,
     suit_rows_in_order = function()
         with(packs(), presets(PRESETS), function(m)
             same(ids(Rows.list(m, 'suit', opts({owned = {s3 = true}}))), {'save_preset', 'preset:1', 'preset:2',

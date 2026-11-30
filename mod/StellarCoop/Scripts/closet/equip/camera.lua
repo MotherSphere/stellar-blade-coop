@@ -29,7 +29,8 @@
 -- The preset and factor are written to FILE (preset \t factor) at each change and read before the first tick or word.
 -- forget() (Reset Stellar Closet): pose 0, SB's lights back, Game at x1, the file cleared. stop() (the page forgets or
 -- coop off): SB's lights and carrier back and our lights off a studio that still lives, pose 0, mode off; the preset
--- stays and goes on again at the next tick. A studio that changed (by full name) is read again. The first engine error logs once.
+-- stays and goes on again at the next tick. A studio that changed (by full name) is read again. The first engine
+-- error logs once.
 -- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (1 X: Square, 2 L3),
 -- pad_levels=fn -> right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the left stick is never read here),
 -- held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn -> notches since the

@@ -108,11 +108,17 @@ local function worn()
     end
     return out
 end
+-- The Sort row (the mouse path into the closet's sorts): 'Sort: Custom' in SB's own modes, 'Sort: <SB's default>' in
+-- Stock, none in Custom.
 local function rows_of(kind,owned,filter)
     local w=words()
-    return Rows.list(model,kind,{filter=filter or M.closet_equip.filter() or 'all',owned=owned,
+    local f=filter or M.closet_equip.filter() or 'all'
+    local e=w.equip
+    local next_sort=({all=e.sorts.custom,stock=e.sorts.sb})[f]
+    return Rows.list(model,kind,{filter=f,owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
-        choices=worn(),words=w.equip,preset_name=w.presets.name,colour_row=true})
+        choices=worn(),words=e,preset_name=w.presets.name,colour_row=true,
+        sort_row=next_sort and e.hints.sort:format(next_sort) or nil})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end

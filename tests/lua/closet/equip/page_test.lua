@@ -781,6 +781,31 @@ return run('page', {
             eq(p.sort(), nil, how .. ': a SortIndex change steps')
         end
     end,
+    -- HARD RULE: the Sort row on SB's Nano Suit list steps into Custom (in SB's modes) and out of Stock by pad, key and
+    -- click.
+    the_sort_row_on_sbs_list_steps_by_pad_key_and_click = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, L = make({})
+            L.sort = 0; L.on('sort'); p.tick()
+            local function press()
+                if how == 'pad' then return p.pad('select') elseif how == 'key' then return p.key('select') end
+                return p.click('left')
+            end
+            eq(press(), true, how) eq(p.sort(), 'custom', how .. ': Custom') eq(#s.wears, 0, how)
+            s.top_n = 1; p.tick()
+            eq(p.sort(), 'stock', how)
+            L.on('sort'); p.tick()
+            eq(press(), true, how) eq(p.sort(), nil, how .. ": SB's own sort again")
+        end
+    end,
+    -- SortIndex not read on an open Nano Suit list: the closet sort cannot follow SB's control (only the Sort row);
+    -- said once.
+    an_unread_sortindex_logs_once = function()
+        local p, s, L = make({})
+        L.sort = nil; L.sb(); p.tick(); p.tick()
+        eq(count(s.logs, "equip: SB's SortIndex does not read on the Nano Suit list: "
+            .. "only the Sort row steps the closet's sort"), 1)
+    end,
     -- Without the top hold (an older DLL) SB's own sort runs under ours: each SortIndex change is a step.
     sorts_follow_sortindex_without_the_top_hold = function()
         local p, s, L = make({})
