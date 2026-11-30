@@ -522,7 +522,17 @@ for name in pairs(R.TEXT) do
         fits(name..'.closet.equip.'..k,eq[k],LABEL)
         assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
     end
-    for _,text in ipairs({eq.reset_ask,eq.clear_ask,eq.delete_ask:format(('W'):rep(12))}) do
+    -- The Presets page (closet/equip/page_model.lua): its rows' labels within a row's title column; the Overwrite
+    -- question a header row like Delete's; the missing pieces line a clean chat line.
+    for _,k in ipairs({'save_look','load','overwrite'}) do
+        fits(name..'.closet.equip.'..k,eq[k],LABEL)
+        assert(Chat.clean(eq[k])==eq[k],name..'.closet.equip.'..k..': not clean chat text')
+    end
+    assert(select(2,eq.overwrite_ask:gsub('%%s',''))==1,name..'.closet.equip.overwrite_ask: one %s')
+    assert(Chat.clean(eq.missing)==eq.missing,name..'.closet.equip.missing: not clean chat text')
+    assert(w.closet.tabs.presets,name..'.closet.tabs.presets: the Presets button and page')
+    for _,text in ipairs({eq.reset_ask,eq.clear_ask,eq.delete_ask:format(('W'):rep(12)),
+            eq.overwrite_ask:format(('W'):rep(12))}) do
         assert(Chat.clean(text)==text,name..'.closet.equip: '..text..': not clean chat text')
     end
     -- The studio camera's hint line (closet/equip/page.lua over SB's key hints): each word within a key hint's cell,
@@ -555,7 +565,8 @@ for _,entry in ipairs(Slots.LIST) do slot_ids[#slot_ids+1]=entry[1] end
 for _,menu in ipairs(Slots.MENUS) do menu_ids[#menu_ids+1]=menu[1] end
 assert(#slot_ids==73 and #menu_ids==10 and #Slots.REGIONS==10,'closet/slots.lua: '..#slot_ids..' slots')
 keys_are('T.en.closet.slots.',T.en.closet.slots,slot_ids)
-keys_are('T.en.closet.tabs.',T.en.closet.tabs,menu_ids)
+-- The tabs also name the Presets button and page (closet/equip/buttons.lua), which is no Slots.MENUS id.
+keys_are('T.en.closet.tabs.',T.en.closet.tabs,{'presets',table.unpack(menu_ids)})
 -- The Global colours rows (closet/colour.lua): a name for each role, a name for Off and each swatch.
 local Colour=require('closet.colour')
 local swatch_ids={'off'}
