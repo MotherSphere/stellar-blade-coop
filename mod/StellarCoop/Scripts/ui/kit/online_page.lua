@@ -126,14 +126,14 @@ local function lines(cat)
 end
 local function first(list) for i,line in ipairs(list) do if not line.head then return i end end end
 Page.lines,Page.first=lines,first -- The SBO menu's Settings tab (ui/kit/hub_settings.lua) places its cursor with them.
--- The cursor: in the left list (list) or in the rows, its category, its line in that category and the first line
+-- The cursor (at: the layout its window scrolls in; nil is Page.AT): in the left list (list) or in the rows, its category, its line in that category and the first line
 -- shown (top).
 function Page.cursor() return {list=true,cat=1,row=2,top=0} end
 -- The lines of list shown from line top+1 down the rows window, as SB's Settings rows: each line's index i, its y and
 -- its height h. A header is head high with a band above it unless it is the first line shown, a row h high; the lines
 -- that end inside the window.
-function Page.place(list,top)
-    local A,out=Page.AT.rows,{}
+function Page.place(list,top,at)
+    local A,out=(at or Page.AT).rows,{}
     local y=A.y
     for i=top+1,#list do
         local h=list[i].head and A.head or A.h
@@ -147,7 +147,7 @@ end
 -- Keeps the cursor's line in view with one line around it (a header above the first row shows), the window filled down
 -- to the category's last line.
 local function scroll(cur,list)
-    local function last(top) return top+#Page.place(list,top) end
+    local function last(top) return top+#Page.place(list,top,cur.at) end
     local top=cur.top
     while top>0 and last(top-1)>=#list do top=top-1 end
     if cur.row<=top+1 then top=math.max(0,cur.row-2)
@@ -239,46 +239,63 @@ function Page.keep(cur,cats,id,row)
 end
 -- The press a left click at x (the page's units) makes on row: left or right on the two halves of a rolling or slider
 -- row's value part (Page.AT.value, where SB draws it), select elsewhere on the row.
-function Page.word_at(row,x)
-    local from,w=Page.AT.rows.x+Page.AT.rows.shift+Page.AT.value.x,Page.AT.value.w
+function Page.word_at(row,x,at)
+    at=at or Page.AT
+    local V=at.value or Page.AT.value
+    local from,w=at.rows.x+at.rows.shift+V.x,V.w
     if Page.kind(row)=='option' or x<from or x>=from+w then return 'select' end
     return x<from+w/2 and 'left' or 'right'
 end
 -- What is under x, y (the kit's pointer, in the page's units) in the boxes SB draws the page's parts in: 'list' and the
 -- category, or 'row' and the slot of a row (a header's slot is no row), or nil.
-function Page.under(cats,cur,x,y)
-    local L,R=Page.AT.list,Page.AT.rows
-    for i=1,#cats do
+function Page.under(cats,cur,x,y,at)
+    at=at or Page.AT
+    local L,R=at.list,at.rows
+    for i=1,L and #cats or 0 do
         local top=L.y+(i-1)*L.pitch
         if x>=L.x and x<L.x+L.w and y>=top and y<top+L.h then return 'list',i end
     end
     local list=cats[cur.cat] and lines(cats[cur.cat]) or {}
     local from=R.x+R.shift
-    for i,p in ipairs(Page.place(list,cur.top)) do
+    for i,p in ipairs(Page.place(list,cur.top,at)) do
         if not list[p.i].head and x>=from and x<from+R.w and y>=p.y and y<p.y+p.h then return 'row',i end
     end
 end
--- What to draw: list {kind='tab', label=, look=} per category; rows, one per slot ({kind='header', head=true,
+-- The categories as one: a header per category (its label) over its rows, for a layout with no list (at.list nil).
+-- Categories with no row are left out; a flat set stays as it is.
+function Page.flat(cats,w)
+    if #cats==1 and cats[1].flat then return cats end
+    local secs={}
+    for _,cat in ipairs(cats) do
+        local rows={}
+        for _,sec in ipairs(cat.sections) do for _,row in ipairs(sec.rows) do rows[#rows+1]=row end end
+        if #rows>0 then secs[#secs+1]={id=cat.id,label=cat.label or w.online_page.cat[cat.id] or cat.id,rows=rows} end
+    end
+    return {{id='flat',flat=true,sections=secs}}
+end
+-- What to draw: list {kind='tab'", label=, look=} per category; rows, one per slot ({kind='header', head=true,
 -- label=, y=}, {kind=, label=, value=, percent= (a slider's), row=, look=, y=} or false; y: Page.place's); detail
 -- {title=, desc=}. look:
 -- 'focus' (the cursor), 'select' (the category the rows show while the cursor is in them, and the list item under
 -- the mouse, cur.over) or 'normal'. The pane's description is the last press's note
 -- (cur.note: a confirm's question, a refusal's why, the reload note) while the cursor is in the rows, else the
 -- row's own (a sub-page's row.desc). A header shows its section's label when it has one (a sub-page's).
-function Page.specs(cats,cur,w,gw,ctx)
+function Page.specs(cats,cur,w,gw,ctx,at)
+    at=at or Page.AT
+    if not at.list then cats=Page.flat(cats,w) end
     local out={list={},rows={},detail={title='',desc=''}}
     if #cats==0 then
         for i=1,Page.ROWS do out.rows[i]=false end
         return out
     end
     cur.cat=math.max(1,math.min(cur.cat,#cats))
-    for i,cat in ipairs(cats) do
+    for i,cat in ipairs(at.list and cats or {}) do
         out.list[i]={kind='tab',label=cat.label or w.online_page.cat[cat.id] or cat.id,
             -- As SB's Settings list: the white box is the cursor's alone; an item under the mouse only turns white.
             look=i==cur.cat and (cur.list and 'focus' or 'select') or i==cur.over and 'select' or 'normal'}
     end
     local list=lines(cats[cur.cat])
-    local placed=Page.place(list,cur.top)
+    local placed=Page.place(list,cur.top,at)
     for i=1,Page.ROWS do
         local p=placed[i]
         local line=p and list[p.i]
@@ -296,7 +313,7 @@ function Page.specs(cats,cur,w,gw,ctx)
     end
     -- The F5 menu's rows have no description today: the pane shows the name alone, its media part collapsed (draw).
     local line=not cur.list and list[cur.row]
-    out.detail.title=line and line.row and Page.label(w,gw,line.row,ctx) or out.list[cur.cat].label
+    out.detail.title=line and line.row and Page.label(w,gw,line.row,ctx) or out.list[cur.cat] and out.list[cur.cat].label or ''
     out.detail.desc=not cur.list and (cur.note or line and line.row and line.row.desc) or ''
     return out
 end
@@ -356,6 +373,7 @@ Page.FILL=FILL -- ui/kit/rows.lua makes the same parts with the same fills.
 -- M.mouse_wheel: the wheel's notches since the last call, up positive, or nil}.
 function Page.new(o)
     local log,theme=o.log,o.theme
+    local AT=o.at or Page.AT
     local wanted={}
     for _,kind in ipairs(Page.KINDS) do wanted[#wanted+1]=Parts.CLASS[kind] end
     Keep.want(wanted)
@@ -366,6 +384,8 @@ function Page.new(o)
     local off=nil -- Why the page is off for the Lua load, or nil.
     local master,tree,canvas=nil,nil,nil
     local shown,cur,ctx,cats=false,Page.cursor(),{},{}
+    cur.at=AT -- The layout the cursor scrolls in.
+    if not AT.list then cur.list=false end -- No list to be in.
     local slots={list={},rows={}}
     -- The item under the mouse at the last look ('list1', 'row3'; nil: none; false: no look yet); when to look again.
     local hover,hover_at=false,0
@@ -419,7 +439,7 @@ function Page.new(o)
             keep(text(s.label,theme.grey,34,x+36,y+30))
             return rec
         end
-        local at=kind=='tab' and Page.AT.list or Page.AT.rows
+        local at=kind=='tab' and AT.list or AT.rows
         if kind~='tab' then x=x+at.shift end -- Where SB draws its row, so the mouse boxes hold.
         rec.back=keep(border(theme.clear,x,y,at.w,at.h-10))
         rec.bar=keep(border(theme.beta,x,y,6,at.h-10))
@@ -694,12 +714,16 @@ function Page.new(o)
     local function draw()
         local w,gw=o.words(),o.guide_words()
         cats=categories()
-        local s=Page.specs(cats,cur,w,gw,ctx)
-        local A=Page.AT
-        for i=1,LIST do sync(slots.list,i,s.list[i],A.list.x,A.list.y+(i-1)*A.list.pitch) end
+        if not AT.list then cats=Page.flat(cats,w) end
+        local s=Page.specs(cats,cur,w,gw,ctx,AT)
+        local A=AT
+        if A.list then
+            for i=1,LIST do sync(slots.list,i,s.list[i],A.list.x,A.list.y+(i-1)*A.list.pitch) end
+        end
         for i=1,Page.ROWS do sync(slots.rows,i,s.rows[i],A.rows.x,s.rows[i] and s.rows[i].y) end
         local d=slots.detail
-        if not d then
+        if not A.detail then -- No pane in this layout.
+        elseif not d then
             d=make('detail',s.detail,A.detail.x,A.detail.y)
             d.title_now,d.desc_now,slots.detail=s.detail.title,s.detail.desc,d
             -- No item of the page has media (the F5 menu has none). SB's pane keeps its media part above the title:
@@ -895,6 +919,7 @@ function Page.new(o)
                 leave_sub()
                 cur.sub=nil
                 keep(cats[cur.cat].id,opener)
+            elseif word=='back' and not AT.list then a='close' -- The rows are the page.
             else a=Page.move(cur,cats,word) end
             if moved(was) then sound(cur.list and 'wheel_move' or 'tab') end
             draw()
@@ -922,7 +947,7 @@ function Page.new(o)
     local function under()
         local x,y=o.pointer()
         if x then
-            local kind,i=Page.under(cats,cur,x,y)
+            local kind,i=Page.under(cats,cur,x,y,AT)
             return kind,i,x
         end
     end
@@ -949,7 +974,7 @@ function Page.new(o)
                 return nil
             end
             local was,sub=where(),cur.sub
-            local a,b=press(Page.word_at(lines(cats[cur.cat])[cur.row].row,x),now)
+            local a,b=press(Page.word_at(lines(cats[cur.cat])[cur.row].row,x,AT),now)
             moved(was) -- A row gone: the cursor on another one.
             if cur.sub~=sub then sound('tab') end -- A sub-page opened: the cursor on its first row, as the keys sound.
             draw()

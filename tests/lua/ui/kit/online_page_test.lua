@@ -327,13 +327,13 @@ local function code()
     return {chars=function() return '0123456789ABCDEFGHJKMNPQRSTVWXYZ' end,
         join=function(text) fc.joins[#fc.joins+1]=text; return fc.ok,fc.why end}
 end
-local function new()
+local function new(extra)
     events,logs,made,constructed,raising,no_canvas,mouse,sounds={},{},{},{},{},false,nil,{}
     acts,act_ok,act_note,act_raise={},true,nil,nil
     binds,bound={},{true,true,nil}
     fs.calls,fs.ok,fs.gone,fs.texts={},true,false,{tab='Public',refresh='Refresh',status='',footer='',rows={}}
     fc.joins,fc.ok,fc.why,fc.gone={},true,nil,false
-    return Page.new({log=function(line) logs[#logs+1]=line end,words=function() return w end,
+    local o={log=function(line) logs[#logs+1]=line end,words=function() return w end,
         guide_words=function() return gw end,ctx=function() return ctx end,theme=THEME,
         pointer=function() if mouse then return mouse[1],mouse[2] end end,
         mouse_wheel=function() local n=turns; turns=0; return n end,
@@ -349,7 +349,9 @@ local function new()
             binds[#binds+1]=k..' '..name
             if bound[1] and bound[2] then ctx.values[k]=name end
             return bound[1],bound[2],bound[3]
-        end,sessions=sessions,code=code,link=function() return flink end})
+        end,sessions=sessions,code=code,link=function() return flink end}
+    for k,v in pairs(extra or {}) do o[k]=v end
+    return Page.new(o)
 end
 local function first_made(kind) for _,m in ipairs(made) do if m.kind==kind then return m.o end end end
 local function made_n(kind)
@@ -1507,5 +1509,63 @@ do
         to('Test tools'); page.nav('right',0); to('Big page'); page.nav('select',0)
     end)
     ctx=SOLO
+end
+-- A layout override (o.at): the rows move; no detail widget with detail=nil; no list widget with list=nil, the
+-- categories as header rows in the rows column in category order.
+do
+    local function layout(f)
+        local at={list={},rows={},detail={}}
+        for k,v in pairs(Page.AT.list) do at.list[k]=v end
+        for k,v in pairs(Page.AT.rows) do at.rows[k]=v end
+        for k,v in pairs(Page.AT.detail) do at.detail[k]=v end
+        at.value=Page.AT.value
+        f(at)
+        return at
+    end
+    local function open(at,mode)
+        ctx={mode=mode or 'none',values=Model.read(''),pages={PAGE}}
+        local p=new({at=at})
+        p.build(master())
+        p.show(true)
+        return p
+    end
+    local function a_layout_override_moves_the_rows()
+        open(layout(function(at) at.rows.x=100; at.detail=nil end))
+        local x,y
+        for _,m in ipairs(made) do
+            if m.kind~='tab' and m.kind~='detail' then
+                local px,py=placed(m.o)
+                if not y or py<y then x,y=px,py end
+            end
+        end
+        assert(x==100,'The first row part at x '..tostring(x))
+    end
+    local function no_detail_makes_no_detail_widget()
+        local p=open(layout(function(at) at.detail=nil end))
+        assert(made_n('detail')==0,'No detail widget')
+        p.nav('right',1); p.nav('down',2); p.nav('up',3)
+        assert(made_n('detail')==0,'A row change makes no detail call')
+        assert(not Page.specs({},{cat=1},w,gw,{}).list[1] and Page.place({},0)[1]==nil)
+    end
+    local function no_list_puts_categories_in_the_rows()
+        local at=layout(function(at) at.list=nil end)
+        local p=open(at)
+        assert(made_n('tab')==0,'No list widget')
+        assert(made_n('header')>=1,'Category headers in the rows')
+        local cats=O.new().categories(ctx)
+        local heads={}
+        for _,m in ipairs(made) do
+            if m.kind=='header' then heads[#heads+1]={y=select(2,placed(m.o)),word=m.o.props.Category_Name} end
+        end
+        table.sort(heads,function(a,b) return a.y<b.y end)
+        assert(heads[1].word==(cats[1].label or w.online_page.cat[cats[1].id] or cats[1].id),'First header: '..tostring(heads[1].word))
+        p.nav('down',1)
+        assert(p.nav('back',2)=='close','Back in the rows closes with no list')
+        local s=Page.specs(cats,Page.cursor(),w,gw,ctx,at)
+        assert(#s.list==0 and s.rows[1].head and s.rows[1].label==(cats[1].label or w.online_page.cat[cats[1].id]))
+    end
+    a_layout_override_moves_the_rows()
+    no_detail_makes_no_detail_widget()
+    no_list_puts_categories_in_the_rows()
 end
 print('online_page_test ok')
