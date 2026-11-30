@@ -46,11 +46,58 @@ return run('hints', {
     end,
     a_long_label_keeps_its_neighbour_clear = function()
         local list = {{'C  Leave', 'None'}, {'Shift+I J K L  Pan/Height', 'None'}}
-        local x = Hints.x(list)
-        eq(x[1], Hints.RIGHT - 8 * Hints.COLUMN)
-        eq(x[2], x[1] - Hints.GAP - 25 * Hints.COLUMN, 'the second ends a gap before the first starts')
-        local y = Hints.x({{'カメラ', 'UI_LeftThumbstick'}})
-        eq(y[1], Hints.RIGHT - Hints.GLYPH - 6 * Hints.COLUMN, 'a CJK character two columns')
+        local at = Hints.layout(list)
+        eq(at[1].x, Hints.RIGHT - Hints.width(list[1]))
+        eq(Hints.width(list[1]), Hints.PAD + 8 * Hints.COLUMN)
+        eq(at[2].x, at[1].x - Hints.GAP - Hints.width(list[2]), 'the second ends a gap before the first starts')
+        eq(at[1].y, Hints.Y) eq(at[2].y, Hints.Y)
+        eq(Hints.width({'カメラ', 'UI_LeftThumbstick'}), Hints.PAD + Hints.GLYPH + 6 * Hints.COLUMN,
+            'a CJK character two columns')
+    end,
+    -- The game check of 6b1fa8d: the camera line ran past the right edge ('Leave' cut off) and its words overlapped.
+    -- Every camera line of every language (pad and keyboard, with the sort hint) fits between LEFT and RIGHT, in rows
+    -- going up from Y above SB's bar, with no two hints of a row over each other. Fixed numbers: geometry reads 0 while
+    -- paused.
+    every_camera_line_fits_the_screen = function()
+        ok(Hints.RIGHT <= 3840 - 150, 'a margin from the right edge of 3840 (1920 px at scale 0.5)')
+        ok(Hints.COLUMN >= 30 and Hints.GLYPH >= 90, 'widths the game check showed: about twice the old estimate')
+        local langs = {'ar', 'da', 'de', 'en', 'es-MX', 'es', 'fi', 'fr', 'it', 'ja', 'ko', 'nl', 'no', 'pl', 'pt-BR',
+            'pt', 'ru', 'sv', 'th', 'tr', 'zh-Hans', 'zh-Hant'}
+        for _, lang in ipairs(langs) do
+            local h = require('ui.text.' .. lang).closet.equip.hints
+            local sort = {h.sort:format('Custom'), 'UI_FaceButton_Top'}
+            local pad = {{h.leave, 'Negative'}, {h.reset, 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
+                {h.bright_hold, 'UI_FaceButton_Left'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
+                {h.pan, 'UI_RightThumbstick'}, sort}
+            local keys = {{'C  ' .. h.leave, 'None'}, {'Backspace  ' .. h.reset, 'None'},
+                {'Shift+U O  ' .. h.bright, 'None'}, {'V  ' .. h.light, 'None'}, {'Shift+I J K L  ' .. h.pan, 'None'},
+                sort}
+            for _, line in ipairs({pad, keys}) do
+                local at = Hints.layout(line)
+                local rows = {}
+                for i, a in ipairs(at) do
+                    local w = Hints.width(line[i])
+                    ok(a.x >= Hints.LEFT and a.x + w <= Hints.RIGHT, lang .. ': ' .. line[i][1] .. ' at ' .. a.x)
+                    ok(a.y <= Hints.Y and (Hints.Y - a.y) % Hints.ROW == 0, lang .. ': a row above SB\'s bar')
+                    rows[a.y] = rows[a.y] or {}
+                    for _, b in ipairs(rows[a.y]) do
+                        ok(a.x + w + Hints.GAP <= b.x or b.x + b.w + Hints.GAP <= a.x, lang .. ': ' .. line[i][1])
+                    end
+                    rows[a.y][#rows[a.y] + 1] = {x = a.x, w = w}
+                end
+                local n = 0
+                for _ in pairs(rows) do n = n + 1 end
+                ok(n <= 3, lang .. ': ' .. n .. ' rows')
+            end
+        end
+        -- Right to left, then the next row up from the right again.
+        local wide = {}
+        for i = 1, 8 do wide[i] = {string.rep('W', 20), 'None'} end
+        local at = Hints.layout(wide)
+        eq(at[1].y, Hints.Y) ok(at[#at].y < Hints.Y, 'a second row')
+        local first
+        for i, a in ipairs(at) do if a.y < Hints.Y and not first then first = i end end
+        eq(at[first].x, Hints.RIGHT - Hints.width(wide[first]), 'the row up starts at the right')
     end,
     no_menu_draws_nothing = function()
         F.reset()

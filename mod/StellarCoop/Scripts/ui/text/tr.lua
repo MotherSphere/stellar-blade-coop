@@ -494,7 +494,7 @@ return {
             reset_ask='Stellar Closet sıfırlansın mı? Dolaptaki her parça ve renk EVE\'den çıkar.',
             clear_ask='Tüm önizleme resimleri silinsin mi?',delete_ask='%s silinsin mi?',
             hints={camera='Kamera',pan='Taşı/Yükseklik',light='Işık',bright='Parlaklık',reset='Sıfırla',leave='Çık',sort='Sıralama: %s',
-                zoom='Yakınlaştır',bright_hold='Basılı tut + yakınlaştır: Parlaklık'}},
+                zoom='Yakınlaştır',bright_hold='Tut + yakınlaştır: Parlaklık'}},
         tabs={head='Baş',torso='Gövde',arms='Kollar',hips='Kalça',intimate='Mahrem',legs='Bacaklar',body='Vücut',
             colour='Renk',weapon='Silah',full='Tüm kıyafet'},
         slots={Face='Yüz',Hair='Saç',Ponytail='At kuyruğu',Ears='Kulaklar',Eyes='Gözler',Makeup='Makyaj',
