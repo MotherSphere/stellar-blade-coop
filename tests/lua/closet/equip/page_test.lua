@@ -2056,33 +2056,35 @@ return run('page', {
         eq(said[1], ("equip: SB's sort step changed 2 texts of its list: the sort label not found: %s %s, %s %s")
             :format(names[1], texts[names[1]], names[2], texts[names[2]]), 'every candidate by full name and texts')
     end,
-    -- Game check of 101205e5: SB's sort step changed 2 texts of its list (its label and a row name in ListView_Inven's
-    -- entries) and the label read Default in Custom and Stock. Texts inside ListView_Inven or any other ListView or
-    -- TileView are left out: the label is found and shows Custom.
-    sbs_sort_label_ignores_row_names_inside_lists = function()
+    -- Game check of 101205e5: each SB sort step changed 2 texts of its list, nothing learned before, and the label read
+    -- Default in Custom and Stock. Over SB's full cycle the label is the one text back at its text for that SortIndex
+    -- when the cycle wraps: it shows Custom. The other text is left alone.
+    sbs_sort_label_is_the_text_back_when_the_cycle_wraps = function()
         local p, s = make({}, nil, {real_list = function() return {} end})
         local W = s.W
-        local row = F.text('Text_Name', 'Suit A')
-        local entry = F.panel('WB_Equip_InvenItem')
-        entry.children = {row}
-        function W.lv:GetChildrenCount() return 1 end
-        function W.lv:GetChildAt() return entry end
-        -- Another list of SB's (a TileView: a ListViewBase) with a row name of its own.
-        local base = F.obj('ListViewBase')
-        F.paths['/Script/UMG.ListViewBase'] = base
-        local tile_row = F.text('Text_Tile', 'Tile A')
-        local tile = F.panel('TileView_Other')
-        tile.children = {tile_row}
-        function tile:IsA(c) return c == base end
-        W.list_root.children = {W.header, W.label, W.overlay, tile}
         W.inven.SortIndex = 0; p.tick()
-        W.inven.SortIndex = 1; W.label.t = 'By Name'; row.t = 'Suit B'; tile_row.t = 'Tile B'; p.tick()
-        W.inven.SortIndex = 0; W.label.t = 'Default'; row.t = 'Suit A'; tile_row.t = 'Tile A'; p.tick(); p.tick()
-        F.paths['/Script/UMG.ListViewBase'] = nil
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; W.header.t = 'B'; p.tick()
+        W.inven.SortIndex = 2; W.label.t = 'By Stats'; W.header.t = 'C'; p.tick()
+        W.inven.SortIndex = 0; W.label.t = 'Default'; W.header.t = 'D'; p.tick(); p.tick()
         eq(p.sort(), 'custom') eq(W.label.t, 'Custom', 'the label found and set to Custom')
-        eq(row.t, 'Suit A', 'the row name untouched') eq(tile_row.t, 'Tile A', "the TileView's row untouched")
-        ok(count(s.logs, ("equip: SB's sort label: %s ('Default' to 'By Name')"):format(W.label:GetFullName())) == 1,
+        eq(W.header.t, 'D', 'the other text untouched')
+        eq(count(s.logs, ("equip: SB's sort label: %s ('By Stats' to 'Default')"):format(W.label:GetFullName())), 1,
             'the label logged')
+        -- Both texts back at their texts when the cycle wraps: no label, the one candidate line.
+        p, s = make({}, nil, {real_list = function() return {} end})
+        W = s.W
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; W.header.t = 'B'; p.tick()
+        W.inven.SortIndex = 0; W.label.t = 'Default'; W.header.t = 'Nano Suit'; p.tick(); p.tick()
+        eq(p.sort(), 'custom') eq(W.label.t, 'Default', 'no label found: left as SB has it')
+        local said = 0
+        for _, l in ipairs(s.logs) do
+            if l:find("equip: SB's sort step changed 2 texts of its list: the sort label not found: ", 1, true) then
+                said = said + 1
+            end
+            ok(not l:find("equip: SB's sort label: ", 1, true), 'no label line')
+        end
+        eq(said, 1, 'one candidate line')
     end,
     -- Two texts change on a later step: the label learned on an earlier step is kept.
     sbs_sort_label_learned_earlier_wins_over_a_second_text = function()
