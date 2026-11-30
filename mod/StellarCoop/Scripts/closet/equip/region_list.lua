@@ -1,0 +1,167 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- Stellar Closet inside SB's Equipment page: a region's page (Head, Torso, Arms, Hips, Legs, Body) in SB's suit-list
+-- style. open makes our own instance of SB's list widget in the pause menu at SB's list box and fills its
+-- ListView_Inven with copies of SB's row object (closet/equip/list.lua's make_row, DataIndex -1): a header row per
+-- slot, then that slot's tiles (closet/equip/page_model.lua's region_rows). Display only: SB's equip logic is bound to
+-- its own list, so a click or a Confirm on ours reaches no SB equip; the native hold keeps SB's Confirm and Cancel
+-- while it shows. Hiding SB's list is closet/equip/page.lua's job. The row under the cursor goes into SB's detail
+-- panel (its name, then its pack or the region's name) through List.detail. A freed widget is never read (U.valid then
+-- the full name).
+--
+-- Facts:
+--   WB_Equip_InvenList_C (the class of SB's live WB_Equip_Inven) made by WidgetBlueprintLibrary's Create(pc, class,
+--     pc): it draws in SB's list style, its ListView_Inven takes the pad's and the arrows' moves after SetUserFocus
+--     (which answers nil), a click or double-click on its row 0 changed no worn suit, Confirm and Cancel reach SB's
+--     equip logic (held by the native hold) [V P4 log P15, REGION_LIST pick]. CLICK_PATH: a click reaches SB's equip
+--     only from the ListView bound to the Inven logic, SB's own [V Ghidra task 6: FUN_141dc89d0, FUN_141dc0f20].
+--   BOX: no readable geometry while paused [V P4 log P11]: it goes in the pause menu's root canvas at fixed numbers.
+--   HOVER: the mouse moves only the hovered entry (IsHovered, UserObjectListEntryLibrary.GetListItemObject); not seen
+--     on this list in the probe (P15 ourHover 0x): the selection then counts alone.
+--
+-- o: {master=fn -> the pause menu|nil, class=fn -> the class of SB's live WB_Equip_Inven, make_row=List.make_row,
+--     row_class=fn -> SB's row class (list.row_class), icon=fn(row) -> IconAssetPath|nil, controller=fn (default
+--     core/unreal.lua's), log}
+-- RegionList.new(o) -> {open(region, rows), close(), shown() -> bool, selected() -> row|nil, tick(), forget(), stop()}
+local U=require('core.unreal')
+local List=require('closet.equip.list')
+local Detail=require('closet.equip.detail')
+local RegionList={}
+
+-- In the pause menu's root canvas units (3840 by 2160), the same box as the closet's pages (closet/equip/page.lua's
+-- EquipPage.AT): left of the studio EVE, where SB's list draws.
+-- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
+RegionList.AT={x=100,y=300,w=1640,h=1600}
+local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
+local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
+local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
+
+local function full(x) return U.text(x:GetFullName()) end
+local function child(w,name)
+    if not w then return nil end
+    local x=U.valid(w[name])
+    if x then return x end
+    local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
+    return ok and U.valid(y) or nil
+end
+
+function RegionList.new(o)
+    local log=o.log or function() end
+    local controller=o.controller or U.controller
+    local cur=nil -- {w, full, rows, kept={{o, full, row}}, lv, lfull}: the page shown.
+    local detail=Detail.new()
+    local hid=nil -- {d, full, vis}: SB's detail panel we showed and its own visibility.
+    local last_hover,last_sel,by_mouse=nil,nil,false
+    local told={}
+    local function once(m) if not told[m] then told[m]=true; log(m) end end
+    local function live(w,name) return U.valid(w)~=nil and full(w)==name end
+    local function alive() return cur~=nil and live(cur.w,cur.full) end
+    local function panel()
+        local m=o.master and U.valid(o.master())
+        return m and child(child(m,'WB_Equip_Set'),'WB_DetailSelect')
+    end
+    local function give_back()
+        detail.give_back()
+        if hid and live(hid.d,hid.full) and hid.d:GetVisibility()==SHOWN then hid.d:SetVisibility(hid.vis) end
+        hid=nil
+    end
+    -- Our rows in our ListView once it exists, the first tile selected, the keys' and pad's focus on it.
+    local function fill()
+        local lv=child(cur.w,'ListView_Inven')
+        if not lv then return end
+        local cls=o.row_class()
+        if not cls then once('region list: no row class yet (open an SB list first)'); return end
+        cur.lv,cur.lfull=lv,full(lv)
+        local first=nil
+        for _,row in ipairs(cur.rows) do
+            local x=o.make_row(cls,lv,nil)
+            if x then
+                x.ItemName=FText(row.text or '')
+                x.ItemAlias=FName('None')
+                x.IconAssetPath=o.icon(row) or x.IconAssetPath
+                x.Equiped=row.worn==true
+                x.bFavorites=false
+                x.SlotType=1 -- NanoSuit's: the row draws as SB's suit rows [V research slot table].
+                x.RedDotState=2 -- No red dot [V P3 log:556-595, 606].
+                lv:AddItem(x)
+                cur.kept[#cur.kept+1]={o=x,full=full(x),row=row}
+                if not first and not row.header then first=x end
+            end
+        end
+        if first then lv:BP_SetSelectedItem(first) end
+        local pc=controller()
+        if pc then lv:SetUserFocus(pc) end
+    end
+    local function list_live() return alive() and cur.lv and live(cur.lv,cur.lfull) and cur.lv or nil end
+
+    local self={}
+    -- region's page with rows: our list in the pause menu's root canvas at AT, filled now or at a later tick.
+    function self.open(region,rows)
+        self.close()
+        local m=o.master and U.valid(o.master())
+        local root=m and U.valid(m.WidgetTree) and U.valid(m.WidgetTree.RootWidget)
+        local cls=o.class and U.valid(o.class())
+        local pc=controller()
+        if not (root and cls and pc) then log('region list: no pause menu, list class or controller'); return false end
+        local w=U.valid(U.find(WIDGETS):Create(pc,cls,pc))
+        if not w then log('region list: Create gave no list'); return false end
+        local slot=U.valid(root:AddChildToCanvas(w))
+        if slot then
+            slot:SetPosition({X=RegionList.AT.x,Y=RegionList.AT.y})
+            slot:SetSize({X=RegionList.AT.w,Y=RegionList.AT.h})
+        end
+        cur={w=w,full=full(w),region=region,rows=rows or {},kept={}}
+        last_hover,last_sel,by_mouse=nil,nil,false
+        fill()
+        return true
+    end
+    function self.shown() return cur~=nil end
+    -- Our row under the cursor: the mouse's hovered entry while it moved last, else the selection; nil off a row.
+    function self.selected()
+        local lv=list_live()
+        if not lv then return nil end
+        local h
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        lib=found and lib or nil
+        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
+            e=U.valid(e)
+            if lib and e and e:IsHovered() then
+                local it=U.valid(lib:GetListItemObject(e))
+                if it then h=lv:GetIndexForItem(it) end
+            end
+        end)
+        local sel=U.valid(lv:BP_GetSelectedItem())
+        local s=sel and lv:GetIndexForItem(sel) or -1
+        if h~=last_hover then last_hover=h; if h then by_mouse=true end end
+        if s~=last_sel then last_sel=s; by_mouse=false end
+        local at=(by_mouse and h) or s
+        local k=at and at>=0 and cur.kept[at+1]
+        return k and k.row or nil
+    end
+    -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel.
+    function self.tick()
+        if cur and not alive() then cur=nil; detail.forget(); hid=nil; return end
+        if not cur then return end
+        if not cur.lv then fill() end
+        local row=self.selected()
+        local d=panel()
+        if row and d then
+            List.detail(d,detail,row,function(vis) hid=hid or {d=d,full=full(d),vis=vis} end)
+        end
+    end
+    -- Our list out of the pause menu, SB's detail texts back.
+    function self.close()
+        if not cur then return end
+        local c=cur
+        cur=nil
+        pcall(give_back)
+        if live(c.w,c.full) then c.w:RemoveFromParent() end
+    end
+    -- Every kept widget dropped with no engine call (the menu may be freed).
+    function self.forget() cur,hid=nil,nil; detail.forget() end
+    function self.stop() self.close(); self.forget() end
+    return self
+end
+
+return RegionList

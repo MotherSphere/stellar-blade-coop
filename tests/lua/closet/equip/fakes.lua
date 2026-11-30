@@ -6,7 +6,9 @@
 -- (TileView_ItemList) with GetListItems, GetNumItems, AddItem, RemoveItem, BP_GetSelectedItem, GetIndexForItem and
 -- GetDisplayedEntryWidgets; data objects with settable props; the master's tree WB_Equip_Set > WB_Equip_Inven >
 -- ListView_Inven, WB_DetailSelect and WB_Equip_MainTab > WB_Equip_LookButton1..7; a Hair Salon grid. Every engine call
--- that changes something is logged in F.calls.
+-- that changes something is logged in F.calls. Widgets made by WidgetBlueprintLibrary's Create or a panel class's
+-- StaticConstructObject (F.panel: AddChild, AddChildToCanvas, RemoveFromParent, SetUserFocus, HasKeyboardFocus,
+-- IsHovered, a WidgetTree whose root holds an Image), the detail panel's Text_ItemName and Text_Desc (F.text).
 local F = {}
 F.touched, F.calls = 0, {}
 local n = 0
@@ -66,6 +68,7 @@ end
 -- StaticConstructObject(cls, outer): a new item of that class, logged.
 StaticConstructObject = function(cls, outer)
     call('construct')
+    if cls.make then return cls.make(outer) end
     return F.item({}, cls)
 end
 FName = function(s) return s end
@@ -103,6 +106,7 @@ end
 -- UserObjectListEntryLibrary's default object: GetListItemObject(entry).
 local LIB = F.obj('UserObjectListEntryLibrary', {GetListItemObject = function(_, e) return e.item end})
 local found_paths = {['/Script/UMG.Default__UserObjectListEntryLibrary'] = LIB}
+F.paths = found_paths
 StaticFindObject = function(path) return found_paths[path] end
 
 -- A widget with a visibility (ESlateVisibility: 0 Visible, 1 Collapsed, 2 Hidden, 4 SelfHitTestInvisible).
@@ -124,10 +128,15 @@ function F.page(o)
     p.inven = F.widget('WB_Equip_Inven', o.list == false and 1 or 4)
     p.inven.ListView_Inven = p.lv
     p.detail = F.widget('WB_DetailSelect', 0)
+    p.title, p.desc = F.text('Text_ItemName', 'SB name'), F.text('Text_Desc', 'SB desc')
+    p.detail.Text_ItemName, p.detail.Text_Desc = p.title, p.desc
     p.main = F.obj('WB_Equip_MainTab')
     p.buttons = {}
+    p.main.VerticalBox_0 = F.panel('VerticalBox_0')
     for i = 1, 7 do
         local b = F.obj('WB_Equip_LookButton' .. i)
+        b.GetClass = function() return F.BUTTON_CLASS end
+        b.SetUserFocus = function() call('SetUserFocus WB_Equip_LookButton' .. i) end
         b.HasKeyboardFocus = function() return p.focused == i end
         b.HasFocusedDescendants = function() return false end
         p.main['WB_Equip_LookButton' .. i] = b
@@ -136,9 +145,74 @@ function F.page(o)
     p.focused = o.focused
     p.set = F.obj('WB_Equip_Set', {WB_Equip_Inven = not o.no_inven and p.inven or nil, WB_DetailSelect = p.detail,
         WB_Equip_MainTab = p.main})
-    p.master = F.obj('WB_GameMenu_Master', {WB_Equip_Set = p.set})
+    p.inven.GetClass = function() return F.LIST_CLASS end
+    p.root = F.panel('CanvasPanel_0')
+    p.master = F.obj('WB_GameMenu_Master', {WB_Equip_Set = p.set,
+        WidgetTree = F.obj('WidgetTree', {RootWidget = p.root})})
     return p
 end
+-- A TextBlock named name showing text (GetText, SetText logged as 'SetText <name>').
+function F.text(name, text)
+    local t = F.obj(name, {t = text})
+    function t:GetText() return self.t end
+    function t:SetText(x) call('SetText ' .. name); self.t = x end
+    return t
+end
+F.IMAGE = F.obj('Image')
+found_paths['/Script/UMG.Image'] = F.IMAGE
+-- A panel widget named name: its children (AddChild, AddChildToCanvas answer a slot), RemoveFromParent, SetUserFocus,
+-- focus (HasKeyboardFocus) and hover (IsHovered) flags, a WidgetTree whose root panel holds an Image (img).
+function F.panel(name)
+    local w = F.widget(name, 0)
+    w.children = {}
+    local function slot()
+        local sl = F.obj('Slot')
+        for _, k in ipairs({'SetPosition', 'SetSize', 'SetAutoSize', 'SetZOrder', 'SetPadding'}) do
+            sl[k] = function(_, v) sl[k .. '_v'] = v end
+        end
+        return sl
+    end
+    function w:AddChild(c) call('AddChild ' .. name); self.children[#self.children + 1] = c; c.parent = self
+        return slot() end
+    function w:AddChildToCanvas(c) call('AddChildToCanvas ' .. name); self.children[#self.children + 1] = c
+        c.parent = self; local sl = slot(); c.slot = sl; return sl end
+    function w:GetChildrenCount() return #self.children end
+    function w:GetChildAt(i) return self.children[i + 1] end
+    function w:RemoveFromParent() call('RemoveFromParent ' .. name) end
+    function w:SetUserFocus() call('SetUserFocus ' .. name) end
+    function w:HasKeyboardFocus() return self.focus == true end
+    function w:HasFocusedDescendants() return false end
+    function w:IsHovered() return self.hover == true end
+    function w:IsA(c) return c == F.IMAGE and name == 'Image' end
+    return w
+end
+-- A widget class whose Create or StaticConstructObject makes F.panel(name) (then more(w) when given).
+function F.class(name, more)
+    return F.obj(name, {make = function()
+        local w = F.panel(name)
+        if more then more(w) end
+        return w
+    end})
+end
+-- WidgetBlueprintLibrary's default object: Create(pc, class, owner) -> class.make().
+F.made = {}
+found_paths['/Script/UMG.Default__WidgetBlueprintLibrary'] = F.obj('WidgetBlueprintLibrary', {
+    Create = function(_, pc, cls) call('Create'); local w = cls.make(); F.made[#F.made + 1] = w; return w end})
+found_paths['/Script/UMG.HorizontalBox'] = F.class('HorizontalBox')
+-- SB's WB_Equip_LookButton_C: a panel whose WidgetTree root holds an Image (b.img).
+F.BUTTON_CLASS = F.class('WB_Equip_LookButton_C', function(b)
+    local root = F.panel('Overlay')
+    b.img = F.panel('Image')
+    function b.img:SetBrushFromTexture(t) call('SetBrushFromTexture'); self.tex = t end
+    root:AddChild(b.img)
+    b.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+end)
+-- SB's WB_Equip_InvenList_C: a panel with its own ListView_Inven (SetUserFocus logged).
+F.LIST_CLASS = F.class('WB_Equip_InvenList_C', function(w)
+    w.ListView_Inven = F.view({})
+    function w.ListView_Inven:SetUserFocus() call('SetUserFocus ListView_Inven') end
+end)
+
 function F.rows(n, prefix)
     local out = {}
     for i = 1, n do out[i] = {id = (prefix or 'custom:c') .. i, text = 'Ours ' .. i} end

@@ -23,7 +23,13 @@
 --     IndicatorType HairSalon or HairSalon_Back [V P4 log].
 --   SALON_HOVER: the pad moves the selection (BP_GetSelectedItem, GetIndexForItem); compare indices [V P4 log].
 --   The copy tile drew empty when its icon texture was collected [V P4 log P16]: closet/equip/icons.lua keeps them.
+--   DETAIL: the salon's detail panel keeps SB's last style name on our tiles (game check of e25f8d7). Its TextBlock's
+--     name is not known, so it is found once a salon view: the TextBlock under this WB_HairSalon_Master_C (its full
+--     name holds the master's) whose text is the name of the SB tile the cursor was on last. One FindAllOf walk (25 to
+--     80 ms), one line. On our tile it gets the tile's text (closet/equip/detail.lua); on an SB tile SB's text goes
+--     back unless SB wrote its own first.
 local U=require('core.unreal')
+local Detail=require('closet.equip.detail')
 local Salon={}
 
 Salon.PROPS={'ItemName','IconAssetPath','Purchased','ItemAlias','Equiped','Index','RedDotState',
@@ -97,6 +103,10 @@ function Salon.new(o)
     local told={} -- Lines said once a Lua load: why no tile went in.
     local function once(m) if not told[m] then told[m]=true; log(m) end end
     local last_hover,last_sel,by_mouse=nil,nil,false
+    local detail=Detail.new()
+    local sb_name=nil -- The ItemName of the SB tile the cursor was on last.
+    local title=nil -- {w, full}: the detail panel's TextBlock that showed sb_name.
+    local looked=false -- The walk for it ran in this view.
 
     local function view()
         local g=U.valid(find())
@@ -155,19 +165,45 @@ function Salon.new(o)
         log('salon: '..#kept.." tiles added after SB's "..#sb)
     end
 
+    -- The TextBlock under tv's salon master that shows text, or nil (one FindAllOf walk, one line).
+    local function find_title(tv,text)
+        local master=full(tv):match('(WB_HairSalon_Master_C_%d+)')
+        local got=nil
+        if master then
+            U.each(FindAllOf and FindAllOf('TextBlock') or {},function(_,w)
+                w=U.valid(w)
+                if not got and w and full(w):find(master,1,true) and U.text(w:GetText())==text then
+                    got={w=w,full=full(w)}
+                end
+            end)
+        end
+        log('salon: the detail name '..(got and 'found' or 'not found under '..tostring(master)))
+        return got
+    end
     local self={}
-    -- Salon up: our tiles added when missing. Salon down: forget.
+    -- Salon up: our tiles added when missing, our tile's text in the detail panel. Salon down: forget.
     function self.tick()
         local tv=view()
         if not tv then self.forget(); return end
         up,current=true,tv
-        if full(tv)~=vname then kept,filled,vname=({}),false,full(tv) end
+        if full(tv)~=vname then kept,filled,vname,title,looked=({}),false,full(tv),nil,false; detail.forget() end
         local sb,mine=split(tv)
         if not intact(sb,mine) then fill(tv,sb,mine) end
+        local row,item=self.hovered()
+        if not row then
+            detail.give_back()
+            if item then sb_name=U.text(item.ItemName) end
+            return
+        end
+        if not (title and U.valid(title.w) and full(title.w)==title.full) then
+            title=nil
+            if sb_name and not looked then looked=true; title=find_title(tv,sb_name) end
+        end
+        if title then detail.put({title.w},{row.text or ''}) end
     end
     function self.shown() return up end
-    -- Our tile's row under the cursor, or nil on SB's tiles: the mouse's hovered entry while it moved last, else the
-    -- selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).
+    -- Our tile's row under the cursor, or nil and SB's tile there: the mouse's hovered entry while it moved last, else
+    -- the selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).
     function self.hovered()
         local tv=up and live_view(current)
         if not tv then return nil end
@@ -188,7 +224,9 @@ function Salon.new(o)
         local at=(by_mouse and h) or s
         local sb=split(tv)
         local k=at>=#sb and kept[at-#sb+1]
-        return k and k.row or nil
+        if k then return k.row end
+        for _,x in ipairs(sb) do if x.i==at+1 then return nil,x.o end end
+        return nil
     end
     -- Our tile's row under the selection, or nil on SB's tiles.
     function self.selected()
@@ -219,11 +257,14 @@ function Salon.new(o)
     function self.forget()
         kept,filled,vname,current,up=({}),false,nil,nil,false
         last_hover,last_sel,by_mouse=nil,nil,false
+        title,looked,sb_name=nil,false,nil
+        detail.forget()
     end
-    -- Our tiles out of the live view, then forget.
+    -- Our tiles out of the live view, SB's detail text back, then forget.
     function self.stop()
         local tv=up and live_view(current)
         if tv then
+            detail.give_back()
             for _,k in ipairs(kept) do
                 local t=U.valid(k.o)
                 if t and full(t)==k.full then tv:RemoveItem(t) end

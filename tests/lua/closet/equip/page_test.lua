@@ -7,7 +7,9 @@
 -- wiring's instances. The closet's sub-pages (closet/equip/page_model.lua, real, over a fake online page that runs a
 -- press on its cursor's row through the model's owner): opened by the Colour key, the Colour and options row, Save look
 -- as preset, Reset and Clear preview pictures; a stack that back pops one level; SB's list hidden under them and its
--- index kept. Choices are compared by slot ({[slot]=fit}).
+-- index kept. Our Exterior buttons and region pages (fake buttons and region list): select by pad, key and click
+-- opens a region, back closes it, a tile wears, Body's Colour key and Shape row open the Shape page. Choices are
+-- compared by slot ({[slot]=fit}).
 local run = dofile('tests/lua/closet/run.lua')
 package.loaded.UEHelpers = {GetPlayer = function() return nil end}
 local F = dofile('tests/lua/closet/equip/fakes.lua')
@@ -29,7 +31,8 @@ local function head(slot, name)
         Pieces = {{Slot = slot, Name = name}}}
 end
 Fits.BY_ID, Fits.PACKS = {}, {x = suit('X'), y = suit('Y'), h = head('Hair', 'H'), h2 = head('Hair', 'H2'),
-    e = head('EarringL', 'E')}
+    e = head('EarringL', 'E'), g = head('Glasses', 'G')}
+local PC = F.obj('PlayerController')
 
 -- Choices -> {[slot]=fit}; nil stays nil.
 local function map(c)
@@ -70,6 +73,7 @@ end
 -- opts: {options=, colour=} the page model's options and colour layers (default: off and variant only; every role
 -- off).
 local function make(w, real, opts)
+    F.reset() -- F.count reads this page's engine calls only.
     local s = {worn = list_of(w or {}), wears = {}, offs = 0, page = 1, bits = 0, held = 0, logs = {},
         favs = {}, fav_calls = {}, saves = {}, preset_wears = {}, thumbs = {}, preset_choices = {}, selects = {},
         holds = {}, opens = {}, now = 0, sounds = {}}
@@ -122,6 +126,23 @@ local function make(w, real, opts)
     function P.list() return {{n = 1, fit = 'x'}} end
     function P.rename(n, name) s.renames = (s.renames or 0) + 1; return true end
     function P.delete() end
+    -- Our Exterior buttons: B.focus_id has the focus, B.hover_id the mouse.
+    local B = {focuses = {}, ticks = 0, stops = 0, forgets = 0}
+    function B.tick() B.ticks = B.ticks + 1 end
+    function B.focused() return B.focus_id end
+    function B.hovered() return B.hover_id end
+    function B.focus(id) B.focuses[#B.focuses + 1] = id end
+    function B.forget() B.forgets = B.forgets + 1 end
+    function B.stop() B.stops = B.stops + 1 end
+    -- The region list: R.opens the regions opened, R.sel the row under its cursor.
+    local R = {opens = {}, closes = 0, up = false, ticks = 0, stops = 0, forgets = 0}
+    function R.open(id, rows) R.opens[#R.opens + 1] = id; R.rows, R.up = rows, true; return true end
+    function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
+    function R.shown() return R.up end
+    function R.selected() return R.sel end
+    function R.tick() R.ticks = R.ticks + 1 end
+    function R.forget() R.forgets = R.forgets + 1; R.up = false end
+    function R.stop() R.stops = R.stops + 1; R.up = false end
     local TH = {run = function() s.thumbs[#s.thumbs + 1] = 'run' end,
         clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end}
     local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
@@ -130,6 +151,7 @@ local function make(w, real, opts)
     for i = 0, 7 do items[#items + 1] = F.row(i) end
     local W = F.page({items = items})
     W.main = F.widget('WB_Equip_MainTab', 4)
+    W.main.WB_Equip_LookButton7 = W.buttons[7]
     W.set.WB_Equip_MainTab = W.main
     function W.lv:SetSelectedIndex(i) F.call('SetSelectedIndex ' .. i); self.sel = self.items[i + 1] end
     W.lv.select(5)
@@ -145,9 +167,10 @@ local function make(w, real, opts)
         options = opts and opts.options or {off = NOOP, variant = function() return 1 end},
         colour = opts and opts.colour or {off = NOOP,
             get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
-        shape = {off = NOOP}, presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
+        shape = {off = NOOP, rows = function() return {'Breasts'} end, get = function() return 0 end,
+            step = function() s.steps = (s.steps or 0) + 1; return true end}, presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
         tell = function() end})
-    for _, k in ipairs({'open_outfit', 'open_preset', 'open_name', 'open_confirm'}) do
+    for _, k in ipairs({'open_outfit', 'open_preset', 'open_name', 'open_confirm', 'open_shape'}) do
         local f = pm[k]
         pm[k] = function(a, b) s.opens[#s.opens + 1] = {k, a, b}; return f(a, b) end
     end
@@ -194,6 +217,7 @@ local function make(w, real, opts)
         dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
+        buttons = B, region_list = R, controller = function() return PC end,
         master = function() return W.master end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end, guide_words = function() return {} end,
         theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end,
@@ -207,7 +231,7 @@ local function make(w, real, opts)
         end,
         nav_drop = function() s.drops = (s.drops or 0) + 1; s.up, s.down = 0, 0 end})
     s.W, s.K, s.pm = W, K, pm
-    return p, s, L, S, ST
+    return p, s, L, S, ST, B, R
 end
 -- The last sub-page opened: {'open_outfit', fit, look}, ...
 local function opened(s) return s.opens[#s.opens] end
@@ -221,7 +245,103 @@ end
 -- The last level handed to M.pause_hold, or nil.
 local function held(s) return s.holds[#s.holds] end
 
+-- A page on the Exterior grid (no list kind) with our button id focused.
+local function on_button(w, id)
+    local p, s, L, S, ST, B, R = make(w)
+    L.kind = nil
+    p.tick()
+    B.focus_id = id
+    p.tick()
+    return p, s, L, S, ST, B, R
+end
+
 return run('page', {
+    a_button_opens_its_region_by_pad_key_and_click = function()
+        local p, s, _, _, ST, B, R = on_button({FullOutfit = 'x'}, 'head')
+        eq(held(s), 1, 'our button holds SB\'s Confirm and Cancel')
+        eq(p.pad('select'), true)
+        same(R.opens, {'head'}) eq(held(s), 1) eq(s.W.inven.vis, HIDDEN, "SB's list hidden")
+        eq(s.W.main.vis, HIDDEN) eq(p.showing(), true)
+        same(R.rows, s.pm.region_rows('head'), 'page_model.region_rows')
+        -- An unworn tile under the cursor shows on the studio with the worn look.
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        p.tick()
+        same(map(ST.showing()), {FullOutfit = 'x', Glasses = 'g'})
+        R.sel = {id = 'slot:Glasses', header = true, slot = 'Glasses'}
+        p.tick() same(map(ST.showing()), {FullOutfit = 'x'}, 'a header: the worn look')
+        eq(p.pad('select'), true) eq(#s.wears, 0, 'a header wears nothing')
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        eq(p.pad('select'), true)
+        same(map(s.wears[1]), {FullOutfit = 'x', Glasses = 'g'}, 'the tile worn')
+        p.tick() same(map(ST.showing()), {FullOutfit = 'x', Glasses = 'g'})
+        R.sel = {id = 'none:Glasses', none = true, slot = 'Glasses'}
+        eq(p.key('select'), true) same(map(s.wears[2]), {FullOutfit = 'x'}, 'None takes it off')
+        eq(p.pad('back'), true) eq(R.up, false) same(B.focuses, {'head'}, 'the focus back on our button')
+        -- The keys.
+        s.now = 1
+        eq(p.key('select'), true) same(R.opens, {'head', 'head'}) eq(s.W.inven.vis, HIDDEN)
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        eq(p.key('select'), true) eq(#s.wears, 3)
+        eq(p.key('up'), true, 'the list moves itself') eq(p.key('back'), true) eq(R.up, false)
+        -- The mouse: a click on the button under it.
+        s.now = 2
+        B.focus_id, B.hover_id = nil, 'torso'
+        p.tick() eq(held(s), 0)
+        eq(p.click('left'), true) same(R.opens, {'head', 'head', 'torso'}) eq(held(s), 1)
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        eq(p.click('left'), true) eq(#s.wears, 4, 'a click on a tile wears it')
+    end,
+    back_on_a_region_page_shows_sbs_list = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, _, _, _, B, R = on_button({}, 'arms')
+            p.pad('select') eq(s.W.inven.vis, HIDDEN)
+            if how == 'pad' then eq(p.pad('back'), true)
+            elseif how == 'key' then eq(p.key('back'), true)
+            else eq(p.click('right'), true) end
+            eq(R.up, false, how) eq(R.closes, 1, how) eq(s.W.inven.vis, 4, how .. ": SB's list as it was")
+            eq(s.W.main.vis, 4, how) eq(p.showing(), false) eq(held(s), 1, how .. ': SB\'s Cancel of the press held')
+            s.now = 1
+            p.tick() eq(held(s), 1, how .. ': our button has the focus again')
+            B.focus_id = nil
+            p.tick() eq(held(s), 0, how)
+        end
+    end,
+    body_colour_key_opens_the_shape_page_by_pad_key_and_click = function()
+        for _, how in ipairs({'dpad', 'key', 'click'}) do
+            local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'body')
+            p.pad('select')
+            eq(p.pad('right'), true) eq(#s.opens, 0, 'a stick right opens nothing')
+            if how == 'dpad' then s.held = 3; p.tick()
+            elseif how == 'key' then eq(p.key('right'), true)
+            else R.sel = {id = 'shape', action = 'shape'}; eq(p.click('left'), true) end
+            eq(opened(s)[1], 'open_shape', how) eq(R.up, false, how .. ': the region list hidden')
+            eq(s.W.inven.vis, HIDDEN, how)
+            eq(p.pad('back'), true)
+            eq(R.up, true, how .. ': the region list again') eq(R.opens[#R.opens], 'body')
+            eq(s.W.inven.vis, HIDDEN, how .. ": SB's list still hidden") eq(held(s), 1)
+            eq(p.pad('back'), true) eq(s.W.inven.vis, 4, how)
+        end
+        -- Only Body has the Shape page.
+        local p, s = on_button({}, 'head')
+        p.pad('select') eq(p.key('right'), true) eq(#s.opens, 0)
+    end,
+    back_on_our_button_goes_to_sbs_last_button = function()
+        F.reset()
+        local p, s, _, _, _, _, R = on_button({}, 'head')
+        eq(p.pad('back'), true) eq(F.count('SetUserFocus WB_Equip_LookButton7'), 1)
+        eq(p.key('back'), true) eq(F.count('SetUserFocus WB_Equip_LookButton7'), 2)
+        eq(#R.opens, 0)
+    end,
+    the_page_ticks_and_stops_the_buttons_and_region_list = function()
+        local p, _, L, _, _, B, R = make({})
+        p.tick() eq(B.ticks, 1, 'on the Equipment page')
+        p.forget() eq(B.forgets, 1) eq(R.forgets, 1)
+        p.stop() eq(B.stops, 1) eq(R.stops, 1)
+        local q, t, _, S, _, B2 = make({})
+        L.kind = nil
+        t.page, S.up = nil, true
+        q.tick() eq(B2.ticks, 0, 'not on the Hair Salon')
+    end,
     -- The native hold (main/boot.lua's M.pause_hold) goes back to 0 on forget, stop, the menu closing and a tab change.
     forget_drops_the_hold = function()
         local p, s, _, S = make({})

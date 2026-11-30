@@ -6,7 +6,8 @@
 -- closet/shape.lua), coop closet option (M.closet_options, closet/options.lua), coop closet preset and favourite
 -- (M.closet_presets, closet/presets.lua),
 -- coop closet probe (closet/ui/probe.lua), the Equipment page's studio EVE (closet/equip/studio.lua), our rows in its
--- lists and tiles in its Hair Salon (closet/equip/list.lua, closet/equip/salon.lua), the page's controller
+-- lists and tiles in its Hair Salon (closet/equip/list.lua, closet/equip/salon.lua), our Exterior buttons and region
+-- pages (closet/equip/buttons.lua, closet/equip/region_list.lua), the page's controller
 -- (M.closet_equip, closet/equip/page.lua, built at main/ui.lua's step equip with the native part loaded (M.link)),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
@@ -149,6 +150,32 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
         end
         return grid
     end})
+-- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: the regions with pieces, read at most once a second
+-- (closet/ui/model.lua's tiles walk every fit), each with its glyph (closet/ui/icons/<region>.png).
+local Buttons=require('closet.equip.buttons')
+local SHOWN_EVERY=1 -- s between two reads of the regions with pieces.
+local shown_at,shown_ids=-math.huge,{}
+local buttons=Buttons.new({log=log,master=menu_up,glyph=icons.glyph,shown=function()
+    local now=os.clock()
+    if now>=shown_at then shown_at,shown_ids=now+SHOWN_EVERY,Buttons.shown(model,require('closet.slots'),shape) end
+    return shown_ids
+end})
+-- A region's page (closet/equip/region_list.lua): our instance of SB's live list class with copies of SB's row (the
+-- class kept by the list, else the class of a row SB's list still holds on the grid), the icons of icons.lua.
+local function sb_list() return menu_up().WB_Equip_Set.WB_Equip_Inven end
+local region_list=require('closet.equip.region_list').new({log=log,master=menu_up,icon=icons.row,
+    make_row=require('closet.equip.list').make_row,
+    class=function() local ok,c=pcall(function() return sb_list():GetClass() end); return ok and c or nil end,
+    row_class=function()
+        local c=list.row_class()
+        if c then return c end
+        local ok,r=pcall(function()
+            local first=nil
+            require('core.unreal').each(sb_list().ListView_Inven:GetListItems(),function(_,x) first=first or x end)
+            return first and first:GetClass()
+        end)
+        return ok and r or nil
+    end})
 -- The list the page ticks: read only on the Equipment page; its kind also tells the salon's walk to wait.
 local paced=setmetatable({tick=function()
     if not (menu_up() and equip_page()) then listed=false; return nil end
@@ -159,7 +186,8 @@ local paced=setmetatable({tick=function()
 end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
-equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master=menu_up,words=function()
+equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,
+    region_list=region_list,words=function()
         return M.words and M.words() or T.en end,
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
@@ -277,6 +305,7 @@ equip=function(M,Ui)
         end})
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
+        buttons=equip.buttons,region_list=equip.region_list,
         pause_page=equip.pause_page,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
         guide_words=function()
             return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)

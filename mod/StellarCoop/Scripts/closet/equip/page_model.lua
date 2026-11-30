@@ -14,15 +14,25 @@
 --   open_name(n): 12 rolling places of PageModel.CHARS from the preset's label (cut to 12), then Save.
 --   open_confirm(what): Yes, No. what: 'reset' (every layer off; a dress.off that raises stops it with one line),
 --     'clear' (the preview pictures: its refusal logged, Busy told while pictures are made), {delete=n}.
+--   open_shape(): the Body region's Shape page: one slider per closet/shape.lua row (0-100 %), each change a
+--     shape.step then the worn look on the studio.
+-- region_rows(id): the rows of a region's page (closet/equip/region_list.lua, SB's list style), pure: per slot of the
+--   region (closet/equip/buttons.lua's Buttons.slots: Head without hair and earring) a header row {id='slot:<slot>',
+--   text=closet.slots.<slot>, header=true, slot, line=closet.tabs.<region>}, then that slot's closet/ui/model.lua
+--   tiles: None {id='none:<slot>', none=true, slot, worn} and each piece {id='<slot>:<fit>', text, icon, slot, fit,
+--   worn, line=its pack}. Body ends with a Shape row {id='shape', action='shape'} while shape.rows() is not empty: the
+--   mouse's way to the Shape page (the HINT pick is no, as the Colour and options row).
 -- Each category has one section and a label: the page has no list (at.list nil), so a category is a header row.
 -- A change writes through its layer at once and answers 'set'. A select that leaves the page answers 'closet' and
 -- what page.lua does: 'back' (one level), 'close' (every level), 'name' and n, 'confirm' and what. nil: refused.
 --
--- o: {model=closet/ui/model.lua's, options, colour, shape, presets (wear, delete, rename, list), thumbs (clear),
---     dress=M.closet (off), words=fn -> ui/text's words, studio (show), tell=fn(key: 'closet.reset_done'),
---     log, cam=nil (Task 9: forget on reset)}
+-- o: {model=closet/ui/model.lua's, options, colour, shape (off, rows, get, step), presets (wear, delete, rename, list),
+--     thumbs (clear), dress=M.closet (off, choices), words=fn -> ui/text's words, studio (show),
+--     tell=fn(key: 'closet.reset_done'), log, cam=nil (Task 9: forget on reset)}
 local Fits = require('closet.fits')
 local Colour = require('closet.colour')
+local Slots = require('closet.slots')
+local Buttons = require('closet.equip.buttons')
 local PageModel = {PLACES = 12, CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -'}
 
 local function byte(x) return math.floor(x * 255 + 0.5) end
@@ -194,6 +204,14 @@ function PageModel.new(o)
                 option('wear', eq.wear, function() o.presets.wear(n); return 'closet', 'close' end),
                 option('rename', eq.rename, function() return 'closet', 'name', n end),
                 option('delete', eq.delete, function() return 'closet', 'confirm', {delete = n} end)})}
+        elseif page.kind == 'shape' then
+            local list = {}
+            for _, name in ipairs(o.shape.rows() or {}) do
+                local x = o.shape.get(name)
+                list[#list + 1] = slider('morph:' .. name, name, x, 0, 100, t.closet.shape.value:format(x),
+                    function(dir, sel) if not sel then return wrote(o.shape.step(name, dir)) end end)
+            end
+            return {cat('shape', t.closet.options.shape, list)}
         elseif page.kind == 'name' then
             local list, C = {}, PageModel.CHARS
             for i = 1, PageModel.PLACES do
@@ -269,6 +287,32 @@ function PageModel.new(o)
         open({kind = 'name', n = n, chars = chars})
     end
     function self.open_confirm(what) open({kind = 'confirm', what = what}) end
+    function self.open_shape() open({kind = 'shape', look = o.dress.choices and o.dress.choices() or nil}) end
+    function self.region_rows(id)
+        local t = w()
+        local worn = o.dress.choices and o.dress.choices() or {}
+        local region = t.closet.tabs[id]
+        local out = {}
+        for _, slot in ipairs(Buttons.slots(id, Slots)) do
+            out[#out + 1] = {id = 'slot:' .. slot, text = t.closet.slots[slot] or slot, header = true, slot = slot,
+                line = region}
+            local on = o.model.worn(worn, slot)
+            for _, tile in ipairs(o.model.tiles(slot)) do
+                if tile.none then
+                    out[#out + 1] = {id = 'none:' .. slot, text = t.closet.row.none, none = true, slot = slot,
+                        worn = on == nil or nil, line = region}
+                else
+                    out[#out + 1] = {id = slot .. ':' .. tile.fit, text = tile.name or tile.outfit or tile.fit,
+                        icon = (Fits.get(tile.fit) or {}).Image, slot = slot, fit = tile.fit,
+                        worn = on == tile.fit or nil, line = tile.pack}
+                end
+            end
+        end
+        if id == 'body' and o.shape and #(o.shape.rows() or {}) > 0 then
+            out[#out + 1] = {id = 'shape', text = t.closet.options.shape, action = 'shape', line = region}
+        end
+        return out
+    end
     return self
 end
 

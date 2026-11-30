@@ -26,9 +26,14 @@
 --     first row's SlotType answers first and the button answers only for an empty list.
 --   HOVER: keys and pad move the selection (BP_GetSelectedItem, GetIndexForItem), the mouse only the hovered entry
 --     (GetDisplayedEntryWidgets, IsHovered, UserObjectListEntryLibrary.GetListItemObject) [V P4 log HOVER].
---   DETAIL: SB's WB_DetailSelect shows nothing useful on a DataIndex -1 row [V P4 log DETAIL]: Hidden while ours is
---     hovered, its own visibility back after.
+--   DETAIL: SB's WB_DetailSelect shows nothing useful on a DataIndex -1 row [V P4 log DETAIL]. On ours its
+--     Text_ItemName gets the row's text and its Text_Desc the pack's name (WB_DetailSelect > ... > Text_ItemName and
+--     VB_Description > ... > Text_Desc [V P4 log P2b detail]) through closet/equip/detail.lua; a panel SB hid is shown
+--     (SelfHitTestInvisible). On an SB row SB's texts go back (SB sets the visibility for its row); off the list and
+--     on stop its visibility too.
 local U=require('core.unreal')
+local Fits=require('closet.fits')
+local Detail=require('closet.equip.detail')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
@@ -37,7 +42,7 @@ List.MARK=-1 -- Our rows' DataIndex.
 List.BY_SLOT={[1]='suit',[7]='earring'} -- SlotType -> kind [V research slot table].
 List.SLOT={suit=1,earring=7}
 List.BUTTONS={[1]='suit',[3]='earring'} -- WB_Equip_LookButtonN -> kind; LookButton7 opens the salon, 2 Acc.
-local HIDDEN=2 -- ESlateVisibility Hidden.
+local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
 local function full(x) return U.text(x:GetFullName()) end
@@ -68,6 +73,17 @@ function List.make_row(cls,list,src)
     return x
 end
 
+-- Our row's text and its pack's name in SB's detail panel d through detail (closet/equip/detail.lua); a panel SB hid
+-- is shown, its visibility handed to shown(vis) first. closet/equip/region_list.lua writes its rows the same way.
+function List.detail(d,detail,row,shown)
+    if not d:IsVisible() then
+        shown(d:GetVisibility())
+        d:SetVisibility(SHOWN)
+    end
+    local f=row.fit and Fits.get(row.fit)
+    detail.put({child(d,'Text_ItemName'),child(d,'Text_Desc')},{row.text or '',row.line or (f and f.Pack) or ''})
+end
+
 function List.new(o)
     local log=o.log
     local hiding=o.hiding or function() return false end
@@ -77,7 +93,8 @@ function List.new(o)
     local kept,kind,filled,dirty={},nil,false,false -- Our rows {o,full,row}, their kind, added, refresh asked.
     local up=false -- State 2 at the last read (kept while our sub-page hides SB's list).
     local button=nil -- The last focused WB_Equip_LookButtonN off a list.
-    local hid=nil -- {full, vis}: SB's detail panel we hid and its own visibility.
+    local hid=nil -- {full, vis}: SB's detail panel we showed and its own visibility.
+    local detail=Detail.new() -- Our texts in SB's detail panel.
     local said=false
     local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
@@ -110,10 +127,13 @@ function List.new(o)
         end
         return sb,mine
     end
-    local function show_detail(set)
+    -- SB's texts back. sb_row: SB's own row is hovered, SB set the panel's visibility for it: left alone. Else
+    -- (off the list, stop) the visibility SB had back while the panel still reads ours.
+    local function show_detail(set,sb_row)
+        detail.give_back()
         if not hid then return end
         local d=child(set,'WB_DetailSelect')
-        if d and full(d)==hid.full then d:SetVisibility(hid.vis) end
+        if not sb_row and d and full(d)==hid.full and d:GetVisibility()==SHOWN then d:SetVisibility(hid.vis) end
         hid=nil
     end
     local function off(set)
@@ -244,10 +264,8 @@ function List.new(o)
         if dirty or not intact(sb,mine) then fill(lv,sb,mine) end
         local row=self.hovered()
         local d=child(set,'WB_DetailSelect')
-        if row and not hid and d then
-            hid={full=full(d),vis=d:GetVisibility()}
-            d:SetVisibility(HIDDEN)
-        elseif not row then show_detail(set) end
+        if row and d then List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end)
+        elseif not row then show_detail(set,true) end
         return kind
     end
     function self.refresh() dirty=true end
@@ -265,6 +283,7 @@ function List.new(o)
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
         kept,kind,filled,dirty,lname,hid,up=({}),nil,false,false,nil,nil,false
+        detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
     end
     -- Our rows out of SB's live list, its detail panel's visibility back, then forget.

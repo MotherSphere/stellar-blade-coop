@@ -31,6 +31,35 @@ local function make(g, o)
 end
 
 return run('salon', {
+    -- The salon keeps SB's last style name on our tiles: the TextBlock under this salon master that shows the last SB
+    -- tile's name is found once (one walk) and gets our tile's text; SB's text back on an SB tile.
+    our_tile_shows_its_name_in_the_detail = function()
+        F.reset()
+        local g = grid(sb(12))
+        local tv = g.TileView_ItemList
+        tv.GetFullName = function() return 'TileView /T.WB_HairSalon_Master_C_77.WidgetTree.TileView_ItemList' end
+        local name = F.text('Text_Name', 'Hair 3')
+        name.GetFullName = function() return 'TextBlock /T.WB_HairSalon_Master_C_77.WidgetTree.Text_Name' end
+        local other = F.text('Text_Other', 'Hair 3') -- Another menu's block with the same text: not it.
+        other.GetFullName = function() return 'TextBlock /T.WB_Shop_C_1.WidgetTree.Text_Other' end
+        local walks = 0
+        FindAllOf = function(c) if c == 'TextBlock' then walks = walks + 1; return {other, name} end end
+        local s, spy = make({now = g})
+        local good, why = pcall(function()
+            tv.select(3) s.tick()
+            eq(name.t, 'Hair 3', 'an SB tile: nothing written')
+            tv.select(13) s.tick()
+            eq(name.t, 'Ours 2') eq(other.t, 'Hair 3') eq(walks, 1)
+            tv.select(12) s.tick() eq(name.t, 'Ours 1') eq(walks, 1, 'found once')
+            tv.select(4) s.tick() eq(name.t, 'Hair 3', "SB's text back")
+            local found = 0
+            for _, l in ipairs(spy.logs) do if l == 'salon: the detail name found' then found = found + 1 end end
+            eq(found, 1)
+            s.stop()
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
     tiles_are_added_once_after_sbs = function()
         F.reset()
         local g = grid(sb(12))

@@ -10,15 +10,18 @@
 --
 -- o: {import=fn(file) -> Texture2D|nil (default: ImportFileAsTexture2D, kept as above), log, folder=the mod folder
 --     (the preview pictures), exists=fn(file) -> bool (default io.open)}
--- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\''|nil, row(row) -> IconAssetPath|nil, forget()}
+-- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\''|nil, glyph(name) -> the path of
+--     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, forget()}
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Thumbs=require('closet.thumbs')
+local Slots=require('closet.slots')
 local Icons={}
 
 -- SB's own Nano Suit icon, the last fallback of a suit or earring row [V P3 log:602].
 Icons.DEFAULT="Texture2D'/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_01.NanoSuit_Icon_BS_01'"
--- A fit's Slot -> its closet glyph (closet/ui/icons/<glyph>.png); every other row takes the outfit glyph.
+-- A fit's Slot -> its closet glyph (closet/ui/icons/<glyph>.png), else closet/slots.lua's glyph of the slot; every
+-- other row takes the outfit glyph.
 Icons.GLYPH={Hair='hair',Ponytail='ponytail',PonytailShort='ponytail_short',EarringL='earring'}
 local HAIR={Hair=true,Ponytail=true,PonytailShort=true}
 -- closet/ui/icons/ next to this file's folder.
@@ -70,19 +73,28 @@ function Icons.new(o)
         cache[file]=c
         return c.path
     end
+    function self.glyph(name) return self.path(GLYPHS..name..'.png') end
     -- A row's icon: a stock row's table icon (ItemTable row+0xd0, FSBItemTableProperty.Asset2D FString [V Ghidra
     -- 2026-11-29: property record 0x145e0edf0, name 0x145dd4bb0, gen 0x15 Str, offset 0xd0; struct params
-    -- 0x146db2cb0], read into the fit's Image by closet/head/stock.lua and closet/suits.lua), then an outfit's preview
-    -- picture, then its glyph, then SB's Nano Suit icon. A hair row with none of those gives nil (the tile keeps SB's).
+    -- 0x146db2cb0], read into the fit's Image by closet/head/stock.lua and closet/suits.lua), then a fit's preview
+    -- picture (an outfit's full.png, a head piece's <Slot>.png: the picture its tile shows), then its pack's own image
+    -- (row.icon: the fit's Image), then the glyph of its slot, then SB's Nano Suit icon. A region row (row.slot: one
+    -- piece of an outfit, or a slot's header) takes its slot's glyph. A hair row with none of those gives nil (the
+    -- tile keeps SB's).
     function self.row(row)
         if row.display and row.icon then return "Texture2D'"..row.icon.."'" end
-        local slot=row.fit and (Fits.get(row.fit) or {}).Slot
-        if row.fit and not Icons.GLYPH[slot] and o.folder then
-            local file=Thumbs.file(o.folder,row.fit,Thumbs.FULL)
-            local p=exists(file) and self.path(file)
-            if p then return p end
+        local slot=row.slot or row.fit and (Fits.get(row.fit) or {}).Slot
+        if row.fit and not row.slot then
+            if o.folder then
+                local file=Thumbs.file(o.folder,row.fit,Slots.group(slot)=='head' and slot or Thumbs.FULL)
+                local p=exists(file) and self.path(file)
+                if p then return p end
+            end
+            if type(row.icon)=='string' and row.icon~='' then
+                return row.icon:find("'",1,true) and row.icon or "Texture2D'"..row.icon.."'"
+            end
         end
-        local g=self.path(GLYPHS..(Icons.GLYPH[slot] or 'full_outfit')..'.png')
+        local g=self.glyph(Icons.GLYPH[slot] or Slots.glyph(slot) or 'full_outfit')
         if g then return g end
         if not HAIR[slot] then return Icons.DEFAULT end
     end

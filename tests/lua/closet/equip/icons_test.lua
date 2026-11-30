@@ -28,6 +28,31 @@ local function make(o)
 end
 
 return run('icons', {
+    -- A pack hair tile takes its preview picture (Hair.png) where it exists, then its pack's image, then its glyph.
+    a_hair_tile_takes_its_picture_then_its_pack_image = function()
+        local pic = tex('/Engine/Transient.HairPic')
+        local icons, spy = make({folder = 'M', exists = function(f) return f:find('Hair.png', 1, true) ~= nil end,
+            textures = setmetatable({}, {__index = function(_, f)
+                if f:find('Hair.png', 1, true) then return pic end
+            end})})
+        eq(icons.row({fit = 'p.hair'}), "Texture2D'/Engine/Transient.HairPic'")
+        ok(spy.imports[1]:find('closet-thumbs', 1, true), spy.imports[1])
+        local icons2 = make({folder = 'M'})
+        eq(icons2.row({fit = 'p.hair', icon = '/Game/P/H.H'}), "Texture2D'/Game/P/H.H'", 'the pack image')
+        eq(icons2.row({fit = 'c.suit', icon = "Texture2D'/Game/P/S.S'"}), "Texture2D'/Game/P/S.S'", 'kept as given')
+    end,
+    a_region_row_takes_its_slot_glyph = function()
+        local seen = {}
+        local icons = make({folder = 'M', exists = function() return true end,
+            textures = setmetatable({}, {__index = function(_, f)
+                seen[#seen + 1] = f
+                return tex('/Engine/Transient.G' .. #seen)
+            end})})
+        icons.row({fit = 'c.suit', slot = 'Gloves', icon = '/Game/P/S.S'})
+        icons.row({id = 'slot:Eyes', header = true, slot = 'Eyes'})
+        eq(#seen, 2, 'no picture, no pack image') ok(seen[1]:find('gloves.png$'), seen[1])
+        ok(seen[2]:find('eyes.png$'), seen[2])
+    end,
     a_file_is_imported_once = function()
         local t = tex('/Engine/Transient.Texture2D_1')
         local icons, spy = make({textures = {['a.png'] = t}})

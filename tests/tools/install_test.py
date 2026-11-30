@@ -194,7 +194,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'makeup', 'mask', 'nails', 'necklace', 'none', 'original', 'piercing', 'ponytail',
                               'ponytail_long', 'ponytail_none', 'ponytail_short', 'ring',
                               'shine', 'shoes', 'skin_suit', 'skin_tone', 'sleeves', 'tan_lines', 'tattoo', 'top',
-                              'underwear', 'weapon')),
+                              'underwear', 'weapon', 'head', 'torso', 'arms', 'hips', 'legs')),
                'Scripts/ui/kit/icons/chat.png',
                *(f'Scripts/{name}.lua' for name in ('ui/kit/commands', 'ui/kit/guide', 'ui/text/guide')),
                *(f'Scripts/{name}.lua'
@@ -319,6 +319,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/head/wear', 'closet/head/made', 'closet/suits', 'closet/pin',
                               'closet/equip/studio', 'closet/equip/rows', 'closet/equip/list', 'closet/equip/icons',
                               'closet/equip/salon', 'closet/equip/page', 'closet/equip/page_model',
+                              'closet/equip/buttons', 'closet/equip/region_list', 'closet/equip/detail',
                               'world/maps/sboxion/npcs/npcs',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',

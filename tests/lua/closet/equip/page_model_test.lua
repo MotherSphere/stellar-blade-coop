@@ -8,6 +8,10 @@ local run = dofile('tests/lua/closet/run.lua')
 package.loaded.UEHelpers = {GetPlayer = function() return nil end}
 local T = require('ui.text')
 local PageModel = require('closet.equip.page_model')
+local Fits = require('closet.fits')
+local Slots = require('closet.slots')
+local Model = require('closet.ui.model')
+local Buttons = require('closet.equip.buttons')
 
 -- Model.options' answer for fit 'x': its header, a variant row, a section with one piece, Reset this outfit.
 local OPTIONS = {x = {{header = 'X'}, {variant = true}, {section = 'Chest', toggles = {1}},
@@ -84,7 +88,86 @@ local function name_of(pm)
     return table.concat(out)
 end
 
+-- A page model over the real closet/ui/model.lua: head pieces of each head slot (hairs, ponytails and an earring
+-- among them), a hand outfit with a Chest piece; worn: the face f1. s.steps, s.shows count the shape and studio calls.
+local function region_make()
+    local function head(slot, name)
+        return {Outfit = name, Pack = 'Pk', Origin = 'custom', Slot = slot, Mesh = '/Game/H.H', Whole = true,
+            Pieces = {{Slot = slot, Name = name}}}
+    end
+    Fits.BY_ID = {top = {Outfit = 'Top', Pack = 'Pk', Origin = 'custom', Slot = 'FullOutfit', Mesh = '/Game/T.T',
+        Pieces = {{Slot = 'Chest', Name = 'Top'}}}}
+    Fits.PACKS = {}
+    for _, slot in ipairs({'Face', 'Hair', 'Ponytail', 'PonytailShort', 'Eyes', 'EarringL', 'Glasses', 'Headwear',
+        'Mask'}) do
+        for i = 1, 2 do Fits.PACKS[slot .. i] = head(slot, slot .. ' ' .. i) end
+    end
+    local s = {steps = 0, shows = 0, worn = {{fit = 'Face1', slots = {'Face'}}}}
+    local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
+    local pm = PageModel.new({model = model, words = function() return T.en end,
+        shape = {rows = function() return {'Breasts', 'Hips'} end, get = function() return 30 end,
+            step = function() s.steps = s.steps + 1; return true end},
+        dress = {choices = function() return s.worn end},
+        studio = {show = function() s.shows = s.shows + 1; return true end},
+        presets = {list = function() return {} end}})
+    return pm, s, model
+end
+local HAIRS = {Hair = true, Ponytail = true, PonytailShort = true, EarringL = true}
+
 return run('page_model', {
+    region_rows_lists_its_slots = function()
+        local pm, _, model = region_make()
+        local rows = pm.region_rows('head')
+        local want, headers = {}, {}
+        for _, slot in ipairs(Slots.in_menu('head')) do if not HAIRS[slot] then want[#want + 1] = 'slot:' .. slot end end
+        local at = {}
+        for i, r in ipairs(rows) do if r.header then headers[#headers + 1] = r.id; at[#at + 1] = i end end
+        same(headers, want, 'Slots.in_menu order without hair and earring')
+        same(headers, {'slot:Face', 'slot:Eyes', 'slot:Glasses', 'slot:Headwear', 'slot:Mask'})
+        for k, i in ipairs(at) do
+            local h = rows[i]
+            eq(h.text, T.en.closet.slots[h.slot]) eq(h.line, T.en.closet.tabs.head)
+            local tiles = model.tiles(h.slot)
+            for j, tile in ipairs(tiles) do
+                local r = rows[i + j]
+                eq(r.slot, h.slot)
+                if tile.none then eq(r.id, 'none:' .. h.slot) eq(r.none, true)
+                else eq(r.fit, tile.fit) eq(r.text, tile.name) eq(r.line, 'Pk') end
+            end
+            eq(at[k + 1] or #rows + 1, i + #tiles + 1, 'the next header after the tiles')
+        end
+        eq(rows[3].worn, true, 'the worn face') eq(rows[2].worn, nil, 'None is not worn')
+        local body = pm.region_rows('body')
+        for _, r in ipairs(body) do
+            ok(r.header or r.none or r.fit or r.id == 'shape', 'only slot rows and the Shape page row: ' .. r.id)
+            ok(not r.id:find('^morph:'), 'no shape slider row')
+        end
+        eq(body[#body].id, 'shape') eq(body[#body].action, 'shape')
+        Fits.BY_ID, Fits.PACKS = {}, nil
+    end,
+    no_region_has_hair = function()
+        local pm = region_make()
+        for _, id in ipairs(Buttons.REGIONS) do
+            for _, r in ipairs(pm.region_rows(id)) do
+                ok(not HAIRS[r.slot or ''], id .. ': ' .. r.id)
+                ok(r.text ~= T.en.closet.slots.Hair and r.text ~= T.en.closet.slots.Ponytail, id .. ': ' .. r.id)
+                ok(not (r.header and (r.id == 'slot:Hair' or r.id == 'slot:Ponytail' or r.id == 'slot:PonytailShort')),
+                    r.id)
+            end
+        end
+        Fits.BY_ID, Fits.PACKS = {}, nil
+    end,
+    open_shape_has_one_slider_per_shape_row = function()
+        local pm, s = region_make()
+        pm.open_shape()
+        local rows = rows_of(pm)
+        eq(#rows, 2) eq(rows[1].kind, 'slider') eq(rows[1].text, 'Breasts') eq(rows[1].shown, '30%')
+        eq(rows[1].min, 0) eq(rows[1].max, 100)
+        eq(change(pm, 'morph:Breasts', 1), 'set')
+        eq(s.steps, 1) eq(s.shows, 1, 'the worn look on the studio')
+        eq(pm.categories({})[1].label, T.en.closet.options.shape)
+        Fits.BY_ID, Fits.PACKS = {}, nil
+    end,
     global_colours_come_first = function()
         local pm = make()
         pm.open_outfit('x', {{fit = 'x'}})

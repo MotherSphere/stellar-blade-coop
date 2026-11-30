@@ -1,0 +1,124 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- A region's page in SB's list style (closet/equip/region_list.lua) over fakes of the Equipment page
+-- (tests/lua/closet/equip/fakes.lua): our list in the pause menu's root canvas with a header row per slot and its
+-- tiles (DataIndex -1, made by List.make_row), the row under the cursor in SB's detail panel, close and stop take it
+-- out, a freed list is never read.
+local run = dofile('tests/lua/closet/run.lua')
+local F = dofile('tests/lua/closet/equip/fakes.lua')
+local List = require('closet.equip.list')
+local RegionList = require('closet.equip.region_list')
+
+local PC = F.obj('PlayerController')
+-- Head with two slots of three tiles each: 2 headers + 6 rows.
+local function rows()
+    local out = {}
+    for _, slot in ipairs({'Face', 'Eyes'}) do
+        out[#out + 1] = {id = 'slot:' .. slot, text = slot, header = true, slot = slot, line = 'Head'}
+        for i = 1, 3 do
+            out[#out + 1] = {id = slot .. ':f' .. i, text = slot .. ' ' .. i, slot = slot, fit = 'f' .. i,
+                line = 'Pack ' .. i}
+        end
+    end
+    return out
+end
+local function make(p, o)
+    o = o or {}
+    local spy = {made = 0, icons = {}, logs = {}}
+    local r = RegionList.new({master = function() return p.master end, class = function() return F.LIST_CLASS end,
+        make_row = function(cls, lv, src) spy.made = spy.made + 1; return List.make_row(cls, lv, src) end,
+        row_class = function() return F.CLASS end, controller = function() return PC end,
+        icon = o.icon or function(row) spy.icons[#spy.icons + 1] = row.id; return "Texture2D'/G/" .. row.id .. "'" end,
+        log = function(m) spy.logs[#spy.logs + 1] = m end})
+    return r, spy
+end
+local function ours(p) return p.root.children[#p.root.children] end
+
+return run('region_list', {
+    open_adds_header_and_tile_rows = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        eq(r.open('head', rows()), true) eq(r.shown(), true)
+        local w = ours(p)
+        eq(F.count('AddChildToCanvas CanvasPanel_0'), 1)
+        same(w.slot.SetPosition_v, {X = RegionList.AT.x, Y = RegionList.AT.y})
+        local lv = w.ListView_Inven
+        eq(#lv.items, 8) eq(spy.made, 8, 'made through make_row')
+        for _, x in ipairs(lv.items) do eq(x.DataIndex, -1) eq(x.ItemAlias, 'None') end
+        eq(lv.items[1].ItemName, 'Face') eq(lv.items[2].ItemName, 'Face 1') eq(lv.items[5].ItemName, 'Eyes')
+        eq(lv.sel, lv.items[2], 'the first tile selected') eq(F.count('SetUserFocus ListView_Inven'), 1)
+        eq(r.selected().id, 'Face:f1')
+        lv.select(4) eq(r.selected().id, 'slot:Eyes', 'a header row')
+    end,
+    rows_use_the_icon_fn = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        r.open('head', rows())
+        eq(#spy.icons, 8) eq(ours(p).ListView_Inven.items[1].IconAssetPath, "Texture2D'/G/slot:Face'")
+    end,
+    the_row_under_the_cursor_goes_into_sbs_detail = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('head', rows())
+        r.tick() eq(p.title.t, 'Face 1') eq(p.desc.t, 'Pack 1')
+        ours(p).ListView_Inven.select(4)
+        r.tick() eq(p.title.t, 'Eyes') eq(p.desc.t, 'Head', 'a header: the region')
+        r.close() eq(p.title.t, 'SB name', "SB's text back") eq(p.desc.t, 'SB desc')
+    end,
+    a_mouse_hover_counts_until_the_pad_moves = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('head', rows())
+        local lv = ours(p).ListView_Inven
+        r.selected()
+        lv.hover(6) eq(r.selected().id, 'Eyes:f2', 'the mouse')
+        lv.select(2) eq(r.selected().id, 'Face:f2', 'the pad moved last')
+    end,
+    close_removes_it = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('head', rows())
+        r.close()
+        eq(F.count('RemoveFromParent WB_Equip_InvenList_C'), 1) eq(r.shown(), false) eq(r.selected(), nil)
+        r.close() eq(F.count('RemoveFromParent WB_Equip_InvenList_C'), 1, 'once')
+        r.open('torso', rows()) r.open('arms', rows())
+        eq(F.count('RemoveFromParent WB_Equip_InvenList_C'), 2, 'a new open closes the last')
+    end,
+    a_freed_list_is_not_touched = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('head', rows())
+        F.free(ours(p))
+        F.reset()
+        r.tick() eq(r.selected(), nil) r.close() r.stop()
+        eq(F.touched, 0) same(F.calls, {})
+    end,
+    stop_removes_it = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('head', rows())
+        r.stop()
+        eq(F.count('RemoveFromParent WB_Equip_InvenList_C'), 1) eq(r.shown(), false)
+    end,
+    no_row_class_logs_and_fills_later = function()
+        F.reset()
+        local p = F.page({})
+        local cls = nil
+        local spy = {logs = {}}
+        local r = RegionList.new({master = function() return p.master end, class = function() return F.LIST_CLASS end,
+            make_row = List.make_row, row_class = function() return cls end, controller = function() return PC end,
+            icon = function() end, log = function(m) spy.logs[#spy.logs + 1] = m end})
+        r.open('head', rows())
+        eq(#ours(p).ListView_Inven.items, 0) eq(#spy.logs, 1)
+        cls = F.CLASS
+        r.tick() eq(#ours(p).ListView_Inven.items, 8)
+    end,
+})

@@ -132,19 +132,33 @@ return run('list', {
         l.select_id('custom:c1')
         eq(F.touched, 0) same(F.calls, {})
     end,
-    our_row_hides_sbs_detail = function()
+    -- SB's detail panel is blank on our rows [V P4 log DETAIL]: our row's name and its pack go into it; SB's texts
+    -- come back on an SB row unless SB wrote its own first; a panel SB hid is shown and its visibility put back off
+    -- the list.
+    our_row_shows_its_name_in_sbs_detail = function()
         F.reset()
+        local Fits = require('closet.fits')
+        Fits.PACKS = {c2 = {Outfit = 'C2', Pack = 'Pack Two', Slot = 'FullOutfit', Pieces = {}}}
         local p = F.page({items = sb(48), focused = 1})
-        p.detail.vis = 4
-        local l = make(p)
+        local l = make(p, {rows = function()
+            return {{id = 'custom:c1', text = 'Ours 1'}, {id = 'custom:c2', text = 'Ours 2', fit = 'c2'}}
+        end})
         l.tick()
+        p.detail.vis = 2 -- SB hid it on a row it does not know.
         p.lv.select(49)
-        l.tick() eq(p.detail.vis, 2, 'Hidden on our row')
-        p.lv.select(2)
-        l.tick() eq(p.detail.vis, 4, 'SB\'s own visibility back on an SB row')
-        p.lv.select(49) l.tick()
+        l.tick()
+        eq(p.title.t, 'Ours 2') eq(p.desc.t, 'Pack Two') eq(p.detail.vis, 4, 'shown')
+        p.lv.select(48) l.tick()
+        eq(p.title.t, 'Ours 1') eq(p.desc.t, '', 'no pack: no stale text')
+        p.title.t = 'Name 2' -- SB's own row wrote its text first.
+        p.lv.select(2) l.tick()
+        eq(p.title.t, 'Name 2', "SB's new text kept") eq(p.desc.t, 'SB desc', "SB's text back")
+        eq(p.detail.vis, 4, 'SB sets the visibility of its own row')
+        p.detail.vis = 2
+        p.lv.select(49) l.tick() eq(p.title.t, 'Ours 2') eq(p.detail.vis, 4)
         p.inven.vis = 1
-        l.tick() eq(p.detail.vis, 4, 'back off the list')
+        l.tick() eq(p.detail.vis, 2, 'its visibility back off the list') eq(p.title.t, 'Name 2')
+        Fits.PACKS = nil
     end,
     off_a_list_does_nothing = function()
         F.reset()
@@ -209,7 +223,8 @@ return run('list', {
         l.tick()
         p.lv.select(49) l.tick()
         l.stop()
-        eq(F.count('RemoveItem'), 10) eq(#p.lv.items, 48) eq(p.detail.vis, 0, 'detail Visible again')
+        eq(F.count('RemoveItem'), 10) eq(#p.lv.items, 48) eq(p.detail.vis, 0, 'detail as SB left it')
+        eq(p.title.t, 'SB name', "SB's text back")
         l.tick()
         F.free(p.lv)
         F.reset()

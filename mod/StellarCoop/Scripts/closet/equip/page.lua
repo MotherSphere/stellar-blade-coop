@@ -12,7 +12,9 @@
 --     page_model=closet/equip/page_model.lua's, master=fn -> the pause menu (M.pause_tab.master) or nil,
 --     words, guide_words, theme, pointer, sound (ui/kit/online_page.lua's inputs), online_page=nil (the kit's),
 --     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil,
---     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten) or nil}
+--     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten) or nil,
+--     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
+--     nil, controller=fn -> the player controller (default core/unreal.lua's)}
 -- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -40,6 +42,17 @@
 --     Colour and options page changes no row, so its close keeps SB's list as it was. The hover rules then show the
 --     look again. An online page that turned itself off closes the stack the same way (one line). forget and stop close
 --     it; stop also takes its canvas (the master root's child its build added) out of the master.
+--   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 1 (SB's
+--     Confirm would open its Nano Suit list, its Cancel leave the grid). Select on it (pad A, Enter, Space) or a left
+--     click on the button under the mouse opens its region's page: the first entry of the stack (SB's list, tab strip
+--     and hint bar hidden as above), closet/equip/region_list.lua's list with page_model.region_rows. Back (B, Esc)
+--     on our button moves the focus to SB's WB_Equip_LookButton7 (UMG navigation reaches it from ours [V P4 log P6]).
+--   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
+--     header: the worn look); select on a piece or None (pad A, Enter, Space, a left click) wears it (model.choose
+--     then closet.wear); on a header nothing; the pad's and arrows' moves are the list's own (UMG). Back (B, Esc, a
+--     right click) closes it, SB's list and grid come back and the focus goes back to our button. On Body the Colour
+--     key (D-pad Right, Right arrow) and the Shape row open the Shape page (page_model.open_shape) over it: its entry
+--     hides only the region list; its back opens the region list again, SB's list still hidden.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
 --     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
@@ -49,6 +62,8 @@
 --     page's reads (one log line). The first tick sends 0, so a Lua reload leaves no hold.
 local Fits=require('closet.fits')
 local U=require('core.unreal')
+local NONE={} -- A stand-in for o.buttons or o.region_list when the wiring gives none.
+for _,k in ipairs({'tick','forget','stop','close','focus'}) do NONE[k]=function() end end
 local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- The closet's pages in SB's list box, in the online page's 3840 by 2160 units. SB's list box has no readable geometry
 -- while paused [P11: GetCachedGeometry 0], so these are fixed numbers left of the studio EVE (the Exterior buttons sit
@@ -61,6 +76,8 @@ local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; res
 
 function EquipPage.new(o)
     local list,salon,studio,model=o.list,o.salon,o.studio,o.model
+    local buttons,region=o.buttons or NONE,o.region_list or NONE
+    local controller=o.controller or U.controller
     local Rows=o.rows or require('closet.equip.rows')
     local log=o.log or function() end
     local clock=o.clock or function() return os.clock() end
@@ -76,13 +93,15 @@ function EquipPage.new(o)
     local asked=0 -- The hold level hold(n) asked.
     local sent=nil -- The hold level last handed to pause_hold (nil: none yet).
     local said_off=false -- The native hold's 'off' logged.
+    local said_buttons=false -- Our buttons' tick raised (its line logged).
     local failed=false -- The last tick raised (its line logged).
     local self={}
     local Page=o.online_page or require('ui.kit.online_page')
     local pm=o.page_model
     local kit=nil -- The online page the closet's pages show on, made at the first open.
     -- The pages shown, last on top: {how=fn (opens it in pm), hid={{w, full, vis}}, index, from, same=true (an outfit's
-    -- Colour and options page: no row of ours changes)}.
+    -- Colour and options page or a region page: no row of ours changes), region=id (a region page: no online page),
+    -- over=true (an online page over a region page: it hid the region list)}.
     local stack={}
     local todo=nil -- What a page's answer asked ({key, arg}), run after the press.
     local last=nil -- The last suit row hovered ({fit} ours, {sb=true} SB's): the Colour and options row's.
@@ -267,9 +286,21 @@ function EquipPage.new(o)
     end
     -- The page how opens (a pm.open_* call) on top of the stack; the first one builds the online page in the master
     -- and hides SB's list. same: no row of ours changes under it. false when no master takes it.
+    -- The first entry hides SB's list (e.hid, e.index); false (with what it hid back) when it does not.
+    local function first(e)
+        local hidden,err=pcall(hide,e)
+        if hidden then
+            shown_sig=nil -- The hover rules show the look again once the stack empties.
+            return true
+        end
+        put_back(e)
+        log('equip: the list not hidden: '..tostring(err))
+        return false
+    end
     local function open(how,from,same)
         local e={how=how,from=from,same=same}
-        if #stack==0 then
+        local top=stack[#stack]
+        if not top or top.region then
             local m=o.master and U.valid(o.master())
             if not m then log('equip: no pause menu for the closet page'); return false end
             kit=kit or Page.new({log=log,words=o.words,guide_words=o.guide_words or function() return {} end,
@@ -280,15 +311,10 @@ function EquipPage.new(o)
                 end})
             local built,why=build(m)
             if not built then log('equip: the closet page is off: '..tostring(why)); return false end
-            local hidden,err=pcall(hide,e)
-            if not hidden then
-                put_back(e)
-                log('equip: the list not hidden: '..tostring(err))
-                return false
-            end
-            shown_sig=nil -- The hover rules show the look again once the stack empties.
-            counted=drain()
+            if not top and not first(e) then return false end
         end
+        if top and top.region then region.close(); e.over=true end
+        counted=drain() -- Presses made on SB's list or the region list are dropped.
         how()
         stack[#stack+1]=e
         kit.show(true)
@@ -301,7 +327,7 @@ function EquipPage.new(o)
     -- release: the press was a back (Esc, B, a right click, a Yes/No answer): the hold stays 1 for DROP s, so SB's own
     -- Cancel or Confirm of that same press, read before or after ours in the frame, never reaches SB's list.
     local function ended(root,release)
-        pcall(kit.show,false)
+        if kit then pcall(kit.show,false) end
         if release then release_at=clock()+EquipPage.DROP end
         if not (root and root.same) then
             list.refresh()
@@ -315,24 +341,69 @@ function EquipPage.new(o)
     local function back()
         local e=table.remove(stack)
         if not e then return false end
+        if e.region then region.close() end
         put_back(e)
-        if #stack>0 then
+        if #stack==0 then
+            ended(e,true)
+            if e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
+        elseif e.over then -- The region page under it again.
+            if kit then pcall(kit.show,false) end
+            local top=stack[#stack]
+            region.open(top.region,pm.region_rows(top.region))
+        else
             stack[#stack].how()
             kit.show(true)
             gone()
-        else ended(e,true) end
+        end
         return true
     end
     closed=function()
         log('equip: the closet page turned off: its pages closed')
         local root=stack[1]
-        while #stack>0 do put_back(table.remove(stack)) end
+        while #stack>0 do
+            local e=table.remove(stack)
+            if e.region then region.close() end
+            put_back(e)
+        end
         ended(root)
+    end
+    -- A region's page: the first entry (SB's list hidden), our region list with its rows; hold 1.
+    local function open_region(id)
+        if #stack>0 then return false end
+        local m=o.master and U.valid(o.master())
+        if not m then log('equip: no pause menu for the region page'); return false end
+        local e={region=id,same=true}
+        if not first(e) then return false end
+        if not region.open(id,pm.region_rows(id)) then
+            put_back(e)
+            shown_sig=nil
+            return false
+        end
+        counted=drain()
+        stack[#stack+1]=e
+        self.hold(1)
+        return true
+    end
+    local function on_region() local top=stack[#stack]; return top and top.region or nil end
+    -- The worn choices with a region row: a piece or None in its slot; a header or the Shape row: the worn look.
+    local function region_look(row)
+        local w=worn()
+        if row and row.slot and (row.fit or row.none) then return model.choose(w,row.slot,row.fit) end
+        return w
+    end
+    -- Select on the region page's row under the cursor: a piece or None worn, the Shape row opens its page.
+    local function region_select()
+        local row=region.selected()
+        if not row or row.header then return true end
+        if row.action=='shape' then return open(function() pm.open_shape() end) end
+        local c=region_look(row)
+        if #c==0 then o.closet.off() else o.closet.wear(c) end
+        return true
     end
     -- Every page closed with no refill (forget, stop): what each entry hid back, top first.
     local function drop()
         if #stack==0 then return end
-        pcall(kit.show,false)
+        if kit then pcall(kit.show,false) end
         while #stack>0 do put_back(table.remove(stack)) end
         asked=0
     end
@@ -421,7 +492,37 @@ function EquipPage.new(o)
     local function level()
         if asked~=0 then return asked end
         if clock()<release_at then return 1 end
+        if #stack==0 and buttons.focused and buttons.focused() then return 1 end -- Our Exterior button.
         return ours() and 3 or 0
+    end
+    -- SB's WB_Equip_LookButton7 takes the focus (back on our button); true.
+    local function to_sb_buttons()
+        local ok,e=pcall(function()
+            local m=o.master and U.valid(o.master())
+            local set=m and U.valid(m.WB_Equip_Set)
+            local main=set and U.valid(set.WB_Equip_MainTab)
+            local b=main and U.valid(main.WB_Equip_LookButton7)
+            local pc=controller()
+            if b and pc then b:SetUserFocus(pc) end
+        end)
+        if not ok then log('equip: focus to LookButton7: '..tostring(e)) end
+        return true
+    end
+    -- On our Exterior button with no page: select opens its region, back goes to SB's buttons; nil off it.
+    local function on_button(word)
+        local id=#stack==0 and buttons.focused and buttons.focused()
+        if not id then return nil end
+        if word=='select' then open_region(id); return true end
+        if word=='back' then return to_sb_buttons() end
+        return nil
+    end
+    -- A word on a region page: back closes it, select wears; Body's Colour key (the Right arrow; the pad's D-pad Right
+    -- is read in the tick) opens the Shape page; the moves are the list's own.
+    local function region_word(word,pad)
+        if word=='back' then return back() end
+        if word=='select' then return region_select() end
+        if word=='right' and not pad and on_region()=='body' then return open(function() pm.open_shape() end) end
+        return true
     end
     local function send(n)
         if n==sent then return end
@@ -451,6 +552,9 @@ function EquipPage.new(o)
     end
     function self.pad(word)
         if not up then return false end
+        if on_region() then return region_word(word,true) end
+        local b=on_button(word)
+        if b~=nil then return b end
         if #stack>0 then
             if word=='right' and clock()<dropped_at then return true end -- The D-pad press that opened the page.
             return paged(word)
@@ -460,6 +564,9 @@ function EquipPage.new(o)
     end
     function self.key(word)
         if not up then return false end
+        if on_region() then return region_word(word,false) end
+        local b=on_button(word)
+        if b~=nil then return b end
         if #stack>0 then
             if counted and (word=='up' or word=='down') then return true end -- nav_presses walks them.
             return paged(word)
@@ -472,6 +579,12 @@ function EquipPage.new(o)
     -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.
     function self.click(button)
         if not up then return false end
+        if on_region() then
+            if button=='right' then return back() end
+            return button=='left' and region_select()
+        end
+        local hovered=#stack==0 and button=='left' and buttons.hovered and buttons.hovered()
+        if hovered then return open_region(hovered) end
         if #stack>0 then
             if button=='right' then return back() end
             kit.click(clock())
@@ -493,9 +606,17 @@ function EquipPage.new(o)
             if reselect then list.select_id(reselect); reselect=nil end
             salon.tick()
             local was=up
-            up=o.pause_page()==1 or salon.shown()
+            local equip=o.pause_page()==1
+            up=equip or salon.shown()
+            if equip then -- Our buttons never stop the page's reads: one line a Lua load when they raise.
+                local fine,e=pcall(buttons.tick)
+                if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
+            end
             if not up then
                 if was then self.forget() end
+            elseif on_region() then -- A region page: its row under the cursor on the studio.
+                region.tick()
+                show(region_look(region.selected()))
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 equip_rules(kind)
                 hover(read(kind))
@@ -505,7 +626,12 @@ function EquipPage.new(o)
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
-            if #stack>0 then
+            if on_region() then
+                -- 3 D-pad Right alone [R main/boot.lua coop_held]: Body's Shape page.
+                if h==3 and dpad~=nil and dpad~=3 and on_region()=='body' and open(function() pm.open_shape() end) then
+                    dropped_at=clock()+EquipPage.DROP
+                end
+            elseif #stack>0 then
                 -- shortcut: the ups of a frame walk before its downs, the order of both in one frame is not counted.
                 local u,d=nil,nil
                 if o.nav_presses then u,d=o.nav_presses() end
@@ -544,6 +670,8 @@ function EquipPage.new(o)
     -- The pause menu closed, rebuilt or on another tab: the studio drops its look with no engine call.
     function self.forget()
         reset()
+        region.forget()
+        buttons.forget()
         studio.forget()
     end
     -- coop off: our rows and tiles out of SB's widgets, SB's look back on the studio; one that raises skips nothing.
@@ -558,7 +686,8 @@ function EquipPage.new(o)
             end)
             if not ok then log('equip: page stop: '..tostring(e)) end
         end
-        for _,p in ipairs({{'list',list},{'salon',salon},{'studio',studio}}) do
+        local parts={{'region list',region},{'buttons',buttons},{'list',list},{'salon',salon},{'studio',studio}}
+        for _,p in ipairs(parts) do
             local ok,e=pcall(p[2].stop)
             if not ok then log('equip: '..p[1]..' stop: '..tostring(e)) end
         end
