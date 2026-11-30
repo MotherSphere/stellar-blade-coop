@@ -515,7 +515,7 @@ return run('page', {
         p.tick()
         eq(W.title.t, 'Presets') eq(W.desc.t, T.en.closet.equip.tiles.presets) eq(skill.vis, HIDDEN, 'SB lines hidden')
         B.focus_id = 'torso'; p.tick()
-        eq(W.title.t, 'Torso') eq(W.desc.t, T.en.closet.equip.tiles.region)
+        eq(W.title.t, 'Torso') eq(W.desc.t, T.en.closet.equip.tiles.coming)
         -- An SB tile focused: SB's texts and lines back.
         B.focus_id = nil; p.tick()
         eq(W.title.t, 'SB name') eq(W.desc.t, 'SB desc') eq(skill.vis, 0)
@@ -587,6 +587,30 @@ return run('page', {
         -- Only Body has the Shape page.
         local p, s = on_button({}, 'head')
         p.pad('select') eq(p.key('right'), true) eq(#s.opens, 0)
+    end,
+    -- Game check of 53f7a686: SB collapses WB_Equip_Inven (vis 1) after our region page showed it.
+    -- The list stayed open and focused, so Up/Down cycled rows only in the detail panel.
+    sbs_collapse_of_the_list_frame_is_shown_again = function()
+        local p, s, _, _, _, _, R = on_button({}, 'presets')
+        eq(p.pad('select'), true) eq(s.W.inven.vis, 4) eq(R.up, true)
+        s.W.inven.vis = 1
+        p.tick()
+        eq(s.W.inven.vis, 4, "SB's list frame shown again") eq(R.up, true)
+        s.W.inven.vis = 2 -- Hidden
+        p.tick()
+        eq(s.W.inven.vis, 4) eq(p.pad('back'), true) eq(s.W.inven.vis, 1)
+    end,
+    -- Torso, Arms, Hips, Legs and Body are not built yet: the list frame opens with no item rows.
+    unfinished_region_tiles_open_an_empty_list = function()
+        for _, id in ipairs({'torso', 'arms', 'hips', 'legs', 'body'}) do
+            local p, s, _, _, _, _, R = on_button({}, id)
+            eq(p.pad('select'), true, id)
+            same(R.opens, {id}, id) same(R.rows, {}, id .. ': no item rows')
+            eq(s.W.inven.vis, 4, id) eq(p.pad('back'), true, id)
+        end
+        local p, s, _, _, _, _, R = on_button({}, 'head')
+        eq(p.pad('select'), true)
+        eq(#R.rows > 0, true, 'Head still lists its pieces')
     end,
     -- forget on a tab change (or the menu closing) closes the region list and puts SB's widgets back.
     a_tab_change_closes_the_region_page = function()

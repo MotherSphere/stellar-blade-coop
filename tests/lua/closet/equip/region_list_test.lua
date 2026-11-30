@@ -30,7 +30,7 @@ local function make(p, o)
         make_row = function(cls, lv, src) spy.made = spy.made + 1; return List.make_row(cls, lv, src) end,
         row_class = function() return F.CLASS end, controller = function() return PC end,
         icon = o.icon or function(row) spy.icons[#spy.icons + 1] = row.id; return "Texture2D'/G/" .. row.id .. "'" end,
-        title = o.title, log = function(m) spy.logs[#spy.logs + 1] = m end})
+        title = o.title, message = o.message, log = function(m) spy.logs[#spy.logs + 1] = m end})
     return r, spy
 end
 local function ours(p) return p.root.children[#p.root.children] end
@@ -300,6 +300,22 @@ return run('region_list', {
         r.close()
         r.open('head', rows(), nil, p.lv) eq(p.header.t, 'head') r.forget()
         eq(p.header.t, 'Nano Suit', 'forget gives it back too') eq(name_ar.t, 'Nano Suit')
+    end,
+    -- Coming soon pages write Text_Message (SB's empty-list line) and leave the sort label blank.
+    a_coming_soon_page_writes_the_empty_list_message = function()
+        F.reset()
+        local p = F.page({})
+        local msg = F.text('Text_Message', 'No exospines available to Equip.')
+        table.insert(p.list_root.children, msg)
+        local r = make(p, {title = function() return 'Torso' end,
+            message = function(id) return id == 'torso' and 'This page is in beta. It is not ready yet.' or nil end})
+        eq(r.open('torso', {}, nil, p.lv), true)
+        eq(p.header.t, 'Torso') eq(msg.t, 'This page is in beta. It is not ready yet.')
+        r.close()
+        eq(msg.t, 'No exospines available to Equip.', "SB's message back")
+        r.open('head', {}, nil, p.lv)
+        eq(msg.t, '', 'a built page still blanks it')
+        r.close()
     end,
     -- SBListViewWidget pads its list with empty slots (bFillEmptySlot +0x8a4, USBListViewEmptyItem rows [V Ghidra
     -- FUN_142530c30]): the game showed 7 empty frames under the Presets page's 2 rows and our fill ran each tick

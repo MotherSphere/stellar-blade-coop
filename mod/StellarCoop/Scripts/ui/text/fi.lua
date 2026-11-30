@@ -497,7 +497,7 @@ return {
             clear_ask='Tyhjennetäänkö kaikki esikatselukuvat?',delete_ask='Poistetaanko %s?',
             save_look='Tallenna nykyinen ulkoasu',load='Lataa',overwrite='Korvaa nykyisellä ulkoasulla',
             overwrite_ask='Korvataanko %s nykyisellä ulkoasulla?',missing='Puuttuvia osia',load_failed='Tätä esiasetusta ei ladattu. UE4SS.log kertoo syyn.',
-            tiles={presets='Tallenna ja lataa EVEn koko ulkoasu.',region='Asun osat tälle kehon osalle.'},
+            tiles={presets='Tallenna ja lataa EVEn koko ulkoasu.',region='Asun osat tälle kehon osalle.',coming='Tämä sivu on betavaiheessa. Se ei ole vielä valmis.'},
             hints={colour='Väri ja asetukset',camera='Kamera',pan='Siirto/Korkeus',light='Valo',bright='Kirkkaus',reset='Nollaa',leave='Poistu',sort='Järjestys: %s',
                 zoom='Zoomaus',bright_hold='Pidä + zoomaus: Kirkkaus'}},
         tabs={presets='Esiasetukset',head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',

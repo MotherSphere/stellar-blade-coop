@@ -429,7 +429,7 @@ return {
             clear_ask='미리보기 이미지를 모두 지울까요?',delete_ask='%s을(를) 삭제할까요?',
             save_look='현재 룩 저장',load='불러오기',overwrite='현재 룩으로 덮어쓰기',
             overwrite_ask='%s을(를) 현재 룩으로 덮어쓸까요?',missing='없는 파츠',load_failed='이 프리셋을 불러오지 못했습니다. 이유는 UE4SS.log에 있습니다.',
-            tiles={presets='EVE의 전체 외형을 저장하고 불러옵니다.',region='이 신체 부위의 의상 파츠입니다.'},
+            tiles={presets='EVE의 전체 외형을 저장하고 불러옵니다.',region='이 신체 부위의 의상 파츠입니다.',coming='이 페이지는 베타입니다. 아직 준비되지 않았습니다.'},
             hints={colour='색상 및 옵션',camera='카메라',pan='이동/높이',light='조명',bright='밝기',reset='초기화',leave='나가기',sort='정렬: %s',
                 zoom='줌',bright_hold='누른 채 줌: 밝기'}},
         tabs={presets='프리셋',head='머리',torso='몸통',arms='팔',hips='엉덩이',intimate='은밀한 곳',legs='다리',body='몸',

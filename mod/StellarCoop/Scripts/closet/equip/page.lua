@@ -157,6 +157,9 @@ EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted p
 EquipPage.CLICK_SAME=0.5 -- s after a left click counted on a page in which the bind's left click is dropped.
 EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
+-- Region tiles whose page is not built yet (Schizo 2026-11-30): Torso, Arms, Hips, Legs and Body
+-- show a coming soon message instead of a list of pieces.
+EquipPage.COMING={torso=true,arms=true,hips=true,legs=true,body=true}
 local HIDDEN=2 -- ESlateVisibility.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
@@ -529,7 +532,8 @@ function EquipPage.new(o)
             local d=U.valid(menu() and U.valid(menu().WB_Equip_Set) and menu().WB_Equip_Set.WB_DetailSelect)
             if not d then return end
             local lines=t.closet.equip and t.closet.equip.tiles or {}
-            List.detail(d,tile_detail,{text=title,line=lines[id=='presets' and 'presets' or 'region'] or ''},
+            local kind=id=='presets' and 'presets' or EquipPage.COMING[id] and 'coming' or 'region'
+            List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
                 function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end)
             tile_on=true
         elseif tile_on then tile_back() end
@@ -658,6 +662,9 @@ function EquipPage.new(o)
         if not first(e) then return false end
         cam_said=nil -- The camera's refusal is logged again on this page.
         -- Our list stands in for SB's ListView (closet/equip/region_list.lua INTO, TITLE).
+        -- Coming soon pages (Torso, Arms, Hips, Legs, Body) open the same list frame with no
+        -- item rows: Text_Message carries the coming soon line (SB's empty-list pattern).
+        if EquipPage.COMING[id] then rows={} end
         if not region.open(id,rows or pm.region_rows(id),m,sb_view(m)) then
             put_back(e)
             shown_sig=nil
@@ -1258,7 +1265,7 @@ function EquipPage.new(o)
                 if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
             end
             if not up then
-                if was then self.forget(('pause page %s, salon %s'):format(tostring(o.pause_page()),
+                if was then self.forget(('pause page %s, salon %s'):format(tostring(o.pause_page() or 'none'),
                     salon.shown() and 'up' or 'down')) end
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
@@ -1288,6 +1295,20 @@ function EquipPage.new(o)
                     said_reshow[r]=true
                     log(r=='custom' and "equip: SB's list showed under the Custom sort: hidden again"
                         or "equip: SB's list showed under the "..r.." page: hidden again")
+                end
+            end
+            -- Game check of 53f7a686: the Presets and Head pages wrote their rows and took the
+            -- focus (region list: 3 rows; Up/Down cycled the selection), but only the detail
+            -- panel showed the selected row. On the Exterior grid WB_Equip_Inven is Collapsed
+            -- (page_test STATE vis=1). hide() shows it (SelfHitTestInvisible); SB collapses it
+            -- again when the focused slot is not one of its own list slots. Keep the frame
+            -- shown while a region page is open (Visible 0 or SelfHitTestInvisible 4 stay).
+            if r then
+                local set=menu() and U.valid(menu().WB_Equip_Set)
+                local inven=set and U.valid(set.WB_Equip_Inven)
+                if inven then
+                    local vis=inven:GetVisibility()
+                    if vis~=SHOWN and vis~=0 then pcall(function() inven:SetVisibility(SHOWN) end) end
                 end
             end
             local bits=o.pad_bits and o.pad_bits() or 0

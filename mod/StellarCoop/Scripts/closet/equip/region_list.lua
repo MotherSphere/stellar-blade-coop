@@ -23,7 +23,8 @@
 --
 -- o: {master=fn -> the pause menu|nil, class=fn -> the class of SB's live WB_Equip_Inven, make_row=List.make_row,
 --     row_class=fn -> SB's row class (list.row_class), icon=fn(row) -> IconAssetPath|nil, controller=fn (default
---     core/unreal.lua's), title=fn(region) -> the page's name (TITLE; none: SB's texts are left as they are), log}
+--     core/unreal.lua's), title=fn(region) -> the page's name (TITLE; none: SB's texts are left as they are),
+--     message=fn(region) -> Text_Message or nil (nil: blank, as before), log}
 --   REFILL: under the Custom sort (opened right after SB's own sort, SB's list on screen) the game showed SB's Nano
 --     Suit rows and its label Default with our list on top and SB's own list Hidden, the arrows moving nothing (game
 --     check of bb5bb6aa): SB's refill after its sort reaches our copy of SB's list class too (shortcut: read from the
@@ -49,7 +50,8 @@
 --     outside ListView_Inven, by name [V game log after 9db1edbe: Text_ListName='Exospine', Text_Sort='Default',
 --     Text_Sort_ar='Default', Text_ListName_ar='Exospine', Text_Message='No exospines available to Equip.']: the
 --     headers Text_ListName and Text_ListName_ar the page's name (o.title(region)); the sort labels Text_Sort and
---     Text_Sort_ar and SB's empty-list line Text_Message blank. Every text of that tree is logged once (name='text').
+--     Text_Sort_ar and SB's empty-list line Text_Message blank, or o.message(region) when that returns a string
+--     (coming soon pages). Every text of that tree is logged once (name='text').
 --     SB's refill writes them back (game log after 470769e0: 'Exospine', 'Default'): each tick writes ours again on
 --     each one whose text differs from ours; close gives back SB's text from the open.
 --
@@ -146,7 +148,10 @@ function RegionList.new(o)
         for _,t in ipairs(list) do
             said[#said+1]=t.name.."='"..t.text.."'"
             local named=RegionList.TEXTS[t.name]
-            if named~=nil then put(t,named and o.title(region) or ''); wrote[#wrote+1]=t.name end
+            if t.name=='Text_Message' then
+                local msg=o.message and o.message(region) or nil
+                put(t,type(msg)=='string' and msg or ''); wrote[#wrote+1]=t.name
+            elseif named~=nil then put(t,named and o.title(region) or ''); wrote[#wrote+1]=t.name end
         end
         once("region list: SB's list texts: "..(#said>0 and table.concat(said,', ') or 'none')..'; written '..
             (#wrote>0 and table.concat(wrote,', ') or 'none'))
