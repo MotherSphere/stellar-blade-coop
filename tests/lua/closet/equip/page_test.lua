@@ -172,7 +172,9 @@ local function make(w, real, opts)
     local root = F.obj('CanvasPanel_0', {children = {}})
     function root:GetChildrenCount() return #self.children end
     function root:GetChildAt(i) return self.children[i + 1] end
-    function root:AddChildToCanvas(c) self.children[#self.children + 1] = c; return any('slot') end
+    function root:AddChildToCanvas(c)
+        self.children[#self.children + 1] = c; c.parent = self; return any('slot')
+    end
     W.master.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
     W.root = root
     local NOOP = function() return true end
@@ -234,12 +236,20 @@ local function make(w, real, opts)
             master = function() return W.master end, rows = opts.real_list,
             hiding = function() return p.showing() end})
     end
+    -- opts.real_region: the real closet/equip/region_list.lua over W in place of R.
+    local region = R
+    if opts and opts.real_region then
+        region = require('closet.equip.region_list').new({master = function() return W.master end,
+            class = function() return F.LIST_CLASS end, make_row = require('closet.equip.list').make_row,
+            row_class = function() return F.CLASS end, controller = function() return PC end,
+            icon = function() return nil end, log = function(m) s.logs[#s.logs + 1] = m end})
+    end
     p = EquipPage.new({list = list, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
         thumbs = TH, pause_page = function() return s.page end, pad_bits = function() return s.bits end,
         dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
-        buttons = B, region_list = R, controller = function() return PC end, cam = opts and opts.cam,
+        buttons = B, region_list = region, controller = function() return PC end, cam = opts and opts.cam,
         hints = opts and opts.hints, pad_device = function() return s.pad_dev end,
         custom_rows = function() return {row('custom:x'), row('custom:y')} end,
         pause_top = function(on) s.tops = s.tops or {}; s.tops[#s.tops + 1] = on; return s.top_answer or 'set' end,
@@ -795,6 +805,53 @@ return run('page', {
         s.top_n = 1; p.tick()
         eq(p.sort(), nil, "SB's own sort again") eq(s.tops[#s.tops], false)
         for _, l in ipairs(s.logs) do ok(not l:find('^equip: tick:'), l) end
+    end,
+    -- In game SB's own sort key wrapped SB's cycle: the hint said a closet sort was on, yet SB's rows and SB's sort
+    -- label showed and the Custom list never did. SB's refill after its sort shows its list again over ours. The real
+    -- list and the real region list: Custom shows our list with the custom outfits over SB's list, kept Hidden; Stock
+    -- shows SB's list with our unowned stock rows; SB's own sort again takes our list out, SB's list shown.
+    custom_list_stays_over_sbs_list_after_sbs_refill = function()
+        local pg
+        local p, s = make({}, nil, {real_region = true, real_list = function()
+            if pg and pg.filter() == 'stock' then return {{id = 'stock:a', fit = 'a', text = 'Stock A'}} end
+            return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+        end})
+        pg = p
+        local W = s.W
+        local function names(lv) local out = {} for i, x in ipairs(lv.items) do out[i] = x.ItemName end return out end
+        local function ours() for _, c in ipairs(W.root.children) do if c.ListView_Inven then return c end end end
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; p.tick()
+        W.inven.SortIndex = 0; p.tick()
+        eq(p.sort(), 'custom', "SB's cycle wrapped: Custom")
+        local w = ours()
+        ok(w, 'our list in the pause menu') eq(w:IsVisible(), true)
+        same(names(w.ListView_Inven), {'', '', 'Sort: Stock'}, 'the two custom outfits (no text in the fake), Sort: Stock')
+        eq(W.inven.vis, HIDDEN, "SB's list hidden")
+        local seen = 0
+        for _, l in ipairs(s.logs) do
+            if l:find("^equip: Custom sort open: 3 rows, our list shown, SB's list hidden") then seen = seen + 1 end
+        end
+        eq(seen, 1, 'one line at the Custom open')
+        -- SB's refill shows its list again: hidden again, our list kept.
+        W.inven.vis = 4; p.tick()
+        eq(W.inven.vis, HIDDEN, "SB's list hidden again under the Custom list") eq(ours(), w) eq(p.sort(), 'custom')
+        W.inven.vis = 4; p.tick()
+        local again = 0
+        for _, l in ipairs(s.logs) do
+            if l:find("^equip: SB's list showed under the Custom sort") then again = again + 1 end
+        end
+        eq(again, 1, 'one line a Lua load')
+        -- Stock: SB's list with our unowned stock row, our list gone.
+        s.top_n = 1; p.tick(); p.tick() -- The step, then the list read that refills SB's list.
+        eq(p.sort(), 'stock') eq(ours(), nil, 'our list out of the menu') eq(W.inven.vis, 4, "SB's list shown")
+        local n = names(W.lv)
+        eq(n[#n], 'Stock A', 'our unowned stock row after SB rows')
+        -- SB's own sort again: SB's list, our rows of SB's modes.
+        s.top_n = 1; p.tick(); p.tick()
+        eq(p.sort(), nil) eq(ours(), nil) eq(W.inven.vis, 4)
+        n = names(W.lv)
+        eq(n[#n], 'Y')
     end,
     -- In game a read raised on every list read (each TICK s): the frames between them ran clean, so the hold went back
     -- to the camera mode's 1 there and the line was logged 536 times. Until a list read runs clean: hold 0 on every
@@ -1588,7 +1645,9 @@ return run('page', {
             function root:IsA() return true end
             function root:GetChildrenCount() return #self.children end
             function root:GetChildAt(i) return self.children[i + 1] end
-            function root:AddChildToCanvas(c) self.children[#self.children + 1] = c; return any('slot') end
+            function root:AddChildToCanvas(c)
+        self.children[#self.children + 1] = c; c.parent = self; return any('slot')
+    end
             s.salon_master = F.obj('WB_HairSalon_Master_C', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
             s.salon_grid = F.widget('WB_HairSalonGridList_C', 4)
             S.sel = row('pack:h2'); p.tick()

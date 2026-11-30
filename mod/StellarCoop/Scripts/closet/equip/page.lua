@@ -151,6 +151,8 @@ function EquipPage.new(o)
     local sent=nil -- The hold level last handed to pause_hold (nil: none yet).
     local said_off=false -- The native hold's 'off' logged.
     local said_buttons=false -- Our buttons' tick raised (its line logged).
+    local said_custom=false -- The Custom sort's open logged.
+    local said_reshow=false -- SB's list shown again under the Custom sort logged.
     local failed=false -- A list read raised and none ran clean since (its line logged; every hold given back).
     local self={}
     local Page=o.online_page or require('ui.kit.online_page')
@@ -485,6 +487,16 @@ function EquipPage.new(o)
             log('equip: the sort hold is off ('..tostring(got or why)..'): the closet sort follows SB\'s sort')
         end
     end
+    -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
+    local function sb_list_shown()
+        local ok,shown=pcall(function()
+            local m=o.master and U.valid(o.master())
+            local set=m and U.valid(m.WB_Equip_Set)
+            local inven=set and U.valid(set.WB_Equip_Inven)
+            return inven~=nil and inven:IsVisible()
+        end)
+        return ok and shown==true
+    end
     -- The Custom sort: the custom outfits in the closet's own list over SB's hidden one (SB's list and its indices
     -- stay as SB has them, so no Confirm, click or index of SB's reaches an SB item from these rows); hold 1.
     local function open_custom()
@@ -501,6 +513,11 @@ function EquipPage.new(o)
         local e={region='custom',same=true}
         if not first(e) then return false end
         if not region.open('custom',rows) then put_back(e); shown_sig=nil; return false end
+        if not said_custom then -- One line a Lua load: what the Custom open left on screen.
+            said_custom=true
+            log(("equip: Custom sort open: %d rows, our list %s, SB's list %s"):format(#rows,
+                region.shown() and 'shown' or 'not shown',sb_list_shown() and 'visible' or 'hidden'))
+        end
         counted=drain()
         stack[#stack+1]=e
         self.hold(1)
@@ -642,16 +659,6 @@ function EquipPage.new(o)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
         return true
-    end
-    -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
-    local function sb_list_shown()
-        local ok,shown=pcall(function()
-            local m=o.master and U.valid(o.master())
-            local set=m and U.valid(m.WB_Equip_Set)
-            local inven=set and U.valid(set.WB_Equip_Inven)
-            return inven~=nil and inven:IsVisible()
-        end)
-        return ok and shown==true
     end
     -- SB showed its list under the region page (a click on our button that SB's own Blueprint took too: not seen,
     -- kept safe): the region page closed, what it hid back except SB's list, which stays as SB put it.
@@ -940,6 +947,15 @@ function EquipPage.new(o)
             clean=true -- A list read in this pass: a clean end of the pass ends the error state.
         end
         if up then
+            -- SB's refill after its own sort shows its list again (game check of 58cd56e5: SB's rows and sort label
+            -- over the Custom list): Hidden again on each frame. The Custom entry keeps SB's visibility to give back.
+            if on_region()=='custom' and sb_list_shown() then
+                pcall(function() o.master().WB_Equip_Set.WB_Equip_Inven:SetVisibility(HIDDEN) end)
+                if not said_reshow then
+                    said_reshow=true
+                    log("equip: SB's list showed under the Custom sort: hidden again")
+                end
+            end
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
