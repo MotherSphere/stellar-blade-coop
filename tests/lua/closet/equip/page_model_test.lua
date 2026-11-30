@@ -35,6 +35,7 @@ local function make(list, cam)
         colour = colour, shape = {off = function() log('shape.off') end},
         presets = {list = function() return list or {{n = 1, fit = 'x'}} end,
             wear = function(n) log('presets.wear ' .. n) end, delete = function(n) log('presets.delete ' .. n) end,
+            overwrite = function(n) log('presets.overwrite ' .. n); return true end,
             rename = function(n, name) log('presets.rename ' .. n .. ' ' .. name); return true end},
         thumbs = {clear = function() log('thumbs.clear'); return not s.clear_fails, 'busy now' end,
             running = function() return s.running end},
@@ -230,15 +231,48 @@ return run('page_model', {
         eq(change(pm, 'rgb:accent:g', 1), 'set') eq(count(s.calls, 'colour.step accent g 1'), 1)
         eq(#s.shows, 0, 'no show call')
     end,
+    -- A preset's page over the Presets list: Load wears it and closes every page; Overwrite and Delete ask first.
     preset_page_rows = function()
         local pm, s = make()
         pm.open_preset(1)
-        same(ids(pm), {'wear', 'rename', 'delete'})
+        same(ids(pm), {'load', 'overwrite', 'rename', 'delete'})
         eq(pm.categories({})[1].label, 'Preset 1')
-        same({pick(pm, 'wear')}, {'closet', 'close'}) same(s.calls, {'presets.wear 1'})
+        eq(rows_of(pm)[1].text, T.en.closet.equip.load) eq(rows_of(pm)[2].text, T.en.closet.equip.overwrite)
+        same({pick(pm, 'load')}, {'closet', 'close'}) same(s.calls, {'presets.wear 1'})
         same({pick(pm, 'rename')}, {'closet', 'name', 1})
         local a, k, t = pick(pm, 'delete')
         eq(a, 'closet') eq(k, 'confirm') eq(t.delete, 1)
+        a, k, t = pick(pm, 'overwrite')
+        eq(a, 'closet') eq(k, 'confirm') eq(t.overwrite, 1)
+        same(s.calls, {'presets.wear 1'}, 'no overwrite before Yes')
+    end,
+    -- Overwrite's Yes takes the look now and goes back to the preset's page; No only goes back.
+    confirm_overwrite = function()
+        local pm, s = make({{n = 2, fit = 'x', name = 'Beach'}})
+        pm.open_confirm({overwrite = 2})
+        eq(pm.categories({})[1].label, T.en.closet.equip.overwrite_ask:format('Beach'))
+        same({pick(pm, 'no')}, {'closet', 'back'}) same(s.calls, {})
+        same({pick(pm, 'yes')}, {'closet', 'back'}) same(s.calls, {'presets.overwrite 2'})
+    end,
+    -- The Presets page: Save current look first, then each preset (its name or Preset n, its outfit's name, Missing
+    -- pieces when a pack is gone); the region's rows of no slot.
+    presets_page_rows = function()
+        local by, packs = Fits.BY_ID, Fits.PACKS
+        Fits.BY_ID, Fits.PACKS = {x = {Outfit = 'Ocean', Slot = 'FullOutfit', Mesh = '/Game/X.X'}}, {}
+        local good, why = pcall(function()
+            local pm = make({{n = 1, fit = 'x'}, {n = 3, fit = 'x', name = 'Beach', gone = true}, {n = 4}})
+            local rows = pm.region_rows('presets')
+            eq(#rows, 4)
+            eq(rows[1].id, 'save') eq(rows[1].action, 'save') eq(rows[1].text, T.en.closet.equip.save_look)
+            eq(rows[1].glyph, 'presets') eq(rows[1].line, T.en.closet.tabs.presets)
+            eq(rows[2].id, 'preset:1') eq(rows[2].preset, 1) eq(rows[2].text, 'Preset 1') eq(rows[2].fit, 'x')
+            eq(rows[2].line, 'Ocean', "its outfit's name")
+            eq(rows[3].text, 'Beach') eq(rows[3].line, T.en.closet.equip.missing)
+            eq(rows[4].text, 'Preset 4') eq(rows[4].line, T.en.closet.tabs.presets, 'no outfit: the page name')
+            for _, r in ipairs(rows) do eq(r.slot, nil, 'no slot row') end
+        end)
+        Fits.BY_ID, Fits.PACKS = by, packs
+        ok(good, why)
     end,
     name_page_rolls_and_saves = function()
         local pm, s = make()

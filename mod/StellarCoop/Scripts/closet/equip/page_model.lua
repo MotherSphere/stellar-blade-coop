@@ -10,10 +10,12 @@
 --     look is the preview look (the worn choices with fit): shown on the studio at the open and at each change.
 --     fit nil (an SB suit, an outfit with no options): Global colours only; with look nil the studio keeps SB's
 --     preview (no show call).
---   open_preset(n): Wear, Rename, Delete.
+--   open_preset(n): a preset's page over the Presets list: Load (presets.wear, every page closes), Overwrite with
+--     current look (a Yes/No page first), Rename (the name page), Delete (a Yes/No page first).
 --   open_name(n): 12 rolling places of PageModel.CHARS from the preset's label (cut to 12), then Save.
 --   open_confirm(what): Yes, No. what: 'reset' (every layer off; a dress.off that raises stops it with one line),
---     'clear' (the preview pictures: its refusal logged, Busy told while pictures are made), {delete=n}.
+--     'clear' (the preview pictures: its refusal logged, Busy told while pictures are made), {delete=n} (every page
+--     closes), {overwrite=n} (presets.overwrite, then back to the preset's page).
 --   open_shape(): the Body region's Shape page: one slider per closet/shape.lua row (0-100 %), each change a
 --     shape.step then the worn look on the studio.
 -- region_rows(id): the rows of a region's page (closet/equip/region_list.lua, SB's list style), pure: per slot of the
@@ -23,11 +25,16 @@
 --   {id='<slot>:<fit>', text, icon, slot, fit, worn, line='<slot name>: <pack>'}. Body ends with a Shape row
 --   {id='shape', action='shape'} while shape.rows() is not empty: the
 --   mouse's way to the Shape page (the HINT pick is no, as the Colour and options row).
+--   region_rows('presets'): the Presets page, the only home of presets (closet/presets.lua): Save current look
+--   {id='save', action='save', glyph='presets'} first, then one row per preset {id='preset:<n>', preset=n, text=its
+--   name or closet.presets.name, fit=its whole outfit (the row's icon), line=that outfit's name, or
+--   closet.equip.missing when a piece's pack is gone}.
 -- Each category has one section and a label: the page has no list (at.list nil), so a category is a header row.
 -- A change writes through its layer at once and answers 'set'. A select that leaves the page answers 'closet' and
 -- what page.lua does: 'back' (one level), 'close' (every level), 'name' and n, 'confirm' and what. nil: refused.
 --
--- o: {model=closet/ui/model.lua's, options, colour, shape (off, rows, get, step), presets (wear, delete, rename, list),
+-- o: {model=closet/ui/model.lua's, options, colour, shape (off, rows, get, step), presets (wear, overwrite, delete,
+--     rename, list),
 --     thumbs (clear), dress=M.closet (off, choices), words=fn -> ui/text's words, studio (show),
 --     tell=fn(key: 'closet.reset_done'), log, cam=nil (Task 9: forget on reset)}
 local Fits = require('closet.fits')
@@ -47,7 +54,7 @@ function PageModel.new(o)
     local function w() return o.words() end
     local function label(n)
         for _, p in ipairs(o.presets.list()) do if p.n == n and p.name then return p.name end end
-        return 'Preset ' .. n -- closet/presets.lua's label rule.
+        return w().closet.presets.name:format(n) -- closet/presets.lua's label rule, in the player's language.
     end
     local function show()
         local look = page.look
@@ -202,7 +209,8 @@ function PageModel.new(o)
         elseif page.kind == 'preset' then
             local n = page.n
             return {cat('preset', label(n), {
-                option('wear', eq.wear, function() o.presets.wear(n); return 'closet', 'close' end),
+                option('load', eq.load, function() o.presets.wear(n); return 'closet', 'close' end),
+                option('overwrite', eq.overwrite, function() return 'closet', 'confirm', {overwrite = n} end),
                 option('rename', eq.rename, function() return 'closet', 'name', n end),
                 option('delete', eq.delete, function() return 'closet', 'confirm', {delete = n} end)})}
         elseif page.kind == 'shape' then
@@ -236,7 +244,7 @@ function PageModel.new(o)
         end
         local what = page.what
         local ask = what == 'reset' and eq.reset_ask or what == 'clear' and eq.clear_ask or
-            eq.delete_ask:format(label(what.delete))
+            what.overwrite and eq.overwrite_ask:format(label(what.overwrite)) or eq.delete_ask:format(label(what.delete))
         return {cat('confirm', ask, {
             option('yes', eq.yes, function()
                 if what == 'reset' then
@@ -258,6 +266,9 @@ function PageModel.new(o)
                         local busy = ran and o.thumbs.running and o.thumbs.running()
                         o.tell(busy and 'closet.thumbs.busy' or 'closet.thumbs.failed')
                     end
+                elseif what.overwrite then
+                    o.presets.overwrite(what.overwrite)
+                    return 'closet', 'back' -- The preset's page again.
                 else o.presets.delete(what.delete) end
                 return 'closet', 'close'
             end),
@@ -289,8 +300,20 @@ function PageModel.new(o)
     end
     function self.open_confirm(what) open({kind = 'confirm', what = what}) end
     function self.open_shape() open({kind = 'shape', look = o.dress.choices and o.dress.choices() or nil}) end
+    -- The Presets page's rows (region_rows('presets')).
+    local function preset_rows(t)
+        local eq, region = t.closet.equip, t.closet.tabs.presets
+        local out = {{id = 'save', text = eq.save_look, action = 'save', glyph = 'presets', line = region}}
+        for _, p in ipairs(o.presets.list()) do
+            local f = p.fit and Fits.get(p.fit)
+            out[#out + 1] = {id = 'preset:' .. p.n, preset = p.n, text = p.name or t.closet.presets.name:format(p.n),
+                fit = p.fit, line = p.gone and eq.missing or f and (f.Outfit or p.fit) or region}
+        end
+        return out
+    end
     function self.region_rows(id)
         local t = w()
+        if id == 'presets' then return preset_rows(t) end
         local worn = o.dress.choices and o.dress.choices() or {}
         local region = t.closet.tabs[id]
         local out = {}

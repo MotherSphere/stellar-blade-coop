@@ -350,6 +350,68 @@ return run('page', {
         R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
         eq(p.click('left'), true) eq(#s.wears, 4, 'a click on a tile wears it')
     end,
+    -- The Presets button opens the Presets page (pad A, Enter, a click); its rows: Save current look, then each
+    -- preset. A preset row under the cursor shows what wearing it puts on; select on it (A, Enter, a click) opens its
+    -- page over the list; back (B, Esc, a right click) opens the list again on that row; Load wears it and closes every
+    -- page, the focus back on the Presets button.
+    the_presets_button_opens_the_presets_page_by_pad_key_and_click = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, _, _, ST, B, R = on_button({FullOutfit = 'x'}, how ~= 'click' and 'presets' or nil)
+            local function press() -- Select on the row or button under the cursor.
+                if how == 'pad' then return p.pad('select') elseif how == 'key' then return p.key('select') end
+                return p.click('left')
+            end
+            local function go_back()
+                if how == 'pad' then return p.pad('back') elseif how == 'key' then return p.key('back') end
+                return p.click('right')
+            end
+            if how == 'click' then B.hover_id = 'presets'; p.tick() end
+            eq(press(), true)
+            same(R.opens, {'presets'}, how) eq(held(s), 1) eq(s.W.inven.vis, HIDDEN, how .. ": SB's list hidden")
+            same(R.rows, s.pm.region_rows('presets'), how .. ': page_model.region_rows')
+            same(ids_of(R.rows), {'save', 'preset:1'}, how)
+            B.hover_id = nil
+            -- Hover: a preset row shows what wearing it puts on; Save current look the worn look.
+            s.preset_choices[1] = {{fit = 'y'}}
+            R.sel = R.rows[2]
+            p.tick() same(map(ST.showing()), {FullOutfit = 'y'}, how .. ': the preset on the studio')
+            R.sel = R.rows[1]
+            p.tick() same(map(ST.showing()), {FullOutfit = 'x'}, how .. ': the worn look')
+            -- A preset row: its page over the list; back: the list again on that row.
+            R.sel = R.rows[2]
+            eq(press(), true)
+            same(opened(s), {'open_preset', 1}, how) eq(R.up, false, how .. ': the list hidden under it')
+            eq(#s.preset_wears, 0, how .. ': select wears nothing')
+            eq(go_back(), true)
+            eq(R.up, true, how) eq(R.opens[#R.opens], 'presets') eq(R.at, 'preset:1', how .. ': the row reselected')
+            -- Save current look: saved, then its name page; back: the list again on the new preset.
+            R.sel = R.rows[1]
+            eq(press(), true)
+            same(s.saves, {'nil'}, how) same(opened(s), {'open_name', 1}, how)
+            eq(go_back(), true) eq(R.up, true) eq(R.at, 'preset:1', how .. ': the new preset selected')
+            -- Load: worn, every page closed, the focus back on the Presets button.
+            R.sel = R.rows[2]
+            press()
+            s.K.at = 'load'
+            if how == 'click' then p.click('left') else press() end
+            same(s.preset_wears, {1}, how) eq(p.showing(), false, how .. ': every page closed')
+            same(B.focuses, {'presets'}, how) eq(s.W.inven.vis, 1, how .. ": SB's grid as it was")
+            -- Back on the list goes to the grid too.
+            s.now = 1
+            B.focus_id = 'presets'; p.tick()
+            if how == 'click' then B.focus_id, B.hover_id = nil, 'presets'; p.tick() end
+            press()
+            eq(go_back(), true) eq(p.showing(), false) same(B.focuses, {'presets', 'presets'}, how)
+        end
+    end,
+    -- The Colour key does nothing on the Presets page: no preset page by D-pad Right or the Right arrow.
+    no_colour_key_on_the_presets_page = function()
+        local p, s, _, _, _, _, R = on_button({}, 'presets')
+        p.pad('select')
+        R.sel = R.rows[2]
+        eq(p.key('right'), true) s.held = 3; p.tick()
+        eq(#s.opens, 0, 'no page') eq(R.up, true)
+    end,
     back_on_a_region_page_shows_sbs_list = function()
         for _, how in ipairs({'pad', 'key', 'click'}) do
             local p, s, _, _, _, B, R = on_button({}, 'arms')

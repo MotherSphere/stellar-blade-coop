@@ -6,7 +6,7 @@
 -- the look goes on the real EVE through M.closet (coop-closet.txt), never into SB's equipment, inventory or save.
 --
 -- o: {list, salon, studio (built by the wiring), model (closet/ui/model.lua's, no filter), rows=closet/equip/rows.lua,
---     closet=M.closet (choices, wear, off), presets=M.closet_presets (wear, save, fav, is_fav),
+--     closet=M.closet (choices, wear, off), presets=M.closet_presets (save, choices, fav, is_fav),
 --     thumbs=M.closet_thumbs (run, snap, clear),
 --     pause_page=fn -> the pause menu's tab or nil, pad_bits=fn -> X/L3/R3 bits (4 R3), dpad_held=fn -> coop_held's
 --     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (main/boot.lua's M.pause_hold), log, clock,
@@ -90,6 +90,13 @@
 --     right click) closes it, SB's list and grid come back and the focus goes back to our button. On Body the Colour
 --     key (D-pad Right, Right arrow) and the Shape row open the Shape page (page_model.open_shape) over it: its entry
 --     hides only the region list; its back opens the region list again, SB's list still hidden.
+--   The Presets page (our Presets button, page_model.region_rows('presets')), the only home of presets: the row under
+--     the cursor shows on the studio (a preset: what wearing it puts on, presets.choices; Save current look: the worn
+--     look); select (pad A, Enter, Space, a left click) on Save current look saves EVE's whole look as a preset, then
+--     its name page opens over the list; on a preset row its preset page (Load, Overwrite with current look, Rename,
+--     Delete) opens over the list. Back (B, Esc, a right click) on those pages opens the list again, the row that
+--     opened them selected; Load and Delete's Yes close every page (the focus back on the Presets button). The Colour
+--     key does nothing there.
 --     A click on our button that SB's own button took too (not seen in the probe, kept safe): SB's list showing at the
 --     click opens no region page; SB's list showing under a region page closes it and leaves SB's list as SB put it.
 --   The studio camera (closet/equip/camera.lua) works on SB's Equipment page with no closet page and no Hair Salon up:
@@ -888,10 +895,12 @@ function EquipPage.new(o)
         if word=='left' then cam.word('light_prev'); return true end
         return nil
     end
-    -- The worn choices with a region row: a piece or None in its slot; a header or the Shape row: the worn look.
+    -- The worn choices with a region row: a piece or None in its slot; a header or the Shape row: the worn look; a
+    -- preset row: what wearing it puts on.
     local function region_look(row)
         local w=worn()
         if on_region()=='custom' then return row and row.fit and with(w,row,'suit') or w end
+        if row and row.preset then return o.presets.choices(row.preset) or w end
         if row and row.slot and (row.fit or row.none) then return model.choose(w,row.slot,row.fit) end
         return w
     end
@@ -901,6 +910,12 @@ function EquipPage.new(o)
         if not row or row.header then return true end
         if row.action=='sort' then sort_step("the Custom list's Sort row"); return true end
         if row.action=='shape' then return open(function() pm.open_shape() end) end
+        if row.action=='save' then -- Save current look: saved, then its name page over the Presets list.
+            local n,why=o.presets.save(nil)
+            if not n then log('equip: no preset saved: '..tostring(why)); return true end
+            return open(function() pm.open_name(n) end,'preset:'..n)
+        end
+        if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.

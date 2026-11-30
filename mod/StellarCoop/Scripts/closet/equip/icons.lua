@@ -80,8 +80,12 @@ function Icons.new(o)
     -- picture (an outfit's full.png, a head piece's <Slot>.png: the picture its tile shows), then its pack's own image
     -- (row.icon: the fit's Image), then the glyph of its slot, then SB's Nano Suit icon. A region row (row.slot: one
     -- piece of an outfit, or a slot's header) takes its slot's glyph. A hair row with none of those gives nil (the
-    -- tile keeps SB's).
+    -- tile keeps SB's). A row with a glyph name (the Presets page's Save row) takes that glyph.
     function self.row(row)
+        if row.glyph then
+            local g=self.glyph(row.glyph)
+            if g then return g end
+        end
         if row.display and row.icon then return "Texture2D'"..row.icon.."'" end
         local slot=row.slot or row.fit and (Fits.get(row.fit) or {}).Slot
         if row.fit and not row.slot then
