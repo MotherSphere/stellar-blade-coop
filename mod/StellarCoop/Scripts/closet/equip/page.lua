@@ -180,13 +180,15 @@ function EquipPage.new(o)
     local Rows=o.rows or require('closet.equip.rows')
     local log=o.log or function() end
     local clock=o.clock or function() return os.clock() end
-    local sort=nil -- The closet's own sort on SB's Nano Suit list: nil (SB's), 'custom' or 'stock'.
+    local sort=nil -- The closet's own sort on the Nano Suit list or Lily's Clothes: nil (SB's), 'custom' or 'stock'.
     local sort_last,sort_seen=nil,{} -- SB's SortIndex at the last read; the ones seen since SB's cycle started.
+    local sort_kind=nil -- The list kind the closet sort was started on (a kind change drops it).
     local top_on=nil -- The top hold as last handed to pause_top (nil: none yet; the first tick sends false).
     local top_ok=false -- The top hold is set: SB's sort presses reach only Lua (else read from SortIndex).
     local top_at=-math.huge -- clock() when the top hold turned on: presses read in the TOP_SETTLE s after are dropped.
     local said_top=false -- The top hold's refusal logged.
     local said_sort=false -- SortIndex not read on an open Nano Suit list logged.
+    local lily_scanned=false -- One preview-mesh walk on Lily's Clothes (notes 22 and 23).
     local up=false -- The page (or the salon) shows: set by tick.
     local at=-math.huge -- No list read before this clock.
     local cur=nil -- {row, kind} under the cursor at the last read (row nil: SB's).
@@ -869,22 +871,28 @@ function EquipPage.new(o)
             end
         end
     end
-    -- SB's sort read on its Nano Suit list (SB writes SortIndex at each sort [V Ghidra FUN_141dca650]): a value seen
-    -- before in this cycle means SB's cycle wrapped: the Custom sort. Under the closet's sort a change is a step only
-    -- without the top hold. Off the Nano Suit list the closet's sort ends. SB's own step also
-    -- teaches the sort label (learn_label).
+    -- SB's sort read on its Nano Suit list or Lily's Clothes (SB writes SortIndex at each sort
+    -- [V Ghidra FUN_141dca650]): a value seen before in this cycle means SB's cycle wrapped: the Custom sort. Under
+    -- the closet's sort a change is a step only without the top hold. Off those lists the closet's sort ends. A
+    -- change of list kind drops a closet sort so the Nano Suit Custom list does not stay on Lily's Clothes. SB's
+    -- own step also teaches the sort label (learn_label).
     local function sort_read(kind)
-        if kind~='suit' and on_region()~='custom' then
+        if kind~='suit' and kind~='lily' and on_region()~='custom' then
             if sort then sort_off() end
-            sort_last,sort_seen=nil,{}
+            sort_last,sort_seen,sort_kind=nil,{},nil
             return
         end
+        if (kind=='suit' or kind=='lily') and sort_kind and sort_kind~=kind then
+            if sort then sort_off() end
+            sort_last,sort_seen=nil,{}
+        end
+        if kind=='suit' or kind=='lily' then sort_kind=kind end
         local v=list.sort_index and list.sort_index()
         if v==nil then
-            if kind=='suit' and not said_sort then
+            if (kind=='suit' or kind=='lily') and not said_sort then
                 said_sort=true
-                log("equip: SB's SortIndex does not read on the Nano Suit list: "
-                    .."the Triangle hint steps the closet's sort")
+                log("equip: SB's SortIndex does not read on the "..(kind=='lily' and "Lily Clothes" or "Nano Suit")
+                    .." list: the Triangle hint steps the closet's sort")
             end
             return
         end
@@ -1291,6 +1299,10 @@ function EquipPage.new(o)
                     salon.shown() and 'up' or 'down')) end
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
+        if kind=='lily' and not lily_scanned and o.studio and o.studio.scan then
+            lily_scanned=true
+            pcall(o.studio.scan, 'lily')
+        end
                 region.tick()
                 show(region_look(region.selected()))
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
@@ -1459,7 +1471,7 @@ function EquipPage.new(o)
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
         reselect,asked,release_at=nil,0,-math.huge
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
-        sort,sort_last,sort_seen=nil,nil,{}
+        sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
         texts_at=nil
         top(false)

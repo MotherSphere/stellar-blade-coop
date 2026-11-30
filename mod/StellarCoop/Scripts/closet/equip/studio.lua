@@ -49,6 +49,8 @@ function Studio.new(o)
     local choices=nil -- What show put on, or nil: SB's own look.
     local said,again_said=false,false -- 'no studio' logged; a failed put-on-again logged.
     local painted=nil -- dress.applied() at the last paint.
+    local dumped_mats={} -- Mesh paths whose material parameter names were logged this Lua load.
+    local scanned=false -- A one-shot walk of nearby preview meshes (note 22, 23, 28).
     -- The studio's own painters: the colour and shape ones ask the options painter's answers (owns, holds, shaped).
     local paint_options,answers=o.options.painter()
     local paint_colour=o.colour.painter(answers)
@@ -105,6 +107,65 @@ function Studio.new(o)
         for i=0,n-1 do slots[i]='FullOutfit' end
         return {{c=body,fit=nil,mesh=mesh_of(body),slots=slots}}
     end
+    local function full_name(x)
+        local n
+        pcall(function() n=U.text(x:GetFullName()) end)
+        return n or '?'
+    end
+    -- One-shot names of vector, scalar and texture parameters on a mesh component's materials. 'Base Color Tint'
+    -- was a guess that did not change a stock suit or Lily in game (7fa3a457).
+    local function dump_materials(c, tag)
+        c=U.valid(c)
+        if not c then return end
+        local path=mesh_of(c) or full_name(c)
+        local key=(tag or '')..':'..tostring(path)
+        if dumped_mats[key] then return end
+        dumped_mats[key]=true
+        local n=0
+        pcall(function() n=c:GetNumMaterials() or 0 end)
+        log('studio: material dump '..tostring(tag)..' mesh '..tostring(path)..' '..n..' slot(s) on '..full_name(c))
+        for i=0,math.max(n-1,0) do
+            local mat
+            pcall(function() mat=U.valid(c:GetMaterial(i)) end)
+            if mat then
+                local names={}
+                local function collect(arr, kind)
+                    pcall(function()
+                        U.each(arr or {}, function(_, e)
+                            e=U.value_of(e)
+                            local info=e and U.value_of(e.ParameterInfo)
+                            local nm=info and (U.text(info.Name) or U.text(info.ParameterName))
+                            if nm and nm~='' then names[#names+1]=kind..':'..nm end
+                        end)
+                    end)
+                end
+                collect(mat.VectorParameterValues, 'vec')
+                collect(mat.ScalarParameterValues, 'sca')
+                collect(mat.TextureParameterValues, 'tex')
+                local parent
+                pcall(function() parent=mat.Parent and Made.path_of(mat.Parent) end)
+                log('studio: material '..tag..' slot '..i..' '..(Made.path_of(mat) or full_name(mat))
+                    ..(parent and (' parent '..parent) or '')
+                    ..(#names>0 and (' params '..table.concat(names, ', ')) or ' params (none read)'))
+            end
+        end
+    end
+    local function scan_actor(a, tag)
+        a=U.valid(a)
+        if not a then return end
+        dump_materials(body_of(a), tag..'-MeshBody')
+        pcall(function()
+            for name, _ in pairs(Studio.NAMES) do
+                local c=U.valid(a[name]) or U.valid(a[Studio.NAMES[name]])
+                if c then dump_materials(c, tag..'-'..tostring(name)) end
+            end
+        end)
+        pcall(function()
+            local cls=StaticFindObject('/Script/Engine.SkeletalMeshComponent')
+            local comps=cls and a:GetComponentsByClass(cls)
+            U.each(comps or {}, function(_, c) dump_materials(c, tag) end)
+        end)
+    end
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -135,11 +196,15 @@ function Studio.new(o)
             local a=live()
             if not a then return end
             local parts=stock_body_parts(a)
-            if parts then paint_colour(parts,false) end
+            if parts then
+                dump_materials(body_of(a),'stock-body')
+                paint_colour(parts,false)
+            end
             return
         end
         local a=studio()
         if not a then return end
+        if not scanned then scanned=true; pcall(scan_actor,a,'studio') end
         local ok,why=true,nil
         if not dress.plan() then ok,why=dress.wear(choices) elseif differs(a) then ok,why=dress.again() end
         if not ok then
@@ -158,6 +223,24 @@ function Studio.new(o)
     end
     -- The studio and its dress state dropped, nothing shown; no engine call (SB's own look comes back with its next
     -- dress of the studio).
+    -- Nearby preview meshes (the GameMenu studio, then any living skeletal mesh whose path or owner names Lily,
+    -- a Comrade or a Partner). Called once from the Equipment page on Lily's Clothes (notes 22 and 23).
+    function self.scan(tag)
+        tag=tag or 'scan'
+        local a=studio()
+        if a then scan_actor(a, tag) end
+        pcall(function()
+            U.each(FindAllOf('SkeletalMeshComponent') or {}, function(_, c)
+                c=U.valid(c)
+                if not c then return end
+                local n=(mesh_of(c) or '')..' '..full_name(c)
+                if n:find('Lily',1,true) or n:find('LILY',1,true) or n:find('Comrade',1,true)
+                    or n:find('Partner',1,true) or n:find('OffDuty',1,true) or n:find('Off_Duty',1,true) then
+                    dump_materials(c, tag..'-hit')
+                end
+            end)
+        end)
+    end
     function self.forget()
         actor,named,choices=nil,nil,nil
         make()

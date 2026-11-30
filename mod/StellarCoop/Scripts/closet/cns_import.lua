@@ -240,7 +240,14 @@ function CnsImport.parse(text_in, source)
                     Source = 'cns',
                     Pack = source,
                     UniqueFitID = id,
-                    DisplayName = text(entry.DisplayName) or id,
+                    DisplayName = (function()
+            local name = text(entry.DisplayName) or id
+            local key = type(name) == 'string' and (name:match('^<(.*)>$') or name) or name
+            if type(key) == 'string' and key:match('^Item_[%w_]+_Name$') then
+                return (key:gsub('^Item_', ''):gsub('_Name$', ''):gsub('^BS_', ''):gsub('_', ' '))
+            end
+            return name
+        end)(),
                     Description = text(entry.Description) or '',
                     CharacterID = character,
                     Slot = slot,

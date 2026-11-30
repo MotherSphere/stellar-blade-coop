@@ -96,6 +96,16 @@ end
 -- and the slots whose toggle is off (Toggles, MaterialToggles' MaterialIndex = Value; of two toggles on one slot an
 -- off one wins). A hand fit with the same UniqueFitID keeps its piece map (Skin, Pieces, Unknown) and its Pack name
 -- for the fitting tabs.
+-- A DisplayName that is still a raw ItemStringTable key (or a live FText wrap <...>) becomes readable words.
+local function plain_name(name)
+    if type(name) ~= 'string' then return name end
+    local key = name:match('^<(.*)>$') or name
+    if key:match('^Item_[%w_]+_Name$') then
+        return (key:gsub('^Item_', ''):gsub('_Name$', ''):gsub('^BS_', ''):gsub('_', ' '))
+    end
+    return name
+end
+
 function Fits.pack(item, v)
     local variant = item.Variants[v]
     if not variant then return nil end
@@ -108,7 +118,7 @@ function Fits.pack(item, v)
     -- Variants: the item's list (the options page's Variant row); Materials and Parameters: the variant's, which
     -- closet/dress.lua puts on the mesh it wears; Hints: the item's PieceHints (the options page's sections).
     local head = item.Slot ~= nil and item.Slot ~= 'FullOutfit'
-    return {Outfit = item.DisplayName, Pack = hand.Pack or pack_name(item.File or item.Pack),
+    return {Outfit = plain_name(item.DisplayName), Pack = hand.Pack or pack_name(item.File or item.Pack),
         Origin = item.Origin or 'custom', Slot = item.Slot, CharacterID = (item.CharacterID or 'EVE'):upper(),
         Description = item.Description or '', AnimationBP = item.AnimationBP,
         PonyPhysics = variant.PonyPhysics, PhysicsAsset = item.PhysicsAsset, Rotation = item.Rotation,
@@ -117,7 +127,7 @@ function Fits.pack(item, v)
         Mesh = variant.Mesh, Image = item.Image or hand.Image, Variant = v, Hidden = variant.HiddenMats,
         Materials = variant.Materials, Parameters = variant.Parameters, Variants = item.Variants,
         Toggles = toggles, Controls = variant.UserConfigs or item.UserConfigs, Hints = item.PieceHints, Whole = true,
-        Skin = hand.Skin, Pieces = head and {{Slot = item.Slot, Name = item.DisplayName}} or hand.Pieces or {},
+        Skin = hand.Skin, Pieces = head and {{Slot = item.Slot, Name = plain_name(item.DisplayName)}} or hand.Pieces or {},
         Unknown = hand.Unknown}
 end
 

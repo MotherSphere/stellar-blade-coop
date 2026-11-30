@@ -325,6 +325,21 @@ return run('salon', {
         eq(s.step('down'), true) -- five columns (Salon.COLS): index 0 goes to 5
         eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 5)
     end,
+    -- The bind does not always swallow the key: when SB already moved the selection, we do not step again.
+    step_skips_when_the_selection_already_moved = function()
+        F.reset()
+        local g = grid(sb(8))
+        local tv = g.TileView_ItemList
+        local s = make({now = g})
+        s.tick()
+        tv.select(0)
+        s.tick() -- The last tick saw index 0.
+        tv.select(2) -- SB already moved this press.
+        eq(s.step('right'), true)
+        eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 2, 'SB already moved: we do not step again')
+        eq(s.step('right'), true)
+        eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 3, 'the next press with no SB move steps once')
+    end,
     -- Named Text_Name / Text_Desc under the salon master get the custom hair's own text, not the last SB style.
     named_detail_widgets_get_the_tile_name_and_line = function()
         F.reset()

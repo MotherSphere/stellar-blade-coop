@@ -1043,6 +1043,30 @@ return run('page', {
         -- The next cycle needs SB to go round again.
         L.sort = 1; p.tick() eq(p.sort(), nil)
     end,
+    -- Lily's Clothes takes the same closet cycle as the Nano Suit list (Stock and Custom after SB's own modes).
+    lily_sorts_follow_sbs_own_cycle = function()
+        local p, s, L = make({})
+        L.kind = 'lily'
+        L.sort = 0; L.sb(); p.tick()
+        eq(p.sort(), nil) eq(p.filter(), 'all')
+        L.sort = 1; p.tick()
+        eq(p.sort(), nil, "SB's own modes")
+        L.sort = 0; p.tick()
+        eq(p.sort(), 'custom', "Lily's cycle wrapped: Custom")
+        same(s.R.opens, {'custom'})
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), 'stock') eq(p.filter(), 'stock')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), nil, "SB's own sort again")
+    end,
+    -- A closet sort started on the Nano Suit list does not stay on when the cursor moves to Lily's Clothes.
+    a_closet_sort_does_not_carry_to_lily = function()
+        local p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        L.kind = 'lily'; p.tick()
+        eq(p.sort(), nil, 'Lily starts on SB\'s own sort')
+    end,
     -- Game log 05:58:55-57: the F press that opened Custom was followed 1.5 s later by 'top hold presses 1' (Custom to
     -- Stock) with no key pressed. A count kept from before the top hold is dropped when it turns on. A count read in
     -- the first TOP_SETTLE s after it is dropped too, not kept for later.

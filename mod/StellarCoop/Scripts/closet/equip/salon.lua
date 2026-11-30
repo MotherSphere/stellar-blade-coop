@@ -146,8 +146,8 @@ function Salon.new(o)
     local desc=nil -- {w, full}: the detail panel's description TextBlock.
     local looked=false -- The walk for it ran in this view.
     local color_vis=nil -- OL_ColorSlot_Group visibility before we hid it.
-    local icon_sz=nil -- The last SB thumbnail size copied onto our tiles.
-    local chrome_hid=nil -- {w, full, vis} of SB salon chrome hidden while a closet page is up.
+    local stepped_at=nil -- The selected index at the last tick or our last step (note 27).
+    local dumped={} -- Widget-tree dumps already said this Lua load (the salon, the colour page).
 
     local grid=nil -- {w, full}: the grid the last find gave.
     local function view()
@@ -244,38 +244,39 @@ function Salon.new(o)
         end)
         return got
     end
-    -- SB salon chrome hidden while a closet page is up (name, swatches, 1/3, SPACE Apply all, the grid). Restored
-    -- when the page closes. Menus must never overlap (game check of aae42b6a).
-    local function restore_chrome()
-        if not chrome_hid then return end
-        for _,k in ipairs(chrome_hid) do
+    -- One walk of WB_HairSalon_Master_C (name, class, visibility, its text). Once when the salon first shows,
+    -- once when the colour page opens. The overlap targets were not the widgets a hide covered (game check of
+    -- 7fa3a457: the grid stayed hidden; 'Poppin' Twin Tails' and the swatches still showed through).
+    local function dump_tree(root, why)
+        if not root or dumped[why] then return end
+        dumped[why]=true
+        local n=0
+        local function one(w)
+            w=U.valid(w)
+            if not w or n>=240 then return end
+            n=n+1
+            local vis,shown,cls,txt
+            pcall(function() vis=w:GetVisibility() end)
+            pcall(function() shown=w:IsVisible() end)
             pcall(function()
-                if U.valid(k.w) and full(k.w)==k.full and k.vis~=nil then k.w:SetVisibility(k.vis) end
+                local c=w:GetClass()
+                cls=c and (c.GetName and U.text(c:GetName()) or U.text(c:GetFName()))
+            end)
+            pcall(function() if w.GetText then txt=U.text(w:GetText()) end end)
+            log('salon: widget '..why..' '..full(w)..' class '..tostring(cls)
+                ..' vis '..tostring(vis)..(shown and ' shown' or ' hidden')
+                ..(txt and txt~='' and (' text '..txt) or ''))
+            pcall(function()
+                local tree=w.WidgetTree
+                if tree and U.valid(tree.RootWidget) then one(tree.RootWidget) end
+            end)
+            pcall(function()
+                local c=w:GetChildrenCount()
+                if type(c)=='number' then for i=0,c-1 do one(w:GetChildAt(i)) end end
             end)
         end
-        chrome_hid=nil
-    end
-    local function hide_chrome(master)
-        if chrome_hid then return end
-        local hid={}
-        local function cover(w)
-            w=U.valid(w)
-            if not w then return end
-            local n=full(w)
-            for _,k in ipairs(hid) do if k.full==n then return end end
-            local vis
-            pcall(function() vis=w:GetVisibility() end)
-            pcall(function() w:SetVisibility(HIDDEN) end)
-            hid[#hid+1]={w=w,full=n,vis=vis}
-        end
-        if master then
-            for _,name in ipairs({Salon.COLOR_GROUP,Salon.HOLD,Salon.COUNT,Salon.NEED,Salon.GRID_CHILD,
-                Salon.ITEM_NAME,Salon.TITLE,Salon.DESC}) do
-                cover(named(master,name))
-            end
-        end
-        if grid and grid.w then cover(grid.w) end
-        chrome_hid=hid
+        one(root)
+        log('salon: widget dump '..why..' '..n..' widget(s)')
     end
     local self={}
     -- Salon up: our tiles added when missing, our tile's text in the detail panel. Salon down: forget.
@@ -284,14 +285,17 @@ function Salon.new(o)
         local tv=up and o.hiding and o.hiding() and live_view(current) or view()
         if not tv then self.forget(); return end
         up,current=true,tv
-        if o.hiding and o.hiding() then hide_chrome(self.master()) else restore_chrome() end
+        local master=self.master()
+        if master then
+            dump_tree(master,'salon')
+            if o.hiding and o.hiding() then dump_tree(master,'colour') end
+        end
         if full(tv)~=vname then kept,filled,vname,title,desc,looked=({}),false,full(tv),nil,nil,false; detail.forget() end
         local sb,mine=split(tv)
         if not intact(sb,mine) then fill(tv,sb,mine) end
-        -- Fit our tile thumbnails to SB's framed size. SetBrushSize alone was a no-op in game (aae42b6a: custom
-        -- thumbs on a new row overflowed their frames; mixed-row tiles that reused an SB entry looked right).
-        -- Copy the slot size and the brush size from a displayed SB Image_Item_Thumb (else Image_Icon / Image_Item)
-        -- [V Ghidra 0x145c36248, 0x145c24ec8]. Keep the last size when the visible row has no SB tile.
+        -- Fit our tile icons to SB's Image_Icon size (pack images can be larger than the framed thumbnail).
+        -- SetBrushSize only: SetSize on the thumbnail slot made custom entries wider, so their rows wrapped at
+        -- four tiles with a blank fifth slot in the 5-column frame (game check of 7fa3a457).
         pcall(function()
             local found,lib=pcall(U.find,ENTRY_LIB)
             lib=found and lib or nil
@@ -303,40 +307,22 @@ function Salon.new(o)
                 if not (e and lib) then return end
                 local it=U.valid(lib:GetListItemObject(e))
                 local img=thumb(e)
-                if not (it and img) then return end
+                if not (it and img and img.SetBrushSize) then return end
                 if ours(it) then ours_imgs[#ours_imgs+1]=img
                 elseif not src then src=img end
             end)
-            if src then
-                local sz
-                local ok,got=pcall(function()
-                    local slot=src.Slot
-                    if slot and slot.GetSize then return slot:GetSize() end
-                end)
-                if ok and got and got.X and got.X>0 then sz=got end
-                if not sz then
-                    ok,got=pcall(function() return src.Brush and src.Brush.ImageSize or src.ImageSize end)
-                    if ok and got and got.X and got.X>0 then sz=got end
-                end
-                if not sz then
-                    ok,got=pcall(function() return src:GetDesiredSize() end)
-                    if ok and got and got.X and got.X>0 then sz=got end
-                end
-                if sz then icon_sz=sz end
+            if not src then return end
+            local ok,sz=pcall(function() return src.Brush and src.Brush.ImageSize or src.ImageSize end)
+            if not (ok and sz and sz.X) then
+                ok,sz=pcall(function() return src:GetDesiredSize() end)
             end
-            if not icon_sz then return end
-            for _,img in ipairs(ours_imgs) do
-                pcall(function()
-                    if img.SetBrushSize then img:SetBrushSize(icon_sz) end
-                    if img.Brush and img.Brush.ImageSize then img.Brush.ImageSize=icon_sz end
-                    local slot=img.Slot
-                    if slot and slot.SetSize then slot:SetSize(icon_sz) end
-                end)
-            end
+            if not (ok and sz and sz.X and sz.X>0) then return end
+            for _,img in ipairs(ours_imgs) do pcall(function() img:SetBrushSize(sz) end) end
         end)
         local row,item=self.hovered()
+        local sel=U.valid(tv:BP_GetSelectedItem())
+        stepped_at=sel and tv:GetIndexForItem(sel) or stepped_at
         -- SB's colour swatches (OL_ColorSlot_Group) are hidden on our custom tiles; given back on SB's.
-        local master=self.master()
         local colors=master and child(master,Salon.COLOR_GROUP)
         if colors then
             if row then
@@ -388,14 +374,17 @@ function Salon.new(o)
         end
     end
     -- Move the grid selection by one tile (left/right) or one row (up/down). The Hair Salon's Colour & options key
-    -- is no longer Right, so the arrows can walk the grid. The UE4SS bind still eats the arrows: this walks the
-    -- live TileView instead. No wrap. Returns true when the salon is up (the bind is ours).
+    -- is no longer Right, so the arrows can walk the grid. The UE4SS bind does not always swallow the key: SB may
+    -- already have moved the selection (game check of 7fa3a457: some Right presses advanced two tiles). When the
+    -- index already differs from the last tick, this press is left to SB. No wrap. Returns true when the salon is
+    -- up (the bind is ours).
     function self.step(word)
         local tv=up and live_view(current)
         if not tv then return false end
         local sel=U.valid(tv:BP_GetSelectedItem())
         local at=sel and tv:GetIndexForItem(sel) or -1
         if at<0 then return true end
+        if stepped_at~=nil and at~=stepped_at then stepped_at=at; return true end
         local items={}
         U.each(tv:GetListItems(),function(_,x) x=U.valid(x); if x then items[#items+1]=x end end)
         local n=#items
@@ -424,7 +413,7 @@ function Salon.new(o)
         elseif word=='down' then nxt=at+cols
         elseif word=='up' then nxt=at-cols
         else return false end
-        if nxt>=0 and nxt<n then tv:BP_SetSelectedItem(items[nxt+1]) end
+        if nxt>=0 and nxt<n then tv:BP_SetSelectedItem(items[nxt+1]); stepped_at=nxt else stepped_at=at end
         return true
     end
     function self.shown() return up end
@@ -500,8 +489,7 @@ function Salon.new(o)
     function self.forget()
         kept,filled,vname,current,up,grid=({}),false,nil,nil,false,nil
         last_hover,last_sel,by_mouse=nil,nil,false
-        title,desc,looked,sb_name,color_vis,icon_sz=nil,nil,false,nil,nil,nil
-        restore_chrome()
+        title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
         detail.forget()
     end
     -- Our tiles out of the live view, SB's detail text back, then forget.

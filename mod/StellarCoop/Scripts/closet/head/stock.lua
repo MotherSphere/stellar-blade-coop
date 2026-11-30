@@ -68,7 +68,31 @@ end
 Stock.plain = plain -- closet/suits.lua reads its rows' paths with it.
 -- An ItemStringTable key no table has, as words: Item_BS_Bayonetta_01_Name -> Bayonetta 01 (a suit's BS_ dropped).
 function Stock.key_words(key)
+    key = Stock.loc_key(key) or key
     return (key:gsub('^Item_', ''):gsub('_Name$', ''):gsub('^BS_', ''):gsub('_', ' '))
+end
+-- A raw ItemStringTable key, with a live FText wrap <...> stripped, or nil.
+function Stock.loc_key(words)
+    if type(words) ~= 'string' then return nil end
+    words = words:match('^<(.*)>$') or words
+    if words:match('^Item_[%w_]+_Name$') then return words end
+end
+-- Words to show for a name that may be a raw key or a wrapped key (game check: <Item_BS_Bayonetta_01_Name> on the
+-- Nano Suit tiles). A key the string table has becomes its entry; otherwise key_words.
+function Stock.plain_name(words, text)
+    if type(words) ~= 'string' then return words end
+    local key = Stock.loc_key(words)
+    if key then
+        if text then
+            local ok, named = pcall(text, key)
+            if ok and type(named) == 'string' and named ~= '' and not Stock.loc_key(named) then return named end
+        end
+        return Stock.key_words(key)
+    end
+    -- A wrap that is not a loc key: show the inner text.
+    local inner = words:match('^<(.*)>$')
+    if inner and inner ~= '' then return inner end
+    return words
 end
 
 -- A package path with its '.Object' part cut: a parent is written either way.
@@ -528,12 +552,9 @@ function Stock.read(env)
                 rows.items[n] = copy(row, ITEM_FIELDS, {Category = c, Name = n})
                 local ok, words = pcall(env.text, U.value_of(row.Name))
                 -- The live FText gave back its own ItemStringTable key in game (Item_Hair_003_Name on the tiles, 27
-                -- Nov 2026): such words are looked up as a key, the key kept when the table has no entry.
-                if ok and type(words) == 'string' and words:match('^Item_[%w_]+_Name$') then
-                    local found, named = pcall(env.text, words)
-                    -- A key no table has reads as words (Item_BS_Bayonetta_01_Name on the tiles, 27 Nov 2026).
-                    words = found and named or Stock.key_words(words)
-                end
+                -- Nov 2026), sometimes wrapped in <...> (game check: <Item_BS_Bayonetta_01_Name> on the Nano Suit
+                -- tiles). Such words are looked up as a key; a key no table has reads as words.
+                if ok then words = Stock.plain_name(words, env.text) end
                 rows.names[n] = ok and words or nil
             end
         end,
