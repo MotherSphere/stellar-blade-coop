@@ -59,7 +59,7 @@ local Options=require('closet.options')
 local options=Options.new({dress=M.closet,store=M.link and M.link.store(Options.FILE),head=head,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_options=options
--- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt: the Nano Suit list's preset rows, F or R3 on
+-- Presets and favourites (closet/presets.lua) in coop-closet-presets.txt: the Nano Suit list's preset rows, G or R3 on
 -- an outfit's row, coop closet preset and coop closet favourite. It has no tick.
 local Presets=require('closet.presets')
 M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),options=options,dress=M.closet,

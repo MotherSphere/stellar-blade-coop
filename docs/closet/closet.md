@@ -186,8 +186,8 @@ The row under the cursor shows on the studio EVE at once: our row with the worn 
 closet's piece of that list (the game's piece under the kept head pieces and colours). Select (A on a pad, Enter or
 Space, a click) on our row wears it at once, with no question. A real equip of the game drops only that list's closet
 choice: an equipped suit drops the custom suit, the head pieces and colours stay. A rebuild of the list, a sort (Y)
-or a list switch (LB, RB) is no equip. Favourite (R3 on a pad, F on the keyboard) marks a custom outfit as a favourite
-or takes the mark off.
+or a list switch (LB, RB) is no equip. Favourite (R3 on a pad, G on the keyboard: the game's own Favorite keys) marks a
+custom outfit as a favourite or takes the mark off. F stays the game's sort key on the Nano Suit list.
 
 The Colour key (D-pad Right on a pad, the Right arrow on the keyboard) opens a page for the row under the cursor: the
 Colour and options page on an outfit of ours, Global colours alone on a game suit, a preset's page on a preset. The
@@ -242,9 +242,9 @@ A pause menu that closes, a tab change, `coop ui reset`, `coop ui off` or `coop 
 the native hold and shows the game's list again. `coop off` also takes our rows, tiles and icons out of the game's
 widgets. The kept look stays on EVE.
 
-The closet's keys (J, L, I, K, U, O, C, Backspace, V, P, F, Shift+U and Shift+O) are bound when the mod loads, for
+The closet's keys (J, L, I, K, U, O, C, Backspace, V, P, G, Shift+U and Shift+O) are bound when the mod loads, for
 every player, since UE4SS cannot take a bind back. They act only while the Equipment page shows. On that page the
-closet takes only the arrow keys, Space, Enter, Esc and F of the navigation keys, never W, A, S, D, Z or Q.
+closet takes only the arrow keys, Space, Enter, Esc and G of the navigation keys, never W, A, S, D, Z or Q.
 
 ### Glyphs
 
@@ -445,7 +445,7 @@ The Nano Suit list's rows of ours start with Save look as preset, then the prese
 - Each preset row shows its name. Select wears it at once: the outfit gets the preset's variant and values. The
   Colour key on it opens its page: Wear, Rename (the name page) and Delete (a Yes/No page). A preset whose outfit is
   no longer installed stays in the file and does not wear.
-- On an outfit's row R3 (pad) or F (keyboard) marks the outfit as a favourite or takes the mark off.
+- On an outfit's row R3 (pad) or G (keyboard) marks the outfit as a favourite or takes the mark off.
 
 Presets and favourites are kept in `coop-closet-presets.txt`.
 

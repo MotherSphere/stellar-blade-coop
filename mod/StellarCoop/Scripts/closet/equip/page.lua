@@ -31,8 +31,9 @@
 --   Select (pad A, Enter, Space, a click on the row under the cursor before and after it) on our row wears it.
 --   An SB equip: worn_alias() changed between two reads of the same kind (or of the salon while it stays up). Only
 --     that kind's closet choice comes off. A rebuild, a sort or an LB/RB list switch keeps the alias: nothing.
---   R3 (a press edge of pad_bits' 4) and F mark a custom outfit as a favourite. The D-pad Right press (coop_held
---     going to 3) and the Right arrow are the Colour key: on a custom or stock outfit row its Colour and options page,
+--   R3 (a press edge of pad_bits' 4) and G (SB's own Favorite keys; F is SB's sort key) mark a custom outfit as a
+--     favourite. The D-pad Right press (coop_held going to 3) and the Right arrow are the Colour key: on a custom or
+--     stock outfit row its Colour and options page,
 --     on an SB suit row the Global colours alone (the studio keeps SB's preview), on a preset row its preset page,
 --     on our hair tile in the Hair Salon its options page (a right click on the tile is the mouse's way). SB has no
 --     pause menu there: the page goes into the salon's WB_HairSalon_Master_C when its root is a canvas (salon.master).

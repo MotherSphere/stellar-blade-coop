@@ -790,6 +790,10 @@ end)()
     ce.keys={}
     key('P')
     assert(table.concat(ce.keys,' ')=='picture','P: the preview picture') ce.keys={}
+    -- the_favourite_key_is_sbs_g: G (SB's own Favorite hint) marks a favourite; F is SB's sort key on the Nano Suit
+    -- list and never reaches the closet.
+    key('G'); key('F')
+    assert(table.concat(ce.keys,' ')=='fav','G: the favourite, F: nothing: '..table.concat(ce.keys,' ')) ce.keys,hub.words={},{}
     -- The Equipment page not shown: the camera keys go nowhere.
     ce.shown=false
     local page_key,calls=M.closet_equip.key,0
@@ -928,7 +932,7 @@ end)()
 end)()
 
 -- The pause menu's Equipment page (closet/equip/page.lua, M.closet_equip): while it shows, the pad's words go to its
--- pad first (before the pause tab's nav), View held among them as menu; Enter, Space, the Right arrow, Esc and F go to its key as select, select,
+-- pad first (before the pause tab's nav), View held among them as menu; Enter, Space, the Right arrow, Esc and G go to its key as select, select,
 -- right, back and fav; the left and right mouse buttons to its click. D (W, A, S, Z and Q alike) never reaches it.
 -- While it does not show, the old routes run.
 ;(function()
@@ -940,7 +944,7 @@ end)()
     ce.shown,pt.page=true,true
     pad(5,6,4,7) -- 7: View held, the page's picture word menu (Task 10).
     assert(table.concat(ce.pads,' ')=='select back right menu' and #pt.navs==0,table.concat(ce.pads,' '))
-    key('RETURN'); key('SPACE'); key('RIGHT_ARROW'); key('ESCAPE'); key('F')
+    key('RETURN'); key('SPACE'); key('RIGHT_ARROW'); key('ESCAPE'); key('G')
     assert(table.concat(ce.keys,' ')=='select select right back fav' and #pt.navs==0,table.concat(ce.keys,' '))
     key('D')
     assert(#ce.keys==5 and table.concat(pt.navs,' ')=='right','D is not for the page')

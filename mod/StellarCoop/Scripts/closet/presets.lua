@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Stellar Closet's presets and favourites (the Full outfit tab's Presets rows and F on an outfit's row, coop closet
+-- Stellar Closet's presets and favourites (the Full outfit tab's Presets rows and G or R3 on an outfit's row, coop closet
 -- preset and coop closet favourite). A preset is a number from 1, a name or none (the menu then shows "Preset n"), the
 -- whole outfit worn when it was saved, its variant and its kept option values (closet/options.lua's words). save takes
 -- the first free number. wear(n, put) gives the outfit that variant and those values (closet/options.lua's

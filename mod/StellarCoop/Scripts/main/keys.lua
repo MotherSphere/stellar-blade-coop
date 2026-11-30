@@ -36,9 +36,9 @@ local print,log=M.print,M.log
 -- wheel (eve/ui/wheel.lua) while it is held. While the wheel is open it takes Q and A (the previous page), E (the
 -- next), Esc (cancel), a left click (play) and a right click (the next page) first. Every other key of ours does
 -- nothing then (the F-keys, Enter, the navigation keys). While the pause menu's Equipment page shows
--- (closet/equip/page.lua, M.closet_equip.shown, read off the game thread), the arrows, Space, Enter, F, Esc and the
+-- (closet/equip/page.lua, M.closet_equip.shown, read off the game thread), the arrows, Space, Enter, G, Esc and the
 -- mouse buttons go to it before anything else, on the game thread: the arrows as up, down, left and right (the Right
--- arrow is the Colour key), Space and Enter as select, F as fav, Esc as back, a left or right click to its click.
+-- arrow is the Colour key), Space and Enter as select, G as fav, Esc as back, a left or right click to its click.
 -- W, A, S, D, Z and Q never go to it (they may be SB's keys there). The studio camera's keys (J, L, I, K, U, O, C,
 -- Backspace, V, Shift+U, Shift+O and P) go to it only while it shows. An off closet's stub answers nil.
 if M.settings then
@@ -140,11 +140,12 @@ if M.settings then
         if key=='F' then word=(screen==M.sessions or screen==M.menu) and 'refresh' or nil end
         if word and screen then screen.nav(word) end -- Closed on the game thread meanwhile: nothing.
     end
-    -- The navigation keys the Equipment page takes, each with its word there.
-    local EQUIP={UP_ARROW='up',DOWN_ARROW='down',LEFT_ARROW='left',RIGHT_ARROW='right',SPACE='select',F='fav'}
+    -- The navigation keys the Equipment page takes, each with its word there. Its favourite is G, SB's own Favorite key
+    -- (its hint reads 'G Favorite'); F is SB's sort key on the Nano Suit list and stays SB's there.
+    local EQUIP={UP_ARROW='up',DOWN_ARROW='down',LEFT_ARROW='left',RIGHT_ARROW='right',SPACE='select',G='fav'}
     for _,nav in ipairs({{'UP_ARROW','up'},{'W','up'},{'Z','up'},{'DOWN_ARROW','down'},{'S','down'},
             {'LEFT_ARROW','left'},{'A','left'},{'Q','left'},{'RIGHT_ARROW','right'},{'D','right'},
-            {'SPACE','select'},{'E'},{'F'}}) do
+            {'SPACE','select'},{'E'},{'F'},{'G'}}) do
         local equip=EQUIP[nav[1]]
         bind(nav[1],nil,function()
             if equip and M.closet_equip.shown() then -- The Equipment page: its words only.
