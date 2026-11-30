@@ -93,10 +93,14 @@ function F.view(items)
         for i, y in ipairs(self.items) do if y == x then return i - 1 end end
         return -1
     end
+    function lv:RegenerateAllEntries() call('RegenerateAllEntries') end
+    -- lv.first: the 0-based index of the first entry drawn (a scroll), lv.shown: how many are drawn (nil: all).
     function lv:GetDisplayedEntryWidgets()
         local out = {}
         for i, x in ipairs(self.items) do
+            if i - 1 < (self.first or 0) or (self.shown and i - 1 >= (self.first or 0) + self.shown) then goto skip end
             out[#out + 1] = F.obj('Entry', {item = x, IsHovered = function() return self.hovered == i - 1 end})
+            ::skip::
         end
         return out
     end

@@ -46,7 +46,8 @@ return run('region_list', {
         same(w.slot.SetPosition_v, {X = RegionList.AT.x, Y = RegionList.AT.y})
         -- In game the list ran up over the pause menu's tab strip: it now starts below the strip (SB's list area from
         -- y 452 to 1900) and clips to its box.
-        same(w.slot.SetSize_v, {X = 1640, Y = 1448}) eq(RegionList.AT.y, 452) eq(w.clip, 1, 'ClipToBounds')
+        same(w.slot.SetSize_v, {X = 1240, Y = 1448}) eq(RegionList.AT.y, 452) eq(w.clip, 1, 'ClipToBounds')
+        ok(RegionList.AT.x + RegionList.AT.w <= 1340, "SB's detail title drew over the list's right edge at 1740")
         local lv = w.ListView_Inven
         eq(#lv.items, 8) eq(spy.made, 8, 'made through make_row')
         for _, x in ipairs(lv.items) do eq(x.DataIndex, -1) eq(x.ItemAlias, 'None') end
@@ -71,6 +72,26 @@ return run('region_list', {
         ours(p).ListView_Inven.select(4)
         r.tick() eq(p.title.t, 'Eyes') eq(p.desc.t, 'Head', 'a header: the region')
         r.close() eq(p.title.t, 'SB name', "SB's text back") eq(p.desc.t, 'SB desc')
+    end,
+    -- After a scroll SB's reused entries drew the old row's text over the new one: a scroll remakes the entries, once
+    -- a scroll; a tick with no scroll and a selection move inside the window remake nothing.
+    a_scroll_remakes_the_entries_once = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('head', rows())
+        local lv = ours(p).ListView_Inven
+        lv.shown = 4
+        r.tick() r.tick()
+        eq(F.count('RegenerateAllEntries'), 0, 'no scroll')
+        lv.select(3) r.tick()
+        eq(F.count('RegenerateAllEntries'), 0, 'a move inside the window')
+        lv.first = 2 r.tick()
+        eq(F.count('RegenerateAllEntries'), 1, 'scrolled down')
+        r.tick() r.tick()
+        eq(F.count('RegenerateAllEntries'), 1, 'once a scroll')
+        lv.first = 0 r.tick()
+        eq(F.count('RegenerateAllEntries'), 2, 'scrolled back up')
     end,
     a_mouse_hover_counts_until_the_pad_moves = function()
         F.reset()

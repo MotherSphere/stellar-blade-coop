@@ -33,9 +33,10 @@ local RegionList={}
 -- In the pause menu's root canvas units (3840 by 2160): left of the studio EVE, where SB's list draws, from below the
 -- pause menu's tab strip to above the key hints: y 452 to 1900, the rows window of SB's pause menu pages
 -- [R ui/kit/online_page.lua Page.AT, from SB's Settings layout]. At y 300 the list ran up over the tab strip in game.
--- The list clips to its box (SetClipping 1, ClipToBounds), so a long list scrolls inside it.
+-- The list clips to its box (SetClipping 1, ClipToBounds), so a long list scrolls inside it. At w 1640 SB's detail
+-- title drew over the list's right edge (game check of 1f93a90): 1240 ends left of it.
 -- shortcut: SB's Nano Suit list box has no readable geometry while paused [V P4 log P11], tune at the game check.
-RegionList.AT={x=100,y=452,w=1640,h=1448}
+RegionList.AT={x=100,y=452,w=1240,h=1448}
 local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
@@ -156,11 +157,33 @@ function RegionList.new(o)
             end
         end
     end
-    -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel.
+    -- The index of the first row our ListView draws, or nil.
+    local function top(lv)
+        local t=nil
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if not found or not lib then return nil end
+        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
+            e=U.valid(e)
+            local it=e and U.valid(lib:GetListItemObject(e))
+            local i=it and lv:GetIndexForItem(it)
+            if i and i>=0 and (not t or i<t) then t=i end
+        end)
+        return t
+    end
+    -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry
+    -- widgets SB's list reuses drew the old row's text over the new one (game check of 1f93a90): a scroll makes them
+    -- again (RegenerateAllEntries), once a scroll.
+    -- shortcut: the reuse is not read in game (no probe of SB's entry Blueprint), remake on scroll until it is.
     function self.tick()
         if cur and not alive() then cur=nil; detail.forget(); hid=nil; return end
         if not cur then return end
         if not cur.lv then fill() end
+        local lv=list_live()
+        if lv then
+            local t=top(lv)
+            if t and cur.top and t~=cur.top then pcall(function() lv:RegenerateAllEntries() end) end
+            cur.top=t or cur.top
+        end
         local row=self.selected()
         local d=panel()
         if row and d then
