@@ -51,6 +51,8 @@
 --     row): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
 --     way in and out). A SortIndex that does not read on an open Nano Suit list is said once.
 --     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
+--     The Custom list closing (Stock, back) gives SB's list the focus again. Each sort step and each closed page entry
+--     logs its cause once a Lua load ('closet sort step from ...', 'page entry <id> closed: <cause>').
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
 --     box at EquipPage.AT): the Colour key, the Colour and options row (the suit row hovered last, else the worn suit,
 --     else SB's refusal sound; the HINT pick is no, so this row is the mouse path), Save look as preset (saved, then
@@ -182,8 +184,20 @@ function EquipPage.new(o)
     local cam_at=nil -- The clock of the camera's last tick (nil: none since it last worked).
     local focus={id=nil} -- Our Exterior button with the focus at the last frame's read.
     local hov=nil -- Our Exterior button under the mouse at the last frame's read.
+    local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
 
     local function worn() return o.closet.choices() or {} end
+    -- One line a cause a Lua load: why a page entry closed or the closet's sort stepped (the game check of f57735d6
+    -- showed the Custom list gone with no line that said why).
+    local function why(key,line)
+        if said_why[key] then return end
+        said_why[key]=true
+        log('equip: '..line)
+    end
+    local function entry_id(e) return e and (e.region or 'page') or 'none' end
+    local function popped(e,cause)
+        why('pop '..cause..' '..entry_id(e),('page entry %s closed: %s'):format(entry_id(e),cause))
+    end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
     local function slots(c)
         if c.slots then return c.slots end
@@ -392,6 +406,18 @@ function EquipPage.new(o)
     end
     local closed -- Forward: every page closed after the online page turned itself off.
     local sort_off -- Forward: the closet's sort off (SB's own sort again).
+    -- SB's list takes the focus back from our Custom list, which closed with it (the game check of f57735d6: in Stock
+    -- the arrows moved nothing). e.index's list (SB's ListView_Inven at the Custom open), else the drawn menu's.
+    local function focus_sb(e)
+        local ok,err=pcall(function()
+            local x=e and e.index
+            local lv=x and U.valid(x.lv) and full(x.lv)==x.full and x.lv
+            if not lv then local m=menu(); lv=m and U.valid(m.WB_Equip_Set.WB_Equip_Inven.ListView_Inven) end
+            local pc=(o.controller or U.controller)()
+            if lv and pc then lv:SetUserFocus(pc) end
+        end)
+        if not ok then why('focus',"SB's list not focused: "..tostring(err)) end
+    end
     -- true when the online page turned itself off (an engine error): the stack closed with one line.
     local function gone()
         if not (kit and kit.off()) then return false end
@@ -442,7 +468,7 @@ function EquipPage.new(o)
             if not built then log('equip: the closet page is off: '..tostring(why)); return false end
             if not top and not first(e) then return false end
         end
-        if top and top.region then region.close(); e.over=true end
+        if top and top.region then popped(top,'a page opened over it'); region.close(); e.over=true end
         counted=drain() -- Presses made on SB's list or the region list are dropped.
         how()
         stack[#stack+1]=e
@@ -471,11 +497,12 @@ function EquipPage.new(o)
     local function back()
         local e=table.remove(stack)
         if not e then return false end
+        popped(e,'back')
         if e.region then region.close() end
         put_back(e)
         if #stack==0 then
             ended(e,true)
-            if e.region=='custom' then sort_off() -- Back on the Custom sort: SB's list as SB sorted it.
+            if e.region=='custom' then sort_off(); focus_sb(e) -- Back on the Custom sort: SB's list as SB sorted it.
             elseif e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
         elseif e.over then -- The region page under it again.
             if kit then pcall(kit.show,false) end
@@ -493,6 +520,7 @@ function EquipPage.new(o)
         local root=stack[1]
         while #stack>0 do
             local e=table.remove(stack)
+            popped(e,'the online page turned off')
             if e.region then region.close() end
             put_back(e)
         end
@@ -575,14 +603,19 @@ function EquipPage.new(o)
         top(false)
     end
     -- One step of the closet's sort after SB's own: Custom (SB's cycle wrapped), then Stock, then SB's own again.
-    local function sort_step()
+    -- cause: what stepped it (logged once a cause, with the sort it left).
+    local function sort_step(cause)
+        why('step '..tostring(sort)..' '..cause,("closet sort step from %s: %s"):format(sort or "SB's",cause))
         if sort==nil then
             if not open_custom() then return end
             sort='custom'
             top(true)
         elseif sort=='custom' then
             local e=stack[#stack]
-            if e and e.region=='custom' then table.remove(stack); region.close(); put_back(e); ended(e) end
+            if e and e.region=='custom' then
+                popped(e,'sort step to Stock ('..cause..')')
+                table.remove(stack); region.close(); put_back(e); ended(e); focus_sb(e)
+            end
             sort='stock'
             list.refresh()
             top(true)
@@ -608,9 +641,10 @@ function EquipPage.new(o)
         end
         if sort_last==nil then sort_last,sort_seen=v,{[v]=true}; return end
         if v==sort_last then return end
+        local was=sort_last
         sort_last=v
-        if sort then sort_step() -- SB sorted past the top hold (a click, or no top hold): a step.
-        elseif sort_seen[v] then sort_step()
+        if sort then sort_step('SortIndex '..was..' to '..v..(top_ok and ' under the top hold' or ''))
+        elseif sort_seen[v] then sort_step('SortIndex '..was..' to '..v..', seen in this cycle')
         else sort_seen[v]=true end
     end
     -- Why the camera does nothing here, or nil on SB's list with no closet page.
@@ -697,7 +731,7 @@ function EquipPage.new(o)
     local function region_select()
         local row=region.selected()
         if not row or row.header then return true end
-        if row.action=='sort' then sort_step(); return true end
+        if row.action=='sort' then sort_step("the Custom list's Sort row"); return true end
         if row.action=='shape' then return open(function() pm.open_shape() end) end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
@@ -708,6 +742,7 @@ function EquipPage.new(o)
     -- kept safe): the region page closed, what it hid back except SB's list, which stays as SB put it.
     local function yield_to_sb()
         local e=table.remove(stack)
+        popped(e,"SB's list showed under it")
         region.close()
         local inven=nil
         pcall(function() inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven) end)
@@ -719,12 +754,13 @@ function EquipPage.new(o)
         log("equip: SB's list opened under the region page: the region page closed")
     end
     -- Every page closed with no refill (forget, stop): what each entry hid back, top first.
-    local function drop()
+    local function drop(cause)
         pinned=nil
         if #stack==0 then return end
         if kit then pcall(kit.show,false) end
         while #stack>0 do
             local e=table.remove(stack)
+            popped(e,cause)
             if e.region then pcall(region.close) end
             put_back(e)
         end
@@ -776,7 +812,8 @@ function EquipPage.new(o)
             local good,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
             bulk=bulk or good==true
             log('equip: '..tostring(line))
-        elseif row.action=='sort' then sort_step() -- The Sort row: the mouse's way into Custom and out of Stock.
+        elseif row.action=='sort' then -- The Sort row: the mouse's way into Custom and out of Stock.
+            sort_step("SB's list's Sort row")
         elseif row.action=='clear_thumbs' then open(function() pm.open_confirm('clear') end,row.id)
         elseif row.action=='reset' then open(function() pm.open_confirm('reset') end,row.id)
         elseif row.fit then
@@ -978,7 +1015,8 @@ function EquipPage.new(o)
                 if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
             end
             if not up then
-                if was then self.forget() end
+                if was then self.forget(('pause page %s, salon %s'):format(tostring(o.pause_page()),
+                    salon.shown() and 'up' or 'down')) end
             elseif on_region() and on_region()~='custom' and sb_list_shown() then yield_to_sb()
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
@@ -1021,7 +1059,8 @@ function EquipPage.new(o)
             if f~=focus.id then focus={id=f} end
             hov=#stack==0 and buttons.hovered and buttons.hovered() or nil
             if sort and top_ok and o.top_presses then
-                for _=1,math.min(o.top_presses() or 0,2) do if sort then sort_step() end end
+                local n=o.top_presses() or 0
+                for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
             local line=camera_hints()
             if sort and (#stack==0 or on_region()=='custom') then
@@ -1075,8 +1114,8 @@ function EquipPage.new(o)
         end
         studio.tick()
     end
-    local function reset()
-        drop()
+    local function reset(cause)
+        drop(cause)
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
         reselect,asked,release_at=nil,0,-math.huge
@@ -1088,8 +1127,8 @@ function EquipPage.new(o)
         send(0)
     end
     -- The pause menu closed, rebuilt or on another tab: the studio drops its look with no engine call.
-    function self.forget()
-        reset()
+    function self.forget(cause)
+        reset('forget'..(cause and ' ('..cause..')' or ''))
         pcall(hints.stop)
         region.forget()
         buttons.forget()
@@ -1099,7 +1138,7 @@ function EquipPage.new(o)
     end
     -- coop off: our rows and tiles out of SB's widgets, SB's look back on the studio; one that raises skips nothing.
     function self.stop()
-        reset()
+        reset('stop')
         if kit then -- The canvas out of the master, every reference of the online page dropped.
             local c=canvas
             canvas=nil

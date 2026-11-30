@@ -1008,6 +1008,45 @@ return run('page', {
             eq(p.sort(), nil, how) eq(R.up, false) eq(s.W.inven.vis, 4)
         end
     end,
+    -- In game (f57735d6) one F past SB's last mode logged the Custom open (one menu, our list shown and focused); then
+    -- SB's MainTab, SB's list and its hint bar showed with 'Sort: Stock' and the arrows moved nothing, with no line
+    -- that said what closed the Custom list. The real sequence: SB's list, the wrap (the top hold counts nothing on
+    -- that frame), SB's refill showing WB_Equip_Inven once, more ticks: Custom stays on top with SB's widgets hidden and
+    -- no entry closed. The next counted F goes to Stock: one line names the cause and the entry, SB's list takes the
+    -- focus back from our list (else the arrows move nothing).
+    custom_stays_after_sbs_refill_and_its_close_is_named_and_refocuses_sbs_list = function()
+        local p, s = make({}, nil, {real_region = true, real_list = function()
+            return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+        end})
+        local W = s.W
+        function W.lv:SetUserFocus() self.focus = true end
+        local function ours() for _, c in ipairs(W.root.children) do if c.ListView_Inven then return c end end end
+        local function lines(needle)
+            local out = {}
+            for _, l in ipairs(s.logs) do if l:find(needle, 1, true) then out[#out + 1] = l end end
+            return out
+        end
+        W.inven.SortIndex = 0; p.tick() s.now = s.now + 0.2
+        W.inven.SortIndex = 1; p.tick() s.now = s.now + 0.2
+        W.inven.SortIndex = 0; s.top_n = 0; p.tick() -- The wrap: Custom.
+        eq(p.sort(), 'custom') ok(ours(), 'our list in the menu')
+        W.inven.vis = 4 -- SB's refill shows its list once.
+        for _ = 1, 6 do s.now = s.now + 0.2; p.tick() end
+        eq(p.sort(), 'custom', 'still Custom') ok(ours(), 'our list still in the menu') eq(p.showing(), true)
+        eq(W.inven.vis, HIDDEN, "SB's list hidden") eq(W.main.vis, HIDDEN, "SB's tab strip hidden")
+        eq(#lines('page entry'), 0, 'no entry closed')
+        W.lv.focus = false
+        s.top_n = 1; s.now = s.now + 0.2; p.tick() -- The next F, kept by the top hold.
+        eq(p.sort(), 'stock') eq(ours(), nil) eq(W.inven.vis, 4)
+        same(lines('page entry'), {'equip: page entry custom closed: sort step to Stock (top hold presses 1)'})
+        eq(#lines('closet sort step from custom: top hold presses 1'), 1)
+        eq(W.lv.focus, true, "SB's list has the focus back")
+        -- Again by the same cause: no second line.
+        s.top_n = 1; p.tick() eq(p.sort(), nil)
+        W.inven.SortIndex = 1; p.tick() W.inven.SortIndex = 0; p.tick() eq(p.sort(), 'custom')
+        s.top_n = 1; p.tick() eq(p.sort(), 'stock')
+        eq(#lines('page entry custom closed: sort step to Stock'), 1, 'one line a cause')
+    end,
     -- The Custom list's Sort: Stock row steps by pad, key and click; a SortIndex change under a closet sort (SB's sort
     -- clicked past the top hold) steps too.
     sort_row_and_sbs_click_step = function()
