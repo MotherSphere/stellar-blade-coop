@@ -416,7 +416,9 @@ return run('page', {
         p.pad('back'); s.now = 1; B.hover_id = nil; B.focus_id = nil; p.tick()
         B.focus_id = 'legs'; s.now = 1.1 -- The press focused it; the click runs before the next tick.
         eq(p.click('left'), true) same(R.opens, {'arms', 'legs'}, 'focused by the click')
-        p.pad('back'); s.now = 2; p.tick()
+        p.pad('back'); s.now = 2; p.tick() -- This tick read the pad's focus on legs.
+        s.now = 2.1 -- A click elsewhere a tenth of a second later: the focus did not change by this click.
+        eq(p.click('left'), false) same(R.opens, {'arms', 'legs'}, 'no time window')
         s.now = 3; p.tick() -- Focused by the pad a second ago: a click elsewhere opens nothing.
         eq(p.click('left'), false) same(R.opens, {'arms', 'legs'})
     end,

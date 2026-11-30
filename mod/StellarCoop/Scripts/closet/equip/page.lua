@@ -64,8 +64,8 @@
 --     it; stop also takes its canvas (the master root's child its build added) out of the master.
 --   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 3 (pick:
 --     SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from SB's own buttons). Select on it
---     (pad A, Enter, Space) or a left click on the button under the mouse, or on the one the click focused (since the
---     last frame or within CLICK s), opens its region's page: the first entry of the stack (SB's list, tab strip and
+--     (pad A, Enter, Space) or a left click on the button under the mouse, or on the one the click focused (its focus
+--     changed since the last frame's read: by this click), opens its region's page: the first entry of the stack (SB's list, tab strip and
 --     hint bar hidden as above), closet/equip/region_list.lua's list with page_model.region_rows. Back (B, Esc) on our
 --     button is SB's.
 --   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
@@ -116,7 +116,6 @@ local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
 EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=60}}
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
-EquipPage.CLICK=0.3 -- s after our Exterior button took the focus in which a left click opens it.
 local HIDDEN=2 -- ESlateVisibility.
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 
@@ -166,7 +165,7 @@ function EquipPage.new(o)
     local l3=nil -- The last L3 bit (the camera reads its own; this one only logs a refused press).
     local cam_said=nil -- The camera's refusal last logged (nil again once the camera works).
     local cam_at=nil -- The clock of the camera's last tick (nil: none since it last worked).
-    local focus={id=nil,at=-math.huge} -- Our Exterior button that took the focus last, and when (read each frame).
+    local focus={id=nil} -- Our Exterior button with the focus at the last frame's read.
 
     local function worn() return o.closet.choices() or {} end
     -- The slots a choice holds for these rules: its own list, else its fit's Slot (a suit with none: FullOutfit).
@@ -856,7 +855,7 @@ function EquipPage.new(o)
         -- a hover read that misses the click must not leave it focused only).
         local hovered=#stack==0 and button=='left' and buttons.hovered and buttons.hovered()
         local f=not hovered and #stack==0 and button=='left' and buttons.focused and buttons.focused()
-        if f and (f~=focus.id or clock()-focus.at<EquipPage.CLICK) then hovered=f end
+        if f and f~=focus.id then hovered=f end -- Focused by this click: the last frame's read had another.
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
             if sb_list_shown() then log("equip: SB's list opened by the click: no region page"); return true end
@@ -925,7 +924,7 @@ function EquipPage.new(o)
             end
             l3=l
             local f=#stack==0 and buttons.focused and buttons.focused() or nil
-            if f~=focus.id then focus={id=f,at=clock()} end
+            if f~=focus.id then focus={id=f} end
             if sort and top_ok and o.top_presses then
                 for _=1,math.min(o.top_presses() or 0,2) do if sort then sort_step() end end
             end
