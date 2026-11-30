@@ -85,6 +85,8 @@ function L.new(o)
     local cab=nil -- {which, root, parts={body=,door=,cable=}, dz, gate, failed}
     local ride=nil -- {kind='down'|'up'|'arrive'|'back', t0, last, ...}
     local pending=nil -- {to='bottom'|'top', due=os.clock deadline}
+    local holding={} -- The controllers' paths of her holds, kept in the store with the actors' paths.
+    local left={} -- The holds an earlier Lua load left, given back at the first pass.
     local function line(name) return o.status():match(' '..name..'=(%S+)') end
     -- The cutscene or talk SB plays now, or nil (status.inc's theater word, read as world/maps/sboxion/recover.lua does).
     local function cutscene()
@@ -105,6 +107,7 @@ function L.new(o)
             local h=cab and cab.parts[name]
             if h then paths[#paths+1]=e.path(h) end
         end
+        for _,path in ipairs(holding) do paths[#paths+1]='hold='..path end
         if #paths>0 then pcall(o.store.save,table.concat(paths,' ')) else pcall(o.store.clear) end
     end
     local function remove_cab()
@@ -167,6 +170,8 @@ function L.new(o)
     local function hold(on)
         local ok,why=pcall(e.hold,on)
         if not ok then log('lift: move input '..(on and 'hold' or 'release')..' failed: '..tostring(why)) end
+        if not on then holding={} elseif ok and why then holding[#holding+1]=why end
+        keep_paths()
     end
     local function fail(why)
         log('lift: '..why)
@@ -194,6 +199,12 @@ function L.new(o)
 
     -- Each 250 ms pass.
     function self.tick()
+        for _,path in ipairs(left) do
+            local ok,why=pcall(e.unhold,path)
+            log('lift: the move input hold of an earlier Lua load: '
+                ..(ok and (why and 'given back' or 'its controller is gone') or 'not given back: '..tostring(why)))
+        end
+        left={}
         load()
         local m=o.me()
         if not m then return end
@@ -442,14 +453,17 @@ function L.new(o)
         remove_cab()
         if o.store then pcall(o.store.clear) end
     end
-    -- At each Lua load: the actors an earlier load left, by their paths, while each is still a lift piece.
+    -- At each Lua load: the actors an earlier load left, by their paths, while each is still a lift piece; its holds of
+    -- her move input kept for the first pass.
     if o.store then
         local ok,text=pcall(o.store.load)
         if ok and text then
             for path in text:gmatch('%S+') do
-                local swept,why=pcall(e.sweep,path)
-                if not swept then log('lift: sweep of '..path..' failed: '..tostring(why))
-                elseif why then log('lift: removed '..path..' an earlier Lua load left') end
+                if path:find('^hold=') then left[#left+1]=path:sub(6) else
+                    local swept,why=pcall(e.sweep,path)
+                    if not swept then log('lift: sweep of '..path..' failed: '..tostring(why))
+                    elseif why then log('lift: removed '..path..' an earlier Lua load left') end
+                end
             end
         end
         pcall(o.store.clear)

@@ -10,7 +10,7 @@
 -- arrival in SBO Xion with the gate rising and the input given back; a refusal of enter_at sends the cabin back up;
 -- the ride up calls leave and the E04 arrival puts EVE on the top cabin under SB's black, its gate rising even when
 -- the put is refused; no reload after the ride up sends the cabin back down; a map change mid-ride that is not the
--- lift's stops the ride; coop off mid-ride; the sweep of an earlier load's actors.
+-- lift's stops the ride; coop off mid-ride; the sweep of an earlier load's actors and the give-back of its holds.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local D=require('world.xionlift.data')
 local L=require('world.xionlift.lift')
@@ -65,7 +65,8 @@ engine={
     sweep=function(path) calls[#calls+1]='sweep '..path; return true end,
     sound=function(path) sounds[#sounds+1]=path end,
     black=function(hold,fade,out) blacks[#blacks+1]={hold,fade,out}; return true end,
-    hold=function(on) holds[#holds+1]=on end,
+    hold=function(on) holds[#holds+1]=on; if on then return '/Game/pc' end end,
+    unhold=function(path) calls[#calls+1]='unhold '..path; return true end,
     put=function(at,yaw) puts[#puts+1]={at=at,yaw=yaw}; return engine.refuse_put~=true end,
 }
 local slot_ok,mode,photo
@@ -395,4 +396,14 @@ assert(logged('the game refused the put at the top cabin') and made[#made-1].gat
 in_e04()
 run(lift,8)
 assert(made[#made-1].gate==0 and alive()==3 and lift.hint(),'The top gate up: '..made[#made-1].gate)
+-- A Lua reload mid-ride: the next load gives back, at its first pass, the hold the earlier load left on her controller.
+lift=both_ends()
+assert(lift.press())
+run(lift,3)
+assert(store_text:find('hold=/Game/pc',1,true),tostring(store_text))
+lift=new()
+assert(calls[#calls]~='unhold /Game/pc','Not at the load: on the game thread at the first pass')
+local function unholds() local n=0; for _,c in ipairs(calls) do if c=='unhold /Game/pc' then n=n+1 end end; return n end
+lift.tick(); lift.tick()
+assert(unholds()==1,'The earlier hold given back once: '..unholds())
 print('xionlift_lift_test ok')

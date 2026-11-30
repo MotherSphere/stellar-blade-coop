@@ -162,20 +162,28 @@ function Engine.black(hold,fade,out)
     if read then return up end
 end
 -- Her move input held (on) or given back. AController::SetIgnoreMoveInput counts: each hold is given back once, on the
--- controller that took it, while it is still that object (a map change makes a new one).
+-- controller that took it, while it is still that object (a map change makes a new one). A hold returns that
+-- controller's path, for Engine.unhold after a Lua reload.
 local held={}
 function Engine.hold(on)
     if on then
         local pc=assert(N.controller(),'no player controller')
         pc:SetIgnoreMoveInput(true)
         held[#held+1]={pc=pc,path=path_of(pc)}
-        return
+        return held[#held].path
     end
     for k=#held,1,-1 do
         local pc=Actors.same(held[k].pc,held[k].path)
         held[k]=nil
         if pc then pc:SetIgnoreMoveInput(false) end
     end
+end
+-- A hold an earlier Lua load left, by its controller's path: given back once while her controller is still that one.
+function Engine.unhold(path)
+    local pc=N.controller()
+    if not (pc and path_of(pc)==path) then return false end
+    pc:SetIgnoreMoveInput(false)
+    return true
 end
 -- EVE put at a place facing yaw; false when the game refused: world/maps/sboxion/engine.lua's Engine.put, copied.
 -- K2_TeleportTo's exec 0x1446b65a0 leaves the engine's test of the spot on, so the call can refuse. Then
