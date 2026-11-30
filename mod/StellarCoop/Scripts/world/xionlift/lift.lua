@@ -84,7 +84,7 @@ function L.new(o)
     local map=nil -- The map of the last pass.
     local cab=nil -- {which, root, parts={body=,door=,cable=}, dz, gate, failed}
     local ride=nil -- {kind='down'|'up'|'arrive'|'back', t0, last, ...}
-    local pending=nil -- {to='bottom'|'top', due=os.clock deadline}
+    local pending=nil -- {to='bottom'|'top', due=os.clock deadline}, then {to, landed=os.clock deadline, black}
     local holding={} -- The controllers' paths of her holds, kept in the store with the actors' paths.
     local left={} -- The holds an earlier Lua load left, given back at the first pass.
     local function line(name) return o.status():match(' '..name..'=(%S+)') end
@@ -212,39 +212,48 @@ function L.new(o)
             map,cab=m.map,nil -- The actors went with the old world.
             keep_paths()
             if pending then
-                local to=pending.to
-                pending=nil
                 ride=nil
-                if which_of(map)~=to then
-                    log('lift: the map change put EVE on '..map..': no '..to..' arrival')
+                if which_of(map)~=pending.to then
+                    log('lift: the map change put EVE on '..map..': no '..pending.to..' arrival')
+                    pending=nil
                     hold(false)
-                elseif to=='bottom' then
-                    local ok,why=arrival_cab('bottom')
-                    if not ok then return fail('no bottom cabin at the arrival: '..why) end
-                    hold(true)
-                    start('arrive',{wait=D.ARRIVE_WAIT})
-                    log('lift: arrived in SBO Xion at '..place(m.at))
-                else
-                    local black=pcall(e.black,D.TOP_BLACK,0,1)
-                    local ok,why=arrival_cab('top')
-                    if not ok then return fail('no top cabin at the arrival: '..why) end
-                    local p=ends.top
-                    local put,said=pcall(e.put,p.at,p.yaw)
-                    if not put or said==false then
-                        fail('the game refused the put at the top cabin'..(put and '' or ': '..tostring(said)))
-                    else
-                        hold(true)
-                        log('lift: arrived in Xion at '..place(p.at)..(black and '' or ' (no black)'))
-                    end
-                    start('arrive',{wait=D.TOP_BLACK}) -- The gate rises even when she stands elsewhere.
+                    return
                 end
-                return
-            end
-            if ride then -- Not the lift's map change (SB's fast travel, a death, a warp): the ride ends there.
+                -- The status's slot line can lag SB's map change (no record key, no ends): the arrival waits for it up
+                -- to TOP_BLACK s, the top one under SB's black.
+                pending={to=pending.to,landed=os.clock()+D.TOP_BLACK}
+                if pending.to=='top' then pending.black=pcall(e.black,D.TOP_BLACK,0,1) end
+            elseif ride then -- Not the lift's map change (SB's fast travel, a death, a warp): the ride ends there.
                 log('lift: the map changed to '..map..' during the ride: the ride stops')
                 ride=nil
                 hold(false)
             end
+        end
+        if pending and pending.landed then
+            if not key and os.clock()<=pending.landed then return end
+            local to,black=pending.to,pending.black
+            pending=nil
+            if not key then return fail('no '..to..' cabin at the arrival: the slot line read no co-op save') end
+            if to=='bottom' then
+                local ok,why=arrival_cab('bottom')
+                if not ok then return fail('no bottom cabin at the arrival: '..why) end
+                hold(true)
+                start('arrive',{wait=D.ARRIVE_WAIT})
+                log('lift: arrived in SBO Xion at '..place(m.at))
+            else
+                local ok,why=arrival_cab('top')
+                if not ok then return fail('no top cabin at the arrival: '..why) end
+                local p=ends.top
+                local put,said=pcall(e.put,p.at,p.yaw)
+                if not put or said==false then
+                    fail('the game refused the put at the top cabin'..(put and '' or ': '..tostring(said)))
+                else
+                    hold(true)
+                    log('lift: arrived in Xion at '..place(p.at)..(black and '' or ' (no black)'))
+                end
+                start('arrive',{wait=D.TOP_BLACK}) -- The gate rises even when she stands elsewhere.
+            end
+            return
         end
         if pending and os.clock()>pending.due then
             local to=pending.to

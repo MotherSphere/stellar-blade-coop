@@ -9,8 +9,9 @@
 -- moves; the ride down's steps on the game clock (gate, cabin, sounds, black, enter_at with the bottom end), the
 -- arrival in SBO Xion with the gate rising and the input given back; a refusal of enter_at sends the cabin back up;
 -- the ride up calls leave and the E04 arrival puts EVE on the top cabin under SB's black, its gate rising even when
--- the put is refused; no reload after the ride up sends the cabin back down; a map change mid-ride that is not the
--- lift's stops the ride; coop off mid-ride; the sweep of an earlier load's actors and the give-back of its holds.
+-- the put is refused, after a slot line that lags the reload; no reload after the ride up sends the cabin back down;
+-- a map change mid-ride that is not the lift's stops the ride; coop off mid-ride; the sweep of an earlier load's
+-- actors and the give-back of its holds.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local D=require('world.xionlift.data')
 local L=require('world.xionlift.lift')
@@ -406,4 +407,29 @@ assert(calls[#calls]~='unhold /Game/pc','Not at the load: on the game thread at 
 local function unholds() local n=0; for _,c in ipairs(calls) do if c=='unhold /Game/pc' then n=n+1 end end; return n end
 lift.tick(); lift.tick()
 assert(unholds()==1,'The earlier hold given back once: '..unholds())
+-- The slot line lagging SB's reload by a pass (slot=none, no record key): the top arrival waits for it under the black.
+local COOP=MOD
+lift=both_ends()
+assert(lift.press())
+run(lift,10.8)
+local before_puts=#puts
+MOD=COOP:gsub('slot=coop','slot=none')
+me={at={X=0,Y=0,Z=0},map=D.TOP_MAP}
+clock=clock+0.25
+lift.tick()
+MOD=COOP
+clock=clock+0.25
+lift.tick()
+assert(#puts==before_puts+1 and puts[#puts].at.X==TOP_AT.X and blacks[#blacks][1]==D.TOP_BLACK and blacks[#blacks][2]==0,
+    'The top arrival after the lag: '..#puts..' '..before_puts..' '..table.concat(blacks[#blacks],','))
+-- A slot line that never reads: the arrival given up after TOP_BLACK s, said once.
+lift=both_ends()
+assert(lift.press())
+run(lift,10.8)
+before_puts=#puts
+MOD=COOP:gsub('slot=coop','slot=none')
+me={at={X=0,Y=0,Z=0},map=D.TOP_MAP}
+for _=1,20 do clock=clock+0.25; lift.tick() end
+MOD=COOP
+assert(#puts==before_puts and logged('no top cabin at the arrival'),'Given up')
 print('xionlift_lift_test ok')
