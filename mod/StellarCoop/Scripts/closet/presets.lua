@@ -179,6 +179,7 @@ function Presets.new(o)
                 if not p.look then presets[n]=nil end -- Items with no look line.
                 for _,x in pairs(p.opts) do x.variant=x.variant or 1 end
             end
+            return 'v2'
         else
             local old=read_v1(line,favs)
             if old then
@@ -194,7 +195,9 @@ function Presets.new(o)
                     keep()
                     log('presets: '..count..' presets converted to v2, old file in '..Presets.BACKUP)
                 end
+                return saved==true and 'converted' or 'older, not converted'
             end
+            return line=='' and 'empty' or 'no v2 marker, no older preset'
         end
     end
     -- The file read once it reads: a read refused (a lock of another program, errno not 2) leaves the presets unread,
@@ -211,8 +214,14 @@ function Presets.new(o)
             return false
         end
         loaded=true
-        read(line or '')
+        local kind=line==nil and 'no file' or read(line)
         if said_unread then log('presets: '..Presets.FILE..' read') end
+        -- One line a Lua load: what the file held, so a game check shows whether the Presets page got its presets.
+        local count,bad,nfav=0,0,0
+        for _,p in pairs(presets) do count=count+1; if p.raw then bad=bad+1 end end
+        for _ in pairs(favs) do nfav=nfav+1 end
+        log(('presets: %d read from %s (%s), %d with a look that does not read, %d favourites'):format(count,
+            Presets.FILE,kind,bad,nfav))
         return true
     end
     ensure()

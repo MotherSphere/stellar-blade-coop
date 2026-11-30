@@ -155,7 +155,12 @@ function RegionList.new(o)
         local first,picked=nil,nil
         for _,row in ipairs(cur.rows) do
             local x=o.make_row(cls,lv,nil)
-            if x then
+            if not x then
+                once('region list: '..tostring(cur.region)..': row '..tostring(row.id)..' left out: no row made')
+            end
+            -- A row whose icon or AddItem raises is left out (logged once), the next rows still filled.
+            local fine,e=true,nil
+            if x then fine,e=pcall(function()
                 x.ItemName=FText(row.text or '')
                 x.ItemAlias=FName('None')
                 x.IconAssetPath=o.icon(row) or x.IconAssetPath
@@ -170,11 +175,17 @@ function RegionList.new(o)
                 x.SlotType=1 -- NanoSuit's: the row draws as SB's suit rows [V research slot table].
                 x.RedDotState=2 -- No red dot [V P3 log:556-595, 606].
                 lv:AddItem(x)
+            end) end
+            if not fine then once('region list: '..tostring(cur.region)..': row '..tostring(row.id)..' left out: '..
+                tostring(e)) end
+            if x and fine then
                 cur.kept[#cur.kept+1]={o=x,full=full(x),row=row}
                 if not first and not row.header then first=x end
                 if cur.at and row.id==cur.at then picked=x end
             end
         end
+        -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
+        if cur.region=='presets' then log('region list: presets: '..#cur.rows..' rows, '..#cur.kept..' in the list') end
         first=picked or first
         if first then lv:BP_SetSelectedItem(first) end
         if picked then pcall(function() lv:BP_ScrollItemIntoView(picked) end) end

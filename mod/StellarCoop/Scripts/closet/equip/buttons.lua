@@ -40,8 +40,8 @@
 -- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
 --     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
--- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, info() -> string, focus(region), forget(),
---     stop()}
+-- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, info() -> string, focus(region),
+--     forget(), stop()}
 local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
 local Buttons={}

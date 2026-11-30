@@ -188,6 +188,28 @@ return run('region_list', {
         r.stop()
         eq(F.count('RemoveFromParent WB_Equip_InvenList_C'), 1) eq(r.shown(), false)
     end,
+    -- A row whose icon raises is left out, logged once; the next rows still fill. The Presets page logs its row count
+    -- at each fill (game check of b2183eca: only Save current look showed).
+    a_row_that_raises_is_left_out_and_the_presets_count_logged = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p, {icon = function(row)
+            if row.id == 'preset:1' then error('no glyph') end
+            return "Texture2D'/G/x'"
+        end})
+        r.open('presets', {{id = 'save', text = 'Save'}, {id = 'preset:1', text = 'Preset 1'},
+            {id = 'preset:2', text = 'Preset 2'}})
+        local lv = ours(p).ListView_Inven
+        eq(#lv.items, 2, 'Save and Preset 2') eq(lv.items[2].ItemName, 'Preset 2')
+        local raised, counted = 0, 0
+        for _, m in ipairs(spy.logs) do
+            if m:find('region list: presets: row preset:1 left out: ', 1, true) and m:find('no glyph', 1, true) then
+                raised = raised + 1
+            end
+            if m == 'region list: presets: 3 rows, 2 in the list' then counted = counted + 1 end
+        end
+        eq(raised, 1, table.concat(spy.logs, ' | ')) eq(counted, 1)
+    end,
     no_row_class_logs_and_fills_later = function()
         F.reset()
         local p = F.page({})

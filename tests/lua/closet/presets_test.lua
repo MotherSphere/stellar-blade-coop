@@ -246,7 +246,9 @@ run('presets', {
     end,
     -- The installed file of the game check (one converted preset of a pack outfit not installed here): listed, on the
     -- Presets page too. A first read refused by a lock (errno 13) leaves the presets unread, logged, tried again at
-    -- the next use; nothing is written while unread.
+    -- the next use; nothing is written while unread. This exact line also listed before the retry (b2183eca): the
+    -- game log shows no refused read of this file, so the cause of the empty Presets page is not proven. The read
+    -- logs what it held for the next game check.
     the_installed_file_lists_its_preset_after_a_refused_read = function()
         local line = '1 keep=colour\t1 keep=head\t1 keep=shape\t1 look AiK_VIPGuard_9099.dekcnsAiK_Weapon_VIP_12008\t' ..
             '1 o:AiK_VIPGuard_9099.dekcnsAiK_Weapon_VIP_12008 colour:1=custom:0.75,0.75,0.75,1\t' ..
@@ -268,6 +270,8 @@ run('presets', {
             locked = false
             local list = p.list()
             eq(#list, 1, 'read at the next use')
+            ok(has(r.log, 'presets: 1 read from coop-closet-presets.txt (v2), 0 with a look that does not read, ' ..
+                '1 favourites'), 'what the read held, logged')
             eq(list[1].n, 1) eq(list[1].fit, 'AiK_VIPGuard_9099.dekcnsAiK_Weapon_VIP_12008') eq(list[1].gone, true)
             eq(p.is_fav('AncientAngel719_P'), true)
             -- The Presets page's rows of that file.
@@ -276,6 +280,23 @@ run('presets', {
                 dress = r.dress})
             local rows = pm.region_rows('presets')
             eq(#rows, 2) eq(rows[2].id, 'preset:1') eq(rows[2].text, 'Preset 1') eq(rows[2].line, T.en.closet.equip.missing)
+        end)
+    end,
+    -- The read logs once what the file held: no file, an empty file, v2.
+    the_first_read_logs_what_the_file_held = function()
+        with_suit(function()
+            for _, c in ipairs({{nil, '0 read from coop-closet-presets.txt (no file)'},
+                {'', '0 read from coop-closet-presets.txt (empty)'},
+                {table.concat({'1 look s', '2 look s', 'v2'}, '\t'),
+                    '2 read from coop-closet-presets.txt (v2), 0 with a look that does not read'}}) do
+                local r = rig()
+                r.pstore.file = c[1]
+                local p = r.new()
+                ok(has(r.log, 'presets: ' .. c[2]), table.concat(r.log, ' | '))
+                local n = #r.log
+                p.list() p.list()
+                eq(#r.log, n, 'once')
+            end
         end)
     end,
     -- A look line Dress.parse refuses: the preset is refused (no dress.off, nothing worn), kept in the file as it was.
