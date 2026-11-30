@@ -57,6 +57,10 @@ local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two
 local SIZEBOX='/Script/UMG.SizeBox'
 local SCALEBOX='/Script/UMG.ScaleBox'
 local SCALE_TO_FIT=2 -- EStretch::ScaleToFit [V Ghidra 26123051: enumerator table 0x145ff76c0].
+-- EHorizontalAlignment::HAlign_Left [V Ghidra 26123051: enumerator table 0x145fe1450: HAlign_Fill (name 0x145fd8bf8)
+-- 0, HAlign_Left (name 0x145fd8be8) 1]. Our rows sit left in the column as SB's rows do: a row of two small tiles
+-- drew centred (game check of b2183eca).
+local HALIGN_LEFT=1
 
 local function full(x) return U.text(x:GetFullName()) end
 -- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
@@ -261,7 +265,9 @@ function Buttons.new(o)
         for _=1,math.ceil(n/per) do
             local hb=U.valid(StaticConstructObject(U.find(HBOX),U.valid(main.WidgetTree) or main))
             if not hb then once('equip buttons: no HorizontalBox made'); break end
-            put_slot(vb:AddChild(hb),ref)
+            local sl=vb:AddChild(hb)
+            put_slot(sl,ref)
+            pcall(function() U.valid(sl):SetHorizontalAlignment(HALIGN_LEFT) end)
             rows[#rows+1]={w=hb,full=full(hb)}
             out[#out+1]=hb
         end
@@ -318,7 +324,7 @@ function Buttons.new(o)
                 sc:SetStretch(SCALE_TO_FIT)
                 sc:AddChild(btn)
                 sb:AddChild(sc)
-                return sb
+                return {sb,sc}
             end)
             if ok then return e end
             once('equip buttons: no small tile: '..tostring(e))
@@ -327,9 +333,10 @@ function Buttons.new(o)
             local hb=boxes[math.ceil(i/per)]
             local btn=hb and U.valid(U.find(WIDGETS):Create(pc,lb:GetClass(),pc))
             if btn then
-                put_slot(hb:AddChild(size and wrap(btn) or btn),bslot)
+                local boxes2=size and wrap(btn)
+                put_slot(hb:AddChild(boxes2 and boxes2[1] or btn),bslot)
                 glyph(btn,id,name)
-                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
+                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn),wrap=boxes2}
             else once('equip buttons: Create gave no button') end
         end
     end
@@ -340,11 +347,17 @@ function Buttons.new(o)
         end
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
-    -- game check of 1f93a90: a click on our button read no hover on the user widget).
+    -- game check of 1f93a90: a click on our button read no hover on the user widget), else our SizeBox's or ScaleBox's
+    -- around a small tile (game check of b2183eca: a click on a small tile read no hover on the copy or its Button;
+    -- Slate marks each widget on the path to the one under the mouse hovered).
     function self.hovered()
         for _,k in ipairs(kept) do
             if live(k) then
                 if k.w:IsHovered() then return k.id end
+                for _,b in ipairs(k.wrap or {}) do
+                    local ok,h=pcall(function() return U.valid(b) and b:IsHovered() end)
+                    if ok and h then return k.id end
+                end
                 for _,b in ipairs(k.inner or {}) do
                     local ok,h=pcall(function() return U.valid(b) and b:IsHovered() end)
                     if ok and h then return k.id end

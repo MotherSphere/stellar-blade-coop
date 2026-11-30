@@ -141,7 +141,7 @@ return run('buttons', {
         eq(#p.sb_rows[3].children, 2, 'LookButton3 and 7 stay in their row')
         local box = vb.children[4]
         same(box.Slot.SetPadding_v, {Left = 0, Top = 12, Right = 0, Bottom = 4}, 'our row: LookButton3 row padding')
-        eq(box.Slot.SetHorizontalAlignment_v, 2)
+        eq(box.Slot.SetHorizontalAlignment_v, 1, 'our row left as SB rows sit (HAlign_Left), not the row slot 2')
         same(vb.children[5].Slot.SetPadding_v, {Left = 0, Top = 30, Right = 0, Bottom = 0},
             'Comrades keeps its padding')
         eq(box.children[1].img.tex, TEX, 'the glyph on the icon Image') eq(box.children[1].bg.tex, nil, 'not the back')
@@ -288,6 +288,16 @@ return run('buttons', {
         btn.focus = false
         vb.children[5].children[3].children[1].children[1].hover = true
         eq(b.hovered(), 'body')
+        vb.children[5].children[3].children[1].children[1].hover = false
+        -- The mouse read only on our SizeBox or ScaleBox around the copy: still that tile.
+        vb.children[5].children[2].hover = true
+        eq(b.hovered(), 'legs', 'the SizeBox hovered')
+        vb.children[5].children[2].hover = false
+        vb.children[4].children[2].children[1].hover = true
+        eq(b.hovered(), 'head', 'the ScaleBox hovered')
+        vb.children[4].children[2].children[1].hover = false
+        -- Our rows sit left like SB's (HAlign_Left 1): a short last row is not centred.
+        eq(vb.children[4].Slot.SetHorizontalAlignment_v, 1) eq(vb.children[5].Slot.SetHorizontalAlignment_v, 1)
         same(spy.logs, {'equip buttons: SB tile 200x240, padding 20: ours 90x108, 4 to a row'})
         b.stop()
         eq(F.count('RemoveFromParent HorizontalBox'), 2, 'both rows out')
