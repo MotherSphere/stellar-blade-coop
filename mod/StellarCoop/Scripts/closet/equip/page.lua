@@ -141,6 +141,7 @@ local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; res
 local MENU='WB_GameMenu_Master_C' -- SB's pause menu class [V P3 log step 5: master WB_GameMenu_Master_C].
 local SET='WB_Equip_Set_C' -- The Equipment page's class in the pause menu [V P3 log step 5: WB_Equip_Set_C].
 local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class (SB's sort label is one; its name is not read).
+local LISTS='/Script/UMG.ListViewBase' -- UMG's list base (ListView, TileView; UListViewBase, string 0x1461eba88).
 local WALK_CAP=500 -- Widgets read at most by one walk of WB_Equip_Inven's tree.
 
 function EquipPage.new(o)
@@ -672,18 +673,22 @@ function EquipPage.new(o)
             top(true)
         else sort_off() end
     end
-    -- The TextBlocks of SB's WB_Equip_Inven by full name ({w, text}); its ListView's entries are not walked (a
-    -- ListView has no panel children). A widget of SB's own inside it (a UserWidget: no panel children, its own
+    -- The TextBlocks of SB's WB_Equip_Inven by full name ({w, text}). ListView_Inven and any other ListView or
+    -- TileView are not walked: their entries' row names change with SB's order (the game check of 101205e5 saw two
+    -- texts change on SB's sort step). A widget of SB's own inside it (a UserWidget: no panel children, its own
     -- WidgetTree) is walked through its tree: the game check of 28aab25a showed SB's label unchanged with no line. nil
     -- when the tree does not read (its error logged once).
     local function inven_texts()
         local ok,out=pcall(function()
             local inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven)
             local cls=U.find(TEXT)
+            local ok_lists,lists=pcall(U.find,LISTS) -- nil: only ListView_Inven by itself is left out.
+            if not ok_lists then lists=nil end
+            local lv=U.valid(inven.ListView_Inven)
             local out,seen={},0
             local function go(v)
                 v=U.valid(v)
-                if not v or seen>=WALK_CAP then return end
+                if not v or seen>=WALK_CAP or v==lv or (lists and v:IsA(lists)) then return end
                 seen=seen+1
                 if v:IsA(cls) then out[full(v)]={w=v,text=U.text(v:GetText())}; return end
                 local n=0
@@ -709,14 +714,22 @@ function EquipPage.new(o)
                     changed[#changed+1]={w=x.w,full=k,was=texts_at[k].text,text=x.text}
                 end
             end
-            if #changed==1 then
-                local c=changed[1]
+            -- More than one: the label learned on an earlier step, when it is one of them.
+            local c=#changed==1 and changed[1] or nil
+            for _,x in ipairs(#changed>1 and label and changed or {}) do if x.full==label.full then c=x end end
+            if c then
                 if not (label and label.full==c.full) then label={w=c.w,full=c.full} end
                 why('label found',("SB's sort label: %s ('%s' to '%s')"):format(c.full,tostring(c.was),
                     tostring(c.text)))
             elseif not said_label then
                 said_label=true
-                log(("equip: SB's sort step changed %d texts of its list: the sort label not found"):format(#changed))
+                table.sort(changed,function(a,b) return a.full<b.full end)
+                local all={}
+                for i,x in ipairs(changed) do
+                    all[i]=("%s ('%s' to '%s')"):format(x.full,tostring(x.was),tostring(x.text))
+                end
+                log(("equip: SB's sort step changed %d texts of its list: the sort label not found%s"):format(
+                    #changed,#all>0 and ': '..table.concat(all,', ') or ''))
             end
         end
         texts_at=now
