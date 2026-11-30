@@ -4,7 +4,7 @@
 -- T.fr of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='OUTILS DE TEST',
+    head={closet='Stellar Closet',tools='OUTILS DE TEST',
         modes='MODES',
         session='SESSION',settings='RÉGLAGES',help='AIDE',controls='TOUCHES',photo='MODE PHOTO',partner='PARTENAIRE',
         ghost='FANTÔME',saves='SAUVEGARDES',combat='COMBAT',display='AFFICHAGE',chat='DISCUSSION',line='LIGNE CO-OP'},
@@ -492,7 +492,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Enregistrer en préréglage',filter='Afficher : %s',
+        equip={no_open='Ouvre le menu pause : Stellar Closet est sur son onglet Équipement.',save_preset='Enregistrer en préréglage',filter='Afficher : %s',
             filters={all='Tous',favourites='Favoris',original='Originaux',custom='Perso'},
             reset='Réinitialiser Stellar Closet',make_thumbs='Créer les aperçus',clear_thumbs='Effacer les aperçus',stock='(aperçu seul)',
             colour='Couleur et options',global='Couleurs globales',wear='Porter',rename='Renommer',delete='Supprimer',
@@ -647,7 +647,7 @@ return {
         plate_resident_a='Habitant',plate_resident_a_hello='Entre si tu veux. Reste juste loin de la cible de fléchettes.',
         plate_mechanic='Mécanicien',plate_mechanic_hello='Apporte-moi ce que les rues d\'en haut ont jeté.',
         plate_resident_b='Habitante',plate_resident_b_hello='On est descendus quand l\'escalier a été fini.'},
-    hub={tabs={online='En ligne',closet='Garde-robe',shop='Boutique',settings='Réglages',help='Aide'},
+    hub={closet_desc='Ouvre le menu pause sur la page Équipement.',tabs={online='En ligne',closet='Garde-robe',shop='Boutique',settings='Réglages',help='Aide'},
         shop={team="Boutique d'équipe",night='Boutique Night Operation',locked='Sauvegardes co-op seulement'},
         lobby_menu='Menu du hall',
         refused={combat="Le menu SBO ne s'ouvre pas en combat.",

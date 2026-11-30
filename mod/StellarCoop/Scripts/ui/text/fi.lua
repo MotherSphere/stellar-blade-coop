@@ -4,7 +4,7 @@
 -- T.fi of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TESTITYÖKALUT',
+    head={closet='Stellar Closet',tools='TESTITYÖKALUT',
         modes='PELITILAT',
         session='ISTUNTO',settings='ASETUKSET',help='OHJE',controls='NÄPPÄIMET',photo='KUVAUSTILA',partner='KUMPPANI',
         ghost='HAAMU',saves='TALLENNUKSET',combat='TAISTELU',display='NÄYTTÖ',chat='KESKUSTELU',line='CO-OP-LINJA'},
@@ -487,7 +487,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Tallenna ulkoasu esiasetukseksi',filter='Näytä: %s',
+        equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',save_preset='Tallenna ulkoasu esiasetukseksi',filter='Näytä: %s',
             filters={all='Kaikki',favourites='Suosikit',original='Alkuperäiset',custom='Omat'},
             reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
             colour='Väri ja asetukset',global='Yleiset värit',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
@@ -642,7 +642,7 @@ return {
         plate_resident_a='Asukas',plate_resident_a_hello='Tule sisään, jos haluat. Pysy vain poissa tikkataulun luota.',
         plate_mechanic='Mekaanikko',plate_mechanic_hello='Tuo minulle se, minkä yläkadut heittivät pois.',
         plate_resident_b='Asukas',plate_resident_b_hello='Tulimme alas, kun portaat valmistuivat.'},
-    hub={tabs={online='Online',closet='Vaatekaappi',shop='Kauppa',settings='Asetukset',help='Ohje'},
+    hub={closet_desc='Avaa taukovalikon Varusteet-sivulle.',tabs={online='Online',closet='Vaatekaappi',shop='Kauppa',settings='Asetukset',help='Ohje'},
         shop={team='Tiimikauppa',night='Yöoperaation kauppa',locked='Vain co-op-tallennukset'},
         lobby_menu='Aulavalikko',
         refused={combat='SBO-valikko ei aukea taistelussa.',

@@ -44,7 +44,7 @@ assert(shop and shop.title(M.words())==nil,'no shops: the tab is hidden')
 M.off_modules['online.modes.nightop'],M.off_modules['world.teamshop']=nil,nil
 assert(shop.title(T.en)==T.en.hub.tabs.shop)
 local order={}; for _,t in ipairs(M.hub_tabs()) do order[#order+1]=t.id end
-assert(table.concat(order,' ')=='online closet shop settings help',table.concat(order,' '))
+assert(table.concat(order,' ')=='online shop settings help',table.concat(order,' '))
 -- The wiring: the open waits while the SBO menu holds the input, then a refusal goes to M.say.
 local slot,say,holding=M.coop_slot,M.say,M.kit.holding
 local held,said=true,nil

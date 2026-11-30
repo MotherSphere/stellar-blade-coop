@@ -4,7 +4,7 @@
 -- T.nl of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TESTHULPMIDDELEN',
+    head={closet='Stellar Closet',tools='TESTHULPMIDDELEN',
         modes='MODI',
         session='SESSIE',settings='INSTELLINGEN',help='HULP',controls='BESTURING',photo='FOTOMODUS',partner='PARTNER',
         ghost='GEEST',saves='OPGESLAGEN GAMES',combat='VECHTEN',display='WEERGAVE',chat='CHAT',line='CO-OPLIJN'},
@@ -484,7 +484,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Look opslaan als preset',filter='Toon: %s',
+        equip={no_open='Open het pauzemenu: Stellar Closet staat op het tabblad Uitrusting.',save_preset='Look opslaan als preset',filter='Toon: %s',
             filters={all='Alle',favourites='Favorieten',original='Origineel',custom='Eigen'},
             reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)',
             colour='Kleur en opties',global='Algemene kleuren',wear='Dragen',rename='Hernoemen',delete='Verwijderen',
@@ -635,7 +635,7 @@ return {
         plate_resident_a='Bewoner',plate_resident_a_hello='Kom gerust binnen. Blijf alleen uit de buurt van het dartbord.',
         plate_mechanic='Monteur',plate_mechanic_hello='Breng me wat de bovenstraten hebben weggegooid.',
         plate_resident_b='Bewoonster',plate_resident_b_hello='We kwamen naar beneden toen de trap af was.'},
-    hub={tabs={online='Online',closet='Kledingkast',shop='Winkel',settings='Instellingen',help='Hulp'},
+    hub={closet_desc='Opent het pauzemenu op de pagina Uitrusting.',tabs={online='Online',closet='Kledingkast',shop='Winkel',settings='Instellingen',help='Hulp'},
         shop={team='Teamwinkel',night='Winkel van de nachtelijke missie',locked='Alleen opgeslagen co-opgames'},
         lobby_menu='Lobbymenu',
         refused={combat='Het SBO-menu opent niet tijdens een gevecht.',

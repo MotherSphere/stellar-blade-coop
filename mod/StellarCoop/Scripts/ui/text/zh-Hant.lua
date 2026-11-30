@@ -4,7 +4,7 @@
 -- T['zh-Hant'] of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='測試工具',
+    head={closet='Stellar Closet',tools='測試工具',
         modes='模式',
         session='房間',settings='設定',help='說明',controls='按鍵',photo='相片模式',partner='隊友',ghost='幻影',
         saves='存檔',combat='戰鬥',display='顯示',chat='聊天',line='合作線路'},
@@ -384,7 +384,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='將造型儲存為預設',filter='顯示：%s',
+        equip={no_open='請開啟暫停選單：Stellar Closet 位於裝備分頁。',save_preset='將造型儲存為預設',filter='顯示：%s',
             filters={all='全部',favourites='收藏',original='原版',custom='自訂'},
             reset='重設 Stellar Closet',make_thumbs='產生預覽圖',clear_thumbs='清除預覽圖',stock='（僅預覽）',
             colour='顏色與選項',global='全域顏色',wear='穿上',rename='重新命名',delete='刪除',
@@ -509,7 +509,7 @@ return {
         plate_resident_a='居民',plate_resident_a_hello='想進來就進來吧。只是離飛鏢靶遠一點。',
         plate_mechanic='機械師',plate_mechanic_hello='把上面街道丟掉的東西拿給我。',
         plate_resident_b='居民',plate_resident_b_hello='樓梯修好的時候，我們就下來了。'},
-    hub={tabs={online='線上',closet='衣櫥',shop='商店',settings='設定',help='說明'},
+    hub={closet_desc='在裝備頁面開啟暫停選單。',tabs={online='線上',closet='衣櫥',shop='商店',settings='設定',help='說明'},
         shop={team='團隊商店',night='夜間行動商店',locked='僅限合作存檔'},
         lobby_menu='大廳選單',
         refused={combat='戰鬥中無法開啟SBO選單。',

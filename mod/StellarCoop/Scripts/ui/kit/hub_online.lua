@@ -8,6 +8,8 @@
 -- the headers and wrap. Invite a friend opens the friend picker (ui/kit/friend_picker.lua) in the tab: a header,
 -- then up to SHOWN friends at once; up and down wrap, select and a click invite the friend, back returns to the
 -- session rows. Its overlay row (no link, no answer) closes the menu, then runs Steam's overlay through actions.away.
+-- Last, under the closet's header (head.closet), the closet's row (has.closet, as has.lobby serves the lobby module): it runs
+-- o.closet, which closes the menu and opens the pause menu on its Equipment page; its detail line is its description.
 -- The picker's close (friends stop) runs on every way out: back, the tab dropped, the menu closed by a row, the
 -- online session ended.
 -- Any other row of Model.AWAY closes the menu, then runs through actions.away; Lobby menu closes it,
@@ -20,7 +22,8 @@
 -- o: {rows=ui/kit/rows.lua's, link=, words=function() -> ui/text words, ctx=function() -> the context model.lua's
 -- rows take ({mode, chat, code, stranger, values}), actions=main's {act, away}, chat= with notice() or nil,
 -- booth=function() -> the booth near or nil, lobby_menu={shown=function() -> bool,
--- open=function()} or nil, close=function() the menu's close, sound=function(name) the kit's or nil, log=,
+-- open=function()} or nil, closet_shown=function() -> true while the closet module is on, closet=function() the
+-- Closet row's open, close=function() the menu's close, sound=function(name) the kit's or nil, log=,
 -- mouse_wheel=function() main/boot.lua's M.mouse_wheel (notches since the last call, up positive) or nil}.
 -- Sounds as the old F5 panel's: move (the focus moved), select, back.
 local Model=require('ui.kit.model')
@@ -28,11 +31,12 @@ local Join=require('core.line')
 local Picker=require('ui.kit.friend_picker')
 local HubOnline={HOVER=0.1}
 local LOBBY={id='lobby_menu'}
+local CLOSET={id='closet'}
 local SESSION={'host','leave','invite','copy','remove','find','join_code'}
 
 local function main_row(id) for _,row in ipairs(Model.MAIN) do if row.id==id then return row end end end
 
--- The rows for ctx, with has={lobby=bool}: a header only with a row under it.
+-- The rows for ctx, with has={lobby=bool, closet=bool}: a header only with a row under it.
 function HubOnline.list(ctx,has)
     local out={}
     local function section(head,rows)
@@ -50,6 +54,7 @@ function HubOnline.list(ctx,has)
     local chat={}
     if ctx.chat then chat[1]=main_row('chat') end
     section('chat',chat)
+    section('closet',has.closet and {CLOSET} or {})
     return out
 end
 
@@ -89,13 +94,15 @@ function HubOnline.new(o)
     -- The context and list now, the focus kept inside the list and off a header (moved to the next row down).
     local function now()
         local ctx=o.ctx()
-        local list=HubOnline.list(ctx,{lobby=o.lobby_menu~=nil and o.lobby_menu.shown()})
+        local list=HubOnline.list(ctx,{lobby=o.lobby_menu~=nil and o.lobby_menu.shown(),
+            closet=o.closet_shown~=nil and o.closet_shown()==true})
         focus=math.max(1,math.min(focus,#list))
         while list[focus] and list[focus].head do focus=focus%#list+1 end
         return ctx,list
     end
     local function label(words,ctx,row)
         if row.id=='lobby_menu' then return words.hub.lobby_menu end
+        if row==CLOSET then return words.hub.tabs.closet end
         local text=words.row[row.id]
         if row.id=='remove' then text=text:format(Join.name(ctx.stranger.name) or words.ask.someone) end
         return text
@@ -133,7 +140,7 @@ function HubOnline.new(o)
                 or {kind='option',label=label(words,ctx,row),value=row.id=='copy' and ctx.code or ''}
         end
         local ping=o.link.ping and o.link.ping()
-        local detail=note or o.chat and o.chat.notice() or o.link.summary(words)..(ping and ' · '..ping..' ms' or '')
+        local detail=note or list[focus]==CLOSET and words.hub.closet_desc or o.chat and o.chat.notice() or o.link.summary(words)..(ping and ' · '..ping..' ms' or '')
         o.rows.draw(specs,focus,detail,o.booth() and HubOnline.line(o.link,words,ctx.mode) or '')
     end
     function tab.drop() shut(); active=false; o.rows.drop() end
@@ -144,6 +151,7 @@ function HubOnline.new(o)
         if not row then return end
         note=nil
         if row==LOBBY then close(); o.lobby_menu.open(); return end
+        if row==CLOSET then shut(); o.closet(); return end
         model.point(ctx,row)
         local action,key,text=model.select(ctx,os.clock(),ctx.values)
         if type(action)~='string' then return end

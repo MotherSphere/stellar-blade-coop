@@ -1839,6 +1839,10 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   any level; the event's FName mapped against the pause key, the two triggers and the Cancel and Confirm names (any
   other name and NAME_None are `other`); both pinned slots (each logic's
   vtable slot 14), their functions and the FName globals;
+- `closet_pause_open_test`: the open of the game's pause menu on its Equipment page for the SBO menu's Closet row
+  (`closet/pause_open.h`): the four answer codes Lua reads, the plan for each state (no menu and playing: the game's
+  request; not playing or a request waiting: nothing; the menu open on Equipment: nothing; on another tab: the game's
+  tab change; the tab lock on: nothing), the answer read back after the request and the pinned addresses;
 - `closet_packs_test`: the CNS pack list for `closet/packs.lua` (`closet/packs.h`, `coop-cns-packs.txt`): only CNS
   packs, `<size> <time> <path>` in decimal, sorted by path, the path's spaces and `\` kept, empty text without packs,
   256 lines at most; a path with letters outside ASCII ending in a tab and its copy's name (`coop-cns-pack-<n>.json`,

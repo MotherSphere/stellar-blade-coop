@@ -4,7 +4,7 @@
 -- T.en of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TEST TOOLS',
+    head={closet='Stellar Closet',tools='TEST TOOLS',
         modes='MODES',
         session='SESSION',settings='SETTINGS',help='HELP',controls='CONTROLS',photo='PHOTO MODE',partner='PARTNER',
         ghost='GHOST',saves='SAVES',combat='COMBAT',display='DISPLAY',chat='CHAT',line='CO-OP LINE'},
@@ -589,7 +589,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Save look as preset',filter='Show: %s',
+        equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',save_preset='Save look as preset',filter='Show: %s',
             filters={all='All',favourites='Favourites',original='Original',custom='Custom'},
             reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
             -- The Colour and options row and the closet's pages on the Equipment page (closet/equip/page_model.lua).
@@ -758,7 +758,7 @@ return {
         plate_mechanic='Mechanic',plate_mechanic_hello='Bring me what the upper streets threw away.',
         plate_resident_b='Resident',plate_resident_b_hello='We came down when the stairs were finished.'},
     -- The SBO menu (ui/kit/hub.lua): its tab names, why it does not open (refused).
-    hub={tabs={online='Online',closet='Closet',shop='Shop',settings='Settings',help='Help'},
+    hub={closet_desc='Opens the pause menu on the Equipment page.',tabs={online='Online',closet='Closet',shop='Shop',settings='Settings',help='Help'},
         shop={team='Team shop',night='Night Operation shop',locked='Co-op save only'},
         lobby_menu='Lobby menu',
         refused={combat='The SBO menu does not open in combat.',

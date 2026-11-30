@@ -4,7 +4,7 @@
 -- T.no of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TESTVERKTØY',
+    head={closet='Stellar Closet',tools='TESTVERKTØY',
         modes='MODUSER',
         session='ØKT',settings='INNSTILLINGER',help='HJELP',controls='KONTROLLER',photo='FOTOMODUS',partner='PARTNER',
         ghost='SPØKELSE',saves='LAGRINGER',combat='KAMP',display='SKJERM',chat='CHAT',line='CO-OP-LINJE'},
@@ -475,7 +475,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Lagre look som forhåndsinnstilling',filter='Vis: %s',
+        equip={no_open='Åpne pausemenyen: Stellar Closet er på fanen Utstyr.',save_preset='Lagre look som forhåndsinnstilling',filter='Vis: %s',
             filters={all='Alle',favourites='Favoritter',original='Original',custom='Egne'},
             reset='Nullstill Stellar Closet',make_thumbs='Lag forhåndsbilder',clear_thumbs='Slett forhåndsbilder',stock='(kun forhåndsvisning)',
             colour='Farge og valg',global='Globale farger',wear='Bruk',rename='Gi nytt navn',delete='Slett',
@@ -627,7 +627,7 @@ return {
         plate_resident_a='Beboer',plate_resident_a_hello='Kom gjerne inn. Hold deg bare unna dartskiva.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Kom med det gatene der oppe har kastet.',
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom ned da trappen var ferdig.'},
-    hub={tabs={online='Online',closet='Garderobe',shop='Butikk',settings='Innstillinger',help='Hjelp'},
+    hub={closet_desc='Åpner pausemenyen på siden Utstyr.',tabs={online='Online',closet='Garderobe',shop='Butikk',settings='Innstillinger',help='Hjelp'},
         shop={team='Lagbutikk',night='Nattoperasjonens butikk',locked='Bare co-op-lagringer'},
         lobby_menu='Lobbymeny',
         refused={combat='SBO-menyen åpnes ikke i kamp.',

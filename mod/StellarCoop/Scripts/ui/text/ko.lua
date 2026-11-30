@@ -4,7 +4,7 @@
 -- T.ko of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='테스트 도구',
+    head={closet='Stellar Closet',tools='테스트 도구',
         modes='모드',
         session='세션',settings='설정',help='도움말',controls='조작',photo='포토 모드',partner='파트너',
         ghost='고스트',saves='세이브',combat='전투',display='화면',chat='채팅',line='코옵 회선'},
@@ -419,7 +419,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='룩을 프리셋으로 저장',filter='표시: %s',
+        equip={no_open='일시 정지 메뉴를 여세요: Stellar Closet은 장비 탭에 있습니다.',save_preset='룩을 프리셋으로 저장',filter='표시: %s',
             filters={all='전체',favourites='즐겨찾기',original='오리지널',custom='커스텀'},
             reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
             colour='색상 및 옵션',global='전체 색상',wear='착용',rename='이름 변경',delete='삭제',
@@ -562,7 +562,7 @@ return {
         plate_resident_a='주민',plate_resident_a_hello='들어오고 싶으면 들어와. 다트판 근처만 조심해.',
         plate_mechanic='정비공',plate_mechanic_hello='위쪽 거리에서 버린 걸 가져와.',
         plate_resident_b='주민',plate_resident_b_hello='계단이 다 지어졌을 때 내려왔어.'},
-    hub={tabs={online='온라인',closet='옷장',shop='상점',settings='설정',help='도움말'},
+    hub={closet_desc='일시 정지 메뉴를 장비 페이지로 엽니다.',tabs={online='온라인',closet='옷장',shop='상점',settings='설정',help='도움말'},
         shop={team='팀 상점',night='야간 작전 상점',locked='코옵 세이브 전용'},
         lobby_menu='로비 메뉴',
         refused={combat='전투 중에는 SBO 메뉴를 열 수 없습니다.',

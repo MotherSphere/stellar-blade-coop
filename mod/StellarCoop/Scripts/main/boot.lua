@@ -173,6 +173,22 @@ function M.pause_hold(n)
     if got==2 then return 'off' end
     return nil,HOLDS[n]..' answered '..got
 end
+-- The SBO menu's Closet row (closet/wiring.lua's closet_open, native/src/closet/pause_open.h), run by the native part on
+-- the game thread: SB's pause menu asked for on its Equipment page. How many of four arguments come back is the
+-- answer: 'opened' (SB took the request: the menu opens at its next UI tick), 'shown' (the menu was open: now on
+-- Equipment), 'locked' (nothing changed: SB's tab lock, not playing, a cutscene or photo mode) or 'off' (not the pinned
+-- game build, coop off, or after its fault). An older DLL without the export: nil and why.
+local OPEN={'opened','shown','locked','off'}
+local native_open,open_why=nil,why
+if loaded then native_open,open_why=package.loadlib(M.folder..'\\StellarCoop.dll','coop_pause_open_equip') end
+function M.pause_open_equip()
+    if type(native_open)~='function' then
+        return nil,'the native part has no coop_pause_open_equip ('..tostring(open_why)..')'
+    end
+    local n=select('#',native_open(0,0,0,0))
+    if OPEN[n] then return OPEN[n] end
+    return nil,'coop_pause_open_equip answered '..n
+end
 M.link=loaded and require('core.link').new(M.folder) or nil
 M.settings=nil
 if M.link then

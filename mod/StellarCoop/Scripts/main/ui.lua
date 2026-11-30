@@ -77,6 +77,9 @@ if M.settings then
             local ok,why=M.lobby.open('menu')
             if ok then M.sbo.to_menu() else M.report(false,why) end
         end},
+        -- The Closet row (closet/wiring.lua's closet_open, read at call time): an off closet's stub answers nil.
+        closet_shown=function() return M.closet_open.shown()==true end,
+        closet=function() return M.closet_open.open() end,
         close=close,sound=sound,log=log,mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end})
     local settings=require('ui.kit.hub_settings').new({rows=side,list=list,words=M.words,guide_words=guide_words,
         ctx=M.online_ctx,actions=actions,sound=sound,log=log})
@@ -103,10 +106,9 @@ if M.settings then
     local shop=require('ui.kit.hub_shop').new({rows=main,words=M.words,shops=M.shops,sound=sound,
         coop_slot=function(what) return M.coop_slot(what) end,held=function() return M.kit.holding('sbo_menu') end,
         say=function(text) M.say(text) end})
-    -- The SBO menu's tabs in order, the closet's (closet_tab) after Online: an off closet's stub has no title.
+    -- The SBO menu's tabs in order. Stellar Closet has a row on the Online tab, no tab.
     function M.hub_tabs()
         local tabs={online}
-        if type(M.closet_tab)=='table' then tabs[#tabs+1]=M.closet_tab end
         tabs[#tabs+1]=shop
         tabs[#tabs+1]=settings
         tabs[#tabs+1]=help

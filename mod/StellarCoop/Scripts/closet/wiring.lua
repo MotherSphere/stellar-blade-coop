@@ -11,10 +11,10 @@
 -- (M.closet_equip, closet/equip/page.lua, built at main/ui.lua's step equip with the native part loaded (M.link)),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the closet menu (M.closet_menu, closet/ui/menu.lua,
--- built at main/ui.lua's step menu with the Steam link only), the SBO menu's Closet tab (M.closet_tab, ui/kit/hub.lua's
--- tab contract over the closet menu). main/frame.lua runs its restore at the first tick and its tick each frame; coop
+-- built at main/ui.lua's step menu with the Steam link only) and the SBO menu's Closet row (M.closet_open, which opens
+-- the pause menu on its Equipment page through main/boot.lua's M.pause_open_equip). main/frame.lua runs its restore at the first tick and its tick each frame; coop
 -- off stops it.
-local stopped=false -- M.closet.stop ran: the Closet tab has no title, so the SBO menu drops it.
+local stopped=false -- M.closet.stop ran: closet_open.shown answers nil, so the SBO menu drops the Closet row.
 local head -- closet/head/wear.lua's head part: made in new, handed to the menu in build.menu.
 local equip -- The Equipment page's parts made in new ({list, salon, studio, model, rows, log}), handed to build.equip.
 -- SBO's own state that holds EVE's body or her rig, read at each call: the menu does not open, coop closet wear and
@@ -31,10 +31,10 @@ end
 return {
 uses={'eve','fight.gunmode','online.modes.race'},
 exports={'closet','closet_menu','closet_thumbs','closet_colour','closet_shape','closet_packs','closet_options',
-    'closet_presets','closet_tab','closet_equip'},
+    'closet_presets','closet_open','closet_equip'},
 new=function(M)
 local print=M.print
-stopped=false -- Each Lua load's new: a Closet tab again.
+stopped=false -- Each Lua load's new: a Closet row again.
 local busy=function() return busy_of(M) end
 -- The pause menu shows its Equipment page (tab 1; M.pause_page answers nil and why without the DLL export): the dress,
 -- head and thumbs gates stay open there, so the closet's look and preview pictures go on while that page is up.
@@ -250,8 +250,28 @@ M.closet_packs.once=function()
     if not scanned then scanned=true; M.guarded('closet packs',M.closet_packs.scan)
     elseif not stock_ok and M.hud_shown then M.guarded('closet stock',function() build_stock(); merge() end) end
 end
+-- The SBO menu's Closet row (ui/kit/hub_online.lua's has.closet, main/ui.lua) and coop closet menu: open closes the
+-- SBO menu, then the next closet tick (the game thread) asks main/boot.lua's M.pause_open_equip once for the pause menu
+-- on its Equipment page. 'opened' and 'shown' (the open menu now on Equipment) tell nothing; any other answer, or no
+-- export, tells closet.equip.no_open. shown answers true until coop off's M.closet.stop.
+local open_asked=false
+M.closet_open={shown=function() if not stopped then return true end end,
+    open=function()
+        if M.menu then M.menu.close() end
+        open_asked=true
+        return true,'closet menu: the pause menu opens on its Equipment page'
+    end}
+local function open_equip()
+    open_asked=false
+    local word,why=nil,'the runtime has no pause_open_equip'
+    if M.pause_open_equip then word,why=M.pause_open_equip() end
+    if word=='opened' or word=='shown' then return end
+    log('closet open: the pause menu did not open: '..tostring(word or why))
+    if M.tell then M.tell(function(t) return t.closet.equip.no_open end) end
+end
 local dress_tick,dress_stop=M.closet.tick,M.closet.stop
 M.closet.tick=function()
+    if open_asked then M.guarded('closet open',open_equip) end
     M.guarded('closet',dress_tick)
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     M.guarded('closet options',options.tick)
@@ -265,9 +285,9 @@ M.closet.tick=function()
     if M.closet_menu then M.guarded('closet menu',M.closet_menu.tick) end
 end
 -- coop off: each part stopped under a guard of its own, as the tick does, so one that raises never skips the others.
--- The menu goes first: its camera gives SB's view back. The Closet tab loses its title first.
+-- The menu goes first: its camera gives SB's view back. The Closet row goes first, a waiting open with it.
 M.closet.stop=function()
-    stopped=true
+    stopped,open_asked=true,false
     if M.closet_menu then M.guarded('closet menu',M.closet_menu.stop) end
     M.guarded('closet',dress_stop)
     M.guarded('closet head',head.stop)
@@ -280,13 +300,7 @@ M.closet.stop=function()
 end
 return require('closet.commands').new({dress=M.closet,fits=require('closet.fits'),probe=probe,thumbs=thumbs,
     menu=function() return M.closet_menu end,colour=colour,shape=shape,packs=M.closet_packs,options=options,
-    presets=M.closet_presets,
-    -- coop closet menu: the SBO menu (M.menu, read when the command runs) on its Closet tab.
-    open_menu=function(id)
-        local ok,why=M.menu.open(id)
-        if ok then return true,'closet menu: the SBO menu opens on its Closet tab' end
-        return false,why
-    end})
+    presets=M.closet_presets,closet_open=M.closet_open})
 end,
 build={
 -- The Equipment page's controller (closet/equip/page.lua) over the parts new made: hover, select, wear and favourite
@@ -359,12 +373,6 @@ menu=function(M,Ui)
         M.closet_packs.once()
         return enter(...)
     end
-    -- The SBO menu's Closet tab. Its tick does nothing: M.closet.tick ticks the menu each frame, open or not (one tick a
-    -- frame). hints gives {}: the closet draws its own shade, hints and body. No title once M.closet.stop ran.
-    local menu=M.closet_menu
-    M.closet_tab={id='closet',title=function(w) if stopped then return nil end return w.hub.tabs.closet end,
-        enter=menu.enter,leave=menu.leave,nav=menu.nav,tick=function() end,draw=menu.draw,drop=menu.drop,
-        hints=function() return {} end}
 end,
 },
 }

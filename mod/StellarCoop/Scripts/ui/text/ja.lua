@@ -4,7 +4,7 @@
 -- T.ja of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='テストツール',
+    head={closet='Stellar Closet',tools='テストツール',
         modes='モード',
         session='セッション',settings='設定',help='ヘルプ',controls='操作',photo='フォトモード',partner='パートナー',
         ghost='ゴースト',saves='セーブ',combat='戦闘',display='ディスプレイ',chat='チャット',line='協力プレイ回線'},
@@ -419,7 +419,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='ルックをプリセットに保存',filter='表示: %s',
+        equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',save_preset='ルックをプリセットに保存',filter='表示: %s',
             filters={all='すべて',favourites='お気に入り',original='オリジナル',custom='カスタム'},
             reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
             colour='カラーとオプション',global='グローバルカラー',wear='着用',rename='名前を変更',delete='削除',
@@ -561,7 +561,7 @@ return {
         plate_resident_a='住人',plate_resident_a_hello='入りたければどうぞ。ダーツの的には近づかないでね。',
         plate_mechanic='整備士',plate_mechanic_hello='上の通りが捨てたものを持ってきな。',
         plate_resident_b='住人',plate_resident_b_hello='階段ができあがったときに下りてきたの。'},
-    hub={tabs={online='オンライン',closet='クローゼット',shop='ショップ',settings='設定',help='ヘルプ'},
+    hub={closet_desc='ポーズメニューを装備ページで開きます。',tabs={online='オンライン',closet='クローゼット',shop='ショップ',settings='設定',help='ヘルプ'},
         shop={team='チームショップ',night='夜間オペレーションショップ',locked='協力プレイ用セーブのみ'},
         lobby_menu='ロビーメニュー',
         refused={combat='戦闘中はSBOメニューを開けません。',

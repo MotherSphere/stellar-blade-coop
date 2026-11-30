@@ -4,7 +4,7 @@
 -- T.ru of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='ТЕСТОВЫЕ ИНСТРУМЕНТЫ',
+    head={closet='Stellar Closet',tools='ТЕСТОВЫЕ ИНСТРУМЕНТЫ',
         modes='РЕЖИМЫ',
         session='СЕССИЯ',settings='НАСТРОЙКИ',help='СПРАВКА',controls='УПРАВЛЕНИЕ',photo='ФОТОРЕЖИМ',
         partner='ПАРТНЕР',ghost='ПРИЗРАК',saves='СОХРАНЕНИЯ',combat='БОЙ',display='ЭКРАН',chat='ЧАТ',
@@ -476,7 +476,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Сохранить образ как пресет',filter='Показать: %s',
+        equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',save_preset='Сохранить образ как пресет',filter='Показать: %s',
             filters={all='Все',favourites='Избранное',original='Оригинальные',custom='Свои'},
             reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
             colour='Цвет и параметры',global='Общие цвета',wear='Надеть',rename='Переименовать',delete='Удалить',
@@ -629,7 +629,7 @@ return {
         plate_resident_a='Житель',plate_resident_a_hello='Заходи, если хочешь. Только держись подальше от мишени для дартса.',
         plate_mechanic='Механик',plate_mechanic_hello='Неси мне то, что выбросили верхние улицы.',
         plate_resident_b='Жительница',plate_resident_b_hello='Мы спустились, когда достроили лестницу.'},
-    hub={tabs={online='Онлайн',closet='Гардероб',shop='Магазин',settings='Настройки',help='Справка'},
+    hub={closet_desc='Открывает меню паузы на странице «Снаряжение».',tabs={online='Онлайн',closet='Гардероб',shop='Магазин',settings='Настройки',help='Справка'},
         shop={team='Магазин команды',night='Магазин ночной операции',locked='Только кооперативные сохранения'},
         lobby_menu='Меню лобби',
         refused={combat='Меню SBO не открывается в бою.',

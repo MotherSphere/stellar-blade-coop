@@ -294,7 +294,9 @@
 // and _pick set the closet's hold on SB's Equipment and Hair Salon input (closet/equip_hold.h): the first call swaps
 // both logics' input slot for a hook on the game thread, which keeps an action from SB as the level says (all: every
 // action but the pause key; camera: the triggers and Cancel; pick: Confirm and the triggers). Coop off and a fault of
-// the hook give both slots back at the next coop_tick, the level off.
+// the hook give both slots back at the next coop_tick, the level off. coop_pause_open_equip opens SB's pause menu on its
+// Equipment page for the SBO menu's Closet row (closet/pause_open.h): SB's own request, the one SB's pause key makes,
+// or SB's tab change when the menu is already open. It runs on the pinned build before coop off, under its latch.
 //
 // This file is one translation unit made of the parts in the module folders and glue/tick/, included below in this
 // order: a part sees what the parts before it declare, and the game thread's parts share one anonymous namespace. Each
@@ -363,6 +365,7 @@
 #include "online/modes/photohunt/photohunt.h"
 #include "closet/keys.h"
 #include "closet/equip_hold.h"
+#include "closet/pause_open.h"
 #include "game/codec.h"
 #include "game/events.h"
 #include "game/partner/engine.h"
@@ -413,6 +416,7 @@
 #include "glue/tick/debug_game_shared.inc" // Before nightop_game.inc, which takes its UI calls and ui_reads.
 #include "eve/debug_game.inc"
 #include "ui/pause_tab_game.inc" // After debug_game_shared.inc: its UI calls and ui_reads.
+#include "closet/pause_open_game.inc" // After the pause tab's part: pause_tab_menu, ui_reads.
 #include "online/modes/nightop/nightop_game.inc"
 #include "world/teamshop/teamshop_game.inc" // After debug_game_shared.inc and rows_game.inc: its UI calls and names.
 // After debug_game_shared.inc and fight_game_shared.inc: its UI finder and game_function.
@@ -668,6 +672,17 @@ extern "C" __declspec(dllexport) int coop_pause_asked(void *) noexcept {
 extern "C" __declspec(dllexport) int coop_pause_page(void *) noexcept {
   using namespace coop::pose;
   return game_pinned && !blocked ? pause_tab_tab() : static_cast<int>(coop::pause_tab::Tab::off);
+}
+
+// Called by Lua on the game thread when the SBO menu's Closet row asks for the pause menu's Equipment page
+// (package.loadlib(dll, "coop_pause_open_equip")), in lua_CFunction's shape, the Lua state ignored. The answer is the
+// result count, closet/pause_open.h's Open: Lua passes 4 arguments and gets back 1 when SB took the request to open
+// the menu on Equipment (it opens at the UI manager's next tick), 2 when the menu was already open (now on Equipment),
+// 3 when nothing changed (SB's tab lock, not playing, a request waiting, or SB's refusal in a cutscene or photo mode),
+// 4 when the part is off (not the pinned build, coop off, or after its fault). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_pause_open_equip(void *) noexcept {
+  using namespace coop::pose;
+  return static_cast<int>(game_pinned && !blocked ? pause_open_equip() : coop::pause_open::Open::off);
 }
 
 // Called by Lua once per frame (package.loadlib(dll, "coop_tick")), in lua_CFunction's shape: the Lua state is

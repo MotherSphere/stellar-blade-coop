@@ -40,8 +40,8 @@ local CAT=require('ui.text').en.online_page.cat
     -- LB and RB (8 and 9: tab_left and tab_right) change the tab; Y (11, refresh) is taken and changes nothing there.
     -- The down after it in the same frame still moves.
     key('F5'); assert(kit_shown.sbo_menu and focus()=='Host a session')
-    pad(9); assert(tabs()=='Online|Closet*|Shop|Settings|Help',tabs())
-    pad(8); assert(tabs()=='Online*|Closet|Shop|Settings|Help',tabs())
+    pad(9); assert(tabs()=='Online|Shop*|Settings|Help',tabs())
+    pad(8); assert(tabs()=='Online*|Shop|Settings|Help',tabs())
     pad(11,2)
     assert(#pd.q==0 and focus()=='Find a session' and not logged('pad: error'),'Y taken, nothing done')
     pad(6); assert(not kit_shown.sbo_menu)
@@ -218,6 +218,7 @@ end)()
     key('F5'); clock=clock+0.125; hover(3); assert(focus()=='Host a session','Under the mouse as it opens: not taken')
     clock=clock+0.125; hover(4)
     assert(focus()=='Join with a code' and kit_sounds[#kit_sounds]=='move','Moved onto')
+    key('DOWN_ARROW'); assert(focus()=='Closet','Down skips the closet header onto its row')
     key('DOWN_ARROW'); assert(focus()=='Host a session','Down from the last row wraps to the first')
     for _=1,3 do clock=clock+0.125; hover(4) end
     assert(focus()=='Host a session','A resting mouse leaves the keys alone')
@@ -730,10 +731,10 @@ end)()
     load_main(true)
     kit_ready=true; quarter()
     pt.o.open({title=function() return 'A page' end})
-    assert(kit_shown.sbo_menu and strip_view.title.s=='SBO' and tabs()=='Online*|Closet|Shop|Settings|Help'
+    assert(kit_shown.sbo_menu and strip_view.title.s=='SBO' and tabs()=='Online*|Shop|Settings|Help'
         and focus()=='Host a session',tabs())
-    key('E'); key('ESCAPE'); assert(not kit_shown.sbo_menu,'Closet last')
-    pt.o.open(); assert(strip_view.title.s=='SBO' and tabs()=='Online*|Closet|Shop|Settings|Help' and focus()=='Host a session')
+    key('E'); key('ESCAPE'); assert(not kit_shown.sbo_menu,'Shop last')
+    pt.o.open(); assert(strip_view.title.s=='SBO' and tabs()=='Online*|Shop|Settings|Help' and focus()=='Host a session')
     key('ESCAPE'); in_world,kit_ready=false,false
 end)()
 

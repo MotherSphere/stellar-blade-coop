@@ -220,13 +220,16 @@ return function(name)
         package.preload[wiring],package.loaded[wiring]=nil,real
         StaticFindObject,UE.GetPlayer=find,nil
     end
-    if name=='closet' then -- Closet off: the SBO menu lists no Closet tab (its stub's closet_tab has no title).
+    if name=='closet' then -- Closet off: no Closet row on the Online tab (its stub's closet_open shows nothing).
         package.loaded[wiring]=nil
         package.preload[wiring]=function() error('injected: closet/wiring.lua does not load') end
         load_main(true); kit_ready=true; quarter()
         for _,tab in ipairs(M.hub_tabs()) do
-            assert(tab.title(T.en)~=T.en.hub.tabs.closet,'no Closet tab with the closet off')
+            assert(tab.title(T.en)~=T.en.hub.tabs.closet,'no Closet tab')
         end
+        key('F5')
+        assert(kit_shown.sbo_menu and not screen():find(T.en.hub.tabs.closet,1,true),'no Closet row with the closet off')
+        key('ESCAPE')
         package.preload[wiring],package.loaded[wiring]=nil,real
     end
     print=real_print

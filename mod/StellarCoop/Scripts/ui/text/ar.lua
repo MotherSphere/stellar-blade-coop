@@ -4,7 +4,7 @@
 -- T.ar of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='أدوات الاختبار',
+    head={closet='Stellar Closet',tools='أدوات الاختبار',
         modes='الأوضاع',
         session='الجلسة',settings='الإعدادات',help='المساعدة',controls='عناصر التحكم',photo='وضع الصور',
         partner='الشريك',ghost='الشبح',saves='ملفات الحفظ',combat='القتال',display='العرض',chat='الدردشة',
@@ -459,7 +459,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='حفظ المظهر كإعداد مسبق',filter='عرض: %s',
+        equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',save_preset='حفظ المظهر كإعداد مسبق',filter='عرض: %s',
             filters={all='الكل',favourites='المفضلة',original='الأصلية',custom='المخصصة'},
             reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
             colour='اللون والخيارات',global='الألوان العامة',wear='ارتداء',rename='إعادة تسمية',delete='حذف',
@@ -607,7 +607,7 @@ return {
         plate_resident_a='الساكن',plate_resident_a_hello='تفضّلي بالدخول إن شئتِ. فقط ابتعدي عن لوحة رمي السهام.',
         plate_mechanic='الميكانيكي',plate_mechanic_hello='أحضري لي ما رمته الشوارع العليا.',
         plate_resident_b='الساكنة',plate_resident_b_hello='نزلنا حين اكتمل الدرج.'},
-    hub={tabs={online='أونلاين',closet='الخزانة',shop='المتجر',settings='الإعدادات',help='المساعدة'},
+    hub={closet_desc='يفتح قائمة الإيقاف المؤقت على صفحة المعدات.',tabs={online='أونلاين',closet='الخزانة',shop='المتجر',settings='الإعدادات',help='المساعدة'},
         shop={team='متجر الفريق',night='متجر التشغيل الليلي',locked='ملفات الحفظ التعاونية فقط'},
         lobby_menu='قائمة الردهة',
         refused={combat='لا تفتح قائمة SBO أثناء القتال.',

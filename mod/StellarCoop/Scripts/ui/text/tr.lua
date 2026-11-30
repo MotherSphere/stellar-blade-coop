@@ -4,7 +4,7 @@
 -- T.tr of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TEST ARAÇLARI',
+    head={closet='Stellar Closet',tools='TEST ARAÇLARI',
         modes='MODLAR',
         session='OTURUM',settings='AYARLAR',help='YARDIM',controls='KONTROLLER',photo='FOTOĞRAF MODU',
         partner='TAKIM ARKADAŞI',ghost='HAYALET',saves='KAYITLAR',combat='ÇATIŞMA',display='GÖRÜNTÜ',chat='SOHBET',
@@ -485,7 +485,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Görünümü ön ayar olarak kaydet',filter='Göster: %s',
+        equip={no_open='Duraklatma menüsünü açın: Stellar Closet, Ekipman sekmesinde.',save_preset='Görünümü ön ayar olarak kaydet',filter='Göster: %s',
             filters={all='Tümü',favourites='Favoriler',original='Orijinal',custom='Özel'},
             reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
             colour='Renk ve seçenekler',global='Genel renkler',wear='Giy',rename='Yeniden adlandır',delete='Sil',
@@ -636,7 +636,7 @@ return {
         plate_resident_a='Sakin',plate_resident_a_hello='İstersen içeri gel. Sadece dart tahtasından uzak dur.',
         plate_mechanic='Makine ustası',plate_mechanic_hello='Yukarı sokakların attığını bana getir.',
         plate_resident_b='Sakin',plate_resident_b_hello='Merdivenler bitince aşağı indik.'},
-    hub={tabs={online='Çevrimiçi',closet='Gardırop',shop='Mağaza',settings='Ayarlar',help='Yardım'},
+    hub={closet_desc='Duraklatma menüsünü Ekipman sayfasında açar.',tabs={online='Çevrimiçi',closet='Gardırop',shop='Mağaza',settings='Ayarlar',help='Yardım'},
         shop={team='Takım mağazası',night='Gece Operasyonu mağazası',locked='Yalnızca co-op kayıtları'},
         lobby_menu='Lobi menüsü',
         refused={combat='SBO menüsü savaşta açılmaz.',

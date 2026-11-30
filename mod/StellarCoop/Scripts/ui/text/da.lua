@@ -4,7 +4,7 @@
 -- T.da of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TESTVÆRKTØJER',
+    head={closet='Stellar Closet',tools='TESTVÆRKTØJER',
         modes='TILSTANDE',
         session='SESSION',settings='INDSTILLINGER',help='HJÆLP',controls='TASTER',photo='FOTOTILSTAND',
         partner='PARTNER',ghost='SPØGELSE',saves='GEMTE SPIL',combat='KAMP',display='VISNING',chat='CHAT',
@@ -474,7 +474,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Gem look som forudindstilling',filter='Vis: %s',
+        equip={no_open='Åbn pausemenuen: Stellar Closet er på fanen Udstyr.',save_preset='Gem look som forudindstilling',filter='Vis: %s',
             filters={all='Alle',favourites='Favoritter',original='Original',custom='Egen'},
             reset='Nulstil Stellar Closet',make_thumbs='Lav forhåndsbilleder',clear_thumbs='Ryd forhåndsbilleder',stock='(kun forhåndsvisning)',
             colour='Farve og indstillinger',global='Globale farver',wear='Bær',rename='Omdøb',delete='Slet',
@@ -625,7 +625,7 @@ return {
         plate_resident_a='Beboer',plate_resident_a_hello='Kom gerne ind. Hold dig bare væk fra dartskiven.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Kom med det, gaderne deroppe har smidt ud.',
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom herned, da trappen var færdig.'},
-    hub={tabs={online='Online',closet='Garderobe',shop='Butik',settings='Indstillinger',help='Hjælp'},
+    hub={closet_desc='Åbner pausemenuen på siden Udstyr.',tabs={online='Online',closet='Garderobe',shop='Butik',settings='Indstillinger',help='Hjælp'},
         shop={team='Holdbutik',night='Natmissionens butik',locked='Kun gemte co-op-spil'},
         lobby_menu='Lobbymenu',
         refused={combat='SBO-menuen åbner ikke under kamp.',

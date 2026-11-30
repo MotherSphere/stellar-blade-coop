@@ -4,7 +4,7 @@
 -- T['es-MX'] of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='HERRAMIENTAS DE PRUEBA',
+    head={closet='Stellar Closet',tools='HERRAMIENTAS DE PRUEBA',
         modes='MODOS',
         session='SESIÓN',settings='CONFIGURACIÓN',help='AYUDA',controls='CONTROLES',photo='MODO FOTOGRAFÍA',
         partner='COMPAÑERO',ghost='FANTASMA',saves='PARTIDAS GUARDADAS',combat='COMBATE',display='PANTALLA',chat='CHAT',
@@ -487,7 +487,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Guardar look como preajuste',filter='Mostrar: %s',
+        equip={no_open='Abre el menú de pausa: Stellar Closet está en la pestaña Equipo.',save_preset='Guardar look como preajuste',filter='Mostrar: %s',
             filters={all='Todos',favourites='Favoritos',original='Originales',custom='Personalizados'},
             reset='Restablecer Stellar Closet',make_thumbs='Crear imágenes de vista previa',clear_thumbs='Borrar imágenes de vista previa',stock='(solo vista previa)',
             colour='Color y opciones',global='Colores globales',wear='Usar',rename='Renombrar',delete='Eliminar',
@@ -643,7 +643,7 @@ return {
         plate_resident_a='Vecino',plate_resident_a_hello='Pásale si quieres. Nomás no te acerques a la diana.',
         plate_mechanic='Mecánico',plate_mechanic_hello='Tráeme lo que las calles de arriba tiraron.',
         plate_resident_b='Vecina',plate_resident_b_hello='Bajamos cuando terminaron la escalera.'},
-    hub={tabs={online='En línea',closet='Clóset',shop='Tienda',settings='Configuración',help='Ayuda'},
+    hub={closet_desc='Abre el menú de pausa en la página Equipo.',tabs={online='En línea',closet='Clóset',shop='Tienda',settings='Configuración',help='Ayuda'},
         shop={team='Tienda del equipo',night='Tienda de la operación nocturna',locked='Solo partidas guardadas co-op'},
         lobby_menu='Menú del vestíbulo',
         refused={combat='El menú SBO no se abre en combate.',

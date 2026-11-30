@@ -17,6 +17,32 @@ assert(ids(O.list({mode='host',chat=true,code='0CS',stranger={id='9',name='S'}},
 assert(ids(O.list({mode='guest',chat=true},{}))=='head:session leave head:chat chat')
 assert(ids(O.list({mode='guest',chat=true},{quick=true}))=='head:session leave head:chat chat',
   "No Quick replies row: the keyboard's Replies key holds them")
+-- The closet's row (has.closet): last, under its own header (head.closet).
+assert(ids(O.list({mode='none',chat=false},{closet=true}))=='head:session host find join_code head:closet closet')
+assert(ids(O.list({mode='guest',chat=true},{closet=true}))=='head:session leave head:chat chat head:closet closet')
+
+-- The Closet row opens the pause menu on its Equipment page through o.closet: pad A and Enter or Space (both the
+-- word select, main/input.lua and main/keys.lua) and a click on its slot each call it once. Its detail line is the
+-- row's description. No closet (an off closet's stub): no row.
+do
+    local opened,shown,hov,last=0,true,nil,nil
+    local t=O.new{rows={draw=function(s,f,d) last={s=s,f=f,d=d} end,drop=function() end,hovered=function() return hov end},
+        link={mode=function() return 'none' end,friend=function() return nil end,others=function() return 0 end,
+            members=function() return {} end,summary=function() return 'summary' end},
+        words=function() return T.en end,ctx=function() return {mode='none',chat=false,values={}} end,
+        actions={act=function() end,away=function() end},booth=function() return nil end,
+        closet_shown=function() return shown end,closet=function() opened=opened+1 end,
+        close=function() end,log=function() end}
+    t.enter(); t.draw()
+    assert(last.s[5].kind=='header' and last.s[5].label==T.en.head.closet and last.s[6].label==T.en.hub.tabs.closet,
+        'the header, then the row with the Closet tab\'s word')
+    t.nav('up'); t.draw(); assert(last.f==6 and last.d==T.en.hub.closet_desc,'up wraps onto it; its description shows')
+    t.nav('select'); assert(opened==1,'pad A or Enter or Space: select opens it once')
+    t.nav('select'); assert(opened==2,'again')
+    hov=6; t.nav('click'); assert(opened==3,'a click on its slot opens it once')
+    hov=5; t.nav('click'); assert(opened==3,'a click on its header does nothing')
+    shown=nil; t.enter(); t.draw(); assert(#last.s==4,'no closet: no header, no row')
+end
 
 local mode,booth,lobby,hover,got,dropped='none',nil,false,nil,nil,0
 local calls={}

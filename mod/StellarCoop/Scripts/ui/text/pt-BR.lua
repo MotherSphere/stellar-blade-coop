@@ -4,7 +4,7 @@
 -- T['pt-BR'] of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='FERRAMENTAS DE TESTE',
+    head={closet='Stellar Closet',tools='FERRAMENTAS DE TESTE',
         modes='MODOS',
         session='SESSÃO',settings='CONFIGURAÇÕES',help='AJUDA',controls='TECLAS',photo='MODO DE FOTOGRAFIA',
         partner='PARCEIRO',ghost='FANTASMA',saves='JOGOS SALVOS',combat='COMBATE',display='TELA',chat='CHAT',
@@ -488,7 +488,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Salvar visual como predefinição',filter='Mostrar: %s',
+        equip={no_open='Abra o menu de pausa: o Stellar Closet fica na aba Equipamento.',save_preset='Salvar visual como predefinição',filter='Mostrar: %s',
             filters={all='Todos',favourites='Favoritos',original='Originais',custom='Personalizados'},
             reset='Redefinir Stellar Closet',make_thumbs='Criar imagens de prévia',clear_thumbs='Limpar imagens de prévia',stock='(somente prévia)',
             colour='Cor e opções',global='Cores globais',wear='Vestir',rename='Renomear',delete='Excluir',
@@ -642,7 +642,7 @@ return {
         plate_resident_a='Morador',plate_resident_a_hello='Pode entrar, se quiser. Só fica longe do alvo de dardos.',
         plate_mechanic='Mecânico',plate_mechanic_hello='Me traga o que as ruas de cima jogaram fora.',
         plate_resident_b='Moradora',plate_resident_b_hello='A gente desceu quando a escada ficou pronta.'},
-    hub={tabs={online='Online',closet='Guarda-roupa',shop='Loja',settings='Configurações',help='Ajuda'},
+    hub={closet_desc='Abre o menu de pausa na página Equipamento.',tabs={online='Online',closet='Guarda-roupa',shop='Loja',settings='Configurações',help='Ajuda'},
         shop={team='Loja da equipe',night='Loja da Operação Noturna',locked='Só jogos salvos co-op'},
         lobby_menu='Menu do lobby',
         refused={combat='O menu SBO não abre em combate.',

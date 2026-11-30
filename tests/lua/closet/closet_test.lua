@@ -44,4 +44,13 @@ assert(not ok and line==USE,line)
 ok,line=Cmd.closet('thumbs','redo','AiK_CH27_14595','extra')
 assert(not ok and line==USE,line)
 assert(#runs==4,'no run from a refused line')
+-- menu: closet/wiring.lua's closet_open.open (the pause menu on its Equipment page), its answer passed on; a second
+-- word is refused with the use line, nothing opened.
+local opens=0
+local Open=require('closet.commands').new({dress={status=function() return '' end},fits=require('closet.fits'),
+    closet_open={open=function() opens=opens+1; return true,'closet menu: the pause menu opens on its Equipment page' end}})
+ok,line=Open.closet('menu')
+assert(ok and line=='closet menu: the pause menu opens on its Equipment page' and opens==1,line)
+ok,line=Open.closet('menu','now')
+assert(not ok and line==USE and opens==1,line)
 print('closet_test ok')

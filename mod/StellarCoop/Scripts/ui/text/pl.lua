@@ -4,7 +4,7 @@
 -- T.pl of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='NARZĘDZIA TESTOWE',
+    head={closet='Stellar Closet',tools='NARZĘDZIA TESTOWE',
         modes='TRYBY',
         session='SESJA',settings='USTAWIENIA',help='POMOC',controls='STEROWANIE',photo='TRYB FOTOGRAFICZNY',
         partner='PARTNER',ghost='DUCH',saves='ZAPISY',combat='WALKA',display='WYŚWIETLANIE',chat='CZAT',
@@ -478,7 +478,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Zapisz wygląd jako preset',filter='Pokaż: %s',
+        equip={no_open='Otwórz menu pauzy: Stellar Closet jest na karcie Ekwipunek.',save_preset='Zapisz wygląd jako preset',filter='Pokaż: %s',
             filters={all='Wszystkie',favourites='Ulubione',original='Oryginalne',custom='Własne'},
             reset='Resetuj Stellar Closet',make_thumbs='Utwórz obrazy podglądu',clear_thumbs='Wyczyść obrazy podglądu',stock='(tylko podgląd)',
             colour='Kolor i opcje',global='Kolory globalne',wear='Załóż',rename='Zmień nazwę',delete='Usuń',
@@ -633,7 +633,7 @@ return {
         plate_resident_a='Mieszkaniec',plate_resident_a_hello='Wejdź, jeśli chcesz. Tylko trzymaj się z dala od tarczy do rzutek.',
         plate_mechanic='Mechanik',plate_mechanic_hello='Przynieś mi to, co wyrzuciły górne ulice.',
         plate_resident_b='Mieszkanka',plate_resident_b_hello='Zeszliśmy, kiedy skończono schody.'},
-    hub={tabs={online='Online',closet='Garderoba',shop='Sklep',settings='Ustawienia',help='Pomoc'},
+    hub={closet_desc='Otwiera menu pauzy na stronie Ekwipunek.',tabs={online='Online',closet='Garderoba',shop='Sklep',settings='Ustawienia',help='Pomoc'},
         shop={team='Sklep drużyny',night='Sklep nocnej operacji',locked='Tylko zapisy co-op'},
         lobby_menu='Menu lobby',
         refused={combat='Menu SBO nie otwiera się w walce.',

@@ -1,0 +1,42 @@
+// Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+// SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+// SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+// The pause menu's open on its Equipment page (closet/pause_open.h), checked on the build machine (no Windows): the
+// answer codes Lua reads, the plan for each state of the game and the pinned addresses of build 26123051.
+#include "closet/pause_open.h"
+
+#include <cassert>
+#include <cstdio>
+
+using namespace coop::pause_open;
+
+int main() {
+  // The codes coop_pause_open_equip hands Lua as its result count (main/boot.lua's M.pause_open_equip).
+  static_assert(int(Open::opened) == 1 && int(Open::shown) == 2 && int(Open::locked) == 3 && int(Open::off) == 4);
+  // No pause menu, the client playing, no request waiting: SB's request is asked for.
+  Plan p = plan(false, 0, 0, true, 0);
+  assert(p.step == Step::ask && p.answer == Open::opened);
+  // No pause menu while not playing (a map change, a menu of the title screen) or with a request waiting: nothing.
+  p = plan(false, 0, 0, false, 0);
+  assert(p.step == Step::none && p.answer == Open::locked);
+  p = plan(false, 0, 0, true, 1);
+  assert(p.step == Step::none && p.answer == Open::locked);
+  // The pause menu open on Equipment: nothing to do.
+  p = plan(true, kEquipment, 0, true, 0);
+  assert(p.step == Step::none && p.answer == Open::shown);
+  // Open on another tab (SBO's Online page 9 among them): SB's tab change to Equipment.
+  p = plan(true, 5, 0, true, 0);
+  assert(p.step == Step::enter && p.answer == Open::shown);
+  p = plan(true, 9, 2, false, 0); // A lock byte other than 1 lets SB change the tab (ui/pause_tab.h's Gate).
+  assert(p.step == Step::enter && p.answer == Open::shown);
+  // Open with SB's tab lock on: nothing changes.
+  p = plan(true, 5, 1, true, 0);
+  assert(p.step == Step::none && p.answer == Open::locked);
+  // After SB's request: 1 waiting at the manager's +0xc0 is the open, anything else SB's own refusal.
+  assert(asked(1) == Open::opened && asked(0) == Open::locked && asked(2) == Open::locked);
+  // The pinned build's addresses, read in Ghidra on build 26123051.
+  static_assert(kAsk == 0x141fcaa50 && kAskVtable == 0x145c0f6a0 && kTabChange == 0x141d91780);
+  static_assert(kAskSize == 0x80 && kAskTab == 0x18 && kPending == 0xc0 && kEquipment == 1);
+  std::puts("closet_pause_open_test ok");
+  return 0;
+}

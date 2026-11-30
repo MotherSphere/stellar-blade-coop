@@ -4,7 +4,7 @@
 -- T.de of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TESTWERKZEUGE',
+    head={closet='Stellar Closet',tools='TESTWERKZEUGE',
         modes='MODI',
         session='SITZUNG',settings='EINSTELLUNGEN',help='HILFE',controls='STEUERUNG',photo='FOTOMODUS',
         partner='PARTNER',ghost='GEIST',saves='SPEICHERSTÄNDE',combat='KAMPF',display='BILDSCHIRM',chat='CHAT',
@@ -500,7 +500,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Look als Preset speichern',filter='Zeige: %s',
+        equip={no_open='Öffne das Pausenmenü: Stellar Closet ist im Tab Ausrüstung.',save_preset='Look als Preset speichern',filter='Zeige: %s',
             filters={all='Alle',favourites='Favoriten',original='Original',custom='Eigene'},
             reset='Stellar Closet zurücksetzen',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)',
             colour='Farbe und Optionen',global='Globale Farben',wear='Tragen',rename='Umbenennen',delete='Löschen',
@@ -658,7 +658,7 @@ return {
         plate_resident_a='Bewohner',plate_resident_a_hello='Komm ruhig rein. Halt dich nur von der Dartscheibe fern.',
         plate_mechanic='Mechaniker',plate_mechanic_hello='Bring mir, was die oberen Straßen weggeworfen haben.',
         plate_resident_b='Bewohnerin',plate_resident_b_hello='Wir sind heruntergekommen, als die Treppe fertig war.'},
-    hub={tabs={online='Online',closet='Garderobe',shop='Shop',settings='Einstellungen',help='Hilfe'},
+    hub={closet_desc='Öffnet das Pausenmenü auf der Seite Ausrüstung.',tabs={online='Online',closet='Garderobe',shop='Shop',settings='Einstellungen',help='Hilfe'},
         shop={team='Teamladen',night='Laden des nächtlichen Einsatzes',locked='Nur Koop-Speicherstände'},
         lobby_menu='Lobbymenü',
         refused={combat='Das SBO-Menü öffnet sich nicht im Kampf.',

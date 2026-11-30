@@ -1172,6 +1172,9 @@ pa={answer=9,calls=0,missing=false}
 -- The native part's closet hold (coop_equip_hold_off, _all, _camera): each call hands back answer of its 2 arguments
 -- (1 set, 2 off); names: the exports called, in order; missing: an older DLL without them.
 eh={answer=1,names={},missing=false}
+-- The native part's open of the pause menu on Equipment (coop_pause_open_equip): answer of its 4 arguments (1 opened,
+-- 2 shown, 3 locked, 4 off); calls: how often it was called; missing: an older DLL without it.
+po={answer=1,calls=0,missing=false}
 -- source: the chunk name main.lua gets instead of its path in the repository, as UE4SS gives it ('@<path>'), which sets
 -- the mod folder.
 function load_main(with_native,no_folder,source)
@@ -1188,7 +1191,7 @@ function load_main(with_native,no_folder,source)
             end
         end
         local pause_fakes={coop_pause_enter={pe,5},coop_pause_enter_shop={ps,5},coop_pause_page={pp,13},
-            coop_pause_asked={pa,10}}
+            coop_pause_asked={pa,10},coop_pause_open_equip={po,4}}
         if pause_fakes[name] then
             local fake,most=table.unpack(pause_fakes[name])
             if fake.missing then return nil,'not exported' end
@@ -1271,7 +1274,7 @@ function load_main(with_native,no_folder,source)
         return true
     end
     pd.q,pd.calls,pc.calls,kit_lost={},0,0,nil
-    pe.calls,pp.calls,ps.calls,pa.calls=0,0,0,0
+    pe.calls,pp.calls,ps.calls,pa.calls,po.calls=0,0,0,0,0
     eh.names={}
     wh.stick,wh.held,wh.fkey,wh.mouse,wh.centred=0,0,0,{1920,1080},0
     pr.bits,pr.levels,pr.calls=0,{1+32,1+65+32,1+130,1+195},0 -- At rest: the sticks centred, the triggers let go.

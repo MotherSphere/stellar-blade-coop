@@ -593,25 +593,6 @@ local tests = {
         ok(good, why)
     end,
 
-    typed_menu_opens_the_closet_tab = function()
-        local r = rig()
-        local Commands = require('closet.commands')
-        local asked = {}
-        local Cmd = Commands.new({dress = r.dress, fits = Fits, probe = {}, menu = function() return r.menu end,
-            open_menu = function(id) asked[#asked + 1] = id; return true, 'menu: open' end})
-        local good, line = Cmd.closet('menu')
-        eq(good, true, 'opened') eq(line, 'menu: open', "the SBO menu's line")
-        same(asked, {'closet'}, 'the SBO menu opened on its Closet tab')
-        good, line = Cmd.closet('menu', 'now')
-        eq(good, false, 'extra word') eq(line, Commands.USE, 'use line')
-        ok(line:find('|menu|', 1, true), 'use line names menu')
-        -- Without the menu (no Steam link): refused.
-        good = Commands.new({dress = r.dress, fits = Fits, probe = {}, menu = function() return nil end,
-            open_menu = function(id) asked[#asked + 1] = id; return true, 'menu: open' end}).closet('menu')
-        eq(good, false, 'no menu')
-        same(asked, {'closet'}, 'no menu: the SBO menu not asked')
-    end,
-
     finish_drops_every_part = function()
         local r = rig()
         r.menu.enter()

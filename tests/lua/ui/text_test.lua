@@ -261,6 +261,7 @@ local function notices(w)
     lines[#lines+1]=w.closet.saved
     lines[#lines+1]=w.closet.failed
     lines[#lines+1]=w.closet.reset_done
+    lines[#lines+1]=w.closet.equip.no_open -- The SBO menu's Closet row when the pause menu does not open.
     lines[#lines+1]=fill(w.closet.presets.saved) -- A preset's name: a 32-byte one.
     lines[#lines+1]=w.closet.presets.none
     lines[#lines+1]=fill(w.closet.switched)
@@ -310,6 +311,11 @@ for name in pairs(R.TEXT) do
     for k,text in pairs(w.hub.tabs) do fits(name..'.hub.tabs.'..k,text,16) end -- The SBO menu's strip (ui/kit/hub.lua).
     for k,text in pairs(w.hub.shop) do fits(name..'.hub.shop.'..k,text,LABEL) end -- The Shop tab's rows (ui/kit/hub_shop.lua).
     fits(name..'.hub.lobby_menu',w.hub.lobby_menu,LABEL) -- The Online tab's rows.
+    -- The Closet row's description in the Online tab's detail line (the rows' 1640 units, about 23 a column), a clean
+    -- chat line; its header head.closet is checked with the other headers.
+    fits(name..'.hub.closet_desc',w.hub.closet_desc,1640//UNIT)
+    assert(Chat.clean(w.hub.closet_desc)==w.hub.closet_desc,name..'.hub.closet_desc: not clean chat text')
+    assert(type(w.head.closet)=='string' and type(w.closet.equip.no_open)=='string',name..': closet row texts')
     -- The friend picker (ui/kit/friend_picker.lua): its header, its note rows, its state values, its note.
     local pk=w.picker
     fits(name..'.picker.title',pk.title,40)

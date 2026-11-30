@@ -590,14 +590,13 @@ assert(Join.feed('Kaanta joined.',function() return 'Joined.' end)==nil)
 -- The name and feed helpers live in core/line.lua: these names are its functions.
 assert(Join.name==require('core.line').name and Join.feed==require('core.line').feed)
 
--- The host's question over the SBO menu's Closet tab: the menu stays open, the question draws over the closet (whose
--- tick takes the input back after it).
+-- The host's question over the SBO menu's Shop tab: the menu closes, as on every tab (the SBO menu has no Closet tab
+-- since Stellar Closet moved to the pause menu's Equipment page).
 local pc=Join.ask({kit=kit,link=link,settings=settings,run=run,say=function(t) said[#said+1]=t end,log=log,
     game_text=function(key) return sb[key] end,menu=menu,chat=chat})
-link.m,link.at,link.joined,link.waiting='host','7500',nil,{id='76561198000000021',name='Closet'}
-menu.open,menu.on,clock=true,'closet',200
+link.m,link.at,link.joined,link.waiting='host','7500',nil,{id='76561198000000021',name='Shop'}
+menu.open,menu.on,clock=true,'shop',200
 n=#calls
 pc.slow(true)
-assert(pc.is_open() and menu.open==true and not since(n):find('menu closed',1,true),
-    'the Closet tab stays open under the question: '..since(n))
+assert(pc.is_open() and menu.open==false,'the Shop tab closes under the question: '..since(n))
 print('join_test ok')

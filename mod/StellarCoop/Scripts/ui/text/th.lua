@@ -4,7 +4,7 @@
 -- T.th of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='เครื่องมือทดสอบ',
+    head={closet='Stellar Closet',tools='เครื่องมือทดสอบ',
         modes='โหมด',
         session='เซสชัน',settings='ตั้งค่า',help='ช่วยเหลือ',controls='การควบคุม',photo='โหมดถ่ายภาพ',partner='คู่หู',
         ghost='ร่างจำลอง',saves='เซฟ',combat='การต่อสู้',display='การแสดงผล',chat='แชท',line='สาย CO-OP'},
@@ -443,7 +443,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='บันทึกลุคเป็นพรีเซ็ต',filter='แสดง: %s',
+        equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',save_preset='บันทึกลุคเป็นพรีเซ็ต',filter='แสดง: %s',
             filters={all='ทั้งหมด',favourites='รายการโปรด',original='ของเดิม',custom='กำหนดเอง'},
             reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
             colour='สีและตัวเลือก',global='สีรวม',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
@@ -585,7 +585,7 @@ return {
         plate_resident_a='ผู้อยู่อาศัย',plate_resident_a_hello='เข้ามาได้นะถ้าอยากเข้า แค่อย่าเข้าใกล้กระดานปาเป้าก็พอ',
         plate_mechanic='ช่างเครื่อง',plate_mechanic_hello='เอาของที่ถนนข้างบนทิ้งมาให้ฉัน',
         plate_resident_b='ผู้อยู่อาศัย',plate_resident_b_hello='เราลงมาตอนที่บันไดสร้างเสร็จ'},
-    hub={tabs={online='ออนไลน์',closet='ตู้เสื้อผ้า',shop='ร้านค้า',settings='ตั้งค่า',help='ช่วยเหลือ'},
+    hub={closet_desc='เปิดเมนูหยุดชั่วคราวที่หน้าอุปกรณ์',tabs={online='ออนไลน์',closet='ตู้เสื้อผ้า',shop='ร้านค้า',settings='ตั้งค่า',help='ช่วยเหลือ'},
         shop={team='ร้านค้าทีม',night='ร้านค้าปฏิบัติการกลางคืน',locked='เฉพาะเซฟ co-op'},
         lobby_menu='เมนูล็อบบี้',
         refused={combat='เปิดเมนู SBO ระหว่างต่อสู้ไม่ได้',

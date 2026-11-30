@@ -174,32 +174,26 @@ local tests = {
             eq((given.menu.busy()), key, key .. ': the menu')
         end
     end,
-    closet_tab_wraps_the_menu = function()
-        local M, _, _, given = wire({})
-        local t = M.closet_tab
-        local T = require('ui.text')
-        eq(t.id, 'closet') eq(t.title(T.en), T.en.hub.tabs.closet) eq(t.enter(), 'bike')
-        eq(given.scans, 1, 'packs read once at enter')
-        local n = 0
-        t.leave(function(ok) if ok then n = n + 1 end end, true)
-        eq(n, 1) eq(given.forced, true, 'forced passed on')
-        eq(t.nav('back'), 'close') eq(#t.hints(), 0, 'the closet draws its own hints and body')
-        ok(contains(require('closet.wiring').exports, 'closet_tab'), 'listed in exports')
-    end,
-    -- Review 2: the frame drops a tab whose title turns nil (ui/kit/hub.lua's slow): coop off's M.closet.stop finishes
-    -- the menu with stop first.
-    stop_takes_the_closet_tab_out = function()
-        local M, _, _, given = wire({})
-        local T = require('ui.text')
+    -- The SBO menu's Closet row (M.closet_open, ui/kit/hub_online.lua's has.closet): shown answers true while the closet
+    -- is on and nil once coop off's M.closet.stop ran, so the row goes.
+    closet_open_is_exported = function()
+        local M = wire({})
+        eq(M.closet_open.shown(), true, 'closet on: the row shows')
+        ok(contains(require('closet.wiring').exports, 'closet_open'), 'listed in exports')
         M.closet.stop()
-        eq(given.stops, 1, 'the menu finishes with stop') eq(M.closet_tab.title(T.en), nil, 'stopped: no Closet tab')
+        eq(M.closet_open.shown(), nil, 'stopped: no row')
     end,
-    -- One tick of the closet menu a frame: M.closet.tick ticks it, open or not; the SBO menu's tick of its tab does not.
+    -- The F5 Closet tab is gone: the Closet row opens the pause menu's Equipment page instead.
+    no_closet_tab = function()
+        local M = wire({})
+        eq(M.closet_tab, nil, 'no Closet tab after new')
+        ok(not contains(require('closet.wiring').exports, 'closet_tab'), 'not in exports')
+    end,
+    -- One tick of the closet menu a frame: M.closet.tick ticks it, open or not.
     the_closet_menu_ticks_once_a_frame = function()
         local M, _, _, given = wire({})
         given.ticks = 0
         M.closet.tick()
-        M.closet_tab.tick(0.016)
         eq(given.ticks, 1, 'one tick a frame')
     end,
     -- The Equipment page (the pause menu's tab 1, M.pause_page) opens the head, dress and thumbs gates while paused;
@@ -510,17 +504,34 @@ local tests = {
         M.menu = nil
         eq(given.thumbs.menu_open(), false, 'no SBO menu: nothing waits')
     end,
-    -- coop closet menu: the SBO menu (M.menu, read when the command runs) opens on its Closet tab with a line to print;
-    -- a refusal gives the SBO menu's why.
-    coop_closet_menu_opens_the_closet_tab = function()
+    -- coop closet menu and the Closet row (M.closet_open.open, handed to the commands): the SBO menu closes at once, then
+    -- the next closet tick asks M.pause_open_equip once. 'opened' and 'shown' (the open menu now on Equipment) tell
+    -- nothing; 'locked', 'off' and no export tell closet.equip.no_open once.
+    coop_closet_menu_opens_the_equipment_page = function()
         local M, _, _, given = wire({})
-        local asked = {}
-        M.menu = {open = function(id) asked[#asked + 1] = id; return true end}
-        local good, line = given.commands.open_menu('closet')
-        eq(good, true) eq(type(line), 'string', 'a line, never OK: nil') same(asked, {'closet'})
-        M.menu.open = function() return false, 'the SBO menu does not open in combat' end
-        good, line = given.commands.open_menu('closet')
-        eq(good, false) eq(line, 'the SBO menu does not open in combat')
+        local T = require('ui.text')
+        local calls, told = {}, {}
+        M.menu = {close = function() calls[#calls + 1] = 'close' end}
+        M.pause_open_equip = function() calls[#calls + 1] = 'open'; return 'opened' end
+        M.tell = function(pick) told[#told + 1] = pick(T.en) end
+        local good, line = given.commands.closet_open.open()
+        eq(good, true) eq(type(line), 'string', 'a line, never OK: nil')
+        same(calls, {'close'}, 'the SBO menu closed first, nothing asked yet')
+        M.closet.tick()
+        same(calls, {'close', 'open'}, 'asked on the next tick')
+        M.closet.tick()
+        same(calls, {'close', 'open'}, 'asked once')
+        eq(#told, 0, 'opened: no notice')
+        for _, answer in ipairs({'shown', 'locked', 'off', false}) do
+            told = {}
+            M.pause_open_equip = answer and function() return answer end or nil
+            given.commands.closet_open.open()
+            M.closet.tick()
+            eq(#told, answer == 'shown' and 0 or 1, tostring(answer))
+            if answer ~= 'shown' then eq(told[1], T.en.closet.equip.no_open, tostring(answer)) end
+        end
+        M.menu = nil
+        eq((given.commands.closet_open.open()), true, 'no SBO menu: the open still asks')
     end,
 }
 run('wiring_test', tests)

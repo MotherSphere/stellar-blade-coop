@@ -4,7 +4,7 @@
 -- T.it of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='STRUMENTI DI TEST',
+    head={closet='Stellar Closet',tools='STRUMENTI DI TEST',
         modes='MODALITÀ',
         session='SESSIONE',settings='IMPOSTAZIONI',help='AIUTO',controls='COMANDI',photo='MODALITÀ FOTO',
         partner='PARTNER',ghost='FANTASMA',saves='SALVATAGGI',combat='COMBATTIMENTO',display='DISPLAY',chat='CHAT',
@@ -492,7 +492,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Salva look come preset',filter='Mostra: %s',
+        equip={no_open='Apri il menu di pausa: Stellar Closet è nella scheda Equipaggiamento.',save_preset='Salva look come preset',filter='Mostra: %s',
             filters={all='Tutti',favourites='Preferiti',original='Originali',custom='Personalizzati'},
             reset='Reimposta Stellar Closet',make_thumbs='Crea immagini di anteprima',clear_thumbs='Cancella immagini di anteprima',stock='(solo anteprima)',
             colour='Colore e opzioni',global='Colori globali',wear='Indossa',rename='Rinomina',delete='Elimina',
@@ -651,7 +651,7 @@ return {
         plate_resident_a='Abitante',plate_resident_a_hello='Entra pure, se vuoi. Stai solo lontana dal bersaglio delle freccette.',
         plate_mechanic='Meccanico',plate_mechanic_hello='Portami quello che le strade di sopra hanno buttato via.',
         plate_resident_b='Abitante',plate_resident_b_hello='Siamo scesi quando hanno finito le scale.'},
-    hub={tabs={online='Online',closet='Guardaroba',shop='Negozio',settings='Impostazioni',help='Aiuto'},
+    hub={closet_desc='Apre il menu di pausa sulla pagina Equipaggiamento.',tabs={online='Online',closet='Guardaroba',shop='Negozio',settings='Impostazioni',help='Aiuto'},
         shop={team='Negozio della squadra',night="Negozio dell'operazione notturna",locked='Solo salvataggi co-op'},
         lobby_menu='Menu della lobby',
         refused={combat='Il menu SBO non si apre in combattimento.',

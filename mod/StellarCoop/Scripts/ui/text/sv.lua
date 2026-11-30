@@ -4,7 +4,7 @@
 -- T.sv of ui/text.lua (see there).
 return {
     title='SBO',
-    head={tools='TESTVERKTYG',
+    head={closet='Stellar Closet',tools='TESTVERKTYG',
         modes='LÄGEN',
         session='SESSION',settings='INSTÄLLNINGAR',help='HJÄLP',controls='KONTROLLER',photo='FOTOLÄGE',
         partner='MEDSPELARE',ghost='SPÖKE',saves='SPARFILER',combat='STRID',display='VISNING',chat='CHATT',
@@ -472,7 +472,7 @@ return {
     closet={
         -- The Equipment page's rows (closet/equip/rows.lua): the Save look as preset row, the filter row (its value in
         -- %s) with its four values, Reset, the preview picture rows and the suffix of a stock row SB does not own.
-        equip={save_preset='Spara look som förinställning',filter='Visa: %s',
+        equip={no_open='Öppna pausmenyn: Stellar Closet finns på fliken Utrustning.',save_preset='Spara look som förinställning',filter='Visa: %s',
             filters={all='Alla',favourites='Favoriter',original='Original',custom='Egna'},
             reset='Återställ Stellar Closet',make_thumbs='Skapa förhandsbilder',clear_thumbs='Rensa förhandsbilder',stock='(endast förhandsvisning)',
             colour='Färg och alternativ',global='Globala färger',wear='Bär',rename='Byt namn',delete='Ta bort',
@@ -622,7 +622,7 @@ return {
         plate_resident_a='Invånare',plate_resident_a_hello='Kom gärna in. Håll dig bara borta från darttavlan.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Ge mig det som gatorna där uppe har slängt.',
         plate_resident_b='Invånare',plate_resident_b_hello='Vi kom ner när trappan var klar.'},
-    hub={tabs={online='Online',closet='Garderob',shop='Butik',settings='Inställningar',help='Hjälp'},
+    hub={closet_desc='Öppnar pausmenyn på sidan Utrustning.',tabs={online='Online',closet='Garderob',shop='Butik',settings='Inställningar',help='Hjälp'},
         shop={team='Lagbutik',night='Nattinsatsens butik',locked='Endast sparfiler för co-op'},
         lobby_menu='Lobbymeny',
         refused={combat='SBO-menyn öppnas inte under strid.',

@@ -34,14 +34,14 @@ assert(lv.o.blocked()==false)
 key('F5')
 assert(kit_said('show sbo_menu true') and kit_said('input true sbo_menu') and kit_sounds[#kit_sounds]=='open')
 assert(lv.o.blocked()==true,'coop leviathan\'s free camera reads no key while the menu is open')
-assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal',screen())
-assert(tabs()=='Online*|Closet|Shop|Settings|Help',tabs())
+assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\nStellar Closet||disabled\nCloset||normal',screen())
+assert(tabs()=='Online*|Shop|Settings|Help',tabs())
 assert(strip_view.title.s=='SBO' and menu_view.note.s=='Co-op: not in a session.' and menu_view.status.s==''
     and menu_view.hints[1].s=='Move' and menu_view.hints[3].s=='Back')
 assert(menu_view.hints.keys=='move enter escape','The menu moves on W, A, S, D (Z, Q on AZERTY) and the arrows')
 -- E and Q (the tab keys) change the tab.
-key('E'); assert(tabs()=='Online|Closet*|Shop|Settings|Help',tabs())
-key('Q'); assert(tabs()=='Online*|Closet|Shop|Settings|Help',tabs())
+key('E'); assert(tabs()=='Online|Shop*|Settings|Help',tabs())
+key('Q'); assert(tabs()=='Online*|Shop|Settings|Help',tabs())
 -- The key hints as SB's own hint widget (WB_Common_IndicatorBtnDefault): the last device's icons.
 kit_parts_ok=true
 quarter() -- The menu is open: its next draw makes the game's hint parts.
@@ -59,7 +59,7 @@ assert(not kit_shown.sbo_menu,'A part gone (its root rebuilt by a map change): c
 key('F5')
 assert(menu_view.hints[1].s=='Move' and menu_view.hints.icons[1].on,'Parts not made: the kit hint again')
 key('S'); assert(focus()=='Find a session' and kit_sounds[#kit_sounds]=='move')
-key('W'); key('Z'); assert(focus()=='Join with a code','Up wraps over the headers')
+key('W'); key('Z'); assert(focus()=='Closet','Up wraps over the headers onto the Closet row')
 key('DOWN_ARROW'); assert(focus()=='Host a session')
 local executed=executes
 press('F7'); flush(); assert(executes==executed+1 and focus()=='Host a session','A free F-key does nothing')
@@ -411,7 +411,7 @@ to('Langue du menu'); key('RIGHT_ARROW') -- The words of each draw: French at on
 assert(focus()=='Menu language' and select(2,focus())=='English','ui_language=english: English whatever the game')
 key('RIGHT_ARROW')
 assert(focus()=='Langue du menu' and select(2,focus())=='Langue du jeu' and menu_view.hints[1].s=='Déplacer')
-quarter(); assert(tabs()=='En ligne|Garde-robe|Boutique|Réglages*|Aide',tabs()) -- The tabs' words at the next 250 ms pass.
+quarter(); assert(tabs()=='En ligne|Boutique|Réglages*|Aide',tabs()) -- The tabs' words at the next 250 ms pass.
 -- A write that fails: said, nothing changed.
 write_refusal='cannot write coop-settings.txt: busy'
 do
@@ -595,9 +595,9 @@ settings_text,in_world,kit_ready='',false,false
     key('F5')
     assert(kit_shown.sbo_menu and not kit_shown.line_hint,'The line open, the hint hidden')
     assert(logged('line: booth Xion_10_EnvS_016 (Env_Camp_TeleportMachine_C) at 2.5 m'),last())
-    assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal',
+    assert(screen()=='SESSION||disabled\nHost a session||focus\nFind a session||normal\nJoin with a code||normal\nStellar Closet||disabled\nCloset||normal',
         screen())
-    assert(tabs()=='Online*|Closet|Shop|Settings|Help' and strip_view.title.s=='SBO'
+    assert(tabs()=='Online*|Shop|Settings|Help' and strip_view.title.s=='SBO'
         and menu_view.status.s=='The line is free. Host a session or join a friend.',menu_view.status.s)
     local scans=bt.scans
     bt.me.at.X=20000; clock=clock+30; quarter(); quarter()
@@ -608,7 +608,7 @@ settings_text,in_world,kit_ready='',false,false
     -- The sentence by state: open (hosting alone or her connection lost), linked (as host or guest, her name or your
     -- friend), nothing while connecting, as a guest whose connection is lost, or before Steam.
     link_mode='host'; key('F5')
-    assert(screen()=='SESSION||disabled\nLeave the session||focus\nInvite a friend (Steam)||normal',screen())
+    assert(screen()=='SESSION||disabled\nLeave the session||focus\nInvite a friend (Steam)||normal\nStellar Closet||disabled\nCloset||normal',screen())
     assert(menu_view.status.s=='Your session is open. Invite a friend from here.',menu_view.status.s)
     friend_linked=true; quarter(); assert(menu_view.status.s=='On the line with Kaanta.',menu_view.status.s)
     friend_name=nil; quarter(); assert(menu_view.status.s=='On the line with your friend.',menu_view.status.s)
@@ -622,10 +622,12 @@ settings_text,in_world,kit_ready='',false,false
     friend_linked=false; quarter(); assert(menu_view.status.s=='','Connecting: no sentence')
     link_mode=nil; quarter()
     assert(not screen():find('session',1,true) and menu_view.status.s=='',screen())
-    -- No row at all (Steam not answered yet, no chat): up, down and the pad's down move nothing and raise nothing.
-    assert(screen()=='',screen())
+    -- No session row (Steam not answered yet, no chat): the Closet row alone; up, down and the pad's down keep the
+    -- focus on it and raise nothing.
+    local alone='Stellar Closet||disabled\nCloset||focus'
+    assert(screen()==alone,screen())
     key('DOWN_ARROW'); key('UP_ARROW'); pd.q[#pd.q+1]=2; loops[1].f()
-    assert(kit_shown.sbo_menu and screen()=='' and not logged('pad: error'),'An empty Online tab: nothing moves')
+    assert(kit_shown.sbo_menu and screen()==alone and not logged('pad: error'),'The Closet row alone: nothing moves')
     -- Leave from the line still asks for a second Select; Invite opens the friend picker, the menu kept open.
     link_mode,friend_linked='host',true; quarter()
     to('Leave the session')
@@ -892,8 +894,8 @@ end)()
     key('ESCAPE')
     in_world,kit_ready,status_text=false,false,plain
 end)()
--- coop ui reset (and the focus watchdog, the same M.ui_reset) closes the menu forced: a tab whose leave waits (the
--- closet's Keep popup) reverts at once, no leave survives the kit's reset.
+-- coop ui reset (and the focus watchdog, the same M.ui_reset) closes the menu forced: a tab whose leave waits (a
+-- leave held by its tab, here the Online tab's) reverts at once, no leave survives the kit's reset.
 ;(function()
     local Loader=require('main.loader')
     local run,state=Loader.run,nil
@@ -901,52 +903,56 @@ end)()
     settings_text,status_text,link_mode,in_world='',plain,'none',true
     load_main(true)
     Loader.run=run
-    local held={id='closet',left=0}
-    function held.title() return 'Closet' end
-    function held.enter() end
+    local held=state.hub_tabs()[1]
+    local leave=held.leave
+    held.left=0
     function held.leave(done,forced) held.left,held.forced=held.left+1,forced; if forced then done(true) end end
-    function held.nav(w) if w=='back' then return 'close' end end
-    function held.tick() end
-    function held.draw() end
-    function held.drop() end
-    function held.hints() return nil end
-    state.closet_tab=held
     kit_ready=true; quarter()
-    key('F5'); tab('Closet')
+    key('F5'); tab('Online')
     key('ESCAPE'); assert(kit_shown.sbo_menu and held.left==1 and held.forced==false,'The leave waits: still open')
     coop('ui','reset')
     assert(not kit_shown.sbo_menu and held.left==2 and held.forced==true,'coop ui reset: closed forced')
+    held.leave=leave
     in_world,kit_ready=false,false
 end)()
--- Review 2: coop off's M.closet.stop while the SBO menu shows the Closet tab (closet/wiring.lua's closet_tab over the
--- real closet menu): the closet finishes with stop, the frame moves to Online at its next 250 ms pass, the input stays
--- the SBO menu's alone and the closet takes none again.
+-- The Online tab's Closet row (ui/kit/hub_online.lua, closet/wiring.lua's closet_open): pad A, Enter, Space and a
+-- click on it each close the SBO menu at once, then the next frame asks coop_pause_open_equip once (the pause menu on
+-- its Equipment page). coop closet menu does the same. An answer other than opened or shown tells
+-- closet.equip.no_open in the chat.
 ;(function()
-    local Loader=require('main.loader')
-    local run,state=Loader.run,nil
-    Loader.run=function(st,list) state=st; return run(st,list) end
+    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
     settings_text,status_text,link_mode,in_world='',plain,'none',true
     load_main(true)
-    Loader.run=run
-    local UE=require('UEHelpers')
-    local get=UE.GetPlayer
-    UE.GetPlayer=function() return nil end -- No EVE: no cutscene, no combat for the closet's guards.
-    local worn=state.wear.worn
-    state.wear.worn=function() return false end -- No coop wear suit on.
-    kit_ready,kit_parts_ok=true,true; quarter() -- SB's parts: the closet draws its tabs and tiles with them.
-    key('F5'); key('E') -- Online, then the Closet tab (its strip drawn with SB's parts: no kit text to read).
-    assert(state.menu.tab()=='closet' and state.closet_menu.is_open(),'the closet entered on its tab')
-    state.closet.stop()
-    assert(not state.closet_menu.is_open() and table.concat(printed,'|'):find('[CL] menu: closed (stop)',1,true),
-        'the closet finished with stop')
-    quarter()
-    assert(state.menu.tab()=='online' and state.closet_tab.title(T.en)==nil,'the frame on Online, no Closet tab')
-    loops[1].f(); quarter()
-    assert(kit_shown.sbo_menu and kit_input and not state.closet_menu.is_open(),
-        'the closet stays closed under the frame, which keeps the input')
-    key('ESCAPE'); clock=clock+1; loops[1].f()
-    assert(not kit_shown.sbo_menu and not kit_input,'closed: the game has its input back')
-    UE.GetPlayer,state.wear.worn=get,worn
-    in_world,kit_ready,kit_parts_ok=false,false,false
+    kit_ready=true; quarter()
+    local ways={
+        {'pad A',function() pad(5) end},
+        {'Enter',function() key('RETURN') end},
+        {'Space',function() key('SPACE') end},
+        {'click',function()
+            for j,r in ipairs(menu_view.rows) do r.hover=j==6 or nil end
+            key('LEFT_MOUSE_BUTTON')
+        end},
+    }
+    for _,way in ipairs(ways) do
+        clock=clock+1; quarter()
+        key('F5'); to('Closet')
+        assert(menu_view.note.s==T.en.hub.closet_desc,way[1]..': the row\'s description')
+        local calls=po.calls
+        way[2]()
+        assert(not kit_shown.sbo_menu and po.calls==calls,way[1]..': the SBO menu closed, nothing asked yet')
+        loops[1].f()
+        assert(po.calls==calls+1,way[1]..': asked on the next frame')
+        loops[1].f()
+        assert(po.calls==calls+1,way[1]..': asked once')
+        for j,r in ipairs(menu_view.rows) do r.hover=nil end
+    end
+    local calls=po.calls
+    coop('closet','menu'); loops[1].f()
+    assert(po.calls==calls+1,'coop closet menu asks the same')
+    po.answer=3
+    coop('closet','menu'); loops[1].f()
+    assert(fed()==T.en.closet.equip.no_open,tostring(fed()))
+    po.answer=1
+    in_world,kit_ready=false,false
 end)()
 io.stdout:write('menu_test ok\n')
