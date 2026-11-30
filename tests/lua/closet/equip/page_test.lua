@@ -672,10 +672,10 @@ return run('page', {
     a_click_that_focuses_our_button_a_frame_later_opens_it = function()
         local p, s, L, _, _, B, R = make({})
         L.kind = nil; s.W.inven.vis = 1; p.tick()
-        B.info = function() return 'presets copy 0/0, button 0, box 0' end
+        B.info = function() return 'presets copy 0/0, button 0' end
         s.now = 1; p.tick()
         eq(p.click('left'), false) eq(#R.opens, 0, 'no hover, no focus yet')
-        eq(count(s.logs, 'equip: left click on none of our buttons: presets copy 0/0, button 0, box 0'), 1)
+        eq(count(s.logs, 'equip: left click on none of our buttons: presets copy 0/0, button 0'), 1)
         B.focus_id = 'presets'; s.now = 1.2; p.tick()
         same(R.opens, {'presets'}, 'focused by the click at the next frame')
         p.pad('back'); B.focus_id = nil; s.now = 3; p.tick()

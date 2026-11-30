@@ -3,9 +3,9 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Our Exterior buttons (closet/equip/buttons.lua) over fakes of the Equipment page (tests/lua/closet/equip/fakes.lua):
 -- Presets always first, the regions with pieces (Body while there are shape rows), each button is made once, two to a
--- row at SB's size (SB's SizeBox_0 without overrides) or four to a row in our SizeBox > ScaleBox at half SB's tile,
--- between SB's Exterior rows and its Comrades title with SB's slot values, its glyph on the icon Image told apart in
--- SB's buttons; made again on a rebuilt menu, a freed row is never read, stop takes them out.
+-- row at SB's size (SB's SizeBox_0 without overrides) or four to a row at half SB's tile (the copy's own SizeBox_0,
+-- no box of ours around it), between SB's Exterior rows and its Comrades title with SB's slot values, its glyph on
+-- the icon Image told apart in SB's buttons; made again on a rebuilt menu, a freed row is never read, stop takes them out.
 local run = dofile('tests/lua/closet/run.lua')
 local F = dofile('tests/lua/closet/equip/fakes.lua')
 local Fits = require('closet.fits')
@@ -26,14 +26,16 @@ local function names(vb) local out = {} for i, c in ipairs(vb.children) do out[i
 -- The line of SB's SizeBox_0 without overrides (the fakes' default): our buttons at SB's size.
 local BIG = "equip buttons: SB's SizeBox_0 in WB_Equip_LookButton3 has no width and height override: ours at SB's size, "
     .. '2 to a row'
--- Our SizeBox and ScaleBox classes: their setters kept on the widget.
-F.paths['/Script/UMG.SizeBox'] = F.class('SizeBox', function(w)
+-- A SizeBox_0 whose setters are kept on it (SB's copy holds one).
+local function size_box()
+    local w = F.panel('SizeBox_0')
     function w:SetWidthOverride(v) F.call('SetWidthOverride'); self.wo = v end
     function w:SetHeightOverride(v) F.call('SetHeightOverride'); self.ho = v end
-end)
-F.paths['/Script/UMG.ScaleBox'] = F.class('ScaleBox', function(w)
-    function w:SetStretch(v) F.call('SetStretch'); self.stretch = v end
-end)
+    return w
+end
+-- Wrappers of ours would be made from these classes: none must be (the arrows and the hover lost them in game).
+F.paths['/Script/UMG.SizeBox'] = F.class('SizeBox')
+F.paths['/Script/UMG.ScaleBox'] = F.class('ScaleBox')
 -- SB's LookButton3 with a SizeBox_0 of W by H (overrides on) and slot padding left and right.
 local function sized(p, W, H, left, right)
     p.buttons[3].SizeBox_0 = F.obj('SizeBox_0', {bOverride_WidthOverride = true, bOverride_HeightOverride = true,
@@ -261,50 +263,49 @@ return run('buttons', {
         eq(Buttons.tile(F.obj('SizeBox_0', {bOverride_WidthOverride = true, bOverride_HeightOverride = true,
             WidthOverride = 0, HeightOverride = 240}), nil), nil, 'no width')
     end,
-    -- Seven ids at half size: two rows of four and three, each copy in our SizeBox > ScaleBox (ScaleToFit), the rows
-    -- right under Earring and Hair, Comrades after them; focus and hover still read on the copy.
+    -- Seven ids at half size: two rows of four and three, each copy directly in our row with its own SizeBox_0 sized
+    -- to the tile (no SizeBox or ScaleBox of ours: Slate's arrows and hover reach the copy as on SB's tiles), the rows
+    -- right under Earring and Hair, Comrades after them; focus and hover read on the copy.
     seven_small_tiles_make_two_rows_before_comrades = function()
         F.reset()
         local p = F.page({})
         sized(p, 200, 240, 6, 14)
+        local make_button = F.BUTTON_CLASS.make
+        F.BUTTON_CLASS.make = function()
+            local w = make_button()
+            w.SizeBox_0 = size_box()
+            return w
+        end
         local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs', 'body'}
         local b, spy = make(p, ids)
         b.tick()
+        F.BUTTON_CLASS.make = make_button
         eq(F.count('Create'), 7) eq(F.count('AddChild HorizontalBox'), 7)
+        eq(F.count('AddChild SizeBox'), 0, 'no SizeBox of ours') eq(F.count('AddChild ScaleBox'), 0, 'no ScaleBox')
         local vb = p.main.VerticalBox_0
         same(names(vb), {'HB_Look_Title', 'HorizontalBox_3', 'HorizontalBox_4', 'HorizontalBox', 'HorizontalBox',
             'HB_Patrner_Title', 'HorizontalBox_6', 'HorizontalBox_7'}, 'two rows between Earring/Hair and Comrades')
         eq(#vb.children[4].children, 4, 'four to the first row') eq(#vb.children[5].children, 3, 'three to the next')
-        local sb = vb.children[4].children[1]
-        eq(sb:GetFName(), 'SizeBox') eq(sb.wo, 90) eq(sb.ho, 108)
-        same(sb.Slot.SetPadding_v, {Left = 6, Top = 0, Right = 14, Bottom = 0}, "SB's button padding kept")
-        local sc = sb.children[1]
-        eq(sc:GetFName(), 'ScaleBox') eq(sc.stretch, 2, 'EStretch::ScaleToFit')
-        local btn = sc.children[1]
-        eq(btn:GetFName(), 'WB_Equip_LookButton_C')
+        local btn = vb.children[4].children[1]
+        eq(btn:GetFName(), 'WB_Equip_LookButton_C', 'the copy itself in the row')
+        eq(btn.SizeBox_0.wo, 90) eq(btn.SizeBox_0.ho, 108)
+        same(btn.Slot.SetPadding_v, {Left = 6, Top = 0, Right = 14, Bottom = 0}, "SB's button padding kept")
         eq(btn.img.tex, TEX, 'its glyph')
         btn.focus = true
         eq(b.focused(), 'presets', 'the copy reads the focus')
         btn.focus = false
-        vb.children[5].children[3].children[1].children[1].hover = true
+        vb.children[5].children[3].hover = true
         eq(b.hovered(), 'body')
-        vb.children[5].children[3].children[1].children[1].hover = false
-        -- The mouse read only on our SizeBox or ScaleBox around the copy: still that tile.
-        vb.children[5].children[2].hover = true
-        eq(b.hovered(), 'legs', 'the SizeBox hovered')
-        vb.children[5].children[2].hover = false
-        vb.children[4].children[2].children[1].hover = true
-        eq(b.hovered(), 'head', 'the ScaleBox hovered')
-        vb.children[4].children[2].children[1].hover = false
+        vb.children[5].children[3].hover = false
         -- What each tile reads, for the log of a click that finds none.
         btn.focus = true
-        vb.children[4].children[2].children[1].hover = true
+        vb.children[4].children[2].hover = true
         local info = b.info()
-        eq(info:find('presets copy 0/1, button 0, box 0', 1, true) ~= nil, true, info)
-        eq(info:find('head copy 0/0, button 0, box 1', 1, true) ~= nil, true, info)
+        eq(info:find('presets copy 0/1, button 0', 1, true) ~= nil, true, info)
+        eq(info:find('head copy 1/0, button 0', 1, true) ~= nil, true, info)
         eq(select(2, info:gsub('; ', '')), 6, 'seven tiles')
         btn.focus = false
-        vb.children[4].children[2].children[1].hover = false
+        vb.children[4].children[2].hover = false
         -- Our rows sit left like SB's (HAlign_Left 1): a short last row is not centred.
         eq(vb.children[4].Slot.SetHorizontalAlignment_v, 1) eq(vb.children[5].Slot.SetHorizontalAlignment_v, 1)
         same(spy.logs, {'equip buttons: SB tile 200x240, padding 20: ours 90x108, 4 to a row'})

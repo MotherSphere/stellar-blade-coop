@@ -8,10 +8,14 @@
 -- (UPanelWidget has no insert Lua can call), each with its slot's padding, alignments and size; our rows and buttons
 -- take the slot values of SB's LookButton3 row and button. SB's own buttons keep their rows.
 -- Compact tiles (Schizo: the Comrades row with Adam was cut off at the bottom): four of ours to a row at half SB's tile
--- width. Each copy sits in our ScaleBox (ScaleToFit) in our SizeBox of w = (W - p) / 2 by h = w * H / W, where W and H
--- are the overrides of SB's LookButton3's SizeBox_0 and p its slot's Left + Right padding: a row of four is as wide as
--- SB's row of two, so SB's column keeps its width. SB's SizeBox_0 without both overrides: no size is guessed, our
--- copies stay SB's size two to a row as before, logged once.
+-- width. Each copy sits directly in our row (no box of ours around it) and its own SizeBox_0 takes w = (W - p) / 2 by
+-- h = w * H / W, where W and H are the overrides of SB's LookButton3's SizeBox_0 and p its slot's Left + Right padding:
+-- a row of four is as wide as SB's row of two, so SB's column keeps its width. SB's SizeBox_0 without both overrides:
+-- no size is guessed, our copies stay SB's size two to a row as before, logged once.
+-- No SizeBox > ScaleBox of ours around a copy (7e5e472c): in the game checks of b2183eca and c5d4a015 the arrows could
+-- not move from Earring or Hair into a wrapped tile and the mouse hover read nothing on it. The copies placed directly
+-- in our rows (fix 4 and fix 5 checks) took both. The size goes on the copy's own SizeBox_0 after the copy is in the
+-- row (its Construct has run then), so Slate's navigation and hover meet the same tree as on SB's own tiles.
 -- The rows and buttons go again when the menu is rebuilt or the ids change. A freed row or button is never read
 -- (U.valid then the full name). closet/equip/page.lua opens an id's page from the focused or hovered button.
 -- SB keeps WB_Equip_MainTab across the pause menu's tabs: forget keeps the rows and their buttons; the next tick checks
@@ -32,10 +36,10 @@
 --     the earring's). Our button's Image of that name takes our texture (SetBrushFromTexture). No such single name:
 --     no glyph, the Image names and resources logged once.
 --   USizeBox SetWidthOverride, SetHeightOverride, its bOverride_WidthOverride, bOverride_HeightOverride, WidthOverride,
---     HeightOverride; UScaleBox SetStretch; EStretch::ScaleToFit = 2 [V Ghidra 26123051: names at 0x1461f3250,
---     0x1461f32e0, 0x1461f35c0, 0x1461f35a0, 0x1461f3648, 0x1461f3638, 0x1461f3850; EStretch enumerator table at
---     0x145ff76c0: None 0, Fill 1, ScaleToFit 2]. SB's SizeBox_0 inside each WB_Equip_LookButton_C [V P3 log:348
---     .../WB_Equip_LookButton1/SizeBox_0/Overlay_37]. Its override values were never logged: read in game, logged once.
+--     HeightOverride [V Ghidra 26123051: names at 0x1461f3250, 0x1461f32e0, 0x1461f35c0, 0x1461f35a0, 0x1461f3648,
+--     0x1461f3638]. SB's SizeBox_0 inside each WB_Equip_LookButton_C [V P3 log:348
+--     .../WB_Equip_LookButton1/SizeBox_0/Overlay_37]. Its overrides read 140x140, padding 0 [V game logs 2026-11-30].
+--   Why the wrap lost navigation and hover is not proven.
 --
 -- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
@@ -55,9 +59,6 @@ local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C
 local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
 local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
 local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two.
-local SIZEBOX='/Script/UMG.SizeBox'
-local SCALEBOX='/Script/UMG.ScaleBox'
-local SCALE_TO_FIT=2 -- EStretch::ScaleToFit [V Ghidra 26123051: enumerator table 0x145ff76c0].
 -- EHorizontalAlignment::HAlign_Left [V Ghidra 26123051: enumerator table 0x145fe1450: HAlign_Fill (name 0x145fd8bf8)
 -- 0, HAlign_Left (name 0x145fd8be8) 1]. Our rows sit left in the column as SB's rows do: a row of two small tiles
 -- drew centred (game check of b2183eca).
@@ -314,30 +315,23 @@ function Buttons.new(o)
         local per=size and SMALL_ROW or PER_ROW
         local boxes=add_rows(main,vb,lb3,#ids,per)
         local name=icon_name(main)
-        local tree=U.valid(main.WidgetTree) or main
-        -- Our SizeBox > ScaleBox around a copy, sized to the tile; nil (one line) when one is not made.
-        local function wrap(btn)
+        -- The copy's own SizeBox_0 sized to the tile (one line when it has none or a setter fails).
+        local function shrink(btn)
             local ok,e=pcall(function()
-                local sb=assert(U.valid(StaticConstructObject(U.find(SIZEBOX),tree)),'no SizeBox made')
-                local sc=assert(U.valid(StaticConstructObject(U.find(SCALEBOX),tree)),'no ScaleBox made')
+                local sb=assert(find(btn,'SizeBox_0'),'no SizeBox_0 in the copy')
                 sb:SetWidthOverride(size.w)
                 sb:SetHeightOverride(size.h)
-                sc:SetStretch(SCALE_TO_FIT)
-                sc:AddChild(btn)
-                sb:AddChild(sc)
-                return {sb,sc}
             end)
-            if ok then return e end
-            once('equip buttons: no small tile: '..tostring(e))
+            if not ok then once('equip buttons: no small tile: '..tostring(e)) end
         end
         for i,id in ipairs(ids) do
             local hb=boxes[math.ceil(i/per)]
             local btn=hb and U.valid(U.find(WIDGETS):Create(pc,lb:GetClass(),pc))
             if btn then
-                local boxes2=size and wrap(btn)
-                put_slot(hb:AddChild(boxes2 and boxes2[1] or btn),bslot)
+                put_slot(hb:AddChild(btn),bslot)
+                if size then shrink(btn) end
                 glyph(btn,id,name)
-                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn),wrap=boxes2}
+                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
             else once('equip buttons: Create gave no button') end
         end
     end
@@ -348,18 +342,12 @@ function Buttons.new(o)
         end
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
-    -- game check of 1f93a90: a click on our button read no hover on the user widget), else our SizeBox's or ScaleBox's
-    -- around a small tile (game check of b2183eca: a click on a small tile read no hover on the copy or its Button).
-    -- Not proven: Slate marks hovered the widgets on the path to the one under the mouse, so the boxes read hovered
-    -- only when the hit stops at them. info() logs each read at a click that finds none.
+    -- game check of 1f93a90: a click on our button read no hover on the user widget). info() logs each read at a click
+    -- that finds none.
     function self.hovered()
         for _,k in ipairs(kept) do
             if live(k) then
                 if k.w:IsHovered() then return k.id end
-                for _,b in ipairs(k.wrap or {}) do
-                    local ok,h=pcall(function() return U.valid(b) and b:IsHovered() end)
-                    if ok and h then return k.id end
-                end
                 for _,b in ipairs(k.inner or {}) do
                     local ok,h=pcall(function() return U.valid(b) and b:IsHovered() end)
                     if ok and h then return k.id end
@@ -367,7 +355,7 @@ function Buttons.new(o)
             end
         end
     end
-    -- Each kept button's reads for the log: '<id> copy h/f, button h, box h' (1 yes, 0 no, ? the read failed), or
+    -- Each kept button's reads for the log: '<id> copy h/f, button h' (1 yes, 0 no, ? the read failed), or
     -- 'no buttons'.
     function self.info()
         local function bit(w,f)
@@ -387,9 +375,9 @@ function Buttons.new(o)
         local out={}
         for _,k in ipairs(kept) do
             if live(k) then
-                out[#out+1]=('%s copy %s/%s, button %s, box %s'):format(k.id,bit(k.w,hov),
+                out[#out+1]=('%s copy %s/%s, button %s'):format(k.id,bit(k.w,hov),
                     bit(k.w,function(w) return w:HasKeyboardFocus() or w:HasFocusedDescendants() end),
-                    any(k.inner,hov),any(k.wrap,hov))
+                    any(k.inner,hov))
             end
         end
         return #out>0 and table.concat(out,'; ') or 'no buttons'
