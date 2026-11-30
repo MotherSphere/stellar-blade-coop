@@ -757,15 +757,37 @@ return run('page', {
         eq(held(s), 1, "every SB action held: no Confirm reaches SB's equip")
         local items = #s.W.lv.items
         -- Triangle (kept by the top hold, counted): Stock.
-        s.top_n = 1; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
         eq(p.sort(), 'stock') eq(p.filter(), 'stock') eq(s.W.inven.vis, 4, "SB's list back") eq(s.R.up, false)
         eq(#s.W.lv.items, items, "SB's list items untouched")
         -- Again: SB's own sort; the rows refilled each time.
         local n = L.refreshes
-        s.top_n = 1; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
         eq(p.sort(), nil) eq(p.filter(), 'all') eq(L.refreshes, n + 1) same(s.tops, {false, true, false})
         -- The next cycle needs SB to go round again.
         L.sort = 1; p.tick() eq(p.sort(), nil)
+    end,
+    -- Game log 05:58:55-57: the F press that opened Custom was followed 1.5 s later by 'top hold presses 1' (Custom to
+    -- Stock) with no key pressed. A count kept from before the top hold is dropped when it turns on. A count read in
+    -- the first TOP_SETTLE s after it is dropped too, not kept for later.
+    a_count_from_before_the_top_hold_keeps_custom = function()
+        local p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick()
+        s.top_n = 1 -- Counted before the hold.
+        L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick()
+        eq(p.sort(), 'custom', 'the count from before the hold dropped')
+        -- Again, the count arriving just after the hold turned on.
+        p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        s.top_n = 1; s.now = s.now + 0.1; p.tick()
+        eq(p.sort(), 'custom', 'a count in the first 0.3 s dropped')
+        s.now = s.now + EquipPage.TOP_SETTLE; p.tick()
+        eq(p.sort(), 'custom', 'not kept for later')
+        s.top_n = 1; p.tick()
+        eq(p.sort(), 'stock', 'the next press steps')
     end,
     -- In game SB's own sort key (F on the keyboard) rebuilt SB's Nano Suit list and a row's read then raised in our
     -- list read on every tick ('unreal.lua:48: attempt to call a TrivialObject value (method 'ToString')'): the sort
@@ -800,9 +822,9 @@ return run('page', {
         eq(p.sort(), nil, "SB's own modes")
         sb_sort(0)
         eq(p.sort(), 'custom', 'SB went round: Custom') same(R.opens, {'custom'}) eq(s.tops[#s.tops], true)
-        s.top_n = 1; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
         eq(p.sort(), 'stock')
-        s.top_n = 1; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
         eq(p.sort(), nil, "SB's own sort again") eq(s.tops[#s.tops], false)
         for _, l in ipairs(s.logs) do ok(not l:find('^equip: tick:'), l) end
     end,
@@ -843,12 +865,12 @@ return run('page', {
         end
         eq(again, 1, 'one line a Lua load')
         -- Stock: SB's list with our unowned stock row, our list gone.
-        s.top_n = 1; p.tick(); p.tick() -- The step, then the list read that refills SB's list.
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick() -- The step, then the list read that refills SB's list.
         eq(p.sort(), 'stock') eq(ours(), nil, 'our list out of the menu') eq(W.inven.vis, 4, "SB's list shown")
         local n = names(W.lv)
         eq(n[#n], 'Stock A', 'our unowned stock row after SB rows')
         -- SB's own sort again: SB's list, our rows of SB's modes.
-        s.top_n = 1; p.tick(); p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick()
         eq(p.sort(), nil) eq(ours(), nil) eq(W.inven.vis, 4)
         n = names(W.lv)
         eq(n[#n], 'Y')
@@ -950,7 +972,7 @@ return run('page', {
             live.inven.vis = 4; p.tick()
             eq(live.inven.vis, HIDDEN, 'hidden again in the drawn menu')
             -- Back to SB's own sort: the drawn menu's widgets back, our list out of it.
-            s.top_n = 1; p.tick(); p.tick()
+            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick()
             eq(p.sort(), 'stock') eq(live.main.vis, 4, 'its tab strip back') eq(#live.root.children, 0)
         end)
         FindAllOf = nil
@@ -1042,9 +1064,10 @@ return run('page', {
         eq(#lines('closet sort step from custom: top hold presses 1'), 1)
         eq(W.lv.focus, true, "SB's list has the focus back")
         -- Again by the same cause: no second line.
-        s.top_n = 1; p.tick() eq(p.sort(), nil)
-        W.inven.SortIndex = 1; p.tick() W.inven.SortIndex = 0; p.tick() eq(p.sort(), 'custom')
-        s.top_n = 1; p.tick() eq(p.sort(), 'stock')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick() eq(p.sort(), nil)
+        s.now = s.now + 0.2; W.inven.SortIndex = 1; p.tick() s.now = s.now + 0.2; W.inven.SortIndex = 0; p.tick()
+        eq(p.sort(), 'custom')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick() eq(p.sort(), 'stock')
         eq(#lines('page entry custom closed: sort step to Stock'), 1, 'one line a cause')
     end,
     -- The Custom list's Sort: Stock row steps by pad, key and click; a SortIndex change under a closet sort (SB's sort
@@ -1071,7 +1094,7 @@ return run('page', {
                 return p.click('left')
             end
             eq(press(), true, how) eq(p.sort(), 'custom', how .. ': Custom') eq(#s.wears, 0, how)
-            s.top_n = 1; p.tick()
+            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
             eq(p.sort(), 'stock', how)
             L.on('sort'); p.tick()
             eq(press(), true, how) eq(p.sort(), nil, how .. ": SB's own sort again")
@@ -1102,7 +1125,7 @@ return run('page', {
         L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick(); p.tick()
         local line = shows[#shows]
         same(line[#line], {'Sort: Custom', 'UI_FaceButton_Top'}, 'first in reading order')
-        s.top_n = 1; p.tick(); p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick()
         line = shows[#shows]
         same(line[#line], {'Sort: Stock', 'UI_FaceButton_Top'})
         -- Leaving the Nano Suit list ends the closet's sort.

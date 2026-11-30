@@ -150,7 +150,7 @@ void equip_hold_tick() {
   equip_hold_live = false;
   equip_hold_level = 0;
   equip_hold_top = false;
-  equip_top_presses.drop();
+  equip_top_presses.hold(false);
   equip_hold_state = Filter::off;
   uint64_t held = 0;
   for (size_t i = 0; i < coop::equip_hold::kSlots.size(); ++i)
@@ -170,8 +170,8 @@ int equip_hold_set(coop::equip_hold::Hold h) {
   equip_hold_level = static_cast<uint8_t>(h);
   return 1;
 }
-// coop_equip_top_on and _off's answer, as equip_hold_set's: 1 the top hold is set (off drops the presses not read),
-// 2 off.
+// coop_equip_top_on and _off's answer, as equip_hold_set's: 1 the top hold is set (on and off drop the presses not
+// read), 2 off.
 int equip_top_set(bool on) {
   if (!game_pinned || blocked || equip_hold_faulted)
     return 2;
@@ -180,8 +180,7 @@ int equip_top_set(bool on) {
   if (equip_hold_state != Filter::on)
     return 2;
   equip_hold_top = on;
-  if (!on)
-    equip_top_presses.drop();
+  equip_top_presses.hold(on); // On or off: the presses counted before are dropped.
   return 1;
 }
 // coop_equip_sticks_on and _off's answer, as equip_hold_set's: 1 the stick hold is set, 2 off.

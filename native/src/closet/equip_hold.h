@@ -61,12 +61,19 @@ constexpr Verdict decide(Hold h, bool on, Action a) {
 // The top hold (the closet's own sort on): UI_FaceButton_Top kept from SB whatever the level, unless coop is off.
 constexpr bool keeps_top(bool top, bool on, Action a) { return on && top && a == Action::face_top; }
 
-// The top hold's presses for Lua: at most kTopRead a read, the rest kept for the next one.
+// The top hold's presses for Lua: at most kTopRead a read, the rest kept for the next one. Counted only while the hold
+// is on; turning it on or off drops the count, so a press from before the hold (the one that opened Custom) never
+// reaches Lua.
 constexpr int kTopRead = 16;
 struct TopPresses {
   int n = 0;
+  bool on = false;
+  void hold(bool v) {
+    on = v;
+    n = 0;
+  }
   void add() {
-    if (n < 1000)
+    if (on && n < 1000)
       ++n;
   }
   int read() {

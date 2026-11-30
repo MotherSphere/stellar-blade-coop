@@ -124,6 +124,7 @@ local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- near x 166-314 [P4 log mouse]): SB's Settings rows (1640 wide, drawn 60 right) from y 300 down to y 1900.
 -- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
 EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=60}}
+EquipPage.TOP_SETTLE=0.3 -- s after the top hold turns on in which its counted presses are dropped.
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 local HIDDEN=2 -- ESlateVisibility.
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
@@ -141,6 +142,7 @@ function EquipPage.new(o)
     local sort_last,sort_seen=nil,{} -- SB's SortIndex at the last read; the ones seen since SB's cycle started.
     local top_on=nil -- The top hold as last handed to pause_top (nil: none yet; the first tick sends false).
     local top_ok=false -- The top hold is set: SB's sort presses reach only Lua (else read from SortIndex).
+    local top_at=-math.huge -- clock() when the top hold turned on: presses read before TOP_SETTLE s after it are dropped.
     local said_top=false -- The top hold's refusal logged.
     local said_sort=false -- SortIndex not read on an open Nano Suit list logged.
     local up=false -- The page (or the salon) shows: set by tick.
@@ -554,6 +556,12 @@ function EquipPage.new(o)
         local got,why=nil,'no pause_top'
         if o.pause_top then got,why=o.pause_top(on) end
         top_ok=on and got=='set'
+        -- Game log 05:58:55-57: a press counted before the hold (or the one that opened Custom) stepped Custom to Stock
+        -- 1.5 s later with no key pressed. A count kept from before is read and dropped here.
+        if top_ok then
+            top_at=clock()
+            if o.top_presses then o.top_presses() end
+        end
         if on and not top_ok and not said_top then
             said_top=true
             log('equip: the sort hold is off ('..tostring(got or why)..'): the closet sort follows SB\'s sort')
@@ -1060,6 +1068,7 @@ function EquipPage.new(o)
             hov=#stack==0 and buttons.hovered and buttons.hovered() or nil
             if sort and top_ok and o.top_presses then
                 local n=o.top_presses() or 0
+                if clock()-top_at<EquipPage.TOP_SETTLE then n=0 end -- Read and dropped: no press of the user yet.
                 for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
             local line=camera_hints()

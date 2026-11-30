@@ -73,11 +73,22 @@ int main() {
   assert(decide(Hold::all, true, Action::face_top) == Verdict::held);
   // Its presses: 16 a read at most, the rest at the next, drop forgets them.
   TopPresses t;
+  t.add(); // The hold off: not counted.
+  assert(t.read() == 0);
+  t.hold(true);
   for (int i = 0; i < 20; ++i)
     t.add();
   assert(t.read() == 16 && t.read() == 4 && t.read() == 0);
   t.add();
   t.drop();
+  assert(t.read() == 0);
+  // Turning the hold on again drops a count kept from before (the press that opened Custom never reaches Lua).
+  t.add();
+  t.hold(true);
+  assert(t.read() == 0);
+  t.add();
+  t.hold(false);
+  t.add();
   assert(t.read() == 0);
 
   // the_salon_slot_uses_the_same_decide: both hooks are one table of {slot, input}, each slot SB's logic's vtable
