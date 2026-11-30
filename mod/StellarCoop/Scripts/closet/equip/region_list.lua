@@ -29,7 +29,7 @@
 --     symptoms, not in Ghidra; the open line and the lines below say what the game does). A count of our ListView's
 --     items that is not ours means rows not ours: ours are put in again. Our list without the focus takes it again.
 --
--- RegionList.new(o) -> {open(region, rows), close(), shown() -> bool, selected() -> row|nil, mark(slot, fit), tick(),
+-- RegionList.new(o) -> {open(region, rows, menu), close(), shown() -> bool, selected() -> row|nil, mark(slot, fit), tick(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
@@ -70,7 +70,7 @@ function RegionList.new(o)
     local function live(w,name) return U.valid(w)~=nil and full(w)==name end
     local function alive() return cur~=nil and live(cur.w,cur.full) end
     local function panel()
-        local m=o.master and U.valid(o.master())
+        local m=cur and cur.m and U.valid(cur.m) or o.master and U.valid(o.master())
         return m and child(child(m,'WB_Equip_Set'),'WB_DetailSelect')
     end
     local function give_back()
@@ -137,10 +137,11 @@ function RegionList.new(o)
     end
 
     local self={}
-    -- region's page with rows: our list in the pause menu's root canvas at AT, filled now or at a later tick.
-    function self.open(region,rows)
+    -- region's page with rows: our list in the pause menu's root canvas at AT, filled now or at a later tick. menu: the
+    -- pause menu to use (default o.master's).
+    function self.open(region,rows,menu)
         self.close()
-        local m=o.master and U.valid(o.master())
+        local m=menu and U.valid(menu) or o.master and U.valid(o.master())
         local root=m and U.valid(m.WidgetTree) and U.valid(m.WidgetTree.RootWidget)
         local cls=o.class and U.valid(o.class())
         local pc=controller()
@@ -166,7 +167,7 @@ function RegionList.new(o)
             log('region list: WB_Equip_InvenList_C visible at open: ours '..mine..", SB's "..#theirs..
                 ' ('..table.concat(theirs,'; ')..')')
         end
-        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot}
+        cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,slot=slot,m=m}
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()
         return true

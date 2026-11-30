@@ -911,6 +911,51 @@ return run('page', {
         p.tick() eq(lv.focus, true) eq(F.count('SetUserFocus ListView_Inven'), 3)
         eq(lines_with(s.logs, 'took the focus again'), 1, 'one line')
     end,
+    -- In game (a22c2580) the Custom open logged SB's list, its tab strip and its hint bar hidden and our list shown
+    -- with the focus, yet all of SB's stayed on screen and our list never showed: they were not the drawn widgets.
+    -- A kept pause menu that is not drawn and another one drawn (in the viewport, its WB_Equip_Set shown): Custom
+    -- hides the drawn menu's widgets, adds our list to its root and logs both menus' full names once.
+    custom_uses_the_drawn_pause_menu_over_a_stale_kept_one = function()
+        local live = F.page({items = {F.row(0)}})
+        live.main = F.widget('WB_Equip_MainTab', 4)
+        live.set.WB_Equip_MainTab = live.main
+        local good, why = pcall(function()
+            local p, s = make({}, nil, {real_region = true, real_list = function()
+                return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+            end})
+            local W = s.W
+            local function shown() return true end
+            W.master.IsVisible, W.set.IsVisible = shown, shown
+            W.master.IsInViewport = function() return false end
+            live.master.IsVisible, live.set.IsVisible = shown, shown
+            live.master.IsInViewport = function() return true end
+            FindAllOf = function(cls)
+                if cls == 'WB_GameMenu_Master_C' then return {W.master, live.master} end
+                if cls == 'WB_Equip_Set_C' then return {W.set, live.set} end
+            end
+            W.inven.SortIndex = 0; p.tick()
+            W.inven.SortIndex = 1; p.tick()
+            W.inven.SortIndex = 0; p.tick()
+            eq(p.sort(), 'custom')
+            eq(live.inven.vis, HIDDEN, "the drawn menu's SB list hidden")
+            eq(live.main.vis, HIDDEN, "the drawn menu's tab strip hidden")
+            eq(W.inven.vis, 4, "the kept menu's list left alone")
+            eq(#live.root.children, 1, 'our list in the drawn menu') eq(#W.root.children, 0, 'none in the kept one')
+            local line
+            for _, l in ipairs(s.logs) do if l:find('^equip: Custom sort menu:') then line = l end end
+            ok(line, 'one line names the menus')
+            ok(line:find('used ' .. live.master:GetFullName() .. ' with ' .. live.set:GetFullName(), 1, true), line)
+            ok(line:find('kept ' .. W.master:GetFullName(), 1, true), line)
+            -- SB's refill shows the drawn list again: hidden again in the drawn menu.
+            live.inven.vis = 4; p.tick()
+            eq(live.inven.vis, HIDDEN, 'hidden again in the drawn menu')
+            -- Back to SB's own sort: the drawn menu's widgets back, our list out of it.
+            s.top_n = 1; p.tick(); p.tick()
+            eq(p.sort(), 'stock') eq(live.main.vis, 4, 'its tab strip back') eq(#live.root.children, 0)
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
     -- In game a read raised on every list read (each TICK s): the frames between them ran clean, so the hold went back
     -- to the camera mode's 1 there and the line was logged 536 times. Until a list read runs clean: hold 0 on every
     -- frame, the top hold off, one line with where it raised.

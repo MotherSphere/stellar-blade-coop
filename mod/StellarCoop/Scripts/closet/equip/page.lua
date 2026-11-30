@@ -125,6 +125,8 @@ EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 local HIDDEN=2 -- ESlateVisibility.
 local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
+local MENU='WB_GameMenu_Master_C' -- SB's pause menu class [V P3 log step 5: master WB_GameMenu_Master_C].
+local SET='WB_Equip_Set_C' -- The Equipment page's class in the pause menu [V P3 log step 5: WB_Equip_Set_C].
 
 function EquipPage.new(o)
     local list,salon,studio,model=o.list,o.salon,o.studio,o.model
@@ -153,6 +155,8 @@ function EquipPage.new(o)
     local said_buttons=false -- Our buttons' tick raised (its line logged).
     local said_custom=false -- The Custom sort's open logged.
     local said_reshow=false -- SB's list shown again under the Custom sort logged.
+    local said_menu=false -- The pause menu the Custom sort found at its open logged.
+    local pinned=nil -- {m, full}: the pause menu the Custom sort found drawn at its open, used until a page ends.
     local failed=false -- A list read raised and none ran clean since (its line logged; every hold given back).
     local self={}
     local Page=o.online_page or require('ui.kit.online_page')
@@ -278,6 +282,44 @@ function EquipPage.new(o)
     end
 
     local function full(x) return U.text(x:GetFullName()) end
+    -- The pause menu the pages work in: the one the Custom sort found drawn while it lives, else o.master's.
+    local function menu()
+        if pinned and U.valid(pinned.m) and full(pinned.m)==pinned.full then return pinned.m end
+        pinned=nil
+        return o.master and U.valid(o.master())
+    end
+    -- The pause menu that draws the Equipment page, found again by one FindAllOf walk: a menu whose WB_Equip_Set
+    -- shows, one in the viewport first, o.master's first among equals. o.master's when the walk finds none. The game
+    -- check of a22c2580 hid widgets and added our list that were not the drawn ones. One line a Lua load with the full
+    -- names of the menu and WB_Equip_Set used against the ones found.
+    local function drawn_menu()
+        local kept=o.master and U.valid(o.master())
+        local best,score=kept,-1
+        local menus,sets={},{}
+        local function yes(f) local ok,v=pcall(f); return ok and v==true end
+        U.each(FindAllOf and FindAllOf(MENU) or {},function(_,m)
+            m=U.valid(m)
+            local set=m and U.valid(m.WB_Equip_Set)
+            if not (set and yes(function() return m:IsVisible() and set:IsVisible() end)) then return end
+            local view=yes(function() return m:IsInViewport() end)
+            menus[#menus+1]=full(m)..(view and ' (in the viewport)' or '')
+            local k=(view and 2 or 0)+(kept and U.address(m)==U.address(kept) and 1 or 0)
+            if k>score then best,score=m,k end
+        end)
+        U.each(FindAllOf and FindAllOf(SET) or {},function(_,w)
+            w=U.valid(w)
+            if w and yes(function() return w:IsVisible() end) then sets[#sets+1]=full(w) end
+        end)
+        if not said_menu then
+            said_menu=true
+            local function name(x) return x and full(x) or 'none' end
+            local set=best and U.valid(best.WB_Equip_Set)
+            log(('equip: Custom sort menu: used %s with %s; kept %s; shown menus: %s; visible WB_Equip_Set_C: %s')
+                :format(name(best),name(set),name(kept),#menus>0 and table.concat(menus,'; ') or 'none',
+                #sets>0 and table.concat(sets,'; ') or 'none'))
+        end
+        return best
+    end
     -- SB's hint bars in master m: the last walk's while each lives and m is the same menu, else a FindAllOf walk (25 to
     -- 80 ms).
     local function hint_bars(m)
@@ -296,7 +338,7 @@ function EquipPage.new(o)
     -- back.
     local function hide(e)
         e.hid={}
-        local m=o.master and U.valid(o.master())
+        local m=menu()
         local set=m and U.valid(m.WB_Equip_Set)
         if not set then -- The Hair Salon (no pause menu): its grid Hidden while our page shows over it.
             local g=salon.shown() and salon.grid and U.valid(salon.grid())
@@ -373,7 +415,7 @@ function EquipPage.new(o)
     -- salon's master when its root is a canvas (online_page builds its canvas there; anything else would turn the
     -- page off for the Lua load). nil: none, one line.
     local function host()
-        local m=o.master and U.valid(o.master())
+        local m=menu()
         if m then return m end
         local sm=salon.shown() and salon.master and U.valid(salon.master())
         if not sm then log('equip: no pause menu for the closet page'); return nil end
@@ -416,6 +458,7 @@ function EquipPage.new(o)
     local function ended(root,release)
         if kit then pcall(kit.show,false) end
         if release then release_at=clock()+EquipPage.DROP end
+        pinned=nil
         if not (root and root.same) then
             list.refresh()
             reselect=root and root.from
@@ -437,7 +480,7 @@ function EquipPage.new(o)
         elseif e.over then -- The region page under it again.
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
-            region.open(top.region,pm.region_rows(top.region))
+            region.open(top.region,pm.region_rows(top.region),menu())
         else
             stack[#stack].how()
             kit.show(true)
@@ -459,12 +502,12 @@ function EquipPage.new(o)
     -- page_model.region_rows); hold 1. The Custom sort opens through it too.
     local function open_region(id,rows)
         if #stack>0 then return false end
-        local m=o.master and U.valid(o.master())
+        local m=menu()
         if not m then log('equip: no pause menu for the region page'); return false end
         local e={region=id,same=true}
         if not first(e) then return false end
         cam_said=nil -- The camera's refusal is logged again on this page.
-        if not region.open(id,rows or pm.region_rows(id)) then
+        if not region.open(id,rows or pm.region_rows(id),m) then
             put_back(e)
             shown_sig=nil
             return false
@@ -491,7 +534,7 @@ function EquipPage.new(o)
     -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
     local function sb_list_shown()
         local ok,shown=pcall(function()
-            local m=o.master and U.valid(o.master())
+            local m=menu()
             local set=m and U.valid(m.WB_Equip_Set)
             local inven=set and U.valid(set.WB_Equip_Inven)
             return inven~=nil and inven:IsVisible()
@@ -509,7 +552,9 @@ function EquipPage.new(o)
         if eq and eq.hints and eq.sorts then
             rows[#rows+1]={id='sort',action='sort',text=eq.hints.sort:format(eq.sorts.stock)}
         end
-        if not open_region('custom',rows) then return false end
+        local m=drawn_menu()
+        pinned=m and {m=m,full=full(m)} or nil
+        if not open_region('custom',rows) then pinned=nil; return false end
         if not said_custom then -- One line a Lua load: what the Custom open left on screen.
             said_custom=true
             local hid={}
@@ -665,7 +710,7 @@ function EquipPage.new(o)
         local e=table.remove(stack)
         region.close()
         local inven=nil
-        pcall(function() inven=U.valid(o.master().WB_Equip_Set.WB_Equip_Inven) end)
+        pcall(function() inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven) end)
         local keep={}
         for _,h in ipairs(e.hid or {}) do if not (inven and h.w==inven) then keep[#keep+1]=h end end
         e.hid,e.index=keep,nil
@@ -675,6 +720,7 @@ function EquipPage.new(o)
     end
     -- Every page closed with no refill (forget, stop): what each entry hid back, top first.
     local function drop()
+        pinned=nil
         if #stack==0 then return end
         if kit then pcall(kit.show,false) end
         while #stack>0 do
@@ -949,7 +995,7 @@ function EquipPage.new(o)
             -- SB's refill after its own sort shows its list again (game check of 58cd56e5: SB's rows and sort label
             -- over the Custom list): Hidden again on each frame. The Custom entry keeps SB's visibility to give back.
             if on_region()=='custom' and sb_list_shown() then
-                pcall(function() o.master().WB_Equip_Set.WB_Equip_Inven:SetVisibility(HIDDEN) end)
+                pcall(function() menu().WB_Equip_Set.WB_Equip_Inven:SetVisibility(HIDDEN) end)
                 if not said_reshow then
                     said_reshow=true
                     log("equip: SB's list showed under the Custom sort: hidden again")
