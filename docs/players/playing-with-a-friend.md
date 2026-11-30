@@ -95,7 +95,8 @@ session of 3 or 4 players has not been tested in game yet.
   within 2 m across and 1 m up or down. The down notice comes when one of them goes down on your map, on the host's
   game and the pair's. Another guest cannot be revived and gets no down notice: the revive waits for a boss fight to
   end, which her game reads from the shared fight. That fight runs within the pair only. When she goes down, she
-  respawns at a camp as in a solo game.
+  respawns at a camp as in a solo game. In [SBO Xion](../world/maps/sboxion.md) any member can be revived and gets
+  the down notice ([Revive by your friend](#revive-by-your-friend-experimental)).
 - The [partner HUD](interface.md#partner-hud) keeps its card for the pair on the host and for the host on a guest.
   Each other member gets a row beside the card. The status line names the card's player and adds `+<n>` for the
   others, for example `Co-op: hosting Alex +2.`
@@ -262,6 +263,12 @@ camp list would show. `coop status` lists them on its `activated=` line.
 - The place a travel brought you to shows no notice. The host's next map change does.
 - The host's F7 does not travel to a guest. After his own death it can take him back to a guest on his map
   ([Back to a friend after a death](#back-to-a-friend-after-a-death)).
+- The game refuses its camp travel and its spot warp inside [SBO Xion](../world/maps/sboxion.md), whose zone has type
+  5. The follow takes that module's own ways there. When the host stands in SBO Xion and you do not, F7 enters it
+  next to him through `coop xion`'s warp. Without the SBO Xion pak it shows
+  `SBO Xion is not ready on this PC: you cannot follow <host> there.` When you stand in SBO Xion and he does not, F7
+  leaves it as `coop xion leave` does. The offer for his map shows again once you are out. With both of you inside,
+  no offer shows: nothing teleports inside SBO Xion.
 
 ## A player down
 
@@ -314,6 +321,7 @@ where your friend last stood on solid ground, as F7 does on one map. This has no
   follows the host from there.
 - In a session of more than 2 players, only the host and the pair get the offer: it needs the shared fight, which
   runs between them alone.
+- In SBO Xion nobody gets the offer: the game refuses its spot warp there.
 
 ## Revive by your friend (experimental)
 
@@ -328,6 +336,13 @@ usual.
 The revive also needs shared enemies running (`shared_enemies=on`, both on co-op saves), your friend alive on your map,
 no boss fight on your side and no respawn under way. It does not run while you or your friend stand in a
 [solo area](#solo-areas). Your friend's down notice waits then too. Only the downed player's setting counts.
+
+Shared enemies do not run in [SBO Xion](../world/maps/sboxion.md). A co-op save takes their place there, so any member
+can be revived in it, host and pair or not. While another member stands in SBO Xion, its own respawn after a death
+waits 10 s so that a friend can revive you first. The death screen then reads
+`<name> can revive you. Otherwise you get up here in <n> s.` with the seconds left. With `coop xion recover off`, or
+once its recovery stopped, no such respawn comes: the usual notice shows. After a revive there the death screen is
+told that its revival ended, so the game gives back the mouse cursor. This has not been tested in game yet.
 
 During a co-op Night Operation run this revive and its notices stand aside: with `revive=on` the run has its own
 revive, with the interact key and a 30 s limit (see [Down and revive](../online/modes/nightop.md#down-and-revive)). With
@@ -382,6 +397,9 @@ the Matrix 11 demo room and the game's test zones. When a member enters one, the
 - a guest's game does not pause for the host's cutscenes while either of them stands in one.
 
 Once her zone reads public again, the others read `<name> is back.`
+
+The zone of [SBO Xion](../world/maps/sboxion.md) has type 5 for the game's arrival rules only. A member there is in
+no solo area, so no notice shows for her.
 
 ## Known limits
 

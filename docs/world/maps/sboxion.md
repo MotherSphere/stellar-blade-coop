@@ -217,6 +217,12 @@ the screen holds. It then hides a death screen that still plays. A hide that rai
 still logged with the screen `up` and counts no failure. If EVE is not walking, or is under -3275, the
 put-back of a fall runs, with the same black and the move two passes later.
 
+While another member's ghost stands on SBO Xion's map, the call first waits 10 s (`FRIEND` in `data.lua`), so that a
+friend's revive ([online/group](../../online/group-internals.md#revive)) can come first. The failure's 10 s (`TRY`)
+then counts from the end of that wait. The online wait notice on the death screen gives the seconds left of it. A
+revive within the wait reads life 1 or 6 before the call: the death ends with one line and no failure. The module then
+tells the death screen that its revival ended, as after its own call, since that revive was the same in-place respawn.
+
 The native part writes the `life=` word from an accepted `coop xion` until an accepted `coop xion leave`. Leaving by
 SB's title menu does not end it: the read then goes on in any map until the game closes or a later `coop xion leave`
 is accepted. The call also needs `warp=idle` and EVE's GUID (`me=`) from the `engine=` line, which the group's native
