@@ -320,7 +320,7 @@ build={
 -- The Equipment page's controller (closet/equip/page.lua) over the parts new made: hover, select, wear and favourite
 -- on our rows and tiles; main/input.lua's pad_event and main/keys.lua's binds hand it their words while it shows.
 -- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held), the arrow
--- presses on a closet page from its nav_presses. The native hold
+-- presses on a closet page from its nav_presses, the left clicks there from its left_clicks. The native hold
 -- on SB's input goes through its M.pause_hold. The closet's pages (closet/equip/page_model.lua over the four layers,
 -- presets, thumbs and the studio) show on a ui/kit/online_page.lua page in the paused pause menu; their notices go
 -- through M.tell. The studio camera and lights (closet/equip/camera.lua) write the studio actor, keep their preset in
@@ -365,6 +365,7 @@ equip=function(M,Ui)
         dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end,
         nav_presses=function() if M.nav_presses then return M.nav_presses() end end,
         nav_drop=function() if M.nav_presses_drop then M.nav_presses_drop() end end,
+        left_clicks=function() if M.left_clicks then return M.left_clicks() end end,
         pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})
 end,
 },

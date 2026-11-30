@@ -1658,6 +1658,30 @@ end)()
     np.missing,nd.missing=false,false
 end)()
 
+-- The left mouse button presses for the closet's pages: M.left_clicks() gives the presses from coop_clicks's 18
+-- arguments (2 + the presses), nil while it answers 1 (not in front, no subclass). An older DLL without it: one log
+-- line, nil.
+;(function()
+    local Loader=require('main.loader')
+    local M
+    local run=Loader.run
+    Loader.run=function(state,list) M=state; return run(state,list) end
+    settings_text=''
+    load_main(true)
+    assert(M.left_clicks()==0,'no press')
+    lc.answer=2+16
+    assert(M.left_clicks()==16,'16 presses')
+    lc.answer=1
+    assert(M.left_clicks()==nil,'not in front: nil')
+    lc.answer=2
+    lc.missing=true
+    load_main(true)
+    Loader.run=run
+    assert(M.left_clicks==nil and M.nav_presses~=nil,'no count without the export')
+    assert(logged('Native left clicks unavailable: coop_clicks: not exported'),table.concat(printed,'|'))
+    lc.missing=false
+end)()
+
 -- Without the native tick export, the pose path's commands say so.
 native_ok=true
 package.loadlib=function(_,name) if name=='coop_tick' then return nil,'not exported' end return true end

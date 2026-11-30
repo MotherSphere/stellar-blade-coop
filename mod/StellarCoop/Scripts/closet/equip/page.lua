@@ -13,7 +13,8 @@
 --     page_model=closet/equip/page_model.lua's, master=fn -> the pause menu (M.pause_tab.master) or nil,
 --     words, guide_words, theme, pointer, sound (ui/kit/online_page.lua's inputs), online_page=nil (the kit's),
 --     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil,
---     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten) or nil,
+--     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten, the left clicks too) or nil,
+--     left_clicks=fn -> the left mouse button presses since the last call (main/boot.lua's M.left_clicks) or nil,
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
 --     nil, cam=closet/equip/camera.lua's or nil,
 --     tell=fn(picker) (M.tell: a notice in the player's language) or nil, snapped=fn(fit) (a new preview picture
@@ -72,13 +73,16 @@
 --     bar (WB_Common_Indicator_C, the list's hints) and kept the list's index, its pop puts back what it hid and the
 --     index (SetSelectedIndex). While a page shows: hold(1), no hover, SB-equip, favourite or Colour key rule, the
 --     pad's and keys' words go to the page. A left click presses the page's row under the mouse; a click that finds
---     no row there runs the cursor's row on the preset page only (logged with the mouse's place), as a click on a
---     region page runs its selected row. The keys' up and down come from nav_presses while it counts (one row a
---     press: UE4SS's binds miss a press shorter than their poll), the binds' then dropped; the presses made before the
---     first page opened are dropped. Its close fills our rows again, the selection back on the row that opened it; the
---     Colour and options page changes no row, so its close keeps SB's list as it was. The hover rules then show the
---     look again. An online page that turned itself off closes the stack the same way (one line). forget and stop close
---     it; stop also takes its canvas (the master root's child its build added) out of the master.
+--     no row there runs nothing (a stray click never Loads, Deletes or Overwrites). The left clicks come from
+--     left_clicks while it counts (one press a click: UE4SS's left mouse bind ran no click on a page in a game check),
+--     the bind's then dropped, also for CLICK_SAME s after a counted click (a late bind runs no row of what is under
+--     the page); the clicks made before the page opened are dropped. The keys' up and down come from nav_presses
+--     while it counts (one row a press: UE4SS's binds miss a press shorter than their poll), the binds' then dropped;
+--     the presses made before the first page opened are dropped. Its close fills our rows again, the selection back on
+--     the row that opened it; the Colour and options page changes no row, so its close keeps SB's list as it was. The
+--     hover rules then show the look again. An online page that turned itself off closes the stack the same way (one
+--     line). forget and stop close it; stop also takes its canvas (the master root's child its build added) out of the
+--     master.
 --   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 3 (pick:
 --     SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from SB's own buttons). Select on it
 --     (pad A, Enter, Space) or a left click on the button under the mouse (at the click or at the last frame's read:
@@ -148,6 +152,7 @@ local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- shortcut: placed by eye from the probe's mouse points, tune them at the game check.
 EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=60}}
 EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
+EquipPage.CLICK_SAME=0.5 -- s after a left click counted on a page in which the bind's left click is dropped.
 EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 local HIDDEN=2 -- ESlateVisibility.
@@ -200,17 +205,15 @@ function EquipPage.new(o)
     local kit=nil -- The online page the closet's pages show on, made at the first open.
     -- The pages shown, last on top: {how=fn (opens it in pm), hid={{w, full, vis}}, index, from, same=true (an outfit's
     -- Colour and options page or a region page: no row of ours changes), region=id (a region page: no online page),
-    -- over=true (an online page over a region page: it hid the region list), miss=true (the preset page: a left click
-    -- that finds no row runs the cursor's row)}.
+    -- over=true (an online page over a region page: it hid the region list)}.
     local stack={}
     local todo=nil -- What a page's answer asked ({key, arg}), run after the press.
-    -- Whether the kit's last press reached a row (its act ran or it refused): a click that reached none runs the
-    -- cursor's row.
-    local pressed,heard=false,nil
     local canvas=nil -- {w, full}: the online page's canvas, the master root's child its build added.
     local dropped_at=-math.huge -- Until this clock the pad word right is dropped (a D-pad Right open).
     local bulk=false -- A bulk run Make preview pictures started may still run.
     local counted=false -- nav_presses counted the arrow presses at its last read: the binds' up and down dropped.
+    local clicks_counted=false -- left_clicks counted at its last read: the bind's left click on a page dropped.
+    local clicks_at=-math.huge -- The clock of the last counted left click.
     local bars={} -- SB's hint bars {w, full} found by the last FindAllOf walk (walked again when one died).
     local bars_in=nil -- The pause menu's full name at that walk (another menu: walked again).
     local release_at=-math.huge -- Until this clock the hold stays 1: the press that closed the last page.
@@ -480,6 +483,7 @@ function EquipPage.new(o)
     -- The arrow presses counted so far dropped (made on SB's list, any number); true while nav_presses counts them.
     local function drain()
         if o.nav_drop then o.nav_drop() end
+        clicks_counted=o.left_clicks~=nil and o.left_clicks()~=nil
         return o.nav_presses~=nil and o.nav_presses()~=nil
     end
     local closed -- Forward: every page closed after the online page turned itself off.
@@ -530,17 +534,16 @@ function EquipPage.new(o)
         log("equip: the Hair Salon's root is not a canvas: no closet page there")
         return nil
     end
-    local function open(how,from,same,miss)
-        local e={how=how,from=from,same=same,miss=miss}
+    local function open(how,from,same)
+        local e={how=how,from=from,same=same}
         local top=stack[#stack]
         if not top or top.region then
             local m=host()
             if not m then if o.sound then o.sound('refuse') end return false end
             kit=kit or Page.new({log=log,words=o.words,guide_words=o.guide_words or function() return {} end,
                 ctx=function() return {} end,theme=o.theme,pointer=o.pointer or function() end,
-                sound=function(n) heard=n; if o.sound then o.sound(n) end end,
+                sound=o.sound or function() end,
                 model=pm,at=EquipPage.AT,act=function(action,key,arg)
-                    pressed=true
                     if action=='closet' then todo={key,arg} end
                     return action=='set' or action=='closet'
                 end})
@@ -954,7 +957,7 @@ function EquipPage.new(o)
             if not n then log('equip: no preset saved: '..tostring(why)); return true end
             return open(function() pm.open_name(n) end,'preset:'..n)
         end
-        if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id,nil,true) end
+        if row.preset then local n=row.preset; return open(function() pm.open_preset(n) end,row.id) end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
@@ -985,6 +988,12 @@ function EquipPage.new(o)
     end
     local function nav(word)
         kit.nav(word,clock())
+        if not gone() then run_todo() end
+        return true
+    end
+    -- A left click on the page: the row under the mouse pressed (the kit's hit test), then what its answer asked.
+    local function page_click()
+        kit.click(clock())
         if not gone() then run_todo() end
         return true
     end
@@ -1163,6 +1172,8 @@ function EquipPage.new(o)
     -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.
     function self.click(button)
         if not up then return false end
+        -- A late bind of a click left_clicks ran: nothing under the page it pressed.
+        if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
         if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
         if on_region() then
             if button=='right' then return back() end
@@ -1190,21 +1201,8 @@ function EquipPage.new(o)
         end
         if #stack>0 then
             if button=='right' then return back() end
-            pressed,heard=false,nil
-            kit.click(clock())
-            -- No row of the page under the mouse (the game check of c6cf001: a click on the preset page's Load row did
-            -- nothing, Enter worked): the cursor's row runs, as a click on a region page runs its selected row. Only
-            -- on the preset page: on a Yes/No page a stray click would run Yes (Delete, Overwrite, Reset cannot be
-            -- undone). shortcut: a stray click on the preset page runs its cursor's row (Load on open), until
-            -- EquipPage.AT is fixed from the logged mouse place of a game check; then drop this fallback.
-            if not pressed and heard~='refuse' and not gone() and stack[#stack].miss then
-                local x,y=(o.pointer or function() end)()
-                log("equip: a left click found no row of the page under the mouse: the cursor's row runs"
-                    ..(x and (' (mouse at %s, %s)'):format(x,y) or ' (no mouse position)'))
-                kit.nav('select',clock())
-            end
-            if not gone() then run_todo() end
-            return true
+            if clicks_counted then return true end -- left_clicks presses it (the pass).
+            return page_click()
         end
         if button~='left' then return false end
         local before=cur and cur.row
@@ -1331,6 +1329,13 @@ function EquipPage.new(o)
                 counted=u~=nil
                 for _=1,u or 0 do if #stack>0 then nav('up') end end
                 for _=1,d or 0 do if #stack>0 then nav('down') end end
+                local c=o.left_clicks and o.left_clicks()
+                clicks_counted=c~=nil
+                for _=1,c or 0 do -- A click that closed the pages or opened a region page ends the clicks.
+                    if #stack==0 or on_region() or custom_only() then break end
+                    clicks_at=clock()
+                    page_click()
+                end
                 if #stack>0 then kit.tick(clock()) end
                 gone()
             else
@@ -1358,6 +1363,7 @@ function EquipPage.new(o)
             send(0)
             top(false)
             counted=false
+            clicks_counted=false
         end
         studio.tick()
     end

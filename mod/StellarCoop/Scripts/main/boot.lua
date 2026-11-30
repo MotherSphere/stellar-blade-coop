@@ -44,15 +44,19 @@ function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) en
 -- rest at the next call), counted from the game window's key messages: UE4SS's binds miss a press shorter than their
 -- poll (coop_navpress, 290 arguments: 2 + up + 17 * down; 1 not in front or no subclass of the game window, then nil).
 -- An older DLL without it: said once, nil. M.nav_presses_drop() forgets every press counted so far, a closet page
--- opening (coop_navdrop, 1 argument); an older DLL without it: said once, nil.
+-- opening (coop_navdrop, 1 argument; it drops the left clicks too); an older DLL without it: said once, nil.
+-- M.left_clicks() the left mouse button presses since the last call (0 to 16, the rest at the next call), counted from
+-- the game window's messages: UE4SS's left mouse bind ran no click on the closet's pages in a game check
+-- (coop_clicks, 18 arguments: 2 + the presses; 1 not in front or no subclass of the game window, then nil). An older
+-- DLL without it: said once, nil.
 M.wheel_reads,M.pad_bits,M.pad_levels,M.held_keys,M.mouse_wheel,M.nav_held=nil,nil,nil,nil,nil,nil
-M.nav_presses,M.nav_presses_drop=nil,nil
+M.nav_presses,M.nav_presses_drop,M.left_clicks=nil,nil,nil
 if loaded then
     local zeros={}
     for i=1,512 do zeros[i]=0 end
     local fns,missing={},{}
     for _,name in ipairs({'coop_stick','coop_held','coop_fkey','coop_padbits','coop_levels','coop_keys',
-        'coop_wheel','coop_nav','coop_navpress','coop_navdrop'}) do
+        'coop_wheel','coop_nav','coop_navpress','coop_navdrop','coop_clicks'}) do
         local f,fn_why=package.loadlib(M.folder..'\\StellarCoop.dll',name)
         if type(f)=='function' then fns[name]=f else missing[name]=name..': '..tostring(fn_why) end
     end
@@ -91,6 +95,13 @@ if loaded then
     end
     if missing.coop_navdrop then log('Native arrow presses unavailable: '..missing.coop_navdrop)
     else function M.nav_presses_drop() fns.coop_navdrop(0) end end
+    if missing.coop_clicks then log('Native left clicks unavailable: '..missing.coop_clicks)
+    else
+        function M.left_clicks()
+            local n=select('#',fns.coop_clicks(table.unpack(zeros,1,18)))-2
+            if n>=0 then return n end
+        end
+    end
 end
 -- The pause menu's close for its Online tab (ui/kit/pause_tab.lua): SB's own close, run by the native part on the game
 -- thread. Its answer is how many of three arguments it hands back: 1 closed, 2 SB has no pause menu open, 3 off. An

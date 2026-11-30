@@ -287,16 +287,17 @@
 // The closet (closet/): coop_padbits, coop_levels, coop_keys, coop_nav, coop_navpress (coop_navdrop forgets its counts)
 // and coop_wheel hand Lua the pads' last poll, the keys held (GetAsyncKeyState), the Up and Down arrow presses and the
 // mouse wheel's notches (closet/keys.h). For the presses and the wheel, closet/wheel_game.inc subclasses SB's game
-// window (UnrealWindow) at the first call of coop_navpress or coop_wheel with it in front: our window procedure counts
-// WM_KEYDOWN of VK_UP and VK_DOWN and WM_MOUSEWHEEL and hands every message on. After coop off nothing is subclassed.
-// coop_tick then gives the window's procedure back. No game memory is read or written. Lua's closet on or off
-// (Command::closet) turns the pad's D-pad Left tap on or off (ui/pad.h's kCloset). coop_equip_hold_off, _all, _camera
-// and _pick set the closet's hold on SB's Equipment and Hair Salon input (closet/equip_hold.h): the first call swaps
-// both logics' input slot for a hook on the game thread, which keeps an action from SB as the level says (all: every
-// action but the pause key; camera: the triggers and Cancel; pick: Confirm and the triggers). Coop off and a fault of
-// the hook give both slots back at the next coop_tick, the level off. coop_equip_sticks_on and _off set the stick hold
-// of the closet camera mode: the first call swaps the Equipment logic's tick slot for a hook that writes SB's right
-// stick floats 0 before SB's tick reads them; coop off and its fault give the slot back the same way.
+// window (UnrealWindow) at the first call of coop_navpress, coop_clicks or coop_wheel with it in front: our window
+// procedure counts WM_KEYDOWN of VK_UP and VK_DOWN, WM_LBUTTONDOWN (coop_clicks) and WM_MOUSEWHEEL and hands every
+// message on. After coop off nothing is subclassed. coop_tick then gives the window's procedure back. No game memory is
+// read or written. Lua's closet on or off (Command::closet) turns the pad's D-pad Left tap on or off (ui/pad.h's
+// kCloset). coop_equip_hold_off, _all, _camera and _pick set the closet's hold on SB's Equipment and Hair Salon input
+// (closet/equip_hold.h): the first call swaps both logics' input slot for a hook on the game thread, which keeps an
+// action from SB as the level says (all: every action but the pause key; camera: the triggers and Cancel; pick: Confirm
+// and the triggers). Coop off and a fault of the hook give both slots back at the next coop_tick, the level off.
+// coop_equip_sticks_on and _off set the stick hold of the closet camera mode: the first call swaps the Equipment
+// logic's tick slot for a hook that writes SB's right stick floats 0 before SB's tick reads them; coop off and its
+// fault give the slot back the same way.
 // coop_pause_open_equip opens SB's pause menu on its
 // Equipment page for the SBO menu's Closet row (closet/pause_open.h): SB's own request, the one SB's pause key makes,
 // or SB's tab change when the menu is already open. It runs on the pinned build before coop off, under its latch.
@@ -606,9 +607,19 @@ extern "C" __declspec(dllexport) int coop_navpress(void *) noexcept {
   return nav_press_read(game_in_front());
 }
 
-// coop_navdrop (Lua passes 1): closet/wheel_game.inc's nav_press_drop, every Up and Down arrow press counted so far
-// forgotten; answers 1. A closet page opening drops the presses made on SB's list before it. Called by Lua on the game
+// coop_clicks (Lua passes 18): closet/wheel_game.inc's click_read, 2 + the left mouse button's presses since the last
+// call (0 to 16, the rest kept); 1 when no window of SB's is in front, after coop off or while its game window could
+// not be subclassed. The closet's pages press the row under the mouse by them: UE4SS's left mouse bind ran no click
+// there in the game check after e8b46507 (as it misses an arrow press shorter than its poll). Called by Lua on the game
 // thread only. Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_clicks(void *) noexcept {
+  using namespace coop::pose;
+  return click_read(game_in_front());
+}
+
+// coop_navdrop (Lua passes 1): closet/wheel_game.inc's nav_press_drop, every Up and Down arrow press and left click
+// counted so far forgotten; answers 1. A closet page opening drops the presses made on SB's list before it. Called by
+// Lua on the game thread only. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_navdrop(void *) noexcept {
   coop::pose::nav_press_drop();
   return 1;

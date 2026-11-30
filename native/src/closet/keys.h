@@ -93,9 +93,23 @@ inline int press_answer(bool front, int &up, int &down) {
 }
 // The counts themselves: add from the window procedure (a key message's virtual-key code: VK_UP and VK_DOWN count,
 // kNavUp[0] and kNavDown[0]), read by coop_navpress (press_answer, the rest kept), drop by coop_navdrop when a closet
-// page opens (a backlog of any size made on SB's list is forgotten at once).
+// page opens (a backlog of any size made on SB's list is forgotten at once). The left mouse button's presses (each
+// WM_LBUTTONDOWN: add_click) count beside them for coop_clicks (read_clicks: 2 + the presses, kPressMost a read, the
+// rest kept; 1 not in front, the count dropped). A double click's second press comes as WM_LBUTTONDBLCLK and is not
+// counted: two quick clicks are one press (no Delete then Yes at one place). SB's window class asks for double clicks:
+// Ghidra, build 26123051, FUN_142be9d20 writes style 0x8 (CS_DBLCLKS) at 0x142bea0c9 into the class whose name
+// L"UnrealWindow" (0x145fcb070) it stores at 0x142bea0c5, then registers it at 0x142bea0de.
 struct NavPresses {
-  std::atomic<int> up{0}, down{0};
+  std::atomic<int> up{0}, down{0}, clicks{0};
+  void add_click() { clicks.fetch_add(1, std::memory_order_relaxed); }
+  int read_clicks(bool front) {
+    const int n = clicks.exchange(0, std::memory_order_relaxed);
+    if (!front)
+      return 1;
+    const int c = n < kPressMost ? n : kPressMost;
+    clicks.fetch_add(n - c, std::memory_order_relaxed);
+    return 2 + c;
+  }
   void add(int vk) {
     if (vk == kNavUp[0])
       up.fetch_add(1, std::memory_order_relaxed);
@@ -112,6 +126,7 @@ struct NavPresses {
   void drop() {
     up.store(0, std::memory_order_relaxed);
     down.store(0, std::memory_order_relaxed);
+    clicks.store(0, std::memory_order_relaxed);
   }
 };
 

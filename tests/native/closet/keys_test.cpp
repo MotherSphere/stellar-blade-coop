@@ -83,6 +83,21 @@ int main() {
     assert(presses.read(true) == 2);
     presses.add(0x26);
     assert(presses.read(false) == 1 && presses.read(true) == 2);
+    // The left mouse button's presses (coop_clicks): 2 + the presses, 16 a read, the rest kept; 1 not in front (the
+    // count dropped); drop forgets them with the arrows' (a closet page opens).
+    assert(presses.read_clicks(true) == 2);
+    for (int i = 0; i < 20; ++i)
+      presses.add_click();
+    assert(presses.read_clicks(true) == 2 + 16 && presses.read_clicks(true) == 2 + 4);
+    assert(presses.read_clicks(true) == 2);
+    presses.add_click();
+    assert(presses.read_clicks(false) == 1 && presses.read_clicks(true) == 2);
+    presses.add_click();
+    presses.add(0x26);
+    presses.drop();
+    assert(presses.read_clicks(true) == 2 && presses.read(true) == 2);
+    presses.add_click();
+    assert(presses.read(true) == 2 && presses.read_clicks(true) == 3); // Separate counts.
   }
   // The menu's held up and down (coop_nav): 1 + 1 for up (Up arrow, W, Z), + 2 for down (Down arrow, S).
   using coop::closet::nav_keys;

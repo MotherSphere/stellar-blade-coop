@@ -70,7 +70,8 @@ local function wire(raising, real)
                         m.WidgetTree.RootWidget:AddChildToCanvas(given.canvas)
                     end
                     return true
-                end, show = function(on) given.page_up = on end, click = none, tick = none,
+                end, show = function(on) given.page_up = on end, tick = none,
+                click = function() given.clicks = (given.clicks or 0) + 1 end,
                 nav = function(w) given.navs = (given.navs or '') .. w .. ' ' end,
                 off = function() return false end, forget = none}
         end},
@@ -475,6 +476,11 @@ local tests = {
         M.closet.tick()
         M.nav_presses = nil
         eq(given.navs, 'up down down ', 'one row a press')
+        -- The native left clicks (main/boot.lua's M.left_clicks) press the row under the mouse, one press a click.
+        M.left_clicks = function() return 2 end
+        M.closet.tick()
+        M.left_clicks = nil
+        eq(given.clicks, 2, 'one press a click')
         M.closet.stop()
         eq(holds[#holds], 0, 'the hold off') eq(p.inven.vis, 4, 'SB list as it was') eq(p.main.vis, 4)
         eq(given.removed, 1, 'the page canvas out') eq(F.count('RemoveItem'), 3, 'our rows out')

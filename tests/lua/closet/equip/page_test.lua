@@ -273,7 +273,15 @@ local function make(w, real, opts)
             s.up, s.down = (s.up or 0) - u, (s.down or 0) - d
             return u, d
         end,
-        nav_drop = function() s.drops = (s.drops or 0) + 1; s.up, s.down = 0, 0 end})
+        -- The native left clicks since the last read (s.clicks) while s.clicking, else nil; 16 a read, the rest kept.
+        -- nav_drop forgets them too (coop_navdrop).
+        left_clicks = function()
+            if not s.clicking then return nil end
+            local n = math.min(s.clicks or 0, 16)
+            s.clicks = (s.clicks or 0) - n
+            return n
+        end,
+        nav_drop = function() s.drops = (s.drops or 0) + 1; s.up, s.down, s.clicks = 0, 0, 0 end})
     s.W, s.K, s.pm, s.R = W, K, pm, R
     return p, s, L, S, ST, B, R
 end
@@ -409,9 +417,9 @@ return run('page', {
             eq(go_back(), true) eq(p.showing(), false) same(B.focuses, {'presets', 'presets'}, how)
         end
     end,
-    -- A left click on a page that finds no row under the mouse runs the cursor's row, as a click on a region page runs
-    -- its selected row (the game check of c6cf001: a click on the preset page's Load row did nothing, Enter worked).
-    one_click_runs_the_cursor_row_when_the_page_finds_none = function()
+    -- A left click on a page that finds no row under the mouse runs nothing on any page: a stray click never Loads,
+    -- Deletes or Overwrites. A click the page took (its row under the mouse) runs that row once.
+    a_missed_click_runs_no_row = function()
         local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
         p.pad('select')
         R.sel = R.rows[2]
@@ -419,17 +427,48 @@ return run('page', {
         same(opened(s), {'open_preset', 1})
         s.K.miss, s.K.at = true, 'load'
         eq(p.click('left'), true)
-        same(s.preset_wears, {1}, 'one click: Load ran') eq(p.showing(), false, 'every page closed')
-        local line = "equip: a left click found no row of the page under the mouse: the cursor's row runs"
-        eq(count(s.logs, line .. ' (no mouse position)'), 1)
-        -- A click the page took (its row under the mouse) runs that row once.
-        p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
+        eq(#s.preset_wears, 0, 'no Load') eq(p.showing(), true, 'the page stays') eq(s.K.clicks, 1)
+        eq(count(s.logs, "equip: a left click found no row of the page under the mouse: the cursor's row runs"
+            .. ' (no mouse position)'), 0)
+        s.K.miss = false
+        p.click('left')
+        same(s.preset_wears, {1}, 'once')
+    end,
+    -- UE4SS's left mouse bind ran no click on a closet page in game: while a page shows, the native part's count of
+    -- left clicks presses the row under the mouse, one press a click, and the bind's left click is dropped (also for
+    -- CLICK_SAME s after a counted click, so a late bind never runs a row of the page under it). The clicks made before
+    -- the page opened are dropped. Without the count the bind presses the row.
+    every_counted_left_click_presses_the_row_under_the_mouse = function()
+        local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
+        s.clicking = true
+        p.pad('select')
+        R.sel = R.rows[2]
+        s.clicks = 3 -- Clicks made on the Presets list.
+        p.pad('select')
+        same(opened(s), {'open_preset', 1})
+        p.tick() eq(s.K.clicks, 0, 'the clicks before the page dropped')
+        s.K.at, s.clicks = 'rename', 1
+        p.tick()
+        eq(s.K.clicks, 1, 'one press') same(opened(s), {'open_name', 1}, 'Rename ran: the name page')
+        eq(p.click('left'), true) eq(s.K.clicks, 1, 'the bind dropped while counted')
+        -- A counted click that leaves the pages: the bind's late click runs no row under them.
+        p.key('back') same(opened(s), {'open_preset', 1})
+        s.K.at, s.clicks = 'load', 1
+        p.tick()
+        same(s.preset_wears, {1}, 'Load ran') eq(p.showing(), false, 'every page closed')
+        local opens = #s.opens
+        eq(p.click('left'), true) eq(#s.opens, opens, 'no page from the late bind') same(s.preset_wears, {1})
+        -- No count: the bind presses the row.
+        s.now = s.now + EquipPage.CLICK_SAME + 1
         p.pad('select')
         R.sel = R.rows[2]
         p.pad('select')
-        s.K.at = 'load'
+        s.clicking = false
+        p.tick()
+        s.K.at = 'rename'
+        local n = s.K.clicks
         p.click('left')
-        same(s.preset_wears, {1}, 'once')
+        eq(s.K.clicks, n + 1, 'the bind presses') same(opened(s), {'open_name', 1})
     end,
     -- A click that finds no row on a Yes/No page runs nothing: the cursor starts on Yes (Delete cannot be undone).
     a_missed_click_on_a_confirm_page_runs_no_yes = function()

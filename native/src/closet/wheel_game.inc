@@ -8,11 +8,11 @@
 // WheelHook. Ghidra, build 26123051: the window creation function FUN_142bfb0c0 calls CreateWindowExW at 0x142bfb34b
 // with the class name L"UnrealWindow" at 0x145fcb070, loaded at 0x142bfb32a. Its failure path loads "Window Creation
 // Failed!" at 0x145fca960. The new window procedure adds each WM_MOUSEWHEEL's delta to wheel_delta, counts each
-// WM_KEYDOWN of VK_UP and VK_DOWN in nav_presses (closet/keys.h's NavPresses: coop_navpress reads them, coop_navdrop
-// drops them), then hands every message on to the one it replaced. The DLL is pinned (DllMain), so the procedure stays
-// loaded while the window lives. A window gone (IsWindow false) is replaced by the next one in front. coop off
-// subclasses nothing more and gives the old procedure back (wheel_give_back, from coop_tick). Pure Win32: no game
-// memory is read or written.
+// WM_KEYDOWN of VK_UP and VK_DOWN and each WM_LBUTTONDOWN in nav_presses (closet/keys.h's NavPresses: coop_navpress and
+// coop_clicks read them, coop_navdrop drops them), then hands every message on to the one it replaced. The DLL is
+// pinned (DllMain), so the procedure stays loaded while the window lives. A window gone (IsWindow false) is replaced by
+// the next one in front. coop off subclasses nothing more and gives the old procedure back (wheel_give_back, from
+// coop_tick). Pure Win32: no game memory is read or written.
 
 namespace coop::pose {
 namespace {
@@ -24,6 +24,8 @@ LRESULT CALLBACK wheel_proc(HWND window, UINT message, WPARAM w, LPARAM l) {
     wheel_delta.fetch_add(GET_WHEEL_DELTA_WPARAM(w), std::memory_order_relaxed);
   else if (message == WM_KEYDOWN)
     nav_presses.add(static_cast<int>(w));
+  else if (message == WM_LBUTTONDOWN) // The logical left button: swapped buttons already applied by Windows.
+    nav_presses.add_click();
   return CallWindowProcW(wheel_hook.next.load(std::memory_order_acquire), window, message, w, l);
 }
 // WheelHook's Win on Win32. game: the class name read into 16 characters, so a longer name never matches.
@@ -62,7 +64,19 @@ int nav_press_read(bool in_front) {
     nav_presses.drop();
   return nav_presses.read(front);
 }
-// coop_navdrop: every press counted so far forgotten (a closet page opens). Called on the game thread only.
+// coop_clicks' answer: closet/keys.h's read_clicks of the left mouse button's presses since the last read, the rest
+// kept; 1 while no window of SB's is in front, after coop off or while its game window could not be subclassed. A
+// window newly subclassed starts with no press. Called on the game thread only.
+int click_read(bool in_front) {
+  WheelWin win;
+  const HWND was = wheel_hook.window();
+  const bool front = in_front && wheel_hook.hook(win, &wheel_proc, blocked);
+  if (front && wheel_hook.window() != was)
+    nav_presses.drop();
+  return nav_presses.read_clicks(front);
+}
+// coop_navdrop: every press counted so far (arrows and clicks) forgotten (a closet page opens). Called on the game
+// thread only.
 void nav_press_drop() { nav_presses.drop(); }
 // After coop off, each frame from coop_tick: the game window's procedure back, once (WheelHook's give_back).
 void wheel_give_back() {
