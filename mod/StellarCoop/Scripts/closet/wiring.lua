@@ -89,14 +89,14 @@ local studio=require('closet.equip.studio').new({log=function(m) print('[Stellar
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
 -- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
 -- only on the Equipment page. The salon's page may not read as tab 1, so its walk (two FindAllOf) runs at most every
--- FIND s while the game is paused with a pause menu, never while SB's list shows. coop off takes their rows out of
+-- FIND s while the game is paused, never while SB's list shows. coop off takes their rows out of
 -- SB's lists. The filter is the page's (M.closet_equip.filter); until the page is built it reads 'all'.
 local Rows=require('closet.equip.rows')
 local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
     installed=M.closet.installed,presets=M.closet_presets})
 local T=require('ui.text')
-local function words() return (M.words and M.words() or T.en).closet.equip end
+local function words() return (M.words and M.words() or T.en).closet end
 -- The worn choices as Rows takes them: {[slot]=fit}; a whole fit by its own Slot.
 local function worn()
     local out={}
@@ -109,7 +109,7 @@ end
 local function rows_of(kind,owned)
     return Rows.list(model,kind,{filter=M.closet_equip.filter() or 'all',owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
-        choices=worn(),words=words()})
+        choices=worn(),words=words().equip,preset_name=words().presets.name})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
@@ -118,11 +118,23 @@ local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of
 local Salon=require('closet.equip.salon')
 local FIND=0.5
 local find_at,listed,grid=0,false,nil
+local said={} -- Each reason the salon's walk gave no grid, logged once a Lua load.
+local function note(why) if why and not said[why] then said[why]=true; log('salon: '..why) end end
+local function none(why) note(why); grid=nil; return nil end
+-- No pause menu needed: SB takes WB_GameMenu_Master out while the Hair Salon shows [V P4 log 15:09:49.974: no master,
+-- no LookButton, indicator HairSalon_Back].
 local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
     find=function()
-        if listed or not menu_up() then grid=nil; return nil end
+        if listed then return none("no walk while SB's list shows") end
+        if not (M.kit~=nil and M.kit.paused(true)) then return none('no walk while the game is not paused') end
         local now=os.clock()
-        if now>=find_at then find_at,grid=now+FIND,Salon.find() end
+        if now>=find_at then
+            local why
+            find_at=now+FIND
+            grid,why=Salon.find()
+            if not grid then return none(why) end
+            if not menu_up() then note('the grid shows with no pause menu') end
+        end
         return grid
     end})
 -- The list the page ticks: read only on the Equipment page; its kind also tells the salon's walk to wait.

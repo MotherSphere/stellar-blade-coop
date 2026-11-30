@@ -44,7 +44,11 @@ local function wire(raising, real)
                 p.shown = function() return false end
                 return p
             end,
-            find = function() given.finds = (given.finds or 0) + 1; return 'grid' end},
+            find = function()
+                given.finds = (given.finds or 0) + 1
+                if given.find_why then return nil, given.find_why end
+                return 'grid'
+            end},
         ['closet.equip.icons'] = {new = function(o) given.icons = o; return {row = function() end} end},
         ['closet.equip.rows'] = {FILTERS = {'all', 'custom'}, SLOTS = {suit = {'FullOutfit'}},
             list = function(model, kind, o)
@@ -84,7 +88,7 @@ local function wire(raising, real)
     for name in pairs(real or {}) do stubs[name] = nil end
     for name, stub in pairs(stubs) do package.loaded[name] = stub end
     package.loaded['closet.wiring'] = nil
-    local M = {print = function() end}
+    local M = {print = function(m) given.printed = given.printed or {}; given.printed[#given.printed + 1] = m end}
     function M.guarded(name, f, ...)
         local good, why = pcall(f, ...)
         if not good then logged[#logged + 1] = name .. ': ' .. tostring(why) end
@@ -213,10 +217,37 @@ local tests = {
         eq(given.list.master(), nil, 'not paused') eq(given.salon.find(), nil) eq(given.finds, nil, 'no walk')
         M.kit.paused = function() return true end
         eq(given.list.master(), master) eq(given.salon.find(), 'grid') eq(given.finds, 1)
-        master = nil
-        eq(given.list.master(), nil, 'no pause menu') eq(given.salon.find(), nil) eq(given.finds, 1)
         M.pause_tab = nil
         eq(given.list.master(), nil, 'no pause tab')
+    end,
+    -- SB takes its pause menu out while the Hair Salon shows (probe 4 log 15:09:49.974: no WB_GameMenu_Master and no
+    -- LookButton while the hint bar reads HairSalon_Back): the salon's walk runs while paused with no pause menu.
+    -- Each reason for no grid is logged once.
+    the_salon_walks_with_no_pause_menu = function()
+        local M, _, _, given = wire({})
+        local clock, now = os.clock, 100
+        os.clock = function() return now end
+        local good, why = pcall(function()
+            M.pause_tab = {master = function() return nil end}
+            M.kit.paused = function() return true end
+            eq(given.list.master(), nil, 'the list needs the pause menu')
+            eq(given.salon.find(), 'grid', 'the salon walks') eq(given.finds, 1)
+            ok(contains(given.printed, "[StellarCoop][CL] salon: the grid shows with no pause menu\n"))
+            given.printed = {}
+            now = now + 1
+            eq(given.salon.find(), 'grid') same(given.printed, {}, 'once')
+            given.find_why = 'no grid'
+            now = now + 1
+            eq(given.salon.find(), nil)
+            now = now + 1
+            eq(given.salon.find(), nil)
+            same(given.printed, {'[StellarCoop][CL] salon: no grid\n'}, 'each reason once')
+            M.pause_tab = nil
+            now = now + 1
+            eq(given.salon.find(), nil, 'no pause tab: still a walk, still no grid')
+        end)
+        os.clock = clock
+        if not good then error(why, 0) end
     end,
     -- M.closet.tick runs each frame: the list ticks only on the Equipment page, list and salon at most every 0.1 s,
     -- the salon's walk at most every 0.5 s and never while SB's list shows.
@@ -269,6 +300,7 @@ local tests = {
         eq(r.kind, 'suit') same(r.o.owned, {BS_01 = true}) eq(r.o.filter, 'all')
         same(r.o.choices, {FullOutfit = 'c.suit', Hair = 'h.x', Ponytail = 'h.x'})
         eq(r.o.is_fav('c.suit'), true) eq(r.o.words.save_preset, require('ui.text').en.closet.equip.save_preset)
+        eq(r.o.preset_name, require('ui.text').en.closet.presets.name, 'a preset with no name')
         given.salon.rows({HR_01 = true})
         eq(given.rows.kind, 'hair') same(given.rows.o.owned, {HR_01 = true})
         M.closet.choices = function() return nil end

@@ -8,7 +8,8 @@
 --   kind  'suit', 'hair' or 'earring'
 --   o     {filter='all'|'favourites'|'original'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's
 --         list holds, by item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it), is_fav=function(fit)->bool,
---         choices={[slot]=fit} (the worn choices), words=closet.equip's language table, colour_row=bool (Task 7b)}
+--         choices={[slot]=fit} (the worn choices), words=closet.equip's language table, colour_row=bool (Task 7b),
+--         preset_name=closet.presets.name ('Preset %d': a preset with no name)}
 -- model must be built with no filter (or 'all'): the filter here hides our rows only, SB's own rows always show.
 -- A stock row SB does not own has display = true (shown for preview only: it counts as Original). Ids: 'save_preset',
 -- 'preset:<n>', 'filter', 'custom:<fit>', 'stock:<fit>', 'pack:<fit>' (a hair, ponytail or earring pack fit),
@@ -53,7 +54,9 @@ function Rows.list(model, kind, o)
             if row.save_preset then
                 action('save_preset', words.save_preset)
             elseif row.preset then
-                add({id = 'preset:' .. row.preset, text = row.name, preset = row.preset, fit = row.fit})
+                -- A preset saved with no name reads 'Preset n', as on the closet menu.
+                add({id = 'preset:' .. row.preset, preset = row.preset, fit = row.fit,
+                    text = row.name or (o.preset_name or '%d'):format(row.preset)})
             elseif row.filter then
                 action('filter', words.filter:format(words.filters[show]))
             elseif row.whole then

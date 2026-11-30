@@ -196,6 +196,44 @@ return run('salon', {
         all = {}
         eq(Salon.find(), nil, 'nothing found')
     end,
+    -- Each nil says why, so the log shows where the salon stops: no shown grid, or a grid under another hint bar.
+    find_says_why_it_gives_nil = function()
+        local all = {}
+        FindAllOf = function(cls) return all[cls] end
+        local bar = F.widget('WB_Common_Indicator', 0)
+        local g = grid(sb(2))
+        g.vis = 2
+        all.WB_Common_Indicator_C, all.WB_HairSalonGridList_C = {bar}, {g}
+        local _, why = Salon.find()
+        eq(why, '1 WB_HairSalonGridList_C found, none visible with a TileView_ItemList')
+        g.vis = 4
+        bar.IndicatorType = 'EquipMount'
+        _, why = Salon.find()
+        eq(why, 'a salon grid shows but the hint bar reads EquipMount')
+    end,
+    -- One line per fill with the count, one line once when there is no hair row or a tile is not made.
+    a_fill_says_what_it_added = function()
+        F.reset()
+        local g = grid(sb(2))
+        local s, spy = make({now = g})
+        s.tick()
+        same(spy.logs, {"salon: 3 tiles added after SB's 2"})
+        F.reset()
+        g = grid(sb(2))
+        s, spy = make({now = g}, {n = 0})
+        s.tick() s.forget() s.tick()
+        same(spy.logs, {'salon: no hair row to add', "salon: 0 tiles added after SB's 2",
+            "salon: 0 tiles added after SB's 2"})
+        F.reset()
+        g = grid(sb(2))
+        s, spy = make({now = g})
+        local construct = StaticConstructObject
+        StaticConstructObject = function() return nil end
+        s.tick() s.forget() s.tick()
+        StaticConstructObject = construct
+        same(spy.logs, {'salon: a tile was not made', "salon: 0 tiles added after SB's 2",
+            "salon: 0 tiles added after SB's 2"})
+    end,
     an_empty_grid_with_no_class_is_quiet = function()
         F.reset()
         local g = grid({})

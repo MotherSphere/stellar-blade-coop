@@ -10,6 +10,7 @@
 --
 -- o: {rows=fn(owned) -> Rows.list(model,'hair',...) result, icon=fn(row) -> IconAssetPath string|nil (nil keeps the
 --     icon copied from SB's tile), find=fn -> grid|nil (default Salon.find: SALON_UP), log}
+-- log: one line per fill (its count), once a Lua load when there is no hair row or a tile is not made.
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
 -- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, forget, stop}: see each function.
 --
@@ -36,22 +37,29 @@ local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItem
 local function full(x) return U.text(x:GetFullName()) end
 local function ours(t) return (tonumber(t.Index) or -1)>=Salon.BASE end
 
--- The visible salon grid while the hint bar says the salon is up, or nil. Two FindAllOf walks.
+-- The visible salon grid while the hint bar says the salon is up, else nil and why. Two FindAllOf walks; the hint bar
+-- is read only while a grid shows.
 function Salon.find()
-    local up=false
+    local found,seen=nil,0
+    U.each(FindAllOf(Salon.GRID) or {},function(_,g)
+        g=U.valid(g)
+        if g then seen=seen+1 end
+        if not found and g and g:IsVisible() and U.valid(g.TileView_ItemList) then found=g end
+    end)
+    if not found then return nil,seen..' '..Salon.GRID..' found, none visible with a TileView_ItemList' end
+    local up,read=false,{}
     U.each(FindAllOf(Salon.INDICATOR) or {},function(_,w)
         w=U.valid(w)
         if w and w:IsVisible() then
             local ok,t=pcall(U.text,w.IndicatorType)
-            if ok and Salon.UP[t] then up=true end
+            t=ok and t or '?'
+            read[#read+1]=t
+            if Salon.UP[t] then up=true end
         end
     end)
-    if not up then return nil end
-    local found=nil
-    U.each(FindAllOf(Salon.GRID) or {},function(_,g)
-        g=U.valid(g)
-        if not found and g and g:IsVisible() and U.valid(g.TileView_ItemList) then found=g end
-    end)
+    if not up then
+        return nil,'a salon grid shows but the hint bar reads '..(#read>0 and table.concat(read,',') or 'nothing')
+    end
     return found
 end
 
@@ -86,6 +94,8 @@ function Salon.new(o)
     local vname=nil -- The view's full name at the last tick.
     local kept,filled={},false
     local up,said=false,false
+    local told={} -- Lines said once a Lua load: why no tile went in.
+    local function once(m) if not told[m] then told[m]=true; log(m) end end
     local last_hover,last_sel,by_mouse=nil,nil,false
 
     local function view()
@@ -130,16 +140,19 @@ function Salon.new(o)
             top=math.max(top,tonumber(s.o.Index) or -1)
         end
         local base=math.max(top+1000,Salon.BASE)
-        for _,row in ipairs(o.rows(owned) or {}) do
+        local rows=o.rows(owned) or {}
+        if #rows==0 then once('salon: no hair row to add') end
+        for _,row in ipairs(rows) do
             local t=Salon.make_tile(cls,tv,src,base+#kept)
             if t then
                 t.ItemName=FText(row.text or '')
                 t.IconAssetPath=icon(row) or t.IconAssetPath
                 tv:AddItem(t)
                 kept[#kept+1]={o=t,full=full(t),row=row}
-            end
+            else once('salon: a tile was not made') end
         end
         filled=true
+        log('salon: '..#kept.." tiles added after SB's "..#sb)
     end
 
     local self={}

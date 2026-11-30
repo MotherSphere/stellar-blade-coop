@@ -193,6 +193,13 @@ return run('rows', {
             eq(rows[2].preset, 1)
         end)
     end,
+    -- A preset saved with no name (the Save look as preset row saves none) reads 'Preset n', as on the closet menu.
+    a_preset_with_no_name_reads_preset_n = function()
+        with(packs(), presets({{n = 3, fit = 'c.a'}}), function(m)
+            local rows = Rows.list(m, 'suit', opts({preset_name = 'Preset %d'}))
+            eq(rows[2].id, 'preset:3') eq(rows[2].text, 'Preset 3')
+        end)
+    end,
     worn_marks_the_chosen_row = function()
         with(packs(), presets(PRESETS), function(m)
             for _, r in ipairs(Rows.list(m, 'suit', opts({choices = {FullOutfit = 'c.b'}}))) do
