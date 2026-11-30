@@ -6,17 +6,22 @@
 -- with pieces, in one HorizontalBox it adds to WB_Equip_MainTab's VerticalBox_0, as the probe did. The box and its
 -- buttons go again when the menu is rebuilt or a region gains or loses its pieces. A freed box or button is never read
 -- (U.valid then the full name). closet/equip/page.lua opens a region's page from the focused or hovered button.
+-- SB keeps WB_Equip_MainTab across the pause menu's tabs: forget keeps the box and its buttons; the next tick checks
+-- them again (live, same master) and makes them only when they went.
 --
 -- Facts:
 --   WB_Equip_LookButton_C: the class of SB's WB_Equip_LookButton1, made by WidgetBlueprintLibrary's Create(pc, class,
---     pc) in a HorizontalBox added to WB_Equip_Set > WB_Equip_MainTab > VerticalBox_0: it draws in SB's style, the pad
+--     pc) in a HorizontalBox added to WB_Equip_Set > WB_Equip_MainTab > Overlay_MainTab > VerticalBox_0 (inside
+--     WB_Equip_MainTab's own WidgetTree: found by property, GetWidgetFromName, else a walk of that tree, as the probe
+--     found it) [V P4 log P6]: it draws in SB's style, the pad
 --     and the arrows reach it from SB's buttons both ways, SetUserFocus answers nil, IsHovered reads the mouse, SB's
 --     Confirm on it opens SB's Nano Suit list (held by the native hold) [V P4 log P6, BUTTON pick].
 --   Its glyph: the first Image in its WidgetTree takes our texture (SetBrushFromTexture). The Image's name is not
 --     known: it is found by class. shortcut: SB may draw its own icon over it; check at the game step.
 --
 -- o: {master=fn -> the pause menu|nil, shown=fn -> region ids, glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
---     path), controller=fn -> the player controller (default core/unreal.lua's), log}
+--     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
+--     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
 -- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, focus(region), forget(), stop()}
 local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
@@ -36,6 +41,40 @@ local function child(w,name)
     local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
     return ok and U.valid(y) or nil
 end
+local WALK_CAP=2000 -- Widgets read at most by one walk.
+-- child(w, name), else a walk of w's WidgetTree (user widgets into their own tree, panels into their children) for a
+-- widget of that name.
+local function find(w,name)
+    local x=child(w,name)
+    if x or not w then return x end
+    local seen,hit=0,nil
+    local function go(v)
+        v=U.valid(v)
+        if hit or not v or seen>=WALK_CAP then return end
+        seen=seen+1
+        local ok,n=pcall(function() return U.text(v:GetFName()) end)
+        if ok and n==name and v~=w then hit=v; return end
+        local tree=U.valid(v.WidgetTree)
+        if tree then go(tree.RootWidget) end
+        local count=0
+        pcall(function() count=tonumber(v:GetChildrenCount()) or 0 end)
+        for i=0,count-1 do go(v:GetChildAt(i)) end
+    end
+    go(w)
+    return hit
+end
+-- The player controller: core/unreal.lua's, else FindFirstOf, else the pause menu's owning player.
+local function default_controller(m)
+    local ok,pc=pcall(U.controller)
+    pc=ok and U.valid(pc) or nil
+    if not pc and FindFirstOf then pc=U.valid(FindFirstOf('PlayerController')) end
+    if not pc and m then
+        local got,p=pcall(function() return m:GetOwningPlayer() end)
+        pc=got and U.valid(p) or nil
+    end
+    return pc
+end
+local MISS_EVERY=1 -- s between two looks for a missing piece (each may walk).
 
 -- The slots a region's page lists (slots: closet/slots.lua). Head has no hair (SB's Hair Salon holds hairs and
 -- ponytails) and no earring (SB's Earring list holds it).
@@ -62,7 +101,10 @@ end
 
 function Buttons.new(o)
     local log=o.log or function() end
-    local controller=o.controller or U.controller
+    local clock=o.clock or os.clock
+    local menu=nil -- The pause menu at the last tick (the controller's last fallback).
+    local function controller() if o.controller then return o.controller() end return default_controller(menu) end
+    local miss_at=-math.huge -- No look for a missing piece before this clock.
     local mname=nil -- The pause menu's full name at the last tick.
     local box=nil -- {w, full}: our HorizontalBox.
     local kept={} -- {id, w, full}: our buttons in order.
@@ -97,19 +139,29 @@ function Buttons.new(o)
     -- The buttons for o.shown() on the live pause menu, made again when the menu or the regions changed.
     function self.tick()
         local m=o.master and U.valid(o.master())
-        if not m then self.forget(); return end
-        if full(m)~=mname then self.forget(); mname=full(m) end
+        if not m then return end
+        menu=m
+        if full(m)~=mname then mname,box,kept=full(m),nil,{} end
         if box and not live(box) then box,kept=nil,{} end
         local ids=o.shown() or {}
         local same=#ids==#kept
         for i,id in ipairs(ids) do same=same and kept[i].id==id and live(kept[i]) end
         if same then return end
         remove_all()
-        if #ids==0 then return end
+        if #ids==0 or clock()<miss_at then return end
         local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
-        local vb,lb=child(main,'VerticalBox_0'),child(main,'WB_Equip_LookButton1')
+        local vb,lb=find(main,'VerticalBox_0'),find(main,'WB_Equip_LookButton1')
         local pc=controller()
-        if not (vb and lb and pc) then once('equip buttons: no VerticalBox_0, LookButton1 or controller'); return end
+        local missing={}
+        if not main then missing[#missing+1]='WB_Equip_MainTab' end
+        if not vb then missing[#missing+1]='VerticalBox_0' end
+        if not lb then missing[#missing+1]='WB_Equip_LookButton1' end
+        if not pc then missing[#missing+1]='the player controller' end
+        if #missing>0 then
+            miss_at=clock()+MISS_EVERY
+            once('equip buttons: no '..table.concat(missing,', '))
+            return
+        end
         if not box then
             local hb=U.valid(StaticConstructObject(U.find(HBOX),U.valid(main.WidgetTree) or main))
             if not hb then once('equip buttons: no HorizontalBox made'); return end
@@ -139,15 +191,16 @@ function Buttons.new(o)
         local pc=controller()
         for _,k in ipairs(kept) do if k.id==id and live(k) and pc then k.w:SetUserFocus(pc) end end
     end
-    -- Every kept widget dropped with no engine call (the menu may be freed).
-    function self.forget() mname,box,kept=nil,nil,{} end
+    -- A tab change or the menu closing: nothing dropped (SB keeps WB_Equip_MainTab across tabs). The next tick reads
+    -- the box and buttons again (U.valid, full name, same master) before any use.
+    function self.forget() end
     -- coop off: our buttons and their box out of SB's grid while the box lives, then forget.
     function self.stop()
         if live(box) then
             remove_all()
             box.w:RemoveFromParent()
         end
-        self.forget()
+        mname,box,kept,menu=nil,nil,{},nil
     end
     return self
 end

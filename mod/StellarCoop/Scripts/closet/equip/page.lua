@@ -53,6 +53,8 @@
 --     right click) closes it, SB's list and grid come back and the focus goes back to our button. On Body the Colour
 --     key (D-pad Right, Right arrow) and the Shape row open the Shape page (page_model.open_shape) over it: its entry
 --     hides only the region list; its back opens the region list again, SB's list still hidden.
+--     A click on our button that SB's own button took too (not seen in the probe, kept safe): SB's list showing at the
+--     click opens no region page; SB's list showing under a region page closes it and leaves SB's list as SB put it.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
 --     hold(n) asked (1 all: a closet page where Lua takes Back, 2 the camera), else 3 (pick: Confirm and the triggers,
@@ -398,13 +400,42 @@ function EquipPage.new(o)
         if row.action=='shape' then return open(function() pm.open_shape() end) end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
+        if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
         return true
+    end
+    -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
+    local function sb_list_shown()
+        local ok,shown=pcall(function()
+            local m=o.master and U.valid(o.master())
+            local set=m and U.valid(m.WB_Equip_Set)
+            local inven=set and U.valid(set.WB_Equip_Inven)
+            return inven~=nil and inven:IsVisible()
+        end)
+        return ok and shown==true
+    end
+    -- SB showed its list under the region page (a click on our button that SB's own Blueprint took too: not seen,
+    -- kept safe): the region page closed, what it hid back except SB's list, which stays as SB put it.
+    local function yield_to_sb()
+        local e=table.remove(stack)
+        region.close()
+        local inven=nil
+        pcall(function() inven=U.valid(o.master().WB_Equip_Set.WB_Equip_Inven) end)
+        local keep={}
+        for _,h in ipairs(e.hid or {}) do if not (inven and h.w==inven) then keep[#keep+1]=h end end
+        e.hid,e.index=keep,nil
+        put_back(e)
+        ended(e,true)
+        log("equip: SB's list opened under the region page: the region page closed")
     end
     -- Every page closed with no refill (forget, stop): what each entry hid back, top first.
     local function drop()
         if #stack==0 then return end
         if kit then pcall(kit.show,false) end
-        while #stack>0 do put_back(table.remove(stack)) end
+        while #stack>0 do
+            local e=table.remove(stack)
+            if e.region then pcall(region.close) end
+            put_back(e)
+        end
         asked=0
     end
     -- A page's answer after a press: back, close (every level), the name page or a Yes/No page on top.
@@ -584,7 +615,11 @@ function EquipPage.new(o)
             return button=='left' and region_select()
         end
         local hovered=#stack==0 and button=='left' and buttons.hovered and buttons.hovered()
-        if hovered then return open_region(hovered) end
+        if hovered then
+            -- SB's own button took the click too and opened its list: no region page over it.
+            if sb_list_shown() then log("equip: SB's list opened by the click: no region page"); return true end
+            return open_region(hovered)
+        end
         if #stack>0 then
             if button=='right' then return back() end
             kit.click(clock())
@@ -614,6 +649,7 @@ function EquipPage.new(o)
             end
             if not up then
                 if was then self.forget() end
+            elseif on_region() and sb_list_shown() then yield_to_sb()
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 region.tick()
                 show(region_look(region.selected()))

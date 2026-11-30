@@ -23,7 +23,8 @@
 -- o: {master=fn -> the pause menu|nil, class=fn -> the class of SB's live WB_Equip_Inven, make_row=List.make_row,
 --     row_class=fn -> SB's row class (list.row_class), icon=fn(row) -> IconAssetPath|nil, controller=fn (default
 --     core/unreal.lua's), log}
--- RegionList.new(o) -> {open(region, rows), close(), shown() -> bool, selected() -> row|nil, tick(), forget(), stop()}
+-- RegionList.new(o) -> {open(region, rows), close(), shown() -> bool, selected() -> row|nil, mark(slot, fit), tick(),
+--     forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
@@ -138,6 +139,18 @@ function RegionList.new(o)
         local at=(by_mouse and h) or s
         local k=at and at>=0 and cur.kept[at+1]
         return k and k.row or nil
+    end
+    -- After a wear: slot's rows marked Equiped for fit (nil: its None row), on our live rows only.
+    function self.mark(slot,fit)
+        if not list_live() then return end
+        for _,k in ipairs(cur.kept) do
+            local r=k.row
+            if r.slot==slot and not r.header then
+                r.worn=(fit==nil and r.none==true or fit~=nil and r.fit==fit) or nil
+                local x=U.valid(k.o)
+                if x and full(x)==k.full then x.Equiped=r.worn==true end
+            end
+        end
     end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel.
     function self.tick()

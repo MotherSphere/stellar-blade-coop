@@ -141,6 +141,7 @@ local function make(w, real, opts)
     function R.shown() return R.up end
     function R.selected() return R.sel end
     function R.tick() R.ticks = R.ticks + 1 end
+    function R.mark(slot, fit) R.marked = {slot, fit} end
     function R.forget() R.forgets = R.forgets + 1; R.up = false end
     function R.stop() R.stops = R.stops + 1; R.up = false end
     local TH = {run = function() s.thumbs[#s.thumbs + 1] = 'run' end,
@@ -168,7 +169,8 @@ local function make(w, real, opts)
         colour = opts and opts.colour or {off = NOOP,
             get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
         shape = {off = NOOP, rows = function() return {'Breasts'} end, get = function() return 0 end,
-            step = function() s.steps = (s.steps or 0) + 1; return true end}, presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
+            step = function() s.steps = (s.steps or 0) + 1; return true end},
+        presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
         tell = function() end})
     for _, k in ipairs({'open_outfit', 'open_preset', 'open_name', 'open_confirm', 'open_shape'}) do
         local f = pm[k]
@@ -249,6 +251,7 @@ local function held(s) return s.holds[#s.holds] end
 local function on_button(w, id)
     local p, s, L, S, ST, B, R = make(w)
     L.kind = nil
+    s.W.inven.vis = 1 -- SB's grid: WB_Equip_Inven Collapsed (STATE).
     p.tick()
     B.focus_id = id
     p.tick()
@@ -273,6 +276,7 @@ return run('page', {
         R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
         eq(p.pad('select'), true)
         same(map(s.wears[1]), {FullOutfit = 'x', Glasses = 'g'}, 'the tile worn')
+        same(R.marked, {'Glasses', 'g'}, 'its slot rows marked')
         p.tick() same(map(ST.showing()), {FullOutfit = 'x', Glasses = 'g'})
         R.sel = {id = 'none:Glasses', none = true, slot = 'Glasses'}
         eq(p.key('select'), true) same(map(s.wears[2]), {FullOutfit = 'x'}, 'None takes it off')
@@ -298,7 +302,7 @@ return run('page', {
             if how == 'pad' then eq(p.pad('back'), true)
             elseif how == 'key' then eq(p.key('back'), true)
             else eq(p.click('right'), true) end
-            eq(R.up, false, how) eq(R.closes, 1, how) eq(s.W.inven.vis, 4, how .. ": SB's list as it was")
+            eq(R.up, false, how) eq(R.closes, 1, how) eq(s.W.inven.vis, 1, how .. ": SB's grid as it was")
             eq(s.W.main.vis, 4, how) eq(p.showing(), false) eq(held(s), 1, how .. ': SB\'s Cancel of the press held')
             s.now = 1
             p.tick() eq(held(s), 1, how .. ': our button has the focus again')
@@ -319,11 +323,36 @@ return run('page', {
             eq(p.pad('back'), true)
             eq(R.up, true, how .. ': the region list again') eq(R.opens[#R.opens], 'body')
             eq(s.W.inven.vis, HIDDEN, how .. ": SB's list still hidden") eq(held(s), 1)
-            eq(p.pad('back'), true) eq(s.W.inven.vis, 4, how)
+            eq(p.pad('back'), true) eq(s.W.inven.vis, 1, how)
         end
         -- Only Body has the Shape page.
         local p, s = on_button({}, 'head')
         p.pad('select') eq(p.key('right'), true) eq(#s.opens, 0)
+    end,
+    -- forget on a tab change (or the menu closing) closes the region list and puts SB's widgets back.
+    a_tab_change_closes_the_region_page = function()
+        local p, s, _, _, _, _, R = on_button({}, 'legs')
+        p.pad('select') eq(R.up, true)
+        s.page = 2
+        p.tick()
+        eq(R.closes, 1) eq(R.up, false) eq(s.W.inven.vis, 1) eq(held(s), 0)
+    end,
+    -- A click on our button that SB's own button took too (SB's list shows): no region page; SB's list showing under
+    -- a region page closes it and leaves SB's list as SB put it.
+    a_click_sb_took_too_leaves_sbs_list = function()
+        local p, s, _, _, _, B, R = on_button({}, nil)
+        B.hover_id = 'head'
+        s.W.inven.vis = 4 -- SB's Nano Suit list opened by the same click.
+        eq(p.click('left'), true) eq(#R.opens, 0) eq(s.W.inven.vis, 4)
+        s.W.inven.vis = 1 -- The grid.
+        eq(p.click('left'), true) eq(#R.opens, 1) eq(s.W.inven.vis, HIDDEN)
+        s.W.inven.vis = 4 -- SB showed its list after our open.
+        p.tick()
+        eq(R.up, false, 'the region page closed') eq(s.W.inven.vis, 4, "SB's list as SB put it")
+        eq(s.W.main.vis, 4, 'the tab strip back') eq(p.showing(), false)
+        local n = 0
+        for _, l in ipairs(s.logs) do if l:find("SB's list opened", 1, true) then n = n + 1 end end
+        eq(n, 2)
     end,
     back_on_our_button_goes_to_sbs_last_button = function()
         F.reset()

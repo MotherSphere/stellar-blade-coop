@@ -79,6 +79,19 @@ return run('region_list', {
         lv.hover(6) eq(r.selected().id, 'Eyes:f2', 'the mouse')
         lv.select(2) eq(r.selected().id, 'Face:f2', 'the pad moved last')
     end,
+    mark_sets_equiped_on_the_slot_rows = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        local list = rows()
+        table.insert(list, 2, {id = 'none:Face', text = 'None', none = true, slot = 'Face'})
+        r.open('head', list)
+        local items = ours(p).ListView_Inven.items
+        r.mark('Face', 'f2')
+        eq(items[4].Equiped, true, 'Face 2') eq(items[3].Equiped, false) eq(items[2].Equiped, false, 'None')
+        eq(items[7].Equiped, false, 'Eyes untouched') eq(items[1].Equiped, false, 'a header')
+        r.mark('Face', nil) eq(items[2].Equiped, true, 'None worn') eq(items[4].Equiped, false)
+    end,
     close_removes_it = function()
         F.reset()
         local p = F.page({})

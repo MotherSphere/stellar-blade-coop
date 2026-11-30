@@ -25,6 +25,7 @@ function F.obj(name, fields)
     o.IsValid = function() return true end
     o.GetAddress = function() return n end
     o.GetFullName = o.GetFullName or function() return full end
+    o.GetFName = o.GetFName or function() return name or 'Object' end
     return o
 end
 -- SB freed this object: it reads invalid. Any other read counts in F.touched.
