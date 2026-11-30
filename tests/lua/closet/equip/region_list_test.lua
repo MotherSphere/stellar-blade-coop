@@ -333,4 +333,27 @@ return run('region_list', {
         for _, l in ipairs(spy.logs) do if l:find('our rows put in again 2 times', 1, true) then closed = l end end
         ok(closed ~= nil, 'the count logged at close')
     end,
+    -- SB's refill writes its list texts and its detail panel back (game log after 470769e0: 'Exospine', 'Default',
+    -- Chain-Type Exospine Mk2's title): while the page shows ours are written again when they differ; close gives
+    -- back SB's first texts.
+    sbs_refill_texts_are_written_over_again = function()
+        F.reset()
+        local p = F.page({})
+        local sort = F.text('Text_Sort', 'Default')
+        table.insert(p.list_root.children, sort)
+        local r = make(p, {title = function() return 'Presets' end})
+        r.open('presets', rows(), nil, p.lv)
+        r.tick() eq(p.title.t, 'Face 1')
+        p.header.t, sort.t, p.title.t, p.desc.t = 'Exospine', 'Default', 'Chain-Type Exospine Mk2', 'Exospine text'
+        F.calls = {}
+        r.tick()
+        eq(p.header.t, 'Presets') eq(sort.t, '') eq(p.title.t, 'Face 1') eq(p.desc.t, 'Pack 1')
+        F.calls = {}
+        r.tick()
+        local writes = 0
+        for _, c in ipairs(F.calls) do if c:find('^SetText') then writes = writes + 1 end end
+        eq(writes, 0, 'the same texts: no write')
+        r.close()
+        eq(p.header.t, 'Nano Suit', "SB's first header back") eq(sort.t, 'Default')
+    end,
 })

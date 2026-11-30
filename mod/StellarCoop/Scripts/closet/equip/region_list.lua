@@ -50,6 +50,8 @@
 --     Text_Sort_ar='Default', Text_ListName_ar='Exospine', Text_Message='No exospines available to Equip.']: the
 --     headers Text_ListName and Text_ListName_ar the page's name (o.title(region)); the sort labels Text_Sort and
 --     Text_Sort_ar and SB's empty-list line Text_Message blank. Every text of that tree is logged once (name='text').
+--     SB's refill writes them back (game log after 470769e0: 'Exospine', 'Default'): each tick writes ours again on
+--     each one whose text differs from ours; close gives back SB's text from the open.
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at), close(), shown() -> bool, selected() -> row|nil,
 --     mark(slot, fit), tick(),
@@ -101,7 +103,13 @@ function RegionList.new(o)
         return m and child(child(m,'WB_Equip_Set'),'WB_DetailSelect')
     end
     -- SB's list texts written by TITLE back, on the ones that still live.
-    local texts={} -- {w, full, was}
+    local texts={} -- {w, full, was, ours}
+    -- Ours again on each written text SB wrote back (TITLE).
+    local function texts_keep()
+        for _,t in ipairs(texts) do
+            if live(t.w,t.full) and (U.text(t.w:GetText()) or '')~=t.ours then t.w:SetText(FText(t.ours)) end
+        end
+    end
     local function texts_back()
         for _,t in ipairs(texts) do
             pcall(function() if live(t.w,t.full) then t.w:SetText(t.was) end end)
@@ -131,7 +139,7 @@ function RegionList.new(o)
         end
         go(U.valid(inven.WidgetTree) and inven.WidgetTree.RootWidget)
         local function put(t,text)
-            texts[#texts+1]={w=t.w,full=full(t.w),was=t.w:GetText()}
+            texts[#texts+1]={w=t.w,full=full(t.w),was=t.w:GetText(),ours=text}
             t.w:SetText(FText(text))
         end
         local said,wrote={},{}
@@ -380,6 +388,7 @@ function RegionList.new(o)
         end
         if not cur then return end
         if not cur.lv then fill() end
+        pcall(texts_keep)
         local lv=list_live()
         if lv then keep(lv); lv=list_live() end
         if lv then
