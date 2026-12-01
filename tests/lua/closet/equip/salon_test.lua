@@ -84,9 +84,9 @@ return run('salon', {
         local s, spy = make({now = g})
         tv.select(1)
         s.tick()
-        eq(tiles[2].ItemName, 'Hair Bayonetta 01', "SB's tile") eq(tiles[1].ItemName, 'Hair 0', 'a name left alone')
+        eq(tiles[2].ItemName, 'Bayonetta Hair 01', "SB's tile") eq(tiles[1].ItemName, 'Hair 0', 'a name left alone')
         eq(F.count('RegenerateAllEntries'), 1, 'its entries drawn again')
-        eq(title.t, 'Hair Bayonetta 01', 'the detail title on SB tile')
+        eq(title.t, 'Bayonetta Hair 01', 'the detail title on SB tile')
         local said = 0
         for _, l in ipairs(spy.logs) do if l:find('closet names: Item_Hair_Bayonetta_01_Name', 1, true) then said = said + 1 end end
         eq(said, 1)

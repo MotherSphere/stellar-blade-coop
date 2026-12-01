@@ -150,9 +150,16 @@ local tests = {
         env.text = function(v) if type(v) == 'string' then return nil end return v:ToString() end
         r = assert(Stock.read(env))
         -- A key no table has reads as words (Item_BS_Bayonetta_01_Name on the tiles in game, 27 Nov 2026).
-        same(r.names, {Hair_001 = 'Hair 001', Earring_001 = 'E'}, 'no entry: the key as words')
-        eq(Stock.key_words('Item_BS_Bayonetta_01_Name'), 'Bayonetta 01', 'a suit key without its BS_')
-        eq(Stock.key_words('<Item_BS_Bayonetta_01_Name>'), 'Bayonetta 01', 'a wrapped key')
+        same(r.names, {Hair_001 = 'Hair 01', Earring_001 = 'E'}, 'no entry: the key as words')
+        -- Game check of 8ed5d184: the type word goes after the name, the number has two digits.
+        eq(Stock.key_words('Item_BS_Bayonetta_01_Name'), 'Bayonetta Suit 01', 'a suit key')
+        eq(Stock.key_words('<Item_BS_Bayonetta_01_Name>'), 'Bayonetta Suit 01', 'a wrapped key')
+        eq(Stock.key_words('Item_NanoSuit_Bayonetta_3_Name'), 'Bayonetta Suit 03', 'NanoSuit is a suit')
+        eq(Stock.key_words('Item_FaceAccessory_Bayonetta_001_Name'), 'Bayonetta Glasses 01', 'glasses')
+        eq(Stock.key_words('Item_Earring_Bayonetta_002_Name'), 'Bayonetta Earrings 02', 'earrings')
+        eq(Stock.key_words('Item_Hair_Bayonetta_01_Name'), 'Bayonetta Hair 01', 'hair')
+        eq(Stock.key_words('Item_Hair_Long_Tail_Name'), 'Long Tail Hair', 'no number')
+        eq(Stock.key_words('Item_Gadget_X_01_Name'), 'Gadget X 01', 'a type with no word: kept in front')
         eq(Stock.loc_key('<Item_BS_Bayonetta_04_Name>'), 'Item_BS_Bayonetta_04_Name')
         env.text = function(v)
             if type(v) == 'string' then return v == 'Item_Hair_001_Name' and 'Sharp Bob' or nil end
@@ -165,7 +172,7 @@ local tests = {
             return '<' .. v:ToString() .. '>'
         end
         r = assert(Stock.read(env))
-        same(r.names, {Hair_001 = 'Hair 001', Earring_001 = 'E'}, 'a wrapped key with no entry, as words')
+        same(r.names, {Hair_001 = 'Hair 01', Earring_001 = 'E'}, 'a wrapped key with no entry, as words')
     end,
     the_reader_loads_a_one_colour_hairs_mesh_materials = function()
         local env = live()

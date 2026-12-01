@@ -66,10 +66,21 @@ local function plain(p)
     return p
 end
 Stock.plain = plain -- closet/suits.lua reads its rows' paths with it.
--- An ItemStringTable key no table has, as words: Item_BS_Bayonetta_01_Name -> Bayonetta 01 (a suit's BS_ dropped).
+-- The word a key's type part reads as, written after the name (game check of 8ed5d184).
+Stock.TYPE_WORDS = {FaceAccessory = 'Glasses', Earring = 'Earrings', NanoSuit = 'Suit', BS = 'Suit', Hair = 'Hair'}
+-- An ItemStringTable key no table has, as words: Item_FaceAccessory_Bayonetta_001_Name -> Bayonetta Glasses 01
+-- (name, type word, the last number in two digits). A type with no word stays in front.
 function Stock.key_words(key)
     key = Stock.loc_key(key) or key
-    return (key:gsub('^Item_', ''):gsub('_Name$', ''):gsub('^BS_', ''):gsub('_', ' '))
+    local parts = {}
+    for p in key:gsub('^Item_', ''):gsub('_Name$', ''):gmatch('[^_]+') do parts[#parts + 1] = p end
+    local kind = Stock.TYPE_WORDS[parts[1]]
+    if not kind then return table.concat(parts, ' ') end
+    table.remove(parts, 1)
+    local n = tonumber(parts[#parts]) and table.remove(parts)
+    parts[#parts + 1] = kind
+    if n then parts[#parts + 1] = string.format('%02d', tonumber(n)) end
+    return table.concat(parts, ' ')
 end
 -- A raw ItemStringTable key, with a live FText wrap <...> stripped, or nil.
 function Stock.loc_key(words)
