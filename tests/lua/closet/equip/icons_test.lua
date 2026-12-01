@@ -11,6 +11,7 @@ package.loaded['closet.fits'] = {get = function(id)
     return ({['p.hair'] = {Slot = 'Hair'}, ['p.ear'] = {Slot = 'EarringL'}, ['c.suit'] = {Slot = 'FullOutfit'}})[id]
 end}
 local Icons = require('closet.equip.icons')
+require('closet.thumbs').prepare = function() end -- No folder made on disk by these tests.
 
 local function tex(path) return F.obj('T', {GetFullName = function() return 'Texture2D ' .. path end}) end
 local function make(o)
@@ -96,6 +97,51 @@ return run('icons', {
         local icons3 = make()
         eq(icons3.row({fit = 'c.suit'}), Icons.DEFAULT) eq(icons3.row({fit = 'p.ear'}), Icons.DEFAULT)
         eq(icons3.row({fit = 'p.hair'}), nil, 'a hair tile keeps SB\'s icon')
+    end,
+    -- Game check of 77d1e14c: framing in row() cost 4520 ms on the salon's open frame. A row never frames: it takes
+    -- the pack image and its fit waits once; frame_next frames one waiting icon a call and says 'framed N of M'.
+    a_row_never_frames_and_frame_next_frames_one = function()
+        local Thumbs = require('closet.thumbs')
+        local ensure, prepare = Thumbs.ensure_framed, Thumbs.prepare
+        local asked, prepared, done = {}, {}, {}
+        Thumbs.prepare = function(root) prepared[#prepared + 1] = root end
+        Thumbs.ensure_framed = function(root, fit, source)
+            asked[#asked + 1] = fit
+            if source == '/Game/P/Gone.Gone' then return nil, 'no texture' end
+            done[Thumbs.framed_file(root, fit)] = true
+            return Thumbs.framed_file(root, fit), nil, 0.012, 'parts'
+        end
+        local framed = tex('/Engine/Transient.Framed')
+        local icons, spy = make({folder = 'M', exists = function(f) return done[f] == true end,
+            textures = setmetatable({}, {__index = function(_, f) if done[f] then return framed end end})})
+        eq(#prepared, 1, 'the folder prepared at load')
+        eq(icons.row({fit = 'p.hair', icon = '/Game/P/H.H'}), "Texture2D'/Game/P/H.H'", 'the pack image for now')
+        icons.row({fit = 'p.hair', icon = '/Game/P/H.H'})
+        icons.row({fit = 'p.gone', icon = '/Game/P/Gone.Gone'})
+        icons.row({fit = 'c.suit', icon = '/Game/P/S.S'})
+        eq(#asked, 0, 'no frame while rows are built')
+        eq(icons.waiting(), 3, 'each fit waits once')
+        local fit, path, t = icons.frame_next()
+        eq(fit, 'p.hair') eq(path, "Texture2D'/Engine/Transient.Framed'") ok(t == framed, 'its texture')
+        eq(#asked, 1, 'one frame a call')
+        fit = icons.frame_next()
+        eq(fit, 'c.suit', 'an image that does not load is skipped')
+        eq(icons.waiting(), 0)
+        eq(icons.frame_next(), nil, 'nothing left')
+        local said = table.concat(spy.logs, ' | ')
+        ok(said:find('framed 1 of 3 (p.hair', 1, true), said)
+        ok(said:find('framed 2 of 3 (c.suit', 1, true), said)
+        ok(said:find('p.gone image /Game/P/Gone.Gone did not load', 1, true), said)
+        eq(icons.row({fit = 'p.hair', icon = '/Game/P/H.H'}), "Texture2D'/Engine/Transient.Framed'", 'framed after')
+        Thumbs.ensure_framed, Thumbs.prepare = ensure, prepare
+    end,
+    -- A hair pack with no OutfitImage and no preview picture: said once (its tile shows the glyph or SB's icon).
+    a_hair_pack_with_no_image_is_said_once = function()
+        local icons, spy = make({folder = 'M'})
+        icons.row({fit = 'p.hair'}) icons.row({fit = 'p.hair'})
+        local n = 0
+        for _, l in ipairs(spy.logs) do if l:find('p.hair has no OutfitImage', 1, true) then n = n + 1 end end
+        eq(n, 1)
     end,
     hair_and_earring_take_their_glyph = function()
         local seen = {}

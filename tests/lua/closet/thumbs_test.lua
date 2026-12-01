@@ -679,23 +679,54 @@ local tests = {
         eq(got, 'M\\closet-thumbs\\framed\\hair1.png')
         eq(f.blend, 2, 'Translucent')
         eq(f.ended_ctx and f.ended_ctx.RenderTarget ~= nil, true, 'EndDraw gets the filled Context')
-        eq(f.said('closet thumbs: framed 1 icon'), 1)
         eq(Thumbs.ensure_framed('M', 'hair1', f.tex, f.world), got, 'a cached file: no new frame')
         eq(f.count('rt'), 1)
         f.done()
     end,
-    -- The menu-open path never blocks: framing stops for this window once Thumbs.FRAME_BUDGET is spent, the icon
-    -- keeps its pack brush (nil) and is framed in a later window.
-    framing_keeps_to_a_time_budget = function()
+    -- Game check of 77d1e14c: the first frame took 4520 ms on the salon's open frame. The frame path spawns no
+    -- mkdir (the folder is made at Lua load), keeps one render target and clears it for each icon.
+    the_render_target_is_kept_and_no_mkdir_runs = function()
         local f
         f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
-        f.step = Thumbs.FRAME_BUDGET -- each frame costs the whole budget
-        eq(Thumbs.ensure_framed('M', 'a', f.tex, f.world) ~= nil, true)
-        eq(Thumbs.ensure_framed('M', 'b', f.tex, f.world), nil, 'over budget: later')
-        eq(f.count('rt'), 1)
-        f.now = f.now + Thumbs.FRAME_WINDOW
-        eq(Thumbs.ensure_framed('M', 'b', f.tex, f.world) ~= nil, true, 'the next window frames it')
+        for _, id in ipairs({'a', 'b', 'c'}) do ok(Thumbs.ensure_framed('M', id, f.tex, f.world), id) end
         f.done()
+        eq(f.count('rt'), 1, 'one render target for three icons')
+        eq(f.count('clear'), 3, 'cleared for each icon')
+        eq(f.count('release'), 0, 'kept')
+        eq(#f.dirs, 0, 'no mkdir on the frame path')
+    end,
+    -- A frame over Thumbs.SLOW s is logged with its parts and turns framing off for this Lua load (its file kept).
+    a_slow_frame_turns_framing_off = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        f.step = Thumbs.SLOW + 0.01
+        ok(Thumbs.ensure_framed('M', 'a', f.tex, f.world), 'the slow frame keeps its file')
+        local got, why = Thumbs.ensure_framed('M', 'b', f.tex, f.world)
+        f.done()
+        eq(got, nil) eq(why, 'off')
+        eq(f.count('rt'), 1, 'no engine call after it')
+        eq(f.said('framing off for this Lua load'), 1)
+        eq(f.said('render target'), 1, 'the line names the parts')
+    end,
+    -- No image to draw: nil and 'no texture', no engine call.
+    no_texture_is_said = function()
+        local f = frame_fake(function() end)
+        local got, why = Thumbs.ensure_framed('M', 'a', nil, f.world)
+        f.done()
+        eq(got, nil) eq(why, 'no texture') eq(#f.calls, 0)
+    end,
+    -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
+    prepare_makes_the_folder_once = function()
+        local dirs = {}
+        local fs, open = Thumbs.fs, io.open
+        Thumbs.fs = {mkdir = function(d) dirs[#dirs + 1] = d end}
+        local exists = false
+        io.open = function() if exists then return {close = function() end} end return nil end
+        Thumbs.prepare('M')
+        exists = true
+        Thumbs.prepare('M')
+        Thumbs.fs, io.open = fs, open
+        same(dirs, {'M\\closet-thumbs\\framed'}, 'mkdir only while the folder is missing')
     end,
 }
 
@@ -711,11 +742,12 @@ frame_fake = function(begin)
     f.canvas = obj({})
     function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend) call('draw'); f.blend = blend end
     local lib = obj({})
-    function lib:CreateRenderTarget2D() call('rt'); f.now = f.now + f.step; return obj({}) end
+    function lib:CreateRenderTarget2D() call('rt'); f.now = f.now + f.step; return obj({IsValid = function() return true end}) end
     function lib:BeginDrawCanvasToRenderTarget(...) call('begin'); return begin(self, ...) end
     function lib:EndDrawCanvasToRenderTarget(w, ctx) call('end'); f.ended_ctx = ctx end
     function lib:ExportRenderTarget(w, rt, dir, name) call('export'); f.files[dir .. '\\' .. name] = true end
     function lib:ReleaseRenderTarget2D() call('release') end
+    function lib:ClearRenderTarget2D(w, rt, color) call('clear'); f.cleared = color end
     local find, fs, clock, pr = U.find, Thumbs.fs, Thumbs.clock, print
     U.find = function(p) if p == RENDER then return lib end return find(p) end
     Thumbs.fs = {exists = function(p) return f.files[p] == true end, mkdir = function(d) f.dirs[#f.dirs + 1] = d end}

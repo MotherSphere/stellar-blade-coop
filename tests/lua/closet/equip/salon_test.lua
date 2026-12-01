@@ -241,6 +241,34 @@ return run('salon', {
         local tv = g.TileView_ItemList
         eq(tv.items[3].IconAssetPath, "Texture2D'/T.T'") eq(tv.items[4].IconAssetPath, tv.items[1].IconAssetPath)
     end,
+    -- reicon: an icon framed after the tiles went in (closet/equip/icons.lua's frame_next) goes on that fit's tile
+    -- (IconAssetPath) and on its shown entry's thumb (SetBrushFromTexture); other tiles are left alone.
+    a_framed_icon_goes_on_its_tile = function()
+        F.reset()
+        local g = grid(sb(2))
+        local s = make({now = g}, {rows = function()
+            return {{id = 'pack:a', text = 'A', fit = 'a'}, {id = 'pack:b', text = 'B', fit = 'b'}}
+        end})
+        s.tick()
+        local tv = g.TileView_ItemList
+        local imgs = {}
+        function tv:GetDisplayedEntryWidgets()
+            local out = {}
+            for i, x in ipairs(self.items) do
+                imgs[i] = imgs[i] or F.obj('Image', {SetBrushFromTexture = function(img, t, match)
+                    img.tex, img.match = t, match
+                end})
+                out[#out + 1] = F.obj('Entry', {item = x, Image_Item_Thumb = imgs[i]})
+            end
+            return out
+        end
+        local tex = F.obj('Texture2D')
+        eq(s.reicon('b', "Texture2D'/F.F'", tex), 1)
+        eq(tv.items[4].IconAssetPath, "Texture2D'/F.F'") ok(tv.items[3].IconAssetPath ~= "Texture2D'/F.F'", 'a kept')
+        ok(imgs[4].tex == tex, 'the shown entry takes the texture') eq(imgs[4].match, false)
+        eq(imgs[3].tex, nil, 'the other entry left alone') eq(imgs[1].tex, nil, "SB's entry left alone")
+        eq(s.reicon('none', "Texture2D'/F.F'", tex), 0)
+    end,
     -- SALON_UP: a visible grid with a TileView_ItemList while the hint bar says HairSalon or HairSalon_Back.
     find_takes_the_salon_grid_only_while_the_salon_is_up = function()
         local all = {}

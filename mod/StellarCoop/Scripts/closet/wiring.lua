@@ -159,6 +159,18 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
         end
         return grid
     end})
+-- Pack images waiting for a square frame (closet/equip/icons.lua's frame_next): one a frame while the salon or SB's
+-- list shows, never on the frame it opens (game check of 77d1e14c: 4520 ms on the salon's open frame). A framed
+-- icon goes on its salon tile at once; SB's list fills its rows again once the last waiting icon is framed.
+local framing_up,relist=false,false
+local function frame_icons()
+    if not (salon.shown() or listed) then framing_up=false; return end
+    if not framing_up then framing_up=true; return end
+    if icons.waiting()==0 then return end
+    local fit,path,tex=icons.frame_next()
+    if fit then salon.reicon(fit,path,tex); relist=relist or listed end
+    if relist and icons.waiting()==0 then relist=false; list.refresh() end
+end
 -- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: Presets, then the regions with pieces, read at most
 -- once a second (closet/ui/model.lua's tiles walk every fit), each with its glyph (closet/ui/icons/<id>.png).
 local Buttons=require('closet.equip.buttons')
@@ -296,6 +308,7 @@ M.closet.tick=function()
     -- The salon's permission dropped at an unpaused frame (no engine call while it is not set).
     if armed and not (M.kit~=nil and M.kit.paused(true)) then armed=false end
     M.guarded('closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
+    M.guarded('closet icons',frame_icons)
     M.guarded('closet colour',colour.tick)
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)

@@ -44,7 +44,8 @@ local function wire(raising, real)
         ['closet.equip.salon'] = {new = function(o)
                 given.salon = o
                 local p = part('salon')
-                p.shown = function() return false end
+                p.shown = function() return given.salon_up == true end
+                p.reicon = function(...) given.reicon = {...} end
                 return p
             end,
             find = function()
@@ -52,7 +53,15 @@ local function wire(raising, real)
                 if given.find_why then return nil, given.find_why end
                 return 'grid'
             end},
-        ['closet.equip.icons'] = {new = function(o) given.icons = o; return {row = function() end} end},
+        ['closet.equip.icons'] = {new = function(o)
+            given.icons = o
+            return {row = function() end, waiting = function() return given.waiting or 0 end,
+                frame_next = function()
+                    given.framed = (given.framed or 0) + 1
+                    given.waiting = given.waiting - 1
+                    return 'fit' .. given.framed, 'path', 'tex'
+                end}
+        end},
         ['closet.equip.rows'] = {FILTERS = {'all', 'custom'}, SLOTS = {suit = {'FullOutfit'}},
             list = function(model, kind, o)
                 given.rows = {model = model, kind = kind, o = o}; return given.rows_out or {} end},
@@ -247,6 +256,27 @@ local tests = {
         M.closet.tick()
         same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'shape', 'probe',
             'thumbs'})
+        same(logged, {}, 'nothing raised')
+    end,
+    -- Game check of 77d1e14c: 4520 ms of framing on the salon's open frame. Waiting icons are framed one a frame while
+    -- the salon shows, never on the frame it opens; each goes on its tile (salon.reicon).
+    icons_frame_one_a_frame_never_on_the_open_frame = function()
+        local M, _, logged, given = wire({})
+        given.waiting = 2
+        M.closet.tick()
+        eq(given.framed, nil, 'the salon is not up: no frame')
+        given.salon_up = true
+        M.closet.tick()
+        eq(given.framed, nil, 'the frame the salon opens: no frame')
+        M.closet.tick()
+        eq(given.framed, 1, 'one a frame') same(given.reicon, {'fit1', 'path', 'tex'}, 'on its tile')
+        M.closet.tick() M.closet.tick()
+        eq(given.framed, 2, 'none left after two')
+        given.salon_up, given.waiting = false, 1
+        M.closet.tick()
+        given.salon_up = true
+        M.closet.tick()
+        eq(given.framed, 2, 'opened again: that frame frames nothing')
         same(logged, {}, 'nothing raised')
     end,
     -- Our rows (closet/equip/list.lua) read the pause menu only while the game is paused and a pause menu lives. The

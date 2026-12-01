@@ -485,6 +485,29 @@ function Salon.new(o)
         return true
     end
     function self.shown() return up end
+    -- A fit's icon framed after its tile went in (closet/equip/icons.lua's frame_next): the tile's IconAssetPath set
+    -- to path (an entry made later reads it), the shown entry's thumb given tex. Returns how many tiles took it.
+    function self.reicon(fit,path,tex)
+        local fulls,n={},0
+        for _,k in ipairs(kept) do
+            if k.row and k.row.fit==fit and U.valid(k.o) then
+                pcall(function() k.o.IconAssetPath=path end)
+                fulls[k.full],n=true,n+1
+            end
+        end
+        local tv=n>0 and tex and live_view(current)
+        if not tv then return n end
+        pcall(function()
+            local lib=U.find(ENTRY_LIB)
+            U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
+                e=U.valid(e)
+                local it=e and U.valid(lib:GetListItemObject(e))
+                local img=it and fulls[full(it)] and thumb(e)
+                if img then img:SetBrushFromTexture(tex,false) end
+            end)
+        end)
+        return n
+    end
     -- The WB_HairSalon_Master_C that holds the live grid (the first outer of its view with that class), or nil: the
     -- closet's pages show in it while SB has no pause menu [V P4 log 15:09:49.974: no master while the salon shows].
     function self.master()

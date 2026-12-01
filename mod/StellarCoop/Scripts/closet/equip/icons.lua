@@ -11,7 +11,11 @@
 -- o: {import=fn(file) -> Texture2D|nil (default: ImportFileAsTexture2D, kept as above), log, folder=the mod folder
 --     (the preview pictures), exists=fn(file) -> bool (default io.open)}
 -- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\''|nil, glyph(name) -> the path of
---     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, drop(file), forget()}
+--     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, frame_next() -> fit, path, texture | nil,
+--     waiting() -> how many icons wait for a frame, drop(file), forget()}
+-- A pack image is never framed while a row is built (game check of 77d1e14c: 4520 ms on the salon's open frame). The
+-- row takes the pack image and its fit waits; frame_next frames one waiting icon a call (closet/wiring.lua: one a
+-- frame while the salon or a list shows, never on the frame it opens).
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Thumbs=require('closet.thumbs')
@@ -55,7 +59,9 @@ function Icons.new(o)
     local import=o.import or default_import
     local exists=o.exists or default_exists
     local cache,said={},{}
+    local waiting,wanted,framed,total={},{},0,0 -- Fits in frame order, fit -> pack image, framed and asked this load.
     local self={}
+    if o.folder then Thumbs.prepare(o.folder) end -- At Lua load: no mkdir on a menu's frame.
     -- The imported texture's IconAssetPath, imported again when the engine freed it; nil when it does not import
     -- (said once per file).
     function self.path(file)
@@ -98,11 +104,16 @@ function Icons.new(o)
                 p=exists(file) and self.path(file)
                 if p then return p end
                 if type(row.icon)=='string' and row.icon~='' then
-                    local world=o.world and o.world()
-                    local made=Thumbs.ensure_framed(o.folder,row.fit,row.icon,world)
-                    p=made and exists(made) and self.path(made)
-                    if p then return p end
+                    if wanted[row.fit]==nil and not Thumbs.framing_off() then
+                        wanted[row.fit],total=row.icon,total+1
+                        waiting[#waiting+1]=row.fit
+                    end
                     return row.icon:find("'",1,true) and row.icon or "Texture2D'"..row.icon.."'"
+                end
+                if HAIR[slot] and not said['image:'..row.fit] then
+                    said['image:'..row.fit]=true
+                    log('closet icons: '..row.fit..' has no OutfitImage and no preview picture: its tile shows the '
+                        .."hair glyph or SB's icon")
                 end
             elseif type(row.icon)=='string' and row.icon~='' then
                 return row.icon:find("'",1,true) and row.icon or "Texture2D'"..row.icon.."'"
@@ -112,6 +123,28 @@ function Icons.new(o)
         if g then return g end
         if not HAIR[slot] then return Icons.DEFAULT end
     end
+    -- The next waiting icon framed (one engine frame at most): its fit, its IconAssetPath and its texture, else nil.
+    -- An image that does not load is said once and dropped; with no world it waits for a later call.
+    function self.frame_next()
+        while #waiting>0 do
+            local fit=waiting[1]
+            local made,why,took,parts=Thumbs.ensure_framed(o.folder,fit,wanted[fit],o.world and o.world())
+            if why=='no world' then return nil end
+            table.remove(waiting,1)
+            if made then
+                framed=framed+1
+                local p=exists(made) and self.path(made)
+                local c=cache[made]
+                log(('closet thumbs: framed %d of %d (%s%s)'):format(framed,total,fit,
+                    took and (', %.0f ms: %s'):format(took*1000,parts) or ''))
+                if p then return fit,p,c and c.o end
+                return nil
+            end
+            if why~='no texture' then waiting={}; return nil end -- Framing is off (said by closet/thumbs.lua).
+            log('closet thumbs: '..fit..' image '..tostring(wanted[fit])..' did not load: its tile keeps the pack image')
+        end
+    end
+    function self.waiting() return #waiting end
     -- One file's texture dropped (a new preview picture of it): the next path imports it again. Its holder stays.
     function self.drop(file) cache[file]=nil end
     -- The cache dropped, no engine call (the holders stay in the root set).

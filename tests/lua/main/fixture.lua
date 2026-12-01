@@ -564,7 +564,7 @@ end}
 -- coop closet thumbs (closet/thumbs.lua; closet/thumbs_test tests it): what new
 -- got, its ticks and stops. No picture is there. It never runs: link.store here gives a name, not a file.
 th={ticks=0,stops=0}
-package.loaded['closet.thumbs']={FILE='coop-closet-thumbs.txt',FULL='full',fs={exists=function() return false end},
+package.loaded['closet.thumbs']={FILE='coop-closet-thumbs.txt',FULL='full',fs={exists=function() return false end},prepare=function() end,framing_off=function() end,
     file=function(root,id,slot) return root..'\\closet-thumbs\\'..id..'\\'..slot..'.png' end,new=function(o)
     th.o=o
     return {run=function() return true,'th run' end,tick=function() th.ticks=th.ticks+1 end,
