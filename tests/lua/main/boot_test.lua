@@ -1553,8 +1553,8 @@ end)()
     pr.missing=false
 end)()
 
--- The held keys for the closet camera: M.held_keys() gives the bits of coop_keys' 512 arguments (1 right mouse, 2
--- middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O). An older DLL without it: one log line, nil, the pad's
+-- The held keys for the closet camera: M.held_keys() gives the bits of coop_keys' 1024 arguments (1 right mouse, 2
+-- middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O, 512 left mouse). An older DLL without it: one log line, nil, the pad's
 -- reads still load.
 ;(function()
     local Loader=require('main.loader')
@@ -1570,8 +1570,8 @@ end)()
     local x,y=cc.o.pointer()
     local kx,ky=M.kit.pointer()
     assert(x==kx and y==ky,"and the kit's mouse")
-    kh.bits=511
-    assert(M.held_keys()==511,'all nine')
+    kh.bits=1023
+    assert(M.held_keys()==1023,'all ten: the left mouse too')
     kh.missing=true
     load_main(true)
     Loader.run=run

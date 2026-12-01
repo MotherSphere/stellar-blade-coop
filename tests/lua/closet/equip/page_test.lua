@@ -306,7 +306,7 @@ end
 -- A camera (closet/equip/camera.lua's shape): c.on its mode, its words, ticks, toggles, resets and stops counted.
 local function fake_cam()
     local c = {on = false, words = {}, ticks = 0, toggles = 0, resets = 0, stops = 0}
-    function c.tick() c.ticks = c.ticks + 1 end
+    function c.tick(_, top) c.ticks = c.ticks + 1; c.top = top end
     function c.word(w) c.words[#c.words + 1] = w; return true end
     function c.mode() return c.on end
     function c.toggle() c.toggles = c.toggles + 1; c.on = not c.on; return c.on end
@@ -2067,6 +2067,16 @@ return run('page', {
         eq(c.on, false) eq(held(s), 0)
         -- The page forgetting stops the camera.
         p.forget() ok(c.stops >= 1, 'forget stops the camera')
+    end,
+    -- Schizo 1 Dec 2026: on SB's top Equipment screen a left drag pans and the wheel zooms (the camera's top); on SB's
+    -- list they stay SB's (a click, its scroll).
+    the_camera_knows_the_top_screen = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        eq(c.top, true, "SB's grid: the top screen")
+        L.sb(); s.W.inven.vis = 4; p.tick()
+        eq(c.top, false, "SB's list")
     end,
     camera_keys_reach_the_camera_on_sbs_list = function()
         local c = fake_cam()

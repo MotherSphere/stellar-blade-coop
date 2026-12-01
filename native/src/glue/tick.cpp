@@ -576,17 +576,20 @@ extern "C" __declspec(dllexport) int coop_levels(void *) noexcept {
   which = (which + 1) % 6;
   return answer;
 }
-// coop_keys (Lua passes 512): 1 + closet/keys.h's held_keys bits of the keys held now (GetAsyncKeyState): 1 right
-// mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O; 1 when no window of SB's is in front. The closet
-// camera's held keys and drags: UE4SS's binds see a key's press only.
+// coop_keys (Lua passes 1024): 1 + closet/keys.h's held_keys bits of the keys held now (GetAsyncKeyState): 1 right
+// mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O, 512 left mouse; 1 when no window of SB's is in
+// front. The closet camera's held keys and drags: UE4SS's binds see a key's press only.
 static_assert(coop::closet::kHeldKeys[0] == VK_RBUTTON && coop::closet::kHeldKeys[1] == VK_MBUTTON &&
-              coop::closet::kHeldKeys[2] == VK_SHIFT);
+              coop::closet::kHeldKeys[2] == VK_SHIFT && coop::closet::kHeldKeys[9] == VK_LBUTTON);
 extern "C" __declspec(dllexport) int coop_keys(void *) noexcept {
   using namespace coop::pose;
-  // GetAsyncKeyState reads the physical buttons: with the buttons swapped, the right (logical) one is VK_LBUTTON.
+  // GetAsyncKeyState reads the physical buttons: with the buttons swapped, the right (logical) one is VK_LBUTTON and
+  // the left one VK_RBUTTON.
   const bool swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
   return coop::closet::held_keys(game_in_front(), [swapped](int vk) {
-    return (GetAsyncKeyState(swapped && vk == VK_RBUTTON ? VK_LBUTTON : vk) & 0x8000) != 0;
+    if (swapped && (vk == VK_RBUTTON || vk == VK_LBUTTON))
+      vk = vk == VK_RBUTTON ? VK_LBUTTON : VK_RBUTTON;
+    return (GetAsyncKeyState(vk) & 0x8000) != 0;
   });
 }
 

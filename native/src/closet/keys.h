@@ -6,7 +6,7 @@
 // mouse wheel's notches (coop_wheel) with the game window's subclass that gets the presses and the notches (WheelHook)
 // and the pad's X, L3, R3, right stick and triggers (coop_padbits, coop_levels). UE4SS's binds see a key's press only:
 // the closet camera reads its held keys here (right mouse drag orbits, middle mouse drag pans, I, J, K, L, U and O held
-// orbit and zoom, Shift + I, J, K, L pans). It reads the mouse wheel here too, which GetAsyncKeyState cannot see.
+// orbit and zoom, Shift + I, J, K, L pans, a left mouse drag on SB's top Equipment screen pans). It reads the mouse wheel here too, which GetAsyncKeyState cannot see.
 // tests/native/closet/keys_test.cpp checks this file on the build machine.
 #pragma once
 
@@ -21,10 +21,11 @@
 namespace coop::closet {
 
 // Win32 virtual-key codes in bit order (bit 0 first): VK_RBUTTON 0x02, VK_MBUTTON 0x04, VK_SHIFT 0x10, then the
-// letters, whose codes are their upper-case ASCII. glue/tick.cpp checks the first three against windows.h.
-inline constexpr std::array<int, 9> kHeldKeys = {0x02, 0x04, 0x10, 'I', 'J', 'K', 'L', 'U', 'O'};
+// letters, whose codes are their upper-case ASCII, then VK_LBUTTON 0x01 (bit 9, last: the older bits keep their
+// values). glue/tick.cpp checks the mouse buttons and Shift against windows.h.
+inline constexpr std::array<int, 10> kHeldKeys = {0x02, 0x04, 0x10, 'I', 'J', 'K', 'L', 'U', 'O', 0x01};
 
-// 1 + one bit for each key of kHeldKeys that held(code) says is held (512 at most); 1 alone when no window of SB's is
+// 1 + one bit for each key of kHeldKeys that held(code) says is held (1024 at most); 1 alone when no window of SB's is
 // in front.
 template <class Held> int held_keys(bool front, Held &&held) {
   if (!front)

@@ -18,15 +18,15 @@ using coop::PadState;
 int main() {
   using coop::closet::held_keys;
   using coop::closet::kHeldKeys;
-  // The keys in bit order: right mouse, middle mouse, Shift, I, J, K, L, U, O (Win32 virtual-key codes).
-  assert(kHeldKeys.size() == 9);
+  // The keys in bit order: right mouse, middle mouse, Shift, I, J, K, L, U, O, left mouse (Win32 virtual-key codes).
+  assert(kHeldKeys.size() == 10);
   assert(kHeldKeys[0] == 0x02 && kHeldKeys[1] == 0x04 && kHeldKeys[2] == 0x10);
   assert(kHeldKeys[3] == 'I' && kHeldKeys[4] == 'J' && kHeldKeys[5] == 'K' && kHeldKeys[6] == 'L' &&
-         kHeldKeys[7] == 'U' && kHeldKeys[8] == 'O');
+         kHeldKeys[7] == 'U' && kHeldKeys[8] == 'O' && kHeldKeys[9] == 0x01);
   const auto none = [](int) { return false; };
   const auto all = [](int) { return true; };
   assert(held_keys(true, none) == 1);
-  assert(held_keys(true, all) == 512);
+  assert(held_keys(true, all) == 1024);
   // Not in front: 1 alone, whatever is held (GetAsyncKeyState answers whatever window is in front).
   assert(held_keys(false, all) == 1 && held_keys(false, none) == 1);
   // Each key its own bit.

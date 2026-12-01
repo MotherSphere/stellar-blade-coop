@@ -44,6 +44,9 @@ end
 local function light(name, i, col)
     local c = obj(name, {Intensity = i, LightColor = {R = col[1], G = col[2], B = col[3], A = 255}})
     function c:SetIntensity(v) self.Intensity = v end
+    function c:K2_AttachToComponent(parent, socket, l, r, sc, weld)
+        self.parent, self.rules = parent, {l, r, sc, weld}
+    end
     function c:SetLightColor(v, srgb)
         self.srgb = srgb
         self.LightColor = {R = math.floor(v.R * 255 + 0.5), G = math.floor(v.G * 255 + 0.5),
@@ -65,28 +68,40 @@ local function studio()
         assert(cls == SCENE and tag == 'Spline_Root', 'the Spline_Root scene components')
         return self.roots
     end
-    -- The CineCamera at (1, 2, 3) facing +X, FieldOfView 29.86 [V P3 log:90-91].
+    -- The CineCamera at (1, 2, 3) facing +X, FieldOfView 29.86 [V P3 log:90-91] (closet/thumbs.lua's shot).
     a.camera = obj('CineCamera', {FieldOfView = 29.86, Filmback = {SensorWidth = 24, SensorHeight = 13.5}})
     function a.camera:K2_GetComponentLocation() return {X = 1, Y = 2, Z = 3} end
     function a.camera:GetForwardVector() return {X = 1, Y = 0, Z = 0} end
-    -- EVE's body 300 cm ahead of the camera [V pass2 MeshBody]; our point lights in a.added, each call in .calls.
-    a.MeshBody = obj('Mesh_Body')
-    function a.MeshBody:K2_GetComponentLocation() return {X = 301, Y = 2, Z = -80} end
-    a.added, a.destroyed = {}, 0
+    -- Our point lights in a.added, each call in .calls; our light pivots (SceneComponents) in a.pivots.
+    a.added, a.destroyed, a.pivots = {}, 0, {}
     function a:AddComponentByClass(cls, manual, t, deferred)
-        assert(cls == POINT and manual == false and deferred == true, 'a deferred point light')
+        assert(manual == false and deferred == true, 'deferred')
+        if cls == SCENE then
+            local pv = obj('SceneComponent', {RelativeLocation = {X = 0, Y = 0, Z = 0},
+                RelativeRotation = {Pitch = 0, Yaw = 0, Roll = 0}})
+            function pv:K2_SetRelativeLocation(v) self.RelativeLocation = {X = v.X, Y = v.Y, Z = v.Z} end
+            function pv:K2_SetRelativeRotation(v) self.RelativeRotation = {Pitch = v.Pitch, Yaw = v.Yaw, Roll = v.Roll} end
+            function pv:K2_DestroyComponent(owner) assert(owner == a); self.gone = true end
+            self.pivots[#self.pivots + 1] = pv
+            return pv
+        end
+        assert(cls == POINT, 'a point light')
         local c = obj('PointLight', {calls = {}})
         for _, k in ipairs({'SetMobility', 'SetIntensityUnits', 'SetIntensity', 'SetSourceRadius', 'SetCastShadows',
                 'SetAttenuationRadius'}) do
             c[k] = function(self, v) self.calls[#self.calls + 1] = k; self[k .. '_v'] = v end
         end
         function c:SetLightColor(v) self.colour = v end
-        function c:K2_SetWorldLocationAndRotation(v) self.at = v end
+        function c:K2_SetRelativeLocation(v) self.at = v end
+        function c:K2_AttachToComponent(parent, socket, l, r, sc) self.parent, self.rules = parent, {l, r, sc} end
         function c:K2_DestroyComponent(owner) assert(owner == a); a.destroyed = a.destroyed + 1; self.gone = true end
         self.added[#self.added + 1] = c
         return c
     end
-    function a:FinishAddComponent(c) c.finished = true end
+    function a:FinishAddComponent(c)
+        c.finished = true
+        if c.calls then c.calls[#c.calls + 1] = 'FinishAddComponent' end
+    end
     function a:K2_GetComponentsByClass(cls)
         if cls == CINE then return {self.camera} end
         if cls == SPOT then return self.spots end
@@ -357,24 +372,22 @@ return run('camera', {
         eq(#a.added, 3, 'three lights')
         local key = a.added[1]
         same(key.calls, {'SetMobility', 'SetIntensityUnits', 'SetIntensity', 'SetSourceRadius', 'SetCastShadows',
-            'SetAttenuationRadius'}, 'Movable before the setters, the radius once placed')
+            'FinishAddComponent', 'SetAttenuationRadius'}, 'Movable before the setters, the radius once registered')
         eq(key.SetMobility_v, 2) eq(key.SetIntensityUnits_v, 1) eq(key.SetIntensity_v, 40) eq(key.finished, true)
-        -- EVE 300 cm ahead along X: the key 120 cm in front of her, 100 cm left, 40 cm up from the camera's height.
-        local w = Cam.where('key', {X = 1, Y = 2, Z = 3}, {X = 1, Y = 0, Z = 0}, {X = 301, Y = 2, Z = -80})
-        near(w.X, 1 + 300 - 120) near(w.Y, 2 - 100) near(w.Z, 3 + 40)
-        same(key.at, w, 'placed in the camera frame around her')
-        near(a.added[2].at.Y, 2 + 130, 'the fill right')
-        near(a.added[3].at.X, 1 + 300 + 90, 'the rim behind her')
-        local turned = Cam.where('key', {X = 0, Y = 0, Z = 0}, {X = 0, Y = 1, Z = 0}, {X = 0, Y = 300, Z = 0})
-        near(turned.X, 100, 'left of a +Y front is +X') near(turned.Y, 180)
+        -- On the light pivot in SB's frame at yaw 0 (the camera on -X): the key 120 cm toward the camera, 100 cm left,
+        -- 40 cm up; the fill right; the rim behind her.
+        eq(key.parent, a.pivots[1], 'on our pivot') same(key.rules, {0, 0, 0}, 'KeepRelative')
+        same(key.at, {X = -120, Y = -100, Z = 40})
+        near(a.added[2].at.Y, 130, 'the fill right')
+        near(a.added[3].at.X, 90, 'the rim behind her')
         cam.word('light_up') eq(key.SetIntensity_v, 80, 'the factor on ours')
         near(a.lights[1].Intensity, 15 * Cam.DIM * 2, "SB's hair lights dimmed along")
         cam.word('light_next') -- warm: made again.
         eq(a.destroyed, 3) eq(#a.added, 5)
         same(a.added[4].colour, {R = 1, G = 0.72, B = 0.45, A = 1})
         cam.word('light_next') cam.word('light_next') -- cool, then rim: two back lights past her.
-        near(a.added[#a.added - 2].at.X, 1 + 300 + 90, 'a rim past her')
-        near(a.added[#a.added - 1].at.Y, 2 + 80, 'the other rim right')
+        near(a.added[#a.added - 2].at.X, 90, 'a rim past her')
+        near(a.added[#a.added - 1].at.Y, 80, 'the other rim right')
         cam.word('light_next') -- game: none.
         eq(a.destroyed, 10) for _, c in ipairs(a.added) do eq(c.gone, true) end
         cam.word('light_next')
@@ -584,31 +597,70 @@ return run('camera', {
         cam.own('a closet page')
         eq(#s.actor.added, 6)
     end,
-    -- SB's yaw turns the components tagged Spline_Root [V Ghidra FUN_1424c41c0]; its own lights hang under
-    -- Ch_Light_Root [V P3 log:92,139]. Ours are placed once, then attached there keeping their world place
-    -- (EAttachmentRule KeepWorld 1), so SB's orbit carries them as it carries its own. Not placed again.
-    our_lights_turn_with_sbs_light_root = function()
+    -- Schizo's video of 1 Dec 2026: a right drag on the top Equipment screen moved the light. SB's yaw turns every
+    -- Spline_Root component [V Ghidra FUN_1424c41c0] and the camera goes along the turned spline [V Ghidra
+    -- FUN_1424c5380], so SB's body lights under Ch_Light_Root orbited with it. They hang on a pivot of ours now (a
+    -- SceneComponent at Ch_Light_Root's base, not tagged), keeping their relative place (KeepRelative 0); stop puts
+    -- them back on Ch_Light_Root and takes the pivot off.
+    sbs_body_lights_hang_on_our_pivot = function()
         local cam, s = make()
         local a = s.actor
-        local attached = {}
-        a.AddComponentByClass_was = a.AddComponentByClass
-        function a:AddComponentByClass(...)
-            local c = self:AddComponentByClass_was(...)
-            function c:K2_AttachToComponent(parent, socket, l, r, sc, weld)
-                attached[#attached + 1] = {parent = parent, l = l, r = r, sc = sc, placed = self.at ~= nil}
-            end
-            return c
-        end
-        cam.own('a closet page')
         cam.tick(0.1)
-        eq(#attached, 3)
-        for _, x in ipairs(attached) do
-            eq(x.parent, a.roots[2], 'Ch_Light_Root') eq(x.l, 1) eq(x.r, 1) eq(x.sc, 1) eq(x.placed, true)
-        end
-        local at = a.added[1].at
-        function a.camera:GetForwardVector() return {X = 0, Y = 1, Z = 0} end -- SB's orbit
+        eq(#a.pivots, 1, 'one pivot')
+        local pv = a.pivots[1]
+        same(pv.RelativeLocation, {X = -31, Y = 15.5, Z = 559}, "at Ch_Light_Root's base")
+        same(pv.RelativeRotation, {Pitch = 0, Yaw = 0, Roll = 0}, "SB's place at yaw 0")
+        eq(a.spots[1].parent, pv, 'Ch_Fill_SpotLight') eq(a.spots[2].parent, pv, 'Ch_Main_SpotLight')
+        same(a.spots[1].rules, {0, 0, 0, false}, 'KeepRelative')
+        eq(a.spots[3].parent, nil, 'BG_Light stays')
+        -- SB's yaw (a right drag) moves no light of ours: none is attached to a Spline_Root component.
+        s.keys, s.at = 1, {100, 100}; cam.tick(0.1)
+        s.at = {200, 100}; cam.tick(0.1)
+        near(yaw(s), 100 * Cam.MOUSE, 'the view turns')
+        eq(#a.pivots, 1, 'no second pivot') same(pv.RelativeRotation, {Pitch = 0, Yaw = 0, Roll = 0}, 'the light stays')
+        for _, c in ipairs(a.added) do eq(c.parent, pv) end
+        cam.stop()
+        eq(a.spots[1].parent, a.roots[2], 'back on Ch_Light_Root') same(a.spots[1].rules, {0, 0, 0, false})
+        eq(pv.gone, true, 'the pivot off')
+        cam.tick(0.1) eq(#a.pivots, 2, 'made again at the next tick') eq(a.spots[1].parent, a.pivots[2])
+    end,
+    -- No Ch_Light_Root (or an engine error): no pivot, ours on the actor's root at the same place from its base.
+    no_light_root_no_pivot = function()
+        local cam, s = make()
+        local a = s.actor
+        a.roots = {a.roots[1]}
         cam.tick(0.1)
-        same(a.added[1].at, at, 'carried by SB, not placed again')
-        eq(#attached, 3)
+        eq(#a.pivots, 0) eq(a.spots[1].parent, nil)
+        eq(#a.added, 3, 'ours still on')
+        same(a.added[1].at, {X = -120, Y = -100, Z = 40}, 'no base: from 0')
+    end,
+    -- Schizo 1 Dec 2026: on the top Equipment screen (outside the camera mode) a right drag turns, the wheel zooms and
+    -- a left drag pans, only past DRAG layout units so a click still clicks. On a list the left button and the wheel
+    -- are SB's.
+    top_screen_left_drag_pans_and_wheel_zooms = function()
+        local cam, s = make()
+        s.keys, s.at = 512, {100, 100}
+        cam.tick(0.1, true)
+        s.at = {103, 102}; cam.tick(0.1, true)
+        near(pan(s), 0, 'within DRAG: a click') near(height(s), 0)
+        s.at = {100 + Cam.DRAG, 102}; cam.tick(0.1, true)
+        near(pan(s), -(Cam.DRAG - 3) * Cam.MPAN, 'past DRAG: it pans')
+        s.at = {100 + Cam.DRAG + 10, 112}; cam.tick(0.1, true)
+        near(pan(s), -(Cam.DRAG + 7) * Cam.MPAN) near(height(s), 10 * Cam.MPAN, 'and raises')
+        s.keys = 0; cam.tick(0.1, true)
+        -- A new press starts from 0 again.
+        local was = pan(s)
+        s.keys, s.at = 512, {0, 0}; cam.tick(0.1, true)
+        s.at = {2, 0}; cam.tick(0.1, true) near(pan(s), was, 'a new click')
+        -- On a list (top false): the left button moves nothing.
+        local cam2, s2 = make()
+        s2.keys, s2.at = 512, {0, 0}; cam2.tick(0.1, false)
+        s2.at = {50, 50}; cam2.tick(0.1, false)
+        near(pan(s2), 0, "a list: SB's click") near(height(s2), 0)
+        -- The wheel: zooms on the top screen, SB's scroll on a list.
+        s2.keys = 0
+        s2.wheel = 1; cam2.tick(0.1, false) near(zoom(s2), 0, "a list: SB's scroll")
+        s2.wheel = 1; cam2.tick(0.1, true) near(zoom(s2), Cam.ZOOM, 'the top screen: zoom in')
+        s2.wheel = -1; cam2.tick(0.1, true) near(zoom(s2), 0, 'and out')
     end,
 })

@@ -35,7 +35,8 @@ function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) en
 -- the left and right triggers (0 to 1) and the left stick's x and y (-1 to 1), from six coop_levels calls of 390
 -- arguments (1 + 65 * which + a level of 0 to 64, which 0 to 5 in that order; at rest not in front). An older DLL without them: said once, both nil.
 -- The closet camera's held keys: M.held_keys() the keys and mouse buttons held as bits, 1 right mouse, 2 middle mouse,
--- 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O (coop_keys, 512 arguments: 1 + the bits, 1 not in front). UE4SS's binds
+-- 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O, 512 left mouse (coop_keys, 1024 arguments: 1 + the bits, 1 not in
+-- front; an older DLL never gives 512). UE4SS's binds
 -- see a key's press only. An older DLL without it: said once, nil. M.mouse_wheel() the mouse wheel's notches since the
 -- last call, up positive (coop_wheel, 130 arguments: 65 + the notches, -64 to 64; 65 not in front). An older DLL
 -- without it: said once, nil. M.nav_held() the keys that walk a menu's rows held now, 1 up (Up arrow, W, Z), 2 down
@@ -53,7 +54,7 @@ M.wheel_reads,M.pad_bits,M.pad_levels,M.held_keys,M.mouse_wheel,M.nav_held=nil,n
 M.nav_presses,M.nav_presses_drop,M.left_clicks=nil,nil,nil
 if loaded then
     local zeros={}
-    for i=1,512 do zeros[i]=0 end
+    for i=1,1024 do zeros[i]=0 end
     local fns,missing={},{}
     for _,name in ipairs({'coop_stick','coop_held','coop_fkey','coop_padbits','coop_levels','coop_keys',
         'coop_wheel','coop_nav','coop_navpress','coop_navdrop','coop_clicks'}) do
@@ -81,7 +82,7 @@ if loaded then
         end
     end
     if missing.coop_keys then log('Native held keys unavailable: '..missing.coop_keys)
-    else function M.held_keys() return select('#',fns.coop_keys(table.unpack(zeros,1,512)))-1 end end
+    else function M.held_keys() return select('#',fns.coop_keys(table.unpack(zeros,1,1024)))-1 end end
     if missing.coop_wheel then log('Native mouse wheel unavailable: '..missing.coop_wheel)
     else function M.mouse_wheel() return select('#',fns.coop_wheel(table.unpack(zeros,1,130)))-65 end end
     if missing.coop_nav then log('Native menu keys unavailable: '..missing.coop_nav)

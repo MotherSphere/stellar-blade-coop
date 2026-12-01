@@ -1146,8 +1146,8 @@ wh={stick=0,held=0,fkey=0,missing=false,mouse={1920,1080},centred=0}
 -- R3), coop_levels the next of levels in turn of its 390 (1 + 65 * which + the level, closet/keys.h's pad_level); calls:
 -- coop_levels' calls; missing: an older DLL without them.
 pr={bits=0,levels={},calls=0,missing=false}
--- The native part's held keys for the closet camera: coop_keys hands back 1 + bits of its 512 arguments (bits: 1 right
--- mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O); missing: an older DLL without it.
+-- The native part's held keys for the closet camera: coop_keys hands back 1 + bits of its 1024 arguments (bits: 1 right
+-- mouse, 2 middle mouse, 4 Shift, 8 I, 16 J, 32 K, 64 L, 128 U, 256 O, 512 left mouse); missing: an older DLL without it.
 kh={bits=0,missing=false}
 -- The native part's mouse wheel for the closet camera: coop_wheel hands back 65 + notches of its 130 arguments (up
 -- positive, -64 to 64); missing: an older DLL without it.
@@ -1294,7 +1294,7 @@ function load_main(with_native,no_folder,source)
         if name=='coop_keys' then
             if kh.missing then return nil,'not exported' end
             return function(...)
-                assert(select('#',...)==512,'coop_keys: 512 arguments, the most it hands back')
+                assert(select('#',...)==1024,'coop_keys: 1024 arguments, the most it hands back')
                 return table.unpack({...},1,1+kh.bits)
             end
         end

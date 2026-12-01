@@ -14,22 +14,27 @@
 --   [V Ghidra FUN_1424c3960: studio tick, +0x810 Target, +0x814 Last; FUN_1424c5380 writes +0x814], so a nudge held
 --   still re-posed once and the pan moved in steps. A reset writes the base back and nudges.
 --   Lights: SB's four RectLights hang under Mesh_Frindge and light only the hair and head. A preset adds point lights
---   of its own to the studio around EVE (candelas in the range of the old closet's closet/ui/lights.lua, 8 to 40, in
---   the studio camera's frame around her look point: a front key, a side fill, back rims at body and head height),
+--   of its own to the studio around EVE (candelas in the range of the old closet's closet/ui/lights.lua, 8 to 40, on
+--   the light pivot in SB's frame at yaw 0: a front key, a side fill, back rims at body and head height),
 --   with SB's hair lights dimmed (DIM of each one's Intensity read at the first use) so ours light her. Both times the
 --   factor, one of LEVELS (near dark to strongly lit, x2 a step). The factor also scales SB's body spot lights (BODY,
 --   each from its Intensity read at the first use): they light her body (Ch_Fill_SpotLight 400), so a factor on the
 --   hair lights and ours alone only dimmed her slightly. Each factor change logs 'camera: brightness <factor>'.
 --   game: SB's own, none added; studio: a white key, fill and rim; warm: a warm key and fill; cool: a cool key and
 --   fill; rim: two strong back lights and a weak key, SB's rim lights kept. Starting values to tune in game, not game
---   facts. Ours go on a preset
---   change, on stop (page close, tab change, coop off) and with the studio (a map change frees it: no call then).
+--   facts. Ours go on a preset change, on stop (page close, tab change, coop off) and with the studio (a map change
+--   frees it: no call then).
+--   The light pivot (rig): SB's yaw orbits the camera and Ch_Light_Root together, so SB's body lights (HELD) and ours
+--   hang under a SceneComponent of ours that SB's yaw never turns: the light stays where it is while the view turns.
+--   stop() puts SB's lights back on Ch_Light_Root and takes the pivot off.
 -- Zoom and yaw steps go from the studio's live values (SB's own Rotate and Zoom on the right stick move them too); a
 -- reset writes 0 and 0. The nudge goes from the live progress and puts that value back.
 -- Inputs: the words of closet/equip/page.lua (the keys: J/L turn YAW, U/O zoom ZOOM, I/K raise MOVE; Backspace reset;
 -- V and the D-pad the presets, Shift+O/U the factor; C the mode). Shift + I/K held raise, Shift + J/L held pan (SLIDE
 -- cm/s); a word made while Shift is held moves nothing (UE4SS may call the plain bind for the same press). A right drag
--- turns (MOUSE degrees a layout unit), a middle drag pans (MPAN cm). In the camera mode only: the right stick pans (X)
+-- turns (MOUSE degrees a layout unit), a middle drag pans (MPAN cm). On SB's top Equipment screen (tick's top) a left
+-- drag pans too once it passed DRAG layout units (a shorter press stays a click) and each mouse wheel notch zooms ZOOM
+-- (up in), also outside the camera mode. In the camera mode only: the right stick pans (X)
 -- and raises (Y) (SLIDE cm/s at full, DEAD ignored; SB's own right stick turn and zoom is paused natively by the page),
 -- LT and RT held zoom out and in (ZRATE a second at full, from the live value), with Square (pad X) held they step the
 -- factor on their press instead (the first Square seen held in a camera mode session logs once), each mouse wheel
@@ -42,14 +47,14 @@
 -- error logs once.
 -- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (1 X: Square, 2 L3),
 -- pad_levels=fn -> right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the left stick is never read here),
--- held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L), mouse_wheel=fn -> notches since the
--- last call, pointer=fn -> x, y, log}
+-- held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L, 512 left mouse), mouse_wheel=fn ->
+-- notches since the last call, pointer=fn -> x, y, log}
 -- shot(): the studio's CineCamera for closet/thumbs.lua's snap: {at=its world location, look=LOOK cm along its front,
 -- tanv=the tangent of its vertical half-angle}, or nil (no studio, no camera, an engine error: logged once).
 -- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
 -- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
--- Cam.new(o) -> {tick(dt), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look, tanv}|nil,
--- light() -> preset, factor, forget(), stop()}. Cam.where(place, camera at, front, body at) -> where a light goes.
+-- Cam.new(o) -> {tick(dt, top), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look, tanv}|nil,
+-- light() -> preset, factor, forget(), stop()}.
 -- Facts:
 --   ASBStudioActor.TargetSplineProgress float +0x810 (clamped 0..1), TargetCameraRotationYaw float +0x820, written by
 --     reflected name [V pass2; P3 log step 4: damped, moves in SB's list only].
@@ -63,7 +68,8 @@
 --   ULightComponent.SetIntensity (params 0x146e52ca0) and SetLightColor(FLinearColor, bSRGB) (params 0x146e52cf0)
 --     [R closet/ui/lights.lua, read in Ghidra 26 Nov 2026]; bSRGB false keeps the bytes given (FLinearColor
 --     ToFColor(false) [UE source]). USceneComponent.K2_SetRelativeLocation(NewLocation, bSweep, SweepHitResult,
---     bTeleport) [R closet/ui/lights.lua params 0x146e68370].
+--     bTeleport) [R closet/ui/lights.lua params 0x146e68370]; K2_SetRelativeRotation(NewRotation, bSweep, SweepHitResult,
+--     bTeleport) (FFunctionParams 0x146e68410, params 0x146649fa0, read in Ghidra on 1 Dec 2026).
 --   Our lights, as the old closet's closet/ui/lights.lua added them (read in Ghidra 26 Nov 2026, tested in game):
 --     /Script/Engine.PointLightComponent (FUN_1448e6280); AActor.AddComponentByClass(Class, bManualAttachment,
 --     RelativeTransform, bDeferredFinish) (params 0x146e19150) deferred, then FinishAddComponent(Component,
@@ -117,6 +123,11 @@ Cam.LOOK=100 -- cm along the camera's front: the look point closet/thumbs.lua's 
 Cam.SENSOR=13.5/24 -- SensorHeight over SensorWidth when the Filmback does not read [V P3 log:91].
 Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_Left=true,
     Hair_Rim_RectLight_Right=true} -- [V P3 log:106-109]
+-- SB's body lights whose parent is Ch_Light_Root [V P3 log:156-165]: Ch_Fill_SpotLight1, Ch_Main_Sub_SpotLight and
+-- Ch_R_Rim_SpotLight1 hang under them and go along.
+Cam.HELD={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_L_Rim_SpotLight=true,Ch_Main_SpotLight=true,
+    Ch_R_Rim_SpotLight=true}
+Cam.DRAG=8 -- Layout units a left press moves before it pans: a shorter press stays a click.
 Cam.BODY={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_Fill_SpotLight1=true,Ch_L_Rim_SpotLight=true,
     Ch_Main_SpotLight=true,Ch_Main_Sub_SpotLight=true,Ch_R_Rim_SpotLight=true,Ch_R_Rim_SpotLight1=true,
     Leg_Rim_SpotLight=true,Leg_Rim_SpotLight1=true,Hair_SpotLight_Left=true} -- [V P3 log:139-150]
@@ -128,8 +139,10 @@ Cam.ADDED={game={},
     warm={{'key',{1,0.72,0.45},40},{'fill',{1,0.8,0.6},12}},
     cool={{'key',{0.55,0.75,1},40},{'fill',{0.6,0.8,1},12}},
     rim={{'rim_l',{1,1,1},40},{'rim_r',{1,1,1},40},{'key',{1,1,1},8}}} -- {place, colour R G B, candelas}
--- Each place in cm from EVE's look point in the camera's frame (X away from the camera, Y right, Z up): the key in
--- front of her, left and above; the fill in front and right at her height; the rims behind her, high, either side.
+-- Each place in cm from the light pivot (Ch_Light_Root's base, about her chest) in SB's frame at yaw 0: the camera on
+-- -X [V P3 log: CineCamera relLoc (-294.2, 24.7, 581.9), Ch_Light_Root relLoc (-31.0, 15.5, 559.0)], so X away from
+-- the camera, Y its right, Z up. The key in front of her, left and above; the fill in front and right at her height;
+-- the rims behind her, high, either side. Starting values to tune in game.
 local PLACES={key={-120,-100,40},fill={-110,130,-20},rim_l={90,-80,60},rim_r={90,80,60}}
 local RIM={Hair_Rim_RectLight_Left=true,Hair_Rim_RectLight_Right=true}
 local WHITE={255,255,255}
@@ -142,8 +155,7 @@ local PRESETS={
     cool=function(_,b) return b.i*Cam.DIM,{170,205,255} end,
     rim=function(name,b) return b.i*(RIM[name] and 1 or Cam.DIM),b.col end}
 
-local KEEP_WORLD=1 -- EAttachmentRule::KeepWorld [V Ghidra, batch 7 facts: KeepRelative 0, KeepWorld 1, SnapToTarget 2].
-local said_attach=false
+local KEEP_RELATIVE=0 -- EAttachmentRule::KeepRelative [V Ghidra 0x1465480e0: KeepRelative 0, KeepWorld 1, SnapToTarget 2].
 local function clamp(v,lo,hi) return math.max(lo,math.min(hi,v)) end
 -- The dead zone off a stick axis or trigger, the rest rescaled (closet/ui/camera.lua's rule).
 local function dead(v)
@@ -159,18 +171,6 @@ local function snap(f)
     for _,l in ipairs(Cam.LEVELS) do if math.abs(math.log(f/l))<math.abs(math.log(f/best)) then best=l end end
     return best
 end
--- Where a light of place goes in the world for the camera at c looking along f and EVE's body at b: her look point is
--- level with the camera, along its level front as far as her body (REACH with no body).
-function Cam.where(place,c,f,b)
-    local n=math.sqrt(f.X*f.X+f.Y*f.Y)
-    local fx,fy=1,0
-    if n>1e-6 then fx,fy=f.X/n,f.Y/n end
-    local d=b and ((b.X-c.X)*fx+(b.Y-c.Y)*fy) or Cam.REACH
-    local p=PLACES[place]
-    local x,y,z=d+p[1],p[2],p[3]
-    return {X=c.X+fx*x-fy*y,Y=c.Y+fy*x+fx*y,Z=c.Z+z} -- Right of a level front (fx, fy) is (-fy, fx).
-end
-
 function Cam.new(o)
     local log=o.log or function() end
     local self={}
@@ -180,17 +180,18 @@ function Cam.new(o)
     local preset,factor='studio',1 -- Front key, fill and rim, so her face is lit (note 36). 'game' left her face dark.
     local on=false -- The camera mode.
     local loaded=false -- The file read.
-    -- at: {a=actor, full, roots={{c, base}}, lights={{c, name, i, col}}, spots={{c, i}}, cine, body} for the studio
-    -- last read.
+    -- at: {a=actor, full, roots={{c, base}}, light={c, base} (Ch_Light_Root's), lights={{c, name, i, col}},
+    -- spots={{c, name, i}}, pivot (nil: not made yet, false: none), held={SB's lights on it}} for the studio last read.
     local at=nil
-    -- Our lights on it {{c, def}}; built: the preset they are for (nil: none built); placed: the camera they were put
-    -- for; restep: their factor due.
-    local added,built,placed,restep={},nil,nil,false
+    -- Our lights on it {{c, def}}; built: the preset they are for (nil: none built); restep: their factor due.
+    local added,built,restep={},nil,false
     local carrier,lit,nudged=false,false,false -- Writes due; the nudge on.
     local nudge_t=0 -- s the nudge stays on.
     local flip=false -- The nudge written at the last carrier write (off: the live progress).
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
+    local down,dragging=nil,false -- Where the left press started; past DRAG from there (a pan, no click).
+    local spin,lift=0,0 -- The light pivot's yaw (degrees) and height (cm) from SB's place.
     local said=false -- An engine error logged.
     local square=false -- Square seen held in this camera mode session (logged).
     -- Who owns the view (own(why)): 'camera mode', 'a closet page', 'a row of ours', or false: SB's own view, where
@@ -209,8 +210,8 @@ function Cam.new(o)
         if not a then return nil end
         local name=full(a)
         if at and at.full==name and U.valid(at.a) then return at end
-        at={a=a,full=name,roots={},lights={},spots={}}
-        added,built,placed={},nil,nil
+        at={a=a,full=name,roots={},lights={},spots={},held={}}
+        added,built={},nil
         U.each(a:GetComponentsByTag(U.find(Cam.SCENE),FName(Cam.TAG)),function(_,c)
             c=U.valid(c)
             if c then local r=c.RelativeLocation; at.roots[#at.roots+1]={c=c,base={X=r.X,Y=r.Y,Z=r.Z}} end
@@ -227,16 +228,12 @@ function Cam.new(o)
             U.each(a:K2_GetComponentsByClass(U.find(Cam.SPOT)),function(_,c)
                 c=U.valid(c)
                 local n=c and U.text(c:GetFName())
-                if n and Cam.BODY[n] then at.spots[#at.spots+1]={c=c,i=c.Intensity} end
+                if n and Cam.BODY[n] then at.spots[#at.spots+1]={c=c,name=n,i=c.Intensity} end
             end)
         end)
-        pcall(function()
-            U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) at.cine=at.cine or U.valid(x) end)
-        end)
-        pcall(function() at.body=U.valid(a.MeshBody) end) -- [V pass2] MeshBody +0x358, Mesh_Body.
         carrier=pan~=0 or height~=0
         lit=preset~='game' or factor~=1
-        for _,r in ipairs(at.roots) do if U.text(r.c:GetFName())==Cam.LIGHT_ROOT then at.light_root=r.c end end
+        for _,r in ipairs(at.roots) do if U.text(r.c:GetFName())==Cam.LIGHT_ROOT then at.light=r end end
         return at
     end
     local function set_light(l,i,col)
@@ -248,7 +245,46 @@ function Cam.new(o)
         for _,l in ipairs(added) do
             pcall(function() if U.valid(l.c) and U.valid(s.a) then l.c:K2_DestroyComponent(s.a) end end)
         end
-        added,built,placed={},nil,nil
+        added,built={},nil
+    end
+    local function attach(c,parent)
+        c:K2_AttachToComponent(parent,FName('None'),KEEP_RELATIVE,KEEP_RELATIVE,KEEP_RELATIVE,false)
+    end
+    -- The pivot at Ch_Light_Root's base, turned by spin and raised by lift.
+    local function aim_pivot(s)
+        local b=s.light.base
+        s.pivot:K2_SetRelativeLocation({X=b.X,Y=b.Y,Z=b.Z+lift},false,{},false)
+        s.pivot:K2_SetRelativeRotation({Pitch=0,Yaw=spin,Roll=0},false,{},false) -- [V Ghidra params 0x146649fa0]
+    end
+    -- SB's yaw turns every Spline_Root component [V Ghidra FUN_1424c41c0, cached once by FUN_1424c3d30] and the
+    -- CineCamera goes along the turned Spline_Eve [V Ghidra FUN_1424c5380], so SB's body lights under Ch_Light_Root
+    -- orbited with the camera (Schizo's video of 1 Dec 2026). A pivot of ours carries them instead: a SceneComponent on
+    -- the actor's root, not tagged (SB's yaw never turns it), at Ch_Light_Root's base. They keep their relative place
+    -- (KeepRelative), SB's own place around her at yaw 0. An engine error logs once: SB's lights stay on SB's root.
+    local function rig(s)
+        if s.pivot~=nil then return end
+        s.pivot=false
+        if not (s.light and U.valid(s.light.c)) then return end
+        local ran,why=pcall(function()
+            local id=U.find(Cam.MATH):MakeTransform({X=0,Y=0,Z=0},{Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1})
+            local p=assert(U.valid(s.a:AddComponentByClass(U.find(Cam.SCENE),false,id,true)),'no pivot added')
+            s.a:FinishAddComponent(p,false,id)
+            s.pivot=p
+            aim_pivot(s)
+            for _,l in ipairs(s.spots) do
+                if Cam.HELD[l.name] and U.valid(l.c) then attach(l.c,p); s.held[#s.held+1]=l.c end
+            end
+        end)
+        if not ran then fail('lights not held: '..tostring(why)) end
+    end
+    -- SB's lights back on Ch_Light_Root (their relative place kept, so SB's own) and the pivot off.
+    local function unrig(s)
+        local root=s.light and U.valid(s.light.c)
+        pcall(function()
+            for _,c in ipairs(s.held) do if root and U.valid(c) then attach(c,root) end end
+        end)
+        pcall(function() if U.valid(s.pivot) and U.valid(s.a) then s.pivot:K2_DestroyComponent(s.a) end end)
+        s.held,s.pivot={},nil
     end
     -- The preset's lights on the studio, as the old closet added them: deferred, Movable before the setters, then
     -- finished on the actor's root.
@@ -268,47 +304,27 @@ function Cam.new(o)
             c:SetSourceRadius(Cam.SOURCE)
             c:SetCastShadows(false)
             s.a:FinishAddComponent(c,false,id)
+            local p=PLACES[def[1]]
+            if U.valid(s.pivot) then
+                attach(c,s.pivot)
+                c:K2_SetRelativeLocation({X=p[1],Y=p[2],Z=p[3]},false,{},false)
+            else -- No pivot: on the actor's root at the same place (Root is not turned).
+                local b=s.light and s.light.base or {X=0,Y=0,Z=0}
+                c:K2_SetRelativeLocation({X=b.X+p[1],Y=b.Y+p[2],Z=b.Z+p[3]},false,{},false)
+            end
+            c:SetAttenuationRadius(2.5*Cam.REACH) -- Movable and registered.
         end
     end
-    -- Our lights around EVE in the camera's frame, then attached to Ch_Light_Root keeping their world place
-    -- (EAttachmentRule KeepWorld 1 for location, rotation and scale; K2_AttachToComponent's params in
-    -- closet/head/made.lua's header): SB's yaw turns that root [V Ghidra FUN_1424c41c0] and carries ours as its own
-    -- lights, so they are not placed again. With no root or a failed attach: put again once the camera moved 1 cm or
-    -- turned (logged once).
-    local function place(s)
-        if #added==0 or not U.valid(s.cine) then return end
-        if added.held then return end
-        local c,f=U.value_of(s.cine:K2_GetComponentLocation()),U.value_of(s.cine:GetForwardVector())
-        local b=U.valid(s.body) and U.value_of(s.body:K2_GetComponentLocation()) or nil
-        local key=string.format('%.0f %.0f %.0f %.2f %.2f',c.X,c.Y,c.Z,f.X,f.Y)
-        if key==placed then return end
-        placed=key
-        for _,l in ipairs(added) do
-            if U.valid(l.c) then
-                l.c:K2_SetWorldLocationAndRotation(Cam.where(l.def[1],c,f,b),{Pitch=0,Yaw=0,Roll=0},false,{},true)
-                l.c:SetAttenuationRadius(2.5*Cam.REACH)
-            end
-        end
-        local root=U.valid(s.light_root)
-        if not root then return end
-        local held,why=pcall(function()
-            for _,l in ipairs(added) do
-                if U.valid(l.c) then l.c:K2_AttachToComponent(root,FName('None'),KEEP_WORLD,KEEP_WORLD,KEEP_WORLD,false) end
-            end
-        end)
-        added.held=held
-        if not held and not said_attach then said_attach=true; log('camera: lights not attached: '..tostring(why)) end
-    end
-    -- Our lights: off (base), built again on a preset change, their factor on a step, placed. An engine error logs
-    -- once and takes them off.
+    -- Our lights: off (base), built again on a preset change, their factor on a step. An engine error logs once and
+    -- takes them off.
     local function ours(s,base)
         local ran,why=pcall(function()
             if base then clear(s); return end
+            rig(s)
             if built~=preset then build(s)
             elseif restep then
                 for _,l in ipairs(added) do if U.valid(l.c) then l.c:SetIntensity(l.def[3]*factor) end end
             end
-            place(s)
         end)
         restep=false
         if not ran then fail(why); clear(s) end
@@ -425,7 +441,9 @@ function Cam.new(o)
         if not ran then fail(why) end
     end
 
-    function self.tick(dt)
+    -- top: SB's top Equipment screen (no list, no closet page): there a left drag pans and the wheel zooms outside the
+    -- camera mode too (on a list they are SB's: a click, its scroll).
+    function self.tick(dt,top)
         dt=clamp(tonumber(dt) or 0,0,0.1)
         nudge_t=nudge_t-dt
         if not loaded then load() end
@@ -453,17 +471,22 @@ function Cam.new(o)
             local ky=(held(keys,8) and 1 or 0)-(held(keys,32) and 1 or 0) -- I up, K down.
             move(kx*Cam.SLIDE*dt,ky*Cam.SLIDE*dt)
         end
-        local rmb,mmb=held(keys,1),held(keys,2)
+        local rmb,mmb,lmb=held(keys,1),held(keys,2),top and held(keys,512) -- 512 left mouse [R main/boot.lua]
         local x,y
-        if (rmb or mmb) and o.pointer then x,y=o.pointer() end
+        if (rmb or mmb or lmb) and o.pointer then x,y=o.pointer() end
+        if not (lmb and x) then down,dragging=nil,false elseif not down then down={x,y} end
         if x and px then
             local dx,dy=x-px,y-py
             if rmb and dx~=0 then turn(dx*Cam.MOUSE,0)
-            elseif mmb then move(-dx*Cam.MPAN,dy*Cam.MPAN) end
+            elseif mmb then move(-dx*Cam.MPAN,dy*Cam.MPAN)
+            elseif down then
+                dragging=dragging or math.abs(x-down[1])+math.abs(y-down[2])>=Cam.DRAG
+                if dragging then move(-dx*Cam.MPAN,dy*Cam.MPAN) end
+            end
         end
         px,py=x,y
         local n=o.mouse_wheel and o.mouse_wheel() or 0
-        if on and n~=0 then turn(0,n*Cam.ZOOM) end
+        if (on or top) and n~=0 then turn(0,n*Cam.ZOOM) end
         apply()
     end
     function self.word(w)
@@ -534,7 +557,7 @@ function Cam.new(o)
         on=false
         dyaw,dzoom,zero=0,0,false
         -- SB's carrier and lights back; the progress from before a nudge back (no new nudge).
-        if at then carrier,lit=true,true; apply(true) end
+        if at then carrier,lit=true,true; apply(true); unrig(at) end
         pan,height=0,0
         carrier,nudged,saved=false,false,nil
         at=nil -- Read again next time: SB's values are back.

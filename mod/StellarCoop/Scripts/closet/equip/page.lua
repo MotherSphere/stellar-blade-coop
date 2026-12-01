@@ -1391,7 +1391,8 @@ function EquipPage.new(o)
             if not cam_where() then
                 cam_said=nil
                 local t=clock()
-                cam.tick(cam_at and t-cam_at or 0)
+                -- SB's top Equipment screen (no list, no page): a left drag pans and the wheel zooms there.
+                cam.tick(cam_at and t-cam_at or 0,#stack==0 and not sb_list_shown())
                 cam_at=t
                 sync()
             else
