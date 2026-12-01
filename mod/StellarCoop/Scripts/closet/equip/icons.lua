@@ -84,8 +84,9 @@ function Icons.new(o)
     -- 2026-11-29: property record 0x145e0edf0, name 0x145dd4bb0, gen 0x15 Str, offset 0xd0; struct params
     -- 0x146db2cb0], read into the fit's Image by closet/head/stock.lua and closet/suits.lua), then a fit's preview
     -- picture (an outfit's full.png, a head piece's <Slot>.png: the picture its tile shows), then its pack's own image
-    -- (row.icon: the fit's Image), then the glyph of its slot, then SB's Nano Suit icon. A region row (row.slot: one
-    -- piece of an outfit, or a slot's header) takes its slot's glyph. A hair row with none of those gives nil (the
+    -- (row.icon: the fit's Image), then the glyph of its slot, then SB's Nano Suit icon. A region piece (row.slot and
+    -- row.fit) takes the same (game check of 1 Dec 2026: every Head row showed the face glyph, as the slot alone was
+    -- read); a slot's header or None row (no fit) its slot's glyph. A hair row with none of those gives nil (the
     -- tile keeps SB's). A row with a glyph name (the Presets page's Save row) takes that glyph.
     function self.row(row)
         if row.glyph then
@@ -94,7 +95,7 @@ function Icons.new(o)
         end
         if row.display and row.icon then return "Texture2D'"..row.icon.."'" end
         local slot=row.slot or row.fit and (Fits.get(row.fit) or {}).Slot
-        if row.fit and not row.slot then
+        if row.fit then
             if o.folder then
                 -- Square 256x256 cache first (note 32): pack thumbs are taller and overflowed SB's frame.
                 local framed=Thumbs.framed_file(o.folder,row.fit)

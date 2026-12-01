@@ -184,8 +184,12 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
 -- list shows, never on the frame it opens (game check of 77d1e14c: 4520 ms on the salon's open frame). A framed
 -- icon goes on its salon tile at once; SB's list fills its rows again once the last waiting icon is framed.
 local framing_up,relist=false,false
+-- A region page shows (its list made below): its pieces' pack images are framed there too (Schizo 1 Dec 2026: every
+-- Head row showed the face glyph). shortcut: a framed icon reaches its region row at the page's next open (no refill
+-- of a shown region page), refill it in place if a game check asks for it.
+local region_up=function() return false end
 local function frame_icons()
-    if not (salon.shown() or listed) then framing_up=false; return end
+    if not (salon.shown() or listed or region_up()) then framing_up=false; return end
     if not framing_up then framing_up=true; return end
     if icons.waiting()==0 then return end
     local fit,path,tex=icons.frame_next()
@@ -225,6 +229,7 @@ local region_list=require('closet.equip.region_list').new({log=log,master=menu_u
         end)
         return ok and r or nil
     end})
+region_up=function() return region_list.shown() end
 -- The list the page ticks: read only on the Equipment page; its kind also tells the salon's walk to wait.
 local paced=setmetatable({tick=function()
     if not (menu_up() and equip_page()) then listed=false; return nil end

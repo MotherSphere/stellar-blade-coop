@@ -277,6 +277,20 @@ local tests = {
             'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
+    -- P4 (Schizo 1 Dec 2026): a region page's pack images are framed too, one a frame, never on its open frame.
+    icons_frame_on_a_region_page = function()
+        local RL = require('closet.equip.region_list')
+        local new, up = RL.new, false
+        RL.new = function(o) local r = new(o); r.shown = function() return up end; return r end
+        local M, _, logged, given = wire({})
+        RL.new = new
+        given.waiting = 1
+        M.closet.tick() eq(given.framed, nil, 'no page: no frame')
+        up = true
+        M.closet.tick() eq(given.framed, nil, 'its open frame: no frame')
+        M.closet.tick() eq(given.framed, 1, 'framed on the region page')
+        same(logged, {}, 'nothing raised')
+    end,
     -- Game check of 77d1e14c: 4520 ms of framing on the salon's open frame. Waiting icons are framed one a frame while
     -- the salon shows, never on the frame it opens; each goes on its tile (salon.reicon).
     icons_frame_one_a_frame_never_on_the_open_frame = function()

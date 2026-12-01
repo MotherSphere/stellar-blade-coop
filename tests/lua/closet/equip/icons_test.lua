@@ -42,17 +42,27 @@ return run('icons', {
         eq(icons2.row({fit = 'p.hair', icon = '/Game/P/H.H'}), "Texture2D'/Game/P/H.H'", 'the pack image')
         eq(icons2.row({fit = 'c.suit', icon = "Texture2D'/Game/P/S.S'"}), "Texture2D'/Game/P/S.S'", 'kept as given')
     end,
-    a_region_row_takes_its_slot_glyph = function()
+    -- P4 (Schizo 1 Dec 2026: every Head row showed the face glyph): a region piece (a slot and a fit) takes the same
+    -- icons as the Nano Suit list's rows: its framed square, its preview picture, its pack's image (framed later);
+    -- a header or None row (no fit) its slot's glyph.
+    a_region_piece_takes_its_pack_image_and_a_header_its_glyph = function()
         local seen = {}
-        local icons = make({folder = 'M', exists = function() return true end,
+        local icons = make({folder = 'M', exists = function(f) return f:find('.png$') ~= nil and f:find('icons') end,
             textures = setmetatable({}, {__index = function(_, f)
                 seen[#seen + 1] = f
                 return tex('/Engine/Transient.G' .. #seen)
             end})})
-        icons.row({fit = 'c.suit', slot = 'Gloves', icon = '/Game/P/S.S'})
+        eq(icons.row({fit = 'c.suit', slot = 'Gloves', icon = '/Game/P/S.S'}), "Texture2D'/Game/P/S.S'",
+            "the pack's image, not the slot glyph")
+        eq(icons.waiting(), 1, 'framed like the salon thumbs at a later frame')
         icons.row({id = 'slot:Eyes', header = true, slot = 'Eyes'})
-        eq(#seen, 2, 'no picture, no pack image') ok(seen[1]:find('gloves.png$'), seen[1])
-        ok(seen[2]:find('eyes.png$'), seen[2])
+        icons.row({id = 'none:Eyes', none = true, slot = 'Eyes'})
+        eq(#seen, 1, 'one glyph import') ok(seen[1]:find('eyes.png$'), seen[1])
+        local pic = tex('/Engine/Transient.Framed')
+        local icons2 = make({folder = 'M', exists = function(f) return f:find('framed', 1, true) ~= nil end,
+            textures = setmetatable({}, {__index = function(_, f) if f:find('framed', 1, true) then return pic end end})})
+        eq(icons2.row({fit = 'c.suit', slot = 'Gloves', icon = '/Game/P/S.S'}), "Texture2D'/Engine/Transient.Framed'",
+            'its framed square once made')
     end,
     a_file_is_imported_once = function()
         local t = tex('/Engine/Transient.Texture2D_1')
