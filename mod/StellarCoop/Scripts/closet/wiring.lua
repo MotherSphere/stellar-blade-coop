@@ -136,7 +136,19 @@ local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
     installed=M.closet.installed,presets=M.closet_presets})
 local T=require('ui.text')
-local function words() return (M.words and M.words() or T.en).closet end
+-- Perf round: reads every part makes many times a pass (the pause menu, the language), kept for the pass. Inside
+-- M.closet.tick (in_pass) a memo answers its first value of the pass; outside a pass each call reads again.
+local in_pass,pass_n=false,0
+local function per_pass(read)
+    local at,v=-1,nil
+    return function()
+        if not in_pass then return read() end
+        if at~=pass_n then at,v=pass_n,read() end
+        return v
+    end
+end
+local all_words=per_pass(function() return M.words and M.words() or T.en end)
+local function words() return all_words().closet end
 -- The worn choices as Rows takes them: {[slot]=fit}; a whole fit by its own Slot.
 local function worn()
     local out={}
@@ -157,7 +169,8 @@ local function rows_of(kind,owned,filter)
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
         choices=choices,words=w.equip})
 end
-local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
+local game_paused=per_pass(function() return M.kit~=nil and M.kit.paused(true) end)
+local menu_up=per_pass(function() return M.pause_tab~=nil and game_paused() and M.pause_tab.master() or nil end)
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 -- The closet pass's timer (M.closet.tick below): its 10 s summary while the pause menu shows.
 local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil end})
@@ -184,7 +197,7 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
     hiding=function() return M.closet_equip.showing()==true end,
     find=function()
         if listed then return none("no walk while SB's list shows") end
-        if not (M.kit~=nil and M.kit.paused(true)) then return none('no walk while the game is not paused') end
+        if not game_paused() then return none('no walk while the game is not paused') end
         if not armed then return none('no walk: the game was not paused on the Equipment page since') end
         -- Lazy work (perf round, feature 3): the Hair Salon shows in place of SB's pause menu (probe 4: no master
         -- while it shows), so no walk while the pause menu's master is drawn (two FindAllOf, 25 to 80 ms each).
@@ -276,8 +289,7 @@ M.closet_equip=setmetatable({},{__index=function() return function() end end})
 equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read_parts=read_parts,
     sb_equip=function(kind) if kind=='lily' then lily_world.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
-    region_list=region_list,words=function()
-        return M.words and M.words() or T.en end,
+    region_list=region_list,words=all_words,
     lap=timer.lap, -- The page's parts of a closet pass (closet/timer.lua): list, salon, buttons and the rest.
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
@@ -419,6 +431,7 @@ local dress_tick,dress_stop,dress_restore=M.closet.tick,M.closet.stop,M.closet.r
 local function run(part,name,f,...) return timer.part(part,M.guarded,name,f,...) end
 M.closet.restore=function() run('restore','closet',dress_restore) end
 M.closet.tick=function()
+    in_pass,pass_n=true,pass_n+1
     if open_asked then run('open','closet open',open_equip) end
     run('packs','closet packs',packs_tick)
     run('dress','closet',dress_tick)
@@ -426,7 +439,7 @@ M.closet.tick=function()
     run('head parts','closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.
     run('options','closet options',options.tick)
     -- The salon's permission dropped at an unpaused frame (no engine call while it is not set).
-    if armed and not (M.kit~=nil and M.kit.paused(true)) then armed=false end
+    if armed and not game_paused() then armed=false end
     run('equip','closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     run('icons','closet icons',frame_icons)
     run('colour','closet colour',colour.tick)
@@ -436,6 +449,7 @@ M.closet.tick=function()
     run('probe','closet probe',probe.tick)
     run('thumbs','closet thumbs',thumbs.tick)
     timer.finish()
+    in_pass=false
 end
 -- coop off: each part stopped under a guard of its own, as the tick does, so one that raises never skips the others.
 -- The Closet row goes first, a waiting open with it.

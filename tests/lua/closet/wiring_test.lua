@@ -625,6 +625,27 @@ local tests = {
         local inputs = given.page_opts
         eq(type(inputs.guide_words), 'function') eq(type(inputs.ctx), 'function') eq(type(inputs.act), 'function')
     end,
+    -- Perf round: the pause menu, the pause and the language are read once a closet pass, however many parts ask; a
+    -- read outside a pass reads again.
+    menu_and_words_read_once_a_pass = function()
+        local F = dofile('tests/lua/closet/equip/fakes.lua')
+        F.reset()
+        local p = F.page({items = {F.row(0), F.row(1)}, focused = 1})
+        local M, _, logged, given = wire({})
+        local masters, pauses, langs = 0, 0, 0
+        M.pause_tab = {master = function() masters = masters + 1; return p.master end}
+        M.kit.paused = function() pauses = pauses + 1; return true end
+        M.words = function() langs = langs + 1; return require('ui.text').en end
+        M.pause_page = function() return 1 end
+        M.closet.tick()
+        eq(masters, 1, 'one master read a pass') eq(pauses, 1, 'one pause read a pass')
+        ok(langs <= 1, 'at most one language read a pass: ' .. langs)
+        M.closet.tick()
+        eq(masters, 2, 'a new pass reads again') eq(pauses, 2)
+        given.list.master()
+        eq(masters, 3, 'outside a pass: read at each call')
+        same(logged, {}, 'nothing raised')
+    end,
     -- Until main/ui.lua's step equip builds the page, M.closet_equip answers nothing; the rows read the page's filter.
     the_page_owns_the_filter = function()
         local M, _, _, given = wire({})
