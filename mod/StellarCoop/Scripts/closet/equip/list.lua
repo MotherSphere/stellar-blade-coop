@@ -244,9 +244,16 @@ function List.new(o)
     local icons_ahead -- Below: our rows' icons up to AHEAD past the last drawn entry.
     -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
+    local rows_key=nil -- SB's rows at the last names pass: their count, first and last object.
     local function name_rows(lv,sb)
         local changed=false
-        for _,s in ipairs(sb) do if names.item(s.o) then changed=true end end
+        -- Perf round: SB writes its rows' names only when it builds them (new objects), so a pass over the same rows
+        -- reads no name again.
+        local key=#sb..'|'..(sb[1] and full(sb[1].o) or '')..'|'..(sb[#sb] and full(sb[#sb].o) or '')
+        if key~=rows_key then
+            rows_key=key
+            for _,s in ipairs(sb) do if names.item(s.o) then changed=true end end
+        end
         if changed then pcall(function() lv:RegenerateAllEntries() end) end
         local shown,bits={},{}
         pcall(function()
@@ -513,7 +520,7 @@ function List.new(o)
     end
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
-        kept,kind,filled,dirty,lname,hid,up=({}),nil,false,false,nil,nil,false
+        kept,kind,filled,dirty,lname,hid,up,rows_key=({}),nil,false,false,nil,nil,false,nil
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
     end

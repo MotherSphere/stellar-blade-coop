@@ -52,6 +52,14 @@ return run('list', {
         l.tick()
         eq(F.count('RegenerateAllEntries'), 0, 'once') eq(F.count('SetText Text_ItemName'), 0, 'no write on words')
         eq(#spy.logs, 1, 'said once')
+        -- Perf round: the same rows are not read again (a key put back on the same object stays); a rebuild of SB's
+        -- rows (a new row object) reads them again.
+        p.lv.items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
+        l.tick()
+        eq(p.lv.items[2].ItemName, '<Item_BS_Bayonetta_01_Name>', 'the same rows: no read')
+        table.insert(p.lv.items, 3, F.row(9))
+        l.tick()
+        eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'rows rebuilt: read again')
     end,
     -- Schizo, 1 Dec 2026: the face accessory list still showed <Item_FaceAccessory_Bayonetta_001_Name>. A drawn entry
     -- that kept the key it drew gets the words on its own text block, once a set of drawn entries.
