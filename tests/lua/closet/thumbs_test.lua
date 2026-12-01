@@ -642,10 +642,10 @@ local tests = {
         end
     end,
     framed_file_is_a_square_cache_path = function()
-        eq(Thumbs.FRAMED, 'framed')
+        eq(Thumbs.FRAMED, 'framed-inset')
         eq(Thumbs.SIZE, 256)
         eq(Thumbs.framed_file('M', 'AiK_SplitHair_Classic_6300'),
-            'M\\closet-thumbs\\framed\\AiK_SplitHair_Classic_6300.png')
+            'M\\closet-thumbs\\framed-inset\\AiK_SplitHair_Classic_6300.png')
         eq(Thumbs.framed_originals('M'), 'M\\closet-thumbs\\framed-originals')
     end,
 
@@ -676,12 +676,26 @@ local tests = {
             return nil
         end)
         local got = Thumbs.ensure_framed('M', 'hair1', f.tex, f.world)
-        eq(got, 'M\\closet-thumbs\\framed\\hair1.png')
+        eq(got, 'M\\closet-thumbs\\framed-inset\\hair1.png')
         eq(f.blend, 2, 'Translucent')
         eq(f.ended_ctx and f.ended_ctx.RenderTarget ~= nil, true, 'EndDraw gets the filled Context')
         eq(Thumbs.ensure_framed('M', 'hair1', f.tex, f.world), got, 'a cached file: no new frame')
         eq(f.count('rt'), 1)
         f.done()
+    end,
+    -- The picture sits inside SB's rounded tile frame (Schizo, 1 Dec 2026): drawn at INSET of the square, centred, with a
+    -- transparent pad. A render scale on the tile's Image left every custom tile blank (game check of 8498f988).
+    a_frame_pads_the_picture_inside_the_square = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        ok(Thumbs.INSET > 0.5 and Thumbs.INSET < 1, 'an inset under the whole square')
+        ok(Thumbs.ensure_framed('M', 'pad', f.tex, f.world), 'framed')
+        f.done()
+        local h = math.floor(512 * (256 / 512) * Thumbs.INSET + 0.5)
+        local w = math.floor(256 * (256 / 512) * Thumbs.INSET + 0.5)
+        eq(f.size.Y, h) eq(f.size.X, w)
+        eq(f.at.X, math.floor((256 - w) / 2)) eq(f.at.Y, math.floor((256 - h) / 2))
+        ok(f.size.Y < 256, 'a pad above and below')
     end,
     -- Game check of 77d1e14c: the first frame took 4520 ms on the salon's open frame. The frame path spawns no
     -- mkdir (the folder is made at Lua load), keeps one render target and clears it for each icon.
@@ -745,7 +759,7 @@ local tests = {
         local got, why = Thumbs.ensure_framed('M', 'packed', "Texture2D'/Game/Pack/Icon.Icon'", f.world)
         StaticFindObject, LoadAsset = sfo, la
         f.done()
-        eq(why, nil) eq(got, 'M\\closet-thumbs\\framed\\packed.png')
+        eq(why, nil) eq(got, 'M\\closet-thumbs\\framed-inset\\packed.png')
     end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
@@ -758,7 +772,7 @@ local tests = {
         exists = true
         Thumbs.prepare('M')
         Thumbs.fs, io.open = fs, open
-        same(dirs, {'M\\closet-thumbs\\framed'}, 'mkdir only while the folder is missing')
+        same(dirs, {'M\\closet-thumbs\\framed-inset'},'mkdir only while the folder is missing')
     end,
 }
 
@@ -772,7 +786,9 @@ frame_fake = function(begin)
     f.world = obj({})
     f.tex = obj({SizeX = 256, SizeY = 512})
     f.canvas = obj({})
-    function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend) call('draw'); f.blend = blend end
+    function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend)
+        call('draw'); f.blend, f.at, f.size = blend, at, size
+    end
     local lib = obj({})
     function lib:CreateRenderTarget2D() call('rt'); return obj({IsValid = function() return true end}) end
     function lib:BeginDrawCanvasToRenderTarget(...) call('begin'); return begin(self, ...) end

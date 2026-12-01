@@ -331,31 +331,36 @@ return run('salon', {
         eq(imgs[3].tex, nil, 'the other entry left alone') eq(imgs[1].tex, nil, "SB's entry left alone")
         eq(s.reicon('none', "Texture2D'/F.F'", tex), 0)
     end,
-    -- Our pack icons sit inside SB's rounded tile frame (Schizo, 1 Dec 2026: square pictures ran edge to edge past
-    -- it): SB's brush size, then a render scale under 1 about the centre; an entry SB reuses for its own tile is
-    -- scaled back to 1. The entry's slot is never sized (SetSize wrapped the grid at 4 columns in 7fa3a457).
-    our_icons_sit_inside_the_frame = function()
+    -- Our pack icons take SB's brush size and no render scale: SetRenderScale on the tile's Image (0904b09c) left every
+    -- custom tile blank (game check of 8498f988). The pad inside SB's frame is in the framed PNG (closet/thumbs.lua
+    -- INSET). One line a Lua load names SB's tile Image and ours. The entry's slot is never sized (SetSize wrapped the
+    -- grid at 4 columns in 7fa3a457).
+    our_icons_take_no_render_scale = function()
         F.reset()
         local g = grid(sb(2))
         local tv = g.TileView_ItemList
-        local s = make({now = g}, {rows = function() return {{id = 'pack:a', text = 'A', fit = 'a'}} end})
+        local s, spy = make({now = g}, {rows = function() return {{id = 'pack:a', text = 'A', fit = 'a'}} end})
         local imgs = {}
         function tv:GetDisplayedEntryWidgets()
             local out = {}
             for i, x in ipairs(self.items) do
                 imgs[i] = imgs[i] or F.obj('Image', {Brush = {ImageSize = {X = 256, Y = 256}},
-                    SetRenderScale = function(img, v) img.scale = v end,
+                    SetRenderScale = function() error('no render scale on a tile image') end,
                     SetBrushSize = function(img, v) img.size = v end})
                 out[#out + 1] = F.obj('Entry', {item = x, Image_Item_Thumb = imgs[i], IsHovered = function() return false end,
                     Slot = {SetSize = function() error('the entry slot is never sized') end}})
             end
             return out
         end
-        ok(Salon.THUMB_SCALE > 0.5 and Salon.THUMB_SCALE < 1, 'a scale inside the frame')
-        s.tick()
-        eq(imgs[3].scale.X, Salon.THUMB_SCALE) eq(imgs[3].scale.Y, Salon.THUMB_SCALE)
-        eq(imgs[3].size.X, 256, "SB's frame size first")
-        eq(imgs[1].scale.X, 1, "SB's tile at its own size") eq(imgs[2].scale.Y, 1)
+        eq(Salon.THUMB_SCALE, nil, 'no render scale')
+        s.tick() s.tick()
+        eq(imgs[3].size.X, 256, "SB's frame size")
+        local sb_line, our_line = 0, 0
+        for _, l in ipairs(spy.logs) do
+            if l:find("salon: SB's tile image: ", 1, true) then sb_line = sb_line + 1 end
+            if l:find('salon: our tile image: ', 1, true) and l:find('size 256x256', 1, true) then our_line = our_line + 1 end
+        end
+        eq(sb_line, 1, 'once') eq(our_line, 1, 'once, with its brush size')
     end,
     -- SALON_UP: a visible grid with a TileView_ItemList while the hint bar says HairSalon or HairSalon_Back.
     find_takes_the_salon_grid_only_while_the_salon_is_up = function()

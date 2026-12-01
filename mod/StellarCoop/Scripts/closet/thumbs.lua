@@ -68,7 +68,14 @@ Thumbs.DIR='closet-thumbs'
 Thumbs.FULL='full' -- The whole outfit's picture: full.png.
 Thumbs.FILE='coop-closet-thumbs.txt'
 Thumbs.SIZE=256 -- px: the hair salon grid slot's icon size (its Image_Icon brush, widget JSON).
-Thumbs.FRAMED='framed' -- Square 256x256 copies under closet-thumbs/framed (note 32).
+-- Square 256x256 copies under closet-thumbs/framed-inset (note 32). The folder changed with INSET: the full-bleed
+-- copies in closet-thumbs/framed are never read again, so each icon is drawn once more with its pad.
+Thumbs.FRAMED='framed-inset'
+-- The picture's share of the square: a transparent pad round it keeps a square pack image inside SB's rounded tile
+-- frame (Schizo, 1 Dec 2026). The pad is in the PNG, not on the widget: a render scale on the tile's Image (0904b09c)
+-- left every custom tile blank. shortcut: SB's own glyph inset is not measured (closet/equip/salon.lua logs SB's
+-- brush once), tune INSET at the game check.
+Thumbs.INSET=0.8
 Thumbs.FRAMED_ORIG='framed-originals' -- Backups of source PNGs, never pack files.
 Thumbs.UP=5000 -- cm above EVE.
 Thumbs.WAIT=1 -- s after an outfit's mesh goes on, for its textures to stream in.
@@ -207,7 +214,7 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
         local src_w=tex.SizeX or tex.Blueprint_GetSizeX and tex:Blueprint_GetSizeX() or Thumbs.SIZE
         local src_h=tex.SizeY or tex.Blueprint_GetSizeY and tex:Blueprint_GetSizeY() or Thumbs.SIZE
         src_w,src_h=tonumber(src_w) or Thumbs.SIZE, tonumber(src_h) or Thumbs.SIZE
-        local scale=math.min(Thumbs.SIZE/src_w,Thumbs.SIZE/src_h)
+        local scale=math.min(Thumbs.SIZE/src_w,Thumbs.SIZE/src_h)*Thumbs.INSET
         local w,h=math.floor(src_w*scale+0.5),math.floor(src_h*scale+0.5)
         local x,y=math.floor((Thumbs.SIZE-w)/2),math.floor((Thumbs.SIZE-h)/2)
         local out_canvas,out_size,ctx={},{},{}

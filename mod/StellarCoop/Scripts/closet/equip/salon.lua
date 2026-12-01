@@ -60,10 +60,9 @@ Salon.HOLD='WB_Common_HoldButton' -- SPACE Apply all [V Ghidra FUN_141e2b3d0].
 Salon.COUNT,Salon.NEED='Text_CountValue','Text_NeedValue' -- The swatch index (1/3) [V Ghidra FUN_141e2b3d0].
 Salon.GRID_CHILD='WB_GridList' -- The grid widget name under the master [V Ghidra FUN_141e234f0].
 Salon.THUMB='Image_Item_Thumb'
--- Our pack icons' render scale inside SB's 256x256 tile frame (game logs 30 Nov 2026: 'thumb frame 256.0x256.0'):
--- square pictures drawn edge to edge ran past the rounded frame (Schizo, 1 Dec 2026). shortcut: SB's glyph inset is
--- not measured, tune it at the game check.
-Salon.THUMB_SCALE=0.8
+-- Our pack icons sit inside SB's 256x256 tile frame by the transparent pad of their framed PNG (closet/thumbs.lua
+-- INSET), never by a render scale: SetRenderScale on the tile's Image (0904b09c) left every custom tile blank (game
+-- check of 8498f988).
 Salon.ICON,Salon.ITEM='Image_Icon','Image_Item'
 local function child(w,name)
     if not w then return nil end
@@ -162,6 +161,7 @@ function Salon.new(o)
     local dumped={} -- Widget-tree dumps already said this Lua load (the salon, the colour page).
     local aimed,marked=false,false -- aim moved the cursor in this view; aim marked the tiles of this fill.
     local gone=nil -- The ItemAlias of SB's tile whose Equiped badge aim took off.
+    local say_images -- (sb_img, our_img): the one-shot line of both tile Images, defined below.
 
     local grid=nil -- {w, full}: the grid the last find gave.
     local function view()
@@ -297,6 +297,32 @@ function Salon.new(o)
         one(root)
         log('salon: widget dump '..why..' '..n..' widget(s)')
     end
+    -- One line a Lua load of SB's tile Image beside ours (game check of 8498f988: our tiles drew blank): the values
+    -- that size an icon in SB's frame, read, never guessed.
+    local said_images=false
+    local function image_line(img)
+        local bits={}
+        local function add(k,f)
+            local ok,v=pcall(f)
+            bits[#bits+1]=k..' '..(ok and tostring(v) or '?')
+        end
+        add('name',function() return U.text(img:GetFName()) end)
+        add('size',function() local z=img.Brush.ImageSize return z.X..'x'..z.Y end)
+        add('drawas',function() return img.Brush.DrawAs end)
+        add('resource',function() return full(U.valid(img.Brush.ResourceObject)) end)
+        add('vis',function() return img:GetVisibility() end)
+        add('shown',function() return img:IsVisible() end)
+        add('opacity',function() return img:GetRenderOpacity() end)
+        add('scale',function() local z=img.RenderTransform.Scale return z.X..'x'..z.Y end)
+        add('tint',function() local c=img.Brush.TintColor.SpecifiedColor return c.R..','..c.G..','..c.B..','..c.A end)
+        return table.concat(bits,', ')
+    end
+    function say_images(sb_img,our_img)
+        if said_images then return end
+        said_images=true
+        log("salon: SB's tile image: "..image_line(sb_img))
+        log('salon: our tile image: '..image_line(our_img))
+    end
     local self={}
     -- Salon up: our tiles added when missing, our tile's text in the detail panel. Salon down: forget.
     function self.tick()
@@ -321,7 +347,7 @@ function Salon.new(o)
             lib=found and lib or nil
             if not lib then return end
             local src
-            local ours_imgs,sb_imgs={},{}
+            local ours_imgs={}
             U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
                 e=U.valid(e)
                 if not (e and lib) then return end
@@ -329,12 +355,9 @@ function Salon.new(o)
                 local img=thumb(e)
                 if not (it and img) then return end
                 if ours(it) then ours_imgs[#ours_imgs+1]=img
-                else
-                    sb_imgs[#sb_imgs+1]=img
-                    src=src or img
-                end
+                elseif not src then src=img end
             end)
-            for _,img in ipairs(sb_imgs) do pcall(function() img:SetRenderScale({X=1,Y=1}) end) end
+            if src and ours_imgs[1] then say_images(src,ours_imgs[1]) end
             if not src then return end
             local ok,sz=pcall(function() return src.Brush and src.Brush.ImageSize or src.ImageSize end)
             if not (ok and sz and sz.X) then
@@ -359,8 +382,6 @@ function Salon.new(o)
                     if img.SetBrushSize then img:SetBrushSize(sz) end
                     if img.Brush and img.Brush.ImageSize then img.Brush.ImageSize=sz end
                 end)
-                -- UWidget.SetRenderScale about the default pivot (the centre): inside SB's rounded frame.
-                pcall(function() img:SetRenderScale({X=Salon.THUMB_SCALE,Y=Salon.THUMB_SCALE}) end)
             end
         end)
         local row,item=self.hovered()
