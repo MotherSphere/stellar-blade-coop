@@ -30,7 +30,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`, `flight`,
 `glide`, `off`, `wear`, `wiring`;
 `closet/`: `closet`, `cns_import`, `colour`, `dress`, `fits`, `json`, `model`, `off`, `options`,
-`packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`: `made`,
+`packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `timer`, `wiring`; `closet/head/`: `made`,
 `stock`, `wear`; `closet/equip/`: `buttons`, `camera`, `icons`, `list`, `page`, `page_model`, `region_list`,
 `rows`, `salon`, `studio`; `cutmenus/`: `devmenu`,
 `mailbox`, `off`; `story/scenes/`: `lines`, `off`, `scene`; `fight/enemies/`: `off`, `wiring`, `wiring_notices`;

@@ -159,6 +159,7 @@ local function rows_of(kind,owned,filter)
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
+local timer=require('closet.timer').new({log=log}) -- The closet pass's timer: M.closet.tick below.
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
     hiding=function() return M.closet_equip.showing()==true end})
@@ -257,6 +258,7 @@ local paced=setmetatable({tick=function()
     if not (menu_up() and equip_page()) then listed=false; return nil end
     armed=true
     M.closet_packs.once() -- Our rows list the packs' outfits: the catalogue read at the page's first show.
+    timer.lap('packs')
     local kind=list.tick()
     listed=kind~=nil
     return kind
@@ -268,6 +270,7 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=function()
         return M.words and M.words() or T.en end,
+    lap=timer.lap, -- The page's parts of a closet pass (closet/timer.lua): list, salon, buttons and the rest.
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
 -- coop closet probe (closet/ui/probe.lua): its tick runs each frame after the dress watchdog's, under main/frame.lua's
@@ -348,23 +351,28 @@ local function open_equip()
     log('closet open: the pause menu did not open: '..tostring(word or why))
     if M.tell then M.tell(function(t) return t.closet.equip.no_open end) end
 end
-local dress_tick,dress_stop=M.closet.tick,M.closet.stop
+local dress_tick,dress_stop,dress_restore=M.closet.tick,M.closet.stop,M.closet.restore
+-- Each part of a closet pass under a guard of its own, timed (closet/timer.lua): main/frame.lua calls the restore,
+-- then the tick, each frame; the tick ends the pass, said when it took over closet/timer.lua's BUDGET.
+local function run(part,name,f,...) return timer.part(part,M.guarded,name,f,...) end
+M.closet.restore=function() run('restore','closet',dress_restore) end
 M.closet.tick=function()
-    if open_asked then M.guarded('closet open',open_equip) end
-    M.guarded('closet',dress_tick)
-    M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
-    M.guarded('closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.
-    M.guarded('closet options',options.tick)
+    if open_asked then run('open','closet open',open_equip) end
+    run('dress','closet',dress_tick)
+    run('head','closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
+    run('head parts','closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.
+    run('options','closet options',options.tick)
     -- The salon's permission dropped at an unpaused frame (no engine call while it is not set).
     if armed and not (M.kit~=nil and M.kit.paused(true)) then armed=false end
-    M.guarded('closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
-    M.guarded('closet icons',frame_icons)
-    M.guarded('closet colour',colour.tick)
-    M.guarded('closet world tint',world_tint.tick)
-    M.guarded('closet lily world',lily_world.tick)
-    M.guarded('closet shape',shape.tick)
-    M.guarded('closet probe',probe.tick)
-    M.guarded('closet thumbs',thumbs.tick)
+    run('equip','closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
+    run('icons','closet icons',frame_icons)
+    run('colour','closet colour',colour.tick)
+    run('world tint','closet world tint',world_tint.tick)
+    run('lily world','closet lily world',lily_world.tick)
+    run('shape','closet shape',shape.tick)
+    run('probe','closet probe',probe.tick)
+    run('thumbs','closet thumbs',thumbs.tick)
+    timer.finish()
 end
 -- coop off: each part stopped under a guard of its own, as the tick does, so one that raises never skips the others.
 -- The Closet row goes first, a waiting open with it.
@@ -449,7 +457,7 @@ equip=function(M,Ui)
             if path then equip.salon.reicon(fit,path,tex) end
             equip.list.refresh()
         end,
-        pause_page=equip.pause_page,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
+        pause_page=equip.pause_page,lap=equip.lap,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
         guide_words=function()
             return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
         end,

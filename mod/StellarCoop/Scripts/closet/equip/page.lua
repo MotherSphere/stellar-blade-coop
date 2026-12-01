@@ -221,6 +221,7 @@ function EquipPage.new(o)
     local hints=o.hints or NONE
     local Rows=o.rows or require('closet.equip.rows')
     local log=o.log or function() end
+    local lap=o.lap or function() end -- closet/timer.lua's lap: the time since the last lap goes to that part.
     local clock=o.clock or function() return os.clock() end
     local sort=nil -- The closet's own sort on the Nano Suit list or Lily's Clothes: nil (SB's), 'custom' or 'stock'.
     local sort_last,sort_seen=nil,{} -- SB's SortIndex at the last read; the ones seen since SB's cycle started.
@@ -1287,7 +1288,9 @@ function EquipPage.new(o)
     local function show_hints(list)
         local out=nil
         if list then out={} for i=#list,1,-1 do out[#out+1]=list[i] end end
+        lap('frame')
         local ok,e=pcall(hints.show,out)
+        lap('hints')
         if not ok then log('equip: hints: '..tostring(e)) end
     end
     local function leave()
@@ -1924,7 +1927,9 @@ function EquipPage.new(o)
             at=t+EquipPage.TICK
             local kind=list.tick()
             if reselect then list.select_id(reselect); reselect=nil end
+            lap('list')
             salon.tick()
+            lap('salon')
             -- The salon opens on the worn closet hair (its tile marked, SB's badge off, the cursor there), before
             -- equip_rules reads SB's badge.
             if salon.aim and salon.shown() then
@@ -1940,6 +1945,7 @@ function EquipPage.new(o)
             if equip then -- Our buttons never stop the page's reads: one line a Lua load when they raise.
                 local fine,e=pcall(buttons.tick)
                 if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
+                lap('buttons')
             end
             if not up then
                 if was then self.forget(('pause page %s, salon %s'):format(tostring(o.pause_page() or 'none'),
@@ -1964,6 +1970,7 @@ function EquipPage.new(o)
                 equip_rules(kind)
                 if not framing then hover(read(kind)) end -- Framing: the look kept (the mouse moves the camera).
             end
+            lap(on_region() and 'region' or 'hover')
             clean=true -- A list read in this pass: a clean end of the pass ends the error state.
         end
         if up then
@@ -2324,6 +2331,7 @@ function EquipPage.new(o)
         local n=up and level() or 0
         if clean then failed=false end
         send(failed and 0 or n)
+        lap('frame')
     end
     -- An error in the reads never leaves an SB action held: hold 0, the top hold off and SB's arrow presses its own on
     -- every frame until a list read runs clean (the frames between two list reads too); one line with its traceback.
@@ -2338,6 +2346,7 @@ function EquipPage.new(o)
             clicks_counted,clicks_read=false,false
         end
         studio.tick()
+        lap('studio')
     end
     local function reset(cause)
         if framing then framing=nil; pcall(guide.hide) end
