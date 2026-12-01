@@ -134,6 +134,29 @@ inline void zero_sticks(void *s) {
   *reinterpret_cast<volatile float *>(p + kRightStickX) = 0.f;
   *reinterpret_cast<volatile float *>(p + kRightStickY) = 0.f;
 }
+// SB's list close for Back on the closet's Custom list (Schizo 1 Dec 2026: one press reaches the grid). The Equipment
+// logic keeps its state at +0x1e8 (1 the grid, 2 an open list). FUN_141db0f80 binds state 2's Cancel handler
+// LAB_141db7280 (at 0x141db1281): it returns while 0 < the state-change delay +0x240 (COMISS, JC), else calls
+// FUN_141db5360(logic, 1), SB's state change, which runs state 2's exit FUN_141db6680 (InvenClose) and sets the delay
+// again. The logic's tick FUN_141db2960 counts the delay down (0x141db2a87). SB's input dispatcher FUN_141db2c60 runs
+// no handler while the byte +0x340 is set. Lua asks (coop_equip_list_close); the stick hold's tick hook, which SB
+// calls with the live logic, acts at its next call: the same checks as SB's Cancel, then SB's own state change.
+constexpr uint64_t kSetState = 0x141db5360;  // void (logic, int state): SB's Equipment state change.
+constexpr size_t kState = 0x1e8;             // int: the Equipment logic's state (FUN_141db5360 writes it).
+constexpr size_t kStateDelay = 0x240;        // float: s before the next state change (LAB_141db7280 reads it).
+constexpr size_t kInputOff = 0x340;          // byte: FUN_141db2c60 runs no input handler while it is set.
+constexpr int kGridState = 1, kListState = 2; // FUN_141dc0110 sets 2 from 1 (a list opens); Cancel sets 1.
+constexpr uint64_t kCloseWaitUs = 500000;    // An ask not acted on in 0.5 s is dropped (no Equipment tick meanwhile).
+enum class Close : uint8_t { wait, act, drop };
+// on: false after coop off. age_us: since Lua's ask. Acts only in state 2 with the delay run out, as SB's Cancel.
+constexpr Close close_verdict(bool on, uint64_t age_us, int state, float delay, bool input_off) {
+  if (!on || age_us > kCloseWaitUs || state != kListState)
+    return Close::drop;
+  if (input_off || !(delay <= 0.f)) // LAB_141db7280 returns while 0 < delay (a NaN too: COMISS unordered sets CF).
+    return Close::wait;
+  return Close::act;
+}
+
 constexpr uint64_t kGameMenu = 0x146f52f38;     // The FName global of UI_GameMenu (FUN_14076f4d0 fills it).
 constexpr uint64_t kLeftTrigger = 0x146f52ee8;  // The FName global of UI_LeftTrigger (FUN_14076edf0 fills it).
 constexpr uint64_t kRightTrigger = 0x146f52ef0; // The FName global of UI_RightTrigger (FUN_14076eea0 fills it).

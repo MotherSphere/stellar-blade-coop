@@ -669,6 +669,10 @@ extern "C" __declspec(dllexport) int coop_equip_sticks_on(void *) noexcept { ret
 extern "C" __declspec(dllexport) int coop_equip_sticks_off(void *) noexcept {
   return coop::pose::equip_sticks_set(false);
 }
+// SB's list close for Back on the closet's Custom list (closet/equip_hold.h's close_verdict), called by Lua on the game
+// thread like the levels: coop_equip_list_close (Lua passes 2: 1 asked, SB's next Equipment tick closes its list in
+// state 2; 2 off). Never throws, never waits.
+extern "C" __declspec(dllexport) int coop_equip_list_close(void *) noexcept { return coop::pose::equip_close_ask(); }
 // Called by Lua on the game thread when the pause menu's Online tab closes the pause menu (package.loadlib(dll,
 // "coop_pause_close")), in lua_CFunction's shape, the Lua state ignored. The DLL links no Lua, so the answer is the
 // result count, ui/pause_tab.h's Close: Lua passes 3 arguments and gets back 1 when SB's own close ran, 2 when SB has

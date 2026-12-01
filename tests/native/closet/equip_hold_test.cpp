@@ -9,6 +9,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 
 using namespace coop::equip_hold;
 
@@ -129,6 +130,22 @@ int main() {
   assert(got[0] == 0.f && got[1] == 0.f);
   assert(singleton[kRightStickX - 1] == 0xab && singleton[kRightStickY + 4] == 0xab); // Nothing else written.
   zero_sticks(nullptr);                                                             // No singleton yet: nothing.
+
+  // back_on_the_custom_list_closes_sbs_list: SB's own Cancel of state 2 (LAB_141db7280), asked by Lua, acted on at the
+  // next Equipment tick: only in state 2, never while the delay +0x240 runs or input is off (+0x340), dropped after
+  // coop off, in another state or after kCloseWaitUs.
+  static_assert(kSetState == 0x141db5360 && kState == 0x1e8 && kStateDelay == 0x240 && kInputOff == 0x340);
+  static_assert(kGridState == 1 && kListState == 2);
+  assert(close_verdict(true, 0, kListState, 0.f, false) == Close::act);
+  assert(close_verdict(true, 1000, kListState, -0.01f, false) == Close::act);
+  assert(close_verdict(true, 0, kListState, 0.2f, false) == Close::wait);
+  assert(close_verdict(true, 0, kListState, std::numeric_limits<float>::quiet_NaN(), false) == Close::wait);
+  assert(close_verdict(true, 0, kListState, 0.f, true) == Close::wait);
+  assert(close_verdict(true, 0, kGridState, 0.f, false) == Close::drop);
+  assert(close_verdict(true, 0, 0, 0.f, false) == Close::drop);
+  assert(close_verdict(false, 0, kListState, 0.f, false) == Close::drop);
+  assert(close_verdict(true, kCloseWaitUs + 1, kListState, 0.2f, false) == Close::drop);
+  assert(close_verdict(true, kCloseWaitUs, kListState, 0.f, false) == Close::act);
   std::puts("closet_equip_hold_test: ok");
   return 0;
 }

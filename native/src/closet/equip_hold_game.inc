@@ -10,6 +10,8 @@
 // fault give both slots back at the next coop_tick (compare-and-swap from our hook only) and the level goes back to
 // off. The stick hold (closet/equip_hold.h) swaps the Equipment logic's slot 9 the same way at the first
 // coop_equip_sticks_* call, alone, with its own state and SEH latch; coop off and its fault give it back the same way.
+// coop_equip_list_close swaps slot 9 the same way; its ask is acted on in that hook (SB's live logic) under its own
+// latch.
 // Its hook runs SB's tick each time, so a map change, a cutscene or photo mode (no Equipment page ticking) calls it
 // not at all. The DLL is pinned, so a call still inside a hook after the give-back is safe. Nothing is logged here: the
 // worker's log is not the game thread's, so Lua logs the exports' answer (closet/equip/page.lua).
@@ -87,7 +89,39 @@ __declspec(noinline) void equip_sticks_zero() {
   using coop::equip_hold::kInputSingleton;
   coop::equip_hold::zero_sticks(reinterpret_cast<void *>(at<uintptr_t>(base + (kInputSingleton - game::kImageBase))));
 }
+// The list close Lua asked for (coop_equip_list_close, closet/equip_hold.h's close_verdict): its clock_us, 0 none.
+// Game thread only. Its own SEH latch: a fault drops the ask and ends the close for the run, the stick hold kept.
+uint64_t equip_close_asked = 0;
+std::atomic<bool> equip_close_faulted{false};
+std::atomic<uint64_t> equip_close_fault_code{0}, equip_close_fault_rva{0}, equip_close_fault_address{0};
+using SetState = void (*)(void *logic, int state); // FUN_141db5360.
+// SB's live logic (slot 9's this) read as SB's Cancel would; SB's state change when it acts. A map change, a cutscene
+// or photo mode (no Equipment tick) lets the ask run out; coop off drops it.
+__declspec(noinline) void equip_close_try(void *logic) {
+  using namespace coop::equip_hold;
+  const uintptr_t p = reinterpret_cast<uintptr_t>(logic);
+  const uint64_t now = clock_us();
+  const Close c = close_verdict(!blocked, now >= equip_close_asked ? now - equip_close_asked : 0,
+                                at<int32_t>(p + kState), at<float>(p + kStateDelay), at<uint8_t>(p + kInputOff) != 0);
+  if (c == Close::wait)
+    return;
+  equip_close_asked = 0;
+  if (c == Close::act)
+    game_function<SetState>(kSetState)(logic, kGridState);
+}
+void equip_close_tick(void *logic) {
+  if (!equip_close_asked || equip_close_faulted)
+    return;
+  __try {
+    equip_close_try(logic);
+  } __except (fault_filter(GetExceptionInformation(), equip_close_fault_code, equip_close_fault_rva,
+                           equip_close_fault_address)) {
+    equip_close_faulted = true;
+    equip_close_asked = 0;
+  }
+}
 void equip_sticks_tick(void *logic, float dt) { // In 0x145c285b8, the Equipment logic's slot 9.
+  equip_close_tick(logic); // Before SB's tick, as SB's input dispatch runs its Cancel.
   if (coop::equip_hold::pauses_sticks(equip_sticks_on, !blocked) && equip_sticks_live && !equip_sticks_faulted) {
     __try {
       equip_sticks_zero();
@@ -118,6 +152,7 @@ void equip_sticks_give_back() {
     return;
   equip_sticks_live = false;
   equip_sticks_on = false;
+  equip_close_asked = 0;
   equip_sticks_state = Filter::off;
   uint64_t held = 0;
   swap_slot(coop::equip_hold::kEquipTick.slot, reinterpret_cast<uintptr_t>(&equip_sticks_tick),
@@ -192,6 +227,21 @@ int equip_sticks_set(bool on) {
   if (equip_sticks_state != Filter::on)
     return 2;
   equip_sticks_on = on;
+  return 1;
+}
+// coop_equip_list_close's answer: 1 SB's list close is asked (SB's next Equipment tick acts in state 2 once its delay
+// ran out, within kCloseWaitUs), 2 off (not the pinned build, coop off, slot 9 refused or after a fault). The first ask
+// swaps slot 9 as the stick hold's first call does.
+int equip_close_ask() {
+  if (!game_pinned || blocked || equip_sticks_faulted || equip_close_faulted)
+    return 2;
+  if (equip_sticks_state == Filter::untried)
+    equip_sticks_install();
+  if (equip_sticks_state != Filter::on)
+    return 2;
+  equip_close_asked = clock_us();
+  if (!equip_close_asked)
+    equip_close_asked = 1; // 0 means none.
   return 1;
 }
 // coop_equip_top_read's answer: 2 + the kept top presses since the last read (0 to kTopRead, the rest kept), 1 off.
