@@ -744,4 +744,27 @@ return run('camera', {
         s2.wheel = 1; cam2.tick(0.1, true) near(zoom(s2), Cam.ZOOM, 'the top screen: zoom in')
         s2.wheel = -1; cam2.tick(0.1, true) near(zoom(s2), 0, 'and out')
     end,
+    -- The Head page (Schizo 1 Dec 2026): its open zooms in to Cam.HEAD, its close puts the zoom from before back.
+    head_framing_zooms_in_and_back = function()
+        local cam, s = make()
+        s.actor.TargetSplineProgress = 0.3
+        cam.frame(true) near(zoom(s), Cam.HEAD, 'zoomed in on her head')
+        cam.frame(true) near(zoom(s), Cam.HEAD, 'a second frame keeps the first zoom to go back to')
+        cam.frame(false) near(zoom(s), 0.3, 'the zoom from before')
+        cam.frame(false) near(zoom(s), 0.3, 'nothing framed: nothing moves')
+        ok(#s.logs > 0 and s.logs[1]:find('head framing', 1, true), 'logged: ' .. tostring(s.logs[1]))
+    end,
+    -- A region page (tick's view): the pad turns and zooms outside the camera mode, as SB's own right stick on a list
+    -- (SB's sticks paused there by the page). Elsewhere the right stick turns nothing outside the mode.
+    a_region_page_turns_and_zooms_by_the_pad = function()
+        local cam, s = make()
+        s.levels = {1, 0, 0, 0, 0, 0}
+        cam.tick(0.1, false) near(yaw(s), 0, 'outside a region page: nothing')
+        cam.tick(0.1, false, true) near(yaw(s), Cam.TURN * 0.1, 'the right stick turns')
+        s.levels = {0, 0, 0, 1, 0, 0}
+        cam.tick(0.1, false, true) near(zoom(s), Cam.ZRATE * 0.1, 'RT zooms in')
+        s.levels = {0, 1, 0, 0, 0, 0}
+        local y = yaw(s)
+        cam.tick(0.1, false, true) near(yaw(s), y, 'the right stick up does not turn')
+    end,
 })

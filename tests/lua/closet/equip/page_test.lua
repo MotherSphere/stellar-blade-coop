@@ -149,7 +149,7 @@ local function make(w, real, opts)
     -- The region list: R.opens the regions opened, R.sel the row under its cursor.
     local R = {opens = {}, closes = 0, up = false, ticks = 0, stops = 0, forgets = 0}
     function R.open(id, rows, _, into, at)
-        R.opens[#R.opens + 1] = id; R.rows, R.up, R.at, R.into = rows, true, at, into; return true
+        R.opens[#R.opens + 1] = id; R.rows, R.up, R.at, R.into, R.from = rows, true, at, into, at; return true
     end
     function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
     function R.shown() return R.up end
@@ -278,7 +278,8 @@ local function make(w, real, opts)
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
         snapped = function(fit) s.snapped = s.snapped or {}; s.snapped[#s.snapped + 1] = fit end,
         guide_words = function() return {} end,
-        theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'}, pointer = function() end,
+        theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'},
+        pointer = function() if s.mouse then return s.mouse[1], s.mouse[2] end end,
         -- The native arrow presses since the last read (s.up, s.down) while s.counting, else nil (no count).
         -- 16 of each a read, the rest kept, as the native part; nav_drop forgets them (coop_navdrop).
         nav_presses = function()
@@ -2217,14 +2218,15 @@ return run('page', {
     end,
     -- Schizo 1 Dec 2026: the lighting set in Camera/Lighting holds on every page and list, the salon and SB's own
     -- view; no page or row of ours changes it (the old owner rule lit her brighter on a CNS tile in the Salon). Where
-    -- the camera does not tick (a region page, the Hair Salon) the page calls keep(); the camera's tick covers the rest.
+    -- the camera does not tick (a page over a region page, the Hair Salon) the page calls keep(); the camera's tick
+    -- covers the rest.
     the_lighting_follows_no_page_or_row = function()
         local c = fake_cam()
         local p, s, L, S, _, B = on_button({}, 'head', {cam = c})
         local ticks, keeps = c.ticks, c.keeps
         p.tick() ok(c.ticks > ticks, "SB's grid: the camera ticks") eq(c.keeps, keeps)
-        p.pad('select'); p.tick()
-        ok(c.keeps > keeps, 'a region page: kept')
+        p.pad('select'); ticks = c.ticks; p.tick()
+        ok(c.ticks > ticks, 'a region page: the camera ticks (Schizo 1 Dec 2026)') same(c.words, {})
         p.pad('back'); p.tick()
         -- The Hair Salon: a stock tile, then a CNS tile, then a stock tile again: kept each frame, nothing else.
         local c2 = fake_cam()
@@ -2237,20 +2239,76 @@ return run('page', {
         end
         same(c2.words, {}, 'no light word from a tile')
     end,
-    camera_keys_do_nothing_on_a_region_page = function()
+    -- Schizo 1 Dec 2026: the camera works on a region page alone (keys, L3, its ticks with the pad's view, SB's right
+    -- stick paused there); on a page over it not, said once a page open.
+    camera_works_on_a_region_page = function()
         local c = fake_cam()
-        local p, s = on_button({}, 'head', {cam = c})
+        function c.tick(_, top, view) c.ticks = c.ticks + 1; c.top, c.view = top, view end
+        local p, s, _, _, _, _, R = on_button({}, 'head', {cam = c})
         eq(p.pad('select'), true)
-        local before = c.ticks -- The camera works on the grid: it ticked there.
-        eq(p.key('cam_left'), true) eq(p.key('cam_mode'), true)
-        s.bits = 0; p.tick(); s.bits = 2; p.tick()
-        same(c.words, {}) eq(c.toggles, 0) eq(c.ticks, before, 'no camera tick on the region page')
-        eq(count(s.logs, 'camera: not on a region page'), 1, 'once a page open')
-        s.bits = 0; p.tick()
-        p.pad('back'); s.now = 1; p.pad('select')
-        p.key('cam_left')
-        eq(count(s.logs, 'camera: not on a region page'), 2, 'again on the next open')
-        eq(held(s), 1)
+        local before = c.ticks
+        eq(p.key('cam_left'), true) same(c.words, {'cam_left'}, 'J turns')
+        p.tick() ok(c.ticks > before, 'the camera ticks') eq(c.view, true, "the pad's view")
+        eq(c.top, false, 'no mouse read: not the mouse camera')
+        eq(s.sticks[#s.sticks], true, "SB's right stick paused: ours turns")
+        s.mouse = {2400, 1000}; p.tick() eq(c.top, true, 'the mouse over EVE: drags and the wheel move the camera')
+        s.mouse = {500, 1000}; p.tick() eq(c.top, false, 'over our list: its scroll and clicks')
+        eq(p.key('cam_mode'), true) eq(c.toggles, 1, 'C: the camera mode')
+        p.key('cam_mode')
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        p.key('right') eq(opened(s)[1], 'open_outfit', 'Colour & options over the page')
+        eq(p.key('cam_left'), true) eq(#c.words, 1, 'no camera word under a closet page')
+        eq(count(s.logs, 'camera: not on a closet page'), 1, 'said once')
+        p.tick() eq(s.sticks[#s.sticks], false, "SB's right stick back under the page")
+    end,
+    -- The mouse on a region page: a right click on our list is back, over EVE it is the camera's turn (no back);
+    -- a left click over EVE wears nothing.
+    region_page_right_click_is_back_only_on_the_list = function()
+        local p, s, _, _, _, _, R = on_button({}, 'head')
+        p.pad('select')
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        s.mouse = {2400, 1000}
+        eq(p.click('left'), true) eq(#s.wears, 0, 'a left click over EVE wears nothing')
+        eq(p.click('right'), true) eq(R.up, true, 'over EVE: the camera turns, the page stays')
+        s.mouse = {500, 1000}
+        eq(p.click('right'), true) eq(R.up, false, 'on the list: back')
+    end,
+    -- The Head page zooms in on her head at its open, the zoom from before back at its close (back, forget).
+    head_page_frames_her_head = function()
+        local c = fake_cam()
+        c.frames = {}
+        function c.frame(on) c.frames[#c.frames + 1] = on end
+        local p = on_button({}, 'head', {cam = c})
+        p.pad('select') same(c.frames, {true}, 'framed at the open')
+        p.pad('back') same(c.frames, {true, false}, 'back at the close')
+        local q, _, _, _, _, B = on_button({}, 'presets', {cam = c})
+        q.pad('select') same(c.frames, {true, false}, 'Presets: no framing')
+        q.pad('back'); B.focus_id = 'head'; q.tick(); q.pad('select')
+        q.forget('test') same(c.frames, {true, false, true, false}, 'forget puts it back')
+    end,
+    -- A pack piece of a region page (Head's glasses): Colour & options by D-pad Right, the Right arrow and a click on
+    -- its hint; the hint shows on a piece only (not None); back opens the Head page on that row.
+    region_piece_opens_colour_by_dpad_key_and_hint = function()
+        for _, how in ipairs({'dpad', 'key', 'hint'}) do
+            local p, s, _, _, _, _, R = on_button({}, 'head')
+            p.pad('select')
+            local function has(id)
+                for _, h in ipairs(s.hint_line or {}) do if h.id == id then return true end end
+                return false
+            end
+            R.sel = {id = 'none:Glasses', slot = 'Glasses', none = true}
+            p.tick() eq(has('colour'), false, how .. ': None has no Colour & options')
+            R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+            p.tick() eq(has('colour'), true, how .. ': the Colour & options hint')
+            if how == 'dpad' then s.held = 3; p.tick()
+            elseif how == 'key' then eq(p.key('right'), true)
+            else s.hint_hover = 'colour'; eq(p.click('left'), true); s.hint_hover = nil end
+            eq(opened(s)[1], 'open_outfit', how) eq(opened(s)[2], 'g', how)
+            same(map(opened(s)[3]), {Glasses = 'g'}, how .. ': the piece on the studio')
+            eq(R.up, false, how)
+            eq(p.pad('back'), true) eq(R.up, true, how .. ': the Head page again') eq(R.from, 'Glasses:g', how)
+            s.held = 0
+        end
     end,
     -- The in-game case: SB's real Nano Suit list or Exterior grid read by closet/equip/list.lua (fakes of the pause
     -- menu), the real camera: L3's press turns the camera mode on (every SB action held) and off, by pad; C by key.
@@ -2339,10 +2397,10 @@ return run('page', {
         same(shows[#shows], {{h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour'},
             {h.camera, 'None', key = 'C'}})
         same(s.tells, {}, 'no notice')
-        -- A region page: no camera line.
+        -- A region page: the camera line too (Schizo 1 Dec 2026: its bottom bar was empty).
         L.kind = nil; s.W.inven.vis = 1; p.tick()
         B.focus_id = 'head'; p.tick(); p.pad('select'); p.tick()
-        eq(shows[#shows], false, 'none on a region page')
+        same(shows[#shows], {{h.camera, 'None', key = 'C'}}, 'the camera hint on a region page')
     end,
     -- In the Hair Salon, Colour & options is F (keyboard) and Y (pad, UI_FaceButton_Top / refresh): Right and the
     -- D-pad move the hairstyle grid. A right click on our tile and a click on the hint still open the options page.
@@ -2435,7 +2493,9 @@ return run('page', {
         p.key('cam_mode') eq(c.on, true, 'the camera works on the grid') eq(held(s), 1)
         B.focus_id = 'head'; p.tick()
         eq(p.pad('select'), true) p.tick()
-        eq(c.on, false, 'the region page leaves the camera mode') eq(held(s), 1, 'the page keeps its hold')
+        eq(c.on, true, 'the camera works on the region page too') eq(held(s), 1, 'the page keeps its hold')
+        eq(p.pad('back'), true) eq(c.on, false, 'B leaves the camera mode first') eq(p.showing(), true)
+        eq(held(s), 1, 'the page keeps its hold')
     end,
     -- Game check of 70c7d235: in Custom only 'Sort: Custom' showed; the camera hint, the Colour & options hint and SB's
     -- tab strip and hint bar were gone. In Custom the camera works (C, cam_mode) and a highlighted custom outfit opens

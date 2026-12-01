@@ -63,8 +63,8 @@
 -- tanv=the tangent of its vertical half-angle}, or nil (no studio, no camera, an engine error: logged once).
 -- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
 -- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
--- Cam.new(o) -> {tick(dt, top), keep(), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look,
--- tanv}|nil, light() -> preset, factor, spin, lift, forget(), stop()}.
+-- Cam.new(o) -> {tick(dt, top, view), keep(), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look,
+-- tanv}|nil, frame(head), light() -> preset, factor, spin, lift, forget(), stop()}.
 -- Facts:
 --   ASBStudioActor.TargetSplineProgress float +0x810 (clamped 0..1), TargetCameraRotationYaw float +0x820, written by
 --     reflected name [V pass2; P3 log step 4: damped, moves in SB's list only].
@@ -138,6 +138,13 @@ Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_L
 Cam.HELD={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_L_Rim_SpotLight=true,Ch_Main_SpotLight=true,
     Ch_R_Rim_SpotLight=true}
 Cam.DRAG=8 -- Layout units a left press moves before it pans: a shorter press stays a click.
+-- Degrees a second the right stick at full turns the view on a region page (tick's view), outside the camera mode.
+-- shortcut: a starting value, not SB's own rate; tune at the game check.
+Cam.TURN=90
+-- TargetSplineProgress the Head page frames her head at (its open; its close puts the zoom from before back): the
+-- spline's end, the nearest SB's studio camera goes [V camera.lua facts: TargetSplineProgress clamped 0..1, the zoom in
+-- is up]. shortcut: whether the end of SB's spline frames the head is not read; frame() logs the camera's place.
+Cam.HEAD=1
 -- Moving the light around her (the pivot, camera mode only): SPIN degrees a Left or Right arrow, RAISE cm a Page Up or
 -- Page Down; SPIN_RATE degrees and LIFT_RATE cm a second with Square held and the right stick at full; MSPIN degrees
 -- and MLIFT cm a layout unit of a Shift + right drag. The height within LIFT either way. Starting values to tune in game.
@@ -194,6 +201,7 @@ function Cam.new(o)
     -- SB's own lights until the lighting is set in the camera mode (Schizo 1 Dec 2026; before: 'studio', note 36).
     local preset,factor='game',1
     local on=false -- The camera mode.
+    local framed=nil -- The zoom before the Head page framed her head (frame), or nil.
     local loaded=false -- The file read.
     -- at: {a=actor, full, roots={{c, base}}, light={c, base} (Ch_Light_Root's), lights={{c, name, i, col}},
     -- spots={{c, name, i}}, pivot (nil: not made yet, false: none), held={SB's lights on it}} for the studio last read.
@@ -467,7 +475,8 @@ function Cam.new(o)
 
     -- top: SB's top Equipment screen (no list, no closet page): there a left drag pans and the wheel zooms outside the
     -- camera mode too (on a list they are SB's: a click, its scroll).
-    function self.tick(dt,top)
+    -- view: a region page: outside the camera mode the right stick's x turns (TURN) and LT and RT zoom (ZRATE).
+    function self.tick(dt,top,view)
         dt=clamp(tonumber(dt) or 0,0,0.1)
         nudge_t=nudge_t-dt
         if not loaded then load() end
@@ -493,7 +502,7 @@ function Cam.new(o)
                 move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
                 if r~=l then turn(0,(r-l)*Cam.ZRATE*dt) end
             end
-        end
+        elseif view and (sx~=0 or r~=l) then turn(sx*Cam.TURN*dt,(r-l)*Cam.ZRATE*dt) end
         lt,rt=pl,pr
         local keys=o.held_keys and o.held_keys() or 0
         if held(keys,4) then
@@ -583,6 +592,29 @@ function Cam.new(o)
         if ran then return got end
         if not said then said=true; log('camera: '..tostring(got)) end
         return nil
+    end
+    -- The Head page's framing: frame(true) zooms to HEAD and keeps the zoom from before (a second call keeps the
+    -- first); frame(false) puts it back. Each logs the progress and the camera's place (shot), so a game check shows
+    -- whether HEAD frames her head.
+    function self.frame(head)
+        if not loaded then load() end
+        local s=studio()
+        if not s then return end
+        local ran,why=pcall(function()
+            local live=nudged and saved or s.a.TargetSplineProgress
+            if head then
+                if framed==nil then framed=live end
+                dzoom=Cam.HEAD-live
+            elseif framed~=nil then
+                dzoom,framed=framed-live,nil
+            else return end
+            local c=self.shot()
+            log(('camera: head framing %s: progress %.3f to %.3f; camera at %s'):format(head and 'on' or 'off',live,
+                live+dzoom,c and ('%.0f %.0f %.0f looking %.2f %.2f %.2f'):format(c.at.X,c.at.Y,c.at.Z,
+                (c.look.X-c.at.X)/Cam.LOOK,(c.look.Y-c.at.Y)/Cam.LOOK,(c.look.Z-c.at.Z)/Cam.LOOK) or 'unread'))
+        end)
+        if not ran then fail(why) end
+        apply()
     end
     function self.light() if not loaded then load() end return preset,factor,spin,lift end
     function self.forget()

@@ -114,9 +114,13 @@
 --     click opens no region page.
 --   The studio camera (closet/equip/camera.lua) works on SB's Equipment page with no closet page and no Hair Salon up:
 --     SB's Exterior grid and its lists (SB's studio damps zoom and yaw only on a list [research]; pan and lights work
---     on both). There it ticks each frame and takes the camera words of the keys (cam_*, light_*). Elsewhere those
---     words and L3 do nothing and log once ('camera: not on a region page' on a region or Shape page, once a page
---     open). Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
+--     on both), and on a region page alone (Schizo 1 Dec 2026): there the mouse off our list moves it as on the top
+--     screen (a right press over EVE turns, not back), the right stick turns and LT and RT zoom (cam.tick's view, SB's
+--     right stick paused), its hints show, and the Head page zooms in on her head at its open (cam.frame), the zoom
+--     from before back at its close. There it ticks each frame and takes the camera words of the keys (cam_*,
+--     light_*). Elsewhere those words and L3 do nothing and log once ('camera: not on a closet page' on a page over a
+--     region page, once a page open). On a region page a pack piece (a slot and a fit) opens its Colour and options
+--     page by D-pad Right, the Right arrow and a click on its hint, as on SB's list. Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
 --     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
 --     0, 1 under a closet page. In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
 --     D-pad Right press (coop_held 3) steps the light preset in place of the Colour key, the Right and Left arrows move
@@ -141,9 +145,10 @@
 local Fits=require('closet.fits')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
+local RegionList=require('closet.equip.region_list')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
-for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot','show'}) do
+for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot','show','frame'}) do
     NONE[k]=function() end
 end
 NONE.mode=function() return false end
@@ -659,6 +664,7 @@ function EquipPage.new(o)
         put_back(e)
         if #stack==0 then
             ended(e,true)
+            if e.region=='head' and cam.frame then cam.frame(false) end -- The framing from before the Head page.
             if e.region=='custom' then sort_off(); focus_sb(e) -- Back on the Custom sort: SB's list as SB sorted it.
             elseif e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
         elseif e.over then -- The region page under it again.
@@ -705,6 +711,8 @@ function EquipPage.new(o)
         counted=drain()
         stack[#stack+1]=e
         self.hold(1)
+        -- The Head page frames her head (Schizo 1 Dec 2026); its close puts the zoom from before back.
+        if id=='head' and cam.frame then cam.frame(true) end
         return true
     end
     local function on_region() local top=stack[#stack]; return top and top.region or nil end
@@ -938,8 +946,19 @@ function EquipPage.new(o)
         else sort_seen[v]=true end
     end
     -- Why the camera does nothing here, or nil on SB's list with no closet page.
+    -- A region page alone (Head, Presets, ...): the camera works there too (Schizo 1 Dec 2026); a page over it not.
+    local function region_view() return #stack==1 and stack[1].region~=nil and not custom_only() end
+    -- The mouse read and off our region list's box (RegionList.AT): there the mouse moves the camera, a right press
+    -- turns it (on the list a right click is back). No mouse read: false.
+    local function off_list()
+        local x,y=nil,nil
+        if o.pointer then x,y=o.pointer() end
+        local A=RegionList.AT
+        return x~=nil and y~=nil and not (x>=A.x and x<A.x+A.w and y>=A.y and y<A.y+A.h)
+    end
     local function cam_where()
-        if stack[1] and stack[1].region and not custom_only() then return 'camera: not on a region page' end
+        if region_view() then return nil end
+        if stack[1] and stack[1].region and not custom_only() then return 'camera: not on a closet page' end
         -- SB's Exterior grid, one of its lists or the Custom list in SB's list.
         if (#stack==0 or custom_only()) and not salon.shown() then return nil end
         return "camera: only on SB's Equipment page"
@@ -960,11 +979,12 @@ function EquipPage.new(o)
         sticks_on=on
         if o.pause_sticks then o.pause_sticks(on) end
     end
+    -- SB's right stick paused in the camera mode and on a region page (our view turns and zooms there: cam.tick's view).
     local function sync()
         local m=cam.mode()==true
+        sticks(m or region_view())
         if m==cam_on then return end
         cam_on=m
-        sticks(m)
         self.hold((m or #stack>0) and 1 or 0)
     end
     -- The hint line (closet/equip/hints.lua) in reading order, or nil: in camera mode its keys, else the key that turns
@@ -1064,6 +1084,7 @@ function EquipPage.new(o)
             local e=table.remove(stack)
             popped(e,cause)
             if e.region then pcall(region.close) end
+            if e.region=='head' and cam.frame then pcall(cam.frame,false) end
             put_back(e)
         end
         asked=0
@@ -1178,9 +1199,19 @@ function EquipPage.new(o)
     -- A row with options to open: our custom outfit or pack row (fit), not a base-game row (a stock row: display; SB's
     -- own rows are nil). Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows.
     local function has_options(row) return row~=nil and row.fit~=nil and not row.display end
+    -- A region page's pack piece (a slot and a fit): not None, a preset row or an action row.
+    local function region_options(row) return has_options(row) and row.slot~=nil and not row.preset end
     -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it); else
     -- nothing of ours (SB's rows and the stock rows: no page, as no hint).
     local function colour()
+        -- A pack piece of a region page (Head's face and head pieces): its Colour and options page over the page, the
+        -- piece worn with the look on the studio; back opens the region page again on that row.
+        if region_view() then
+            local row=region.selected()
+            if not region_options(row) then return false end
+            local fit,look=row.fit,region_look(row)
+            return open(function() pm.open_outfit(fit,look) end,row.id)
+        end
         if custom_only() then -- A custom outfit row of the Custom list: its Colour and options page over it.
             local row=region.selected()
             if not (row and row.fit) then return false end
@@ -1212,6 +1243,7 @@ function EquipPage.new(o)
     -- (colour() opens its page).
     local function can_colour()
         if cam_on then return false end
+        if region_view() then return region_options(region.selected()) end
         if custom_only() then return has_options(region.selected()) end
         if #stack>0 or not cur then return false end
         if cur.target==salon then return has_options(cur.row) end
@@ -1247,6 +1279,7 @@ function EquipPage.new(o)
         if word=='back' then return back() end
         if word=='select' then return region_select() end
         if word=='right' and not pad and on_region()=='body' then return open(function() pm.open_shape() end) end
+        if word=='right' and not pad and region_view() then colour(); return true end -- The Right arrow: Colour & options.
         if word=='right' and not pad and custom_only() then colour() end -- The Right arrow: Colour & options.
         return true
     end
@@ -1333,7 +1366,11 @@ function EquipPage.new(o)
         if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
         if button=='left' and hints.hovered and hints.hovered()=='save_preset' then return save_preset('a click') end
         if on_region() then
-            if button=='right' then return back() end
+            if button=='right' then
+                if region_view() and off_list() then return true end -- Over EVE: the camera's right drag turns.
+                return back()
+            end
+            if button=='left' and region_view() and off_list() then return true end -- Over EVE: the left drag pans.
             return button=='left' and region_select()
         end
         -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;
@@ -1458,13 +1495,16 @@ function EquipPage.new(o)
             if not cam_where() then
                 cam_said=nil
                 local t=clock()
-                -- SB's top Equipment screen (no list, no page): a left drag pans and the wheel zooms there.
-                cam.tick(cam_at and t-cam_at or 0,#stack==0 and not sb_list_shown())
+                -- SB's top Equipment screen (no list, no page): a left drag pans and the wheel zooms there; on a region
+                -- page too with the mouse off our list (over it the wheel scrolls and a click picks), and the pad turns.
+                local view=region_view()
+                cam.tick(cam_at and t-cam_at or 0,#stack==0 and not sb_list_shown() or view and off_list(),view)
                 cam_at=t
                 sync()
             else
                 cam_at=nil
                 if cam_on then leave() end
+                sticks(false)
                 if cam.keep then cam.keep() end
                 if l==1 and l3==0 then refused() end
             end
@@ -1523,10 +1563,14 @@ function EquipPage.new(o)
             local ok_label,e_label=pcall(label_show,sort and names and names[sort] or nil)
             if not ok_label then why('label',"SB's sort label: "..tostring(e_label)) end
             if on_region() and not custom_only() then
-                -- 3 D-pad Right alone [R main/boot.lua coop_held]: Body's Shape page.
-                if h==3 and dpad~=nil and dpad~=3 and on_region()=='body' and open(function() pm.open_shape() end) then
+                -- 3 D-pad Right alone [R main/boot.lua coop_held]: in the camera mode the light preset, on Body the
+                -- Shape page, on a pack piece its Colour and options page. R3 in the camera mode: its reset.
+                local edge=h==3 and dpad~=nil and dpad~=3
+                if edge and cam_on then cam.word('light_next')
+                elseif edge and on_region()=='body' and open(function() pm.open_shape() end) then
                     dropped_at=clock()+EquipPage.DROP
-                end
+                elseif edge and colour() then dropped_at=clock()+EquipPage.DROP end
+                if r==1 and r3==0 and cam_on then cam.reset() end
             elseif #stack>0 and not custom_only() then
                 -- shortcut: the ups of a frame walk before its downs, the order of both in one frame is not counted.
                 local u,d=nil,nil
