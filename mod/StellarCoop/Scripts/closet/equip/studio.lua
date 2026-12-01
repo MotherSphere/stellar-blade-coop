@@ -400,6 +400,13 @@ function Studio.new(o)
     -- the whole outfit. A path is looked up by its soft object path (core/unreal.lua U.object_at: a name-hash find,
     -- never a load or a walk) once that is proven, else by StaticFindObject; a missing one is loaded with no second
     -- find (Dress.resolve's cold).
+    -- Each load is still one synchronous LoadAsset in its frame (review of 989101e8). No async route is taken yet:
+    -- UE4SS 4.0's Lua has only LoadAsset (Mods/shared/Types.lua: "Must only be called from within the game thread").
+    -- SB's async UKismetSystemLibrary::LoadAsset (Ghidra 26123051: name table 0x1465b5ca0, exec 0x14482ba40) takes an
+    -- FOnAssetLoaded delegate and an FLatentActionInfo, whose Lua marshalling is not checked in game. StaticFindObject
+    -- 0x142b957b0 passes internal flags 0 to 0x142b956b0 (0x142b95a87): no AsyncLoading exclusion there, so a find
+    -- during the load could give SetSkeletalMesh a mesh still loading. The keep (core/keep.lua, game/keep.h) holds
+    -- at most 128 paths for the whole game run: no room for preview assets without a change to that shared piece.
     local warm_fit,warm_paths,warm_i=nil,{},1
     local function ctx()
         local ok,pc=pcall(U.controller)
