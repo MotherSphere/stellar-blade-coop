@@ -487,11 +487,18 @@ return run('buttons', {
         lily.enabled = false
         function lily:GetIsEnabled() return self.enabled ~= false end
         function lily:SetIsEnabled(v) self.enabled = v == true end
-        local b, spy = make(p, {'presets', 'head'})
+        local now = 0
+        local spy = {logs = {}}
+        local b = Buttons.new({master = function() return p.master end, shown = function() return {'presets', 'head'} end,
+            glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
+            log = function(m) spy.logs[#spy.logs + 1] = m end, clock = function() return now end})
         b.tick()
         eq(lily.bLocked, false, 'cleared on the first tick') eq(lily.enabled, true)
         lily.bLocked = true
         lily.enabled = false
+        b.tick()
+        eq(lily.bLocked, true, 'perf round: not read again within Buttons.UNLOCK s')
+        now = now + Buttons.UNLOCK
         b.tick()
         eq(lily.bLocked, false, 'cleared again while the tiles stay') eq(lily.enabled, true)
         local said = 0
@@ -499,6 +506,28 @@ return run('buttons', {
             if l:find('unlocked WB_Equip_LookButton5', 1, true) then said = said + 1 end
         end
         eq(said, 1, 'one line a Lua load')
+    end,
+    -- Perf round: a tick with the same tiles walks no widget tree and sets no move again; a new Comrades row does.
+    a_quiet_tick_walks_nothing = function()
+        F.reset()
+        local p = F.page({})
+        local b = make(p, {'presets', 'head', 'body'})
+        b.tick()
+        local counted = {}
+        for _, w in ipairs({p.main, p.main.VerticalBox_0, p.buttons[4], p.buttons[5]}) do
+            local get, set = w.GetFName, w.SetNavigationRuleExplicit
+            w.GetFName = function(...) counted.names = (counted.names or 0) + 1; return get(...) end
+            if set then
+                w.SetNavigationRuleExplicit = function(...) counted.moves = (counted.moves or 0) + 1; return set(...) end
+            end
+        end
+        for _ = 1, 3 do b.tick() end
+        eq(counted.names, nil, 'no walk by name') eq(counted.moves, nil, 'no move set again')
+        eq(F.count('Create'), 3, 'no button made again')
+        local vb = p.main.VerticalBox_0
+        vb.children[#vb.children + 1] = F.panel('HorizontalBox_8') -- SB adds a Comrades row.
+        b.tick()
+        ok((counted.moves or 0) > 0, 'a new Comrades row: its moves set')
     end,
     no_tile_left_gives_sb_rules_back = function()
         F.reset()

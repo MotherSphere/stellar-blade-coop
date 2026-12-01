@@ -237,14 +237,14 @@ local function frame_icons()
     frame_one()
     icons.pass()
 end
--- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: Presets, then the regions with pieces, read at most
--- once a second (closet/ui/model.lua's tiles walk every fit), each with its glyph (closet/ui/icons/<id>.png).
+-- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: Presets, then the regions with pieces, each with
+-- its glyph (closet/ui/icons/<id>.png). Perf round: the regions are read again only when the catalogue (Fits.use
+-- makes a new Fits.PACKS) or the count of shape rows changed, not each second (closet/ui/model.lua's tiles walk every fit).
 local Buttons=require('closet.equip.buttons')
-local SHOWN_EVERY=1 -- s between two reads of the regions with pieces.
-local shown_at,shown_ids=-math.huge,{}
+local shown_key,shown_ids=nil,{}
 local buttons=Buttons.new({log=log,master=menu_up,glyph=icons.glyph,shown=function()
-    local now=os.clock()
-    if now>=shown_at then shown_at,shown_ids=now+SHOWN_EVERY,Buttons.shown(model,require('closet.slots'),shape) end
+    local key=tostring(equip_fits.PACKS)..'|'..tostring(equip_fits.BY_ID)..'|'..#(shape.rows() or {})
+    if key~=shown_key then shown_key,shown_ids=key,Buttons.shown(model,require('closet.slots'),shape) end
     return shown_ids
 end})
 -- A region's page (closet/equip/region_list.lua): our instance of SB's live list class with copies of SB's row (the

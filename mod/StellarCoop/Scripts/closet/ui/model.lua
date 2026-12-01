@@ -287,8 +287,13 @@ function Model.new(o)
             local piece = m.piece(id, slot)
             if piece then
                 local fit = Fits.get(id)
-                out[#out + 1] = {fit = id, name = piece.Name, outfit = fit.Outfit, pack = fit.Pack, off = piece.Off,
-                    locked = not o.installed(id), covers = piece.Covers, also = piece.Occupies}
+                -- locked read on first use, as a head tile's (perf round: counting tiles loaded every mesh).
+                out[#out + 1] = setmetatable({fit = id, name = piece.Name, outfit = fit.Outfit, pack = fit.Pack,
+                    off = piece.Off, covers = piece.Covers, also = piece.Occupies}, {__index = function(tile, k)
+                        if k ~= 'locked' then return nil end
+                        rawset(tile, 'locked', not o.installed(id))
+                        return tile.locked
+                    end})
             end
         end
         return out

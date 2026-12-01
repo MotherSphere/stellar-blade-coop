@@ -54,6 +54,7 @@
 local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
 local Buttons={}
+Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may lock one again).
 
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
@@ -288,6 +289,17 @@ function Buttons.new(o)
     local sb_rules={} -- {w, full, dir, rule (nil: not read)} by full name and direction: SB's rules before ours.
     local told={}
     local function once(m) if not told[m] then told[m]=true; log(m) end end
+    -- Perf round (buttons 19-21 ms a pass in run16): the widgets found by name under the main tab and SB's tiles'
+    -- inner Buttons, kept for the pause menu (each find walks up to WALK_CAP widgets); the unlock runs at most once
+    -- a Buttons.UNLOCK s while our tiles stay, the Comrades moves only when VerticalBox_0's child count changed.
+    local found,unlock_at,nav_n={},-math.huge,nil
+    local function find_kept(w,name)
+        local x=found[name]
+        if x and U.valid(x) then return x end
+        x=w and find(w,name)
+        found[name]=x
+        return x
+    end
     local function live(k) return k~=nil and U.valid(k.w)~=nil and full(k.w)==k.full end
     -- The icon Image's name: the one LookButton1 and LookButton3 hold with different brush resources.
     local function icon_name(main)
@@ -447,17 +459,20 @@ function Buttons.new(o)
             end
         end)
     end
-    local function unlock(w,said)
+    local function unlock(w,said,name)
         unlock_one(w,said)
-        for _,b in ipairs(inner_buttons(w)) do unlock_one(b,said) end
+        local inner=found['inner '..name]
+        if not inner then inner=inner_buttons(w); found['inner '..name]=inner end
+        for _,b in ipairs(inner) do unlock_one(b,said) end
     end
     local function unlock_look(main)
         if not main then return end
+        unlock_at=clock()+Buttons.UNLOCK
         for _,name in ipairs(LOOK) do
-            local w=find(main,name)
+            local w=find_kept(main,name)
             if w then
                 local said={}
-                unlock(w,said)
+                unlock(w,said,name)
                 if #said>0 then once('equip buttons: unlocked '..table.concat(said,', ')) end
             end
         end
@@ -471,7 +486,8 @@ function Buttons.new(o)
         end
     end
     local function comrades_nav(vb)
-        local title=find(vb,TITLE)
+        pcall(function() nav_n=tonumber(vb:GetChildrenCount()) end)
+        local title=find_kept(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
         if at<0 then return end
         local rows,n={},0
@@ -498,18 +514,21 @@ function Buttons.new(o)
         local m=o.master and U.valid(o.master())
         if not m then return end
         menu=m
-        if full(m)~=mname then mname,rows,kept,icon,sb_rules=full(m),{},{},false,{} end
+        if full(m)~=mname then mname,rows,kept,icon,sb_rules,found,nav_n=full(m),{},{},false,{},{},nil end
         for _,r in ipairs(rows) do if not live(r) then rows,kept={},{}; break end end
         local ids=o.shown() or {}
         local same=#ids==#kept
         for i,id in ipairs(ids) do same=same and kept[i].id==id and live(kept[i]) end
         local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
-        unlock_look(main)
+        if not same or clock()>=unlock_at then unlock_look(main) end
         if same then
-            local vb=main and find(main,'VerticalBox_0')
-            if vb then comrades_nav(vb) end
+            local vb=main and find_kept(main,'VerticalBox_0')
+            local n=nil
+            if vb then pcall(function() n=tonumber(vb:GetChildrenCount()) end) end
+            if vb and n~=nav_n then comrades_nav(vb) end
             return
         end
+        found,nav_n={},nil -- A build: SB's tiles found again.
         remove_all()
         if #ids==0 then give_back() end -- No tile of ours: SB's tiles move as before.
         if #ids==0 or clock()<miss_at then return end
