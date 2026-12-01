@@ -593,7 +593,8 @@ function RegionList.new(o)
         local row=self.selected() or #cur.kept==0 and cur.empty or nil
         local d=panel()
         if row and d then
-            local n=List.detail(d,detail,row,function(vis) hid=hid or {d=d,full=full(d),vis=vis} end)
+            local n=List.detail(d,detail,row,function(vis) hid=hid or {d=d,full=full(d),vis=vis} end,
+                cur.region=='presets' and 'presets' or 'region',log)
             -- B5: SB's empty-slot message was over our texts (List.empty_off).
             if n>0 then once(("region list: %s: SB's empty-slot detail switched to our row's texts (%d widgets)"):format(
                 tostring(cur.region),n)) end

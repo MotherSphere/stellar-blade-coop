@@ -86,10 +86,10 @@ return run('region_list', {
     presets_rows_put_sbs_empty_slot_message_away = function()
         F.reset()
         local p = F.page({})
-        local root, contents, empty = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.widget('SizeBox_EmptyMessage', 4)
-        contents.vis = 1
-        root.children, contents.children = {contents, empty}, {p.title, p.desc}
-        contents.parent, empty.parent = root, root
+        local root, contents, empty = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.widget('SizeBox_EmptyMessage', 1)
+        local bg = F.widget('Image_BG', 4)
+        root.children, contents.children = {bg, contents, empty}, {p.title, p.desc}
+        contents.parent, empty.parent, bg.parent = root, root, root
         for _, t in ipairs({p.title, p.desc}) do
             t.parent, t.vis = contents, 0
             function t:GetParent() return self.parent end
@@ -97,6 +97,9 @@ return run('region_list', {
             function t:GetVisibility() return self.vis end
         end
         p.detail.Overlay_Root = root
+        List.SB_ITEM, List.DUMPED = {}, {}
+        ok(List.learn(p.detail), "SB's real item: its message not drawn")
+        contents.vis, empty.vis = 1, 4 -- SB's empty slot.
         local r, spy = make(p)
         r.open('presets', {{id = 'save', text = 'Save current look', line = 'Saves the look.'}})
         r.tick()
@@ -110,6 +113,13 @@ return run('region_list', {
             if m == "region list: presets: SB's empty-slot detail switched to our row's texts (2 widgets)" then said = said + 1 end
         end
         eq(said, 1, 'one line')
+        eq(bg.vis, 4, "SB's background untouched")
+        said = 0
+        for _, m in ipairs(spy.logs) do
+            if m == "equip detail: presets: SB's empty-slot message Hidden: SizeBox_EmptyMessage" then said = said + 1 end
+            if m:find("equip detail: presets: Overlay_Root's children", 1, true) then said = said + 10 end
+        end
+        eq(said, 11, 'the dump and the hidden message, once each')
         r.close() eq(contents.vis, 1, "SB's state back") eq(empty.vis, 4)
     end,
     -- After a scroll SB's reused entries drew the old row's text over the new one: a scroll remakes the entries, once

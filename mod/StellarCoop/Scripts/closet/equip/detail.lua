@@ -10,7 +10,7 @@
 -- detail lines use Collapsed and its visible kinds, so Hidden marks ours. show makes SB's widgets that hold our texts
 -- SelfHitTestInvisible while ours shows (B5: SB collapsed its item box under its empty-slot message); give_back puts
 -- back the visibility of each one still SelfHitTestInvisible.
--- Detail.new() -> {put(blocks, texts), hide(widgets) -> n, show(widgets) -> n, give_back(), forget()}: blocks
+-- Detail.new() -> {put(blocks, texts), hide(widgets) -> n, show(widgets) -> n, ours(w) -> bool, give_back(), forget()}: blocks
 -- {TextBlock|nil, ...}, texts {string|nil, ...} by place, widgets {widget, ...}; n the widgets whose visibility changed.
 local U=require('core.unreal')
 local Detail={}
@@ -86,6 +86,11 @@ function Detail.new()
             end)
         end
         shown={}
+    end
+    -- true when w's visibility is switched by us now (hide or show, not given back yet).
+    function self.ours(w)
+        local name=full(w)
+        return hidden[name]~=nil or shown[name]~=nil
     end
     -- Every kept block dropped with no engine call (the menu was freed).
     function self.forget() kept,hidden,shown={},{},{} end

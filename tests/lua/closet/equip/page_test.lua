@@ -662,20 +662,25 @@ return run('page', {
     our_tile_puts_sbs_empty_slot_message_away = function()
         local p, s, _, _, _, B = on_button({FullOutfit = 'x'}, 'presets')
         local W = s.W
-        local root, contents, empty = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.widget('SizeBox_EmptyMessage', 4)
-        contents.vis = 1
-        root.children, contents.children = {contents, empty}, {W.title, W.desc}
-        contents.parent, empty.parent = root, root
+        require('closet.equip.list').SB_ITEM = {}
+        local root, contents, empty = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.widget('SizeBox_EmptyMessage', 1)
+        local bg = F.widget('Image_BG', 4)
+        root.children, contents.children = {bg, contents, empty}, {W.title, W.desc}
+        contents.parent, empty.parent, bg.parent = root, root, root
         for _, t in ipairs({W.title, W.desc}) do
             t.parent = contents
             function t:GetParent() return self.parent end
             function t:IsVisible() return true end
         end
         W.detail.Overlay_Root = root
+        p.tick() -- SB's own tile on a real item: its message not drawn (List.learn).
+        contents.vis, empty.vis = 1, 4 -- SB's empty slot.
         B.focus_id = 'presets'; p.tick()
         eq(W.title.t, 'Presets') eq(contents.vis, 4, 'the tile texts drawn') eq(empty.vis, HIDDEN)
+        eq(bg.vis, 4, "SB's background untouched")
         p.tick()
         eq(count(s.logs, "equip: SB's empty-slot detail switched to tile presets's texts (2 widgets)"), 1)
+        eq(count(s.logs, "equip detail: tile: SB's empty-slot message Hidden: SizeBox_EmptyMessage"), 1)
         B.focus_id = nil; p.tick()
         eq(contents.vis, 1, "SB's state back") eq(empty.vis, 4)
     end,

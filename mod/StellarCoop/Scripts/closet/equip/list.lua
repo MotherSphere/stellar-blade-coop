@@ -100,7 +100,7 @@ end
 -- Our row's text and its pack's name in SB's detail panel d through detail (closet/equip/detail.lua); a panel SB hid
 -- is shown, its visibility handed to shown(vis) first. closet/equip/region_list.lua writes its rows the same way.
 List.SB_LINES={'VB_Skill','SB_Option','WB_EnhanceLevel','VB_Skill_ar','SB_Option_Ar','WB_EnhanceLevel_ar'}
-function List.detail(d,detail,row,shown)
+function List.detail(d,detail,row,shown,kind,say)
     if not d:IsVisible() then
         shown(d:GetVisibility())
         d:SetVisibility(SHOWN)
@@ -111,41 +111,109 @@ function List.detail(d,detail,row,shown)
     local f=row.fit and Fits.get(row.fit)
     local blocks={child(d,'Text_ItemName'),child(d,'Text_Desc')}
     detail.put(blocks,{row.text or '',row.line or (f and Fits.pack_line(f,row.fit)) or ''})
-    return List.empty_off(d,detail,blocks)
+    return List.empty_off(d,detail,blocks,kind,say)
 end
 -- B5 (game check of 30fbada4): after an empty SB slot (Earrings) SB's panel shows its empty-slot message and collapses
 -- its item box, so our texts went in unseen. Overlay_Root (WB_DetailSelect's root bound by name [V Ghidra FUN_141dc24b0,
 -- logic +0xb8], as Text_ItemName +0xf0 and Text_Desc +0xb68): the children holding our blocks and the boxes between
--- are shown, its other children (SB's message, its Equipped badge) Hidden, all given back by detail.give_back. No
--- name of SB's message is used: the tree is read. The count of widgets switched (0: nothing changed).
+-- are shown, given back by detail.give_back. Round 2: SB's empty-slot message is no name of ours (the tree is BP data,
+-- not in the exe). It is read from SB's own toggle: List.learn keeps, on a real item of SB's (Text_ItemName's boxes
+-- all drawn by SB), the full names of Overlay_Root's other children SB does not draw then (List.SB_ITEM). On our row
+-- only those of them drawn now are Hidden: SB's panel background, frame and badge are never touched. None learned yet:
+-- nothing Hidden, one line says so. Once a page kind (kind) one line dumps Overlay_Root's children: name, class,
+-- visibility. The count of widgets switched (0: nothing changed).
 List.ROOT='Overlay_Root'
-function List.empty_off(d,detail,blocks)
-    local root=child(d,List.ROOT)
-    if not root then return 0 end
-    local rname=full(root)
-    local keep={} -- Our blocks and their boxes up to root's child, by full name.
+List.SB_ITEM={} -- By Overlay_Root's full name: {child's full name=true} SB does not draw on a real item.
+List.DUMPED={} -- The page kinds whose Overlay_Root was dumped, and the lines said.
+local function kids(root)
+    local out,n={},0
+    pcall(function() n=tonumber(root:GetChildrenCount()) or 0 end)
+    for i=0,n-1 do
+        local c=U.valid(root:GetChildAt(i))
+        if c then out[#out+1]=c end
+    end
+    return out
+end
+-- Our blocks and their boxes up to root's child, by full name.
+local function chain(root,blocks)
+    local rname,keep=full(root),{}
     for _,b in pairs(blocks) do
-        local chain,w={},U.valid(b)
-        while w and #chain<16 do
-            chain[#chain+1]=w
+        local up_to,w={},U.valid(b)
+        while w and #up_to<16 do
+            up_to[#up_to+1]=w
             local up=U.valid(w.GetParent and w:GetParent())
             if up and full(up)==rname then
-                for _,x in ipairs(chain) do keep[full(x)]=x end
+                for _,x in ipairs(up_to) do keep[full(x)]=x end
                 break
             end
             w=up
         end
     end
+    return keep
+end
+local function vis_of(w)
+    local ok,v=pcall(function() return w:GetVisibility() end)
+    return ok and tostring(v) or '?'
+end
+local function class_of(w)
+    local ok,c=pcall(function() return U.text(w:GetClass():GetFName()) end)
+    return ok and c or '?'
+end
+-- SB's real item in the panel (every box of keep drawn, none switched by detail): what SB does not draw then.
+local function learn(root,keep,detail)
+    for _,w in pairs(keep) do
+        if not w:IsVisible() or (detail and detail.ours(w)) then return false end
+    end
+    local off={}
+    for _,c in ipairs(kids(root)) do
+        if detail and detail.ours(c) then return false end
+        if not keep[full(c)] and not c:IsVisible() then off[full(c)]=true end
+    end
+    List.SB_ITEM[full(root)]=off
+    return true
+end
+-- SB's own row or tile in panel d: what SB does not draw on a real item learned (nothing while SB shows its
+-- empty-slot message). true when learned.
+function List.learn(d)
+    local root=d and child(d,List.ROOT)
+    if not root then return false end
+    local keep=chain(root,{child(d,'Text_ItemName'),child(d,'Text_Desc')})
+    return next(keep)~=nil and learn(root,keep,nil)
+end
+function List.empty_off(d,detail,blocks,kind,say)
+    local root=child(d,List.ROOT)
+    if not root then return 0 end
+    local keep=chain(root,blocks)
     if not next(keep) then return 0 end
-    local others,shut={},{}
-    local n=0
-    pcall(function() n=tonumber(root:GetChildrenCount()) or 0 end)
-    for i=0,n-1 do
-        local c=U.valid(root:GetChildAt(i))
-        if c and not keep[full(c)] then others[#others+1]=c end
+    local rname=full(root)
+    local all=kids(root)
+    if say and kind and not List.DUMPED[kind] then
+        List.DUMPED[kind]=true
+        local parts={}
+        for _,c in ipairs(all) do
+            parts[#parts+1]=('%s %s %s%s'):format(U.text(c:GetFName()) or '?',class_of(c),vis_of(c),
+                keep[full(c)] and ' (ours)' or '')
+        end
+        say(("equip detail: %s: Overlay_Root's children (name class visibility): %s"):format(kind,
+            #parts>0 and table.concat(parts,', ') or 'none'))
+    end
+    learn(root,keep,detail)
+    local item=List.SB_ITEM[rname]
+    local msg,shut={},{}
+    for _,c in ipairs(all) do
+        if item and item[full(c)] and not keep[full(c)] and c:IsVisible() then msg[#msg+1]=c end
     end
     for _,w in pairs(keep) do shut[#shut+1]=w end
-    return detail.show(shut)+detail.hide(others)
+    local n=detail.show(shut)+detail.hide(msg)
+    if say and kind and n>0 then -- One line a kind and outcome.
+        local names={}
+        for _,c in ipairs(msg) do names[#names+1]=U.text(c:GetFName()) or '?' end
+        local line=("equip detail: %s: SB's empty-slot message %s"):format(kind,not item
+            and 'not known (no real item of SB seen yet): nothing Hidden'
+            or #names>0 and 'Hidden: '..table.concat(names,', ') or 'not drawn')
+        if not List.DUMPED[line] then List.DUMPED[line]=true; say(line) end
+    end
+    return n
 end
 
 function List.new(o)
@@ -375,8 +443,12 @@ function List.new(o)
         local row=self.hovered()
         local d=child(set,'WB_DetailSelect')
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
-        if row and d and not hiding() then List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end)
-        elseif not row then show_detail(set,true); name_title(not hiding() and d) end
+        if row and d and not hiding() then
+            List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end,'custom',log)
+        elseif not row then
+            show_detail(set,true); name_title(not hiding() and d)
+            List.learn(not hiding() and d) -- B5: SB's row: what SB does not draw on a real item.
+        end
         return kind
     end
     function self.refresh() dirty=true end

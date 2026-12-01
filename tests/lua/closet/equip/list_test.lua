@@ -235,16 +235,19 @@ return run('list', {
         Fits.PACKS = nil
     end,
     -- B5 (game check of 30fbada4): after an empty SB slot SB's panel showed 'No equipped Earrings.' over our rows: its
-    -- message box shown, its item box (our texts) Collapsed. Under Overlay_Root our texts' boxes are shown, the
-    -- other children Hidden; all given back off our row. Without Overlay_Root nothing changes.
+    -- message box shown, its item box (our texts) Collapsed. Round 2: on SB's real item List.learn reads which of
+    -- Overlay_Root's children SB does not draw (its message). On our row our texts' boxes are shown and only that
+    -- message is Hidden: SB's background and badge are untouched. All given back off our row. Overlay_Root's children
+    -- dumped once a page kind. Nothing learned: nothing Hidden, one line says so. Without Overlay_Root nothing changes.
     sbs_empty_slot_message_gives_way_to_our_texts = function()
         F.reset()
+        List.SB_ITEM, List.DUMPED = {}, {}
         local p = F.page({items = sb(48), focused = 1})
         local root, contents, vb = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.panel('VerticalBox_235')
-        local badge, empty = F.widget('Badge_Equip', 1), F.widget('SizeBox_EmptyMessage', 4)
-        contents.vis = 1 -- SB collapsed its item box on the empty slot.
-        root.children = {badge, contents, empty}
-        contents.children, contents.parent, badge.parent, empty.parent = {vb}, root, root, root
+        local badge, empty = F.widget('Badge_Equip', 1), F.widget('SizeBox_EmptyMessage', 1)
+        local bg = F.widget('Image_BG', 4)
+        root.children = {bg, badge, contents, empty}
+        contents.children, contents.parent, badge.parent, empty.parent, bg.parent = {vb}, root, root, root, root
         vb.children, vb.parent = {p.title, p.desc}, contents
         for _, t in ipairs({p.title, p.desc}) do
             t.parent, t.vis = vb, 0
@@ -254,16 +257,32 @@ return run('list', {
             function t:SetVisibility(v) self.vis = v end
         end
         p.detail.Overlay_Root = root
-        local l = make(p, {rows = function() return {{id = 'custom:c1', text = 'Ours 1'}} end})
+        local l, spy = make(p, {rows = function() return {{id = 'custom:c1', text = 'Ours 1'}} end})
+        -- SB's empty slot before any real item of SB: nothing known, nothing Hidden.
+        contents.vis, empty.vis = 1, 4
         l.tick()
+        p.lv.select(48) l.tick()
+        eq(contents.vis, 4, 'our texts drawn') eq(empty.vis, 4, 'not known: kept') eq(bg.vis, 4)
+        p.lv.select(2) l.tick()
+        eq(contents.vis, 1, "SB's own visibility back")
+        -- SB's real item: its item box drawn, its message not.
+        contents.vis, empty.vis = 0, 1
+        l.tick()
+        contents.vis, empty.vis = 1, 4 -- SB's empty slot.
         p.lv.select(48) l.tick()
         eq(p.title.t, 'Ours 1')
         eq(contents.vis, 4, 'our texts drawn') eq(vb.vis, 0, 'a shown box kept as it was')
-        eq(empty.vis, 2, "SB's empty-slot message hidden") eq(badge.vis, 2, 'its badge hidden')
-        eq(List.empty_off(p.detail, {hide = function() return 0 end, show = function() return 0 end}, {p.title}), 0,
-            'nothing to switch: 0')
+        eq(empty.vis, 2, "SB's empty-slot message hidden") eq(badge.vis, 1, 'its badge untouched')
+        eq(bg.vis, 4, "SB's background untouched")
+        eq(List.empty_off(p.detail, {hide = function() return 0 end, show = function() return 0 end,
+            ours = function() return false end}, {p.title}), 0, 'nothing to switch: 0')
         p.lv.select(2) l.tick()
         eq(contents.vis, 1, "SB's own visibility back") eq(empty.vis, 4) eq(badge.vis, 1)
+        local function said(m) local c = 0 for _, x in ipairs(spy.logs) do if x == m then c = c + 1 end end return c end
+        eq(said("equip detail: custom: Overlay_Root's children (name class visibility): Image_BG ? 4, Badge_Equip ? 1, "
+            .. "SizeBox_Contents ? 1 (ours), SizeBox_EmptyMessage ? 4"), 1, 'one dump a kind')
+        eq(said("equip detail: custom: SB's empty-slot message not known (no real item of SB seen yet): nothing Hidden"), 1)
+        eq(said("equip detail: custom: SB's empty-slot message Hidden: SizeBox_EmptyMessage"), 1)
         p.detail.Overlay_Root = nil
         p.lv.select(48) l.tick()
         eq(contents.vis, 1, 'no Overlay_Root: nothing shown') eq(empty.vis, 4, 'nothing hidden')

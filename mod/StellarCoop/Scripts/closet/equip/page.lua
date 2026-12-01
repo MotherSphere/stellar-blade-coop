@@ -740,14 +740,19 @@ function EquipPage.new(o)
             local lines=t.closet.equip and t.closet.equip.tiles or {}
             local kind=id=='presets' and 'presets' or EquipPage.COMING[id] and 'coming' or 'region'
             local n=List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
-                function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end)
+                function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end,'tile',log)
             -- B5: SB's empty-slot message was over our tile's texts (List.empty_off), one line a tile.
             if n>0 and not tile_said[id] then
                 tile_said[id]=true
                 log(("equip: SB's empty-slot detail switched to tile %s's texts (%d widgets)"):format(id,n))
             end
             tile_on=true
-        elseif tile_on then tile_back() end
+        else
+            if tile_on then tile_back() end
+            -- B5: SB's own tile in the panel: what SB does not draw on a real item (List.learn).
+            local m=menu()
+            List.learn(m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect))
+        end
     end
     -- The page how opens (a pm.open_* call) on top of the stack; the first one builds the online page in the master
     -- and hides SB's list. same: no row of ours changes under it. false when no master takes it.
