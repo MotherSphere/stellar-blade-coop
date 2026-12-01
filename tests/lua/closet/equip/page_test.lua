@@ -1115,6 +1115,31 @@ return run('page', {
         s.mouse = {130, 100}; s.now = 4; p.tick()
         eq(p.click('left'), false) same(R.opens, {'presets'}, 'moved off: no tile')
     end,
+    -- B4 (game check of 70ba5632): a click on SB's own tile opened SB's list with the keys' focus left on the tile;
+    -- the next Esc did nothing. SB's ListView takes the focus when the list shows and once more a frame later;
+    -- 'focused' only when SetUserFocus ran.
+    a_click_on_sbs_own_tile_gives_sbs_list_the_focus = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1; s.now = 1; p.tick()
+        local focused = 0
+        s.W.lv.SetUserFocus = function() focused = focused + 1 end
+        B.sb_hovered = function() return true end
+        p.click('left') eq(focused, 0, 'no list yet')
+        s.W.inven.vis = 0; s.now = 1.1; p.tick()
+        eq(focused, 1) eq(count(s.logs, "equip: SB's list opened by a click on SB's tile: SB's list focused"), 1)
+        s.now = 1.2; p.tick()
+        eq(focused, 2, 'once more a frame later')
+        eq(count(s.logs, "equip: SB's list opened by a click on SB's tile: SB's list focused again a frame later"), 1)
+        s.now = 1.3; p.tick() eq(focused, 2, 'twice a click') eq(#R.opens, 0)
+        s.W.lv.SetUserFocus = function() error('no focus') end
+        p.click('left'); s.now = 1.4; p.tick(); s.now = 1.5; p.tick()
+        eq(count(s.logs, "equip: SB's list opened by a click on SB's tile: SB's list not focused"), 2)
+        -- A click on SB's tile that opens no list: nothing once the window ends.
+        s.W.lv.SetUserFocus = function() focused = focused + 1 end
+        s.W.inven.vis = 1; s.now = 2; p.tick() p.click('left')
+        s.now = 2 + EquipPage.CLICK_FOCUS + 0.1; p.tick()
+        s.W.inven.vis = 0; s.now = 4; p.tick() eq(focused, 2, 'no focus long after the click')
+    end,
     the_page_ticks_and_stops_the_buttons_and_region_list = function()
         local p, _, L, _, _, B, R = make({})
         p.tick() eq(B.ticks, 1, 'on the Equipment page')

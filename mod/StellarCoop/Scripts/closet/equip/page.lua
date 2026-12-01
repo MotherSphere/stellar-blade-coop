@@ -110,7 +110,8 @@
 --     showing again under a region page is Hidden again. A page opened over a region page hides SB's list frame as
 --     a first entry.
 --     Back (B, Esc) on our button is SB's. On SB's grid the left clicks come from left_clicks while it counts (the
---     bind's then dropped; a count made before a pass that read none dropped).
+--     bind's then dropped; a count made before a pass that read none dropped). A click on SB's own tile gives the
+--     list it opens the keys' focus (focus_sb), once more a frame later.
 --   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
 --     header: the worn look); select on a piece or None (pad A, Enter, Space, a left click) wears it (model.choose
 --     then closet.wear); on a header nothing; the pad's and arrows' moves are the list's own (UMG). Back (B, Esc, a
@@ -288,6 +289,7 @@ function EquipPage.new(o)
     -- 70ba5632: 'presets copy 0/1' at a click with no move, after another window came in front): while the pointer
     -- stays within Cam.DRAG of that place a click there is on that tile.
     local last_hov=nil
+    local sb_click=nil -- {at, n}: a left click on SB's own grid tile (B4): SB's list it opens takes the keys' focus.
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
     -- step changed (texts_at: the texts at the last SortIndex read), or of several the one back at its text for that
@@ -1881,9 +1883,9 @@ function EquipPage.new(o)
             -- press. Our copies carry none of SB's tile delegates (FUN_141dd08a0 binds them by name to
             -- WB_Equip_LookButton1..7 only [Ghidra 26123051]); SB acted on its focused tile: its 'OnDefocused' refill
             -- (FUN_141dd1d00, read in S5 round 3 at the reshow in pass()).
-            if not salon.shown() and not sb_list_shown() and not (buttons.sb_hovered and buttons.sb_hovered()) then
-                click_at={at=clicked,x=px,y=py}
-            end
+            local sb_tile=not salon.shown() and buttons.sb_hovered and buttons.sb_hovered()
+            if sb_tile then sb_click={at=clicked,n=0} -- B4: SB's own tile; its list takes the focus (the pass).
+            elseif not salon.shown() and not sb_list_shown() then click_at={at=clicked,x=px,y=py} end
         end
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
@@ -2111,6 +2113,19 @@ function EquipPage.new(o)
                 elseif last_hov and not (px and py and math.abs(px-last_hov.x)+math.abs(py-last_hov.y)<
                         require('closet.equip.camera').DRAG) then last_hov=nil end
             end
+            -- B4 (game check of 70ba5632): a click on SB's own tile opened SB's list with the keys' focus left on the
+            -- tile (the next Esc did nothing). SB's ListView takes the focus when the list shows, and once more at
+            -- the next pass (Slate's focus may come a frame late). 'focused' only when SetUserFocus ran.
+            if sb_click then
+                if #stack>0 then sb_click=nil
+                elseif sb_list_shown() then
+                    sb_click.n=sb_click.n+1
+                    local ok=focus_sb(nil)
+                    log("equip: SB's list opened by a click on SB's tile: SB's list "..
+                        (ok and (sb_click.n==1 and 'focused' or 'focused again a frame later') or 'not focused'))
+                    if sb_click.n>=2 then sb_click=nil end
+                elseif sb_click.n>0 or clock()-sb_click.at>EquipPage.CLICK_FOCUS then sb_click=nil end
+            end
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
             local fine_tile,e_tile=pcall(tile_panel,tile)
             if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
@@ -2330,7 +2345,7 @@ function EquipPage.new(o)
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
-        texts_at,hint_wait,last_hov,clicks_read=nil,nil,nil,false
+        texts_at,hint_wait,last_hov,sb_click,clicks_read=nil,nil,nil,nil,false
         pcall(put_back,{hid=cam_bars}) -- SB's hint bar back from the camera mode.
         cam_bars={}
         top(false)
