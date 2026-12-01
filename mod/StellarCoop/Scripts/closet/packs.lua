@@ -14,7 +14,9 @@
 --                           wait); a read in steps going on is ended in this call
 --   loader.begin(check)  -> starts a read in steps (check: the load check first: each listed pack's size again)
 --   loader.step(budget)  -> true, catalogue, report once the read ended; false while it goes on. Each call does at
---                           least one pack, then more while its time stays under budget s.
+--                           least one pack, then more while its time stays under budget s. A pack over ALONE_BYTES
+--                           not kept from the last read starts no later than first in a step; the end (the index
+--                           write) is a step of its own. A pack that raises is left out of the catalogue and index.
 --   loader.busy()        -> whether a read in steps goes on
 --   report {packs = listed packs, reused = of them kept from the last read, indexed = of them from the index,
 --           read = of them read and parsed, new, changed, removed = against what the last read or the index knew,
@@ -34,6 +36,7 @@ local CnsImport = require('closet.cns_import')
 local Packs = {}
 
 Packs.MAX_BYTES = 1 << 20 -- the DLL's kMaxCnsBytes (link/pak_list.h): a longer pack is skipped, not parsed cut
+Packs.ALONE_BYTES = 32 << 10 -- a pack this large to parse or decode is the only pack of its step (113 KB: 8.6 ms)
 
 -- The list's lines CnsImport.should_read accepts, as {path=, size=, time=, copy=}, sorted by path. Other lines are
 -- dropped. copy: the name of the DLL's copy beside the list (coop-cns-pack-<n>.json), or nil; another name is no copy.
@@ -167,6 +170,7 @@ function Packs.new(env)
     function self.step(budget)
         if not job then begin() end
         local began = clock()
+        local did, wait = false, budget < math.huge -- did: a pack this step; wait: a later step may take the rest.
         job.report.steps = job.report.steps + 1
         repeat
             if job.checking then
@@ -181,12 +185,26 @@ function Packs.new(env)
                 end
             else
                 local e = job.entries[job.i]
+                -- The index is written on a step of its own (1.3 MB for 155 packs).
+                if not e and did and wait then break end
                 if not e then
                     job.spent = job.spent + clock() - began
                     return true, finish()
                 end
-                one(e)
+                -- A large pack not kept from the last read (a parse or an index literal that cannot be split) is the
+                -- only pack of its step.
+                local known = cache[e.path]
+                if did and wait and e.size > Packs.ALONE_BYTES
+                    and not (known and known.stamp == e.size .. ':' .. e.time) then break end
+                local ok, why = pcall(one, e)
+                if not ok then -- A pack that raised (a bad index line, a bad item) is left out of this read.
+                    cache[e.path], job.seen[e.path] = nil, nil
+                    job.report.failed[e.path] = tostring(why)
+                    say('raised ' .. e.path .. ' ' .. e.size .. ':' .. e.time,
+                        'closet packs: ' .. e.path .. ' left out: ' .. tostring(why))
+                end
                 job.i = job.i + 1
+                did = true
             end
         until clock() - began >= budget
         job.spent = job.spent + clock() - began

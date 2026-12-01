@@ -240,6 +240,28 @@ local tests={
         env.loader.begin()
         eq(env.loader.scan().a.DisplayName,'A','scan ends it') ok(not env.loader.busy())
     end,
+    -- Review of 32806452: a pack that raises (here a bad index) is left out; the read goes on and ends.
+    a_pack_that_raises_is_left_out=function()
+        local files={[A]=pack('a','A'),[B]=pack('b','B')}
+        local index={open=function() return 0 end,known=function() return {} end,save=function() end,put=function() end,
+            get=function(path) if path==A then error('bad item') end end}
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index})
+        local done,cat,report
+        for _=1,5 do done,cat,report=env.loader.step(math.huge) if done then break end end
+        ok(done,'the read ended') eq(cat.a,nil,'the raising pack left out') eq(cat.b.DisplayName,'B')
+        ok(report.failed[A]:find('bad item'),'its why') eq(count(env.logs,'left out: '),1,'said once')
+    end,
+    -- Review of 32806452: a large pack to parse starts a step; the index write is a step of its own.
+    a_large_pack_is_alone_in_its_step=function()
+        local now=0
+        local files={[A]=pack('a','A'),[B]=pack('b','B')}
+        local big=Packs.ALONE_BYTES+1
+        local env=fake('1 1 '..A..'\n'..big..' 2 '..B..'\n',files,nil,{clock=function() now=now+0.0001; return now end})
+        eq(env.loader.step(0.004),false,'A, then B waits') eq(env.reads[PAKS..'\\'..B],nil,'B not read yet')
+        eq(env.loader.step(0.004),false,'B alone, the end waits') eq(env.reads[PAKS..'\\'..B],1)
+        local done,cat,report=env.loader.step(0.004)
+        ok(done,'the end on its own step') eq(cat.b.DisplayName,'B') eq(report.steps,3)
+    end,
     load_check_drops_a_gone_pack_and_reads_a_resized_one=function()
         local sizes={}
         local files={[A]=pack('a','A'),[B]=pack('b','B')}

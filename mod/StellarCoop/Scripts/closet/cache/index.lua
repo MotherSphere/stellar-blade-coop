@@ -70,6 +70,22 @@ function Index.decode(text)
     return v
 end
 
+-- A decoded line the loader can take: items an array of tables, each with a string UniqueFitID and DisplayName
+-- (closet/cns_import.lua merge and closet/packs.lua items index and sort by them), and why nil or a string.
+function Index.valid(v)
+    if type(v) ~= 'table' or type(v.items) ~= 'table' then return false end
+    if v.why ~= nil and type(v.why) ~= 'string' then return false end
+    local n = 0
+    for _ in pairs(v.items) do n = n + 1 end
+    if n ~= #v.items then return false end
+    for _, item in ipairs(v.items) do
+        if type(item) ~= 'table' or type(item.UniqueFitID) ~= 'string' or type(item.DisplayName) ~= 'string' then
+            return false
+        end
+    end
+    return true
+end
+
 function Index.new(o)
     local lines, known, recs, dirty, opened = {}, {}, {}, false, false
     local said = {}
@@ -111,7 +127,7 @@ function Index.new(o)
         local l = lines[path]
         if not (l and l.stamp == stamp) then return nil end
         local v, why = Index.decode(l.lit or l.text:sub(l.from, l.to))
-        if type(v) ~= 'table' or type(v.items) ~= 'table' then
+        if not Index.valid(v) then
             lines[path] = nil
             o.log(('closet index: %s: a bad line (%s): read again'):format(path, tostring(why or 'no items')))
             return nil

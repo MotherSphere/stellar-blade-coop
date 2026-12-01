@@ -61,6 +61,13 @@ local tests={
         eq(b.open(),2)
         same(b.get('P1','1:1'),REC,'the good line') eq(b.get('P2','2:2'),nil,'the bad line: read again')
         ok(env.logs[#env.logs]:find('P2: a bad line'),'said')
+        -- A line that loads but holds a bad item (no UniqueFitID, or an item that is no table) is a bad line too.
+        for _,lit in ipairs({'{items={{DisplayName="x"}}}','{items={1}}','{items={{UniqueFitID="a"}}}',
+            '{items={},why=1}','{items={[2]={UniqueFitID="a",DisplayName="x"}}}'}) do
+            env.disk.I=Index.HEADER..'\tv1\nP\tP3\t3:3\t'..lit..'\n'
+            local c=env.index('v1')
+            eq(c.open(),1) eq(c.get('P3','3:3'),nil,lit..': read again')
+        end
         env.disk.I='garbage'
         eq(env.index('v1').open(),0,'no header: empty')
     end,
