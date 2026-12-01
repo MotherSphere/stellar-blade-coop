@@ -376,6 +376,32 @@ return run('hints', {
         eq(p.root.children[1].text, 'C  Camera')
         F.paths[Parts.CLASS.hint].make = made
     end,
+    -- Perf round 3 (run17: hints 66 ms at the first show, about 55 of it one LoadAsset of key C): the key icons are
+    -- looked up one a call off the menu and held, so the first show asks none; SB's hints read once with no key Image.
+    key_icons_are_preloaded_one_a_call_and_held = function()
+        F.reset()
+        local p = F.page({})
+        local asked, held, walks, logs = {}, {}, 0, {}
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_hints = function() walks = walks + 1; return {F.panel('WB_Common_IndicatorBtnDefault')} end,
+            log = function(m) logs[#logs + 1] = m end,
+            hold = function(t) held[#held + 1] = t end, clock = function() return 0 end,
+            key_texture = function(k) asked[#asked + 1] = k; return k ~= 'N' and F.obj('Texture2D_' .. k) or nil end})
+        local calls = 0
+        while h.preload_next() do
+            calls = calls + 1
+            eq(#asked, calls, 'one key a call')
+        end
+        eq(#asked, #Hints.KEYS, 'every key') eq(#held, #Hints.KEYS - 1, 'each texture found held')
+        eq(logs[#logs], ('equip hints: key icons preloaded: %d of %d in 0 ms, one a frame'):format(#Hints.KEYS - 1,
+            #Hints.KEYS))
+        eq(h.preload_next(), false, 'done')
+        h.show({{'Camera', 'None', key = 'C'}, {'Save', 'None', key = 'N'}})
+        eq(#asked, #Hints.KEYS, 'the first show asks no key icon')
+        local w = walks
+        h.show({{'Leave', 'None', key = 'C'}})
+        eq(walks, w, "SB's hints with no key Image: not walked again")
+    end,
     no_menu_draws_nothing = function()
         F.reset()
         local h = Hints.new({master = function() return nil end, controller = function() return PC end})

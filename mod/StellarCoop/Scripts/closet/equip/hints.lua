@@ -53,6 +53,17 @@ Hints.SB_HINT='WB_Common_IndicatorBtnDefault_C' -- SB's own hints, the class of 
 Hints.SB_BAR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 local IMAGE='/Script/UMG.Image'
 function Hints.key_path(k) return Hints.KEY..k..'.KeyIcon_KeyBoard_'..k end
+-- The keys our lines draw (closet/equip/page.lua's key= hints), preloaded one a frame in a world (preload_next):
+-- run17's first show spent about 55 of its 66 ms of hints in one LoadAsset of KeyIcon_KeyBoard_C.
+Hints.KEYS={'C','V','BackSpace','F','Right','G','N','P','Enter','Escape'}
+-- Copy of closet/equip/icons.lua's holder: RF_Public; EInternalObjectFlags::RootSet [R ui/kit/pause_tab.lua:51].
+local PUBLIC,ROOT_SET=0x1,0x40000000
+-- A root-set UImage whose brush references t, so the collector keeps the key icon while no hint of ours draws it.
+local function default_hold(t)
+    local img=U.valid(StaticConstructObject(U.find(IMAGE),t:GetOuter(),FName('None'),PUBLIC,ROOT_SET))
+    if img then img:SetBrushFromTexture(t,false) end
+    return img
+end
 
 local function full(x) return U.text(x:GetFullName()) end
 local function columns(text)
@@ -215,13 +226,16 @@ function Hints.new(o)
         return t
     end
     local sb_hints=o.sb_hints or function() return FindAllOf and FindAllOf(Hints.SB_HINT) or {} end
-    local key_img=nil -- The Image name SB's hints draw key icons on (nil: not read yet).
+    local hold=o.hold or default_hold
+    -- The Image name SB's hints draw key icons on (nil: not read yet, false: SB's hints read and none holds one).
+    local key_img=nil
     local function key_image()
-        if key_img then return key_img end
-        local count,seen={},{}
+        if key_img~=nil then return key_img or nil end
+        local count,seen,any={},{},false
         U.each(sb_hints() or {},function(_,w)
             w=U.valid(w)
             if not w then return end
+            any=true
             for name,img in pairs(images(w)) do
                 local r=resource(img)
                 if r:find('KeyIcon_KeyBoard_',1,true) then count[name]=(count[name] or 0)+1 end
@@ -231,8 +245,11 @@ function Hints.new(o)
         local n=0
         for name,c in pairs(count) do if c>n then key_img,n=name,c end end
         if key_img then log("equip hints: key icons on SB's Image "..key_img)
-        else once("equip hints: no key icon Image in SB's hints: "..(#seen>0 and table.concat(seen,', ') or 'none')) end
-        return key_img
+        else
+            once("equip hints: no key icon Image in SB's hints: "..(#seen>0 and table.concat(seen,', ') or 'none'))
+            if any then key_img=false end -- SB's hints read: not walked again at each hint.
+        end
+        return key_img or nil
     end
     -- One dump a Lua load: our first key hint and SB's 'View Stats' hint (else SB's first with a key icon).
     local dumped=false
@@ -270,6 +287,7 @@ function Hints.new(o)
             local t=U.valid(key_texture(k))
             c=t and {o=t,full=full(t)} or false
             texs[k]=c
+            if t then pcall(hold,t) end -- Kept alive: B3's freed texture is not found again at each later hint.
         end
         if not c then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
         return c and c.o or nil
@@ -346,6 +364,20 @@ function Hints.new(o)
     end
     local self={}
     local now=nil
+    -- One key icon of Hints.KEYS looked up (LoadAsset when not in memory) and held a call, off the pause menu (closet/
+    -- wiring.lua: in a world once the catalogue is in). true while keys remain; one line at the end.
+    local next_key,pre_ms,pre_n=1,0,0
+    function self.preload_next()
+        local k=Hints.KEYS[next_key]
+        if not k then return false end
+        next_key=next_key+1
+        local t0=clock()
+        if texture(k) then pre_n=pre_n+1 end
+        pre_ms=pre_ms+(clock()-t0)*1000
+        if Hints.KEYS[next_key] then return true end
+        log(('equip hints: key icons preloaded: %d of %d in %.0f ms, one a frame'):format(pre_n,#Hints.KEYS,pre_ms))
+        return false
+    end
     function self.show(list)
         list=list and #list>0 and list or nil
         local s=nil

@@ -292,6 +292,10 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     sb_equip=function(kind) if kind=='lily' then lily_world.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=all_words,
+    hints=require('closet.equip.hints').new({master=function()
+        if salon.shown() then return salon.master() end
+        return menu_up()
+    end,log=log}),
     lap=timer.lap, -- The page's parts of a closet pass (closet/timer.lua): list, salon, buttons and the rest.
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
@@ -358,6 +362,7 @@ local PACKS_BUDGET=0.004 -- s of pack reading a frame.
 local ready=false -- The catalogue was merged into Fits at least once this Lua load.
 local phase=nil -- The read in steps: 'read' (packs), 'stock' (waits for a world), or nil.
 local hud_was,loads=false,0 -- Our HUD at the last tick; its rises (the first is the boot's own world).
+local keys_left=true -- Key icons of the hints still to preload (closet/equip/hints.lua preload_next).
 local scan=M.closet_packs.scan
 M.closet_packs.scan=function()
     local catalogue,report=scan()
@@ -387,6 +392,8 @@ local function packs_tick()
         if not stock_ok then build_stock() end
         merge()
         ready,phase=true,nil
+    elseif ready and hud and keys_left then -- The hints' key icons, one a frame, before the pause menu's first show.
+        keys_left=equip.hints.preload_next()
     end
 end
 -- The catalogue for a caller: true once merged. wait (the dress's restore, the world Lily): false while the read in
@@ -517,10 +524,7 @@ equip=function(M,Ui)
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
         buttons=equip.buttons,region_list=equip.region_list,cam=cam,read_parts=equip.read_parts,
-        hints=require('closet.equip.hints').new({master=function()
-        if equip.salon.shown() then return equip.salon.master() end
-        return equip.master()
-    end,log=equip.log}),
+        hints=equip.hints,
         custom_rows=equip.custom_rows,sb_equip=equip.sb_equip,
         pause_top=function(on) if M.pause_top then return M.pause_top(on) end end,
         top_presses=function() if M.top_presses then return (M.top_presses()) end end,
