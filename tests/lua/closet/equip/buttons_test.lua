@@ -160,6 +160,23 @@ return run('buttons', {
         box.children[1].btn.hover = false
         b.focus('body') eq(F.count('SetUserFocus WB_Equip_LookButton_C'), 1)
     end,
+    -- S5: sb_hovered reads the mouse on SB's grid only: SB's tile (or a widget inside it) hovered, never ours.
+    sb_hovered_reads_sbs_tiles_only = function()
+        F.reset()
+        local p = F.page({})
+        local b = make(p, {'head', 'body'})
+        b.tick()
+        eq(b.sb_hovered(), false, 'nothing hovered')
+        p.buttons[3].IsHovered = function() return true end
+        eq(b.sb_hovered(), true, "SB's Earring tile")
+        p.buttons[3].IsHovered = function() return false end
+        p.buttons[1].img.hover = true
+        eq(b.sb_hovered(), true, "inside SB's tile's tree")
+        p.buttons[1].img.hover = false
+        local box = p.main.VerticalBox_0.children[4]
+        box.children[1].hover, box.hover = true, true
+        eq(b.sb_hovered(), false, "our tile and row are not SB's") eq(b.hovered(), 'head')
+    end,
     a_rebuilt_master_gets_them_again = function()
         F.reset()
         local p = F.page({})

@@ -48,8 +48,8 @@
 -- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
 --     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
--- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, info() -> string, focus(region),
---     forget(), stop()}
+-- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, sb_hovered() -> bool, info() -> string,
+--     focus(region), forget(), stop()}
 local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
 local Buttons={}
@@ -556,6 +556,36 @@ function Buttons.new(o)
                 end
             end
         end
+    end
+    -- S5: whether a widget of SB's grid (VerticalBox_0's rows that are not ours, their tiles and the tiles' trees) reads
+    -- the mouse's hover: a click there is SB's (closet/equip/page.lua holds SB only on a click that reads none).
+    function self.sb_hovered()
+        local m=menu and U.valid(menu)
+        local vb=m and find(child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab'),'VerticalBox_0')
+        if not vb then return false end
+        local ours={}
+        for _,r in ipairs(rows) do if live(r) then ours[r.full]=true end end
+        local seen,hit=0,false
+        local function go(v)
+            v=U.valid(v)
+            if hit or not v or seen>=WALK_CAP then return end
+            seen=seen+1
+            local ok,h=pcall(function() return v:IsHovered() end)
+            if ok and h==true then hit=true; return end
+            local tree=nil
+            pcall(function() tree=U.valid(v.WidgetTree) end)
+            if tree then go(tree.RootWidget) end
+            local n=0
+            pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+            for i=0,n-1 do go(v:GetChildAt(i)) end
+        end
+        local n=0
+        pcall(function() n=tonumber(vb:GetChildrenCount()) or 0 end)
+        for i=0,n-1 do
+            local r=U.valid(vb:GetChildAt(i))
+            if r and not ours[full(r)] then go(r) end
+        end
+        return hit
     end
     -- Each kept button's reads for the log: '<id> copy h/f, button h' (1 yes, 0 no, ? the read failed), or
     -- 'no buttons'.

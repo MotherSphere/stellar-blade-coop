@@ -261,6 +261,7 @@ function EquipPage.new(o)
     local focus={id=nil} -- Our Exterior button with the focus at the last frame's read.
     local hov=nil -- Our Exterior button under the mouse at the last frame's read.
     local clicked=nil -- When a left click found none of our buttons: a focus it gives at a later frame opens it.
+    local click_at=nil -- {at, x, y}: a click that read nothing hovered on the grid: SB held until it shows (S5).
     local hint_wait=nil -- {button, at}: a click that found no hint hovered (EquipPage.CLICK_HINT).
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
@@ -1435,6 +1436,7 @@ function EquipPage.new(o)
     local function level()
         if asked~=0 then return asked end
         if clock()<release_at then return 1 end
+        if click_at and clock()-click_at.at<=EquipPage.CLICK_FOCUS then return 1 end
         -- Our Exterior button: pick (SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from
         -- SB's own buttons).
         if #stack==0 and buttons.focused and buttons.focused() then return 3 end
@@ -1629,6 +1631,13 @@ function EquipPage.new(o)
             -- What our buttons read at a click that found none (the game check of b2183eca: a click on a small tile
             -- only focused it): the next game check shows which widget had the hover or the focus.
             if buttons.info then log('equip: left click on none of our buttons: '..buttons.info()) end
+            -- S5 (sweep of c972e17c): after leaving a list one click on the Presets tile read no hover and no focus,
+            -- and SB opened its own Nano Suit list for it. Nothing hovered (ours or SB's) on the grid: every SB action
+            -- held (1) until the focus or the hover a frame later shows the tile (CLICK_FOCUS s at most).
+            if not salon.shown() and not sb_list_shown() and not (buttons.sb_hovered and buttons.sb_hovered()) then
+                click_at={at=clicked,x=px,y=py}
+                send(level())
+            end
         end
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
@@ -1773,6 +1782,20 @@ function EquipPage.new(o)
                 end
             end
             hov=#stack==0 and buttons.hovered and buttons.hovered() or nil
+            -- S5: our tile hovered a frame after a held click opens it; a pointer that moved a drag's length since is
+            -- no click on it. The window over: SB's actions back.
+            if click_at then
+                local ca=click_at
+                local px,py=nil,nil
+                if o.pointer then px,py=o.pointer() end
+                local moved=ca.x and px and py and math.abs(px-ca.x)+math.abs(py-ca.y)>=require('closet.equip.camera').DRAG
+                if #stack>0 or moved or clock()-ca.at>EquipPage.CLICK_FOCUS then click_at=nil
+                elseif hov and not sb_list_shown() then
+                    click_at,clicked=nil,nil
+                    log('equip: '..hov..' hovered after the click: opened')
+                    open_region(hov)
+                end
+            end
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
             local fine_tile,e_tile=pcall(tile_panel,tile)
             if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
