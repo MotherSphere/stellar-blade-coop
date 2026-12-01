@@ -176,7 +176,7 @@ function LilyWorld.new(o)
                 log("lily: world SB's own Lily back")
             else
                 if not m then return end -- No costume on her yet.
-                if o.packs then o.packs() end
+                if o.packs and o.packs(true)==false then return end -- The catalogue's read at boot goes on.
                 local ok,why=dress.wear({{fit=want}})
                 if not ok then
                     find_at=clock()+LilyWorld.FIND

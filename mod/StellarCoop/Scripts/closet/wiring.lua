@@ -53,7 +53,7 @@ local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop]
     tell=function(build) if M.tell then M.tell(build) end end})
 M.closet=require('closet.dress').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
-    packs=function() M.closet_packs.once() end,toggles=function() return M.closet_options.toggles() end,head=head,
+    packs=function(wait) return M.closet_packs.once(wait) end,toggles=function() return M.closet_options.toggles() end,head=head,
     busy=busy,
     -- SB's suit painted by Global colours (closet/tints.lua's world, made below) gets its materials back first.
     unpaint=function() if world_tint then world_tint.unpaint() end end,
@@ -122,7 +122,7 @@ local studio=Studio.new({stores=comrade_stores,log=function(m) print('[StellarCo
 -- Lily in the world (closet/lily_world.lua): her closet choice and her own palette on the world Lily's body, ticked
 -- after the world tint, stopped at coop off. Never on EVE: the player is never a candidate.
 local lily_world=require('closet.lily_world').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
-    fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
+    fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,options=options,
     lily_colour=lily_colour,worn=studio.lily_worn})
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
@@ -287,22 +287,32 @@ local thumbs=Thumbs.new({log=function(m) print('[StellarCoop][CL] '..tostring(m)
     menu_open=function() return M.menu~=nil and M.menu.is_open() end,
     status=function() return M.link and M.link.status() end})
 M.closet_thumbs=thumbs -- The Equipment page's Make preview pictures row starts it.
--- The pack catalogue (closet/packs.lua): every installed *.dekcns.json pack from the DLL's list coop-cns-packs.txt,
--- read at the Equipment page's first show or the dress's restore of a kept look (never at boot: up to 256 packs of
--- pure-Lua JSON) and again by coop closet rescan.
--- It has no tick. Each pack's outfits are kept across game sessions in closet-index.txt beside closet-thumbs
--- (closet/cache/index.lua, keyed by the mod's version): an unchanged pack is not parsed again.
+-- The pack catalogue (closet/packs.lua): every installed *.dekcns.json pack from the DLL's list coop-cns-packs.txt.
+-- Each pack's outfits are kept across game sessions in closet-index.txt beside closet-thumbs (closet/cache/index.lua,
+-- keyed by the mod's version): an unchanged pack is not parsed again. The read runs in steps from the first closet
+-- tick (the title screen), PACKS_BUDGET s a frame, so it ends before the pause menu opens; coop closet rescan and a
+-- page that opens before it ended read it whole at once. Each later load (our HUD shown again: a save load, a map
+-- change) runs the load check: each listed pack's size again, a gone pack out, a resized one read again.
 local Index=require('closet.cache.index')
+local Link=require('core.link')
 M.closet_packs=require('closet.packs').new({paks=require('core.pak_gate').paks_of(M.folder),
-    list=M.folder and M.folder..'\\coop-cns-packs.txt',read=require('core.link').files.read,
+    list=M.folder and M.folder..'\\coop-cns-packs.txt',read=Link.files.read,
     index=M.folder and Index.new({file=M.folder..'\\closet-index.txt',version=M.VERSION,
-        read=require('core.link').files.read,write=Index.write_file,log=log}),
+        read=Link.files.read,write=Index.write_file,log=log}),
+    size=function(path) -- Bytes by seek, no read; nil when it does not open (gone).
+        local f=io.open(path,'rb')
+        if not f then return nil end
+        local n=f:seek('end')
+        f:close()
+        return n
+    end,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
--- Each scan's suits and head pieces become closet/fits.lua's pack fits (Fits.use): Full outfit lists the suits, the
+-- Each read's suits and head pieces become closet/fits.lua's pack fits (Fits.use): Full outfit lists the suits, the
 -- Head tab the rest. The stock hairs and ponytails (closet/head/stock.lua, read from the game's tables) and the
 -- stock suits (closet/suits.lua, from the same read) join the pack
 -- catalogue there; a pack item whose id starts with SB. is refused (those ids are the stock's). Stock.build gives the
--- two cut hairs and a why when its read fails: that is merged and read again at the next once() in a world.
+-- two cut hairs and a why when its read fails: that is merged and read again at the next once() in a world. It reads
+-- the game's tables, so it runs in a world, on a frame of its own after the packs' last step.
 local Fits=require('closet.fits')
 local Stock=require('closet.head.stock')
 local stock,stock_ok,last={},false,{}
@@ -317,23 +327,63 @@ local function merge()
     Fits.use(merged)
 end
 local function build_stock()
-    local ok,items,why=pcall(function() return Stock.build(Stock.env(say)) end)
-    if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
+    timer.part('stock',function()
+        local ok,items,why=pcall(function() return Stock.build(Stock.env(say)) end)
+        if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
+    end)
 end
+local PACKS_BUDGET=0.004 -- s of pack reading a frame.
+local ready=false -- The catalogue was merged into Fits at least once this Lua load.
+local phase=nil -- The read in steps: 'read' (packs), 'stock' (waits for a world), or nil.
+local hud_was,loads=false,0 -- Our HUD at the last tick; its rises (the first is the boot's own world).
 local scan=M.closet_packs.scan
 M.closet_packs.scan=function()
     local catalogue,report=scan()
     last=catalogue or {}
     if not stock_ok then build_stock() end
     merge()
+    ready,phase=true,nil
     return catalogue,report
 end
--- The first scan, once, under a guard of its own: at the Equipment page's first show or the dress's restore of a
--- kept look. A stock read that failed is made again at the next call in a world (a map load).
-local scanned=false
-M.closet_packs.once=function()
-    if not scanned then scanned=true; M.guarded('closet packs',M.closet_packs.scan)
-    elseif not stock_ok and M.hud_shown then M.guarded('closet stock',function() build_stock(); merge() end) end
+-- The packs' step of a closet pass: the read at boot, the load check at each later load, then the stock and merge.
+local function packs_tick()
+    local hud=M.hud_shown==true
+    if hud and not hud_was then
+        loads=loads+1
+        if loads>1 and ready and not phase then M.closet_packs.begin(true); phase='read' end
+    end
+    hud_was=hud
+    if not ready and not phase then M.closet_packs.begin(); phase='read' end
+    if phase=='read' then
+        local done,catalogue,report=M.closet_packs.step(PACKS_BUDGET)
+        if not done then return end
+        local changed=not ready or (report and (report.read+report.indexed+report.removed)>0)
+        last=catalogue or {}
+        phase=(not ready or not stock_ok) and 'stock' or nil
+        if not phase and changed then merge() end -- A load check that changed the catalogue.
+    elseif phase=='stock' and hud then -- Stock.read finds the game's tables in a world only.
+        if not stock_ok then build_stock() end
+        merge()
+        ready,phase=true,nil
+    end
+end
+-- The catalogue for a caller: true once merged. wait (the dress's restore, the world Lily): false while the read in
+-- steps goes on, so the caller tries again later. Else (a page, a wear) a read not ended is ended now, under a guard
+-- of its own, one line said. A stock read that failed is made again at the next call in a world (a map load).
+M.closet_packs.once=function(wait)
+    if ready then -- A load check going on keeps the catalogue it began with.
+        if not stock_ok and M.hud_shown and not phase then
+            M.guarded('closet stock',function() build_stock(); merge() end)
+        end
+        return true
+    end
+    if wait then
+        if not phase then M.closet_packs.begin(); phase='read' end
+        return false
+    end
+    if phase then say('closet packs: needed before the read in steps ended: read at once') end
+    M.guarded('closet packs',M.closet_packs.scan)
+    return ready
 end
 -- The SBO menu's Closet row (ui/kit/hub_online.lua's has.closet, main/ui.lua) and coop closet menu: open closes the
 -- SBO menu, then the next closet tick (the game thread) asks main/boot.lua's M.pause_open_equip once for the pause menu
@@ -362,6 +412,7 @@ local function run(part,name,f,...) return timer.part(part,M.guarded,name,f,...)
 M.closet.restore=function() run('restore','closet',dress_restore) end
 M.closet.tick=function()
     if open_asked then run('open','closet open',open_equip) end
+    run('packs','closet packs',packs_tick)
     run('dress','closet',dress_tick)
     run('head','closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     run('head parts','closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.

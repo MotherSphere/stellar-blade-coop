@@ -128,7 +128,8 @@ local function world(wrapped)
         load = function() w.loads = w.loads + 1; return w.file end, clear = function() w.file = nil end}
     w.new = function()
         return Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
-            clock = function() return w.now end, paused = function() return w.paused == true end})
+            clock = function() return w.now end, paused = function() return w.paused == true end,
+            packs = function(wait) if w.packs then return w.packs(wait) end end})
     end
     w.d = w.new()
     return w
@@ -1348,11 +1349,35 @@ local tests = {
         w2.d.tick()
         eq(w2.loads, 1, 'one read while waiting for EVE') eq(w2.eve.Mesh.SkeletalMesh.path, KS)
     end,
-    a_kept_look_that_cannot_be_worn_is_dropped = function()
+    -- Perf round, feature 2: a kept piece no installed pack has (its pack removed) is left out, logged; with nothing
+    -- else in the look the file stays for a later load (the pack back), never dropped.
+    a_kept_look_of_a_removed_pack_stays_in_the_file = function()
         local w = world()
         w.file = '\t' .. OWN .. '\t\t\tNoSuchFit'
         w.d.tick()
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN) eq(w.file, nil) ok(logged(w, 'could not wear NoSuchFit again'))
+        eq(w.eve.Mesh.SkeletalMesh.path, OWN) ok(w.file, 'the file stays')
+        ok(logged(w, 'NoSuchFit is in no installed pack, left out')) ok(logged(w, 'nothing of NoSuchFit can be worn now'))
+    end,
+    a_removed_piece_is_left_out_and_the_rest_worn = function()
+        local w = world()
+        w.file = '\t' .. OWN .. '\t\t\tAiK_CH46_xSH_14462 NoSuchFit'
+        w.d.tick()
+        eq(w.eve.Mesh.SkeletalMesh.path, KS, 'the installed suit worn')
+        ok(logged(w, 'NoSuchFit is in no installed pack, left out'))
+    end,
+    -- The packs read in steps: the restore waits (packs(true) false), the file untouched, then wears.
+    the_restore_waits_for_the_packs = function()
+        local w = world()
+        assert(w.d.wear({{fit = 'AiK_CH46_xSH_14462'}}))
+        local w2 = world()
+        w2.file = w.file
+        local ready = false
+        w2.packs = function(wait) eq(wait, true, 'the restore asks to wait') return ready end
+        w2.d.tick()
+        eq(w2.eve.Mesh.SkeletalMesh.path, OWN, 'not worn while the packs are read') eq(w2.file, w.file, 'file kept')
+        ready = true
+        w2.d.tick()
+        eq(w2.eve.Mesh.SkeletalMesh.path, KS, 'worn once they are')
     end,
     an_old_four_field_line_only_gives_her_look_back = function()
         local w = world()
@@ -1843,7 +1868,7 @@ local tests = {
             headed(w, h2).tick()
             eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the suit worn again')
             same(h2.worn[#h2.worn], {}, 'no head piece')
-            ok(logged(w, 'h.hair is not installed, left out'), 'the gone hair said')
+            ok(logged(w, 'h.hair is in no installed pack, left out'), 'the gone hair said')
             ok(w.file, 'the file kept') eq(fields(w.file)[5], 'p.suit')
             -- A hair-only look whose hair is gone: nothing worn, the file stays for a later Lua load.
             local f = fields(w.file)

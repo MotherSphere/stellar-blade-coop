@@ -106,8 +106,16 @@ local function wire(raising, real)
         ['closet.shape'] = {FILE = 's', new = function() return part('shape') end},
         ['closet.ui.probe'] = {new = function() return part('probe') end},
         ['closet.thumbs'] = {FILE = 't', new = function(o) given.thumbs = o; return part('thumbs') end},
-        ['closet.packs'] = {new = function()
-            return {scan = function() given.scans = (given.scans or 0) + 1 end}
+        -- The read in steps: given.step_done ends it at the next step (a load check: given.report).
+        ['closet.packs'] = {new = function(o)
+            given.packs = o
+            return {scan = function() given.scans = (given.scans or 0) + 1 end,
+                begin = function(check) given.begun = (given.begun or 0) + 1; given.check = check end,
+                step = function()
+                    given.steps = (given.steps or 0) + 1
+                    if given.step_done then return true, {}, given.report or {read = 1, indexed = 0, removed = 0} end
+                    return false
+                end}
         end},
         ['closet.fits'] = {use = function() end,
             get = function(id) return ({['c.suit'] = {Slot = 'FullOutfit'}})[id] end},
@@ -212,15 +220,37 @@ local tests = {
         eq(M.closet_menu, nil, 'no closet menu after new')
         ok(not contains(require('closet.wiring').exports, 'closet_menu'), 'not in exports')
     end,
-    -- The pack catalogue is read once the Equipment page shows (our rows list the packs' outfits), not before, and
-    -- not again at the next tick.
+    -- The pack catalogue is read in steps from the first closet tick (perf round, feature 2). The Equipment page that
+    -- shows before the read ended reads it at once (our rows list the packs' outfits), once.
     the_equipment_page_reads_the_packs_once = function()
         local M, _, _, given = wire({})
-        eq(given.scans, nil, 'no scan at new')
+        eq(given.scans, nil, 'no scan at new') eq(given.begun, nil, 'no read at new')
         arm(M)
-        eq(given.scans, 1, 'the Equipment page: one scan')
+        eq(given.begun, 1, 'the first tick begins the read') eq(given.steps, 1, 'one step')
+        eq(given.scans, 1, 'the Equipment page: the read ended at once')
         M.closet.tick()
-        eq(given.scans, 1, 'not again')
+        eq(given.scans, 1, 'not again') eq(given.steps, 1, 'no more steps')
+    end,
+    -- The dress's restore and the world Lily wait (false) while the read goes on; at its end in a world the stock is
+    -- read and the catalogue merged, then they get true. Each later rise of our HUD (a save load) begins the load check.
+    the_packs_read_in_steps_then_a_load_check_at_each_load = function()
+        local M, _, _, given = wire({})
+        eq(given.dress.packs(true), false, 'the restore waits') eq(given.begun, 1, 'its ask begins the read')
+        M.closet.tick()
+        eq(given.dress.packs(true), false, 'still going') eq(given.steps, 1)
+        given.step_done = true
+        M.closet.tick()
+        eq(given.dress.packs(true), false, 'the packs done, the stock waits for a world')
+        M.hud_shown = true
+        M.closet.tick()
+        eq(given.dress.packs(true), true, 'merged in a world') eq(given.scans, nil, 'never read at once')
+        M.hud_shown = false
+        M.closet.tick()
+        M.hud_shown = true
+        M.closet.tick()
+        eq(given.begun, 2, 'a load: the check begun') eq(given.check, true, 'as the load check')
+        eq(given.dress.packs(true), true, 'the catalogue stays while the check goes on')
+        ok(given.packs.size, 'the loader can size a pack')
     end,
     -- The Equipment page (the pause menu's tab 1, M.pause_page) opens the head, dress and thumbs gates while paused;
     -- another tab, or no export (nil and why), keeps them shut.
