@@ -64,9 +64,34 @@ run('tints_test', {
         eq(p.again, true, 'from scratch the first time')
         eq(w.log[1], 'colour: world stock ' .. SB_SUIT .. ' on Class /Game/Level.Level:PersistentLevel.EVE.Mesh: '
             .. '1 param(s) BaseTint')
+        ok(w.log[2]:find('colour: world stock slots of ' .. SB_SUIT .. ' (FullOutfit takes Primary): 0 FullOutfit: ', 1,
+            true), 'each slot once a mesh: ' .. tostring(w.log[2]))
+        ok(w.log[2]:find(':M0 -> BaseTint; 1 FullOutfit: ', 1, true), 'slot 0 paints BaseTint')
+        ok(w.log[2]:find(':M1 -> no tint parameter', 1, true), 'slot 1 says why not')
         w.tints.tick()
         eq(last(w).again, false, 'the same suit: the painter decides (change only)')
-        eq(#w.log, 1, 'said once')
+        eq(#w.log, 2, 'said once')
+    end,
+    -- Schizo, 1 Dec 2026: Global colours recoloured her skin on Planet Diving Suit (7th). A stock material with a skin
+    -- parameter (ML_STK_SkinTint beside BaseTint) or skin in its name or parent chain is never painted.
+    a_stock_material_with_skin_is_never_painted = function()
+        local w = world()
+        local m = obj(OTHER)
+        m.Materials = {{MaterialInterface = mat(OTHER .. ':Suit', {'BaseTint'})},
+            {MaterialInterface = mat(OTHER .. ':Body', {'BaseTint', 'ML_STK_SkinTint'})},
+            {MaterialInterface = mat('/Game/Art/Character/PC/CH_P_EVE_09/MI_EVE_09_Skin', {'BaseTint'})}}
+        local parent = mat('/Game/Art/Character/Common/MA_Skin_EVE.MA_Skin_EVE', {})
+        local child = mat(OTHER .. ':Arms', {'Base Color Tint'})
+        child.Parent = parent
+        m.Materials[4] = {MaterialInterface = child}
+        w.body.SkeletalMesh = m
+        w.tints.tick()
+        local p = last(w)
+        same(p.parts[1].slots, {[0] = 'FullOutfit'}, 'the suit slot alone')
+        same(p.parts[1].tints, {[0] = 'BaseTint'})
+        ok(w.log[2]:find('-> skin param: vec:ML_STK_SkinTint', 1, true), 'the skin parameter said')
+        ok(w.log[2]:find('-> skin: /Game/Art/Character/PC/CH_P_EVE_09/MI_EVE_09_Skin', 1, true), 'skin in the name')
+        ok(w.log[2]:find('-> skin or hair: /Game/Art/Character/Common/MA_Skin_EVE', 1, true), 'a skin parent')
     end,
     a_new_suit_paints_from_scratch = function()
         local w = world()

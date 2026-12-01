@@ -85,29 +85,42 @@ function Tints.params(mat)
     end
     return names,order,parents
 end
--- A slot's tint parameter (Tints.TINTS, the first its material has), or nil; 'skip' for her skin or hair.
+-- Global colours never tint her skin (Schizo, 1 Dec 2026: on Planet Diving Suit (7th), CH_P_EVE_09 on master
+-- MA_CH_P_EVE_09, one slider recoloured her skin). On a stock look a material whose name, parent chain or a parameter
+-- name holds 'skin' (MA_Skin_EVE; ML_STK_SkinTint beside BaseTint on MA_CH_P_EVE_34_BB) is left out: no suit-only tint
+-- parameter is proven on such a material. A pack's own slots keep their roles (closet/colour.lua SLOTS).
+local function skinny(t) return type(t)=='string' and t:lower():find('skin',1,true)~=nil end
+-- A slot's tint parameter (Tints.TINTS, the first its material has), or nil; 'skip' for her skin or hair. strict (a
+-- stock look): any skin sign leaves the slot out. The second result says what was read: {mat, parents, params, why}.
 -- K2_GetVectorParameterValue answers (0,0,0,1) for a name the material lacks (closet/colour.lua's comment): a
 -- material whose arrays name none is asked that way, a heuristic only.
-function Tints.tint_of(c,index)
+function Tints.tint_of(c,index,strict)
     local mat
     pcall(function() mat=U.valid(c:GetMaterial(index)) end)
-    if not mat then return nil end
-    local names,_,parents=Tints.params(mat)
-    parents[#parents+1]=Made.path_of(mat) or ''
-    for _,p in ipairs(parents) do
-        for _,s in ipairs(Tints.SKIP) do if p:find(s,1,true) then return 'skip' end end
+    if not mat then return nil,{why='no material'} end
+    local names,order,parents=Tints.params(mat)
+    local seen={mat=Made.path_of(mat) or Tints.full_name(mat),parents=parents,params=order}
+    local chain={seen.mat}
+    for _,p in ipairs(parents) do chain[#chain+1]=p end
+    for _,p in ipairs(chain) do
+        for _,s in ipairs(Tints.SKIP) do if p:find(s,1,true) then seen.why='skin or hair: '..p return 'skip',seen end end
     end
-    for _,t in ipairs(Tints.TINTS) do if names['vec:'..t] then return t end end
+    if strict then
+        for _,p in ipairs(chain) do if skinny(p) then seen.why='skin: '..p return 'skip',seen end end
+        for _,k in ipairs(order) do if skinny(k) then seen.why='skin param: '..k return 'skip',seen end end
+    end
+    for _,t in ipairs(Tints.TINTS) do if names['vec:'..t] then return t,seen end end
     for _,p in ipairs(parents) do
-        for m,t in pairs(Tints.MASTERS) do if p:find(m,1,true) then return t end end
+        for m,t in pairs(Tints.MASTERS) do if p:find(m,1,true) then return t,seen end end
     end
     for _,t in ipairs(Tints.TINTS) do
         local ok,v=pcall(function() return mat:K2_GetVectorParameterValue(FName(t)) end)
         if ok and type(v)=='table' and tonumber(v.R) and not (v.R==0 and v.G==0 and v.B==0 and v.A==1) then
-            return t
+            return t,seen
         end
     end
-    return nil
+    seen.why='no tint parameter'
+    return nil,seen
 end
 -- A key of what a stock paint covers: a new key paints from scratch (again), so a slot of an old mesh is never
 -- given its old material back on a new mesh.
@@ -128,6 +141,7 @@ function Tints.new(o)
     -- component, mesh, slots and gen (dress.applied: a new look's materials). A stock part (no fit, or a stock fit)
     -- says what it found once ('colour: <label> ...'); stock_n[side] keeps its count for the Colour and options page.
     local tint_cache,cached={},0
+    local slots_said={} -- Meshes whose slot line was said this Lua load.
     function self.tinted(parts,strict,gen,side)
         local out={}
         for _,p in ipairs(parts or {}) do
@@ -141,9 +155,13 @@ function Tints.new(o)
                 local t=tint_cache[key]
                 if not t then
                     if cached>=64 then tint_cache,cached={},0 end
-                    t={slots={},tints={},names={},n=0}
+                    t={slots={},tints={},names={},n=0,read={}}
                     for _,index in ipairs(idx) do
-                        local name=Tints.tint_of(c,index)
+                        local name,seen=Tints.tint_of(c,index,strict)
+                        t.read[#t.read+1]=('%d %s: %s%s -> %s'):format(index,tostring(p.slots[index]),
+                            tostring(seen and seen.mat or '?'),
+                            seen and seen.parents and #seen.parents>0 and ' < '..table.concat(seen.parents,' < ') or '',
+                            name and name~='skip' and name or tostring(seen and seen.why or 'none'))
                         if name=='skip' then name=false end
                         if name then
                             t.slots[index],t.tints[index]=p.slots[index],name
@@ -156,6 +174,14 @@ function Tints.new(o)
                     if not p.fit or (f and f.Origin=='original') then
                         log(('colour: %s %s on %s: %d param(s)%s'):format(label,tostring(f and f.Outfit or p.mesh),
                             Tints.full_name(c),t.n,t.n>0 and ' '..table.concat(t.names,', ') or ', no tint parameter'))
+                        -- Each slot once a mesh: slot, closet slot (FullOutfit: Primary), material < parents -> the
+                        -- parameter painted, or why none.
+                        local m=tostring(p.mesh)
+                        if not slots_said[m] then
+                            slots_said[m]=true
+                            log(('colour: %s slots of %s (FullOutfit takes Primary): %s'):format(label,m,
+                                table.concat(t.read,'; ')))
+                        end
                         t.stock=true
                     end
                 end

@@ -243,14 +243,20 @@ return run('page_model', {
         for _, c in ipairs(s.calls) do if c:find('^log colour: no tint parameter on the stock outfit') then said = said + 1 end end
         eq(said, 1, 'the no-tint line logged')
     end,
-    -- A stock suit whose studio material has a tint parameter (studio.stock_tints): every Global role, no no-tint line.
+    -- A stock suit whose studio material has a tint parameter (studio.stock_tints): Primary alone, no no-tint line.
+    -- Every stock slot is FullOutfit, which takes Primary: Secondary, Accent and Glow reach no slot of it (Schizo,
+    -- 1 Dec 2026: on Planet Diving Suit (7th) some sliders changed nothing), so they are hidden.
     global_colours_on_a_stock_suit_with_tint_params = function()
         local pm, s = make()
         s.tints, s.on.primary = 2, true
         pm.open_outfit(nil, nil)
         local got = ids(pm)
         eq(got[1], 'role:primary') eq(got[2], 'rgb:primary:r')
-        for _, id in ipairs(got) do ok(id ~= 'no_tint', 'no no-tint row') end
+        for _, id in ipairs(got) do
+            ok(id ~= 'no_tint', 'no no-tint row')
+            ok(not id:find('secondary', 1, true) and not id:find('accent', 1, true) and not id:find('glow', 1, true),
+                'only Primary reaches a stock slot: ' .. id)
+        end
         change(pm, 'rgb:primary:r', 1)
         eq(#s.shows, 0, 'no show call: the studio keeps the stock look')
     end,

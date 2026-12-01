@@ -103,9 +103,10 @@ function PageModel.new(o)
         end
         return list
     end
-    -- Global colours: a stock suit with no outfit (fit nil) gets every role when the studio read a tint parameter on its
+    -- Global colours: a stock suit with no outfit (fit nil) gets Primary when the studio read a tint parameter on its
     -- material (studio.stock_tints: BaseTint, Base Color Tint or Tint); with none the page says so (logged) and offers no
-    -- sliders. A hair pack shows only the roles that map onto its VectorControls
+    -- sliders. Every stock slot is FullOutfit (closet/tints.lua), which takes Primary: the other roles reach no slot of
+    -- a stock suit and are hidden (Schizo, 1 Dec 2026: sliders that changed nothing). A hair pack shows only the roles that map onto its VectorControls
     -- (Primary -> Root Color, Secondary -> Tip Color); roles with no param are hidden (note 30). A body pack keeps
     -- every role, as those sliders still write Base Color Tint on its cloth slots.
     local function global(t, fit)
@@ -114,7 +115,7 @@ function PageModel.new(o)
             or Slots.group(f.Slot or '') == 'head')
         if not fit then
             local n = o.studio.stock_tints and o.studio.stock_tints() or 0
-            if (n or 0) > 0 then return cat('global', t.closet.equip.global, global_rows(t, Colour.ROLES)) end
+            if (n or 0) > 0 then return cat('global', t.closet.equip.global, global_rows(t, {Colour.role('FullOutfit')})) end
             if not page.no_tint_said then
                 page.no_tint_said = true
                 log('colour: no tint parameter on the stock outfit (' .. tostring(page.who or 'eve') .. ')')
