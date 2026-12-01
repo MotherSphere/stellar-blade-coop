@@ -150,6 +150,36 @@ local tests = {
         ok(studio.mats[5] == mid, 'held by its options: the material stays')
         eq(pawn, 0, 'the pawn options never asked')
     end,
+    -- Game check of 77d1e14c: the studio ticks its painter every frame; 'colour: 33 slot(s) coloured' was logged about
+    -- 50 times a second. A paint with nothing changed (the palette, the worn look, the parts and their meshes, a new
+    -- parts table each tick as the stock body gives) makes no engine call and logs nothing.
+    a_painter_with_nothing_changed_does_nothing = function()
+        local r = rig()
+        r.c.set('primary', 'crimson')
+        local studio = component('StudioBody', {[3] = material('Top', {[TINT] = {R = 0.75, G = 0.75, B = 0.75, A = 1}})})
+        local calls = 0
+        local get = studio.GetMaterial
+        function studio:GetMaterial(i) calls = calls + 1; return get(self, i) end
+        local function parts(mesh) return {{c = studio, mesh = mesh, slots = {[3] = 'Chest'}}} end
+        local paint = r.c.painter()
+        paint(parts('A'))
+        local lines, sets = #r.log, #studio.mats[3].sets
+        calls = 0
+        for _ = 1, 5 do paint(parts('A'), false) end
+        eq(calls, 0, 'no engine read on an unchanged tick')
+        eq(#studio.mats[3].sets, sets, 'no write on an unchanged tick')
+        eq(#r.log, lines, 'no log line on an unchanged tick')
+        paint(parts('B'))
+        eq(#r.log, lines + 1, 'another mesh on the part: painted again, one line')
+        r.c.set('primary', 'azure')
+        local before = #studio.mats[3].sets
+        paint(parts('B'))
+        ok(#studio.mats[3].sets > before, 'a palette change paints again')
+        r.gen = r.gen + 1
+        lines = #r.log
+        paint(parts('B'))
+        eq(#r.log, lines + 1, 'a new worn look (dress.applied) paints again')
+    end,
     -- paint(parts, true): the studio dress put its look on again (new materials): the painter makes new instances.
     a_painter_starts_again_on_a_new_look = function()
         local r = rig()

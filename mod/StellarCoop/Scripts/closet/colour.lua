@@ -329,11 +329,29 @@ function Colour.new(o)
     -- back or replaces what the tick set, and the reverse. options: the answers (owns, holds) of that parts list's
     -- options painter (closet/options.lua's painter), o.options when none. paint(parts,again) -> how many parts it
     -- coloured; again (a new look on those parts: its materials are new) forgets its slots first, as the tick does.
+    -- What a paint depends on, as one string: the palette, the worn look (hair maps), each part's component, mesh and
+    -- fit, its slots and which of them its options own. Game check of 77d1e14c: the studio painted every frame.
+    local function paint_key(parts,options)
+        local bits={wanted,tostring(dress.applied and dress.applied())}
+        for _,part in ipairs(parts) do
+            local ok,at=pcall(U.address,part.c)
+            bits[#bits+1]=tostring(ok and at)..'|'..tostring(part.mesh)..'|'..tostring(part.fit)
+            for index,slot in pairs(part.slots) do
+                local own=options and options.owns(part.c,index)
+                bits[#bits+1]=tostring(index)..'='..tostring(slot)..(own and '*' or '')
+            end
+        end
+        return table.concat(bits,';')
+    end
     function self.painter(options)
         local own={slots={},options=options}
+        local drawn_key,n=nil,0
         return function(parts,again)
+            local key=paint_key(parts,options or o.options)
+            if not again and key==drawn_key then return n end -- Nothing changed: no engine call, no line.
             if again then own.slots={} end
-            return paint_in(own,parts)
+            n,drawn_key=paint_in(own,parts),key
+            return n
         end
     end
 
