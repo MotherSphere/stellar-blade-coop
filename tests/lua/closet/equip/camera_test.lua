@@ -548,6 +548,7 @@ return run('camera', {
         same(shot.at, {X = 1, Y = 2, Z = 3}, 'at the CineCamera')
         near(shot.look.X, 1 + Cam.LOOK, 'along its front') near(shot.look.Y, 2) near(shot.look.Z, 3)
         ok(math.abs(shot.tanv - 0.150) < 1e-3, 'tanv ' .. tostring(shot.tanv))
+        near(shot.fov, 29.86, 'its FieldOfView (closet/thumbs.lua make logs it)')
         s.actor.camera.Filmback = {SensorWidth = 13.5 * 1.5, SensorHeight = 13.5} -- A 3:2 screen.
         ok(math.abs(cam.shot().tanv - math.tan(math.rad(29.86 / 2)) / 1.5) < 1e-6, 'the filmback read')
         s.actor.camera.Filmback = nil

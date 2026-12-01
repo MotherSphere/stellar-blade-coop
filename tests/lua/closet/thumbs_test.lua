@@ -655,7 +655,7 @@ local tests = {
             framed[#framed + 1] = {tex, dir, name}
             return dir .. '\\' .. name
         end
-        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.4}
+        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.4, fov = 50}
         local good, file = r.thumbs.make(MAID, shot, {x = 1380, y = 540, s = 1080})
         Thumbs.frame_texture = frame
         ok(good, tostring(file))
@@ -665,8 +665,12 @@ local tests = {
         eq(file, Thumbs.framed_file('M', MAID))
         eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
         ok(r.log[#r.log]:find('preview crop: from tanv (no player controller)', 1, true), r.log[#r.log])
-        -- With a player controller: the crop from the engine's projection, logged against the tanv model.
-        r.pc = {}
+        -- With a player controller whose view is the studio camera (its manager within Thumbs.NEAR cm of shot.at): the
+        -- crop from the engine's projection, logged against the tanv model with both cameras.
+        local manager = {at = {X = 301, Y = 0, Z = 100}}
+        function manager:GetCameraLocation() return self.at end
+        function manager:GetFOVAngle() return 50 end
+        r.pc = {PlayerCameraManager = manager}
         function r.pc:ProjectWorldLocationToScreen(p, out)
             local dx, dy, dz = p.X - 300, p.Y, p.Z - 100 -- The camera at 300 0 100 looking along -X.
             out.X, out.Y = (2976 - 3000 * dy / -dx) / 2, (1080 - 3000 * dz / -dx) / 2
@@ -679,7 +683,31 @@ local tests = {
         Thumbs.frame_texture = frame
         ok(good, tostring(why0))
         ok(r.log[#r.log]:find('preview crop: camera front on screen at 2976 1080, 3000 units a tangent right, 3000 up '
-            .. '(tanv model: 1920 1080, 2700)', 1, true), r.log[#r.log])
+            .. '(tanv model: 1920 1080, 2700); controller camera 301.0 0.0 100.0 fov 50.0, studio camera 300.0 0.0 '
+            .. '100.0 fov 50.0', 1, true), r.log[#r.log])
+        local measured = r.log[#r.log - 1]
+        -- B14 review: the controller's view is another camera (its manager 300 cm off shot.at): its projection says
+        -- nothing of the studio camera. The tanv model frames the box and the line says why.
+        manager.at = {X = 300, Y = 0, Z = 400}
+        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
+        r.actor.valid = true
+        good, why0 = r.thumbs.make(MAID, shot, {x = 2276, y = 380, s = 1400})
+        Thumbs.frame_texture = frame
+        ok(good, tostring(why0))
+        ok(r.log[#r.log]:find('preview crop: from tanv (controller view is not the studio camera); controller camera '
+            .. '300.0 0.0 400.0 fov 50.0, studio camera 300.0 0.0 100.0 fov 50.0', 1, true), r.log[#r.log])
+        local rot, fov = Thumbs.aim_box(shot, {x = 2276, y = 380, s = 1400})
+        ok(r.log[#r.log - 1]:find(('yaw %.1f pitch %.1f fov %.1f'):format(rot.Yaw, rot.Pitch, fov), 1, true),
+            'the tanv aim: ' .. r.log[#r.log - 1])
+        ok(r.log[#r.log - 1] ~= measured, 'not the measured aim')
+        -- A manager that does not read: the tanv model too.
+        r.pc = {}
+        r.actor.valid = true
+        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
+        good = r.thumbs.make(MAID, shot, {x = 2276, y = 380, s = 1400})
+        Thumbs.frame_texture = frame
+        ok(good and r.log[#r.log]:find('from tanv (controller view is not the studio camera); controller camera ?',
+            1, true), r.log[#r.log])
         r.pc = nil
         local bad, why = r.thumbs.make(MAID, nil, {x = 0, y = 0, s = 10})
         ok(not bad and why:find('camera', 1, true), tostring(why))

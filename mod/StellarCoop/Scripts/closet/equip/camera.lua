@@ -645,7 +645,7 @@ function Cam.new(o)
             local read,ratio=pcall(function() local b=c.Filmback; return b.SensorHeight/b.SensorWidth end)
             if not (read and type(ratio)=='number' and ratio>0 and ratio<math.huge) then ratio=Cam.SENSOR end
             return {at={X=at.X,Y=at.Y,Z=at.Z},look={X=at.X+f.X*Cam.LOOK,Y=at.Y+f.Y*Cam.LOOK,Z=at.Z+f.Z*Cam.LOOK},
-                tanv=math.tan(math.rad(c.FieldOfView/2))*ratio}
+                tanv=math.tan(math.rad(c.FieldOfView/2))*ratio,fov=c.FieldOfView}
         end)
         if ran then return got end
         if not said then said=true; log('camera: '..tostring(got)) end

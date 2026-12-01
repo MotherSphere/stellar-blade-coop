@@ -126,6 +126,10 @@ function Thumbs.aim_box(shot,box,screen,proj)
     local rot=Thumbs.aim({X=0,Y=0,Z=0},d,1,1)
     return rot,math.deg(math.atan(u+half)-math.atan(u-half))
 end
+-- cm the controller's camera (PlayerCameraManager:GetCameraLocation) may sit off the studio camera (shot.at) for its
+-- projection to stand for the studio camera's (make). Research Q5 (is the studio camera the view target) is not read:
+-- make checks it per press. shortcut: a few cm by the reviewer's rule; tune by the crop line.
+Thumbs.NEAR=5
 -- STEP: the tangent of the test rays measure projects (right and up of the camera's front); LAYOUT: GetViewportSize
 -- [R ui/kit/kit.lua viewport].
 Thumbs.STEP=0.1
@@ -663,11 +667,27 @@ function Thumbs.new(o)
         local world=eve:GetWorld()
         -- The engine's projection of the camera's rays (Thumbs.measure); the tanv model when it does not read.
         local okc,pc=pcall(o.controller or U.controller)
+        -- Its projection is the studio camera's only when the controller's camera (APlayerCameraManager
+        -- GetCameraLocation, GetFOVAngle [R fight/gunmode/g0.lua; closet/ui/probe.lua: GetFOVAngle native table
+        -- 0x14661c960]) sits at shot.at.
         local proj,pwhy=nil,'no player controller'
+        local seen,sfov='?','?'
         if okc and pc then
-            local got,px=pcall(function() return U.value_of(find(LAYOUT):GetViewportSize(pc)) end)
-            proj,pwhy=Thumbs.measure(shot,pc,got and px or nil)
+            local okl,cl=pcall(function() return U.value_of(pc.PlayerCameraManager:GetCameraLocation()) end)
+            local okf,cf=pcall(function() return U.value_of(pc.PlayerCameraManager:GetFOVAngle()) end)
+            cl=okl and type(cl)=='table' and tonumber(cl.X) and cl or nil
+            if cl then seen=('%.1f %.1f %.1f'):format(cl.X,cl.Y,cl.Z) end
+            if okf and tonumber(cf) then sfov=('%.1f'):format(cf) end
+            local d=cl and math.sqrt((cl.X-shot.at.X)^2+(cl.Y-shot.at.Y)^2+(cl.Z-shot.at.Z)^2)
+            if d and d<=Thumbs.NEAR then
+                local got,px=pcall(function() return U.value_of(find(LAYOUT):GetViewportSize(pc)) end)
+                proj,pwhy=Thumbs.measure(shot,pc,got and px or nil)
+            else
+                pwhy='controller view is not the studio camera'
+            end
         end
+        local cams=('; controller camera %s fov %s, studio camera %.1f %.1f %.1f fov %s'):format(seen,sfov,shot.at.X,
+            shot.at.Y,shot.at.Z,tonumber(shot.fov) and ('%.1f'):format(shot.fov) or '?')
         local rot,fov=Thumbs.aim_box(shot,box,nil,proj)
         local a,rt,file
         local ran,why=pcall(function()
@@ -692,8 +712,8 @@ function Thumbs.new(o)
         -- (front on the screen's middle, SCREEN.h/2/tanv units a tangent).
         log(proj and ('closet thumbs: preview crop: camera front on screen at %.0f %.0f, %.0f units a tangent right, '..
             '%.0f up (tanv model: %.0f %.0f, %.0f)'):format(proj.x,proj.y,proj.kx,proj.ky,Thumbs.SCREEN.w/2,
-            Thumbs.SCREEN.h/2,Thumbs.SCREEN.h/2/shot.tanv)
-            or 'closet thumbs: preview crop: from tanv ('..tostring(pwhy)..')')
+            Thumbs.SCREEN.h/2,Thumbs.SCREEN.h/2/shot.tanv)..cams
+            or 'closet thumbs: preview crop: from tanv ('..tostring(pwhy)..')'..cams)
         return true,file
     end
     function self.snap(fit,shot,slot)
