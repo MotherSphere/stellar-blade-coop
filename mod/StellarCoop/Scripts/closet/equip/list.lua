@@ -71,6 +71,7 @@ for _,k in ipairs(Comrades.KINDS) do
     List.BY_SLOT[c.slot],List.SLOT[k],List.BUTTONS[c.button]=k,c.slot,k
 end
 List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks that read a raw key [game logs 1 Dec].
+List.DESCS={'Text_Desc'} -- SB's detail description block (B13: it read <Item_FaceAccessory_Bayonetta_002_Content>).
 List.NAME_SLICE=25 -- SB rows whose names a pass over the same rows reads (about 100 rows: all in 4 passes).
 List.AHEAD=12 -- Rows past the last drawn entry whose icons load: one page ahead (SB's list draws about 9).
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
@@ -305,9 +306,18 @@ function List.new(o)
         for _,e in ipairs(shown) do names.tree(e) end
         if filled then icons_ahead(lv,shown) end
     end
-    -- SB's detail title on its own row: a raw key gets its words.
+    -- SB's detail title on its own row: a raw key gets its words; its description: its text or an empty line (B13).
+    -- The Arabic layout's description twin has no name read: the panel's tree is walked for wrapped keys on a new
+    -- panel or SB selection, then once a List.QUIET s.
+    local desc_key,desc_till=nil,-math.huge
     local function name_title(d)
         for _,name in ipairs(List.TITLES) do names.block(d and child(d,name)) end
+        if not d then return end
+        for _,name in ipairs(List.DESCS) do names.desc_block(child(d,name)) end
+        local key,now=tostring(id_of(d))..'|'..tostring(last_sel),List.clock()
+        if key==desc_key and now<desc_till then return end
+        desc_key,desc_till=key,now+List.QUIET
+        names.desc_tree(d)
     end
 
     -- The live list of the live master, or nil. No walk.

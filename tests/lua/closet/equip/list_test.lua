@@ -18,7 +18,7 @@ local function make(p, o)
     o = o or {}
     local spy = {rows = {}, logs = {}}
     local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
-        hiding = o.hiding, icon = o.icon, pass = o.pass,
+        hiding = o.hiding, icon = o.icon, pass = o.pass, text = o.text,
         rows = o.rows or function(kind, owned)
             spy.rows[#spy.rows + 1] = {kind, owned}
             return F.rows(o.n or 10)
@@ -51,6 +51,31 @@ return run('list', {
         l.native()
         eq(reads, 2, 'a new pass reads again')
         ok(filled >= 2, 'the fill read the new items: ' .. filled)
+    end,
+    -- B13 (sweep of a6b17da6): Bayonetta Glasses 02's description read <Item_FaceAccessory_Bayonetta_002_Content>. A
+    -- description that is a whole wrapped key gets its string table text, else an empty line; never the key. The
+    -- Arabic layout's twin (its name not read) is found by a walk of the panel; an SB description is left alone.
+    sbs_raw_description_keys_never_show = function()
+        F.reset()
+        local p = F.page({items = sb(3), focused = 1})
+        local twin = F.text('Text_Desc_Twin', '<Item_FaceAccessory_Bayonetta_002_Content>')
+        local root = F.panel('Overlay_Root')
+        root.children = {twin}
+        p.detail.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+        p.desc.t = '<Item_FaceAccessory_Bayonetta_002_Content>'
+        local table_text = {Item_FaceAccessory_Bayonetta_001_Content = 'Glasses worn by a witch.'}
+        local l, spy = make(p, {text = function(k) return table_text[k] end})
+        p.lv.select(1)
+        l.tick()
+        eq(p.desc.t, '', 'no table text: an empty line') eq(twin.t, '', 'its Arabic twin too')
+        ok(table.concat(spy.logs, ' | '):find('Item_FaceAccessory_Bayonetta_002_Content -> (an empty line)', 1, true),
+            table.concat(spy.logs, ' | '))
+        p.desc.t = '<Item_FaceAccessory_Bayonetta_001_Content>'
+        l.tick()
+        eq(p.desc.t, 'Glasses worn by a witch.', 'the table text')
+        p.desc.t = 'A stock description.'
+        l.tick()
+        eq(p.desc.t, 'A stock description.', "SB's own text left alone")
     end,
     -- Game logs 1 Dec 2026: SB's owned Bayonetta rows (DataIndex 44-47) and its detail title read the wrapped key
     -- <Item_BS_Bayonetta_01_Name>; no string table has it. The rows' ItemName and the title get the words.

@@ -7,8 +7,12 @@
 -- row data, its list entries and its detail texts, never its tables or the save.
 --
 -- o: {log, text=fn(key) -> string|nil (default closet/head/stock.lua's env text)}
+-- B13 (sweep of a6b17da6): a description reads a wrapped key too (<Item_FaceAccessory_Bayonetta_002_Content>). A text
+-- that is a whole wrapped key gets its string table entry, else an empty line: key words are no description.
 -- Names.new(o) -> {words(t) -> words|nil (nil: t is no key), item(x) -> bool (x.ItemName set to its words),
---     block(w) -> bool (a TextBlock's text set to its words), tree(w) -> how many blocks of w's widget tree took words}
+--     block(w) -> bool (a TextBlock's text set to its words), tree(w) -> how many blocks of w's widget tree took words,
+--     desc(t) -> text|nil (nil: t is no wrapped key; a name key its words), desc_block(w), desc_tree(w): as block and
+--     tree with desc}
 -- log: 'closet names: <key> -> <words>' once a key a Lua load.
 local U=require('core.unreal')
 local Stock=require('closet.head.stock')
@@ -29,6 +33,18 @@ function Names.new(o)
         end
         return named[key]
     end
+    function self.desc(t)
+        if type(t)~='string' then return nil end
+        if Stock.loc_key(t) then return self.words(t) end
+        local key=t:match('^<([%w_]+)>$')
+        if not key then return nil end
+        if named[key]==nil then
+            local ok,s=pcall(text,key)
+            named[key]=ok and type(s)=='string' and not s:match('^%s*<[%w_]+>%s*$') and s or ''
+            log('closet names: '..key..' -> '..(named[key]=='' and '(an empty line)' or named[key]))
+        end
+        return named[key]
+    end
     -- A list item (SB's row or tile object) whose ItemName reads a raw key.
     function self.item(x)
         local w=x and self.words(U.text(x.ItemName))
@@ -36,23 +52,25 @@ function Names.new(o)
         x.ItemName=FText(w)
         return true
     end
-    -- A TextBlock or RichTextBlock that reads a raw key.
-    function self.block(w)
+    -- A TextBlock or RichTextBlock that reads a raw key (as: self.words, or self.desc for a description).
+    local function block(w,as)
         w=U.valid(w)
         if not w then return false end
         local ok,t=pcall(function() return U.text(w:GetText()) end)
-        local words=ok and self.words(t)
+        local words=ok and as(t)
         if not words then return false end
         return (pcall(function() w:SetText(FText(words)) end))
     end
+    function self.block(w) return block(w,self.words) end
+    function self.desc_block(w) return block(w,self.desc) end
     -- Every text block in w's widget tree (a list entry, a detail panel): a raw key gets its words.
-    function self.tree(w)
+    local function tree(w,one)
         local n,seen=0,0
         local function go(v)
             v=U.valid(v)
             if not v or seen>=Names.MAX then return end
             seen=seen+1
-            if self.block(v) then n=n+1 end
+            if one(v) then n=n+1 end
             pcall(function()
                 local tree=U.valid(v.WidgetTree)
                 if tree and U.valid(tree.RootWidget) then go(tree.RootWidget) end
@@ -67,6 +85,8 @@ function Names.new(o)
         go(w)
         return n
     end
+    function self.tree(w) return tree(w,self.block) end
+    function self.desc_tree(w) return tree(w,self.desc_block) end
     return self
 end
 
