@@ -484,6 +484,35 @@ run('studio_test', {
         eq(w.studio.stock_tints(), 0)
         eq(count(w, 'colour: stock ' .. OWN .. ' on Class ' .. LEVEL .. 'BP_Studio_GameMenu_2.Mesh_Body: 0 param(s)'), 1)
     end),
+    -- Game log 30 Nov 2026 19:17: a closet look with no body (hair, face, eyes) worn, an SB suit row hovered: SB's
+    -- suit on Mesh_Body (empty at page open, then CH_P_EVE_29_TypeB) is tinted as a stock look, said once per mesh,
+    -- counted for the Colour and options page. Our row again: the closet suit on Mesh_Body, painted as ours.
+    a_head_only_look_tints_sbs_suit = done(function()
+        local w = world()
+        local body = w.s1.MeshBody
+        body.SkeletalMesh = nil -- SB's clear between two cursor applies.
+        ok(w.studio.show(HAIR_LOOK))
+        w.studio.tick()
+        body.SkeletalMesh = w.assets[SB_SUIT]
+        body.mats[0] = mat('/Game/S/MI_Cloth.MI_Cloth', {}, mat('/Game/S/MA_CH_Standard_Cloth_Ver02.MA', {'Base Color Tint'}))
+        body.mats[1] = mat('/Game/S/MI_BB.MI_BB', {'BaseTint'})
+        w.studio.tick() w.studio.tick()
+        eq(count(w, 'colour: stock ' .. SB_SUIT .. ' on Class ' .. LEVEL .. 'BP_Studio_GameMenu_2.Mesh_Body: 2 param(s) '
+            .. 'Base Color Tint, BaseTint'), 1, "SB's suit said once")
+        eq(count(w, 'colour: stock  on'), 0, 'no line for an empty mesh')
+        eq(w.studio.stock_tints(), 2, "the Colour and options page sees SB's suit tints")
+        local p = by(w, 'colour1')
+        local part = p[#p].parts[1]
+        eq(part.c, body) same(part.tints, {[0] = 'Base Color Tint', [1] = 'BaseTint'})
+        local heads = 0
+        for _, x in ipairs(p[#p].parts) do if x.head then heads = heads + 1 end end
+        eq(heads, 1, 'the closet hair painted too')
+        ok(w.studio.show({{fit = 'p.suit'}, HAIR_LOOK[1]}))
+        w.studio.tick()
+        eq(path(body), SUIT, 'our row: the closet suit back')
+        p = by(w, 'colour1')
+        eq(p[#p].parts[1].fit, 'p.suit', 'painted as our look') eq(p[#p].again, true, 'from scratch')
+    end),
     -- Lily's stock outfit (SB's row on her list): her own painter tints her body slots, never her skin.
     lily_stock_tints = done(function()
         local w = world()

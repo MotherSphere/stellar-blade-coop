@@ -430,10 +430,18 @@ function Studio.new(o)
         local parts=dress.parts()
         if not parts then return end
         local gen=dress.applied()
-        local again=gen~=painted
-        painted=gen
+        local key,colour=tostring(gen),nil
+        if dress.plan().body then colour=tinted(parts,false,gen,'eve') else
+            -- A look with no body (game log 30 Nov 2026 19:17): SB's suit on Mesh_Body is a stock look, tinted as one.
+            -- dress.parts()'s first part is that body with no slot (its mesh at wear time): SB's suit of now instead.
+            colour=stock_parts(body_of(a),'eve')
+            key=key..' stock '..parts_key(colour)
+            for _,p in ipairs(tinted({table.unpack(parts,2)},false,gen,'eve')) do colour[#colour+1]=p end
+        end
+        local again=key~=painted
+        painted=key
         paint_options(parts,again)
-        paint_colour(tinted(parts,false,gen,'eve'),again)
+        paint_colour(colour,again)
         paint_shape(parts,again)
     end
     -- Lily's preview: a fit (our row on her Clothes list), false (SB's row: SB's own Lily), nil (off her list: her
