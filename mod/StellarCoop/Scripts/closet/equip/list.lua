@@ -431,7 +431,14 @@ function List.new(o)
             if List.clock()-t0>=List.BUDGET then return end
         end
         if p.stage=='rows' then
+            -- Review of 3ccb8ce8: o.rows (closet/equip/rows.lua over the model) runs whole in its frame. Offline it
+            -- takes about 3.5 ms for 600 fits (list_test.lua the_rows_stage_of_600_fits_fits_the_budget); a game
+            -- frame where it takes more than List.BUDGET is logged with its time and row count.
+            local r0=List.clock()
             p.rows,p.stage=o.rows(kind,p.owned) or {},'remove'
+            local took=List.clock()-r0
+            if took>List.BUDGET then log(('equip: our %s rows listed in %.1f ms (%d rows)'):format(tostring(kind),
+                took*1000,#p.rows)) end
             if List.clock()-t0>=List.BUDGET then return end
         end
         if p.stage=='remove' then

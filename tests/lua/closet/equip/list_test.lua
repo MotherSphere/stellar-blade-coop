@@ -507,6 +507,79 @@ return run('list', {
         List.clock, List.BUDGET, List.CHUNK = clock, math.huge, math.huge
         if not good then error(why, 0) end
     end,
+    -- Review of 3ccb8ce8 (finding d): a sort step's refill, with SB's alias reads, o.rows, each RemoveItem and AddItem
+    -- costing clock time, does no more in one frame than List.BUDGET plus its single largest unit (o.rows here, 3 ms).
+    -- A slow o.rows is logged with its time.
+    a_sort_step_refill_stays_in_its_frame_budget = function()
+        local clock, t = List.clock, 0
+        List.clock = function() return t end
+        List.BUDGET, List.CHUNK = BUDGET, CHUNK
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(20), focused = 1})
+            local cost = 0.003
+            local l, spy = make(p, {rows = function() t = t + cost; return F.rows(30) end})
+            local lv = p.lv
+            local add, remove = lv.AddItem, lv.RemoveItem
+            lv.AddItem = function(...) t = t + 0.0015; return add(...) end
+            lv.RemoveItem = function(...) t = t + 0.0015; return remove(...) end
+            l.tick()
+            while l.filling() do l.fill_step() end
+            l.refresh()
+            local most, steps = 0, 0
+            local t0 = t
+            l.tick()
+            most = t - t0
+            while l.filling() and steps < 200 do
+                t0 = t
+                l.fill_step()
+                steps = steps + 1
+                most = math.max(most, t - t0)
+            end
+            eq(ours(lv), 30, 'the rows in again')
+            ok(most <= BUDGET + cost + 1e-9, ('at most a budget and one unit a frame: %.1f ms'):format(most * 1000))
+            eq(#spy.logs, 0, 'o.rows within the budget: no line')
+            cost = 0.006
+            l.refresh()
+            l.tick()
+            while l.filling() do l.fill_step() end
+            local said = false
+            for _, m in ipairs(spy.logs) do said = said or m:find('rows listed in 6.0 ms (30 rows)', 1, true) ~= nil end
+            ok(said, 'a slow o.rows is logged: ' .. table.concat(spy.logs, ' | '))
+        end)
+        List.clock, List.BUDGET, List.CHUNK = clock, math.huge, math.huge
+        if not good then error(why, 0) end
+    end,
+    -- Finding d: closet/equip/rows.lua over the real model for 600 suits (about twice the 313 of the game check's index)
+    -- takes less than the 8 ms closet budget (2 List.BUDGET) in lua5.4, so the rows stage is no frame spike.
+    the_rows_stage_of_600_fits_fits_the_budget = function()
+        package.loaded.UEHelpers = package.loaded.UEHelpers or {GetPlayer = function() return nil end}
+        local Model, Slots, Fits = require('closet.ui.model'), require('closet.slots'), require('closet.fits')
+        local Rows = require('closet.equip.rows')
+        local packs = {}
+        for i = 1, 600 do
+            local origin = i % 3 == 0 and 'original' or 'custom'
+            packs[(origin == 'original' and 'SB.' or 'c.') .. i] = {Outfit = 'Name ' .. (i * 7919) % 1000,
+                Pack = 'p' .. i, Origin = origin, Slot = 'FullOutfit', Mesh = '/Game/S.S', Whole = true,
+                Image = '/Game/x', Pieces = {}}
+        end
+        local by, was = Fits.BY_ID, Fits.PACKS
+        Fits.BY_ID, Fits.PACKS = {}, packs
+        local good, why = pcall(function()
+            local m = Model.new({slots = Slots, fits = Fits, installed = function() return true end,
+                presets = {list = function() return {} end, is_fav = function() return false end}})
+            local w = {reset = 'R', make_thumbs = 'M', clear_thumbs = 'C', stock = '(s)'}
+            Rows.list(m, 'suit', {words = w})
+            local t0, n = os.clock(), 5
+            local rows
+            for _ = 1, n do rows = Rows.list(m, 'suit', {words = w, owned = {}, choices = {}}) end
+            local each = (os.clock() - t0) / n
+            eq(#rows, 603, 'every suit and the three action rows')
+            ok(each < 2 * BUDGET, ('Rows.list of 600 suits: %.1f ms'):format(each * 1000))
+        end)
+        Fits.BY_ID, Fits.PACKS = by, was
+        if not good then error(why, 0) end
+    end,
     kind_comes_from_the_focused_button = function()
         F.reset()
         local p = F.page({items = {}, focused = 3, list = false})
