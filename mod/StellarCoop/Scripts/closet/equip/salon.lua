@@ -311,7 +311,7 @@ function Salon.new(o)
     end
     -- One line a Lua load of SB's tile Image beside ours (game check of 8498f988: our tiles drew blank): the values
     -- that size an icon in SB's frame, read, never guessed.
-    local said_images=false
+    local said_images,said_swap=false,false
     local function image_line(img)
         local bits={}
         local function add(k,f)
@@ -571,7 +571,14 @@ function Salon.new(o)
                 e=U.valid(e)
                 local it=e and U.valid(lib:GetListItemObject(e))
                 local img=it and fulls[full(it)] and thumb(e)
-                if img then img:SetBrushFromTexture(tex,false) end
+                if img then
+                    img:SetBrushFromTexture(tex,false)
+                    -- One line a Lua load (game check of 8ed5d184: blank tiles after the swap): the brush it drew.
+                    if not said_swap then
+                        said_swap=true
+                        log('salon: tile brush after the framed icon of '..fit..': '..image_line(img))
+                    end
+                end
             end)
         end)
         return n

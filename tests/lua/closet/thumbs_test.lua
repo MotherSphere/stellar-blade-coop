@@ -683,10 +683,10 @@ local tests = {
         end
     end,
     framed_file_is_a_square_cache_path = function()
-        eq(Thumbs.FRAMED, 'framed-inset')
+        eq(Thumbs.FRAMED, 'framed-alpha')
         eq(Thumbs.SIZE, 256)
         eq(Thumbs.framed_file('M', 'AiK_SplitHair_Classic_6300'),
-            'M\\closet-thumbs\\framed-inset\\AiK_SplitHair_Classic_6300.png')
+            'M\\closet-thumbs\\framed-alpha\\AiK_SplitHair_Classic_6300.png')
         eq(Thumbs.framed_originals('M'), 'M\\closet-thumbs\\framed-originals')
     end,
 
@@ -705,8 +705,10 @@ local tests = {
     end,
     -- UKismetRenderingLibrary::BeginDrawCanvasToRenderTarget takes 5 params [V Ghidra param array 0x1465a3210]:
     -- WorldContextObject, TextureRenderTarget and the OUT Canvas, Size, Context. UE4SS wants every one: the out ones
-    -- go as tables. K2_DrawTexture's BlendMode is Translucent 2 [V EBlendMode] for a transparent pad. EndDraw gets
-    -- the same Context table. One log line names the count and the time.
+    -- go as tables. K2_DrawTexture's BlendMode is AlphaComposite 5 [V Ghidra FUN_144311a00, EBlendMode names]: every
+    -- framed PNG of 8ed5d184 drawn Translucent had alpha 0 on every pixel (read from the files), a blank tile. The
+    -- centre pixel's alpha is read back once a Lua load (ReadRenderTargetPixel). EndDraw gets the same Context table.
+    -- One log line names the count and the time.
     a_frame_passes_the_out_params = function()
         local f
         f = frame_fake(function(_, w, rt, canvas, size, ctx, ...)
@@ -717,8 +719,11 @@ local tests = {
             return nil
         end)
         local got = Thumbs.ensure_framed('M', 'hair1', f.tex, f.world)
-        eq(got, 'M\\closet-thumbs\\framed-inset\\hair1.png')
-        eq(f.blend, 2, 'Translucent')
+        eq(got, 'M\\closet-thumbs\\framed-alpha\\hair1.png')
+        eq(f.blend, 5, 'AlphaComposite')
+        eq(f.said('closet thumbs: centre pixel of hair1.png R 1 G 2 B 3 A 255'), 1, 'the alpha read back once')
+        Thumbs.ensure_framed('M', 'hair9', f.tex, f.world)
+        eq(f.said('closet thumbs: centre pixel'), 1, 'once a Lua load')
         eq(f.ended_ctx and f.ended_ctx.RenderTarget ~= nil, true, 'EndDraw gets the filled Context')
         eq(Thumbs.ensure_framed('M', 'hair1', f.tex, f.world), got, 'a cached file: no new frame')
         eq(f.count('rt'), 1)
@@ -800,7 +805,7 @@ local tests = {
         local got, why = Thumbs.ensure_framed('M', 'packed', "Texture2D'/Game/Pack/Icon.Icon'", f.world)
         StaticFindObject, LoadAsset = sfo, la
         f.done()
-        eq(why, nil) eq(got, 'M\\closet-thumbs\\framed-inset\\packed.png')
+        eq(why, nil) eq(got, 'M\\closet-thumbs\\framed-alpha\\packed.png')
     end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
@@ -813,7 +818,7 @@ local tests = {
         exists = true
         Thumbs.prepare('M')
         Thumbs.fs, io.open = fs, open
-        same(dirs, {'M\\closet-thumbs\\framed-inset'},'mkdir only while the folder is missing')
+        same(dirs, {'M\\closet-thumbs\\framed-alpha'},'mkdir only while the folder is missing')
     end,
 }
 
@@ -837,6 +842,7 @@ frame_fake = function(begin)
     function lib:ExportRenderTarget(w, rt, dir, name) call('export'); f.now = f.now + f.step; f.files[dir .. '\\' .. name] = true end
     function lib:ReleaseRenderTarget2D() call('release') end
     function lib:ClearRenderTarget2D(w, rt, color) call('clear'); f.cleared = color end
+    function lib:ReadRenderTargetPixel(w, rt, x, y) call('pixel'); return {R = 1, G = 2, B = 3, A = 255} end
     local find, fs, clock, pr = U.find, Thumbs.fs, Thumbs.clock, print
     U.find = function(p) if p == RENDER then return lib end return find(p) end
     Thumbs.fs = {exists = function(p) return f.files[p] == true end, mkdir = function(d) f.dirs[#f.dirs + 1] = d end}

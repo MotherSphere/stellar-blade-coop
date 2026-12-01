@@ -68,9 +68,10 @@ Thumbs.DIR='closet-thumbs'
 Thumbs.FULL='full' -- The whole outfit's picture: full.png.
 Thumbs.FILE='coop-closet-thumbs.txt'
 Thumbs.SIZE=256 -- px: the hair salon grid slot's icon size (its Image_Icon brush, widget JSON).
--- Square 256x256 copies under closet-thumbs/framed-inset (note 32). The folder changed with INSET: the full-bleed
--- copies in closet-thumbs/framed are never read again, so each icon is drawn once more with its pad.
-Thumbs.FRAMED='framed-inset'
+-- Square 256x256 copies under closet-thumbs/framed-alpha (note 32). The folder changed with the blend mode: every
+-- PNG in framed and framed-inset has alpha 0 on every pixel (read from the files after the game check of 8ed5d184:
+-- the blank salon tiles), so each icon is drawn once more.
+Thumbs.FRAMED='framed-alpha'
 -- The picture's share of the square: a transparent pad round it keeps a square pack image inside SB's rounded tile
 -- frame (Schizo, 1 Dec 2026). The pad is in the PNG, not on the widget: a render scale on the tile's Image (0904b09c)
 -- left every custom tile blank. shortcut: SB's own glyph inset is not measured (closet/equip/salon.lua logs SB's
@@ -193,7 +194,10 @@ Thumbs.clock=os.clock
 local frame={}
 function Thumbs.frame_reset() frame={n=0,rt=nil,off=nil,told=nil} end
 Thumbs.frame_reset()
-local BLEND_TRANSLUCENT=2
+-- EBlendMode BLEND_AlphaComposite 5 [V Ghidra FUN_144311a00, the EBlendMode name switch: 2 Translucent, 5
+-- AlphaComposite]. Translucent left alpha 0 in the render target (dest alpha times one minus source alpha over a
+-- clear of 0); AlphaComposite adds the source alpha.
+local BLEND_ALPHA_COMPOSITE=5
 local function first_canvas(...)
     for i=1,select('#',...) do
         local x=select(i,...)
@@ -253,11 +257,20 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
         end
         local drew,err=pcall(function()
             if not canvas then error('no canvas from BeginDrawCanvasToRenderTarget',0) end
-            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=0,Y=0},{X=1,Y=1},{R=1,G=1,B=1,A=1},BLEND_TRANSLUCENT,0,
+            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=0,Y=0},{X=1,Y=1},{R=1,G=1,B=1,A=1},BLEND_ALPHA_COMPOSITE,0,
                 {X=0.5,Y=0.5})
         end)
         lib:EndDrawCanvasToRenderTarget(world,ctx)
         if not drew then error(err,0) end
+        -- One read a Lua load of the centre pixel (ReadRenderTargetPixel(WorldContextObject, TextureRenderTarget, X, Y)
+        -- -> FColor, name in Ghidra at 0x14659e530): its alpha proves the blend mode at the next game check.
+        if not frame.alpha_told then
+            frame.alpha_told=true
+            local ok,c=pcall(function() return lib:ReadRenderTargetPixel(world,rt,Thumbs.SIZE//2,Thumbs.SIZE//2) end)
+            print('[StellarCoop][CL] closet thumbs: centre pixel of '..dest_name..' '..(ok and type(c)=='table'
+                and ('R %s G %s B %s A %s'):format(tostring(c.R),tostring(c.G),tostring(c.B),tostring(c.A))
+                or 'not read: '..tostring(c))..'\n')
+        end
         t_draw=clock()
         lib:ExportRenderTarget(world,rt,dest_dir,dest_name)
         if not Thumbs.fs.exists(file) then error(file..' not written',0) end

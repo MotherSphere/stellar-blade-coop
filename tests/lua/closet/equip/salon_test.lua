@@ -371,7 +371,7 @@ return run('salon', {
     a_framed_icon_goes_on_its_tile = function()
         F.reset()
         local g = grid(sb(2))
-        local s = make({now = g}, {rows = function()
+        local s, spy = make({now = g}, {rows = function()
             return {{id = 'pack:a', text = 'A', fit = 'a'}, {id = 'pack:b', text = 'B', fit = 'b'}}
         end})
         s.tick()
@@ -393,6 +393,14 @@ return run('salon', {
         ok(imgs[4].tex == tex, 'the shown entry takes the texture') eq(imgs[4].match, false)
         eq(imgs[3].tex, nil, 'the other entry left alone') eq(imgs[1].tex, nil, "SB's entry left alone")
         eq(s.reicon('none', "Texture2D'/F.F'", tex), 0)
+        -- Game check of 8ed5d184: tiles blank after the swap. One line a Lua load names the tile's brush after it.
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('salon: tile brush after the framed icon of b: ', 1, true) then said = said + 1 end end
+        eq(said, 1, 'the brush said once')
+        s.reicon('a', "Texture2D'/F.F'", tex)
+        said = 0
+        for _, l in ipairs(spy.logs) do if l:find('salon: tile brush after', 1, true) then said = said + 1 end end
+        eq(said, 1, 'once a Lua load')
     end,
     -- Our pack icons take SB's brush size and no render scale: SetRenderScale on the tile's Image (0904b09c) left every
     -- custom tile blank (game check of 8498f988). The pad inside SB's frame is in the framed PNG (closet/thumbs.lua
