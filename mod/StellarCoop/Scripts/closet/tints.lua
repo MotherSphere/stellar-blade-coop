@@ -209,36 +209,47 @@ end
 function Tints.world(o)
     local tints=Tints.new({log=o.log,fits=o.fits,label='world stock'})
     -- Read in pcall (main/ui.lua's way): no player, no EVE.
+    local function player_eve() return U.her(U.valid(require('UEHelpers').GetPlayer())) end
     local her=o.her or function()
-        local ok,eve=pcall(function() return U.her(U.valid(require('UEHelpers').GetPlayer())) end)
+        local ok,eve=pcall(player_eve)
         return ok and eve or nil
     end
     local paint=o.colour.painter()
-    local painted=nil -- {c, mesh, key}: what the last paint covered, nil when nothing is painted.
-    local sig,parts=nil,{} -- The body's address and mesh object at the last stock read, and that read.
+    -- What the last paint covered (painted.c, .mesh, .key; kept, its fields set again), painted_on false while nothing
+    -- is painted.
+    local painted,painted_on={},false
+    -- The body's and mesh's addresses at the last stock read, the mesh path, that read and its key. Perf round 4 (run18:
+    -- about 3.8 KB of garbage a closet pass idle on the grid): a tick on the same body and mesh builds no string or table.
+    local sig_b,sig_m,path,parts,key=nil,nil,nil,{},nil
     local self={}
     -- SB's values back: given back while the body still wears the mesh painted, else only forgotten (a new mesh:
     -- an old material never goes on it).
-    function self.unpaint()
-        if not painted then return end
+    local function give_back()
+        if not painted_on then return end
         local c=U.valid(painted.c)
         paint({},not (c and Tints.mesh_of(c)==painted.mesh))
-        painted,sig=nil,nil
+        painted_on=false
     end
+    function self.unpaint() sig_b,sig_m=nil,nil; give_back() end
     -- Each frame after the colour layer's tick: SB's suit painted while no closet body is worn.
     function self.tick()
-        local dress_parts=o.dress.parts()
         local plan=o.dress.plan()
-        local eve=dress_parts and not (plan and plan.body) and her()
+        if plan and plan.body then return self.unpaint() end -- A closet body: its parts never read.
+        local eve=o.dress.parts() and her()
         local body=eve and U.valid(eve.Mesh)
         local mesh=body and U.valid(body.SkeletalMesh)
-        local path=mesh and Made.path_of(mesh)
-        if not path or (o.game_looks or {})[path] then return self.unpaint() end
-        local now=tostring(Tints.address(body))..'|'..tostring(Tints.address(mesh))
-        if now~=sig then sig,parts=now,tints.stock_parts(body,'world') end
-        local key=Tints.parts_key(parts)
-        paint(parts,not painted or painted.key~=key)
-        painted={c=body,mesh=path,key=key}
+        if not mesh then return self.unpaint() end
+        local b,m=Tints.address(body),Tints.address(mesh)
+        if b~=sig_b or m~=sig_m then
+            sig_b,sig_m,path=b,m,Made.path_of(mesh)
+            if path and not (o.game_looks or {})[path] then
+                parts=tints.stock_parts(body,'world')
+                key=Tints.parts_key(parts)
+            end
+        end
+        if not path or (o.game_looks or {})[path] then return give_back() end -- Read again only on a new mesh.
+        paint(parts,not painted_on or painted.key~=key)
+        painted.c,painted.mesh,painted.key,painted_on=body,path,key,true
     end
     -- coop off: SB's values back, then nothing kept.
     function self.stop() self.unpaint() end

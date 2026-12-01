@@ -33,7 +33,7 @@ local SB_SUIT = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29_TypeB.CH_P_EVE_2
 local OTHER = '/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09.CH_P_EVE_09'
 local TACHY = '/Game/Art/Character/PC/CH_P_EVE_10/CH_P_EVE_10.CH_P_EVE_10'
 
-local function world()
+local function world(quiet)
     package.path = 'mod/StellarCoop/Scripts/?.lua;' .. package.path
     FName = function(s) return s end
     package.loaded['closet.tints'] = nil
@@ -45,6 +45,7 @@ local function world()
     w.eve = {Mesh = w.body}
     local dress = {parts = function() return w.parts end, plan = function() return w.plan end}
     local colour = {painter = function()
+        if quiet then return function() w.n = (w.n or 0) + 1 end end -- A heap test: no table a paint.
         return function(parts, again) w.paints[#w.paints + 1] = {parts = parts, again = again} end
     end}
     w.tints = require('closet.tints').world({log = function(m) w.log[#w.log + 1] = m end, dress = dress,
@@ -145,6 +146,27 @@ run('tints_test', {
         local n = #w.paints
         w.tints.stop()
         eq(#w.paints, n, 'nothing left to give back')
+    end,
+    -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a tick on the same body and mesh
+    -- reads no path, builds no key, string or table; a closet body skips the dress's parts.
+    an_unchanged_suit_tick_allocates_nothing = function()
+        local w = world(true)
+        local Made = require('closet.head.made')
+        local path_of, reads = Made.path_of, 0
+        Made.path_of = function(...) reads = reads + 1; return path_of(...) end
+        local good, why = pcall(function()
+            w.tints.tick() w.tints.tick()
+            local r = reads
+            collectgarbage('collect') collectgarbage('stop')
+            local before = collectgarbage('count')
+            for _ = 1, 1000 do w.tints.tick() end
+            local kb = collectgarbage('count') - before
+            collectgarbage('restart')
+            ok(kb < 1, ('1000 ticks allocated %.2f KB'):format(kb))
+            eq(reads, r, 'no mesh path read again')
+        end)
+        Made.path_of = path_of
+        ok(good, why)
     end,
     no_eve_paints_nothing = function()
         local w = world()
