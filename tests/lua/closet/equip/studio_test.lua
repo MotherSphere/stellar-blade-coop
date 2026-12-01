@@ -113,8 +113,8 @@ end
 
 -- The fake options, colour and shape layers: each painter counted, each paint recorded {layer, parts, again}.
 local function layers(w)
-    local L = {made = {options = 0, colour = 0, shape = 0}, paints = {}, ticks = 0}
-    -- Each paint names its painter: 'colour1' EVE's, 'colour2' Lily's (made in that order).
+    local L = {made = {options = 0, colour = 0, lily = 0, shape = 0}, paints = {}, ticks = 0}
+    -- Each paint names its painter: 'colour1' EVE's, 'lily1' Lily's (her own palette), 'options2' Lily's options.
     L.answers = {owns = function() return false end, holds = function() return false end, shaped = function() end}
     local function painter(name)
         return function(given)
@@ -132,6 +132,7 @@ local function layers(w)
     local function tick() L.ticks = L.ticks + 1 end
     L.options = {painter = painter('options'), tick = tick, toggles = function() end}
     L.colour = {painter = painter('colour'), tick = tick}
+    L.lily = {painter = painter('lily'), tick = tick} -- Lily's own palette (wiring.lua's second closet/colour.lua).
     L.shape = {painter = painter('shape'), tick = tick}
     return L
 end
@@ -178,7 +179,7 @@ local function world(o)
     w.finds = 0
     w.L = layers(w)
     local args = {log = function(m) w.log[#w.log + 1] = m end, fits = Fits, options = w.L.options,
-        colour = w.L.colour, shape = w.L.shape, toggles = function() end, packs = function() end,
+        colour = w.L.colour, lily_colour = w.L.lily, shape = w.L.shape, toggles = function() end, packs = function() end,
         find = function() w.finds = w.finds + 1; return w.found end, clock = function() return w.now end}
     for k, v in pairs(o or {}) do args[k] = v end
     w.studio = require('closet.equip.studio').new(args)
@@ -198,10 +199,10 @@ local function count(w, needle)
     for _, l in ipairs(w.log) do if l:find(needle, 1, true) then n = n + 1 end end
     return n
 end
--- EVE's painters' paints (not Lily's: options2, colour2).
+-- EVE's painters' paints (not Lily's: options2, lily1).
 local function eves(w)
     local out = {}
-    for _, p in ipairs(w.L.paints) do if p.painter:sub(-1) == '1' then out[#out + 1] = p end end
+    for _, p in ipairs(w.L.paints) do if p.painter:sub(-1) == '1' and p.layer ~= 'lily' then out[#out + 1] = p end end
     return out
 end
 local function by(w, painter)
@@ -241,12 +242,13 @@ run('studio_test', {
     end),
     the_studio_paints_with_its_own_painters = done(function()
         local w = world()
-        same(w.L.made, {options = 2, colour = 2, shape = 1}, "each painter made once in new, Lily's options and colour too")
+        same(w.L.made, {options = 2, colour = 1, lily = 1, shape = 1},
+            "each painter made once in new, Lily's options and colour (her own palette) too")
         eq(w.L.colour_given, w.L.answers, 'the colour painter asks the studio options answers')
         eq(w.L.shape_given, w.L.answers, 'the shape painter too')
         ok(w.studio.show(SUIT_LOOK))
         w.studio.tick() w.studio.tick()
-        same(w.L.made, {options = 2, colour = 2, shape = 1}, 'no other painter made')
+        same(w.L.made, {options = 2, colour = 1, lily = 1, shape = 1}, 'no other painter made')
         eq(w.L.ticks, 0, "the layers' own ticks are never called")
         local layers_seen = {}
         for i = 1, 3 do layers_seen[i] = eves(w)[i].layer end
@@ -440,7 +442,7 @@ run('studio_test', {
         local w = world()
         w.studio.lily('l.suit')
         w.studio.actor() w.studio.tick()
-        local lc, lo = by(w, 'colour2'), by(w, 'options2')
+        local lc, lo = by(w, 'lily1'), by(w, 'options2')
         ok(#lc > 0 and #lo > 0, "Lily's painters ran")
         eq(lc[#lc].parts[1].c, w.s1.Lily_Mesh_Body, 'her colour paint on Lily_Mesh_Body')
         for _, p in ipairs(by(w, 'colour1')) do
@@ -478,7 +480,7 @@ run('studio_test', {
         lily.mats[1] = mat('/Game/L/MI_Upper.MI_Upper', {'BaseTint'})
         w.studio.lily(false)
         w.studio.actor() w.studio.tick()
-        local p = by(w, 'colour2')
+        local p = by(w, 'lily1')
         eq(p[#p].parts[1].c, lily) same(p[#p].parts[1].slots, {[1] = 'FullOutfit'})
         eq(w.studio.stock_tints(), 1, "Lily's side: her stock tint slots")
     end),
@@ -488,8 +490,49 @@ run('studio_test', {
         w.s1.MeshBody.mats[1] = mat('/Game/S/MI_Suit.MI_Suit', {'BaseTint'})
         w.studio.actor() w.studio.tick()
         w.studio.stop()
-        local p, l = by(w, 'colour1'), by(w, 'colour2')
+        local p, l = by(w, 'colour1'), by(w, 'lily1')
         same(p[#p].parts, {}, "EVE's painter gives back") same(l[#l].parts, {}, "Lily's painter gives back")
+    end),
+    -- Mesh_Body with no mesh or no slot (SB's clear between two cursor applies): nothing else of the studio is
+    -- tinted (the weapon, an unnamed slot component).
+    a_bare_mesh_body_tints_nothing_else = done(function()
+        local w = world()
+        w.s1.MeshBody.SkeletalMesh = nil
+        local weapon = component(w, w.s1.path .. '.Mesh_Weapon', w.s1)
+        weapon.SkeletalMesh = w.assets[SB_SUIT]
+        weapon.mats[0] = mat('/Game/W/MI_Weapon.MI_Weapon', {'BaseTint'})
+        w.s1.comps[#w.s1.comps + 1] = weapon
+        w.studio.actor() w.studio.tick() w.studio.tick()
+        for _, p in ipairs(by(w, 'colour1')) do
+            for _, part in ipairs(p.parts) do ok(part.c ~= weapon, 'the weapon is never painted') end
+        end
+    end),
+    -- A saved Lily choice with no studio (the menu closed): the tick never walks for one (FindAllOf walks every object).
+    a_saved_lily_choice_walks_for_no_studio = done(function()
+        local store = {save = function() return true end, load = function() return 'l.suit' end, clear = function() end}
+        local w = world({lily_store = store})
+        w.found = nil
+        for _ = 1, 10 do w.now = w.now + 1.5; w.studio.tick() end
+        eq(w.finds, 0, 'no walk with no page up')
+        w.found = w.s1
+        w.studio.lily(nil) w.studio.actor() w.studio.tick()
+        eq(path(w.s1.Lily_Mesh_Body), LSUIT, 'the studio found by the page: her choice shows')
+    end),
+    -- From our Lily row to SB's: SB put the newly hovered costume on her first, ours is not given back over it.
+    sbs_new_lily_costume_is_kept = done(function()
+        local w = world()
+        local lily = w.s1.Lily_Mesh_Body
+        w.studio.lily('l.suit')
+        w.studio.actor() w.studio.tick()
+        eq(path(lily), LSUIT)
+        lily.SkeletalMesh = w.assets[SB_SUIT] -- SB's apply of the SB row now hovered.
+        w.studio.lily(false)
+        w.studio.tick()
+        eq(path(lily), SB_SUIT, "SB's new costume stays")
+        w.studio.lily('l.suit') w.studio.tick()
+        eq(path(lily), LSUIT, 'our row again: put on')
+        w.studio.lily(false) w.studio.tick()
+        eq(path(lily), SB_SUIT, "our mesh still on: SB's costume from before ours given back")
     end),
     -- Each shown look change dumps every skeletal component of the studio (K2_GetComponentsByClass) once per mesh:
     -- its name, mesh, each slot's material, parent and parameter names, the parent chain's too.

@@ -34,7 +34,8 @@
 -- A change writes through its layer at once and answers 'set'. A select that leaves the page answers 'closet' and
 -- what page.lua does: 'back' (one level), 'close' (every level), 'name' and n, 'confirm' and what. nil: refused.
 --
--- o: {model=closet/ui/model.lua's, options, colour, shape (off, rows, get, step), presets (wear, overwrite, delete,
+-- o: {model=closet/ui/model.lua's, options, colour, lily_colour (Lily's own palette: get, turn, step, off; her page
+--     writes it, never colour), shape (off, rows, get, step), presets (wear, overwrite, delete,
 --     rename, list),
 --     thumbs (clear), dress=M.closet (off, choices), words=fn -> ui/text's words, studio (show, lily, stock_tints),
 --     tell=fn(key: 'closet.reset_done'), log, cam=nil (Task 9: forget on reset)}
@@ -89,14 +90,15 @@ function PageModel.new(o)
 
     local function global_rows(t, roles)
         local list = {}
+        local pal = page.who == 'lily' and o.lily_colour or o.colour -- Lily's page: her own palette, never EVE's.
         for _, role in ipairs(roles) do
-            local on, c = o.colour.get(role)
+            local on, c = pal.get(role)
             list[#list + 1] = rolling('role:' .. role, t.closet.colour.roles[role], on and t.closet.options.on or
-                t.closet.options.off, function() return wrote(o.colour.turn(role, not on)) end)
+                t.closet.options.off, function() return wrote(pal.turn(role, not on)) end)
             for _, ch in ipairs(on and Colour.CHANNELS or {}) do -- A role that is off: its On/Off row alone.
                 local x = byte(c[ch:upper()])
                 list[#list + 1] = slider('rgb:' .. role .. ':' .. ch, t.closet.options.channels[ch], x, 0, 255,
-                    tostring(x), function(dir, sel) if not sel then return wrote(o.colour.step(role, ch, dir)) end end)
+                    tostring(x), function(dir, sel) if not sel then return wrote(pal.step(role, ch, dir)) end end)
             end
         end
         return list
@@ -294,6 +296,7 @@ function PageModel.new(o)
                         return 'closet', 'close'
                     end
                     o.colour.off()
+                    o.lily_colour.off()
                     o.shape.off()
                     o.options.off()
                     o.tell('closet.reset_done')

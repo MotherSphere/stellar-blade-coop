@@ -192,6 +192,7 @@ local function make(w, real, opts)
         options = opts and opts.options or {off = NOOP, variant = function() return 1 end},
         colour = opts and opts.colour or {off = NOOP,
             get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
+        lily_colour = {off = NOOP, get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
         shape = {off = NOOP, rows = function() return {'Breasts'} end, get = function() return 0 end,
             step = function() s.steps = (s.steps or 0) + 1; return true end},
         presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
@@ -1799,6 +1800,23 @@ return run('page', {
         p.key('right'); p.click('right') eq(#s.opens, n, 'a stock hair tile: no page')
         S.sel = row('pack:h'); p.tick()
         ok(hint(), 'a pack hair tile keeps the hint')
+    end,
+    -- The action rows (Make thumbnails, Clear thumbnails, Reset Stellar Closet) are no suit: no Colour hint, and the
+    -- D-pad Right and the Right arrow open no page (EVE's list and Lily's).
+    action_rows_open_no_global_colours = function()
+        local p, s, L = make({FullOutfit = 'x'})
+        local function hint() for _, h in ipairs(s.hint_line or {}) do if h.id == 'colour' then return true end end end
+        for _, kind in ipairs({'suit', 'lily'}) do
+            L.kind = kind
+            for _, at in ipairs({'make_thumbs', 'clear_thumbs', 'reset'}) do
+                L.on(at); p.tick()
+                ok(not hint(), kind .. ' ' .. at .. ': no Colour hint')
+                local n = #s.opens
+                s.held = 0; p.tick(); s.held = 3; p.tick()
+                p.key('right')
+                eq(#s.opens, n, kind .. ' ' .. at .. ': no page')
+            end
+        end
     end,
     -- An online page that turned itself off (an engine error): the stack closes, SB's list back, hold 0.
     an_off_page_closes_its_stack = function()

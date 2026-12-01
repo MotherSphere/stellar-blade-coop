@@ -29,6 +29,7 @@ Studio.NAMES={SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face='Mesh_F
 -- game log 30 Nov 2026 18:36:12: CH_NPC_Lily_02_TypeB, 4 slots, on BP_Studio_GameMenu_2.Lily_Mesh_Body].
 Studio.LILY='Lily_Mesh_Body'
 Studio.FILE='coop-closet-lily.txt' -- Lily's closet choice: her worn fit id, or no file.
+Studio.COLOUR='coop-closet-lily-colour.txt' -- Lily's own palette (o.lily_colour, a closet/colour.lua of its own).
 -- The tint parameters read on the studio's materials (game log 30 Nov 2026): BaseTint (CH_P_EVE_46, MA_Skin_EVE,
 -- MA_NPC_01_Upper_2), Base Color Tint (MI_CH_P_EVE_Fusion_Suit03), Tint (MA_CH_NPC_01_Cloth). The first one a
 -- material has is the one Global colours write.
@@ -51,7 +52,7 @@ local function default_find()
 end
 
 -- o: {log, fits, packs, toggles, options, colour, shape (closet/options.lua's, colour.lua's, shape.lua's: their
--- painter), parts=bool (the PARTS pick, default false), find=fn -> actor|nil (default: FindAllOf above), clock}.
+-- painter), lily_colour (Lily's own closet/colour.lua: EVE's palette never paints her, hers never paints EVE), parts=bool (the PARTS pick, default false), find=fn -> actor|nil (default: FindAllOf above), clock}.
 function Studio.new(o)
     local log=o.log
     local find=o.find or default_find
@@ -80,22 +81,26 @@ function Studio.new(o)
     local paint_shape=o.shape.painter(answers)
     -- Lily's own options and colour painters: her parts never mix with EVE's (no shape: the body shapes are EVE's).
     local lily_options,lily_answers=o.options.painter()
-    local lily_colour=o.colour.painter(lily_answers)
+    local lily_colour=o.lily_colour.painter(lily_answers)
     -- The kept studio while it lives under its full name, else nil. No walk.
     local function live()
         local a=U.valid(actor)
         if a and U.text(a:GetFullName())==named then return a end
     end
     local dress,head,lily
+    local function never() return false end
+    -- Lily's dress: her pack outfit on the studio's Lily_Mesh_Body, its body only (no added parts, no head). A new one
+    -- drops the old one's state with no engine call.
+    local function new_lily()
+        lily=Dress.new({log=log,her=live,body=lily_of,watch=false,parts=false,fits=o.fits,packs=o.packs,
+            toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
+    end
     -- A fresh dress and head: no state of an earlier studio, no engine call.
     local function make()
-        local function never() return false end
         head=Head.new({log=log,fits=o.fits,her=live,body=body_of,names=Studio.NAMES,paused=never,clock=clock})
         dress=Dress.new({log=log,her=live,body=body_of,watch=false,parts=o.parts==true,head=head,fits=o.fits,
             packs=o.packs,toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
-        -- Lily's dress: her pack outfit on the studio's Lily_Mesh_Body, its body only (no added parts, no head).
-        lily=Dress.new({log=log,her=live,body=lily_of,watch=false,parts=false,fits=o.fits,packs=o.packs,
-            toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
+        new_lily()
         painted,lily_on,lily_hover,lily_painted,stock_painted,look_sig=nil,nil,nil,nil,nil,nil
     end
     make()
@@ -297,33 +302,15 @@ function Studio.new(o)
         end
         return out
     end
-    -- A stock look's parts on c (every slot FullOutfit, tinted strictly). EVE's Mesh_Body with no slot: every other
-    -- skeletal component of the studio but her head's and Lily's (fact 5 of the handoff: Mesh_Body read 0 slots while
-    -- a stock look showed).
-    local function stock_parts(a,c,side)
+    -- A stock look's parts on c (every slot FullOutfit, tinted strictly). c with no mesh or no slot (SB's clear between
+    -- two cursor applies): no part, nothing else of the studio is tinted in its place (the weapon, slot components).
+    local function stock_parts(c,side)
         c=U.valid(c)
-        if not c then return {} end
-        local list={c}
-        if slot_count(c)<=0 then
-            list={}
-            if side=='eve' then
-                for _,x in ipairs(components(a)) do
-                    local nm=full_name(x):match('([%w_]+)$') or ''
-                    local skip=false
-                    for _,s in ipairs({'Mesh_Body','Face','Frindge','Ponytail','Acc','Lily'}) do
-                        skip=skip or nm:find(s,1,true)~=nil
-                    end
-                    if not skip and slot_count(x)>0 then list[#list+1]=x end
-                end
-            end
-        end
-        local parts={}
-        for _,x in ipairs(list) do
-            local slots={}
-            for i=0,slot_count(x)-1 do slots[i]='FullOutfit' end
-            parts[#parts+1]={c=x,fit=nil,mesh=mesh_of(x),slots=slots}
-        end
-        return tinted(parts,true,'stock',side)
+        local n=c and slot_count(c) or 0
+        if n<=0 then return {} end
+        local slots={}
+        for i=0,n-1 do slots[i]='FullOutfit' end
+        return tinted({{c=c,fit=nil,mesh=mesh_of(c),slots=slots}},true,'stock',side)
     end
     -- A key of what a stock paint covers: a new key paints from scratch (again), so a slot of an old mesh is never
     -- given its old material back on a new mesh.
@@ -341,7 +328,10 @@ function Studio.new(o)
         local want=lily_want()
         if want~=lily_on then
             if not want then
-                lily.off()
+                -- Our mesh still on her: her own given back. Else SB dressed her again (a new row's costume): ours
+                -- is dropped with no engine call, so it never puts an older costume over SB's.
+                local plan=lily.plan()
+                if plan and plan.body and mesh_of(body)==plan.body.mesh then lily.off() else new_lily() end
                 lily_on=nil
                 log("lily: SB's own Lily back on "..Studio.LILY)
             else
@@ -372,7 +362,7 @@ function Studio.new(o)
             lily_options(parts,again)
             lily_colour(tinted(parts,false,lily.applied(),'lily'),again)
         else
-            parts=stock_parts(a,body,'lily')
+            parts=stock_parts(body,'lily')
             key='stock '..parts_key(parts)
             local again=key~=lily_painted
             lily_painted=key
@@ -405,14 +395,16 @@ function Studio.new(o)
     -- painters), then EVE's: put on (a new studio) or put on again (SB changed a component the plan set), painted by
     -- the studio's painters, from scratch after each new look (its materials and curves are new). With no look of
     -- ours: Global colours on SB's own studio look (a stock Nano Suit); the layers' ticks serve the real EVE.
+    -- A walk for the studio only while the page shows a look of ours or Lily's list (choices, lily_hover): a saved
+    -- Lily choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
     function self.tick()
-        local a=(choices or lily_want()) and studio() or live()
+        local a=(choices or lily_hover~=nil) and studio() or live()
         if not a then return end
         local sig=tostring(mesh_of(U.valid(body_of(a)) or {}))..'|'..tostring(mesh_of(U.valid(lily_of(a)) or {}))
         if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
         lily_tick(a)
         if not choices then
-            local parts=stock_parts(a,body_of(a),'eve')
+            local parts=stock_parts(body_of(a),'eve')
             local key='stock '..parts_key(parts)
             local again=key~=stock_painted
             stock_painted,painted=key,nil

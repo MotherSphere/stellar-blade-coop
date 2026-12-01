@@ -31,8 +31,13 @@ local function make(list, cam)
         turn = function(r, on) log('colour.turn ' .. r .. ' ' .. tostring(on)); s.on[r] = on; return true end,
         step = function(r, c, d) log('colour.step ' .. r .. ' ' .. c .. ' ' .. d); return true end,
         off = function() log('colour.off') end}
+    s.lily_on = {} -- Lily's own palette's roles turned on.
+    local lily_colour = {get = function(r) return s.lily_on[r] == true, {R = 0, G = 0, B = 0} end,
+        turn = function(r, on) log('lily.turn ' .. r .. ' ' .. tostring(on)); s.lily_on[r] = on; return true end,
+        step = function(r, c, d) log('lily.step ' .. r .. ' ' .. c .. ' ' .. d); return true end,
+        off = function() log('lily.off') end}
     local pm = PageModel.new({model = {options = function(fit) return OPTIONS[fit] or {} end}, options = options,
-        colour = colour, shape = {off = function() log('shape.off') end},
+        colour = colour, lily_colour = lily_colour, shape = {off = function() log('shape.off') end},
         presets = {list = function() return list or {{n = 1, fit = 'x'}} end,
             wear = function(n) log('presets.wear ' .. n); if s.wear_fails then return false, 'gone' end return true end, delete = function(n) log('presets.delete ' .. n) end,
             overwrite = function(n) log('presets.overwrite ' .. n); return true end,
@@ -251,10 +256,25 @@ return run('page_model', {
     -- A Lily outfit's page ('lily'): its preview goes on the studio's Lily (studio.lily), never studio.show (EVE).
     a_lily_outfit_page_previews_on_lily = function()
         local pm, s = make()
-        s.on.primary = true
+        s.lily_on.primary = true
         pm.open_outfit('y', {{fit = 'y'}}, 'lily')
         change(pm, 'rgb:primary:r', 1)
         eq(#s.shows, 0, 'never on EVE') same(s.lilies, {'y', 'y'}, 'on Lily at the open and the change')
+    end,
+    -- Lily's page writes Lily's own palette (studio.lua's Lily painter reads it), never EVE's.
+    a_lily_page_writes_her_own_palette = function()
+        local pm, s = make()
+        s.lily_on.primary = true
+        pm.open_outfit('y', {{fit = 'y'}}, 'lily')
+        change(pm, 'rgb:primary:r', 1)
+        change(pm, 'role:primary', 1)
+        eq(count(s.calls, 'lily.step primary r 1'), 1, "Lily's palette stepped")
+        eq(count(s.calls, 'lily.turn primary false'), 1, "Lily's role turned")
+        for _, c in ipairs(s.calls) do ok(not c:find('^colour%.'), "EVE's palette untouched: " .. c) end
+        s.tints, s.lily_on.primary = 1, true
+        pm.open_outfit(nil, nil, 'lily')
+        change(pm, 'rgb:primary:r', 1)
+        eq(count(s.calls, 'lily.step primary r 1'), 2, "Lily's stock suit: her palette too")
     end,
     hair_global_shows_only_mapped_roles = function()
         local Fits = require('closet.fits')
@@ -350,7 +370,9 @@ return run('page_model', {
         same(ids(pm), {'yes', 'no'})
         eq(pm.categories({})[1].label, T.en.closet.equip.reset_ask)
         same({pick(pm, 'yes')}, {'closet', 'close'})
-        for _, c in ipairs({'dress.off', 'options.off', 'colour.off', 'shape.off'}) do eq(count(s.calls, c), 1, c) end
+        for _, c in ipairs({'dress.off', 'options.off', 'colour.off', 'lily.off', 'shape.off'}) do
+            eq(count(s.calls, c), 1, c)
+        end
         same(s.tells, {'closet.reset_done'})
         for _, c in ipairs(s.calls) do ok(not c:find('^presets'), 'no presets call') end
     end,

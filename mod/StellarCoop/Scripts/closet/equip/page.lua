@@ -1143,8 +1143,8 @@ function EquipPage.new(o)
         local row=cur.row
         local who=cur.kind=='lily' and 'lily' or nil
         -- A base-game suit row (SB's own, our stock row) in any sort, EVE's or Lily's: the Global colours alone, the
-        -- studio keeps the preview (Schizo 30 Nov 2026: colours on base-game suits).
-        if (cur.kind=='suit' or cur.kind=='lily') and not has_options(row) then
+        -- studio keeps the preview (Schizo 30 Nov 2026: colours on base-game suits). An action row opens nothing.
+        if (cur.kind=='suit' or cur.kind=='lily') and (row==nil or row.display) then
             return open(function() pm.open_outfit(nil,nil,who) end,row and row.id or nil,true)
         end
         if not (has_options(row) and (cur.kind=='suit' or cur.kind=='lily')) then return false end
@@ -1161,7 +1161,8 @@ function EquipPage.new(o)
         if #stack>0 or not cur then return false end
         if cur.target==salon then return has_options(cur.row) end
         if cur.target~=list then return false end
-        return cur.kind=='suit' or cur.kind=='lily' -- Every row: base-game suit rows open the Global colours.
+        -- Base-game suit rows (SB's own, our stock row) open the Global colours; custom ones their page; action rows none.
+        return (cur.kind=='suit' or cur.kind=='lily') and (cur.row==nil or cur.row.display or has_options(cur.row))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()

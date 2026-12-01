@@ -91,9 +91,13 @@ M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
 -- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it. Lily's
 -- closet choice on the studio's Lily is kept in coop-closet-lily.txt (Studio.FILE).
 local Studio=require('closet.equip.studio')
+-- Lily's own palette (coop-closet-lily-colour.txt): only the studio's Lily painter and her Colour & options page use
+-- it, so EVE's palette never paints Lily and hers never paints EVE. No dress and no tick: it paints only by painter.
+local lily_colour=Colour.new({dress={},store=M.link and M.link.store(Studio.COLOUR),options=options,
+    log=function(m) print('[StellarCoop][CL] lily '..tostring(m)..'\n') end})
 local studio=Studio.new({lily_store=M.link and M.link.store(Studio.FILE),log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
-    colour=colour,shape=shape,parts=true})
+    colour=colour,lily_colour=lily_colour,shape=shape,parts=true})
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
 -- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
@@ -219,7 +223,7 @@ local paced=setmetatable({tick=function()
 end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
-equip={list=paced,salon=salon,studio=studio,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
+equip={list=paced,salon=salon,studio=studio,lily_colour=lily_colour,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=function()
         return M.words and M.words() or T.en end,
@@ -353,7 +357,7 @@ equip=function(M,Ui)
         mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
         pointer=function() if M.kit then return M.kit.pointer() end end})
     local pm=require('closet.equip.page_model').new({model=equip.model,options=M.closet_options,
-        colour=M.closet_colour,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
+        colour=M.closet_colour,lily_colour=equip.lily_colour,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
         words=equip.words,studio=equip.studio,log=equip.log,cam=cam,
         tell=function(key) -- 'closet.reset_done': that text of each language.
             if M.tell then M.tell(function(t) for k in key:gmatch('[^.]+') do t=t[k] end return t end) end
