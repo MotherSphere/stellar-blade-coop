@@ -134,6 +134,15 @@ Thumbs.NEAR=5
 -- [R ui/kit/kit.lua viewport].
 Thumbs.STEP=0.1
 local LAYOUT='/Script/UMG.Default__WidgetLayoutLibrary'
+-- The screen place (SCREEN units) of the world point p by pc:ProjectWorldLocationToScreen(p, out, false) [R ui/kit/
+-- kit.lua project: OUT table, viewport pixels] and the viewport's pixel size px; nil when it does not project.
+function Thumbs.project(pc,px,p,screen)
+    screen=screen or Thumbs.SCREEN
+    local out={}
+    local ok,on=pcall(function() return pc:ProjectWorldLocationToScreen(p,out,false) end)
+    if not (ok and on and tonumber(out.X) and tonumber(out.Y)) then return nil end
+    return out.X*screen.w/px.X,out.Y*screen.h/px.Y
+end
 -- The screen's mapping of the camera's rays (proj for aim_box): three points along the camera's front, STEP right
 -- and STEP up of it, projected by pc:ProjectWorldLocationToScreen(at, out, false) [R ui/kit/kit.lua project: OUT
 -- table, viewport pixels] into SCREEN units by the viewport's pixel size (GetViewportSize). nil and why when a point
@@ -149,11 +158,7 @@ function Thumbs.measure(shot,pc,px,screen)
     local ux,uy,uz=-fz*ry,fz*rx,fx*ry-fy*rx
     local L=100 -- cm along the rays: any distance in front projects the same.
     local function at(dx,dy,dz)
-        local p={X=shot.at.X+(fx+dx)*L,Y=shot.at.Y+(fy+dy)*L,Z=shot.at.Z+(fz+dz)*L}
-        local out={}
-        local ok,on=pcall(function() return pc:ProjectWorldLocationToScreen(p,out,false) end)
-        if not (ok and on and tonumber(out.X) and tonumber(out.Y)) then return nil end
-        return out.X*screen.w/px.X,out.Y*screen.h/px.Y
+        return Thumbs.project(pc,px,{X=shot.at.X+(fx+dx)*L,Y=shot.at.Y+(fy+dy)*L,Z=shot.at.Z+(fz+dz)*L},screen)
     end
     local t=Thumbs.STEP
     local cx,cy=at(0,0,0)
@@ -423,9 +428,13 @@ end
 -- The capture's place and turn for the bones at a and b of a region spec {min=, lift=}, the mesh's front turned yaw:
 -- the middle seen from VIEW degrees right of the front and above, at the distance whose FOV holds the span with its
 -- margin. Also gives that distance.
+-- The middle (raised by lift) of the bones at a and b of a region spec and the span framed (cm, min and MARGIN).
+function Thumbs.span(a,b,spec)
+    return {X=(a.X+b.X)/2,Y=(a.Y+b.Y)/2,Z=(a.Z+b.Z)/2+(spec.lift or 0)},
+        math.max(math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2),spec.min or 0)*Thumbs.MARGIN
+end
 function Thumbs.frame(a,b,spec,yaw)
-    local mid={X=(a.X+b.X)/2,Y=(a.Y+b.Y)/2,Z=(a.Z+b.Z)/2+(spec.lift or 0)}
-    local span=math.max(math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2),spec.min or 0)*Thumbs.MARGIN
+    local mid,span=Thumbs.span(a,b,spec)
     local d=span/2/math.tan(math.rad(Thumbs.FOV/2))
     local az,el=math.rad(yaw+Thumbs.VIEW[1]),math.rad(Thumbs.VIEW[2])
     local eye={X=mid.X+d*math.cos(el)*math.cos(az),Y=mid.Y+d*math.cos(el)*math.sin(az),Z=mid.Z+d*math.sin(el)}
@@ -718,6 +727,28 @@ function Thumbs.new(o)
             Thumbs.SCREEN.h/2,Thumbs.SCREEN.h/2/shot.tanv)..cams
             or 'closet thumbs: preview crop: from tanv ('..tostring(pwhy)..')'..cams)
         return true,file
+    end
+    -- Make preview's guide place (B19): region's (REGIONS: head, full) two bones on mesh (the studio's Mesh_Body,
+    -- EVE's skeleton) framed as Thumbs.span, projected as make's crop (Thumbs.project with the controller and
+    -- GetViewportSize): {x, y} its middle on the screen and half the span's height there, in SCREEN units. nil and why
+    -- when a bone or the projection does not read.
+    function self.spot(mesh,region)
+        local ran,got,why=pcall(function()
+            local spec=Thumbs.REGIONS[region] or Thumbs.REGIONS.full
+            local a=U.value_of(mesh:GetSocketLocation(FName(spec[1])))
+            local b=U.value_of(mesh:GetSocketLocation(FName(spec[2])))
+            local mid,span=Thumbs.span(a,b,spec)
+            local pc=(o.controller or U.controller)()
+            if not pc then return nil,'no player controller' end
+            local px=U.value_of(find(LAYOUT):GetViewportSize(pc))
+            if not (px and tonumber(px.X) and tonumber(px.Y) and px.X>0 and px.Y>0) then return nil,'no viewport' end
+            local x,y=Thumbs.project(pc,px,mid)
+            local _,top=Thumbs.project(pc,px,{X=mid.X,Y=mid.Y,Z=mid.Z+span/2})
+            if not (x and top) then return nil,'her middle did not project' end
+            return {x=x,y=y,half=math.abs(y-top)}
+        end)
+        if not ran then return nil,tostring(got) end
+        return got,why
     end
     function self.snap(fit,shot,slot)
         if run then return false,'closet thumbs: running' end

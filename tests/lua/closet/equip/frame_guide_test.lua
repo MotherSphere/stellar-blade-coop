@@ -47,5 +47,29 @@ return run('frame_guide', {
         g.hide()
         eq(g.show(F.obj('Master', {})), false, 'no tree: not shown')
         ok(logs[1] and logs[1]:find('frame guide: not shown', 1, true), tostring(logs[1]))
+        eq(g.box(), nil, 'none shown: no box')
+    end,
+    -- B19: show(master, box) draws the box given (frame_start's, centred on her) and box() names it.
+    the_guide_draws_a_given_box = function()
+        local root = widget('Root')
+        local m = F.obj('Master', {WidgetTree = F.obj('Tree', {RootWidget = root})})
+        local g = FrameGuide.new({})
+        local B = {x = 1000, y = 200, s = 900}
+        eq(g.show(m, B), true) same(g.box(), B)
+        local c = root.children[1]
+        same(c.children[1].slot.SetPosition, {X = 1000, Y = 200}) same(c.children[1].slot.SetSize, {X = 900, Y = 6})
+        same(c.children[4].slot.SetPosition, {X = 1000 + 900 - 6, Y = 200}, 'its right edge')
+        g.hide() eq(g.box(), nil)
+    end,
+    -- B19: place(x, y, half) centres a square of side 2 * half on x, y; never under MIN or over the screen's height;
+    -- moved inside the 3840 by 2160 screen.
+    place_centres_and_clamps = function()
+        same(FrameGuide.place(2800, 600, 250), {x = 2550, y = 350, s = 500}, 'a head: centred')
+        same(FrameGuide.place(2800, 1080, 900), {x = 1900, y = 180, s = 1800}, 'a body: centred')
+        same(FrameGuide.place(2800, 1080, 2000), {x = 1680, y = 0, s = 2160}, 'too tall: the screen high, inside its right')
+        same(FrameGuide.place(2800, 600, 10), {x = 2650, y = 450, s = FrameGuide.MIN}, 'tiny: MIN')
+        same(FrameGuide.place(3800, 50, 250), {x = 3340, y = 0, s = 500}, 'off the top right: inside')
+        same(FrameGuide.place(-200, 2400, 250), {x = 0, y = 1660, s = 500}, 'off the bottom left: inside')
+        same(FrameGuide.place(100, 100, 100, {w = 1000, h = 500}), {x = 0, y = 0, s = 300}, 'another screen')
     end,
 })

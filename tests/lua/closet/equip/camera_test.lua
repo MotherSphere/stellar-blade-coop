@@ -130,6 +130,16 @@ local function height(s) return s.actor.roots[1].RelativeLocation.Z - 559 end
 local function near(a, b, why) ok(math.abs(a - b) < 1e-6, (why or '') .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)) end
 
 return run('camera', {
+    -- B19: body() names the studio's Mesh_Body (MeshBody) for Make preview's guide; nil with no studio or no body.
+    body_is_the_studios_mesh_body = function()
+        local cam, s = make()
+        eq(cam.body(), nil, 'no MeshBody')
+        local m = obj('Mesh_Body')
+        s.actor.MeshBody = m
+        eq(cam.body(), m)
+        s.actor = nil
+        eq(cam.body(), nil, 'no studio')
+    end,
     keys_move_zoom_and_yaw = function()
         local cam, s = make()
         eq(cam.word('cam_left'), true) near(yaw(s), -10)

@@ -64,7 +64,7 @@
 -- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
 -- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
 -- Cam.new(o) -> {tick(dt, top, view), keep(), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look,
--- tanv}|nil, frame(head), light() -> preset, factor, spin, lift, forget(), stop()}.
+-- tanv}|nil, body() -> the studio's Mesh_Body|nil, frame(head), light() -> preset, factor, spin, lift, forget(), stop()}.
 -- Facts:
 --   ASBStudioActor.TargetSplineProgress float +0x810 (clamped 0..1), TargetCameraRotationYaw float +0x820, written by
 --     reflected name [V pass2; P3 log step 4: damped, moves in SB's list only].
@@ -687,6 +687,11 @@ function Cam.new(o)
         if ran then return got end
         if not said then said=true; log('camera: '..tostring(got)) end
         return nil
+    end
+    -- EVE's body in the studio: its MeshBody (+0x358, Mesh_Body [V pass2]), for Make preview's guide place (B19).
+    function self.body()
+        local ran,m=pcall(function() local a=U.valid(o.studio and o.studio()); return a and U.valid(a.MeshBody) end)
+        return ran and m or nil
     end
     -- The Head page's framing: frame(true) zooms to HEAD and keeps the zoom from before (a second call keeps the
     -- first); frame(false) puts it back. Each logs the progress and the camera's place (shot), so a game check shows

@@ -181,6 +181,13 @@ local function make(w, real, opts)
             if s.snap_fails then return false, 'closet thumbs: no closet camera' end
             return true, 'framed.png'
         end,
+        -- B19: her place on the screen for Make preview's guide: s.spots[region], asks kept in s.spot_asks.
+        spot = function(mesh, region)
+            s.spot_asks = s.spot_asks or {}
+            s.spot_asks[#s.spot_asks + 1] = {mesh, region}
+            if s.spots and s.spots[region] then return s.spots[region] end
+            return nil, 'her middle did not project'
+        end,
         snap = function(fit, shot, slot)
             s.thumbs[#s.thumbs + 1] = {'snap', fit, shot, slot}
             if s.snap_fails then return false, 'closet thumbs: no closet camera' end
@@ -299,7 +306,10 @@ local function make(w, real, opts)
         read_parts = function(fit) s.reads = s.reads or {}; s.reads[#s.reads + 1] = fit; return true end,
         sb_equip = function(kind) s.sb_equips = s.sb_equips or {}; s.sb_equips[#s.sb_equips + 1] = kind end,
         -- Make preview's guide: s.guide true while shown, its shows counted.
-        frame_guide = {show = function() s.guide, s.guide_shows = true, (s.guide_shows or 0) + 1; return true end,
+        frame_guide = {show = function(_, box)
+                s.guide, s.guide_shows, s.guide_box = true, (s.guide_shows or 0) + 1, box
+                return true
+            end,
             hide = function() s.guide = false end, shown = function() return s.guide == true end},
         guide_words = function() return {} end,
         theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'},
@@ -1679,6 +1689,50 @@ return run('page', {
         local opens = #R.opens
         p.pad('select') eq(#R.opens, opens + 1, 'the Head page again') eq(R.at, 'Glasses:g')
         eq(p.showing(), true) eq(held(s), 1)
+    end,
+    -- B19: Make preview's guide opens centred on her: her head (thumbs.spot 'head') on the Head page, her body
+    -- ('full') on SB's lists, from the studio's Mesh_Body (cam.body), placed by FrameGuide.place and logged once; the
+    -- picture is that box. Her place not read: the fixed FrameGuide.BOX, logged with why.
+    make_preview_centres_the_guide_on_her = function()
+        local Guide = require('closet.equip.frame_guide')
+        local BODY = {}
+        local function logged(s, needle)
+            local n = 0
+            for _, l in ipairs(s.logs) do if l:find(needle, 1, true) then n = n + 1 end end
+            return n
+        end
+        -- SB's list (the Nano Suit list): her body, by key P.
+        local c = fake_cam()
+        function c.shot() return {} end
+        function c.body() return BODY end
+        local p, s, L = make({FullOutfit = 'y'}, nil, {cam = c})
+        s.spots = {full = {x = 2800, y = 1100, half = 900}, head = {x = 2900, y = 500, half = 250}}
+        L.on('custom:x'); p.tick()
+        eq(p.key('picture'), true)
+        same(s.spot_asks, {{BODY, 'full'}}, 'her body on a list')
+        local box = Guide.place(2800, 1100, 900)
+        same(s.guide_box, box, 'the guide on her body')
+        eq(logged(s, 'equip: Make preview guide on her full: centre 2800 1100, box 1900 200 1800'), 1, 'logged once')
+        p.key('select')
+        same(s.thumbs[#s.thumbs][4], box, 'the picture is that box')
+        -- Her place not read: the fixed box, said why.
+        s.spots = nil
+        p.key('picture') same(s.guide_box, Guide.BOX, 'the fixed box')
+        eq(logged(s, 'equip: Make preview guide at its fixed place (her middle did not project)'), 1)
+        p.key('back')
+        -- The Head page: her head, by the pad's View held.
+        local c2 = fake_cam()
+        function c2.shot() return {} end
+        function c2.body() return BODY end
+        local p2, s2, _, _, _, _, R = on_button({}, 'head', {cam = c2})
+        s2.spots = {full = {x = 2800, y = 1100, half = 900}, head = {x = 2900, y = 500, half = 250}}
+        p2.pad('select')
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        p2.tick() eq(p2.pad('menu'), true)
+        same(s2.spot_asks[#s2.spot_asks], {BODY, 'head'}, 'her head on the Head page')
+        same(s2.guide_box, Guide.place(2900, 500, 250), 'the guide on her head')
+        p2.pad('select')
+        same(s2.thumbs[#s2.thumbs][4], Guide.place(2900, 500, 250), 'the head picture is that box')
     end,
     reset_asks_first = function()
         local p, s, L = make({FullOutfit = 'x'})

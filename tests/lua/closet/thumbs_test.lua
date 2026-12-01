@@ -645,6 +645,38 @@ local tests = {
         eq(none, nil) ok(why:find('project', 1, true), why)
         eq(select(2, Thumbs.measure(shot, nil, nil)), 'no viewport')
     end,
+    -- B19: spot(mesh, region) projects the middle of region's bones on the studio's Mesh_Body (Thumbs.span) as make's
+    -- crop does: the head's middle and half span from Bip001-Head and Bip001-Neck, the body's from Bip001-Head and
+    -- Bip001-L-Foot, in SCREEN units; nil and why with no controller or a point that does not project.
+    spot_projects_her_head_or_body = function()
+        local function near(got, want, what) ok(math.abs(got - want) <= 1e-6, what .. ': ' .. got .. ' vs ' .. want) end
+        local r = game()
+        local bones = {['Bip001-Head'] = {X = 0, Y = 0, Z = 160}, ['Bip001-Neck'] = {X = 0, Y = 0, Z = 150},
+            ['Bip001-L-Foot'] = {X = 0, Y = 0, Z = 0}}
+        local mesh = {}
+        function mesh:GetSocketLocation(n) return bones[n] end
+        local none, why = r.thumbs.spot(mesh, 'head')
+        eq(none, nil) eq(why, 'no player controller')
+        r.pc = {}
+        function r.pc:ProjectWorldLocationToScreen(p, out, rel)
+            assert(rel == false)
+            local dx, dy, dz = p.X - 300, p.Y, p.Z - 100 -- The camera at 300 0 100 looking along -X.
+            out.X, out.Y = (2976 - 3000 * dy / -dx) / 2, (1080 - 3000 * dz / -dx) / 2
+            return true
+        end
+        -- Head: middle 155 + lift 10 = 165 cm, span 40 (min) * 1.2: 24 cm up to its top.
+        local h = r.thumbs.spot(mesh, 'head')
+        near(h.x, 2976, 'head x') near(h.y, 430, 'head y') near(h.half, 240, 'head half')
+        -- Body: middle 80 + lift 5 = 85 cm, span 170 (min) * 1.2: 102 cm up to its top.
+        local b = r.thumbs.spot(mesh, 'full')
+        near(b.x, 2976, 'body x') near(b.y, 1230, 'body y') near(b.half, 1020, 'body half')
+        ok(b.y > h.y and b.half > h.half, 'the body lower and larger than the head')
+        function r.pc:ProjectWorldLocationToScreen() return false end
+        none, why = r.thumbs.spot(mesh, 'head')
+        eq(none, nil) ok(why:find('project', 1, true), why)
+        none, why = r.thumbs.spot({}, 'head')
+        eq(none, nil) ok(why ~= nil, 'a mesh with no bones: why')
+    end,
     -- make(fit, shot, box): the box captured square (Thumbs.MAKE) from the camera turned to it, then framed into the
     -- fit's square icon (framed_file) that every row of the fit shows; the capture and its target go.
     make_frames_the_box_into_the_icon = function()

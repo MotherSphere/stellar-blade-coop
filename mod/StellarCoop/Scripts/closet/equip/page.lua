@@ -138,7 +138,7 @@
 --   Make preview (Schizo 1 Dec 2026, closet/thumbs.lua's make): P, the pad's View held (the pad word menu) or a click
 --     on its hint on a row of ours (a custom or pack row of SB's lists, our salon tile, a region piece, a Custom list
 --     row; no closet page, not the camera mode) opens the framing mode: its square guide (closet/equip/frame_guide.lua)
---     over the studio, hold 1, the camera free (the mouse as on the top screen, the keys' camera words, the pad's
+--     centred on her (guide_box: her head on the Head page and in the salon, her body elsewhere), hold 1, the camera free (the mouse as on the top screen, the keys' camera words, the pad's
 --     view: right stick turns, LT and RT zoom), the look kept. Enter, Space, A or a click on Take picture captures the
 --     guide's square into the fit's square icon (thumbs.make with cam.shot()), then made(fit) and a region page filled
 --     again; told saved or failed (logged). Esc, B or a click on Cancel leaves with no picture. On an SB row: nothing,
@@ -247,7 +247,7 @@ function EquipPage.new(o)
     local bars_in=nil -- The pause menu's full name at that walk (another menu: walked again).
     local release_at=-math.huge -- Until this clock the hold stays 1: the press that closed the last page.
     local cam_on=false -- The camera mode as last handed to the hold.
-    local framing=nil -- Make preview's framing mode: {fit} while its guide shows (frame_start), else nil.
+    local framing=nil -- Make preview's framing mode: {fit, box} while its guide shows (frame_start), else nil.
     local guide=o.frame_guide or require('closet.equip.frame_guide').new({log=log})
     local sticks_on=nil -- The stick hold as last handed to pause_sticks (nil: none yet; the first tick sends false).
     local l3=nil -- The last L3 bit (the camera reads its own; this one only logs a refused press).
@@ -1258,6 +1258,25 @@ function EquipPage.new(o)
         return nil
     end
     local snapped=nil -- {at, name|nil}: the last Make preview (no name: it failed), told in its hint for SAVED s.
+    -- Make preview's guide square (B19): centred on her head on the Head page and in the Hair Salon, on her body on
+    -- the other lists, from the studio's Mesh_Body (cam.body) projected as the crop is (thumbs.spot), clamped on the
+    -- screen (FrameGuide.place); FrameGuide.BOX when her place does not read. The centre logged once an open.
+    local function guide_box()
+        local Guide=require('closet.equip.frame_guide')
+        local head=(region_view() and stack[1].region=='head') or (#stack==0 and cur~=nil and cur.target==salon)
+        local part=head and 'head' or 'full'
+        local mesh=cam.body and cam.body()
+        local spot,why=nil,'no studio body'
+        if mesh and o.thumbs and o.thumbs.spot then spot,why=o.thumbs.spot(mesh,part) end
+        if not spot then
+            log('equip: Make preview guide at its fixed place ('..tostring(why)..')')
+            return Guide.BOX
+        end
+        local box=Guide.place(spot.x,spot.y,spot.half)
+        log(('equip: Make preview guide on her %s: centre %.0f %.0f, box %d %d %d'):format(part,spot.x,spot.y,box.x,
+            box.y,box.s))
+        return box
+    end
     -- The framing mode's end (a picture taken or Back): the guide goes, the hold back to the page's.
     local function frame_end(why)
         if not framing then return end
@@ -1273,8 +1292,9 @@ function EquipPage.new(o)
         local row=preview_row()
         if not row then return false end
         local m=host()
-        if not (m and guide.show(m)) then return true end
-        framing={fit=row.fit}
+        local box=m and guide_box()
+        if not (m and guide.show(m,box)) then return true end
+        framing={fit=row.fit,box=box}
         self.hold(1)
         log('equip: Make preview of '..row.fit..': framing')
         return true
@@ -1284,7 +1304,7 @@ function EquipPage.new(o)
     local function frame_snap()
         local fit=framing.fit
         pcall(guide.hide) -- The guide out of the picture.
-        local ran,good,why=pcall(o.thumbs.make,fit,cam.shot(),require('closet.equip.frame_guide').BOX)
+        local ran,good,why=pcall(o.thumbs.make,fit,cam.shot(),framing.box)
         frame_end(ran and good and 'taken' or 'failed')
         -- Told in the Make preview hint for SAVED s, as Save preset (game check of 8ed5d184: a chat line over the list).
         if not (ran and good) then
