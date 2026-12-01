@@ -103,7 +103,8 @@ local function make(w, real, opts)
     function S.step(word) S.steps[#S.steps + 1] = word; return true end
     function S.tick() S.ticks = S.ticks + 1 end
     function S.shown() return S.up end
-    function S.hovered() return S.sel end -- The mouse's entry or the selection: tests set S.sel.
+    -- The mouse's entry or the selection: tests set S.sel (our tile's row) or S.tile (SB's tile object).
+    function S.hovered() return S.sel, S.tile end
     function S.selected() return S.sel end
     function S.worn_alias() if S.up then return S.alias end end
     function S.mark(prop, fn) S.marks = S.marks + 1; if S.sel then S.sel[prop] = fn(S.sel) end end
@@ -295,6 +296,7 @@ local function make(w, real, opts)
         master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
         made = function(fit) s.made = s.made or {}; s.made[#s.made + 1] = fit end,
+        read_parts = function(fit) s.reads = s.reads or {}; s.reads[#s.reads + 1] = fit; return true end,
         sb_equip = function(kind) s.sb_equips = s.sb_equips or {}; s.sb_equips[#s.sb_equips + 1] = kind end,
         -- Make preview's guide: s.guide true while shown, its shows counted.
         frame_guide = {show = function() s.guide, s.guide_shows = true, (s.guide_shows or 0) + 1; return true end,
@@ -1941,11 +1943,12 @@ return run('page', {
         ok(hint(), 'a custom outfit row keeps the hint')
         eq(p.key('right'), true) eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], 'x')
         p.key('back')
-        -- The Hair Salon: a stock tile has no hint or page, a pack tile has both.
+        -- The Hair Salon: a stock tile has the hint and its page too (its parts, Schizo 1 Dec 2026), a pack tile both.
         local n = #s.opens
         L.kind = nil; S.up = true; S.sel = row('stock:h2'); p.tick()
-        ok(not hint(), 'a stock hair tile: no hint')
-        p.key('right'); p.click('right') eq(#s.opens, n, 'a stock hair tile: no page')
+        ok(hint(), 'a stock hair tile: the hint')
+        p.click('right') eq(#s.opens, n + 1, 'a stock hair tile: its page') eq(opened(s)[2], 'h2')
+        p.key('back')
         S.sel = row('pack:h'); p.tick()
         ok(hint(), 'a pack hair tile keeps the hint')
     end,
@@ -2610,6 +2613,54 @@ return run('page', {
         eq(p.key('refresh'), false) eq(p.showing(), false)
         eq(count(s.logs, "equip: the Hair Salon's root is not a canvas: no closet page there"), 1)
         same(s.sounds, {'refuse'})
+    end,
+    -- Hair parts (Schizo 1 Dec 2026): every hair tile of the salon opens Colour & options: SB's own tile as its stock
+    -- hair fit (by ItemAlias: 'SB.<alias>', else the stock hair whose Alias it is), a stock tile of ours too. The
+    -- page reads the hair's parts first. Pad Y, the F key, a right click and a click on the hint. A tile with no hair
+    -- fit opens nothing.
+    every_salon_hair_tile_opens_colour_and_parts_by_pad_key_and_mouse = function()
+        local Fits = require('closet.fits')
+        local was = Fits.PACKS
+        local packs = {}
+        for k, v in pairs(was or {}) do packs[k] = v end
+        Fits.PACKS = packs
+        for k, v in pairs({['SB.HR_Poppin'] = {Slot = 'Hair', Origin = 'original', Mesh = '/Game/P.P',
+                Pieces = {{Slot = 'Hair', Name = 'Poppin'}}},
+            ['SB.Hair_Twin'] = {Slot = 'Hair', Origin = 'original', Alias = 'HR_Twin', Mesh = '/Game/T.T',
+                Pieces = {{Slot = 'Hair', Name = 'Twin'}}}}) do packs[k] = v end
+        local function colour_hint(s)
+            for _, h in ipairs(s.hint_line or {}) do if h.id == 'colour' then return true end end
+            return false
+        end
+        local good, why = pcall(function()
+            for _, how in ipairs({'pad', 'key', 'mouse', 'hint'}) do
+                for _, case in ipairs({{tile = {ItemAlias = 'HR_Poppin'}, fit = 'SB.HR_Poppin', what = "SB's tile"},
+                    {tile = {ItemAlias = 'HR_Twin'}, fit = 'SB.Hair_Twin', what = "SB's tile by Alias"},
+                    {sel = row('stock:SB.HR_Poppin'), fit = 'SB.HR_Poppin', what = 'our stock tile'}}) do
+                    local p, s, L, S = make({FullOutfit = 'x'})
+                    local at = how .. ', ' .. case.what
+                    L.kind = nil; S.up = true
+                    S.sel, S.tile = case.sel, case.tile; p.tick()
+                    eq(colour_hint(s), true, at .. ': the Colour & options hint')
+                    if how == 'pad' then eq(p.pad('refresh'), true, at)
+                    elseif how == 'key' then eq(p.key('refresh'), true, at)
+                    elseif how == 'hint' then s.hint_hover = 'colour'; eq(p.click('left'), true, at)
+                    else eq(p.click('right'), true, at) end
+                    local o = opened(s)
+                    eq(o and o[1], 'open_outfit', at) eq(o[2], case.fit, at .. ': the hair fit')
+                    same(map(o[3]), {FullOutfit = 'x', Hair = case.fit}, at .. ': the look with the hair')
+                    same(s.reads, {case.fit}, at .. ': its parts read first')
+                    eq(p.pad('back'), true) eq(p.showing(), false)
+                end
+            end
+            local p, s, L, S = make({})
+            L.kind = nil; S.up = true
+            S.tile = {ItemAlias = 'HR_Unknown'}; p.tick()
+            eq(colour_hint(s), false, 'no hair fit: no hint')
+            eq(p.key('refresh'), false) eq(p.click('right'), false) eq(#s.opens, 0)
+        end)
+        Fits.PACKS = was
+        ok(good, why)
     end,
     -- In the Hair Salon, Right walks the grid (it is not Colour & options). Y / F (refresh) opens options.
     -- The pad's left and right are not swallowed, so SB can move the grid too.

@@ -307,6 +307,7 @@ local tests = {
         local Thumbs = require('closet.thumbs')
         eq(given.dropped, Thumbs.framed_file(M.folder, 'fit1')) eq(given.pathed, given.dropped)
         same(given.reicon, {'fit1', 'path', 'tex'}, 'on its salon tile') eq(refreshes, 1, "SB's list filled again")
+        eq(type(opts.read_parts), 'function', "the page reads a hair's parts before its options page")
         same(logged, {}, 'nothing raised')
     end,
     -- P4 (Schizo 1 Dec 2026): a region page's pack images are framed too, one a frame, never on its open frame.

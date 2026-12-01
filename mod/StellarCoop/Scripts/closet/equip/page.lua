@@ -17,6 +17,7 @@
 --     left_clicks=fn -> the left mouse button presses since the last call (main/boot.lua's M.left_clicks) or nil,
 --     held_keys=fn -> main/boot.lua's M.held_keys bits (512 left mouse) or nil, nav_held=fn -> M.nav_held bits (4 left,
 --     8 right) or nil, pad_levels=fn -> M.pad_levels or nil (a closet page's slider drag and held repeat),
+--     read_parts=fn(fit) (closet/head/parts.lua's read: a hair's parts before its options page) or nil,
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
 --     nil, cam=closet/equip/camera.lua's or nil,
 --     tell=fn(picker) (M.tell: a notice in the player's language) or nil, made=fn(fit) (Make preview's new square
@@ -38,7 +39,7 @@
 --     that kind's closet choice comes off. A rebuild, a sort or an LB/RB list switch keeps the alias: nothing.
 --   R3 (a press edge of pad_bits' 4) and G (SB's own Favorite keys; F is SB's sort key) mark a custom outfit as a
 --     favourite. The D-pad Right press (coop_held going to 3) and the Right arrow are the Colour key: on a custom
---     outfit row its Colour and options page, on our pack hair tile in the Hair Salon
+--     outfit row its Colour and options page, on any hair tile in the Hair Salon (SB's own as its stock hair)
 --     its options page (a right click on the tile is the mouse's way), on an SB suit row in SB's own sort the Global
 --     colours alone (the studio keeps SB's preview). In Stock a base-game row (SB's own, a stock row) opens no page
 --     (game check of 28aab25a: the hint showed on base-game rows in Stock). SB has no
@@ -346,9 +347,12 @@ function EquipPage.new(o)
         mark_worn(target,kind)
     end
 
-    -- The row under the cursor now: {row, kind, target}.
+    -- The row under the cursor now: {row, kind, target} (in the salon tile: SB's tile object under it).
     local function read(kind)
-        if salon.shown() then return {row=salon.hovered(),kind='hair',target=salon} end
+        if salon.shown() then
+            local row,tile=salon.hovered()
+            return {row=row,tile=tile,kind='hair',target=salon}
+        end
         if not kind then return {kind=nil} end
         local row,i=list.hovered()
         local _,worn_at=list.worn_alias()
@@ -1226,6 +1230,20 @@ function EquipPage.new(o)
     local function has_options(row) return row~=nil and row.fit~=nil and not row.display end
     -- A region page's pack piece (a slot and a fit): not None, a preset row or an action row.
     local function region_options(row) return has_options(row) and row.slot~=nil and not row.preset end
+    -- The hair under the salon's cursor with a Colour and options page (Schizo 1 Dec 2026: parts on every hair): our
+    -- tile's row (a pack or a stock hair), or SB's own tile as its stock hair fit by its ItemAlias ('SB.<alias>', else
+    -- the stock hair whose Alias it is). nil: no hair fit.
+    local function salon_row()
+        if not (cur and cur.target==salon) then return nil end
+        if cur.row then return cur.row.fit~=nil and cur.row or nil end
+        local ok,alias=pcall(function() return U.text(cur.tile.ItemAlias) end)
+        if not (ok and alias) then return nil end
+        if Fits.get('SB.'..alias) then return {id='stock:SB.'..alias,fit='SB.'..alias} end
+        local ids={}
+        for id,f in pairs(Fits.PACKS or {}) do if f.Slot=='Hair' and f.Alias==alias then ids[#ids+1]=id end end
+        table.sort(ids)
+        return ids[1] and {id='stock:'..ids[1],fit=ids[1]} or nil
+    end
     -- Make preview (Schizo 1 Dec 2026): the row of ours under the cursor that can take a picture: a custom or pack row
     -- of SB's lists (the Nano Suit list, Lily's), our pack tile in the Hair Salon, a piece of a region page or a row of
     -- the Custom list; nil elsewhere (a closet page, the camera mode, SB's rows, stock rows).
@@ -1305,10 +1323,12 @@ function EquipPage.new(o)
             local fit,look=row.fit,with(worn(),row,'suit')
             return open(function() pm.open_outfit(fit,look) end,row.id,true)
         end
-        -- Our pack hair tile in the Hair Salon: its options page (pack hair options, Global colours on top).
+        -- Any hair tile in the Hair Salon (salon_row): its options page (Global colours on top, its hair options and
+        -- parts), its parts read first (closet/head/parts.lua).
         if cur and cur.target==salon then
-            local row=cur.row
-            if not has_options(row) then return false end
+            local row=salon_row()
+            if not row then return false end
+            if o.read_parts then pcall(o.read_parts,row.fit) end
             local fit,look=row.fit,with(worn(),row,'hair')
             return open(function() pm.open_outfit(fit,look) end,row.id,true)
         end
@@ -1335,7 +1355,7 @@ function EquipPage.new(o)
         if region_view() then return region_options(region.selected()) end
         if custom_only() then return has_options(region.selected()) end
         if #stack>0 or not cur then return false end
-        if cur.target==salon then return has_options(cur.row) end
+        if cur.target==salon then return salon_row()~=nil end
         if cur.target~=list then return false end
         -- Base-game suit rows (SB's own, our stock row) open the Global colours; custom ones their page; action rows none.
         return (cur.kind=='suit' or Comrades.is(cur.kind)) and (cur.row==nil or cur.row.display or has_options(cur.row))

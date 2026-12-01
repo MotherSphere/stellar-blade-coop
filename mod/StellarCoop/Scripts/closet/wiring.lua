@@ -14,7 +14,7 @@
 -- through main/boot.lua's M.pause_open_equip). main/frame.lua runs its restore at the first tick and its tick each
 -- frame; coop off stops it.
 local stopped=false -- M.closet.stop ran: closet_open.shown answers nil, so the SBO menu drops the Closet row.
-local equip -- The Equipment page's parts made in new ({list, salon, studio, model, rows, log}), handed to build.equip.
+local equip -- The Equipment page's parts made in new ({list, salon, studio, model, rows, log, read_parts}), handed to build.equip.
 -- SBO's own state that holds EVE's body or her rig, read at each call: coop closet wear and the dress refuse while it
 -- is on. Its key, then the console's words. An off module's stub reads nil: it holds nothing. A coop wear hair
 -- alone holds nothing the closet sets (SBHair). coop wear refuses a suit the other way round (eve/wiring.lua reads
@@ -255,7 +255,7 @@ local paced=setmetatable({tick=function()
 end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
-equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,
+equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read_parts=read_parts,
     sb_equip=function(kind) if kind=='lily' then lily_world.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=function()
@@ -402,7 +402,7 @@ equip=function(M,Ui)
         end})
     M.closet_equip=require('closet.equip.page').new({list=equip.list,salon=equip.salon,studio=equip.studio,
         model=equip.model,rows=equip.rows,closet=M.closet,presets=M.closet_presets,thumbs=M.closet_thumbs,
-        buttons=equip.buttons,region_list=equip.region_list,cam=cam,
+        buttons=equip.buttons,region_list=equip.region_list,cam=cam,read_parts=equip.read_parts,
         hints=require('closet.equip.hints').new({master=function()
         if equip.salon.shown() then return equip.salon.master() end
         return equip.master()
