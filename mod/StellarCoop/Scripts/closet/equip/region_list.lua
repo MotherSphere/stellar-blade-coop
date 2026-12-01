@@ -76,6 +76,7 @@ local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
+local HIDDEN=2 -- ESlateVisibility Hidden.
 local REFOCUS=5 -- Focus retakes an open at most: a focus read that never answers true must not refocus each frame.
 -- Ticks after an open with a row (AT) that put that row back when the selection moves off it: back to Default from
 -- Favorites the cursor came on row 1 (game checks of 8ed5d184 and 0e3cff2c, B5b; the mover is not read: logged).
@@ -83,6 +84,7 @@ local AT_HOLD=3
 local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class.
 -- SB's list texts in WB_Equip_Inven (TITLE): true the page's name, false blank.
 RegionList.TEXTS={Text_ListName=true,Text_ListName_ar=true,Text_Sort=false,Text_Sort_ar=false,Text_Message=false}
+RegionList.SORTS={Text_Sort=true,Text_Sort_ar=true} -- SB's sort labels: their box is SB's sort mark (B10).
 local WALK_CAP=500 -- Widgets read at most by one walk of SB's list's tree.
 
 local function full(x) return U.text(x:GetFullName()) end
@@ -111,10 +113,14 @@ function RegionList.new(o)
     end
     -- SB's list texts written by TITLE back, on the ones that still live.
     local texts={} -- {w, full, was, ours}
-    -- Ours again on each written text SB wrote back (TITLE).
+    local marks={} -- {w, full, vis}: SB's sort mark boxes Hidden on a page with no sort (B10).
+    -- Ours again on each written text SB wrote back (TITLE); a sort mark SB showed again Hidden again.
     local function texts_keep()
         for _,t in ipairs(texts) do
             if live(t.w,t.full) and (U.text(t.w:GetText()) or '')~=t.ours then t.w:SetText(FText(t.ours)) end
+        end
+        for _,m in ipairs(marks) do
+            if live(m.w,m.full) and m.w:IsVisible() then m.w:SetVisibility(HIDDEN) end
         end
     end
     local function texts_back()
@@ -122,6 +128,43 @@ function RegionList.new(o)
             pcall(function() if live(t.w,t.full) then t.w:SetText(t.was) end end)
         end
         texts={}
+        for _,m in ipairs(marks) do
+            pcall(function() if live(m.w,m.full) and m.w:GetVisibility()==HIDDEN then m.w:SetVisibility(m.vis) end end)
+        end
+        marks={}
+    end
+    -- true when box is an ancestor of w (16 levels at most).
+    local function holds(box,w)
+        local bname=full(box)
+        for _=1,16 do
+            w=U.valid(w and w.GetParent and w:GetParent())
+            if not w then return false end
+            if full(w)==bname then return true end
+        end
+        return false
+    end
+    -- B10 (game check of 30fbada4): the Presets page (no sort) showed SB's sort key and arrow beside its blank sort
+    -- label. The box holding Text_Sort or Text_Sort_ar is Hidden when it holds no other text of SB's list (list: the
+    -- titled walk's) and not SB's ListView. No name of SB's key icon is used: the tree is read.
+    local function sort_marks(inven,region,list)
+        local lv=child(inven,'ListView_Inven')
+        for _,t in ipairs(list) do
+            local box=RegionList.SORTS[t.name] and U.valid(t.w.GetParent and t.w:GetParent())
+            if box then
+                local clear=not (lv and holds(box,lv))
+                for _,x in ipairs(list) do
+                    if clear and not RegionList.SORTS[x.name] and holds(box,x.w) then clear=false end
+                end
+                local bname=U.text(box:GetFName())
+                if not clear then
+                    once(("region list: %s: SB's sort mark kept: %s holds more of SB's list"):format(tostring(region),bname))
+                elseif box:IsVisible() then
+                    marks[#marks+1]={w=box,full=full(box),vis=box:GetVisibility()}
+                    box:SetVisibility(HIDDEN)
+                    once(("region list: %s: SB's sort mark hidden (%s, no sort here)"):format(tostring(region),bname))
+                end
+            end
+        end
     end
     -- TITLE: the TextBlocks of SB's WB_Equip_Inven in menu m in tree order (ListView_Inven not entered; a user widget
     -- inside through its own tree); the ones named in TEXTS written.
@@ -160,6 +203,7 @@ function RegionList.new(o)
         end
         once("region list: SB's list texts: "..(#said>0 and table.concat(said,', ') or 'none')..'; written '..
             (#wrote>0 and table.concat(wrote,', ') or 'none'))
+        if label==nil then sort_marks(inven,region,list) end
     end
     local function give_back()
         detail.give_back()

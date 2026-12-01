@@ -34,6 +34,7 @@ local function make(p, o)
     return r, spy
 end
 local function ours(p) return p.root.children[#p.root.children] end
+local HIDDEN_V = 2 -- ESlateVisibility Hidden.
 
 return run('region_list', {
     open_adds_header_and_tile_rows = function()
@@ -382,6 +383,40 @@ return run('region_list', {
         r.close()
         r.open('head', rows(), nil, p.lv) eq(p.header.t, 'head') r.forget()
         eq(p.header.t, 'Nano Suit', 'forget gives it back too') eq(name_ar.t, 'Nano Suit')
+    end,
+    -- B10 (game check of 30fbada4): the Presets list header showed SB's sort key (up-arrow F) though presets never
+    -- sort. On a page with no sort label the box holding Text_Sort is Hidden while it holds no other text of SB's list
+    -- and not SB's ListView; SB showing it again hides it again; close gives SB's visibility back. A page with a sort
+    -- keeps it. A box that holds the header too is kept (one line).
+    a_page_with_no_sort_hides_sbs_sort_mark = function()
+        F.reset()
+        local p = F.page({})
+        local box, key = F.panel('HorizontalBox_Sort'), F.panel('Image_Key')
+        local sort = F.text('Text_Sort', 'Default')
+        function sort:GetParent() return self.parent end
+        box.children, sort.parent, key.parent, box.parent = {key, sort}, box, box, p.list_root
+        table.insert(p.list_root.children, 1, box)
+        function p.header:GetParent() return p.list_root end
+        local r, spy = make(p, {title = function() return 'Presets' end})
+        r.open('presets', rows(), nil, p.lv)
+        eq(box.vis, HIDDEN_V, 'the sort mark hidden') eq(sort.t, '')
+        box.vis = 0 -- SB's refill showed it.
+        r.tick() eq(box.vis, HIDDEN_V, 'hidden again')
+        local said = 0
+        for _, l in ipairs(spy.logs) do
+            if l == "region list: presets: SB's sort mark hidden (HorizontalBox_Sort, no sort here)" then said = said + 1 end
+        end
+        eq(said, 1, 'one line')
+        r.close() eq(box.vis, 0, "SB's visibility back")
+        r.open('head', rows(), nil, p.lv, nil, 'Default') eq(box.vis, 0, 'a page with a sort keeps it') r.close()
+        -- The label's box holds the header too: kept.
+        sort.parent = p.list_root
+        r.open('presets', rows(), nil, p.lv)
+        eq(p.list_root.vis, 0, 'the header box kept')
+        local kept = false
+        for _, l in ipairs(spy.logs) do if l:find("SB's sort mark kept", 1, true) then kept = true end end
+        ok(kept, 'kept: said why')
+        r.close()
     end,
     -- P3 (Schizo 1 Dec 2026): a region page's sort label (open's label: Default or Favorites) in SB's Text_Sort and its
     -- Arabic twin; a favourite row draws SB's favourite mark (bFavorites).
