@@ -2311,7 +2311,11 @@ function EquipPage.new(o)
                         if #stack>0 or not up then break end -- A click that opened a page ends the clicks.
                         if i==1 then log('equip: '..c..' left click(s) counted on the grid') end
                         self.click('left',true)
-                        clicks_at=clock() -- A late bind of this click presses nothing on the page it opened.
+                        -- A late bind of this click presses nothing on the page it opened. A click that opened none
+                        -- arms no guard: B21's late hint hover (hint_wait) and the next hint click act (review of
+                        -- bdd97964).
+                        if #stack>0 then clicks_at=clock()
+                        else log('equip: grid click opened no page: no CLICK_SAME guard') end
                     end
                 end
             end

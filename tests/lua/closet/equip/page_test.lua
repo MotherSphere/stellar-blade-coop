@@ -1099,6 +1099,19 @@ return run('page', {
         eq(count(s.logs, 'equip: 1 left click(s) counted on the grid'), 1)
         eq(p.click('left'), true) same(R.opens, {'presets'}, 'its late bind presses nothing on the page')
     end,
+    -- Review of bdd97964: a counted grid click that opened no page arms no CLICK_SAME guard. B21's late hint hover
+    -- (Save preset) still acts, and a second hint click 0.35 s later acts too.
+    a_counted_grid_click_with_a_late_hint_hover_acts = function()
+        local p, s, L = make({}, nil, {cam = fake_cam()})
+        L.kind = nil; s.W.inven.vis = 1; s.clicking, s.clicks = true, 0
+        s.now = 1; p.tick()
+        s.clicks = 1; s.now = 1.1; p.tick()
+        s.hint_hover = 'save_preset'; s.now = 1.12; p.tick(); s.now = 1.14; p.tick(); s.hint_hover = nil
+        eq(#s.saves, 1, 'the late hover of a counted click saves')
+        eq(count(s.logs, 'equip: grid click opened no page: no CLICK_SAME guard'), 1)
+        s.hint_hover = 'save_preset'; s.now = 1.45; s.clicks = 1; p.tick(); s.hint_hover = nil
+        eq(#s.saves, 2, 'a second hint click 0.35 s later saves')
+    end,
     -- S5 (game check of 70ba5632): a click with no move read 'presets copy 0/1, button 0' after another window came in
     -- front: Slate dropped the hover with the pointer still on the tile. A click within Cam.DRAG of where our tile last
     -- read the hover is on it; a pointer that moved off is not.
