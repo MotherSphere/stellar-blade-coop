@@ -191,8 +191,17 @@ function Hints.layout(list,o)
     return out
 end
 
+-- Perf round (hints 2-3 ms each frame in run16): a line found drawn, placed and measured is not read again (its
+-- widths, SB's bar, the layout) for QUIET s while the list and the pause menu object stay the same.
+Hints.QUIET=0.25
 function Hints.new(o)
     local log=o.log or function() end
+    local clock=o.clock or os.clock
+    local quiet_s,quiet_m,quiet_until=nil,nil,-math.huge
+    local function id_of(x)
+        local ok,at=pcall(U.address,x)
+        return ok and at or tostring(x)
+    end
     local controller=o.controller or U.controller
     local kept={} -- {w, full, id, sig, label, est}: the hints drawn.
     local sig,mname,placed=nil,nil,nil -- The list, the pause menu and the places they were drawn for.
@@ -329,6 +338,7 @@ function Hints.new(o)
             pcall(function() if U.valid(k.w) and full(k.w)==k.full then k.w:RemoveFromParent() end end)
         end
         kept,sig,mname,placed={},nil,nil,nil
+        quiet_until=-math.huge
     end
     local function live()
         for _,k in ipairs(kept) do if not (U.valid(k.w) and full(k.w)==k.full) then return false end end
@@ -347,6 +357,8 @@ function Hints.new(o)
             s=table.concat(parts,';')
         end
         local m=o.master and U.valid(o.master())
+        local m_id=m and id_of(m)
+        if s==quiet_s and m_id==quiet_m and clock()<quiet_until then return end
         local menu=m and full(m)
         if s==sig and menu==mname and live() then measure() end
         local at,p=nil,nil
@@ -358,14 +370,20 @@ function Hints.new(o)
             p=table.concat(bits,';')
             if at.over then once('equip hints: the line takes '..at.rows..' rows of ours: '..p) end
         end
-        if s==sig and menu==mname and p==placed and live() then return end
+        if s==sig and menu==mname and p==placed and live() then
+            local all=true
+            for _,k in ipairs(kept) do all=all and measured[k.sig]~=nil end
+            if all then quiet_s,quiet_m,quiet_until=s,m_id,clock()+Hints.QUIET end
+            return
+        end
         drop()
         now,placed=list,p
         if not (list and m) then return end
         local ok,why=pcall(function()
             local root=assert(U.valid(U.valid(m.WidgetTree).RootWidget),'the pause menu has no root widget')
             local pc=assert(controller(),'no player controller')
-            local cls=assert(U.valid(StaticFindObject(Parts.CLASS.hint)),'no '..Parts.CLASS.hint)
+            local found,cls=pcall(U.find,Parts.CLASS.hint) -- Kept while it lives: no array walk at each rebuild.
+            cls=assert(found and cls,'no '..Parts.CLASS.hint)
             for i,h in ipairs(list) do if not at[i].hide then
                 local label=at[i].label
                 local tex=h.key and texture(h.key)

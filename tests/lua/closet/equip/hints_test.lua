@@ -263,6 +263,28 @@ return run('hints', {
         eq(p.root.children[1].slot.SetPosition_v.Y, Hints.BAR_Y)
         eq(p.root.children[1].slot.SetPosition_v.X, Hints.RIGHT - 600 - Hints.GAP - Hints.width({'Leave', 'Negative'}))
     end,
+    -- Perf round: a line drawn, placed and measured is not read again (no width, no SB bar, no layout) for QUIET s
+    -- while the list and the pause menu stay; then it is checked again. A new list is drawn at once.
+    a_quiet_line_reads_nothing = function()
+        F.reset()
+        local p = F.page({})
+        local now, bars = 0, 0
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() bars = bars + 1; return 0 end, clock = function() return now end})
+        local line = {{'Leave', 'Negative'}}
+        h.show(line)
+        p.root.children[1].desired = 150
+        h.show(line) -- measured and laid out again
+        h.show(line) -- all measured: quiet from now
+        local seen = bars
+        for _ = 1, 5 do h.show(line) end
+        eq(bars, seen, "no SB bar read while quiet")
+        now = now + Hints.QUIET
+        h.show(line)
+        eq(bars, seen + 1, 'read again after QUIET s')
+        h.show({{'Camera', 'UI_LeftThumbstick'}})
+        eq(p.root.children[#p.root.children].text, 'Camera', 'a new list at once')
+    end,
     -- Schizo 1 Dec 2026: our keyboard hints drew a white dot and a letter ('C  Camera'); SB's own bar draws a square
     -- key icon (KeyIcon_KeyBoard_<key>). A hint with a key takes that texture on the Image SB's own hints draw their
     -- key icons on (read from SB's hints, never guessed). Game check of 8ed5d184 (dump): SB draws its key on icon_ps
