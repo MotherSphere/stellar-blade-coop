@@ -1,0 +1,130 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- closet/tints.lua's world paint over a fake world EVE (her Mesh), a fake dress (parts, plan) and a fake colour painter:
+-- SB's suit is painted with its own tint names while no closet body is worn, only again on a new suit or body, and
+-- SB's values come back (an empty paint) before a closet body, in a game look, while the dress is paused and at stop.
+local run = dofile('tests/lua/closet/run.lua')
+
+local addr = 0
+local function obj(path, fields)
+    local o = fields or {}
+    addr = addr + 1
+    o.path, o.alive, o.addr = path, true, addr
+    o.type = function() return 'UObject' end
+    function o:IsValid() return self.alive end
+    function o:GetFullName() return 'Class ' .. self.path end
+    function o:GetAddress() return self.addr end
+    return o
+end
+local function mat(path, vecs)
+    local m = obj(path)
+    m.VectorParameterValues = {}
+    for _, n in ipairs(vecs) do m.VectorParameterValues[#m.VectorParameterValues + 1] = {ParameterInfo = {Name = n}} end
+    return m
+end
+-- A suit mesh whose slot 0 names BaseTint and slot 1 none.
+local function suit(path)
+    local m = obj(path)
+    m.Materials = {{MaterialInterface = mat(path .. ':M0', {'BaseTint'})}, {MaterialInterface = mat(path .. ':M1', {})}}
+    return m
+end
+local SB_SUIT = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29_TypeB.CH_P_EVE_29_TypeB'
+local OTHER = '/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09.CH_P_EVE_09'
+local TACHY = '/Game/Art/Character/PC/CH_P_EVE_10/CH_P_EVE_10.CH_P_EVE_10'
+
+local function world()
+    package.path = 'mod/StellarCoop/Scripts/?.lua;' .. package.path
+    FName = function(s) return s end
+    package.loaded['closet.tints'] = nil
+    local w = {log = {}, paints = {}, parts = {}, plan = nil}
+    w.body = obj('/Game/Level.Level:PersistentLevel.EVE.Mesh')
+    w.body.SkeletalMesh = suit(SB_SUIT)
+    function w.body:GetNumMaterials() return #self.SkeletalMesh.Materials end
+    function w.body:GetMaterial(i) return self.SkeletalMesh.Materials[i + 1].MaterialInterface end
+    w.eve = {Mesh = w.body}
+    local dress = {parts = function() return w.parts end, plan = function() return w.plan end}
+    local colour = {painter = function()
+        return function(parts, again) w.paints[#w.paints + 1] = {parts = parts, again = again} end
+    end}
+    w.tints = require('closet.tints').world({log = function(m) w.log[#w.log + 1] = m end, dress = dress,
+        colour = colour, her = function() return w.eve end, game_looks = {[TACHY] = true}})
+    return w
+end
+local function last(w) return w.paints[#w.paints] end
+
+run('tints_test', {
+    sbs_suit_is_painted_with_its_tint_names = function()
+        local w = world()
+        w.tints.tick()
+        local p = last(w)
+        eq(#p.parts, 1) eq(p.parts[1].c, w.body)
+        same(p.parts[1].slots, {[0] = 'FullOutfit'}, 'only the slot with a tint parameter')
+        same(p.parts[1].tints, {[0] = 'BaseTint'})
+        eq(p.again, true, 'from scratch the first time')
+        eq(w.log[1], 'colour: world stock ' .. SB_SUIT .. ' on Class /Game/Level.Level:PersistentLevel.EVE.Mesh: '
+            .. '1 param(s) BaseTint')
+        w.tints.tick()
+        eq(last(w).again, false, 'the same suit: the painter decides (change only)')
+        eq(#w.log, 1, 'said once')
+    end,
+    a_new_suit_paints_from_scratch = function()
+        local w = world()
+        w.tints.tick()
+        w.body.SkeletalMesh = suit(OTHER) -- SB's equip of another suit.
+        w.tints.tick()
+        eq(last(w).again, true, 'records of the old suit forgotten, not given back')
+        eq(last(w).parts[1].mesh, OTHER)
+    end,
+    a_closet_body_gives_sbs_values_back = function()
+        local w = world()
+        w.tints.tick()
+        w.tints.unpaint() -- The dress about to put a closet body on.
+        same(last(w).parts, {}) eq(last(w).again, false, 'given back: the same suit is on')
+        w.plan = {body = {mesh = '/Game/P/V1.V1'}}
+        local n = #w.paints
+        w.tints.tick()
+        eq(#w.paints, n, 'nothing painted under a closet body')
+    end,
+    a_head_only_look_still_paints_sbs_suit = function()
+        local w = world()
+        w.plan = {head = {}}
+        w.tints.tick()
+        eq(#last(w).parts, 1)
+    end,
+    a_changed_mesh_is_never_given_an_old_material = function()
+        local w = world()
+        w.tints.tick()
+        w.plan = {body = {mesh = '/Game/P/V1.V1'}}
+        w.body.SkeletalMesh = suit(OTHER)
+        w.tints.tick()
+        same(last(w).parts, {}) eq(last(w).again, true, 'forgotten only')
+    end,
+    a_game_look_or_a_paused_dress_gives_back = function()
+        local w = world()
+        w.tints.tick()
+        w.parts = nil -- Paused or stopped.
+        w.tints.tick()
+        same(last(w).parts, {}) eq(last(w).again, false)
+        w.parts = {}
+        w.tints.tick()
+        w.body.SkeletalMesh = suit(TACHY)
+        w.tints.tick()
+        same(last(w).parts, {}) eq(last(w).again, true, 'Tachy Mode: another mesh, forgotten')
+    end,
+    stop_gives_back_once = function()
+        local w = world()
+        w.tints.tick()
+        w.tints.stop()
+        same(last(w).parts, {})
+        local n = #w.paints
+        w.tints.stop()
+        eq(#w.paints, n, 'nothing left to give back')
+    end,
+    no_eve_paints_nothing = function()
+        local w = world()
+        w.eve = nil
+        w.tints.tick()
+        eq(#w.paints, 0)
+    end,
+})

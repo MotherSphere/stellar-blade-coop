@@ -559,7 +559,8 @@ package.loaded['closet.dress']={USE='Use: coop closet wear',parse=function(w) re
         restore=function() cl.restores=cl.restores+1 end,tick=function() cl.ticks=cl.ticks+1 end,
         stop=function() cl.stops=cl.stops+1 end,status=function() return 'closet: nothing worn' end,
         installed=function() return true end,game_look=function() end,previewing=function() return false end,
-        choices=function() return {} end,plan=function() end,revert=function() return true end}
+        choices=function() return {} end,plan=function() end,parts=function() return {} end,
+        revert=function() return true end}
 end}
 -- coop closet thumbs (closet/thumbs.lua; closet/thumbs_test tests it): what new
 -- got, its ticks and stops. No picture is there. It never runs: link.store here gives a name, not a file.

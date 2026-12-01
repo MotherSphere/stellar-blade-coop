@@ -1,0 +1,222 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- The tint parameters of SB's own materials: which vector parameter Global colours write on each material slot of a
+-- stock look (SB's Nano Suit, Lily's costume). The Equipment page's studio (closet/equip/studio.lua) and the world EVE
+-- (Tints.world below) read them. A slot whose material names none is left out of a stock paint (strict).
+-- Tints.world paints the palette (closet/colour.lua's painter) on SB's suit on the world EVE's body while she wears no
+-- closet body: only when the suit, its component or the palette changes. It gives SB's values back before a closet
+-- body goes on (dress unpaint), while the dress is paused or stopped, while a game look (Tachy Mode) is on, at colours
+-- off (the palette's empty paint) and at coop off.
+local U=require('core.unreal')
+local Made=require('closet.head.made')
+local Tints={}
+-- The tint parameters read on the studio's materials (game log 30 Nov 2026): BaseTint (CH_P_EVE_46, MA_Skin_EVE,
+-- MA_NPC_01_Upper_2), Base Color Tint (MI_CH_P_EVE_Fusion_Suit03), Tint (MA_CH_NPC_01_Cloth). The first one a
+-- material has is the one Global colours write.
+Tints.TINTS={'BaseTint','Base Color Tint','Tint'}
+-- SB's master suit materials that have 'Base Color Tint': 92 instances on them override it (game log 30 Nov 2026,
+-- 19:14). An instance can override only a parameter its master has. A stock suit whose instance does not override it
+-- (CH_P_EVE_Bayonetta_01: no tint name in its arrays) still has it through the master.
+Tints.MASTERS={['MA_CH_Standard_Ver03']='Base Color Tint',['MA_CH_Standard_Cloth_Ver02']='Base Color Tint'}
+-- Parents of her skin and hair (MA_Skin_EVE, MA_CH_Hair: Lily_Mesh_Body slots 0 and 3, game log 30 Nov 2026): Global
+-- colours leave those slots.
+Tints.SKIP={'MA_Skin','MA_CH_Hair'}
+
+function Tints.mesh_of(c) local m=U.valid(c.SkeletalMesh); return m and Made.path_of(m) or nil end
+function Tints.full_name(x)
+    local n
+    pcall(function() n=U.text(x:GetFullName()) end)
+    return n or '?'
+end
+function Tints.address(c)
+    local ok,at=pcall(U.address,c)
+    return ok and at or Tints.full_name(c)
+end
+-- How many material slots a component has: GetNumMaterials, else its mesh's Materials, else GetMaterial until nil.
+function Tints.slot_count(c)
+    local n=0
+    pcall(function() n=c:GetNumMaterials() or 0 end)
+    if n<=0 then
+        pcall(function()
+            local m=c.SkeletalMesh
+            local mats=m and m.Materials
+            if mats then
+                local k=0
+                U.each(mats,function() k=k+1 end)
+                n=k
+            end
+        end)
+    end
+    if n<=0 then
+        pcall(function()
+            for i=0,31 do
+                if U.valid(c:GetMaterial(i)) then n=i+1 else break end
+            end
+        end)
+    end
+    return n
+end
+-- A material's parameter names ('vec:BaseTint', ...) from its own arrays and its Parent chain's (an instance lists
+-- only the values it sets: the "params (none read)" lines of batch 7), and the chain's paths.
+function Tints.params(mat)
+    local names,order,parents={},{},{}
+    local m=U.valid(mat)
+    for _=1,8 do
+        if not m then break end
+        local function collect(arr,kind)
+            pcall(function()
+                U.each(arr or {},function(_,e)
+                    e=U.value_of(e)
+                    local info=e and U.value_of(e.ParameterInfo)
+                    local nm=info and (U.text(info.Name) or U.text(info.ParameterName))
+                    local key=nm and nm~='' and kind..':'..nm
+                    if key and not names[key] then names[key]=true; order[#order+1]=key end
+                end)
+            end)
+        end
+        collect(m.VectorParameterValues,'vec')
+        collect(m.ScalarParameterValues,'sca')
+        collect(m.TextureParameterValues,'tex')
+        local p
+        pcall(function() p=U.valid(m.Parent) end)
+        if p then parents[#parents+1]=Made.path_of(p) or Tints.full_name(p) end
+        m=p
+    end
+    return names,order,parents
+end
+-- A slot's tint parameter (Tints.TINTS, the first its material has), or nil; 'skip' for her skin or hair.
+-- K2_GetVectorParameterValue answers (0,0,0,1) for a name the material lacks (closet/colour.lua's comment): a
+-- material whose arrays name none is asked that way, a heuristic only.
+function Tints.tint_of(c,index)
+    local mat
+    pcall(function() mat=U.valid(c:GetMaterial(index)) end)
+    if not mat then return nil end
+    local names,_,parents=Tints.params(mat)
+    parents[#parents+1]=Made.path_of(mat) or ''
+    for _,p in ipairs(parents) do
+        for _,s in ipairs(Tints.SKIP) do if p:find(s,1,true) then return 'skip' end end
+    end
+    for _,t in ipairs(Tints.TINTS) do if names['vec:'..t] then return t end end
+    for _,p in ipairs(parents) do
+        for m,t in pairs(Tints.MASTERS) do if p:find(m,1,true) then return t end end
+    end
+    for _,t in ipairs(Tints.TINTS) do
+        local ok,v=pcall(function() return mat:K2_GetVectorParameterValue(FName(t)) end)
+        if ok and type(v)=='table' and tonumber(v.R) and not (v.R==0 and v.G==0 and v.B==0 and v.A==1) then
+            return t
+        end
+    end
+    return nil
+end
+-- A key of what a stock paint covers: a new key paints from scratch (again), so a slot of an old mesh is never
+-- given its old material back on a new mesh.
+function Tints.parts_key(parts)
+    local bits={}
+    for _,p in ipairs(parts) do bits[#bits+1]=tostring(Tints.address(p.c))..'='..tostring(p.mesh) end
+    return table.concat(bits,';')
+end
+
+-- o: {log, fits (closet/fits.lua: a stock fit's Outfit names the line), label (the line's word, default 'stock')}.
+-- Returns {tinted, stock_parts, stock_n}.
+function Tints.new(o)
+    local log=o.log or function() end
+    local label=o.label or 'stock'
+    local self={stock_n={}} -- [side]: slots with a tint parameter in the last stock read.
+    -- The parts as the colour painter takes them, each body slot with the tint parameter its material has (tints) and
+    -- her skin and hair left out. strict (a stock look): a slot with no tint parameter is left out too. Read once per
+    -- component, mesh, slots and gen (dress.applied: a new look's materials). A stock part (no fit, or a stock fit)
+    -- says what it found once ('colour: <label> ...'); stock_n[side] keeps its count for the Colour and options page.
+    local tint_cache,cached={},0
+    function self.tinted(parts,strict,gen,side)
+        local out={}
+        for _,p in ipairs(parts or {}) do
+            local c=p.c and U.valid(p.c)
+            if p.head or not c then out[#out+1]=p else
+                local idx={}
+                for index in pairs(p.slots) do idx[#idx+1]=index end
+                table.sort(idx)
+                local key=tostring(Tints.address(c))..'|'..tostring(p.mesh)..'|'..table.concat(idx,',')..'|'
+                    ..tostring(strict)..'|'..tostring(gen)
+                local t=tint_cache[key]
+                if not t then
+                    if cached>=64 then tint_cache,cached={},0 end
+                    t={slots={},tints={},names={},n=0}
+                    for _,index in ipairs(idx) do
+                        local name=Tints.tint_of(c,index)
+                        if name=='skip' then name=false end
+                        if name then
+                            t.slots[index],t.tints[index]=p.slots[index],name
+                            t.n=t.n+1
+                            if not t.names[name] then t.names[name]=true; t.names[#t.names+1]=name end
+                        elseif name==nil and not strict then t.slots[index]=p.slots[index] end
+                    end
+                    tint_cache[key],cached=t,cached+1
+                    local f=p.fit and o.fits and o.fits.get and o.fits.get(p.fit)
+                    if not p.fit or (f and f.Origin=='original') then
+                        log(('colour: %s %s on %s: %d param(s)%s'):format(label,tostring(f and f.Outfit or p.mesh),
+                            Tints.full_name(c),t.n,t.n>0 and ' '..table.concat(t.names,', ') or ', no tint parameter'))
+                        t.stock=true
+                    end
+                end
+                if t.stock then self.stock_n[side]=t.n end
+                out[#out+1]={c=c,fit=p.fit,mesh=p.mesh,slots=t.slots,tints=t.tints}
+            end
+        end
+        return out
+    end
+    -- A stock look's parts on c (every slot FullOutfit, tinted strictly). c with no mesh or no slot (SB's clear between
+    -- two cursor applies): no part.
+    function self.stock_parts(c,side)
+        c=U.valid(c)
+        local n=c and Tints.slot_count(c) or 0
+        if n<=0 then return {} end
+        local slots={}
+        for i=0,n-1 do slots[i]='FullOutfit' end
+        return self.tinted({{c=c,fit=nil,mesh=Tints.mesh_of(c),slots=slots}},true,'stock',side)
+    end
+    return self
+end
+
+-- The world EVE's stock paint. o: {log, fits, dress (closet/dress.lua's: parts, plan), colour (closet/colour.lua's:
+-- painter), her=fn -> EVE or nil (default the player pawn when EVE), game_looks (closet/dress.lua's GAME_LOOKS)}. Returns {tick, unpaint, stop}.
+function Tints.world(o)
+    local tints=Tints.new({log=o.log,fits=o.fits,label='world stock'})
+    -- Read in pcall (main/ui.lua's way): no player, no EVE.
+    local her=o.her or function()
+        local ok,eve=pcall(function() return U.her(U.valid(require('UEHelpers').GetPlayer())) end)
+        return ok and eve or nil
+    end
+    local paint=o.colour.painter()
+    local painted=nil -- {c, mesh, key}: what the last paint covered, nil when nothing is painted.
+    local sig,parts=nil,{} -- The body's address and mesh object at the last stock read, and that read.
+    local self={}
+    -- SB's values back: given back while the body still wears the mesh painted, else only forgotten (a new mesh:
+    -- an old material never goes on it).
+    function self.unpaint()
+        if not painted then return end
+        local c=U.valid(painted.c)
+        paint({},not (c and Tints.mesh_of(c)==painted.mesh))
+        painted,sig=nil,nil
+    end
+    -- Each frame after the colour layer's tick: SB's suit painted while no closet body is worn.
+    function self.tick()
+        local dress_parts=o.dress.parts()
+        local plan=o.dress.plan()
+        local eve=dress_parts and not (plan and plan.body) and her()
+        local body=eve and U.valid(eve.Mesh)
+        local mesh=body and U.valid(body.SkeletalMesh)
+        local path=mesh and Made.path_of(mesh)
+        if not path or (o.game_looks or {})[path] then return self.unpaint() end
+        local now=tostring(Tints.address(body))..'|'..tostring(Tints.address(mesh))
+        if now~=sig then sig,parts=now,tints.stock_parts(body,'world') end
+        local key=Tints.parts_key(parts)
+        paint(parts,not painted or painted.key~=key)
+        painted={c=body,mesh=path,key=key}
+    end
+    -- coop off: SB's values back, then nothing kept.
+    function self.stop() self.unpaint() end
+    return self
+end
+
+return Tints

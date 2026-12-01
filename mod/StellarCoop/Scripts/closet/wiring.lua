@@ -34,6 +34,7 @@ new=function(M)
 local print=M.print
 stopped=false -- Each Lua load's new: a Closet row again.
 local busy=function() return busy_of(M) end
+local world_tint -- closet/tints.lua's world stock paint, made after the colour layer.
 -- The pause menu shows its Equipment page (tab 1; M.pause_page answers nil and why without the DLL export): the dress,
 -- head and thumbs gates stay open there, so the closet's look and preview pictures go on while that page is up.
 local function equip_page() return M.pause_page~=nil and M.pause_page()==1 end
@@ -49,6 +50,8 @@ M.closet=require('closet.dress').new({log=function(m) print('[StellarCoop][CL] '
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
     packs=function() M.closet_packs.once() end,toggles=function() return M.closet_options.toggles() end,head=head,
     busy=busy,
+    -- SB's suit painted by Global colours (closet/tints.lua's world, made below) gets its materials back first.
+    unpaint=function() if world_tint then world_tint.unpaint() end end,
     -- The hairpin band (closet/pin.lua) goes on its bone under a body mesh with no SC_HairACC socket.
     pin=require('closet.pin').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})})
 -- The options layer (closet/options.lua): each pack outfit's variant and piece toggles in coop-closet-options.txt; the
@@ -68,6 +71,11 @@ local Colour=require('closet.colour')
 local colour=Colour.new({dress=M.closet,store=M.link and M.link.store(Colour.FILE),options=options,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_colour=colour
+-- Global colours on SB's own suit on the world EVE while she wears no closet body (closet/tints.lua): its own
+-- painter, ticked right after the colour layer's, given back before a closet body and at coop off.
+local Tints=require('closet.tints')
+world_tint=Tints.world({dress=M.closet,colour=colour,fits=require('closet.fits'),
+    game_looks=require('closet.dress').GAME_LOOKS,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The shape layer (closet/shape.lua): its values in coop-closet-shape.txt; its tick runs each frame right after the
 -- colour layer's, page open or not. The Shape page and coop closet shape set it. A name its row lets go of gets
 -- back the value the options layer wrote there (options.shaped).
@@ -318,6 +326,7 @@ M.closet.tick=function()
     M.guarded('closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     M.guarded('closet icons',frame_icons)
     M.guarded('closet colour',colour.tick)
+    M.guarded('closet world tint',world_tint.tick)
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)
     M.guarded('closet thumbs',thumbs.tick)
@@ -329,6 +338,7 @@ M.closet.stop=function()
     M.guarded('closet',dress_stop)
     M.guarded('closet head',head.stop)
     M.guarded('closet options',options.stop)
+    M.guarded('closet world tint',world_tint.stop) -- SB's suit values back before the colour records go.
     M.guarded('closet colour',colour.stop)
     M.guarded('closet shape',shape.stop)
     M.guarded('closet probe',probe.stop)

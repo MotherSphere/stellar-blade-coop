@@ -20,6 +20,7 @@ local U=require('core.unreal')
 local Dress=require('closet.dress')
 local Head=require('closet.head.wear')
 local Made=require('closet.head.made')
+local Tints=require('closet.tints')
 local Studio={FIND=1} -- s between two walks for the studio while none is found (FindAllOf walks every object).
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
@@ -30,21 +31,10 @@ Studio.NAMES={SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face='Mesh_F
 Studio.LILY='Lily_Mesh_Body'
 Studio.FILE='coop-closet-lily.txt' -- Lily's closet choice: her worn fit id, or no file.
 Studio.COLOUR='coop-closet-lily-colour.txt' -- Lily's own palette (o.lily_colour, a closet/colour.lua of its own).
--- The tint parameters read on the studio's materials (game log 30 Nov 2026): BaseTint (CH_P_EVE_46, MA_Skin_EVE,
--- MA_NPC_01_Upper_2), Base Color Tint (MI_CH_P_EVE_Fusion_Suit03), Tint (MA_CH_NPC_01_Cloth). The first one a
--- material has is the one Global colours write.
-Studio.TINTS={'BaseTint','Base Color Tint','Tint'}
--- SB's master suit materials that have 'Base Color Tint': 92 instances on them override it (game log 30 Nov 2026,
--- 19:14). An instance can override only a parameter its master has. A stock suit whose instance does not override it
--- (CH_P_EVE_Bayonetta_01: no tint name in its arrays) still has it through the master.
-Studio.MASTERS={['MA_CH_Standard_Ver03']='Base Color Tint',['MA_CH_Standard_Cloth_Ver02']='Base Color Tint'}
--- Parents of her skin and hair (MA_Skin_EVE, MA_CH_Hair: Lily_Mesh_Body slots 0 and 3, game log 30 Nov 2026): Global
--- colours leave those slots.
-Studio.SKIP={'MA_Skin','MA_CH_Hair'}
 
 local function body_of(studio) return studio.MeshBody end -- [V pass2] MeshBody +0x358, Mesh_Body.
 local function lily_of(studio) return studio[Studio.LILY] end
-local function mesh_of(c) local m=U.valid(c.SkeletalMesh); return m and Made.path_of(m) or nil end
+local mesh_of=Tints.mesh_of
 -- The GameMenu studio, or nil.
 local function default_find()
     local found=nil
@@ -70,7 +60,9 @@ function Studio.new(o)
     local scanned=false -- A one-shot walk of nearby preview meshes (note 22, 23, 28).
     local look_sig=nil -- Mesh_Body's and Lily_Mesh_Body's meshes at the last component dump.
     local stock_painted=nil -- What EVE's stock paint last covered (parts_key).
-    local stock_n={} -- [side]: slots with a tint parameter in the last stock read ('eve', 'lily').
+    -- The stock tint reader: stock_n[side] keeps the slots with a tint parameter in the last stock read ('eve', 'lily').
+    local tints=Tints.new({log=log,fits=o.fits})
+    local stock_n=tints.stock_n
     local store=type(o.lily_store)=='table' and o.lily_store
         or {save=function() end,load=function() end,clear=function() end}
     local lily_worn=(store.load() or ''):match('^%s*(%S+)') -- Lily's closet choice, kept in Studio.FILE.
@@ -132,91 +124,7 @@ function Studio.new(o)
         end
         return false
     end
-    local function full_name(x)
-        local n
-        pcall(function() n=U.text(x:GetFullName()) end)
-        return n or '?'
-    end
-    local function address(c)
-        local ok,at=pcall(U.address,c)
-        return ok and at or full_name(c)
-    end
-    -- How many material slots a component has: GetNumMaterials, else its mesh's Materials, else GetMaterial until nil.
-    local function slot_count(c)
-        local n=0
-        pcall(function() n=c:GetNumMaterials() or 0 end)
-        if n<=0 then
-            pcall(function()
-                local m=c.SkeletalMesh
-                local mats=m and m.Materials
-                if mats then
-                    local k=0
-                    U.each(mats,function() k=k+1 end)
-                    n=k
-                end
-            end)
-        end
-        if n<=0 then
-            pcall(function()
-                for i=0,31 do
-                    if U.valid(c:GetMaterial(i)) then n=i+1 else break end
-                end
-            end)
-        end
-        return n
-    end
-    -- A material's parameter names ('vec:BaseTint', ...) from its own arrays and its Parent chain's (an instance lists
-    -- only the values it sets: the "params (none read)" lines of batch 7), and the chain's paths.
-    local function params(mat)
-        local names,order,parents={},{},{}
-        local m=U.valid(mat)
-        for _=1,8 do
-            if not m then break end
-            local function collect(arr,kind)
-                pcall(function()
-                    U.each(arr or {},function(_,e)
-                        e=U.value_of(e)
-                        local info=e and U.value_of(e.ParameterInfo)
-                        local nm=info and (U.text(info.Name) or U.text(info.ParameterName))
-                        local key=nm and nm~='' and kind..':'..nm
-                        if key and not names[key] then names[key]=true; order[#order+1]=key end
-                    end)
-                end)
-            end
-            collect(m.VectorParameterValues,'vec')
-            collect(m.ScalarParameterValues,'sca')
-            collect(m.TextureParameterValues,'tex')
-            local p
-            pcall(function() p=U.valid(m.Parent) end)
-            if p then parents[#parents+1]=Made.path_of(p) or full_name(p) end
-            m=p
-        end
-        return names,order,parents
-    end
-    -- A slot's tint parameter (Studio.TINTS, the first its material has), or nil; 'skip' for her skin or hair.
-    -- K2_GetVectorParameterValue answers (0,0,0,1) for a name the material lacks (closet/colour.lua's comment): a
-    -- material whose arrays name none is asked that way, a heuristic only.
-    local function tint_of(c,index)
-        local mat
-        pcall(function() mat=U.valid(c:GetMaterial(index)) end)
-        if not mat then return nil end
-        local names,_,parents=params(mat)
-        parents[#parents+1]=Made.path_of(mat) or ''
-        for _,p in ipairs(parents) do
-            for _,s in ipairs(Studio.SKIP) do if p:find(s,1,true) then return 'skip' end end
-        end
-        for _,t in ipairs(Studio.TINTS) do if names['vec:'..t] then return t end end
-        for _,p in ipairs(parents) do
-            for m,t in pairs(Studio.MASTERS) do if p:find(m,1,true) then return t end end
-        end
-        for _,t in ipairs(Studio.TINTS) do
-            local ok,v=pcall(function() return mat:K2_GetVectorParameterValue(FName(t)) end)
-            if ok and type(v)=='table' and tonumber(v.R) and not (v.R==0 and v.G==0 and v.B==0 and v.A==1) then
-                return t
-            end
-        end
-        return nil
-    end
+    local full_name,slot_count,params=Tints.full_name,Tints.slot_count,Tints.params
     -- One-shot names of vector, scalar and texture parameters on a mesh component's materials (with their parent
     -- chain's). 'Base Color Tint' was a guess that did not change a stock suit or Lily in game (7fa3a457).
     local function dump_materials(c, tag)
@@ -267,65 +175,7 @@ function Studio.new(o)
         end)
         for _,c in ipairs(components(a)) do dump_materials(c, tag) end
     end
-    -- The parts as the colour painter takes them, each body slot with the tint parameter its material has (tints) and
-    -- her skin and hair left out. strict (a stock look): a slot with no tint parameter is left out too. Read once per
-    -- component, mesh, slots and gen (dress.applied: a new look's materials). A stock part (no fit, or a stock fit)
-    -- says what it found once ('colour: stock ...'); stock_n[side] keeps its count for the Colour and options page.
-    local tint_cache,cached=({}),0
-    local function tinted(parts,strict,gen,side)
-        local out={}
-        for _,p in ipairs(parts or {}) do
-            local c=p.c and U.valid(p.c)
-            if p.head or not c then out[#out+1]=p else
-                local idx={}
-                for index in pairs(p.slots) do idx[#idx+1]=index end
-                table.sort(idx)
-                local key=tostring(address(c))..'|'..tostring(p.mesh)..'|'..table.concat(idx,',')..'|'
-                    ..tostring(strict)..'|'..tostring(gen)
-                local t=tint_cache[key]
-                if not t then
-                    if cached>=64 then tint_cache,cached={},0 end
-                    t={slots={},tints={},names={},n=0}
-                    for _,index in ipairs(idx) do
-                        local name=tint_of(c,index)
-                        if name=='skip' then name=false end
-                        if name then
-                            t.slots[index],t.tints[index]=p.slots[index],name
-                            t.n=t.n+1
-                            if not t.names[name] then t.names[name]=true; t.names[#t.names+1]=name end
-                        elseif name==nil and not strict then t.slots[index]=p.slots[index] end
-                    end
-                    tint_cache[key],cached=t,cached+1
-                    local f=p.fit and o.fits and o.fits.get and o.fits.get(p.fit)
-                    if not p.fit or (f and f.Origin=='original') then
-                        log(('colour: stock %s on %s: %d param(s)%s'):format(tostring(f and f.Outfit or p.mesh),
-                            full_name(c),t.n,t.n>0 and ' '..table.concat(t.names,', ') or ', no tint parameter'))
-                        t.stock=true
-                    end
-                end
-                if t.stock then stock_n[side]=t.n end
-                out[#out+1]={c=c,fit=p.fit,mesh=p.mesh,slots=t.slots,tints=t.tints}
-            end
-        end
-        return out
-    end
-    -- A stock look's parts on c (every slot FullOutfit, tinted strictly). c with no mesh or no slot (SB's clear between
-    -- two cursor applies): no part, nothing else of the studio is tinted in its place (the weapon, slot components).
-    local function stock_parts(c,side)
-        c=U.valid(c)
-        local n=c and slot_count(c) or 0
-        if n<=0 then return {} end
-        local slots={}
-        for i=0,n-1 do slots[i]='FullOutfit' end
-        return tinted({{c=c,fit=nil,mesh=mesh_of(c),slots=slots}},true,'stock',side)
-    end
-    -- A key of what a stock paint covers: a new key paints from scratch (again), so a slot of an old mesh is never
-    -- given its old material back on a new mesh.
-    local function parts_key(parts)
-        local bits={}
-        for _,p in ipairs(parts) do bits[#bits+1]=tostring(address(p.c))..'='..tostring(p.mesh) end
-        return table.concat(bits,';')
-    end
+    local tinted,stock_parts,parts_key=tints.tinted,tints.stock_parts,Tints.parts_key
     -- Lily's preview and closet choice on the studio's Lily_Mesh_Body. want: the hovered row's fit, SB's own (nil)
     -- for SB's row, else her worn choice.
     local function lily_want() if lily_hover~=nil then return lily_hover or nil end return lily_worn end

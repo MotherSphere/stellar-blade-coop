@@ -410,7 +410,8 @@ end
 
 -- o.her: the actor dressed (default EVE, the player pawn); o.body(actor): its body component (default actor.Mesh). The
 -- Equipment page's studio dress passes the studio actor and its Mesh_Body, with watch=false (no watchdog in tick) and
--- parts=false (no added meshes: a plan's added outfits are left out, said once).
+-- parts=false (no added meshes: a plan's added outfits are left out, said once). o.unpaint (or nil): called before her
+-- own look is read for a wear (closet/tints.lua's world stock paint gives SB's materials back).
 function Dress.new(o)
     local log=o.log
     local her=o.her or her
@@ -618,6 +619,8 @@ function Dress.new(o)
             local mesh=valid(body.SkeletalMesh)
             local path=mesh and path_of(mesh) or ''
             if not (state and closet_mesh(path)) then
+                -- The world stock paint off first (closet/tints.lua): its instances are never kept as her own look.
+                if o.unpaint then o.unpaint() end
                 dynamic={}
                 own,materials=path,current_materials(body,dynamic)
             end

@@ -385,6 +385,26 @@ local tests = {
             same(held(body), {3}, how .. ': her one override')
         end
     end,
+    -- The world stock paint (closet/tints.lua's unpaint) gives SB's materials back before her own look is read: the
+    -- palette's instance is never kept as hers.
+    the_stock_paint_is_taken_off_before_her_look_is_read = function()
+        local w = world()
+        local body = w.eve.Mesh
+        local own2 = body:GetMaterial(2)
+        body:SetMaterial(2, obj('/Game/Tinted.Tinted')) -- The palette's instance on SB's suit.
+        local calls = {}
+        w.d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+            clock = function() return w.now end, paused = function() return false end,
+            unpaint = function()
+                calls[#calls + 1] = body.SkeletalMesh.path
+                body:SetMaterial(2, own2)
+            end})
+        assert(w.d.wear(B))
+        same(calls, {OWN}, 'once, while her own suit is on')
+        eq(fields(w.file)[3], '', 'no override of the palette kept as hers')
+        assert(w.d.wear(A))
+        eq(#calls, 1, 'not again under a closet body')
+    end,
     -- An older coop-closet.txt line lists every slot of her suit: the slots on her mesh's own material get no override.
     an_older_line_with_every_slot_overrides_only_hers = function()
         local w = world()

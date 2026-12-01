@@ -89,6 +89,12 @@ local function wire(raising, real)
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', BACKUP = 'p1', new = function(o) given.presets = o; return {} end},
         ['closet.colour'] = {FILE = 'c', new = function() return part('colour') end},
+        ['closet.tints'] = {world = function(o)
+            given.world_tint = o
+            local p = part('world tint')
+            p.unpaint = function() given.unpainted = (given.unpainted or 0) + 1 end
+            return p
+        end},
         ['closet.shape'] = {FILE = 's', new = function() return part('shape') end},
         ['closet.ui.probe'] = {new = function() return part('probe') end},
         ['closet.thumbs'] = {FILE = 't', new = function(o) given.thumbs = o; return part('thumbs') end},
@@ -130,7 +136,7 @@ local function arm(M, master)
     M.closet.tick()
 end
 
-local ALL = {'dress', 'head', 'options', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
+local ALL = {'dress', 'head', 'options', 'world tint', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
 
 local tests = {
     -- A preset is a snapshot of the dress's choices and the options, colour and shape layers: made after them, given
@@ -244,6 +250,14 @@ local tests = {
         eq(good, false) eq(why, 'closet thumbs: not while the game is paused or shows a screen')
         package.loaded['closet.thumbs'], package.loaded.UEHelpers = nil, helpers
     end,
+    -- The world stock paint (closet/tints.lua) paints over the dress with the colour layer's palette; the dress's
+    -- unpaint reaches it before a closet body goes on.
+    the_world_tint_is_wired_to_the_dress = function()
+        local M, _, _, given = wire({})
+        eq(given.world_tint.dress, M.closet) eq(given.world_tint.colour, M.closet_colour)
+        given.dress.unpaint()
+        eq(given.unpainted, 1, "the dress's unpaint is the world tint's")
+    end,
     -- The studio part (closet/equip/studio.lua): one, with added parts (the PARTS pick: yes), ticked by the page
     -- after the list and the salon, after the options layer, under the page's guard.
     the_studio_ticks_after_the_options_layer = function()
@@ -254,7 +268,7 @@ local tests = {
         M.pause_page = function() return 1 end
         M.pause_tab, M.kit.paused = {master = function() return {} end}, function() return true end
         M.closet.tick()
-        same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'shape', 'probe',
+        same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'shape', 'probe',
             'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
@@ -407,7 +421,7 @@ local tests = {
             now = now + 0.1
             given.ticked = {}
             M.closet.tick() M.closet.tick()
-            eq(#given.ticked, 2 * 8 + 2, 'list and salon once in 0.1 s')
+            eq(#given.ticked, 2 * 9 + 2, 'list and salon once in 0.1 s')
             now = now + 0.1
             given.ticked = {}
             M.closet.tick()
