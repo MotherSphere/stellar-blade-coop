@@ -461,7 +461,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',
-            sorts={custom='المخصصة',stock='الأساسية',sb='افتراضي'},
+            sorts={custom='المخصصة',stock='الأساسية',sb='افتراضي',fav='المفضلة'},
             reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
             global='الألوان العامة',no_tint='لا يحتوي هذا الزي الأصلي على معامل تلوين في خامة الجسم.',wear='ارتداء',rename='إعادة تسمية',delete='حذف',
             name='الاسم',save='حفظ',yes='نعم',no='لا',
@@ -473,7 +473,8 @@ return {
             hints={colour='اللون والخيارات',camera='الكاميرا/الإضاءة',pan='تحريك/ارتفاع',light='الإضاءة',bright='السطوع',reset='إعادة الضبط',leave='خروج',sort='الفرز: %s',
                 zoom='تكبير',bright_hold='اضغط مع التكبير: السطوع',move='تحريك الإضاءة',
                 move_hold='اضغط باستمرار: تحريك الإضاءة',
-                save_preset='حفظ إعداد مسبق',preset_saved='تم حفظ %s'}},
+                save_preset='حفظ إعداد مسبق',preset_saved='تم حفظ %s',
+                fav='مفضل',preview='إنشاء معاينة',snap='التقاط الصورة',cancel='إلغاء'}},
         tabs={presets='إعدادات مسبقة',head='الرأس',torso='الجذع',arms='الذراعان',hips='الوركان',intimate='الحميمية',legs='الساقان',
             body='الجسم',colour='اللون',weapon='السلاح',full='الزي كاملًا'},
         slots={Face='الوجه',Hair='الشعر',Ponytail='ذيل الحصان',Ears='الأذنان',Eyes='العينان',Makeup='المكياج',

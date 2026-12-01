@@ -486,7 +486,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Open het pauzemenu: Stellar Closet staat op het tabblad Uitrusting.',
-            sorts={custom='Eigen',stock='Standaard',sb='Standaard'},
+            sorts={custom='Eigen',stock='Standaard',sb='Standaard',fav='Favorieten'},
             reset='Stellar Closet resetten',make_thumbs='Voorbeeldafbeeldingen maken',clear_thumbs='Voorbeeldafbeeldingen wissen',stock='(alleen voorbeeld)',
             global='Algemene kleuren',no_tint='Dit standaardoutfit heeft geen tintparameter op het lichaamsmateriaal.',wear='Dragen',rename='Hernoemen',delete='Verwijderen',
             name='Naam',save='Opslaan',yes='Ja',no='Nee',
@@ -498,7 +498,8 @@ return {
             hints={colour='Kleur en opties',camera='Camera/Belichting',pan='Schuif/Hoogte',light='Licht',bright='Helderheid',reset='Herstellen',leave='Verlaten',sort='Sorteren: %s',
                 zoom='Zoom',bright_hold='Vasthouden + zoom: Helderheid',move='Licht verplaatsen',
                 move_hold='Vasthouden: Licht verplaatsen',
-                save_preset='Voorkeuze opslaan',preset_saved='%s opgeslagen'}},
+                save_preset='Voorkeuze opslaan',preset_saved='%s opgeslagen',
+                fav='Favoriet',preview='Voorbeeld maken',snap='Foto maken',cancel='Annuleren'}},
         tabs={presets='Voorkeuzes',head='Hoofd',torso='Romp',arms='Armen',hips='Heupen',intimate='Intiem',legs='Benen',body='Lichaam',
             colour='Kleur',weapon='Wapen',full='Hele outfit'},
         slots={Face='Gezicht',Hair='Haar',Ponytail='Paardenstaart',Ears='Oren',Eyes='Ogen',Makeup='Make-up',

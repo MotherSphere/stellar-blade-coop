@@ -512,7 +512,7 @@ for name in pairs(R.TEXT) do
     -- hint line lays its hints out by their width).
     assert(eq.filter==nil and eq.filters==nil,name..'.closet.equip: no Show: row any more')
     assert(select(2,eq.hints.sort:gsub('%%s',''))==1,name..'.closet.equip.hints.sort: one %s')
-    for _,k in ipairs({'custom','stock'}) do
+    for _,k in ipairs({'custom','stock','fav'}) do
         local text=eq.hints.sort:format(eq.sorts[k])
         fits(name..'.closet.equip.sorts.'..k,text,LABEL)
         assert(Chat.clean(text)==text,name..'.closet.equip.sorts.'..k..': not clean chat text')
@@ -551,6 +551,13 @@ for name in pairs(R.TEXT) do
         fits(name..'.closet.equip.hints.'..k,text,LABEL)
         assert(Chat.clean('Left Right PgUp PgDn  '..text)=='Left Right PgUp PgDn  '..text,
             name..'.closet.equip.hints.'..k..': not clean')
+    end
+    -- A region page's favourite mark (G, R3) and Make preview's hints (P5): Make preview, Take picture, Cancel. Each
+    -- within a label, clean with its keyboard key name in front.
+    for _,k in ipairs({'fav','preview','snap','cancel'}) do
+        local text=eq.hints[k]
+        fits(name..'.closet.equip.hints.'..k,text,LABEL)
+        assert(Chat.clean('Space  '..text)=='Space  '..text,name..'.closet.equip.hints.'..k..': not clean')
     end
     -- Save preset on the top Equipment screen (Schizo 1 Dec 2026) and its line after a save with a 12-place name:
     -- within a label, clean chat text, one %s.

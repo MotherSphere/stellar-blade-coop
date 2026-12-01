@@ -490,7 +490,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Abra o menu de pausa: o Stellar Closet fica na aba Equipamento.',
-            sorts={custom='Personalizados',stock='Padrão',sb='Padrão'},
+            sorts={custom='Personalizados',stock='Padrão',sb='Padrão',fav='Favoritos'},
             reset='Redefinir Stellar Closet',make_thumbs='Criar imagens de prévia',clear_thumbs='Limpar imagens de prévia',stock='(somente prévia)',
             global='Cores globais',no_tint='Esta roupa original não tem um parâmetro de tonalidade no material do corpo.',wear='Vestir',rename='Renomear',delete='Excluir',
             name='Nome',save='Salvar',yes='Sim',no='Não',
@@ -502,7 +502,8 @@ return {
             hints={colour='Cor e opções',camera='Câmera/Iluminação',pan='Mover/Altura',light='Luz',bright='Brilho',reset='Redefinir',leave='Sair',sort='Ordem: %s',
                 zoom='Zoom',bright_hold='Segure + zoom: Brilho',move='Mover luz',
                 move_hold='Segure: Mover luz',
-                save_preset='Salvar predefinição',preset_saved='%s salva'}},
+                save_preset='Salvar predefinição',preset_saved='%s salva',
+                fav='Favorito',preview='Criar prévia',snap='Tirar foto',cancel='Cancelar'}},
         tabs={presets='Predefinições',head='Cabeça',torso='Tronco',arms='Braços',hips='Quadris',intimate='Íntimo',legs='Pernas',body='Corpo',
             colour='Cor',weapon='Arma',full='Roupa completa'},
         slots={Face='Rosto',Hair='Cabelo',Ponytail='Rabo de cavalo',Ears='Orelhas',Eyes='Olhos',Makeup='Maquiagem',

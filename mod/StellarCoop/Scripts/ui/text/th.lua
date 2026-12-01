@@ -445,7 +445,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='เปิดเมนูหยุดชั่วคราว: Stellar Closet อยู่ในแท็บอุปกรณ์',
-            sorts={custom='กำหนดเอง',stock='มาตรฐาน',sb='ค่าเริ่มต้น'},
+            sorts={custom='กำหนดเอง',stock='มาตรฐาน',sb='ค่าเริ่มต้น',fav='รายการโปรด'},
             reset='รีเซ็ต Stellar Closet',make_thumbs='สร้างภาพตัวอย่าง',clear_thumbs='ล้างภาพตัวอย่าง',stock='(ดูตัวอย่างเท่านั้น)',
             global='สีรวม',no_tint='ชุดมาตรฐานนี้ไม่มีพารามิเตอร์สีบนวัสดุลำตัว',wear='สวมใส่',rename='เปลี่ยนชื่อ',delete='ลบ',
             name='ชื่อ',save='บันทึก',yes='ใช่',no='ไม่',
@@ -457,7 +457,8 @@ return {
             hints={colour='สีและตัวเลือก',camera='กล้อง/แสง',pan='เลื่อน/ความสูง',light='แสง',bright='ความสว่าง',reset='รีเซ็ต',leave='ออก',sort='เรียง: %s',
                 zoom='ซูม',bright_hold='กดค้าง + ซูม: ความสว่าง',move='ย้ายแสง',
                 move_hold='กดค้าง: ย้ายแสง',
-                save_preset='บันทึกพรีเซ็ต',preset_saved='บันทึก %s แล้ว'}},
+                save_preset='บันทึกพรีเซ็ต',preset_saved='บันทึก %s แล้ว',
+                fav='รายการโปรด',preview='สร้างภาพตัวอย่าง',snap='ถ่ายภาพ',cancel='ยกเลิก'}},
         tabs={presets='พรีเซ็ต',head='ศีรษะ',torso='ลำตัว',arms='แขน',hips='สะโพก',intimate='จุดซ่อนเร้น',legs='ขา',body='ร่างกาย',
             colour='สี',weapon='อาวุธ',full='ชุดทั้งชุด'},
         slots={Face='ใบหน้า',Hair='ผม',Ponytail='หางม้า',Ears='หู',Eyes='ดวงตา',Makeup='เมคอัพ',

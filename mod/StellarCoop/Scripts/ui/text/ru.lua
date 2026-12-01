@@ -478,7 +478,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',
-            sorts={custom='Свои',stock='Стандартные',sb='По умолчанию'},
+            sorts={custom='Свои',stock='Стандартные',sb='По умолчанию',fav='Избранное'},
             reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
             global='Общие цвета',no_tint='У этого стандартного наряда нет параметра оттенка на материале тела.',wear='Надеть',rename='Переименовать',delete='Удалить',
             name='Имя',save='Сохранить',yes='Да',no='Нет',
@@ -490,7 +490,8 @@ return {
             hints={colour='Цвет и параметры',camera='Камера/Освещение',pan='Сдвиг/Высота',light='Свет',bright='Яркость',reset='Сброс',leave='Выход',sort='Сортировка: %s',
                 zoom='Масштаб',bright_hold='Удерживать + масштаб: Яркость',move='Сдвинуть свет',
                 move_hold='Удерживать: Сдвинуть свет',
-                save_preset='Сохранить пресет',preset_saved='Сохранено: %s'}},
+                save_preset='Сохранить пресет',preset_saved='Сохранено: %s',
+                fav='В избранное',preview='Создать превью',snap='Снимок',cancel='Отмена'}},
         tabs={presets='Пресеты',head='Голова',torso='Торс',arms='Руки',hips='Таз',intimate='Интимное',legs='Ноги',body='Тело',
             colour='Цвет',weapon='Оружие',full='Весь костюм'},
         slots={Face='Лицо',Hair='Волосы',Ponytail='Хвост',Ears='Уши',Eyes='Глаза',Makeup='Макияж',

@@ -480,7 +480,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Otwórz menu pauzy: Stellar Closet jest na karcie Ekwipunek.',
-            sorts={custom='Własne',stock='Standardowe',sb='Domyślne'},
+            sorts={custom='Własne',stock='Standardowe',sb='Domyślne',fav='Ulubione'},
             reset='Resetuj Stellar Closet',make_thumbs='Utwórz obrazy podglądu',clear_thumbs='Wyczyść obrazy podglądu',stock='(tylko podgląd)',
             global='Kolory globalne',no_tint='Ten standardowy strój nie ma parametru odcienia na materiale ciała.',wear='Załóż',rename='Zmień nazwę',delete='Usuń',
             name='Nazwa',save='Zapisz',yes='Tak',no='Nie',
@@ -492,7 +492,8 @@ return {
             hints={colour='Kolor i opcje',camera='Kamera/Oświetlenie',pan='Ruch/Wysokość',light='Światło',bright='Jasność',reset='Reset',leave='Wyjście',sort='Sortuj: %s',
                 zoom='Zoom',bright_hold='Przytrzymaj + zoom: Jasność',move='Przesuń światło',
                 move_hold='Przytrzymaj: Przesuń światło',
-                save_preset='Zapisz preset',preset_saved='Zapisano: %s'}},
+                save_preset='Zapisz preset',preset_saved='Zapisano: %s',
+                fav='Ulubione',preview='Utwórz podgląd',snap='Zrób zdjęcie',cancel='Anuluj'}},
         tabs={presets='Presety',head='Głowa',torso='Tułów',arms='Ręce',hips='Biodra',intimate='Intymne',legs='Nogi',body='Ciało',
             colour='Kolor',weapon='Broń',full='Cały strój'},
         slots={Face='Twarz',Hair='Włosy',Ponytail='Kucyk',Ears='Uszy',Eyes='Oczy',Makeup='Makijaż',

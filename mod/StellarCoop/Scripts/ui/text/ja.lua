@@ -421,7 +421,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',
-            sorts={custom='カスタム',stock='ノーマル',sb='デフォルト'},
+            sorts={custom='カスタム',stock='ノーマル',sb='デフォルト',fav='お気に入り'},
             reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
             global='グローバルカラー',no_tint='この標準衣装のボディ素材には色調パラメータがありません。',wear='着用',rename='名前を変更',delete='削除',
             name='名前',save='保存',yes='はい',no='いいえ',
@@ -433,7 +433,8 @@ return {
             hints={colour='カラーとオプション',camera='カメラ/ライティング',pan='移動/高さ',light='ライト',bright='明るさ',reset='リセット',leave='終了',sort='並び替え: %s',
                 zoom='ズーム',bright_hold='長押し＋ズーム：明るさ',move='ライト移動',
                 move_hold='長押し：ライト移動',
-                save_preset='プリセットを保存',preset_saved='%sを保存しました'}},
+                save_preset='プリセットを保存',preset_saved='%sを保存しました',
+                fav='お気に入り',preview='プレビュー作成',snap='撮影',cancel='キャンセル'}},
         tabs={presets='プリセット',head='頭',torso='胴',arms='腕',hips='腰',intimate='秘部',legs='脚',body='体',colour='色',weapon='武器',
             full='衣装一式'},
         slots={Face='顔',Hair='髪',Ponytail='ポニーテール',Ears='耳',Eyes='目',Makeup='メイク',

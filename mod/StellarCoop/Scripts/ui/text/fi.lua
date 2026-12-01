@@ -489,7 +489,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Avaa taukovalikko: Stellar Closet on Varusteet-välilehdellä.',
-            sorts={custom='Omat',stock='Vakio',sb='Oletus'},
+            sorts={custom='Omat',stock='Vakio',sb='Oletus',fav='Suosikit'},
             reset='Palauta Stellar Closet',make_thumbs='Luo esikatselukuvat',clear_thumbs='Tyhjennä esikatselukuvat',stock='(vain esikatselu)',
             global='Yleiset värit',no_tint='Tässä vakiovasussa ei ole sävytysparametria kehon materiaalissa.',wear='Pue',rename='Nimeä uudelleen',delete='Poista',
             name='Nimi',save='Tallenna',yes='Kyllä',no='Ei',
@@ -501,7 +501,8 @@ return {
             hints={colour='Väri ja asetukset',camera='Kamera/Valaistus',pan='Siirto/Korkeus',light='Valo',bright='Kirkkaus',reset='Nollaa',leave='Poistu',sort='Järjestys: %s',
                 zoom='Zoomaus',bright_hold='Pidä + zoomaus: Kirkkaus',move='Siirrä valoa',
                 move_hold='Pidä: Siirrä valoa',
-                save_preset='Tallenna esiasetus',preset_saved='%s tallennettu'}},
+                save_preset='Tallenna esiasetus',preset_saved='%s tallennettu',
+                fav='Suosikki',preview='Tee esikatselu',snap='Ota kuva',cancel='Peruuta'}},
         tabs={presets='Esiasetukset',head='Pää',torso='Vartalo',arms='Kädet',hips='Lantio',intimate='Intiimi',legs='Jalat',body='Keho',
             colour='Väri',weapon='Ase',full='Koko asu'},
         slots={Face='Kasvot',Hair='Hiukset',Ponytail='Poninhäntä',Ears='Korvat',Eyes='Silmät',Makeup='Meikki',

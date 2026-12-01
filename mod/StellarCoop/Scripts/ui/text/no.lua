@@ -477,7 +477,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Åpne pausemenyen: Stellar Closet er på fanen Utstyr.',
-            sorts={custom='Egne',stock='Standard',sb='Standard'},
+            sorts={custom='Egne',stock='Standard',sb='Standard',fav='Favoritter'},
             reset='Nullstill Stellar Closet',make_thumbs='Lag forhåndsbilder',clear_thumbs='Slett forhåndsbilder',stock='(kun forhåndsvisning)',
             global='Globale farger',no_tint='Dette standardantrekket har ingen nyanseparameter på kroppsmaterialet.',wear='Bruk',rename='Gi nytt navn',delete='Slett',
             name='Navn',save='Lagre',yes='Ja',no='Nei',
@@ -489,7 +489,8 @@ return {
             hints={colour='Farge og valg',camera='Kamera/Lys',pan='Panorer/Høyde',light='Lys',bright='Lysstyrke',reset='Tilbakestill',leave='Avslutt',sort='Sortering: %s',
                 zoom='Zoom',bright_hold='Hold + zoom: Lysstyrke',move='Flytt lys',
                 move_hold='Hold: Flytt lys',
-                save_preset='Lagre forhåndsvalg',preset_saved='%s lagret'}},
+                save_preset='Lagre forhåndsvalg',preset_saved='%s lagret',
+                fav='Favoritt',preview='Lag forhåndsvisning',snap='Ta bilde',cancel='Avbryt'}},
         tabs={presets='Forhåndsvalg',head='Hode',torso='Overkropp',arms='Armer',hips='Hofter',intimate='Intimt',legs='Bein',body='Kropp',
             colour='Farge',weapon='Våpen',full='Helt antrekk'},
         slots={Face='Ansikt',Hair='Hår',Ponytail='Hestehale',Ears='Ører',Eyes='Øyne',Makeup='Sminke',

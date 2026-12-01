@@ -487,7 +487,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Duraklatma menüsünü açın: Stellar Closet, Ekipman sekmesinde.',
-            sorts={custom='Özel',stock='Standart',sb='Varsayılan'},
+            sorts={custom='Özel',stock='Standart',sb='Varsayılan',fav='Favoriler'},
             reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
             global='Genel renkler',no_tint='Bu stok kıyafetin vücut materyalinde ton parametresi yok.',wear='Giy',rename='Yeniden adlandır',delete='Sil',
             name='Ad',save='Kaydet',yes='Evet',no='Hayır',
@@ -499,7 +499,8 @@ return {
             hints={colour='Renk ve seçenekler',camera='Kamera/Işık',pan='Taşı/Yükseklik',light='Işık',bright='Parlaklık',reset='Sıfırla',leave='Çık',sort='Sıralama: %s',
                 zoom='Yakınlaştır',bright_hold='Tut + yakınlaştır: Parlaklık',move='Işığı taşı',
                 move_hold='Tut: Işığı taşı',
-                save_preset='Hazır ayarı kaydet',preset_saved='%s kaydedildi'}},
+                save_preset='Hazır ayarı kaydet',preset_saved='%s kaydedildi',
+                fav='Favori',preview='Önizleme oluştur',snap='Fotoğraf çek',cancel='İptal'}},
         tabs={presets='Hazır ayarlar',head='Baş',torso='Gövde',arms='Kollar',hips='Kalça',intimate='Mahrem',legs='Bacaklar',body='Vücut',
             colour='Renk',weapon='Silah',full='Tüm kıyafet'},
         slots={Face='Yüz',Hair='Saç',Ponytail='At kuyruğu',Ears='Kulaklar',Eyes='Gözler',Makeup='Makyaj',

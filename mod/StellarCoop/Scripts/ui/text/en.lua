@@ -588,7 +588,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',
-            sorts={custom='Custom',stock='Stock',sb='Default'},
+            sorts={custom='Custom',stock='Stock',sb='Default',fav='Favorites'},
             reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
             -- The closet's pages on the Equipment page (closet/equip/page_model.lua).
             global='Global colours',no_tint='This stock outfit has no tint parameter on the body material.',wear='Wear',rename='Rename',delete='Delete',name='Name',
@@ -608,11 +608,13 @@ return {
             -- camera: the Camera/Lighting mode's name; move: the keys and Shift + right drag that move the light
             -- around her in it; move_hold: Square held with the right stick (the pad's glyphs before it). save_preset:
             -- the top Equipment screen's Save preset (N, the pad's View); preset_saved: its line after a save (%s the
-            -- preset's name).
+            -- preset's name). fav: a region piece's favourite mark (G, R3); preview: Make preview on a row of ours;
+            -- snap and cancel: its framing mode's picture and way out. sorts.fav: a region page's Favorites sort.
             hints={colour='Colour & options',camera='Camera/Lighting',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
                 zoom='Zoom',bright_hold='Hold + Zoom: Brightness',move='Move light',
                 move_hold='Hold: Move light',
-                save_preset='Save preset',preset_saved='%s saved'}},
+                save_preset='Save preset',preset_saved='%s saved',
+                fav='Favorite',preview='Make preview',snap='Take picture',cancel='Cancel'}},
         tabs={presets='Presets',head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
             colour='Colour',weapon='Weapon',full='Full outfit'},
         slots={Face='Face',Hair='Hair',Ponytail='Ponytail',Ears='Ears',Eyes='Eyes',Makeup='Makeup',

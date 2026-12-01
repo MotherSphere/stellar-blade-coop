@@ -474,7 +474,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Öppna pausmenyn: Stellar Closet finns på fliken Utrustning.',
-            sorts={custom='Egna',stock='Standard',sb='Standard'},
+            sorts={custom='Egna',stock='Standard',sb='Standard',fav='Favoriter'},
             reset='Återställ Stellar Closet',make_thumbs='Skapa förhandsbilder',clear_thumbs='Rensa förhandsbilder',stock='(endast förhandsvisning)',
             global='Globala färger',no_tint='Denna standardoutfit har ingen nyansparameter på kroppsmaterialet.',wear='Bär',rename='Byt namn',delete='Ta bort',
             name='Namn',save='Spara',yes='Ja',no='Nej',
@@ -486,7 +486,8 @@ return {
             hints={colour='Färg och alternativ',camera='Kamera/Ljus',pan='Panorera/Höjd',light='Ljus',bright='Ljusstyrka',reset='Återställ',leave='Lämna',sort='Sortering: %s',
                 zoom='Zoom',bright_hold='Håll + zoom: Ljusstyrka',move='Flytta ljus',
                 move_hold='Håll: Flytta ljus',
-                save_preset='Spara förval',preset_saved='%s sparat'}},
+                save_preset='Spara förval',preset_saved='%s sparat',
+                fav='Favorit',preview='Skapa förhandsvisning',snap='Ta bild',cancel='Avbryt'}},
         tabs={presets='Förval',head='Huvud',torso='Bål',arms='Armar',hips='Höfter',intimate='Intimt',legs='Ben',body='Kropp',
             colour='Färg',weapon='Vapen',full='Hel dräkt'},
         slots={Face='Ansikte',Hair='Hår',Ponytail='Hästsvans',Ears='Öron',Eyes='Ögon',Makeup='Smink',

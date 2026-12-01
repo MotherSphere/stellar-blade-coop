@@ -421,7 +421,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='일시 정지 메뉴를 여세요: Stellar Closet은 장비 탭에 있습니다.',
-            sorts={custom='커스텀',stock='기본',sb='기본'},
+            sorts={custom='커스텀',stock='기본',sb='기본',fav='즐겨찾기'},
             reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
             global='전체 색상',no_tint='이 기본 의상의 바디 머티리얼에는 틴트 파라미터가 없습니다.',wear='착용',rename='이름 변경',delete='삭제',
             name='이름',save='저장',yes='예',no='아니요',
@@ -433,7 +433,8 @@ return {
             hints={colour='색상 및 옵션',camera='카메라/조명',pan='이동/높이',light='조명',bright='밝기',reset='초기화',leave='나가기',sort='정렬: %s',
                 zoom='줌',bright_hold='누른 채 줌: 밝기',move='조명 이동',
                 move_hold='누른 채: 조명 이동',
-                save_preset='프리셋 저장',preset_saved='%s 저장됨'}},
+                save_preset='프리셋 저장',preset_saved='%s 저장됨',
+                fav='즐겨찾기',preview='미리보기 만들기',snap='촬영',cancel='취소'}},
         tabs={presets='프리셋',head='머리',torso='몸통',arms='팔',hips='엉덩이',intimate='은밀한 곳',legs='다리',body='몸',
             colour='색상',weapon='무기',full='의상 전체'},
         slots={Face='얼굴',Hair='머리카락',Ponytail='포니테일',Ears='귀',Eyes='눈',Makeup='메이크업',

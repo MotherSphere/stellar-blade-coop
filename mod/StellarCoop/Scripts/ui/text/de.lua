@@ -502,7 +502,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='Öffne das Pausenmenü: Stellar Closet ist im Tab Ausrüstung.',
-            sorts={custom='Eigene',stock='Standard',sb='Standard'},
+            sorts={custom='Eigene',stock='Standard',sb='Standard',fav='Favoriten'},
             reset='Stellar Closet zurücksetzen',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)',
             global='Globale Farben',no_tint='Dieses Standard-Outfit hat keinen Farbton-Parameter auf dem Körpermaterial.',wear='Tragen',rename='Umbenennen',delete='Löschen',
             name='Name',save='Speichern',yes='Ja',no='Nein',
@@ -514,7 +514,8 @@ return {
             hints={colour='Farbe und Optionen',camera='Kamera/Licht',pan='Schwenken/Höhe',light='Licht',bright='Helligkeit',reset='Zurücksetzen',leave='Verlassen',sort='Sortierung: %s',
                 zoom='Zoom',bright_hold='Halten + Zoom: Helligkeit',move='Licht bewegen',
                 move_hold='Halten: Licht bewegen',
-                save_preset='Vorlage speichern',preset_saved='%s gespeichert'}},
+                save_preset='Vorlage speichern',preset_saved='%s gespeichert',
+                fav='Favorit',preview='Vorschau erstellen',snap='Bild aufnehmen',cancel='Abbrechen'}},
         tabs={presets='Vorlagen',head='Kopf',torso='Torso',arms='Arme',hips='Hüfte',intimate='Intim',legs='Beine',body='Körper',
             colour='Farbe',weapon='Waffe',full='Ganzes Outfit'},
         slots={Face='Gesicht',Hair='Haare',Ponytail='Pferdeschwanz',Ears='Ohren',Eyes='Augen',Makeup='Make-up',

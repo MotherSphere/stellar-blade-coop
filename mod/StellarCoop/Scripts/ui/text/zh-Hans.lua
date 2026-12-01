@@ -387,7 +387,7 @@ return {
         -- SB's (Custom: only the custom outfits; Stock: only the base-game suits), Reset, the preview picture rows and
         -- the suffix of a stock row SB does not own.
         equip={no_open='请打开暂停菜单：Stellar Closet 位于装备标签页。',
-            sorts={custom='自定义',stock='原版',sb='默认'},
+            sorts={custom='自定义',stock='原版',sb='默认',fav='收藏'},
             reset='重置 Stellar Closet',make_thumbs='生成预览图',clear_thumbs='清除预览图',stock='（仅预览）',
             global='全局颜色',no_tint='这套原版服装的身体材质没有染色参数。',wear='穿上',rename='重命名',delete='删除',
             name='名称',save='保存',yes='是',no='否',
@@ -399,7 +399,8 @@ return {
             hints={colour='颜色和选项',camera='相机/灯光',pan='平移/高度',light='灯光',bright='亮度',reset='重置',leave='退出',sort='排序：%s',
                 zoom='缩放',bright_hold='按住＋缩放：亮度',move='移动灯光',
                 move_hold='按住：移动灯光',
-                save_preset='保存预设',preset_saved='已保存%s'}},
+                save_preset='保存预设',preset_saved='已保存%s',
+                fav='收藏',preview='制作预览',snap='拍摄',cancel='取消'}},
         tabs={presets='预设',head='头部',torso='躯干',arms='手臂',hips='臀部',intimate='私密',legs='腿部',body='身体',colour='颜色',weapon='武器',
             full='整套服装'},
         slots={Face='脸',Hair='头发',Ponytail='马尾',Ears='耳朵',Eyes='眼睛',Makeup='妆容',FaceTattoo='面部纹身',
