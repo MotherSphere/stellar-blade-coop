@@ -83,7 +83,7 @@ function Rows.list(model, kind, o)
         for _, c in ipairs(stock) do
             fit_row('stock', c[1], c[2].outfit, {display = true, fav = c[3] or nil})
         end
-        if all then
+        if all and kind == 'suit' then -- EVE's Nano Suit list only (game check of 8ed5d184).
             action('make_thumbs', words.make_thumbs)
             action('clear_thumbs', words.clear_thumbs)
             action('reset', words.reset)

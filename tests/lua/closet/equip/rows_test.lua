@@ -234,6 +234,14 @@ return run('rows', {
         end)
         with(packs(), presets(PRESETS), function(m)
             same(ids(Rows.list(m, 'adam', opts({filter = 'custom'}))), {}, 'no Adam pack: no row')
+            -- Game check of 8ed5d184: Adam's list showed Make preview pictures, Clear preview pictures and Reset
+            -- Stellar Closet. Those rows stay on EVE's Nano Suit list only.
+            for _, kind in ipairs({'lily', 'adam', 'drone'}) do
+                for _, r in ipairs(Rows.list(m, kind, opts())) do ok(not r.action, kind .. ': ' .. r.id) end
+            end
+            local acts = {}
+            for _, r in ipairs(Rows.list(m, 'suit', opts())) do if r.action then acts[#acts + 1] = r.id end end
+            same(acts, {'make_thumbs', 'clear_thumbs', 'reset'}, "EVE's list keeps them")
         end)
     end,
     a_face_list_has_no_rows = function()
