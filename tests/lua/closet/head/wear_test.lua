@@ -158,6 +158,9 @@ local ITEMS = {
     ['SB.Hair_024'] = {Slot = 'Hair', Origin = 'original', Mesh = hr14.at_path,
         AnimationBP = p('00_HR/EVE_HR_14/EVE_HR_14_AnimBP') .. '_C', PhysicsAsset = hr14_phys.at_path,
         HidePonytail = false, Ponytail = 'SB.Ponytail_Long', Variants = {{Mesh = hr14.at_path, Materials = {}}}},
+    -- SB's own default hair as a stock fit (its mesh hr01, which EVE wears at the start).
+    ['SB.Hair_Own'] = {Slot = 'Hair', Origin = 'original', Mesh = hr01.at_path,
+        Variants = {{Mesh = hr01.at_path, Materials = {}}}},
     ['SB.Ponytail_Long'] = {Slot = 'Ponytail', Origin = 'original', Mesh = pony2.at_path,
         Variants = variants(pony2.at_path, tails)},
     ['SB.Ponytail_Short'] = {Slot = 'Ponytail', Origin = 'original', Mesh = pony_short.at_path,
@@ -262,6 +265,15 @@ local function part(eve_name, name, fields)
         rawset(self, 'visible', v); said(name, 'visible', tostring(v))
     end
     function c:IsVisible() return rawget(self, 'visible') end
+    -- Its material sections (closet/dress.lua's show_only): the slots hidden at LOD 0, one LOD.
+    function c:GetNumLODs() return 1 end
+    function c:ShowAllMaterialSections(lod) rawset(self, 'cut', {}); said(name, 'sections all', lod) end
+    function c:ShowMaterialSection(i, section, shown, lod)
+        local cut = rawget(self, 'cut') or {}
+        cut[i] = not shown or nil
+        rawset(self, 'cut', cut); said(name, 'section', i, section, tostring(shown), lod)
+    end
+    function c:IsMaterialSectionShown(i) return not (rawget(self, 'cut') or {})[i] end
     -- A made component's calls (closet/head/made.lua) and its tags (a write at 1 lands, as UE4SS's).
     c.ComponentTags = c.ComponentTags or {}
     function c:ComponentHasTag(t)
@@ -331,7 +343,9 @@ local function world(o)
     w.eve = eve_of('EVE_1', o)
     player = w.eve
     local words = {closet = {head = {face_rig = 'FACE_RIG'}}}
+    w.on, w.reads = {}, {} -- closet/options.lua's toggles(); the fits handed to read_parts.
     w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+        toggles = function() return w.on end, read_parts = function(id) w.reads[#w.reads + 1] = id end,
         paused = function() return w.paused end, clock = function() return w.now end,
         tell = function(build) w.told[#w.told + 1] = build(words) end})
     -- closet/dress.lua's order: the file first (field 6), then the head part's wear, then the file again (the marks).
@@ -346,6 +360,11 @@ local function world(o)
     return w
 end
 local function hair(id) return {fit = id, slot = 'Hair'} end
+local function count(lines, line)
+    local n = 0
+    for _, l in ipairs(lines) do if l == line then n = n + 1 end end
+    return n
+end
 local function tail(id) return {fit = id, slot = 'Ponytail'} end
 -- Her followers never got a call. Nothing read anything else on EVE.
 local function clean(e)
@@ -382,6 +401,59 @@ local function studio_of()
 end
 
 local tests = {
+    -- Hair parts (Schizo 1 Dec 2026): a worn hair's parts turned off (closet/options.lua's toggles) are hidden by
+    -- slot on SBHair after its mesh and materials; a toggle change hides them again (rewear); all on shows every
+    -- section; taking the hair off shows them before SB's own mesh comes back. Its parts are read first.
+    a_worn_hairs_parts_turned_off_are_hidden = function()
+        local w = world()
+        w.on['p.tri'] = {[0] = true, [1] = false, [2] = true}
+        ok(w.wear({hair('p.tri')}))
+        same(w.reads, {'p.tri'}, 'its parts read')
+        local n = #calls
+        ok(since(0):find('SBHair sections all 0|SBHair section 1 -1 false 0', 1, true), since(0))
+        same(w.eve.hair.cut, {[1] = true}, 'slot 1 hidden')
+        w.on['p.tri'] = {[0] = false, [1] = false, [2] = true}
+        ok(w.head.rewear('p.tri'))
+        same(w.eve.hair.cut, {[0] = true, [1] = true}, 'a toggle change: hidden again')
+        w.on['p.tri'] = nil
+        ok(w.head.rewear('p.tri'))
+        same(w.eve.hair.cut, {}, 'all on: every section shows')
+        w.on['p.tri'] = {[2] = false}
+        ok(w.head.rewear('p.tri'))
+        n = #calls
+        ok(w.head.give_back())
+        ok(since(n):find('^SBHair sections all 0|SBHair mesh CH_P_EVE_Hair01'), since(n))
+        same(w.eve.hair.cut, {}, 'taken off: every section shows')
+        w.on = {}
+        n = #calls
+        ok(w.wear({hair('p.banded')})) ok(not since(n):find('section', 1, true), 'a hair with no part off: no call')
+    end,
+    -- SB's own hair (no closet hair, o.own_parts: EVE's head only): the stock hair fit wearing its mesh has its parts
+    -- off hidden once a second, again when the game shows one again; shown again once none is off, by a closet hair
+    -- and by coop off.
+    sbs_own_hair_hides_its_parts_turned_off = function()
+        local w = world()
+        local function tick() w.now = w.now + 1; w.head.parts_tick() end
+        tick() eq(w.eve.hair.cut, nil, 'nothing off: no call')
+        w.on['SB.Hair_Own'] = {[0] = false}
+        tick()
+        same(w.eve.hair.cut, {[0] = true}, 'its part hidden') same(w.reads, {'SB.Hair_Own', 'SB.Hair_Own'})
+        eq(count(w.logs, "head: SB's own hair CH_P_EVE_Hair01: parts 0 hidden"), 1)
+        local n = #calls
+        tick() eq(#calls, n, 'still hidden: no call')
+        w.eve.hair.cut = {} -- The game shows it again.
+        tick() same(w.eve.hair.cut, {[0] = true}, 'hidden again')
+        eq(count(w.logs, "head: SB's own hair CH_P_EVE_Hair01: parts 0 hidden"), 1, 'said once')
+        w.on = {}
+        tick() same(w.eve.hair.cut, {}, 'none off: shown again')
+        w.on['SB.Hair_Own'] = {[0] = false}
+        tick() same(w.eve.hair.cut, {[0] = true})
+        ok(w.wear({hair('p.tri')})) same(w.eve.hair.cut, {}, 'a closet hair: every section shows')
+        ok(w.head.give_back()) tick() same(w.eve.hair.cut, {[0] = true}, "SB's own again")
+        w.head.stop() same(w.eve.hair.cut, {}, 'coop off: shown again')
+        w.paused = true
+        tick() same(w.eve.hair.cut, {}, 'paused: no call')
+    end,
     -- SB's ponytail as she shows it now (a preset's snapshot): long, short (its mesh's name), none while hidden; nil
     -- with no EVE.
     ponytail_reads_her_ponytail_as_shown = function()

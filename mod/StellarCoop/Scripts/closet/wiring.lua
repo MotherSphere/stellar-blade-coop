@@ -42,9 +42,14 @@ local function paused() return M.kit~=nil and M.kit.paused(true) and not equip_p
 -- closet/dress.lua, logging [CL] lines: coop-closet.txt lets the next Lua load give EVE her own look back. No look
 -- goes on again while the game is paused or shows one of its screens (its wardrobe among them). The pack catalogue is
 -- read before a kept look is worn again (it may be a pack's suit). Its head part (closet/head/wear.lua) wears the Hair
--- and Ponytail choices on EVE's own head components; the dress keeps its line in coop-closet.txt.
+-- and Ponytail choices on EVE's own head components; the dress keeps its line in coop-closet.txt. A hair's parts
+-- turned off (closet/head/parts.lua, the options layer's toggles) are hidden on it, SB's own hair's too (parts_tick).
+local function read_parts(fit)
+    return require('closet.head.parts').read(fit,{log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
+end
 local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
-    fits=require('closet.fits'),paused=paused,
+    fits=require('closet.fits'),paused=paused,read_parts=read_parts,
+    toggles=function() return M.closet_options.toggles() end,
     tell=function(build) if M.tell then M.tell(build) end end})
 M.closet=require('closet.dress').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
@@ -113,7 +118,7 @@ end
 local lily_colour=comrade_colours.lily
 local studio=Studio.new({stores=comrade_stores,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
-    colour=colour,colours=comrade_colours,shape=shape,parts=true})
+    colour=colour,colours=comrade_colours,shape=shape,parts=true,read_parts=read_parts})
 -- Lily in the world (closet/lily_world.lua): her closet choice and her own palette on the world Lily's body, ticked
 -- after the world tint, stopped at coop off. Never on EVE: the player is never a candidate.
 local lily_world=require('closet.lily_world').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
@@ -340,6 +345,7 @@ M.closet.tick=function()
     if open_asked then M.guarded('closet open',open_equip) end
     M.guarded('closet',dress_tick)
     M.guarded('closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
+    M.guarded('closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.
     M.guarded('closet options',options.tick)
     -- The salon's permission dropped at an unpaused frame (no engine call while it is not set).
     if armed and not (M.kit~=nil and M.kit.paused(true)) then armed=false end

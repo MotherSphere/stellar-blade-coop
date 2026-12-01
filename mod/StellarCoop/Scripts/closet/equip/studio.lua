@@ -49,7 +49,8 @@ end
 
 -- o: {log, fits, packs, toggles, options, colour, shape (closet/options.lua's, colour.lua's, shape.lua's: their
 -- painter), colours={[kind]=a comrade's own closet/colour.lua} (EVE's palette never paints a comrade, a comrade's never
--- paints EVE or another comrade; lily_colour stands for colours.lily), stores={[kind]=its closet choice's store}
+-- paints EVE or another comrade; lily_colour stands for colours.lily), read_parts (closet/head/parts.lua's read: a
+-- hair's parts turned off hidden on the studio's hair too), stores={[kind]=its closet choice's store}
 -- (lily_store stands for stores.lily), parts=bool (the PARTS pick, default false), find=fn -> actor|nil (default:
 -- FindAllOf above), clock}. A comrade with no colour given is left out.
 function Studio.new(o)
@@ -115,7 +116,8 @@ function Studio.new(o)
     local function hovered() for _,c in ipairs(comrades) do if c.hover~=nil then return c end end end
     -- A fresh dress and head: no state of an earlier studio, no engine call.
     local function make()
-        head=Head.new({log=log,fits=o.fits,her=live,body=body_of,names=Studio.NAMES,paused=never,clock=clock})
+        head=Head.new({log=log,fits=o.fits,her=live,body=body_of,names=Studio.NAMES,paused=never,clock=clock,
+            toggles=o.toggles,read_parts=o.read_parts})
         dress=Dress.new({log=log,her=live,body=body_of,watch=false,parts=o.parts==true,head=head,fits=o.fits,
             packs=o.packs,toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
         for _,c in ipairs(comrades) do c.reset() end

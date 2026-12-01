@@ -297,6 +297,21 @@ end
 
 -- The material slots a colour-only part paints, from its controls (MaterialIndices, else MaterialIndex):
 -- {[index]=slot id}.
+-- A hair fit's parts turned off (closet/head/parts.lua): the options layer's toggles of it (on: {[fit]={[slot]=
+-- shown}}, closet/options.lua's toggles()), else its pack's defaults. Sorted slot indices.
+local function parts_off(f,id,on)
+    local out={}
+    for i,shown in pairs(on[id] or f.Toggles or {}) do if shown==false then out[#out+1]=i end end
+    table.sort(out)
+    return out
+end
+-- Every material section of c shown, then each slot of off hidden (closet/dress.lua's show_only, every LOD).
+local function cut(c,count,off)
+    local show={}
+    for i=0,count-1 do show[i]=true end
+    for _,i in ipairs(off) do show[i]=nil end
+    Dress.show_only(c,count,show)
+end
 local function slots_of(f,slot)
     local out={}
     for _,list in pairs(type(f.Controls)=='table' and f.Controls or {}) do
@@ -350,6 +365,11 @@ function Head.new(o)
     local hide_pony=false
     local due,wrong,fights,stopped,applied=0,0,{},false,0
     local said={} -- Variant materials that did not load, said once.
+    -- Hair parts: o.toggles (closet/options.lua's toggles()), o.read_parts(fit) (closet/head/parts.lua's read), and
+    -- own_cut {c=, path=, sig=}: SB's own hair's parts this hid (parts_tick: EVE's head only).
+    local toggles=o.toggles or function() return {} end
+    local read_parts=o.read_parts
+    local own_cut=nil
     local unworn={} -- 'fit:slot' -> slot: the choices of list the last wear left off (plan's skipped).
     local foreign_faces={} -- fit -> true: faces found on another skeleton (the menu's note).
     -- SB's face accessories hidden while a Glasses fit with no mesh is worn (hide_face): path -> component.
@@ -409,8 +429,9 @@ function Head.new(o)
         local out={}
         local stock_hair=hair and hair.f.Origin=='original'
         if hair then
+            if read_parts then pcall(read_parts,hair.id); hair.f=fits.get(hair.id) or hair.f end
             out[HAIR]={fit=hair.id,slot='Hair',mesh=hair.f.Mesh,anim=hair.f.AnimationBP,physics=hair.f.PhysicsAsset,
-                rotation=hair.f.Rotation,materials=hair.f.Materials or {}}
+                rotation=hair.f.Rotation,materials=hair.f.Materials or {},off=parts_off(hair.f,hair.id,toggles())}
         end
         if not pony and stock_hair and not hair.f.HidePonytail and hair.f.Ponytail then
             local game=parts[PONY] and parts[PONY].own.mesh or ''
@@ -569,6 +590,13 @@ function Head.new(o)
         local count=0
         each(mesh.Materials,function(index) count=math.max(count,index) end)
         w.count=count
+        -- Its parts turned off hidden; shown again for none off after a hair (or SB's own) with some.
+        local off=t.off or {}
+        if n==HAIR and (#off>0 or was and was.off or own_cut) then
+            cut(c,count,off)
+            own_cut=nil
+        end
+        w.off=#off>0 and off or nil
     end
 
     -- Whether component n still shows what the closet put there.
@@ -581,8 +609,8 @@ function Head.new(o)
     local function key(t)
         local m={}
         for i,x in ipairs(t.materials or {}) do m[i]=x end
-        return table.concat({t.fit or '',tostring(t.hide),t.mesh or '',table.concat(m,','),t.eyes and t.eyes.fit or ''},
-            '\n')
+        return table.concat({t.fit or '',tostring(t.hide),t.mesh or '',table.concat(m,','),t.eyes and t.eyes.fit or '',
+            table.concat(t.off or {},',')},'\n')
     end
 
     -- The game's own look back on component n when it still shows the closet's piece. Returns the words.
@@ -594,6 +622,7 @@ function Head.new(o)
             return n..' removed'
         end
         if not holds(n,p) then return n..': nothing to give back (the game set its own meanwhile, or EVE is gone)' end
+        if p.worn.off then cut(p.c,0,{}) end -- Every part shown before SB's own mesh comes back.
         local missed=give_back(p.c,n,p.own)
         p.worn=nil
         return n..' '..(p.own.mesh and name_of(p.own.mesh) or 'shown')..' back'
@@ -639,6 +668,7 @@ function Head.new(o)
                             rig=t.fit
                         end
                         lines[#lines+1]=n..' '..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))
+                            ..(t.off and #t.off>0 and ' (parts '..table.concat(t.off,',')..' hidden)' or '')
                     end
                 elseif p and p.worn then
                     lines[#lines+1]=take_off(n,p)
@@ -921,6 +951,59 @@ function Head.new(o)
             log('head: not worn again: '..tostring(why))
         end
     end
+    -- SB's own hair (no closet hair on SBHair): the parts turned off of the stock hair fit wearing its mesh hidden
+    -- as on a closet hair, again when the game showed one again; every part shown again once none is off.
+    local function own_parts()
+        if parts[HAIR] and parts[HAIR].worn then return end -- put_on keeps a closet hair's.
+        local eve=her()
+        local c=eve and components(eve)[HAIR]
+        local m=c and mesh_of(c)
+        local off={}
+        if m then
+            local on=toggles()
+            for _,id in ipairs(fits.heads and fits.heads('Hair') or {}) do
+                local f=fits.get(id)
+                if f and f.Origin=='original' and f.Mesh==m then
+                    if read_parts then pcall(read_parts,id); f=fits.get(id) or f end
+                    off=parts_off(f,id,on)
+                    if #off>0 then break end
+                end
+            end
+        end
+        if #off==0 then
+            if own_cut then
+                local cc=Doro.same(own_cut.c,own_cut.path)
+                if cc then cut(cc,0,{}) end
+                own_cut=nil
+                log("head: SB's own hair shows all its parts again")
+            end
+            return
+        end
+        local sig=path_of(c)..'|'..m..'|'..table.concat(off,',')
+        local held=own_cut~=nil and own_cut.sig==sig
+        for _,i in ipairs(held and off or {}) do -- IsMaterialSectionShown(slot, LOD 0): see closet/dress.lua.
+            if select(2,pcall(c.IsMaterialSectionShown,c,i,0))==true then held=false end
+        end
+        if held then return end
+        local count=0
+        each(valid(c.SkeletalMesh).Materials,function(index) count=math.max(count,index) end)
+        cut(c,count,off)
+        if not (own_cut and own_cut.sig==sig) then
+            log("head: SB's own hair "..name_of(m)..': parts '..table.concat(off,',')..' hidden')
+        end
+        own_cut={c=c,path=path_of(c),sig=sig}
+    end
+    -- Once a second while the game is not paused, with or without a closet look (closet/wiring.lua's tick): SB's own
+    -- hair's parts (own_parts). A raise is said once.
+    local parts_due=0
+    function self.parts_tick()
+        local now=clock()
+        if now<parts_due then return end
+        parts_due=now+1
+        if paused() then return end
+        local ran,e=pcall(own_parts)
+        if not ran and not said['own parts'] then said['own parts']=true; log('head: hair parts failed: '..tostring(e)) end
+    end
     function self.tick()
         if stopped or #list==0 then return end
         local now=clock()
@@ -932,6 +1015,9 @@ function Head.new(o)
     end
     function self.stop()
         self.give_back()
+        local c=own_cut and Doro.same(own_cut.c,own_cut.path)
+        if c then pcall(cut,c,0,{}) end
+        own_cut=nil
         list,stopped,hide_pony={},false,false
     end
     function self.applied() return applied end

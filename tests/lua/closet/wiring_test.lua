@@ -24,7 +24,9 @@ local function wire(raising, real)
         end},
         ['closet.head.wear'] = {new = function(o)
             given.head = o
-            local h = part('head'); h.ponytail = function() return 'SB.Ponytail_Long' end; return h
+            local h = part('head'); h.ponytail = function() return 'SB.Ponytail_Long' end
+            h.parts_tick = function() if given.ticked then given.ticked[#given.ticked + 1] = 'head parts' end end
+            return h
         end},
         ['closet.equip.studio'] = {new = function(o)
             given.studio = o
@@ -276,12 +278,16 @@ local tests = {
     the_studio_ticks_after_the_options_layer = function()
         local M, _, logged, given = wire({})
         eq(given.studio.parts, true, 'added parts')
+        -- Hair parts: EVE's head reads a hair's parts and the options layer's toggles; so does the studio.
+        eq(type(given.head.read_parts), 'function', "EVE's head reads hair parts")
+        eq(type(given.head.toggles), 'function', "EVE's head takes the toggles")
+        eq(type(given.studio.read_parts), 'function', 'the studio reads hair parts')
         ok(given.studio.options and given.studio.colour and given.studio.shape, 'the three layers given')
         given.ticked = {}
         M.pause_page = function() return 1 end
         M.pause_tab, M.kit.paused = {master = function() return {} end}, function() return true end
         M.closet.tick()
-        same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'lily world', 'shape', 'probe',
+        same(given.ticked, {'dress', 'head', 'head parts', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'lily world', 'shape', 'probe',
             'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
@@ -466,7 +472,7 @@ local tests = {
             now = now + 0.1
             given.ticked = {}
             M.closet.tick() M.closet.tick()
-            eq(#given.ticked, 2 * 10 + 2, 'list and salon once in 0.1 s')
+            eq(#given.ticked, 2 * 11 + 2, 'list and salon once in 0.1 s')
             now = now + 0.1
             given.ticked = {}
             M.closet.tick()
