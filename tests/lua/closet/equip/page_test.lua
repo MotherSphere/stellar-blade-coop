@@ -306,6 +306,8 @@ local function fake_cam()
     function c.reset() c.resets = c.resets + 1 end
     function c.forget() end
     function c.stop() c.stops = c.stops + 1; c.on = false end
+    c.owners = {}
+    function c.own(why) c.owners[#c.owners + 1] = why or 'sb' end
     return c
 end
 
@@ -2055,6 +2057,20 @@ return run('page', {
         p.key('cam_mode')
         s.bits = 4; p.tick()
         eq(c.resets, 1) same(s.fav_calls, {'x'}, 'no favourite in camera mode')
+    end,
+    -- The camera is told each frame who owns the view: our studio lights only then (handoff 4.5). SB's own view on
+    -- SB's grid, a closet page on a region page, the camera mode on the list.
+    the_camera_is_told_who_owns_the_view = function()
+        local c = fake_cam()
+        local p, s = on_button({}, 'head', {cam = c})
+        p.tick()
+        eq(c.owners[#c.owners], 'sb', "SB's grid: SB's view")
+        p.pad('select'); p.tick()
+        eq(c.owners[#c.owners], 'a closet page')
+        p.pad('back'); p.tick()
+        eq(c.owners[#c.owners], 'sb', "the page closed: SB's view again")
+        c.on = true; p.tick()
+        eq(c.owners[#c.owners], 'camera mode')
     end,
     camera_keys_do_nothing_on_a_region_page = function()
         local c = fake_cam()

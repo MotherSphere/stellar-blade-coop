@@ -1371,6 +1371,10 @@ function EquipPage.new(o)
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
             local l=(bits//2)%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
+            -- Our studio lights only while the closet owns the view; SB's own lights on SB's view (handoff 4.5).
+            if cam.own then
+                cam.own(cam.mode() and 'camera mode' or #stack>0 and 'a closet page' or ours() and 'a row of ours' or nil)
+            end
             if not cam_where() then
                 cam_said=nil
                 local t=clock()

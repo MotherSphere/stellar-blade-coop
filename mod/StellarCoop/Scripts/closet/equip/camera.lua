@@ -106,6 +106,7 @@ Cam.MOUSE,Cam.MPAN=0.25,0.05 -- degrees a right drag turns, cm a middle drag pan
 Cam.NUDGE,Cam.NUDGE_BY=true,0.002 -- [P5 NUDGE yes]
 Cam.NUDGE_T=0.1 -- s the nudge stays on after the last carrier write (about 6 frames).
 Cam.TAG='Spline_Root' -- [V pass2 string 0x145d00998]
+Cam.LIGHT_ROOT='Ch_Light_Root' -- The Spline_Root component SB's lights hang under [V P3 log:92,139].
 Cam.SCENE='/Script/Engine.SceneComponent'
 Cam.RECT='/Script/Engine.RectLightComponent' -- [V P3 log:106-109]
 Cam.SPOT='/Script/Engine.SpotLightComponent' -- [V P3 log:138-160]
@@ -141,6 +142,8 @@ local PRESETS={
     cool=function(_,b) return b.i*Cam.DIM,{170,205,255} end,
     rim=function(name,b) return b.i*(RIM[name] and 1 or Cam.DIM),b.col end}
 
+local KEEP_WORLD=1 -- EAttachmentRule::KeepWorld [V Ghidra, batch 7 facts: KeepRelative 0, KeepWorld 1, SnapToTarget 2].
+local said_attach=false
 local function clamp(v,lo,hi) return math.max(lo,math.min(hi,v)) end
 -- The dead zone off a stick axis or trigger, the rest rescaled (closet/ui/camera.lua's rule).
 local function dead(v)
@@ -190,6 +193,12 @@ function Cam.new(o)
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local said=false -- An engine error logged.
     local square=false -- Square seen held in this camera mode session (logged).
+    -- Who owns the view (own(why)): 'camera mode', 'a closet page', 'a row of ours', or false: SB's own view, where
+    -- SB's lights are back and ours are off. Unset (nil) before the first own(): the closet's (the page calls own
+    -- each frame).
+    local owner=nil
+    local told=nil -- The lights last logged ('camera: lights <preset> (<why>)').
+    local function mine() return owner~=false end
 
     local function full(x) return U.text(x:GetFullName()) end
     local function fail(why) if not said then said=true; log('camera: '..tostring(why)) end end
@@ -227,6 +236,7 @@ function Cam.new(o)
         pcall(function() at.body=U.valid(a.MeshBody) end) -- [V pass2] MeshBody +0x358, Mesh_Body.
         carrier=pan~=0 or height~=0
         lit=preset~='game' or factor~=1
+        for _,r in ipairs(at.roots) do if U.text(r.c:GetFName())==Cam.LIGHT_ROOT then at.light_root=r.c end end
         return at
     end
     local function set_light(l,i,col)
@@ -260,9 +270,14 @@ function Cam.new(o)
             s.a:FinishAddComponent(c,false,id)
         end
     end
-    -- Our lights around EVE in the camera's frame, put again only once the camera moved 1 cm or turned.
+    -- Our lights around EVE in the camera's frame, then attached to Ch_Light_Root keeping their world place
+    -- (EAttachmentRule KeepWorld 1 for location, rotation and scale; K2_AttachToComponent's params in
+    -- closet/head/made.lua's header): SB's yaw turns that root [V Ghidra FUN_1424c41c0] and carries ours as its own
+    -- lights, so they are not placed again. With no root or a failed attach: put again once the camera moved 1 cm or
+    -- turned (logged once).
     local function place(s)
         if #added==0 or not U.valid(s.cine) then return end
+        if added.held then return end
         local c,f=U.value_of(s.cine:K2_GetComponentLocation()),U.value_of(s.cine:GetForwardVector())
         local b=U.valid(s.body) and U.value_of(s.body:K2_GetComponentLocation()) or nil
         local key=string.format('%.0f %.0f %.0f %.2f %.2f',c.X,c.Y,c.Z,f.X,f.Y)
@@ -274,6 +289,15 @@ function Cam.new(o)
                 l.c:SetAttenuationRadius(2.5*Cam.REACH)
             end
         end
+        local root=U.valid(s.light_root)
+        if not root then return end
+        local held,why=pcall(function()
+            for _,l in ipairs(added) do
+                if U.valid(l.c) then l.c:K2_AttachToComponent(root,FName('None'),KEEP_WORLD,KEEP_WORLD,KEEP_WORLD,false) end
+            end
+        end)
+        added.held=held
+        if not held and not said_attach then said_attach=true; log('camera: lights not attached: '..tostring(why)) end
     end
     -- Our lights: off (base), built again on a preset change, their factor on a step, placed. An engine error logs
     -- once and takes them off.
@@ -328,20 +352,24 @@ function Cam.new(o)
             end
             if base and nudged then a.TargetSplineProgress=saved; nudged,saved=false,nil end
             if lit then
+                local sb=base or not mine()
                 for _,l in ipairs(s.lights) do
                     if U.valid(l.c) then
-                        if base then set_light(l,l.i,l.col)
+                        if sb then set_light(l,l.i,l.col)
                         else local i,col=PRESETS[preset](l.name,l); set_light(l,i*factor,col) end
                     end
                 end
                 for _,l in ipairs(s.spots) do
-                    if U.valid(l.c) then l.c:SetIntensity(base and l.i or l.i*factor) end
+                    if U.valid(l.c) then l.c:SetIntensity(sb and l.i or l.i*factor) end
                 end
             end
         end)
         carrier,lit,dyaw,dzoom,zero=false,false,0,0,false
         if not ran then fail(why) end
-        ours(s,base)
+        ours(s,base or not mine())
+        if base or owner==nil then return end -- Logged once the page tells who owns the view.
+        local now=(owner and preset or 'game')..' ('..(owner or "SB's view")..')'
+        if now~=told then told=now; log('camera: lights '..now) end
     end
     local function write()
         if not o.store then return end
@@ -454,6 +482,16 @@ function Cam.new(o)
         apply()
         return true
     end
+    -- Who owns the view (why: 'camera mode', 'a closet page', 'a row of ours'; nil: SB's own view). A change puts
+    -- the lights right at once, also where the camera does not tick.
+    function self.own(why)
+        why=why or false
+        if why==owner then return end
+        local was=owner~=nil and mine()
+        owner=why
+        if not loaded then load() end
+        if was~=mine() or told==nil then lit=true; apply() elseif mine() then apply() end
+    end
     function self.mode() return on end
     function self.toggle() set_mode(not on); return on end
     -- Zoom and yaw 0, the carrier back on its base and re-posed by the nudge (even with no offset of ours).
@@ -500,6 +538,7 @@ function Cam.new(o)
         pan,height=0,0
         carrier,nudged,saved=false,false,nil
         at=nil -- Read again next time: SB's values are back.
+        told=nil
         px,py=nil,nil
     end
     return self

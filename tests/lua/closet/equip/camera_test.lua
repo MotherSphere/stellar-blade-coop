@@ -544,4 +544,62 @@ return run('camera', {
         cam.tick(0.1)
         near(s.actor.lights[1].Intensity, 15 * Cam.DIM, 'the preset on the studio that came')
     end,
+    -- Our rig is on only while the closet owns the view (own(why): camera mode, a closet page, a row of ours). On SB's
+    -- own Equipment view (own(nil)) SB's lights are back exactly and ours are off: SB's right-drag orbit left our
+    -- rig behind her (handoff 4.5). One log line per change of the lights in use.
+    sbs_view_has_sbs_own_lights = function()
+        local cam, s = make()
+        local a = s.actor
+        cam.own(nil)
+        cam.tick(0.1)
+        eq(#a.added, 0, "no light of ours on SB's view")
+        eq(a.lights[1].Intensity, 15) eq(a.spots[1].Intensity, 400)
+        cam.own('a closet page')
+        cam.tick(0.1)
+        eq(#a.added, 3, 'our rig on a closet page')
+        near(a.lights[1].Intensity, 15 * Cam.DIM)
+        cam.own(nil)
+        cam.tick(0.1)
+        eq(a.destroyed, 3, 'ours off when the closet lets go')
+        eq(a.lights[1].Intensity, 15) same(a.lights[1].LightColor, {R = 255, G = 255, B = 255, A = 255})
+        eq(a.spots[1].Intensity, 400, "SB's body light back")
+        cam.own(nil) cam.tick(0.1)
+        same(s.logs, {"camera: lights game (SB's view)", 'camera: lights studio (a closet page)',
+            "camera: lights game (SB's view)"})
+    end,
+    -- own() alone (a page where the camera does not tick) applies the change at once.
+    own_applies_with_no_tick = function()
+        local cam, s = make()
+        cam.own('camera mode')
+        eq(#s.actor.added, 3)
+        cam.own(nil)
+        eq(s.actor.destroyed, 3) eq(s.actor.lights[1].Intensity, 15)
+    end,
+    -- SB's yaw turns the components tagged Spline_Root [V Ghidra FUN_1424c41c0]; its own lights hang under
+    -- Ch_Light_Root [V P3 log:92,139]. Ours are placed once, then attached there keeping their world place
+    -- (EAttachmentRule KeepWorld 1), so SB's orbit carries them as it carries its own. Not placed again.
+    our_lights_turn_with_sbs_light_root = function()
+        local cam, s = make()
+        local a = s.actor
+        local attached = {}
+        a.AddComponentByClass_was = a.AddComponentByClass
+        function a:AddComponentByClass(...)
+            local c = self:AddComponentByClass_was(...)
+            function c:K2_AttachToComponent(parent, socket, l, r, sc, weld)
+                attached[#attached + 1] = {parent = parent, l = l, r = r, sc = sc, placed = self.at ~= nil}
+            end
+            return c
+        end
+        cam.own('a closet page')
+        cam.tick(0.1)
+        eq(#attached, 3)
+        for _, x in ipairs(attached) do
+            eq(x.parent, a.roots[2], 'Ch_Light_Root') eq(x.l, 1) eq(x.r, 1) eq(x.sc, 1) eq(x.placed, true)
+        end
+        local at = a.added[1].at
+        function a.camera:GetForwardVector() return {X = 0, Y = 1, Z = 0} end -- SB's orbit
+        cam.tick(0.1)
+        same(a.added[1].at, at, 'carried by SB, not placed again')
+        eq(#attached, 3)
+    end,
 })
