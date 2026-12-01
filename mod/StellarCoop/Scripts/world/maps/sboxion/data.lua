@@ -108,7 +108,10 @@ D.PROBES={'E04_DistantView_A_01','E04_DistantView_A_03'}
 -- 5, one level each: /Game/SBO_World/Rooms/Under_P2 to Under_P5. They ride on the slots LevelStreamingDynamic_60,
 -- _62, _66 and _42, which name volumes in E04 as shipped and which that build makes always loaded, as the plate's
 -- three. So none is in VOLUMED: that build streams the same 38 levels by volume and keeps 140 always loaded (178
--- listed). The gate E2 (rooms/list.lua) asks the pak gate for Under_P2.
+-- listed). The gate E2 (rooms/list.lua) asks the pak gate for Under_P2. The twelfth build (1 December 2026, pak word
+-- 3915_7543095) holds the same 22 room levels on the same slots with the eleventh build's Xion_P. Only the contents of
+-- Under_P1_Streets, _Shops, _Blocks and Under_P2 changed (the plate joins districts 2 and 3 on foot), so the module
+-- reads it as the eleventh.
 D.VOLUMED={
     'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area02_Object_B_03',
     'E04_Area02_Object_D_09','E04_Area02_Object_E_01','E04_Area03_A_LD',

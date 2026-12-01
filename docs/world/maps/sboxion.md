@@ -30,7 +30,7 @@ mod does not ship it and the repository cannot build it: the map tools stay outs
 The module looks for the pak once a Lua load, in `SB/Content/Paks/~mods`, then in `SB/Content/Paks/LogicMods`. The
 `.utoc` must name `SBO_World` and `Xion_P.umap`, with its `.pak` and `.ucas` beside it.
 
-There are thirteen builds of the pak, under the same three file names. Only one of them is installed at a time.
+There are fifteen builds of the pak, under the same three file names. Only one of them is installed at a time.
 
 | Pak | Packages | Levels listed | `.utoc` | `.ucas` | Version in `coop xion status` |
 | --- | --- | --- | --- | --- | --- |
@@ -48,8 +48,9 @@ There are thirteen builds of the pak, under the same three file names. Only one 
 | 28 November 2026, full test, ninth build | `Xion_P`, the fifteen room levels and the three plate levels, rebuilt | 174 | 2987 bytes | 4,387,443 bytes | `2987_4387443` |
 | 30 November 2026, full test, tenth build | `Xion_P` with four more levels streamed by volume, the fifteen room levels and the three plate levels, rebuilt | 174 | 2987 bytes | 4,433,912 bytes | `2987_4433912` |
 | 1 December 2026, full test, eleventh build | `Xion_P`, the fifteen room levels, the three plate levels and the four levels of districts 2 to 5 | 178 | 3915 bytes | 7,551,985 bytes | `3915_7551985` |
+| 1 December 2026, full test, twelfth build | The eleventh build's levels with the plate joined to districts 2 and 3 | 178 | 3915 bytes | 7,543,095 bytes | `3915_7543095` |
 
-All fourteen pass the check above. The module looks for package paths, never for a version: `self.gate()` in
+All fifteen pass the check above. The module looks for package paths, never for a version: `self.gate()` in
 `sboxion.lua` hands the version to `coop xion status`, which prints it. Nothing else reads it. Two rebuilds of the
 third full test build, made on 25 November 2026 with pieces turned inside the rooms, read the same version: it is
 made of two sizes. At the first arrival
@@ -93,6 +94,10 @@ The eleventh build holds the tenth build's levels with the same bytes. `Xion_P` 
 in its streaming list: four more slots hold the levels of the underground's districts 2 to 5, `Under_P2.umap` to
 `Under_P5.umap` ([Districts 2 to 5](#districts-2-to-5)). They are always loaded, so its level line reads `178 listed,
 140 of 140`. With it the module also opens the gate E2.
+
+The twelfth build holds the same 22 levels on the same slots. Its `Xion_P` is the eleventh build's, byte for byte. Only
+the plate's three levels and `Under_P2` changed: they open the links between the plate and districts 2 and 3
+([Districts 2 to 5](#districts-2-to-5)). The module does the same with it as with the eleventh.
 
 ## Commands
 
@@ -865,12 +870,12 @@ Send the `npcs:` lines of `UE4SS.log`.
 
 ## The underground district
 
-The eighth to eleventh full test builds (28 November to 1 December 2026) hold a district of SBO's own under the lower
+The eighth to twelfth full test builds (28 November to 1 December 2026) hold a district of SBO's own under the lower
 street: a plate hung under the city, made of Stellar Blade's own pieces. The eleventh adds four more districts beside
-it ([Districts 2 to 5](#districts-2-to-5)). The eighth build ran in game once. The ninth
-holds the plate as fixed after that test. The tenth holds it as fixed after a look at the editor's shots. The sixth
-and seventh builds held an earlier district on the same spot (`Under_D1_Arch` and `Under_D1_ArchHomes`). The module no
-longer asks for those two levels.
+it ([Districts 2 to 5](#districts-2-to-5)). The twelfth joins them to the plate on foot. The eighth build ran in game
+once. The ninth holds the plate as fixed after that test. The tenth holds it as fixed after a look at the editor's
+shots. The sixth and seventh builds held an earlier district on the same spot (`Under_D1_Arch` and
+`Under_D1_ArchHomes`). The module no longer asks for those two levels.
 
 The way down starts at the gate G18 on the lower street (`MainStreet_04`), at (252, 4408, -228). Behind the gate,
 SB's brick tunnel runs 14.9 m (4.4 m wide, 5.8 m high) to a far arch at (1300, 5308). Past that arch the plate's walk
@@ -1018,9 +1023,24 @@ No NPC moved.
 
 The eleventh full test build (1 December 2026) adds four districts around the plate, all under the upper city and
 all made of Stellar Blade's own pieces: district 2 (the E2 Gate and the spine), district 3 (the City Ring), district 4
-(the Market Quarter) and district 5 (the Crane Yard). They join each other on foot, with no warp and no black screen.
-In this build they do not join the plate yet: rim rails of the plate's own levels close its links J1 and J2. The plate
-is reached from the city by the G18 tunnel, the districts by the gate E2. Each district is one level on the streaming list of `Xion_P`, in the folder of the rooms:
+(the Market Quarter) and district 5 (the Crane Yard). In the eleventh build they join each other on foot. They do
+not join the plate there: rim rails of the plate's own levels close its links J1 (to district 2) and J2 (to district
+3).
+
+The twelfth build opens both links. The plate and the four districts are then one walk, with no warp and no black
+screen. From the gate G18 or from the gate E2 the walk reaches all five districts. The join check of the layouts
+reaches all 116 walk targets and all 28 NPC places from each gate. The twelfth build changes the plate and district
+2 only:
+
+- J1, at the north end of the plate's rue de l'Arche: three short rail bays are gone. An iron rail there is cut back
+  from 5.5 m to 2.4 m. It still guards the plate's rim past the end of district 2's slab.
+- J2, at the north end of the plate's lane: four rail bays are gone. District 3's slab carries on past them.
+- A fuse box and a duct of the plate stood inside a post of district 3's link gate. Both are gone.
+- District 2 lost a street lamp with its light at the step of district 4's West Lane, two rubble mounds on the foot of
+  the flight there, one rubble piece in a back wall of district 4's arcade and two ducts inside a window of district
+  5's hanging block. `Under_P2` holds 1,177 pieces and 44 lights in the twelfth build.
+
+Each district is one level on the streaming list of `Xion_P`, in the folder of the rooms (the eleventh build's counts):
 
 | Level | District | Pieces | Lights | Streaming slot | The slot's level in E04 |
 | --- | --- | --- | --- | --- | --- |
@@ -1147,11 +1167,11 @@ What the 47 level-design levels hold, read in the paks of build 26123051:
 
 The same as with the rooms pak. The rooms open as before. The recovery catches EVE under Z -3275 while the zone is
 `Zone_SBO_Xion` and waits while it is another. The levels line counts the 34 volume levels apart (38 with the tenth
-and eleventh builds). The look lines say what wakes up ([What the log shows](#what-the-log-shows)). Nothing pins the pak's version:
+to twelfth builds). The look lines say what wakes up ([What the log shows](#what-the-log-shows)). Nothing pins the pak's version:
 `coop xion status` prints `pak 1203_1501548`, `pak 1203_1546008` for the second build, `pak 1863_1918741` for the
 third, `pak 2719_2331195` for the fourth, `pak 2303_2267202` for the fifth, `pak 2560_2610974` for the sixth, `pak
 2560_2612399` for the seventh, `pak 2999_4509629` for the eighth, `pak 2987_4387443` for the ninth and `pak
-2987_4433912` for the tenth and `pak 3915_7551985` for the eleventh.
+2987_4433912` for the tenth, `pak 3915_7551985` for the eleventh and `pak 3915_7543095` for the twelfth.
 
 ### What is not known
 
