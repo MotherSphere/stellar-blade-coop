@@ -13,7 +13,7 @@
 --     options page hides the grid: the salon stays up on the live view while it does), log}
 -- log: one line per fill (its count), once a Lua load when there is no hair row or a tile is not made.
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
--- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, aim, master, grid, forget, stop}: see each
+-- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, aim, master, grid, chrome, forget, stop}: see each
 -- function.
 --
 -- Facts:
@@ -64,6 +64,9 @@ Salon.THUMB='Image_Item_Thumb'
 -- INSET), never by a render scale: SetRenderScale on the tile's Image (0904b09c) left every custom tile blank (game
 -- check of 8498f988).
 Salon.ICON,Salon.ITEM='Image_Icon','Image_Item'
+-- SB's salon header on WB_HairSalon_Master_C: 'Hair Salon', '// SHOP NAME', '// HAIR STYLES' (salon widget dump, game
+-- log 1 Dec 2026). The closet's page hides them while it shows over the salon (closet/equip/page.lua).
+Salon.CHROME={'Text_Header_Title','Text_Header_Title_1','Text_Header_Title_3'}
 local function child(w,name)
     if not w then return nil end
     local x=U.valid(w[name])
@@ -567,6 +570,13 @@ function Salon.new(o)
     function self.detail()
         local m=self.master()
         return m and (named(m,Salon.DETAIL) or child(m,Salon.DETAIL))
+    end
+    -- SB's salon header widgets (Salon.CHROME) on the live master that resolve.
+    function self.chrome()
+        local m=self.master()
+        local out={}
+        for _,name in ipairs(m and Salon.CHROME or {}) do out[#out+1]=named(m,name) end
+        return out
     end
     -- Our tile's row under the cursor, or nil and SB's tile there: the mouse's hovered entry while it moved last, else
     -- the selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).

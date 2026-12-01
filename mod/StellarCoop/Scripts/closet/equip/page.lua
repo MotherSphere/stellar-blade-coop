@@ -447,6 +447,11 @@ function EquipPage.new(o)
             if g then e.hid[#e.hid+1]={w=g,full=full(g),vis=g:GetVisibility()}; g:SetVisibility(HIDDEN) end
             local d=salon.shown() and salon.detail and U.valid(salon.detail())
             if d then e.hid[#e.hid+1]={w=d,full=full(d),vis=d:GetVisibility()}; d:SetVisibility(HIDDEN) end
+            -- SB's salon header ('Gwen Hair Salon', '// HAIR STYLES') drew over our page (Schizo, 1 Dec 2026).
+            for _,w in ipairs(salon.shown() and salon.chrome and salon.chrome() or {}) do
+                w=U.valid(w)
+                if w then e.hid[#e.hid+1]={w=w,full=full(w),vis=w:GetVisibility()}; w:SetVisibility(HIDDEN) end
+            end
             return
         end
         local inven=U.valid(set.WB_Equip_Inven)

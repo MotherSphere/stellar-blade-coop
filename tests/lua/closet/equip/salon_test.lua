@@ -47,6 +47,24 @@ return run('salon', {
         tv.GetOuter = function() return nil end
         eq(s.master(), nil)
     end,
+    -- SB's salon header (Text_Header_Title, _1, _3 on the master) for the page to hide; none off the salon.
+    chrome_is_the_salon_header = function()
+        F.reset()
+        local g = grid(sb(3))
+        local tv = g.TileView_ItemList
+        local s = make({now = g})
+        eq(#s.chrome(), 0, 'no salon: none')
+        s.tick()
+        local a, b, c = F.widget('Text_Header_Title', 0), F.widget('Text_Header_Title_1', 0), F.widget('Text_Header_Title_3', 0)
+        local master = F.obj('WB_HairSalon_Master_C', {GetFullName = function()
+            return 'WB_HairSalon_Master_C /Engine/Transient.WB_HairSalon_Master_C_77' end,
+            Text_Header_Title = a, Text_Header_Title_1 = b, Text_Header_Title_3 = c})
+        local tree = F.obj('WidgetTree', {GetOuter = function() return master end})
+        local gl = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
+        tv.GetOuter = function() return gl end
+        local got = s.chrome()
+        eq(#got, 3) eq(got[1], a) eq(got[2], b) eq(got[3], c)
+    end,
     -- The salon keeps SB's last style name on our tiles: the TextBlock under this salon master that shows the last SB
     -- tile's name is found once (one walk) and gets our tile's text; SB's text back on an SB tile.
     our_tile_shows_its_name_in_the_detail = function()
