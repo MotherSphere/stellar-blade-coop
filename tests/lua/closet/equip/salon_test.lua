@@ -349,6 +349,34 @@ return run('salon', {
         s.tick() s.aim('a')
         eq(tv.items[4].Equiped, true, 'SB\'s equip stays') eq(s.worn_alias(), 'HR_3')
     end,
+    -- B14 (game check of 03602efe): after Apply the E badge moves at once. A closet hair worn: our tile marked, SB's
+    -- old badge off, the drawn entries made again. SB's hair worn (the closet hair off): our tile unmarked, made again.
+    the_worn_badge_moves_at_apply = function()
+        F.reset()
+        local items = sb(12)
+        items[4].Equiped = true -- SB's hair HR_3 worn.
+        local g = grid(items)
+        local tv = g.TileView_ItemList
+        local s = make({now = g}, {rows = function() return {{id = 'pack:a', fit = 'a'}, {id = 'pack:b', fit = 'b'}} end})
+        s.tick()
+        F.reset()
+        s.mark('Equiped', function(r) return r.fit == 'a' end) -- Apply on our tile a.
+        eq(tv.items[13].Equiped, true, 'our tile badged') eq(tv.items[4].Equiped, false, "SB's old badge off")
+        eq(F.count('RegenerateAllEntries'), 1, 'the drawn entries made again')
+        F.reset()
+        s.mark('Equiped', function(r) return r.fit == 'a' end)
+        eq(F.count('RegenerateAllEntries'), 0, 'no change: not made again')
+        s.mark('Equiped', function(r) return r.fit == 'b' end) -- Apply on our tile b.
+        eq(tv.items[13].Equiped, false) eq(tv.items[14].Equiped, true)
+        eq(F.count('RegenerateAllEntries'), 1)
+        tv.items[6].Equiped = true -- SB's Apply of HR_5: the page drops the closet hair.
+        F.reset()
+        s.mark('Equiped', function() return false end)
+        eq(tv.items[14].Equiped, false, 'our badge off') eq(tv.items[6].Equiped, true, "SB's new badge stays")
+        eq(F.count('RegenerateAllEntries'), 1)
+        s.aim(nil)
+        eq(tv.items[4].Equiped, false, 'the old SB badge stays off: SB marks another')
+    end,
     make_tile_never_uses_minus_one = function()
         F.reset()
         local tv = F.view()

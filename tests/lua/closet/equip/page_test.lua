@@ -1383,6 +1383,20 @@ return run('page', {
         S.alias = 'HR_02'; p.tick()
         eq(#s.wears, 1) same(map(s.wears[1]), {FullOutfit = 'x'})
     end,
+    -- B14: Apply on our salon tile takes SB's badge off (salon.mark); SB's Apply of that old hair later is SB's equip.
+    sbs_apply_of_the_old_hair_after_a_closet_hair_drops_it = function()
+        local p, s, L, S = make({FullOutfit = 'x'})
+        L.kind, S.up, S.alias = nil, true, 'HR_01'
+        p.tick()
+        local mark = S.mark
+        function S.mark(prop, fn) mark(prop, fn); if S.sel and S.sel.Equiped then S.alias = nil end end
+        S.sel = {id = 'hair:h', fit = 'h'}; p.tick()
+        eq(p.pad('select'), true)
+        same(map(s.wears[1]), {FullOutfit = 'x', Hair = 'h'}, 'the closet hair worn')
+        p.tick()
+        S.sel = nil; S.alias = 'HR_01'; p.tick() -- SB's Apply of the hair it wore before.
+        eq(#s.wears, 2) same(map(s.wears[2]), {FullOutfit = 'x'}, 'the SB hair: the closet hair off')
+    end,
     sb_equip_with_nothing_left_takes_the_look_off = function()
         local p, s, L = make({FullOutfit = 'x'})
         p.tick(); L.alias = 'BS_Raven'; p.tick()

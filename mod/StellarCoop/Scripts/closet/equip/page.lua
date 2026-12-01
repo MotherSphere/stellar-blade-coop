@@ -397,6 +397,8 @@ function EquipPage.new(o)
             for _,s in ipairs(Rows.SLOTS[kind] or {}) do if by[s]==r.fit then return true end end
             return false
         end)
+        -- B14: salon.mark took SB's badge off for a closet hair: SB's Apply of that hair later is still read as SB's.
+        if target==salon and salon_base then salon_alias=salon.worn_alias() end
     end
     -- kind's closet choice off (an SB equip), when one is set.
     local function drop(kind,target)

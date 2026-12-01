@@ -769,13 +769,28 @@ function Salon.new(o)
         log('salon: the worn '..tostring(fit)..' tile aimed at'..(gone and ", SB's "..gone..' badge off' or ''))
         return true
     end
-    -- prop set to fn(row)==true on each of our tiles that still lives in the live view (the page's worn mark).
+    -- prop set to fn(row)==true on each of our tiles that still lives in the live view (the page's worn mark). B14
+    -- (game check of 03602efe: the E badge stayed on the old hair after Apply until the salon opened again): with one
+    -- of ours marked Equiped SB's badge goes off as aim takes it (gone keeps its alias to give back), and the drawn
+    -- entries are made again when a value changed, for our hair and SB's alike.
     function self.mark(prop,fn)
-        if not (up and live_view(current)) then return end
+        local tv=up and live_view(current)
+        if not tv then return end
+        local changed,any=false,false
         for _,k in ipairs(kept) do
             local t=U.valid(k.o)
-            if t and full(t)==k.full then t[prop]=fn(k.row)==true end
+            if t and full(t)==k.full then
+                local v=fn(k.row)==true
+                if t[prop]~=v then t[prop]=v; changed=true end
+                any=any or v
+            end
         end
+        if prop=='Equiped' and any then
+            for _,x in ipairs((split(tv))) do
+                if x.o.Equiped==true then gone=U.text(x.o.ItemAlias); x.o.Equiped=false; changed=true end
+            end
+        end
+        if changed then pcall(function() tv:RegenerateAllEntries() end) end
     end
     -- Every kept object dropped, no engine call; the tile class stays.
     function self.forget()
