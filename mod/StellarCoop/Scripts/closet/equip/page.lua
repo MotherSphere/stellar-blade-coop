@@ -1816,7 +1816,8 @@ function EquipPage.new(o)
             -- hovered a frame later (CLICK_FOCUS s at most) opens its page. No hold is sent here: this bind runs
             -- through ExecuteInGameThread (main/keys.lua), so nothing orders it before SB's own handling of the
             -- press. Our copies carry none of SB's tile delegates (FUN_141dd08a0 binds them by name to
-            -- WB_Equip_LookButton1..7 only [Ghidra 26123051]); SB acted on its focused tile, which path is not read.
+            -- WB_Equip_LookButton1..7 only [Ghidra 26123051]); SB acted on its focused tile: its 'OnDefocused' refill
+            -- (FUN_141dd1d00, read in S5 round 3 at the reshow in pass()).
             if not salon.shown() and not sb_list_shown() and not (buttons.sb_hovered and buttons.sb_hovered()) then
                 click_at={at=clicked,x=px,y=py}
             end
@@ -1923,6 +1924,29 @@ function EquipPage.new(o)
                     said_reshow[r]=true
                     log(r=='custom' and "equip: SB's list showed under the Custom sort: hidden again"
                         or "equip: SB's list showed under the "..r.." page: hidden again")
+                end
+                -- S5 round 3: which SB path this is [V Ghidra 26123051]. FUN_141dd08a0 binds three delegates to each
+                -- WB_Equip_LookButton (FUN_141dc7c50): +0x1b8 FUN_141dd1d00 fires on 'OnFocused' and 'OnDefocused',
+                -- +0x1a8 FUN_141dd1eb0 on 'OnHovered' and 'OnUnhovered' (FUN_141dc79e0, the button's only string
+                -- dispatch), +0x1c8 (LAB_141dd37e0) on SB's UI input action bound to the button (FUN_141dc7f00 through
+                -- FUN_141d49700, type 2): it runs the delegate at WB_Equip_MainTab+0x180, which FUN_141db15b0 binds to
+                -- FUN_141dbf8e0, the tile press that opens a list (FUN_141dbfbf0, FUN_141dc0110: state 2, InvenOpen).
+                -- A click on our tile moves the keys' focus off SB's last tile: its 'OnDefocused' runs FUN_141dd1d00,
+                -- which refills the list of MainTab+0x108 (the last focused tile, not changed on a defocus: Nano Suit)
+                -- through FUN_141db8c60 and leaves the list state alone. FUN_141db8c60 also calls FUN_141dcdb20(inven,
+                -- 1): 'DimOn', queued (FUN_1428387a0), sent unless the byte at WB_Equip_Inven+0x3c4 is already 1. Our
+                -- DimOff does not change that byte. This is the refill case, not SB's list open. The keyboard path
+                -- moves the focus before Enter, so its refill comes before our open; the click's comes after it. The
+                -- click cannot be kept from SB: the focus change runs in Slate before main/keys.lua's
+                -- ExecuteInGameThread bind reads the click. So after SB's refill under a page our open drew (e.frame
+                -- of the bottom entry, no SB event since), our InvenOpen and DimOff are sent again: ours are the last,
+                -- as on the keyboard path. REMOUNT times an entry at most; one line each.
+                local f=stack[1]
+                if f and f.frame and (f.reframes or 0)<EquipPage.REMOUNT then
+                    f.reframes=(f.reframes or 0)+1
+                    log(("equip: SB's refill (its tile's focus change) ran after our open under the %s page (%d): "..
+                        "SB's list frame drawn open again"):format(r,f.reframes))
+                    pcall(sb_frame,true,f.region)
                 end
                 -- S5 (game check of 0a043523): one click on the Presets tile opened our page, then SB opened its
                 -- focused Nano Suit list for the same click. Hidden again, SB's ListView went and our rows did not

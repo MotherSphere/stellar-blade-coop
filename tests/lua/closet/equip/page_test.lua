@@ -832,6 +832,39 @@ return run('page', {
         eq(p.pad('select'), true) eq(R.up, true) eq(p.pad('back'), true)
         same(sent, {}, "SB's list open: no event")
     end,
+    -- S5 round 3: the click's focus change runs SB's tile-defocus refill (FUN_141dd1d00, FUN_141db8c60: DimOn queued)
+    -- after our open: our InvenOpen and DimOff are sent again, so ours are the last as on the keyboard path. The close
+    -- is still sent (SB stayed on its grid).
+    sbs_refill_after_our_click_open_draws_the_frame_open_again = function()
+        local p, s, _, _, _, B, R = on_button({}, nil)
+        local sent = {}
+        s.W.set.EventNotification = function(_, n) sent[#sent + 1] = 'set ' .. n end
+        s.W.inven.EventNotification = function(_, n) sent[#sent + 1] = 'inven ' .. n end
+        B.hover_id = 'presets'
+        eq(p.click('left'), true) eq(R.up, true)
+        same(sent, {'set InvenOpen', 'inven DimOff'}, 'our open')
+        s.W.lv.vis = 0 -- SB's refill shows its ListView, no SB event.
+        p.tick()
+        same(sent, {'set InvenOpen', 'inven DimOff', 'set InvenOpen', 'inven DimOff'}, 'ours again after the refill')
+        eq(count(s.logs, "equip: SB's refill (its tile's focus change) ran after our open under the presets page (1): "..
+            "SB's list frame drawn open again"), 1)
+        p.tick()
+        eq(#sent, 4, 'no refill: nothing sent')
+        for _ = 1, EquipPage.REMOUNT + 1 do s.W.lv.vis = 0; p.tick() end
+        eq(#sent, 2 + 2 * EquipPage.REMOUNT, 'at most REMOUNT times an entry')
+        eq(p.pad('back'), true)
+        same({sent[#sent - 1], sent[#sent]}, {'inven DimOn', 'set InvenClose'}, 'the close sent')
+        -- SB's list on screen at the open (no frame of ours): its refill sends nothing.
+        local p2, s2, _, _, _, _, R2 = on_button({}, 'presets')
+        local sent2 = {}
+        s2.W.set.EventNotification = function(_, n) sent2[#sent2 + 1] = n end
+        s2.W.inven.EventNotification = function(_, n) sent2[#sent2 + 1] = n end
+        s2.W.inven.vis = 4
+        eq(p2.pad('select'), true) eq(R2.up, true)
+        s2.W.lv.vis = 0
+        p2.tick()
+        same(sent2, {}, "SB's list open under the page: no event")
+    end,
     -- S5 round 2: the close is sent only when our open was the last one sent and SB is still on its grid. SB's own
     -- InvenOpen after ours (the click's press reached SB's tile: SB in list state 2) keeps SB's list open at our
     -- close; SB's own InvenClose after ours sends none either. The hook leaves our own events.
