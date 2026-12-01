@@ -68,6 +68,7 @@ Salon.ICON,Salon.ITEM='Image_Icon','Image_Item'
 -- SB's salon header on WB_HairSalon_Master_C: 'Hair Salon', '// SHOP NAME', '// HAIR STYLES' (salon widget dump, game
 -- log 1 Dec 2026). The closet's page hides them while it shows over the salon (closet/equip/page.lua).
 Salon.CHROME={'Text_Header_Title','Text_Header_Title_1','Text_Header_Title_3'}
+local IMAGE='/Script/UMG.Image'
 local function child(w,name)
     if not w then return nil end
     local x=U.valid(w[name])
@@ -288,9 +289,14 @@ function Salon.new(o)
                 cls=c and (c.GetName and U.text(c:GetName()) or U.text(c:GetFName()))
             end)
             pcall(function() if w.GetText then txt=U.text(w:GetText()) end end)
+            local res
+            pcall(function() res=full(U.valid(w.Brush.ResourceObject)) end)
             log('salon: widget '..why..' '..full(w)..' class '..tostring(cls)
                 ..' vis '..tostring(vis)..(shown and ' shown' or ' hidden')
-                ..(txt and txt~='' and (' text '..txt) or ''))
+                ..(txt and txt~='' and (' text '..txt) or '')..(res and (' resource '..res) or ''))
+            -- The grid and SelectDetail trees filled the 240 cap in the game check of 8ed5d184: named, not walked.
+            local nm=U.text(w:GetFName())
+            if nm==Salon.DETAIL or nm==Salon.GRID_CHILD then return end
             pcall(function()
                 local tree=w.WidgetTree
                 if tree and U.valid(tree.RootWidget) then one(tree.RootWidget) end
@@ -593,10 +599,35 @@ function Salon.new(o)
         return m and (named(m,Salon.DETAIL) or child(m,Salon.DETAIL))
     end
     -- SB's salon header widgets (Salon.CHROME) on the live master that resolve.
+    -- Then every drawn Image of the master's canvas outside the grid and SelectDetail (the 'Gwen' logo drew over the
+    -- colour page in the game check of 8ed5d184; its name was past the dump's cap): a Collapsed (1) or Hidden (2)
+    -- widget and its children are left out. Their names are said once a Lua load.
+    local said_chrome=false
     function self.chrome()
         local m=self.master()
         local out={}
         for _,name in ipairs(m and Salon.CHROME or {}) do out[#out+1]=named(m,name) end
+        local root=m and U.valid((function() local ok,t=pcall(function() return m.WidgetTree end) return ok and t end)())
+        root=root and U.valid(root.RootWidget)
+        local img=U.find(IMAGE)
+        local names={}
+        local function go(w,depth)
+            w=U.valid(w)
+            if not w or depth>12 then return end
+            local n=U.text(w:GetFName())
+            if n==Salon.DETAIL or n==Salon.GRID_CHILD then return end
+            local ok,vis=pcall(function() return tonumber(w:GetVisibility()) end)
+            if ok and (vis==1 or vis==2) then return end
+            if w:IsA(img) then out[#out+1]=w; names[#names+1]=n end
+            local c=0
+            pcall(function() c=tonumber(w:GetChildrenCount()) or 0 end)
+            for i=0,c-1 do go(w:GetChildAt(i),depth+1) end
+        end
+        if root then go(root,0) end
+        if #names>0 and not said_chrome then
+            said_chrome=true
+            log('salon: chrome Images hidden under the colour page: '..table.concat(names,', '))
+        end
         return out
     end
     -- Our tile's row under the cursor, or nil and SB's tile there: the mouse's hovered entry while it moved last, else

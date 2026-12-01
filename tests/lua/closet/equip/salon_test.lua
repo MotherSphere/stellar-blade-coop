@@ -64,6 +64,23 @@ return run('salon', {
         tv.GetOuter = function() return gl end
         local got = s.chrome()
         eq(#got, 3) eq(got[1], a) eq(got[2], b) eq(got[3], c)
+        -- Game check of 8ed5d184: the 'Gwen' logo Image still drew over the colour page. Every drawn Image of the
+        -- master's canvas outside the grid and SelectDetail is chrome too; a collapsed box's Images are not.
+        local canvas = F.panel('CanvasPanel_20')
+        local logo, footer = F.panel('Image_Logo'), F.panel('Image_shadow_footer_1')
+        local shut = F.panel('Overlay_0') shut.vis = 1
+        local inside = F.panel('Image_InShut')
+        shut:AddChild(inside)
+        local detail = F.panel('WB_HairSalon_SelectDetail')
+        local deep = F.panel('Image_Detail')
+        detail:AddChild(deep)
+        local box = F.panel('HB_Root')
+        box:AddChild(logo) box:AddChild(detail)
+        canvas:AddChild(footer) canvas:AddChild(shut) canvas:AddChild(box)
+        master.WidgetTree = F.obj('WidgetTree', {RootWidget = canvas})
+        got = s.chrome()
+        eq(#got, 5, 'the three headers and two drawn Images')
+        eq(got[4], footer) eq(got[5], logo)
     end,
     -- F4 (1 Dec 2026): SB's lists showed raw name keys. An SB tile whose ItemName is a raw key gets its words (its
     -- entries drawn again); on SB's tile the detail title (RichTextBlock_Item) gets them too.
