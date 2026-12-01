@@ -21,6 +21,8 @@ local Model = require('closet.ui.model')
 local Rows = require('closet.equip.rows')
 local EquipPage = require('closet.equip.page')
 EquipPage.TICK = 0 -- Every test tick reads the list.
+local WARM = EquipPage.WARM
+EquipPage.WARM = 0 -- Every test tick runs every part (a_first_show_takes_one_part_a_frame checks the spread).
 
 local function suit(name)
     return {Outfit = name, Pack = 'p', Origin = 'custom', Slot = 'FullOutfit', Mesh = '/Game/S.S', Whole = true,
@@ -2365,6 +2367,32 @@ return run('page', {
         s.W.lv.select(6)
         p.key('back')
         eq(F.count('SetSelectedIndex 5'), 1, 'SB index back')
+    end,
+    -- Perf round (869 ms in one frame in run16): the page's first show takes one part a frame: frame 1 the list,
+    -- frame 2 our buttons, frame 3 the hints, from frame WARM on the studio and the hover's look. A page that went down
+    -- and up again starts over.
+    a_first_show_takes_one_part_a_frame = function()
+        EquipPage.WARM = WARM
+        local good, why = pcall(function()
+            local p, s, L, _, ST, B = make({FullOutfit = 'x'})
+            L.on('custom:y')
+            local function at() return {L.ticks, B.ticks, s.hint_line ~= nil, ST.ticks, ST.shows} end
+            p.tick()
+            same(at(), {1, 0, false, 0, 0}, 'frame 1: the list alone')
+            p.tick()
+            same(at(), {2, 1, false, 0, 0}, 'frame 2: our buttons')
+            p.tick()
+            same(at(), {3, 2, true, 0, 0}, 'frame 3: the hints')
+            p.tick()
+            eq(ST.ticks, 1, 'frame 4: the studio') eq(ST.shows, 1, 'and the look under the cursor')
+            s.page = 2; p.tick() -- another tab: the page goes down
+            s.page = 1
+            local b = B.ticks
+            p.tick()
+            eq(B.ticks, b, 'up again: frame 1 again, no buttons yet')
+        end)
+        EquipPage.WARM = 0
+        ok(good, why)
     end,
     -- Perf round: a look the studio refuses is asked again once an EquipPage.RETRY s, not at each pass; one line.
     a_refused_look_waits_before_it_is_asked_again = function()

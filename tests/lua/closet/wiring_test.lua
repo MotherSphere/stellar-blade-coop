@@ -135,6 +135,8 @@ local function wire(raising, real)
     wiring.new(M)
     M.link, M.kit = {store = function() end}, {}
     wiring.build.equip(M, {})
+    -- Every part runs at each tick of the page (tests/lua/closet/equip/page_test.lua checks the first show's spread).
+    package.loaded['closet.equip.page'].WARM = 0
     for name in pairs(stubs) do package.loaded[name] = nil end
     return M, stopped, logged, given
 end

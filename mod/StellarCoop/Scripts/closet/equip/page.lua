@@ -205,6 +205,9 @@ EquipPage.SAVED=2 -- s the Save preset hint reads '<preset> saved' after a save.
 EquipPage.COMING={torso=true,arms=true,hips=true,legs=true,body=true}
 -- s before a look the studio did not show is asked again (perf round: a failed wear was tried again at each pass).
 EquipPage.RETRY=1
+-- Frames a first show of the page is spread over (perf round: 869 ms in one frame in run16): frame 1 SB's list and
+-- the salon, frame 2 on our buttons, frame 3 on the hints, from frame WARM on the studio and the hover's look.
+EquipPage.WARM=3
 local HIDDEN=2 -- ESlateVisibility.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
@@ -348,18 +351,21 @@ function EquipPage.new(o)
         for _,x in ipairs(c) do parts[#parts+1]=tostring(x.fit)..':'..table.concat(x.slots or {},',') end
         return table.concat(parts,' ')
     end
-    local refused={} -- [look sig] = when a look the studio refused is asked again.
+    -- Perf round (one local: the page's function is at Lua's 200 locals): n page ticks since the page went up
+    -- (EquipPage.WARM), refused[look sig] = when a look the studio refused is asked again.
+    local pace={n=0,refused={}}
+    function pace.ok(k) return pace.n>=math.min(k,EquipPage.WARM) end
     local function show(c)
         local s=sig(c)
         if s==shown_sig then return end
-        if refused[s] and clock()<refused[s] then return end
+        if pace.refused[s] and clock()<pace.refused[s] then return end
         -- Nothing worn: SB's own look (the studio's dress refuses an empty list).
         local ok,why
         if #c==0 then ok,why=studio.show(nil) else ok,why=studio.show(c) end
-        if ok then shown_sig,refused=s,{}; return end
-        if not refused[s] then log('equip: the studio did not show the look ('..tostring(why)..'): asked again'
+        if ok then shown_sig,pace.refused=s,{}; return end
+        if not pace.refused[s] then log('equip: the studio did not show the look ('..tostring(why)..'): asked again'
             ..' every '..EquipPage.RETRY..' s') end
-        refused[s]=clock()+EquipPage.RETRY
+        pace.refused[s]=clock()+EquipPage.RETRY
     end
     -- Our rows of the kind's list marked worn by the closet's choices now.
     local function mark_worn(target,kind)
@@ -1297,6 +1303,7 @@ function EquipPage.new(o)
         local out=nil
         if list then out={} for i=#list,1,-1 do out[#out+1]=list[i] end end
         lap('frame')
+        if out and not pace.ok(2) then return end -- A first show: the hints wait their frame.
         local ok,e=pcall(hints.show,out)
         lap('hints')
         if not ok then log('equip: hints: '..tostring(e)) end
@@ -1950,7 +1957,7 @@ function EquipPage.new(o)
             local was=up
             local equip=o.pause_page()==1
             up=equip or salon.shown()
-            if equip then -- Our buttons never stop the page's reads: one line a Lua load when they raise.
+            if equip and pace.ok(1) then -- Our buttons never stop the page's reads: one line a Lua load when they raise.
                 local fine,e=pcall(buttons.tick)
                 if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
                 lap('buttons')
@@ -1979,7 +1986,7 @@ function EquipPage.new(o)
                 end
                 equip_rules(kind)
                 lap('rules')
-                if not framing then -- Framing: the look kept (the mouse moves the camera).
+                if not framing and pace.ok(EquipPage.WARM) then -- Framing: the look kept (the mouse moves the camera).
                     local now=read(kind)
                     lap('read')
                     hover(now)
@@ -2360,8 +2367,9 @@ function EquipPage.new(o)
             counted=false
             clicks_counted,clicks_read=false,false
         end
-        studio.tick()
+        if not up or pace.ok(EquipPage.WARM) then studio.tick() end
         lap('studio')
+        if up then pace.n=pace.n+1 else pace.n=0 end
     end
     local function reset(cause)
         if framing then framing=nil; pcall(guide.hide) end
