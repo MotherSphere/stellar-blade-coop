@@ -117,8 +117,8 @@ end
 -- Right to left from each row's right end, GAP between every two hints; a hint that would pass LEFT goes to the next
 -- row. A line that does not fit two rows is laid out again with each hint's short label where it is narrower. A
 -- line that still does not fit goes on up (over), never over another hint. A hint with base is placed
--- by its base label's width; its label (a message) runs left from its right end over the hints of its row there,
--- which are hidden (hide). o.width(hint) -> its width (default Hints.width).
+-- by its base label's width; its label (a message) runs left from its right end (at most to LEFT, then right from
+-- LEFT) over the hints of its row there, which are hidden (hide). o.width(hint) -> its width (default Hints.width).
 local function plan(list,o,short)
     local width=o.width or Hints.width
     local function row(k)
@@ -153,9 +153,9 @@ local function plan(list,o,short)
             local real=width(setmetatable({[1]=a.label},{__index=h}))
             if real>a.w then
                 a.x,a.w=math.max(Hints.LEFT,a.x+a.w-real),real
-                for j=i+1,#list do
-                    local b=out[j]
-                    if b.k==a.k and b.x+b.w+Hints.GAP>a.x then b.hide=true end
+                -- Placed at LEFT it also runs right over the hints before it in the list (review of 5f901693).
+                for j,b in ipairs(out) do
+                    if j~=i and b.k==a.k and b.x+b.w+Hints.GAP>a.x and b.x<a.x+a.w+Hints.GAP then b.hide=true end
                 end
             end
         end

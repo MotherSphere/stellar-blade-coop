@@ -201,6 +201,23 @@ return run('hints', {
         eq(at[1].x + at[1].w, before[1].x + before[1].w, 'its right end kept') eq(at[1].w, 900)
         eq(at[2].hide, true, 'Colour under it: hidden') eq(at[3].hide, true, 'Camera under it: hidden')
         eq(at[4].hide, nil, 'Sort clear of it') eq(at[4].x, before[4].x, 'the others keep their places')
+        -- Review of 5f901693: Make preview is the last hint of the Head page line (leftmost). Its message is wider than
+        -- the room left of it: placed at LEFT, it runs right over the earlier hints of its row. Every hint of its row
+        -- it meets is hidden; no shown hint overlaps it.
+        W['Preview picture saved for X.'] = 1200
+        local last = {{'Sort', 'X'}, {'Camera', 'X'}, {'Colour', 'X'}, {'Preview', 'X'}}
+        before = Hints.layout(last, {width = width, bar = 0})
+        last[4] = {'Preview picture saved for X.', 'X', base = 'Preview'}
+        at = Hints.layout(last, {width = width, bar = 0})
+        local m = at[4]
+        eq(m.x, Hints.LEFT, 'wider than the room left of it: at LEFT') eq(m.w, 1200)
+        for i = 1, 3 do
+            local b = at[i]
+            ok(b.hide or b.k ~= m.k or b.x >= m.x + m.w + Hints.GAP or b.x + b.w + Hints.GAP <= m.x,
+                b.label .. ' shown under the message')
+        end
+        eq(at[2].hide, true, 'Camera under it: hidden') eq(at[3].hide, true, 'Colour under it: hidden')
+        eq(at[1].hide, nil, 'Sort clear of it') eq(at[1].x, before[1].x)
         -- Drawn: a hidden hint is not made, the message is.
         local h, p = make()
         h.show({{string.rep('Saved ', 6), 'X', base = 'Make'}, {'Colour', 'X'}})
