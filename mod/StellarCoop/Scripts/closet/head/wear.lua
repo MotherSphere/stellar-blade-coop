@@ -623,8 +623,11 @@ function Head.new(o)
             p.worn,p.c=nil,nil
             return n..' removed'
         end
+        -- Every part shown before SB's own mesh comes back, and on a mesh the game set meanwhile (its hidden
+        -- sections can stay on the component after a mesh swap).
+        local c=p.worn.off and Doro.same(p.c,p.c_path)
+        if c then pcall(cut,c,0,{}) end
         if not holds(n,p) then return n..': nothing to give back (the game set its own meanwhile, or EVE is gone)' end
-        if p.worn.off then cut(p.c,0,{}) end -- Every part shown before SB's own mesh comes back.
         local missed=give_back(p.c,n,p.own)
         p.worn=nil
         return n..' '..(p.own.mesh and name_of(p.own.mesh) or 'shown')..' back'

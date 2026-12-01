@@ -424,6 +424,15 @@ local tests = {
         ok(w.head.give_back())
         ok(since(n):find('^SBHair sections all 0|SBHair mesh CH_P_EVE_Hair01'), since(n))
         same(w.eve.hair.cut, {}, 'taken off: every section shows')
+        -- The game set its own mesh meanwhile (SB's salon): nothing to give back, every section shows all the same.
+        ok(w.wear({hair('p.tri')}))
+        same(w.eve.hair.cut, {[2] = true})
+        w.eve.hair.SkeletalMesh = hr01
+        n = #calls
+        w.head.give_back()
+        ok(since(n):find('SBHair sections all 0', 1, true), since(n))
+        ok(not since(n):find('SBHair mesh', 1, true), since(n))
+        same(w.eve.hair.cut, {}, 'the game\'s own mesh: every section shows')
         w.on = {}
         n = #calls
         ok(w.wear({hair('p.banded')})) ok(not since(n):find('section', 1, true), 'a hair with no part off: no call')
