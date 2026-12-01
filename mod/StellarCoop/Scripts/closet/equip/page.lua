@@ -128,7 +128,8 @@
 --     on its hint marks the piece under the cursor a favourite (presets.fav, the Nano Suit list's), SB's favourite
 --     mark on its row. Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
 --     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
---     0, 1 under a closet page. In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
+--     0, 1 under a closet page. SB's hint bar is Hidden while it is on (its actions held; B20).
+--     In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
 --     D-pad Right press (coop_held 3) steps the light preset in place of the Colour key, the Right and Left arrows move
 --     the light around her (light_right, light_left); the
 --     right stick pans (closet/equip/camera.lua), so SB's own right stick turn and zoom is paused natively
@@ -528,6 +529,27 @@ function EquipPage.new(o)
         local x=e.index
         if x and x.i>=0 then
             pcall(function() if U.valid(x.lv) and full(x.lv)==x.full then x.lv:SetSelectedIndex(x.i) end end)
+        end
+    end
+    -- B20: SB's hint bars the camera mode Hid, {w, full, vis} each. The camera mode holds every SB action, so SB's bar
+    -- (Favorite, Equip, View Stats, Back) is Hidden while it is on (shown again by SB: Hidden again) and our camera line
+    -- takes its row. Off: each one's own visibility back where SB's bar shows (SB's grid, its list, the Custom list
+    -- alone); under another closet page it waits for that page to close (the page hides the bar there).
+    local cam_bars={}
+    local function cam_bar(on)
+        if on then
+            local m=menu()
+            for _,w in ipairs(m and hint_bars(m) or {}) do
+                if w:IsVisible() then
+                    local seen=false
+                    for _,b in ipairs(cam_bars) do if b.w==w then seen=true end end
+                    if not seen then cam_bars[#cam_bars+1]={w=w,full=full(w),vis=w:GetVisibility()} end
+                    w:SetVisibility(HIDDEN)
+                end
+            end
+        elseif #cam_bars>0 and (#stack==0 or #stack==1 and stack[1].region=='custom') then
+            put_back({hid=cam_bars})
+            cam_bars={}
         end
     end
     -- The root's child count of master m, or nil.
@@ -1048,16 +1070,17 @@ function EquipPage.new(o)
         local pad=o.pad_device and o.pad_device()
         if pad then
             if not cam_on then return {{h.camera,'UI_LeftThumbstick',id='camera'}} end
-            return {{h.pan,'UI_RightThumbstick'},{h.zoom,'UI_LeftTrigger','UI_RightTrigger'},
-                {h.bright_hold,'UI_FaceButton_Left',id='bright'},
+            -- B20: in an order that fills two rows (closet/equip/hints_test.lua the_busiest_lines_take_the_fewest_rows).
+            return {{h.bright_hold,'UI_FaceButton_Left',id='bright'},{h.pan,'UI_RightThumbstick'},
+                {h.zoom,'UI_LeftTrigger','UI_RightTrigger'},
                 {h.move_hold,'UI_FaceButton_Left','UI_RightThumbstick'},{h.light,'UI_DPad_Right',id='light'},
                 {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative',id='leave'}}
         end
-        -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); key chords stay text.
+        -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); a hint of several keys is their
+        -- words with no glyph (B20: one Move light hint; Shift + right drag moves the light too, not hinted).
         if not cam_on then return {{h.camera,'None',key='C',id='camera'}} end
-        return {{'Shift+I J K L  '..h.pan,'None'},{h.light,'None',key='V',id='light'},
-            {'Shift+U O  '..h.bright,'None',id='bright'},
-            {'Left Right PgUp PgDn  '..h.move,'None'},{'Shift+Right drag  '..h.move,'None'},
+        return {{'Shift+I J K L  '..h.pan,'None'},{'Shift+U O  '..h.bright,'None',id='bright'},
+            {'Left Right PgUp PgDn  '..h.move,'None'},{h.light,'None',key='V',id='light'},
             {h.reset,'None',key='BackSpace',text='Backspace',id='reset'},{h.leave,'None',key='C',id='leave'}}
     end
     -- The hint line shown: reading order to the hints' right-to-left slots.
@@ -1760,6 +1783,8 @@ function EquipPage.new(o)
                     hint_act(id,hw.button)
                 end
             end
+            local fine_bar,e_bar=pcall(cam_bar,cam_on)
+            if not fine_bar then why('bar',"SB's hint bar in the camera mode: "..tostring(e_bar)) end
             local line=camera_hints()
             local sh=save_hint()
             if sh then line=line or {}; line[#line+1]=sh end
@@ -1923,6 +1948,8 @@ function EquipPage.new(o)
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
         texts_at,hint_wait=nil,nil
+        pcall(put_back,{hid=cam_bars}) -- SB's hint bar back from the camera mode.
+        cam_bars={}
         top(false)
         sticks(false)
         at=-math.huge

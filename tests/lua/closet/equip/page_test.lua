@@ -2216,6 +2216,33 @@ return run('page', {
         FindAllOf = nil
         if not good then error(why, 0) end
     end,
+    -- B20 (game check of 635127f9): in the camera mode the keyboard line took three rows with SB's bar. The camera
+    -- mode holds every SB action (hold 1), so SB's bar (Favorite, Equip, View Stats, Back) is Hidden while it is on
+    -- and our line takes its row; its own visibility back on leaving, at once on SB's grid, its list and the Custom
+    -- list, after the page closes on a region page (the page hides it there); forget puts it back.
+    camera_mode_hides_sbs_hint_bar = function()
+        local bar, off = F.widget('WB_Common_Indicator_C', 4), F.widget('WB_Common_Indicator_C', 1)
+        FindAllOf = function(cls) if cls == 'WB_Common_Indicator_C' then return {bar, off} end end
+        local good, why = pcall(function()
+            local c = fake_cam()
+            local p, s, L = make({}, nil, {cam = c})
+            L.on('custom:x'); p.tick()
+            eq(bar.vis, 4, 'shown out of the camera mode')
+            p.key('cam_mode'); p.tick() eq(bar.vis, HIDDEN, 'hidden in the camera mode') eq(off.vis, 1, 'one not shown left alone')
+            bar.vis = 4; p.tick() eq(bar.vis, HIDDEN, 'SB showed it again: hidden again')
+            p.key('cam_mode'); p.tick() eq(bar.vis, 4, 'its own visibility back on leaving')
+            p.key('cam_mode'); p.tick() eq(bar.vis, HIDDEN)
+            p.forget() eq(bar.vis, 4, 'forget puts it back')
+            -- A region page: the camera mode left there, the bar stays Hidden under the page until it closes.
+            local q, t = on_button({}, 'head', {cam = fake_cam()})
+            q.tick(); q.key('cam_mode'); q.tick() eq(bar.vis, HIDDEN)
+            q.pad('select'); q.tick() q.key('cam_mode'); q.tick() eq(bar.vis, HIDDEN, 'under the region page')
+            q.pad('back'); q.tick() eq(bar.vis, 4, 'the page closed: back')
+            ok(t ~= nil)
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
     -- On the real online page: Right on a role that is off turns it on; its R, G and B rows come under it and the
     -- cursor stays on the role row (the next Down lands on its R slider).
     a_role_turned_on_keeps_the_cursor = function()
@@ -2698,20 +2725,20 @@ return run('page', {
         local line = shows[#shows]
         -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, Square held + right stick the
         -- light around her, D-pad Right light, R3 reset, B leave (the left stick stays SB's list).
+        -- B20: ordered to fill two rows (closet/equip/hints_test.lua the_camera_lines_take_two_rows).
         same(line, {{h.leave, 'Negative', id = 'leave'}, {h.reset, 'UI_RightThumbstick', id = 'reset'},
             {h.light, 'UI_DPad_Right', id = 'light'}, {h.move_hold, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
-            {h.bright_hold, 'UI_FaceButton_Left', id = 'bright'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
-            {h.pan, 'UI_RightThumbstick'}}, 'reading order left to right: pan first')
+            {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'}, {h.pan, 'UI_RightThumbstick'},
+            {h.bright_hold, 'UI_FaceButton_Left', id = 'bright'}}, 'right to left: Leave first')
         eq(h.camera, 'Camera/Lighting')
         s.pad_dev = false; p.tick()
         line = shows[#shows]
-        eq(#line, 7, 'the keyboard line with the light keys and Shift + right drag')
-        eq(line[7][1], 'Shift+I J K L  ' .. h.pan) eq(line[7][2], 'None')
-        same(line[1], {h.leave, 'None', key = 'C', id = 'leave'}, "SB's key icon C")
-        same(line[2], {h.reset, 'None', key = 'BackSpace', text = 'Backspace', id = 'reset'})
-        same(line[5], {'Shift+U O  ' .. h.bright, 'None', id = 'bright'})
-        same(line[6], {h.light, 'None', key = 'V', id = 'light'})
-        eq(line[4][1], 'Left Right PgUp PgDn  ' .. h.move) eq(line[3][1], 'Shift+Right drag  ' .. h.move)
+        -- B20: one Move light hint with its keys; a hint of several keys is their text (closet/equip/hints.lua: no dot).
+        same(line, {{h.leave, 'None', key = 'C', id = 'leave'},
+            {h.reset, 'None', key = 'BackSpace', text = 'Backspace', id = 'reset'},
+            {h.light, 'None', key = 'V', id = 'light'}, {'Left Right PgUp PgDn  ' .. h.move, 'None'},
+            {'Shift+U O  ' .. h.bright, 'None', id = 'bright'}, {'Shift+I J K L  ' .. h.pan, 'None'}},
+            'the keyboard line, right to left')
         p.key('cam_mode'); p.tick()
         same(shows[#shows], {{h.preview, 'None', key = 'P', id = 'preview'}, {h.fav, 'None', key = 'G', id = 'fav'},
             {h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour', short = h.colour_short},

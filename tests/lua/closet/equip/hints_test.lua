@@ -130,14 +130,14 @@ return run('hints', {
                     {h.preview, 'UI_SpecialLeft'}},
                 salon_keys = {bar, {h.colour, 'None', key = 'F', short = h.colour_short},
                     {h.preview, 'None', key = 'P'}},
-                camera_pad = {bar, {custom, 'UI_FaceButton_Top'}, {h.pan, 'UI_RightThumbstick'},
-                    {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'}, {h.bright_hold, 'UI_FaceButton_Left'},
+                camera_pad = {0, {custom, 'UI_FaceButton_Top'}, {h.bright_hold, 'UI_FaceButton_Left'},
+                    {h.pan, 'UI_RightThumbstick'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
                     {h.move_hold, 'UI_FaceButton_Left', 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
                     {h.reset, 'UI_RightThumbstick'}, {h.leave, 'Negative'}},
-                camera_keys = {bar, {custom, 'UI_FaceButton_Top'}, {'Shift+I J K L  ' .. h.pan, 'None'},
-                    {h.light, 'None', key = 'V'}, {'Shift+U O  ' .. h.bright, 'None'},
-                    {'Left Right PgUp PgDn  ' .. h.move, 'None'}, {'Shift+Right drag  ' .. h.move, 'None'},
-                    {h.reset, 'None', key = 'BackSpace', text = 'Backspace'}, {h.leave, 'None', key = 'C'}},
+                camera_keys = {0, {custom, 'UI_FaceButton_Top'}, {'Shift+I J K L  ' .. h.pan, 'None'},
+                    {'Shift+U O  ' .. h.bright, 'None'}, {'Left Right PgUp PgDn  ' .. h.move, 'None'},
+                    {h.light, 'None', key = 'V'}, {h.reset, 'None', key = 'BackSpace', text = 'Backspace'},
+                    {h.leave, 'None', key = 'C'}},
             }
             for name, l in pairs(lines) do
                 local line = {}
@@ -150,6 +150,13 @@ return run('hints', {
                 local first = room - (l[1] > 0 and l[1] + Hints.GAP or 0)
                 local need = math.min(fewest(ws, first, room), 1 + fewest(ws, room, room))
                 ok(at.rows <= need, lang .. ' ' .. name .. ': ' .. at.rows .. ' rows, ' .. need .. ' do')
+                -- B20: the camera mode hides SB's bar (closet/equip/page.lua); English takes two rows at the widths
+                -- the game check of 635127f9 measured (0.71 to 0.77 of the estimate for words, to 0.86 for a key).
+                if lang == 'en' and name:find('^camera') then
+                    local real = function(x) return width(x) * (x.key and 0.86 or 0.77) end
+                    local at2 = Hints.layout(line, {width = real, bar = 0})
+                    eq(at2.rows, 2, name .. ': two rows') eq(at2.over, false, name)
+                end
                 if lang == 'en' and name:find('^head') then
                     eq(at.rows, 2, 'the Head page: two rows') eq(at.over, false)
                     eq(at[1].y, Hints.BAR_Y, "SB's bar hidden on a region page: its row ours")
@@ -304,11 +311,17 @@ return run('hints', {
         end
         ok(ours >= 3, 'our hint dumped: ' .. ours) eq(sbs, 1, "SB's key Image dumped with its resource")
         eq(kids[2].text, 'Backspace  Reset', 'no texture: the text') eq(kids[2].key_img.tex, nil)
+        -- B20: SB's hint draws a white dot on that Image for the action 'None': a hint drawn as words collapses its
+        -- box; a key icon or a pad glyph keeps it.
+        eq(kids[2].key_img.parent.vis, 1, 'the key as text: no dot') ok(kids[1].key_img.parent.vis ~= 1, 'the icon box shown')
         same(asked, {'C', 'BackSpace'})
         eq(Hints.key_path('C'), '/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_C.KeyIcon_KeyBoard_C')
         ok(Hints.width({'Camera', 'None', key = 'C'}) >= Hints.PAD + Hints.GLYPH + 6 * Hints.COLUMN, 'a glyph wide')
         ok(Hints.width({'Reset', 'None', key = 'BackSpace', text = 'Backspace'}) >= Hints.PAD + 16 * Hints.COLUMN,
             'its text fits when no icon comes')
+        h.show({{'Shift+U O  Brightness', 'None'}, {'Pan', 'UI_RightThumbstick'}})
+        kids = p.root.children
+        eq(kids[#kids - 1].key_img.parent.vis, 1, 'words alone: no dot') ok(kids[#kids].key_img.parent.vis ~= 1, 'a glyph')
         local before = #logs
         h.show({{'Leave', 'None', key = 'C'}})
         local again = 0

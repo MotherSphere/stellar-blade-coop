@@ -344,6 +344,20 @@ function Hints.new(o)
                 slot:SetPosition({X=spec.x,Y=spec.y})
                 slot:SetAutoSize(true)
                 spec.fill(w)
+                if h[2]=='None' and not name then
+                    -- B20: SB's hint draws a white dot on its key Image for the action 'None'; words alone collapse
+                    -- that Image's SizeBox (SizeBox_1 > Overlay_0 > icon_ps, dump of 635127f9).
+                    local img=key_image() and images(w)[key_image()]
+                    local box=img
+                    for _=1,3 do
+                        local up=box and U.valid(box:GetParent())
+                        if not up then break end
+                        box=up
+                        if tostring(U.text(up:GetFName())):find('^SizeBox') then break end
+                    end
+                    if box and not tostring(U.text(box:GetFName())):find('^SizeBox') then box=img end
+                    if box then pcall(function() box:SetVisibility(1) end) end -- Collapsed.
+                end
                 if name then
                     local img=images(w)[name]
                     if img then
