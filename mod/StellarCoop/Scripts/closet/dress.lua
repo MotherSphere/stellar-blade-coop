@@ -108,8 +108,13 @@ local function usable(path)
 end
 -- USkinnedMeshComponent.GetNumLODs (Ghidra, build 26123051: native entry 0x14665f090, exec 0x14492ae50; table
 -- 0x14665efd0 of /Script/Engine SkinnedMeshComponent, FUN_14492b9e0).
+-- The engine calls of lods and show_only made once (perf round 5, run18: studio 106-149 ms on a wear; show_only made a
+-- function for each section of each LOD).
+local function num_lods(c) return c:GetNumLODs() end
+local function show_all(c,lod) c:ShowAllMaterialSections(lod) end
+local function hide_section(c,i,lod) c:ShowMaterialSection(i,-1,false,lod) end
 local function lods(c)
-    local ok,n=pcall(function() return c:GetNumLODs() end)
+    local ok,n=pcall(num_lods,c)
     return ok and n and n>0 and n or 1
 end
 -- ShowMaterialSection(MaterialID, SectionIndex, bShow, LODIndex): Ghidra, build 26123051, native table entry
@@ -117,9 +122,9 @@ end
 -- LODMaterialMap replaces MaterialID with that map entry; -1 skips the remap, so the material slot itself is hidden.
 local function show_only(c,count,show)
     for lod=0,lods(c)-1 do
-        pcall(function() c:ShowAllMaterialSections(lod) end)
+        pcall(show_all,c,lod)
         for i=0,count-1 do
-            if not show[i] then pcall(function() c:ShowMaterialSection(i,-1,false,lod) end) end
+            if not show[i] then pcall(hide_section,c,i,lod) end
         end
     end
 end

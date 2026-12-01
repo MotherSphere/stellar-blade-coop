@@ -1964,5 +1964,21 @@ local tests = {
             eq(n, 1, 'its error logged once')
         end)
     end,
+    -- Perf round 5 (run18: studio 106-149 ms on a wear): show_only makes no function per section and LOD.
+    show_only_makes_no_function_a_section = function()
+        local Dress = require('closet.dress')
+        local hidden = 0
+        local c = {GetNumLODs = function() return 3 end, ShowAllMaterialSections = function() end,
+            ShowMaterialSection = function() hidden = hidden + 1 end}
+        local show = {[0] = true}
+        Dress.show_only(c, 30, show)
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 10 do Dress.show_only(c, 30, show) end
+        local kb = collectgarbage('count') - before
+        collectgarbage('restart')
+        eq(hidden, 11 * 3 * 29, 'every hidden slot on every LOD')
+        ok(kb < 1, ('10 calls allocated %.2f KB'):format(kb))
+    end,
 }
 run('dress_test', tests)
