@@ -416,6 +416,65 @@ function RegionList.new(o)
         end)
         return t
     end
+    -- S1 (sweep of c972e17c): the selected row of our list drew SB's stars and no name. SB's entry widget shows its
+    -- selected style in a TextBlock our row object does not fill (which one is not read: its TextBlocks are logged
+    -- once). On the selected row's displayed entry, while no shown TextBlock has the row's name, each shown blank one
+    -- takes it; the next selection gives those texts back.
+    -- shortcut: blank-and-shown picks the block, not its name; name it from the dump at the next game check.
+    local function texts_of(e)
+        local cls=U.find(TEXT)
+        local out,seen={},0
+        local function go(v)
+            v=U.valid(v)
+            if not v or seen>=WALK_CAP then return end
+            seen=seen+1
+            if v:IsA(cls) then out[#out+1]=v; return end
+            local n=0
+            pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+            for i=0,n-1 do go(v:GetChildAt(i)) end
+        end
+        pcall(function() go(U.valid(e.WidgetTree).RootWidget) end)
+        return out
+    end
+    local function named_back()
+        for _,t in ipairs(cur and cur.named or {}) do
+            pcall(function() if live(t.w,t.full) then t.w:SetText(t.was) end end)
+        end
+        if cur then cur.named=nil end
+    end
+    local function name_selected(lv)
+        local sel=U.valid(lv:BP_GetSelectedItem())
+        local i=sel and lv:GetIndexForItem(sel) or -1
+        local k=i>=0 and cur.kept[i+1]
+        local key=k and k.full or nil
+        if key~=cur.named_key then named_back(); cur.named_key=key end
+        local text=k and k.row.text
+        if not (text and text~='') then return end
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if not (found and lib) then return end
+        local entry=nil
+        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
+            e=U.valid(e)
+            if e and U.valid(lib:GetListItemObject(e))==sel then entry=e end
+        end)
+        if not entry then return end
+        local blank,said={},{}
+        local function shown(t) local ok,v=pcall(function() return t:IsVisible() end); return ok and v==true end
+        for _,t in ipairs(texts_of(entry)) do
+            local s=U.text(t:GetText()) or ''
+            said[#said+1]=("%s='%s' %s"):format(U.text(t:GetFName()) or '?',s,shown(t) and 'shown' or 'hidden')
+            if shown(t) then
+                if s==text then return end -- The name shows.
+                if s=='' then blank[#blank+1]=t end
+            end
+        end
+        once("region list: selected entry's texts: "..(#said>0 and table.concat(said,', ') or 'none'))
+        cur.named=cur.named or {}
+        for _,t in ipairs(blank) do
+            cur.named[#cur.named+1]={w=t,full=full(t),was=t:GetText()}
+            t:SetText(FText(text))
+        end
+    end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry
     -- widgets SB's list reuses drew the old row's text over the new one (game check of 1f93a90): a scroll makes them
     -- again (RegenerateAllEntries), once a scroll.
@@ -450,6 +509,10 @@ function RegionList.new(o)
             local t=top(lv)
             if t and cur.top and t~=cur.top then pcall(function() lv:RegenerateAllEntries() end) end
             cur.top=t or cur.top
+        end
+        if lv then
+            local fine,e=pcall(name_selected,lv)
+            if not fine then once('region list: the selected entry not named: '..tostring(e)) end
         end
         local row=self.selected() or #cur.kept==0 and cur.empty or nil
         local d=panel()

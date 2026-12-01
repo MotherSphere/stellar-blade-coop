@@ -461,4 +461,49 @@ return run('region_list', {
         r.close()
         eq(p.header.t, 'Nano Suit', "SB's first header back") eq(sort.t, 'Default')
     end,
+    -- S1 (sweep of c972e17c): the highlighted row of the Custom list drew its stars and no name. SB's entry shows the
+    -- selected style in a TextBlock our row object does not fill. On the selected row's entry each shown TextBlock left
+    -- blank takes the row's name while no shown TextBlock has it; the next selection gives it back. The entry's
+    -- TextBlocks are logged once.
+    the_selected_entry_shows_the_row_name = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        r.open('custom', {{id = 'custom:a', text = 'A2 Special', fit = 'a'}, {id = 'custom:b', text = 'B', fit = 'b'}})
+        local lv = ours(p).ListView_Inven
+        local function entry(item, name_vis, sel_vis)
+            local root = F.panel('Overlay')
+            local name = F.text('Text_Name', item.ItemName)
+            local sel = F.text('Text_Name_Selected', '')
+            name.vis, sel.vis = name_vis, sel_vis
+            for _, t in ipairs({name, sel}) do
+                function t:IsVisible() return self.vis end
+                function t:GetVisibility() return self.vis and 4 or 1 end
+            end
+            root:AddChild(name) root:AddChild(sel)
+            return F.obj('Entry', {item = item, IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root}), name = name, sel = sel})
+        end
+        local e1 = entry(lv.items[1], false, true)
+        local e2 = entry(lv.items[2], true, false)
+        function lv:GetDisplayedEntryWidgets() return {e1, e2} end
+        r.tick()
+        eq(e1.sel.t, 'A2 Special', 'the selected style takes the name') eq(e1.name.t, 'A2 Special')
+        eq(e2.sel.t, '', 'an unselected entry untouched')
+        r.tick() eq(F.count('SetText Text_Name_Selected'), 1, 'written once')
+        local dumps = 0
+        for _, l in ipairs(spy.logs) do
+            if l:find("region list: selected entry's texts: Text_Name='A2 Special' hidden, Text_Name_Selected='' shown",
+                1, true) then dumps = dumps + 1 end
+        end
+        eq(dumps, 1, 'the dump once')
+        -- The selection moves: the name written given back; the new selected entry takes its own.
+        e1.name.vis, e1.sel.vis, e2.name.vis, e2.sel.vis = true, false, false, true
+        lv.select(1) r.tick()
+        eq(e1.sel.t, '', 'given back') eq(e2.sel.t, 'B')
+        -- An entry that shows the name already: nothing written.
+        F.reset()
+        e2.sel.t = 'B'
+        r.tick() eq(F.count('SetText Text_Name_Selected'), 0)
+    end,
 })
