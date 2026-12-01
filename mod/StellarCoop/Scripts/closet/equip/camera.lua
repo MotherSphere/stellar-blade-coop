@@ -40,7 +40,12 @@
 -- factor on their press instead (the first Square seen held in a camera mode session logs once), each mouse wheel
 -- notch zooms ZOOM (up in). The left stick is never read (it walks SB's list). L3's press toggles the mode; R3 is
 -- read by closet/equip/page.lua only (its camera reset).
--- The preset and factor are written to FILE (preset \t factor) at each change and read before the first tick or word.
+-- The light around her (the camera mode only, aim): the words light_left and light_right (the Left and Right arrows)
+-- turn the pivot SPIN degrees, light_raise and light_lower (Page Up, Page Down) raise it RAISE cm; Square held + the
+-- right stick turns (X) and raises (Y) it; a Shift + right drag too. Outside the camera mode a Shift + right drag
+-- turns the view and the words do nothing.
+-- The preset, factor, spin and lift are written to FILE (preset \t factor \t spin \t lift) at each change (a held
+-- stick or drag once it stops) and read before the first tick or word.
 -- forget() (Reset Stellar Closet): pose 0, SB's lights back, Game at x1, the file cleared. stop() (the page forgets or
 -- coop off): SB's lights and carrier back and our lights off a studio that still lives, pose 0, mode off; the preset
 -- stays and goes on again at the next tick. A studio that changed (by full name) is read again. The first engine
@@ -54,7 +59,7 @@
 -- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
 -- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
 -- Cam.new(o) -> {tick(dt, top), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look, tanv}|nil,
--- light() -> preset, factor, forget(), stop()}.
+-- light() -> preset, factor, spin, lift, forget(), stop()}.
 -- Facts:
 --   ASBStudioActor.TargetSplineProgress float +0x810 (clamped 0..1), TargetCameraRotationYaw float +0x820, written by
 --     reflected name [V pass2; P3 log step 4: damped, moves in SB's list only].
@@ -128,6 +133,10 @@ Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_L
 Cam.HELD={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_L_Rim_SpotLight=true,Ch_Main_SpotLight=true,
     Ch_R_Rim_SpotLight=true}
 Cam.DRAG=8 -- Layout units a left press moves before it pans: a shorter press stays a click.
+-- Moving the light around her (the pivot, camera mode only): SPIN degrees a Left or Right arrow, RAISE cm a Page Up or
+-- Page Down; SPIN_RATE degrees and LIFT_RATE cm a second with Square held and the right stick at full; MSPIN degrees
+-- and MLIFT cm a layout unit of a Shift + right drag. The height within LIFT either way. Starting values to tune in game.
+Cam.SPIN,Cam.RAISE,Cam.SPIN_RATE,Cam.LIFT_RATE,Cam.MSPIN,Cam.MLIFT,Cam.LIFT=15,10,90,40,0.5,0.2,100
 Cam.BODY={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_Fill_SpotLight1=true,Ch_L_Rim_SpotLight=true,
     Ch_Main_SpotLight=true,Ch_Main_Sub_SpotLight=true,Ch_R_Rim_SpotLight=true,Ch_R_Rim_SpotLight1=true,
     Leg_Rim_SpotLight=true,Leg_Rim_SpotLight1=true,Hair_SpotLight_Left=true} -- [V P3 log:139-150]
@@ -186,6 +195,7 @@ function Cam.new(o)
     -- Our lights on it {{c, def}}; built: the preset they are for (nil: none built); restep: their factor due.
     local added,built,restep={},nil,false
     local carrier,lit,nudged=false,false,false -- Writes due; the nudge on.
+    local aimed,unsaved=false,false -- The pivot's write due; spin or lift not in the file yet (a held input).
     local nudge_t=0 -- s the nudge stays on.
     local flip=false -- The nudge written at the last carrier write (off: the live progress).
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
@@ -383,21 +393,31 @@ function Cam.new(o)
         carrier,lit,dyaw,dzoom,zero=false,false,0,0,false
         if not ran then fail(why) end
         ours(s,base or not mine())
+        if aimed and U.valid(s.pivot) then
+            local moved,err=pcall(aim_pivot,s)
+            if not moved then fail(err) end
+        end
+        aimed=false
         if base or owner==nil then return end -- Logged once the page tells who owns the view.
         local now=(owner and preset or 'game')..' ('..(owner or "SB's view")..')'
         if now~=told then told=now; log('camera: lights '..now) end
     end
     local function write()
+        unsaved=false
         if not o.store then return end
-        local saved,why=o.store.save(preset..'\t'..string.format('%g',factor))
+        local saved,why=o.store.save(preset..'\t'..string.format('%g',factor)..'\t'..string.format('%g',spin)..'\t'
+            ..string.format('%g',lift))
         if saved==false then log('camera: '..Cam.FILE..' not written: '..tostring(why)) end
     end
     local function load()
         loaded=true
-        local p,f=((o.store and o.store.load() or '')..'\t\t'):match('^([^\t]*)\t([^\t]*)')
+        local p,f,a,h=((o.store and o.store.load() or '')..'\t\t\t\t'):match('^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)')
         preset=PRESETS[p] and p or 'studio'
         factor=snap(f)
-        lit=true
+        a,h=tonumber(a),tonumber(h)
+        spin=a and a==a and math.abs(a)<=180 and a or 0
+        lift=h and h==h and clamp(h,-Cam.LIFT,Cam.LIFT) or 0
+        lit,aimed=true,true
     end
     local function next_light(d)
         for i,p in ipairs(Cam.LIGHTS) do
@@ -421,6 +441,13 @@ function Cam.new(o)
         carrier=true
     end
     local function turn(dy,dz) dyaw,dzoom=dyaw+dy,dzoom+dz end
+    -- The light around her: the pivot's yaw by ds (kept in -180..180) and height by dl.
+    local function aim(ds,dl)
+        if ds==0 and dl==0 then return end
+        spin=(spin+ds+180)%360-180
+        lift=clamp(lift+dl,-Cam.LIFT,Cam.LIFT)
+        aimed,unsaved=true,true
+    end
     local function held(bits,b) return bits//b%2==1 end
     -- The camera mode on or off. On: the carrier's base read again (its live location less our offset), so a reset
     -- goes back to where SB has the studio now.
@@ -456,13 +483,19 @@ function Cam.new(o)
         local function pressed(was,v) v=tonumber(v) or 0; if was then return v>=Cam.RELEASE end return v>Cam.PRESS end
         local pl,pr=pressed(lt,l),pressed(rt,r)
         sx,sy,l,r=dead(sx),dead(sy),dead(l),dead(r)
+        local aiming=false -- A held input moved the light this tick (the file waits until it stops).
         if on then
-            move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
-            if held(bits,1) then -- Square (pad X) held [R main/boot.lua M.pad_bits: 1 X]: the triggers step the factor.
+            if held(bits,1) then -- Square (pad X) held [R main/boot.lua M.pad_bits: 1 X]: the triggers step the factor
+                -- and the right stick moves the light (X around her, Y up and down).
                 if not square then square=true; log('camera: Square held') end
                 if pr and not rt then step(1) end
                 if pl and not lt then step(-1) end
-            elseif r~=l then turn(0,(r-l)*Cam.ZRATE*dt) end
+                aim(sx*Cam.SPIN_RATE*dt,sy*Cam.LIFT_RATE*dt)
+                aiming=sx~=0 or sy~=0
+            else
+                move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
+                if r~=l then turn(0,(r-l)*Cam.ZRATE*dt) end
+            end
         end
         lt,rt=pl,pr
         local keys=o.held_keys and o.held_keys() or 0
@@ -477,7 +510,10 @@ function Cam.new(o)
         if not (lmb and x) then down,dragging=nil,false elseif not down then down={x,y} end
         if x and px then
             local dx,dy=x-px,y-py
-            if rmb and dx~=0 then turn(dx*Cam.MOUSE,0)
+            if rmb and on and held(keys,4) then -- Shift + right drag in the camera mode: the light (up raises).
+                aim(dx*Cam.MSPIN,-dy*Cam.MLIFT)
+                aiming=aiming or dx~=0 or dy~=0
+            elseif rmb and dx~=0 then turn(dx*Cam.MOUSE,0)
             elseif mmb then move(-dx*Cam.MPAN,dy*Cam.MPAN)
             elseif down then
                 dragging=dragging or math.abs(x-down[1])+math.abs(y-down[2])>=Cam.DRAG
@@ -487,6 +523,7 @@ function Cam.new(o)
         px,py=x,y
         local n=o.mouse_wheel and o.mouse_wheel() or 0
         if (on or top) and n~=0 then turn(0,n*Cam.ZOOM) end
+        if unsaved and not aiming then write() end
         apply()
     end
     function self.word(w)
@@ -501,6 +538,11 @@ function Cam.new(o)
         elseif w=='light_prev' then next_light(-1)
         elseif w=='light_up' then step(1)
         elseif w=='light_down' then step(-1)
+        elseif w=='light_left' or w=='light_right' or w=='light_raise' or w=='light_lower' then
+            if not on then return true end -- The light moves in the camera mode only.
+            aim(w=='light_left' and -Cam.SPIN or w=='light_right' and Cam.SPIN or 0,
+                w=='light_raise' and Cam.RAISE or w=='light_lower' and -Cam.RAISE or 0)
+            write()
         else return false end
         apply()
         return true
@@ -523,6 +565,7 @@ function Cam.new(o)
         pan,height,carrier=0,0,true
         -- Backspace also restores the default front light, not only the camera pose (note 36).
         preset,factor,lit,restep='studio',1,true,true
+        spin,lift,aimed=0,0,true
         write()
         apply()
     end
@@ -543,17 +586,19 @@ function Cam.new(o)
         if not said then said=true; log('camera: '..tostring(got)) end
         return nil
     end
-    function self.light() if not loaded then load() end return preset,factor end
+    function self.light() if not loaded then load() end return preset,factor,spin,lift end
     function self.forget()
         -- Coop off / Reset Stellar Closet: SB's own lights back (ours off) and the file cleared.
         -- The next open with no file uses the default front (studio) preset.
         preset,factor,lit='game',1,true
+        spin,lift,aimed=0,0,true
         dyaw,dzoom,zero=0,0,true
         pan,height,carrier=0,0,true
         apply()
         if o.store and o.store.clear then o.store.clear() else write() end
     end
     function self.stop()
+        if unsaved then write() end
         on=false
         dyaw,dzoom,zero=0,0,false
         -- SB's carrier and lights back; the progress from before a nudge back (no new nudge).

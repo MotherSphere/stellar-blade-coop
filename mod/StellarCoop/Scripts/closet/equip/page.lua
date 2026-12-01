@@ -116,8 +116,9 @@
 --     words and L3 do nothing and log once ('camera: not on a region page' on a region or Shape page, once a page
 --     open). Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
 --     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
---     0, 1 under a closet page. In camera mode R3 resets the camera in place of the favourite, the D-pad Right and Left
---     presses (coop_held 3 and 1) and the Right and Left arrows step the light preset in place of the Colour key; the
+--     0, 1 under a closet page. In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
+--     D-pad Right press (coop_held 3) steps the light preset in place of the Colour key, the Right and Left arrows move
+--     the light around her (light_right, light_left); the
 --     right stick pans (closet/equip/camera.lua), so SB's own right stick turn and zoom is paused natively
 --     (o.pause_sticks, on a change; off at the first tick, on leaving and on forget). Its keys show in a hint line of
 --     SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's glyphs while SB reads a pad
@@ -146,7 +147,7 @@ end
 NONE.mode=function() return false end
 -- The camera's words from the keys (main/keys.lua).
 local CAM_WORDS={cam_left=true,cam_right=true,cam_up=true,cam_down=true,cam_in=true,cam_out=true,cam_reset=true,
-    cam_mode=true,light_next=true,light_up=true,light_down=true}
+    cam_mode=true,light_next=true,light_up=true,light_down=true,light_raise=true,light_lower=true}
 local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
 -- The closet's pages in SB's list box, in the online page's 3840 by 2160 units. SB's list box has no readable geometry
 -- while paused [P11: GetCachedGeometry 0], so these are fixed numbers left of the studio EVE (the Exterior buttons sit
@@ -968,11 +969,12 @@ function EquipPage.new(o)
         if pad then
             if not cam_on then return {{h.camera,'UI_LeftThumbstick'}} end
             return {{h.pan,'UI_RightThumbstick'},{h.zoom,'UI_LeftTrigger','UI_RightTrigger'},
-                {h.bright_hold,'UI_FaceButton_Left'},{h.light,'UI_DPad_Right'},{h.reset,'UI_RightThumbstick'},
-                {h.leave,'Negative'}}
+                {h.bright_hold,'UI_FaceButton_Left'},{h.move_hold,'UI_FaceButton_Left','UI_RightThumbstick'},
+                {h.light,'UI_DPad_Right'},{h.reset,'UI_RightThumbstick'},{h.leave,'Negative'}}
         end
         if not cam_on then return {{'C  '..h.camera,'None'}} end
         return {{'Shift+I J K L  '..h.pan,'None'},{'V  '..h.light,'None'},{'Shift+U O  '..h.bright,'None'},
+            {'Left Right PgUp PgDn  '..h.move,'None'},{'Shift+Right drag  '..h.move,'None'},
             {'Backspace  '..h.reset,'None'},{'C  '..h.leave,'None'}}
     end
     -- The hint line shown: reading order to the hints' right-to-left slots.
@@ -987,7 +989,8 @@ function EquipPage.new(o)
         sync()
         return true
     end
-    -- A camera word of the keys, or a camera-mode word (back leaves, right and left step the light); nil: not one.
+    -- A camera word of the keys, or a camera-mode word (back leaves, the Right and Left arrows move the light around
+    -- her); nil: not one.
     local function cam_word(word)
         if CAM_WORDS[word] then
             if refused() then return true end
@@ -996,9 +999,9 @@ function EquipPage.new(o)
         end
         if not cam_on then return nil end
         if word=='back' then return leave() end
-        -- Left and Right used to step the light presets in camera mode, with no prompt (note 36).
-        -- V still cycles them. The arrows are swallowed so they do not walk the list under the camera.
-        if word=='right' or word=='left' then return true end
+        -- Left and Right no longer step the light presets (note 36): they move the light around her (its hint shows
+        -- them). V and the D-pad Right step the presets.
+        if word=='right' or word=='left' then cam.word(word=='right' and 'light_right' or 'light_left'); return true end
         return nil
     end
     -- The worn choices with a region row: a piece or None in its slot; a header or the Shape row: the worn look; a
@@ -1480,7 +1483,8 @@ function EquipPage.new(o)
                 if r==1 and r3==0 then if cam_on then cam.reset() elseif not custom_only() then fav() end end
                 -- 3 D-pad Right alone, 1 D-pad Left alone [R main/boot.lua coop_held]
                 if cam_on then
-                    -- D-pad Left/Right no longer step the light presets (note 36). V still does.
+                    -- D-pad Right steps the light preset, as its hint shows (the pad's way to V).
+                    if h==3 and dpad~=nil and dpad~=3 then cam.word('light_next') end
                 elseif (not salon.shown()) and h==3 and dpad~=nil and dpad~=3 and colour() then
                     dropped_at=clock()+EquipPage.DROP end
             end

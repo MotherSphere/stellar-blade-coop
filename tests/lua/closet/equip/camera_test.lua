@@ -463,7 +463,7 @@ return run('camera', {
         local cam, s = make()
         cam.word('light_next')
         cam.word('light_up')
-        eq(s.saved, 'warm\t2')
+        eq(s.saved, 'warm\t2\t0\t0', 'preset, factor, spin, lift')
         -- A new camera reads it back at its first tick.
         local cam2, s2 = make()
         s2.file = 'warm\t2.2'
@@ -596,6 +596,64 @@ return run('camera', {
         cam.stop()
         cam.own('a closet page')
         eq(#s.actor.added, 6)
+    end,
+    -- Schizo 1 Dec 2026: the light moves around her inside the camera mode only. Pad: Square held + the right stick
+    -- (X around her, Y up). Mouse: Shift + right drag. Keys: Left and Right arrows (light_left, light_right), Page Up
+    -- and Page Down (light_raise, light_lower). The pivot turns and rises; the file keeps spin and lift.
+    the_light_moves_around_her_in_camera_mode = function()
+        local cam, s = make()
+        local a = s.actor
+        cam.tick(0.1)
+        local pv = a.pivots[1]
+        -- Outside the camera mode: the words do nothing, Shift + right drag turns the view.
+        eq(cam.word('light_right'), true) eq(pv.RelativeRotation.Yaw, 0, 'mode off: no move')
+        s.keys, s.at = 1 + 4, {0, 0}; cam.tick(0.1)
+        s.at = {40, 0}; cam.tick(0.1)
+        near(yaw(s), 40 * Cam.MOUSE, 'mode off: the view turns') eq(pv.RelativeRotation.Yaw, 0)
+        s.keys = 0; cam.tick(0.1)
+        cam.toggle()
+        -- Keys.
+        cam.word('light_right') near(pv.RelativeRotation.Yaw, Cam.SPIN, 'Right arrow')
+        cam.word('light_left') cam.word('light_left') near(pv.RelativeRotation.Yaw, -Cam.SPIN, 'Left arrow')
+        cam.word('light_raise') near(pv.RelativeLocation.Z, 559 + Cam.RAISE, 'Page Up')
+        cam.word('light_lower') near(pv.RelativeLocation.Z, 559, 'Page Down')
+        eq(s.saved, 'studio\t1\t' .. -Cam.SPIN .. '\t0', 'each key press saved')
+        -- Pad: Square + the right stick; the stick no longer pans then.
+        s.bits, s.levels = 1, {1, 1, 0, 0, 0, 0}
+        cam.tick(0.1)
+        near(pv.RelativeRotation.Yaw, -Cam.SPIN + Cam.SPIN_RATE * 0.1, 'stick X turns the light')
+        near(pv.RelativeLocation.Z, 559 + Cam.LIFT_RATE * 0.1, 'stick Y raises it')
+        near(pan(s), 0, 'no pan with Square held') near(height(s), 0)
+        eq(s.saved, 'studio\t1\t' .. -Cam.SPIN .. '\t0', 'not saved while held')
+        s.bits, s.levels = 0, {0, 0, 0, 0, 0, 0}; cam.tick(0.1)
+        local spin = -Cam.SPIN + Cam.SPIN_RATE * 0.1
+        eq(s.saved, string.format('studio\t1\t%g\t%g', spin, Cam.LIFT_RATE * 0.1), 'saved once let go')
+        -- Mouse: Shift + right drag (up raises); the view does not turn.
+        local y0 = yaw(s)
+        s.keys, s.at = 1 + 4, {0, 0}; cam.tick(0.1)
+        s.at = {10, -20}; cam.tick(0.1)
+        near(pv.RelativeRotation.Yaw, spin + 10 * Cam.MSPIN, 'drag X')
+        near(pv.RelativeLocation.Z, 559 + Cam.LIFT_RATE * 0.1 + 20 * Cam.MLIFT, 'drag up raises')
+        near(yaw(s), y0, 'the view stays')
+        s.keys = 0; cam.tick(0.1)
+        -- Our lights ride the pivot: no rebuild.
+        eq(#a.added, 3)
+        -- The height stays within LIFT; the spin wraps in -180..180.
+        for _ = 1, 50 do cam.word('light_raise') end
+        near(pv.RelativeLocation.Z, 559 + Cam.LIFT, 'clamped')
+        for _ = 1, 30 do cam.word('light_right') end
+        local _, _, sp, li = cam.light()
+        ok(sp >= -180 and sp <= 180, 'wrapped: ' .. sp) eq(li, Cam.LIFT)
+        -- A new camera reads them back and puts the pivot there.
+        local cam2, s2 = make()
+        s2.file = 'warm\t1\t30\t-20'
+        cam2.tick(0.1)
+        same(s2.actor.pivots[1].RelativeRotation, {Pitch = 0, Yaw = 30, Roll = 0})
+        near(s2.actor.pivots[1].RelativeLocation.Z, 559 - 20)
+        local cam3, s3 = make()
+        s3.file = 'warm\t1\tlots\t9999'
+        cam3.tick(0.1)
+        local _, _, sp3, li3 = cam3.light() eq(sp3, 0) eq(li3, Cam.LIFT, 'clamped from the file')
     end,
     -- Schizo's video of 1 Dec 2026: a right drag on the top Equipment screen moved the light. SB's yaw turns every
     -- Spline_Root component [V Ghidra FUN_1424c41c0] and the camera goes along the turned spline [V Ghidra

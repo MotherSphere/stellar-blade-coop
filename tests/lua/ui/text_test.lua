@@ -538,10 +538,19 @@ for name in pairs(R.TEXT) do
     end
     -- The studio camera's hint line (closet/equip/page.lua over SB's key hints): each word within a key hint's cell,
     -- clean text with its longest keyboard key name in front.
-    for _,k in ipairs({'camera','pan','light','bright','reset','leave'}) do
+    for _,k in ipairs({'pan','light','bright','reset','leave'}) do
         local text=eq.hints[k]
         fits(name..'.closet.equip.hints.'..k,text,HINT)
         assert(Chat.clean('Shift+I J K L  '..text)=='Shift+I J K L  '..text,name..'.closet.equip.hints.'..k..': not clean')
+    end
+    -- The Camera/Lighting mode's name and the light's move hints (Schizo 1 Dec 2026): within a label, as the Colour
+    -- hint (the hint line lays its hints out by their width, closet/equip/hints.lua's width), clean with the longest
+    -- keyboard key names in front.
+    for _,k in ipairs({'camera','move','move_hold'}) do
+        local text=eq.hints[k]
+        fits(name..'.closet.equip.hints.'..k,text,LABEL)
+        assert(Chat.clean('Left Right PgUp PgDn  '..text)=='Left Right PgUp PgDn  '..text,
+            name..'.closet.equip.hints.'..k..': not clean')
     end
     -- The Colour & options hint (D-pad Right, Right arrow) on a highlighted suit row: within a label (the hint line lays
     -- its hints out by their width), clean with its keyboard key name in front. No Colour and options row any more.

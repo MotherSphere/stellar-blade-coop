@@ -605,8 +605,11 @@ return {
             -- The hint line of the studio camera (closet/equip/page.lua over closet/equip/hints.lua): a key's word after
             -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name); colour:
             -- the D-pad Right or Right arrow hint on a highlighted suit row or salon tile (its Colour and options page).
-            hints={colour='Colour & options',camera='Camera',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
-                zoom='Zoom',bright_hold='Hold + Zoom: Brightness'}},
+            -- camera: the Camera/Lighting mode's name; move: the keys and Shift + right drag that move the light
+            -- around her in it; move_hold: Square held with the right stick (the pad's glyphs before it).
+            hints={colour='Colour & options',camera='Camera/Lighting',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
+                zoom='Zoom',bright_hold='Hold + Zoom: Brightness',move='Move light',
+                move_hold='Hold: Move light'}},
         tabs={presets='Presets',head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
             colour='Colour',weapon='Weapon',full='Full outfit'},
         slots={Face='Face',Hair='Hair',Ponytail='Ponytail',Ears='Ears',Eyes='Eyes',Makeup='Makeup',

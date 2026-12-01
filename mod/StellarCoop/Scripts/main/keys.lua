@@ -38,9 +38,10 @@ local print,log=M.print,M.log
 -- nothing then (the F-keys, Enter, the navigation keys). While the pause menu's Equipment page shows
 -- (closet/equip/page.lua, M.closet_equip.shown, read off the game thread), the arrows, Space, Enter, G, Esc and the
 -- mouse buttons go to it before anything else, on the game thread: the arrows as up, down, left and right (the Right
--- arrow is the Colour key), Space and Enter as select, G as fav, Esc as back, a left or right click to its click.
--- W, A, S, D, Z and Q never go to it (they may be SB's keys there). The studio camera's keys (J, L, I, K, U, O, C,
--- Backspace, V, Shift+U, Shift+O and P) go to it only while it shows. An off closet's stub answers nil.
+-- arrow is the Colour key; in the camera mode Left and Right move the light), Space and Enter as select, G as fav, Esc
+-- as back, a left or right click to its click. W, A, S, D, Z and Q never go to it (they may be SB's keys there). The
+-- studio camera's keys (J, L, I, K, U, O, C, Backspace, V, Shift+U, Shift+O, P, Page Up and Page Down) go to it only
+-- while it shows. An off closet's stub answers nil.
 if M.settings then
     local K=require('core.keybind')
     local ACTIONS={'menu','host','status','leave','follow','race','bike','emote','closet'}
@@ -182,14 +183,15 @@ if M.settings then
     end
     -- The studio camera's keys (closet/equip/camera.lua), only while the pause menu's Equipment page shows
     -- (closet/equip/page.lua's key takes the word): J and L turn, U and O zoom, I and K raise, C the camera mode,
-    -- Backspace resets; its lights: V the next preset, Shift+U and Shift+O the intensity down and up; P the
-    -- hovered custom outfit's preview picture. Nothing anywhere else.
+    -- Backspace resets; its lights: V the next preset, Shift+U and Shift+O the intensity down and up, Page Up and Page
+    -- Down the light higher and lower (the camera mode only); P the hovered custom outfit's preview picture. Nothing
+    -- anywhere else.
     -- Shift+U and Shift+O are bound before the plain U and O: a plain press within 0.2 s after one of them, if UE4SS
     -- also calls the plain bind for it, is the same press, dropped (as an F-key's).
     local shifted={} -- U or O to when it was last pressed with Shift (os.clock).
     for _,cam in ipairs({{'U','light_down','SHIFT'},{'O','light_up','SHIFT'},{'J','cam_left'},{'L','cam_right'},
             {'I','cam_up'},{'K','cam_down'},{'U','cam_in'},{'O','cam_out'},{'C','cam_mode'},{'BACKSPACE','cam_reset'},
-            {'V','light_next'},{'P','picture'}}) do
+            {'V','light_next'},{'P','picture'},{'PAGE_UP','light_raise'},{'PAGE_DOWN','light_lower'}}) do
         bind(cam[1],cam[3],function()
             if not M.closet_equip.shown() then return end
             ExecuteInGameThread(function()

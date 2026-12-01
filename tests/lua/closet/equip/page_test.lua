@@ -1682,7 +1682,7 @@ return run('page', {
         end
         L.on('custom:x'); p.tick()
         local h = has({'Right arrow  Colour & options', 'None'})
-        ok(h, 'the keyboard hint') eq(h.id, 'colour') ok(has({'C  Camera', 'None'}), 'beside the camera hint')
+        ok(h, 'the keyboard hint') eq(h.id, 'colour') ok(has({'C  Camera/Lighting', 'None'}), 'beside the camera hint')
         s.pad_dev = true; p.tick()
         ok(has({'Colour & options', 'UI_DPad_Right'}), 'the pad hint')
         L.sb(); p.tick() ok(has({'Colour & options', 'UI_DPad_Right'}), "on SB's suit row in SB's sort")
@@ -2086,19 +2086,30 @@ return run('page', {
         same(c.words, {'cam_left', 'cam_in', 'cam_reset', 'light_next', 'light_down'})
         p.stop() eq(c.stops, 1, 'stop stops the camera')
     end,
-    dpad_right_in_camera_mode_does_not_cycle_lights = function()
+    -- In the camera mode the D-pad Right steps the light preset (its hint shows it; V on the keyboard); the Right and
+    -- Left arrows move the light around her (note 36: they no longer step presets); Page Up and Page Down raise and
+    -- lower it. The D-pad Left and the stick's words call nothing. No Colour page.
+    camera_mode_light_keys_and_dpad = function()
         local c = fake_cam()
         local p, s, L = make({}, nil, {cam = c})
         L.on('custom:x'); p.tick()
         p.key('cam_mode')
         s.held = 0; p.tick(); s.held = 3; p.tick()
-        same(c.words, {}, 'D-pad Right does not step the light') eq(#s.opens, 0, 'no Colour page')
-        eq(p.key('right'), true) same(c.words, {}, 'the Right arrow does not step the light') eq(#s.opens, 0)
+        same(c.words, {'light_next'}, 'D-pad Right: the next preset') eq(#s.opens, 0, 'no Colour page')
+        p.tick() same(c.words, {'light_next'}, 'once a press')
+        c.words = {}
+        eq(p.key('right'), true) same(c.words, {'light_right'}, 'the Right arrow moves the light') eq(#s.opens, 0)
         s.held = 0; p.tick(); s.held = 1; p.tick()
-        same(c.words, {}, 'D-pad Left does not step the light')
-        eq(p.key('left'), true) same(c.words, {}, 'the Left arrow does not step the light')
+        same(c.words, {'light_right'}, 'D-pad Left does nothing')
+        eq(p.key('left'), true) same(c.words, {'light_right', 'light_left'}, 'the Left arrow')
+        eq(p.key('light_raise'), true) eq(p.key('light_lower'), true)
+        same(c.words, {'light_right', 'light_left', 'light_raise', 'light_lower'}, 'Page Up and Page Down')
+        c.words = {}
         eq(p.pad('right'), true) eq(p.pad('left'), true) eq(#c.words, 0, 'the stick\'s words call nothing')
-        eq(p.key('light_next'), true) same(c.words, {'light_next'}, 'V still cycles the light')
+        eq(p.key('light_next'), true) same(c.words, {'light_next'}, 'V cycles the light')
+        -- Out of the camera mode the arrows are the list's and the Colour key's again.
+        p.key('cam_mode'); c.words = {}
+        p.key('left') same(c.words, {}, 'no light word')
     end,
     intensity_by_pad_and_key = function()
         local Cam = require('closet.equip.camera')
@@ -2226,15 +2237,18 @@ return run('page', {
             'L3 Camera on a custom outfit row of SB\'s list, Colour & options beside it')
         p.key('cam_mode'); p.tick()
         local line = shows[#shows]
-        -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, D-pad Right light, R3 reset,
-        -- B leave (the left stick stays SB's list).
+        -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, Square held + right stick the
+        -- light around her, D-pad Right light, R3 reset, B leave (the left stick stays SB's list).
         same(line, {{h.leave, 'Negative'}, {h.reset, 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
+            {h.move_hold, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
             {h.bright_hold, 'UI_FaceButton_Left'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
             {h.pan, 'UI_RightThumbstick'}}, 'reading order left to right: pan first')
+        eq(h.camera, 'Camera/Lighting')
         s.pad_dev = false; p.tick()
         line = shows[#shows]
-        eq(#line, 5, 'the keyboard line as before')
-        eq(line[5][1], 'Shift+I J K L  ' .. h.pan) eq(line[5][2], 'None') eq(line[1][1], 'C  ' .. h.leave)
+        eq(#line, 7, 'the keyboard line with the light keys and Shift + right drag')
+        eq(line[7][1], 'Shift+I J K L  ' .. h.pan) eq(line[7][2], 'None') eq(line[1][1], 'C  ' .. h.leave)
+        eq(line[4][1], 'Left Right PgUp PgDn  ' .. h.move) eq(line[3][1], 'Shift+Right drag  ' .. h.move)
         p.key('cam_mode'); p.tick()
         same(shows[#shows], {{'Right arrow  ' .. h.colour, 'None', id = 'colour'}, {'C  ' .. h.camera, 'None'}})
         same(s.tells, {}, 'no notice')
@@ -2364,7 +2378,7 @@ return run('page', {
             eq(s.W.inven.vis, 4, how) eq(s.W.main.vis, 4, how) eq(s.W.lv.vis, HIDDEN, how .. ": SB's ListView hidden")
             -- The camera: C (cam_mode) turns it on and off; its keys take right in camera mode.
             eq(p.key('cam_mode'), true) eq(c.on, true, how .. ': the camera works in Custom') eq(held(s), 1)
-            eq(p.key('right'), true) same(c.words, {}, how .. ': right does not step the light')
+            eq(p.key('right'), true) same(c.words, {'light_right'}, how .. ': right moves the light, no preset step')
             eq(p.key('back'), true) eq(c.on, false, how .. ': back leaves the camera') eq(p.sort(), 'custom')
             -- The Sort: Stock row: no Colour page.
             R.sel = R.rows[3]; p.tick()
