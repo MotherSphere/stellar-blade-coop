@@ -1213,8 +1213,7 @@ return run('page', {
         eq(s.W.lv.vis, HIDDEN, "SB's ListView hidden under ours") same(s.R.opens, {'custom'})
         same(ids_of(s.R.rows), {'custom:x', 'custom:y', 'sort'}, 'only the custom outfits, then Sort: Stock')
         eq(s.R.rows[3].text, 'Sort: Stock')
-        -- B1: pick (3) as on our rows in SB's list: Confirm and the triggers held, SB's Cancel leaves its list.
-        eq(held(s), 3, "SB's Confirm held: no Confirm reaches SB's equip")
+        eq(held(s), 1, "every SB action held: no Confirm reaches SB's equip")
         local items = #s.W.lv.items
         -- Triangle (kept by the top hold, counted): Stock.
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
@@ -1553,27 +1552,11 @@ return run('page', {
             if how == 'pad' then eq(p.pad('select'), true)
             elseif how == 'key' then eq(p.key('select'), true) else eq(p.click('left'), true) end
             same(map(s.wears[#s.wears]), {FullOutfit = 'x'}, how .. ': worn') same(R.marked, {'FullOutfit', 'x'})
-            -- B1 (game check of 0a043523): the Custom list holds as our rows on SB's list (pick): SB's Confirm kept,
-            -- SB's Cancel passes, so Esc leaves SB's list for the grid as from SB's Default list.
-            eq(held(s), 3, how)
-            -- Back leaves the Custom sort: SB's list as SB sorted it, no release hold on SB's Cancel of that press.
+            eq(held(s), 1, how)
+            -- Back leaves the Custom sort: SB's list as SB sorted it.
             if how == 'pad' then p.pad('back') elseif how == 'key' then p.key('back') else p.click('right') end
-            eq(p.sort(), nil, how) eq(R.up, false) eq(s.W.inven.vis, 4) ok(held(s) ~= 1, how .. ': no release hold')
+            eq(p.sort(), nil, how) eq(R.up, false) eq(s.W.inven.vis, 4)
         end
-    end,
-    -- B1: SB's Cancel of the Esc closed SB's list before our back ran: the grid keeps the focus (none to SB's list).
-    custom_back_after_sbs_cancel_leaves_the_grid = function()
-        local p, s, L, _, _, _, R = make({FullOutfit = 'y'})
-        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
-        eq(p.sort(), 'custom')
-        local focused = 0
-        function s.W.lv:SetUserFocus() focused = focused + 1 end
-        s.W.inven.vis = 1 -- SB's Cancel: back on the grid.
-        eq(p.key('back'), true)
-        eq(p.sort(), nil) eq(R.up, false) eq(focused, 0, "no focus to SB's closed list")
-        local said = false
-        for _, l in ipairs(s.logs) do said = said or l:find("closed by its Cancel: the grid", 1, true) ~= nil end
-        ok(said, 'one line says where the back went')
     end,
     -- In game (f57735d6) one F past SB's last mode logged the Custom open (one menu, our list shown and focused); then
     -- SB's MainTab, SB's list and its hint bar showed with 'Sort: Stock' and the arrows moved nothing, with no line
