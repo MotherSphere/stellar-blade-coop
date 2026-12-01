@@ -145,6 +145,13 @@ Cam.TURN=90
 -- spline's end, the nearest SB's studio camera goes [V camera.lua facts: TargetSplineProgress clamped 0..1, the zoom in
 -- is up]. shortcut: whether the end of SB's spline frames the head is not read; frame() logs the camera's place.
 Cam.HEAD=1
+-- The spline SB's studio camera goes along for EVE (tag Spline_Eve, an SBCineCameraSplineComponent under Spline_Root
+-- [V P3 log:100,112]). SB's studio tick (FUN_1424c3960) re-poses through FUN_1424c5380(studio, &LastSplineComponentTag
+-- +0x818, progress), which finds the spline by that tag (FUN_1424c51d0: component by tag) and does nothing for None,
+-- LastSplineProgress (+0x814) left as is [V Ghidra 1 Dec 2026]. On the slot grid and our pages the tag is None (game
+-- log b15: 'spline None', 'progress 1.000 last 0.000'), so a framing names it until LastSplineProgress reaches it.
+Cam.SPLINE='Spline_Eve'
+Cam.REACH_N=300 -- applies (frames) a framing may take before one 'not reached' line names the values.
 -- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
 Cam.PROBE_T=1
 -- The studio's face component the probe names the mesh of: Mesh_Face_Jali, not EVE's Mesh_Face [R closet/equip/
@@ -211,6 +218,9 @@ function Cam.new(o)
     -- 8ed5d184: the Head page's 'Face: None' row moved the framing). shortcut: who writes it is not read in Ghidra;
     -- the one-shot line names the values.
     local hold,hold_said=nil,false
+    -- A framing (on or off) until LastSplineProgress reaches it: {goal, n applies, done (reached said), tag (the tag
+    -- text before ours, nil: not written)}.
+    local want=nil
     local carrier_said=false -- The carrier hold's line said (once while framed).
     local probe_t,probe_tag=nil,nil -- The probe's second line due in probe_t s.
     local said_studio -- probe's line (below).
@@ -437,6 +447,32 @@ function Cam.new(o)
                 for _,r in ipairs(s.roots) do
                     local l=U.valid(r.c) and r.c.RelativeLocation
                     if l then hold.roots[r]={X=l.X,Y=l.Y,Z=l.Z} end
+                end
+            end
+            local last=want and not base and a.LastSplineProgress
+            if type(last)=='number' then
+                local goal=hold and hold.tsp or want.goal
+                local tag=U.text(a.LastSplineComponentTag)
+                if math.abs(last-goal)<=0.001 then
+                    if not want.done then
+                        want.done=true
+                        log(('camera: head framing reached: last %.3f'):format(last))
+                    end
+                    if framed==nil then -- Back at the zoom from before: the tag from before back.
+                        if want.tag and tag==Cam.SPLINE then a.LastSplineComponentTag=FName(want.tag) end
+                        want=nil
+                    end
+                else
+                    if want.done then want.done,want.n=false,0 end -- SB moved it (a view change): reach it again.
+                    if tag==nil or tag=='' or tag=='None' then
+                        want.tag=want.tag or tag or 'None'
+                        a.LastSplineComponentTag=FName(Cam.SPLINE)
+                    end
+                    want.n=want.n+1
+                    if want.n==Cam.REACH_N then
+                        log(('camera: head framing not reached: progress %.3f last %.3f spline %s')
+                            :format(a.TargetSplineProgress,last,tostring(U.text(a.LastSplineComponentTag))))
+                    end
                 end
             end
             if lit then
@@ -666,6 +702,7 @@ function Cam.new(o)
             elseif framed~=nil then
                 dzoom,framed=framed-live,nil
             else return end
+            want={goal=live+dzoom,n=0,done=false,tag=want and want.tag}
             local c=self.shot()
             log(('camera: head framing %s: progress %.3f to %.3f; camera at %s'):format(head and 'on' or 'off',live,
                 live+dzoom,c and ('%.0f %.0f %.0f looking %.2f %.2f %.2f'):format(c.at.X,c.at.Y,c.at.Z,
@@ -742,7 +779,7 @@ function Cam.new(o)
         if at then carrier,lit=true,true; apply(true); unrig(at) end
         pan,height=0,0
         carrier,nudged,saved=false,false,nil
-        framed,hold=nil,nil -- No Head page framing held over SB's own views after the page stops.
+        framed,hold,want=nil,nil,nil -- No Head page framing held over SB's own views after the page stops.
         carrier_said,probe_t=false,nil
         at=nil -- Read again next time: SB's values are back.
         px,py=nil,nil

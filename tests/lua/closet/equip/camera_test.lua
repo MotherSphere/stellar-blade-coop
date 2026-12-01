@@ -755,6 +755,49 @@ return run('camera', {
         cam.frame(false) near(zoom(s), 0.3, 'nothing framed: nothing moves')
         ok(#s.logs > 0 and s.logs[1]:find('head framing', 1, true), 'logged: ' .. tostring(s.logs[1]))
     end,
+    -- B6c (game log b15: 'progress 1.000 last 0.000; spline None', the camera never moved): SB's studio tick re-poses
+    -- along the spline named by LastSplineComponentTag and finds none for None [V Ghidra FUN_1424c5380, FUN_1424c51d0].
+    -- While the framing is not reached the tag is Spline_Eve; one line says when LastSplineProgress reaches it; after
+    -- the framing off is reached the tag from before is back. A view change of SB's (sort, second open) is re-posed.
+    head_framing_names_the_spline_until_reached = function()
+        local cam, s = make()
+        local a = s.actor
+        a.LastSplineProgress, a.LastSplineComponentTag = 0, 'None'
+        local function reached()
+            local n = 0
+            for _, l in ipairs(s.logs) do if l:find('camera: head framing reached', 1, true) then n = n + 1 end end
+            return n
+        end
+        cam.frame(true) cam.tick(0.016, false, true)
+        eq(a.LastSplineComponentTag, Cam.SPLINE, 'the spline named') eq(reached(), 0)
+        a.LastSplineProgress = 0.5 cam.tick(0.016, false, true) eq(reached(), 0, 'on the way')
+        a.LastSplineProgress = Cam.HEAD cam.tick(0.016, false, true) eq(reached(), 1, 'reached')
+        ok(s.logs[#s.logs]:find('last 1.000', 1, true), s.logs[#s.logs])
+        cam.tick(0.016, false, true) eq(reached(), 1, 'said once')
+        -- SB's view change (a sort round trip): Target and Last to 0, the tag None again.
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0, 0, 'None'
+        cam.tick(0.016, false, true)
+        near(zoom(s), Cam.HEAD, 'the framing put back') eq(a.LastSplineComponentTag, Cam.SPLINE, 'named again')
+        a.LastSplineProgress = Cam.HEAD cam.tick(0.016, false, true) eq(reached(), 2, 'reached again')
+        -- Leaving the page: back to the zoom from before, then the tag from before.
+        cam.frame(false) cam.tick(0.016, false, true)
+        near(zoom(s), 0) eq(a.LastSplineComponentTag, Cam.SPLINE, 'kept until back')
+        a.LastSplineProgress = 0 cam.tick(0.016, false, true)
+        eq(reached(), 3, 'back reached') eq(a.LastSplineComponentTag, 'None', 'the tag from before')
+        -- The second open frames again.
+        cam.frame(true) cam.tick(0.016, false, true)
+        near(zoom(s), Cam.HEAD) eq(a.LastSplineComponentTag, Cam.SPLINE, 'second open named')
+    end,
+    -- B6c: a framing SB does not follow logs one line with the values after REACH_N applies.
+    head_framing_not_reached_says_once = function()
+        local cam, s = make()
+        s.actor.LastSplineProgress, s.actor.LastSplineComponentTag = 0, 'None'
+        cam.frame(true)
+        for _ = 1, Cam.REACH_N + 5 do cam.tick(0.016, false, true) end
+        local n = 0
+        for _, l in ipairs(s.logs) do if l:find('camera: head framing not reached', 1, true) then n = n + 1 end end
+        eq(n, 1)
+    end,
     -- Game check of 8ed5d184: on the Head page the 'Face: None' row made the framing jump (cropped at the forehead).
     -- While the Head page frames her, a zoom or yaw that no input of ours made is put back on the next tick (one line
     -- names the values SB wrote); our own turns and zooms move the held framing.
