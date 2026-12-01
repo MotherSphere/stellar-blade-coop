@@ -119,19 +119,22 @@ end
 -- line that still does not fit goes on up (over), never over another hint. A hint with base is placed
 -- by its base label's width; its label (a message) runs left from its right end (at most to LEFT, then right from
 -- LEFT) over the hints of its row there, which are hidden (hide). o.width(hint) -> its width (default Hints.width).
-local function plan(list,o,short)
+-- fit: each hint goes on the lowest row with room for it (a short hint fills SB's row after a long one passed it).
+local function plan(list,o,short,fit)
     local width=o.width or Hints.width
     local function row(k)
         if k==1 then
             if o.bar==nil then return nil end
-            return {y=Hints.BAR_Y,right=Hints.RIGHT-(o.bar>0 and o.bar+Hints.GAP or 0)}
+            return {y=Hints.BAR_Y,right=Hints.RIGHT-(o.bar>0 and o.bar+Hints.GAP or 0),k=1}
         end
-        return {y=Hints.Y-(k-2)*Hints.ROW,right=Hints.RIGHT}
+        return {y=Hints.Y-(k-2)*Hints.ROW,right=Hints.RIGHT,k=k}
     end
     local out,k,r,top={},nil,nil,0
+    local opened={}
     local function next_row()
         repeat k=(k or 0)+1; r=row(k) until r
         r.used=false
+        opened[#opened+1]=r
     end
     next_row()
     for i,h in ipairs(list) do
@@ -141,10 +144,15 @@ local function plan(list,o,short)
             local ws=width(setmetatable({[1]=h.short},{__index=h}))
             if ws<w then label,w=h.short,ws end
         end
-        while r.right-w<Hints.LEFT and (r.used or r.right<Hints.RIGHT) do next_row() end
-        local x=math.max(Hints.LEFT,r.right-w)
-        out[i]={x=x,y=r.y,label=label,w=w,k=k}
-        r.right,r.used,top=x-Hints.GAP,true,math.max(top,k)
+        local at=nil
+        if fit then for _,q in ipairs(opened) do if not at and q.right-w>=Hints.LEFT then at=q end end end
+        if not at then
+            while r.right-w<Hints.LEFT and (r.used or r.right<Hints.RIGHT) do next_row() end
+            at=r
+        end
+        local x=math.max(Hints.LEFT,at.right-w)
+        out[i]={x=x,y=at.y,label=label,w=w,k=at.k}
+        at.right,at.used,top=x-Hints.GAP,true,math.max(top,at.k)
     end
     -- A message over its neighbours: its real width from its right end; the hints of its row it covers hidden.
     for i,h in ipairs(list) do
@@ -165,15 +173,21 @@ local function plan(list,o,short)
     for _,a in ipairs(out) do if not seen[a.k] then seen[a.k]=true; out.rows=out.rows+1 end end
     return out
 end
+-- S2 (sweep of c972e17c): over two rows the line is tried with the short labels, then each hint on the lowest row
+-- with room (full labels, then short ones); the first that fits two rows, else the one with the fewest rows.
 function Hints.layout(list,o)
     o=o or {}
     local out=plan(list,o,false)
     if not out.over then return out end
     local has=false
     for _,h in ipairs(list) do if h.short then has=true end end
-    if not has then return out end
-    local cut=plan(list,o,true)
-    return (not cut.over or cut.rows<out.rows) and cut or out
+    local tries=has and {{true,false},{false,true},{true,true}} or {{false,true}}
+    for _,t in ipairs(tries) do
+        local cut=plan(list,o,t[1],t[2])
+        if not cut.over then return cut end
+        if cut.rows<out.rows then out=cut end
+    end
+    return out
 end
 
 function Hints.new(o)
@@ -237,9 +251,14 @@ function Hints.new(o)
         return texs[k] or nil
     end
     -- The drawn widths (GetDesiredSize) by a hint's label and glyphs; the estimate until one is measured.
+    -- S2 (sweep of c972e17c): a label never drawn (Customize) kept its raw estimate, wider than the drawn ones
+    -- (0.69 to 0.77 of it in the game logs), so the short label never fitted: an unmeasured hint's estimate is scaled
+    -- by the drawn widths' sum over their estimates' sum.
     local measured={}
+    local got,est=0,0 -- The measured widths' sum and their raw estimates' sum.
     local function hsig(h,label) return label..'|'..h[2]..'|'..(h[3] or '')..'|'..(h.key or '') end
-    local function width(h) return measured[hsig(h,h[1])] or Hints.width(h,h.key~=nil and texture(h.key)~=nil) end
+    local function raw(h) return Hints.width(h,h.key~=nil and texture(h.key)~=nil) end
+    local function width(h) return measured[hsig(h,h[1])] or raw(h)*(est>0 and got/est or 1) end
     -- Each hint drawn: its desired width once Slate measured it (0 on its Create's frame).
     local function measure()
         for _,k in ipairs(kept) do
@@ -249,15 +268,16 @@ function Hints.new(o)
             if ok and x and x>0 and math.abs((measured[k.sig] or 0)-x)>0.5 then
                 if not measured[k.sig] then
                     log(('equip hints: %s measured %.0f wide (estimate %.0f)'):format(k.label,x,k.est))
+                    got,est=got+x,est+k.raw
                 end
                 measured[k.sig]=x
             end
         end
     end
     -- SB's shown hint bar's width in menu m (SB_BAR widgets found once a menu): 0 none shown, nil shown and not
-    -- measured or wider than our half. One line a Lua load names the bar, its desired size and its slot.
+    -- measured or wider than our half. One line a width a Lua load names the bar, its desired size and its slot.
     local bars,bars_in={},nil
-    local bar_said=false
+    local bar_said={} -- The widths of SB's bar logged.
     local sb_bar=o.sb_bar or function(m)
         local menu=full(m)
         if bars_in~=menu then
@@ -273,8 +293,9 @@ function Hints.new(o)
             if ok and shown then
                 local okx,x=pcall(function() return tonumber(b.w:GetDesiredSize().X) or 0 end)
                 x=okx and x or 0
-                if not bar_said and x>0 then
-                    bar_said=true
+                -- One line a width (S2: the Nano Suit list's bar is not known to be the top screen's 1086).
+                if not bar_said[math.floor(x)] and x>0 then
+                    bar_said[math.floor(x)]=true
                     local bits={}
                     pcall(function() local s=b.w:GetDesiredSize() bits[#bits+1]=('desired %.0fx%.0f'):format(s.X,s.Y) end)
                     pcall(function() local v=b.w.Slot:GetPosition() bits[#bits+1]=('slot at %.0f,%.0f'):format(v.X,v.Y) end)
@@ -339,7 +360,7 @@ function Hints.new(o)
                 local spec=Parts.hint(at[i].x,at[i].y,spoken or label,h[2],h[3])
                 local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
                 local one=setmetatable({[1]=label},{__index=h})
-                kept[#kept+1]={w=w,full=full(w),id=h.id,sig=hsig(h,label),label=label,est=width(one)}
+                kept[#kept+1]={w=w,full=full(w),id=h.id,sig=hsig(h,label),label=label,est=width(one),raw=raw(one)}
                 local slot=assert(U.valid(root:AddChildToCanvas(w)),'the root took no hint')
                 slot:SetPosition({X=spec.x,Y=spec.y})
                 slot:SetAutoSize(true)

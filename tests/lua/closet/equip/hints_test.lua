@@ -345,4 +345,77 @@ return run('hints', {
         h.show({{'Camera', 'UI_LeftThumbstick'}})
         eq(F.count('Create'), 0)
     end,
+    -- S2 (sweep of c972e17c): on the Nano Suit list and the Custom list our hints (Sort, Camera/Lighting, Colour &
+    -- options, Make preview) and SB's bar took three rows. At the widths the game logs measured (unmeasured ones at
+    -- 0.73 of the estimate: the drawn widths were 0.69 to 0.77 of it) each page's busiest line, keyboard and pad,
+    -- takes at most two rows with SB's bar: SB's bar measured (1086 on the top screen; wider ones), not measured (nil:
+    -- its row not ours) or hidden (0). No hint is left out: one moves into SB's row when it has room.
+    lists_fit_two_rows_at_the_drawn_widths = function()
+        local M = {['Sort: Default'] = 372, ['Camera/Lighting'] = 448, ['Colour & options'] = 444,
+            ['Make preview'] = 386, Favorite = 284}
+        local width = function(h) return M[h[1]] or Hints.width(h, h.key ~= nil) * 0.73 end
+        local T = require('ui.text.en').closet.equip
+        local h = T.hints
+        local function line(sort, fav, preview, pad)
+            local l = {}
+            if sort then l[#l + 1] = {h.sort:format(T.sorts[sort]), 'UI_FaceButton_Top'} end
+            l[#l + 1] = pad and {h.camera, 'UI_LeftThumbstick'} or {h.camera, 'None', key = 'C'}
+            l[#l + 1] = pad and {h.colour, 'UI_DPad_Right', id = 'colour', short = h.colour_short}
+                or {h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour', short = h.colour_short}
+            if fav then l[#l + 1] = pad and {h.fav, 'UI_RightThumbstick'} or {h.fav, 'None', key = 'G'} end
+            if preview then l[#l + 1] = pad and {h.preview, 'UI_SpecialLeft'} or {h.preview, 'None', key = 'P'} end
+            return l
+        end
+        local cases = {
+            {'custom list', line('custom', false, true), {false, 1086, 1500, 1700}},
+            {'Nano Suit list, a custom row', line('custom', true, true), {1086, 1388}},
+            {'Nano Suit list, an SB row', line(nil, false, false), {false, 1086, 1500}},
+            {'Stock', line('stock', false, false), {false, 1086, 1500}},
+            {'Head page', line('sb', true, true), {0}},
+            {'salon', {{h.colour, 'None', key = 'F', short = h.colour_short}, {h.preview, 'None', key = 'P'}},
+                {false, 1086}},
+        }
+        for _, c in ipairs(cases) do
+            for _, pad in ipairs({false, true}) do
+                local l = c[2]
+                if pad and c[1] ~= 'salon' then
+                    l = line(c[1]:find('Stock') and 'stock' or c[1]:find('Head') and 'sb'
+                        or c[1]:find('SB row') and nil or 'custom', c[1]:find('custom row') or c[1]:find('Head'),
+                        not (c[1]:find('SB row') or c[1]:find('Stock')), true)
+                end
+                for _, bar in ipairs(c[3]) do
+                    local b = bar or nil
+                    local what = c[1] .. (pad and ' pad' or ' keys') .. ' bar ' .. tostring(b)
+                    local at = Hints.layout(l, {width = width, bar = b})
+                    eq(#at, #l, what .. ': every hint') eq(at.over, false, what .. ": two rows with SB's bar")
+                    local ws = {}
+                    for i, a in ipairs(at) do ws[i] = width(setmetatable({a.label}, {__index = l[i]})) end
+                    check(at, ws, b, what)
+                end
+            end
+        end
+    end,
+    -- S2: a label never drawn (Customize) takes the drawn widths' scale, so the short label fits where the full
+    -- labels do not: the Custom list with SB's bar not measured, drawn in one row of ours.
+    an_undrawn_label_takes_the_drawn_scale = function()
+        F.reset()
+        local p = F.page({})
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return nil end, key_texture = function() return nil end})
+        local line = {{'Sort: Custom', 'UI_FaceButton_Top'}, {'Camera/Lighting', 'UI_LeftThumbstick'},
+            {'Colour & options', 'UI_DPad_Right', id = 'colour', short = 'Customize'}, {'Make preview', 'UI_SpecialLeft'}}
+        h.show(line)
+        local M = {['Sort: Custom'] = 372, ['Camera/Lighting'] = 448, ['Colour & options'] = 444,
+            ['Make preview'] = 386}
+        for _ = 1, 3 do
+            for _, w in ipairs(p.root.children) do w.desired = M[w.text] or 0.73 * Hints.width({w.text, 'X'}) end
+            h.show(line)
+        end
+        local ys, labels = {}, {}
+        for _, w in ipairs(p.root.children) do ys[w.slot.SetPosition_v.Y] = true; labels[w.text] = true end
+        local n = 0
+        for _ in pairs(ys) do n = n + 1 end
+        eq(n, 1, "one row of ours above SB's bar") ok(labels.Customize, 'the short label drawn')
+        eq(#p.root.children, 4, 'every hint')
+    end,
 })
