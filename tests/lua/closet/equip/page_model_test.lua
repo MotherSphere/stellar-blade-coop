@@ -36,8 +36,13 @@ local function make(list, cam)
         turn = function(r, on) log('lily.turn ' .. r .. ' ' .. tostring(on)); s.lily_on[r] = on; return true end,
         step = function(r, c, d) log('lily.step ' .. r .. ' ' .. c .. ' ' .. d); return true end,
         off = function() log('lily.off') end}
+    s.adam_on = {} -- Adam's own palette's roles turned on.
+    local adam_colour = {get = function(r) return s.adam_on[r] == true, {R = 0, G = 0, B = 0} end,
+        turn = function(r, on) log('adam.turn ' .. r .. ' ' .. tostring(on)); s.adam_on[r] = on; return true end,
+        step = function(r, c, d) log('adam.step ' .. r .. ' ' .. c .. ' ' .. d); return true end,
+        off = function() log('adam.off') end}
     local pm = PageModel.new({model = {options = function(fit) return OPTIONS[fit] or {} end}, options = options,
-        colour = colour, lily_colour = lily_colour, shape = {off = function() log('shape.off') end},
+        colour = colour, lily_colour = lily_colour, comrade_colours = {adam = adam_colour}, shape = {off = function() log('shape.off') end},
         presets = {list = function() return list or {{n = 1, fit = 'x'}} end,
             wear = function(n) log('presets.wear ' .. n); if s.wear_fails then return false, 'gone' end return true end, delete = function(n) log('presets.delete ' .. n) end,
             overwrite = function(n) log('presets.overwrite ' .. n); return true end,
@@ -51,7 +56,10 @@ local function make(list, cam)
             return true
         end, choices = function() return s.worn end},
         words = function() return T.en end, studio = {show = function(c) s.shows[#s.shows + 1] = c; return true end,
-            lily = function(fit) s.lilies = s.lilies or {}; s.lilies[#s.lilies + 1] = fit end,
+            comrade = function(kind, fit)
+                if kind == 'lily' then s.lilies = s.lilies or {}; s.lilies[#s.lilies + 1] = fit
+                else s.comrades = s.comrades or {}; s.comrades[#s.comrades + 1] = kind .. ' ' .. fit end
+            end,
             stock_tints = function() return s.tints end},
         tell = function(key) s.tells[#s.tells + 1] = key end, cam = cam,
         log = function(m) s.calls[#s.calls + 1] = 'log ' .. m end})
@@ -284,6 +292,29 @@ return run('page_model', {
         pm.open_outfit(nil, nil, 'lily')
         change(pm, 'rgb:primary:r', 1)
         eq(count(s.calls, 'lily.step primary r 1'), 2, "Lily's stock suit: her palette too")
+    end,
+    -- Adam's page ('adam', closet/equip/comrades.lua): his preview on his studio body, his own palette written; EVE's
+    -- and Lily's untouched.
+    an_adam_page_previews_on_adam_and_writes_his_palette = function()
+        local pm, s = make()
+        s.adam_on.primary = true
+        pm.open_outfit('y', {{fit = 'y'}}, 'adam')
+        change(pm, 'rgb:primary:r', 1)
+        eq(#s.shows, 0, 'never on EVE') eq(s.lilies, nil, 'never on Lily')
+        same(s.comrades, {'adam y', 'adam y'}, 'on Adam at the open and the change')
+        eq(count(s.calls, 'adam.step primary r 1'), 1, "Adam's palette stepped")
+        for _, c in ipairs(s.calls) do
+            ok(not c:find('^colour%.') and not c:find('^lily%.'), "EVE's and Lily's palettes untouched: " .. c)
+        end
+    end,
+    -- A comrade with no palette given (the Drone here): no colour row, so EVE's palette is never written for it.
+    a_comrade_with_no_palette_gets_no_colour_rows = function()
+        local pm, s = make()
+        s.on.primary = true
+        pm.open_outfit(nil, nil, 'drone')
+        for _, id in ipairs(ids(pm)) do
+            ok(not id:find('^role:') and not id:find('^rgb:'), 'no colour row: ' .. id)
+        end
     end,
     hair_global_shows_only_mapped_roles = function()
         local Fits = require('closet.fits')

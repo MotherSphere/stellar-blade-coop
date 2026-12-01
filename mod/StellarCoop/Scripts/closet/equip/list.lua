@@ -1,8 +1,8 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Stellar Closet inside SB's Equipment page: our rows (closet/equip/rows.lua) in SB's Nano Suit, Lily Clothes and
--- Earring lists,
+-- Stellar Closet inside SB's Equipment page: our rows (closet/equip/rows.lua) in SB's Nano Suit and Earring lists and
+-- the comrades' Clothes lists (Lily's, Adam's, the Drone's),
 -- display only. Each tick on an open list (STATE) it appends copies of SB's row object (BP_EquipInvenData_C) with
 -- DataIndex -1 after SB's rows. It adds them again once after SB rebuilds the list (Y sort, an equip, LB/RB, a
 -- reopen). SB equips by the selected index into its native array. Its equip, favourite and hover ignore an index
@@ -24,8 +24,8 @@
 --   STATE: WB_Equip_Inven Collapsed on the grid, SelfHitTestInvisible on a list; gone on the Hair Salon [V P4 log].
 --   SortIndex: an int of WB_Equip_Inven that SB's sort writes by name before its UpdateSort event (FUN_141dca650,
 --     called by FUN_141dcda10, the UI_FaceButton_Top handler's step) [V Ghidra 29 Nov 2026].
---   KIND: SlotType 1 NanoSuit, 6 Acc (Face Decorations), 7 EarRing, 9 Lily; WB_Equip_LookButton1 NanoSuit,
---     2 Acc, 3 EarRing, 5 Lily, 7 Hair (the Hair Salon). FUN_141dcffd0 binds each LookButton with FUN_141dd08a0's
+--   KIND: SlotType 1 NanoSuit, 6 Acc (Face Decorations), 7 EarRing, 8 Drone, 9 Lily, 10 Adam; WB_Equip_LookButton1
+--     NanoSuit, 2 Acc, 3 EarRing, 4 Drone, 5 Lily, 6 Adam, 7 Hair (the Hair Salon). FUN_141dcffd0 binds each LookButton with FUN_141dd08a0's
 --     fourth argument as that SlotType (LookButton5, 9; LookButton2, 6) [V Ghidra 30 Nov 2026] [V P4 log]
 --     [V log 2026-11-30 13:56:24: SlotType 9, LookButton 5]. The last focused LookButton lags one open behind
 --     [V P4 log KIND], so SB's first row's SlotType answers first and the button answers only for an empty list.
@@ -45,19 +45,26 @@
 --     (closet/equip/names.lua), written on SB's list data and title only (display only). The list draws its entries
 --     again by UListViewBase.RegenerateAllEntries (name string 0x1461ebc38 [V Ghidra 1 Dec 2026]; closet/equip/
 --     region_list.lua calls it too). A drawn entry that still shows a key (the face accessory list, 1 Dec 2026) gets
---     the words on its own text block. A list of no closet kind (Adam's, the Drone's) gets its detail title named too.
+--     the words on its own text block. A list of no closet kind (an Exospine or Gear list) gets its detail title named
+--     too.
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Names=require('closet.equip.names')
+local Comrades=require('closet.equip.comrades')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
     'RedDotState','ItemAlias','StoreCount','ChargeCount','OverrideHide','bFavorites'} -- [V P3 log:597-611]
 List.MARK=-1 -- Our rows' DataIndex.
-List.BY_SLOT={[1]='suit',[6]='face',[7]='earring',[9]='lily'} -- SlotType -> kind [V FUN_141dcffd0].
-List.SLOT={suit=1,face=6,earring=7,lily=9}
-List.BUTTONS={[1]='suit',[2]='face',[3]='earring',[5]='lily'} -- WB_Equip_LookButtonN -> kind; LookButton7 the salon.
+List.BY_SLOT={[1]='suit',[6]='face',[7]='earring'} -- SlotType -> kind [V FUN_141dcffd0].
+List.SLOT={suit=1,face=6,earring=7}
+List.BUTTONS={[1]='suit',[2]='face',[3]='earring'} -- WB_Equip_LookButtonN -> kind; LookButton7 the salon.
+-- The comrades' lists (closet/equip/comrades.lua): Lily 9 and 5, Adam 10 and 6, the Drone 8 and 4 [V FUN_141dcffd0].
+for _,k in ipairs(Comrades.KINDS) do
+    local c=Comrades[k]
+    List.BY_SLOT[c.slot],List.SLOT[k],List.BUTTONS[c.button]=k,c.slot,k
+end
 List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks that read a raw key [game logs 1 Dec].
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
@@ -300,7 +307,7 @@ function List.new(o)
             if x and full(x)==k.full then x[prop]=fn(k.row)==true end
         end
     end
-    -- On an open Nano Suit, Lily Clothes, Earring or Face Decorations list: our rows added when missing (none on
+    -- On an open Nano Suit, comrade Clothes, Earring or Face Decorations list: our rows added when missing (none on
     -- Face Decorations), the detail panel written on ours; the kind.
     function self.tick()
         local m=o.master and U.valid(o.master())
@@ -323,7 +330,7 @@ function List.new(o)
                     :format(sb[1] and tostring(sb[1].o.SlotType) or 'none',#sb,tostring(button or 'none')))
             end
             off(set)
-            -- A list of no closet kind (Adam's, the Drone's): SB's detail title still gets words for a raw key.
+            -- A list of no closet kind (an Exospine or Gear list): SB's detail title still gets words for a raw key.
             name_title(not hiding() and child(set,'WB_DetailSelect'))
             return nil
         end

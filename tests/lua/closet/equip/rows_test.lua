@@ -217,6 +217,25 @@ return run('rows', {
             for _, id in ipairs(eve) do ok(id ~= 'custom:c.lily', id) end
         end)
     end,
+    -- Adam's and the Drone's Clothes lists show only their own FullOutfit fits; with none installed, no row of ours.
+    comrade_outfits_are_on_their_lists_only = function()
+        local all = packs()
+        all['c.adam'] = suit('Coat', 'custom')
+        all['c.adam'].CharacterID = 'ADAM'
+        all['c.drone'] = suit('Shell', 'custom')
+        all['c.drone'].CharacterID = 'DRONE'
+        with(all, presets(PRESETS), function(m)
+            same(ids(Rows.list(m, 'adam', opts({filter = 'custom'}))), {'custom:c.adam'})
+            same(ids(Rows.list(m, 'drone', opts({filter = 'custom'}))), {'custom:c.drone'})
+            same(ids(Rows.list(m, 'lily', opts({filter = 'custom'}))), {})
+            same(ids(Rows.list(m, 'suit', opts({filter = 'custom'}))), {'custom:c.a', 'custom:c.b'})
+            local worn = Rows.list(m, 'adam', opts({filter = 'custom', choices = {FullOutfit = 'c.adam'}}))
+            eq(worn[1].worn, true, "Adam's choice marks his row")
+        end)
+        with(packs(), presets(PRESETS), function(m)
+            same(ids(Rows.list(m, 'adam', opts({filter = 'custom'}))), {}, 'no Adam pack: no row')
+        end)
+    end,
     a_face_list_has_no_rows = function()
         with(packs(), nil, function(m) same(Rows.list(m, 'face', opts()), {}) end)
     end,

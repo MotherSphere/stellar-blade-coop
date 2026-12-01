@@ -25,7 +25,7 @@ Clean-room rules for this code (`mod/StellarCoop/Scripts/closet/cns_import.lua`)
 | `UniqueFitID` | item `Id` = `cns:<UniqueFitID>` |
 | `OutfitPaths` / `OutfitDatas` | `Variants` (OutfitDatas wins when it has entries) |
 | `UserConfigs` | kept as is; missing lists become empty |
-| `CharacterID` | `EVE` in any case is imported; other characters are skipped for now |
+| `CharacterID` | `EVE` in any case is imported; `LILY`, `ADAM` and `DRONE` only for `Body` entries; other characters are skipped |
 
 ## The pack catalogue
 

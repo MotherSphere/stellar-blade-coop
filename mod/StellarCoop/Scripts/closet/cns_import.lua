@@ -15,7 +15,8 @@
 --   Eyes, Ears                -> Mask, Glasses, EarringL or Headwear (CnsImport.head_slot)
 --   Hair                      -> Hair, or Ponytail when MeshSubType is PonyTail (any case)
 -- Its variants (OutfitPaths, or OutfitDatas, which wins when it has entries) stay together on the item, as do its
--- UserConfigs. Entries for EVE and Lily are imported (Lily's outfits show on her Clothes list). Entries for other characters are skipped.
+-- UserConfigs. Entries for EVE, Lily, Adam and the Drone are imported (a comrade's outfits show on its Clothes list).
+-- A comrade's other pieces (hair, head) and entries for other characters are skipped.
 -- A Body outfit's MaterialToggles become PieceHints: a guess, from each toggle's name, at which slot that material
 -- slot's piece belongs to. The options page sorts the outfit's pieces into sections by them (closet/ui/model.lua).
 -- On the outfit worn whole they give a closet slot to each material slot the hand fit map leaves without one
@@ -26,6 +27,8 @@ local Slots = require('closet.slots')
 local CnsImport = {}
 
 CnsImport.ID_PREFIX = 'cns:'
+-- The characters whose entries are imported (closet/equip/comrades.lua lists Lily's, Adam's and the Drone's lists).
+CnsImport.CHARACTERS = {EVE = true, LILY = true, ADAM = true, DRONE = true}
 
 local SLOT_OF = {body = Slots.FULL_OUTFIT, [''] = Slots.FULL_OUTFIT, face = 'Face', ears = 'Ears', eyes = 'Eyes',
     weapon = 'Weapon', hair = 'Hair'}
@@ -223,9 +226,14 @@ function CnsImport.parse(text_in, source)
                 err(where, 'no UniqueFitID')
             elseif seen[id] then
                 err(where, 'UniqueFitID repeats ' .. seen[id])
-            elseif character ~= 'EVE' and character ~= 'LILY' then
+            elseif not CnsImport.CHARACTERS[character] then
                 seen[id] = where
                 out.skipped[#out.skipped + 1] = ('%s: %s: %s is for %s'):format(source, where, id, character)
+            elseif character ~= 'EVE' and slot and slot ~= Slots.FULL_OUTFIT then
+                -- A comrade has only its Clothes list: its other pieces would land on EVE's lists.
+                seen[id] = where
+                out.skipped[#out.skipped + 1] = ('%s: %s: %s is a %s piece for %s'):format(source, where, id, slot,
+                    character)
             elseif not slot then
                 seen[id] = where
                 err(where, 'unknown FitMeshType ' .. tostring(entry.FitMeshType))

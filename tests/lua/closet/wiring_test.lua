@@ -263,7 +263,13 @@ local tests = {
         given.dress.unpaint()
         eq(given.unpainted, 1, "the dress's unpaint is the world tint's")
         -- The world Lily (closet/lily_world.lua): her choice is the studio's, her palette her own.
-        eq(given.lily_world.worn, given.studio_part.lily_worn) eq(given.lily_world.lily_colour, given.studio.lily_colour)
+        eq(given.lily_world.worn, given.studio_part.lily_worn) eq(given.lily_world.lily_colour, given.studio.colours.lily)
+        -- Each comrade (closet/equip/comrades.lua) has a palette of its own on the studio: never EVE's, never another's.
+        local seen = {[given.world_tint.colour] = true}
+        for _, k in ipairs({'lily', 'adam', 'drone'}) do
+            local c = given.studio.colours[k]
+            ok(c and not seen[c], k .. ': its own palette') seen[c or k] = true
+        end
     end,
     -- The studio part (closet/equip/studio.lua): one, with added parts (the PARTS pick: yes), ticked by the page
     -- after the list and the salon, after the options layer, under the page's guard.

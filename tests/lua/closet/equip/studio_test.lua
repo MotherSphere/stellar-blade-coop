@@ -113,7 +113,7 @@ end
 
 -- The fake options, colour and shape layers: each painter counted, each paint recorded {layer, parts, again}.
 local function layers(w)
-    local L = {made = {options = 0, colour = 0, lily = 0, shape = 0}, paints = {}, ticks = 0}
+    local L = {made = {options = 0, colour = 0, lily = 0, adam = 0, shape = 0}, paints = {}, ticks = 0}
     -- Each paint names its painter: 'colour1' EVE's, 'lily1' Lily's (her own palette), 'options2' Lily's options.
     L.answers = {owns = function() return false end, holds = function() return false end, shaped = function() end}
     local function painter(name)
@@ -133,6 +133,7 @@ local function layers(w)
     L.options = {painter = painter('options'), tick = tick, toggles = function() end}
     L.colour = {painter = painter('colour'), tick = tick}
     L.lily = {painter = painter('lily'), tick = tick} -- Lily's own palette (wiring.lua's second closet/colour.lua).
+    L.adam = {painter = painter('adam'), tick = tick} -- Adam's own palette.
     L.shape = {painter = painter('shape'), tick = tick}
     return L
 end
@@ -179,7 +180,7 @@ local function world(o)
     w.finds = 0
     w.L = layers(w)
     local args = {log = function(m) w.log[#w.log + 1] = m end, fits = Fits, options = w.L.options,
-        colour = w.L.colour, lily_colour = w.L.lily, shape = w.L.shape, toggles = function() end, packs = function() end,
+        colour = w.L.colour, lily_colour = w.L.lily, colours = {adam = w.L.adam}, shape = w.L.shape, toggles = function() end, packs = function() end,
         find = function() w.finds = w.finds + 1; return w.found end, clock = function() return w.now end}
     for k, v in pairs(o or {}) do args[k] = v end
     w.studio = require('closet.equip.studio').new(args)
@@ -242,13 +243,13 @@ run('studio_test', {
     end),
     the_studio_paints_with_its_own_painters = done(function()
         local w = world()
-        same(w.L.made, {options = 2, colour = 1, lily = 1, shape = 1},
-            "each painter made once in new, Lily's options and colour (her own palette) too")
+        same(w.L.made, {options = 3, colour = 1, lily = 1, adam = 1, shape = 1},
+            "each painter made once in new, each comrade's options and colour (its own palette) too")
         eq(w.L.colour_given, w.L.answers, 'the colour painter asks the studio options answers')
         eq(w.L.shape_given, w.L.answers, 'the shape painter too')
         ok(w.studio.show(SUIT_LOOK))
         w.studio.tick() w.studio.tick()
-        same(w.L.made, {options = 2, colour = 1, lily = 1, shape = 1}, 'no other painter made')
+        same(w.L.made, {options = 3, colour = 1, lily = 1, adam = 1, shape = 1}, 'no other painter made')
         eq(w.L.ticks, 0, "the layers' own ticks are never called")
         local layers_seen = {}
         for i = 1, 3 do layers_seen[i] = eves(w)[i].layer end
@@ -424,6 +425,40 @@ run('studio_test', {
         eq(w2.studio.lily_worn(), 'l.suit', 'read at new')
         w2.studio.actor() w2.studio.tick()
         eq(path(w2.s1.Lily_Mesh_Body), LSUIT, 'the kept choice on a new studio')
+    end),
+    -- Adam (closet/equip/comrades.lua): his outfit previews and is worn on Adam_Mesh_Body only, painted by his own
+    -- painters; Lily and EVE stay untouched. The Drone has no palette given: left out, no error.
+    adam_previews_wears_and_paints_on_his_body_only = done(function()
+        local file = {}
+        local store = {save = function(l) file.line = l; return true end, load = function() return file.line end,
+            clear = function() file.line = nil end}
+        local w = world({stores = {adam = store}})
+        local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
+        adam.SkeletalMesh = w.assets[LILY_OWN]
+        adam.mats[1] = mat('/Game/A/MI_Adam.MI_Adam', {'BaseTint'})
+        w.s1.Adam_Mesh_Body = adam
+        w.studio.comrade('drone', 'l.suit')
+        w.studio.comrade('adam', false)
+        w.studio.actor() w.studio.tick()
+        local p = by(w, 'adam1')
+        eq(p[#p].parts[1].c, adam, "SB's row: his stock look on his own painter")
+        eq(w.studio.stock_tints(), 1, "Adam's side: his stock tint slots")
+        w.studio.comrade('adam', 'l.suit') w.studio.tick()
+        eq(path(adam), LSUIT, 'the outfit on Adam_Mesh_Body')
+        eq(path(w.s1.Lily_Mesh_Body), LILY_OWN, 'Lily untouched') eq(path(w.s1.MeshBody), OWN, 'EVE untouched')
+        eq(count(w, 'adam: preview l.suit on Adam_Mesh_Body'), 1)
+        for _, x in ipairs(by(w, 'lily1')) do
+            for _, part in ipairs(x.parts) do ok(part.c ~= adam, "Lily's painter never paints Adam") end
+        end
+        ok(w.studio.comrade_wear('adam', 'l.suit'))
+        eq(file.line, 'l.suit', 'kept in his file') eq(w.studio.comrade_worn('adam'), 'l.suit')
+        eq(w.studio.lily_worn(), nil, "Lily's choice unchanged")
+        w.studio.comrade('adam', nil) w.studio.tick()
+        eq(path(adam), LSUIT, 'off his list: his worn choice shows')
+        ok(w.studio.comrade_wear('adam', nil))
+        w.studio.tick()
+        eq(path(adam), LILY_OWN, "Unequip: SB's own Adam back") eq(file.line, nil)
+        eq(w.studio.comrade_wear('drone', 'l.suit'), false, 'no Drone palette: no Drone')
     end),
     -- Lily with no mesh (not shown): nothing is put on until SB gives her one.
     a_lily_with_no_mesh_waits = done(function()

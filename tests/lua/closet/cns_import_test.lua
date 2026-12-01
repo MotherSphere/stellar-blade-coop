@@ -63,9 +63,15 @@ local tests={
         eq(one('[{"UniqueFitID":"a","CharacterID":"Eve","OutfitPaths":["/Game/M/A.A"]}]').CharacterID, 'EVE', 'Eve')
         local lily = one('[{"UniqueFitID":"l","CharacterID":"Lily","OutfitPaths":["/Game/M/A.A"]}]')
         eq(lily.CharacterID, 'LILY', 'Lily is imported')
-        local out = CnsImport.parse('[{"UniqueFitID":"d","CharacterID":"DRONE","OutfitPaths":["/Game/M/A.A"]},' ..
-            '{"UniqueFitID":"a","CharacterID":"ADAM","OutfitPaths":["/Game/M/A.A"]}]', 's')
-        eq(#out.items, 0, 'none imported') eq(#out.skipped, 2, 'both skipped') same(out.errors, {}, 'not errors')
+        -- Adam's and the Drone's outfits show on their own Clothes lists (closet/equip/comrades.lua).
+        eq(one('[{"UniqueFitID":"d","CharacterID":"Drone","OutfitPaths":["/Game/M/A.A"]}]').CharacterID, 'DRONE')
+        eq(one('[{"UniqueFitID":"a","CharacterID":"Adam","OutfitPaths":["/Game/M/A.A"]}]').CharacterID, 'ADAM')
+        local out = CnsImport.parse('[{"UniqueFitID":"t","CharacterID":"TACHY","OutfitPaths":["/Game/M/A.A"]}]', 's')
+        eq(#out.items, 0, 'none imported') eq(#out.skipped, 1, 'skipped') same(out.errors, {}, 'not errors')
+        -- A comrade has only its Clothes list: its hair or head piece is skipped, so it never lands on EVE's lists.
+        out = CnsImport.parse('[{"UniqueFitID":"h","CharacterID":"Adam","FitMeshType":"Hair",' ..
+            '"OutfitPaths":["/Game/M/A.A"]}]', 's')
+        eq(#out.items, 0, "Adam's hair not imported") eq(#out.skipped, 1, 'skipped') same(out.errors, {})
     end,
     outfit_datas_win = function()
         local item = one([=[[{"UniqueFitID":"a","OutfitPaths":["/Game/M/Old.Old"],

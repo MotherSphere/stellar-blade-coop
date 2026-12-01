@@ -76,7 +76,7 @@ return run('list', {
         l.tick()
         eq(F.count('SetText Text_Name'), 0, 'no second write')
     end,
-    -- A list of no closet kind (Adam's or the Drone's clothes): SB's detail title still gets words for a raw key.
+    -- A list of no closet kind (an Exospine list): SB's detail title still gets words for a raw key.
     a_list_of_no_kind_names_its_detail_title = function()
         F.reset()
         local p = F.page({items = sb(2, 3), focused = 6})
@@ -476,6 +476,17 @@ return run('list', {
         local l, spy = make(p)
         eq(l.tick(), 'lily') eq(spy.rows[1][1], 'lily') eq(ours(p.lv), 10)
         eq(p.lv.items[#p.lv.items].SlotType, 9)
+    end,
+    -- Adam's Clothes (SlotType 10, LookButton 6) and the Drone's (SlotType 8, LookButton 4) [V FUN_141dcffd0:
+    -- tags GameMenuEquipAdam, GameMenuEquipDrone]: their kinds, our rows after SB's.
+    comrade_lists_get_our_rows = function()
+        for _, c in ipairs({{10, 6, 'adam'}, {8, 4, 'drone'}}) do
+            F.reset()
+            local p = F.page({items = sb(3, c[1]), focused = c[2]})
+            local l, spy = make(p)
+            eq(l.tick(), c[3]) eq(spy.rows[1][1], c[3]) eq(ours(p.lv), 10, c[3])
+            eq(List.BUTTONS[c[2]], c[3], c[3] .. ': an empty list answers by its button') eq(List.SLOT[c[3]], c[1])
+        end
     end,
     a_new_master_forgets_with_no_call = function()
         F.reset()

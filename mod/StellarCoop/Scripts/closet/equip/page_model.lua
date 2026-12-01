@@ -9,8 +9,8 @@
 --     this outfit.
 --     look is the preview look (the worn choices with fit): shown on the studio at the open and at each change.
 --     fit nil (an SB suit, an outfit with no options): Global colours only; with look nil the studio keeps SB's
---     preview (no show call). who 'lily': Lily's page, its fit previewed on the studio's Lily (studio.lily), never on
---     EVE.
+--     preview (no show call). who a comrade's kind ('lily', 'adam', 'drone'): that comrade's page, its fit previewed
+--     on the studio's comrade (studio.comrade), never on EVE, its Global colours its own palette.
 --   open_preset(n): a preset's page over the Presets list: Load (presets.wear, every page closes), Overwrite with
 --     current look (a Yes/No page first), Rename (the name page), Delete (a Yes/No page first).
 --   open_name(n): 12 rolling places of PageModel.CHARS from the preset's label (cut to 12), then Save.
@@ -34,10 +34,10 @@
 -- A change writes through its layer at once and answers 'set'. A select that leaves the page answers 'closet' and
 -- what page.lua does: 'back' (one level), 'close' (every level), 'name' and n, 'confirm' and what. nil: refused.
 --
--- o: {model=closet/ui/model.lua's, options, colour, lily_colour (Lily's own palette: get, turn, step, off; her page
---     writes it, never colour), shape (off, rows, get, step), presets (wear, overwrite, delete,
---     rename, list),
---     thumbs (clear), dress=M.closet (off, choices), words=fn -> ui/text's words, studio (show, lily, stock_tints),
+-- o: {model=closet/ui/model.lua's, options, colour, comrade_colours={[kind]=a comrade's own palette: get, turn, step,
+--     off; its page writes it, never colour} (lily_colour stands for comrade_colours.lily), shape (off, rows, get,
+--     step), presets (wear, overwrite, delete, rename, list),
+--     thumbs (clear), dress=M.closet (off, choices), words=fn -> ui/text's words, studio (show, comrade, stock_tints),
 --     tell=fn(key: 'closet.reset_done'), log, cam=nil (Task 9: forget on reset)}
 local Fits = require('closet.fits')
 local Colour = require('closet.colour')
@@ -50,6 +50,9 @@ local function digits(step) return math.min(3, #((('%g'):format(step or 1)):matc
 
 function PageModel.new(o)
     local self = {LIST = 0} -- No list widgets.
+    local palettes = {} -- Each comrade's own palette by kind.
+    for k, v in pairs(o.comrade_colours or {}) do palettes[k] = v end
+    palettes.lily = palettes.lily or o.lily_colour
     local log = o.log or function() end
     local page = nil -- {kind, fit, look, open} | {kind='preset', n} | {kind='name', n, chars} | {kind='confirm', what}
     local rows, mine = {}, {} -- The page's row tables by id (the page keeps its cursor by identity); ours.
@@ -60,9 +63,9 @@ function PageModel.new(o)
     end
     local function show()
         local look = page.look
-        -- A Lily outfit's page: its outfit on the studio's Lily, never on EVE.
-        if page.who == 'lily' then
-            if page.fit then o.studio.lily(page.fit) end
+        -- A comrade's outfit page: its outfit on the studio's comrade, never on EVE.
+        if page.who then
+            if page.fit then o.studio.comrade(page.who, page.fit) end
         elseif look and #look > 0 then o.studio.show(look) end
         return 'set'
     end
@@ -93,8 +96,10 @@ function PageModel.new(o)
 
     local function global_rows(t, roles)
         local list = {}
-        local pal = page.who == 'lily' and o.lily_colour or o.colour -- Lily's page: her own palette, never EVE's.
-        for _, role in ipairs(roles) do
+        -- A comrade's page: its own palette, never EVE's (none given: no colour rows).
+        local pal = o.colour
+        if page.who then pal = palettes[page.who] end
+        for _, role in ipairs(pal and roles or {}) do
             local on, c = pal.get(role)
             list[#list + 1] = rolling('role:' .. role, t.closet.colour.roles[role], on and t.closet.options.on or
                 t.closet.options.off, function() return wrote(pal.turn(role, not on)) end)
@@ -303,7 +308,7 @@ function PageModel.new(o)
                         return 'closet', 'close'
                     end
                     o.colour.off()
-                    o.lily_colour.off()
+                    for _, pal in pairs(palettes) do pal.off() end
                     o.shape.off()
                     o.options.off()
                     o.tell('closet.reset_done')

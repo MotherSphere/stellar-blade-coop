@@ -2,11 +2,11 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet inside SB's Equipment page: the rows we add after SB's own rows in its Nano Suit, Hair and Earring
--- lists and on Lily's Clothes list. Pure Lua, no engine calls: closet/ui/model.lua's rows and tiles, in SB's
+-- lists and on a comrade's Clothes list (Lily's, Adam's, the Drone's: closet/equip/comrades.lua). Pure Lua, no engine calls: closet/ui/model.lua's rows and tiles, in SB's
 -- order, with their text.
 --
 -- Rows.list(model, kind, o) -> {{id, text, icon, fit | action, worn, fav, display}, ...}
---   kind  'suit', 'lily', 'hair' or 'earring'
+--   kind  'suit', 'hair', 'earring' or a comrade's kind ('lily', 'adam', 'drone')
 --   o     {filter='all'|'stock'|'custom' (default 'all'), owned={[ItemAlias name]=true} (the items SB's list holds, by
 --         item row or equipment alias: a stock suit, hair or earring in it gets no row, SB shows it),
 --         is_fav=function(fit)->bool, choices={[slot]=fit} (the worn choices), words=closet.equip's language table,
@@ -18,13 +18,15 @@
 -- A stock row SB does not own has display = true (shown for preview only). Ids: 'custom:<fit>', 'stock:<fit>',
 -- 'pack:<fit>' (a hair, ponytail or earring pack fit), 'sort' (with sort_row), 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
 local Fits = require('closet.fits')
+local Comrades = require('closet.equip.comrades')
 local Rows = {}
 
 Rows.FILTERS = {'all', 'stock', 'custom'}
 -- The slots whose choice marks a row as worn.
-Rows.SLOTS = {suit = {'FullOutfit'}, lily = {'FullOutfit'}, hair = {'Hair', 'Ponytail', 'PonytailShort'},
+Rows.SLOTS = {suit = {'FullOutfit'}, lily = {'FullOutfit'}, adam = {'FullOutfit'}, drone = {'FullOutfit'}, hair = {'Hair', 'Ponytail', 'PonytailShort'},
     earring = {'EarringL'}, face = {'Glasses'}}
--- A pack fit's CharacterID (closet/cns_import.lua): EVE's Nano Suit list and Lily's Clothes list share FullOutfit.
+-- A pack fit's CharacterID (closet/cns_import.lua): EVE's Nano Suit list and each comrade's Clothes list share
+-- FullOutfit.
 local function who(fit) return (Fits.get(fit) or {}).CharacterID or 'EVE' end
 
 -- A stock fit's ItemAlias name: its fit id without the 'SB.' of closet/suits.lua and closet/head/stock.lua.
@@ -54,12 +56,12 @@ function Rows.list(model, kind, o)
     -- A stock row SB's own list holds is skipped (SB shows it).
     -- SB's ItemAlias may be the item row (the fit id) or the equipment alias (fit.Alias): either one counts.
     local function has_owned(fit)
-        return (kind == 'suit' or kind == 'lily' or kind == 'hair' or kind == 'earring')
+        return (kind == 'suit' or Comrades.is(kind) or kind == 'hair' or kind == 'earring')
             and (owned[alias(fit)] or owned[(Fits.get(fit) or {}).Alias or false]) or false
     end
 
-    if kind == 'suit' or kind == 'lily' then
-        local want = kind == 'lily' and 'LILY' or 'EVE'
+    if kind == 'suit' or Comrades.is(kind) then
+        local want = kind == 'suit' and 'EVE' or Comrades[kind].id
         local custom, stock = {}, {}
         for _, row in ipairs(model.rows('full')) do
             if row.filter then -- The model's filter row: no row (the sort is SB's Triangle hint).

@@ -96,16 +96,24 @@ M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
     ponytail=head.ponytail, -- Her ponytail as shown: SB's goes into a preset whose look has no ponytail of its own.
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
--- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it. Lily's
--- closet choice on the studio's Lily is kept in coop-closet-lily.txt (Studio.FILE).
+-- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it. Each
+-- comrade's closet choice on the studio (Lily, Adam, the Drone: closet/equip/comrades.lua) is kept in its own file
+-- (coop-closet-lily.txt, coop-closet-adam.txt, coop-closet-drone.txt).
 local Studio=require('closet.equip.studio')
--- Lily's own palette (coop-closet-lily-colour.txt): only the studio's Lily painter and her Colour & options page use
--- it, so EVE's palette never paints Lily and hers never paints EVE. No dress and no tick: it paints only by painter.
-local lily_colour=Colour.new({dress={},store=M.link and M.link.store(Studio.COLOUR),options=options,
-    log=function(m) print('[StellarCoop][CL] lily '..tostring(m)..'\n') end})
-local studio=Studio.new({lily_store=M.link and M.link.store(Studio.FILE),log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+local Comrades=require('closet.equip.comrades')
+-- Each comrade's own palette (coop-closet-<kind>-colour.txt): only the studio's painter of that comrade and its Colour
+-- & options page use it, so EVE's palette never paints a comrade, a comrade's never paints EVE or another comrade. No
+-- dress and no tick: it paints only by painter.
+local comrade_colours,comrade_stores={},{}
+for _,k in ipairs(Comrades.KINDS) do
+    comrade_colours[k]=Colour.new({dress={},store=M.link and M.link.store(Comrades[k].colour),options=options,
+        log=function(m) print('[StellarCoop][CL] '..k..' '..tostring(m)..'\n') end})
+    comrade_stores[k]=M.link and M.link.store(Comrades[k].file)
+end
+local lily_colour=comrade_colours.lily
+local studio=Studio.new({stores=comrade_stores,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
-    colour=colour,lily_colour=lily_colour,shape=shape,parts=true})
+    colour=colour,colours=comrade_colours,shape=shape,parts=true})
 -- Lily in the world (closet/lily_world.lua): her closet choice and her own palette on the world Lily's body, ticked
 -- after the world tint, stopped at coop off. Never on EVE: the player is never a candidate.
 local lily_world=require('closet.lily_world').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
@@ -138,8 +146,8 @@ end
 local function rows_of(kind,owned,filter)
     local w=words()
     local f=filter or M.closet_equip.filter() or 'all'
-    -- Lily's rows are marked worn by her own closet choice (the studio's), never by EVE's.
-    local choices=kind=='lily' and {FullOutfit=studio.lily_worn()} or worn()
+    -- A comrade's rows are marked worn by its own closet choice (the studio's), never by EVE's.
+    local choices=Comrades.is(kind) and {FullOutfit=studio.comrade_worn(kind)} or worn()
     return Rows.list(model,kind,{filter=f,owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
         choices=choices,words=w.equip})
@@ -241,7 +249,7 @@ local paced=setmetatable({tick=function()
 end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
-equip={list=paced,salon=salon,studio=studio,lily_colour=lily_colour,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
+equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=function()
         return M.words and M.words() or T.en end,
@@ -379,7 +387,7 @@ equip=function(M,Ui)
         mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
         pointer=function() if M.kit then return M.kit.pointer() end end})
     local pm=require('closet.equip.page_model').new({model=equip.model,options=M.closet_options,
-        colour=M.closet_colour,lily_colour=equip.lily_colour,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
+        colour=M.closet_colour,comrade_colours=equip.comrade_colours,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
         words=equip.words,studio=equip.studio,log=equip.log,cam=cam,
         tell=function(key) -- 'closet.reset_done': that text of each language.
             if M.tell then M.tell(function(t) for k in key:gmatch('[^.]+') do t=t[k] end return t end) end

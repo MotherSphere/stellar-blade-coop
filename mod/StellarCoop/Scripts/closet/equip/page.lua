@@ -154,6 +154,7 @@ local Fits=require('closet.fits')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
 local RegionList=require('closet.equip.region_list')
+local Comrades=require('closet.equip.comrades')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
 for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot','show','frame'}) do
@@ -205,7 +206,7 @@ function EquipPage.new(o)
     local top_at=-math.huge -- clock() when the top hold turned on: presses read in the TOP_SETTLE s after are dropped.
     local said_top=false -- The top hold's refusal logged.
     local said_sort=false -- SortIndex not read on an open Nano Suit list logged.
-    local lily_scanned=false -- One preview-mesh walk on Lily's Clothes (notes 22 and 23).
+    local scanned={} -- [kind]: one preview-mesh walk on a comrade's Clothes list (notes 22 and 23).
     local up=false -- The page (or the salon) shows: set by tick.
     local at=-math.huge -- No list read before this clock.
     local cur=nil -- {row, kind} under the cursor at the last read (row nil: SB's).
@@ -301,7 +302,7 @@ function EquipPage.new(o)
     end
     -- choices with row's fit: a suit worn whole (the head choices stay), a head piece in its own slot.
     local function with(choices,row,kind)
-        if kind=='suit' or kind=='lily' then return model.whole(row.fit,choices) end
+        if kind=='suit' or Comrades.is(kind) then return model.whole(row.fit,choices) end
         local f=Fits.get(row.fit)
         if not f then return choices end
         return model.choose(choices,f.Slot,row.fit)
@@ -322,7 +323,8 @@ function EquipPage.new(o)
     -- Our rows of the kind's list marked worn by the closet's choices now.
     local function mark_worn(target,kind)
         local by={}
-        if kind=='lily' then by.FullOutfit=studio.lily_worn() -- Lily's own choice (studio.lily_wear), not EVE's.
+        -- A comrade's own choice (studio.comrade_wear), not EVE's.
+        if Comrades.is(kind) then by.FullOutfit=studio.comrade_worn(kind)
         else for _,c in ipairs(worn()) do for _,s in ipairs(slots(c)) do by[s]=c.fit end end end
         target.mark('Equiped',function(r)
             if not r.fit then return false end
@@ -332,8 +334,8 @@ function EquipPage.new(o)
     end
     -- kind's closet choice off (an SB equip), when one is set.
     local function drop(kind,target)
-        if kind=='lily' then -- SB's own Lily equip: Lily's closet choice off, never EVE's suit.
-            if studio.lily_worn() then studio.lily_wear(nil) end
+        if Comrades.is(kind) then -- SB's own equip on a comrade: its closet choice off, never EVE's suit.
+            if studio.comrade_worn(kind) then studio.comrade_wear(kind,nil) end
             return mark_worn(target,kind)
         end
         local c,hit=without(worn(),kind)
@@ -353,13 +355,16 @@ function EquipPage.new(o)
     local function hover(now)
         cur=now
         local w=worn()
-        -- Lily's Clothes: our row previews on the studio's Lily (studio.lily), SB's row shows SB's own Lily (false),
-        -- off her list her closet choice (nil). EVE keeps her worn look: a Lily outfit is never dressed on EVE.
-        if now.kind=='lily' then
-            studio.lily(now.row and now.row.fit or false)
+        -- A comrade's Clothes list: our row previews on the studio's comrade (studio.comrade), SB's row shows SB's own
+        -- (false), off its list its closet choice (nil). EVE keeps her worn look: a comrade's outfit is never dressed on
+        -- EVE or on another comrade.
+        for _,k in ipairs(Comrades.KINDS) do
+            if k~=now.kind then studio.comrade(k,nil) end
+        end
+        if Comrades.is(now.kind) then
+            studio.comrade(now.kind,now.row and now.row.fit or false)
             return show(w)
         end
-        studio.lily(nil)
         if not now.kind then return show(w) end
         local row=now.row
         if row then return show(row.fit and with(w,row,now.kind) or w) end
@@ -942,21 +947,23 @@ function EquipPage.new(o)
     -- change of list kind drops a closet sort so the Nano Suit Custom list does not stay on Lily's Clothes. SB's
     -- own step also teaches the sort label (learn_label).
     local function sort_read(kind)
-        if kind~='suit' and kind~='lily' and on_region()~='custom' then
+        local sorted=kind=='suit' or Comrades.is(kind) -- The Nano Suit list or a comrade's Clothes.
+        if not sorted and on_region()~='custom' then
             if sort then sort_off() end
             sort_last,sort_seen,sort_kind=nil,{},nil
             return
         end
-        if (kind=='suit' or kind=='lily') and sort_kind and sort_kind~=kind then
+        if sorted and sort_kind and sort_kind~=kind then
             if sort then sort_off() end
             sort_last,sort_seen=nil,{}
         end
-        if kind=='suit' or kind=='lily' then sort_kind=kind end
+        if sorted then sort_kind=kind end
         local v=list.sort_index and list.sort_index()
         if v==nil then
-            if (kind=='suit' or kind=='lily') and not said_sort then
+            if sorted and not said_sort then
                 said_sort=true
-                log("equip: SB's SortIndex does not read on the "..(kind=='lily' and "Lily Clothes" or "Nano Suit")
+                log("equip: SB's SortIndex does not read on the "
+                    ..(kind=='suit' and "Nano Suit" or Comrades[kind].name.." Clothes")
                     .." list: the Triangle hint steps the closet's sort")
             end
             return
@@ -1164,9 +1171,10 @@ function EquipPage.new(o)
         elseif row.action=='clear_thumbs' then open(function() pm.open_confirm('clear') end,row.id)
         elseif row.action=='reset' then open(function() pm.open_confirm('reset') end,row.id)
         elseif row.fit then
-            -- A Lily outfit is Lily's closet choice on the studio (studio.lily_wear), never worn on EVE. Select on
-            -- the worn one takes it off: SB's own Lily back.
-            if now.kind=='lily' then studio.lily_wear(studio.lily_worn()~=row.fit and row.fit or nil)
+            -- A comrade's outfit is its closet choice on the studio (studio.comrade_wear), never worn on EVE. Select
+            -- on the worn one takes it off: SB's own back.
+            if Comrades.is(now.kind) then
+                studio.comrade_wear(now.kind,studio.comrade_worn(now.kind)~=row.fit and row.fit or nil)
             else o.closet.wear(with(worn(),row,now.kind)) end
             mark_worn(now.target,now.kind)
         else return false end
@@ -1303,14 +1311,16 @@ function EquipPage.new(o)
         end
         if not (cur and cur.target==list) then return false end
         local row=cur.row
-        local who=cur.kind=='lily' and 'lily' or nil
-        -- A base-game suit row (SB's own, our stock row) in any sort, EVE's or Lily's: the Global colours alone, the
-        -- studio keeps the preview (Schizo 30 Nov 2026: colours on base-game suits). An action row opens nothing.
-        if (cur.kind=='suit' or cur.kind=='lily') and (row==nil or row.display) then
+        local who=Comrades.is(cur.kind) and cur.kind or nil
+        local dressed=cur.kind=='suit' or who~=nil -- The Nano Suit list or a comrade's Clothes.
+        -- A base-game suit row (SB's own, our stock row) in any sort, EVE's or a comrade's: the Global colours alone
+        -- (its own palette), the studio keeps the preview (Schizo 30 Nov 2026: colours on base-game suits). An action
+        -- row opens nothing.
+        if dressed and (row==nil or row.display) then
             return open(function() pm.open_outfit(nil,nil,who) end,row and row.id or nil,true)
         end
-        if not (has_options(row) and (cur.kind=='suit' or cur.kind=='lily')) then return false end
-        -- A Lily outfit's options page uses that outfit alone on the studio's Lily: never mixed into EVE's look.
+        if not (has_options(row) and dressed) then return false end
+        -- A comrade's outfit's options page uses that outfit alone on the studio's comrade: never mixed into EVE's.
         local look=who and {{fit=row.fit}} or with(worn(),row,'suit')
         local fit=row.fit
         return open(function() pm.open_outfit(fit,look,who) end,row.id,true)
@@ -1325,7 +1335,7 @@ function EquipPage.new(o)
         if cur.target==salon then return has_options(cur.row) end
         if cur.target~=list then return false end
         -- Base-game suit rows (SB's own, our stock row) open the Global colours; custom ones their page; action rows none.
-        return (cur.kind=='suit' or cur.kind=='lily') and (cur.row==nil or cur.row.display or has_options(cur.row))
+        return (cur.kind=='suit' or Comrades.is(cur.kind)) and (cur.row==nil or cur.row.display or has_options(cur.row))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()
@@ -1555,10 +1565,11 @@ function EquipPage.new(o)
                 if not framing then show(region_look(region.selected())) end -- Framing: the look kept.
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 sort_read(kind)
-                -- Lily's Clothes (not a region page): one preview-mesh walk, even with no name hit (notes 23, 35).
-                if kind=='lily' and not lily_scanned and o.studio and o.studio.scan then
-                    lily_scanned=true
-                    pcall(o.studio.scan, 'lily')
+                -- A comrade's Clothes (not a region page): one preview-mesh walk each, even with no name hit (notes 23,
+                -- 35): the log names the component SB dresses with Adam's or the Drone's costume.
+                if Comrades.is(kind) and not scanned[kind] and o.studio and o.studio.scan then
+                    scanned[kind]=true
+                    pcall(o.studio.scan, kind)
                 end
                 equip_rules(kind)
                 if not framing then hover(read(kind)) end -- Framing: the look kept (the mouse moves the camera).

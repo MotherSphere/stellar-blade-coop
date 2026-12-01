@@ -21,19 +21,21 @@ local Dress=require('closet.dress')
 local Head=require('closet.head.wear')
 local Made=require('closet.head.made')
 local Tints=require('closet.tints')
+local Comrades=require('closet.equip.comrades')
 local Studio={FIND=1} -- s between two walks for the studio while none is found (FindAllOf walks every object).
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
 -- EVE's head component names -> the studio's (closet/head/wear.lua's o.names) [V P3 log:104-125].
 Studio.NAMES={SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face='Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'}
--- Lily's body on the studio: an SBSkeletalMeshComponent Blueprint component of BP_Studio_GameMenu [V P3 log:118-119;
--- game log 30 Nov 2026 18:36:12: CH_NPC_Lily_02_TypeB, 4 slots, on BP_Studio_GameMenu_2.Lily_Mesh_Body].
-Studio.LILY='Lily_Mesh_Body'
-Studio.FILE='coop-closet-lily.txt' -- Lily's closet choice: her worn fit id, or no file.
-Studio.COLOUR='coop-closet-lily-colour.txt' -- Lily's own palette (o.lily_colour, a closet/colour.lua of its own).
+-- The comrades' bodies on the studio: SBSkeletalMeshComponent Blueprint components of BP_Studio_GameMenu by name
+-- (closet/equip/comrades.lua: Lily_Mesh_Body [V P3 log:118-119; game log 30 Nov 2026 18:36:12: CH_NPC_Lily_02_TypeB,
+-- 4 slots], Adam_Mesh_Body and Drone_Mesh_Body [game log 1 Dec 2026 03:00:14]). Each keeps its closet choice (its worn
+-- fit id, or no file) and its own palette (a closet/colour.lua of its own) in its files.
+Studio.LILY=Comrades.lily.body
+Studio.FILE=Comrades.lily.file
+Studio.COLOUR=Comrades.lily.colour
 
 local function body_of(studio) return studio.MeshBody end -- [V pass2] MeshBody +0x358, Mesh_Body.
-local function lily_of(studio) return studio[Studio.LILY] end
 local mesh_of=Tints.mesh_of
 -- The GameMenu studio, or nil.
 local function default_find()
@@ -46,7 +48,10 @@ local function default_find()
 end
 
 -- o: {log, fits, packs, toggles, options, colour, shape (closet/options.lua's, colour.lua's, shape.lua's: their
--- painter), lily_colour (Lily's own closet/colour.lua: EVE's palette never paints her, hers never paints EVE), parts=bool (the PARTS pick, default false), find=fn -> actor|nil (default: FindAllOf above), clock}.
+-- painter), colours={[kind]=a comrade's own closet/colour.lua} (EVE's palette never paints a comrade, a comrade's never
+-- paints EVE or another comrade; lily_colour stands for colours.lily), stores={[kind]=its closet choice's store}
+-- (lily_store stands for stores.lily), parts=bool (the PARTS pick, default false), find=fn -> actor|nil (default:
+-- FindAllOf above), clock}. A comrade with no colour given is left out.
 function Studio.new(o)
     local log=o.log
     local find=o.find or default_find
@@ -58,45 +63,63 @@ function Studio.new(o)
     local painted=nil -- dress.applied() at the last paint.
     local dumped_mats={} -- Mesh paths whose material parameter names were logged this Lua load.
     local scanned=false -- A one-shot walk of nearby preview meshes (note 22, 23, 28).
-    local look_sig=nil -- Mesh_Body's and Lily_Mesh_Body's meshes at the last component dump.
+    local look_sig=nil -- Mesh_Body's and the comrades' bodies' meshes at the last component dump.
     local stock_painted=nil -- What EVE's stock paint last covered (parts_key).
-    -- The stock tint reader: stock_n[side] keeps the slots with a tint parameter in the last stock read ('eve', 'lily').
+    -- The stock tint reader: stock_n[side] keeps the slots with a tint parameter in the last stock read ('eve' or a
+    -- comrade's kind).
     local tints=Tints.new({log=log,fits=o.fits})
     local stock_n=tints.stock_n
-    local store=type(o.lily_store)=='table' and o.lily_store
-        or {save=function() end,load=function() end,clear=function() end}
-    local lily_worn=(store.load() or ''):match('^%s*(%S+)') -- Lily's closet choice, kept in Studio.FILE.
-    local lily_hover=nil -- Lily's preview: a fit, false (SB's row) or nil (off her list).
-    local lily_on=nil -- The fit Lily's dress wears now (nil: SB's own Lily).
-    local lily_retry,lily_failed=-math.huge,nil -- A failed wear: tried again after FIND s, said once a fit.
-    local lily_painted=nil -- What Lily's painters last covered.
     -- The studio's own painters: the colour and shape ones ask the options painter's answers (owns, holds, shaped).
     local paint_options,answers=o.options.painter()
     local paint_colour=o.colour.painter(answers)
     local paint_shape=o.shape.painter(answers)
-    -- Lily's own options and colour painters: her parts never mix with EVE's (no shape: the body shapes are EVE's).
-    local lily_options,lily_answers=o.options.painter()
-    local lily_colour=o.lily_colour.painter(lily_answers)
     -- The kept studio while it lives under its full name, else nil. No walk.
     local function live()
         local a=U.valid(actor)
         if a and U.text(a:GetFullName())==named then return a end
     end
-    local dress,head,lily
+    local dress,head
     local function never() return false end
-    -- Lily's dress: her pack outfit on the studio's Lily_Mesh_Body, its body only (no added parts, no head). A new one
-    -- drops the old one's state with no engine call.
-    local function new_lily()
-        lily=Dress.new({log=log,her=live,body=lily_of,watch=false,parts=false,fits=o.fits,packs=o.packs,
-            toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
+    -- A comrade on the studio (kind: closet/equip/comrades.lua's): its own dress (its pack outfit on its body component,
+    -- the body only: no added parts, no head), its own options and colour painters (its parts never mix with EVE's or
+    -- another comrade's; no shape: the body shapes are EVE's), its closet choice and its preview.
+    local function comrade(kind,palette,store)
+        local c={kind=kind,name=Comrades[kind].name,comp=Comrades[kind].body}
+        c.store=type(store)=='table' and store or {save=function() end,load=function() end,clear=function() end}
+        c.worn=(c.store.load() or ''):match('^%s*(%S+)') -- Its closet choice, kept in its file.
+        c.options,c.answers=o.options.painter()
+        c.colour=palette.painter(c.answers)
+        c.body_of=function(a) return a[c.comp] end
+        -- A new dress drops the old one's state with no engine call.
+        function c.new()
+            c.dress=Dress.new({log=log,her=live,body=c.body_of,watch=false,parts=false,fits=o.fits,packs=o.packs,
+                toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
+        end
+        -- Its state of an earlier studio dropped: hover (a fit, false for SB's row, nil off its list), on (the fit its
+        -- dress wears, nil: SB's own), retry and failed (a failed wear: tried again after FIND s, said once a fit),
+        -- painted (what its painters last covered).
+        function c.reset()
+            c.new()
+            c.hover,c.on,c.retry,c.failed,c.painted=nil,nil,-math.huge,nil,nil
+        end
+        c.reset()
+        return c
     end
+    local comrades={} -- In Comrades.KINDS order.
+    for _,k in ipairs(Comrades.KINDS) do
+        local palette=(o.colours or {})[k] or (k=='lily' and o.lily_colour)
+        if palette then comrades[#comrades+1]=comrade(k,palette,(o.stores or {})[k] or (k=='lily' and o.lily_store)) end
+    end
+    local function comrade_of(kind) for _,c in ipairs(comrades) do if c.kind==kind then return c end end end
+    -- The comrade whose list shows (a hover set), or nil.
+    local function hovered() for _,c in ipairs(comrades) do if c.hover~=nil then return c end end end
     -- A fresh dress and head: no state of an earlier studio, no engine call.
     local function make()
         head=Head.new({log=log,fits=o.fits,her=live,body=body_of,names=Studio.NAMES,paused=never,clock=clock})
         dress=Dress.new({log=log,her=live,body=body_of,watch=false,parts=o.parts==true,head=head,fits=o.fits,
             packs=o.packs,toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
-        new_lily()
-        painted,lily_on,lily_hover,lily_painted,stock_painted,look_sig=nil,nil,nil,nil,nil,nil
+        for _,c in ipairs(comrades) do c.reset() end
+        painted,stock_painted,look_sig=nil,nil,nil
     end
     make()
     -- The studio: the kept one, else a new one found (at most once a FIND s while none is found). A kept one that went
@@ -175,55 +198,67 @@ function Studio.new(o)
         for _,c in ipairs(components(a)) do dump_materials(c, tag) end
     end
     local tinted,stock_parts,parts_key=tints.tinted,tints.stock_parts,Tints.parts_key
-    -- Lily's preview and closet choice on the studio's Lily_Mesh_Body. want: the hovered row's fit, SB's own (nil)
-    -- for SB's row, else her worn choice.
-    local function lily_want() if lily_hover~=nil then return lily_hover or nil end return lily_worn end
-    local function lily_tick(a)
-        local body=U.valid(lily_of(a))
+    -- A comrade's preview and closet choice on its body component. want: the hovered row's fit, SB's own (nil) for
+    -- SB's row, else its worn choice. Logged as '<kind>: ...'.
+    local function comrade_tick(c,a)
+        local body=U.valid(c.body_of(a))
         if not body then return end
-        local want=lily_want()
-        if want~=lily_on then
+        local want=c.hover
+        if want==nil then want=c.worn elseif want==false then want=nil end
+        if want~=c.on then
             if not want then
-                -- Our mesh still on her: her own given back. Else SB dressed her again (a new row's costume): ours
+                -- Our mesh still on it: its own given back. Else SB dressed it again (a new row's costume): ours
                 -- is dropped with no engine call, so it never puts an older costume over SB's.
-                local plan=lily.plan()
-                if plan and plan.body and mesh_of(body)==plan.body.mesh then lily.off() else new_lily() end
-                lily_on=nil
-                log("lily: SB's own Lily back on "..Studio.LILY)
+                local plan=c.dress.plan()
+                if plan and plan.body and mesh_of(body)==plan.body.mesh then c.dress.off() else c.new() end
+                c.on=nil
+                log(c.kind..": SB's own "..c.name..' back on '..c.comp)
             else
-                if not mesh_of(body) then return end -- Lily not shown: nothing put on until SB gives her a mesh.
-                if clock()<lily_retry then return end
+                if not mesh_of(body) then return end -- Not shown: nothing put on until SB gives it a mesh.
+                if clock()<c.retry then return end
                 if o.packs then o.packs() end
-                local ok,why=lily.wear({{fit=want}})
+                local ok,why=c.dress.wear({{fit=want}})
                 if not ok then
-                    lily_retry=clock()+Studio.FIND
-                    if lily_failed~=want then lily_failed=want; log('lily: '..want..' not shown: '..tostring(why)) end
+                    c.retry=clock()+Studio.FIND
+                    if c.failed~=want then c.failed=want; log(c.kind..': '..want..' not shown: '..tostring(why)) end
                     return
                 end
-                lily_on,lily_failed=want,nil
-                log('lily: preview '..want..' on '..Studio.LILY)
+                c.on,c.failed=want,nil
+                log(c.kind..': preview '..want..' on '..c.comp)
             end
-        elseif lily_on then
-            local plan=lily.plan()
+        elseif c.on then
+            local plan=c.dress.plan()
             local m=mesh_of(body)
-            if m and plan and plan.body and m~=plan.body.mesh then lily.again() end -- SB dressed her again.
+            if m and plan and plan.body and m~=plan.body.mesh then c.dress.again() end -- SB dressed it again.
         end
         local parts,key
-        if lily_on then
-            parts=lily.parts()
+        if c.on then
+            parts=c.dress.parts()
             if not parts then return end
-            key='look '..tostring(lily.applied())
-            local again=key~=lily_painted
-            lily_painted=key
-            lily_options(parts,again)
-            lily_colour(tinted(parts,false,lily.applied(),'lily'),again)
+            key='look '..tostring(c.dress.applied())
+            local again=key~=c.painted
+            c.painted=key
+            c.options(parts,again)
+            c.colour(tinted(parts,false,c.dress.applied(),c.kind),again)
         else
-            parts=stock_parts(body,'lily')
+            parts=stock_parts(body,c.kind)
             key='stock '..parts_key(parts)
-            local again=key~=lily_painted
-            lily_painted=key
-            lily_colour(parts,again)
+            local again=key~=c.painted
+            c.painted=key
+            c.colour(parts,again)
         end
+    end
+    -- The meshes of Mesh_Body, each comrade's body and Comrades.SEEN's components: a change dumps every component once
+    -- (which component SB dressed with a comrade's costume shows in the log).
+    local function look_of(a)
+        local out={tostring(mesh_of(U.valid(body_of(a)) or {}))}
+        for _,c in ipairs(comrades) do out[#out+1]=tostring(mesh_of(U.valid(c.body_of(a)) or {})) end
+        for _,n in ipairs(Comrades.SEEN) do
+            local x
+            pcall(function() x=U.valid(a[n]) end)
+            out[#out+1]=tostring(x and mesh_of(x))
+        end
+        return table.concat(out,'|')
     end
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
@@ -247,18 +282,18 @@ function Studio.new(o)
     function self.showing() return choices end
     -- The studio actor (the kept one, else a walk at most once a FIND s), or nil: closet/equip/camera.lua's.
     function self.actor() return studio() end
-    -- Each tick: the shown look's components dumped once per mesh when it changes, Lily's look (her own dress and
-    -- painters), then EVE's: put on (a new studio) or put on again (SB changed a component the plan set), painted by
+    -- Each tick: the shown look's components dumped once per mesh when it changes, each comrade's look (its own dress
+    -- and painters), then EVE's: put on (a new studio) or put on again (SB changed a component the plan set), painted by
     -- the studio's painters, from scratch after each new look (its materials and curves are new). With no look of
     -- ours: Global colours on SB's own studio look (a stock Nano Suit); the layers' ticks serve the real EVE.
-    -- A walk for the studio only while the page shows a look of ours or Lily's list (choices, lily_hover): a saved
-    -- Lily choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
+    -- A walk for the studio only while the page shows a look of ours or a comrade's list (choices, a hover): a saved
+    -- comrade choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
     function self.tick()
-        local a=(choices or lily_hover~=nil) and studio() or live()
+        local a=(choices or hovered()) and studio() or live()
         if not a then return end
-        local sig=tostring(mesh_of(U.valid(body_of(a)) or {}))..'|'..tostring(mesh_of(U.valid(lily_of(a)) or {}))
+        local sig=look_of(a)
         if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
-        lily_tick(a)
+        for _,c in ipairs(comrades) do comrade_tick(c,a) end
         if not choices then
             local parts=stock_parts(body_of(a),'eve')
             local key='stock '..parts_key(parts)
@@ -293,22 +328,34 @@ function Studio.new(o)
         paint_colour(colour,again)
         paint_shape(parts,again)
     end
-    -- Lily's preview: a fit (our row on her Clothes list), false (SB's row: SB's own Lily), nil (off her list: her
-    -- closet choice). Shown at the next tick, on Lily_Mesh_Body only: a Lily outfit is never dressed on EVE.
-    function self.lily(fit) lily_hover=fit end
-    -- Lily's closet choice (display only, kept in its own file): a fit worn, nil gives SB's own Lily back.
-    function self.lily_wear(fit)
-        lily_worn=fit
-        local saved,why
-        if fit then saved,why=store.save(fit) else saved,why=store.clear() end
-        if saved==false then log('lily: closet file not written: '..tostring(why)) end
-        log(fit and ('lily: worn '..fit) or "lily: worn none: SB's own Lily back")
-        return true,fit and ('closet: Lily wears '..fit) or "closet: SB's own Lily"
+    -- A comrade's preview (kind: 'lily', 'adam', 'drone'): a fit (our row on its Clothes list), false (SB's row: SB's
+    -- own), nil (off its list: its closet choice). Shown at the next tick, on its body only: a comrade's outfit is never
+    -- dressed on EVE or on another comrade. An unknown kind: nothing.
+    function self.comrade(kind,fit)
+        local c=comrade_of(kind)
+        if c then c.hover=fit end
     end
-    function self.lily_worn() return lily_worn end
-    -- How many slots of the stock look on the side shown (Lily on her Clothes list, else EVE) have a tint parameter
-    -- (nil: none read yet): closet/equip/page_model.lua's Global colours, else its no-tint line.
-    function self.stock_tints() return stock_n[lily_hover~=nil and 'lily' or 'eve'] end
+    -- A comrade's closet choice (display only, kept in its own file): a fit worn, nil gives SB's own back.
+    function self.comrade_wear(kind,fit)
+        local c=comrade_of(kind)
+        if not c then return false,'closet: no '..tostring(kind) end
+        c.worn=fit
+        local saved,why
+        if fit then saved,why=c.store.save(fit) else saved,why=c.store.clear() end
+        if saved==false then log(kind..': closet file not written: '..tostring(why)) end
+        log(fit and (kind..': worn '..fit) or (kind..": worn none: SB's own "..c.name..' back'))
+        return true,fit and ('closet: '..c.name..' wears '..fit) or ("closet: SB's own "..c.name)
+    end
+    function self.comrade_worn(kind) local c=comrade_of(kind); return c and c.worn end
+    function self.lily(fit) return self.comrade('lily',fit) end
+    function self.lily_wear(fit) return self.comrade_wear('lily',fit) end
+    function self.lily_worn() return self.comrade_worn('lily') end
+    -- How many slots of the stock look on the side shown (a comrade on its Clothes list, else EVE) have a tint
+    -- parameter (nil: none read yet): closet/equip/page_model.lua's Global colours, else its no-tint line.
+    function self.stock_tints()
+        local c=hovered()
+        return stock_n[c and c.kind or 'eve']
+    end
     -- The studio and its dress state dropped, nothing shown; no engine call (SB's own look comes back with its next
     -- dress of the studio).
     -- Nearby preview meshes (the GameMenu studio, then any living skeletal mesh whose path or owner names Lily,
@@ -345,12 +392,14 @@ function Studio.new(o)
     end
     -- coop off: SB's own look back on a studio that still lives, then forgotten.
     -- coop off: the stock tints given back (each colour painter's empty paint), then SB's own look back on a studio
-    -- that still lives (EVE's and Lily's), then forgotten.
+    -- that still lives (EVE's and each comrade's), then forgotten.
     function self.stop()
         if live() then
             paint_colour({},false)
-            lily_colour({},false)
-            lily.stop()
+            for _,c in ipairs(comrades) do
+                c.colour({},false)
+                c.dress.stop()
+            end
             dress.stop()
         end
         self.forget()

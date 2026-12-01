@@ -124,6 +124,16 @@ local function make(w, real, opts)
     function ST.lily(fit) ST.lily_at = fit; ST.lilies[#ST.lilies + 1] = fit == nil and 'nil' or fit end
     function ST.lily_wear(fit) ST.lily_fit = fit; ST.lily_wears[#ST.lily_wears + 1] = fit or 'none'; return true end
     function ST.lily_worn() return ST.lily_fit end
+    -- The comrades' studio API (closet/equip/studio.lua): Lily's goes to the fields above; Adam's and the Drone's to
+    -- ST.at[kind] (the last preview handed) and ST.worn[kind] (the closet choice).
+    ST.at, ST.worn = {}, {}
+    function ST.comrade(kind, fit) if kind == 'lily' then return ST.lily(fit) end ST.at[kind] = fit end
+    function ST.comrade_wear(kind, fit)
+        if kind == 'lily' then return ST.lily_wear(fit) end
+        ST.worn[kind] = fit
+        return true
+    end
+    function ST.comrade_worn(kind) if kind == 'lily' then return ST.lily_worn() end return ST.worn[kind] end
     function ST.stock_tints() return ST.tints end
     local D = {}
     function D.choices() return s.worn end
@@ -200,6 +210,8 @@ local function make(w, real, opts)
         colour = opts and opts.colour or {off = NOOP,
             get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
         lily_colour = {off = NOOP, get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP, step = NOOP},
+        comrade_colours = {adam = {off = NOOP, get = function() return false, {R = 0, G = 0, B = 0} end, turn = NOOP,
+            step = NOOP}},
         shape = {off = NOOP, rows = function() return {'Breasts'} end, get = function() return 0 end,
             step = function() s.steps = (s.steps or 0) + 1; return true end},
         presets = P, thumbs = TH, dress = D, words = function() return T.en end, studio = ST,
@@ -991,6 +1003,29 @@ return run('page', {
         same(ST.lily_wears, {'y', 'none', 'y'})
         eq(#s.wears, 0, "EVE's choices untouched") eq(s.offs, 0)
     end,
+    -- Adam's and the Drone's Clothes lists (closet/equip/comrades.lua): our row previews and is worn on that comrade
+    -- only (pad A, Enter or Space, a click), never on EVE or Lily; SB's row gives SB's own; SB's own equip drops the
+    -- comrade's choice; Colour & options opens with that comrade's own palette (pad D-pad Right, the Right arrow).
+    adam_and_drone_rows_stay_on_their_comrade = function()
+        for _, kind in ipairs({'adam', 'drone'}) do
+            local p, s, L, _, ST = make({FullOutfit = 'x'})
+            L.kind = kind
+            local r = L.on('custom:y'); p.tick()
+            same(map(ST.showing()), {FullOutfit = 'x'}, kind .. ': EVE preview unchanged')
+            eq(ST.at[kind], 'y', kind .. ': previewed on its studio body') eq(ST.lily_at, nil, 'never on Lily')
+            eq(p.pad('select'), true) eq(ST.worn[kind], 'y', kind .. ': pad A wears it') eq(r.Equiped, true)
+            eq(p.key('select'), true) eq(ST.worn[kind], nil, kind .. ": Enter on the worn row: SB's own back")
+            eq(p.click('left'), true) eq(ST.worn[kind], 'y', kind .. ': a click wears it')
+            eq(#s.wears, 0, "EVE's choices untouched") eq(s.offs, 0) eq(ST.lily_fit, nil, "Lily's choice untouched")
+            L.sb(); p.tick()
+            eq(ST.at[kind], false, kind .. ": SB's row: SB's own")
+            L.alias = 'Costume_001'; p.tick()
+            L.alias = 'Costume_002'; p.tick()
+            eq(ST.worn[kind], nil, kind .. ": SB's equip drops its closet choice") eq(#s.wears, 0)
+            L.kind = 'suit'; L.on('custom:x'); p.tick()
+            eq(ST.at[kind], nil, kind .. ': off its list: its closet choice')
+        end
+    end,
     -- SB's own Lily equip drops Lily's closet choice, never EVE's suit.
     an_sb_lily_equip_drops_lilys_choice = function()
         local p, s, L, _, ST = make({FullOutfit = 'x'})
@@ -1736,6 +1771,27 @@ return run('page', {
         eq(p.key('right'), true, 'Right opens Global colours on Lily stock rows')
         eq(p.showing(), true) eq(opened(s)[2], nil)
     end,
+    -- Adam's Clothes list: Colour & options on our CNS row and on SB's stock row by D-pad Right, the Right arrow or a
+    -- click on its hint; the page is Adam's ('adam'), its outfit alone, never EVE's look.
+    the_colour_page_opens_on_adams_rows_by_pad_key_and_click = function()
+        for _, how in ipairs({'dpad', 'key', 'click'}) do
+            local p, s, L = make({FullOutfit = 'x'})
+            L.kind = 'adam'
+            local function press()
+                if how == 'dpad' then s.held = 3; p.tick(); s.held = 0; p.tick()
+                elseif how == 'key' then eq(p.key('right'), true, how)
+                else s.hint_hover = 'colour'; eq(p.click('left'), true, how); s.hint_hover = nil end
+            end
+            L.on('custom:y'); p.tick()
+            press()
+            eq(p.showing(), true, how) eq(opened(s)[2], 'y', how) eq(opened(s)[4], 'adam', how .. ': his page')
+            same(map(opened(s)[3]), {FullOutfit = 'y'}, how .. ': his outfit alone')
+            p.pad('back') eq(p.showing(), false, how)
+            L.sb(); p.tick()
+            press()
+            eq(p.showing(), true, how .. ': SB row') eq(opened(s)[2], nil) eq(opened(s)[4], 'adam')
+        end
+    end,
     the_colour_hint_shows_on_a_suit_row = function()
         local p, s, L = make({})
         local function has(want)
@@ -2398,7 +2454,7 @@ return run('page', {
                 local stub = function() end
                 local S = {tick = stub, shown = function() return false end, hovered = stub, selected = stub,
                     worn_alias = stub, forget = stub, stop = stub}
-                local ST = {show = function() return true end, tick = stub, forget = stub, stop = stub, lily = stub}
+                local ST = {show = function() return true end, tick = stub, forget = stub, stop = stub, lily = stub, comrade = stub}
                 local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
                 local p = EquipPage.new({list = list, salon = S, studio = ST, model = model,
                     closet = {choices = function() return {} end}, presets = {}, thumbs = {},

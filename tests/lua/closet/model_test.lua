@@ -277,7 +277,7 @@ local tests = {
         local text = '[{"UniqueFitID":"z.suit","DisplayName":"Zeta","FitMeshType":"Body","OutfitPaths":["/Game/Z.Z"]},'
             .. '{"UniqueFitID":"a.suit","DisplayName":"alpha","OutfitPaths":["/Game/A.A"]},'
             .. '{"UniqueFitID":"h.hair","DisplayName":"Aaa","FitMeshType":"Hair","OutfitPaths":["/Game/H.H"]},'
-            .. '{"UniqueFitID":"d.suit","DisplayName":"Adam","CharacterID":"Adam","OutfitPaths":["/Game/D.D"]}]'
+            .. '{"UniqueFitID":"d.suit","DisplayName":"Tachy","CharacterID":"Tachy","OutfitPaths":["/Game/D.D"]}]'
         local catalogue = {}
         CnsImport.merge(catalogue, CnsImport.parse(text, file).items, file)
         Fits.use(catalogue)
