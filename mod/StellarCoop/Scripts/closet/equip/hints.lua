@@ -244,8 +244,9 @@ function Hints.new(o)
         if not pick then log("equip hints: no SB hint with 'View Stats' or a key icon to dump") return end
         for _,l in ipairs(pick) do log("equip hints: SB's "..l) end
     end
-    -- Each key's texture {o, full}, or false: none (asked once a key). B3 (game check of 0a043523: a crash in SImage's
-    -- paint, SB+0x3c777d7 under FUN_142c90750, on a brush whose ResourceObject was a freed object): a key icon only
+    -- Each key's texture {o, full}, or false: none (asked once a key). B3 (game check of 0a043523: a crash at
+    -- SB+0x3c777d7 in FUN_143c776d0 under FUN_142c90750, the Slate paint that reads a widget's brush at +0x2d8 and
+    -- that brush's ResourceObject at +0x48, here a freed object): a key icon only
     -- our hints draw is held only by our hint's Image, so the collector frees it once that hint is gone. A cached
     -- texture is used only while it reads valid with its own full name, else it is found again (LoadAsset).
     local texs={}
