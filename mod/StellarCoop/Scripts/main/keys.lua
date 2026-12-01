@@ -150,8 +150,10 @@ if M.settings then
             {'SPACE','select'},{'E'},{'F'},{'G'}}) do
         local equip=EQUIP[nav[1]]
         bind(nav[1],nil,function()
-            -- F is SB's Nano Suit sort. In the Hair Salon it is Colour & options (page.key 'refresh').
-            if nav[1]=='F' and M.closet_equip.shown() and M.closet_equip.in_salon and M.closet_equip.in_salon() then
+            -- F is SB's Nano Suit sort. In the Hair Salon it is Colour & options, on a region page with a sort its
+            -- Default and Favorites sort (page.key 'refresh').
+            if nav[1]=='F' and M.closet_equip.shown() and (M.closet_equip.in_salon and M.closet_equip.in_salon()
+                or M.closet_equip.sorting and M.closet_equip.sorting()) then
                 ExecuteInGameThread(function() M.closet_equip.key('refresh') end)
                 return
             end

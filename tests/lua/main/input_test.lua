@@ -800,6 +800,9 @@ end)()
     -- list and never reaches the closet.
     key('G'); key('F')
     assert(table.concat(ce.keys,' ')=='fav','G: the favourite, F: nothing: '..table.concat(ce.keys,' ')) ce.keys,hub.words={},{}
+    -- On a region page with a sort (closet_equip.sorting()) F steps its Default and Favorites sort ('refresh').
+    ce.sorting=true; clock=clock+0.3; key('F'); ce.sorting=false
+    assert(table.concat(ce.keys,' ')=='refresh','F on a region page: its sort: '..table.concat(ce.keys,' ')) ce.keys={}
     -- The Equipment page not shown: the camera keys go nowhere.
     ce.shown=false
     local page_key,calls=M.closet_equip.key,0

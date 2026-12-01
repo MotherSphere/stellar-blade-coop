@@ -25,7 +25,7 @@
 --     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
 --     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
 --     nil, pause_sticks=fn(on) -> 'set'|'off'|nil (main/boot.lua's M.pause_sticks)}
--- EquipPage.new(o) -> {shown, showing, pad, key, click, tick, forget, stop, filter, sort, hold}
+-- EquipPage.new(o) -> {shown, showing, sorting, pad, key, click, tick, forget, stop, filter, sort, hold}
 --
 -- Rules, each list read at most every TICK s:
 --   Hover: our row -> the studio shows the worn choices with that row. An SB row -> the worn choices without the
@@ -120,7 +120,10 @@
 --     from before back at its close. There it ticks each frame and takes the camera words of the keys (cam_*,
 --     light_*). Elsewhere those words and L3 do nothing and log once ('camera: not on a closet page' on a page over a
 --     region page, once a page open). On a region page a pack piece (a slot and a fit) opens its Colour and options
---     page by D-pad Right, the Right arrow and a click on its hint, as on SB's list. Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
+--     page by D-pad Right, the Right arrow and a click on its hint, as on SB's list. A region page of pieces sorts
+--     Default or Favorites (F, Triangle, a click on its 'Sort:' hint; its name in SB's sort label); G, R3 or a click
+--     on its hint marks the piece under the cursor a favourite (presets.fav, the Nano Suit list's), SB's favourite
+--     mark on its row. Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
 --     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
 --     0, 1 under a closet page. In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
 --     D-pad Right press (coop_held 3) steps the light preset in place of the Colour key, the Right and Left arrows move
@@ -654,6 +657,26 @@ function EquipPage.new(o)
         shown_sig=nil
         self.hold(0)
     end
+    -- A region page with a sort (Schizo 1 Dec 2026): a built page of pieces, not Presets, Custom or a coming soon one.
+    local function sortable(id) return id~=nil and id~='presets' and id~='custom' and not EquipPage.COMING[id] end
+    -- Its rows: page_model.region_rows with each piece's favourite (fav: presets.is_fav, the Nano Suit list's); in
+    -- the Favorites sort ('fav') the favourite pieces only.
+    local function region_rows(id,sort)
+        local rows=pm.region_rows(id)
+        if not sortable(id) then return rows end
+        local out={}
+        for _,r in ipairs(rows) do
+            r.fav=r.fit~=nil and o.presets.is_fav(r.fit) or nil
+            if sort~='fav' or r.fav then out[#out+1]=r end
+        end
+        return out
+    end
+    -- Its sort label in SB's sort label: Default or Favorites; nil on a page with no sort.
+    local function region_label(e)
+        if not sortable(e.region) then return nil end
+        local s=((((o.words and o.words() or {}).closet or {}).equip or {}).sorts) or {}
+        return e.sort=='fav' and s.fav or s.sb
+    end
     -- One level back: the entry's own hidden widgets back; the page under it again, or the page closed (hold 0, our
     -- rows filled again, the selection back on the row that opened it).
     local function back()
@@ -671,7 +694,7 @@ function EquipPage.new(o)
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
             -- The row that opened the page selected again (game check of 28aab25a: back came to row 1).
-            region.open(top.region,top.rows or pm.region_rows(top.region),menu(),sb_view(),e.from)
+            region.open(top.region,top.rows or region_rows(top.region,top.sort),menu(),sb_view(),e.from,region_label(top))
         else
             stack[#stack].how()
             kit.show(true)
@@ -703,7 +726,7 @@ function EquipPage.new(o)
         -- Coming soon pages (Torso, Arms, Hips, Legs, Body) open the same list frame with no
         -- item rows: Text_Message carries the coming soon line (SB's empty-list pattern).
         if EquipPage.COMING[id] then rows={} end
-        if not region.open(id,rows or pm.region_rows(id),m,sb_view(m)) then
+        if not region.open(id,rows or region_rows(id),m,sb_view(m),nil,region_label(e)) then
             put_back(e)
             shown_sig=nil
             return false
@@ -1273,10 +1296,32 @@ function EquipPage.new(o)
         if word=='back' then return false end
         return nil
     end
+    -- The region page alone with a sort: its sort steps Default -> Favorites -> Default, the page filled again with
+    -- the cursor on its row.
+    local function region_sort()
+        local e=region_view() and stack[1]
+        if not (e and sortable(e.region)) then return false end
+        local row=region.selected()
+        e.sort=e.sort~='fav' and 'fav' or nil
+        region.open(e.region,region_rows(e.region,e.sort),menu(),sb_view(),row and row.id,region_label(e))
+        log('equip: '..e.region..' page sort '..(e.sort or 'default'))
+        return true
+    end
+    -- The piece under the cursor marked a favourite or not (presets.fav), the page filled again on that row.
+    local function region_fav()
+        local e=region_view() and stack[1]
+        local row=e and sortable(e.region) and region.selected()
+        if not (row and row.fit and row.slot) then return false end
+        o.presets.fav(row.fit)
+        region.open(e.region,region_rows(e.region,e.sort),menu(),sb_view(),row.id,region_label(e))
+        return true
+    end
     -- A word on a region page: back closes it, select wears; Body's Colour key (the Right arrow; the pad's D-pad Right
     -- is read in the tick) opens the Shape page; the moves are the list's own.
     local function region_word(word,pad)
         if word=='back' then return back() end
+        if word=='refresh' then region_sort(); return true end -- F, Triangle: Default and Favorites.
+        if word=='fav' then region_fav(); return true end -- G.
         if word=='select' then return region_select() end
         if word=='right' and not pad and on_region()=='body' then return open(function() pm.open_shape() end) end
         if word=='right' and not pad and region_view() then colour(); return true end -- The Right arrow: Colour & options.
@@ -1295,6 +1340,8 @@ function EquipPage.new(o)
 
     function self.shown() return up end
     function self.in_salon() return salon.shown() end
+    -- A region page with a sort shows alone (main/keys.lua's F then steps it). No engine call.
+    function self.sorting() local e=region_view() and stack[1]; return e and sortable(e.region) or false end
     function self.showing() return #stack>0 end
     -- The rows' filter (closet/equip/rows.lua) for SB's list: 'stock' in the Stock sort, else 'all' (the Custom sort's
     -- rows are in the closet's own list).
@@ -1365,6 +1412,8 @@ function EquipPage.new(o)
         if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
         if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
         if button=='left' and hints.hovered and hints.hovered()=='save_preset' then return save_preset('a click') end
+        if button=='left' and hints.hovered and hints.hovered()=='region_sort' and region_sort() then return true end
+        if button=='left' and hints.hovered and hints.hovered()=='fav' and region_fav() then return true end
         if on_region() then
             if button=='right' then
                 if region_view() and off_list() then return true end -- Over EVE: the camera's right drag turns.
@@ -1558,6 +1607,20 @@ function EquipPage.new(o)
                     table.insert(line,1,h)
                 end
             end
+            -- A region page's sort (F, Triangle) and the favourite mark of the piece under the cursor (G, R3).
+            local e=region_view() and stack[1]
+            if e and sortable(e.region) and not cam_on then
+                local eq=((o.words and o.words() or {}).closet or {}).equip
+                if eq and eq.hints and eq.sorts then
+                    line=line or {}
+                    table.insert(line,1,{eq.hints.sort:format(region_label(e) or ''),'UI_FaceButton_Top',id='region_sort'})
+                    local row=region.selected()
+                    if row and row.fit and row.slot then
+                        line[#line+1]=o.pad_device and o.pad_device() and {eq.hints.fav,'UI_RightThumbstick',id='fav'}
+                            or {eq.hints.fav,'None',key='G',id='fav'}
+                    end
+                end
+            end
             show_hints(line)
             local names=(((o.words and o.words() or {}).closet or {}).equip or {}).sorts
             local ok_label,e_label=pcall(label_show,sort and names and names[sort] or nil)
@@ -1570,7 +1633,7 @@ function EquipPage.new(o)
                 elseif edge and on_region()=='body' and open(function() pm.open_shape() end) then
                     dropped_at=clock()+EquipPage.DROP
                 elseif edge and colour() then dropped_at=clock()+EquipPage.DROP end
-                if r==1 and r3==0 and cam_on then cam.reset() end
+                if r==1 and r3==0 then if cam_on then cam.reset() else region_fav() end end
             elseif #stack>0 and not custom_only() then
                 -- shortcut: the ups of a frame walk before its downs, the order of both in one frame is not counted.
                 local u,d=nil,nil

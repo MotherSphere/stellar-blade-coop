@@ -301,6 +301,23 @@ return run('region_list', {
         r.open('head', rows(), nil, p.lv) eq(p.header.t, 'head') r.forget()
         eq(p.header.t, 'Nano Suit', 'forget gives it back too') eq(name_ar.t, 'Nano Suit')
     end,
+    -- P3 (Schizo 1 Dec 2026): a region page's sort label (open's label: Default or Favorites) in SB's Text_Sort and its
+    -- Arabic twin; a favourite row draws SB's favourite mark (bFavorites).
+    a_region_page_shows_its_sort_label_and_favourites = function()
+        F.reset()
+        local p = F.page({})
+        local sort, sort_ar = F.text('Text_Sort', 'By Stats'), F.text('Text_Sort_ar', 'By Stats')
+        for _, t in ipairs({sort, sort_ar}) do table.insert(p.list_root.children, t) end
+        local r = make(p, {title = function() return 'Head' end})
+        local list = rows()
+        list[2].fav = true
+        eq(r.open('head', list, nil, p.lv, nil, 'Favorites'), true)
+        eq(sort.t, 'Favorites', 'the sort label') eq(sort_ar.t, 'Favorites')
+        local lv = p.overlay.children[2]
+        eq(lv.items[2].bFavorites, true, 'a favourite row marked') eq(lv.items[3].bFavorites, false)
+        r.close() eq(sort.t, 'By Stats', "SB's label back")
+        r.open('head', rows(), nil, p.lv) eq(sort.t, '', 'no label: blank as before')
+    end,
     -- Coming soon pages write Text_Message (SB's empty-list line) and leave the sort label blank.
     a_coming_soon_page_writes_the_empty_list_message = function()
         F.reset()

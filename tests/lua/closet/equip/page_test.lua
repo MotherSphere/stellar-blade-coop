@@ -148,8 +148,9 @@ local function make(w, real, opts)
     function B.stop() B.stops = B.stops + 1 end
     -- The region list: R.opens the regions opened, R.sel the row under its cursor.
     local R = {opens = {}, closes = 0, up = false, ticks = 0, stops = 0, forgets = 0}
-    function R.open(id, rows, _, into, at)
-        R.opens[#R.opens + 1] = id; R.rows, R.up, R.at, R.into, R.from = rows, true, at, into, at; return true
+    function R.open(id, rows, _, into, at, label)
+        R.opens[#R.opens + 1] = id; R.rows, R.up, R.at, R.into, R.from, R.label = rows, true, at, into, at, label
+        return true
     end
     function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
     function R.shown() return R.up end
@@ -2273,6 +2274,37 @@ return run('page', {
         s.mouse = {500, 1000}
         eq(p.click('right'), true) eq(R.up, false, 'on the list: back')
     end,
+    -- P3 (Schizo 1 Dec 2026): a region page's sort is Default or Favorites (F, Triangle: the 'refresh' word, or a click
+    -- on its hint), its label in SB's sort label; G, R3 or a click on its hint marks the piece under the cursor a
+    -- favourite (the Nano Suit list's favourites), the page filled again on that row.
+    region_page_sorts_default_and_favorites = function()
+        local function find(rows, id) for _, r in ipairs(rows or {}) do if r.id == id then return r end end end
+        local function hint(s, id) for _, h in ipairs(s.hint_line or {}) do if h.id == id then return h end end end
+        for _, how in ipairs({'key', 'pad', 'click'}) do
+            local p, s, _, _, _, _, R = on_button({}, 'head')
+            p.pad('select')
+            eq(R.label, T.en.closet.equip.sorts.sb, how .. ': Default') ok(find(R.rows, 'Glasses:g'), how)
+            eq(p.sorting(), true, how .. ": F reaches the page (main/keys.lua)")
+            R.sel = find(R.rows, 'Glasses:g')
+            p.tick() ok(hint(s, 'fav'), how .. ': the favourite hint on a piece') ok(hint(s, 'region_sort'), how)
+            if how == 'key' then eq(p.key('fav'), true)
+            elseif how == 'pad' then s.bits = 4; p.tick(); s.bits = 0; p.tick()
+            else s.hint_hover = 'fav'; eq(p.click('left'), true); s.hint_hover = nil end
+            same(s.fav_calls, {'g'}, how .. ': marked') eq(find(R.rows, 'Glasses:g').fav, true, how)
+            eq(R.at, 'Glasses:g', how .. ': on that row again')
+            if how == 'key' then eq(p.key('refresh'), true)
+            elseif how == 'pad' then eq(p.pad('refresh'), true)
+            else s.hint_hover = 'region_sort'; eq(p.click('left'), true); s.hint_hover = nil end
+            eq(R.label, T.en.closet.equip.sorts.fav, how .. ': Favorites')
+            same(ids_of(R.rows), {'Glasses:g'}, how .. ': the favourites only')
+            if how == 'pad' then p.pad('refresh') else p.key('refresh') end
+            eq(R.label, T.en.closet.equip.sorts.sb, how .. ': Default again') ok(#R.rows > 1, how)
+        end
+        -- The Presets page has no sort.
+        local p, s, _, _, _, _, R = on_button({}, 'presets')
+        p.pad('select') eq(R.label, nil) p.key('refresh') eq(R.label, nil) same(s.fav_calls, {})
+        eq(p.sorting(), false, "F stays SB's")
+    end,
     -- The Head page zooms in on her head at its open, the zoom from before back at its close (back, forget).
     head_page_frames_her_head = function()
         local c = fake_cam()
@@ -2400,7 +2432,9 @@ return run('page', {
         -- A region page: the camera line too (Schizo 1 Dec 2026: its bottom bar was empty).
         L.kind = nil; s.W.inven.vis = 1; p.tick()
         B.focus_id = 'head'; p.tick(); p.pad('select'); p.tick()
-        same(shows[#shows], {{h.camera, 'None', key = 'C'}}, 'the camera hint on a region page')
+        same(shows[#shows], {{h.camera, 'None', key = 'C'},
+            {h.sort:format(T.en.closet.equip.sorts.sb), 'UI_FaceButton_Top', id = 'region_sort'}},
+            'the camera hint and the sort on a region page')
     end,
     -- In the Hair Salon, Colour & options is F (keyboard) and Y (pad, UI_FaceButton_Top / refresh): Right and the
     -- D-pad move the hairstyle grid. A right click on our tile and a click on the hint still open the options page.

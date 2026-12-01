@@ -50,12 +50,12 @@
 --     outside ListView_Inven, by name [V game log after 9db1edbe: Text_ListName='Exospine', Text_Sort='Default',
 --     Text_Sort_ar='Default', Text_ListName_ar='Exospine', Text_Message='No exospines available to Equip.']: the
 --     headers Text_ListName and Text_ListName_ar the page's name (o.title(region)); the sort labels Text_Sort and
---     Text_Sort_ar and SB's empty-list line Text_Message blank, or o.message(region) when that returns a string
---     (coming soon pages). Every text of that tree is logged once (name='text').
+--     Text_Sort_ar (open's label: the page's sort, Default or Favorites) and SB's empty-list line Text_Message blank,
+--     or o.message(region) when that returns a string (coming soon pages). A row's fav draws SB's favourite mark. Every text of that tree is logged once (name='text').
 --     SB's refill writes them back (game log after 470769e0: 'Exospine', 'Default'): each tick writes ours again on
 --     each one whose text differs from ours; close gives back SB's text from the open.
 --
--- RegionList.new(o) -> {open(region, rows, menu, into, at), close(), shown() -> bool, selected() -> row|nil,
+-- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
 --     mark(slot, fit), tick(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
@@ -120,7 +120,7 @@ function RegionList.new(o)
     end
     -- TITLE: the TextBlocks of SB's WB_Equip_Inven in menu m in tree order (ListView_Inven not entered; a user widget
     -- inside through its own tree); the ones named in TEXTS written.
-    local function titled(m,region)
+    local function titled(m,region,label)
         local inven=child(child(m,'WB_Equip_Set'),'WB_Equip_Inven')
         if not (inven and o.title) then return end
         local cls=U.find(TEXT)
@@ -151,7 +151,7 @@ function RegionList.new(o)
             if t.name=='Text_Message' then
                 local msg=o.message and o.message(region) or nil
                 put(t,type(msg)=='string' and msg or ''); wrote[#wrote+1]=t.name
-            elseif named~=nil then put(t,named and o.title(region) or ''); wrote[#wrote+1]=t.name end
+            elseif named~=nil then put(t,named and o.title(region) or label or ''); wrote[#wrote+1]=t.name end
         end
         once("region list: SB's list texts: "..(#said>0 and table.concat(said,', ') or 'none')..'; written '..
             (#wrote>0 and table.concat(wrote,', ') or 'none'))
@@ -189,7 +189,7 @@ function RegionList.new(o)
                 x.ShowCount=false
                 x.Count,x.EnhanceLevel,x.StoreCount,x.ChargeCount=0,0,0,0
                 x.OverrideHide=false
-                x.bFavorites=false
+                x.bFavorites=row.fav==true -- SB's favourite mark (a region piece marked by G or R3).
                 x.SlotType=1 -- NanoSuit's: the row draws as SB's suit rows [V research slot table].
                 x.RedDotState=2 -- No red dot [V P3 log:556-595, 606].
                 lv:AddItem(x)
@@ -267,7 +267,7 @@ function RegionList.new(o)
     -- region's page with rows: our list in the pause menu's root canvas at AT, filled now or at a later tick. menu: the
     -- pause menu to use (default o.master's). into: SB's ListView_Inven our ListView stands in for (INTO), or nil. at:
     -- the id of the row to select (a page closed over this list goes back to the row that opened it), or nil.
-    function self.open(region,rows,menu,into,at)
+    function self.open(region,rows,menu,into,at,label)
         self.close()
         local m=menu and U.valid(menu) or o.master and U.valid(o.master())
         local root=m and U.valid(m.WidgetTree) and U.valid(m.WidgetTree.RootWidget)
@@ -305,7 +305,7 @@ function RegionList.new(o)
         cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,refills=0,slot=slot,m=m,at=at,
             moved=moved and {w=moved,full=full(moved)}}
         if moved and region~='custom' then
-            local fine,e=pcall(titled,m,region)
+            local fine,e=pcall(titled,m,region,label)
             if not fine then once("region list: SB's list texts not written: "..tostring(e)) end
         end
         last_hover,last_sel,by_mouse=nil,nil,false

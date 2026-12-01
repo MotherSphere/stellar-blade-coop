@@ -630,7 +630,8 @@ package.loaded['closet.equip.page']={TICK=0.1,new=function(o)
     local function got(list,w) if not ce.shown then return false end list[#list+1]=w; return ce.answer end
     return {shown=function() return ce.shown end,pad=function(w) return got(ce.pads,w) end,
         key=function(w) return got(ce.keys,w) end,click=function(b) return got(ce.clicks,b) end,
-        tick=function() end,forget=function() ce.forgets=ce.forgets+1 end,stop=function() end,filter=function() return 'all' end}
+        tick=function() end,forget=function() ce.forgets=ce.forgets+1 end,stop=function() end,filter=function() return 'all' end,
+        sorting=function() return ce.sorting==true end}
 end}
 -- The SBO menu's HUD entry (ui/kit/menu_hud.lua; ui/kit/menu_hud_test tests it): the keys its ticks got and its hides.
 hu={keys={},hides=0}
