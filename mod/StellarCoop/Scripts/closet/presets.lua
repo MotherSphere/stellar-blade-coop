@@ -292,7 +292,7 @@ function Presets.new(o)
     end
     -- SB's equipped items to add to look (Presets.SB): {fit, slots, variant} for each slot the closet leaves to SB
     -- that resolves now, then the words of the others (tried again at Load).
-    local function sb_choices(look)
+    local function sb_choices(look,quiet)
         local text,why=nil,'no read'
         if o.sb then text,why=o.sb() end
         if not text then
@@ -304,13 +304,13 @@ function Presets.new(o)
             if c then out[#out+1]=c
             else
                 rest[#rest+1]=t..'='..val
-                log('presets: '..why_not..': kept as its word')
+                if not quiet then log('presets: '..why_not..': kept as its word') end
             end
         end)
         return out,rest
     end
-    -- EVE's look now as a snapshot (no name).
-    local function snapshot()
+    -- EVE's look now as a snapshot (no name); quiet: no line for an SB row kept as its word (worn's compare).
+    local function snapshot(quiet)
         local look={}
         local opts={}
         for _,c in ipairs(dress.choices() or {}) do
@@ -320,7 +320,7 @@ function Presets.new(o)
                 opts[c.fit]={variant=v,words=options.words(c.fit,v)}
             end
         end
-        local sb,rest=sb_choices(look)
+        local sb,rest=sb_choices(look,quiet)
         for _,c in ipairs(sb) do
             table.insert(look,c.slots and #look+1 or 1,{fit=c.fit,slots=c.slots}) -- A whole suit first.
             if not opts[c.fit] then opts[c.fit]={variant=c.variant,words=options.words(c.fit,c.variant)} end
@@ -373,6 +373,37 @@ function Presets.new(o)
         return out
     end
 
+    -- A snapshot's look as sorted words (its name aside; a layer wear leaves as it is, keep=, aside), so two looks
+    -- compare whatever the order of their choices.
+    local function look_sig(p)
+        local out={}
+        for _,c in ipairs(p.look) do out[#out+1]='l '..Dress.words({c}) end
+        for fit,x in pairs(p.opts) do
+            out[#out+1]='o '..Fits.word(fit)..' variant='..tostring(x.variant)
+            for _,w in ipairs(x.words) do out[#out+1]='o '..Fits.word(fit)..' '..w end
+        end
+        if not (p.keep or {}).colour then for _,w in ipairs(p.colour) do out[#out+1]='c '..w end end
+        if not (p.keep or {}).shape then for _,w in ipairs(p.shape) do out[#out+1]='s '..w end end
+        for _,w in ipairs(p.sb or {}) do out[#out+1]='sb '..w end
+        table.sort(out)
+        return table.concat(out,'	')
+    end
+    -- The preset EVE wears now: the lowest n whose snapshot her look still equals, else nil (Schizo, 1 Dec 2026: any
+    -- change to her look leaves the loaded preset; the preset itself changes only by overwrite).
+    function self.worn()
+        if not ensure() then return nil end
+        local snap=nil
+        local best=nil
+        for n,p in pairs(presets) do
+            if not p.raw and (not best or n<best) then
+                snap=snap or snapshot(true)
+                local now=look_sig({look=snap.look,opts=snap.opts,colour=snap.colour,shape=snap.shape,sb=snap.sb,
+                    keep=p.keep})
+                if look_sig(p)==now then best=n end
+            end
+        end
+        return best
+    end
     -- EVE's whole look as preset n (the first free number), named or not.
     function self.save(name)
         if not ensure() then return nil,UNREAD end

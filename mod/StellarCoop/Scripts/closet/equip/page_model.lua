@@ -347,10 +347,13 @@ function PageModel.new(o)
     local function preset_rows(t)
         local eq, region = t.closet.equip, t.closet.tabs.presets
         local out = {{id = 'save', text = eq.save_look, action = 'save', glyph = 'presets', line = region}}
+        -- Marked worn only while EVE's look still equals its snapshot (presets.worn).
+        local on = o.presets.worn and o.presets.worn() or nil
         for _, p in ipairs(o.presets.list()) do
             local f = p.fit and Fits.get(p.fit)
             out[#out + 1] = {id = 'preset:' .. p.n, preset = p.n, text = p.name or t.closet.presets.name:format(p.n),
-                fit = p.fit, line = p.gone and eq.missing or f and (f.Outfit or p.fit) or region}
+                fit = p.fit, line = p.gone and eq.missing or f and (f.Outfit or p.fit) or region,
+                worn = on == p.n or nil}
         end
         return out
     end

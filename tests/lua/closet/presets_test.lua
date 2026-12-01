@@ -435,6 +435,33 @@ run('presets', {
         Fits.CHOSEN = {}
         ok(good, why)
     end,
+    -- Schizo 1 Dec 2026: a loaded preset counts as worn only while EVE's look still equals its snapshot. Any change
+    -- (an item, a swap, a colour, an option, the shape) leaves it; the preset itself is unchanged until Overwrite.
+    worn_is_the_preset_the_look_still_equals = function()
+        with_suit(function()
+            Fits.use({s = suit('s'), t = suit('t'), h = hair('h')})
+            local r = rig()
+            r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
+            r.colour.turn('primary', true)
+            eq(r.p.save('A'), 1)
+            r.choices = {{fit = 't'}}
+            eq(r.p.save('B'), 2)
+            eq(r.p.worn(), 2, 'the look now is preset 2')
+            r.choices = {{fit = 'h', slots = {'Hair'}}, {fit = 's'}}
+            eq(r.p.worn(), 1, 'the same pieces in another order')
+            local file = r.pstore.file
+            r.choices = {{fit = 's'}} eq(r.p.worn(), nil, 'an item off')
+            r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
+            r.options.set_variant('h', 2) eq(r.p.worn(), nil, 'a swap of variant')
+            r.options.set_variant('h', 1) eq(r.p.worn(), 1)
+            r.options.set('s', 1, 'toggle:4', false) eq(r.p.worn(), nil, 'an option')
+            r.options.set('s', 1, 'toggle:4', true) eq(r.p.worn(), 1)
+            r.colour.channel('primary', 'r', 0.5) eq(r.p.worn(), nil, 'a colour')
+            eq(r.pstore.file, file, 'the presets are never changed by it')
+            ok(r.p.overwrite(1)) eq(r.p.worn(), 1, 'Overwrite takes the look now')
+            r.shape.set('Breasts', 40) eq(r.p.worn(), nil, 'the shape')
+        end)
+    end,
     delete_and_rename_keep_the_other_numbers = function()
         with_suit(function()
             local r = rig()

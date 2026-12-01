@@ -41,7 +41,8 @@ local function make(list, cam)
         presets = {list = function() return list or {{n = 1, fit = 'x'}} end,
             wear = function(n) log('presets.wear ' .. n); if s.wear_fails then return false, 'gone' end return true end, delete = function(n) log('presets.delete ' .. n) end,
             overwrite = function(n) log('presets.overwrite ' .. n); return true end,
-            rename = function(n, name) log('presets.rename ' .. n .. ' ' .. name); return true end},
+            rename = function(n, name) log('presets.rename ' .. n .. ' ' .. name); return true end,
+            worn = function() return s.preset_worn end},
         thumbs = {clear = function() log('thumbs.clear'); return not s.clear_fails, 'busy now' end,
             running = function() return s.running end},
         dress = {off = function()
@@ -322,6 +323,16 @@ return run('page_model', {
     end,
     -- The Presets page: Save current look first, then each preset (its name or Preset n, its outfit's name, Missing
     -- pieces when a pack is gone); the region's rows of no slot.
+    -- The worn preset (presets.worn: the one EVE's look still equals) is the only row marked worn.
+    presets_page_marks_the_worn_preset_only = function()
+        local pm, s = make({{n = 1}, {n = 3}})
+        s.preset_worn = 3
+        local rows = pm.region_rows('presets')
+        eq(rows[1].worn, nil, 'Save current look') eq(rows[2].worn, nil) eq(rows[3].worn, true)
+        s.preset_worn = nil
+        rows = pm.region_rows('presets')
+        eq(rows[3].worn, nil, 'the look left it')
+    end,
     presets_page_rows = function()
         local by, packs = Fits.BY_ID, Fits.PACKS
         Fits.BY_ID, Fits.PACKS = {x = {Outfit = 'Ocean', Slot = 'FullOutfit', Mesh = '/Game/X.X'}}, {}
@@ -335,7 +346,7 @@ return run('page_model', {
             eq(rows[2].line, 'Ocean', "its outfit's name")
             eq(rows[3].text, 'Beach') eq(rows[3].line, T.en.closet.equip.missing)
             eq(rows[4].text, 'Preset 4') eq(rows[4].line, T.en.closet.tabs.presets, 'no outfit: the page name')
-            for _, r in ipairs(rows) do eq(r.slot, nil, 'no slot row') end
+            for _, r in ipairs(rows) do eq(r.slot, nil, 'no slot row') eq(r.worn, nil, 'no preset worn') end
         end)
         Fits.BY_ID, Fits.PACKS = by, packs
         ok(good, why)
