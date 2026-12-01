@@ -33,6 +33,12 @@
 -- collision. The second barrel stays on the street side, its pivot 0.60 m in front of the gate and 1.78 m to one
 -- side. No other piece and no volume stands between the street and the tunnel. Read on 2026-11-27 from the level dump
 -- of build 26123051.
+-- E2, the second way down, is no room either. Its level is Under_P2 of the eleventh full test build (1 December
+-- 2026), district 2 of the underground: the stair tower from the rim of the upper street (MainStreet_00) down to the
+-- E2 Court. Its one row is the sign Deco/Sign/030_A_SM of E04_Area02_Object_A_01's Actor_0 (StaticMeshComponent_139,
+-- BlockAll), which stands on the walk from the rim to the stair's first step. Read on 2026-12-01 from the level dump
+-- of build 26123051: with its actor's root at (-7019.594, 6625.119, 288.257) and no turn, it stands about 0.5 m from
+-- the rim's walked point and 0.8 m over it.
 -- A row: the sublevel, the actor, the component's number, the instance index (-1: the whole component), the mesh
 -- under /Game/Art/BG/Actor/, then the place the piece stores (cm): a whole component's RelativeLocation, an
 -- instance's translation inside its component. An instance row ends with the number of instances its component
@@ -161,5 +167,9 @@ return {
     {'E04_Area02_Object_F_04','Actor_1',8,1,'Deco/Fence/004_E_SM',1088.62,750.618,-426.257,2},
     {'E04_Area02_Object_F_04','Actor_1',37,-1,'Deco/Tarp/001_D_SM',1049.84,744.198,-559.249},
     {'E04_Area02_Object_F_04','Actor_1',9,1,'Deco/Barrel/008_A_SM',1017.83,774.909,-663.865,2},
+}},
+-- E2, the way down to district 2 of the underground: 1 row, a whole component.
+{name='E2',level='Under_P2',rows={
+    {'E04_Area02_Object_A_01','Actor_0',139,-1,'Deco/Sign/030_A_SM',-813.632,-962.625,-374.96},
 }},
 }

@@ -33,7 +33,9 @@ D.ARRIVALS={
 -- the doors of the fifteen rooms (rooms/list.lua), each the centre of its doorway as the room's layout gives it. SB's
 -- nearest door piece there has its pivot 0 to 78 cm from it (the level dumps of build 26123051). G18: the middle of
 -- the gate's plane on the lower street, where the way down to the underground district starts (the gate survey of
--- 26 November 2026).
+-- 26 November 2026). E2: the walked point on the rim of the upper street (MainStreet_00) where the stair tower of
+-- the underground's district 2 starts, 15.7 m from SBSpawnPoint_Xion_Camp_10_02 (the district plan of 28 November
+-- 2026).
 D.WAYPOINTS={
     {name='tie',X=-9576.632,Y=7993.2314,Z=235.47108},
     {name='kaya',X=-8176.726,Y=-1813.0625,Z=44.0},
@@ -55,6 +57,7 @@ D.WAYPOINTS={
     {name='D109',X=9249.9,Y=1493.5,Z=1353.5},
     {name='D029',X=-6118.2,Y=4972.3,Z=212.0},
     {name='G18',X=252.5,Y=4407.5,Z=-227.8},
+    {name='E2',X=-7812.0,Y=5712.0,Z=-167.0},
 }
 D.NEAR,D.STAY=300,5 -- A waypoint is logged once EVE has stood within NEAR cm of it (flat distance) for STAY s.
 -- The day table: bActiveVolume of 41 SBEnvControlVolume actors of the level E04_ENV_VOL, as SB's sequence
@@ -101,7 +104,11 @@ D.PROBES={'E04_DistantView_A_01','E04_DistantView_A_03'}
 -- gate. E04_Area02_Object_B_03 is visible at G18 and on the plate's side of G18 (SB's market above). No room row, NPC
 -- or arrival point names one of them. E04_Area05_Architecture_A_01 loads at the Tetrapod's point inside, with the
 -- ship's own level (tetrapod.lua waits for that one). That build streams 38 levels by volume and keeps 136 always
--- loaded.
+-- loaded. The eleventh build (1 December 2026) holds the tenth build's levels and the underground's districts 2 to
+-- 5, one level each: /Game/SBO_World/Rooms/Under_P2 to Under_P5. They ride on the slots LevelStreamingDynamic_60,
+-- _62, _66 and _42, which name volumes in E04 as shipped and which that build makes always loaded, as the plate's
+-- three. So none is in VOLUMED: that build streams the same 38 levels by volume and keeps 140 always loaded (178
+-- listed). The gate E2 (rooms/list.lua) asks the pak gate for Under_P2.
 D.VOLUMED={
     'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area02_Object_B_03',
     'E04_Area02_Object_D_09','E04_Area02_Object_E_01','E04_Area03_A_LD',

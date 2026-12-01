@@ -21,19 +21,24 @@
 -- fifteen. G18 is the sixteenth entry: its level is the underground district's Under_P1_Streets, so only the eighth
 -- build, which holds that level, opens it, once the district level and its rows' sublevel read loaded and visible.
 -- The seventh build, which holds the district before it as Under_D1_Arch and Under_D1_ArchHomes, keeps G18 shut.
+-- E2 is the seventeenth: its level is district 2's Under_P2, so the eighth build keeps it shut and the eleventh, which
+-- holds that level, opens its one row once Under_P2 and the row's sublevel read loaded and visible.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=50
 os.clock=function() return clock end
 package.loaded.UEHelpers={}
 local Rooms=require('world.maps.sboxion.rooms.rooms')
 local LIST=Rooms.LIST
-assert(#LIST==16 and Rooms.PACE==4 and Rooms.WAIT==30)
+assert(#LIST==17 and Rooms.PACE==4 and Rooms.WAIT==30)
 for i=1,15 do
     assert(LIST[i].umap=='/Game/SBO_World/Rooms/Xion_Rooms_'..LIST[i].name,'The game path the pak gate is asked for')
 end
 local G18=LIST[16]
 assert(G18.name=='G18' and G18.umap=='/Game/SBO_World/Rooms/Under_P1_Streets' and G18.beside==nil and #G18.rows==6
     and table.concat(G18.needs,' ')=='Under_P1_Streets E04_Area02_Object_F_04','G18 opens with the district\'s level')
+local E2=LIST[17]
+assert(E2.name=='E2' and E2.umap=='/Game/SBO_World/Rooms/Under_P2' and E2.beside==nil and #E2.rows==1
+    and table.concat(E2.needs,' ')=='Under_P2 E04_Area02_Object_A_01','E2 opens with district 2\'s level')
 local D011,D031,D158=LIST[1],LIST[2],LIST[5]
 assert(D011.name=='D011' and D011.level=='Xion_Rooms_D011' and #D011.rows==4)
 assert(table.concat(D011.needs,' ')=='Xion_Rooms_D011 E04_Area02_Architecture_A_02 E04_Area02_Object_A_02',
@@ -53,7 +58,7 @@ for _,room in ipairs(LIST) do
         names[r.name],total=true,total+1
     end
 end
-assert(total==68)
+assert(total==69)
 local FIVE={} -- The game paths of the five rooms the paks of 24 November hold.
 for i=1,5 do FIVE[LIST[i].umap]=true end
 
@@ -146,9 +151,9 @@ assert(#logs==1 and logs[1]=='rooms: none in this pak (the folder does not read)
 -- of its room is hidden. The five rooms it lacks are asked of the pak only.
 r=fresh()
 r.arrive()
-assert(#logs==1 and logs[1]=='rooms: this pak holds 5 of 16 rooms: D011, D031, D081, D107, D158' and #order==0,
+assert(#logs==1 and logs[1]=='rooms: this pak holds 5 of 17 rooms: D011, D031, D081, D107, D158' and #order==0,
     'An arrival with the rooms in the pak says so and waits for the pass')
-assert(#asked==16 and asked[1]==D011.umap and asked[16]==G18.umap,'Each room asked on its own')
+assert(#asked==17 and asked[1]==D011.umap and asked[16]==G18.umap and asked[17]==E2.umap,'Each room asked on its own')
 r.tick()
 assert(reads==1 and count('piece ')==23 and count('out ')==23 and size(hidden)==23)
 assert(order[1]=='piece '..D011.rows[1].name and order[4]=='piece '..D011.rows[4].name
@@ -357,7 +362,7 @@ assert(size(hidden)==23 and r.status()=='rooms 5 of 5 open')
 r=fresh()
 held={[D011.umap]=true,[D158.umap]=true}
 r.arrive()
-assert(#logs==1 and logs[1]=='rooms: this pak holds 2 of 16 rooms: D011, D158',logs[1])
+assert(#logs==1 and logs[1]=='rooms: this pak holds 2 of 17 rooms: D011, D158',logs[1])
 r.tick()
 assert(count('piece ')==12 and size(hidden)==12 and #logs==3 and logs[3]=='rooms: D158 open: 8 rows hidden, 0 ms')
 assert(not said('waits') and r.status()=='rooms 2 of 2 open',r.status())
@@ -375,7 +380,7 @@ r=Rooms.new({log=function(m) logs[#logs+1]=m end,world=world,gate=function(umap)
     return FIVE[umap]
 end})
 r.arrive()
-assert(logs[1]=='rooms: this pak holds 4 of 16 rooms: D011, D081, D107, D158',logs[1])
+assert(logs[1]=='rooms: this pak holds 4 of 17 rooms: D011, D081, D107, D158',logs[1])
 r.tick()
 assert(size(hidden)==19 and r.status()=='rooms 4 of 4 open',r.status())
 -- No room in the pak: the reason of the first room asked.
@@ -384,7 +389,7 @@ held={}
 none='no Xion_Rooms_D011.umap'
 r.arrive()
 assert(#logs==1 and logs[1]=='rooms: none in this pak (no Xion_Rooms_D011.umap): no door is opened',logs[1])
-assert(#asked==16,'Each room is asked')
+assert(#asked==17,'Each room is asked')
 
 -- full6: the fourth full test build holds the levels of D111, D109 and D029 with closed rooms in them. It does not
 -- hold D087's. Those three stay shut and nothing names them: the other eleven open.
@@ -395,7 +400,7 @@ r=fresh()
 held={}
 for i=1,15 do if i~=12 then held[LIST[i].umap]=true end end
 r.arrive()
-assert(logs[1]=='rooms: this pak holds 11 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
+assert(logs[1]=='rooms: this pak holds 11 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
     ..'D039',logs[1])
 r.tick()
 assert(count('piece ')==42 and size(hidden)==42 and #logs==12 and r.status()=='rooms 11 of 11 open',r.status())
@@ -407,7 +412,7 @@ r=fresh()
 held={}
 for i=1,15 do held[LIST[i].umap]=true end
 r.arrive()
-assert(logs[1]=='rooms: this pak holds 15 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
+assert(logs[1]=='rooms: this pak holds 15 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
     ..'D039, D087, D111, D109, D029',logs[1])
 r.tick()
 assert(reads==1 and count('piece ')==62 and size(hidden)==62 and #logs==16,#logs)
@@ -432,20 +437,21 @@ r=fresh()
 held={['/Game/SBO_World/Rooms/Under_D1_Arch']=true,['/Game/SBO_World/Rooms/Under_D1_ArchHomes']=true}
 for i=1,15 do held[LIST[i].umap]=true end
 r.arrive()
-assert(logs[1]=='rooms: this pak holds 15 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
-    ..'D039, D087, D111, D109, D029' and asked[#asked]==G18.umap,logs[1])
+assert(logs[1]=='rooms: this pak holds 15 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
+    ..'D039, D087, D111, D109, D029' and asked[#asked-1]==G18.umap and asked[#asked]==E2.umap,logs[1])
 ticks(r,4)
 assert(size(hidden)==62 and r.status()=='rooms 15 of 15 open' and not said('G18'),r.status())
 r.close('coop off')
 
 -- g18: the eighth full test build holds the fifteen rooms and the district's level. G18 waits for that level, then
--- opens with its six rows once it reads loaded and visible.
+-- opens with its six rows once it reads loaded and visible. E2 stays shut: that build has no Under_P2.
 r=fresh()
-held=true
+held={[G18.umap]=true}
+for i=1,15 do held[LIST[i].umap]=true end
 levels=all_levels('Under_P1_Streets')
 r.arrive()
-assert(logs[1]=='rooms: this pak holds 16 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
-    ..'D039, D087, D111, D109, D029, G18',logs[1])
+assert(logs[1]=='rooms: this pak holds 16 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
+    ..'D039, D087, D111, D109, D029, G18' and asked[#asked]==E2.umap,logs[1])
 r.tick()
 assert(size(hidden)==62 and said('rooms: G18 waits for Under_P1_Streets') and r.status()=='rooms 15 of 16 open, 1 waiting',
     r.status())
@@ -457,5 +463,24 @@ for _,row in ipairs(G18.rows) do assert(hidden[row.name],row.name) end
 assert(hidden['E04_Area02_Object_F_04.Actor_1.StaticMeshComponent_37']
     and hidden['E04_Area02_Object_F_04.Actor_1.HierarchicalInstancedStaticMeshComponent_8[1]'],'The tarp and the fence')
 r.close('coop off')
-assert(said('rooms: closed (coop off): 68 rows put back') and size(hidden)==0)
+assert(said('rooms: closed (coop off): 68 rows put back') and size(hidden)==0 and not said('E2'))
+
+-- e2: the eleventh full test build holds the fifteen rooms, the plate's level and district 2's. E2 waits for
+-- Under_P2, then opens with its one row, the sign on the walk from the upper street's rim.
+r=fresh()
+held=true
+levels=all_levels('Under_P2')
+r.arrive()
+assert(logs[1]=='rooms: this pak holds 17 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
+    ..'D039, D087, D111, D109, D029, G18, E2',logs[1])
+r.tick()
+assert(size(hidden)==68 and said('rooms: E2 waits for Under_P2') and r.status()=='rooms 16 of 17 open, 1 waiting',
+    r.status())
+levels=all_levels()
+ticks(r,4)
+assert(size(hidden)==69 and said('rooms: E2 open: 1 rows hidden, 0 ms') and r.status()=='rooms 17 of 17 open',
+    r.status())
+assert(hidden['E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_139'],'The sign of E2')
+r.close('coop off')
+assert(said('rooms: closed (coop off): 69 rows put back') and size(hidden)==0)
 print('sboxion_rooms_test ok')
