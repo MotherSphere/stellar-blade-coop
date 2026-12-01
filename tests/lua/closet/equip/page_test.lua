@@ -3022,6 +3022,28 @@ return run('page', {
         eq(p.key('right'), true) eq(p.pad('back'), true)
         eq(R.up, true) eq(R.at, 'custom:y', 'the Custom list again on the outfit that opened the page')
     end,
+    -- S3 (sweep of c972e17c): back from a Custom row's Colour & options page (Esc, B, a right click) must give the
+    -- Custom list again on the same row, never close it too. One back: one level. A line once a Lua load says what the
+    -- Custom list shows after that back (SB's ListView, our list, the sort and the label).
+    back_from_the_colour_page_leaves_the_custom_list_open_by_pad_key_and_click = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, L, _, _, _, R = make({})
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            R.sel = {id = 'custom:y', fit = 'y', slot = 'FullOutfit'}; p.tick()
+            eq(p.key('right'), true, how) eq(opened(s)[1], 'open_outfit', how)
+            local closes = R.closes
+            if how == 'pad' then eq(p.pad('back'), true)
+            elseif how == 'key' then eq(p.key('back'), true)
+            else eq(p.click('right'), true) end
+            for _ = 1, 3 do s.now = s.now + 0.1; p.tick() end
+            eq(p.sort(), 'custom', how .. ': still Custom') eq(R.up, true, how .. ': the Custom list again')
+            eq(R.at, 'custom:y', how .. ': on the row that opened the page') eq(R.closes, closes, how .. ': not closed')
+            eq(p.showing(), true, how) eq(s.W.lv.vis, HIDDEN, how .. ": SB's ListView hidden")
+            local n = 0
+            for _, l in ipairs(s.logs) do if l:find('equip: back to the Custom list from its page: ', 1, true) then n = n + 1 end end
+            eq(n, 1, how .. ': the line once')
+        end
+    end,
     -- Game check of 70c7d235: SB's sort label showed SB's mode in Custom. The label is the one text of SB's list that
     -- SB's own sort step changed: it shows Custom and Stock under the closet's sorts, SB's own text after them.
     sbs_sort_label_shows_the_closet_sort = function()

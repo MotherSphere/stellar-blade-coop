@@ -748,6 +748,19 @@ function EquipPage.new(o)
             local top=stack[#stack]
             -- The row that opened the page selected again (game check of 28aab25a: back came to row 1).
             region.open(top.region,top.rows or region_rows(top.region,top.sort),menu(),sb_view(),e.from,region_label(top))
+            -- S3 (sweep of c972e17c): back from a Custom row's Colour & options page was followed by a second back
+            -- that closed the Custom list (the screen read as SB's Default list). Once a Lua load: what shows then.
+            if top.region=='custom' then
+                local lv=sb_view()
+                local texts={}
+                for _,l in ipairs(label or {}) do
+                    pcall(function() texts[#texts+1]=U.text(l.w:GetText()) or '?' end)
+                end
+                why('back custom',("back to the Custom list from its page: SB's ListView %s, our list %s, sort %s, "..
+                    "label %s"):format(lv and (lv:IsVisible() and 'visible' or 'hidden') or 'none',
+                    region.info and region.info() or '?',tostring(sort),#texts>0 and table.concat(texts,', ')
+                    or 'not learned'))
+            end
         else
             stack[#stack].how()
             kit.show(true)
