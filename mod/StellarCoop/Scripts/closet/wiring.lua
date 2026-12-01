@@ -159,7 +159,8 @@ local function rows_of(kind,owned,filter)
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
-local timer=require('closet.timer').new({log=log}) -- The closet pass's timer: M.closet.tick below.
+-- The closet pass's timer (M.closet.tick below): its 10 s summary while the pause menu shows.
+local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil end})
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
     placeholder=icons.placeholder,

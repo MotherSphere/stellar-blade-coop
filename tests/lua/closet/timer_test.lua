@@ -7,8 +7,9 @@ local run=dofile('tests/lua/closet/run.lua')
 local Timer=require('closet.timer')
 
 local function fake()
-    local env={now=0,logs={}}
-    env.t=Timer.new({clock=function() return env.now end,log=function(m) env.logs[#env.logs+1]=m end})
+    local env={now=0,logs={},up=false,kb=1000}
+    env.t=Timer.new({clock=function() return env.now end,log=function(m) env.logs[#env.logs+1]=m end,
+        up=function() return env.up end,heap=function() return env.kb end})
     env.spend=function(s) env.now=env.now+s end
     return env
 end
@@ -54,6 +55,32 @@ local tests={
         end)
         e.t.finish()
         ok(e.logs[1]:find('packs 10.0',1,true),'a nested part is counted on its own')
+    end,
+    summary_every_10_s_while_up=function()
+        local e=fake()
+        local function pass(list,studio,gap)
+            e.spend(gap or 0.05)
+            e.t.part('equip',function()
+                e.spend(list); e.t.lap('list')
+                e.spend(studio); e.t.lap('studio')
+            end)
+            e.t.finish()
+        end
+        pass(0.001,0.002) -- not up: no stats
+        e.up=true
+        pass(0.001,0.002)
+        e.kb=1500
+        pass(0.001,0.012,0.15) -- a 150 ms stall outside our parts, then a slow studio
+        for _=1,197 do pass(0.001,0.002) end
+        eq(#e.logs,2,'the slow pass line and one summary: '..table.concat(e.logs,' | '))
+        local line=e.logs[2]
+        ok(line:find('^closet summary: 10%.%d s, %d+ passes'),line)
+        ok(line:find('longest gap 150.0 ms',1,true),'the stall: '..line)
+        ok(line:find('heap 1500 KB (+500)',1,true),'heap and its growth: '..line)
+        ok(line:find('equip/studio 2.1/12.0',1,true),'a lap avg/max: '..line)
+        e.up=false
+        for _=1,300 do pass(0.001,0.002) end
+        eq(#e.logs,2,'no summary while the menu is down')
     end,
 }
 run('timer_test',tests)

@@ -1960,7 +1960,9 @@ function EquipPage.new(o)
                 if id and id~=probed and cam.probe then probed=id; pcall(cam.probe,'head row '..tostring(id)) end
                 if not framing then show(region_look(row)) end -- Framing: the look kept.
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
+                -- The hover part's sub-laps (sort, rules, read, then hover: the wear) name a slow hover pass.
                 sort_read(kind)
+                lap('sort')
                 -- A comrade's Clothes (not a region page): one preview-mesh walk each, even with no name hit (notes 23,
                 -- 35): the log names the component SB dresses with Adam's or the Drone's costume.
                 if Comrades.is(kind) and not scanned[kind] and o.studio and o.studio.scan then
@@ -1968,7 +1970,12 @@ function EquipPage.new(o)
                     pcall(o.studio.scan, kind)
                 end
                 equip_rules(kind)
-                if not framing then hover(read(kind)) end -- Framing: the look kept (the mouse moves the camera).
+                lap('rules')
+                if not framing then -- Framing: the look kept (the mouse moves the camera).
+                    local now=read(kind)
+                    lap('read')
+                    hover(now)
+                end
             end
             lap(on_region() and 'region' or 'hover')
             clean=true -- A list read in this pass: a clean end of the pass ends the error state.
