@@ -685,22 +685,30 @@ function EquipPage.new(o)
     local sort_off -- Forward: the closet's sort off (SB's own sort again).
     -- SB's list takes the focus back from our Custom list, which closed with it (the game check of f57735d6: in Stock
     -- the arrows moved nothing). e.index's list (SB's ListView_Inven at the Custom open), else the drawn menu's.
+    -- true when SetUserFocus ran on SB's list.
     local function focus_sb(e)
         local ok,err=pcall(function()
             local x=e and e.index
             local lv=x and U.valid(x.lv) and full(x.lv)==x.full and x.lv
             if not lv then local m=menu(); lv=m and U.valid(m.WB_Equip_Set.WB_Equip_Inven.ListView_Inven) end
             local pc=(o.controller or U.controller)()
-            if lv and pc then lv:SetUserFocus(pc) end
+            assert(lv,'no ListView_Inven')
+            assert(pc,'no player controller')
+            lv:SetUserFocus(pc)
         end)
         if not ok then why('focus',"SB's list not focused: "..tostring(err)) end
+        return ok
     end
+    local refocus=false -- sb_took ran: the next pass checks the focus once more (Slate's focus may come a frame late).
     -- A left click on our tile while SB's list shows (SB's own tile took that click, or SB's list was open): no region
     -- page. B4 (game check of 30fbada4): the first Esc after such a click did nothing, the second left SB's list. The
-    -- press focused our tile (UMG focuses a button on its press), so SB's list lost the keys' focus: it is given back.
+    -- press focused our tile (UMG focuses a button on its press), so SB's list lost the keys' focus: it is given back,
+    -- and once more at the next pass if our tile has the focus then. 'focused again' only when SetUserFocus ran.
     local function sb_took(on)
-        focus_sb(nil)
-        log("equip: SB's list opened by the click"..on..": no region page; SB's list focused again")
+        local ok=focus_sb(nil)
+        refocus=true
+        log("equip: SB's list opened by the click"..on..": no region page; SB's list "..
+            (ok and 'focused again' or 'not focused'))
     end
     -- true when the online page turned itself off (an engine error): the stack closed with one line.
     local function gone()
@@ -1973,6 +1981,17 @@ function EquipPage.new(o)
             end
             l3=l
             local f=#stack==0 and buttons.focused and buttons.focused() or nil
+            -- B4 round 2: our tile focused at the pass after sb_took (the button's focus came after the click's read):
+            -- SB's list takes it back once more.
+            if refocus then
+                refocus=false
+                if f and sb_list_shown() then
+                    local ok=focus_sb(nil)
+                    log("equip: "..f.." had the focus a frame after the click over SB's list: SB's list "..
+                        (ok and 'focused again' or 'not focused'))
+                    f=nil
+                end
+            end
             if f~=focus.id then
                 focus={id=f}
                 -- Focused after a left click that found no button (Slate's focus came after the click's read).

@@ -897,6 +897,27 @@ return run('page', {
         end
         eq(closes, 1, 'the close tried as before')
     end,
+    -- B4 round 2: the button's focus may come a frame after the click: at the next pass SB's list takes it back once
+    -- more. 'focused again' only when SetUserFocus ran.
+    a_late_focus_on_our_tile_over_sbs_list_is_given_back = function()
+        local p, s, _, _, _, B, R = on_button({}, nil)
+        local focused = 0
+        s.W.lv.SetUserFocus = function() focused = focused + 1 end
+        B.hover_id = 'presets'
+        s.W.inven.vis = 4 -- SB's Nano Suit list.
+        eq(p.click('left'), true) eq(focused, 1)
+        B.focus_id = 'presets' -- Slate's focus on our tile a frame late.
+        p.tick()
+        eq(focused, 2, 'given back once more') eq(#R.opens, 0)
+        eq(count(s.logs, "equip: presets had the focus a frame after the click over SB's list: SB's list focused "..
+            'again'), 1)
+        p.tick()
+        eq(focused, 2, 'once a click')
+        -- SetUserFocus did not run (it raised): no 'focused again'.
+        s.W.lv.SetUserFocus = function() error('no focus') end
+        eq(p.click('left'), true)
+        eq(count(s.logs, "equip: SB's list opened by the click: no region page; SB's list not focused"), 1)
+    end,
     -- B4 (game check of 30fbada4): a click on our tile while SB's list shows focused our tile; the first Esc then did
     -- nothing. SB's list takes the keys' focus back.
     a_click_on_our_tile_over_sbs_list_gives_it_the_focus_back = function()
