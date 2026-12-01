@@ -31,7 +31,7 @@ local function head(slot, name)
         Pieces = {{Slot = slot, Name = name}}}
 end
 Fits.BY_ID, Fits.PACKS = {}, {x = suit('X'), y = suit('Y'), h = head('Hair', 'H'), h2 = head('Hair', 'H2'),
-    e = head('EarringL', 'E'), g = head('Glasses', 'G')}
+    e = head('EarringL', 'E'), g = head('Glasses', 'G'), k = head('SkinSuit', 'K')}
 local PC = F.obj('PlayerController')
 
 -- Choices -> {[slot]=fit}; nil stays nil.
@@ -622,12 +622,18 @@ return run('page', {
         end
     end,
     body_colour_key_opens_the_shape_page_by_pad_key_and_click = function()
-        for _, how in ipairs({'dpad', 'key', 'click'}) do
+        for _, how in ipairs({'dpad', 'key', 'click', 'hint'}) do
             local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'body')
             p.pad('select')
             eq(p.pad('right'), true) eq(#s.opens, 0, 'a stick right opens nothing')
+            -- The Shape hint: the mouse's way while the Body page lists no Shape row.
+            p.tick()
+            local shape
+            for _, h in ipairs(s.hint_line or {}) do if h.id == 'shape' then shape = h end end
+            ok(shape, how .. ': the Shape hint') eq(shape and shape.key, 'Right', how)
             if how == 'dpad' then s.held = 3; p.tick()
             elseif how == 'key' then eq(p.key('right'), true)
+            elseif how == 'hint' then s.hint_hover = 'shape'; eq(p.click('left'), true); s.hint_hover = nil
             else R.sel = {id = 'shape', action = 'shape'}; eq(p.click('left'), true) end
             eq(opened(s)[1], 'open_shape', how) eq(R.up, false, how .. ': the region list hidden')
             eq(s.W.inven.vis, HIDDEN, how .. ": SB's list frame hidden under the Shape page")
@@ -1599,8 +1605,18 @@ return run('page', {
         p.tick()
         eq(#s.fav_calls, 1, 'held: no second press')
         eq(p.key('fav'), true) same(s.fav_calls, {'x', 'x'})
+        -- The mouse: a click on the Favorite hint of a custom row (G on keys, R3 on the pad).
+        local function fav_hint()
+            for _, h in ipairs(s.hint_line or {}) do if h.id == 'fav' then return h end end
+        end
+        s.bits = 0; p.tick()
+        eq(fav_hint() and fav_hint().key, 'G', 'the keyboard hint')
+        s.pad_dev = true; p.tick() eq(fav_hint() and fav_hint()[2], 'UI_RightThumbstick', 'the pad hint')
+        s.hint_hover = 'fav'; eq(p.click('left'), true); s.hint_hover = nil
+        same(s.fav_calls, {'x', 'x', 'x'}, 'a click on the hint')
         L.sb(); s.bits = 0; p.tick(); s.bits = 4; p.tick()
-        eq(p.key('fav'), false) eq(#s.fav_calls, 2, 'an SB row: no call')
+        eq(fav_hint(), nil, 'an SB row: no hint')
+        eq(p.key('fav'), false) eq(#s.fav_calls, 3, 'an SB row: no call')
     end,
     a_favourite_needs_a_custom_outfit = function()
         local p, s, L = make({})
@@ -1863,6 +1879,29 @@ return run('page', {
             L.sb(); p.tick()
             press()
             eq(p.showing(), true, how .. ': SB row') eq(opened(s)[2], nil) eq(opened(s)[4], 'adam')
+        end
+    end,
+    -- SB's Earring list: our pack earring row and a stock earring row open their Colour & options by D-pad Right, the
+    -- Right arrow or a click on its hint (CNS Ears packs and stock accessory controls); SB's own row has none.
+    earring_rows_open_colour_by_pad_key_and_click = function()
+        for _, how in ipairs({'dpad', 'key', 'click'}) do
+            for _, id in ipairs({'pack:e1', 'stock:SB.e2'}) do
+                local p, s, L = make({FullOutfit = 'x'})
+                L.kind = 'earring'
+                local r = L.on(id); p.tick()
+                local hint = false
+                for _, h in ipairs(s.hint_line or {}) do if h.id == 'colour' then hint = true end end
+                eq(hint, true, how .. ' ' .. id .. ': the hint')
+                if how == 'dpad' then s.held = 3; p.tick(); s.held = 0
+                elseif how == 'key' then eq(p.key('right'), true, how)
+                else s.hint_hover = 'colour'; eq(p.click('left'), true, how); s.hint_hover = nil end
+                eq(p.showing(), true, how .. ' ' .. id) eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], r.fit, how)
+                p.pad('back') eq(p.showing(), false)
+                L.sb(); p.tick()
+                hint = false
+                for _, h in ipairs(s.hint_line or {}) do if h.id == 'colour' then hint = true end end
+                eq(hint, false, "SB's own earring row: no hint") eq(p.key('right'), false)
+            end
         end
     end,
     the_colour_hint_shows_on_a_suit_row = function()
@@ -2334,6 +2373,32 @@ return run('page', {
     -- In the camera mode the D-pad Right steps the light preset (its hint shows it; V on the keyboard); the Right and
     -- Left arrows move the light around her (note 36: they no longer step presets); Page Up and Page Down raise and
     -- lower it. The D-pad Left and the stick's words call nothing. No Colour page.
+    -- The mouse path of Camera/Lighting: a click on its hints turns it on, steps the light, makes it brighter (left
+    -- click) or darker (right click), resets and leaves; on SB's list, the top screen and a region page.
+    camera_hints_take_clicks = function()
+        for _, where in ipairs({'list', 'top', 'region'}) do
+            local c = fake_cam()
+            local p, s, L
+            if where == 'region' then p, s = on_button({}, 'head', {cam = c}); p.pad('select')
+            else p, s, L = make({}, nil, {cam = c}); if where == 'list' then L.on('custom:x') else L.kind = nil end end
+            p.tick()
+            local function click(id, button)
+                s.hint_hover = id; local r = p.click(button or 'left'); s.hint_hover = nil; return r
+            end
+            local function has(id)
+                for _, h in ipairs(s.hint_line or {}) do if h.id == id then return true end end
+                return false
+            end
+            ok(has('camera'), where .. ': the Camera/Lighting hint is clickable')
+            eq(click('camera'), true, where) eq(c.on, true, where) eq(held(s), 1, where .. ': the camera hold')
+            p.tick()
+            for _, id in ipairs({'light', 'bright', 'reset', 'leave'}) do ok(has(id), where .. ': ' .. id) end
+            eq(click('light'), true) eq(click('bright'), true) eq(click('bright', 'right'), true)
+            eq(click('reset'), true)
+            same(c.words, {'light_next', 'light_up', 'light_down', 'cam_reset'}, where)
+            eq(click('leave'), true) eq(c.on, false, where .. ': left') eq(#s.opens, 0, where)
+        end
+    end,
     camera_mode_light_keys_and_dpad = function()
         local c = fake_cam()
         local p, s, L = make({}, nil, {cam = c})
@@ -2509,6 +2574,15 @@ return run('page', {
     -- its hint; the hint shows on a piece only (not None); back opens the Head page on that row.
     region_piece_opens_colour_by_dpad_key_and_hint = function()
         for _, how in ipairs({'dpad', 'key', 'hint'}) do
+            -- Body: a pack piece's Right and D-pad Right open its Colour & options, not the Shape page.
+            local b, bs, _, _, _, _, BR = on_button({}, 'body')
+            b.pad('select')
+            BR.sel = {id = 'SkinSuit:k', slot = 'SkinSuit', fit = 'k'}
+            b.tick()
+            if how == 'dpad' then bs.held = 3; b.tick()
+            elseif how == 'key' then eq(b.key('right'), true)
+            else bs.hint_hover = 'colour'; eq(b.click('left'), true); bs.hint_hover = nil end
+            eq(opened(bs)[1], 'open_outfit', 'body ' .. how) eq(opened(bs)[2], 'k', 'body ' .. how)
             local p, s, _, _, _, _, R = on_button({}, 'head')
             p.pad('select')
             local function has(id)
@@ -2593,35 +2667,37 @@ return run('page', {
         local h = T.en.closet.equip.hints
         s.pad_dev = true
         L.on('custom:x'); p.tick()
-        same(shows[#shows], {{h.preview, 'UI_SpecialLeft', id = 'preview'}, {h.colour, 'UI_DPad_Right', id = 'colour',
-            short = h.colour_short},
-            {h.camera, 'UI_LeftThumbstick'}},
-            'L3 Camera on a custom outfit row of SB\'s list, Colour & options and Make preview beside it')
+        same(shows[#shows], {{h.preview, 'UI_SpecialLeft', id = 'preview'}, {h.fav, 'UI_RightThumbstick', id = 'fav'},
+            {h.colour, 'UI_DPad_Right', id = 'colour', short = h.colour_short},
+            {h.camera, 'UI_LeftThumbstick', id = 'camera'}},
+            'L3 Camera on a custom outfit row of SB\'s list, Colour & options, Favorite and Make preview beside it')
         p.key('cam_mode'); p.tick()
         local line = shows[#shows]
         -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, Square held + right stick the
         -- light around her, D-pad Right light, R3 reset, B leave (the left stick stays SB's list).
-        same(line, {{h.leave, 'Negative'}, {h.reset, 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
-            {h.move_hold, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
-            {h.bright_hold, 'UI_FaceButton_Left'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
+        same(line, {{h.leave, 'Negative', id = 'leave'}, {h.reset, 'UI_RightThumbstick', id = 'reset'},
+            {h.light, 'UI_DPad_Right', id = 'light'}, {h.move_hold, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
+            {h.bright_hold, 'UI_FaceButton_Left', id = 'bright'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
             {h.pan, 'UI_RightThumbstick'}}, 'reading order left to right: pan first')
         eq(h.camera, 'Camera/Lighting')
         s.pad_dev = false; p.tick()
         line = shows[#shows]
         eq(#line, 7, 'the keyboard line with the light keys and Shift + right drag')
         eq(line[7][1], 'Shift+I J K L  ' .. h.pan) eq(line[7][2], 'None')
-        same(line[1], {h.leave, 'None', key = 'C'}, "SB's key icon C")
-        same(line[2], {h.reset, 'None', key = 'BackSpace', text = 'Backspace'})
-        same(line[6], {h.light, 'None', key = 'V'})
+        same(line[1], {h.leave, 'None', key = 'C', id = 'leave'}, "SB's key icon C")
+        same(line[2], {h.reset, 'None', key = 'BackSpace', text = 'Backspace', id = 'reset'})
+        same(line[5], {'Shift+U O  ' .. h.bright, 'None', id = 'bright'})
+        same(line[6], {h.light, 'None', key = 'V', id = 'light'})
         eq(line[4][1], 'Left Right PgUp PgDn  ' .. h.move) eq(line[3][1], 'Shift+Right drag  ' .. h.move)
         p.key('cam_mode'); p.tick()
-        same(shows[#shows], {{h.preview, 'None', key = 'P', id = 'preview'},
-            {h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour', short = h.colour_short}, {h.camera, 'None', key = 'C'}})
+        same(shows[#shows], {{h.preview, 'None', key = 'P', id = 'preview'}, {h.fav, 'None', key = 'G', id = 'fav'},
+            {h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour', short = h.colour_short},
+            {h.camera, 'None', key = 'C', id = 'camera'}})
         same(s.tells, {}, 'no notice')
         -- A region page: the camera line too (Schizo 1 Dec 2026: its bottom bar was empty).
         L.kind = nil; s.W.inven.vis = 1; p.tick()
         B.focus_id = 'head'; p.tick(); p.pad('select'); p.tick()
-        same(shows[#shows], {{h.camera, 'None', key = 'C'},
+        same(shows[#shows], {{h.camera, 'None', key = 'C', id = 'camera'},
             {h.sort:format(T.en.closet.equip.sorts.sb), 'UI_FaceButton_Top', id = 'region_sort'}},
             'the camera hint and the sort on a region page')
     end,

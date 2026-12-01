@@ -1033,7 +1033,8 @@ function EquipPage.new(o)
     end
     -- The hint line (closet/equip/hints.lua) in reading order, or nil: in camera mode its keys, else the key that turns
     -- it on, where the camera works (no closet page, no salon); the pad's glyphs while SB reads a pad (o.pad_device),
-    -- else the keyboard's words (closet keys of main/keys.lua).
+    -- else the keyboard's words (closet keys of main/keys.lua). A hint with an id is the mouse's way to its word
+    -- (self.click: camera, light, bright, reset, leave); the drags and the wheel move the view.
     local function camera_hints()
         if cam_where() then return nil end
         local t=(o.words and o.words() or {}).closet
@@ -1041,16 +1042,18 @@ function EquipPage.new(o)
         if not h then return nil end
         local pad=o.pad_device and o.pad_device()
         if pad then
-            if not cam_on then return {{h.camera,'UI_LeftThumbstick'}} end
+            if not cam_on then return {{h.camera,'UI_LeftThumbstick',id='camera'}} end
             return {{h.pan,'UI_RightThumbstick'},{h.zoom,'UI_LeftTrigger','UI_RightTrigger'},
-                {h.bright_hold,'UI_FaceButton_Left'},{h.move_hold,'UI_FaceButton_Left','UI_RightThumbstick'},
-                {h.light,'UI_DPad_Right'},{h.reset,'UI_RightThumbstick'},{h.leave,'Negative'}}
+                {h.bright_hold,'UI_FaceButton_Left',id='bright'},
+                {h.move_hold,'UI_FaceButton_Left','UI_RightThumbstick'},{h.light,'UI_DPad_Right',id='light'},
+                {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative',id='leave'}}
         end
         -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); key chords stay text.
-        if not cam_on then return {{h.camera,'None',key='C'}} end
-        return {{'Shift+I J K L  '..h.pan,'None'},{h.light,'None',key='V'},{'Shift+U O  '..h.bright,'None'},
+        if not cam_on then return {{h.camera,'None',key='C',id='camera'}} end
+        return {{'Shift+I J K L  '..h.pan,'None'},{h.light,'None',key='V',id='light'},
+            {'Shift+U O  '..h.bright,'None',id='bright'},
             {'Left Right PgUp PgDn  '..h.move,'None'},{'Shift+Right drag  '..h.move,'None'},
-            {h.reset,'None',key='BackSpace',text='Backspace'},{h.leave,'None',key='C'}}
+            {h.reset,'None',key='BackSpace',text='Backspace',id='reset'},{h.leave,'None',key='C',id='leave'}}
     end
     -- The hint line shown: reading order to the hints' right-to-left slots.
     local function show_hints(list)
@@ -1364,6 +1367,12 @@ function EquipPage.new(o)
         if dressed and (row==nil or row.display) then
             return open(function() pm.open_outfit(nil,nil,who) end,row and row.id or nil,true)
         end
+        -- A pack or stock earring of SB's Earring list (CNS Ears packs, stock accessory controls): its options page,
+        -- the earring worn with the look on the studio. SB's own row (no row of ours) has none.
+        if cur.kind=='earring' and row and row.fit then
+            local fit,look=row.fit,with(worn(),row,'earring')
+            return open(function() pm.open_outfit(fit,look) end,row.id,true)
+        end
         if not (has_options(row) and dressed) then return false end
         -- A comrade's outfit's options page uses that outfit alone on the studio's comrade: never mixed into EVE's.
         local look=who and {{fit=row.fit}} or with(worn(),row,'suit')
@@ -1379,6 +1388,7 @@ function EquipPage.new(o)
         if #stack>0 or not cur then return false end
         if cur.target==salon then return salon_row()~=nil end
         if cur.target~=list then return false end
+        if cur.kind=='earring' then return cur.row~=nil and cur.row.fit~=nil end -- Pack and stock earrings.
         -- Base-game suit rows (SB's own, our stock row) open the Global colours; custom ones their page; action rows none.
         return (cur.kind=='suit' or Comrades.is(cur.kind)) and (cur.row==nil or cur.row.display or has_options(cur.row))
     end
@@ -1427,15 +1437,18 @@ function EquipPage.new(o)
         region.open(e.region,region_rows(e.region,e.sort),menu(),sb_view(),row.id,region_label(e))
         return true
     end
+    -- The Body page off a pack piece: its Right arrow, D-pad Right and Shape hint open the Shape page (a pack piece's
+    -- open its Colour & options).
+    local function on_shape() return region_view() and on_region()=='body' and not region_options(region.selected()) end
     -- A word on a region page: back closes it, select wears; Body's Colour key (the Right arrow; the pad's D-pad Right
-    -- is read in the tick) opens the Shape page; the moves are the list's own.
+    -- is read in the tick) opens the Shape page off a pack piece (on_shape); the moves are the list's own.
     local function region_word(word,pad)
         if word=='back' then return back() end
         if word=='refresh' then region_sort(); return true end -- F, Triangle: Default and Favorites.
         if word=='fav' then region_fav(); return true end -- G.
         if word=='menu' then frame_start(); return true end -- The pad's View held: Make preview.
         if word=='select' then return region_select() end
-        if word=='right' and not pad and on_region()=='body' then return open(function() pm.open_shape() end) end
+        if word=='right' and not pad and on_shape() then return open(function() pm.open_shape() end) end
         if word=='right' and not pad and region_view() then colour(); return true end -- The Right arrow: Colour & options.
         if word=='right' and not pad and custom_only() then colour() end -- The Right arrow: Colour & options.
         return true
@@ -1532,12 +1545,24 @@ function EquipPage.new(o)
             return true
         end
         if button=='left' and hints.hovered and hints.hovered()=='preview' and frame_start() then return true end
+        -- Camera/Lighting's hints: the mouse's way to L3/C, D-pad Right/V, Square+RT/Shift+O (a right click:
+        -- Square+LT/Shift+U), R3/Backspace and B/C.
+        local ch=hints.hovered and hints.hovered()
+        if ch=='camera' and not cam_on then return cam_word('cam_mode') end
+        if cam_on and (ch=='light' or ch=='bright' or ch=='reset') then
+            return cam_word(ch=='light' and 'light_next' or ch=='reset' and 'cam_reset'
+                or button=='right' and 'light_down' or 'light_up')
+        end
+        if cam_on and ch=='leave' then return leave() end
         -- A late bind of a click left_clicks ran: nothing under the page it pressed.
         if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
         if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
         if button=='left' and hints.hovered and hints.hovered()=='save_preset' then return save_preset('a click') end
         if button=='left' and hints.hovered and hints.hovered()=='region_sort' and region_sort() then return true end
-        if button=='left' and hints.hovered and hints.hovered()=='fav' and region_fav() then return true end
+        if button=='left' and hints.hovered and hints.hovered()=='fav' and (region_fav() or fav()) then return true end
+        if button=='left' and hints.hovered and hints.hovered()=='shape' and on_shape() then
+            return open(function() pm.open_shape() end)
+        end
         if on_region() then
             if button=='right' then
                 if region_view() and off_list() then return true end -- Over EVE: the camera's right drag turns.
@@ -1754,6 +1779,25 @@ function EquipPage.new(o)
                     end
                 end
             end
+            -- A custom outfit row of SB's list: its favourite mark (G, R3, a click on this hint).
+            local fr=#stack==0 and not cam_on and cur and cur.target==list and cur.row
+            if fr and fr.fit and fr.id:find('^custom:') then
+                local eq=((o.words and o.words() or {}).closet or {}).equip
+                if eq and eq.hints then
+                    line=line or {}
+                    line[#line+1]=o.pad_device and o.pad_device() and {eq.hints.fav,'UI_RightThumbstick',id='fav'}
+                        or {eq.hints.fav,'None',key='G',id='fav'}
+                end
+            end
+            -- The Body page off a pack piece: the Shape page (D-pad Right, the Right arrow, a click on this hint).
+            if on_shape() and not cam_on then
+                local w=((o.words and o.words() or {}).closet or {}).options
+                if w and w.shape then
+                    line=line or {}
+                    line[#line+1]=o.pad_device and o.pad_device() and {w.shape,'UI_DPad_Right',id='shape'}
+                        or {w.shape,'None',key='Right',text='Right arrow',id='shape'}
+                end
+            end
             if framing then -- The framing mode's own line: Take picture and Cancel (clickable).
                 local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
                 line=nil
@@ -1785,7 +1829,7 @@ function EquipPage.new(o)
                 -- Shape page, on a pack piece its Colour and options page. R3 in the camera mode: its reset.
                 local edge=h==3 and dpad~=nil and dpad~=3
                 if edge and cam_on then cam.word('light_next')
-                elseif edge and on_region()=='body' and open(function() pm.open_shape() end) then
+                elseif edge and on_shape() and open(function() pm.open_shape() end) then
                     dropped_at=clock()+EquipPage.DROP
                 elseif edge and colour() then dropped_at=clock()+EquipPage.DROP end
                 if r==1 and r3==0 then if cam_on then cam.reset() else region_fav() end end
