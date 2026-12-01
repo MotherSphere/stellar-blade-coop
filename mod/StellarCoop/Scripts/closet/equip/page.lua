@@ -301,7 +301,8 @@ function EquipPage.new(o)
     -- Our rows of the kind's list marked worn by the closet's choices now.
     local function mark_worn(target,kind)
         local by={}
-        for _,c in ipairs(worn()) do for _,s in ipairs(slots(c)) do by[s]=c.fit end end
+        if kind=='lily' then by.FullOutfit=studio.lily_worn() -- Lily's own choice (studio.lily_wear), not EVE's.
+        else for _,c in ipairs(worn()) do for _,s in ipairs(slots(c)) do by[s]=c.fit end end end
         target.mark('Equiped',function(r)
             if not r.fit then return false end
             for _,s in ipairs(Rows.SLOTS[kind] or {}) do if by[s]==r.fit then return true end end
@@ -310,6 +311,10 @@ function EquipPage.new(o)
     end
     -- kind's closet choice off (an SB equip), when one is set.
     local function drop(kind,target)
+        if kind=='lily' then -- SB's own Lily equip: Lily's closet choice off, never EVE's suit.
+            if studio.lily_worn() then studio.lily_wear(nil) end
+            return mark_worn(target,kind)
+        end
         local c,hit=without(worn(),kind)
         if not hit then return end
         if #c==0 then o.closet.off() else o.closet.wear(c) end
@@ -327,8 +332,13 @@ function EquipPage.new(o)
     local function hover(now)
         cur=now
         local w=worn()
-        -- Lily's Clothes: the preview stays EVE's worn look. A Lily outfit is not dressed on EVE.
-        if now.kind=='lily' then return show(w) end
+        -- Lily's Clothes: our row previews on the studio's Lily (studio.lily), SB's row shows SB's own Lily (false),
+        -- off her list her closet choice (nil). EVE keeps her worn look: a Lily outfit is never dressed on EVE.
+        if now.kind=='lily' then
+            studio.lily(now.row and now.row.fit or false)
+            return show(w)
+        end
+        studio.lily(nil)
         if not now.kind then return show(w) end
         local row=now.row
         if row then return show(row.fit and with(w,row,now.kind) or w) end
@@ -1079,8 +1089,10 @@ function EquipPage.new(o)
         elseif row.action=='clear_thumbs' then open(function() pm.open_confirm('clear') end,row.id)
         elseif row.action=='reset' then open(function() pm.open_confirm('reset') end,row.id)
         elseif row.fit then
-            -- A Lily outfit is not worn on EVE (closet/dress.lua dresses EVE only).
-            if now.kind~='lily' then o.closet.wear(with(worn(),row,now.kind)) end
+            -- A Lily outfit is Lily's closet choice on the studio (studio.lily_wear), never worn on EVE. Select on
+            -- the worn one takes it off: SB's own Lily back.
+            if now.kind=='lily' then studio.lily_wear(studio.lily_worn()~=row.fit and row.fit or nil)
+            else o.closet.wear(with(worn(),row,now.kind)) end
             mark_worn(now.target,now.kind)
         else return false end
         return true
@@ -1129,16 +1141,17 @@ function EquipPage.new(o)
         end
         if not (cur and cur.target==list) then return false end
         local row=cur.row
-        -- An SB suit or Lily stock row outside Stock: the Global colours alone, the studio keeps SB's preview.
-        if not row and (cur.kind=='suit' or cur.kind=='lily') and sort~='stock' then
-            return open(function() pm.open_outfit(nil,nil) end,nil,true)
+        local who=cur.kind=='lily' and 'lily' or nil
+        -- A base-game suit row (SB's own, our stock row) in any sort, EVE's or Lily's: the Global colours alone, the
+        -- studio keeps the preview (Schizo 30 Nov 2026: colours on base-game suits).
+        if (cur.kind=='suit' or cur.kind=='lily') and not has_options(row) then
+            return open(function() pm.open_outfit(nil,nil,who) end,row and row.id or nil,true)
         end
-        if not row then return false end
         if not (has_options(row) and (cur.kind=='suit' or cur.kind=='lily')) then return false end
-        -- A Lily outfit's options page uses that outfit alone: it is not mixed into EVE's worn look.
-        local look=cur.kind=='lily' and {{fit=row.fit}} or with(worn(),row,'suit')
+        -- A Lily outfit's options page uses that outfit alone on the studio's Lily: never mixed into EVE's look.
+        local look=who and {{fit=row.fit}} or with(worn(),row,'suit')
         local fit=row.fit
-        return open(function() pm.open_outfit(fit,look) end,row.id,true)
+        return open(function() pm.open_outfit(fit,look,who) end,row.id,true)
     end
     -- The Colour & options hint shows: no closet page, our Nano Suit row or hair tile with options under the cursor
     -- (colour() opens its page).
@@ -1148,8 +1161,7 @@ function EquipPage.new(o)
         if #stack>0 or not cur then return false end
         if cur.target==salon then return has_options(cur.row) end
         if cur.target~=list then return false end
-        return (cur.kind=='suit' or cur.kind=='lily')
-            and (has_options(cur.row) or (cur.row==nil and sort~='stock'))
+        return cur.kind=='suit' or cur.kind=='lily' -- Every row: base-game suit rows open the Global colours.
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
     local function ours()

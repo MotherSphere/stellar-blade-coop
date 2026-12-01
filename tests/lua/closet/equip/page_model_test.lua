@@ -44,7 +44,9 @@ local function make(list, cam)
             if s.dress_raises then error('no EVE') end
             return true
         end, choices = function() return s.worn end},
-        words = function() return T.en end, studio = {show = function(c) s.shows[#s.shows + 1] = c; return true end},
+        words = function() return T.en end, studio = {show = function(c) s.shows[#s.shows + 1] = c; return true end,
+            lily = function(fit) s.lilies = s.lilies or {}; s.lilies[#s.lilies + 1] = fit end,
+            stock_tints = function() return s.tints end},
         tell = function(key) s.tells[#s.tells + 1] = key end, cam = cam,
         log = function(m) s.calls[#s.calls + 1] = 'log ' .. m end})
     s.options = options
@@ -231,6 +233,28 @@ return run('page_model', {
         same(ids(pm), {'no_tint'})
         eq(rows_of(pm)[1].text, T.en.closet.equip.no_tint)
         eq(#s.shows, 0, 'no show call')
+        local said = 0
+        for _, c in ipairs(s.calls) do if c:find('^log colour: no tint parameter on the stock outfit') then said = said + 1 end end
+        eq(said, 1, 'the no-tint line logged')
+    end,
+    -- A stock suit whose studio material has a tint parameter (studio.stock_tints): every Global role, no no-tint line.
+    global_colours_on_a_stock_suit_with_tint_params = function()
+        local pm, s = make()
+        s.tints, s.on.primary = 2, true
+        pm.open_outfit(nil, nil)
+        local got = ids(pm)
+        eq(got[1], 'role:primary') eq(got[2], 'rgb:primary:r')
+        for _, id in ipairs(got) do ok(id ~= 'no_tint', 'no no-tint row') end
+        change(pm, 'rgb:primary:r', 1)
+        eq(#s.shows, 0, 'no show call: the studio keeps the stock look')
+    end,
+    -- A Lily outfit's page ('lily'): its preview goes on the studio's Lily (studio.lily), never studio.show (EVE).
+    a_lily_outfit_page_previews_on_lily = function()
+        local pm, s = make()
+        s.on.primary = true
+        pm.open_outfit('y', {{fit = 'y'}}, 'lily')
+        change(pm, 'rgb:primary:r', 1)
+        eq(#s.shows, 0, 'never on EVE') same(s.lilies, {'y', 'y'}, 'on Lily at the open and the change')
     end,
     hair_global_shows_only_mapped_roles = function()
         local Fits = require('closet.fits')

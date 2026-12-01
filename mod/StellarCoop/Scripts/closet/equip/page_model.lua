@@ -9,7 +9,8 @@
 --     this outfit.
 --     look is the preview look (the worn choices with fit): shown on the studio at the open and at each change.
 --     fit nil (an SB suit, an outfit with no options): Global colours only; with look nil the studio keeps SB's
---     preview (no show call).
+--     preview (no show call). who 'lily': Lily's page, its fit previewed on the studio's Lily (studio.lily), never on
+--     EVE.
 --   open_preset(n): a preset's page over the Presets list: Load (presets.wear, every page closes), Overwrite with
 --     current look (a Yes/No page first), Rename (the name page), Delete (a Yes/No page first).
 --   open_name(n): 12 rolling places of PageModel.CHARS from the preset's label (cut to 12), then Save.
@@ -35,7 +36,7 @@
 --
 -- o: {model=closet/ui/model.lua's, options, colour, shape (off, rows, get, step), presets (wear, overwrite, delete,
 --     rename, list),
---     thumbs (clear), dress=M.closet (off, choices), words=fn -> ui/text's words, studio (show),
+--     thumbs (clear), dress=M.closet (off, choices), words=fn -> ui/text's words, studio (show, lily, stock_tints),
 --     tell=fn(key: 'closet.reset_done'), log, cam=nil (Task 9: forget on reset)}
 local Fits = require('closet.fits')
 local Colour = require('closet.colour')
@@ -58,7 +59,10 @@ function PageModel.new(o)
     end
     local function show()
         local look = page.look
-        if look and #look > 0 then o.studio.show(look) end
+        -- A Lily outfit's page: its outfit on the studio's Lily, never on EVE.
+        if page.who == 'lily' then
+            if page.fit then o.studio.lily(page.fit) end
+        elseif look and #look > 0 then o.studio.show(look) end
         return 'set'
     end
     -- Row id with these fields (run: fn(dir, select) -> the owner's answer).
@@ -97,8 +101,9 @@ function PageModel.new(o)
         end
         return list
     end
-    -- Global colours: a stock suit with no outfit (fit nil) has no body tint param in the material dump (notes 33, 34),
-    -- so the page says so and offers no sliders. A hair pack shows only the roles that map onto its VectorControls
+    -- Global colours: a stock suit with no outfit (fit nil) gets every role when the studio read a tint parameter on its
+    -- material (studio.stock_tints: BaseTint, Base Color Tint or Tint); with none the page says so (logged) and offers no
+    -- sliders. A hair pack shows only the roles that map onto its VectorControls
     -- (Primary -> Root Color, Secondary -> Tip Color); roles with no param are hidden (note 30). A body pack keeps
     -- every role, as those sliders still write Base Color Tint on its cloth slots.
     local function global(t, fit)
@@ -106,6 +111,12 @@ function PageModel.new(o)
         local hair = f and (f.Slot == 'Hair' or f.Slot == 'Ponytail' or f.Slot == 'PonytailShort'
             or Slots.group(f.Slot or '') == 'head')
         if not fit then
+            local n = o.studio.stock_tints and o.studio.stock_tints() or 0
+            if (n or 0) > 0 then return cat('global', t.closet.equip.global, global_rows(t, Colour.ROLES)) end
+            if not page.no_tint_said then
+                page.no_tint_said = true
+                log('colour: no tint parameter on the stock outfit (' .. tostring(page.who or 'eve') .. ')')
+            end
             return cat('global', t.closet.equip.global, {
                 option('no_tint', t.closet.equip.no_tint, function() end)})
         end
@@ -313,8 +324,8 @@ function PageModel.new(o)
     end
     function self.forget() end -- No confirm window: Yes and No are rows.
 
-    function self.open_outfit(fit, look)
-        open({kind = 'outfit', fit = fit, look = look})
+    function self.open_outfit(fit, look, who)
+        open({kind = 'outfit', fit = fit, look = look, who = who})
         show() -- The edited outfit on the studio at once.
     end
     function self.open_preset(n) open({kind = 'preset', n = n}) end

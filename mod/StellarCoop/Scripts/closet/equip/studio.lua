@@ -66,7 +66,8 @@ function Studio.new(o)
     local look_sig=nil -- Mesh_Body's and Lily_Mesh_Body's meshes at the last component dump.
     local stock_painted=nil -- What EVE's stock paint last covered (parts_key).
     local stock_n={} -- [side]: slots with a tint parameter in the last stock read ('eve', 'lily').
-    local store=o.lily_store or {save=function() end,load=function() end,clear=function() end}
+    local store=type(o.lily_store)=='table' and o.lily_store
+        or {save=function() end,load=function() end,clear=function() end}
     local lily_worn=(store.load() or ''):match('^%s*(%S+)') -- Lily's closet choice, kept in Studio.FILE.
     local lily_hover=nil -- Lily's preview: a fit, false (SB's row) or nil (off her list).
     local lily_on=nil -- The fit Lily's dress wears now (nil: SB's own Lily).

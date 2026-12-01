@@ -118,6 +118,12 @@ local function make(w, real, opts)
     function ST.tick() ST.ticks = ST.ticks + 1 end
     function ST.forget() ST.shown = nil; ST.forgets = ST.forgets + 1 end
     function ST.stop() ST.stops = ST.stops + 1; ST.shown = nil end
+    -- Lily's studio preview (ST.lily_at: the last fit, false or nil handed) and closet choice (ST.lily_fit).
+    ST.lilies, ST.lily_wears = {}, {}
+    function ST.lily(fit) ST.lily_at = fit; ST.lilies[#ST.lilies + 1] = fit == nil and 'nil' or fit end
+    function ST.lily_wear(fit) ST.lily_fit = fit; ST.lily_wears[#ST.lily_wears + 1] = fit or 'none'; return true end
+    function ST.lily_worn() return ST.lily_fit end
+    function ST.stock_tints() return ST.tints end
     local D = {}
     function D.choices() return s.worn end
     function D.wear(c) s.wears[#s.wears + 1] = c; s.worn = c; return true, 'worn' end
@@ -192,7 +198,7 @@ local function make(w, real, opts)
         tell = function() end})
     for _, k in ipairs({'open_outfit', 'open_preset', 'open_name', 'open_confirm', 'open_shape'}) do
         local f = pm[k]
-        pm[k] = function(a, b) s.opens[#s.opens + 1] = {k, a, b}; return f(a, b) end
+        pm[k] = function(a, b, c) s.opens[#s.opens + 1] = {k, a, b, c}; return f(a, b, c) end
     end
     -- The online page: K.at is the id of its cursor's row (nil: the first row); select, left, right and a click press
     -- it through the model's owner and hand the answer to the page's act, as online_page's press does.
@@ -940,13 +946,41 @@ return run('page', {
         L.alias = 'FaceAccessory_029'; p.tick()
         eq(#s.wears, 1) same(map(s.wears[1]), {FullOutfit = 'x'})
     end,
-    -- A Lily CNS row is not worn on EVE. It does not preview on EVE's studio.
+    -- A Lily CNS row is not worn on EVE. It previews on the studio's Lily (studio.lily), EVE's preview unchanged;
+    -- SB's row gives SB's Lily (false); leaving her list hands nil (her closet choice).
     a_lily_row_is_not_worn_on_eve = function()
         local p, s, L, _, ST = make({FullOutfit = 'x'})
         L.kind = 'lily'
         L.on('custom:y'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'x'}, 'EVE preview unchanged')
+        eq(ST.lily_at, 'y', "previewed on the studio's Lily")
         eq(p.pad('select'), true) eq(#s.wears, 0, 'not worn on EVE') eq(s.offs, 0)
+        L.sb(); p.tick()
+        eq(ST.lily_at, false, "SB's row: SB's own Lily")
+        L.kind = 'suit'; L.on('custom:x'); p.tick()
+        eq(ST.lily_at, nil, 'off her list: her closet choice')
+    end,
+    -- Wear on our Lily row (pad A, Enter or Space, a click on the row) keeps it as Lily's closet choice; the same
+    -- press on the worn row takes it off (SB's own Lily back). EVE's choices never change.
+    a_lily_row_is_worn_on_lily_by_pad_key_and_click = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        L.kind = 'lily'
+        local r = L.on('custom:y'); p.tick()
+        eq(p.pad('select'), true) eq(ST.lily_fit, 'y', 'pad A wears it on Lily') eq(r.Equiped, true, 'marked worn')
+        eq(p.key('select'), true) eq(ST.lily_fit, nil, 'Enter or Space on the worn row: SB\'s Lily back')
+        eq(r.Equiped, false)
+        eq(p.click('left'), true)
+        eq(ST.lily_fit, 'y', 'a click on the row under the cursor wears it')
+        same(ST.lily_wears, {'y', 'none', 'y'})
+        eq(#s.wears, 0, "EVE's choices untouched") eq(s.offs, 0)
+    end,
+    -- SB's own Lily equip drops Lily's closet choice, never EVE's suit.
+    an_sb_lily_equip_drops_lilys_choice = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        ST.lily_fit = 'y'
+        L.kind, L.alias = 'lily', 'LilyCostume_001'; p.tick()
+        L.alias = 'LilyCostume_002'; p.tick()
+        eq(ST.lily_fit, nil, "Lily's closet choice off") eq(#s.wears, 0, "EVE's suit kept") eq(s.offs, 0)
     end,
     a_salon_rebuild_is_not_an_sb_equip = function()
         local p, s, L, S = make({Hair = 'h'})
@@ -1726,10 +1760,10 @@ return run('page', {
         s.hint_hover = 'colour'
         eq(p.click('left'), true) eq(#s.opens, 3, 'the hint on an SB row') eq(opened(s)[2], nil)
     end,
-    -- Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows. A base-game row (SB's
-    -- own, our stock row, a stock hair tile) has no options: no hint, and the D-pad Right, the Right arrow and a click
-    -- where the hint would be open no page. A custom outfit row of SB's list keeps both.
-    a_base_game_row_has_no_colour_hint_or_page = function()
+    -- Schizo 30 Nov 2026: colours on base-game suits. In every sort, Stock too, a base-game suit row (SB's own, our
+    -- stock row) shows the Colour & options hint; the D-pad Right, the Right arrow and a click on the hint open the
+    -- Global colours alone (fit nil). Lily's stock rows too, her page marked 'lily'. A stock hair tile keeps no page.
+    a_base_game_suit_row_opens_global_colours = function()
         local p, s, L, S = make({FullOutfit = 'x'})
         local function hint() for _, h in ipairs(s.hint_line or {}) do if h.id == 'colour' then return true end end end
         L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
@@ -1738,13 +1772,22 @@ return run('page', {
         for _, at in ipairs({'sb', 'stock:y'}) do
             if at == 'sb' then L.sb() else L.on(at) end
             p.tick()
-            ok(not hint(), at .. ': no Colour hint')
+            ok(hint(), at .. ': the Colour hint')
+            local n = #s.opens
             s.held = 0; p.tick(); s.held = 3; p.tick()
-            eq(#s.opens, 0, at .. ': no page by the D-pad')
-            p.key('right') eq(#s.opens, 0, at .. ': no page by the Right arrow')
+            eq(#s.opens, n + 1, at .. ': D-pad Right') eq(opened(s)[2], nil, 'Global colours alone')
+            p.pad('back'); s.now = s.now + EquipPage.DROP; p.tick()
+            p.key('right') eq(#s.opens, n + 2, at .. ': Right arrow') eq(opened(s)[2], nil)
+            p.key('back'); s.now = s.now + EquipPage.DROP; p.tick()
             s.hint_hover = 'colour'; p.click('left'); s.hint_hover = nil
-            eq(#s.opens, 0, at .. ': no page by a click') eq(p.showing(), false)
+            eq(#s.opens, n + 3, at .. ': a click on the hint') eq(opened(s)[2], nil)
+            p.click('right'); s.now = s.now + EquipPage.DROP; p.tick()
         end
+        L.kind = 'lily'; L.sb(); p.tick()
+        ok(hint(), "Lily's stock row: the hint")
+        p.key('right') eq(opened(s)[2], nil) eq(opened(s)[4], 'lily', "Lily's Global colours")
+        p.key('back'); s.now = s.now + EquipPage.DROP; p.tick()
+        L.kind = 'suit'
         L.on('custom:x'); p.tick()
         ok(hint(), 'a custom outfit row keeps the hint')
         eq(p.key('right'), true) eq(opened(s)[1], 'open_outfit') eq(opened(s)[2], 'x')
@@ -2106,7 +2149,7 @@ return run('page', {
                 local stub = function() end
                 local S = {tick = stub, shown = function() return false end, hovered = stub, selected = stub,
                     worn_alias = stub, forget = stub, stop = stub}
-                local ST = {show = function() return true end, tick = stub, forget = stub, stop = stub}
+                local ST = {show = function() return true end, tick = stub, forget = stub, stop = stub, lily = stub}
                 local model = Model.new({slots = Slots, fits = Fits, installed = function() return true end})
                 local p = EquipPage.new({list = list, salon = S, studio = ST, model = model,
                     closet = {choices = function() return {} end}, presets = {}, thumbs = {},

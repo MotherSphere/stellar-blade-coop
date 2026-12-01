@@ -88,8 +88,10 @@ M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
     ponytail=head.ponytail, -- Her ponytail as shown: SB's goes into a preset whose look has no ponytail of its own.
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The Equipment page's studio EVE (closet/equip/studio.lua): its own dress, head and painters over the three layers'
--- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it.
-local studio=require('closet.equip.studio').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+-- values, no file. Added meshes on (the PARTS pick: yes). The page (closet/equip/page.lua) ticks and stops it. Lily's
+-- closet choice on the studio's Lily is kept in coop-closet-lily.txt (Studio.FILE).
+local Studio=require('closet.equip.studio')
+local studio=Studio.new({lily_store=M.link and M.link.store(Studio.FILE),log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
     colour=colour,shape=shape,parts=true})
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
@@ -119,9 +121,11 @@ end
 local function rows_of(kind,owned,filter)
     local w=words()
     local f=filter or M.closet_equip.filter() or 'all'
+    -- Lily's rows are marked worn by her own closet choice (the studio's), never by EVE's.
+    local choices=kind=='lily' and {FullOutfit=studio.lily_worn()} or worn()
     return Rows.list(model,kind,{filter=f,owned=owned,
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
-        choices=worn(),words=w.equip})
+        choices=choices,words=w.equip})
 end
 local function menu_up() return M.pause_tab~=nil and M.kit~=nil and M.kit.paused(true) and M.pause_tab.master() or nil end
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
