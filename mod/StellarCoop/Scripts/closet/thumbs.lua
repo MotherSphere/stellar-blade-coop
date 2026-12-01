@@ -142,16 +142,46 @@ function Thumbs.framed_file(root,id) return Thumbs.framed_folder(root)..'\\'..Th
 
 -- Draw source (a Texture2D) letterboxed into a SIZE x SIZE PNG at dest, with a transparent pad (note 32).
 -- Pack OutfitImage assets live in user paks and are not edited. The copy is written to our cache only.
--- begin/end canvas names are tried in a pcall: a missing engine function leaves the cache unwritten (one log).
-local framed_said
+-- UKismetRenderingLibrary [V Ghidra, build 26123051]: BeginDrawCanvasToRenderTarget(WorldContextObject,
+-- TextureRenderTarget, OUT Canvas, OUT Size, OUT Context) [param array 0x1465a3210, exec 0x1447fc2c0];
+-- EndDrawCanvasToRenderTarget(WorldContextObject, const Context&) [param array 0x1465a3ae0]. UCanvas.K2_DrawTexture
+-- (RenderTexture, ScreenPosition, ScreenSize, CoordinatePosition, CoordinateSize, RenderColor, BlendMode byte,
+-- Rotation, PivotPoint) [param array 0x146511ee0]; EBlendMode Translucent 2. UE4SS needs every declared param: the
+-- out ones go as tables (as ui/kit/kit.lua's ProjectWorldLocationToScreen). How UE4SS hands back the OUT Canvas is
+-- not proven: the return values and the tables are searched, the first frame logs what came back.
+-- The first failure turns framing off for this Lua load (the 37.9 s freeze of 3990933b: each custom icon retried a
+-- failed frame). Framing keeps to FRAME_BUDGET seconds a FRAME_WINDOW: an icon over the budget keeps its pack brush.
+Thumbs.FRAME_BUDGET=0.03 -- s of framing a window.
+Thumbs.FRAME_WINDOW=0.25 -- s.
+Thumbs.clock=os.clock
+local frame={}
+function Thumbs.frame_reset() frame={made={},n=0,spent=0,start=nil,off=nil,told=nil} end
+Thumbs.frame_reset()
+local BLEND_TRANSLUCENT=2
+local function first_canvas(...)
+    for i=1,select('#',...) do
+        local x=select(i,...)
+        if type(x)=='table' and rawget(x,'K2_DrawTexture')==nil and getmetatable(x)==nil then
+            for _,v in pairs(x) do if v~=nil and type(v)~='number' then return v end end
+        elseif x~=nil and type(x)~='boolean' then return x end
+    end
+end
+local function shape(x)
+    if type(x)~='table' then return type(x) end
+    local keys={}
+    for k,v in pairs(x) do keys[#keys+1]=tostring(k)..'='..type(v) end
+    return 'table{'..table.concat(keys,',')..'}'
+end
 function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
+    if frame.off then return nil,frame.off end
     if not (world and tex and dest_dir and dest_name) then return nil,'no world, texture or path' end
     local lib=U.find(RENDER)
     if not lib then return nil,'no KismetRenderingLibrary' end
     local file=dest_dir..'\\'..dest_name
+    local t0=Thumbs.clock()
     local rt
     local ran,why=pcall(function()
-        Thumbs.fs.mkdir(dest_dir)
+        if not frame.made[dest_dir] then frame.made[dest_dir]=true; Thumbs.fs.mkdir(dest_dir) end
         rt=lib:CreateRenderTarget2D(world,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=0},false)
         if not rt then error('no render target',0) end
         local src_w=tex.SizeX or tex.Blueprint_GetSizeX and tex:Blueprint_GetSizeX() or Thumbs.SIZE
@@ -160,39 +190,49 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
         local scale=math.min(Thumbs.SIZE/src_w,Thumbs.SIZE/src_h)
         local w,h=math.floor(src_w*scale+0.5),math.floor(src_h*scale+0.5)
         local x,y=math.floor((Thumbs.SIZE-w)/2),math.floor((Thumbs.SIZE-h)/2)
-        local canvas,ctx
-        if lib.BeginDrawCanvasToRenderTarget then
-            canvas,_,_,ctx=lib:BeginDrawCanvasToRenderTarget(world,rt)
+        local out_canvas,out_size,ctx={},{},{}
+        local r1,r2,r3=lib:BeginDrawCanvasToRenderTarget(world,rt,out_canvas,out_size,ctx)
+        local canvas=first_canvas(r1,out_canvas,r2,r3)
+        if not frame.told then
+            frame.told=true
+            print('[StellarCoop][CL] closet thumbs: begin draw gave '..shape(r1)..', canvas '..shape(out_canvas)
+                ..', context '..shape(ctx)..'\n')
         end
-        if canvas and canvas.K2_DrawTexture then
-            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=0,Y=0},{X=1,Y=1},{R=1,G=1,B=1,A=1},0,0,{X=0.5,Y=0.5})
-        elseif canvas and canvas.DrawTexture then
-            canvas:DrawTexture(tex,x,y,w,h)
-        else
-            error('no canvas draw function',0)
-        end
-        if lib.EndDrawCanvasToRenderTarget then lib:EndDrawCanvasToRenderTarget(world,ctx) end
+        local drew,err=pcall(function()
+            if not canvas then error('no canvas from BeginDrawCanvasToRenderTarget',0) end
+            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=0,Y=0},{X=1,Y=1},{R=1,G=1,B=1,A=1},BLEND_TRANSLUCENT,0,
+                {X=0.5,Y=0.5})
+        end)
+        lib:EndDrawCanvasToRenderTarget(world,ctx)
+        if not drew then error(err,0) end
         lib:ExportRenderTarget(world,rt,dest_dir,dest_name)
-        if not Thumbs.fs.exists(file) then
-            Thumbs.fs.mkdir(dest_dir)
-            lib:ExportRenderTarget(world,rt,dest_dir,dest_name)
-        end
         if not Thumbs.fs.exists(file) then error(file..' not written',0) end
     end)
     if rt then pcall(function() lib:ReleaseRenderTarget2D(rt) end) end
+    local took=Thumbs.clock()-t0
+    frame.spent=frame.spent+took
     if not ran then
-        if not framed_said then framed_said=true; print('[StellarCoop][CL] closet thumbs: frame failed: '..tostring(why)..'\n') end
+        frame.off=tostring(why)
+        print('[StellarCoop][CL] closet thumbs: frame failed: '..frame.off..' (framing off for this Lua load, '
+            ..frame.n..' framed before)\n')
         return nil,why
     end
+    frame.n=frame.n+1
+    print(('[StellarCoop][CL] closet thumbs: framed %d icon(s), %s in %.0f ms\n'):format(frame.n,dest_name,took*1000))
     return file
 end
 
 -- Build or reuse the square cache PNG for fit. source is a pack OutfitImage object path or a Texture2D.
--- User pak files are never written. nil when the engine cannot draw or export (logged once inside frame_texture).
+-- User pak files are never written. nil when the engine cannot draw or export (framing then stays off for this Lua
+-- load), and nil while this window's FRAME_BUDGET is spent (a later call frames it).
 function Thumbs.ensure_framed(root, id, source, world)
     if not (root and id) then return nil end
     local dest = Thumbs.framed_file(root, id)
     if Thumbs.fs.exists(dest) then return dest end
+    if frame.off then return nil end
+    local now = Thumbs.clock()
+    if not frame.start or now - frame.start >= Thumbs.FRAME_WINDOW then frame.start, frame.spent = now, 0 end
+    if frame.spent >= Thumbs.FRAME_BUDGET then return nil end
     local tex
     if type(source) == 'string' and source ~= '' then
         local path = source:gsub("^Texture2D'", ''):gsub("'$", '')

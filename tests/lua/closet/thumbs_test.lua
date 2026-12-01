@@ -141,6 +141,7 @@ local function cache(r, id)
     r.stamps[Thumbs.folder('M', id) .. '\\stamp.txt'] = Thumbs.stamp(Fits.get(id))
 end
 
+local frame_fake -- Defined after the checks.
 local tests = {
     -- A pack suit of the catalogue (closet/fits.lua's Fits.use) gets its full picture, worn whole: every section but
     -- its HiddenMats and its toggles off by default, counted by GetNumMaterials on the rig mesh.
@@ -647,6 +648,82 @@ local tests = {
             'M\\closet-thumbs\\framed\\AiK_SplitHair_Classic_6300.png')
         eq(Thumbs.framed_originals('M'), 'M\\closet-thumbs\\framed-originals')
     end,
+
+    -- The square cache (ensure_framed, frame_texture) on a fake rendering library. f.calls lists the engine calls,
+    -- f.dirs the mkdir calls, f.logs the printed lines.
+    -- A failed frame turns framing off for this Lua load: no engine call, no mkdir for any later icon (the 37.9 s
+    -- freeze of the 2-argument BeginDraw error, retried for every custom icon). One log line.
+    a_failed_frame_is_never_retried = function()
+        local f = frame_fake(function() error('UFunction expected 5 parameters, received 2', 0) end)
+        for i = 1, 5 do eq(Thumbs.ensure_framed('M', 'hair' .. i, f.tex, f.world), nil) end
+        f.done()
+        eq(f.count('rt'), 1, 'one render target: the first try only')
+        eq(#f.dirs <= 1, true, 'no mkdir per icon')
+        eq(f.said('frame failed'), 1, 'one log line')
+        eq(f.said('framing off'), 1, 'the line says framing is off')
+    end,
+    -- UKismetRenderingLibrary::BeginDrawCanvasToRenderTarget takes 5 params [V Ghidra param array 0x1465a3210]:
+    -- WorldContextObject, TextureRenderTarget and the OUT Canvas, Size, Context. UE4SS wants every one: the out ones
+    -- go as tables. K2_DrawTexture's BlendMode is Translucent 2 [V EBlendMode] for a transparent pad. EndDraw gets
+    -- the same Context table. One log line names the count and the time.
+    a_frame_passes_the_out_params = function()
+        local f
+        f = frame_fake(function(_, w, rt, canvas, size, ctx, ...)
+            eq(select('#', ...), 0)
+            eq(type(canvas), 'table') eq(type(size), 'table') eq(type(ctx), 'table')
+            canvas.Canvas = f.canvas
+            ctx.RenderTarget = rt
+            return nil
+        end)
+        local got = Thumbs.ensure_framed('M', 'hair1', f.tex, f.world)
+        eq(got, 'M\\closet-thumbs\\framed\\hair1.png')
+        eq(f.blend, 2, 'Translucent')
+        eq(f.ended_ctx and f.ended_ctx.RenderTarget ~= nil, true, 'EndDraw gets the filled Context')
+        eq(f.said('closet thumbs: framed 1 icon'), 1)
+        eq(Thumbs.ensure_framed('M', 'hair1', f.tex, f.world), got, 'a cached file: no new frame')
+        eq(f.count('rt'), 1)
+        f.done()
+    end,
+    -- The menu-open path never blocks: framing stops for this window once Thumbs.FRAME_BUDGET is spent, the icon
+    -- keeps its pack brush (nil) and is framed in a later window.
+    framing_keeps_to_a_time_budget = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        f.step = Thumbs.FRAME_BUDGET -- each frame costs the whole budget
+        eq(Thumbs.ensure_framed('M', 'a', f.tex, f.world) ~= nil, true)
+        eq(Thumbs.ensure_framed('M', 'b', f.tex, f.world), nil, 'over budget: later')
+        eq(f.count('rt'), 1)
+        f.now = f.now + Thumbs.FRAME_WINDOW
+        eq(Thumbs.ensure_framed('M', 'b', f.tex, f.world) ~= nil, true, 'the next window frames it')
+        f.done()
+    end,
 }
+
+-- A fake rendering library for the framing; begin is BeginDrawCanvasToRenderTarget's body.
+frame_fake = function(begin)
+    local U = require('core.unreal')
+    local f = {calls = {}, dirs = {}, logs = {}, files = {}, now = 100, step = 0}
+    local function call(n) f.calls[#f.calls + 1] = n end
+    function f.count(n) local k = 0 for _, c in ipairs(f.calls) do if c == n then k = k + 1 end end return k end
+    function f.said(s) local k = 0 for _, l in ipairs(f.logs) do if l:find(s, 1, true) then k = k + 1 end end return k end
+    f.world = obj({})
+    f.tex = obj({SizeX = 256, SizeY = 512})
+    f.canvas = obj({})
+    function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend) call('draw'); f.blend = blend end
+    local lib = obj({})
+    function lib:CreateRenderTarget2D() call('rt'); f.now = f.now + f.step; return obj({}) end
+    function lib:BeginDrawCanvasToRenderTarget(...) call('begin'); return begin(self, ...) end
+    function lib:EndDrawCanvasToRenderTarget(w, ctx) call('end'); f.ended_ctx = ctx end
+    function lib:ExportRenderTarget(w, rt, dir, name) call('export'); f.files[dir .. '\\' .. name] = true end
+    function lib:ReleaseRenderTarget2D() call('release') end
+    local find, fs, clock, pr = U.find, Thumbs.fs, Thumbs.clock, print
+    U.find = function(p) if p == RENDER then return lib end return find(p) end
+    Thumbs.fs = {exists = function(p) return f.files[p] == true end, mkdir = function(d) f.dirs[#f.dirs + 1] = d end}
+    Thumbs.clock = function() return f.now end
+    print = function(s) f.logs[#f.logs + 1] = s end
+    Thumbs.frame_reset()
+    function f.done() U.find, Thumbs.fs, Thumbs.clock, print = find, fs, clock, pr; Thumbs.frame_reset() end
+    return f
+end
 
 run('thumbs_test', tests)
