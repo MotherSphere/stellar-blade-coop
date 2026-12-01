@@ -529,6 +529,26 @@ return run('buttons', {
         b.tick()
         ok((counted.moves or 0) > 0, 'a new Comrades row: its moves set')
     end,
+    -- Perf round: a kept button's full name is read once a closet pass (o.pass), however often focused and hovered ask.
+    a_button_is_checked_once_a_pass = function()
+        F.reset()
+        local p = F.page({})
+        local at = 1
+        local b = Buttons.new({master = function() return p.master end, shown = function() return {'presets'} end,
+            glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
+            pass = function() return at end})
+        b.tick()
+        local tile = p.main.VerticalBox_0.children[4].children[1]
+        local reads = 0
+        local get = tile.GetFullName
+        tile.GetFullName = function(...) reads = reads + 1; return get(...) end
+        at = 2
+        for _ = 1, 3 do b.focused() b.hovered() end
+        eq(reads, 1, 'one read in a pass')
+        at = 3
+        b.focused()
+        eq(reads, 2, 'a new pass reads again')
+    end,
     no_tile_left_gives_sb_rules_back = function()
         F.reset()
         local p = F.page({})

@@ -243,7 +243,8 @@ end
 -- makes a new Fits.PACKS) or the count of shape rows changed, not each second (closet/ui/model.lua's tiles walk every fit).
 local Buttons=require('closet.equip.buttons')
 local shown_key,shown_ids=nil,{}
-local buttons=Buttons.new({log=log,master=menu_up,glyph=icons.glyph,shown=function()
+local buttons=Buttons.new({log=log,master=menu_up,glyph=icons.glyph,
+    pass=function() return in_pass and pass_n or nil end,shown=function()
     local key=tostring(equip_fits.PACKS)..'|'..tostring(equip_fits.BY_ID)..'|'..#(shape.rows() or {})
     if key~=shown_key then shown_key,shown_ids=key,Buttons.shown(model,require('closet.slots'),shape) end
     return shown_ids

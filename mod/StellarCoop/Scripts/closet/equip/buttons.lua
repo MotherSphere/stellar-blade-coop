@@ -300,7 +300,17 @@ function Buttons.new(o)
         found[name]=x
         return x
     end
-    local function live(k) return k~=nil and U.valid(k.w)~=nil and full(k.w)==k.full end
+    -- A kept widget still ours: valid under its full name. Perf round: read once a closet pass (o.pass: its number,
+    -- nil outside one); focused() and hovered() ask each button each frame.
+    local pass=o.pass or function() return nil end
+    local function live(k)
+        if k==nil then return false end
+        local p=pass()
+        if p~=nil and k.live_at==p then return k.live end
+        k.live=U.valid(k.w)~=nil and full(k.w)==k.full
+        k.live_at=p
+        return k.live
+    end
     -- The icon Image's name: the one LookButton1 and LookButton3 hold with different brush resources.
     local function icon_name(main)
         if icon~=false then return icon end
