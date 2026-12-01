@@ -1082,6 +1082,24 @@ local tests = {
         ok(since(0):find('Mesh_Face material 7 MI_Face_7|save$'), since(0))
     end,
 
+    -- B16 (game log b15: 'Mesh_Face shown back', then 'face no mesh'): the face component read with no mesh gave back
+    -- none, a black face. Face: None puts SB's face back (the one read before any closet face, else
+    -- closet/head/stock.lua's FACE_MESH), never an empty component, on each round trip.
+    face_none_puts_sbs_face_back = function()
+        local w = world()
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'her face back')
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}})) eq(w.eve.face.SkeletalMesh, fit_face, 'the closet face again')
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'her face back again')
+        -- The component read with no mesh (the studio before SB set it): SB's face all the same.
+        w = world()
+        rawset(w.eve.face, 'SkeletalMesh', nil)
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'never empty')
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}})) eq(w.eve.face.SkeletalMesh, fit_face)
+        ok(w.wear({})) eq(w.eve.face.SkeletalMesh, jali, 'never empty again')
+    end,
+
     a_non_hair_slot_never_touches_the_ponytail = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001'), {fit = 'SB.Earring_001', slot = 'EarringL'}}))

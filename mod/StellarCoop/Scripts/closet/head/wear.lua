@@ -403,16 +403,22 @@ function Head.new(o)
         face_hidden={}
     end
 
+    -- SB's face mesh on this EVE as first read (path), or nil. Game log b15: the studio's Mesh_Face_Jali read with no
+    -- mesh gave none back on Face: None ('Mesh_Face shown back', then 'face no mesh'): a black face.
+    local face_own=nil
     -- The game's own look of each head component not read yet (all again on a new EVE).
     local function capture(eve)
         local path=path_of(eve)
         if path~=eve_path then
             for n in pairs(Head.MADE) do if parts[n] then pcall(Made.destroy,parts[n].c) end end -- The old EVE's.
-            parts,eve_path={},path
+            parts,eve_path,face_own={},path,nil
         end
         for n,c in pairs(components(eve)) do
             if not parts[n] then parts[n]={c=c,c_path=path_of(c),own=read(c,n)} end
         end
+        -- SB's face kept from the first read that has one (no closet face on it then), for a Face: None.
+        local f=parts[FACE]
+        if f and not f.worn and f.own.mesh then face_own=face_own or f.own.mesh end
     end
 
     -- What each component should wear for list: {[name]={fit=, slot=, mesh=, anim=, physics=, rotation=, materials=,
@@ -628,6 +634,10 @@ function Head.new(o)
         local c=p.worn.off and Doro.same(p.c,p.c_path)
         if c then pcall(cut,c,0,{}) end
         if not holds(n,p) then return n..': nothing to give back (the game set its own meanwhile, or EVE is gone)' end
+        if n==FACE and not p.own.mesh then -- Never an empty face: SB's as first read, else her stock face.
+            p.own.mesh=face_own or Stock.FACE_MESH
+            log('head: Mesh_Face was read with no mesh: '..name_of(p.own.mesh)..' given back')
+        end
         local missed=give_back(p.c,n,p.own)
         p.worn=nil
         return n..' '..(p.own.mesh and name_of(p.own.mesh) or 'shown')..' back'
