@@ -82,6 +82,9 @@ local function game(opt)
     end
     function render:ReleaseRenderTarget2D(rt) call('release', rt) end
     local classes = {[CAPTURE] = obj({path = CAPTURE}), [SKINNED] = obj({path = SKINNED}), [RENDER] = render}
+    -- The viewport 1920 by 1080 pixels (half the SCREEN units) for Thumbs.measure.
+    classes['/Script/UMG.Default__WidgetLayoutLibrary'] =
+        obj({GetViewportSize = function() return {X = 1920, Y = 1080} end})
     local body = obj({})
     function body:K2_GetComponentLocation() return {X = 100, Y = 200, Z = 0} end
     function body:K2_GetComponentRotation() return {Pitch = 0, Yaw = -90, Roll = 0} end
@@ -103,6 +106,7 @@ local function game(opt)
             mkdir = function(d) r.dirs[d] = true; call('mkdir', d) end,
             rmdir = function(d) r.removed_dirs = r.removed_dirs or {}; r.removed_dirs[#r.removed_dirs + 1] = d end},
         her = function() return r.eve end, find = function(p) return classes[p] end,
+        controller = function() return r.pc end,
         usable = function(p)
             local m = r.meshes[p]
             if not m then return nil, p .. ' not found' end
@@ -604,6 +608,43 @@ local tests = {
         rot = Thumbs.aim_box({at = shot.at, look = {X = 0, Y = 100, Z = 0}, tanv = 0.4}, {x = 2400, y = 780, s = 600})
         ok(rot.Yaw > 90, 'turned right of +Y: ' .. rot.Yaw)
     end,
+    -- B14 (game check of 0e3cff2c): the picture did not match the guide. aim_box with proj (the engine's projection,
+    -- Thumbs.measure) reads the box's middle and width from where the camera's rays land: a proj like the tanv model
+    -- gives the model's view; a front drawn right of the middle (an off-centre screen) turns less; more units a tangent
+    -- narrow the FOV.
+    aim_box_follows_the_measured_projection = function()
+        local function near(got, want, what) ok(math.abs(got - want) <= 1e-6, what .. ': ' .. got .. ' vs ' .. want) end
+        local shot = {at = {X = 0, Y = 0, Z = 0}, look = {X = 100, Y = 0, Z = 0}, tanv = 0.4}
+        local box = {x = 2276, y = 380, s = 1400}
+        local r0, f0 = Thumbs.aim_box(shot, box)
+        local r1, f1 = Thumbs.aim_box(shot, box, nil, {x = 1920, y = 1080, kx = 1080 / 0.4, ky = 1080 / 0.4})
+        near(r1.Yaw, r0.Yaw, 'the model: same yaw') near(r1.Pitch, r0.Pitch, 'pitch') near(f1, f0, 'fov')
+        local r2, f2 = Thumbs.aim_box(shot, box, nil, {x = 2976, y = 1080, kx = 1080 / 0.4, ky = 1080 / 0.4})
+        near(r2.Yaw, 0, 'the front drawn on the box middle: straight ahead') near(r2.Pitch, 0, 'level')
+        near(f2, 2 * math.deg(math.atan(700 / (1080 / 0.4))), 'the box width in tangents')
+        local _, f3 = Thumbs.aim_box(shot, box, nil, {x = 2976, y = 1080, kx = 2 * 1080 / 0.4, ky = 2 * 1080 / 0.4})
+        ok(f3 < f2, 'a narrower view on screen: a narrower capture')
+    end,
+    -- measure projects rays along, right of and above the camera's front with the controller and turns the viewport's
+    -- pixels into SCREEN units; nil and why when a ray does not project.
+    measure_reads_the_engines_projection = function()
+        local function near(got, want, what) ok(math.abs(got - want) <= 1e-6, what .. ': ' .. got .. ' vs ' .. want) end
+        -- A pinhole looking along +X from the origin, its front drawn at SCREEN 2976 1000, 3000 units a tangent,
+        -- into a 1920 by 1080 pixel viewport.
+        local pc = {}
+        function pc:ProjectWorldLocationToScreen(p, out, rel)
+            assert(rel == false)
+            out.X, out.Y = (2976 + 3000 * p.Y / p.X) / 2, (1000 - 3000 * p.Z / p.X) / 2
+            return true
+        end
+        local shot = {at = {X = 0, Y = 0, Z = 0}, look = {X = 100, Y = 0, Z = 0}, tanv = 0.4}
+        local m = Thumbs.measure(shot, pc, {X = 1920, Y = 1080})
+        near(m.x, 2976, 'x') near(m.y, 1000, 'y') near(m.kx, 3000, 'kx') near(m.ky, 3000, 'ky')
+        function pc:ProjectWorldLocationToScreen() return false end
+        local none, why = Thumbs.measure(shot, pc, {X = 1920, Y = 1080})
+        eq(none, nil) ok(why:find('project', 1, true), why)
+        eq(select(2, Thumbs.measure(shot, nil, nil)), 'no viewport')
+    end,
     -- make(fit, shot, box): the box captured square (Thumbs.MAKE) from the camera turned to it, then framed into the
     -- fit's square icon (framed_file) that every row of the fit shows; the capture and its target go.
     make_frames_the_box_into_the_icon = function()
@@ -623,6 +664,23 @@ local tests = {
         eq(framed[1][2], Thumbs.framed_folder('M'), 'the icon cache') eq(framed[1][3], Thumbs.key(MAID) .. '.png')
         eq(file, Thumbs.framed_file('M', MAID))
         eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
+        ok(r.log[#r.log]:find('preview crop: from tanv (no player controller)', 1, true), r.log[#r.log])
+        -- With a player controller: the crop from the engine's projection, logged against the tanv model.
+        r.pc = {}
+        function r.pc:ProjectWorldLocationToScreen(p, out)
+            local dx, dy, dz = p.X - 300, p.Y, p.Z - 100 -- The camera at 300 0 100 looking along -X.
+            out.X, out.Y = (2976 - 3000 * dy / -dx) / 2, (1080 - 3000 * dz / -dx) / 2
+            return true
+        end
+        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
+        local why0
+        r.actor.valid = true -- A new capture actor.
+        good, why0 = r.thumbs.make(MAID, shot, {x = 2276, y = 380, s = 1400})
+        Thumbs.frame_texture = frame
+        ok(good, tostring(why0))
+        ok(r.log[#r.log]:find('preview crop: camera front on screen at 2976 1080, 3000 units a tangent right, 3000 up '
+            .. '(tanv model: 1920 1080, 2700)', 1, true), r.log[#r.log])
+        r.pc = nil
         local bad, why = r.thumbs.make(MAID, nil, {x = 0, y = 0, s = 10})
         ok(not bad and why:find('camera', 1, true), tostring(why))
     end,

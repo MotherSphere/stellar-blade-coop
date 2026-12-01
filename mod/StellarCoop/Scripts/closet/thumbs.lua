@@ -27,7 +27,7 @@
 -- reload left.
 -- o: {log=, folder=M.folder, installed=function(fit id) (dress.installed), store=link.store(Thumbs.FILE),
 -- world=function() M.hud_shown, paused=function() the game paused or showing a screen, menu_open=function(),
--- status=function() the link's status text or nil}; tests give fits=, fs=, her=, find=, usable=, clock=.
+-- status=function() the link's status text or nil}; tests give fits=, fs=, her=, find=, usable=, clock=, controller=.
 --
 -- The game's parts, read in Ghidra (SB-Win64-Shipping.exe, build 26123051) on 26 Nov 2026:
 --   ASceneCapture2D (class registered by FUN_140ddbe00) .CaptureComponent2D: object at 0x2d8 (params 0x14664d258).
@@ -104,7 +104,11 @@ Thumbs.MAKE=512
 -- box's width. The camera's right is level (roll 0: SB's studio turns its yaw only) and the screen is as wide as the
 -- camera's frame (tanv * w / h). shortcut: a turned capture shows the box's corners a little unlike the screen (no
 -- off-axis projection); a game check compares the picture with the guide.
-function Thumbs.aim_box(shot,box,screen)
+-- proj (Thumbs.measure, the engine's own projection): {x, y} the screen place of the camera's front and kx, ky the
+-- SCREEN units a tangent right and up. Game check of 0e3cff2c (B14): from tanv alone the picture was mostly black
+-- with a tiny face low-left while the guide framed the face large: the screen is not the camera's frame drawn
+-- centred at tanv. With proj the box's middle and width are read from where the engine draws the camera's rays.
+function Thumbs.aim_box(shot,box,screen,proj)
     screen=screen or Thumbs.SCREEN
     local W,H=screen.w,screen.h
     local fx,fy,fz=shot.look.X-shot.at.X,shot.look.Y-shot.at.Y,shot.look.Z-shot.at.Z
@@ -117,9 +121,44 @@ function Thumbs.aim_box(shot,box,screen)
     local u=(box.x+box.s/2-W/2)/(W/2)*tv*W/H -- The box's middle, in tangents right of the front and up.
     local v=(H/2-(box.y+box.s/2))/(H/2)*tv
     local half=box.s/H*tv
+    if proj then u,v,half=(box.x+box.s/2-proj.x)/proj.kx,(proj.y-(box.y+box.s/2))/proj.ky,box.s/2/proj.kx end
     local d={X=fx+rx*u+ux*v,Y=fy+ry*u+uy*v,Z=fz+rz*u+uz*v}
     local rot=Thumbs.aim({X=0,Y=0,Z=0},d,1,1)
     return rot,math.deg(math.atan(u+half)-math.atan(u-half))
+end
+-- STEP: the tangent of the test rays measure projects (right and up of the camera's front); LAYOUT: GetViewportSize
+-- [R ui/kit/kit.lua viewport].
+Thumbs.STEP=0.1
+local LAYOUT='/Script/UMG.Default__WidgetLayoutLibrary'
+-- The screen's mapping of the camera's rays (proj for aim_box): three points along the camera's front, STEP right
+-- and STEP up of it, projected by pc:ProjectWorldLocationToScreen(at, out, false) [R ui/kit/kit.lua project: OUT
+-- table, viewport pixels] into SCREEN units by the viewport's pixel size (GetViewportSize). nil and why when a point
+-- does not project.
+function Thumbs.measure(shot,pc,px,screen)
+    screen=screen or Thumbs.SCREEN
+    if not (pc and px and tonumber(px.X) and tonumber(px.Y) and px.X>0 and px.Y>0) then return nil,'no viewport' end
+    local fx,fy,fz=shot.look.X-shot.at.X,shot.look.Y-shot.at.Y,shot.look.Z-shot.at.Z
+    local n=math.sqrt(fx*fx+fy*fy+fz*fz)
+    fx,fy,fz=fx/n,fy/n,fz/n
+    local h=math.max(math.sqrt(fx*fx+fy*fy),1e-9)
+    local rx,ry=-fy/h,fx/h
+    local ux,uy,uz=-fz*ry,fz*rx,fx*ry-fy*rx
+    local L=100 -- cm along the rays: any distance in front projects the same.
+    local function at(dx,dy,dz)
+        local p={X=shot.at.X+(fx+dx)*L,Y=shot.at.Y+(fy+dy)*L,Z=shot.at.Z+(fz+dz)*L}
+        local out={}
+        local ok,on=pcall(function() return pc:ProjectWorldLocationToScreen(p,out,false) end)
+        if not (ok and on and tonumber(out.X) and tonumber(out.Y)) then return nil end
+        return out.X*screen.w/px.X,out.Y*screen.h/px.Y
+    end
+    local t=Thumbs.STEP
+    local cx,cy=at(0,0,0)
+    local rx2=cx and at(rx*t,ry*t,0)
+    local _,uy2=at(ux*t,uy*t,uz*t)
+    if not (cx and rx2 and uy2) then return nil,'a ray did not project' end
+    local kx,ky=(rx2-cx)/t,(cy-uy2)/t
+    if not (kx>0 and ky>0) then return nil,('rays project backwards (%.0f %.0f)'):format(kx,ky) end
+    return {x=cx,y=cy,kx=kx,ky=ky}
 end
 -- Each region's two bones on the rig mesh (EVE's skeleton names, online/partner/puppet.lua's COLLISION_BONES), the
 -- least span framed (cm) and how far the middle is raised (cm). Starting values, to tune in game: the rig mesh stands
@@ -622,7 +661,14 @@ function Thumbs.new(o)
         local eve=her()
         if not eve then return false,'closet thumbs: '..WHY.loading end
         local world=eve:GetWorld()
-        local rot,fov=Thumbs.aim_box(shot,box)
+        -- The engine's projection of the camera's rays (Thumbs.measure); the tanv model when it does not read.
+        local okc,pc=pcall(o.controller or U.controller)
+        local proj,pwhy=nil,'no player controller'
+        if okc and pc then
+            local got,px=pcall(function() return U.value_of(find(LAYOUT):GetViewportSize(pc)) end)
+            proj,pwhy=Thumbs.measure(shot,pc,got and px or nil)
+        end
+        local rot,fov=Thumbs.aim_box(shot,box,nil,proj)
         local a,rt,file
         local ran,why=pcall(function()
             a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,rot)) or error('no SceneCapture2D could be spawned',0)
@@ -642,6 +688,12 @@ function Thumbs.new(o)
         if not ran then return false,'closet thumbs: '..tostring(why) end
         log(('closet thumbs: %s preview made from box %d %d %d: yaw %.1f pitch %.1f fov %.1f, camera tanv %.3f'):format(
             fit,box.x,box.y,box.s,rot.Yaw,rot.Pitch,fov,shot.tanv))
+        -- The crop (B14): where the engine draws the camera's front and its units a tangent, against the tanv model
+        -- (front on the screen's middle, SCREEN.h/2/tanv units a tangent).
+        log(proj and ('closet thumbs: preview crop: camera front on screen at %.0f %.0f, %.0f units a tangent right, '..
+            '%.0f up (tanv model: %.0f %.0f, %.0f)'):format(proj.x,proj.y,proj.kx,proj.ky,Thumbs.SCREEN.w/2,
+            Thumbs.SCREEN.h/2,Thumbs.SCREEN.h/2/shot.tanv)
+            or 'closet thumbs: preview crop: from tanv ('..tostring(pwhy)..')')
         return true,file
     end
     function self.snap(fit,shot,slot)
