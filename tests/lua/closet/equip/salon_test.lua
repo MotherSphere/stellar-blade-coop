@@ -269,6 +269,21 @@ return run('salon', {
         s.aim(nil)
         eq(tv.items[4].Equiped, false, 'the old badge stays off: SB marks another')
     end,
+    -- Review of a0bc1184: SB's Apply of the hair whose badge aim took off sets that badge again on the same tile. aim
+    -- leaves it on (SB's badge goes off once a fill), so the page's SB-equip rule reads it and drops the closet hair.
+    sbs_apply_of_the_hair_aim_took_off_stays = function()
+        F.reset()
+        local items = sb(12)
+        items[4].Equiped = true
+        local g = grid(items)
+        local tv = g.TileView_ItemList
+        local s = make({now = g}, {rows = function() return {{id = 'pack:a', fit = 'a'}} end})
+        s.tick() s.aim('a')
+        eq(tv.items[4].Equiped, false, 'off at open')
+        tv.items[4].Equiped = true -- SB's Apply of that same hair.
+        s.tick() s.aim('a')
+        eq(tv.items[4].Equiped, true, 'SB\'s equip stays') eq(s.worn_alias(), 'HR_3')
+    end,
     make_tile_never_uses_minus_one = function()
         F.reset()
         local tv = F.view()

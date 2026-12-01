@@ -591,8 +591,8 @@ function Salon.new(o)
         end
     end
     -- The closet hair worn (fit, nil: none) on the salon's tiles, once the tiles are in (Schizo, 1 Dec 2026: the salon
-    -- opened on SB's hair): our tile of fit marked Equiped once a fill, SB's Equiped badge taken off (that alias again
-    -- after a rebuild; another alias is SB's own equip and stays), the cursor on our tile and scrolled into view once a
+    -- opened on SB's hair): our tile of fit marked Equiped once a fill, SB's Equiped badge taken off once a fill (that
+    -- alias again after a rebuild; another alias or a later badge in the same fill is SB's own equip and stays), the cursor on our tile and scrolled into view once a
     -- view. With no closet hair SB's badge comes back unless SB marks another tile. Only tile props change: display
     -- only. True when the cursor moved (the page then previews it).
     function self.aim(fit)
@@ -620,11 +620,15 @@ function Salon.new(o)
             end
         end
         if not mine then return false end
-        marked=true
-        for _,x in ipairs(sb) do
-            local a=U.text(x.o.ItemAlias)
-            if x.o.Equiped==true and (gone==nil or a==gone) then gone=a; x.o.Equiped=false end
+        -- SB's badge goes off once a fill: a later badge on that tile is SB's Apply, which the page's SB-equip rule
+        -- must read (review of a0bc1184: re-applying that hair kept the closet hair on).
+        if not marked then
+            for _,x in ipairs(sb) do
+                local a=U.text(x.o.ItemAlias)
+                if x.o.Equiped==true and (gone==nil or a==gone) then gone=a; x.o.Equiped=false end
+            end
         end
+        marked=true
         if aimed then return false end
         aimed=true
         tv:BP_SetSelectedItem(mine)
