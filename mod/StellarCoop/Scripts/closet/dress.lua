@@ -66,8 +66,10 @@ end
 local function her() return U.her(valid(UE.GetPlayer())) end
 -- An asset by object path: in memory, else LoadAsset (the cooked registry), else the asset registry helpers' GetAsset
 -- (a mod pack's asset that the cooked registry does not list). Copy of online/partner/puppet.lua's resolve.
-local function resolve(path)
-    local o=valid(StaticFindObject(path))
+-- cold: the caller just found it not in memory (closet/equip/studio.lua's warm): no first find (a find of a path not
+-- in memory walks the object array, 4 to 35 ms in game).
+local function resolve(path,cold)
+    local o=not cold and valid(StaticFindObject(path))
     if o then return o end
     if type(LoadAsset)=='function' then
         pcall(LoadAsset,path)

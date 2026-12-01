@@ -231,13 +231,22 @@ run('studio_test', {
             loads[#loads + 1] = p
             w.assets[p] = p == HAIR and kept or mesh(p, 1)
         end
+        f.Materials = {'/Game/P/Hair_M0.Hair_M0'}
+        -- Perf round 5 (run18: warm 175-192 ms in one frame): the materials first, the mesh last, each missing one
+        -- looked up once (no second find before its load).
+        local finds = 0
+        local find = StaticFindObject
+        StaticFindObject = function(p) finds = finds + 1; return find(p) end
         eq(w.studio.warmed('h.hair'), false)
-        eq(w.studio.warm('h.hair'), false) same(loads, {HAIR}, 'the mesh first, alone')
-        eq(w.studio.warm('h.hair'), false) eq(#loads, 2, 'the physics asset')
+        eq(w.studio.warm('h.hair'), false) same(loads, {'/Game/P/Hair_M0.Hair_M0'}, 'a material first, alone')
+        eq(finds, 2, 'one find before the load, one after it')
+        eq(w.studio.warm('h.hair'), false) eq(loads[2], '/Game/P/Hair_Phys.Hair_Phys', 'the physics asset')
         eq(w.studio.warm('h.hair'), false) eq(loads[3], '/Game/P/Hair_AnimBP.Hair_AnimBP', "the AnimBP's Blueprint")
+        eq(w.studio.warm('h.hair'), false) eq(loads[4], HAIR, 'the mesh last')
         eq(w.studio.warmed('h.hair'), true, 'the last one loaded: all in')
-        eq(w.studio.warm('h.hair'), true) eq(#loads, 3, 'all in: no load')
-        eq(w.studio.warm('p.suit'), true) eq(#loads, 3, 'a fit already in memory: true at once')
+        eq(w.studio.warm('h.hair'), true) eq(#loads, 4, 'all in: no load')
+        eq(w.studio.warm('p.suit'), true) eq(#loads, 4, 'a fit already in memory: true at once')
+        StaticFindObject = find
     end),
     actor_gives_the_studio = done(function()
         local w = world()

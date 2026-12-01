@@ -395,22 +395,38 @@ function Studio.new(o)
     -- Perf round 4 (review of 2dbaa8da: a rested hover still loaded its pack's assets in the wear's frame, 50-109 ms
     -- in run17): fit's mesh, physics asset, AnimBP and materials found in memory, or one of them loaded (closet/dress.lua's
     -- resolve), a call. True once every one is in memory and this call loaded none. The page then wears it.
+    -- Perf round 5 (run18: warm 175-192 ms, one frame): the materials first (each brings its textures), then the
+    -- physics asset and the AnimBP, the mesh last: its load then finds its materials in memory, so no single load pulls
+    -- the whole outfit. A path is looked up by its soft object path (core/unreal.lua U.object_at: a name-hash find,
+    -- never a load or a walk) once that is proven, else by StaticFindObject; a missing one is loaded with no second
+    -- find (Dress.resolve's cold).
     local warm_fit,warm_paths,warm_i=nil,{},1
+    local function ctx()
+        local ok,pc=pcall(U.controller)
+        return ok and pc or nil
+    end
+    local function in_memory(p)
+        local ok,obj,proven=pcall(U.object_at,p,ctx())
+        if ok and proven~=nil then return obj~=nil end
+        return U.valid(StaticFindObject(p))~=nil
+    end
+    Studio.in_memory=in_memory
     function self.warm(fit)
         if fit~=warm_fit then
             warm_fit,warm_paths,warm_i=fit,{},1
             local f=(o.fits or Fits).get(fit)
             local function add(p) if type(p)=='string' and p~='' then warm_paths[#warm_paths+1]=p end end
             if f then
-                add(f.Mesh); add(f.PhysicsAsset)
-                if type(f.AnimationBP)=='string' then add((f.AnimationBP:gsub('_C$',''))) end -- Its Blueprint's package.
                 for _,m in ipairs(type(f.Materials)=='table' and f.Materials or {}) do add(m) end
+                add(f.PhysicsAsset)
+                if type(f.AnimationBP)=='string' then add((f.AnimationBP:gsub('_C$',''))) end -- Its Blueprint's package.
+                add(f.Mesh)
             end
         end
         while warm_i<=#warm_paths do
             local p=warm_paths[warm_i]
             warm_i=warm_i+1
-            if not U.valid(StaticFindObject(p)) then pcall(Dress.resolve,p); return false end
+            if not Studio.in_memory(p) then pcall(Dress.resolve,p,true); return false end
         end
         return true
     end
