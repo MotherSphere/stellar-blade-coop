@@ -14,9 +14,9 @@
 -- keyboard's words). A hint with an id is clickable: hovered() gives the id of the one under the mouse (its
 -- IsHovered), for the page's click.
 -- A keyboard hint with key (a texture name, 'C') puts SB's square key icon KeyIcon_KeyBoard_<key> (Hints.key_path) on
--- the Image that SB's own hints draw their key icons on (read from SB's live hints, never guessed, one line). The game
--- check of 8498f988 showed SB's white dot and no letter: that Image is not the one SB's bar draws a key with. Until the
--- drawn widget is proven its text (text, else key) stays before the label, so a hint is never blank. One dump a Lua
+-- the Image that SB's own hints draw their key icons on (read from SB's live hints, never guessed, one line): only an
+-- Image whose boxes are all drawn counts (icon_ps in SizeBox_1, dump of 8ed5d184). With the icon the label stands
+-- alone. No icon or no such Image: the key's text (text, else key) before the label, so a hint is never blank. One dump a Lua
 -- load names each widget of our first key hint and of SB's 'View Stats' hint (else SB's first hint with a key icon):
 -- name, class, visibility, brush resource, text.
 -- shortcut: IsHovered on SB's indicator made clickable is not seen in game yet, check it at the game check.
@@ -55,12 +55,15 @@ function Hints.width(h)
     local key=h.key and math.max(Hints.GLYPH,columns((h.text or h.key)..'  ')*Hints.COLUMN) or 0
     return Hints.PAD+glyphs*Hints.GLYPH+key+columns(h[1])*Hints.COLUMN
 end
--- Copied from closet/equip/buttons.lua's images: the Images of w's tree by name.
+-- Copied from closet/equip/buttons.lua's images: the Images of w's tree by name. A Collapsed (1) or Hidden (2) widget
+-- and its children are left out: SB's icon_ps_3 holds a key texture in its collapsed SizeBox_3 (dump of 8ed5d184).
 local function images(w)
     local out={}
     local function go(v)
         v=U.valid(v)
         if not v then return end
+        local ok,vis=pcall(function() return tonumber(v:GetVisibility()) end)
+        if ok and (vis==1 or vis==2) then return end
         if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
         local n=0
         pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
@@ -205,7 +208,8 @@ function Hints.new(o)
             for i,h in ipairs(list) do
                 local tex=h.key and texture(h.key)
                 local name=tex and key_image()
-                local spoken=h.key and ((h.text or h.key)..'  '..h[1])
+                -- No icon to draw the key with: its text before the label, so a hint is never blank.
+                local spoken=h.key and not name and ((h.text or h.key)..'  '..h[1])
                 local spec=Parts.hint(at[i].x,at[i].y,spoken or h[1],h[2],h[3])
                 local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
                 kept[#kept+1]={w=w,full=full(w)}
@@ -220,6 +224,7 @@ function Hints.new(o)
                         pcall(function() img:SetVisibility(4) end) -- SelfHitTestInvisible: shown.
                     else
                         once('equip hints: no Image '..name..' in our hint: the key as text')
+                        pcall(function() w:SetText(FText((h.text or h.key)..'  '..h[1])) end)
                     end
                 end
                 if h.key then dump(w) end

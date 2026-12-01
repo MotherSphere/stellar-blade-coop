@@ -115,29 +115,36 @@ return run('hints', {
     end,
     -- Schizo 1 Dec 2026: our keyboard hints drew a white dot and a letter ('C  Camera'); SB's own bar draws a square
     -- key icon (KeyIcon_KeyBoard_<key>). A hint with a key takes that texture on the Image SB's own hints draw their
-    -- key icons on (read from SB's hints, never guessed). The game check of 8498f988 showed no letter and SB's dot: the
-    -- key's text stays until the drawn widget is proven, so a hint is never blank. One dump a Lua load names our hint's
-    -- widgets and SB's 'View Stats' hint's.
+    -- key icons on (read from SB's hints, never guessed). Game check of 8ed5d184 (dump): SB draws its key on icon_ps
+    -- inside the shown SizeBox_1; icon_ps_3 holds a key texture too but its SizeBox_3 is collapsed. Only an Image
+    -- whose boxes are all drawn counts. With the icon on it the label stands alone. One dump a Lua load names our
+    -- hint's widgets and SB's 'View Stats' hint's.
     a_key_hint_draws_sbs_key_icon = function()
         F.reset()
         local p = F.page({})
         local KEY_C, KEY_ESC = F.obj('Texture2D_C'), F.obj('KeyIcon_KeyBoard_Escape')
-        local function tree(w, res)
+        local KEY_R = F.obj('KeyIcon_KeyBoard_R')
+        local function tree(w, res, hidden_res)
             local root = F.panel('Overlay')
-            local img = F.panel('Image_Key')
-            img.Brush = {ResourceObject = res}
+            local box1, box3 = F.panel('SizeBox_1'), F.panel('SizeBox_3')
+            box3.vis = 1 -- Collapsed, as SB's SizeBox_3.
+            local img = F.panel('Image_ps')
+            img.Brush = {ResourceObject = res or F.obj('btn_ps_00')}
             function img:SetBrushFromTexture(t) self.tex = t end
-            local dot = F.panel('Image_Dot')
-            dot.Brush = {ResourceObject = F.obj('Dot')}
-            root:AddChild(dot) root:AddChild(img)
+            local img3 = F.panel('Image_ps_3')
+            img3.Brush = {ResourceObject = hidden_res}
+            function img3:SetBrushFromTexture(t) self.tex = t end
+            box1:AddChild(img) box3:AddChild(img3)
+            root:AddChild(box1) root:AddChild(box3)
             w.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
-            w.key_img = img
+            w.key_img, w.hidden_img = img, img3
         end
         local sb = F.panel('WB_Common_IndicatorBtnDefault')
         KEY_ESC.GetFullName = function() return 'Texture2D /Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_Escape' end
-        tree(sb, KEY_ESC)
+        KEY_R.GetFullName = function() return 'Texture2D /Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_R' end
+        tree(sb, KEY_R, KEY_ESC)
         local made = F.paths[Parts.CLASS.hint].make
-        F.paths[Parts.CLASS.hint].make = function() local w = made() tree(w, nil) return w end
+        F.paths[Parts.CLASS.hint].make = function() local w = made() tree(w, nil, KEY_ESC) return w end
         local asked = {}
         local logs = {}
         local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
@@ -145,11 +152,12 @@ return run('hints', {
             key_texture = function(k) asked[#asked + 1] = k return k == 'C' and KEY_C or nil end})
         h.show({{'Camera', 'None', key = 'C'}, {'Reset', 'None', key = 'BackSpace', text = 'Backspace'}})
         local kids = p.root.children
-        eq(kids[1].text, 'C  Camera', 'the letter stays') ok(kids[1].key_img.tex == KEY_C, 'on the key Image')
+        eq(kids[1].text, 'Camera', 'the icon shows the key') ok(kids[1].key_img.tex == KEY_C, 'on icon_ps')
+        eq(kids[1].hidden_img.tex, nil, 'never on the collapsed box')
         local ours, sbs = 0, 0
         for _, l in ipairs(logs) do
             if l:find('^equip hints: ours ') then ours = ours + 1 end
-            if l:find("^equip hints: SB's ") and l:find('KeyIcon_KeyBoard_Escape', 1, true) then sbs = sbs + 1 end
+            if l:find("^equip hints: SB's ") and l:find('KeyIcon_KeyBoard_R', 1, true) then sbs = sbs + 1 end
         end
         ok(ours >= 3, 'our hint dumped: ' .. ours) eq(sbs, 1, "SB's key Image dumped with its resource")
         eq(kids[2].text, 'Backspace  Reset', 'no texture: the text') eq(kids[2].key_img.tex, nil)
@@ -167,6 +175,7 @@ return run('hints', {
         F.reset()
         p = F.page({})
         sb.key_img.Brush.ResourceObject = F.obj('Other')
+        sb.hidden_img.Brush.ResourceObject = F.obj('Other')
         h = Hints.new({master = function() return p.master end, controller = function() return PC end,
             sb_hints = function() return {sb} end, log = function() end,
             key_texture = function() return KEY_C end})
