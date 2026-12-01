@@ -8,7 +8,8 @@ local run = dofile('tests/lua/closet/run.lua')
 local F = dofile('tests/lua/closet/equip/fakes.lua')
 package.loaded.UEHelpers = {GetPlayer = function() return nil end}
 package.loaded['closet.fits'] = {get = function(id)
-    return ({['p.hair'] = {Slot = 'Hair'}, ['p.ear'] = {Slot = 'EarringL'}, ['c.suit'] = {Slot = 'FullOutfit'}})[id]
+    return ({['p.hair'] = {Slot = 'Hair'}, ['p.ear'] = {Slot = 'EarringL'}, ['c.suit'] = {Slot = 'FullOutfit'},
+        ['p.face'] = {Slot = 'Face', Origin = 'custom'}, ['SB.glass'] = {Slot = 'Glasses', Origin = 'original'}})[id]
 end}
 local Icons = require('closet.equip.icons')
 require('closet.thumbs').prepare = function() end -- No folder made on disk by these tests.
@@ -63,6 +64,29 @@ return run('icons', {
             textures = setmetatable({}, {__index = function(_, f) if f:find('framed', 1, true) then return pic end end})})
         eq(icons2.row({fit = 'c.suit', slot = 'Gloves', icon = '/Game/P/S.S'}), "Texture2D'/Engine/Transient.Framed'",
             'its framed square once made')
+    end,
+    -- B17 (game log b15): most head and face packs name SB's generic item icon (/Game/Art/UI/Texture/Item/..., a suit
+    -- outline) as their OutfitImage. A pack whose image is a stock SB UI texture takes its slot's glyph, never framed;
+    -- a Make preview picture (framed square with its Thumbs.made_file mark) wins. A stock fit keeps SB's icon.
+    a_pack_with_a_stock_ui_image_takes_its_glyph = function()
+        local STOCK = '/Game/Art/UI/Texture/Item/Makeup/Icon_Makeup_CNS.Icon_Makeup_CNS'
+        local Thumbs = require('closet.thumbs')
+        local files = {}
+        local function named(_, f) return tex('/Engine/Transient.' .. f:match('[^/\\]+$')) end
+        local icons, spy = make({folder = 'M', exists = function(f) return files[f] == true end,
+            textures = setmetatable({}, {__index = named})})
+        files[Thumbs.framed_file('M', 'p.face')] = true -- Framed from the stock image by an earlier load.
+        eq(icons.row({fit = 'p.face', slot = 'Face', icon = STOCK}), "Texture2D'/Engine/Transient.face.png'", 'the glyph')
+        eq(icons.waiting(), 0, 'never framed')
+        ok(spy.logs[#spy.logs]:find("glyph: its OutfitImage is SB's stock UI texture", 1, true), spy.logs[#spy.logs])
+        files[Thumbs.made_file('M', 'p.face')] = true
+        local icons2 = make({folder = 'M', exists = function(f) return files[f] == true end,
+            textures = setmetatable({}, {__index = named})})
+        eq(icons2.row({fit = 'p.face', slot = 'Face', icon = "Texture2D'" .. STOCK .. "'"}),
+            "Texture2D'/Engine/Transient." .. Thumbs.key('p.face') .. ".png'", 'its Make preview picture')
+        local icons3 = make({folder = 'M'})
+        local glass = '/Game/Art/UI/Texture/Item/glasses/Deco_Icon_FaceAccessory_001.Deco_Icon_FaceAccessory_001'
+        eq(icons3.row({fit = 'SB.glass', slot = 'Glasses', icon = glass}), "Texture2D'" .. glass .. "'", "SB's own icon")
     end,
     a_file_is_imported_once = function()
         local t = tex('/Engine/Transient.Texture2D_1')
@@ -154,7 +178,7 @@ return run('icons', {
         local icons, spy = make({folder = 'M', textures = setmetatable({}, {__index = function(_, f)
             if f:find('icons', 1, true) then return tex('/Engine/Transient.Glyph') end
         end})})
-        local img = '/Game/Art/UI/Texture/Item/Mask/Icon_Mask_CNS.Icon_Mask_CNS'
+        local img = '/Game/OutfitMods/P/Mask_Icon.Mask_Icon' -- A pack's own image (B17: a stock UI one takes the glyph).
         local row = {fit = 'p.mask', slot = 'Mask', icon = img}
         eq(icons.row(row), "Texture2D'" .. img .. "'", 'the pack image first')
         eq(icons.frame_next(), nil, 'not framed')

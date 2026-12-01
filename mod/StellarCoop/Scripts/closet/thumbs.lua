@@ -216,6 +216,8 @@ function Thumbs.file(root,id,slot) return Thumbs.folder(root,id)..'\\'..slot..'.
 function Thumbs.framed_folder(root) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.FRAMED end
 function Thumbs.framed_originals(root) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.FRAMED_ORIG end
 function Thumbs.framed_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.png' end
+-- The mark make writes next to the framed square: that square is a Make preview picture, not a framed pack image.
+function Thumbs.made_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.made' end
 
 -- Draw source (a Texture2D) letterboxed into a SIZE x SIZE PNG at dest, with a transparent pad (note 32).
 -- Pack OutfitImage assets live in user paks and are not edited. The copy is written to our cache only.
@@ -706,6 +708,7 @@ function Thumbs.new(o)
         if rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(rt) end) end
         if a then pcall(function() a:K2_DestroyActor() end) end
         if not ran then return false,'closet thumbs: '..tostring(why) end
+        if not fs.write(Thumbs.made_file(o.folder,fit),'make') then log('closet thumbs: '..fit..' mark not written') end
         log(('closet thumbs: %s preview made from box %d %d %d: yaw %.1f pitch %.1f fov %.1f, camera tanv %.3f'):format(
             fit,box.x,box.y,box.s,rot.Yaw,rot.Pitch,fov,shot.tanv))
         -- The crop (B14): where the engine draws the camera's front and its units a tangent, against the tanv model

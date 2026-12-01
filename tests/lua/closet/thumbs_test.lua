@@ -663,6 +663,7 @@ local tests = {
         eq(#named(r, 'capture'), 1, 'one capture') eq(#framed, 1, 'framed once')
         eq(framed[1][2], Thumbs.framed_folder('M'), 'the icon cache') eq(framed[1][3], Thumbs.key(MAID) .. '.png')
         eq(file, Thumbs.framed_file('M', MAID))
+        eq(r.stamps[Thumbs.made_file('M', MAID)], 'make', 'marked as a Make preview picture (B17)')
         eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
         ok(r.log[#r.log]:find('preview crop: from tanv (no player controller)', 1, true), r.log[#r.log])
         -- With a player controller whose view is the studio camera (its manager within Thumbs.NEAR cm of shot.at): the

@@ -108,14 +108,21 @@ function Icons.new(o)
         local slot=row.slot or row.fit and (Fits.get(row.fit) or {}).Slot
         if row.fit then
             if o.folder then
+                -- B17 (game log b15): most head and face packs name SB's generic item icon as their OutfitImage (a suit
+                -- outline). A pack's image under SB's own UI textures takes its slot's glyph; its framed square only
+                -- when Make preview made it (Thumbs.made_file), not when it was framed from that image.
+                local image=type(row.icon)=='string' and (row.icon:match("^%w+'(.*)'$") or row.icon) or ''
+                local stock=image:find('^/Game/Art/UI/') and (Fits.get(row.fit) or {}).Origin~='original'
                 -- Square 256x256 cache first (note 32): pack thumbs are taller and overflowed SB's frame.
                 local framed=Thumbs.framed_file(o.folder,row.fit)
-                local p=exists(framed) and self.path(framed)
+                local p=exists(framed) and (not stock or exists(Thumbs.made_file(o.folder,row.fit))) and self.path(framed)
                 if p then decided(row,'framed '..framed); return p end
                 local file=Thumbs.file(o.folder,row.fit,Slots.group(slot)=='head' and slot or Thumbs.FULL)
                 p=exists(file) and self.path(file)
                 if p then decided(row,'preview '..file); return p end
-                if failed[row.fit] then
+                if stock then
+                    decided(row,"glyph: its OutfitImage is SB's stock UI texture")
+                elseif failed[row.fit] then
                     decided(row,'glyph: its pack image did not load')
                 elseif type(row.icon)=='string' and row.icon~='' then
                     decided(row,'pack image, framed at a later frame')
@@ -125,7 +132,7 @@ function Icons.new(o)
                     end
                     return row.icon:find("'",1,true) and row.icon or "Texture2D'"..row.icon.."'"
                 end
-                if not failed[row.fit] then decided(row,'glyph: no OutfitImage') end
+                if not (failed[row.fit] or stock) then decided(row,'glyph: no OutfitImage') end
                 if HAIR[slot] and not said['image:'..row.fit] then
                     said['image:'..row.fit]=true
                     log('closet icons: '..row.fit..' has no OutfitImage and no preview picture: its tile shows the '
