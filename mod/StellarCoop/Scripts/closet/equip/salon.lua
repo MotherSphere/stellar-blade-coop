@@ -59,6 +59,10 @@ Salon.HOLD='WB_Common_HoldButton' -- SPACE Apply all [V Ghidra FUN_141e2b3d0].
 Salon.COUNT,Salon.NEED='Text_CountValue','Text_NeedValue' -- The swatch index (1/3) [V Ghidra FUN_141e2b3d0].
 Salon.GRID_CHILD='WB_GridList' -- The grid widget name under the master [V Ghidra FUN_141e234f0].
 Salon.THUMB='Image_Item_Thumb'
+-- Our pack icons' render scale inside SB's 256x256 tile frame (game logs 30 Nov 2026: 'thumb frame 256.0x256.0'):
+-- square pictures drawn edge to edge ran past the rounded frame (Schizo, 1 Dec 2026). shortcut: SB's glyph inset is
+-- not measured, tune it at the game check.
+Salon.THUMB_SCALE=0.8
 Salon.ICON,Salon.ITEM='Image_Icon','Image_Item'
 local function child(w,name)
     if not w then return nil end
@@ -313,7 +317,7 @@ function Salon.new(o)
             lib=found and lib or nil
             if not lib then return end
             local src
-            local ours_imgs={}
+            local ours_imgs,sb_imgs={},{}
             U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
                 e=U.valid(e)
                 if not (e and lib) then return end
@@ -321,8 +325,12 @@ function Salon.new(o)
                 local img=thumb(e)
                 if not (it and img) then return end
                 if ours(it) then ours_imgs[#ours_imgs+1]=img
-                elseif not src then src=img end
+                else
+                    sb_imgs[#sb_imgs+1]=img
+                    src=src or img
+                end
             end)
+            for _,img in ipairs(sb_imgs) do pcall(function() img:SetRenderScale({X=1,Y=1}) end) end
             if not src then return end
             local ok,sz=pcall(function() return src.Brush and src.Brush.ImageSize or src.ImageSize end)
             if not (ok and sz and sz.X) then
@@ -347,6 +355,8 @@ function Salon.new(o)
                     if img.SetBrushSize then img:SetBrushSize(sz) end
                     if img.Brush and img.Brush.ImageSize then img.Brush.ImageSize=sz end
                 end)
+                -- UWidget.SetRenderScale about the default pivot (the centre): inside SB's rounded frame.
+                pcall(function() img:SetRenderScale({X=Salon.THUMB_SCALE,Y=Salon.THUMB_SCALE}) end)
             end
         end)
         local row,item=self.hovered()

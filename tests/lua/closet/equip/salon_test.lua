@@ -269,6 +269,32 @@ return run('salon', {
         eq(imgs[3].tex, nil, 'the other entry left alone') eq(imgs[1].tex, nil, "SB's entry left alone")
         eq(s.reicon('none', "Texture2D'/F.F'", tex), 0)
     end,
+    -- Our pack icons sit inside SB's rounded tile frame (Schizo, 1 Dec 2026: square pictures ran edge to edge past
+    -- it): SB's brush size, then a render scale under 1 about the centre; an entry SB reuses for its own tile is
+    -- scaled back to 1. The entry's slot is never sized (SetSize wrapped the grid at 4 columns in 7fa3a457).
+    our_icons_sit_inside_the_frame = function()
+        F.reset()
+        local g = grid(sb(2))
+        local tv = g.TileView_ItemList
+        local s = make({now = g}, {rows = function() return {{id = 'pack:a', text = 'A', fit = 'a'}} end})
+        local imgs = {}
+        function tv:GetDisplayedEntryWidgets()
+            local out = {}
+            for i, x in ipairs(self.items) do
+                imgs[i] = imgs[i] or F.obj('Image', {Brush = {ImageSize = {X = 256, Y = 256}},
+                    SetRenderScale = function(img, v) img.scale = v end,
+                    SetBrushSize = function(img, v) img.size = v end})
+                out[#out + 1] = F.obj('Entry', {item = x, Image_Item_Thumb = imgs[i], IsHovered = function() return false end,
+                    Slot = {SetSize = function() error('the entry slot is never sized') end}})
+            end
+            return out
+        end
+        ok(Salon.THUMB_SCALE > 0.5 and Salon.THUMB_SCALE < 1, 'a scale inside the frame')
+        s.tick()
+        eq(imgs[3].scale.X, Salon.THUMB_SCALE) eq(imgs[3].scale.Y, Salon.THUMB_SCALE)
+        eq(imgs[3].size.X, 256, "SB's frame size first")
+        eq(imgs[1].scale.X, 1, "SB's tile at its own size") eq(imgs[2].scale.Y, 1)
+    end,
     -- SALON_UP: a visible grid with a TileView_ItemList while the hint bar says HairSalon or HairSalon_Back.
     find_takes_the_salon_grid_only_while_the_salon_is_up = function()
         local all = {}
