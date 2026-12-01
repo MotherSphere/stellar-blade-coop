@@ -731,6 +731,22 @@ local tests = {
         f.done()
         eq(got, nil) eq(why, 'no texture') eq(#f.calls, 0)
     end,
+    -- Game check of bdc894a2: 17 of 22 pack images 'did not load' (not in memory yet). LoadAsset loads one by its
+    -- path, then it is found and framed.
+    a_pack_image_not_in_memory_is_loaded = function()
+        local f
+        f = frame_fake(function(_, w, rt, canvas, size, ctx)
+            canvas.Canvas = f.canvas
+            ctx.RenderTarget = rt
+        end)
+        local loaded, sfo, la = false, StaticFindObject, LoadAsset
+        StaticFindObject = function(p) if loaded and p == '/Game/Pack/Icon.Icon' then return f.tex end end
+        LoadAsset = function(p) if p == '/Game/Pack/Icon.Icon' then loaded = true end end
+        local got, why = Thumbs.ensure_framed('M', 'packed', "Texture2D'/Game/Pack/Icon.Icon'", f.world)
+        StaticFindObject, LoadAsset = sfo, la
+        f.done()
+        eq(why, nil) eq(got, 'M\\closet-thumbs\\framed\\packed.png')
+    end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
         local dirs = {}

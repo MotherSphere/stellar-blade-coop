@@ -270,6 +270,11 @@ function Thumbs.ensure_framed(root, id, source, world)
             ok, got = pcall(function() return U.valid(StaticFindObject(path)) end)
             tex = ok and got or nil
         end
+        if not tex and type(LoadAsset) == 'function' then -- Not in memory yet: load it, as closet/dress.lua does.
+            pcall(LoadAsset, path)
+            ok, got = pcall(function() return U.valid(StaticFindObject(path)) end)
+            tex = ok and got or nil
+        end
     elseif source then
         tex = U.valid(source)
     end
