@@ -495,7 +495,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Ouvre le menu pause : Stellar Closet est sur son onglet Équipement.',
             sorts={custom='Perso',stock='Standard',sb='Par défaut',fav='Favoris'},
-            reset='Réinitialiser Stellar Closet',make_thumbs='Créer les aperçus',clear_thumbs='Effacer les aperçus',stock='(aperçu seul)',
+            reset='Réinitialiser Stellar Closet',no_favs='Aucun favori pour le moment.',make_thumbs='Créer les aperçus',clear_thumbs='Effacer les aperçus',stock='(aperçu seul)',
             global='Couleurs globales',no_tint='Cette tenue d\'origine n\'a pas de paramètre de teinte sur le matériau du corps.',wear='Porter',rename='Renommer',delete='Supprimer',
             name='Nom',save='Enregistrer',yes='Oui',no='Non',
             reset_ask='Réinitialiser Stellar Closet ? Chaque pièce et couleur du dressing quitte EVE.',

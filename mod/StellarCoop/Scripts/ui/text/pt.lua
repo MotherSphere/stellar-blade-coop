@@ -490,7 +490,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Abre o menu de pausa: o Stellar Closet está no separador Equipamento.',
             sorts={custom='Personalizados',stock='Padrão',sb='Predefinição',fav='Favoritos'},
-            reset='Repor Stellar Closet',make_thumbs='Criar imagens de pré-visualização',clear_thumbs='Limpar imagens de pré-visualização',stock='(só pré-visualização)',
+            reset='Repor Stellar Closet',no_favs='Ainda sem favoritos.',make_thumbs='Criar imagens de pré-visualização',clear_thumbs='Limpar imagens de pré-visualização',stock='(só pré-visualização)',
             global='Cores globais',no_tint='Esta roupa original não tem um parâmetro de tonalidade no material do corpo.',wear='Vestir',rename='Mudar o nome',delete='Eliminar',
             name='Nome',save='Guardar',yes='Sim',no='Não',
             reset_ask='Repor Stellar Closet? Todas as peças e cores do roupeiro saem de EVE.',

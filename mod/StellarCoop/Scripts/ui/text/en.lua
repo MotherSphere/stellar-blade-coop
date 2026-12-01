@@ -589,7 +589,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Open the pause menu: Stellar Closet is on its Equipment tab.',
             sorts={custom='Custom',stock='Stock',sb='Default',fav='Favorites'},
-            reset='Reset Stellar Closet',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
+            reset='Reset Stellar Closet',no_favs='No favourites yet.',make_thumbs='Make preview pictures',clear_thumbs='Clear preview pictures',stock='(preview only)',
             -- The closet's pages on the Equipment page (closet/equip/page_model.lua).
             global='Global colours',no_tint='This stock outfit has no tint parameter on the body material.',wear='Wear',rename='Rename',delete='Delete',name='Name',
             save='Save',yes='Yes',no='No',

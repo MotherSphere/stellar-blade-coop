@@ -477,7 +477,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Åbn pausemenuen: Stellar Closet er på fanen Udstyr.',
             sorts={custom='Egen',stock='Standard',sb='Standard',fav='Favoritter'},
-            reset='Nulstil Stellar Closet',make_thumbs='Lav forhåndsbilleder',clear_thumbs='Ryd forhåndsbilleder',stock='(kun forhåndsvisning)',
+            reset='Nulstil Stellar Closet',no_favs='Ingen favoritter endnu.',make_thumbs='Lav forhåndsbilleder',clear_thumbs='Ryd forhåndsbilleder',stock='(kun forhåndsvisning)',
             global='Globale farver',no_tint='Dette standardoutfit har ingen nuanceparameter på kropsmaterialet.',wear='Bær',rename='Omdøb',delete='Slet',
             name='Navn',save='Gem',yes='Ja',no='Nej',
             reset_ask='Nulstil Stellar Closet? Alle garderobedele og farver tages af EVE.',

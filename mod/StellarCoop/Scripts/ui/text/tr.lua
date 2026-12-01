@@ -488,7 +488,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Duraklatma menüsünü açın: Stellar Closet, Ekipman sekmesinde.',
             sorts={custom='Özel',stock='Standart',sb='Varsayılan',fav='Favoriler'},
-            reset='Stellar Closet sıfırla',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
+            reset='Stellar Closet sıfırla',no_favs='Henüz favori yok.',make_thumbs='Önizleme resimleri oluştur',clear_thumbs='Önizleme resimlerini sil',stock='(yalnızca önizleme)',
             global='Genel renkler',no_tint='Bu stok kıyafetin vücut materyalinde ton parametresi yok.',wear='Giy',rename='Yeniden adlandır',delete='Sil',
             name='Ad',save='Kaydet',yes='Evet',no='Hayır',
             reset_ask='Stellar Closet sıfırlansın mı? Dolaptaki her parça ve renk EVE\'den çıkar.',

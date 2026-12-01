@@ -220,10 +220,11 @@ end})
 local function sb_list() return menu_up().WB_Equip_Set.WB_Equip_Inven end
 local region_list=require('closet.equip.region_list').new({log=log,master=menu_up,icon=icons.row,
     title=function(id) return words().tabs[id] end,
-    message=function(id)
-        if not require('closet.equip.page').COMING[id] then return end
+    -- A coming soon page's line; a built page with no row (its Favorites sort with no favourite) says so.
+    message=function(id,rows)
         local e=words().equip
-        return e and e.tiles and e.tiles.coming
+        if require('closet.equip.page').COMING[id] then return e and e.tiles and e.tiles.coming end
+        if rows and #rows==0 then return e and e.no_favs end
     end,
     make_row=require('closet.equip.list').make_row,
     class=function() local ok,c=pcall(function() return sb_list():GetClass() end); return ok and c or nil end,

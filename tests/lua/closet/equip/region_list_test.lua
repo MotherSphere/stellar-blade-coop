@@ -334,6 +334,27 @@ return run('region_list', {
         eq(msg.t, '', 'a built page still blanks it')
         r.close()
     end,
+    -- Game check of 8ed5d184: the Favorites sort with no favourite showed an empty list and SB's last detail
+    -- (Exospine). An empty page writes o.message(region, rows) on SB's empty-list line and our panel: the page's name
+    -- and that line, never SB's detail.
+    an_empty_favourites_page_says_so_in_our_panel = function()
+        F.reset()
+        local p = F.page({})
+        local msg = F.text('Text_Message', 'No exospines available to Equip.')
+        table.insert(p.list_root.children, msg)
+        local asked
+        local r = make(p, {title = function() return 'Head' end,
+            message = function(id, rows) asked = rows if #rows == 0 then return 'No favourites yet.' end end})
+        eq(r.open('head', {}, nil, p.lv), true)
+        eq(#asked, 0, 'the rows asked with the region')
+        eq(msg.t, 'No favourites yet.')
+        r.tick()
+        eq(p.title.t, 'Head', 'our panel: the page name') eq(p.desc.t, 'No favourites yet.', 'and the line')
+        r.close() eq(p.title.t, 'SB name', "SB's text back")
+        r.open('head', rows(), nil, p.lv)
+        eq(msg.t, '', 'rows: no line')
+        r.close()
+    end,
     -- SBListViewWidget pads its list with empty slots (bFillEmptySlot +0x8a4, USBListViewEmptyItem rows [V Ghidra
     -- FUN_142530c30]): the game showed 7 empty frames under the Presets page's 2 rows and our fill ran each tick
     -- (game log after 470769e0). Those slots are not rows: our rows stay, no fill again. SB's own rows still go out,

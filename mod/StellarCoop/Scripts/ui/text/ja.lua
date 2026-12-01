@@ -422,7 +422,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='ポーズメニューを開いてください：Stellar Closetは装備タブにあります。',
             sorts={custom='カスタム',stock='ノーマル',sb='デフォルト',fav='お気に入り'},
-            reset='Stellar Closetをリセット',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
+            reset='Stellar Closetをリセット',no_favs='お気に入りはまだありません。',make_thumbs='プレビュー画像を作成',clear_thumbs='プレビュー画像を消去',stock='(プレビューのみ)',
             global='グローバルカラー',no_tint='この標準衣装のボディ素材には色調パラメータがありません。',wear='着用',rename='名前を変更',delete='削除',
             name='名前',save='保存',yes='はい',no='いいえ',
             reset_ask='Stellar Closetをリセットしますか？クローゼットのパーツとカラーはすべてEVEから外れます。',

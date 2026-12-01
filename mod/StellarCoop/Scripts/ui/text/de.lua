@@ -503,7 +503,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Öffne das Pausenmenü: Stellar Closet ist im Tab Ausrüstung.',
             sorts={custom='Eigene',stock='Standard',sb='Standard',fav='Favoriten'},
-            reset='Stellar Closet zurücksetzen',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)',
+            reset='Stellar Closet zurücksetzen',no_favs='Noch keine Favoriten.',make_thumbs='Vorschaubilder erstellen',clear_thumbs='Vorschaubilder löschen',stock='(nur Vorschau)',
             global='Globale Farben',no_tint='Dieses Standard-Outfit hat keinen Farbton-Parameter auf dem Körpermaterial.',wear='Tragen',rename='Umbenennen',delete='Löschen',
             name='Name',save='Speichern',yes='Ja',no='Nein',
             reset_ask='Stellar Closet zurücksetzen? Jedes Closet-Teil und jede Farbe kommt von EVE herunter.',

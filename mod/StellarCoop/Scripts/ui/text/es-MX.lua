@@ -490,7 +490,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Abre el menú de pausa: Stellar Closet está en la pestaña Equipo.',
             sorts={custom='Personalizados',stock='De serie',sb='Predeterminado',fav='Favoritos'},
-            reset='Restablecer Stellar Closet',make_thumbs='Crear imágenes de vista previa',clear_thumbs='Borrar imágenes de vista previa',stock='(solo vista previa)',
+            reset='Restablecer Stellar Closet',no_favs='Aún no hay favoritos.',make_thumbs='Crear imágenes de vista previa',clear_thumbs='Borrar imágenes de vista previa',stock='(solo vista previa)',
             global='Colores globales',no_tint='Este traje original no tiene un parámetro de tinte en el material del cuerpo.',wear='Usar',rename='Renombrar',delete='Eliminar',
             name='Nombre',save='Guardar',yes='Sí',no='No',
             reset_ask='¿Restablecer Stellar Closet? Todas las piezas y colores del armario se quitan de EVE.',

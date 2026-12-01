@@ -387,7 +387,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='請開啟暫停選單：Stellar Closet 位於裝備分頁。',
             sorts={custom='自訂',stock='原版',sb='預設',fav='收藏'},
-            reset='重設 Stellar Closet',make_thumbs='產生預覽圖',clear_thumbs='清除預覽圖',stock='（僅預覽）',
+            reset='重設 Stellar Closet',no_favs='還沒有收藏。',make_thumbs='產生預覽圖',clear_thumbs='清除預覽圖',stock='（僅預覽）',
             global='全域顏色',no_tint='這套原版服裝的身體材質沒有染色參數。',wear='穿上',rename='重新命名',delete='刪除',
             name='名稱',save='儲存',yes='是',no='否',
             reset_ask='重設 Stellar Closet？衣櫥的所有部件與顏色都會從 EVE 身上移除。',

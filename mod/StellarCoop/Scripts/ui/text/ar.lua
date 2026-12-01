@@ -462,7 +462,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='افتح قائمة الإيقاف المؤقت: Stellar Closet في تبويب المعدات.',
             sorts={custom='المخصصة',stock='الأساسية',sb='افتراضي',fav='المفضلة'},
-            reset='إعادة ضبط Stellar Closet',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
+            reset='إعادة ضبط Stellar Closet',no_favs='لا توجد مفضلات بعد.',make_thumbs='إنشاء صور المعاينة',clear_thumbs='مسح صور المعاينة',stock='(معاينة فقط)',
             global='الألوان العامة',no_tint='لا يحتوي هذا الزي الأصلي على معامل تلوين في خامة الجسم.',wear='ارتداء',rename='إعادة تسمية',delete='حذف',
             name='الاسم',save='حفظ',yes='نعم',no='لا',
             reset_ask='إعادة ضبط Stellar Closet؟ تُزال كل قطع الخزانة وألوانها عن EVE.',

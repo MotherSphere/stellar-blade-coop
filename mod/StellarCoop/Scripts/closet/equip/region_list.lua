@@ -24,7 +24,9 @@
 -- o: {master=fn -> the pause menu|nil, class=fn -> the class of SB's live WB_Equip_Inven, make_row=List.make_row,
 --     row_class=fn -> SB's row class (list.row_class), icon=fn(row) -> IconAssetPath|nil, controller=fn (default
 --     core/unreal.lua's), title=fn(region) -> the page's name (TITLE; none: SB's texts are left as they are),
---     message=fn(region) -> Text_Message or nil (nil: blank, as before), log}
+--     message=fn(region, rows) -> Text_Message or nil (nil: blank, as before), log}
+--   EMPTY PAGE: a page with no row (the Favorites sort with no favourite, game check of 8ed5d184: SB's Exospine
+--     detail showed) puts our panel in SB's detail: the page's name and o.message's line.
 --   REFILL: under the Custom sort (opened right after SB's own sort, SB's list on screen) the game showed SB's Nano
 --     Suit rows and its label Default with our list on top and SB's own list Hidden, the arrows moving nothing (game
 --     check of bb5bb6aa): SB's refill after its sort reaches our copy of SB's list class too (shortcut: read from the
@@ -149,7 +151,7 @@ function RegionList.new(o)
             said[#said+1]=t.name.."='"..t.text.."'"
             local named=RegionList.TEXTS[t.name]
             if t.name=='Text_Message' then
-                local msg=o.message and o.message(region) or nil
+                local msg=o.message and o.message(region,cur and cur.rows or {}) or nil
                 put(t,type(msg)=='string' and msg or ''); wrote[#wrote+1]=t.name
             elseif named~=nil then put(t,named and o.title(region) or label or ''); wrote[#wrote+1]=t.name end
         end
@@ -308,6 +310,10 @@ function RegionList.new(o)
             local fine,e=pcall(titled,m,region,label)
             if not fine then once("region list: SB's list texts not written: "..tostring(e)) end
         end
+        if #cur.rows==0 then
+            local msg=o.message and o.message(region,cur.rows) or nil
+            cur.empty={text=o.title and o.title(region) or label or '',line=type(msg)=='string' and msg or ''}
+        end
         last_hover,last_sel,by_mouse=nil,nil,false
         fill()
         return true
@@ -401,7 +407,7 @@ function RegionList.new(o)
             if t and cur.top and t~=cur.top then pcall(function() lv:RegenerateAllEntries() end) end
             cur.top=t or cur.top
         end
-        local row=self.selected()
+        local row=self.selected() or #cur.kept==0 and cur.empty or nil
         local d=panel()
         if row and d then
             List.detail(d,detail,row,function(vis) hid=hid or {d=d,full=full(d),vis=vis} end)

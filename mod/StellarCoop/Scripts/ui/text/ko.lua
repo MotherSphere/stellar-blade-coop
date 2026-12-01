@@ -422,7 +422,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='일시 정지 메뉴를 여세요: Stellar Closet은 장비 탭에 있습니다.',
             sorts={custom='커스텀',stock='기본',sb='기본',fav='즐겨찾기'},
-            reset='Stellar Closet 초기화',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
+            reset='Stellar Closet 초기화',no_favs='아직 즐겨찾기가 없습니다.',make_thumbs='미리보기 이미지 만들기',clear_thumbs='미리보기 이미지 지우기',stock='(미리보기 전용)',
             global='전체 색상',no_tint='이 기본 의상의 바디 머티리얼에는 틴트 파라미터가 없습니다.',wear='착용',rename='이름 변경',delete='삭제',
             name='이름',save='저장',yes='예',no='아니요',
             reset_ask='Stellar Closet을 초기화할까요? 옷장의 모든 파츠와 색상이 EVE에게서 벗겨집니다.',

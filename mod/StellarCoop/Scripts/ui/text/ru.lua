@@ -479,7 +479,7 @@ return {
         -- the suffix of a stock row SB does not own.
         equip={no_open='Откройте меню паузы: Stellar Closet на вкладке «Снаряжение».',
             sorts={custom='Свои',stock='Стандартные',sb='По умолчанию',fav='Избранное'},
-            reset='Сбросить Stellar Closet',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
+            reset='Сбросить Stellar Closet',no_favs='Избранного пока нет.',make_thumbs='Создать превью',clear_thumbs='Очистить превью',stock='(только просмотр)',
             global='Общие цвета',no_tint='У этого стандартного наряда нет параметра оттенка на материале тела.',wear='Надеть',rename='Переименовать',delete='Удалить',
             name='Имя',save='Сохранить',yes='Да',no='Нет',
             reset_ask='Сбросить Stellar Closet? Все вещи и цвета гардероба снимаются с EVE.',
