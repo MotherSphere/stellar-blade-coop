@@ -222,6 +222,53 @@ return run('salon', {
         s.mark('Equiped', function() return true end)
         eq(F.touched, 0) same(F.calls, {})
     end,
+    -- Schizo 1 Dec 2026: with a closet hair worn the salon opened on SB's hair (its E badge, the cursor, the studio).
+    -- aim(fit) once a view: our worn tile marked Equiped, SB's badge off, the cursor on our tile and scrolled into
+    -- view. After a rebuild SB's same badge goes off again with no cursor move; with no closet hair it comes back.
+    the_worn_closet_hair_is_aimed_at_on_open = function()
+        F.reset()
+        local items = sb(12)
+        items[4].Equiped = true -- SB's own hair (HR_3).
+        local g = grid(items)
+        local tv = g.TileView_ItemList
+        local s, spy = make({now = g}, {rows = function()
+            return {{id = 'pack:a', fit = 'a'}, {id = 'pack:b', fit = 'b'}, {id = 'pack:c', fit = 'c'}}
+        end})
+        eq(s.aim('b'), false, 'no salon yet')
+        s.tick()
+        eq(s.aim('b'), true)
+        eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 13, 'the cursor on our worn tile')
+        eq(tv.scroll_index, 13, 'scrolled into view')
+        eq(tv.items[14].Equiped, true, 'our tile marked worn') eq(tv.items[13].Equiped, false)
+        eq(tv.items[4].Equiped, false, "SB's E badge off")
+        eq(s.worn_alias(), nil, 'no SB tile reads worn')
+        eq(s.aim('b'), false, 'once a view') eq(F.count('BP_SetSelectedItem'), 1)
+        tv.select(2)
+        tv.items[4].Equiped = true -- SB's rebuild marks its hair again.
+        table.remove(tv.items, 15) s.tick()
+        s.aim('b')
+        eq(tv.items[4].Equiped, false, 'off again after the rebuild')
+        eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 2, 'the cursor stays where the player put it')
+        s.aim(nil)
+        eq(tv.items[4].Equiped, true, "SB's badge back with no closet hair")
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m:find('aimed at', 1, true) then said = said + 1 end end
+        eq(said, 1, 'one line')
+    end,
+    an_other_sb_badge_is_left_alone = function()
+        F.reset()
+        local items = sb(12)
+        items[4].Equiped = true
+        local g = grid(items)
+        local tv = g.TileView_ItemList
+        local s = make({now = g}, {rows = function() return {{id = 'pack:a', fit = 'a'}} end})
+        s.tick() s.aim('a')
+        tv.items[6].Equiped = true -- SB's Apply of another hair: its badge is SB's equip.
+        s.tick() s.aim('a')
+        eq(tv.items[6].Equiped, true) eq(s.worn_alias(), 'HR_5')
+        s.aim(nil)
+        eq(tv.items[4].Equiped, false, 'the old badge stays off: SB marks another')
+    end,
     make_tile_never_uses_minus_one = function()
         F.reset()
         local tv = F.view()

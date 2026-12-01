@@ -13,7 +13,8 @@
 --     options page hides the grid: the salon stays up on the live view while it does), log}
 -- log: one line per fill (its count), once a Lua load when there is no hair row or a tile is not made.
 -- owned: the set of ItemAlias names of SB's own tiles read this tick.
--- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, master, grid, forget, stop}: see each function.
+-- Salon.new(o) -> {tick, shown, hovered, selected, worn_alias, mark, aim, master, grid, forget, stop}: see each
+-- function.
 --
 -- Facts:
 --   SALON: grid WB_HairSalonGridList_C (in WB_HairSalon_Master_C), child TileView_ItemList (a UMG TileView), tiles
@@ -159,6 +160,8 @@ function Salon.new(o)
     local said_thumb=false -- One line of the SB frame size vs a pack brush (note 15).
     local said_cols=false -- One line of how many tiles share the first visible row's Y.
     local dumped={} -- Widget-tree dumps already said this Lua load (the salon, the colour page).
+    local aimed,marked=false,false -- aim moved the cursor in this view; aim marked the tiles of this fill.
+    local gone=nil -- The ItemAlias of SB's tile whose Equiped badge aim took off.
 
     local grid=nil -- {w, full}: the grid the last find gave.
     local function view()
@@ -203,6 +206,7 @@ function Salon.new(o)
             local a=U.text(s.o.ItemAlias); if a then owned[a]=true end -- nil: not read.
             top=math.max(top,tonumber(s.o.Index) or -1)
         end
+        marked=false
         local base=math.max(top+1000,Salon.BASE)
         local rows=o.rows(owned) or {}
         if #rows==0 then once('salon: no hair row to add') end
@@ -305,7 +309,7 @@ function Salon.new(o)
             dump_tree(master,'salon')
             if o.hiding and o.hiding() then dump_tree(master,'colour') end
         end
-        if full(tv)~=vname then kept,filled,vname,title,desc,looked=({}),false,full(tv),nil,nil,false; detail.forget() end
+        if full(tv)~=vname then kept,filled,vname,title,desc,looked,aimed=({}),false,full(tv),nil,nil,false,false; detail.forget() end
         local sb,mine=split(tv)
         if not intact(sb,mine) then fill(tv,sb,mine) end
         -- Fit our tile icons to SB's framed thumbnail size. Pack images can be larger than the frame (game check
@@ -586,6 +590,50 @@ function Salon.new(o)
             if s.o.Equiped==true then return U.text(s.o.ItemAlias) end
         end
     end
+    -- The closet hair worn (fit, nil: none) on the salon's tiles, once the tiles are in (Schizo, 1 Dec 2026: the salon
+    -- opened on SB's hair): our tile of fit marked Equiped once a fill, SB's Equiped badge taken off (that alias again
+    -- after a rebuild; another alias is SB's own equip and stays), the cursor on our tile and scrolled into view once a
+    -- view. With no closet hair SB's badge comes back unless SB marks another tile. Only tile props change: display
+    -- only. True when the cursor moved (the page then previews it).
+    function self.aim(fit)
+        local tv=up and filled and live_view(current)
+        if not tv then return false end
+        local sb=split(tv)
+        if not fit then
+            if gone then
+                local mark=nil
+                for _,x in ipairs(sb) do
+                    if x.o.Equiped==true then mark=nil break end
+                    if U.text(x.o.ItemAlias)==gone then mark=x.o end
+                end
+                if mark then mark.Equiped=true end
+                gone=nil
+            end
+            return false
+        end
+        local mine=nil
+        for _,k in ipairs(kept) do
+            local t=U.valid(k.o)
+            if t and full(t)==k.full then
+                if k.row and k.row.fit==fit then mine=mine or t end
+                if not marked then t.Equiped=k.row~=nil and k.row.fit==fit end
+            end
+        end
+        if not mine then return false end
+        marked=true
+        for _,x in ipairs(sb) do
+            local a=U.text(x.o.ItemAlias)
+            if x.o.Equiped==true and (gone==nil or a==gone) then gone=a; x.o.Equiped=false end
+        end
+        if aimed then return false end
+        aimed=true
+        tv:BP_SetSelectedItem(mine)
+        local i=tv:GetIndexForItem(mine)
+        stepped_at=i
+        scroll_into_view(tv,i,mine)
+        log('salon: the worn '..tostring(fit)..' tile aimed at'..(gone and ", SB's "..gone..' badge off' or ''))
+        return true
+    end
     -- prop set to fn(row)==true on each of our tiles that still lives in the live view (the page's worn mark).
     function self.mark(prop,fn)
         if not (up and live_view(current)) then return end
@@ -599,6 +647,7 @@ function Salon.new(o)
         kept,filled,vname,current,up,grid=({}),false,nil,nil,false,nil
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
+        aimed,marked,gone=false,false,nil
         -- said_thumb and said_cols stay: one line a Lua load.
         detail.forget()
     end

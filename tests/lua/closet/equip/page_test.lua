@@ -992,6 +992,22 @@ return run('page', {
         S.up, S.alias = true, 'HR_02'; p.tick(); p.tick()
         eq(#s.wears, 0) eq(s.offs, 0)
     end,
+    -- The salon opens on the worn closet hair (Schizo, 1 Dec 2026): each pass hands salon.aim the worn hair's fit
+    -- (nil with none), before the SB-equip rule reads SB's badge.
+    the_salon_aims_at_the_worn_closet_hair = function()
+        local p, _, L, S = make({FullOutfit = 'x', Hair = 'h'})
+        S.aims = {}
+        function S.aim(fit) S.aims[#S.aims + 1] = fit or 'none'; S.alias = nil; return false end
+        L.kind, S.up = nil, true
+        p.tick()
+        same(S.aims, {'h'})
+        local p2, _, L2, S2 = make({FullOutfit = 'x'})
+        S2.aims = {}
+        function S2.aim(fit) S2.aims[#S2.aims + 1] = fit or 'none'; return false end
+        L2.kind, S2.up = nil, true
+        p2.tick()
+        same(S2.aims, {'none'})
+    end,
     salon_hover_previews_our_tile = function()
         local p, _, L, S, ST = make({FullOutfit = 'x'})
         L.kind, S.up = nil, true

@@ -1324,6 +1324,15 @@ function EquipPage.new(o)
             local kind=list.tick()
             if reselect then list.select_id(reselect); reselect=nil end
             salon.tick()
+            -- The salon opens on the worn closet hair (its tile marked, SB's badge off, the cursor there), before
+            -- equip_rules reads SB's badge.
+            if salon.aim and salon.shown() then
+                local hair=nil
+                for _,c in ipairs(worn()) do
+                    for _,sl in ipairs(slots(c)) do if sl=='Hair' then hair=hair or c.fit end end
+                end
+                salon.aim(hair)
+            end
             local was=up
             local equip=o.pause_page()==1
             up=equip or salon.shown()
