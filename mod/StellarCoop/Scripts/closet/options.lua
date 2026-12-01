@@ -249,8 +249,12 @@ function Options.new(o)
             elseif not (f.Variants or {})[tonumber(v)] then
                 say('options: '..fit..' has no variant '..v..': its saved options are ignored')
             else
+                -- A hair's parts not read yet (closet/head/parts.lua): its toggles are known later.
+                local unread=f.Slot=='Hair' and #((f.Controls or {}).MaterialToggles or {})==0
                 for key in pairs(set) do
-                    if default(fit,key)==nil then say('options: '..fit..' has no '..what(key)..': ignored') end
+                    if default(fit,key)==nil and not (unread and split(key)=='toggle') then
+                        say('options: '..fit..' has no '..what(key)..': ignored')
+                    end
                 end
             end
         end
@@ -418,6 +422,13 @@ function Options.new(o)
                         local on=set and index_of(lead) and set['toggle:'..index_of(lead)]
                         if on==nil then on=lead.Value~=false end
                         map[i]=map[i]~=false and on
+                    end
+                end
+                -- A hair whose parts closet/head/parts.lua has not read yet lists no toggle: its kept ones alone.
+                if #list==0 then
+                    for key,v in pairs(set or {}) do
+                        local kind,i=split(key)
+                        if kind=='toggle' then map[i]=v end
                     end
                 end
                 out[id]=map

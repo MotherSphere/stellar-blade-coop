@@ -786,6 +786,21 @@ local tests = {
         Fits.CHOSEN = {}
         ok(good, why)
     end,
+    -- Hair parts: a hair whose parts are not read yet (closet/head/parts.lua: no toggle listed) still hands its kept
+    -- toggles to the plans, so SB's own hair hides them after a Lua reload before its mesh is read.
+    a_hair_not_read_yet_hands_its_kept_toggles = function()
+        local h = suit('SB.Hair_Poppin')
+        h.Slot, h.UserConfigs.MaterialToggles = 'Hair', {}
+        Fits.use({['SB.Hair_Poppin'] = h})
+        local good, why = pcall(function()
+            local r = rig('SB.Hair_Poppin 1 toggle:1=off')
+            same(r.o.toggles()['SB.Hair_Poppin'], {[1] = false}, 'its kept toggle')
+            r.o.tick()
+            eq(count(r.log, 'no toggle on slot 1'), 0, 'not said ignored: its parts are read later')
+        end)
+        Fits.use(nil)
+        ok(good, why)
+    end,
     a_saved_value_for_a_gone_slot_is_ignored_once = function()
         local r = rig('s 1 toggle:9=on\tgone 1 toggle:3=off\ts 1 toggle:4=off\ts variant=7')
         with_suit(function()
