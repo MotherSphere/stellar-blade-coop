@@ -1643,14 +1643,25 @@ return run('page', {
             else s.hint_hover = 'snap'; eq(p.click('left'), true); s.hint_hover = nil end
             same(s.thumbs, {{'make', 'x', SHOT, Guide.BOX}}, how .. ': the guide square')
             same(s.made, {'x'}, how .. ': its icon read again') eq(s.guide, false, how .. ': the guide gone')
-            eq(s.tells[#s.tells], T.en.closet.picture.saved:format('X')) eq(held(s), 3, how .. ': our row: pick')
+            -- Game check of 8ed5d184: the notice drew as a chat line over the left column. The Make preview hint
+            -- reads it for EquipPage.SAVED s instead, as Save preset does; no chat line.
+            eq(#s.tells, 0, how .. ': no chat line') eq(held(s), 3, how .. ': our row: pick')
+            local function preview_label()
+                p.tick()
+                for _, h in ipairs(s.hint_line or {}) do if h.id == 'preview' then return h[1] end end
+            end
+            eq(preview_label(), T.en.closet.picture.saved:format('X'), how .. ': the hint says it')
+            s.now = (s.now or 0) + EquipPage.SAVED + 1
+            eq(preview_label(), T.en.closet.equip.hints.preview, how .. ': then Make preview again')
             -- Back leaves it with no picture.
             p.key('picture')
             if how == 'key' then p.key('back') elseif how == 'pad' then p.pad('back')
             else s.hint_hover = 'cancel'; p.click('left'); s.hint_hover = nil end
             eq(s.guide, false, how .. ': cancelled') eq(#s.thumbs, 1, how .. ': no picture')
             s.snap_fails = true; p.key('picture'); p.key('select')
-            eq(s.tells[#s.tells], T.en.closet.picture.failed) eq(#s.made, 1, how .. ': never on a failure')
+            eq(#s.tells, 0, how .. ': no chat line on a failure') eq(#s.made, 1, how .. ': never on a failure')
+            eq(preview_label(), T.en.closet.picture.failed, how .. ': the hint says the failure')
+            s.snap_fails = false
             L.sb(); p.tick()
             eq(p.key('picture'), false, 'SB row: P') eq(p.pad('menu'), false, 'SB row: View held')
         end

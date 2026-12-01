@@ -1237,6 +1237,7 @@ function EquipPage.new(o)
         if (cur.target==list or cur.target==salon) and has_options(cur.row) then return cur.row end
         return nil
     end
+    local snapped=nil -- {at, name|nil}: the last Make preview (no name: it failed), told in its hint for SAVED s.
     -- The framing mode's end (a picture taken or Back): the guide goes, the hold back to the page's.
     local function frame_end(why)
         if not framing then return end
@@ -1265,9 +1266,10 @@ function EquipPage.new(o)
         pcall(guide.hide) -- The guide out of the picture.
         local ran,good,why=pcall(o.thumbs.make,fit,cam.shot(),require('closet.equip.frame_guide').BOX)
         frame_end(ran and good and 'taken' or 'failed')
+        -- Told in the Make preview hint for SAVED s, as Save preset (game check of 8ed5d184: a chat line over the list).
         if not (ran and good) then
             log('equip: preview picture not taken: '..tostring(ran and why or good))
-            if o.tell then o.tell(function(t) return t.closet.picture.failed end) end
+            snapped={at=clock()}
             return true
         end
         if o.made then o.made(fit) end
@@ -1276,8 +1278,7 @@ function EquipPage.new(o)
             local r=region.selected()
             region.open(e.region,e.rows or region_rows(e.region,e.sort),menu(),sb_view(),r and r.id,region_label(e))
         end
-        local name=Fits.get(fit) and Fits.get(fit).Outfit or fit
-        if o.tell then o.tell(function(t) return t.closet.picture.saved:format(name) end) end
+        snapped={at=clock(),name=Fits.get(fit) and Fits.get(fit).Outfit or fit}
         return true
     end
     -- A word in the framing mode: select takes the picture, back cancels, the rest is taken and does nothing (the
@@ -1711,11 +1712,16 @@ function EquipPage.new(o)
                         or {{h.snap,'None',key='Enter',id='snap'},{'Esc  '..h.cancel,'None',id='cancel'}}
                 end
             elseif preview_row() then -- Make preview on a row of ours: View (pad), P (keys), clickable.
-                local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
+                local t=(o.words and o.words() or {}).closet or {}
+                local h=(t.equip or {}).hints
                 if h and h.preview then
+                    local label=h.preview
+                    if snapped and clock()-snapped.at<EquipPage.SAVED and t.picture then
+                        label=snapped.name and t.picture.saved:format(snapped.name) or t.picture.failed
+                    end
                     line=line or {}
-                    line[#line+1]=o.pad_device and o.pad_device() and {h.preview,'UI_SpecialLeft',id='preview'}
-                        or {h.preview,'None',key='P',id='preview'}
+                    line[#line+1]=o.pad_device and o.pad_device() and {label,'UI_SpecialLeft',id='preview'}
+                        or {label,'None',key='P',id='preview'}
                 end
             end
             show_hints(line)
