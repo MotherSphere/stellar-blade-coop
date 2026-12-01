@@ -499,7 +499,8 @@ return run('page', {
         R.sel = R.rows[2]
         p.tick()
         same(hint(s, 'select'), {h.select, 'None', key = 'Enter', id = 'select'}, "Enter's square key icon")
-        same(hint(s, 'back'), {'Esc  ' .. h.back, 'None', id = 'back'}) eq(hint(s, 'letter'), nil)
+        same(hint(s, 'back'), {h.back, 'None', key = 'Escape', text = 'Esc', id = 'back'}, "Escape's square key icon")
+        eq(hint(s, 'letter'), nil)
         ok(hint(s, 'camera'), 'Camera/Lighting kept')
         s.pad_dev = true; p.tick()
         same(hint(s, 'select'), {h.select, 'Positive', id = 'select'}) same(hint(s, 'back'), {h.back, 'Negative', id = 'back'})
@@ -517,6 +518,12 @@ return run('page', {
         click(s, p, 'letter') eq(s.K.navs[#s.K.navs], 'right', 'a left click: the next letter')
         click(s, p, 'letter', 'right') eq(s.K.navs[#s.K.navs], 'left', 'a right click: the one before')
         eq(click(s, p, 'back'), true) same(opened(s), {'open_preset', 1}, 'a click on Back: the preset page')
+        -- A right click on a Presets hint is Back, as everywhere on these pages.
+        s.K.at = 'rename'; click(s, p, 'select') same(opened(s), {'open_name', 1})
+        click(s, p, 'select', 'right') same(opened(s), {'open_preset', 1}, 'a right click on Select: Back')
+        s.K.at = 'rename'; click(s, p, 'select') same(opened(s), {'open_name', 1})
+        click(s, p, 'back', 'right') same(opened(s), {'open_preset', 1}, 'a right click on Back: Back')
+        eq(count(s.logs, 'equip: Presets hint back right click: Back'), 1)
         s.K.at = 'delete'; click(s, p, 'select')
         eq(opened(s)[1], 'open_confirm', 'the Yes/No page')
         p.tick() ok(hint(s, 'select'), 'the Yes/No page') ok(hint(s, 'back'))

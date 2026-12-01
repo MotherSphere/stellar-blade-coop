@@ -1732,7 +1732,9 @@ function EquipPage.new(o)
                 or {'Left Right  '..h.letter,'None',id='letter'}
         end
         out[#out+1]=pad and {h.select,'Positive',id='select'} or {h.select,'None',key='Enter',id='select'}
-        out[#out+1]=pad and {h.back,'Negative',id='back'} or {'Esc  '..h.back,'None',id='back'}
+        -- Round 2 of B6: Back gets SB's square Escape key icon (ui/kit/kit.lua key_escape). Change letter keeps the
+        -- text form of the camera's 'Left Right PgUp PgDn' hint: hints.lua draws one key icon a hint.
+        out[#out+1]=pad and {h.back,'Negative',id='back'} or {h.back,'None',key='Escape',text='Esc',id='back'}
         return out
     end
     -- A click on a Presets hint: its word, true when taken, nil when h is none of them. counted: the click came from
@@ -1745,7 +1747,10 @@ function EquipPage.new(o)
             if #stack>1 then nav(button=='right' and 'left' or 'right') end
             return true
         end
-        if button~='left' then return true end
+        if button~='left' then -- A right click is Back here, as everywhere on these pages (round 2 of B6).
+            log('equip: Presets hint '..h..' right click: Back')
+            return back()
+        end
         if h=='back' then return back() end
         if #stack>1 then return nav('select') end
         return region_select()
@@ -2147,7 +2152,7 @@ function EquipPage.new(o)
                 line=nil
                 if h then
                     line=o.pad_device and o.pad_device() and {{h.snap,'Positive',id='snap'},{h.cancel,'Negative',id='cancel'}}
-                        or {{h.snap,'None',key='Enter',id='snap'},{'Esc  '..h.cancel,'None',id='cancel'}}
+                        or {{h.snap,'None',key='Enter',id='snap'},{h.cancel,'None',key='Escape',text='Esc',id='cancel'}}
                 end
             elseif preview_row() then -- Make preview on a row of ours: View (pad), P (keys), clickable.
                 local t=(o.words and o.words() or {}).closet or {}
@@ -2191,7 +2196,8 @@ function EquipPage.new(o)
                     if #stack==0 or on_region() or custom_only() then break end
                     clicks_at=clock()
                     local hh=hints.hovered and hints.hovered()
-                    if not (hh and page_hint(hh,'left',true)) then page_click() end
+                    -- Only a click on no Presets hint presses the row (a refused Back or Select presses nothing).
+                    if not hh or page_hint(hh,'left',true)==nil then page_click() end
                     if stack[#stack]~=top0 then break end -- The rest would press the new page (Yes on Delete).
                 end
                 if #stack>0 then
