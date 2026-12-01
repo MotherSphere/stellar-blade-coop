@@ -27,7 +27,7 @@
 --   {id='shape', action='shape'} while shape.rows() is not empty: the
 --   mouse's way to the Shape page (the HINT pick is no, as the Colour and options row).
 --   region_rows('presets'): the Presets page, the only home of presets (closet/presets.lua): Save current look
---   {id='save', action='save', glyph='presets'} first, then one row per preset {id='preset:<n>', preset=n, text=its
+--   {id='save', action='save', glyph='presets', line=closet.equip.save_look_line} first, then one row per preset {id='preset:<n>', preset=n, text=its
 --   name or closet.presets.name, fit=its whole outfit (the row's icon), line=that outfit's name, or
 --   closet.equip.missing when a piece's pack is gone}.
 -- Each category has one section and a label: the page has no list (at.list nil), so a category is a header row.
@@ -364,7 +364,8 @@ function PageModel.new(o)
     -- The Presets page's rows (region_rows('presets')).
     local function preset_rows(t)
         local eq, region = t.closet.equip, t.closet.tabs.presets
-        local out = {{id = 'save', text = eq.save_look, action = 'save', glyph = 'presets', line = region}}
+        -- B5: its line says what it does (SB's detail panel under the row).
+        local out = {{id = 'save', text = eq.save_look, action = 'save', glyph = 'presets', line = eq.save_look_line or region}}
         -- Marked worn only while EVE's look still equals its snapshot (presets.worn).
         local on = o.presets.worn and o.presets.worn() or nil
         for _, p in ipairs(o.presets.list()) do

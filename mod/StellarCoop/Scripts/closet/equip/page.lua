@@ -660,6 +660,7 @@ function EquipPage.new(o)
     -- Exospine's name under Presets). id nil: SB's texts, lines and visibility back.
     local tile_detail=Detail.new()
     local tile_on,tile_hid=false,nil -- Our texts in the panel; {d, full, vis}: the panel shown for them.
+    local tile_said={} -- Tiles whose B5 switch was logged.
     local function tile_back()
         tile_on=false
         tile_detail.give_back()
@@ -676,8 +677,13 @@ function EquipPage.new(o)
             if not d then return end
             local lines=t.closet.equip and t.closet.equip.tiles or {}
             local kind=id=='presets' and 'presets' or EquipPage.COMING[id] and 'coming' or 'region'
-            List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
+            local n=List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
                 function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end)
+            -- B5: SB's empty-slot message was over our tile's texts (List.empty_off), one line a tile.
+            if n>0 and not tile_said[id] then
+                tile_said[id]=true
+                log(("equip: SB's empty-slot detail switched to tile %s's texts (%d widgets)"):format(id,n))
+            end
             tile_on=true
         elseif tile_on then tile_back() end
     end

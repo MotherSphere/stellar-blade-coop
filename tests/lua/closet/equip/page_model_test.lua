@@ -419,7 +419,9 @@ return run('page_model', {
             local rows = pm.region_rows('presets')
             eq(#rows, 4)
             eq(rows[1].id, 'save') eq(rows[1].action, 'save') eq(rows[1].text, T.en.closet.equip.save_look)
-            eq(rows[1].glyph, 'presets') eq(rows[1].line, T.en.closet.tabs.presets)
+            eq(rows[1].glyph, 'presets')
+            -- B5 (game check of 30fbada4): its line says what it does in SB's detail panel.
+            ok(T.en.closet.equip.save_look_line ~= nil) eq(rows[1].line, T.en.closet.equip.save_look_line)
             eq(rows[2].id, 'preset:1') eq(rows[2].preset, 1) eq(rows[2].text, 'Preset 1') eq(rows[2].fit, 'x')
             eq(rows[2].line, 'Ocean', "its outfit's name")
             eq(rows[3].text, 'Beach') eq(rows[3].line, T.en.closet.equip.missing)

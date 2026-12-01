@@ -80,6 +80,37 @@ return run('region_list', {
         r.tick() eq(p.title.t, 'Eyes') eq(p.desc.t, 'Head', 'a header: the region')
         r.close() eq(p.title.t, 'SB name', "SB's text back") eq(p.desc.t, 'SB desc')
     end,
+    -- B5 (game check of 30fbada4): every Presets row showed SB's stale 'No equipped Earrings.': SB's empty-slot
+    -- message gives way to the row's texts (List.empty_off), one line says so; close gives SB's state back.
+    presets_rows_put_sbs_empty_slot_message_away = function()
+        F.reset()
+        local p = F.page({})
+        local root, contents, empty = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.widget('SizeBox_EmptyMessage', 4)
+        contents.vis = 1
+        root.children, contents.children = {contents, empty}, {p.title, p.desc}
+        contents.parent, empty.parent = root, root
+        for _, t in ipairs({p.title, p.desc}) do
+            t.parent, t.vis = contents, 0
+            function t:GetParent() return self.parent end
+            function t:IsVisible() return true end
+            function t:GetVisibility() return self.vis end
+        end
+        p.detail.Overlay_Root = root
+        local r, spy = make(p)
+        r.open('presets', {{id = 'save', text = 'Save current look', line = 'Saves the look.'}})
+        r.tick()
+        eq(p.title.t, 'Save current look') eq(p.desc.t, 'Saves the look.')
+        eq(contents.vis, 4, 'the row texts drawn') eq(empty.vis, 2, "SB's message hidden")
+        empty.vis = 4 -- SB's refill showed it again.
+        r.tick()
+        eq(empty.vis, 2, 'hidden again')
+        local said = 0
+        for _, m in ipairs(spy.logs) do
+            if m == "region list: presets: SB's empty-slot detail switched to our row's texts (2 widgets)" then said = said + 1 end
+        end
+        eq(said, 1, 'one line')
+        r.close() eq(contents.vis, 1, "SB's state back") eq(empty.vis, 4)
+    end,
     -- After a scroll SB's reused entries drew the old row's text over the new one: a scroll remakes the entries, once
     -- a scroll; a tick with no scroll and a selection move inside the window remake nothing.
     a_scroll_remakes_the_entries_once = function()

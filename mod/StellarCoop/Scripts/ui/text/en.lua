@@ -597,7 +597,8 @@ return {
             clear_ask='Clear every preview picture?',delete_ask='Delete %s?',
             -- The Presets page (closet/equip/page_model.lua): its Save row, a preset's Load and Overwrite rows,
             -- the Overwrite question (%s the preset's name) and the line of a preset with a pack removed.
-            save_look='Save current look',load='Load',overwrite='Overwrite with current look',
+            save_look='Save current look',save_look_line="Saves EVE's whole look as a new preset.",
+            load='Load',overwrite='Overwrite with current look',
             overwrite_ask='Overwrite %s with the current look?',missing='Missing pieces',load_failed='This preset did not load. UE4SS.log says why.',
             -- Our small tiles on the Equipment grid in SB's detail panel (closet/equip/page.lua): presets on the
             -- Presets tile, region on Head, coming on Torso, Arms, Hips, Legs and Body.

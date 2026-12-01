@@ -234,6 +234,40 @@ return run('list', {
         l.tick() eq(p.detail.vis, 2, 'its visibility back off the list') eq(p.title.t, 'Name 2')
         Fits.PACKS = nil
     end,
+    -- B5 (game check of 30fbada4): after an empty SB slot SB's panel showed 'No equipped Earrings.' over our rows: its
+    -- message box shown, its item box (our texts) Collapsed. Under Overlay_Root our texts' boxes are shown, the
+    -- other children Hidden; all given back off our row. Without Overlay_Root nothing changes.
+    sbs_empty_slot_message_gives_way_to_our_texts = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local root, contents, vb = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.panel('VerticalBox_235')
+        local badge, empty = F.widget('Badge_Equip', 1), F.widget('SizeBox_EmptyMessage', 4)
+        contents.vis = 1 -- SB collapsed its item box on the empty slot.
+        root.children = {badge, contents, empty}
+        contents.children, contents.parent, badge.parent, empty.parent = {vb}, root, root, root
+        vb.children, vb.parent = {p.title, p.desc}, contents
+        for _, t in ipairs({p.title, p.desc}) do
+            t.parent, t.vis = vb, 0
+            function t:GetParent() return self.parent end
+            function t:IsVisible() return self.vis ~= 1 and self.vis ~= 2 end
+            function t:GetVisibility() return self.vis end
+            function t:SetVisibility(v) self.vis = v end
+        end
+        p.detail.Overlay_Root = root
+        local l = make(p, {rows = function() return {{id = 'custom:c1', text = 'Ours 1'}} end})
+        l.tick()
+        p.lv.select(48) l.tick()
+        eq(p.title.t, 'Ours 1')
+        eq(contents.vis, 4, 'our texts drawn') eq(vb.vis, 0, 'a shown box kept as it was')
+        eq(empty.vis, 2, "SB's empty-slot message hidden") eq(badge.vis, 2, 'its badge hidden')
+        eq(List.empty_off(p.detail, {hide = function() return 0 end, show = function() return 0 end}, {p.title}), 0,
+            'nothing to switch: 0')
+        p.lv.select(2) l.tick()
+        eq(contents.vis, 1, "SB's own visibility back") eq(empty.vis, 4) eq(badge.vis, 1)
+        p.detail.Overlay_Root = nil
+        p.lv.select(48) l.tick()
+        eq(contents.vis, 1, 'no Overlay_Root: nothing shown') eq(empty.vis, 4, 'nothing hidden')
+    end,
     -- In game SB's stats and skill lines of its last row stayed under our row's name: hidden on ours, back on SB's
     -- rows unless SB set them itself, back off the list.
     sbs_other_detail_lines_hide_on_our_row = function()

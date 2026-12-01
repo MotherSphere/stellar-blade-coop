@@ -109,7 +109,43 @@ function List.detail(d,detail,row,shown)
     for _,name in ipairs(List.SB_LINES) do lines[#lines+1]=child(d,name) end
     detail.hide(lines)
     local f=row.fit and Fits.get(row.fit)
-    detail.put({child(d,'Text_ItemName'),child(d,'Text_Desc')},{row.text or '',row.line or (f and Fits.pack_line(f,row.fit)) or ''})
+    local blocks={child(d,'Text_ItemName'),child(d,'Text_Desc')}
+    detail.put(blocks,{row.text or '',row.line or (f and Fits.pack_line(f,row.fit)) or ''})
+    return List.empty_off(d,detail,blocks)
+end
+-- B5 (game check of 30fbada4): after an empty SB slot (Earrings) SB's panel shows its empty-slot message and collapses
+-- its item box, so our texts went in unseen. Overlay_Root (WB_DetailSelect's root bound by name [V Ghidra FUN_141dc24b0,
+-- logic +0xb8], as Text_ItemName +0xf0 and Text_Desc +0xb68): the children holding our blocks and the boxes between
+-- are shown, its other children (SB's message, its Equipped badge) Hidden, all given back by detail.give_back. No
+-- name of SB's message is used: the tree is read. The count of widgets switched (0: nothing changed).
+List.ROOT='Overlay_Root'
+function List.empty_off(d,detail,blocks)
+    local root=child(d,List.ROOT)
+    if not root then return 0 end
+    local rname=full(root)
+    local keep={} -- Our blocks and their boxes up to root's child, by full name.
+    for _,b in pairs(blocks) do
+        local chain,w={},U.valid(b)
+        while w and #chain<16 do
+            chain[#chain+1]=w
+            local up=U.valid(w.GetParent and w:GetParent())
+            if up and full(up)==rname then
+                for _,x in ipairs(chain) do keep[full(x)]=x end
+                break
+            end
+            w=up
+        end
+    end
+    if not next(keep) then return 0 end
+    local others,shut={},{}
+    local n=0
+    pcall(function() n=tonumber(root:GetChildrenCount()) or 0 end)
+    for i=0,n-1 do
+        local c=U.valid(root:GetChildAt(i))
+        if c and not keep[full(c)] then others[#others+1]=c end
+    end
+    for _,w in pairs(keep) do shut[#shut+1]=w end
+    return detail.show(shut)+detail.hide(others)
 end
 
 function List.new(o)

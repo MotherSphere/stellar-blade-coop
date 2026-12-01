@@ -587,6 +587,28 @@ return run('page', {
         p.stop()
         eq(W.title.t, 'SB name', 'coop off') eq(skill.vis, 0)
     end,
+    -- B5 (game check of 30fbada4): the grid on the Presets tile kept SB's 'No equipped Earrings.' (SB's empty-slot
+    -- message over its collapsed item box): the tile's texts drawn, the message Hidden, one line a tile.
+    our_tile_puts_sbs_empty_slot_message_away = function()
+        local p, s, _, _, _, B = on_button({FullOutfit = 'x'}, 'presets')
+        local W = s.W
+        local root, contents, empty = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.widget('SizeBox_EmptyMessage', 4)
+        contents.vis = 1
+        root.children, contents.children = {contents, empty}, {W.title, W.desc}
+        contents.parent, empty.parent = root, root
+        for _, t in ipairs({W.title, W.desc}) do
+            t.parent = contents
+            function t:GetParent() return self.parent end
+            function t:IsVisible() return true end
+        end
+        W.detail.Overlay_Root = root
+        B.focus_id = 'presets'; p.tick()
+        eq(W.title.t, 'Presets') eq(contents.vis, 4, 'the tile texts drawn') eq(empty.vis, HIDDEN)
+        p.tick()
+        eq(count(s.logs, "equip: SB's empty-slot detail switched to tile presets's texts (2 widgets)"), 1)
+        B.focus_id = nil; p.tick()
+        eq(contents.vis, 1, "SB's state back") eq(empty.vis, 4)
+    end,
     -- The pause menu leaving the equip tab with our tile in the panel gives SB's name and lines back.
     forget_gives_sbs_detail_panel_back = function()
         local p, s, _, _, _, B = on_button({FullOutfit = 'x'}, 'presets')

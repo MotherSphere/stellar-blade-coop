@@ -7,28 +7,46 @@
 -- ours (SB may have written its next row's text first: that one is left alone). A freed block is never read (U.valid
 -- then the full name). hide makes SB's other detail lines (its stats, skills, enhance level) Hidden while ours shows;
 -- give_back puts back the visibility of each one still Hidden (SB set its own on its next row: left alone). SB's
--- detail lines use Collapsed and its visible kinds, so Hidden marks ours.
--- Detail.new() -> {put(blocks, texts), hide(widgets), give_back(), forget()}: blocks {TextBlock|nil, ...}, texts
--- {string|nil, ...} by place, widgets {widget, ...}.
+-- detail lines use Collapsed and its visible kinds, so Hidden marks ours. show makes SB's widgets that hold our texts
+-- SelfHitTestInvisible while ours shows (B5: SB collapsed its item box under its empty-slot message); give_back puts
+-- back the visibility of each one still SelfHitTestInvisible.
+-- Detail.new() -> {put(blocks, texts), hide(widgets) -> n, show(widgets) -> n, give_back(), forget()}: blocks
+-- {TextBlock|nil, ...}, texts {string|nil, ...} by place, widgets {widget, ...}; n the widgets whose visibility changed.
 local U=require('core.unreal')
 local Detail={}
 
 local function full(x) return U.text(x:GetFullName()) end
 local HIDDEN=2 -- ESlateVisibility.
+local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 
 function Detail.new()
     local kept={} -- {w, full, sb (SB's FText), ours (our string)}
     local hidden={} -- {w, full, vis (SB's visibility)} by full name.
+    local shown={} -- {w, full, vis (SB's visibility)} by full name: SB's widgets we showed.
     local self={}
     function self.hide(widgets)
+        local n=0
         for _,w in ipairs(widgets) do
             w=U.valid(w)
             if w then
                 local name=full(w)
                 if not hidden[name] then hidden[name]={w=w,full=name,vis=w:GetVisibility()} end
-                if w:GetVisibility()~=HIDDEN then w:SetVisibility(HIDDEN) end
+                if w:GetVisibility()~=HIDDEN then w:SetVisibility(HIDDEN); n=n+1 end
             end
         end
+        return n
+    end
+    function self.show(widgets)
+        local n=0
+        for _,w in ipairs(widgets) do
+            w=U.valid(w)
+            if w and not w:IsVisible() then
+                local name=full(w)
+                if not shown[name] then shown[name]={w=w,full=name,vis=w:GetVisibility()} end
+                w:SetVisibility(SHOWN); n=n+1
+            end
+        end
+        return n
     end
     function self.put(blocks,texts)
         for i,w in pairs(blocks) do
@@ -62,9 +80,15 @@ function Detail.new()
             end)
         end
         hidden={}
+        for _,h in pairs(shown) do
+            pcall(function()
+                if U.valid(h.w) and full(h.w)==h.full and h.w:GetVisibility()==SHOWN then h.w:SetVisibility(h.vis) end
+            end)
+        end
+        shown={}
     end
     -- Every kept block dropped with no engine call (the menu was freed).
-    function self.forget() kept,hidden={},{} end
+    function self.forget() kept,hidden,shown={},{},{} end
     return self
 end
 
