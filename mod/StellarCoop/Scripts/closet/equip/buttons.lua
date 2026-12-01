@@ -62,6 +62,10 @@ local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
 local IMAGE='/Script/UMG.Image'
 -- GetLocalSize(Geometry), LocalToViewport(WorldContext, Geometry, Local, out Pixel, out Viewport): UMG engine API.
 local SLATE='/Script/UMG.Default__SlateBlueprintLibrary'
+-- GetViewportWidgetGeometry(WorldContext): the geometry whose local units GetMousePositionOnViewport gives [V Ghidra
+-- 26123051: native pairs 0x14620d6f0 (exec 0x143d86540) and 0x14620d6a0 (exec 0x143d861a0); both call
+-- 0x143d2a380 for the viewport widget's geometry, at 0x143d8660d and 0x143d862b5, the mouse through its inverse].
+local LAYOUT='/Script/UMG.Default__WidgetLayoutLibrary'
 local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C: Slate's hover lives on it.
 local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
 local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
@@ -73,7 +77,13 @@ local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two
 -- icons_compact.jpg, fitted on those P4 points): our first row's centre about 174 below Hair's.
 -- shortcut: placed from the P4 mouse points and one screenshot, tune them at the game check from the 'grid click by
 -- place' line.
-Buttons.AT={x=92,y=1455,w=296}
+-- Fractions of the viewport in the pointer's units (its viewport widget's local size), so another resolution or DPI
+-- scale keeps the cell: x of its width, y and w of its height. Buttons.VIEW is this PC's (game check of 4d8249fe: the
+-- Nano Suit tile at screen fraction 0.0412, 0.542 read 160,1170 and Presets at 0.033, 0.686 read 128,1482), the
+-- base of the numbers and the size taken when the viewport reads nothing.
+-- shortcut: y and w follow the height as UMG's DPI scale does; check a 21:9 screen at its first game check.
+Buttons.VIEW={w=3881,h=2160}
+Buttons.AT={x=92/3881,y=1455/2160,w=296/2160}
 -- EHorizontalAlignment::HAlign_Left [V Ghidra 26123051: enumerator table 0x145fe1450: HAlign_Fill (name 0x145fd8bf8)
 -- 0, HAlign_Left (name 0x145fd8be8) 1]. Our rows sit left in the column as SB's rows do: a row of two small tiles
 -- drew centred (game check of b2183eca).
@@ -576,6 +586,20 @@ function Buttons.new(o)
     -- size through SlateBlueprintLibrary's LocalToViewport, whose ViewportPosition is in the same units (DPI and
     -- viewport scale applied by the engine). A tile whose rectangle reads nothing (P11 read the geometry 0 while
     -- paused, review of 2414ec2c) takes its cell by layout instead: its place in our rows on Buttons.AT.
+    -- The viewport's size in the pointer's units, said when it changes; Buttons.VIEW when it reads nothing.
+    local view_said=nil
+    local function view(pc)
+        local ok,w,h=pcall(function()
+            local s=U.value_of(U.find(SLATE):GetLocalSize(U.value_of(U.find(LAYOUT):GetViewportWidgetGeometry(pc))))
+            return tonumber(s.X),tonumber(s.Y)
+        end)
+        local good=ok and w and h and w>0 and h>0
+        local line=good and ('%.0fx%.0f'):format(w,h) or ('not read (%s): %.0fx%.0f taken'):format(
+            ok and 'empty' or tostring(w),Buttons.VIEW.w,Buttons.VIEW.h)
+        if line~=view_said then view_said=line; log('equip buttons: viewport '..line..' in pointer units') end
+        if good then return w,h end
+        return Buttons.VIEW.w,Buttons.VIEW.h
+    end
     local function rect(w,pc)
         local lib=U.find(SLATE)
         local geo=U.value_of(w:GetCachedGeometry())
@@ -590,16 +614,17 @@ function Buttons.new(o)
     end
     function self.under(x,y)
         local pc=controller()
-        local out,hit={},nil
+        local out,hit,vw,vh={},nil,nil,nil
         for n,k in ipairs(kept) do
             if live(k) then
                 local ok,x1,y1,x2,y2=pcall(rect,k.w,pc)
                 local how=''
                 if not ok then
                     how=' by layout (no rect: '..tostring(x1)..')'
+                    if not vw then vw,vh=view(pc) end
                     local i,A=n-1,Buttons.AT
-                    local c=A.w/per_row
-                    x1,y1=A.x+(i%per_row)*c,A.y+math.floor(i/per_row)*c
+                    local c=A.w*vh/per_row
+                    x1,y1=A.x*vw+(i%per_row)*c,A.y*vh+math.floor(i/per_row)*c
                     x2,y2=x1+c,y1+c
                 end
                 local inside=x>=x1 and x<x2 and y>=y1 and y<y2

@@ -194,7 +194,8 @@ return run('buttons', {
         sized(p, 140, 140, 0, 0)
         local b = make(p, {'presets', 'head', 'torso', 'arms', 'legs'})
         b.tick()
-        local A = Buttons.AT
+        local V = Buttons.VIEW -- No WidgetLayoutLibrary in the fakes: this PC's viewport.
+        local A = {x = Buttons.AT.x * V.w, y = Buttons.AT.y * V.h, w = Buttons.AT.w * V.h}
         local c = A.w / 4
         local id, line = b.under(A.x + c / 2, A.y + c / 2)
         eq(id, 'presets', 'first cell, hover 0')
@@ -206,6 +207,39 @@ return run('buttons', {
         eq((b.under(A.x + c * 3.5, A.y + c * 1.5)), nil, 'an empty cell of the second row')
         eq((b.under(A.x - 1, A.y + c / 2)), nil, 'left of the cells')
         eq((b.under(A.x + c / 2, A.y - 1)), nil, 'above the cells: SB tiles')
+    end,
+    -- Another resolution or DPI: the layout cells are fractions of the viewport widget's local size, the pointer's
+    -- units (GetViewportWidgetGeometry, then GetLocalSize). Today's numbers on this PC's viewport; half of them on a
+    -- viewport of half its size. The size is said once while it stays.
+    the_layout_cell_scales_with_the_viewport = function()
+        F.reset()
+        local p = F.page({})
+        sized(p, 140, 140, 0, 0)
+        local b, spy = make(p, {'presets', 'head'})
+        b.tick()
+        local size = {X = 3881, Y = 2160}
+        F.paths['/Script/UMG.Default__WidgetLayoutLibrary'] = F.obj('WidgetLayoutLibrary', {
+            GetViewportWidgetGeometry = function(_, pc) assert(pc == PC, 'the controller'); return {view = true} end})
+        F.paths['/Script/UMG.Default__SlateBlueprintLibrary'] = F.obj('SlateBlueprintLibrary', {
+            GetLocalSize = function(_, g) if g.view then return size end return {X = 0, Y = 0} end,
+            LocalToViewport = function(_, _, _, _, _, out) out.X, out.Y = 0, 0 end})
+        local _, line = b.under(100, 1460)
+        ok(line:find('presets 92,1455 166,1529 in by layout', 1, true), line)
+        size = {X = 3881 / 2, Y = 1080}
+        local id
+        id, line = b.under(50, 730)
+        eq(id, 'presets', 'half the viewport: half the cell')
+        ok(line:find('presets 46,728 83,764 in by layout', 1, true), line)
+        b.under(50, 730)
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('equip buttons: viewport ', 1, true) then said = said + 1 end end
+        eq(said, 2, 'said at each new size only')
+        ok(table.concat(spy.logs, ' | '):find('viewport 1940x1080 in pointer units', 1, true), table.concat(spy.logs, ' | '))
+        -- Freed: core.unreal's found cache looks them up again in later checks.
+        F.free(F.paths['/Script/UMG.Default__WidgetLayoutLibrary'])
+        F.free(F.paths['/Script/UMG.Default__SlateBlueprintLibrary'])
+        F.paths['/Script/UMG.Default__WidgetLayoutLibrary'] = nil
+        F.paths['/Script/UMG.Default__SlateBlueprintLibrary'] = nil
     end,
     -- S5: sb_hovered reads the mouse on SB's grid only: SB's tile (or a widget inside it) hovered, never ours.
     sb_hovered_reads_sbs_tiles_only = function()
