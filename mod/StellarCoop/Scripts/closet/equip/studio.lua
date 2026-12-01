@@ -34,6 +34,10 @@ Studio.COLOUR='coop-closet-lily-colour.txt' -- Lily's own palette (o.lily_colour
 -- MA_NPC_01_Upper_2), Base Color Tint (MI_CH_P_EVE_Fusion_Suit03), Tint (MA_CH_NPC_01_Cloth). The first one a
 -- material has is the one Global colours write.
 Studio.TINTS={'BaseTint','Base Color Tint','Tint'}
+-- SB's master suit materials that have 'Base Color Tint': 92 instances on them override it (game log 30 Nov 2026,
+-- 19:14). An instance can override only a parameter its master has. A stock suit whose instance does not override it
+-- (CH_P_EVE_Bayonetta_01: no tint name in its arrays) still has it through the master.
+Studio.MASTERS={['MA_CH_Standard_Ver03']='Base Color Tint',['MA_CH_Standard_Cloth_Ver02']='Base Color Tint'}
 -- Parents of her skin and hair (MA_Skin_EVE, MA_CH_Hair: Lily_Mesh_Body slots 0 and 3, game log 30 Nov 2026): Global
 -- colours leave those slots.
 Studio.SKIP={'MA_Skin','MA_CH_Hair'}
@@ -202,6 +206,9 @@ function Studio.new(o)
             for _,s in ipairs(Studio.SKIP) do if p:find(s,1,true) then return 'skip' end end
         end
         for _,t in ipairs(Studio.TINTS) do if names['vec:'..t] then return t end end
+        for _,p in ipairs(parents) do
+            for m,t in pairs(Studio.MASTERS) do if p:find(m,1,true) then return t end end
+        end
         for _,t in ipairs(Studio.TINTS) do
             local ok,v=pcall(function() return mat:K2_GetVectorParameterValue(FName(t)) end)
             if ok and type(v)=='table' and tonumber(v.R) and not (v.R==0 and v.G==0 and v.B==0 and v.A==1) then

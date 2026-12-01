@@ -466,6 +466,18 @@ run('studio_test', {
             .. 'BaseTint, Base Color Tint'), 1, 'said once')
         eq(w.studio.stock_tints(), 2, "EVE's stock tint slots")
     end),
+    -- Game log 30 Nov 2026 19:14: CH_P_EVE_Bayonetta_01's body instance names no tint, its master MA_CH_Standard_Ver03
+    -- has 'Base Color Tint' (other instances override it there): that slot is tinted through the master.
+    stock_tint_through_the_master = done(function()
+        local w = world()
+        local body = w.s1.MeshBody
+        body.mats[0] = mat('/Game/B/MI_Body.MI_Body', {'ClearCoatColor'},
+            mat('/Game/Art/Character/Generic/GlobalMasterMaterials/MA_CH_Standard_Ver03.MA_CH_Standard_Ver03', {}))
+        w.studio.actor() w.studio.tick() w.studio.tick()
+        local p = by(w, 'colour1')
+        same(p[#p].parts[1].tints, {[0] = 'Base Color Tint'})
+        eq(w.studio.stock_tints(), 1)
+    end),
     stock_with_no_tint_parameter_is_said = done(function()
         local w = world()
         w.studio.actor() w.studio.tick()
