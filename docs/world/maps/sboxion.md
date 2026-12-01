@@ -1018,8 +1018,9 @@ No NPC moved.
 
 The eleventh full test build (1 December 2026) adds four districts around the plate, all under the upper city and
 all made of Stellar Blade's own pieces: district 2 (the E2 Gate and the spine), district 3 (the City Ring), district 4
-(the Market Quarter) and district 5 (the Crane Yard). They join the plate and each other on foot, with no warp and no
-black screen. Each district is one level on the streaming list of `Xion_P`, in the folder of the rooms:
+(the Market Quarter) and district 5 (the Crane Yard). They join each other on foot, with no warp and no black screen.
+In this build they do not join the plate yet: rim rails of the plate's own levels close its links J1 and J2. The plate
+is reached from the city by the G18 tunnel, the districts by the gate E2. Each district is one level on the streaming list of `Xion_P`, in the folder of the rooms:
 
 | Level | District | Pieces | Lights | Streaming slot | The slot's level in E04 |
 | --- | --- | --- | --- | --- | --- |
