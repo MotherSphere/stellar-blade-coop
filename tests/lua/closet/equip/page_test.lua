@@ -766,32 +766,53 @@ return run('page', {
         same(R.opens, {'presets'}, 'a focus after the window is the pad\'s: nothing opens')
     end,
     -- S5 (sweep of c972e17c): after leaving a list one click on the Presets tile read no hover and no focus, and SB
-    -- opened its own Nano Suit list for it. A left click on the grid that reads nothing hovered (ours or SB's) holds
-    -- every SB action (1) until the focus or the hover a frame later shows whose tile it was (CLICK_FOCUS s at most):
-    -- ours opens its page, SB never acts on it. A click on SB's hovered tile holds nothing.
-    a_click_on_our_tile_with_no_hover_holds_sb_until_it_opens = function()
+    -- opened its own Nano Suit list for it. A left click on the grid that reads nothing hovered (ours or SB's): our
+    -- tile hovered a frame later (CLICK_FOCUS s at most) opens its page. No hold is sent for it (review of 2b7293a7:
+    -- the click bind runs after SB may have taken the press). SB's list opened by the same click: no page over it,
+    -- logged.
+    a_click_on_our_tile_with_no_hover_opens_it_a_frame_later = function()
         local p, s, L, _, _, B, R = make({})
         L.kind = nil; s.W.inven.vis = 1; p.tick()
         B.info = function() return 'presets copy 0/0, button 0' end
         B.sb_hovered = function() return false end
         s.now = 1; p.tick() eq(held(s), 0, 'the grid: no hold')
-        eq(p.click('left'), false) eq(held(s), 1, "SB's click held at once")
-        s.now = 1.1; p.tick() eq(held(s), 1, 'still held while the window runs')
-        B.hover_id = 'presets'; s.now = 1.2; p.tick()
+        eq(p.click('left'), false) eq(held(s), 0, 'no hold sent by the click')
+        B.hover_id = 'presets'; s.now = 1.1; p.tick()
         same(R.opens, {'presets'}, 'hovered a frame later: its page')
         eq(held(s), 1, "the page's hold")
-        -- The window ends with no tile of ours: SB gets its actions back.
+        -- The window ends with no tile of ours: nothing opens.
         p.pad('back'); B.hover_id = nil; s.now = 3; p.tick()
-        p.click('left') eq(held(s), 1)
-        s.now = 3 + EquipPage.CLICK_FOCUS + 0.1; p.tick() eq(held(s), 0, 'after the window') eq(#R.opens, 1)
-        -- SB's own tile under the mouse: nothing held.
+        p.click('left')
+        s.now = 3 + EquipPage.CLICK_FOCUS + 0.1; B.hover_id = 'head'; p.tick() eq(#R.opens, 1, 'after the window')
+        B.hover_id = nil; p.tick()
+        -- SB's own tile under the mouse: a later hover of ours is no click on it.
         B.sb_hovered = function() return true end
-        s.now = 5; p.tick() p.click('left') eq(held(s), 0, "SB's hovered tile: SB's click")
+        s.now = 5; p.tick() p.click('left')
+        B.hover_id = 'head'; s.now = 5.1; p.tick() eq(#R.opens, 1, "SB's hovered tile: SB's click")
+        B.hover_id = nil; s.now = 6; p.tick()
         -- A pointer that moved a drag's length since the click: a hover then is no click on it.
         B.sb_hovered = function() return false end
         s.mouse = {100, 100}; s.now = 7; p.tick() p.click('left')
         s.mouse = {400, 400}; B.hover_id = 'head'; s.now = 7.1; p.tick()
         same(R.opens, {'presets'}, 'moved onto the tile: no open')
+        B.hover_id = nil; s.now = 9; p.tick()
+    end,
+    a_click_that_sbs_list_took_opens_no_page_over_it = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        B.info = function() return 'presets copy 0/0, button 0' end
+        B.sb_hovered = function() return false end
+        s.now = 1; p.tick() p.click('left')
+        -- SB opens its focused tile's list on the same click; our tile reads the hover a frame later.
+        s.W.inven.vis = 0; B.hover_id = 'presets'; s.now = 1.1; p.tick()
+        eq(#R.opens, 0, "no page over SB's list")
+        local n = 0
+        for _, l in ipairs(s.logs) do
+            if l:find("SB's list opened by the click on presets: no region page", 1, true) then n = n + 1 end
+        end
+        eq(n, 1, 'logged once')
+        -- The click is spent: SB's list closing within the window opens nothing.
+        s.W.inven.vis = 1; s.now = 1.2; p.tick() eq(#R.opens, 0)
     end,
     the_page_ticks_and_stops_the_buttons_and_region_list = function()
         local p, _, L, _, _, B, R = make({})
