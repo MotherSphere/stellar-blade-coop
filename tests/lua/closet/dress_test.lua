@@ -273,6 +273,25 @@ local tests = {
             eq(studio.MeshBody.SkeletalMesh.path, OWN, 'off gives the studio body its mesh back')
         end)
     end,
+    -- Review of 3316d707 (finding e): a wear over Dress.SLOW logs its phases in order; a fast one logs nothing.
+    a_slow_wear_logs_its_phases = function()
+        local w = world()
+        local now, was = 0, w.Dress.now
+        w.Dress.now = function() now = now + 0.003; return now end
+        local good, why = pcall(function()
+            assert(w.d.wear(B))
+            local line = nil
+            for _, m in ipairs(w.log) do if m:find('^dress: wear took') then line = m end end
+            ok(line ~= nil, table.concat(w.log, '\n'))
+            ok(line:find('loads 3.0, head 3.0, sweep 3.0, body 3.0, parts 3.0', 1, true) ~= nil, line)
+            w.log = {}
+            w.Dress.now = function() return now end
+            assert(w.d.wear(B))
+            ok(not logged(w, 'wear took'), table.concat(w.log, '\n'))
+        end)
+        w.Dress.now = was
+        if not good then error(why, 0) end
+    end,
     -- Perf round 3: a dress with no store (the studio) builds no line to keep: the head's line is never asked.
     no_store_builds_no_line = function()
         with_head(function(w, h)

@@ -58,6 +58,13 @@ Dress.RETRY=3 -- s before a mesh whose skeleton did not read is asked again (ins
 -- An outside fight: this many mixes again within this many seconds (something undoes every mix: CNS put Ocean Maid's
 -- mesh back on her body each second on 26 Nov 2026). A map load sets her body twice or three times, never five.
 Dress.FIGHT={mixes=5,within=15}
+-- Review of 3316d707 (studio 106-149 ms a wear in run18, finding e): a wear over Dress.SLOW s by Dress.now logs its
+-- phases' ms, so a game check names the one that costs. The wear is not split across frames: between SetSkeletalMesh,
+-- clear, the variant's materials and show_only the body would draw a frame with the new mesh under the old overrides
+-- or with every section shown, and an added part put on a frame later leaves a frame without it (a half-dressed
+-- frame). The assets come in before the wear one a frame (closet/equip/studio.lua's warm) instead.
+Dress.SLOW=0.008
+Dress.now=os.clock
 
 local function path_of(o)
     local ok,full=pcall(function() return text(o:GetFullName()) end)
@@ -604,6 +611,16 @@ function Dress.new(o)
     end
     -- kept: the confirmed choices of a preview (or false), nil when none is going.
     local function apply(plan,choices,kept)
+        local t0=Dress.now()
+        local laps={}
+        local function lap(name) laps[#laps+1]={name,Dress.now()} end
+        local function timed()
+            local took=Dress.now()-t0
+            if took<=Dress.SLOW then return end
+            local out,at={},t0
+            for _,l in ipairs(laps) do out[#out+1]=('%s %.1f'):format(l[1],(l[2]-at)*1000); at=l[2] end
+            log(('dress: wear took %.1f ms: %s'):format(took*1000,table.concat(out,', ')))
+        end
         local eve=her()
         if not eve then return nil,'no EVE in the world' end
         local body=valid(body_of(eve))
@@ -622,6 +639,7 @@ function Dress.new(o)
             added_meshes[i],why=usable(a.mesh)
             if not added_meshes[i] then return nil,why end
         end
+        lap('loads')
         -- Her own look first, kept across a mix that changes (the first mix's). With no body mixed (a head-only look,
         -- her own look previewed) no watchdog read an outside change: her body is read again unless it wears a closet
         -- mesh.
@@ -660,6 +678,7 @@ function Dress.new(o)
             return nil,why_not
         end
         keep() -- Again: field 6 now marks the head pieces worn (the head part's restore takes only those).
+        lap('head')
         -- No added mesh of an earlier mix stays: the old one's and this plan's outfits are swept off EVE first.
         local paths={}
         for _,a in ipairs(was and was.added or {}) do paths[#paths+1]=a.mesh end
@@ -668,9 +687,12 @@ function Dress.new(o)
             if was and was.plan and was.plan.body then give_back(eve,own,materials,paths,dynamic)
             else sweep(eve,paths) end
             applied=applied+1
+            lap('sweep')
+            timed()
             return true
         end
         sweep(eve,paths)
+        lap('sweep')
         local _,count=own_materials(body_mesh)
         if plan.body.whole then plan.body.show=Fits.shows(plan.body.whole,count) end
         body:SetSkeletalMesh(body_mesh,true)
@@ -679,6 +701,7 @@ function Dress.new(o)
         wear_variant(body,plan.body.whole)
         show_only(body,count,plan.body.show)
         state.count=count
+        lap('body')
         for i,a in ipairs(o.parts~=false and plan.added or {}) do
             local c=valid(eve:AddComponentByClass(StaticFindObject(SKINNED),true,
                 {Translation={X=0,Y=0,Z=0},Rotation={X=0,Y=0,Z=0,W=1},Scale3D={X=1,Y=1,Z=1}},false))
@@ -698,6 +721,8 @@ function Dress.new(o)
             state.added[i]={mesh=a.mesh,c=c,count=n,show=a.show}
         end
         applied=applied+1
+        lap('parts')
+        timed()
         return true
     end
 
