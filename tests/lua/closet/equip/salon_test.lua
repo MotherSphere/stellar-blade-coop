@@ -9,6 +9,8 @@ local F = dofile('tests/lua/closet/equip/fakes.lua')
 local Salon = require('closet.equip.salon')
 local CHUNK = Salon.CHUNK
 Salon.CHUNK = math.huge -- Every fill in one step (a_fill_adds_chunk_tiles_a_step checks the chunks).
+local BUDGET = Salon.BUDGET
+Salon.BUDGET = math.huge -- No clock cut (a_fill_step_ends_at_its_budget checks it).
 
 local function sb(n)
     local out = {}
@@ -61,6 +63,31 @@ return run('salon', {
             s.tick() eq(#spy.rows, 1, 'intact after the fill')
         end)
         Salon.CHUNK = math.huge
+        if not good then error(why, 0) end
+    end,
+    -- Review of 94dc11b5: a step also ends once its tiles took BUDGET s (at least one tile a step).
+    a_fill_step_ends_at_its_budget = function()
+        local clock, t = Salon.clock, 0
+        Salon.BUDGET = BUDGET
+        Salon.clock = function() t = t + 0.0015; return t end -- Each read 1.5 ms later.
+        local good, why = pcall(function()
+            F.reset()
+            local g = grid(sb(4))
+            local tv = g.TileView_ItemList
+            local s = make({now = g}, {n = 10})
+            s.tick()
+            local first = #tv.items - 4
+            eq(first > 0 and first < 10, true, 'the first step stopped at its budget')
+            local steps = 1
+            while s.filling() and steps < 20 do
+                local before = #tv.items
+                s.fill_step()
+                steps = steps + 1
+                eq(#tv.items - before <= 3, true, 'no step adds more than its budget holds')
+            end
+            eq(#tv.items, 14, 'all tiles in')
+        end)
+        Salon.clock, Salon.BUDGET = clock, math.huge
         if not good then error(why, 0) end
     end,
     -- The salon's master: the first outer of the live view that is a WB_HairSalon_Master_C.

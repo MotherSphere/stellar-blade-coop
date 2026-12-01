@@ -543,7 +543,7 @@ function Buttons.new(o)
         if not ok then once('equip buttons: no small tile: '..tostring(e)) end
     end
     -- One step of the build; build is nil once it ended (done or a piece missing).
-    local function step()
+    local function step_once()
         local b=build
         b.step=b.step+1
         local n=b.step
@@ -592,7 +592,24 @@ function Buttons.new(o)
         end
         if i==#b.ids+1 then navigate(b.vb,b.lb3,b.per); return end
         comrades_nav(b.vb)
-        build=nil
+        build,b.done=nil,true
+    end
+    -- Review of c0d66a87 (each step's cost not measured): a step timed; at the build's end one line names its slowest
+    -- step (1 unlock, 2 finds, 3 rows, 4 icon name, then the tiles, the moves, the Comrades moves) and its ms.
+    local function step()
+        local b=build
+        local t0=clock()
+        step_once()
+        local spent=clock()-t0
+        if spent>=(b.slow or -1) then b.slow,b.slow_n=spent,b.step end
+        b.spent=(b.spent or 0)+spent
+        -- Running, stopped by a missing piece (its own line) or in one tick (the pass's buttons lap is its time).
+        if not (b.done and Buttons.SPREAD) then return end
+        local n,tiles=b.slow_n,#b.ids
+        local what=n==1 and 'unlock' or n==2 and 'finds' or n==3 and 'rows' or n==4 and 'icon name'
+            or n<=4+tiles and 'tile '..(n-4) or n==5+tiles and 'moves' or 'Comrades moves'
+        log(('equip buttons: build of %d tiles in %d steps, %.1f ms, slowest step %s %.1f ms'):format(tiles,b.step,
+            b.spent*1000,what,b.slow*1000))
     end
     local function same_ids(a,b)
         if #a~=#b then return false end

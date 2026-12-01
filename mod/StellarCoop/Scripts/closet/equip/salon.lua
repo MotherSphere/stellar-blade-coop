@@ -43,6 +43,10 @@ Salon.BASE=1000 -- SALON_INDEX: our tiles' Index is at least this (SB's are 0..2
 -- Tiles a fill adds a step (perf round 3, run17: the salon's open took 73 ms in one pass). The page steps a running
 -- fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
 Salon.CHUNK=8
+-- Review of 94dc11b5 (8 tiles at about 1.9 ms each is about 15 ms): a step also ends once its tiles took BUDGET s by
+-- Salon.clock; at least one tile a step.
+Salon.BUDGET=0.004
+Salon.clock=os.clock
 Salon.GRID='WB_HairSalonGridList_C' -- [V P4 log P16]
 Salon.INDICATOR='WB_Common_Indicator_C' -- The hint bar; its IndicatorType read in the probe [V P4 log SALON_UP].
 Salon.UP={HairSalon=true,HairSalon_Back=true} -- [V P4 log SALON_UP]
@@ -221,12 +225,14 @@ function Salon.new(o)
         end
         return true
     end
-    -- Up to Salon.CHUNK tiles of the running fill into tv (SB's tile's props read once a step); one line at its end.
+    -- Up to Salon.CHUNK tiles (and Salon.BUDGET s) of the running fill into tv (SB's tile's props read once a step); one line at its end.
     local function step_fill(tv)
         local p=pend
         local src=p.src and U.valid(p.src)
         local props=src and Salon.props(src)
-        for _=1,Salon.CHUNK do
+        local t0=Salon.clock()
+        for k=1,Salon.CHUNK do
+            if k>1 and Salon.clock()-t0>=Salon.BUDGET then break end
             local row=p.rows[p.i]
             if not row then break end
             p.i=p.i+1

@@ -143,7 +143,7 @@ return run('buttons', {
         local good, why = pcall(function()
             F.reset()
             local p = F.page({})
-            local b = make(p, ids)
+            local b, spy = make(p, ids)
             local ticks, most = 0, 0
             repeat
                 local before = F.count('Create')
@@ -152,6 +152,12 @@ return run('buttons', {
                 most = math.max(most, F.count('Create') - before)
             until not b.building() or ticks > 50
             eq(most, 1, 'no tick creates more than one tile')
+            -- Review of c0d66a87: one line at the build's end names its slowest step.
+            local said = 0
+            for _, m in ipairs(spy.logs) do
+                if m:find('^equip buttons: build of 6 tiles in 12 steps, [%d.]+ ms, slowest step ') then said = said + 1 end
+            end
+            eq(said, 1, 'one build line')
             eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 12, 'unlock, finds, rows, icon, six tiles, moves, Comrades')
             local got = {}
             for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end

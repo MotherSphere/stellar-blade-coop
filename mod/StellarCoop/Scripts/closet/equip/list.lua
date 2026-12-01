@@ -77,6 +77,9 @@ List.AHEAD=12 -- Rows past the last drawn entry whose icons load: one page ahead
 -- Rows a fill adds a step (perf round 3, run17: the first Nano Suit open's fill took 106 ms in one pass). The page
 -- steps a running fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
 List.CHUNK=6
+-- Review of 94dc11b5 (6 rows at about 1.8 ms each is about 11 ms, over the 8 ms budget): a step also ends once its rows
+-- took BUDGET s by List.clock; at least one row a step.
+List.BUDGET=0.004
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -401,13 +404,15 @@ function List.new(o)
         end
         return true
     end
-    -- Up to List.CHUNK rows of the running fill into lv (SB's row's props read once a step); the fill ends with the
+    -- Up to List.CHUNK rows (and List.BUDGET s) of the running fill into lv (SB's row's props read once a step); the fill ends with the
     -- icons of the drawn rows and a selection asked meanwhile.
     local function step_fill(lv)
         local p=pend
         local src=p.src and U.valid(p.src)
         local props=src and List.props(src)
-        for _=1,List.CHUNK do
+        local t0=List.clock()
+        for k=1,List.CHUNK do
+            if k>1 and List.clock()-t0>=List.BUDGET then break end
             local row=p.rows[p.i]
             if not row then break end
             p.i=p.i+1
