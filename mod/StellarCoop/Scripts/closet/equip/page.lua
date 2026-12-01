@@ -212,6 +212,7 @@ EquipPage.RETRY=1
 -- salon and our buttons' first build step (B15), frame 3 on the hints, from frame WARM on the studio and the hover's look.
 EquipPage.WARM=3
 local HIDDEN=2 -- ESlateVisibility.
+local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
 local SHOWN=4
@@ -593,13 +594,16 @@ function EquipPage.new(o)
         end
     end
     -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
+    -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): the read made once, not a function
+    -- made at each of its two or three calls a frame.
+    local function inven_visible()
+        local m=menu()
+        local set=m and U.valid(m.WB_Equip_Set)
+        local inven=set and U.valid(set.WB_Equip_Inven)
+        return inven~=nil and inven:IsVisible()
+    end
     local function sb_list_shown()
-        local ok,shown=pcall(function()
-            local m=menu()
-            local set=m and U.valid(m.WB_Equip_Set)
-            local inven=set and U.valid(set.WB_Equip_Inven)
-            return inven~=nil and inven:IsVisible()
-        end)
+        local ok,shown=pcall(inven_visible)
         return ok and shown==true
     end
     -- S5 (game check of 30fbada4): a region page opened on SB's grid after a visit to an SB list drew no row (from a
@@ -968,7 +972,7 @@ function EquipPage.new(o)
             if top.region=='custom' then
                 local lv=sb_view()
                 local texts={}
-                for _,l in ipairs(label or {}) do
+                for _,l in ipairs(label or EMPTY) do
                     pcall(function() texts[#texts+1]=U.text(l.w:GetText()) or '?' end)
                 end
                 why('back custom',("back to the Custom list from its page: SB's ListView %s, our list %s, sort %s, "..
@@ -1202,7 +1206,7 @@ function EquipPage.new(o)
     end
     -- Each of SB's sort labels shows text (a closet sort's name); nil: SB's own text back (when ours still shows).
     local function label_show(text)
-        for _,l in ipairs(label or {}) do
+        for _,l in ipairs(label or EMPTY) do
             local w=l.w
             if U.valid(w) and full(w)==l.full then
                 if text then
@@ -1526,8 +1530,14 @@ function EquipPage.new(o)
             label=h.preset_saved:format(name or t.presets.name:format(saved.n))
             base=h.save_preset -- The message in place of its label: no row more (closet/equip/hints.lua).
         end
-        if o.pad_device and o.pad_device() then return {label,'UI_SpecialLeft',id='save_preset',base=base} end
-        return {label,'None',key='N',id='save_preset',base=base}
+        -- Perf round 4: the same hint table while its label, base and device stay (a new one a frame was garbage).
+        local pad=(o.pad_device and o.pad_device()) and true or false
+        local k=pace.save_hint
+        if k and k[1]==label and k.base==base and pace.save_pad==pad then return k end
+        if pad then k={label,'UI_SpecialLeft',id='save_preset',base=base}
+        else k={label,'None',key='N',id='save_preset',base=base} end
+        pace.save_hint,pace.save_pad=k,pad
+        return k
     end
     -- A row with options to open: our custom outfit or pack row (fit), not a base-game row (a stock row: display; SB's
     -- own rows are nil). Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows.

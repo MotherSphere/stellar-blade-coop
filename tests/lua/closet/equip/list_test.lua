@@ -406,6 +406,24 @@ return run('list', {
         p.lv.select(48) l.tick()
         eq(contents.vis, 1, 'no Overlay_Root: nothing shown') eq(empty.vis, 4, 'nothing hidden')
     end,
+    -- Perf round 4 (run18: equip/frame 31-38 ms once a window idle on the grid): a learned panel is not read again
+    -- while it and its Overlay_Root stay, until List.AGAIN s; another panel is learned at once.
+    a_learned_panel_is_not_read_again = function()
+        local clock, now = List.clock, 0
+        List.clock = function() return now end
+        local learn_now, runs = List.learn_now, 0
+        List.learn_now = function() runs = runs + 1; return true end
+        local d1, d2 = {Overlay_Root = {}}, {Overlay_Root = {}}
+        local good, why = pcall(function()
+            List.learn(d1)
+            for _ = 1, 590 do now = now + 1 / 60; List.learn(d1) end -- 9.8 s of frames
+            eq(runs, 2, 'learned once, again after List.AGAIN s only')
+            List.learn(d2)
+            eq(runs, 3, 'another panel: at once')
+        end)
+        List.clock, List.learn_now = clock, learn_now
+        ok(good, why)
+    end,
     -- In game SB's stats and skill lines of its last row stayed under our row's name: hidden on ours, back on SB's
     -- rows unless SB set them itself, back off the list.
     sbs_other_detail_lines_hide_on_our_row = function()

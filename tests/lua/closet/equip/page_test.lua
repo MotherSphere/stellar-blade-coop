@@ -2537,10 +2537,17 @@ return run('page', {
         p.tick()
         local line, first = s.hint_line, camera()
         ok(first ~= nil, 'a camera hint shown')
+        local function save()
+            for _, h in ipairs(s.hint_line or {}) do if h.id == 'save_preset' then return h end end
+        end
+        local saved = save()
+        ok(saved ~= nil, 'a save preset hint shown')
         p.tick()
         eq(s.hint_line, line, 'the same line table') eq(camera(), first, 'the same camera hint')
+        eq(save(), saved, 'perf round 4: the same save preset hint')
         s.pad_dev = true; p.tick()
         ok(camera() ~= first, 'another device: its own hints')
+        ok(save() ~= saved, 'another device: its own save preset hint')
     end,
     a_first_show_takes_one_part_a_frame = function()
         EquipPage.WARM = WARM

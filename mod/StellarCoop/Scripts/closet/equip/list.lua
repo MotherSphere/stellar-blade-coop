@@ -95,7 +95,7 @@ end
 -- is not run again for List.QUIET s; the full names of the panel's widgets are kept by address for List.QUIET s.
 List.QUIET=0.5
 List.clock=os.clock
-local quiet={} -- learn = {key, till, n}
+local quiet={} -- learn = {d, r (the panel's and Overlay_Root's addresses), n, till}
 local names,names_till={},-math.huge
 local function name_of(x)
     local now=List.clock()
@@ -217,12 +217,18 @@ local function learn(root,keep,detail)
 end
 -- SB's own row or tile in panel d: what SB does not draw on a real item learned (nothing while SB shows its
 -- empty-slot message). true when learned.
+-- Perf round 4 (run18: equip/frame 31-38 ms once a window idle on the grid): a panel learned is learned again only
+-- when it or its Overlay_Root changed, or List.AGAIN s later (a safety); the key is their addresses, no string.
+List.AGAIN=5
 function List.learn(d)
-    local key,now=tostring(d and id_of(d))..'|'..tostring(d and id_of(child(d,List.ROOT))),List.clock()
+    local a=d and id_of(d)
+    local r=d and id_of(child(d,List.ROOT))
+    local now=List.clock()
     local q=quiet.learn
-    if q and q.n and q.key==key and now<q.till then return q.n end -- Learned: not read again for a while.
+    if q and q.n and q.d==a and q.r==r and now<q.till then return q.n end -- Learned: not read again for a while.
     local n=List.learn_now(d)
-    quiet.learn={key=key,till=now+List.QUIET,n=n}
+    if not q then q={}; quiet.learn=q end
+    q.d,q.r,q.n,q.till=a,r,n,now+List.AGAIN
     return n
 end
 function List.learn_now(d)
