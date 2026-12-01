@@ -153,8 +153,8 @@ function Thumbs.framed_file(root,id) return Thumbs.framed_folder(root)..'\\'..Th
 -- failed frame). The caller frames at most one icon a frame (closet/equip/icons.lua's frame_next), never on the frame
 -- a menu opens. Game check of 77d1e14c: the first frame took 4520 ms on the salon's open frame (a mkdir through
 -- cmd.exe, a new render target per icon). The folder is made at Lua load (Thumbs.prepare), the render target kept
--- and cleared for each icon. A frame over Thumbs.SLOW s is logged with its parts and turns framing off for this Lua
--- load.
+-- and cleared for each icon. The first frame of a Lua load is the engine's warm-up: it is logged with its parts and
+-- framing stays on. A later frame over Thumbs.SLOW s is logged with its parts and turns framing off for this Lua load.
 Thumbs.SLOW=0.25 -- s.
 Thumbs.clock=os.clock
 local frame={}
@@ -240,7 +240,11 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
         return nil,why
     end
     frame.n=frame.n+1
-    if took>Thumbs.SLOW then
+    if frame.n==1 then
+        -- The first frame of a Lua load pays the engine's warm-up: said with its parts, framing stays on.
+        print(('[StellarCoop][CL] closet thumbs: %s took %.0f ms (%s): first frame of this Lua load (warm-up)\n'):format(
+            dest_name,took*1000,parts))
+    elseif took>Thumbs.SLOW then
         frame.off='a frame took '..('%.0f'):format(took*1000)..' ms'
         print(('[StellarCoop][CL] closet thumbs: %s took %.0f ms (%s): framing off for this Lua load\n'):format(
             dest_name,took*1000,parts))

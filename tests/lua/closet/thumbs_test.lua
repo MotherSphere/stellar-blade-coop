@@ -695,18 +695,34 @@ local tests = {
         eq(f.count('release'), 0, 'kept')
         eq(#f.dirs, 0, 'no mkdir on the frame path')
     end,
-    -- A frame over Thumbs.SLOW s is logged with its parts and turns framing off for this Lua load (its file kept).
-    a_slow_frame_turns_framing_off = function()
+    -- The first frame of a Lua load is the engine's warm-up (game check of 64432887's parent: 4520 ms for icon 1):
+    -- it is logged with its parts and framing stays on. A slow frame after it is logged and turns framing off for
+    -- this Lua load (its file kept).
+    a_slow_first_frame_is_warm_up = function()
         local f
         f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
         f.step = Thumbs.SLOW + 0.01
-        ok(Thumbs.ensure_framed('M', 'a', f.tex, f.world), 'the slow frame keeps its file')
-        local got, why = Thumbs.ensure_framed('M', 'b', f.tex, f.world)
+        ok(Thumbs.ensure_framed('M', 'a', f.tex, f.world), 'the slow first frame keeps its file')
+        f.step = 0
+        ok(Thumbs.ensure_framed('M', 'b', f.tex, f.world), 'framing stays on after the warm-up')
+        ok(Thumbs.ensure_framed('M', 'c', f.tex, f.world))
+        f.done()
+        eq(f.said('framing off'), 0)
+        eq(f.said('warm-up'), 1, 'the first frame is said as the warm-up')
+        eq(f.said('render target'), 1, 'its line names the parts')
+    end,
+    a_slow_second_frame_turns_framing_off = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        ok(Thumbs.ensure_framed('M', 'a', f.tex, f.world))
+        f.step = Thumbs.SLOW + 0.01
+        ok(Thumbs.ensure_framed('M', 'b', f.tex, f.world), 'the slow frame keeps its file')
+        local got, why = Thumbs.ensure_framed('M', 'c', f.tex, f.world)
         f.done()
         eq(got, nil) eq(why, 'off')
-        eq(f.count('rt'), 1, 'no engine call after it')
+        eq(f.count('export'), 2, 'no engine call after it')
         eq(f.said('framing off for this Lua load'), 1)
-        eq(f.said('render target'), 1, 'the line names the parts')
+        eq(f.said('render target'), 2, 'the warm-up line and the slow line name the parts')
     end,
     -- No image to draw: nil and 'no texture', no engine call.
     no_texture_is_said = function()
@@ -742,10 +758,10 @@ frame_fake = function(begin)
     f.canvas = obj({})
     function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend) call('draw'); f.blend = blend end
     local lib = obj({})
-    function lib:CreateRenderTarget2D() call('rt'); f.now = f.now + f.step; return obj({IsValid = function() return true end}) end
+    function lib:CreateRenderTarget2D() call('rt'); return obj({IsValid = function() return true end}) end
     function lib:BeginDrawCanvasToRenderTarget(...) call('begin'); return begin(self, ...) end
     function lib:EndDrawCanvasToRenderTarget(w, ctx) call('end'); f.ended_ctx = ctx end
-    function lib:ExportRenderTarget(w, rt, dir, name) call('export'); f.files[dir .. '\\' .. name] = true end
+    function lib:ExportRenderTarget(w, rt, dir, name) call('export'); f.now = f.now + f.step; f.files[dir .. '\\' .. name] = true end
     function lib:ReleaseRenderTarget2D() call('release') end
     function lib:ClearRenderTarget2D(w, rt, color) call('clear'); f.cleared = color end
     local find, fs, clock, pr = U.find, Thumbs.fs, Thumbs.clock, print
