@@ -203,6 +203,7 @@ function Colour.new(o)
     -- The palette as words (closet/presets.lua's snapshot) and those words back: every role they leave out is off with
     -- no colour; kept in the file.
     function self.words() return words() end
+    function self.wanted() return wanted end -- The palette's words as kept (no rebuild): the studio's signature.
     function self.take(text)
         parse(text)
         keep()

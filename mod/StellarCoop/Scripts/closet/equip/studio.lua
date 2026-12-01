@@ -24,6 +24,9 @@ local Tints=require('closet.tints')
 local Comrades=require('closet.equip.comrades')
 local Debug=require('closet.debug')
 local Studio={FIND=1} -- s between two walks for the studio while none is found (FindAllOf walks every object).
+-- Perf round: a tick whose quiet signature (Studio.quiet) is unchanged does nothing; a full tick still runs every
+-- RECHECK s (SB may set a material on a component whose mesh stayed: no signature sees that).
+Studio.RECHECK=1
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
 -- EVE's head component names -> the studio's (closet/head/wear.lua's o.names) [V P3 log:104-125].
@@ -205,11 +208,15 @@ function Studio.new(o)
     local tinted,stock_parts,parts_key=tints.tinted,tints.stock_parts,Tints.parts_key
     -- A comrade's preview and closet choice on its body component. want: the hovered row's fit, SB's own (nil) for
     -- SB's row, else its worn choice. Logged as '<kind>: ...'.
+    local function want_of(c)
+        local want=c.hover
+        if want==nil then want=c.worn elseif want==false then want=nil end
+        return want
+    end
     local function comrade_tick(c,a)
         local body=U.valid(c.body_of(a))
         if not body then return end
-        local want=c.hover
-        if want==nil then want=c.worn elseif want==false then want=nil end
+        local want=want_of(c)
         if want~=c.on then
             if not want then
                 -- Our mesh still on it: its own given back. Else SB dressed it again (a new row's costume): ours
@@ -288,6 +295,33 @@ function Studio.new(o)
         Dress.clear(body)
         if not sb_said[sb_suit] then sb_said[sb_suit]=true; log("studio: SB's own suit back on Mesh_Body: "..sb_suit) end
     end
+    -- What a tick reads, as one string with no GetFullName: the studio, each watched component's mesh object (Mesh_Body,
+    -- the head components, each comrade's body, Comrades.SEEN), the look shown and each comrade's want, the dresses'
+    -- generations, the catalogue and the layers' values (options changes, each palette's and the shape's words).
+    local function id_of(x)
+        if x==nil then return '-' end
+        local ok,at=pcall(U.address,x)
+        return ok and tostring(at) or tostring(x)
+    end
+    local function mesh_id(a,field)
+        local ok,m=pcall(function() local c=a[field]; return c and c.SkeletalMesh end)
+        return ok and id_of(m) or '?'
+    end
+    local function words_of(layer) return layer and layer.wanted and layer.wanted() or '' end
+    local function quiet(a)
+        local bits={id_of(a),mesh_id(a,'MeshBody'),tostring(choices),tostring(dress.applied()),
+            tostring(head.applied and head.applied()),tostring(o.fits and o.fits.PACKS),
+            tostring(o.options.changes and o.options.changes()),words_of(o.colour),words_of(o.shape)}
+        for _,n in pairs(Studio.NAMES) do bits[#bits+1]=mesh_id(a,n) end
+        for _,n in ipairs(Comrades.SEEN) do bits[#bits+1]=mesh_id(a,n) end
+        for _,c in ipairs(comrades) do
+            bits[#bits+1]=c.kind..'='..mesh_id(a,c.comp)..','..tostring(c.hover)..','..tostring(c.worn)..','
+                ..tostring(c.on)..','..tostring(c.dress.applied())..','..words_of((o.colours or {})[c.kind]
+                or (c.kind=='lily' and o.lily_colour))
+        end
+        return table.concat(bits,'|')
+    end
+    local quiet_sig,recheck_at=nil,-math.huge -- The signature after the last full tick that left nothing waiting.
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -317,9 +351,21 @@ function Studio.new(o)
     -- ours: Global colours on SB's own studio look (a stock Nano Suit); the layers' ticks serve the real EVE.
     -- A walk for the studio only while the page shows a look of ours or a comrade's list (choices, a hover): a saved
     -- comrade choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
+    local full_tick
     function self.tick()
         local a=(choices or hovered()) and studio() or live()
-        if not a then return end
+        if not a then quiet_sig=nil; return end
+        local sig=quiet(a)
+        local now=clock()
+        if sig==quiet_sig and now<recheck_at then return end -- Nothing changed: no engine read, no paint.
+        quiet_sig=nil
+        if full_tick(a) then
+            for _,c in ipairs(comrades) do if want_of(c)~=c.on then return end end -- A comrade's wear waits.
+            quiet_sig,recheck_at=quiet(a),now+Studio.RECHECK
+        end
+    end
+    -- One full tick on studio a; true when it ended with nothing left to do (no wear waiting or failed).
+    function full_tick(a)
         if Debug.on then -- coop closet debug: five GetFullName a frame and the dumps.
             local sig=look_of(a)
             if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
@@ -335,7 +381,7 @@ function Studio.new(o)
             local again=key~=stock_painted
             stock_painted,painted=key,nil
             paint_colour(parts,again)
-            return
+            return true
         end
         stock_painted=nil
         if Debug.on and not scanned then scanned=true; pcall(scan_actor,a,'studio') end
@@ -343,11 +389,11 @@ function Studio.new(o)
         if not dress.plan() then ok,why=dress.wear(choices) elseif differs(a) then ok,why=dress.again() end
         if not ok then
             if not again_said then again_said=true; log('studio: not dressed again: '..tostring(why)) end
-            return
+            return false
         end
         again_said=false
         local parts=dress.parts()
-        if not parts then return end
+        if not parts then return false end
         local gen=dress.applied()
         local key,colour=tostring(gen),nil
         if dress.plan().body then colour=tinted(parts,false,gen,'eve') else
@@ -362,6 +408,7 @@ function Studio.new(o)
         paint_options(parts,again)
         paint_colour(colour,again)
         paint_shape(parts,again)
+        return true
     end
     -- A comrade's preview (kind: 'lily', 'adam', 'drone'): a fit (our row on its Clothes list), false (SB's row: SB's
     -- own), nil (off its list: its closet choice). Shown at the next tick, on its body only: a comrade's outfit is never

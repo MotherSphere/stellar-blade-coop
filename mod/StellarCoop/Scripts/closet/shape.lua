@@ -89,6 +89,7 @@ function Shape.new(o)
     -- The values as words (closet/presets.lua's snapshot) and those words back: every name they leave out is 0;
     -- kept in the file.
     function self.words() return words() end
+    function self.wanted() return wanted end -- The values' words as kept (no rebuild): the studio's signature.
     function self.take(text)
         parse(text)
         keep()

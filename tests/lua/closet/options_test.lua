@@ -227,8 +227,15 @@ local tests = {
             ok(not answers.holds(r.body, 3), 'not the pawn') eq(answers.shaped(r.body, 'FB_Breast'), nil)
             ok(r.o.holds(r.body, 3) and not r.o.holds(studio, 3), 'the tick answers stay the pawn ones')
             studio.morphs = {} -- The studio body put on again: its curves went with the mesh.
+            local writes, reads = studio.mats[3].writes, 0
+            local get = studio.GetMaterial
+            studio.GetMaterial = function(...) reads = reads + 1; return get(...) end
             paint(parts)
             eq(studio.morphs.FB_Breast, nil, 'the same state: nothing written')
+            eq(reads, 0, 'nothing changed (perf round): no material read')
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r'))
+            paint(parts)
+            ok(studio.mats[3].writes > writes, 'a value change paints')
             paint(parts, true)
             eq(studio.morphs.FB_Breast, -0.5, 'again: written again')
         end)

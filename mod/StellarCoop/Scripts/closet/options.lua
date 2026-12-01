@@ -512,6 +512,8 @@ function Options.new(o)
     -- Grows with each paint (a value change, a new look, a pack rescan): closet/colour.lua paints after each.
     local paints=0
     function self.revision() return paints end
+    -- Grows with each value, variant or toggle change: the studio's quiet signature (closet/equip/studio.lua).
+    function self.changes() return changed end
     -- The value (0 to 1) of the shape key name last written on component c, or nil: closet/shape.lua puts it back.
     -- By address, as mine() compares: each read of her body (dress.parts) is a new UE4SS wrapper.
     function self.shaped(c,name) return ticked.shaped(c,name) end
@@ -643,11 +645,22 @@ function Options.new(o)
     -- or replaces what the tick set, and the reverse. paint(parts,again) -> how many parts it painted; again (a new look
     -- on those parts: its instances and curves are new) forgets its state first, as the tick does at each new look.
     -- The second value answers holds, owns and shaped for this painter's state (the studio's colour and shape painters).
+    -- Perf round (as closet/colour.lua's painter): a paint with the same parts (component, fit, mesh), the same values
+    -- (changed) and the same catalogue as the last one makes no engine call; again always paints.
     function self.painter()
         local own={slots={},morphs={},owned={},held={}}
+        local drawn,n=nil,0
         return function(parts,again)
+            local bits={tostring(changed),tostring(Fits.PACKS)}
+            for _,part in ipairs(parts) do
+                local ok,at=pcall(U.address,part.c)
+                bits[#bits+1]=tostring(ok and at or part.c)..'|'..tostring(part.fit)..'|'..tostring(part.mesh)
+            end
+            local key=table.concat(bits,';')
+            if not again and key==drawn then return n end
             if again then own.slots,own.morphs={},{} end
-            return select(2,paint_in(own,parts))
+            n,drawn=select(2,paint_in(own,parts)),key
+            return n
         end,answers(own)
     end
     -- A variant or toggle change of a worn outfit shown (a head fit: put on again by head.rewear); one that cannot show

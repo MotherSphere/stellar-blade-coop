@@ -241,6 +241,38 @@ run('studio_test', {
         eq(eves(w)[1].layer, 'options', 'the options painter first')
         eq(eves(w)[1].parts[1].c, w.s1.MeshBody, 'with the studio parts')
     end),
+    -- Perf round: a tick with nothing changed (same studio, meshes, look, layers' values) makes no paint and reads no
+    -- material; SB's re-dress, a value change or RECHECK s later run a full tick again.
+    a_quiet_tick_does_nothing = done(function()
+        local w = world()
+        local changes, words = 0, 'a'
+        w.L.options.changes = function() return changes end
+        w.L.colour.wanted = function() return words end
+        ok(w.studio.show(SUIT_LOOK))
+        w.studio.tick()
+        local reads = 0
+        local get = w.s1.MeshBody.GetMaterial
+        w.s1.MeshBody.GetMaterial = function(...) reads = reads + 1; return get(...) end
+        w.L.paints = {}
+        for _ = 1, 5 do w.studio.tick() end
+        eq(#w.L.paints, 0, 'no paint while nothing changed') eq(reads, 0, 'no material read')
+        changes = 1
+        w.studio.tick()
+        ok(#w.L.paints > 0, 'an options value change paints') w.L.paints = {}
+        w.studio.tick()
+        eq(#w.L.paints, 0, 'then quiet again')
+        words = 'b'
+        w.studio.tick()
+        ok(#w.L.paints > 0, 'a palette change paints') w.L.paints = {}
+        w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB's re-dress.
+        w.studio.tick()
+        eq(path(w.s1.MeshBody), SUIT, 'the re-dress undone at once') w.L.paints = {}
+        w.studio.tick()
+        eq(#w.L.paints, 0, 'quiet after the re-dress')
+        w.now = w.now + require('closet.equip.studio').RECHECK
+        w.studio.tick()
+        ok(#w.L.paints > 0, 'a full tick every RECHECK s')
+    end),
     the_studio_paints_with_its_own_painters = done(function()
         local w = world()
         same(w.L.made, {options = 3, colour = 1, lily = 1, adam = 1, shape = 1},
