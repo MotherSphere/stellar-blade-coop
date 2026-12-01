@@ -416,6 +416,22 @@ return run('camera', {
         eq(a.destroyed, was, 'no call on the old studio') eq(#s.actor.added, 3)
         same(s.logs, {'camera: brightness 2'})
     end,
+    -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): an idle tick on the same studio
+    -- reads no full name and allocates next to nothing (no function made a tick).
+    an_idle_tick_allocates_next_to_nothing = function()
+        local cam, s = make()
+        cam.tick(0.016)
+        local names = 0
+        local full = s.actor.GetFullName
+        s.actor.GetFullName = function(...) names = names + 1; return full(...) end
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 1000 do cam.tick(0.016) end
+        local kb = collectgarbage('count') - before
+        collectgarbage('restart')
+        eq(names, 0, 'no full name read on the same studio')
+        ok(kb < 20, ('1000 idle ticks allocated %.2f KB'):format(kb))
+    end,
     -- SB moved the studio itself (its Rotate and Zoom, its list): our steps go from the live values.
     steps_go_from_the_live_values = function()
         local cam, s = make()

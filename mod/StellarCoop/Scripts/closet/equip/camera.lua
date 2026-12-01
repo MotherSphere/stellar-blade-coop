@@ -243,14 +243,19 @@ function Cam.new(o)
     local square=false -- Square seen held in this camera mode session (logged).
 
     local function full(x) return U.text(x:GetFullName()) end
+    -- A trigger level pressed (was: pressed at the last tick: released only under RELEASE).
+    local function pressed(was,v) v=tonumber(v) or 0; if was then return v>=Cam.RELEASE end return v>Cam.PRESS end
     local function fail(why) if not said then said=true; log('camera: '..tostring(why)) end end
     -- The studio read: its carrier and lights with SB's values, its camera and EVE's body, once a studio (by full
     -- name). A new studio drops our lights on the old one with no call (they went with it).
     local function studio()
         local a=U.valid(o.studio and o.studio())
         if not a then return nil end
+        -- Perf round 4: the studio's own object kept (closet/equip/studio.lua checks its full name once a pass), so the
+        -- same object is the same studio; a new one is read by its full name.
+        if at and rawequal(at.a,a) then return at end
         local name=full(a)
-        if at and at.full==name and U.valid(at.a) then return at end
+        if at and at.full==name and U.valid(at.a) then at.a=a; return at end
         at={a=a,full=name,roots={},lights={},spots={},held={}}
         added,built={},nil
         U.each(a:GetComponentsByTag(U.find(Cam.SCENE),FName(Cam.TAG)),function(_,c)
@@ -358,23 +363,22 @@ function Cam.new(o)
     end
     -- Our lights: off (base), built again on a preset change, their factor on a step. An engine error logs once and
     -- takes them off.
+    local function ours_writes(s,base)
+        if base then clear(s); return end
+        rig(s)
+        if built~=preset then build(s)
+        elseif restep then
+            for _,l in ipairs(added) do if U.valid(l.c) then l.c:SetIntensity(l.def[3]*factor) end end
+        end
+    end
     local function ours(s,base)
-        local ran,why=pcall(function()
-            if base then clear(s); return end
-            rig(s)
-            if built~=preset then build(s)
-            elseif restep then
-                for _,l in ipairs(added) do if U.valid(l.c) then l.c:SetIntensity(l.def[3]*factor) end end
-            end
-        end)
+        local ran,why=pcall(ours_writes,s,base)
         restep=false
         if not ran then fail(why); clear(s) end
     end
     -- The writes due on the studio; base: SB's own values back (carrier and lights) and our lights off.
-    local function apply(base)
-        local s=studio()
-        if not s then return end
-        local ran,why=pcall(function()
+    -- apply's engine writes, made once (perf round 4: a function made each frame was garbage).
+    local function apply_writes(s,base)
             local a=s.a
             local tsp=nudged and saved or a.TargetSplineProgress -- The live progress, the nudge left out.
             if framed~=nil and hold and not zero and dyaw==0 and dzoom==0 and not base then
@@ -488,7 +492,11 @@ function Cam.new(o)
                     if U.valid(l.c) then l.c:SetIntensity(sb and l.i or l.i*factor) end
                 end
             end
-        end)
+    end
+    local function apply(base)
+        local s=studio()
+        if not s then return end
+        local ran,why=pcall(apply_writes,s,base)
         carrier,lit,dyaw,dzoom,zero=false,false,0,0,false
         if not ran then fail(why) end
         ours(s,base)
@@ -581,7 +589,6 @@ function Cam.new(o)
         l3=now
         local sx,sy,l,r=0,0,0,0
         if o.pad_levels then sx,sy,l,r=o.pad_levels() end -- The right stick and the triggers; never the left stick.
-        local function pressed(was,v) v=tonumber(v) or 0; if was then return v>=Cam.RELEASE end return v>Cam.PRESS end
         local pl,pr=pressed(lt,l),pressed(rt,r)
         sx,sy,l,r=dead(sx),dead(sy),dead(l),dead(r)
         local aiming=false -- A held input moved the light this tick (the file waits until it stops).
