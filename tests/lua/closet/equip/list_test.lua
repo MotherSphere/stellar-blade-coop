@@ -254,6 +254,7 @@ return run('list', {
     sbs_empty_slot_message_gives_way_to_our_texts = function()
         F.reset()
         List.SB_ITEM, List.DUMPED = {}, {}
+        require('closet.debug').on = true -- coop closet debug: Overlay_Root's children dumped.
         local p = F.page({items = sb(48), focused = 1})
         local root, contents, vb = F.panel('Overlay_Root'), F.panel('SizeBox_Contents'), F.panel('VerticalBox_235')
         local badge, empty = F.widget('Badge_Equip', 1), F.widget('SizeBox_EmptyMessage', 1)

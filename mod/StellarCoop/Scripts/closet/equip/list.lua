@@ -56,6 +56,7 @@ local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Names=require('closet.equip.names')
 local Comrades=require('closet.equip.comrades')
+local Debug=require('closet.debug')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
@@ -193,7 +194,7 @@ function List.empty_off(d,detail,blocks,kind,say)
     if not next(keep) then return 0 end
     local rname=full(root)
     local all=kids(root)
-    if say and kind and not List.DUMPED[kind] then
+    if Debug.on and say and kind and not List.DUMPED[kind] then -- coop closet debug
         List.DUMPED[kind]=true
         local parts={}
         for _,c in ipairs(all) do

@@ -46,7 +46,7 @@ local Commands={}
 Commands.USE='Use: coop closet [status|wear <fit>[:<Slot>,...] ...|off|fits|menu|thumbs [redo] [<fit>]|'..
     'probe <1-10|off>|body <auto|shoes|first|<fit>>|skin <fit> <slot> on|off|colour <role> <on|off|swatch|r g b>|'..
     'colour off|shape <morph> <0-100>|shape off|rescan|option <fit> variant <n>|option <fit> toggle <slot> on|off|'..
-    'preset save [name]|preset wear|overwrite|delete <n>|preset rename <n> [name]|favourite <fit>]'
+    'preset save [name]|preset wear|overwrite|delete <n>|preset rename <n> [name]|favourite <fit>|debug on|off]'
 function Commands.new(o)
     local self={}
     function self.closet(sub,...)
@@ -131,6 +131,11 @@ function Commands.new(o)
             local fit=...
             if fit==nil or select(2,...)~=nil then return false,Presets.USE end
             return o.presets.fav(fit)
+        elseif sub=='debug' then -- closet/debug.lua: the diagnostic dumps for this Lua load.
+            local word=(...)
+            if (word~='on' and word~='off') or select(2,...)~=nil then return false,Commands.USE end
+            require('closet.debug').on=word=='on'
+            return true,'closet: diagnostic dumps '..word
         elseif sub=='rescan' then
             if extra then return false,Commands.USE end
             return true,Packs.line(select(2,o.packs.scan()))

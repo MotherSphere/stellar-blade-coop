@@ -34,6 +34,7 @@ local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Names=require('closet.equip.names')
+local Debug=require('closet.debug')
 local Salon={}
 
 Salon.PROPS={'ItemName','IconAssetPath','Purchased','ItemAlias','Equiped','Index','RedDotState',
@@ -278,7 +279,7 @@ function Salon.new(o)
     -- once when the colour page opens. The overlap targets were not the widgets a hide covered (game check of
     -- 7fa3a457: the grid stayed hidden; 'Poppin' Twin Tails' and the swatches still showed through).
     local function dump_tree(root, why)
-        if not root or dumped[why] then return end
+        if not (root and Debug.on) or dumped[why] then return end -- coop closet debug
         dumped[why]=true
         local n=0
         local function one(w)

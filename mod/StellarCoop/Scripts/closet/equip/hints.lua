@@ -31,6 +31,7 @@
 -- (keyed: its key draws as SB's key icon), so a long label never runs under its neighbour.
 local U=require('core.unreal')
 local Parts=require('ui.kit.parts')
+local Debug=require('closet.debug')
 local Hints={}
 
 -- In the pause menu's root canvas units (3840 by 2160, 1920 px at scale 0.5): the row Y right-aligned one row above
@@ -403,7 +404,7 @@ function Hints.new(o)
                         pcall(function() w:SetText(FText((h.text or h.key)..'  '..label)) end)
                     end
                 end
-                if h.key then dump(w) end
+                if h.key and Debug.on then dump(w) end -- coop closet debug
                 if h.id then w:SetButtonClickable(true) end
             end end
         end)

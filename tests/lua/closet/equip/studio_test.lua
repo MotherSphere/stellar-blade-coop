@@ -612,15 +612,23 @@ run('studio_test', {
     end),
     -- Each shown look change dumps every skeletal component of the studio (K2_GetComponentsByClass) once per mesh:
     -- its name, mesh, each slot's material, parent and parameter names, the parent chain's too.
+    -- Perf round: only with coop closet debug on (closet/debug.lua); off, no dump and no line.
     a_look_change_dumps_the_studio_components = done(function()
         local w = world()
         w.s1.Lily_Mesh_Body.mats[1] = mat('/Game/L/MI_Upper.MI_Upper', {}, mat('/Game/L/MA_Up.MA_Up', {'BaseTint'}))
+        local Debug = require('closet.debug')
+        w.studio.actor() w.studio.tick()
+        eq(count(w, 'studio: material dump'), 0, 'debug off: no dump')
+        w = world()
+        w.s1.Lily_Mesh_Body.mats[1] = mat('/Game/L/MI_Upper.MI_Upper', {}, mat('/Game/L/MA_Up.MA_Up', {'BaseTint'}))
+        Debug.on = true
         w.studio.actor() w.studio.tick()
         eq(count(w, 'studio: material dump look mesh ' .. LILY_OWN), 1, 'Lily_Mesh_Body dumped by the walk')
         eq(count(w, 'slot 1 /Game/L/MI_Upper.MI_Upper parent /Game/L/MA_Up.MA_Up params vec:BaseTint'), 1,
             "the parent's parameter names")
         w.studio.tick()
         eq(count(w, 'studio: material dump look mesh ' .. LILY_OWN), 1, 'once per mesh')
+        Debug.on = false
     end),
     -- S4 (sweep of c972e17c): after the custom outfit came off (closet body none) Mesh_Body kept drawing it while SB's
     -- rows were hovered: the studio dress had read our pack mesh as SB's own (a dress made again over a studio that

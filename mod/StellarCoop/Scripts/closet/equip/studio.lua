@@ -22,6 +22,7 @@ local Head=require('closet.head.wear')
 local Made=require('closet.head.made')
 local Tints=require('closet.tints')
 local Comrades=require('closet.equip.comrades')
+local Debug=require('closet.debug')
 local Studio={FIND=1} -- s between two walks for the studio while none is found (FindAllOf walks every object).
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
@@ -319,8 +320,10 @@ function Studio.new(o)
     function self.tick()
         local a=(choices or hovered()) and studio() or live()
         if not a then return end
-        local sig=look_of(a)
-        if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
+        if Debug.on then -- coop closet debug: five GetFullName a frame and the dumps.
+            local sig=look_of(a)
+            if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
+        end
         for _,c in ipairs(comrades) do comrade_tick(c,a) end
         local plan=choices and dress.plan()
         -- A look of ours not put on yet (no plan) is left to the wear below.
@@ -335,7 +338,7 @@ function Studio.new(o)
             return
         end
         stock_painted=nil
-        if not scanned then scanned=true; pcall(scan_actor,a,'studio') end
+        if Debug.on and not scanned then scanned=true; pcall(scan_actor,a,'studio') end
         local ok,why=true,nil
         if not dress.plan() then ok,why=dress.wear(choices) elseif differs(a) then ok,why=dress.again() end
         if not ok then

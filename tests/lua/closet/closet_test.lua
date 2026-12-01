@@ -14,9 +14,18 @@ local Cmd=require('closet.commands').new({dress={status=function() return 'close
 local USE='Use: coop closet [status|wear <fit>[:<Slot>,...] ...|off|fits|menu|thumbs [redo] [<fit>]|'..
     'probe <1-10|off>|body <auto|shoes|first|<fit>>|skin <fit> <slot> on|off|colour <role> <on|off|swatch|r g b>|'..
     'colour off|shape <morph> <0-100>|shape off|rescan|option <fit> variant <n>|option <fit> toggle <slot> on|off|'..
-    'preset save [name]|preset wear|overwrite|delete <n>|preset rename <n> [name]|favourite <fit>]'
+    'preset save [name]|preset wear|overwrite|delete <n>|preset rename <n> [name]|favourite <fit>|debug on|off]'
+-- debug on|off: closet/debug.lua's diagnostic dumps, off by default.
+local Debug=require('closet.debug')
+assert(Debug.on==false,'the dumps are off by default')
+local ok,line=Cmd.closet('debug','on')
+assert(ok and line=='closet: diagnostic dumps on' and Debug.on==true,line)
+ok,line=Cmd.closet('debug','off')
+assert(ok and Debug.on==false,line)
+ok,line=Cmd.closet('debug')
+assert(not ok and line==USE,line)
 -- rescan reads every installed pack again (closet/packs.lua) and answers its report line.
-local ok,line=Cmd.closet('rescan')
+ok,line=Cmd.closet('rescan')
 assert(ok and line=='closet packs: 2 packs (1 reused, 0 from the index, 0 read), 0 new, 0 changed, 0 removed, 3 outfits, 0 failed, 0 ms in 0 steps',line)
 ok,line=Cmd.closet('rescan','extra')
 assert(not ok and line==USE,line)

@@ -98,6 +98,7 @@ return run('region_list', {
         end
         p.detail.Overlay_Root = root
         List.SB_ITEM, List.DUMPED = {}, {}
+        require('closet.debug').on = true -- coop closet debug: Overlay_Root's children dumped.
         ok(List.learn(p.detail), "SB's real item: its message not drawn")
         contents.vis, empty.vis = 1, 4 -- SB's empty slot.
         local r, spy = make(p)

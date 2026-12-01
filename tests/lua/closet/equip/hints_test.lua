@@ -297,6 +297,7 @@ return run('hints', {
         F.paths[Parts.CLASS.hint].make = function() local w = made() tree(w, nil, KEY_ESC) return w end
         local asked = {}
         local logs = {}
+        require('closet.debug').on = true -- coop closet debug: the hint tree dump.
         local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
             sb_hints = function() return {sb} end, log = function(m) logs[#logs + 1] = m end,
             key_texture = function(k) asked[#asked + 1] = k return k == 'C' and KEY_C or nil end})
@@ -327,6 +328,7 @@ return run('hints', {
         local again = 0
         for i = before + 1, #logs do if logs[i]:find('^equip hints: ours ') then again = again + 1 end end
         eq(again, 0, 'one dump a Lua load')
+        require('closet.debug').on = false
         -- B3 (game check of 0a043523, crash in Slate's brush paint on a freed ResourceObject): the collector freed key C's
         -- texture once no hint of ours drew it. The next hint with C finds it again and never puts the freed one on
         -- a brush.

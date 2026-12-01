@@ -172,6 +172,7 @@ local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
 local RegionList=require('closet.equip.region_list')
 local Comrades=require('closet.equip.comrades')
+local Debug=require('closet.debug')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
 for _,k in ipairs({'tick','forget','stop','close','focus','word','toggle','reset','shot','show','frame'}) do
@@ -1965,7 +1966,7 @@ function EquipPage.new(o)
                 lap('sort')
                 -- A comrade's Clothes (not a region page): one preview-mesh walk each, even with no name hit (notes 23,
                 -- 35): the log names the component SB dresses with Adam's or the Drone's costume.
-                if Comrades.is(kind) and not scanned[kind] and o.studio and o.studio.scan then
+                if Debug.on and Comrades.is(kind) and not scanned[kind] and o.studio and o.studio.scan then
                     scanned[kind]=true
                     pcall(o.studio.scan, kind)
                 end
