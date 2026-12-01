@@ -112,7 +112,8 @@
 --     its name page opens over the list; on a preset row its preset page (Load, Overwrite with current look, Rename,
 --     Delete) opens over the list. Back (B, Esc, a right click) on those pages opens the list again, the row that
 --     opened them selected; Load and Delete's Yes close every page (the focus back on the Presets button). The Colour
---     key does nothing there.
+--     key does nothing there. Its list and pages show Select (A, Enter) and Back (B, Esc) hints, the name page also
+--     Change letter (D-pad Left and Right, the arrows); a click on each does its word (presets_hints, page_hint).
 --     A click on our button that SB's own button took too (not seen in the probe, kept safe): SB's list showing at the
 --     click opens no region page.
 --   The studio camera (closet/equip/camera.lua) works on SB's Equipment page with no closet page and no Hair Salon up:
@@ -1632,6 +1633,41 @@ function EquipPage.new(o)
         if word=='fav' then return fav() end
         return false
     end
+    -- B6 (game check of 30fbada4): the Presets pages (its list, a preset's page, the name page, a Yes/No page) showed
+    -- no Select or Back with SB's hint bar hidden. Their hints in reading order, or nil off them: the name page's
+    -- Change letter (D-pad Left and Right, the Left and Right arrows; a left click on it the next letter, a right click
+    -- the one before), Select (A, Enter) and Back (B, Esc), each clickable.
+    local function presets_on() return stack[1]~=nil and stack[1].region=='presets' end
+    local presets_said=nil -- The ids of the Presets hints logged last.
+    local function presets_hints()
+        if not presets_on() or cam_on or framing then return nil end
+        local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
+        if not (h and h.select and h.back) then return nil end
+        local pad=o.pad_device and o.pad_device()
+        local out={}
+        if #stack>1 and pm.kind and pm.kind()=='name' and h.letter then
+            out[#out+1]=pad and {h.letter,'UI_DPad_Left','UI_DPad_Right',id='letter'}
+                or {'Left Right  '..h.letter,'None',id='letter'}
+        end
+        out[#out+1]=pad and {h.select,'Positive',id='select'} or {h.select,'None',key='Enter',id='select'}
+        out[#out+1]=pad and {h.back,'Negative',id='back'} or {'Esc  '..h.back,'None',id='back'}
+        return out
+    end
+    -- A click on a Presets hint: its word, true when taken, nil when h is none of them. counted: the click came from
+    -- left_clicks (on a page the bind's own click is then left to it).
+    local function page_hint(h,button,counted_click)
+        if not presets_on() or not (h=='select' or h=='back' or h=='letter') then return nil end
+        if #stack>1 and button=='left' and clicks_counted and not counted_click then return true end
+        log('equip: Presets hint '..h..' clicked ('..button..')')
+        if h=='letter' then
+            if #stack>1 then nav(button=='right' and 'left' or 'right') end
+            return true
+        end
+        if button~='left' then return true end
+        if h=='back' then return back() end
+        if #stack>1 then return nav('select') end
+        return region_select()
+    end
     -- A click on our hint id (closet/equip/hints.lua): its word, or nil when it does nothing there. Framing: Take
     -- picture and Cancel. Camera/Lighting's hints: the mouse's way to L3/C, D-pad Right/V, Square+RT/Shift+O (a right
     -- click: Square+LT/Shift+U), R3/Backspace and B/C. The rest, left clicks only, not CLICK_SAME s after a counted one.
@@ -1648,6 +1684,8 @@ function EquipPage.new(o)
                 or button=='right' and 'light_down' or 'light_up')
         end
         if cam_on and h=='leave' then return leave() end
+        local ph=page_hint(h,button)
+        if ph~=nil then return ph end
         if button~='left' then return nil end
         -- A late bind of a click left_clicks ran: nothing under the page it pressed.
         if clock()-clicks_at<EquipPage.CLICK_SAME then return true end
@@ -1963,6 +2001,17 @@ function EquipPage.new(o)
                         or {w.shape,'None',key='Right',text='Right arrow',id='shape'}
                 end
             end
+            local ph=presets_hints()
+            if ph then
+                line=line or {}
+                for _,x in ipairs(ph) do line[#line+1]=x end
+            end
+            local said=nil
+            if ph then said={} for _,x in ipairs(ph) do said[#said+1]=x.id end said=table.concat(said,' ') end
+            if said~=presets_said then
+                presets_said=said
+                if said then log('equip: Presets hints: '..said) end
+            end
             if framing then -- The framing mode's own line: Take picture and Cancel (clickable).
                 local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
                 line=nil
@@ -2011,7 +2060,8 @@ function EquipPage.new(o)
                 for _=1,c or 0 do -- A click that closed the pages, opened a region page or another page ends the clicks.
                     if #stack==0 or on_region() or custom_only() then break end
                     clicks_at=clock()
-                    page_click()
+                    local hh=hints.hovered and hints.hovered()
+                    if not (hh and page_hint(hh,'left',true)) then page_click() end
                     if stack[#stack]~=top0 then break end -- The rest would press the new page (Yes on Delete).
                 end
                 if #stack>0 then

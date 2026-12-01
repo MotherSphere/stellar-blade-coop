@@ -469,6 +469,56 @@ return run('page', {
             eq(go_back(), true) eq(p.showing(), false) same(B.focuses, {'presets', 'presets'}, how)
         end
     end,
+    -- B6 (game check of 30fbada4): the Presets list, a preset's page, the name page and a Yes/No page showed no Select
+    -- or Back. They show Select (A, Enter) and Back (B, Esc), the name page also Change letter (D-pad Left and Right,
+    -- the arrows); each hint's click does its word, a counted click too. One line a change of the hints.
+    presets_pages_show_select_and_back = function()
+        local h = T.en.closet.equip.hints
+        local function hint(s, id) for _, x in ipairs(s.hint_line or {}) do if x.id == id then return x end end end
+        local function click(s, p, id, button)
+            s.hint_hover = id
+            local r = p.click(button or 'left')
+            s.hint_hover = nil
+            return r
+        end
+        local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'presets')
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.tick()
+        same(hint(s, 'select'), {h.select, 'None', key = 'Enter', id = 'select'}, "Enter's square key icon")
+        same(hint(s, 'back'), {'Esc  ' .. h.back, 'None', id = 'back'}) eq(hint(s, 'letter'), nil)
+        ok(hint(s, 'camera'), 'Camera/Lighting kept')
+        s.pad_dev = true; p.tick()
+        same(hint(s, 'select'), {h.select, 'Positive', id = 'select'}) same(hint(s, 'back'), {h.back, 'Negative', id = 'back'})
+        s.pad_dev = false; p.tick()
+        eq(click(s, p, 'select'), true) same(opened(s), {'open_preset', 1}, "a click on Select: the row's page")
+        p.tick()
+        ok(hint(s, 'select'), 'the preset page') ok(hint(s, 'back')) eq(hint(s, 'letter'), nil)
+        s.K.at = 'rename'; click(s, p, 'select')
+        same(opened(s), {'open_name', 1}, 'Select pressed Rename')
+        p.tick() same(hint(s, 'letter'), {'Left Right  ' .. h.letter, 'None', id = 'letter'}, 'the name page')
+        ok(hint(s, 'select')) ok(hint(s, 'back'))
+        s.pad_dev = true; p.tick()
+        same(hint(s, 'letter'), {h.letter, 'UI_DPad_Left', 'UI_DPad_Right', id = 'letter'}); s.pad_dev = false
+        s.K.at = 'c1'
+        click(s, p, 'letter') eq(s.K.navs[#s.K.navs], 'right', 'a left click: the next letter')
+        click(s, p, 'letter', 'right') eq(s.K.navs[#s.K.navs], 'left', 'a right click: the one before')
+        eq(click(s, p, 'back'), true) same(opened(s), {'open_preset', 1}, 'a click on Back: the preset page')
+        s.K.at = 'delete'; click(s, p, 'select')
+        eq(opened(s)[1], 'open_confirm', 'the Yes/No page')
+        p.tick() ok(hint(s, 'select'), 'the Yes/No page') ok(hint(s, 'back'))
+        click(s, p, 'back') same(opened(s), {'open_preset', 1})
+        -- A counted click on Select presses the cursor's row (Load); the bind's own click is dropped.
+        s.clicking = true; p.tick()
+        s.K.at, s.hint_hover, s.clicks = 'load', 'select', 1
+        p.tick()
+        same(s.preset_wears, {1}, 'Load once') eq(p.showing(), false, 'every page closed')
+        eq(p.click('left'), true) same(s.preset_wears, {1}, 'the late bind ran nothing')
+        s.hint_hover = nil; p.tick()
+        eq(hint(s, 'select'), nil, 'off the Presets pages')
+        eq(count(s.logs, 'equip: Presets hints: letter select back'), 1, 'one line a change')
+        eq(count(s.logs, 'equip: Presets hint letter clicked (right)'), 1)
+    end,
     -- A left click on a page that finds no row under the mouse runs nothing on any page: a stray click never Loads,
     -- Deletes or Overwrites. A click the page took (its row under the mouse) runs that row once.
     a_missed_click_runs_no_row = function()

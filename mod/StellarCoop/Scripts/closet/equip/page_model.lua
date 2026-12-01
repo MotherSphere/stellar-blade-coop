@@ -360,6 +360,8 @@ function PageModel.new(o)
         open({kind = 'name', n = n, chars = chars})
     end
     function self.open_confirm(what) open({kind = 'confirm', what = what}) end
+    -- The open page's kind ('outfit', 'preset', 'name', 'confirm', 'shape') or nil: the hint line's page.
+    function self.kind() return page and page.kind or nil end
     function self.open_shape() open({kind = 'shape', look = o.dress.choices and o.dress.choices() or nil}) end
     -- The Presets page's rows (region_rows('presets')).
     local function preset_rows(t)

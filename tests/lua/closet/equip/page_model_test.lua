@@ -370,7 +370,9 @@ return run('page_model', {
     -- A preset's page over the Presets list: Load wears it and closes every page; Overwrite and Delete ask first.
     preset_page_rows = function()
         local pm, s = make()
+        eq(pm.kind(), nil, 'no page open')
         pm.open_preset(1)
+        eq(pm.kind(), 'preset', "B6: the hint line reads the page's kind")
         same(ids(pm), {'load', 'overwrite', 'rename', 'delete'})
         eq(pm.categories({})[1].label, 'Preset 1')
         eq(rows_of(pm)[1].text, T.en.closet.equip.load) eq(rows_of(pm)[2].text, T.en.closet.equip.overwrite)
@@ -434,6 +436,7 @@ return run('page_model', {
     name_page_rolls_and_saves = function()
         local pm, s = make()
         pm.open_name(1)
+        eq(pm.kind(), 'name')
         eq(name_of(pm), 'Preset 1    ')
         eq(change(pm, 'c1', 1), 'set') eq(name_of(pm):sub(1, 1), 'Q')
         eq(change(pm, 'c1', -1), 'set') eq(name_of(pm):sub(1, 1), 'P')
