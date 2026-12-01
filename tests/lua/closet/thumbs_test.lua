@@ -664,9 +664,9 @@ local tests = {
             out.X, out.Y = (2976 - 3000 * dy / -dx) / 2, (1080 - 3000 * dz / -dx) / 2
             return true
         end
-        -- Head: middle 155 + lift 10 = 165 cm, span 40 (min) * 1.2: 24 cm up to its top.
+        -- Head: middle 155 + lift 10 = 165 cm, span 28 (min) * 1.2: 16.8 cm up to its top.
         local h = r.thumbs.spot(mesh, 'head')
-        near(h.x, 2976, 'head x') near(h.y, 430, 'head y') near(h.half, 240, 'head half')
+        near(h.x, 2976, 'head x') near(h.y, 430, 'head y') near(h.half, 168, 'head half')
         -- Body: middle 80 + lift 5 = 85 cm, span 170 (min) * 1.2: 102 cm up to its top.
         local b = r.thumbs.spot(mesh, 'full')
         near(b.x, 2976, 'body x') near(b.y, 1230, 'body y') near(b.half, 1020, 'body half')

@@ -171,8 +171,8 @@ function Thumbs.measure(shot,pc,px,screen)
 end
 -- Each region's two bones on the rig mesh (EVE's skeleton names, online/partner/puppet.lua's COLLISION_BONES), the
 -- least span framed (cm) and how far the middle is raised (cm). Starting values, to tune in game: the rig mesh stands
--- in its reference pose, arms out.
-Thumbs.REGIONS={head={'Bip001-Head','Bip001-Neck',min=40,lift=10},torso={'Bip001-Neck','Bip001-Pelvis',min=60},
+-- in its reference pose, arms out. head min 28 (game check 1 Dec 2026: 40 made the Make preview guide fill the screen).
+Thumbs.REGIONS={head={'Bip001-Head','Bip001-Neck',min=28,lift=10},torso={'Bip001-Neck','Bip001-Pelvis',min=60},
     arms={'Bip001-L-Hand','Bip001-R-Hand',min=60},hands={'Bip001-L-Hand','Bip001-R-Hand',min=40},
     hips={'Bip001-L-Thigh','Bip001-R-Thigh',min=45},legs={'Bip001-Pelvis','Bip001-L-Foot',min=90},
     feet={'Bip001-L-Foot','Bip001-R-Foot',min=35},full={'Bip001-Head','Bip001-L-Foot',min=170,lift=5}}
