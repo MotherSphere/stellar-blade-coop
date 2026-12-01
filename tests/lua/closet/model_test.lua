@@ -497,6 +497,23 @@ local tests = {
         end)
     end,
 
+    -- Game check of 6baae99f: [BG3] Shadowheart lost its Other section once its parts covered every mesh slot. A
+    -- hair's parts cover no control: Accessory Color and Root Color stay rows of Other next to the Parts section.
+    a_hairs_parts_leave_its_controls_in_other = function()
+        with_heads(function()
+            Fits.PACKS.b.Controls = {MaterialToggles = {{DisplayName = 'Accessories', MaterialIndex = 0, Value = true},
+                {DisplayName = 'Hair', MaterialIndex = 1, Value = true}},
+                VectorControls = {{DisplayName = 'Accessory Color', MaterialIndex = 0},
+                    {DisplayName = 'Root Color', MaterialIndex = 1}}}
+            same(new().options('b', 0), {{header = 'Bee'}, {section = 'Parts', toggles = {0, 1}},
+                {toggle = 0, name = 'Accessories', section = 'Parts', depth = 1},
+                {toggle = 1, name = 'Hair', section = 'Parts', depth = 1},
+                {section = 'Other', toggles = {}},
+                {colour = 1, name = 'Accessory Color', depth = 1}, {colour = 2, name = 'Root Color', depth = 1},
+                {reset_fit = true}}, 'the parts, then the pack controls under Other')
+        end)
+    end,
+
     whole_keeps_the_head_choices = function()
         with_heads(function()
             same(new().whole('q.suit', {{fit = 'p.suit'}, {fit = 'b', slots = {'Hair'}}}),

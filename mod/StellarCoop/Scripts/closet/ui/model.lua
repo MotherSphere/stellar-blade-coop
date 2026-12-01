@@ -140,7 +140,8 @@ function Model.new(o)
     -- followed by its pieces ({toggle=<material slot>, name=, desc=, controls=true when a material control is on its
     -- slots}), sections in closet/slots.lua's order, Other last. A follower (ControlledBy) and a second toggle on one
     -- material slot get no row. A piece's section: the hand map's piece (or skin: Body) on its slot, else its piece
-    -- hint's slot, else a word of Model.SECTION_WORDS in its name, else Other. A hair's pieces are all in Parts.
+    -- hint's slot, else a word of Model.SECTION_WORDS in its name, else Other. A hair's pieces are all in Parts and
+    -- cover no control: its controls are rows of Other.
     -- The piece whose toggle is open (open: its material slot) has its controls as rows right below it: each finish
     -- ({finish=n}, TextureOptions), colour ({colour=n}, VectorControls) and, when custom(n) says its colour is Custom,
     -- its channels ({channel=n, c='r'|'g'|'b'|'a'}, those its Sliders show: R, G, B when left out), each number
@@ -193,9 +194,10 @@ function Model.new(o)
             local i = type(t) == 'table' and type(t.MaterialIndex) == 'number' and math.tointeger(t.MaterialIndex)
             return i and i >= 0 and i or nil
         end
-        -- Each piece's slots: its own, then its followers'.
+        -- Each piece's slots: its own, then its followers'. A hair's parts cover none: its pack's controls stay rows
+        -- of Other (game check of 6baae99f: one part per mesh slot took every control of [BG3] Shadowheart).
         local covers, covered = {}, {}
-        for _, t in ipairs(list) do
+        for _, t in ipairs(fit.Slot == 'Hair' and {} or list) do
             local index, lead = index_of(t), type(t) == 'table' and index_of(Fits.leader(list, t))
             if index and lead and not covered[index] then
                 covers[lead] = covers[lead] or {}
