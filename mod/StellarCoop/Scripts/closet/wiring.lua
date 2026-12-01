@@ -162,6 +162,7 @@ local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local timer=require('closet.timer').new({log=log}) -- The closet pass's timer: M.closet.tick below.
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
+    placeholder=icons.placeholder,
     hiding=function() return M.closet_equip.showing()==true end})
 local Salon=require('closet.equip.salon')
 local FIND=0.5
@@ -184,6 +185,11 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
         if listed then return none("no walk while SB's list shows") end
         if not (M.kit~=nil and M.kit.paused(true)) then return none('no walk while the game is not paused') end
         if not armed then return none('no walk: the game was not paused on the Equipment page since') end
+        -- Lazy work (perf round, feature 3): the Hair Salon shows in place of SB's pause menu (probe 4: no master
+        -- while it shows), so no walk while the pause menu's master is drawn (two FindAllOf, 25 to 80 ms each).
+        local m=menu_up()
+        local drawn,yes=pcall(function() return m and m:IsVisible() end)
+        if drawn and yes==true then return none('no walk while the pause menu shows') end
         local now=os.clock()
         if now>=find_at then
             local why
@@ -232,6 +238,7 @@ end})
 -- list frame its header reads the page's name (ui/text's closet.tabs).
 local function sb_list() return menu_up().WB_Equip_Set.WB_Equip_Inven end
 local region_list=require('closet.equip.region_list').new({log=log,master=menu_up,icon=icons.row,
+    placeholder=icons.placeholder,
     title=function(id) return words().tabs[id] end,
     -- A coming soon page's line; a built page with no row (its Favorites sort with no favourite) says so.
     message=function(id,rows)

@@ -565,4 +565,24 @@ return run('list', {
         eq(y.IconAssetPath, p.lv.items[1].IconAssetPath, 'no icon: SB\'s first row\'s kept')
         eq(y.bFavorites, false) eq(y.Equiped, false)
     end,
+    -- Perf round, feature 3: our rows' icons load for the drawn rows and List.AHEAD past the last drawn one only, at
+    -- the fill and at each scroll; a drawn row that got its icon late has the entries made again.
+    icons_load_for_drawn_rows_and_one_page_ahead = function()
+        F.reset()
+        local p = F.page({items = sb(20), focused = 1})
+        p.lv.shown = 5 -- SB's first five rows drawn
+        local asked = {}
+        local l = make(p, {n = 30, icon = function(row) asked[#asked + 1] = row.id; return "Texture2D'/I.I'" end})
+        l.tick()
+        eq(ours(p.lv), 30, 'every row of ours added') eq(#asked, 0, 'none drawn or one page near: no icon read')
+        p.lv.first = 15 -- drawn 15..19: our first rows (20..) are within one page
+        l.tick()
+        eq(#asked, List.AHEAD, 'one page ahead') eq(F.count('RegenerateAllEntries'), 0, 'none of them drawn yet')
+        eq(p.lv.items[21].IconAssetPath, "Texture2D'/I.I'", 'the first of ours has its icon')
+        p.lv.first = 45 -- a jump to the end: rows 45..49 drawn, their icons late
+        l.tick()
+        eq(#asked, 30, 'every row read once') eq(F.count('RegenerateAllEntries'), 1, 'the drawn entries made again')
+        l.tick()
+        eq(#asked, 30, 'no row read twice')
+    end,
 })

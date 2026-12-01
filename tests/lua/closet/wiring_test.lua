@@ -390,6 +390,15 @@ local tests = {
         M.pause_tab = nil
         eq(given.list.master(), nil, 'no pause tab')
     end,
+    -- Perf round, feature 3: no salon walk while SB's pause menu (its master) is drawn: the salon shows in its place.
+    no_salon_walk_while_the_pause_menu_shows = function()
+        local M, _, _, given = wire({})
+        local master = {IsVisible = function() return true end}
+        arm(M, master)
+        eq(given.salon.find(), nil, 'the grid page drawn') eq(given.finds, nil, 'no walk')
+        master.IsVisible = function() return false end
+        eq(given.salon.find(), 'grid', 'the master not drawn: walk') eq(given.finds, 1)
+    end,
     -- SB takes its pause menu out while the Hair Salon shows (probe 4 log 15:09:49.974: no WB_GameMenu_Master and no
     -- LookButton while the hint bar reads HairSalon_Back): the salon's walk runs while paused with no pause menu.
     -- A reason for no grid is logged when it changes.

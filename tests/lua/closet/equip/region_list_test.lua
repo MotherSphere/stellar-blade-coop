@@ -230,8 +230,8 @@ return run('region_list', {
         r.stop()
         eq(F.count('RemoveFromParent WB_Equip_InvenList_C'), 1) eq(r.shown(), false)
     end,
-    -- A row whose icon raises is left out, logged once; the next rows still fill. The Presets page logs its row count
-    -- at each fill (game check of b2183eca: only Save current look showed).
+    -- A row whose icon raises keeps its glyph (lazy icons, perf round), logged once; the next rows still read theirs.
+    -- The Presets page logs its row count at each fill (game check of b2183eca: only Save current look showed).
     a_row_that_raises_is_left_out_and_the_presets_count_logged = function()
         F.reset()
         local p = F.page({})
@@ -242,13 +242,15 @@ return run('region_list', {
         r.open('presets', {{id = 'save', text = 'Save'}, {id = 'preset:1', text = 'Preset 1'},
             {id = 'preset:2', text = 'Preset 2'}})
         local lv = ours(p).ListView_Inven
-        eq(#lv.items, 2, 'Save and Preset 2') eq(lv.items[2].ItemName, 'Preset 2')
+        eq(#lv.items, 3, 'every row') eq(lv.items[3].ItemName, 'Preset 2')
+        eq(lv.items[3].IconAssetPath, "Texture2D'/G/x'", 'the next row has its icon')
         local raised, counted = 0, 0
         for _, m in ipairs(spy.logs) do
-            if m:find('region list: presets: row preset:1 left out: ', 1, true) and m:find('no glyph', 1, true) then
+            if m:find('region list: presets: row preset:1 keeps its glyph: ', 1, true) and m:find('no glyph', 1, true)
+            then
                 raised = raised + 1
             end
-            if m == 'region list: presets: 3 rows, 2 in the list' then counted = counted + 1 end
+            if m == 'region list: presets: 3 rows, 3 in the list' then counted = counted + 1 end
         end
         eq(raised, 1, table.concat(spy.logs, ' | ')) eq(counted, 1)
     end,
@@ -680,5 +682,24 @@ return run('region_list', {
         eq(r.open('presets', rows(), nil, p.lv), true)
         local line = r.info()
         ok(line:find('up: Overlay_2 v0 o0.00 < Overlay_1 v0 o1.00 < WB_Equip_Inven v4 o0.50', 1, true), line)
+    end,
+    -- Perf round, feature 3: the rows read their icons from the row the list opens on to two pages on; a scroll
+    -- reads the next ones, once each.
+    icons_load_around_the_drawn_rows = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        local many = {}
+        for i = 1, 40 do many[i] = {id = 'r' .. i, text = 'R' .. i, fit = 'f' .. i} end
+        r.open('head', many)
+        r.tick()
+        local lv = ours(p).ListView_Inven
+        eq(#lv.items, 40, 'every row in the list') eq(#spy.icons, 24, 'two pages of icons at the open')
+        eq(lv.items[24].IconAssetPath, "Texture2D'/G/r24'") ok(lv.items[25].IconAssetPath ~= "Texture2D'/G/r25'")
+        lv.first = 20
+        r.tick()
+        eq(#spy.icons, 40, 'the scroll reads the rest') eq(lv.items[40].IconAssetPath, "Texture2D'/G/r40'")
+        r.tick()
+        eq(#spy.icons, 40, 'once each')
     end,
 })

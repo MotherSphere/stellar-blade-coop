@@ -114,11 +114,11 @@ The files in `mod/StellarCoop/Scripts/closet/equip/` put the closet on the pause
 | File | Holds |
 | --- | --- |
 | `equip/rows.lua` | Our rows for SB's Nano Suit and Earring lists and our tiles for its Hair Salon grid, with their text, the filter applied to our rows only |
-| `equip/list.lua` | Our rows in SB's Nano Suit and Earring lists: copies of SB's row object with DataIndex -1 after SB's rows, added again once after SB rebuilds the list |
+| `equip/list.lua` | Our rows in SB's Nano Suit and Earring lists: copies of SB's row object with DataIndex -1 after SB's rows, added again once after SB rebuilds the list. A row reads its icon only once it is drawn or one page from the last drawn row; until then it shows its slot's glyph |
 | `equip/salon.lua` | Our hair tiles in SB's Hair Salon grid after SB's styles, with an inert index past SB's own |
 | `equip/studio.lua` | The studio EVE on the Equipment page (`BP_Studio_GameMenu_C`), dressed with the closet's look through a dress and head part of its own. No file, no watchdog |
 | `equip/buttons.lua` | Our Exterior icons Head, Torso, Arms, Hips, Legs and Body under SB's seven, each shown only when its region has pieces |
-| `equip/region_list.lua` | A region's page or the Custom sort: our own instance of SB's list widget in SB's list box, each slot's None row then its pieces |
+| `equip/region_list.lua` | A region's page or the Custom sort: our own instance of SB's list widget in SB's list box, each slot's None row then its pieces. Icons are read from the first drawn row to two pages on, again at each scroll |
 | `equip/hints.lua` | A line of the game's key hints above its hint bar: the studio camera's keys and the closet's sort |
 | `equip/detail.lua` | Our row's or tile's name in SB's detail panel. SB's text goes back when the cursor leaves |
 | `equip/icons.lua` | The icons of our rows and tiles: a preview picture or a glyph imported once as a texture |

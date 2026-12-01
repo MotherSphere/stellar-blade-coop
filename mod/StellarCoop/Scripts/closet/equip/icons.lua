@@ -11,7 +11,8 @@
 -- o: {import=fn(file) -> Texture2D|nil (default: ImportFileAsTexture2D, kept as above), log, folder=the mod folder
 --     (the preview pictures), exists=fn(file) -> bool (default io.open)}
 -- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\'' and its texture, or nil, glyph(name) -> the path of
---     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, frame_next() -> fit, path, texture | nil,
+--     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, placeholder(row) -> the row's glyph,
+--     frame_next() -> fit, path, texture | nil,
 --     waiting() -> how many icons wait for a frame, pass() -> ends an engine frame's work, drop(file), forget()}
 -- A pack image is never framed while a row is built (game check of 77d1e14c: 4520 ms on the salon's open frame). The
 -- row takes the pack image and its fit waits; frame_next frames one waiting icon a call (closet/wiring.lua: one a
@@ -179,6 +180,16 @@ function Icons.new(o)
         local g=self.glyph(Icons.GLYPH[slot] or Slots.glyph(slot) or 'full_outfit')
         if g then return g end
         if not HAIR[slot] then return Icons.DEFAULT end
+    end
+    -- A row's icon until its turn comes (closet/equip/list.lua's lazy icons): its glyph name's, else its slot's glyph.
+    -- No file check, no pack image: one cached import a glyph.
+    function self.placeholder(row)
+        if row.glyph then
+            local g=self.glyph(row.glyph)
+            if g then return g end
+        end
+        local slot=row.slot or row.fit and (Fits.get(row.fit) or {}).Slot
+        return self.glyph(Icons.GLYPH[slot] or Slots.glyph(slot) or 'full_outfit')
     end
     -- The next waiting icon framed (one engine frame at most): its fit, its IconAssetPath and its texture, else nil.
     -- An image that does not load is said once and dropped (its rows take their slot's glyph from then on); with no

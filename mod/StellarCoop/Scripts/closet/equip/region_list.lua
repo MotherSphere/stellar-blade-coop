@@ -99,6 +99,8 @@ end
 
 function RegionList.new(o)
     local log=o.log or function() end
+    local placeholder=o.placeholder or function() return nil end -- A row's glyph until ahead reads its icon.
+    local ahead -- Below: the lazy icons of the rows from one on.
     local controller=o.controller or U.controller
     local cur=nil -- {w, full, rows, kept={{o, full, row}}, lv, lfull}: the page shown.
     local detail=Detail.new()
@@ -266,7 +268,7 @@ function RegionList.new(o)
             if x then fine,e=pcall(function()
                 x.ItemName=FText(row.text or '')
                 x.ItemAlias=FName('None')
-                x.IconAssetPath=o.icon(row) or x.IconAssetPath
+                x.IconAssetPath=placeholder(row) or x.IconAssetPath -- Its icon at its turn (ahead).
                 x.Equiped=row.worn==true
                 -- SB's suit rows: Rarity 3, counts 0 [V P3 log:596-611]. A new object has Rarity 0: the selected
                 -- row drew its stars only, no name (game check of c01782e7).
@@ -284,12 +286,13 @@ function RegionList.new(o)
             if x and fine then
                 cur.kept[#cur.kept+1]={o=x,full=full(x),row=row}
                 if not first and not row.header then first=x end
-                if cur.at and row.id==cur.at then picked=x; cur.picked={o=x,full=full(x)} end
+                if cur.at and row.id==cur.at then picked=x; cur.picked={o=x,full=full(x)}; cur.picked_at=#cur.kept end
             end
         end
         -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
         if cur.region=='presets' then log('region list: presets: '..#cur.rows..' rows, '..#cur.kept..' in the list') end
         first=picked or first
+        ahead(math.max(0,(cur.picked_at or 1)-1-12)) -- The icons around the row the list opens on.
         if first then lv:BP_SetSelectedItem(first) end
         if picked then pcall(function() lv:BP_ScrollItemIntoView(picked) end) end
         local pc=controller()
@@ -497,7 +500,7 @@ function RegionList.new(o)
         if not lv then return 0 end
         local n=0
         for _,k in ipairs(cur.kept) do
-            local x=U.valid(k.o)
+            local x=k.iconed and U.valid(k.o) -- A row not at its turn yet reads its icon then.
             if x and full(x)==k.full and k.row.fit and (fit==nil or k.row.fit==fit) then
                 local p=o.icon(k.row)
                 local ok,was=pcall(function() return U.text(x.IconAssetPath) end)
@@ -506,6 +509,26 @@ function RegionList.new(o)
         end
         if n>0 then pcall(function() lv:RegenerateAllEntries() end) end
         return n
+    end
+    -- Lazy icons (perf round, feature 3): rows from (0-based) from to 2 * AHEAD on read their icon (o.icon) once;
+    -- true when one of the first AHEAD (drawn now) got one.
+    local AHEAD=12
+    function ahead(from)
+        local late=false
+        for i=from+1,math.min(#cur.kept,from+2*AHEAD) do
+            local k=cur.kept[i]
+            if not k.iconed then
+                k.iconed=true
+                local x=U.valid(k.o)
+                -- An icon that raises leaves the row its glyph, logged once; the next rows still read theirs.
+                local fine,p=pcall(function() return x and o.icon(k.row) end)
+                if not fine then
+                    once('region list: '..tostring(cur.region)..': row '..tostring(k.row.id)..' keeps its glyph: '..
+                        tostring(p))
+                elseif p then x.IconAssetPath=p; late=late or i<=from+AHEAD end
+            end
+        end
+        return late
     end
     -- The index of the first row our ListView draws, or nil.
     local function top(lv)
@@ -619,7 +642,9 @@ function RegionList.new(o)
         end
         if lv then
             local t=top(lv)
-            if t and cur.top and t~=cur.top then pcall(function() lv:RegenerateAllEntries() end) end
+            -- Lazy icons: the rows from the first drawn one to two pages on, at the first draw and at each scroll.
+            local late=t and t~=cur.top and ahead(t)
+            if t and (cur.top and t~=cur.top or late) then pcall(function() lv:RegenerateAllEntries() end) end
             cur.top=t or cur.top
         end
         if lv then

@@ -11,7 +11,11 @@
 -- (U.valid then the full name). Our rows are kept by full name. The Hair Salon is not a list: closet/equip/salon.lua.
 --
 -- o: {master=fn -> widget|nil, rows=fn(kind, owned) -> Rows.list result, icon=fn(row) -> IconAssetPath string|nil
---     (nil keeps the icon copied from SB's row), hiding=fn -> bool (our sub-page hides SB's list), log}
+--     (nil keeps the icon copied from SB's row), placeholder=fn(row) -> IconAssetPath|nil (the row's icon until its
+--     turn: its slot's glyph), hiding=fn -> bool (our sub-page hides SB's list), log}
+-- Lazy icons (perf round, feature 3): a row's icon (closet/equip/icons.lua's row: file checks, PNG imports, a pack
+-- image's framing) is read only for the rows drawn and AHEAD rows past the last drawn one, at the fill and at each
+-- change of the drawn entries (a scroll). A drawn row that got its icon late has its entries made again.
 -- owned: the set of ItemAlias names of SB's own rows read this tick.
 -- List.new(o) -> {row_class, tick, hovered, native, worn_alias, sort_index, mark, refresh, select_id, forget, stop}:
 -- see each function.
@@ -66,6 +70,7 @@ for _,k in ipairs(Comrades.KINDS) do
     List.BY_SLOT[c.slot],List.SLOT[k],List.BUTTONS[c.button]=k,c.slot,k
 end
 List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks that read a raw key [game logs 1 Dec].
+List.AHEAD=12 -- Rows past the last drawn entry whose icons load: one page ahead (SB's list draws about 9).
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -220,6 +225,8 @@ function List.new(o)
     local log=o.log
     local hiding=o.hiding or function() return false end
     local icon=o.icon or function() return nil end
+    local placeholder=o.placeholder or function() return nil end
+    local base=0 -- The engine index of our first row (SB's row count at the fill).
     local cls=nil -- SB's row class, kept for the session.
     local mname,lname=nil,nil -- The master's and the list's full names at the last tick.
     local kept,kind,filled,dirty={},nil,false,false -- Our rows {o,full,row}, their kind, added, refresh asked.
@@ -234,6 +241,7 @@ function List.new(o)
     -- Raw name keys -> words (closet/equip/names.lua; o.text: the string table, for tests).
     local names=Names.new({log=log,text=o.text})
     local entries_sig=nil -- The drawn entries' full names at the last words pass.
+    local icons_ahead -- Below: our rows' icons up to AHEAD past the last drawn entry.
     -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
     local function name_rows(lv,sb)
@@ -251,6 +259,7 @@ function List.new(o)
         if sig==entries_sig and not changed then return end
         entries_sig=sig
         for _,e in ipairs(shown) do names.tree(e) end
+        if filled then icons_ahead(lv,shown) end
     end
     -- SB's detail title on its own row: a raw key gets its words.
     local function name_title(d)
@@ -326,12 +335,13 @@ function List.new(o)
         end
         local owned={}
         for _,s in ipairs(sb) do local a=U.text(s.o.ItemAlias); if a then owned[a]=true end end -- nil: not read.
+        base=#sb
         for _,row in ipairs(o.rows(kind,owned) or {}) do
             local x=List.make_row(cls,lv,src)
             if x then
                 x.ItemName=FText(row.text or '')
                 x.ItemAlias=FName('None')
-                x.IconAssetPath=icon(row) or x.IconAssetPath
+                x.IconAssetPath=placeholder(row) or x.IconAssetPath
                 x.Equiped=row.worn==true
                 x.bFavorites=row.fav==true
                 x.SlotType=List.SLOT[kind]
@@ -341,6 +351,44 @@ function List.new(o)
             end
         end
         filled=true
+        icons_ahead(lv,nil)
+    end
+    -- The engine index of the last drawn entry of lv (shown: its drawn entries, else read now), -1 with none drawn,
+    -- nil when it does not read (every row then gets its icon, as before the lazy icons).
+    local function last_drawn(lv,shown)
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if not (found and lib) then return nil end
+        local last=-1
+        local ok=pcall(function()
+            if not shown then
+                shown={}
+                U.each(lv:GetDisplayedEntryWidgets() or {},function(_,e) shown[#shown+1]=U.valid(e) end)
+            end
+            for _,e in ipairs(shown) do
+                local it=U.valid(lib:GetListItemObject(e))
+                local i=it and tonumber(lv:GetIndexForItem(it))
+                if i and i>last then last=i end
+            end
+        end)
+        return ok and last or nil
+    end
+    function icons_ahead(lv,shown)
+        local last=last_drawn(lv,shown) or math.huge
+        local redraw=false
+        for k,kk in ipairs(kept) do
+            local at=base+k-1
+            if at>last+List.AHEAD then break end
+            if not kk.iconed then
+                kk.iconed=true
+                local x=U.valid(kk.o)
+                local p=x and icon(kk.row)
+                if p then
+                    x.IconAssetPath=p
+                    redraw=redraw or at<=last
+                end
+            end
+        end
+        if redraw then pcall(function() lv:RegenerateAllEntries() end) end
     end
 
     local self={}
