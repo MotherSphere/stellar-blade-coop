@@ -677,7 +677,8 @@ function Salon.new(o)
         end
         return out
     end
-    -- Our tile's row under the cursor, or nil and SB's tile there: the mouse's hovered entry while it moved last, else
+    -- Our tile's row under the cursor, or nil and SB's tile there, then its engine index (the page's hover rest): the
+    -- mouse's hovered entry while it moved last, else
     -- the selection (HOVER: the mouse moves only the hovered entry, as on SB's lists).
     function self.hovered()
         local tv=up and live_view(current)
@@ -699,9 +700,9 @@ function Salon.new(o)
         local at=(by_mouse and h) or s
         local sb=split(tv)
         local k=at>=#sb and kept[at-#sb+1]
-        if k then return k.row end
-        for _,x in ipairs(sb) do if x.i==at+1 then return nil,x.o end end
-        return nil
+        if k then return k.row,nil,at end
+        for _,x in ipairs(sb) do if x.i==at+1 then return nil,x.o,at end end
+        return nil,nil,at
     end
     -- Our tile's row under the selection, or nil on SB's tiles.
     function self.selected()

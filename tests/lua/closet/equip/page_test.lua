@@ -23,6 +23,8 @@ local EquipPage = require('closet.equip.page')
 EquipPage.TICK = 0 -- Every test tick reads the list.
 local WARM = EquipPage.WARM
 EquipPage.WARM = 0 -- Every test tick runs every part (a_first_show_takes_one_part_a_frame checks the spread).
+local HOVER_WEAR = EquipPage.HOVER_WEAR
+EquipPage.HOVER_WEAR = 0 -- Every read wears its row (the_hover_wear_waits_for_the_cursor_to_rest checks the rest).
 
 local function suit(name)
     return {Outfit = name, Pack = 'p', Origin = 'custom', Slot = 'FullOutfit', Mesh = '/Game/S.S', Whole = true,
@@ -2371,6 +2373,60 @@ return run('page', {
     -- Perf round (869 ms in one frame in run16): the page's first show takes one part a frame: frame 1 the list,
     -- frame 2 our buttons, frame 3 the hints, from frame WARM on the studio and the hover's look. A page that went down
     -- and up again starts over.
+    -- Ruling (game check of 03602efe): the look under the cursor goes on the studio only after the cursor rested
+    -- HOVER_WEAR s on one row; rows passed while scrolling wear nothing. The list's rows (keys, pad and mouse read the
+    -- same cursor), SB's rows by index, a region page's rows and the salon's tiles alike; select wears at once.
+    the_hover_wear_waits_for_the_cursor_to_rest = function()
+        EquipPage.HOVER_WEAR = HOVER_WEAR
+        local good, why = pcall(function()
+            local p, s, L, S, ST = make({FullOutfit = 'x'})
+            L.rows = {row('custom:x'), row('custom:y'), row('custom:y2')}
+            Fits.PACKS.y2 = suit('Y2')
+            s.now = 1; L.at = 3; p.tick()
+            local shows = ST.shows
+            s.now = 1.05; L.at = 4; p.tick()
+            s.now = 1.10; L.at = 5; p.tick()
+            s.now = 1.15; L.at = 1; p.tick() -- SB's row 1: by index
+            s.now = 1.20; L.at = 2; p.tick()
+            eq(ST.shows, shows, 'rows passed 50 ms apart: no studio show')
+            s.now = 1.20 + HOVER_WEAR - 0.01; p.tick() eq(ST.shows, shows, 'not yet rested')
+            s.now = 1.20 + HOVER_WEAR + 0.001; p.tick() eq(ST.shows, shows + 1, 'rested on SB row 2: one show')
+            s.now = 2; L.at = 4; p.tick()
+            s.now = 2 + HOVER_WEAR + 0.001; p.tick() eq(ST.shows, shows + 2, 'rested on our row y')
+            same(map(ST.showing()), {FullOutfit = 'y'})
+            p.tick() eq(ST.shows, shows + 2, 'resting on: no other show')
+            -- Select wears at once: the next read shows it with no rest.
+            s.now = 3; L.at = 5; p.tick()
+            eq(p.pad('select'), true)
+            s.now = 3.01; p.tick() same(map(ST.showing()), {FullOutfit = 'y2'}, 'select: shown at the next read')
+            -- The salon's tiles: SB's by index, ours by row.
+            local a, b = {id = 'hair:h', fit = 'h'}, {id = 'hair:h2', fit = 'h2'}
+            S.up = true
+            local n = ST.shows
+            s.now = 4; S.sel = a; p.tick()
+            s.now = 4.05; S.sel = b; p.tick()
+            eq(ST.shows, n, 'salon tiles passed: no show')
+            s.now = 4.05 + HOVER_WEAR + 0.001; p.tick() eq(ST.shows, n + 1, 'rested on a salon tile')
+            eq(map(ST.showing()).Hair, 'h2')
+        end)
+        EquipPage.HOVER_WEAR = 0
+        if not good then error(why, 0) end
+    end,
+    a_region_row_wears_after_the_rest = function()
+        EquipPage.HOVER_WEAR = HOVER_WEAR
+        local good, why = pcall(function()
+            local p, s, _, _, ST, _, R = on_button({FullOutfit = 'x'}, 'head')
+            s.now = 1; eq(p.pad('select'), true)
+            local n = ST.shows
+            R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}; s.now = 1.1; p.tick()
+            R.sel = {id = 'Hair:h', slot = 'Hair', fit = 'h'}; s.now = 1.15; p.tick()
+            eq(ST.shows, n, 'region rows passed: no show')
+            s.now = 1.15 + HOVER_WEAR + 0.001; p.tick() eq(ST.shows, n + 1, 'rested')
+            same(map(ST.showing()), {FullOutfit = 'x', Hair = 'h'})
+        end)
+        EquipPage.HOVER_WEAR = 0
+        if not good then error(why, 0) end
+    end,
     a_first_show_takes_one_part_a_frame = function()
         EquipPage.WARM = WARM
         local good, why = pcall(function()

@@ -183,6 +183,9 @@ NONE.mode=function() return false end
 local CAM_WORDS={cam_left=true,cam_right=true,cam_up=true,cam_down=true,cam_in=true,cam_out=true,cam_reset=true,
     cam_mode=true,light_next=true,light_up=true,light_down=true,light_raise=true,light_lower=true}
 local EquipPage={TICK=0.1} -- s between two reads of SB's list and salon.
+-- s the cursor rests on one row or tile before its look goes on the studio (ruling, game check of 03602efe: the hover
+-- wear cost 50-147 ms and ran on every row passed while scrolling). Keys, pad and mouse alike; select wears at once.
+EquipPage.HOVER_WEAR=0.12
 -- The closet's pages in SB's list box, in the online page's 3840 by 2160 units. SB's list box has no readable geometry
 -- while paused [P11: GetCachedGeometry 0], so these are fixed numbers left of the studio EVE (the Exterior buttons sit
 -- near x 166-314 [P4 log mouse]): SB's Settings rows (1640 wide, drawn 60 right) from y 300 down to y 1900.
@@ -355,6 +358,22 @@ function EquipPage.new(o)
     -- (EquipPage.WARM), refused[look sig] = when a look the studio refused is asked again.
     local pace={n=0,refused={}}
     function pace.ok(k) return pace.n>=math.min(k,EquipPage.WARM) end
+    -- True once the cursor rested EquipPage.HOVER_WEAR s on the same row (kind, our row's id, the engine index) at
+    -- clock t; until then the next list read is pulled to the rest's end. No string is built: fields compared.
+    function pace.rest(kind,id,i,t)
+        local p=pace.pend
+        if not p then p={}; pace.pend=p end
+        if p.kind~=kind or p.id~=id or p.i~=i or not p.at then p.kind,p.id,p.i,p.at=kind,id,i,t end
+        if t-p.at>=EquipPage.HOVER_WEAR then return true end
+        if p.at+EquipPage.HOVER_WEAR<at then at=p.at+EquipPage.HOVER_WEAR end
+        return false
+    end
+    -- The row just selected counts as rested: its look goes on the studio at the next read.
+    function pace.rested(kind,id,i)
+        local p=pace.pend
+        if not p then p={}; pace.pend=p end
+        p.kind,p.id,p.i,p.at=kind,id,i,-math.huge
+    end
     local function show(c)
         local s=sig(c)
         if s==shown_sig then return end
@@ -395,13 +414,13 @@ function EquipPage.new(o)
     -- The row under the cursor now: {row, kind, target} (in the salon tile: SB's tile object under it).
     local function read(kind)
         if salon.shown() then
-            local row,tile=salon.hovered()
-            return {row=row,tile=tile,kind='hair',target=salon}
+            local row,tile,i=salon.hovered()
+            return {row=row,tile=tile,kind='hair',target=salon,i=i}
         end
         if not kind then return {kind=nil} end
         local row,i=list.hovered()
         local _,worn_at=list.worn_alias()
-        return {row=row,kind=kind,target=list,sb_worn=row==nil and i==worn_at}
+        return {row=row,kind=kind,target=list,sb_worn=row==nil and i==worn_at,i=i}
     end
     local function hover(now)
         cur=now
@@ -1365,6 +1384,7 @@ function EquipPage.new(o)
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
+        pace.rested(on_region(),row.id,nil)
         if custom_only() and row.fit then log('equip: wore custom '..tostring(row.fit)) end
         return true
     end
@@ -1433,6 +1453,7 @@ function EquipPage.new(o)
                 studio.comrade_wear(now.kind,studio.comrade_worn(now.kind)~=row.fit and row.fit or nil)
             else o.closet.wear(with(worn(),row,now.kind)) end
             mark_worn(now.target,now.kind)
+            pace.rested(now.kind,row.id,now.i)
         else return false end
         return true
     end
@@ -1973,7 +1994,8 @@ function EquipPage.new(o)
                 -- logs the studio (cam.probe) to show what moved.
                 local id=on_region()=='head' and row and row.id or nil
                 if id and id~=probed and cam.probe then probed=id; pcall(cam.probe,'head row '..tostring(id)) end
-                if not framing then show(region_look(row)) end -- Framing: the look kept.
+                -- Framing: the look kept. The row's look once the cursor rested on it (EquipPage.HOVER_WEAR).
+                if not framing and pace.rest(on_region(),row and row.id,nil,t) then show(region_look(row)) end
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 -- The hover part's sub-laps (sort, rules, read, then hover: the wear) name a slow hover pass.
                 sort_read(kind)
@@ -1989,7 +2011,8 @@ function EquipPage.new(o)
                 if not framing and pace.ok(EquipPage.WARM) then -- Framing: the look kept (the mouse moves the camera).
                     local now=read(kind)
                     lap('read')
-                    hover(now)
+                    cur=now -- The hints and select read the row under the cursor at once; the studio waits the rest.
+                    if pace.rest(now.kind,now.row and now.row.id,now.i,t) then hover(now) end
                 end
             end
             lap(on_region() and 'region' or 'hover')
@@ -2377,6 +2400,7 @@ function EquipPage.new(o)
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
         reselect,asked,release_at=nil,0,-math.huge
+        pace.pend=nil
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
