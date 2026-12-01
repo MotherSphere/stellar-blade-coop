@@ -812,7 +812,12 @@ return run('camera', {
             return find(path) end
         local a = s.actor
         a.LastSplineProgress, a.LastCameraRotationYaw, a.LastSplineComponentTag = 0.5, 3, 'Spline_Eve'
-        local face = obj('Mesh_Face', {SkeletalMesh = obj('/Game/F/AiK_Face.AiK_Face')})
+        -- The studio's face component is Mesh_Face_Jali (closet/equip/studio.lua NAMES; game log b14 path
+        -- BP_Studio_GameMenu_2.Mesh_Face_Jali), not EVE's Mesh_Face.
+        local face = obj('Mesh_Face_Jali', {SkeletalMesh = obj('/Game/F/AiK_Face.AiK_Face'),
+            RelativeLocation = {X = 0, Y = 1.5, Z = -2}})
+        function face:IsVisible() return false end
+        function face:K2_GetComponentLocation() return {X = 10, Y = 20, Z = 165.4} end
         local by = a.K2_GetComponentsByClass
         function a:K2_GetComponentsByClass(cls) if cls == SKIN then return {obj('Mesh_Body'), face} end
             return by(self, cls) end
@@ -822,7 +827,8 @@ return run('camera', {
         ok(l:find('camera: probe none:Face: camera 1.0 2.0 3.0 looking 1.000 0.000 0.000', 1, true), l)
         ok(l:find('progress 0.000 last 0.500; yaw 0.000 last 3.000; spline Spline_Eve', 1, true), l)
         ok(l:find('carrier Spline_Root -31.0 15.5 559.0, Ch_Light_Root -31.0 15.5 559.0', 1, true), l)
-        ok(l:find('face Class /Game/F/AiK_Face.AiK_Face', 1, true), l)
+        ok(l:find('face Class /Game/F/AiK_Face.AiK_Face visible false rel 0.0 1.5 -2.0 world 10.0 20.0 165.4', 1, true),
+            l)
         local n = #s.logs
         cam.tick(0.1, false, true) eq(#s.logs, n, 'not yet')
         for _ = 1, 10 do cam.tick(0.1, false, true) end

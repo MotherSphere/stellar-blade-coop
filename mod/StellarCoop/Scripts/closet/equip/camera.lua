@@ -147,8 +147,9 @@ Cam.TURN=90
 Cam.HEAD=1
 -- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
 Cam.PROBE_T=1
--- The face component the probe names the mesh of [R closet/head/wear.lua FACE]; its class [R closet/head/wear.lua].
-local FACE,SKINNED='Mesh_Face','/Script/Engine.SkeletalMeshComponent'
+-- The studio's face component the probe names the mesh of: Mesh_Face_Jali, not EVE's Mesh_Face [R closet/equip/
+-- studio.lua NAMES; game log b14: BP_Studio_GameMenu_2.Mesh_Face_Jali]; its class [R closet/head/wear.lua].
+local FACE,SKINNED='Mesh_Face_Jali','/Script/Engine.SkeletalMeshComponent'
 -- Moving the light around her (the pivot, camera mode only): SPIN degrees a Left or Right arrow, RAISE cm a Page Up or
 -- Page Down; SPIN_RATE degrees and LIFT_RATE cm a second with Square held and the right stick at full; MSPIN degrees
 -- and MLIFT cm a layout unit of a Shift + right drag. The height within LIFT either way. Starting values to tune in game.
@@ -677,7 +678,8 @@ function Cam.new(o)
     -- with no zoom or yaw change): the camera's place and front (shot), TargetSplineProgress, LastSplineProgress,
     -- TargetCameraRotationYaw, LastCameraRotationYaw and LastSplineComponentTag (ASBStudioActor +0x810, +0x814, +0x820,
     -- +0x824, +0x818 [V pass2]; names read in Ghidra 1 Dec 2026: 0x145efdf20, 0x145efdf08), every Spline_Root's
-    -- RelativeLocation and Mesh_Face's mesh. Each value '?' when it does not read.
+    -- RelativeLocation and the face component's mesh, IsVisible, RelativeLocation and world place (a hidden or moved
+    -- face also crops the framing). Each value '?' when it does not read.
     said_studio=function(tag)
         local a=U.valid(o.studio and o.studio())
         if not a then log('camera: probe '..tostring(tag)..': no studio'); return end
@@ -693,12 +695,19 @@ function Cam.new(o)
             end)
         end)
         local face=get(function()
-            local m
+            local f
             U.each(a:K2_GetComponentsByClass(U.find(SKINNED)),function(_,x)
                 x=U.valid(x)
-                if x and U.text(x:GetFName())==FACE then m=U.valid(x.SkeletalMesh) end
+                if x and U.text(x:GetFName())==FACE then f=x end
             end)
-            return m and full(m) or 'none'
+            if not f then return 'none' end
+            local function v3(g) local ok,p=pcall(g)
+                p=ok and U.value_of(p)
+                return p and tonumber(p.X) and ('%.1f %.1f %.1f'):format(p.X,p.Y,p.Z) or '?' end
+            local m=U.valid(f.SkeletalMesh)
+            return ('%s visible %s rel %s world %s'):format(m and full(m) or 'no mesh',
+                get(function() return tostring(f:IsVisible()) end),v3(function() return f.RelativeLocation end),
+                v3(function() return f:K2_GetComponentLocation() end))
         end)
         log(('camera: probe %s: camera %s; progress %s last %s; yaw %s last %s; spline %s; carrier %s; face %s')
             :format(tostring(tag),c and ('%.1f %.1f %.1f looking %.3f %.3f %.3f'):format(c.at.X,c.at.Y,c.at.Z,
