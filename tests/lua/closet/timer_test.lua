@@ -82,5 +82,28 @@ local tests={
         for _=1,300 do pass(0.001,0.002) end
         eq(#e.logs,2,'no summary while the menu is down')
     end,
+    -- Perf round 3 (run17: heap +10 to +30 MB per 10 s): a steady pass (no line, no summary) builds no table and no
+    -- string: 15 parts and 11 laps, 1000 passes with the collector stopped.
+    a_steady_pass_allocates_nothing=function()
+        local e=fake()
+        e.up=true
+        local function body() end
+        local laps={'list','salon','buttons','sort','rules','read','hover','frame','hints','studio','packs'}
+        local function equip() for _,l in ipairs(laps) do e.t.lap(l) end end
+        local names={'restore','open','packs','dress','head','head parts','options','equip','icons','colour',
+            'world tint','lily world','shape','probe','thumbs'}
+        local function pass()
+            for _,n in ipairs(names) do e.t.part(n,n=='equip' and equip or body) end
+            e.t.finish()
+        end
+        for _=1,5 do pass() end
+        collectgarbage('collect')
+        collectgarbage('stop')
+        local before=collectgarbage('count')
+        for _=1,1000 do pass() end
+        local kb=collectgarbage('count')-before
+        collectgarbage('restart')
+        ok(kb<1,('1000 passes allocated %.2f KB'):format(kb))
+    end,
 }
 run('timer_test',tests)
