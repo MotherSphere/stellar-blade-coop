@@ -1864,7 +1864,15 @@ function EquipPage.new(o)
         end
         -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;
         -- a hover read that misses the click must not leave it focused only).
-        local hovered=#stack==0 and button=='left' and buttons.hovered and (buttons.hovered() or hov)
+        -- S5 (game check of 2779a9bc): the pointer inside our tile's on-screen rectangle first; IsHovered read 0 on
+        -- Presets under the still pointer. IsHovered stays the second sign.
+        local placed=nil
+        if #stack==0 and button=='left' and px and py and buttons.under and not salon.shown() then
+            local line
+            placed,line=buttons.under(px,py)
+            log('equip: grid click by place: '..line)
+        end
+        local hovered=#stack==0 and button=='left' and (placed or buttons.hovered and (buttons.hovered() or hov))
         local f=not hovered and #stack==0 and button=='left' and buttons.focused and buttons.focused()
         if f and f~=focus.id then hovered=f end -- Focused by this click: the last frame's read had another.
         if #stack==0 and button=='left' and not hovered and last_hov and not salon.shown() then

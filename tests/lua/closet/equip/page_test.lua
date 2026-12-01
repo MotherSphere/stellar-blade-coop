@@ -1099,6 +1099,25 @@ return run('page', {
         eq(count(s.logs, 'equip: 1 left click(s) counted on the grid'), 1)
         eq(p.click('left'), true) same(R.opens, {'presets'}, 'its late bind presses nothing on the page')
     end,
+    -- S5 (game check of 2779a9bc): a counted click on Presets under the still pointer read 'presets copy 0/1, button
+    -- 0'. The pointer inside our tile's rectangle opens it with IsHovered 0; outside every tile it opens nothing. One
+    -- line per click with the pointer, the rectangles and the verdict.
+    a_grid_click_inside_our_tiles_rectangle_opens_it_without_hover = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1; s.clicking, s.clicks = true, 0
+        B.sb_hovered = function() return false end
+        function B.under(x, y)
+            local hit = x >= 10 and x < 80 and y >= 10 and y < 80 and 'presets' or nil
+            return hit, 'pointer ' .. x .. ',' .. y .. ': ' .. (hit or 'none')
+        end
+        s.now = 1; p.tick()
+        s.mouse = {200, 40}; s.clicks = 1; s.now = 1.1; p.tick()
+        eq(#R.opens, 0, 'outside the rectangle: nothing')
+        eq(count(s.logs, 'equip: grid click by place: pointer 200,40: none'), 1)
+        s.mouse = {40, 40}; s.clicks = 1; s.now = 2; p.tick()
+        same(R.opens, {'presets'}, 'inside the rectangle with hover 0: the tile opens')
+        eq(count(s.logs, 'equip: grid click by place: pointer 40,40: presets'), 1)
+    end,
     -- Review of bdd97964: a counted grid click that opened no page arms no CLICK_SAME guard. B21's late hint hover
     -- (Save preset) still acts, and a second hint click 0.35 s later acts too.
     a_counted_grid_click_with_a_late_hint_hover_acts = function()

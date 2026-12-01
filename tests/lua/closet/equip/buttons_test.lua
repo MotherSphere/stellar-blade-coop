@@ -160,6 +160,31 @@ return run('buttons', {
         box.children[1].btn.hover = false
         b.focus('body') eq(F.count('SetUserFocus WB_Equip_LookButton_C'), 1)
     end,
+    -- S5 (game check of 2779a9bc): under(x, y) finds our tile by its on-screen rectangle (cached geometry through
+    -- SlateBlueprintLibrary's LocalToViewport, the pointer's units) with no hover read; a tile whose rectangle reads
+    -- empty is no hit and says so.
+    under_finds_our_tile_by_its_rectangle = function()
+        F.reset()
+        local p = F.page({})
+        local b = make(p, {'head', 'body'})
+        b.tick()
+        local box = p.main.VerticalBox_0.children[4]
+        box.children[1].GetCachedGeometry = function() return {x = 100, y = 700, w = 70, h = 70} end
+        box.children[2].GetCachedGeometry = function() return {x = 0, y = 0, w = 0, h = 0} end
+        F.paths['/Script/UMG.Default__SlateBlueprintLibrary'] = F.obj('SlateBlueprintLibrary', {
+            GetLocalSize = function(_, g) return {X = g.w, Y = g.h} end,
+            LocalToViewport = function(_, pc, g, at, _, out)
+                assert(pc == PC, 'the controller as world context')
+                out.X, out.Y = g.x + at.X, g.y + at.Y
+            end})
+        local id, line = b.under(130, 720)
+        eq(id, 'head', 'inside with no hover')
+        eq(line, 'pointer 130,720; head 100,700 170,770 in; body no rect (empty (0,0 0,0)): head')
+        id, line = b.under(180, 720)
+        eq(id, nil, 'outside')
+        eq(line, 'pointer 180,720; head 100,700 170,770 out; body no rect (empty (0,0 0,0)): none')
+        F.paths['/Script/UMG.Default__SlateBlueprintLibrary'] = nil
+    end,
     -- S5: sb_hovered reads the mouse on SB's grid only: SB's tile (or a widget inside it) hovered, never ours.
     sb_hovered_reads_sbs_tiles_only = function()
         F.reset()

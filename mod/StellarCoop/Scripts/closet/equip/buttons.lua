@@ -48,7 +48,8 @@
 -- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
 --     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
--- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, sb_hovered() -> bool, info() -> string,
+-- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, under(x, y) -> region|nil, line,
+--     sb_hovered() -> bool, info() -> string,
 --     focus(region), forget(), stop()}
 local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
@@ -59,6 +60,8 @@ Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed pl
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
 local IMAGE='/Script/UMG.Image'
+-- GetLocalSize(Geometry), LocalToViewport(WorldContext, Geometry, Local, out Pixel, out Viewport): UMG engine API.
+local SLATE='/Script/UMG.Default__SlateBlueprintLibrary'
 local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C: Slate's hover lives on it.
 local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
 local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
@@ -556,6 +559,41 @@ function Buttons.new(o)
                 end
             end
         end
+    end
+    -- S5 (game check of 2779a9bc: a click on the still pointer on Presets read 'presets copy 0/1, button 0'): the
+    -- region of our tile whose on-screen rectangle holds x, y, and the line for the log. x, y are in
+    -- GetMousePositionOnViewport's units; the rectangle is the copy's cached geometry's corners (0, 0) and its local
+    -- size through SlateBlueprintLibrary's LocalToViewport, whose ViewportPosition is in the same units (DPI and
+    -- viewport scale applied by the engine). A tile whose rectangle reads nothing (P11 read the geometry 0 while
+    -- paused) says why and is no hit: closet/equip/page.lua then keeps IsHovered as its sign.
+    local function rect(w,pc)
+        local lib=U.find(SLATE)
+        local geo=U.value_of(w:GetCachedGeometry())
+        local size=U.value_of(lib:GetLocalSize(geo))
+        local a,b={},{}
+        lib:LocalToViewport(pc,geo,{X=0,Y=0},{},a)
+        lib:LocalToViewport(pc,geo,{X=size.X,Y=size.Y},{},b)
+        local x,y,x2,y2=tonumber(a.X),tonumber(a.Y),tonumber(b.X),tonumber(b.Y)
+        if not (x and y and x2 and y2) then error('no viewport position',0) end
+        if not (x2>x and y2>y) then error(('empty (%.0f,%.0f %.0f,%.0f)'):format(x,y,x2,y2),0) end
+        return x,y,x2,y2
+    end
+    function self.under(x,y)
+        local pc=controller()
+        local out,hit={},nil
+        for _,k in ipairs(kept) do
+            if live(k) then
+                local ok,x1,y1,x2,y2=pcall(rect,k.w,pc)
+                if not ok then out[#out+1]=('%s no rect (%s)'):format(k.id,tostring(x1))
+                else
+                    local inside=x>=x1 and x<x2 and y>=y1 and y<y2
+                    if inside and not hit then hit=k.id end
+                    out[#out+1]=('%s %.0f,%.0f %.0f,%.0f %s'):format(k.id,x1,y1,x2,y2,inside and 'in' or 'out')
+                end
+            end
+        end
+        return hit,('pointer %.0f,%.0f; %s: %s'):format(x,y,#out>0 and table.concat(out,'; ') or 'no buttons',
+            hit or 'none')
     end
     -- S5: whether a widget of SB's grid (VerticalBox_0's rows that are not ours, their tiles and the tiles' trees) reads
     -- the mouse's hover: a click there is SB's (closet/equip/page.lua holds SB only on a click that reads none).
