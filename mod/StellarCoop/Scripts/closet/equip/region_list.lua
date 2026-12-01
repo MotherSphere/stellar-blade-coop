@@ -82,6 +82,7 @@ local REFOCUS=5 -- Focus retakes an open at most: a focus read that never answer
 -- Favorites the cursor came on row 1 (game checks of 8ed5d184 and 0e3cff2c, B5b; the mover is not read: logged).
 local AT_HOLD=3
 local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class.
+local IMAGE='/Script/UMG.Image' -- UMG's image widget class: SB's sort key icon (B10).
 -- SB's list texts in WB_Equip_Inven (TITLE): true the page's name, false blank.
 RegionList.TEXTS={Text_ListName=true,Text_ListName_ar=true,Text_Sort=false,Text_Sort_ar=false,Text_Message=false}
 RegionList.SORTS={Text_Sort=true,Text_Sort_ar=true} -- SB's sort labels: their box is SB's sort mark (B10).
@@ -161,7 +162,42 @@ function RegionList.new(o)
                 elseif box:IsVisible() then
                     marks[#marks+1]={w=box,full=full(box),vis=box:GetVisibility()}
                     box:SetVisibility(HIDDEN)
-                    once(("region list: %s: SB's sort mark hidden (%s, no sort here)"):format(tostring(region),bname))
+                    -- Round 2: the box's children named, and whether SB's key icon (an Image) is inside it. None
+                    -- inside: an Image right beside the box (its parent's child just before or after it) is the key
+                    -- icon, Hidden too; a background drawn under the whole header is not beside the box.
+                    local img=U.find(IMAGE)
+                    local function is_img(w) local ok,y=pcall(function() return img and w:IsA(img) end) return ok and y end
+                    local names,inside={},false
+                    local function walk(w,depth)
+                        local n=0
+                        pcall(function() n=tonumber(w:GetChildrenCount()) or 0 end)
+                        for i=0,math.min(n,WALK_CAP)-1 do
+                            local c=U.valid(w:GetChildAt(i))
+                            if c then
+                                if depth==0 then names[#names+1]=U.text(c:GetFName()) or '?' end
+                                if is_img(c) then inside=true end
+                                if depth<3 then walk(c,depth+1) end
+                            end
+                        end
+                    end
+                    walk(box,0)
+                    local beside={}
+                    local up=not inside and U.valid(box.GetParent and box:GetParent())
+                    if up then
+                        local at=-1
+                        pcall(function() at=tonumber(up:GetChildIndex(box)) or -1 end)
+                        for _,i in ipairs(at>=0 and {at-1,at+1} or {}) do
+                            local c=i>=0 and U.valid(up:GetChildAt(i))
+                            if c and is_img(c) and c:IsVisible() then
+                                marks[#marks+1]={w=c,full=full(c),vis=c:GetVisibility()}
+                                c:SetVisibility(HIDDEN)
+                                beside[#beside+1]=U.text(c:GetFName()) or '?'
+                            end
+                        end
+                    end
+                    once(("region list: %s: SB's sort mark hidden (%s, no sort here; it holds %s; key icon Image "..
+                        "inside: %s%s)"):format(tostring(region),bname,#names>0 and table.concat(names,', ') or 'nothing',
+                        inside and 'yes' or 'no',#beside>0 and '; hidden beside it: '..table.concat(beside,', ') or ''))
                 end
             end
         end

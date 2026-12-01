@@ -414,7 +414,8 @@ return run('region_list', {
         r.tick() eq(box.vis, HIDDEN_V, 'hidden again')
         local said = 0
         for _, l in ipairs(spy.logs) do
-            if l == "region list: presets: SB's sort mark hidden (HorizontalBox_Sort, no sort here)" then said = said + 1 end
+            if l == "region list: presets: SB's sort mark hidden (HorizontalBox_Sort, no sort here; it holds Image_Key, "
+                .. "Text_Sort; key icon Image inside: yes)" then said = said + 1 end
         end
         eq(said, 1, 'one line')
         r.close() eq(box.vis, 0, "SB's visibility back")
@@ -427,6 +428,34 @@ return run('region_list', {
         for _, l in ipairs(spy.logs) do if l:find("SB's sort mark kept", 1, true) then kept = true end end
         ok(kept, 'kept: said why')
         r.close()
+    end,
+    -- B10 round 2: SB's key icon outside the sort label's box: the Image right beside the box is Hidden too and the
+    -- line says so; an Image not beside it (a header background) is kept; close gives both back.
+    a_sort_key_icon_beside_the_box_hides_too = function()
+        F.reset()
+        local p = F.page({})
+        local bg, box, key = F.panel('Image_HeaderBg'), F.panel('SizeBox_Sort'), F.panel('Image_Key')
+        local sort = F.text('Text_Sort', 'Default')
+        function sort:GetParent() return self.parent end
+        box.children, sort.parent = {sort}, box
+        for _, x in ipairs({bg, key, box}) do x.parent = p.list_root end
+        table.insert(p.list_root.children, 1, box)
+        table.insert(p.list_root.children, 1, key)
+        table.insert(p.list_root.children, 1, bg)
+        function p.header:GetParent() return p.list_root end
+        local r, spy = make(p, {title = function() return 'Presets' end})
+        r.open('presets', rows(), nil, p.lv)
+        eq(box.vis, HIDDEN_V, 'the box hidden') eq(key.vis, HIDDEN_V, 'the key icon beside it hidden')
+        eq(bg.vis, 0, 'the header background kept')
+        key.vis = 0 -- SB's refill showed it.
+        r.tick() eq(key.vis, HIDDEN_V, 'hidden again')
+        local said = 0
+        for _, l in ipairs(spy.logs) do
+            if l == "region list: presets: SB's sort mark hidden (SizeBox_Sort, no sort here; it holds Text_Sort; key "
+                .. "icon Image inside: no; hidden beside it: Image_Key)" then said = said + 1 end
+        end
+        eq(said, 1, 'one line')
+        r.close() eq(box.vis, 0, "SB's visibility back") eq(key.vis, 0)
     end,
     -- P3 (Schizo 1 Dec 2026): a region page's sort label (open's label: Default or Favorites) in SB's Text_Sort and its
     -- Arabic twin; a favourite row draws SB's favourite mark (bFavorites).
