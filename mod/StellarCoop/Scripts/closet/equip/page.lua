@@ -27,7 +27,8 @@
 --     pad_device=fn -> true while SB reads a pad, or nil,
 --     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
 --     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
---     nil, pause_sticks=fn(on) -> 'set'|'off'|nil (main/boot.lua's M.pause_sticks)}
+--     nil, pause_sticks=fn(on) -> 'set'|'off'|nil (main/boot.lua's M.pause_sticks),
+--     list_close=fn -> 'asked'|'off'|nil, why (closet/wiring.lua's coop_equip_list_close: SB's own list close) or nil}
 -- EquipPage.new(o) -> {shown, showing, sorting, pad, key, click, tick, forget, stop, filter, sort, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -68,6 +69,14 @@
 --     list; a custom outfit row's Colour key (D-pad Right, Right arrow, a click on its hint) opens its Colour and
 --     options page, which hides SB's list frame, tab strip and hint bar as a first entry; its back opens the Custom
 --     list again. R3 marks no favourite there.
+--     Back on the Custom list alone (Esc, B, a right click; Schizo 1 Dec 2026: one press) asks SB's own list close
+--     (o.list_close, SB's Cancel of its list state natively): SB's grid comes with the Nano Suit tile focused. Without
+--     the native close (an older DLL, coop off) back shows SB's list as before.
+--     The closet's sort comes back when its list opens again (Schizo 1 Dec 2026: 'remember what the sorting option
+--     was'). SB keeps one sort for its list, not one a slot: WB_Equip_Inven's C++ part holds it at +0x3c0, written by
+--     its sort step FUN_141dcda10; its refill FUN_141dc9810 keeps it when the slot's modes have it, else takes the
+--     slot's first mode (0x141dca2f0-0x141dca307) [V Ghidra 1 Dec 2026]. The same here: one closet sort kept with its
+--     list kind over SB's grid; a list of another kind drops it (that list has no Custom or Stock).
 --     The Custom list closing (Stock, back) gives SB's list the focus again. Each sort step and each closed page entry
 --     logs its cause once a Lua load ('closet sort step from ...', 'page entry <id> closed: <cause>').
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
@@ -213,6 +222,7 @@ function EquipPage.new(o)
     local sort=nil -- The closet's own sort on the Nano Suit list or Lily's Clothes: nil (SB's), 'custom' or 'stock'.
     local sort_last,sort_seen=nil,{} -- SB's SortIndex at the last read; the ones seen since SB's cycle started.
     local sort_kind=nil -- The list kind the closet sort was started on (a kind change drops it).
+    local kept=nil -- {kind, sort, away}: the closet sort its list closed with; away once SB's grid showed after it.
     local top_on=nil -- The top hold as last handed to pause_top (nil: none yet; the first tick sends false).
     local top_ok=false -- The top hold is set: SB's sort presses reach only Lua (else read from SortIndex).
     local top_at=-math.huge -- clock() when the top hold turned on: presses read in the TOP_SETTLE s after are dropped.
@@ -883,7 +893,14 @@ function EquipPage.new(o)
         if #stack==0 then
             ended(e,true)
             if e.region=='head' and cam.frame then cam.frame(false) end -- The framing from before the Head page.
-            if e.region=='custom' then sort_off(); focus_sb(e) -- Back on the Custom sort: SB's list as SB sorted it.
+            if e.region=='custom' then -- Back on the Custom sort: SB's own list close, else SB's list as SB sorted it.
+                local got,no=nil,'no list_close'
+                if o.list_close then got,no=o.list_close() end
+                log(("equip: back on the Custom list: SB's list close %s; Custom kept for the list's next open")
+                    :format(got=='asked' and 'asked' or 'not asked ('..tostring(got or no)..')'))
+                kept={kind=sort_kind,sort='custom'}
+                sort_off()
+                if got~='asked' then focus_sb(e) end
             elseif e.sb=='InvenOpen' then focus_sb(nil) -- SB opened its own list under it: that list keeps the keys.
             elseif e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
         elseif e.over then -- The region page under it again.
@@ -1010,6 +1027,7 @@ function EquipPage.new(o)
     -- One step of the closet's sort after SB's own: Custom (SB's cycle wrapped), then Stock, then SB's own again.
     -- cause: what stepped it (logged once a cause, with the sort it left).
     local function sort_step(cause)
+        kept=nil -- A sort chosen on the list: the one kept from before is old.
         why('step '..tostring(sort)..' '..cause,("closet sort step from %s: %s"):format(sort or "SB's",cause))
         if sort==nil then
             if not open_custom() then return end
@@ -1025,6 +1043,18 @@ function EquipPage.new(o)
             list.refresh()
             top(true)
         else sort_off() end
+    end
+    -- The closet sort its list closed with, again at that list's next open (kept): Custom opens the Custom list,
+    -- Stock filters SB's rows; the top hold on as at a sort step.
+    local function sort_again()
+        local k=kept
+        kept=nil
+        log(("equip: closet sort back at the list's open: %s (kept since the list closed)"):format(k.sort))
+        if k.sort=='custom' then
+            if not open_custom() then return end
+        else list.refresh() end
+        sort=k.sort
+        top(true)
     end
     -- The TextBlocks of SB's WB_Equip_Inven by full name ({w, text}); its ListView's entries are not walked (a
     -- ListView has no panel children). A widget of SB's own inside it (a UserWidget: no panel children, its own
@@ -1140,10 +1170,13 @@ function EquipPage.new(o)
     local function sort_read(kind)
         local sorted=kind=='suit' or Comrades.is(kind) -- The Nano Suit list or a comrade's Clothes.
         if not sorted and on_region()~='custom' then
-            if sort then sort_off() end
+            if sort then kept={kind=sort_kind,sort=sort}; sort_off() end
+            if kept and kind~=nil then kept=nil end -- Another kind's list: SB's refill drops a mode it has not.
+            if kept then kept.away=true end -- SB's grid: the closet sort waits for its list.
             sort_last,sort_seen,sort_kind=nil,{},nil
             return
         end
+        if kept and kept.kind~=kind then kept=nil end
         if sorted and sort_kind and sort_kind~=kind then
             if sort then sort_off() end
             sort_last,sort_seen=nil,{}
@@ -1163,9 +1196,11 @@ function EquipPage.new(o)
             sort_last,sort_seen,texts_by=v,{[v]=true},{}
             texts_at=inven_texts()
             keep_texts(texts_at,v)
+            if kept and kept.away and not sort then sort_again() end
             return
         end
         if v==sort_last then return end
+        kept=nil -- SB sorted its list: that sort is the one to keep now.
         local was=sort_last
         sort_last=v
         if not sort then learn_label(v) end

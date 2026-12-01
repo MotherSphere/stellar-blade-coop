@@ -309,6 +309,8 @@ local function make(w, real, opts)
         custom_rows = function() return {row('custom:x'), row('custom:y')} end,
         pause_top = function(on) s.tops = s.tops or {}; s.tops[#s.tops + 1] = on; return s.top_answer or 'set' end,
         pause_sticks = function(on) s.sticks = s.sticks or {}; s.sticks[#s.sticks + 1] = on; return 'set' end,
+        -- SB's own list close (coop_equip_list_close): asks counted; s.close_answer ('asked', 'off') or nil (none).
+        list_close = function() s.list_closes = (s.list_closes or 0) + 1; return s.close_answer end,
         top_presses = function() local n = s.top_n or 0; s.top_n = 0; return n end,
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
@@ -3490,5 +3492,80 @@ return run('page', {
         local m = 0
         for _, l in ipairs(s.logs) do if l:find("equip: SB's list texts not read: ", 1, true) then m = m + 1 end end
         eq(m, 1, 'the unread tree logged once')
+    end,
+    -- B1 (Schizo 1 Dec 2026: "it should only take one press"): back on the Custom list alone (Esc, B, a right click)
+    -- asks SB's own list close, so SB's grid comes in one press; SB's list is not focused for a second back. The
+    -- Custom sort is kept for the list's next open. Without the native close SB's list gets the focus as before.
+    back_on_the_custom_list_asks_sbs_list_close_by_pad_key_and_click = function()
+        for _, how in ipairs({'pad', 'key', 'click'}) do
+            local p, s, L, _, _, _, R = make({})
+            local focused = 0
+            s.W.lv.SetUserFocus = function() focused = focused + 1 end
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            eq(p.sort(), 'custom', how)
+            s.close_answer = 'asked'
+            focused = 0
+            if how == 'pad' then eq(p.pad('back'), true)
+            elseif how == 'key' then eq(p.key('back'), true)
+            else eq(p.click('right'), true) end
+            eq(s.list_closes, 1, how .. ': one ask') eq(R.up, false, how .. ': our list closed')
+            eq(p.showing(), false, how) eq(p.sort(), nil, how) eq(focused, 0, how .. ": SB's list not focused")
+            eq(count(s.logs, "equip: back on the Custom list: SB's list close asked; Custom kept for the list's next open"),
+                1, how .. ': the line')
+            -- An older DLL: SB's list as before, focused.
+            p, s, L = make({})
+            focused = 0
+            s.W.lv.SetUserFocus = function() focused = focused + 1 end
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            focused = 0
+            eq(p.key('back'), true)
+            eq(s.list_closes, 1) eq(p.sort(), nil) ok(focused >= 1, how .. ": no native close: SB's list focused")
+        end
+    end,
+    -- Schizo 1 Dec 2026: "ideally it should remember what the sorting option was when you return". SB keeps one sort
+    -- for its list (WB_Equip_Inven +0x3c0, kept by its refill FUN_141dc9810 when the slot has that mode): the closet's
+    -- Custom or Stock comes back when the same list opens again after SB's grid; a list of another kind drops it, as
+    -- does a sort chosen on the list.
+    the_closet_sort_comes_back_when_its_list_opens_again = function()
+        local function grid_then(p, s, L, kind)
+            L.kind = nil; s.now = s.now + 0.1; p.tick()
+            L.kind = kind; s.now = s.now + 0.1; p.tick()
+        end
+        -- Custom: back (one press), SB's grid, the Nano Suit list again: Custom again.
+        local p, s, L, _, _, _, R = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        s.close_answer = 'asked'
+        eq(p.key('back'), true) eq(p.sort(), nil)
+        s.now = s.now + 0.1; p.tick() eq(p.sort(), nil, "SB's list still up a frame: no reopen")
+        grid_then(p, s, L, 'suit')
+        eq(p.sort(), 'custom', 'Custom again') same(R.opens, {'custom', 'custom'}) eq(s.tops[#s.tops], true)
+        eq(count(s.logs, "equip: closet sort back at the list's open: custom (kept since the list closed)"), 1)
+        -- Stock: SB's own back leaves the list, the list again: Stock again.
+        p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), 'stock')
+        grid_then(p, s, L, 'suit')
+        eq(p.sort(), 'stock', 'Stock again') eq(p.filter(), 'stock') eq(s.tops[#s.tops], true)
+        -- Another kind's list between: dropped.
+        p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        grid_then(p, s, L, 'earring')
+        grid_then(p, s, L, 'suit')
+        eq(p.sort(), nil, "Earrings between: SB's own sort")
+        -- Lily's Clothes after the Nano Suit list: not carried.
+        p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        grid_then(p, s, L, 'lily')
+        eq(p.sort(), nil, 'not carried to Lily')
+        -- SB's own sort chosen after a back that left SB's list (no native close): that sort is kept, not Custom.
+        p, s, L = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.key('back'), true)
+        L.sort = 1; s.now = s.now + 0.1; p.tick()
+        grid_then(p, s, L, 'suit')
+        eq(p.sort(), nil, "SB's By Name chosen last: no Custom")
     end,
 })

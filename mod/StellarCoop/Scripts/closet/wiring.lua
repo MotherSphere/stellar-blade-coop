@@ -390,6 +390,25 @@ build={
 -- through M.tell. The studio camera and lights (closet/equip/camera.lua) write the studio actor, keep their preset in
 -- coop-closet-studio.txt and read main/boot.lua's pad bits and levels, held keys and mouse wheel and the kit's mouse.
 equip=function(M,Ui)
+    -- SB's own list close for Back on the Custom list (native/src/closet/equip_hold.h close_verdict), the closet's own
+    -- export (Schizo 1 Dec 2026): 'asked' (SB's next Equipment tick closes its list), 'off' (not the pinned game build,
+    -- coop off, or after its fault), or nil and why (an older DLL, no native part). How many of two arguments come back
+    -- is the answer, as main/boot.lua's M.pause_hold.
+    local function list_close(M)
+        local f,no=nil,'no native part'
+        if M.folder and package and package.loadlib then
+            f,no=package.loadlib(M.folder..'\\StellarCoop.dll','coop_equip_list_close')
+        end
+        return function()
+            if type(f)~='function' then
+                return nil,'the native part has no coop_equip_list_close ('..tostring(no)..')'
+            end
+            local got=select('#',f(0,0))
+            if got==1 then return 'asked' end
+            if got==2 then return 'off' end
+            return nil,'coop_equip_list_close answered '..got
+        end
+    end
     local Cam=require('closet.equip.camera')
     local cam=Cam.new({studio=equip.studio.actor,store=M.link and M.link.store(Cam.FILE),log=equip.log,
         pad_bits=function() return M.pad_bits and M.pad_bits() end,
@@ -414,6 +433,7 @@ equip=function(M,Ui)
         pause_top=function(on) if M.pause_top then return M.pause_top(on) end end,
         top_presses=function() if M.top_presses then return (M.top_presses()) end end,
         pause_sticks=function(on) if M.pause_sticks then return M.pause_sticks(on) end end,
+        list_close=list_close(M),
         -- SB's input device: 3 to 6 a pad, 1 or 2 a keyboard [R ui/kit/kit.lua device()].
         pad_device=function() local d=M.link and M.link.uidev and M.link.uidev(); return d~=nil and d>=3 and d<=6 end,
         tell=function(pick) if M.tell then M.tell(pick) end end,
