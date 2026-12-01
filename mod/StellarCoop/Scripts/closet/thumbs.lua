@@ -224,7 +224,7 @@ end
 
 -- Build or reuse the square cache PNG for fit. source is a pack OutfitImage object path or a Texture2D.
 -- User pak files are never written. nil when the engine cannot draw or export (framing then stays off for this Lua
--- load), and nil while this window's FRAME_BUDGET is spent (a later call frames it).
+-- load). Also nil while this window's FRAME_BUDGET is spent (a later call frames it).
 function Thumbs.ensure_framed(root, id, source, world)
     if not (root and id) then return nil end
     local dest = Thumbs.framed_file(root, id)

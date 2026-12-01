@@ -575,6 +575,15 @@ return run('camera', {
         cam.own(nil)
         eq(s.actor.destroyed, 3) eq(s.actor.lights[1].Intensity, 15)
     end,
+    -- The pause menu closed (page.forget calls stop) and opened again with the same owner: our lights come back.
+    own_applies_again_after_stop = function()
+        local cam, s = make()
+        cam.own('a closet page')
+        eq(#s.actor.added, 3)
+        cam.stop()
+        cam.own('a closet page')
+        eq(#s.actor.added, 6)
+    end,
     -- SB's yaw turns the components tagged Spline_Root [V Ghidra FUN_1424c41c0]; its own lights hang under
     -- Ch_Light_Root [V P3 log:92,139]. Ours are placed once, then attached there keeping their world place
     -- (EAttachmentRule KeepWorld 1), so SB's orbit carries them as it carries its own. Not placed again.

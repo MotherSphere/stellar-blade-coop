@@ -538,7 +538,7 @@ function Cam.new(o)
         pan,height=0,0
         carrier,nudged,saved=false,false,nil
         at=nil -- Read again next time: SB's values are back.
-        told=nil
+        told,owner=nil,nil -- The next own() applies again, even with the same owner as before.
         px,py=nil,nil
     end
     return self
