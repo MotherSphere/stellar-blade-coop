@@ -184,14 +184,15 @@ if M.settings then
     -- The studio camera's keys (closet/equip/camera.lua), only while the pause menu's Equipment page shows
     -- (closet/equip/page.lua's key takes the word): J and L turn, U and O zoom, I and K raise, C the camera mode,
     -- Backspace resets; its lights: V the next preset, Shift+U and Shift+O the intensity down and up, Page Up and Page
-    -- Down the light higher and lower (the camera mode only); P the hovered custom outfit's preview picture. Nothing
-    -- anywhere else.
+    -- Down the light higher and lower (the camera mode only); P the hovered custom outfit's preview picture; N Save
+    -- preset (the top Equipment screen only). Nothing anywhere else.
     -- Shift+U and Shift+O are bound before the plain U and O: a plain press within 0.2 s after one of them, if UE4SS
     -- also calls the plain bind for it, is the same press, dropped (as an F-key's).
     local shifted={} -- U or O to when it was last pressed with Shift (os.clock).
     for _,cam in ipairs({{'U','light_down','SHIFT'},{'O','light_up','SHIFT'},{'J','cam_left'},{'L','cam_right'},
             {'I','cam_up'},{'K','cam_down'},{'U','cam_in'},{'O','cam_out'},{'C','cam_mode'},{'BACKSPACE','cam_reset'},
-            {'V','light_next'},{'P','picture'},{'PAGE_UP','light_raise'},{'PAGE_DOWN','light_lower'}}) do
+            {'V','light_next'},{'P','picture'},{'PAGE_UP','light_raise'},{'PAGE_DOWN','light_lower'},
+            {'N','preset_save'}}) do
         bind(cam[1],cam[3],function()
             if not M.closet_equip.shown() then return end
             ExecuteInGameThread(function()

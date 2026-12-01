@@ -30,8 +30,8 @@ function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) en
 -- 2 not in front with XInput or after a change of focus until a fresh D-pad press; an older DLL never gives 4 and gives
 -- 1 for both), coop_fkey the
 -- lowest F-key held (13: 13 not in front). An older DLL without them: said once, the wheel refuses to open.
--- The closet's pad reads the same way: M.pad_bits() X, L3 and R3 held as bits, 1 X, 2 L3, 4 R3 (coop_padbits, 8
--- arguments: 1 + the bits, 1 not in front); M.pad_levels() the right stick's x and y (-1 to 1, up and right positive),
+-- The closet's pad reads the same way: M.pad_bits() X, L3, R3 and Back held as bits, 1 X, 2 L3, 4 R3, 8 Back
+-- (coop_padbits, 16 arguments: 1 + the bits, 1 not in front; an older DLL never gives 8); M.pad_levels() the right stick's x and y (-1 to 1, up and right positive),
 -- the left and right triggers (0 to 1) and the left stick's x and y (-1 to 1), from six coop_levels calls of 390
 -- arguments (1 + 65 * which + a level of 0 to 64, which 0 to 5 in that order; at rest not in front). An older DLL without them: said once, both nil.
 -- The closet camera's held keys: M.held_keys() the keys and mouse buttons held as bits, 1 right mouse, 2 middle mouse,
@@ -71,7 +71,7 @@ if loaded then
     local closet=missing.coop_padbits or missing.coop_levels
     if closet then log('Native pad bits and levels unavailable: '..closet)
     else
-        function M.pad_bits() return select('#',fns.coop_padbits(table.unpack(zeros,1,8)))-1 end
+        function M.pad_bits() return select('#',fns.coop_padbits(table.unpack(zeros,1,16)))-1 end
         function M.pad_levels()
             local got={32,32,0,0,32,32}
             for _=1,6 do

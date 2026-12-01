@@ -559,7 +559,7 @@ extern "C" __declspec(dllexport) int coop_fkey(void *) noexcept {
 
 // The closet's reads (closet/), in the same shape: the pads' last poll (coop_pad's), the keyboard and the mouse, never
 // the game's memory. Never throw, never wait.
-// coop_padbits (Lua passes 8): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3); 1 when no window of
+// coop_padbits (Lua passes 16): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3, 8 Back); 1 when no window of
 // SB's is in front.
 extern "C" __declspec(dllexport) int coop_padbits(void *) noexcept {
   using namespace coop::pose;

@@ -172,11 +172,11 @@ int main() {
     const int gone_sets = win.sets;
     assert(!hook.give_back(win, kMine) && win.sets == gone_sets && hook.window() == 0);
   }
-  // X, L3 and R3: coop_padbits' bits (1 X, 2 L3, 4 R3) of the buttons; no other button counts.
+  // X, L3, R3 and Back: coop_padbits' bits (1 X, 2 L3, 4 R3, 8 Back) of the buttons; no other button counts.
   using coop::closet::pad_bits;
   assert(pad_bits(0) == 0 && pad_bits(PadState::X) == 1 && pad_bits(PadState::LEFT_THUMB) == 2 &&
-         pad_bits(PadState::RIGHT_THUMB) == 4 && pad_bits(0xffff) == 7);
-  assert(pad_bits(uint16_t(~(PadState::X | PadState::LEFT_THUMB | PadState::RIGHT_THUMB))) == 0);
+         pad_bits(PadState::RIGHT_THUMB) == 4 && pad_bits(PadState::BACK) == 8 && pad_bits(0xffff) == 15);
+  assert(pad_bits(uint16_t(~(PadState::X | PadState::LEFT_THUMB | PadState::RIGHT_THUMB | PadState::BACK))) == 0);
   assert(pad_bits(PadState::X | PadState::RIGHT_THUMB) == 5);
   // The right stick and the triggers as coop_levels' answers: 1 + 65 * which + the level, which 0 right x, 1 right
   // y, 2 left trigger, 3 right trigger; a stick axis 0 to 64 (32 at rest), a trigger 0 to 64 (0 at rest).

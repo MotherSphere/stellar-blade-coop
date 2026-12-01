@@ -2096,6 +2096,41 @@ return run('page', {
         L.sb(); s.W.inven.vis = 4; p.tick()
         eq(c.top, false, "SB's list")
     end,
+    -- Schizo 1 Dec 2026: on the top Equipment screen only, Save preset saves EVE's whole look as a new preset
+    -- (presets.save, as Save current look) by N, the pad's Back (View: pad_bits 8, a press edge) or a click on its
+    -- hint; the hint then reads '<preset> saved' for SAVED s. Not on SB's list, a closet page, the salon or in
+    -- camera mode.
+    save_preset_on_the_top_screen = function()
+        local c = fake_cam()
+        local p, s, L, S = make({}, nil, {cam = c})
+        local h = T.en.closet.equip.hints
+        local function hint()
+            for _, x in ipairs(s.hint_line or {}) do if x.id == 'save_preset' then return x end end
+        end
+        L.kind = nil; s.W.inven.vis = 1; p.tick()
+        same(hint(), {h.save_preset, 'None', key = 'N', id = 'save_preset'}, "the keyboard hint: SB's N icon")
+        eq(p.key('preset_save'), true) same(s.saves, {'nil'}, 'N: a new preset, no name')
+        s.now = s.now + 0.2; p.tick()
+        eq(hint()[1], h.preset_saved:format('Preset 1'), 'the confirmation')
+        s.now = s.now + EquipPage.SAVED + 0.1; p.tick()
+        eq(hint()[1], h.save_preset, 'back after SAVED s')
+        s.pad_dev = true; s.now = s.now + 0.2; p.tick()
+        same(hint(), {h.save_preset, 'UI_SpecialLeft', id = 'save_preset'}, 'the pad hint: the View glyph')
+        s.bits = 8; s.now = s.now + 0.2; p.tick()
+        eq(#s.saves, 2, "the pad's Back") s.now = s.now + 0.2; p.tick()
+        eq(#s.saves, 2, 'held: one save') s.bits = 0; s.now = s.now + 0.2; p.tick()
+        s.hint_hover = 'save_preset'
+        eq(p.click('left'), true) eq(#s.saves, 3, 'a click on the hint')
+        s.hint_hover = nil
+        -- Not on SB's list, nor in camera mode, nor in the salon.
+        L.sb(); s.W.inven.vis = 4; s.now = s.now + 0.2; p.tick()
+        eq(hint(), nil, "no hint on SB's list") eq(p.key('preset_save'), false)
+        s.bits = 8; s.now = s.now + 0.2; p.tick() s.bits = 0
+        L.kind = nil; s.W.inven.vis = 1; s.now = s.now + 0.2; p.tick()
+        S.up = true; s.now = s.now + 0.2; p.tick()
+        eq(hint(), nil, 'no hint in the salon') eq(p.key('preset_save'), false)
+        eq(#s.saves, 3, 'nothing saved off the top screen')
+    end,
     camera_keys_reach_the_camera_on_sbs_list = function()
         local c = fake_cam()
         local p, s, L = make({}, nil, {cam = c})

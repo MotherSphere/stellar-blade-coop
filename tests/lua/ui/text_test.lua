@@ -552,6 +552,15 @@ for name in pairs(R.TEXT) do
         assert(Chat.clean('Left Right PgUp PgDn  '..text)=='Left Right PgUp PgDn  '..text,
             name..'.closet.equip.hints.'..k..': not clean')
     end
+    -- Save preset on the top Equipment screen (Schizo 1 Dec 2026) and its line after a save with a 12-place name:
+    -- within a label, clean chat text, one %s.
+    fits(name..'.closet.equip.hints.save_preset',eq.hints.save_preset,LABEL)
+    assert(select(2,eq.hints.preset_saved:gsub('%%s',''))==1,name..'.closet.equip.hints.preset_saved: one %s')
+    local saved=eq.hints.preset_saved:format(('W'):rep(12))
+    fits(name..'.closet.equip.hints.preset_saved',saved,LABEL)
+    for _,text in ipairs({eq.hints.save_preset,saved}) do
+        assert(Chat.clean(text)==text,name..'.closet.equip.hints: '..text..': not clean chat text')
+    end
     -- The Colour & options hint (D-pad Right, Right arrow) on a highlighted suit row: within a label (the hint line lays
     -- its hints out by their width), clean with its keyboard key name in front. No Colour and options row any more.
     fits(name..'.closet.equip.hints.colour',eq.hints.colour,LABEL)

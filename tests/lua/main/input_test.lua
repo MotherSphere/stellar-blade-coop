@@ -793,6 +793,9 @@ end)()
     -- Page Up and Page Down: the light higher and lower (closet/equip/camera.lua, the camera mode only).
     key('PAGE_UP'); key('PAGE_DOWN')
     assert(table.concat(ce.keys,' ')=='light_raise light_lower',table.concat(ce.keys,' ')) ce.keys={}
+    -- N: Save preset (closet/equip/page.lua takes it on the top Equipment screen only).
+    key('N')
+    assert(table.concat(ce.keys,' ')=='preset_save',table.concat(ce.keys,' ')) ce.keys={}
     -- the_favourite_key_is_sbs_g: G (SB's own Favorite hint) marks a favourite; F is SB's sort key on the Nano Suit
     -- list and never reaches the closet.
     key('G'); key('F')
@@ -802,7 +805,7 @@ end)()
     local page_key,calls=M.closet_equip.key,0
     M.closet_equip.key=function(w) calls=calls+1; return page_key(w) end
     clock=clock+0.3
-    for _,k in ipairs({'J','L','I','K','U','O','C','BACKSPACE','V','P','PAGE_UP','PAGE_DOWN'}) do key(k) end
+    for _,k in ipairs({'J','L','I','K','U','O','C','BACKSPACE','V','P','PAGE_UP','PAGE_DOWN','N'}) do key(k) end
     key('U','SHIFT'); key('O','SHIFT')
     assert(calls==0 and #hub.words==0,'not shown: the camera keys do nothing')
     M.closet_equip.key=page_key

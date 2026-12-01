@@ -78,22 +78,22 @@ assert(logged('keys: F6 is also bound by a mod loaded earlier; both run') and no
     and not logged('keys: F8 is also bound'),'Checked before our own bind')
 -- Every F-key but F10 bound once, with Shift, Ctrl, Alt, then alone (a modified press first); then Alt+Enter, Enter
 -- and the fifteen navigation keys (E for the tabs of the lobby's settings and of the Sessions screen, F for its
--- Refresh, G for the closet's favourite on the Equipment page; Esc last of them, after the closet camera's fourteen keys: Shift+U and Shift+O before the plain U and O, P,
--- Page Up and Page Down last), Tab (the chat box's quick strip),
+-- Refresh, G for the closet's favourite on the Equipment page; Esc last of them, after the closet camera's fifteen keys: Shift+U and Shift+O before the plain U and O, P,
+-- Page Up and Page Down, then N, Save preset, last), Tab (the chat box's quick strip),
 -- then the left mouse button (the co-op menu, the co-op saves' question) and the right one (the co-op menu).
-assert(#binds==44+2+15+14+1+2,#binds)
+assert(#binds==44+2+15+15+1+2,#binds)
 assert(binds[1].key=='Key.F1' and binds[1].modifiers[1]==0x10 and binds[2].modifiers[1]==0x11
     and binds[3].modifiers[1]==0x12 and binds[4].key=='Key.F1' and not binds[4].modifiers and binds[44].key=='Key.F12')
 for _,b in ipairs(binds) do assert(b.key~='Key.F10','F10 opens the console') end
 for i,k in ipairs({{'U',0x10},{'O',0x10},{'J'},{'L'},{'I'},{'K'},{'U'},{'O'},{'C'},{'BACKSPACE'},{'V'},{'P'},{'PAGE_UP'},
-        {'PAGE_DOWN'}}) do
+        {'PAGE_DOWN'},{'N'}}) do
     assert(binds[60+i].key=='Key.'..k[1] and mod(binds[60+i].modifiers)==k[2],'camera key '..k[1])
 end
 assert(binds[45].key=='Key.RETURN' and binds[45].modifiers[1]==0x12 and binds[46].key=='Key.RETURN'
     and not binds[46].modifiers and binds[58].key=='Key.E' and binds[59].key=='Key.F' and binds[60].key=='Key.G'
-    and binds[75].key=='Key.ESCAPE' and binds[76].key=='Key.TAB' and not binds[76].modifiers
-    and binds[77].key=='Key.LEFT_MOUSE_BUTTON' and binds[78].key=='Key.RIGHT_MOUSE_BUTTON' and not binds[77].modifiers
-    and not binds[78].modifiers)
+    and binds[76].key=='Key.ESCAPE' and binds[77].key=='Key.TAB' and not binds[77].modifiers
+    and binds[78].key=='Key.LEFT_MOUSE_BUTTON' and binds[79].key=='Key.RIGHT_MOUSE_BUTTON' and not binds[78].modifiers
+    and not binds[79].modifiers)
 local executed=executes
 press('F8'); assert(executes==executed+1 and #queued==1 and #asked==0,'Nothing runs before the flush')
 flush(); assert(executes==executed+1 and asked[1]=='leave' and printed[#printed-1]=='[StellarCoop] key F8: leave\n')
@@ -1526,7 +1526,8 @@ end)()
     assert(hu.hides==hides+1,'coop off takes the entry off')
 end)()
 
--- The pad reads for the closet: M.pad_bits() gives X, L3 and R3 held as bits (1, 2, 4) from coop_padbits' 8 arguments,
+-- The pad reads for the closet: M.pad_bits() gives X, L3, R3 and Back held as bits (1, 2, 4, 8) from coop_padbits' 16
+-- arguments,
 -- M.pad_levels() the right stick's x and y (-1 to 1), the triggers (0 to 1) and the left stick's x and y (-1 to 1) from
 -- six coop_levels calls of 390, each answer saying which level it is. An older DLL without them: one log line, both nil, the wheel's reads still load.
 ;(function()
@@ -1539,6 +1540,8 @@ end)()
     assert(M.pad_bits()==0,'nothing held')
     pr.bits=5
     assert(M.pad_bits()==5,'X and R3')
+    pr.bits=13
+    assert(M.pad_bits()==13,'X, R3 and Back')
     pr.levels={1+32,1+65+32,1+130,1+195,1+260+32,1+325+32}
     local rx,ry,lt,rt,lx,ly=M.pad_levels()
     assert(rx==0 and ry==0 and lt==0 and rt==0 and lx==0 and ly==0 and pr.calls==6,'at rest, in six calls')

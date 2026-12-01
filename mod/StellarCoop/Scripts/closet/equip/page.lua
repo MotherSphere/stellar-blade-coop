@@ -8,7 +8,7 @@
 -- o: {list, salon, studio (built by the wiring), model (closet/ui/model.lua's, no filter), rows=closet/equip/rows.lua,
 --     closet=M.closet (choices, wear, off), presets=M.closet_presets (save, choices, fav, is_fav),
 --     thumbs=M.closet_thumbs (run, snap, clear),
---     pause_page=fn -> the pause menu's tab or nil, pad_bits=fn -> X/L3/R3 bits (4 R3), dpad_held=fn -> coop_held's
+--     pause_page=fn -> the pause menu's tab or nil, pad_bits=fn -> X/L3/R3/Back bits (4 R3, 8 Back), dpad_held=fn -> coop_held's
 --     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (main/boot.lua's M.pause_hold), log, clock,
 --     page_model=closet/equip/page_model.lua's, master=fn -> the pause menu (M.pause_tab.master) or nil,
 --     words, guide_words, theme, pointer, sound (ui/kit/online_page.lua's inputs), online_page=nil (the kit's),
@@ -158,6 +158,7 @@ EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted p
 EquipPage.CLICK_SAME=0.5 -- s after a left click counted on a page in which the bind's left click is dropped.
 EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
+EquipPage.SAVED=2 -- s the Save preset hint reads '<preset> saved' after a save.
 -- Region tiles whose page is not built yet (Schizo 2026-11-30): Torso, Arms, Hips, Legs and Body
 -- show a coming soon message instead of a list of pieces.
 EquipPage.COMING={torso=true,arms=true,hips=true,legs=true,body=true}
@@ -196,6 +197,8 @@ function EquipPage.new(o)
     local base_kind,base_alias=nil,nil -- The list's kind and worn alias at the last read.
     local salon_base,salon_alias=false,nil -- The salon's worn alias read while it stays up.
     local r3,dpad=nil,nil -- The last R3 bit and coop_held answer (nil: no read yet).
+    local view_bit=nil -- The last Back (View) bit of pad_bits (nil: no read yet).
+    local saved=nil -- {n, at}: the preset Save preset made last and when.
     local shown_sig=nil -- The look the studio was asked to show.
     local reselect=nil -- The id of our row to select again after the refill a refresh asked for.
     local asked=0 -- The hold level hold(n) asked.
@@ -1109,6 +1112,37 @@ function EquipPage.new(o)
         return true
     end
     -- The picture word on our list row: a custom outfit's picture; told.
+    -- SB's top Equipment screen: no closet page, no SB list, no salon, not the camera mode.
+    local function top_screen()
+        return up and #stack==0 and o.pause_page()==1 and not salon.shown() and not sb_list_shown() and not cam_on
+    end
+    -- Save preset (Schizo, 1 Dec 2026): EVE's whole look as a new preset, as the Presets page's Save current look
+    -- (presets.save); presets still live only on the Presets page. On the top screen only. Its hint then reads
+    -- '<preset> saved' for SAVED s.
+    local function save_preset(how)
+        if not top_screen() then return false end
+        local n,why=o.presets.save(nil)
+        if not n then log('equip: no preset saved: '..tostring(why)); return true end
+        saved={n=n,at=clock()}
+        log('equip: Save preset by '..how..': preset '..n..' saved')
+        return true
+    end
+    -- The Save preset hint on the top screen, or nil: SB's View glyph on a pad (UI_SpecialLeft), N's key icon on the
+    -- keyboard; clickable.
+    local function save_hint()
+        if not top_screen() then return nil end
+        local t=(o.words and o.words() or {}).closet
+        local h=t and t.equip and t.equip.hints
+        if not (h and h.save_preset) then return nil end
+        local label=h.save_preset
+        if saved and clock()-saved.at<EquipPage.SAVED then
+            local name=nil
+            for _,x in ipairs(o.presets.list and o.presets.list() or {}) do if x.n==saved.n then name=x.name end end
+            label=h.preset_saved:format(name or t.presets.name:format(saved.n))
+        end
+        if o.pad_device and o.pad_device() then return {label,'UI_SpecialLeft',id='save_preset'} end
+        return {label,'None',key='N',id='save_preset'}
+    end
     local function picture()
         local row=cur and cur.target==list and cur.row
         if not (row and row.fit and row.id:find('^custom:')) then return false end
@@ -1251,6 +1285,7 @@ function EquipPage.new(o)
         if not up then return false end
         local c=cam_word(word)
         if c~=nil then return c end
+        if word=='preset_save' then return save_preset('N') end
         if on_region() then return region_word(word,false) end
         local b=on_button(word)
         if b~=nil then return b end
@@ -1279,6 +1314,7 @@ function EquipPage.new(o)
         -- A late bind of a click left_clicks ran: nothing under the page it pressed.
         if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
         if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
+        if button=='left' and hints.hovered and hints.hovered()=='save_preset' then return save_preset('a click') end
         if on_region() then
             if button=='right' then return back() end
             return button=='left' and region_select()
@@ -1397,6 +1433,9 @@ function EquipPage.new(o)
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
             local l=(bits//2)%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
+            local v=(bits//8)%2 -- Back (View) [R main/boot.lua M.pad_bits: 8 Back]
+            if v==1 and view_bit==0 then save_preset("the pad's View") end
+            view_bit=v
             -- The lighting set in Camera/Lighting holds everywhere (Schizo 1 Dec 2026): no page, list or row of ours
             -- changes it. Where the camera does not tick, keep() still puts it on a studio that came.
             if not cam_where() then
@@ -1434,6 +1473,8 @@ function EquipPage.new(o)
                 for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
             local line=camera_hints()
+            local sh=save_hint()
+            if sh then line=line or {}; line[#line+1]=sh end
             if can_colour() then
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 local c=eq and eq.hints and eq.hints.colour

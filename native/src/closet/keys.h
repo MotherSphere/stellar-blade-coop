@@ -4,7 +4,7 @@
 // The closet's native reads as glue/tick.cpp's exports hand them to Lua, free of Windows: the keyboard keys and mouse
 // buttons held now (coop_keys), the keys that walk the menu's rows (coop_nav) and their presses (coop_navpress), the
 // mouse wheel's notches (coop_wheel) with the game window's subclass that gets the presses and the notches (WheelHook)
-// and the pad's X, L3, R3, right stick and triggers (coop_padbits, coop_levels). UE4SS's binds see a key's press only:
+// and the pad's X, L3, R3, Back, right stick and triggers (coop_padbits, coop_levels). UE4SS's binds see a key's press only:
 // the closet camera reads its held keys here (right mouse drag orbits, middle mouse drag pans, I, J, K, L, U and O held
 // orbit and zoom, Shift + I, J, K, L pans, a left mouse drag on SB's top Equipment screen pans). It reads the mouse wheel here too, which GetAsyncKeyState cannot see.
 // tests/native/closet/keys_test.cpp checks this file on the build machine.
@@ -174,10 +174,13 @@ private:
   H window_{}; // The window subclassed, or none: the game thread's only.
 };
 
-// X, L3 and R3 of the buttons (ui/pad.h's PadState) as coop_padbits hands them to Lua: 1 X, 2 L3, 4 R3.
+// X, L3, R3 and Back (View) of the buttons (ui/pad.h's PadState) as coop_padbits hands them to Lua: 1 X, 2 L3, 4 R3,
+// 8 Back. Back is the closet's Save preset on the top Equipment screen: SB's Equipment dispatcher (FUN_141db2c60)
+// compares none of its action names there (Ghidra, build 26123051: UI_SpecialLeft, DAT_146f52f00 filled by
+// FUN_14076f000, is read only by the training room's FUN_141f76210 and FUN_141f77bd0).
 inline int pad_bits(uint16_t buttons) {
   return ((buttons & PadState::X) ? 1 : 0) | ((buttons & PadState::LEFT_THUMB) ? 2 : 0) |
-         ((buttons & PadState::RIGHT_THUMB) ? 4 : 0);
+         ((buttons & PadState::RIGHT_THUMB) ? 4 : 0) | ((buttons & PadState::BACK) ? 8 : 0);
 }
 
 // The sticks and the triggers as coop_levels hands them to Lua, one a call: which 0 right x, 1 right y, 2 left

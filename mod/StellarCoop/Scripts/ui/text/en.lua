@@ -606,10 +606,13 @@ return {
             -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name); colour:
             -- the D-pad Right or Right arrow hint on a highlighted suit row or salon tile (its Colour and options page).
             -- camera: the Camera/Lighting mode's name; move: the keys and Shift + right drag that move the light
-            -- around her in it; move_hold: Square held with the right stick (the pad's glyphs before it).
+            -- around her in it; move_hold: Square held with the right stick (the pad's glyphs before it). save_preset:
+            -- the top Equipment screen's Save preset (N, the pad's View); preset_saved: its line after a save (%s the
+            -- preset's name).
             hints={colour='Colour & options',camera='Camera/Lighting',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
                 zoom='Zoom',bright_hold='Hold + Zoom: Brightness',move='Move light',
-                move_hold='Hold: Move light'}},
+                move_hold='Hold: Move light',
+                save_preset='Save preset',preset_saved='%s saved'}},
         tabs={presets='Presets',head='Head',torso='Torso',arms='Arms',hips='Hips',intimate='Intimate',legs='Legs',body='Body',
             colour='Colour',weapon='Weapon',full='Full outfit'},
         slots={Face='Face',Hair='Hair',Ponytail='Ponytail',Ears='Ears',Eyes='Eyes',Makeup='Makeup',
