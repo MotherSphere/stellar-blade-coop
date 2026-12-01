@@ -1366,9 +1366,11 @@ function EquipPage.new(o)
     local function region_sort()
         local e=region_view() and stack[1]
         if not (e and sortable(e.region)) then return false end
+        -- The cursor's row kept across sorts: an empty Favorites list has none (game check of 8ed5d184: row 1).
         local row=region.selected()
+        if row then e.sort_at=row.id end
         e.sort=e.sort~='fav' and 'fav' or nil
-        region.open(e.region,region_rows(e.region,e.sort),menu(),sb_view(),row and row.id,region_label(e))
+        region.open(e.region,region_rows(e.region,e.sort),menu(),sb_view(),e.sort_at,region_label(e))
         log('equip: '..e.region..' page sort '..(e.sort or 'default'))
         return true
     end

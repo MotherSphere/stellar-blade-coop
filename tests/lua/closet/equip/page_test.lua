@@ -2392,8 +2392,12 @@ return run('page', {
             else s.hint_hover = 'region_sort'; eq(p.click('left'), true); s.hint_hover = nil end
             eq(R.label, T.en.closet.equip.sorts.fav, how .. ': Favorites')
             same(ids_of(R.rows), {'Glasses:g'}, how .. ': the favourites only')
+            -- Game check of 8ed5d184: back to Default the cursor went to row 1. With no row under the cursor (an empty
+            -- Favorites list) the row from before the sort is kept.
+            R.sel = nil
             if how == 'pad' then p.pad('refresh') else p.key('refresh') end
             eq(R.label, T.en.closet.equip.sorts.sb, how .. ': Default again') ok(#R.rows > 1, how)
+            eq(R.at, 'Glasses:g', how .. ': the cursor row kept')
         end
         -- The Presets page has no sort.
         local p, s, _, _, _, _, R = on_button({}, 'presets')
