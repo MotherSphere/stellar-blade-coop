@@ -203,6 +203,8 @@ EquipPage.SAVED=2 -- s the Save preset hint reads '<preset> saved' after a save.
 -- Region tiles whose page is not built yet (Schizo 2026-11-30): Torso, Arms, Hips, Legs and Body
 -- show a coming soon message instead of a list of pieces.
 EquipPage.COMING={torso=true,arms=true,hips=true,legs=true,body=true}
+-- s before a look the studio did not show is asked again (perf round: a failed wear was tried again at each pass).
+EquipPage.RETRY=1
 local HIDDEN=2 -- ESlateVisibility.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
@@ -346,13 +348,18 @@ function EquipPage.new(o)
         for _,x in ipairs(c) do parts[#parts+1]=tostring(x.fit)..':'..table.concat(x.slots or {},',') end
         return table.concat(parts,' ')
     end
+    local refused={} -- [look sig] = when a look the studio refused is asked again.
     local function show(c)
         local s=sig(c)
         if s==shown_sig then return end
+        if refused[s] and clock()<refused[s] then return end
         -- Nothing worn: SB's own look (the studio's dress refuses an empty list).
-        local ok
-        if #c==0 then ok=studio.show(nil) else ok=studio.show(c) end
-        if ok then shown_sig=s end
+        local ok,why
+        if #c==0 then ok,why=studio.show(nil) else ok,why=studio.show(c) end
+        if ok then shown_sig,refused=s,{}; return end
+        if not refused[s] then log('equip: the studio did not show the look ('..tostring(why)..'): asked again'
+            ..' every '..EquipPage.RETRY..' s') end
+        refused[s]=clock()+EquipPage.RETRY
     end
     -- Our rows of the kind's list marked worn by the closet's choices now.
     local function mark_worn(target,kind)

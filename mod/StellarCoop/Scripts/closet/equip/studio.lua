@@ -273,10 +273,18 @@ function Studio.new(o)
         return table.concat(out,'|')
     end
     -- Whether path is the mesh of a fit of ours (a pack suit, a hand fit).
+    -- Perf round: the meshes kept as a set while the catalogue stays (a new Fits.use makes a new Fits.PACKS).
+    local meshes,meshes_key={},nil
     local function fit_mesh(path)
         local fits=o.fits
-        for _,f in pairs(fits and (fits.all and fits.all() or fits.BY_ID) or {}) do if f.Mesh==path then return true end end
-        return false
+        local key=fits and (tostring(fits.PACKS)..'|'..tostring(fits.BY_ID))
+        if key~=meshes_key then
+            meshes,meshes_key={},key
+            for _,f in pairs(fits and (fits.all and fits.all() or fits.BY_ID) or {}) do
+                if f.Mesh then meshes[f.Mesh]=true end
+            end
+        end
+        return meshes[path]==true
     end
     -- S4 (sweep of c972e17c): after a custom outfit came off (closet body none) Mesh_Body kept drawing it while SB's
     -- rows were hovered. A dress made again over a studio that still wore our mesh reads that mesh as SB's own, and SB

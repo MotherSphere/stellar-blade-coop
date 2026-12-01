@@ -2366,6 +2366,21 @@ return run('page', {
         p.key('back')
         eq(F.count('SetSelectedIndex 5'), 1, 'SB index back')
     end,
+    -- Perf round: a look the studio refuses is asked again once an EquipPage.RETRY s, not at each pass; one line.
+    a_refused_look_waits_before_it_is_asked_again = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        function ST.show(c) ST.shows = ST.shows + 1; return false, 'busy' end
+        L.on('custom:y')
+        p.tick()
+        local n = ST.shows
+        ok(n >= 1, 'asked once')
+        p.tick() p.tick()
+        eq(ST.shows, n, 'not asked again before RETRY s')
+        s.now = s.now + EquipPage.RETRY
+        p.tick()
+        eq(ST.shows, n + 1, 'asked again after RETRY s')
+        eq(count(s.logs, 'equip: the studio did not show the look (busy): asked again every 1 s'), 1, 'one line')
+    end,
     a_shown_page_skips_the_hover_rules = function()
         local p, s, L, _, ST = make({FullOutfit = 'x'})
         L.on('custom:y'); p.tick()
