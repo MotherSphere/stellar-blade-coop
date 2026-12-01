@@ -106,6 +106,11 @@ local lily_colour=Colour.new({dress={},store=M.link and M.link.store(Studio.COLO
 local studio=Studio.new({lily_store=M.link and M.link.store(Studio.FILE),log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
     colour=colour,lily_colour=lily_colour,shape=shape,parts=true})
+-- Lily in the world (closet/lily_world.lua): her closet choice and her own palette on the world Lily's body, ticked
+-- after the world tint, stopped at coop off. Never on EVE: the player is never a candidate.
+local lily_world=require('closet.lily_world').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+    fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
+    lily_colour=lily_colour,worn=studio.lily_worn})
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
 -- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
@@ -327,6 +332,7 @@ M.closet.tick=function()
     M.guarded('closet icons',frame_icons)
     M.guarded('closet colour',colour.tick)
     M.guarded('closet world tint',world_tint.tick)
+    M.guarded('closet lily world',lily_world.tick)
     M.guarded('closet shape',shape.tick)
     M.guarded('closet probe',probe.tick)
     M.guarded('closet thumbs',thumbs.tick)
@@ -338,6 +344,7 @@ M.closet.stop=function()
     M.guarded('closet',dress_stop)
     M.guarded('closet head',head.stop)
     M.guarded('closet options',options.stop)
+    M.guarded('closet lily world',lily_world.stop)
     M.guarded('closet world tint',world_tint.stop) -- SB's suit values back before the colour records go.
     M.guarded('closet colour',colour.stop)
     M.guarded('closet shape',shape.stop)

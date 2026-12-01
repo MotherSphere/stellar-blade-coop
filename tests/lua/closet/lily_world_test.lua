@@ -1,0 +1,202 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- closet/lily_world.lua over a fake world: the player EVE and two other SBCharacters, one of them Lily (her
+-- MeshInfoList body wears the costume SB's GetEquipLilyMeshAssetPath gives), the real closet/dress.lua and fake options
+-- and colour painters. Her closet choice goes on her body only, again after SB dresses her again and after a map
+-- change; her own palette paints her; EVE is never dressed; coop off gives SB's Lily back.
+local run = dofile('tests/lua/closet/run.lua')
+package.loaded.UEHelpers = {GetPlayer = function() return nil end}
+
+local addresses = 0
+local function obj(path, fields)
+    local o = fields or {}
+    addresses = addresses + 1
+    o.path, o.alive, o.addr = path, true, addresses
+    o.type = function() return 'UObject' end
+    function o:IsValid() return self.alive end
+    function o:GetFullName() return 'Class ' .. self.path end
+    function o:GetAddress() return self.addr end
+    function o:IsA() return false end
+    return o
+end
+local function mesh(path, n)
+    local m = obj(path)
+    m.Skeleton = obj('/Game/Art/Skeleton.Skeleton')
+    m.Materials = {}
+    for i = 1, n do m.Materials[i] = {MaterialInterface = obj(path .. ':M' .. (i - 1))} end
+    return m
+end
+local function component(w, path)
+    local c = obj(path)
+    c.mats, c.overrides, c.hidden = {}, 0, {}
+    function c:SetSkeletalMesh(m) w.sets[#w.sets + 1] = self.path .. ' ' .. (m and m.path or 'nil'); self.SkeletalMesh = m end
+    function c:SetMaterial(i, m) self.mats[i] = m; self.overrides = math.max(self.overrides, i + 1) end
+    c.OverrideMaterials = {ForEach = function(_, f)
+        for i = 0, c.overrides - 1 do f(i + 1, {get = function() return c.mats[i] end}) end
+    end}
+    function c:GetNumMaterials() return self.SkeletalMesh and #self.SkeletalMesh.Materials or 0 end
+    function c:GetMaterial(i)
+        return self.mats[i] or (self.SkeletalMesh and self.SkeletalMesh.Materials[i + 1].MaterialInterface)
+    end
+    function c:GetNumLODs() return 1 end
+    function c:ShowMaterialSection(i, _, show, lod) self.hidden[lod .. ':' .. i] = not show or nil end
+    function c:ShowAllMaterialSections() self.hidden = {} end
+    function c:IsMaterialSectionShown(i, lod) return not self.hidden[lod .. ':' .. i] end
+    return c
+end
+
+local LEVEL = '/Game/Maps/World.World:PersistentLevel.'
+-- Her costume as GetEquipLilyMeshAssetPath would give it (a path with no object part) and its mesh.
+local COSTUME = '/Game/Art/Character/NPC/CH_NPC_Lily_02/CH_NPC_Lily_02_TypeB'
+local LILY_OWN = COSTUME .. '.CH_NPC_Lily_02_TypeB'
+local NEW_COSTUME = '/Game/Art/Character/NPC/CH_NPC_Lily_03/CH_NPC_Lily_03.CH_NPC_Lily_03'
+local EVE_SUIT = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29.CH_P_EVE_29'
+local NPC = '/Game/Art/Character/NPC/CH_NPC_01/CH_NPC_01_Body.CH_NPC_01_Body'
+local LSUIT = '/Game/L/Lily.Lily'
+
+-- An SBCharacter: CharacterDataId (BroadcastSpawnInfo) and a MeshInfoList whose first entry is its body.
+local function character(w, name, id, body_mesh)
+    local a = obj(LEVEL .. name)
+    local body = component(w, a.path .. '.Body')
+    body.SkeletalMesh = w.assets[body_mesh]
+    a.body = body
+    a.BroadcastSpawnInfo = {CharacterDataId = id}
+    a.MeshInfoList = {{MeshComponent = body}, {MeshComponent = nil}}
+    function a:AddComponentByClass() error('no added mesh on Lily (parts=false)') end
+    function a:K2_GetComponentsByClass() return {body} end
+    return a
+end
+
+local function world(o)
+    o = o or {}
+    local w = {assets = {}, log = {}, sets = {}, paints = {}, now = 100, worn = o.worn, path = COSTUME}
+    for _, p in ipairs({LILY_OWN, NEW_COSTUME, EVE_SUIT, NPC, LSUIT}) do w.assets[p] = mesh(p, 4) end
+    StaticFindObject = function(path)
+        if path:find('^/Game/') then return w.assets[path] end
+        return obj(path)
+    end
+    LoadAsset = function() end
+    FName = function(s) return s end
+    package.loaded['core.unreal'] = nil
+    package.loaded['closet.dress'] = nil
+    package.loaded['closet.tints'] = nil
+    package.loaded['closet.lily_world'] = nil
+    local Fits = require('closet.fits')
+    Fits.use({['l.suit'] = {UniqueFitID = 'l.suit', DisplayName = 'l.suit', Slot = 'FullOutfit',
+        File = '~mods\\P\\p.dekcns.json', Variants = {{Mesh = LSUIT, HiddenMats = {}}},
+        UserConfigs = {MaterialToggles = {}}}})
+    w.eve = character(w, 'EVE', 1, EVE_SUIT)
+    w.npc = character(w, 'NPC', 2, NPC)
+    w.lily = character(w, 'Lily', 30010, LILY_OWN)
+    w.chars = {w.eve, w.npc, w.lily}
+    local function painter(name)
+        return function()
+            local paint = function(parts, again) w.paints[#w.paints + 1] = {layer = name, parts = parts, again = again} end
+            if name == 'options' then
+                return paint, {owns = function() return false end, holds = function() return false end}
+            end
+            return paint
+        end
+    end
+    w.palette = o.palette or ''
+    w.L = require('closet.lily_world').new({log = function(m) w.log[#w.log + 1] = m end, fits = Fits,
+        options = {painter = painter('options')},
+        lily_colour = {painter = painter('colour'), words = function() return w.palette end},
+        toggles = function() end, packs = function() end, worn = function() return w.worn end,
+        clock = function() return w.now end, player = function() return w.eve end,
+        lily_path = function() return w.path end,
+        characters = function() return w.chars end})
+    return w
+end
+local function path(c) return c.SkeletalMesh and c.SkeletalMesh.path end
+local function colours(w)
+    local out = {}
+    for _, p in ipairs(w.paints) do if p.layer == 'colour' then out[#out + 1] = p end end
+    return out
+end
+local function count(w, needle)
+    local n = 0
+    for _, l in ipairs(w.log) do if l:find(needle, 1, true) then n = n + 1 end end
+    return n
+end
+local function done(f)
+    return function()
+        local good, why = pcall(f)
+        require('closet.fits').use(nil)
+        ok(good, why)
+    end
+end
+
+run('lily_world_test', {
+    her_choice_goes_on_the_world_lily_only = done(function()
+        local w = world({worn = 'l.suit'})
+        w.L.tick()
+        eq(path(w.lily.body), LSUIT, 'her closet outfit on her body')
+        eq(path(w.eve.body), EVE_SUIT, 'EVE is never dressed') eq(path(w.npc.body), NPC)
+        eq(count(w, 'lily: world l.suit on Class ' .. LEVEL .. 'Lily.Body'), 1)
+        local c = colours(w)
+        eq(c[#c].parts[1].c, w.lily.body, 'her own palette paints her')
+    end),
+    the_candidates_are_logged_once = done(function()
+        local w = world({worn = 'l.suit'})
+        w.path = '/Game/None/Nothing'
+        w.L.tick() w.now = w.now + 5 w.L.tick()
+        eq(count(w, 'lily: world candidate Class ' .. LEVEL .. 'Lily id 30010 body ' .. LILY_OWN), 1)
+        eq(count(w, 'lily: world candidate Class ' .. LEVEL .. 'EVE'), 0, 'the player is no candidate')
+        eq(count(w, 'lily: no world Lily'), 1, 'said once')
+        eq(path(w.lily.body), LILY_OWN, 'nothing dressed')
+    end),
+    the_player_is_never_lily = done(function()
+        local w = world({worn = 'l.suit'})
+        w.path = EVE_SUIT
+        w.chars = {w.eve, w.npc}
+        w.L.tick()
+        eq(path(w.eve.body), EVE_SUIT, 'EVE wears her suit')
+    end),
+    no_choice_and_no_palette_walks_for_nothing = done(function()
+        local w = world()
+        local walks = 0
+        w.chars = setmetatable({}, {__index = function() walks = walks + 1 end})
+        w.L.tick()
+        eq(walks, 0) eq(#w.paints, 0)
+    end),
+    her_palette_alone_paints_her_stock_costume = done(function()
+        local w = world({palette = 'primary=on:1,0,0'})
+        w.L.tick()
+        local c = colours(w)
+        eq(path(w.lily.body), LILY_OWN, 'her costume kept')
+        ok(#c > 0, 'painted') eq(c[#c].again, true)
+        eq(c[#c].parts[1].c, w.lily.body) same(c[#c].parts[1].slots, {}, 'no tint parameter on the fake costume')
+    end),
+    sb_dressing_her_again_puts_the_choice_back = done(function()
+        local w = world({worn = 'l.suit'})
+        w.L.tick()
+        w.lily.body.SkeletalMesh = w.assets[NEW_COSTUME] -- SB's equip of another costume.
+        w.L.tick() w.L.tick()
+        eq(path(w.lily.body), LSUIT, 'worn again')
+        w.worn = nil
+        w.L.tick()
+        eq(path(w.lily.body), NEW_COSTUME, "SB's newest costume back, not the older one")
+    end),
+    a_map_change_finds_her_again = done(function()
+        local w = world({worn = 'l.suit'})
+        w.L.tick()
+        w.lily.alive = false
+        local again = character(w, 'Lily2', 30010, LILY_OWN)
+        w.chars = {w.eve, again}
+        w.L.tick()
+        eq(path(again.body), LILY_OWN, 'no walk before FIND s')
+        w.now = w.now + 10
+        w.L.tick() w.L.tick()
+        eq(path(again.body), LSUIT, 'the new Lily dressed')
+    end),
+    stop_gives_sbs_lily_back = done(function()
+        local w = world({worn = 'l.suit'})
+        w.L.tick()
+        w.L.stop()
+        eq(path(w.lily.body), LILY_OWN, "SB's costume back")
+        local c = colours(w)
+        same(c[#c].parts, {}, 'her palette given back')
+    end),
+})

@@ -408,7 +408,7 @@ run('studio_test', {
         ok(w.studio.lily_wear('l.suit'))
         eq(file.line, 'l.suit', 'kept in its file') eq(w.studio.lily_worn(), 'l.suit')
         eq(count(w, 'lily: worn l.suit'), 1)
-        eq(count(w, 'lily: only the studio'), 1, 'no world Lily: said once')
+        eq(count(w, 'lily: only the studio'), 0, 'the world Lily is closet/lily_world.lua\'s')
         w.studio.lily(nil)
         w.studio.actor() w.studio.tick()
         eq(path(lily), LSUIT, 'off her list: her worn choice shows')

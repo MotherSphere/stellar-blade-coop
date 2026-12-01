@@ -579,7 +579,8 @@ package.loaded['closet.colour']={FILE='coop-closet-colour.txt',ROLES={'primary',
     co.o=o
     return {tick=function() co.ticks=co.ticks+1 end,stop=function() co.stops=co.stops+1 end,
         get=function() return 'off' end,set=function() return true,'co set' end,step=function() return true end,
-        off=function() return true,'co off' end,painter=function() return function() return 0 end end}
+        off=function() return true,'co off' end,painter=function() return function() return 0 end end,
+        words=function() return '' end}
 end}
 -- The closet's shape layer (closet/shape.lua; closet/shape_test tests it): what new got,
 -- its ticks and stops. No row, every value 0. It never runs: link.store here gives a name, not a file.

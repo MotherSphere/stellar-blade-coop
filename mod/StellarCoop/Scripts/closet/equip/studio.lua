@@ -70,7 +70,6 @@ function Studio.new(o)
     local lily_on=nil -- The fit Lily's dress wears now (nil: SB's own Lily).
     local lily_retry,lily_failed=-math.huge,nil -- A failed wear: tried again after FIND s, said once a fit.
     local lily_painted=nil -- What Lily's painters last covered.
-    local world_said=false -- 'only the studio shows' logged.
     -- The studio's own painters: the colour and shape ones ask the options painter's answers (owns, holds, shaped).
     local paint_options,answers=o.options.painter()
     local paint_colour=o.colour.painter(answers)
@@ -304,11 +303,6 @@ function Studio.new(o)
         if fit then saved,why=store.save(fit) else saved,why=store.clear() end
         if saved==false then log('lily: closet file not written: '..tostring(why)) end
         log(fit and ('lily: worn '..fit) or "lily: worn none: SB's own Lily back")
-        if fit and not world_said then
-            world_said=true
-            -- No world Lily actor or component is proven (lily-tint-facts 6): only the studio's Lily_Mesh_Body.
-            log('lily: only the studio shows her closet choice: no world Lily is proven')
-        end
         return true,fit and ('closet: Lily wears '..fit) or "closet: SB's own Lily"
     end
     function self.lily_worn() return lily_worn end

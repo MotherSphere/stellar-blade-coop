@@ -29,7 +29,9 @@ local function wire(raising, real)
         ['closet.equip.studio'] = {new = function(o)
             given.studio = o
             local p = part('studio')
+            given.studio_part = p
             p.show, p.forget = function() return true end, function() end
+            p.lily_worn = function() end
             return p
         end},
         ['closet.equip.list'] = {new = function(o)
@@ -89,6 +91,7 @@ local function wire(raising, real)
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', BACKUP = 'p1', new = function(o) given.presets = o; return {} end},
         ['closet.colour'] = {FILE = 'c', new = function() return part('colour') end},
+        ['closet.lily_world'] = {new = function(o) given.lily_world = o; return part('lily world') end},
         ['closet.tints'] = {world = function(o)
             given.world_tint = o
             local p = part('world tint')
@@ -136,7 +139,7 @@ local function arm(M, master)
     M.closet.tick()
 end
 
-local ALL = {'dress', 'head', 'options', 'world tint', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
+local ALL = {'dress', 'head', 'options', 'lily world', 'world tint', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
 
 local tests = {
     -- A preset is a snapshot of the dress's choices and the options, colour and shape layers: made after them, given
@@ -257,6 +260,8 @@ local tests = {
         eq(given.world_tint.dress, M.closet) eq(given.world_tint.colour, M.closet_colour)
         given.dress.unpaint()
         eq(given.unpainted, 1, "the dress's unpaint is the world tint's")
+        -- The world Lily (closet/lily_world.lua): her choice is the studio's, her palette her own.
+        eq(given.lily_world.worn, given.studio_part.lily_worn) eq(given.lily_world.lily_colour, given.studio.lily_colour)
     end,
     -- The studio part (closet/equip/studio.lua): one, with added parts (the PARTS pick: yes), ticked by the page
     -- after the list and the salon, after the options layer, under the page's guard.
@@ -268,7 +273,7 @@ local tests = {
         M.pause_page = function() return 1 end
         M.pause_tab, M.kit.paused = {master = function() return {} end}, function() return true end
         M.closet.tick()
-        same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'shape', 'probe',
+        same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'lily world', 'shape', 'probe',
             'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
@@ -421,7 +426,7 @@ local tests = {
             now = now + 0.1
             given.ticked = {}
             M.closet.tick() M.closet.tick()
-            eq(#given.ticked, 2 * 9 + 2, 'list and salon once in 0.1 s')
+            eq(#given.ticked, 2 * 10 + 2, 'list and salon once in 0.1 s')
             now = now + 0.1
             given.ticked = {}
             M.closet.tick()
