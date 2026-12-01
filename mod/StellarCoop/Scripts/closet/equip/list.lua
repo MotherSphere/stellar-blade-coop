@@ -414,9 +414,40 @@ function List.new(o)
     -- icons of the drawn rows and a selection asked meanwhile.
     local function step_fill(lv)
         local p=pend
+        local t0=List.clock()
+        -- Perf round 5 (run18: list 120-155 ms on a sort step): a fill runs in stages, each frame to List.BUDGET s:
+        -- SB's rows' aliases read, our rows listed (o.rows), our old rows taken out (from the end, so kept and the
+        -- list stay alike), then the new ones added. Our old rows stay drawn until the new ones are listed.
+        if p.stage=='owned' then
+            local sb=p.sb
+            while p.j<=#sb do
+                if p.j>1 and List.clock()-t0>=List.BUDGET then return end
+                local x=U.valid(sb[p.j].o)
+                p.j=p.j+1
+                local a=x and U.text(x.ItemAlias)
+                if a then p.owned[a]=true end -- nil: not read.
+            end
+            p.stage='rows'
+            if List.clock()-t0>=List.BUDGET then return end
+        end
+        if p.stage=='rows' then
+            p.rows,p.stage=o.rows(kind,p.owned) or {},'remove'
+            if List.clock()-t0>=List.BUDGET then return end
+        end
+        if p.stage=='remove' then
+            filled=false
+            while #kept>0 do
+                if List.clock()-t0>=List.BUDGET then return end
+                local m=kept[#kept]
+                kept[#kept]=nil
+                local x=U.valid(m.o)
+                if x then lv:RemoveItem(x) end
+            end
+            p.stage,memo='add',{}
+            if List.clock()-t0>=List.BUDGET then return end
+        end
         local src=p.src and U.valid(p.src)
         local props=src and List.props(src)
-        local t0=List.clock()
         for k=1,List.CHUNK do
             if k>1 and List.clock()-t0>=List.BUDGET then break end
             local row=p.rows[p.i]
@@ -442,18 +473,26 @@ function List.new(o)
         icons_ahead(lv,nil)
     end
     local function fill(lv,sb,mine)
-        for _,m in ipairs(mine) do lv:RemoveItem(m.o) end
-        kept,filled,dirty,memo,pend={},false,false,{},nil
+        -- Our rows as the list holds them now (SB's refill moved them, a fill stopped before): kept names them, the
+        -- entries known by address keep their rows, so the removal stage takes each out.
+        if not intact(sb,mine) then
+            local by={}
+            for _,k in ipairs(kept) do if k.at~=nil then by[k.at]=k end end
+            local now={}
+            for i,m in ipairs(mine) do local at=id_of(m.o); now[i]=by[at] or {o=m.o,at=at} end
+            kept,filled=now,false
+        end
+        dirty,memo=false,{}
+        local want=pend and pend.want
+        pend=nil
         local src=sb[1] and sb[1].o
         cls=src and U.valid(src:GetClass()) or U.valid(cls)
         if not cls then
             if not said then said=true; log('equip: no row class yet') end
             return
         end
-        local owned={}
-        for _,s in ipairs(sb) do local a=U.text(s.o.ItemAlias); if a then owned[a]=true end end -- nil: not read.
         base=#sb
-        pend={rows=o.rows(kind,owned) or {},i=1,src=src,marks={}}
+        pend={stage='owned',sb=sb,j=1,owned={},i=1,src=src,marks={},want=want}
         step_fill(lv)
     end
     -- The engine index of the last drawn entry of lv (shown: its drawn entries, else read now), -1 with none drawn,
@@ -598,7 +637,8 @@ function List.new(o)
             return nil
         end
         if k~=kind then kind,filled,pend=k,false,nil end
-        if dirty or not intact(sb,mine) then fill(lv,sb,mine) elseif pend then step_fill(lv) end
+        -- A running fill goes on (its stages keep the list as it found it); a list not intact after it is filled again.
+        if dirty or (not pend and not intact(sb,mine)) then fill(lv,sb,mine) elseif pend then step_fill(lv) end
         local row=self.hovered()
         local d=child(set,'WB_DetailSelect')
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.

@@ -51,7 +51,8 @@ return run('list', {
             local l = make(p, {n = 10})
             eq(l.tick(), 'suit')
             local first = ours(lv)
-            eq(first > 0 and first < 10, true, 'the first step stopped at its budget')
+            -- Perf round 5: the first step reads SB's aliases and lists our rows first (stages).
+            eq(first < 10, true, 'the first step stopped at its budget')
             local steps = 1
             while l.filling() and steps < 20 do
                 local before = ours(lv)
@@ -466,6 +467,45 @@ return run('list', {
         l.tick()
         eq(#p.lv.items, 51) eq(F.count('RemoveItem'), 10) eq(p.lv.items[49].ItemName, 'Ours 1')
         p.lv.select(48) eq(l.hovered().id, 'b:1')
+    end,
+    -- Perf round 5 (run18: list 120-155 ms on a sort step): a refresh runs in stages under List.BUDGET a frame (SB's
+    -- aliases, our rows listed, our old rows out, the new ones in); the old rows go out a budget a frame, and the end is
+    -- the same list as a refresh in one frame.
+    a_refresh_spreads_over_frames = function()
+        local clock, t = List.clock, 0
+        List.clock = function() return t end
+        List.BUDGET, List.CHUNK = BUDGET, CHUNK
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(20), focused = 1})
+            local n = 30
+            local l = make(p, {rows = function() return F.rows(n, n == 30 and 'a:' or 'b:') end})
+            local lv = p.lv
+            local add, remove, writes = lv.AddItem, lv.RemoveItem, 0
+            lv.AddItem = function(...) t = t + 0.001; writes = writes + 1; return add(...) end
+            lv.RemoveItem = function(...) t = t + 0.001; writes = writes + 1; return remove(...) end
+            l.tick()
+            while l.filling() do l.fill_step() end
+            eq(ours(lv), 30, 'the first fill in')
+            n = 25
+            l.refresh()
+            writes = 0
+            l.tick()
+            ok(ours(lv) >= 25, 'the old rows go out a budget a frame: ' .. ours(lv))
+            local most, steps = writes, 0
+            while l.filling() and steps < 100 do
+                writes = 0
+                l.fill_step()
+                steps = steps + 1
+                most = math.max(most, writes)
+            end
+            eq(ours(lv), 25, 'the new rows in')
+            ok(most <= 5, 'at most a budget of writes a frame: ' .. most)
+            eq(lv.items[21].ItemName, 'Ours 1') eq(lv.items[45].ItemName, 'Ours 25')
+            p.lv.select(20) eq(l.hovered().id, 'b:1')
+        end)
+        List.clock, List.BUDGET, List.CHUNK = clock, math.huge, math.huge
+        if not good then error(why, 0) end
     end,
     kind_comes_from_the_focused_button = function()
         F.reset()
