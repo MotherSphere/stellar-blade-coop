@@ -19,8 +19,9 @@
 --     8 right) or nil, pad_levels=fn -> M.pad_levels or nil (a closet page's slider drag and held repeat),
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
 --     nil, cam=closet/equip/camera.lua's or nil,
---     tell=fn(picker) (M.tell: a notice in the player's language) or nil, snapped=fn(fit) (a new preview picture
---     of fit: its icon imported again, our rows filled again) or nil, hints=closet/equip/hints.lua's or nil,
+--     tell=fn(picker) (M.tell: a notice in the player's language) or nil, made=fn(fit) (Make preview's new square
+--     icon of fit: imported again, our rows filled again) or nil, hints=closet/equip/hints.lua's or nil,
+--     frame_guide=closet/equip/frame_guide.lua's (default: a new one),
 --     pad_device=fn -> true while SB reads a pad, or nil,
 --     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
 --     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
@@ -132,10 +133,14 @@
 --     (o.pause_sticks, on a change; off at the first tick, on leaving and on forget). Its keys show in a hint line of
 --     SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's glyphs while SB reads a pad
 --     (o.pad_device), else the keyboard's key names; out of camera mode only its L3 or C.
---   Preview pictures (closet/thumbs.lua): the picture word (P, pad View held: the pad word menu) on SB's list with no
---     closet page up takes the hovered custom outfit's full.png from the studio camera (thumbs.snap with cam.shot()).
---     Told saved or failed (logged). On an SB row or anything else of ours: nothing, false. The camera mode takes neither word. A good picture calls
---     snapped(fit). Make preview pictures (pad A, Enter, Space, a click) starts the bulk run while paused:
+--   Make preview (Schizo 1 Dec 2026, closet/thumbs.lua's make): P, the pad's View held (the pad word menu) or a click
+--     on its hint on a row of ours (a custom or pack row of SB's lists, our salon tile, a region piece, a Custom list
+--     row; no closet page, not the camera mode) opens the framing mode: its square guide (closet/equip/frame_guide.lua)
+--     over the studio, hold 1, the camera free (the mouse as on the top screen, the keys' camera words, the pad's
+--     view: right stick turns, LT and RT zoom), the look kept. Enter, Space, A or a click on Take picture captures the
+--     guide's square into the fit's square icon (thumbs.make with cam.shot()), then made(fit) and a region page filled
+--     again; told saved or failed (logged). Esc, B or a click on Cancel leaves with no picture. On an SB row: nothing,
+--     false. Make preview pictures (pad A, Enter, Space, a click) starts the bulk run while paused:
 --     thumbs.run(false, nil, true), its answer logged; when a run it started ends, list.refresh() once.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
 --   The native hold (native/src/closet/equip_hold.h) keeps SB's Equipment and Hair Salon actions from SB: the level
@@ -239,6 +244,8 @@ function EquipPage.new(o)
     local bars_in=nil -- The pause menu's full name at that walk (another menu: walked again).
     local release_at=-math.huge -- Until this clock the hold stays 1: the press that closed the last page.
     local cam_on=false -- The camera mode as last handed to the hold.
+    local framing=nil -- Make preview's framing mode: {fit} while its guide shows (frame_start), else nil.
+    local guide=o.frame_guide or require('closet.equip.frame_guide').new({log=log})
     local sticks_on=nil -- The stick hold as last handed to pause_sticks (nil: none yet; the first tick sends false).
     local l3=nil -- The last L3 bit (the camera reads its own; this one only logs a refused press).
     local cam_said=nil -- The camera's refusal last logged (nil again once the camera works).
@@ -980,7 +987,7 @@ function EquipPage.new(o)
         return x~=nil and y~=nil and not (x>=A.x and x<A.x+A.w and y>=A.y and y<A.y+A.h)
     end
     local function cam_where()
-        if region_view() then return nil end
+        if framing or region_view() then return nil end
         if stack[1] and stack[1].region and not custom_only() then return 'camera: not on a closet page' end
         -- SB's Exterior grid, one of its lists or the Custom list in SB's list.
         if (#stack==0 or custom_only()) and not salon.shown() then return nil end
@@ -1005,7 +1012,7 @@ function EquipPage.new(o)
     -- SB's right stick paused in the camera mode and on a region page (our view turns and zooms there: cam.tick's view).
     local function sync()
         local m=cam.mode()==true
-        sticks(m or region_view())
+        sticks(m or region_view() or framing~=nil)
         if m==cam_on then return end
         cam_on=m
         self.hold((m or #stack>0) and 1 or 0)
@@ -1204,26 +1211,72 @@ function EquipPage.new(o)
         if o.pad_device and o.pad_device() then return {label,'UI_SpecialLeft',id='save_preset'} end
         return {label,'None',key='N',id='save_preset'}
     end
-    local function picture()
-        local row=cur and cur.target==list and cur.row
-        if not (row and row.fit and row.id:find('^custom:')) then return false end
-        local fit=row.fit
-        local ran,good,why=pcall(o.thumbs.snap,fit,cam.shot())
-        if not (ran and good) then
-            log('equip: preview picture not taken: '..tostring(ran and why or good))
-            if o.tell then o.tell(function(t) return t.closet.picture.failed end) end
-            return true
-        end
-        if o.snapped then o.snapped(fit) end
-        local name=Fits.get(fit) and Fits.get(fit).Outfit or fit
-        if o.tell then o.tell(function(t) return t.closet.picture.saved:format(name) end) end
-        return true
-    end
     -- A row with options to open: our custom outfit or pack row (fit), not a base-game row (a stock row: display; SB's
     -- own rows are nil). Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows.
     local function has_options(row) return row~=nil and row.fit~=nil and not row.display end
     -- A region page's pack piece (a slot and a fit): not None, a preset row or an action row.
     local function region_options(row) return has_options(row) and row.slot~=nil and not row.preset end
+    -- Make preview (Schizo 1 Dec 2026): the row of ours under the cursor that can take a picture: a custom or pack row
+    -- of SB's lists (the Nano Suit list, Lily's), our pack tile in the Hair Salon, a piece of a region page or a row of
+    -- the Custom list; nil elsewhere (a closet page, the camera mode, SB's rows, stock rows).
+    local function preview_row()
+        if cam_on or framing then return nil end
+        if region_view() then local r=region.selected(); return region_options(r) and r or nil end
+        if custom_only() then local r=region.selected(); return has_options(r) and r or nil end
+        if #stack>0 or not cur then return nil end
+        if (cur.target==list or cur.target==salon) and has_options(cur.row) then return cur.row end
+        return nil
+    end
+    -- The framing mode's end (a picture taken or Back): the guide goes, the hold back to the page's.
+    local function frame_end(why)
+        if not framing then return end
+        log('equip: Make preview of '..tostring(framing.fit)..' '..why)
+        framing=nil
+        pcall(guide.hide)
+        self.hold(#stack>0 and 1 or 0)
+    end
+    -- Make preview (P, the pad's View held, a click on its hint): the framing mode on the row under the cursor, its
+    -- guide (closet/equip/frame_guide.lua) over the studio; the camera free (mouse, keys, pad), every SB action held.
+    -- false: no row of ours to picture.
+    local function frame_start()
+        local row=preview_row()
+        if not row then return false end
+        local m=host()
+        if not (m and guide.show(m)) then return true end
+        framing={fit=row.fit}
+        self.hold(1)
+        log('equip: Make preview of '..row.fit..': framing')
+        return true
+    end
+    -- Take picture (Enter, Space, the pad's A, a click on its hint): the guide's square from the studio camera into the
+    -- row's square icon (thumbs.make), told; every row of its fit shows it (o.made). The framing mode ends either way.
+    local function frame_snap()
+        local fit=framing.fit
+        pcall(guide.hide) -- The guide out of the picture.
+        local ran,good,why=pcall(o.thumbs.make,fit,cam.shot(),require('closet.equip.frame_guide').BOX)
+        frame_end(ran and good and 'taken' or 'failed')
+        if not (ran and good) then
+            log('equip: preview picture not taken: '..tostring(ran and why or good))
+            if o.tell then o.tell(function(t) return t.closet.picture.failed end) end
+            return true
+        end
+        if o.made then o.made(fit) end
+        local e=region_view() and stack[1] or custom_only() and stack[1]
+        if e then -- A region page or the Custom list filled again on its row: its icon read again.
+            local r=region.selected()
+            region.open(e.region,e.rows or region_rows(e.region,e.sort),menu(),sb_view(),r and r.id,region_label(e))
+        end
+        local name=Fits.get(fit) and Fits.get(fit).Outfit or fit
+        if o.tell then o.tell(function(t) return t.closet.picture.saved:format(name) end) end
+        return true
+    end
+    -- A word in the framing mode: select takes the picture, back cancels, the rest is taken and does nothing (the
+    -- camera's keys reach it before).
+    local function frame_word(word)
+        if word=='select' then return frame_snap() end
+        if word=='back' then frame_end('cancelled') end
+        return true
+    end
     -- The Colour key on our list row: an outfit's Colour and options page (the preview look: worn with it); else
     -- nothing of ours (SB's rows and the stock rows: no page, as no hint).
     local function colour()
@@ -1322,6 +1375,7 @@ function EquipPage.new(o)
         if word=='back' then return back() end
         if word=='refresh' then region_sort(); return true end -- F, Triangle: Default and Favorites.
         if word=='fav' then region_fav(); return true end -- G.
+        if word=='menu' then frame_start(); return true end -- The pad's View held: Make preview.
         if word=='select' then return region_select() end
         if word=='right' and not pad and on_region()=='body' then return open(function() pm.open_shape() end) end
         if word=='right' and not pad and region_view() then colour(); return true end -- The Right arrow: Colour & options.
@@ -1362,6 +1416,7 @@ function EquipPage.new(o)
     end
     function self.pad(word)
         if not up then return false end
+        if framing then return frame_word(word) end
         if cam_on and word=='back' then return leave() end
         if on_region() then return region_word(word,true) end
         local b=on_button(word)
@@ -1372,7 +1427,7 @@ function EquipPage.new(o)
         end
         if word=='select' then return select() end
         if word=='refresh' then return salon.shown() and colour() or false end -- Y: salon Colour & options.
-        if word=='menu' then return picture() end -- View held.
+        if word=='menu' then return frame_start() end -- View held: Make preview.
         -- On a list, left and right are swallowed (the left stick makes them too). In the Hair Salon they move
         -- SB's grid, so they are not taken here.
         if salon.shown() then return false end
@@ -1380,6 +1435,11 @@ function EquipPage.new(o)
     end
     function self.key(word)
         if not up then return false end
+        if framing then -- The camera's keys move the view; C (its mode) does nothing there.
+            if CAM_WORDS[word] and word~='cam_mode' then cam.word(word); return true end
+            return frame_word(word)
+        end
+        if word=='picture' and frame_start() then return true end -- P: Make preview.
         local c=cam_word(word)
         if c~=nil then return c end
         if word=='preset_save' then return save_preset('N') end
@@ -1402,12 +1462,18 @@ function EquipPage.new(o)
         if word=='right' then return colour() end
         if word=='refresh' then return false end
         if word=='fav' then return fav() end
-        if word=='picture' then return picture() end -- P.
         return false
     end
     -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.
     function self.click(button)
         if not up then return false end
+        if framing then -- Its hints are its mouse path; a drag moves the camera.
+            local h=button=='left' and hints.hovered and hints.hovered()
+            if h=='snap' then return frame_snap() end
+            if h=='cancel' then frame_end('cancelled') end
+            return true
+        end
+        if button=='left' and hints.hovered and hints.hovered()=='preview' and frame_start() then return true end
         -- A late bind of a click left_clicks ran: nothing under the page it pressed.
         if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
         if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
@@ -1486,7 +1552,7 @@ function EquipPage.new(o)
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
                 region.tick()
-                show(region_look(region.selected()))
+                if not framing then show(region_look(region.selected())) end -- Framing: the look kept.
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 sort_read(kind)
                 -- Lily's Clothes (not a region page): one preview-mesh walk, even with no name hit (notes 23, 35).
@@ -1495,7 +1561,7 @@ function EquipPage.new(o)
                     pcall(o.studio.scan, 'lily')
                 end
                 equip_rules(kind)
-                hover(read(kind))
+                if not framing then hover(read(kind)) end -- Framing: the look kept (the mouse moves the camera).
             end
             clean=true -- A list read in this pass: a clean end of the pass ends the error state.
         end
@@ -1546,8 +1612,9 @@ function EquipPage.new(o)
                 local t=clock()
                 -- SB's top Equipment screen (no list, no page): a left drag pans and the wheel zooms there; on a region
                 -- page too with the mouse off our list (over it the wheel scrolls and a click picks), and the pad turns.
-                local view=region_view()
-                cam.tick(cam_at and t-cam_at or 0,#stack==0 and not sb_list_shown() or view and off_list(),view)
+                local view=region_view() or framing~=nil
+                cam.tick(cam_at and t-cam_at or 0,framing~=nil or #stack==0 and not sb_list_shown() or view and off_list(),
+                    view)
                 cam_at=t
                 sync()
             else
@@ -1621,11 +1688,27 @@ function EquipPage.new(o)
                     end
                 end
             end
+            if framing then -- The framing mode's own line: Take picture and Cancel (clickable).
+                local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
+                line=nil
+                if h then
+                    line=o.pad_device and o.pad_device() and {{h.snap,'Positive',id='snap'},{h.cancel,'Negative',id='cancel'}}
+                        or {{h.snap,'None',key='Enter',id='snap'},{'Esc  '..h.cancel,'None',id='cancel'}}
+                end
+            elseif preview_row() then -- Make preview on a row of ours: View (pad), P (keys), clickable.
+                local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
+                if h and h.preview then
+                    line=line or {}
+                    line[#line+1]=o.pad_device and o.pad_device() and {h.preview,'UI_SpecialLeft',id='preview'}
+                        or {h.preview,'None',key='P',id='preview'}
+                end
+            end
             show_hints(line)
             local names=(((o.words and o.words() or {}).closet or {}).equip or {}).sorts
             local ok_label,e_label=pcall(label_show,sort and names and names[sort] or nil)
             if not ok_label then why('label',"SB's sort label: "..tostring(e_label)) end
-            if on_region() and not custom_only() then
+            if framing then -- Its words only (pad words and keys): no R3, D-pad or count here.
+            elseif on_region() and not custom_only() then
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: in the camera mode the light preset, on Body the
                 -- Shape page, on a pack piece its Colour and options page. R3 in the camera mode: its reset.
                 local edge=h==3 and dpad~=nil and dpad~=3
@@ -1689,6 +1772,7 @@ function EquipPage.new(o)
         studio.tick()
     end
     local function reset(cause)
+        if framing then framing=nil; pcall(guide.hide) end
         drop(cause)
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil

@@ -165,6 +165,11 @@ local function make(w, real, opts)
         end,
         clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end,
         running = function() return s.running == true end,
+        make = function(fit, shot, box)
+            s.thumbs[#s.thumbs + 1] = {'make', fit, shot, box}
+            if s.snap_fails then return false, 'closet thumbs: no closet camera' end
+            return true, 'framed.png'
+        end,
         snap = function(fit, shot, slot)
             s.thumbs[#s.thumbs + 1] = {'snap', fit, shot, slot}
             if s.snap_fails then return false, 'closet thumbs: no closet camera' end
@@ -277,7 +282,10 @@ local function make(w, real, opts)
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
-        snapped = function(fit) s.snapped = s.snapped or {}; s.snapped[#s.snapped + 1] = fit end,
+        made = function(fit) s.made = s.made or {}; s.made[#s.made + 1] = fit end,
+        -- Make preview's guide: s.guide true while shown, its shows counted.
+        frame_guide = {show = function() s.guide, s.guide_shows = true, (s.guide_shows or 0) + 1; return true end,
+            hide = function() s.guide = false end, shown = function() return s.guide == true end},
         guide_words = function() return {} end,
         theme = {text = 't', grey = 'g', beta = 'b', focus = 'f', clear = 'c'},
         pointer = function() if s.mouse then return s.mouse[1], s.mouse[2] end end,
@@ -1570,24 +1578,53 @@ return run('page', {
         s.running = false
         p.tick() eq(L.refreshes, before + 1, 'ended: refreshed') p.tick() eq(L.refreshes, before + 1, 'once')
     end,
-    -- Task 10: the picture word (P, pad View held: the pad word menu) on a custom outfit takes its picture from the
-    -- studio camera; on an SB row nothing and false. Told.
-    picture_by_p_and_view_held = function()
-        local c = fake_cam()
+    -- P5 Make preview (Schizo 1 Dec 2026): P, the pad's View held (menu) or a click on its hint on a row of ours opens
+    -- the framing mode: the guide shows, every SB action held, the camera free (mouse, pad view); Enter, Space, A or a
+    -- click on Take picture captures the guide's square (thumbs.make with the guide's BOX) into the row's icon
+    -- (o.made), told; Esc, B or a click on Cancel leaves it; nothing on SB's rows.
+    make_preview_by_p_view_and_click = function()
+        local Guide = require('closet.equip.frame_guide')
         local SHOT = {at = {X = 1, Y = 2, Z = 3}, look = {X = 101, Y = 2, Z = 3}, tanv = 0.2666}
-        function c.shot() return SHOT end
-        local p, s, L = make({FullOutfit = 'y'}, nil, {cam = c})
-        L.on('custom:x'); p.tick()
-        eq(p.key('picture'), true) same(s.thumbs, {{'snap', 'x', SHOT}}, 'P')
-        eq(p.pad('menu'), true) same(s.thumbs[2], {'snap', 'x', SHOT}, 'View held')
-        eq(#s.thumbs, 2, 'once each') eq(s.tells[#s.tells], T.en.closet.picture.saved:format('X'))
-        same(s.snapped, {'x', 'x'}, 'snapped once a good picture')
-        L.sb(); p.tick()
-        eq(p.key('picture'), false, 'SB row: P') eq(p.pad('menu'), false, 'SB row: View held') eq(#s.thumbs, 2)
-        s.snap_fails = true
-        L.on('custom:x'); p.tick()
-        eq(p.key('picture'), true) eq(s.tells[#s.tells], T.en.closet.picture.failed)
-        eq(#s.snapped, 2, 'never on a failure')
+        for _, how in ipairs({'key', 'pad', 'click'}) do
+            local c = fake_cam()
+            function c.shot() return SHOT end
+            function c.tick(_, top, view) c.ticks = c.ticks + 1; c.top, c.view = top, view end
+            local p, s, L = make({FullOutfit = 'y'}, nil, {cam = c})
+            L.on('custom:x'); p.tick()
+            if how == 'key' then eq(p.key('picture'), true)
+            elseif how == 'pad' then eq(p.pad('menu'), true)
+            else s.hint_hover = 'preview'; eq(p.click('left'), true); s.hint_hover = nil end
+            eq(s.guide, true, how .. ': the guide shows') eq(held(s), 1, how .. ': every SB action held')
+            p.tick() eq(c.top, true, how .. ': the mouse moves the camera') eq(c.view, true, how .. ': the pad too')
+            local ids = {}
+            for _, h in ipairs(s.hint_line or {}) do ids[#ids + 1] = h.id end
+            same(ids, {'cancel', 'snap'}, how .. ': Take picture, then Cancel (the hints right to left)')
+            eq(p.key('cam_left'), true) same(c.words, {'cam_left'}, how .. ': J turns')
+            eq(p.key('down'), true) eq(p.pad('right'), true) eq(#s.opens, 0, how .. ': nothing else runs')
+            if how == 'key' then eq(p.key('select'), true)
+            elseif how == 'pad' then eq(p.pad('select'), true)
+            else s.hint_hover = 'snap'; eq(p.click('left'), true); s.hint_hover = nil end
+            same(s.thumbs, {{'make', 'x', SHOT, Guide.BOX}}, how .. ': the guide square')
+            same(s.made, {'x'}, how .. ': its icon read again') eq(s.guide, false, how .. ': the guide gone')
+            eq(s.tells[#s.tells], T.en.closet.picture.saved:format('X')) eq(held(s), 3, how .. ': our row: pick')
+            -- Back leaves it with no picture.
+            p.key('picture')
+            if how == 'key' then p.key('back') elseif how == 'pad' then p.pad('back')
+            else s.hint_hover = 'cancel'; p.click('left'); s.hint_hover = nil end
+            eq(s.guide, false, how .. ': cancelled') eq(#s.thumbs, 1, how .. ': no picture')
+            s.snap_fails = true; p.key('picture'); p.key('select')
+            eq(s.tells[#s.tells], T.en.closet.picture.failed) eq(#s.made, 1, how .. ': never on a failure')
+            L.sb(); p.tick()
+            eq(p.key('picture'), false, 'SB row: P') eq(p.pad('menu'), false, 'SB row: View held')
+        end
+        -- A region piece: its region page filled again on its row afterwards.
+        local p, s, _, _, _, _, R = on_button({}, 'head')
+        p.pad('select')
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
+        p.tick() eq(p.pad('menu'), true) eq(s.guide, true, 'a region piece')
+        local opens = #R.opens
+        p.pad('select') eq(#R.opens, opens + 1, 'the Head page again') eq(R.at, 'Glasses:g')
+        eq(p.showing(), true) eq(held(s), 1)
     end,
     reset_asks_first = function()
         local p, s, L = make({FullOutfit = 'x'})
@@ -2406,8 +2443,9 @@ return run('page', {
         local h = T.en.closet.equip.hints
         s.pad_dev = true
         L.on('custom:x'); p.tick()
-        same(shows[#shows], {{h.colour, 'UI_DPad_Right', id = 'colour'}, {h.camera, 'UI_LeftThumbstick'}},
-            'L3 Camera on a custom outfit row of SB\'s list, Colour & options beside it')
+        same(shows[#shows], {{h.preview, 'UI_SpecialLeft', id = 'preview'}, {h.colour, 'UI_DPad_Right', id = 'colour'},
+            {h.camera, 'UI_LeftThumbstick'}},
+            'L3 Camera on a custom outfit row of SB\'s list, Colour & options and Make preview beside it')
         p.key('cam_mode'); p.tick()
         local line = shows[#shows]
         -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, Square held + right stick the
@@ -2426,8 +2464,8 @@ return run('page', {
         same(line[6], {h.light, 'None', key = 'V'})
         eq(line[4][1], 'Left Right PgUp PgDn  ' .. h.move) eq(line[3][1], 'Shift+Right drag  ' .. h.move)
         p.key('cam_mode'); p.tick()
-        same(shows[#shows], {{h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour'},
-            {h.camera, 'None', key = 'C'}})
+        same(shows[#shows], {{h.preview, 'None', key = 'P', id = 'preview'},
+            {h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour'}, {h.camera, 'None', key = 'C'}})
         same(s.tells, {}, 'no notice')
         -- A region page: the camera line too (Schizo 1 Dec 2026: its bottom bar was empty).
         L.kind = nil; s.W.inven.vis = 1; p.tick()

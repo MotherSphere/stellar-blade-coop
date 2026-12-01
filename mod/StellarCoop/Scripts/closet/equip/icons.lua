@@ -10,7 +10,7 @@
 --
 -- o: {import=fn(file) -> Texture2D|nil (default: ImportFileAsTexture2D, kept as above), log, folder=the mod folder
 --     (the preview pictures), exists=fn(file) -> bool (default io.open)}
--- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\''|nil, glyph(name) -> the path of
+-- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\'' and its texture, or nil, glyph(name) -> the path of
 --     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, frame_next() -> fit, path, texture | nil,
 --     waiting() -> how many icons wait for a frame, drop(file), forget()}
 -- A pack image is never framed while a row is built (game check of 77d1e14c: 4520 ms on the salon's open frame). The
@@ -67,7 +67,7 @@ function Icons.new(o)
     function self.path(file)
         local c=cache[file]
         local t=c and U.valid(c.o)
-        if t and U.text(t:GetFullName())==c.full then return c.path end
+        if t and U.text(t:GetFullName())==c.full then return c.path,t end
         local ok,x=pcall(import,file)
         x=ok and U.valid(x)
         if not x then
@@ -77,7 +77,7 @@ function Icons.new(o)
         local f=U.text(x:GetFullName())
         c={o=x,full=f,path="Texture2D'"..(f:match('^%S+ (.+)$') or f).."'"}
         cache[file]=c
-        return c.path
+        return c.path,x
     end
     function self.glyph(name) return self.path(GLYPHS..name..'.png') end
     -- A row's icon: a stock row's table icon (ItemTable row+0xd0, FSBItemTableProperty.Asset2D FString [V Ghidra

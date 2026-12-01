@@ -94,6 +94,32 @@ function Thumbs.aim(at,look,tanv,aspect)
     local rot={Pitch=math.deg(math.atan(dz,math.sqrt(dx*dx+dy*dy))),Yaw=math.deg(math.atan(dy,dx)),Roll=0}
     return rot,2*math.deg(math.atan(tanv*aspect))
 end
+-- Make preview (make): the root canvas the guide box is in (3840 by 2160 units, the pause menu's) and the square
+-- capture's side in px.
+Thumbs.SCREEN={w=3840,h=2160}
+Thumbs.MAKE=512
+-- A square capture from the camera (shot: {at, look, tanv}) of box ({x, y, s}: a square of the screen in SCREEN
+-- units): its rotation, turned from the camera's front to the box's middle, and its horizontal FOV (degrees), the
+-- box's width. The camera's right is level (roll 0: SB's studio turns its yaw only) and the screen is as wide as the
+-- camera's frame (tanv * w / h). shortcut: a turned capture shows the box's corners a little unlike the screen (no
+-- off-axis projection); a game check compares the picture with the guide.
+function Thumbs.aim_box(shot,box,screen)
+    screen=screen or Thumbs.SCREEN
+    local W,H=screen.w,screen.h
+    local fx,fy,fz=shot.look.X-shot.at.X,shot.look.Y-shot.at.Y,shot.look.Z-shot.at.Z
+    local n=math.sqrt(fx*fx+fy*fy+fz*fz)
+    fx,fy,fz=fx/n,fy/n,fz/n
+    local h=math.max(math.sqrt(fx*fx+fy*fy),1e-9)
+    local rx,ry,rz=-fy/h,fx/h,0 -- The camera's right.
+    local ux,uy,uz=fy*rz-fz*ry,fz*rx-fx*rz,fx*ry-fy*rx -- Its up: front x right.
+    local tv=shot.tanv
+    local u=(box.x+box.s/2-W/2)/(W/2)*tv*W/H -- The box's middle, in tangents right of the front and up.
+    local v=(H/2-(box.y+box.s/2))/(H/2)*tv
+    local half=box.s/H*tv
+    local d={X=fx+rx*u+ux*v,Y=fy+ry*u+uy*v,Z=fz+rz*u+uz*v}
+    local rot=Thumbs.aim({X=0,Y=0,Z=0},d,1,1)
+    return rot,math.deg(math.atan(u+half)-math.atan(u-half))
+end
 -- Each region's two bones on the rig mesh (EVE's skeleton names, online/partner/puppet.lua's COLLISION_BONES), the
 -- least span framed (cm) and how far the middle is raised (cm). Starting values, to tune in game: the rig mesh stands
 -- in its reference pose, arms out.
@@ -572,6 +598,39 @@ function Thumbs.new(o)
     -- {at, look, tanv}, closet/equip/camera.lua's shot): a SceneCapture2D at the camera looking at its look point, the
     -- whole scene, a SNAP_W x SNAP_H target, exported, then the capture and the target go. The file is there, or why
     -- not.
+    -- Make preview (closet/equip/page.lua's framing mode): box ({x, y, s}, the guide in SCREEN units) as the studio
+    -- camera shows it now (shot), a MAKE x MAKE capture turned to it (aim_box), framed at once into fit's square icon
+    -- (framed_file, INSET: the picture every row of fit shows). The file, or false and why.
+    function self.make(fit,shot,box)
+        if run then return false,'closet thumbs: running' end
+        if not o.folder then return false,'closet thumbs: the mod folder is not known' end
+        if not (fit and fits.get(fit)) then return false,'closet thumbs: no fit map for '..tostring(fit) end
+        if not (shot and shot.at and shot.look and shot.tanv and box) then return false,'closet thumbs: no closet camera' end
+        local eve=her()
+        if not eve then return false,'closet thumbs: '..WHY.loading end
+        local world=eve:GetWorld()
+        local rot,fov=Thumbs.aim_box(shot,box)
+        local a,rt,file
+        local ran,why=pcall(function()
+            a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,rot)) or error('no SceneCapture2D could be spawned',0)
+            local c=a.CaptureComponent2D
+            rt=find(RENDER):CreateRenderTarget2D(world,Thumbs.MAKE,Thumbs.MAKE,RGBA8,{R=0,G=0,B=0,A=1},false)
+            c.TextureTarget=rt
+            c.bCaptureEveryFrame=false
+            c.bCaptureOnMovement=false
+            c.CaptureSource=FINAL_LDR
+            c.FOVAngle=fov
+            c:CaptureScene()
+            local made,err=Thumbs.frame_texture(world,rt,Thumbs.framed_folder(o.folder),Thumbs.key(fit)..'.png')
+            file=made or error(tostring(err),0)
+        end)
+        if rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(rt) end) end
+        if a then pcall(function() a:K2_DestroyActor() end) end
+        if not ran then return false,'closet thumbs: '..tostring(why) end
+        log(('closet thumbs: %s preview made from box %d %d %d: yaw %.1f pitch %.1f fov %.1f, camera tanv %.3f'):format(
+            fit,box.x,box.y,box.s,rot.Yaw,rot.Pitch,fov,shot.tanv))
+        return true,file
+    end
     function self.snap(fit,shot,slot)
         if run then return false,'closet thumbs: running' end
         if not o.folder then return false,'closet thumbs: the mod folder is not known' end

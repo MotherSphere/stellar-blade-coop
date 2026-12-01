@@ -58,6 +58,8 @@ local function wire(raising, real)
         ['closet.equip.icons'] = {new = function(o)
             given.icons = o
             return {row = function() end, waiting = function() return given.waiting or 0 end,
+                drop = function(file) given.dropped = file end,
+                path = function(file) given.pathed = file; return 'path', 'tex' end,
                 frame_next = function()
                     given.framed = (given.framed or 0) + 1
                     given.waiting = given.waiting - 1
@@ -275,6 +277,24 @@ local tests = {
         M.closet.tick()
         same(given.ticked, {'dress', 'head', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'lily world', 'shape', 'probe',
             'thumbs'})
+        same(logged, {}, 'nothing raised')
+    end,
+    -- P5 Make preview: a made icon (o.made) is read again from its framed file, goes on its salon tile with its
+    -- texture and SB's list fills its rows again.
+    a_made_preview_reaches_the_rows = function()
+        local Page = require('closet.equip.page')
+        local new, opts = Page.new, nil
+        Page.new = function(o) opts = o; return new(o) end
+        local M, _, logged, given = wire({})
+        Page.new = new
+        local refreshes = 0
+        given.list_part.refresh = function() refreshes = refreshes + 1 end
+        package.loaded.UEHelpers = package.loaded.UEHelpers or {GetPlayer = function() return nil end}
+        M.folder = 'MOD'
+        opts.made('fit1')
+        local Thumbs = require('closet.thumbs')
+        eq(given.dropped, Thumbs.framed_file(M.folder, 'fit1')) eq(given.pathed, given.dropped)
+        same(given.reicon, {'fit1', 'path', 'tex'}, 'on its salon tile') eq(refreshes, 1, "SB's list filled again")
         same(logged, {}, 'nothing raised')
     end,
     -- P4 (Schizo 1 Dec 2026): a region page's pack images are framed too, one a frame, never on its open frame.

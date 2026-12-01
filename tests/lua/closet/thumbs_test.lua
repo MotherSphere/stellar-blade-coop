@@ -585,6 +585,47 @@ local tests = {
         ok(not good and line:find('camera', 1, true), 'no camera: ' .. tostring(line))
     end,
 
+    -- P5 Make preview: aim_box turns a square capture from the camera to a box of the screen (3840 by 2160 units):
+    -- the box's middle on the screen's middle looks along the camera's front; a box right of it turns right; its FOV
+    -- spans the box's width (the screen's height spans 2*atan(tanv)).
+    aim_box_turns_to_the_box_and_spans_it = function()
+        local function near(got, want, what) ok(math.abs(got - want) <= 1e-6, what .. ': ' .. got .. ' vs ' .. want) end
+        local shot = {at = {X = 0, Y = 0, Z = 0}, look = {X = 100, Y = 0, Z = 0}, tanv = 0.4}
+        local rot, fov = Thumbs.aim_box(shot, {x = 1920 - 540, y = 1080 - 540, s = 1080})
+        near(rot.Yaw, 0, 'centred: straight ahead') near(rot.Pitch, 0, 'level')
+        near(fov, 2 * math.deg(math.atan(0.2)), 'half the screen high: half its tangent')
+        local full = select(2, Thumbs.aim_box(shot, {x = 1920 - 1080, y = 0, s = 2160}))
+        near(full, 2 * math.deg(math.atan(0.4)), 'the screen high')
+        rot = Thumbs.aim_box(shot, {x = 2400, y = 1080 - 300, s = 600})
+        ok(rot.Yaw > 0, 'right of the middle: turned right (+Y): ' .. rot.Yaw) near(rot.Pitch, 0, 'level')
+        rot = Thumbs.aim_box(shot, {x = 1920 - 300, y = 100, s = 600})
+        ok(rot.Pitch > 0, 'above the middle: up: ' .. rot.Pitch) near(rot.Yaw, 0, 'straight')
+        -- A camera looking along +Y: right of the middle turns toward -X.
+        rot = Thumbs.aim_box({at = shot.at, look = {X = 0, Y = 100, Z = 0}, tanv = 0.4}, {x = 2400, y = 780, s = 600})
+        ok(rot.Yaw > 90, 'turned right of +Y: ' .. rot.Yaw)
+    end,
+    -- make(fit, shot, box): the box captured square (Thumbs.MAKE) from the camera turned to it, then framed into the
+    -- fit's square icon (framed_file) that every row of the fit shows; the capture and its target go.
+    make_frames_the_box_into_the_icon = function()
+        local r = game()
+        local framed = {}
+        local frame = Thumbs.frame_texture
+        Thumbs.frame_texture = function(world, tex, dir, name)
+            framed[#framed + 1] = {tex, dir, name}
+            return dir .. '\\' .. name
+        end
+        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.4}
+        local good, file = r.thumbs.make(MAID, shot, {x = 1380, y = 540, s = 1080})
+        Thumbs.frame_texture = frame
+        ok(good, tostring(file))
+        same(named(r, 'rt')[1], {'rt', Thumbs.MAKE, Thumbs.MAKE, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'square')
+        eq(#named(r, 'capture'), 1, 'one capture') eq(#framed, 1, 'framed once')
+        eq(framed[1][2], Thumbs.framed_folder('M'), 'the icon cache') eq(framed[1][3], Thumbs.key(MAID) .. '.png')
+        eq(file, Thumbs.framed_file('M', MAID))
+        eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
+        local bad, why = r.thumbs.make(MAID, nil, {x = 0, y = 0, s = 10})
+        ok(not bad and why:find('camera', 1, true), tostring(why))
+    end,
     -- clear() deletes the pictures' folder (<mod folder>\closet-thumbs) with everything in it; refused while a run
     -- goes (its files would come back half made) or with no mod folder.
     clear_deletes_the_pictures_folder = function()
