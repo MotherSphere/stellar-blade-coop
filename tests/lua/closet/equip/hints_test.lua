@@ -115,8 +115,9 @@ return run('hints', {
     end,
     -- Schizo 1 Dec 2026: our keyboard hints drew a white dot and a letter ('C  Camera'); SB's own bar draws a square
     -- key icon (KeyIcon_KeyBoard_<key>). A hint with a key takes that texture on the Image SB's own hints draw their
-    -- key icons on (read from SB's hints, never guessed); its label loses the key. A key with no texture, or no such
-    -- Image read, keeps the text.
+    -- key icons on (read from SB's hints, never guessed). The game check of 8498f988 showed no letter and SB's dot: the
+    -- key's text stays until the drawn widget is proven, so a hint is never blank. One dump a Lua load names our hint's
+    -- widgets and SB's 'View Stats' hint's.
     a_key_hint_draws_sbs_key_icon = function()
         F.reset()
         local p = F.page({})
@@ -144,13 +145,24 @@ return run('hints', {
             key_texture = function(k) asked[#asked + 1] = k return k == 'C' and KEY_C or nil end})
         h.show({{'Camera', 'None', key = 'C'}, {'Reset', 'None', key = 'BackSpace', text = 'Backspace'}})
         local kids = p.root.children
-        eq(kids[1].text, 'Camera', 'the key is the icon') ok(kids[1].key_img.tex == KEY_C, 'on the key Image')
+        eq(kids[1].text, 'C  Camera', 'the letter stays') ok(kids[1].key_img.tex == KEY_C, 'on the key Image')
+        local ours, sbs = 0, 0
+        for _, l in ipairs(logs) do
+            if l:find('^equip hints: ours ') then ours = ours + 1 end
+            if l:find("^equip hints: SB's ") and l:find('KeyIcon_KeyBoard_Escape', 1, true) then sbs = sbs + 1 end
+        end
+        ok(ours >= 3, 'our hint dumped: ' .. ours) eq(sbs, 1, "SB's key Image dumped with its resource")
         eq(kids[2].text, 'Backspace  Reset', 'no texture: the text') eq(kids[2].key_img.tex, nil)
         same(asked, {'C', 'BackSpace'})
         eq(Hints.key_path('C'), '/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_C.KeyIcon_KeyBoard_C')
         ok(Hints.width({'Camera', 'None', key = 'C'}) >= Hints.PAD + Hints.GLYPH + 6 * Hints.COLUMN, 'a glyph wide')
         ok(Hints.width({'Reset', 'None', key = 'BackSpace', text = 'Backspace'}) >= Hints.PAD + 16 * Hints.COLUMN,
             'its text fits when no icon comes')
+        local before = #logs
+        h.show({{'Leave', 'None', key = 'C'}})
+        local again = 0
+        for i = before + 1, #logs do if logs[i]:find('^equip hints: ours ') then again = again + 1 end end
+        eq(again, 0, 'one dump a Lua load')
         -- No Image of SB's hints holds a key icon: every key stays text.
         F.reset()
         p = F.page({})

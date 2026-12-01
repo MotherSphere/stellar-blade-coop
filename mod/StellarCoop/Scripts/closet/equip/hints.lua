@@ -13,10 +13,12 @@
 -- key=, text=}, ...} right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the label alone (the
 -- keyboard's words). A hint with an id is clickable: hovered() gives the id of the one under the mouse (its
 -- IsHovered), for the page's click.
--- A keyboard hint with key (a texture name, 'C') draws SB's square key icon like SB's own bar (R View Stats, ESC):
--- KeyIcon_KeyBoard_<key> (Hints.key_path) on the Image that SB's own hints draw their key icons on. That Image's name
--- is read from SB's live hints (the one whose brush is a KeyIcon_KeyBoard_ texture), never guessed, one line. A key
--- with no texture, or no such Image read, keeps its text (text, else key) before the label, one line each.
+-- A keyboard hint with key (a texture name, 'C') puts SB's square key icon KeyIcon_KeyBoard_<key> (Hints.key_path) on
+-- the Image that SB's own hints draw their key icons on (read from SB's live hints, never guessed, one line). The game
+-- check of 8498f988 showed SB's white dot and no letter: that Image is not the one SB's bar draws a key with. Until the
+-- drawn widget is proven its text (text, else key) stays before the label, so a hint is never blank. One dump a Lua
+-- load names each widget of our first key hint and of SB's 'View Stats' hint (else SB's first hint with a key icon):
+-- name, class, visibility, brush resource, text.
 -- shortcut: IsHovered on SB's indicator made clickable is not seen in game yet, check it at the game check.
 -- Hints.layout(list) -> {x, y} of each: right to left from RIGHT on the row at Y; a hint that would pass LEFT starts
 -- the next row up (ROW higher) from RIGHT again. Hints.width(hint) -> its width by its glyphs and label columns, so a long label never
@@ -72,6 +74,31 @@ local function resource(img)
     local ok,r=pcall(function() return U.text(U.valid(img.Brush.ResourceObject):GetFullName()) end)
     return ok and r or 'none'
 end
+-- Each widget of w's tree as one line each (name, class, visibility, shown, brush resource, text), at most 60.
+function Hints.tree_lines(w)
+    local out={}
+    local function go(v,depth)
+        v=U.valid(v)
+        if not v or #out>=60 then return end
+        local bits={U.text(v:GetFName()) or '?'}
+        pcall(function() local c=v:GetClass() bits[#bits+1]='class '..tostring(U.text(c:GetFName())) end)
+        pcall(function() bits[#bits+1]='vis '..tostring(v:GetVisibility()) end)
+        pcall(function() bits[#bits+1]=v:IsVisible() and 'shown' or 'hidden' end)
+        local ok,r=pcall(function() return U.valid(v.Brush.ResourceObject) end)
+        if ok and r then bits[#bits+1]='resource '..resource(v) end
+        pcall(function() local t=U.text(v:GetText()) if t and t~='' then bits[#bits+1]='text '..t end end)
+        out[#out+1]=string.rep('.',depth)..table.concat(bits,' ')
+        pcall(function()
+            local tree=U.valid(v.WidgetTree)
+            if tree then go(tree.RootWidget,depth+1) end
+        end)
+        local n=0
+        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+        for i=0,n-1 do go(v:GetChildAt(i),depth+1) end
+    end
+    go(w,0)
+    return out
+end
 function Hints.layout(list)
     local out,right,y=({}),Hints.RIGHT,Hints.Y
     for i,h in ipairs(list) do
@@ -117,6 +144,26 @@ function Hints.new(o)
         else once("equip hints: no key icon Image in SB's hints: "..(#seen>0 and table.concat(seen,', ') or 'none')) end
         return key_img
     end
+    -- One dump a Lua load: our first key hint and SB's 'View Stats' hint (else SB's first with a key icon).
+    local dumped=false
+    local function dump(ours)
+        if dumped then return end
+        dumped=true
+        for _,l in ipairs(Hints.tree_lines(ours)) do log('equip hints: ours '..l) end
+        local pick,any=nil,nil
+        U.each(sb_hints() or {},function(_,w)
+            w=U.valid(w)
+            if not w or pick then return end
+            for _,k in ipairs(kept) do if k.w==w then return end end
+            local lines=Hints.tree_lines(w)
+            local all=table.concat(lines,';')
+            if all:find('View Stats',1,true) then pick=lines
+            elseif not any and all:find('KeyIcon_KeyBoard_',1,true) then any=lines end
+        end)
+        pick=pick or any
+        if not pick then log("equip hints: no SB hint with 'View Stats' or a key icon to dump") return end
+        for _,l in ipairs(pick) do log("equip hints: SB's "..l) end
+    end
     local function texture(k)
         local t=key_texture(k)
         if not t then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
@@ -159,7 +206,7 @@ function Hints.new(o)
                 local tex=h.key and texture(h.key)
                 local name=tex and key_image()
                 local spoken=h.key and ((h.text or h.key)..'  '..h[1])
-                local spec=Parts.hint(at[i].x,at[i].y,name and h[1] or spoken or h[1],h[2],h[3])
+                local spec=Parts.hint(at[i].x,at[i].y,spoken or h[1],h[2],h[3])
                 local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
                 kept[#kept+1]={w=w,full=full(w)}
                 local slot=assert(U.valid(root:AddChildToCanvas(w)),'the root took no hint')
@@ -172,10 +219,10 @@ function Hints.new(o)
                         img:SetBrushFromTexture(tex,false)
                         pcall(function() img:SetVisibility(4) end) -- SelfHitTestInvisible: shown.
                     else
-                        w:SetText(FText(spoken))
                         once('equip hints: no Image '..name..' in our hint: the key as text')
                     end
                 end
+                if h.key then dump(w) end
                 if h.id then w:SetButtonClickable(true) end
             end
         end)
