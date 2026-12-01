@@ -142,10 +142,10 @@ Cam.DRAG=8 -- Layout units a left press moves before it pans: a shorter press st
 -- shortcut: a starting value, not SB's own rate; tune at the game check.
 Cam.TURN=90
 -- TargetSplineProgress the Head page frames her head at (its open; its close puts the zoom from before back): the
--- 0.6 of the spline (game check 1 Dec 2026: its end, 1, is an extreme close-up, the face then sits behind the list and
+-- 0.85 of the spline (game check 1 Dec 2026: 0.6 frames her upper body, its end, 1, is an extreme close-up, the face then sits behind the list and
 -- the detail text) [V camera.lua facts: TargetSplineProgress clamped 0..1, the zoom in is up]. shortcut: a value seen
 -- in game, to tune; frame() logs the camera's place.
-Cam.HEAD=0.6
+Cam.HEAD=0.85
 -- The spline SB's studio camera goes along for EVE (tag Spline_Eve, an SBCineCameraSplineComponent under Spline_Root
 -- [V P3 log:100,112]). SB's studio tick (FUN_1424c3960) re-poses through FUN_1424c5380(studio, &LastSplineComponentTag
 -- +0x818, progress), which finds the spline by that tag (FUN_1424c51d0: component by tag) and does nothing for None,
