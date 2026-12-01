@@ -1610,5 +1610,93 @@ do
     no_list_puts_categories_in_the_rows()
     a_flat_cursor_keeps_its_row()
     a_flat_click_reaches_a_row()
+    -- Sliders with a step (the closet's): a click on the value part jumps to its place, a left drag follows the mouse,
+    -- a held left or right repeats faster and faster (Schizo 1 Dec 2026: pad, keys and mouse).
+    local function sliders()
+        local row={id='s',text='S',kind='slider',key='s',min=0,max=100,default=50,jump_step=10}
+        local moves={}
+        local model={LIST=0,forget=function() end,categories=function()
+            return {{id='a',label='A',sections={{id='a',rows={row}}}}}
+        end,owner=function(r)
+            local at
+            return {point=function(_,x) at=x end,current=function() return at end,
+                change=function(_,_,dir)
+                    moves[#moves+1]=dir
+                    row.default=math.max(0,math.min(100,row.default+dir*10))
+                    return 'set'
+                end,select=function() return nil end}
+        end}
+        local at=layout(function(a) a.list=nil; a.detail=nil end)
+        local p=new({at=at,model=model,act=function() return true end})
+        p.build(master())
+        p.show(true)
+        local from=at.rows.x+at.rows.shift+at.value.x
+        local y=Page.place(Page.lines(Page.flat(model.categories(),w)[1]),0,at)[2].y+10
+        return p,row,moves,from,y
+    end
+    local function a_slider_jumps_by_its_step()
+        local row={kind='slider',min=0,max=100,default=50,jump_step=10}
+        local from=Page.AT.rows.x+Page.AT.rows.shift+Page.AT.value.x
+        assert(Page.jump(row,from)==-5 and Page.jump(row,from+Page.AT.value.w-1)==5,'Ends of the value part')
+        assert(Page.jump(row,from+Page.AT.value.w*0.5)==0 and Page.jump(row,from+Page.AT.value.w*0.71)==2)
+        assert(Page.jump(row,from-1)==nil and Page.jump(row,from-1,nil,true)==-5,'Off the part: nil, a drag clamps')
+        assert(Page.jump({kind='slider',min=0,max=1,default=0,step=1},from)==nil,'No jump_step: the halves as before')
+        assert(Page.jump({kind='rolling',jump_step=1,min=0,max=1},from)==nil)
+    end
+    local function held_repeats_speed_up()
+        assert(Page.repeats(0)==0 and Page.repeats(Page.REPEAT.wait)==0,'The press made its own step')
+        local a=Page.repeats(Page.REPEAT.wait+0.5)
+        local b=Page.repeats(Page.REPEAT.wait+1)-a
+        local c=Page.repeats(Page.REPEAT.wait+3)-Page.repeats(Page.REPEAT.wait+2.5)
+        assert(a>=1 and b>a and c>b,('Faster while held: %d %d %d'):format(a,b,c))
+    end
+    local function a_click_on_a_slider_sets_its_place()
+        local p,row,moves,from,y=sliders()
+        mouse={from+at_value_w()*0.9,y}
+        p.click(1)
+        assert(row.default==90 and moves[#moves]==4,'Clicked to 90: '..tostring(row.default))
+        mouse=nil
+    end
+    function at_value_w() return Page.AT.value.w end
+    local function a_drag_moves_the_slider()
+        local p,row,moves,from,y=sliders()
+        mouse={from+at_value_w()*0.5,y}
+        p.drag(true,1) -- The press: the row noted.
+        mouse={from+at_value_w()*0.2,y}
+        p.drag(true,1.1)
+        assert(row.default==20,'Dragged to 20: '..tostring(row.default))
+        mouse={-500,y}
+        p.drag(true,1.2)
+        assert(row.default==0,'Past the left end: 0')
+        p.drag(false,1.3)
+        mouse={from+at_value_w()*0.9,y}
+        p.drag(true,1.4) -- A new press only notes the row.
+        assert(row.default==0)
+        mouse={-500,0}
+        local q,row2=sliders()
+        q.drag(true,1); mouse={from+at_value_w()*0.9,y}; q.drag(true,2)
+        assert(row2.default==50,'A press off a slider drags nothing')
+        mouse=nil
+    end
+    local function a_held_direction_repeats()
+        local p,row,moves=sliders()
+        p.hold('right',0) -- Held when the page showed: waits for a release.
+        p.hold('right',3)
+        assert(#moves==0,'The press that opened the page repeats nothing')
+        p.hold(nil,3.1)
+        p.hold('right',4)
+        p.hold('right',4.2)
+        assert(#moves==0,'Nothing in the wait')
+        p.hold('right',4+Page.REPEAT.wait+0.5)
+        assert(#moves==1 and moves[1]>=1 and row.default>50,'Repeats once the wait is over')
+        row.default=50
+        p.hold('left',5); p.hold('left',5+Page.REPEAT.wait+1)
+        assert(row.default<50,'Left steps down')
+    end
+    a_slider_jumps_by_its_step()
+    held_repeats_speed_up()
+    a_click_on_a_slider_sets_its_place()
+    a_drag_moves_the_slider()
+    a_held_direction_repeats()
 end
 print('online_page_test ok')

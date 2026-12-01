@@ -238,7 +238,9 @@ local function make(w, real, opts)
             end,
             -- K.miss: the click finds no row under the mouse (the game check of c6cf001 on the preset page).
             click = function() K.clicks = K.clicks + 1; if not K.miss then press('select') end end,
-            tick = function() K.ticks = K.ticks + 1 end}
+            tick = function() K.ticks = K.ticks + 1 end,
+            drag = function(down) K.drags = K.drags or {}; K.drags[#K.drags + 1] = down end,
+            hold = function(word) K.holds = K.holds or {}; K.holds[#K.holds + 1] = tostring(word) end}
     end}
     if real then online_page = require('ui.kit.online_page') end
     -- opts.real_list: the real closet/equip/list.lua over W (its rows from opts.real_list(kind, owned)) in place of L.
@@ -259,7 +261,9 @@ local function make(w, real, opts)
     end
     p = EquipPage.new({list = list, salon = S, studio = ST, model = model, rows = Rows, closet = D, presets = P,
         thumbs = TH, pause_page = function() return s.page end, pad_bits = function() return s.bits end,
-        dpad_held = function() return s.held end, log = function(m) s.logs[#s.logs + 1] = m end,
+        dpad_held = function() return s.held end,
+        held_keys = function() return s.keys end, nav_held = function() return s.nav end,
+        pad_levels = function() if s.levels then return table.unpack(s.levels) end end, log = function(m) s.logs[#s.logs + 1] = m end,
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
         buttons = B, region_list = region, controller = function() return PC end, cam = opts and opts.cam,
@@ -1719,6 +1723,23 @@ return run('page', {
         same(s.K.navs, {'down', 'down', 'left', 'left'})
         eq(p.click('left'), true) eq(s.K.clicks, 1)
         p.tick() ok(s.K.ticks >= 1, 'the page ticks while it shows')
+    end,
+    -- Sliders (Schizo 1 Dec 2026): the left mouse button held drags (coop_keys 512), a held direction repeats: the
+    -- keys (coop_nav 4 left, 8 right), the D-pad (coop_held 1 left, 3 right) or the left stick past half.
+    held_inputs_reach_the_page = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        p.key('right')
+        local function last(t) return t and t[#t] end
+        s.keys, s.nav = 512, 8; p.tick()
+        eq(last(s.K.drags), true, 'left mouse held') eq(last(s.K.holds), 'right', 'Right arrow held')
+        s.keys, s.nav = 0, 4; p.tick()
+        eq(last(s.K.drags), false) eq(last(s.K.holds), 'left', 'Left arrow held')
+        s.nav, s.held = 0, 1; p.tick() eq(last(s.K.holds), 'left', 'D-pad Left held')
+        s.held = 3; p.tick() eq(last(s.K.holds), 'right', 'D-pad Right held')
+        s.held, s.levels = 0, {0, 0, 0, 0, 0.9, 0}; p.tick() eq(last(s.K.holds), 'right', 'left stick right')
+        s.levels = {0, 0, 0, 0, -0.9, 0}; p.tick() eq(last(s.K.holds), 'left', 'left stick left')
+        s.levels = nil; p.tick() eq(last(s.K.holds), 'nil', 'nothing held')
     end,
     a_hidden_list_keeps_its_index = function()
         local p, s, L = make({})

@@ -1608,8 +1608,8 @@ end)()
     mw.missing=false
 end)()
 
--- The held menu keys for the closet menu's repeat: M.nav_held() gives the bits of coop_nav's 4 arguments (1 up, 2
--- down). An older DLL without it: one log line, nil.
+-- The held menu keys for the closet menu's repeat: M.nav_held() gives the bits of coop_nav's 16 arguments (1 up, 2
+-- down, 4 left, 8 right). An older DLL without it: one log line, nil.
 ;(function()
     local Loader=require('main.loader')
     local M
@@ -1622,6 +1622,8 @@ end)()
     assert(M.nav_held()==2,'down held')
     nk.bits=3
     assert(M.nav_held()==3,'both')
+    nk.bits=12
+    assert(M.nav_held()==12,'left and right held (a slider repeat)')
     nk.bits=0
     nk.missing=true
     load_main(true)

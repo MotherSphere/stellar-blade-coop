@@ -78,8 +78,11 @@ function PageModel.new(o)
         return row(id, {kind = 'rolling', text = text, shown = shown, run = run})
     end
     local function option(id, text, run) return row(id, {kind = 'option', text = text, run = run}) end
-    local function slider(id, text, x, lo, hi, shown, run)
-        return row(id, {kind = 'slider', text = text, shown = shown, default = x, min = lo, max = hi, run = run})
+    -- step: one run(dir)'s move in the units of x, lo and hi (online_page's jump_step: a click or drag sets the
+    -- place, run(n) takes n steps at once).
+    local function slider(id, text, x, lo, hi, shown, run, step)
+        return row(id, {kind = 'slider', text = text, shown = shown, default = x, min = lo, max = hi, run = run,
+            jump_step = step})
     end
     local function cat(id, text, list)
         return {id = id, label = text, sections = {{id = id, label = text, rows = list}}}
@@ -98,7 +101,8 @@ function PageModel.new(o)
             for _, ch in ipairs(on and Colour.CHANNELS or {}) do -- A role that is off: its On/Off row alone.
                 local x = byte(c[ch:upper()])
                 list[#list + 1] = slider('rgb:' .. role .. ':' .. ch, t.closet.options.channels[ch], x, 0, 255,
-                    tostring(x), function(dir, sel) if not sel then return wrote(pal.step(role, ch, dir)) end end)
+                    tostring(x), function(dir, sel) if not sel then return wrote(pal.step(role, ch, dir)) end end,
+                    255 * Colour.STEP)
             end
         end
         return list
@@ -196,7 +200,8 @@ function PageModel.new(o)
                     if item.channel then
                         local x = byte(c[item.c:upper()])
                         r = slider('channel:' .. n .. ':' .. item.c, to.channels[item.c], x, 0, 255, tostring(x),
-                            function(dir, sel) if not sel then return wrote(opt.step(fit, v, key, dir, item.c)) end end)
+                            function(dir, sel) if not sel then return wrote(opt.step(fit, v, key, dir, item.c)) end end,
+                            255 * (select(3, opt.range(fit, key, item.c)) or 1 / 20))
                     else
                         local choice = opt.choice(fit, v, n)
                         local shown = choice == 'pack' and to.pack or choice == 'custom' and
@@ -223,7 +228,7 @@ function PageModel.new(o)
                     local x = opt.get(fit, v, key)
                     r = slider(key, item.number and kind_title(item, 'number') or item.name or '', x, lo or 0, hi or 1,
                         ('%.' .. digits(step) .. 'f'):format(x),
-                        function(dir, sel) if not sel then return wrote(opt.step(fit, v, key, dir)) end end)
+                        function(dir, sel) if not sel then return wrote(opt.step(fit, v, key, dir)) end end, step)
                 end
                 if r then
                     if not cur then cur = cat('outfit', f.Outfit or fit, {}); out[#out + 1] = cur end
@@ -261,7 +266,8 @@ function PageModel.new(o)
             for _, name in ipairs(o.shape.rows() or {}) do
                 local x = o.shape.get(name)
                 list[#list + 1] = slider('morph:' .. name, name, x, 0, 100, t.closet.shape.value:format(x),
-                    function(dir, sel) if not sel then return wrote(o.shape.step(name, dir)) end end)
+                    function(dir, sel) if not sel then return wrote(o.shape.step(name, dir)) end end,
+                    require('closet.shape').STEP)
             end
             return {cat('shape', t.closet.options.shape, list)}
         elseif page.kind == 'name' then

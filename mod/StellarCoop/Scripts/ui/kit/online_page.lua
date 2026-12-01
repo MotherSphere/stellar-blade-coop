@@ -16,7 +16,8 @@
 -- in the list, right or select into the rows, up and down there over the headers, back to the list; back in the list
 -- closes the pause menu. In the rows, as on SB's Settings page: left and right change the focused row's value, select
 -- gives a list row its next value or runs an action row, a click on a row's value part goes down on its left half and
--- up on its right half, a click elsewhere on a row is select. Each press runs through the co-op menu's own model and
+-- up on its right half (a slider with a jump_step, the closet's: the click sets the value under it, the left button
+-- held drags it, a held left or right repeats faster and faster), a click elsewhere on a row is select. Each press runs through the co-op menu's own model and
 -- code (o.act: ui/kit/menu.lua's act), so both menus change a value and run a row the same way. A press the co-op
 -- menu's rules refuse (a row not shown now, a range at its end, a write refused) plays SB's refusal sound and changes
 -- nothing; the pane says why when there is a why. Select on a key row waits for the next key as the co-op menu does:
@@ -246,6 +247,33 @@ function Page.word_at(row,x,at)
     if Page.kind(row)=='option' or x<from or x>=from+w then return 'select' end
     return x<from+w/2 and 'left' or 'right'
 end
+-- The steps (row.jump_step each, in the units of row.min, row.max and row.default: a row whose owner takes many
+-- steps in one change) from a slider row's value to the value under x on its value part (Page.AT.value), rounded;
+-- nil for a row with no jump_step (the co-op menu's ranges: the halves step) or an x off the value part (clamp:
+-- an x off it counts as its nearest end, a drag's). shortcut: the whole value part counts as the track (SB's bar in it
+-- is not measured), tune it at a game check.
+function Page.jump(row,x,at,clamp)
+    local step=tonumber(row.jump_step)
+    if Page.kind(row)~='slider' or not step or step<=0 or not row.min or not row.max then return nil end
+    at=at or Page.AT
+    local V=at.value or Page.AT.value
+    local from=at.rows.x+at.rows.shift+V.x
+    if not clamp and (x<from or x>=from+V.w) then return nil end
+    local f=math.max(0,math.min(1,(x-from)/V.w))
+    local n=(row.min+f*(row.max-row.min)-(tonumber(row.default) or row.min))/step
+    return n>=0 and math.floor(n+0.5) or -math.floor(-n+0.5)
+end
+-- A left or right held on a slider row repeats: none for wait s (its press made one step), then slow steps a second
+-- rising to fast over ramp s. Page.repeats(held): the steps made after held s.
+Page.REPEAT={wait=0.4,slow=6,fast=40,ramp=2}
+function Page.repeats(held)
+    local R=Page.REPEAT
+    local u=held-R.wait
+    if u<=0 then return 0 end
+    local a=(R.fast-R.slow)/R.ramp
+    if u<=R.ramp then return math.floor(R.slow*u+a*u*u/2) end
+    return math.floor(R.slow*R.ramp+a*R.ramp*R.ramp/2+R.fast*(u-R.ramp))
+end
 -- What is under x, y (the kit's pointer, in the page's units) in the boxes SB draws the page's parts in: 'list' and the
 -- category, or 'row' and the slot of a row (a header's slot is no row), or nil.
 function Page.under(cats,cur,x,y,at)
@@ -394,6 +422,9 @@ function Page.new(o)
     -- The item under the mouse at the last look ('list1', 'row3'; nil: none; false: no look yet); when to look again.
     local hover,hover_at=false,0
     local refresh_at=0 -- When the state is read again (tick); 0 at each show.
+    -- The slider row a left press began on ({row, id}; false: a press on anything else; nil: up); the direction held
+    -- ({word, since, done}) and whether none was held since the show (hold).
+    local dragging,holding,released=nil,nil,false
     -- The kit's sounds by name. 'wheel_move' is ui_move, the wave SB's Settings list item holds in its Movesound
     -- animation: a list item reached by the mouse or the keys. 'tab' is the FocusChangedSound of SB's Settings list
     -- and rows: a row reached, and a click that shows another category.
@@ -790,6 +821,7 @@ function Page.new(o)
         local ok,why=pcall(function()
             if on then
                 ctx,cur,hover,refresh_at=o.ctx(),start(),false,0
+                dragging,holding,released=nil,nil,false
                 if o.mouse_wheel then o.mouse_wheel() end -- Turns made while the page was hidden are dropped.
                 model.forget()
                 draw()
@@ -820,9 +852,10 @@ function Page.new(o)
     -- again before and after. 'away' and the row's id for a row of AWAY (it still needs the game world), 'close' once
     -- the Online tab was written off (the pause menu closes as Back closes it), else nil. A row that opens a sub-page
     -- opens it (press then puts the cursor on its first row); a sub-page's row runs its sub-page's press.
-    local function act(row,word,now)
+    local function act(row,word,now,times)
         local how,dir=Page.press(row,word)
         if not how then return nil end
+        if times and how=='change' then dir=dir*times end -- A slider's jump, drag or held repeat: many steps at once.
         if how=='sub' then
             if not cur.sub then refuse(); return nil end
             return subs[row.sub].press(cur.sub,row,dir,now)
@@ -882,9 +915,9 @@ function Page.new(o)
         draw()
     end
     -- The row under the cursor pressed with word at now; act's answer.
-    local function press(word,now)
+    local function press(word,now,times)
         local id,row=cats[cur.cat].id,lines(cats[cur.cat])[cur.row].row
-        local a,b=act(row,word,now)
+        local a,b=act(row,word,now,times)
         keep(id,row)
         return a,b
     end
@@ -978,7 +1011,12 @@ function Page.new(o)
                 return nil
             end
             local was,sub=where(),cur.sub
-            local a,b=press(Page.word_at(lines(cats[cur.cat])[cur.row].row,x,AT),now)
+            local row=lines(cats[cur.cat])[cur.row].row
+            local n=Page.jump(row,x,AT) -- A slider with a step: the click's place is its value.
+            local a,b
+            if n then
+                if n~=0 then a,b=press(n>0 and 'right' or 'left',now,math.abs(n)) end
+            else a,b=press(Page.word_at(row,x,AT),now) end
             moved(was) -- A row gone: the cursor on another one.
             if cur.sub~=sub then sound('tab') end -- A sub-page opened: the cursor on its first row, as the keys sound.
             draw()
@@ -986,6 +1024,50 @@ function Page.new(o)
         end)
         if not ok then fail(a); return nil end
         return a,b
+    end
+    -- Each frame while shown, the left mouse button held (down): the slider row a press began on (Page.jump) follows
+    -- the mouse's x, its nearest end off the value part. Up, or a press on anything else: nothing.
+    function self.drag(down,now)
+        if off or not shown or cur.capturing or not down then dragging=nil; return end
+        local ok,why=pcall(function()
+            local x,y=o.pointer()
+            if not x then return end
+            if dragging==nil then
+                local kind,i=Page.under(cats,cur,x,y,AT)
+                local line=kind=='row' and cats[cur.cat] and lines(cats[cur.cat])[cur.top+i]
+                dragging=line and line.row and Page.jump(line.row,x,AT) and {row=line.row,id=cats[cur.cat].id} or false
+                return
+            end
+            if not dragging then return end
+            local n=Page.jump(dragging.row,x,AT,true)
+            if not n or n==0 then return end
+            act(dragging.row,n>0 and 'right' or 'left',now,math.abs(n))
+            keep(dragging.id,dragging.row)
+            draw()
+        end)
+        if not ok then fail(why) end
+    end
+    -- Each frame while shown, the direction held now ('left', 'right' or nil: the keys, the D-pad or the left stick):
+    -- on a slider row under the cursor it repeats (Page.repeats). A direction already held when the page showed waits
+    -- for its release (the press that opened the page).
+    function self.hold(word,now)
+        if off or not shown or cur.capturing or (word~='left' and word~='right') then
+            holding=nil
+            if not word then released=true end
+            return
+        end
+        if not released then return end
+        if not holding or holding.word~=word then holding={word=word,since=now,done=0}; return end
+        local n=Page.repeats(now-holding.since)-holding.done
+        if n<=0 then return end
+        holding.done=holding.done+n
+        local ok,why=pcall(function()
+            local line=not cur.list and cats[cur.cat] and lines(cats[cur.cat])[cur.row]
+            if not (line and line.row and Page.kind(line.row)=='slider') then return end
+            press(word,now,n)
+            draw()
+        end)
+        if not ok then fail(why) end
     end
     -- Each frame while shown: every REFRESH s, the state read again (refresh). Every HOVER s, the item the mouse moved
     -- onto (another one than at the last look). A row takes the cursor and its focus look. A list item is lit only, as

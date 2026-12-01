@@ -99,15 +99,20 @@ int main() {
     presses.add_click();
     assert(presses.read(true) == 2 && presses.read_clicks(true) == 3); // Separate counts.
   }
-  // The menu's held up and down (coop_nav): 1 + 1 for up (Up arrow, W, Z), + 2 for down (Down arrow, S).
+  // The menu's held keys (coop_nav): 1 + 1 for up (Up arrow, W, Z), + 2 for down (Down arrow, S), + 4 for left (Left
+  // arrow, A, Q), + 8 for right (Right arrow, D): a closet slider repeats a held left or right.
   using coop::closet::nav_keys;
-  assert(nav_keys(true, none) == 1 && nav_keys(true, all) == 4);
+  assert(nav_keys(true, none) == 1 && nav_keys(true, all) == 16);
   assert(nav_keys(false, all) == 1);
   for (int vk : {0x26, int('W'), int('Z')})
     assert(nav_keys(true, [vk](int k) { return k == vk; }) == 2);
   for (int vk : {0x28, int('S')})
     assert(nav_keys(true, [vk](int k) { return k == vk; }) == 3);
-  assert(nav_keys(true, [](int k) { return k == 'A' || k == 0x25; }) == 1);
+  for (int vk : {0x25, int('A'), int('Q')})
+    assert(nav_keys(true, [vk](int k) { return k == vk; }) == 5);
+  for (int vk : {0x27, int('D')})
+    assert(nav_keys(true, [vk](int k) { return k == vk; }) == 9);
+  assert(nav_keys(true, [](int k) { return k == 'E' || k == 0x20; }) == 1);
   // The game window's subclass for the wheel (WheelHook) over fake windows: ints for windows (0 none) and procedures.
   {
     struct Win {

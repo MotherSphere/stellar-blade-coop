@@ -38,10 +38,13 @@ template <class Held> int held_keys(bool front, Held &&held) {
 }
 
 // The keys that walk a menu's rows, held now, as coop_nav hands them to Lua: 1 + 1 when an up key is held (VK_UP 0x26,
-// W, Z: main/keys.lua binds all three to up) + 2 when a down key is held (VK_DOWN 0x28, S); 1 alone when no window of
-// SB's is in front. The closet menu repeats a held one: UE4SS's binds see a key's press only.
+// W, Z: main/keys.lua binds all three to up) + 2 when a down key is held (VK_DOWN 0x28, S) + 4 when a left key is held
+// (VK_LEFT 0x25, A, Q) + 8 when a right key is held (VK_RIGHT 0x27, D); 1 alone when no window of SB's is in front.
+// The closet menu repeats a held one (a slider's left and right): UE4SS's binds see a key's press only.
 inline constexpr std::array<int, 3> kNavUp = {0x26, 'W', 'Z'};
 inline constexpr std::array<int, 2> kNavDown = {0x28, 'S'};
+inline constexpr std::array<int, 3> kNavLeft = {0x25, 'A', 'Q'};
+inline constexpr std::array<int, 2> kNavRight = {0x27, 'D'};
 template <class Held> int nav_keys(bool front, Held &&held) {
   if (!front)
     return 1;
@@ -52,6 +55,12 @@ template <class Held> int nav_keys(bool front, Held &&held) {
   for (int vk : kNavDown)
     if (held(vk))
       bits |= 2;
+  for (int vk : kNavLeft)
+    if (held(vk))
+      bits |= 4;
+  for (int vk : kNavRight)
+    if (held(vk))
+      bits |= 8;
   return 1 + bits;
 }
 

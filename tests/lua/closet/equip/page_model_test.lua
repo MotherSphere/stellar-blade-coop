@@ -177,6 +177,7 @@ return run('page_model', {
         local rows = rows_of(pm)
         eq(#rows, 2) eq(rows[1].kind, 'slider') eq(rows[1].text, 'Breasts') eq(rows[1].shown, '30%')
         eq(rows[1].min, 0) eq(rows[1].max, 100)
+        eq(rows[1].jump_step, 10, "a slider carries its step (Shape.STEP): a click or drag jumps to its place")
         eq(change(pm, 'morph:Breasts', 1), 'set')
         eq(s.steps, 1) eq(s.shows, 1, 'the worn look on the studio')
         eq(pm.categories({})[1].label, T.en.closet.options.shape)
@@ -206,6 +207,7 @@ return run('page_model', {
         eq(rows_of(pm)[1], role, 'the role row kept')
         local r = rows_of(pm)[2]
         eq(r.kind, 'slider') eq(r.min, 0) eq(r.max, 255) eq(r.default, 0) eq(r.shown, '0')
+        eq(r.jump_step, 255 / 20, 'a channel slider carries its step in 0-255 (Colour.STEP)')
         eq(change(pm, 'role:primary', 1), 'set')
         same({table.unpack(ids(pm), 1, 2)}, {'role:primary', 'role:secondary'}, 'off: 1 row')
         eq(rows_of(pm)[1], role)

@@ -409,6 +409,9 @@ equip=function(M,Ui)
         nav_presses=function() if M.nav_presses then return M.nav_presses() end end,
         nav_drop=function() if M.nav_presses_drop then M.nav_presses_drop() end end,
         left_clicks=function() if M.left_clicks then return M.left_clicks() end end,
+        held_keys=function() return M.held_keys and M.held_keys() end,
+        nav_held=function() return M.nav_held and M.nav_held() end,
+        pad_levels=function() if M.pad_levels then return M.pad_levels() end end,
         pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})
 end,
 },

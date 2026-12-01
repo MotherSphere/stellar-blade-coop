@@ -15,6 +15,8 @@
 --     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil,
 --     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten, the left clicks too) or nil,
 --     left_clicks=fn -> the left mouse button presses since the last call (main/boot.lua's M.left_clicks) or nil,
+--     held_keys=fn -> main/boot.lua's M.held_keys bits (512 left mouse) or nil, nav_held=fn -> M.nav_held bits (4 left,
+--     8 right) or nil, pad_levels=fn -> M.pad_levels or nil (a closet page's slider drag and held repeat),
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
 --     nil, cam=closet/equip/camera.lua's or nil,
 --     tell=fn(picker) (M.tell: a notice in the player's language) or nil, snapped=fn(fit) (a new preview picture
@@ -1076,6 +1078,16 @@ function EquipPage.new(o)
         elseif t[1]=='name' then open(function() pm.open_name(t[2]) end)
         elseif t[1]=='confirm' then open(function() pm.open_confirm(t[2]) end) end
     end
+    -- The direction held now for a slider's repeat: the keys (nav_held: 4 left, 8 right [R main/boot.lua coop_nav]),
+    -- the D-pad (h, coop_held: 1 Left alone, 3 Right alone) or the left stick's x past half (pad_levels' fifth).
+    local function held_dir(h)
+        local n=o.nav_held and o.nav_held() or 0
+        local x=0
+        if o.pad_levels then x=select(5,o.pad_levels()) or 0 end
+        if (n//4)%2==1 or h==1 or x<-0.5 then return 'left' end
+        if (n//8)%2==1 or h==3 or x>0.5 then return 'right' end
+        return nil
+    end
     local function nav(word)
         kit.nav(word,clock())
         if not gone() then run_todo() end
@@ -1531,7 +1543,13 @@ function EquipPage.new(o)
                     page_click()
                     if stack[#stack]~=top0 then break end -- The rest would press the new page (Yes on Delete).
                 end
-                if #stack>0 then kit.tick(clock()) end
+                if #stack>0 then
+                    kit.tick(clock())
+                    -- Sliders: the left mouse button held drags (held_keys 512), a held direction repeats.
+                    local keys=o.held_keys and o.held_keys() or 0
+                    if kit.drag then kit.drag((keys//512)%2==1,clock()) end
+                    if kit.hold then kit.hold(held_dir(h),clock()) end
+                end
                 gone()
             else
                 -- The Custom list has no favourite (its rows are not SB's list's rows under cur).

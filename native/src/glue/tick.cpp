@@ -593,9 +593,10 @@ extern "C" __declspec(dllexport) int coop_keys(void *) noexcept {
   });
 }
 
-// coop_nav (Lua passes 4): closet/keys.h's nav_keys of the keys held now (GetAsyncKeyState): 1 + 1 up, + 2 down; 1 when
-// no window of SB's is in front. The closet menu's repeat of a held up or down key.
-static_assert(coop::closet::kNavUp[0] == VK_UP && coop::closet::kNavDown[0] == VK_DOWN);
+// coop_nav (Lua passes 16): closet/keys.h's nav_keys of the keys held now (GetAsyncKeyState): 1 + 1 up, + 2 down,
+// + 4 left, + 8 right; 1 when no window of SB's is in front. The closet menu's repeat of a held key.
+static_assert(coop::closet::kNavUp[0] == VK_UP && coop::closet::kNavDown[0] == VK_DOWN &&
+              coop::closet::kNavLeft[0] == VK_LEFT && coop::closet::kNavRight[0] == VK_RIGHT);
 extern "C" __declspec(dllexport) int coop_nav(void *) noexcept {
   using namespace coop::pose;
   return coop::closet::nav_keys(game_in_front(), [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; });

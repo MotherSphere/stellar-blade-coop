@@ -1258,7 +1258,7 @@ function load_main(with_native,no_folder,source)
         if name=='coop_nav' then
             if nk.missing then return nil,'not exported' end
             return function(...)
-                assert(select('#',...)==4,'coop_nav: 4 arguments, the most it hands back')
+                assert(select('#',...)==16,'coop_nav: 16 arguments, the most it hands back')
                 return table.unpack({...},1,1+nk.bits)
             end
         end

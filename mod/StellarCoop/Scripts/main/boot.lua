@@ -39,8 +39,9 @@ function M.pad() return select('#',M.native_pad(0,0,0,0,0,0,0,0,0,0,0,0,0,0)) en
 -- front; an older DLL never gives 512). UE4SS's binds
 -- see a key's press only. An older DLL without it: said once, nil. M.mouse_wheel() the mouse wheel's notches since the
 -- last call, up positive (coop_wheel, 130 arguments: 65 + the notches, -64 to 64; 65 not in front). An older DLL
--- without it: said once, nil. M.nav_held() the keys that walk a menu's rows held now, 1 up (Up arrow, W, Z), 2 down
--- (Down arrow, S), 3 both, 0 none (coop_nav, 4 arguments: 1 + the bits, 1 not in front). An older DLL without it:
+-- without it: said once, nil. M.nav_held() the menu keys held now as bits, 1 up (Up arrow, W, Z), 2 down (Down
+-- arrow, S), 4 left (Left arrow, A, Q), 8 right (Right arrow, D), 0 none (coop_nav, 16 arguments: 1 + the bits, 1 not
+-- in front; an older DLL never gives 4 or 8). An older DLL without it:
 -- said once, nil. M.nav_presses() the Up and Down arrow presses since the last call, as up and down (0 to 16 each, the
 -- rest at the next call), counted from the game window's key messages: UE4SS's binds miss a press shorter than their
 -- poll (coop_navpress, 290 arguments: 2 + up + 17 * down; 1 not in front or no subclass of the game window, then nil).
@@ -86,7 +87,7 @@ if loaded then
     if missing.coop_wheel then log('Native mouse wheel unavailable: '..missing.coop_wheel)
     else function M.mouse_wheel() return select('#',fns.coop_wheel(table.unpack(zeros,1,130)))-65 end end
     if missing.coop_nav then log('Native menu keys unavailable: '..missing.coop_nav)
-    else function M.nav_held() return select('#',fns.coop_nav(0,0,0,0))-1 end end
+    else function M.nav_held() return select('#',fns.coop_nav(table.unpack(zeros,1,16)))-1 end end
     if missing.coop_navpress then log('Native arrow presses unavailable: '..missing.coop_navpress)
     else
         function M.nav_presses()
