@@ -319,7 +319,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/equip/studio', 'closet/equip/rows', 'closet/equip/list', 'closet/equip/icons',
                               'closet/equip/salon', 'closet/equip/page', 'closet/equip/page_model',
                               'closet/equip/buttons', 'closet/equip/region_list', 'closet/equip/detail',
-                              'closet/equip/camera', 'closet/equip/hints',
+                              'closet/equip/camera', 'closet/equip/hints', 'closet/equip/names',
                               'world/maps/sboxion/npcs/npcs',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',

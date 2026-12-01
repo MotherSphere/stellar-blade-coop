@@ -42,13 +42,14 @@
 --   NAMES: SB's own rows (owned suits, DataIndex 44-47) and its detail title (Text_ItemName, Text_ItemName_Ar) read
 --     the wrapped key <Item_BS_Bayonetta_01_Name> [game logs 1 Dec 2026, probe4 15:10:18, pad 15:40:27]. The exe has
 --     no Item_BS_Bayonetta string [V Ghidra 1 Dec 2026]. Such a key gets its string table entry, else its words
---     (closet/head/stock.lua's plain_name: Bayonetta 01), written on SB's list data and title only (display only).
---     The list draws its entries again by UListViewBase.RegenerateAllEntries (name string 0x1461ebc38 [V Ghidra 1 Dec
---     2026]; closet/equip/region_list.lua calls it too).
+--     (closet/equip/names.lua), written on SB's list data and title only (display only). The list draws its entries
+--     again by UListViewBase.RegenerateAllEntries (name string 0x1461ebc38 [V Ghidra 1 Dec 2026]; closet/equip/
+--     region_list.lua calls it too). A drawn entry that still shows a key (the face accessory list, 1 Dec 2026) gets
+--     the words on its own text block. A list of no closet kind (Adam's, the Drone's) gets its detail title named too.
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
-local Stock=require('closet.head.stock')
+local Names=require('closet.equip.names')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
@@ -119,35 +120,30 @@ function List.new(o)
     local said_kind=false -- The visible list that read no kind logged.
     local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
-    -- A string table entry by key (closet/head/stock.lua's env, asked in plain_name's pcall).
-    local text=o.text or function(key) return Stock.env(log).text(key) end
-    local named={} -- Raw key -> its words, said once a Lua load.
-    -- The words for a raw name key, or nil for a name that is no key.
-    local function words(t)
-        local key=Stock.loc_key(t)
-        if not key then return nil end
-        if not named[key] then
-            named[key]=Stock.plain_name(key,text)
-            log('closet names: '..key..' -> '..named[key])
-        end
-        return named[key]
-    end
-    -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed.
+    -- Raw name keys -> words (closet/equip/names.lua; o.text: the string table, for tests).
+    local names=Names.new({log=log,text=o.text})
+    local entries_sig=nil -- The drawn entries' full names at the last words pass.
+    -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
+    -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
     local function name_rows(lv,sb)
         local changed=false
-        for _,s in ipairs(sb) do
-            local w=words(U.text(s.o.ItemName))
-            if w then s.o.ItemName=FText(w); changed=true end
-        end
+        for _,s in ipairs(sb) do if names.item(s.o) then changed=true end end
         if changed then pcall(function() lv:RegenerateAllEntries() end) end
+        local shown,bits={},{}
+        pcall(function()
+            U.each(lv:GetDisplayedEntryWidgets() or {},function(_,e)
+                e=U.valid(e)
+                if e then shown[#shown+1]=e; bits[#bits+1]=full(e) end
+            end)
+        end)
+        local sig=table.concat(bits,';')
+        if sig==entries_sig and not changed then return end
+        entries_sig=sig
+        for _,e in ipairs(shown) do names.tree(e) end
     end
     -- SB's detail title on its own row: a raw key gets its words.
     local function name_title(d)
-        for _,name in ipairs(List.TITLES) do
-            local t=d and child(d,name)
-            local w=t and words(U.text(t:GetText()))
-            if w then t:SetText(FText(w)) end
-        end
+        for _,name in ipairs(List.TITLES) do names.block(d and child(d,name)) end
     end
 
     -- The live list of the live master, or nil. No walk.
@@ -326,7 +322,10 @@ function List.new(o)
                 log(('equip: list shows but no kind: SlotType %s of the first of %d SB rows, focused LookButton %s')
                     :format(sb[1] and tostring(sb[1].o.SlotType) or 'none',#sb,tostring(button or 'none')))
             end
-            return off(set)
+            off(set)
+            -- A list of no closet kind (Adam's, the Drone's): SB's detail title still gets words for a raw key.
+            name_title(not hiding() and child(set,'WB_DetailSelect'))
+            return nil
         end
         if k~=kind then kind,filled=k,false end
         if dirty or not intact(sb,mine) then fill(lv,sb,mine) end

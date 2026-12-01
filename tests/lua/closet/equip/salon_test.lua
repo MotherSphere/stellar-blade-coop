@@ -65,6 +65,34 @@ return run('salon', {
         local got = s.chrome()
         eq(#got, 3) eq(got[1], a) eq(got[2], b) eq(got[3], c)
     end,
+    -- F4 (1 Dec 2026): SB's lists showed raw name keys. An SB tile whose ItemName is a raw key gets its words (its
+    -- entries drawn again); on SB's tile the detail title (RichTextBlock_Item) gets them too.
+    sbs_raw_tile_keys_read_as_words = function()
+        F.reset()
+        local tiles = sb(3)
+        tiles[2].ItemName = '<Item_Hair_Bayonetta_01_Name>'
+        local g = grid(tiles)
+        local tv = g.TileView_ItemList
+        local title = F.text('RichTextBlock_Item', '<Item_Hair_Bayonetta_01_Name>')
+        local panel = F.obj('WB_HairSalon_SelectDetail', {RichTextBlock_Item = title})
+        local master = F.obj('WB_HairSalon_Master_C', {GetFullName = function()
+            return 'WB_HairSalon_Master_C /Engine/Transient.WB_HairSalon_Master_C_77' end,
+            WB_HairSalon_SelectDetail = panel})
+        local tree = F.obj('WidgetTree', {GetOuter = function() return master end})
+        local gl = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
+        tv.GetOuter = function() return gl end
+        local s, spy = make({now = g})
+        tv.select(1)
+        s.tick()
+        eq(tiles[2].ItemName, 'Hair Bayonetta 01', "SB's tile") eq(tiles[1].ItemName, 'Hair 0', 'a name left alone')
+        eq(F.count('RegenerateAllEntries'), 1, 'its entries drawn again')
+        eq(title.t, 'Hair Bayonetta 01', 'the detail title on SB tile')
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('closet names: Item_Hair_Bayonetta_01_Name', 1, true) then said = said + 1 end end
+        eq(said, 1)
+        F.reset() s.tick()
+        eq(F.count('RegenerateAllEntries'), 0, 'once')
+    end,
     -- The salon keeps SB's last style name on our tiles: the TextBlock under this salon master that shows the last SB
     -- tile's name is found once (one walk) and gets our tile's text; SB's text back on an SB tile.
     our_tile_shows_its_name_in_the_detail = function()

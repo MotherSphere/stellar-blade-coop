@@ -33,6 +33,7 @@
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
+local Names=require('closet.equip.names')
 local Salon={}
 
 Salon.PROPS={'ItemName','IconAssetPath','Purchased','ItemAlias','Equiped','Index','RedDotState',
@@ -153,6 +154,8 @@ function Salon.new(o)
     local function once(m) if not told[m] then told[m]=true; log(m) end end
     local last_hover,last_sel,by_mouse=nil,nil,false
     local detail=Detail.new()
+    local names=Names.new({log=log,text=o.text}) -- SB's raw item name keys -> words (closet/equip/names.lua).
+    local entries_sig=nil -- The drawn entries' full names at the last words pass.
     local sb_name=nil -- The ItemName of the SB tile the cursor was on last.
     local title=nil -- {w, full}: the detail panel's TextBlock for the style name.
     local desc=nil -- {w, full}: the detail panel's description TextBlock.
@@ -341,6 +344,22 @@ function Salon.new(o)
         if full(tv)~=vname then kept,filled,vname,title,desc,looked,aimed=({}),false,full(tv),nil,nil,false,false; detail.forget() end
         local sb,mine=split(tv)
         if not intact(sb,mine) then fill(tv,sb,mine) end
+        -- SB's tiles whose ItemName reads a raw key get its words (the drawn entries again); a drawn entry that kept
+        -- a key gets them on its own text block, once a set of drawn entries.
+        local renamed=false
+        for _,x in ipairs(sb) do if names.item(x.o) then renamed=true end end
+        if renamed then pcall(function() tv:RegenerateAllEntries() end) end
+        pcall(function()
+            local shown,bits={},{}
+            U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
+                e=U.valid(e)
+                if e then shown[#shown+1]=e; bits[#bits+1]=full(e) end
+            end)
+            local sig=table.concat(bits,';')
+            if sig==entries_sig and not renamed then return end
+            entries_sig=sig
+            for _,e in ipairs(shown) do names.tree(e) end
+        end)
         -- Fit our tile icons to SB's framed thumbnail size. Pack images can be larger than the frame (game check
         -- of eb84151f: custom thumbs still overflowed). SetSize on the slot made entries wider and wrapped at four
         -- (7fa3a457). SetBrushFromTexture(..., false) keeps the texture from matching its own size; ImageSize is
@@ -406,6 +425,8 @@ function Salon.new(o)
         if not row then
             detail.give_back()
             if item then sb_name=U.text(item.ItemName) end
+            -- SB's own tile: its detail title gets words for a raw key.
+            names.block(box and named(box,Salon.ITEM_TITLE))
             return
         end
         -- Proven detail widgets on WB_HairSalon_SelectDetail: RichTextBlock_Item and RichTextBlock_Desc
@@ -679,7 +700,7 @@ function Salon.new(o)
     end
     -- Every kept object dropped, no engine call; the tile class stays.
     function self.forget()
-        kept,filled,vname,current,up,grid=({}),false,nil,nil,false,nil
+        kept,filled,vname,current,up,grid,entries_sig=({}),false,nil,nil,false,nil,nil
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
         aimed,marked,gone=false,false,nil

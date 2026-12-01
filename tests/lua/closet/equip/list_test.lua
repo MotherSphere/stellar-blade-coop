@@ -53,6 +53,38 @@ return run('list', {
         eq(F.count('RegenerateAllEntries'), 0, 'once') eq(F.count('SetText Text_ItemName'), 0, 'no write on words')
         eq(#spy.logs, 1, 'said once')
     end,
+    -- Schizo, 1 Dec 2026: the face accessory list still showed <Item_FaceAccessory_Bayonetta_001_Name>. A drawn entry
+    -- that kept the key it drew gets the words on its own text block, once a set of drawn entries.
+    a_drawn_entry_that_kept_a_key_reads_words = function()
+        F.reset()
+        local p = F.page({items = sb(2, 6), focused = 2})
+        p.lv.items[1].ItemName = '<Item_FaceAccessory_Bayonetta_001_Name>'
+        local label = F.text('Text_Name', '<Item_FaceAccessory_Bayonetta_001_Name>')
+        local other = F.text('Text_Count', '1')
+        function p.lv:GetDisplayedEntryWidgets()
+            local root = F.panel('Overlay_Entry')
+            root.children = {label, other}
+            return {F.obj('Entry_1', {item = self.items[1], WidgetTree = F.obj('WidgetTree', {RootWidget = root}),
+                IsHovered = function() return false end})}
+        end
+        local l, spy = make(p, {rows = function() return {} end})
+        l.tick()
+        eq(p.lv.items[1].ItemName, 'FaceAccessory Bayonetta 001', "SB's row data")
+        eq(label.t, 'FaceAccessory Bayonetta 001', 'the drawn entry') eq(other.t, '1', 'no key: left alone')
+        eq(#spy.logs, 1, 'said once a key')
+        F.reset()
+        l.tick()
+        eq(F.count('SetText Text_Name'), 0, 'no second write')
+    end,
+    -- A list of no closet kind (Adam's or the Drone's clothes): SB's detail title still gets words for a raw key.
+    a_list_of_no_kind_names_its_detail_title = function()
+        F.reset()
+        local p = F.page({items = sb(2, 3), focused = 6})
+        p.title.t = '<Item_Adam_Cloth_01_Name>'
+        local l = make(p)
+        eq(l.tick(), nil)
+        eq(p.title.t, 'Adam Cloth 01')
+    end,
     appends_rows_after_sbs = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})
