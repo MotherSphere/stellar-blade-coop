@@ -691,4 +691,22 @@ run('studio_test', {
         w.studio.tick()
         eq(path(w.s1.MeshBody), OWN, "SB's own suit back with no look of ours")
     end),
+    -- Review of 539aa70e: a variant pick (Fits.choose, options.lua) puts a new fit into Fits.PACKS in place. Its mesh
+    -- is ours from then on, so S4 still gives SB's suit back when the look drops it.
+    variant_mesh_counts_as_ours = done(function()
+        local V2 = '/Game/P/V2.V2'
+        local w = world()
+        w.assets[V2] = mesh(V2, 4)
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        local Fits = require('closet.fits')
+        local v2 = {}
+        for k, v in pairs(Fits.PACKS['p.suit']) do v2[k] = v end
+        v2.Mesh = V2
+        Fits.PACKS['p.suit'] = v2 -- The same table: only the entry changes.
+        w.studio.forget()
+        w.s1.MeshBody.SkeletalMesh = w.assets[V2] -- Variant 2 on Mesh_Body.
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        ok(w.studio.show(HAIR_LOOK)) w.studio.tick()
+        eq(path(w.s1.MeshBody), OWN, "SB's own suit back after a variant pick")
+    end),
 })
