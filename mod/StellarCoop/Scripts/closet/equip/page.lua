@@ -525,8 +525,48 @@ function EquipPage.new(o)
             w:SetVisibility(HIDDEN)
         end
     end
-    -- What an entry hid back, on the widgets that still live (by full name); the list's index back.
+    -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
+    local function sb_list_shown()
+        local ok,shown=pcall(function()
+            local m=menu()
+            local set=m and U.valid(m.WB_Equip_Set)
+            local inven=set and U.valid(set.WB_Equip_Inven)
+            return inven~=nil and inven:IsVisible()
+        end)
+        return ok and shown==true
+    end
+    -- S5 (game check of 30fbada4): a region page opened on SB's grid after a visit to an SB list drew no row (from a
+    -- fresh menu it drew). Read cause, not yet seen in game: SB's own close of that list left its list frame drawn
+    -- closed, and our page only showed the frame (Visibility). SB draws its list frame through the BP event
+    -- EventNotification(FString) on the widgets of its equip logic [V Ghidra 26123051: FUN_1427e4c60 finds the
+    -- UFunction named EventNotification (FName built by FUN_14092ef70) and calls it with the string]: its list open
+    -- (FUN_141db6090, the enter of list state 2) sends 'InvenOpen' to WB_Equip_Set (the logic's widget, whose
+    -- children FUN_141db15b0 finds as WB_Equip_MainTab, WB_Equip_Inven and WB_DetailSelect) and 'DimOff' to
+    -- WB_Equip_Inven (FUN_141dcdb20(inven, 0)); its close to the grid (FUN_141db6680) sends 'DimOn' to WB_Equip_Inven
+    -- and 'InvenClose' to WB_Equip_Set. A region page opened on the grid sends SB's open, its close SB's close: the
+    -- frame draws as when SB opens a list, whatever SB drew before. One line each.
+    local function sb_frame(opened,region)
+        local m=menu()
+        local set=m and U.valid(m.WB_Equip_Set)
+        local inven=set and U.valid(set.WB_Equip_Inven)
+        local said={}
+        local function event(w,name,what)
+            if not w then said[#said+1]=name..': no '..what; return end
+            local fine,err=pcall(function() w:EventNotification(name) end)
+            said[#said+1]=name..' on '..what..' '..(fine and 'sent' or tostring(err))
+        end
+        if opened then
+            event(set,'InvenOpen','WB_Equip_Set'); event(inven,'DimOff','WB_Equip_Inven')
+        else
+            event(inven,'DimOn','WB_Equip_Inven'); event(set,'InvenClose','WB_Equip_Set')
+        end
+        log(("equip: SB's list frame drawn %s for the %s page: %s"):format(opened and 'open' or 'closed',
+            tostring(region),table.concat(said,', ')))
+    end
+    -- What an entry hid back, on the widgets that still live (by full name); the list's index back. An entry that
+    -- drew SB's list frame open (e.frame) draws it closed again.
     local function put_back(e)
+        if e.frame then e.frame=nil; pcall(sb_frame,false,e.region) end
         for _,h in ipairs(e.hid or {}) do
             pcall(function() if U.valid(h.w) and full(h.w)==h.full then h.w:SetVisibility(h.vis) end end)
         end
@@ -789,6 +829,7 @@ function EquipPage.new(o)
         local m=menu()
         if not m then log('equip: no pause menu for the region page'); return false end
         local e={region=id,same=true,rows=rows}
+        local grid=id~='custom' and not sb_list_shown() -- SB's grid under it: its list frame drawn open (sb_frame).
         if not first(e) then return false end
         cam_said=nil -- The camera's refusal is logged again on this page.
         -- Our list stands in for SB's ListView (closet/equip/region_list.lua INTO, TITLE).
@@ -802,6 +843,7 @@ function EquipPage.new(o)
         end
         counted=drain()
         stack[#stack+1]=e
+        if grid then e.frame=true; pcall(sb_frame,true,id) end
         self.hold(1)
         -- The Head page frames her head (Schizo 1 Dec 2026); its close puts the zoom from before back.
         if id=='head' and cam.frame then cam.frame(true) end
@@ -829,16 +871,6 @@ function EquipPage.new(o)
             said_top=true
             log('equip: the sort hold is off ('..tostring(got or why)..'): the closet sort follows SB\'s sort')
         end
-    end
-    -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
-    local function sb_list_shown()
-        local ok,shown=pcall(function()
-            local m=menu()
-            local set=m and U.valid(m.WB_Equip_Set)
-            local inven=set and U.valid(set.WB_Equip_Inven)
-            return inven~=nil and inven:IsVisible()
-        end)
-        return ok and shown==true
     end
     -- The Custom sort: the custom outfits in the closet's own list over SB's hidden one (SB's list and its indices
     -- stay as SB has them, so no Confirm, click or index of SB's reaches an SB item from these rows); hold 1.

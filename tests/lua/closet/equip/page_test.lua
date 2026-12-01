@@ -716,6 +716,37 @@ return run('page', {
         end
         eq(count, 1, 'the count once at close')
     end,
+    -- S5 (game check of 30fbada4): after a visit to an SB list (SB's close drew its list frame closed: DimOn,
+    -- InvenClose) a region page opened on the grid drew no row. A page opened on SB's grid sends SB's list open
+    -- (EventNotification 'InvenOpen' to WB_Equip_Set, 'DimOff' to WB_Equip_Inven) and its close SB's close; one line
+    -- each. Over SB's own list (the Custom sort, a list SB opened) none is sent.
+    a_region_page_on_the_grid_draws_sbs_list_frame_open = function()
+        for _, how in ipairs({'pad', 'click', 'forget'}) do
+            local p, s, _, _, _, B, R = on_button({}, 'presets')
+            local sent = {}
+            s.W.set.EventNotification = function(_, n) sent[#sent + 1] = 'set ' .. n end
+            s.W.inven.EventNotification = function(_, n) sent[#sent + 1] = 'inven ' .. n end
+            if how == 'click' then B.focus_id, B.hover_id = nil, 'presets'; eq(p.click('left'), true)
+            else eq(p.pad('select'), true) end
+            eq(R.up, true, how) same(sent, {'set InvenOpen', 'inven DimOff'}, how .. ': open')
+            eq(count(s.logs, "equip: SB's list frame drawn open for the presets page: InvenOpen on WB_Equip_Set "..
+                'sent, DimOff on WB_Equip_Inven sent'), 1, how)
+            p.tick()
+            eq(#sent, 2, how .. ': once a page')
+            if how == 'forget' then s.page = 2; p.tick() else eq(p.pad('back'), true) end
+            same(sent, {'set InvenOpen', 'inven DimOff', 'inven DimOn', 'set InvenClose'}, how .. ': close')
+            eq(count(s.logs, "equip: SB's list frame drawn closed for the presets page: DimOn on WB_Equip_Inven "..
+                'sent, InvenClose on WB_Equip_Set sent'), 1, how)
+        end
+        -- SB's list on screen (SB opened it): the page stands in for it with no event.
+        local p, s, _, _, _, B, R = on_button({}, 'presets')
+        local sent = {}
+        s.W.set.EventNotification = function(_, n) sent[#sent + 1] = n end
+        s.W.inven.EventNotification = function(_, n) sent[#sent + 1] = n end
+        s.W.inven.vis = 4
+        eq(p.pad('select'), true) eq(R.up, true) eq(p.pad('back'), true)
+        same(sent, {}, "SB's list open: no event")
+    end,
     -- In game the first Esc on the grid right after a region page was swallowed: the focus was back on our button,
     -- whose hold 1 kept SB's Cancel and whose back only moved the focus. Now back there is SB's (pick passes Cancel).
     back_on_our_button_is_sbs_back = function()

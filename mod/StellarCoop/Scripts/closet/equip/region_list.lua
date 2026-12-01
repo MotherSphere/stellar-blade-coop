@@ -354,15 +354,39 @@ function RegionList.new(o)
         local k=at and at>=0 and cur.kept[at+1]
         return k and k.row or nil
     end
+    -- S5 (game check of 30fbada4: our list 'visible yes' in Overlay_2, nothing drawn): UMG's IsVisible reads the
+    -- widget's own visibility only, so each ancestor up to the pause menu with its visibility (v) and render opacity
+    -- (o). A user widget's root steps to the user widget through its WidgetTree (GetOuter twice).
+    local CHAIN_CAP=24
+    local function chain(w)
+        local out={}
+        while w and #out<CHAIN_CAP do
+            local up=nil
+            pcall(function() up=U.valid(w:GetParent()) end)
+            if not up then pcall(function()
+                local t=U.valid(w:GetOuter())
+                if t and U.text(t:GetFName()):find('^WidgetTree') then up=U.valid(t:GetOuter()) end
+            end) end
+            w=up
+            if w then
+                local vis,op='?','?'
+                pcall(function() vis=tostring(w:GetVisibility()) end)
+                pcall(function() op=('%.2f'):format(w:GetRenderOpacity()) end)
+                out[#out+1]=('%s v%s o%s'):format(U.text(w:GetFName()) or '?',vis,op)
+            end
+        end
+        return table.concat(out,' < ')
+    end
     -- Our list at the open: its visibility, its canvas slot's position, size and ZOrder (or the panel of SB's list it
-    -- stands in), its ListView's focus.
+    -- stands in, then its ancestors: chain), its ListView's focus.
     function self.info()
         if not alive() then return 'our list gone' end
         if cur.moved then
             local lv=list_live()
             local up=U.valid(cur.moved.w) and U.valid(cur.moved.w:GetParent())
-            return ("visible %s, in SB's list's %s, focus %s"):format(lv and lv:IsVisible() and 'yes' or 'no',
-                up and U.text(up:GetFName()) or '?',lv and focused(lv) and 'yes' or 'no')
+            return ("visible %s, in SB's list's %s, focus %s; up: %s"):format(lv and lv:IsVisible() and 'yes' or 'no',
+                up and U.text(up:GetFName()) or '?',lv and focused(lv) and 'yes' or 'no',
+                lv and chain(lv) or 'none')
         end
         local function xy(v) return v and ('%s,%s'):format(tostring(v.X),tostring(v.Y)) or '?' end
         local function get(f) local ok,v=pcall(f); return ok and v or nil end

@@ -561,4 +561,19 @@ return run('region_list', {
         end
         eq(said, 1, 'the count logged once')
     end,
+    -- S5 (game check of 30fbada4): 'visible yes, in SB's list's Overlay_2' and no row drawn. info walks our
+    -- ListView's ancestors (through a user widget's WidgetTree to the user widget) with visibility and opacity.
+    info_lists_each_ancestor_with_visibility_and_opacity = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        p.overlay.GetRenderOpacity = function() return 0 end
+        p.list_root.GetRenderOpacity = function() return 1 end
+        p.inven.GetRenderOpacity = function() return 0.5 end
+        p.list_root.GetOuter = function() return p.inven.WidgetTree end
+        p.inven.WidgetTree.GetOuter = function() return p.inven end
+        eq(r.open('presets', rows(), nil, p.lv), true)
+        local line = r.info()
+        ok(line:find('up: Overlay_2 v0 o0.00 < Overlay_1 v0 o1.00 < WB_Equip_Inven v4 o0.50', 1, true), line)
+    end,
 })
