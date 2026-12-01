@@ -350,7 +350,7 @@ local function make(w, real, opts)
             return n
         end,
         nav_drop = function() s.drops = (s.drops or 0) + 1; s.up, s.down, s.clicks = 0, 0, 0 end})
-    s.W, s.K, s.pm, s.R = W, K, pm, R
+    s.W, s.K, s.pm, s.R, s.L, s.S = W, K, pm, R, L, S
     return p, s, L, S, ST, B, R
 end
 -- The last sub-page opened: {'open_outfit', fit, look}, ...
@@ -2452,6 +2452,14 @@ return run('page', {
             s.now = 1.02; p.tick() s.now = 1.03; p.tick()
             eq(B.ticks, 3, 'a build: one tick a frame')
             s.now = 1.2; p.tick() eq(B.ticks, 4, 'a read frame: one tick, not two')
+            -- Our rows' and salon tiles' fills: one chunk a frame between the reads (the read's tick steps it itself).
+            local L, S = s.L, s.S
+            local ls, ss = 0, 0
+            L.filling = function() return true end; L.fill_step = function() ls = ls + 1 end
+            S.filling = function() return true end; S.fill_step = function() ss = ss + 1 end
+            s.now = 1.21; p.tick() s.now = 1.22; p.tick()
+            eq(ls, 2, 'list: a chunk a frame') eq(ss, 2, 'salon: a chunk a frame')
+            s.now = 1.4; p.tick() eq(ls, 2, 'a read frame: the tick steps it')
         end)
         EquipPage.TICK = 0
         if not good then error(why, 0) end

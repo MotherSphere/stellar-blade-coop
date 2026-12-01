@@ -7,6 +7,8 @@
 local run = dofile('tests/lua/closet/run.lua')
 local F = dofile('tests/lua/closet/equip/fakes.lua')
 local Salon = require('closet.equip.salon')
+local CHUNK = Salon.CHUNK
+Salon.CHUNK = math.huge -- Every fill in one step (a_fill_adds_chunk_tiles_a_step checks the chunks).
 
 local function sb(n)
     local out = {}
@@ -31,6 +33,36 @@ local function make(g, o)
 end
 
 return run('salon', {
+    -- Perf round 3 (run17: salon 73 ms at its open): a fill adds at most CHUNK tiles a step, in order, read intact
+    -- meanwhile; one line at its end; aim waits for the whole fill.
+    a_fill_adds_chunk_tiles_a_step = function()
+        Salon.CHUNK = CHUNK
+        local good, why = pcall(function()
+            F.reset()
+            local g = grid(sb(4))
+            local tv = g.TileView_ItemList
+            local n = CHUNK * 2 + 3
+            local s, spy = make({now = g}, {n = n})
+            s.tick()
+            eq(#tv.items, 4 + CHUNK, 'the first step') eq(s.filling(), true)
+            eq(s.aim('pack:h1'), false, 'no aim before the whole fill')
+            local steps = 1
+            while s.filling() and steps < 20 do
+                local before = #tv.items
+                s.fill_step()
+                steps = steps + 1
+                eq(#tv.items - before <= CHUNK, true, 'no step adds more than CHUNK tiles')
+            end
+            eq(steps, math.ceil(n / CHUNK)) eq(#tv.items, 4 + n) eq(#spy.rows, 1, 'no refill')
+            for i = 1, n do eq(tv.items[4 + i].ItemName, 'Ours ' .. i, 'in order') end
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('tiles added', 1, true) then said = said + 1 end end
+            eq(said, 1, 'one line at the end')
+            s.tick() eq(#spy.rows, 1, 'intact after the fill')
+        end)
+        Salon.CHUNK = math.huge
+        if not good then error(why, 0) end
+    end,
     -- The salon's master: the first outer of the live view that is a WB_HairSalon_Master_C.
     master_is_the_views_salon_master = function()
         F.reset()

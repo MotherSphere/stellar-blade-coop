@@ -40,6 +40,9 @@ local Salon={}
 Salon.PROPS={'ItemName','IconAssetPath','Purchased','ItemAlias','Equiped','Index','RedDotState',
     'bAddedByFriendShipLevelUp','bNeedPlayAddGoods','bIsEnableSelect'} -- [V P4 log P16]
 Salon.BASE=1000 -- SALON_INDEX: our tiles' Index is at least this (SB's are 0..21) [V P4 log].
+-- Tiles a fill adds a step (perf round 3, run17: the salon's open took 73 ms in one pass). The page steps a running
+-- fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
+Salon.CHUNK=8
 Salon.GRID='WB_HairSalonGridList_C' -- [V P4 log P16]
 Salon.INDICATOR='WB_Common_Indicator_C' -- The hint bar; its IndicatorType read in the probe [V P4 log SALON_UP].
 Salon.UP={HairSalon=true,HairSalon_Back=true} -- [V P4 log SALON_UP]
@@ -125,7 +128,18 @@ function Salon.find()
     return found
 end
 
--- A copy of src (an SB tile, or nil: nothing copied) of class cls in view tv with an inert index; nil with no class.
+-- SB tile src's PROPS that read as a Lua table (one read of each for a chunk of copies), or nil.
+function Salon.props(src)
+    if not src then return nil end
+    local t={}
+    for _,k in ipairs(Salon.PROPS) do
+        local ok,v=pcall(function() return src[k] end)
+        if ok then t[k]=v end
+    end
+    return t
+end
+-- A copy of src (an SB tile, its Salon.props table, or nil: nothing copied) of class cls in view tv with an inert
+-- index; nil with no class.
 function Salon.make_tile(cls,tv,src,index)
     cls=U.valid(cls)
     if not cls then return nil end
@@ -155,6 +169,9 @@ function Salon.new(o)
     local cls=nil -- SB's tile class, kept for the session.
     local vname=nil -- The view's full name at the last tick.
     local kept,filled={},false
+    -- The running fill, or nil: {rows, i (the next row), src (SB's first tile), base (our first Index), marks
+    -- ({prop=fn} the page set since)}.
+    local pend=nil
     local up,said=false,false
     local told={} -- Lines said once a Lua load: why no tile went in.
     local function once(m) if not told[m] then told[m]=true; log(m) end end
@@ -197,16 +214,38 @@ function Salon.new(o)
     end
     local current=nil -- The view read at the last tick.
     local function intact(sb,mine)
-        if not filled or #mine~=#kept then return false end
+        if not (filled or pend) or #mine~=#kept then return false end
         local last_sb=sb[#sb] and sb[#sb].i or 0
         for k,m in ipairs(mine) do
             if m.i<last_sb or full(m.o)~=kept[k].full then return false end
         end
         return true
     end
+    -- Up to Salon.CHUNK tiles of the running fill into tv (SB's tile's props read once a step); one line at its end.
+    local function step_fill(tv)
+        local p=pend
+        local src=p.src and U.valid(p.src)
+        local props=src and Salon.props(src)
+        for _=1,Salon.CHUNK do
+            local row=p.rows[p.i]
+            if not row then break end
+            p.i=p.i+1
+            local t=Salon.make_tile(cls,tv,props,p.base+#kept)
+            if t then
+                t.ItemName=FText(row.text or '')
+                t.IconAssetPath=icon(row) or t.IconAssetPath
+                for prop,fn in pairs(p.marks) do t[prop]=fn(row)==true end
+                tv:AddItem(t)
+                kept[#kept+1]={o=t,full=full(t),row=row}
+            else once('salon: a tile was not made') end
+        end
+        if p.i<=#p.rows then return end
+        pend,filled=nil,true
+        log('salon: '..#kept.." tiles added after SB's "..p.sb)
+    end
     local function fill(tv,sb,mine)
         for _,m in ipairs(mine) do tv:RemoveItem(m.o) end
-        kept,filled={},false
+        kept,filled,pend={},false,nil
         local src=sb[1] and sb[1].o
         cls=src and U.valid(src:GetClass()) or U.valid(cls)
         if not cls then
@@ -219,20 +258,10 @@ function Salon.new(o)
             top=math.max(top,tonumber(s.o.Index) or -1)
         end
         marked=false
-        local base=math.max(top+1000,Salon.BASE)
         local rows=o.rows(owned) or {}
         if #rows==0 then once('salon: no hair row to add') end
-        for _,row in ipairs(rows) do
-            local t=Salon.make_tile(cls,tv,src,base+#kept)
-            if t then
-                t.ItemName=FText(row.text or '')
-                t.IconAssetPath=icon(row) or t.IconAssetPath
-                tv:AddItem(t)
-                kept[#kept+1]={o=t,full=full(t),row=row}
-            else once('salon: a tile was not made') end
-        end
-        filled=true
-        log('salon: '..#kept.." tiles added after SB's "..#sb)
+        pend={rows=rows,i=1,src=src,base=math.max(top+1000,Salon.BASE),marks={},sb=#sb}
+        step_fill(tv)
     end
 
     -- The TextBlock under tv's salon master that shows text, or nil (one FindAllOf walk, one line).
@@ -386,9 +415,9 @@ function Salon.new(o)
             dump_tree(master,'salon')
             if o.hiding and o.hiding() then dump_tree(master,'colour') end
         end
-        if full(tv)~=vname then kept,filled,vname,title,desc,looked,aimed=({}),false,full(tv),nil,nil,false,false; detail.forget() end
+        if full(tv)~=vname then kept,filled,vname,title,desc,looked,aimed,pend=({}),false,full(tv),nil,nil,false,false,nil; detail.forget() end
         local sb,mine=split(tv)
-        if not intact(sb,mine) then fill(tv,sb,mine) end
+        if not intact(sb,mine) then fill(tv,sb,mine) elseif pend then step_fill(tv) end
         -- SB's tiles whose ItemName reads a raw key get its words (the drawn entries again); a drawn entry that kept
         -- a key gets them on its own text block, once a set of drawn entries.
         local renamed=false
@@ -593,6 +622,12 @@ function Salon.new(o)
         return true
     end
     function self.shown() return up end
+    -- A fill runs (closet/equip/page.lua steps it each frame); fill_step adds its next chunk to the live view.
+    function self.filling() return pend~=nil end
+    function self.fill_step()
+        local tv=pend and up and live_view(current)
+        if tv then step_fill(tv) end
+    end
     -- A fit's icon framed after its tile went in (closet/equip/icons.lua's frame_next): the tile's IconAssetPath set
     -- to path (an entry made later reads it), the shown entry's thumb given tex. Returns how many tiles took it.
     function self.reicon(fit,path,tex)
@@ -776,6 +811,7 @@ function Salon.new(o)
     function self.mark(prop,fn)
         local tv=up and live_view(current)
         if not tv then return end
+        if pend then pend.marks[prop]=fn end -- Tiles the running fill adds later take it too.
         local changed,any=false,false
         for _,k in ipairs(kept) do
             local t=U.valid(k.o)
@@ -794,7 +830,7 @@ function Salon.new(o)
     end
     -- Every kept object dropped, no engine call; the tile class stays.
     function self.forget()
-        kept,filled,vname,current,up,grid,entries_sig=({}),false,nil,nil,false,nil,nil
+        kept,filled,vname,current,up,grid,entries_sig,pend=({}),false,nil,nil,false,nil,nil,nil
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
         aimed,marked,gone=false,false,nil

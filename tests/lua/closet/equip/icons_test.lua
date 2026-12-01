@@ -105,7 +105,7 @@ return run('icons', {
         local now = 0
         local icons, spy = make({folder = 'M', clock = function() return now end,
             exists = function(f) return f:find('framed', 1, true) ~= nil end,
-            cost = function(f) if f:find('framed', 1, true) then now = now + 0.026 end end,
+            cost = function(f) if f:find('framed', 1, true) then now = now + 0.06 end end,
             textures = setmetatable({}, {__index = function(_, f)
                 return tex('/Engine/Transient.' .. f:match('[^/\\]+$'))
             end})})
@@ -113,22 +113,22 @@ return run('icons', {
         for i = 1, 10 do got[i] = icons.row({fit = 'c' .. i, slot = 'FullOutfit'}) end
         local framed = 0
         for _, f in ipairs(spy.imports) do if f:find('framed', 1, true) then framed = framed + 1 end end
-        eq(framed, 2, 'the second import of 26 ms passes the 30 ms budget')
+        eq(framed, 1, 'the first import of 60 ms passes the 4 ms budget (perf round 3)')
         eq(got[1], "Texture2D'/Engine/Transient.c1.png'", 'the first rows take their square')
         eq(got[10], "Texture2D'/Engine/Transient.full_outfit.png'", 'a later row the glyph for now')
-        eq(icons.waiting(), 8, 'the others wait')
+        eq(icons.waiting(), 9, 'the others wait')
         icons.pass()
-        ok(table.concat(spy.logs, ' | '):find('a frame took 52 ms of icon work (2 imports, 0 frames; 8 waiting)', 1,
+        ok(table.concat(spy.logs, ' | '):find('a frame took 60 ms of icon work (1 imports, 0 frames; 9 waiting)', 1,
             true), table.concat(spy.logs, ' | '))
         local fit, path = icons.frame_next()
-        eq(fit, 'c3') eq(path, "Texture2D'/Engine/Transient.c3.png'")
-        eq(icons.waiting(), 7, 'one a call')
+        eq(fit, 'c2') eq(path, "Texture2D'/Engine/Transient.c2.png'")
+        eq(icons.waiting(), 8, 'one a call')
         icons.pass()
         local n = #spy.logs
         icons.pass()
         eq(#spy.logs, n, 'a light frame says nothing')
-        eq(icons.row({fit = 'c3', slot = 'FullOutfit'}), "Texture2D'/Engine/Transient.c3.png'", 'cached: no budget')
-        for _ = 1, 7 do icons.frame_next(); icons.pass() end -- One a frame: each frame ends with pass().
+        eq(icons.row({fit = 'c2', slot = 'FullOutfit'}), "Texture2D'/Engine/Transient.c2.png'", 'cached: no budget')
+        for _ = 1, 8 do icons.frame_next(); icons.pass() end -- One a frame: each frame ends with pass().
         eq(icons.waiting(), 0)
         eq(icons.row({fit = 'c10', slot = 'FullOutfit'}), "Texture2D'/Engine/Transient.c10.png'", 'all in at the end')
     end,

@@ -2021,6 +2021,12 @@ function EquipPage.new(o)
             lap(on_region() and 'region' or 'hover')
             clean=true -- A list read in this pass: a clean end of the pass ends the error state.
         end
+        -- A fill of our rows or salon tiles adds its next chunk each frame (closet/equip/list.lua List.CHUNK,
+        -- closet/equip/salon.lua Salon.CHUNK), not one a list read.
+        if up and not clean then -- A read frame stepped them in its ticks.
+            if list.filling and list.filling() then pcall(list.fill_step); lap('list') end
+            if salon.filling and salon.filling() then pcall(salon.fill_step); lap('salon') end
+        end
         -- A build of our buttons runs one step a frame (closet/equip/buttons.lua Buttons.SPREAD), not one a list read.
         if up and pace.bt~=t and o.pause_page()==1 and buttons.building and buttons.building() then
             local fine,e=pcall(buttons.tick)

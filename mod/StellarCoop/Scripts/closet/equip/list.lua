@@ -74,6 +74,9 @@ List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks tha
 List.DESCS={'Text_Desc'} -- SB's detail description block (B13: it read <Item_FaceAccessory_Bayonetta_002_Content>).
 List.NAME_SLICE=25 -- SB rows whose names a pass over the same rows reads (about 100 rows: all in 4 passes).
 List.AHEAD=12 -- Rows past the last drawn entry whose icons load: one page ahead (SB's list draws about 9).
+-- Rows a fill adds a step (perf round 3, run17: the first Nano Suit open's fill took 106 ms in one pass). The page
+-- steps a running fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
+List.CHUNK=6
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -115,7 +118,15 @@ local function items_of(lv)
     return out
 end
 
--- A copy of src (an SB row, or nil: nothing copied) of class cls in list, DataIndex -1; nil with no class.
+-- SB row src's PROPS as a Lua table (one read of each for a chunk of copies), or nil.
+function List.props(src)
+    if not src then return nil end
+    local t={}
+    for _,k in ipairs(List.PROPS) do t[k]=src[k] end
+    return t
+end
+-- A copy of src (an SB row, its List.props table, or nil: nothing copied) of class cls in list, DataIndex -1; nil
+-- with no class.
 function List.make_row(cls,list,src)
     cls=U.valid(cls)
     if not cls then return nil end
@@ -262,6 +273,9 @@ function List.new(o)
     local cls=nil -- SB's row class, kept for the session.
     local mname,lname=nil,nil -- The master's and the list's full names at the last tick.
     local kept,kind,filled,dirty={},nil,false,false -- Our rows {o,full,row}, their kind, added, refresh asked.
+    -- The running fill, or nil: {rows, i (the next row), src (SB's first row), marks ({prop=fn} the page set since),
+    -- want (a row id to select once it is in)}.
+    local pend=nil
     local up=false -- State 2 at the last read (kept while a closet page shows).
     local button=nil -- The last focused WB_Equip_LookButtonN off a list.
     local hid=nil -- {full, vis}: SB's detail panel we showed and its own visibility.
@@ -380,16 +394,45 @@ function List.new(o)
         end
     end
     local function intact(sb,mine)
-        if not filled or #mine~=#kept then return false end
+        if not (filled or pend) or #mine~=#kept then return false end
         local last_sb=sb[#sb] and sb[#sb].i or 0
         for k,m in ipairs(mine) do
             if m.i<last_sb or id_of(m.o)~=kept[k].at then return false end -- Held by the list: never freed.
         end
         return true
     end
+    -- Up to List.CHUNK rows of the running fill into lv (SB's row's props read once a step); the fill ends with the
+    -- icons of the drawn rows and a selection asked meanwhile.
+    local function step_fill(lv)
+        local p=pend
+        local src=p.src and U.valid(p.src)
+        local props=src and List.props(src)
+        for _=1,List.CHUNK do
+            local row=p.rows[p.i]
+            if not row then break end
+            p.i=p.i+1
+            local x=List.make_row(cls,lv,props)
+            if x then
+                x.ItemName=FText(row.text or '')
+                x.ItemAlias=FName('None')
+                x.IconAssetPath=placeholder(row) or x.IconAssetPath
+                x.Equiped=row.worn==true
+                x.bFavorites=row.fav==true
+                x.SlotType=List.SLOT[kind]
+                x.RedDotState=2 -- No red dot: SB's normal rows read 2 [V P3 log:556-595, 606].
+                for prop,fn in pairs(p.marks) do x[prop]=fn(row)==true end
+                lv:AddItem(x)
+                kept[#kept+1]={o=x,full=full(x),at=id_of(x),row=row}
+                if p.want==row.id then lv:BP_SetSelectedItem(x); p.want=nil end
+            end
+        end
+        if p.i<=#p.rows then return end
+        pend,filled=nil,true
+        icons_ahead(lv,nil)
+    end
     local function fill(lv,sb,mine)
         for _,m in ipairs(mine) do lv:RemoveItem(m.o) end
-        kept,filled,dirty,memo={},false,false,{}
+        kept,filled,dirty,memo,pend={},false,false,{},nil
         local src=sb[1] and sb[1].o
         cls=src and U.valid(src:GetClass()) or U.valid(cls)
         if not cls then
@@ -399,22 +442,8 @@ function List.new(o)
         local owned={}
         for _,s in ipairs(sb) do local a=U.text(s.o.ItemAlias); if a then owned[a]=true end end -- nil: not read.
         base=#sb
-        for _,row in ipairs(o.rows(kind,owned) or {}) do
-            local x=List.make_row(cls,lv,src)
-            if x then
-                x.ItemName=FText(row.text or '')
-                x.ItemAlias=FName('None')
-                x.IconAssetPath=placeholder(row) or x.IconAssetPath
-                x.Equiped=row.worn==true
-                x.bFavorites=row.fav==true
-                x.SlotType=List.SLOT[kind]
-                x.RedDotState=2 -- No red dot: SB's normal rows read 2 [V P3 log:556-595, 606].
-                lv:AddItem(x)
-                kept[#kept+1]={o=x,full=full(x),at=id_of(x),row=row}
-            end
-        end
-        filled=true
-        icons_ahead(lv,nil)
+        pend={rows=o.rows(kind,owned) or {},i=1,src=src,marks={}}
+        step_fill(lv)
     end
     -- The engine index of the last drawn entry of lv (shown: its drawn entries, else read now), -1 with none drawn,
     -- nil when it does not read (every row then gets its icon, as before the lazy icons).
@@ -523,6 +552,7 @@ function List.new(o)
     -- favourite marks). No read of a freed list.
     function self.mark(prop,fn)
         if not live_list() then return end
+        if pend then pend.marks[prop]=fn end -- Rows the running fill adds later take it too.
         for _,k in ipairs(kept) do
             local x=U.valid(k.o)
             if x and full(x)==k.full then x[prop]=fn(k.row)==true end
@@ -539,7 +569,7 @@ function List.new(o)
         -- Under a closet page the state stays as before it: a region page shows SB's list frame over the grid itself.
         if not hiding() then up=inven:IsVisible() end
         if not up then note_button(set); return off(set) end
-        if full(lv)~=lname then kept,filled,lname=({}),false,full(lv) end
+        if full(lv)~=lname then kept,filled,lname,pend=({}),false,full(lv),nil end
         l_at=id_of(lv)
         local sb,mine=split(lv)
         name_rows(lv,sb)
@@ -556,8 +586,8 @@ function List.new(o)
             name_title(not hiding() and child(set,'WB_DetailSelect'))
             return nil
         end
-        if k~=kind then kind,filled=k,false end
-        if dirty or not intact(sb,mine) then fill(lv,sb,mine) end
+        if k~=kind then kind,filled,pend=k,false,nil end
+        if dirty or not intact(sb,mine) then fill(lv,sb,mine) elseif pend then step_fill(lv) end
         local row=self.hovered()
         local d=child(set,'WB_DetailSelect')
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
@@ -570,6 +600,12 @@ function List.new(o)
         return kind
     end
     function self.refresh() dirty=true end
+    -- A fill runs (closet/equip/page.lua steps it each frame); fill_step adds its next chunk to the live list.
+    function self.filling() return pend~=nil end
+    function self.fill_step()
+        local lv=pend and live_list()
+        if lv then step_fill(lv) end
+    end
     -- The selection put on our row with this id in the live list (after a refill made new row objects); none: nothing.
     function self.select_id(id)
         if not live_list() then return end
@@ -580,10 +616,11 @@ function List.new(o)
                 return
             end
         end
+        if pend then pend.want=id end -- Not in yet: selected when the running fill adds it.
     end
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
-        kept,kind,filled,dirty,lname,hid,up,rows_key,l_at,memo=({}),nil,false,false,nil,nil,false,nil,nil,{}
+        kept,kind,filled,dirty,lname,hid,up,rows_key,l_at,memo,pend=({}),nil,false,false,nil,nil,false,nil,nil,{},nil
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
     end

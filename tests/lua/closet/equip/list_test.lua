@@ -7,6 +7,8 @@
 local run = dofile('tests/lua/closet/run.lua')
 local F = dofile('tests/lua/closet/equip/fakes.lua')
 local List = require('closet.equip.list')
+local CHUNK = List.CHUNK
+List.CHUNK = math.huge -- Every fill in one step (a_fill_adds_chunk_rows_a_step checks the chunks).
 
 local function sb(n, slot)
     local out = {}
@@ -32,6 +34,38 @@ local function ours(lv)
 end
 
 return run('list', {
+    -- Perf round 3 (run17: list 106 ms at the first Nano Suit open): a fill adds at most CHUNK rows a step, in order;
+    -- the list reads intact meanwhile (no refill), a selection asked before its row is in lands when it comes, a mark
+    -- set meanwhile reaches the later rows.
+    a_fill_adds_chunk_rows_a_step = function()
+        List.CHUNK = CHUNK
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(4), focused = 1, list = true})
+            local lv = p.lv
+            local n = CHUNK * 2 + 1
+            local l, spy = make(p, {n = n})
+            eq(l.tick(), 'suit')
+            eq(ours(lv), CHUNK, 'the first step: CHUNK rows') eq(l.filling(), true)
+            l.select_id('custom:c' .. n) -- The last row: not in yet.
+            l.mark('Equiped', function(r) return r.id == 'custom:c' .. n end)
+            local steps = 1
+            while l.filling() and steps < 20 do
+                local before = ours(lv)
+                l.fill_step()
+                steps = steps + 1
+                eq(ours(lv) - before <= CHUNK, true, 'no step adds more than CHUNK rows')
+            end
+            eq(steps, math.ceil(n / CHUNK), 'all rows after ceil(N/CHUNK) steps')
+            eq(ours(lv), n) eq(#spy.rows, 1, 'one rows call: no refill')
+            for i = 1, n do eq(lv.items[4 + i].ItemName, 'Ours ' .. i, 'in order') end
+            eq(lv.sel, lv.items[4 + n], 'the selection asked meanwhile')
+            eq(lv.items[4 + n].Equiped, true, 'the mark set meanwhile')
+            l.tick() eq(#spy.rows, 1, 'intact after the fill')
+        end)
+        List.CHUNK = math.huge
+        if not good then error(why, 0) end
+    end,
     -- Perf round: SB's items are read once a closet pass (o.pass), shared by the tick, hovered, native and worn_alias;
     -- a new pass reads them again, a fill too.
     items_read_once_a_pass = function()

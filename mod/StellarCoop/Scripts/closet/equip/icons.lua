@@ -29,7 +29,7 @@ local Fits=require('closet.fits')
 local Thumbs=require('closet.thumbs')
 local Slots=require('closet.slots')
 local Icons={}
-Icons.BUDGET=0.03 -- s of PNG imports a frame while rows are built.
+Icons.BUDGET=0.004 -- s of PNG imports a frame (perf round 3: 0.03 let one frame import for 30 ms of a fill).
 Icons.SLOW=0.05 -- s of icon work in one frame that is said.
 
 -- SB's own Nano Suit icon, the last fallback of a suit or earring row [V P3 log:602].
