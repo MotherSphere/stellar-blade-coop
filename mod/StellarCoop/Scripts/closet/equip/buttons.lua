@@ -66,6 +66,14 @@ local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C
 local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
 local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
 local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two.
+-- Our tiles' cells on screen in the kit pointer's units (GetMousePositionOnViewport, the units of EquipPage.AT), for a
+-- click hit test with no geometry read (P11: GetCachedGeometry reads 0 while paused). x, y: the top left of our first
+-- row's first cell; w: one row's width (SB's two cells of 148, [P4 log mouse]: SB's tiles at x 166, 314 and y 1170,
+-- 1318); a cell is w / tiles to a row, square, without gaps. y from the screenshot of our compact tiles (scratchpad
+-- icons_compact.jpg, fitted on those P4 points): our first row's centre about 174 below Hair's.
+-- shortcut: placed from the P4 mouse points and one screenshot, tune them at the game check from the 'grid click by
+-- place' line.
+Buttons.AT={x=92,y=1455,w=296}
 -- EHorizontalAlignment::HAlign_Left [V Ghidra 26123051: enumerator table 0x145fe1450: HAlign_Fill (name 0x145fd8bf8)
 -- 0, HAlign_Left (name 0x145fd8be8) 1]. Our rows sit left in the column as SB's rows do: a row of two small tiles
 -- drew centred (game check of b2183eca).
@@ -265,6 +273,7 @@ function Buttons.new(o)
     local mname=nil -- The pause menu's full name at the last tick.
     local rows={} -- {w, full}: our HorizontalBoxes.
     local kept={} -- {id, w, full}: our buttons in order.
+    local per_row=PER_ROW -- Our tiles to a row at the last build.
     local icon=false -- The icon Image's name read from SB's buttons (false: not read in this menu yet, nil: none).
     local sb_rules={} -- {w, full, dir, rule (nil: not read)} by full name and direction: SB's rules before ours.
     local told={}
@@ -516,6 +525,7 @@ function Buttons.new(o)
                 size.w,size.h,SMALL_ROW))
         else once('equip buttons: '..tostring(why)..": ours at SB's size, "..PER_ROW..' to a row') end
         local per=size and SMALL_ROW or PER_ROW
+        per_row=per
         local boxes=add_rows(main,vb,lb3,#ids,per)
         local name=icon_name(main)
         -- The copy's own SizeBox_0 sized to the tile (one line when it has none or a setter fails).
@@ -565,7 +575,7 @@ function Buttons.new(o)
     -- GetMousePositionOnViewport's units; the rectangle is the copy's cached geometry's corners (0, 0) and its local
     -- size through SlateBlueprintLibrary's LocalToViewport, whose ViewportPosition is in the same units (DPI and
     -- viewport scale applied by the engine). A tile whose rectangle reads nothing (P11 read the geometry 0 while
-    -- paused) says why and is no hit: closet/equip/page.lua then keeps IsHovered as its sign.
+    -- paused, review of 2414ec2c) takes its cell by layout instead: its place in our rows on Buttons.AT.
     local function rect(w,pc)
         local lib=U.find(SLATE)
         local geo=U.value_of(w:GetCachedGeometry())
@@ -581,15 +591,20 @@ function Buttons.new(o)
     function self.under(x,y)
         local pc=controller()
         local out,hit={},nil
-        for _,k in ipairs(kept) do
+        for n,k in ipairs(kept) do
             if live(k) then
                 local ok,x1,y1,x2,y2=pcall(rect,k.w,pc)
-                if not ok then out[#out+1]=('%s no rect (%s)'):format(k.id,tostring(x1))
-                else
-                    local inside=x>=x1 and x<x2 and y>=y1 and y<y2
-                    if inside and not hit then hit=k.id end
-                    out[#out+1]=('%s %.0f,%.0f %.0f,%.0f %s'):format(k.id,x1,y1,x2,y2,inside and 'in' or 'out')
+                local how=''
+                if not ok then
+                    how=' by layout (no rect: '..tostring(x1)..')'
+                    local i,A=n-1,Buttons.AT
+                    local c=A.w/per_row
+                    x1,y1=A.x+(i%per_row)*c,A.y+math.floor(i/per_row)*c
+                    x2,y2=x1+c,y1+c
                 end
+                local inside=x>=x1 and x<x2 and y>=y1 and y<y2
+                if inside and not hit then hit=k.id end
+                out[#out+1]=('%s %.0f,%.0f %.0f,%.0f %s%s'):format(k.id,x1,y1,x2,y2,inside and 'in' or 'out',how)
             end
         end
         return hit,('pointer %.0f,%.0f; %s: %s'):format(x,y,#out>0 and table.concat(out,'; ') or 'no buttons',

@@ -179,11 +179,33 @@ return run('buttons', {
             end})
         local id, line = b.under(130, 720)
         eq(id, 'head', 'inside with no hover')
-        eq(line, 'pointer 130,720; head 100,700 170,770 in; body no rect (empty (0,0 0,0)): head')
+        eq(line, 'pointer 130,720; head 100,700 170,770 in; body 240,1455 388,1603 out by layout (no rect: empty '
+            .. '(0,0 0,0)): head')
         id, line = b.under(180, 720)
         eq(id, nil, 'outside')
-        eq(line, 'pointer 180,720; head 100,700 170,770 out; body no rect (empty (0,0 0,0)): none')
         F.paths['/Script/UMG.Default__SlateBlueprintLibrary'] = nil
+    end,
+    -- Review of 2414ec2c: in game the cached geometry likely reads nothing (P11). Each tile then has its cell by layout
+    -- on Buttons.AT (its place in our rows): a click inside a cell opens that tile with hover 0, a click outside every
+    -- cell finds none.
+    under_finds_our_tile_by_its_layout_cell_without_geometry = function()
+        F.reset()
+        local p = F.page({})
+        sized(p, 140, 140, 0, 0)
+        local b = make(p, {'presets', 'head', 'torso', 'arms', 'legs'})
+        b.tick()
+        local A = Buttons.AT
+        local c = A.w / 4
+        local id, line = b.under(A.x + c / 2, A.y + c / 2)
+        eq(id, 'presets', 'first cell, hover 0')
+        assert(line:find('presets %d+,%d+ %d+,%d+ in by layout %(no rect: ') ~= nil, line)
+        id = b.under(A.x + c / 2, A.y + c * 1.5)
+        eq(id, 'legs', 'second row, first cell')
+        id = b.under(A.x + c * 1.5, A.y + c / 2)
+        eq(id, 'head')
+        eq((b.under(A.x + c * 3.5, A.y + c * 1.5)), nil, 'an empty cell of the second row')
+        eq((b.under(A.x - 1, A.y + c / 2)), nil, 'left of the cells')
+        eq((b.under(A.x + c / 2, A.y - 1)), nil, 'above the cells: SB tiles')
     end,
     -- S5: sb_hovered reads the mouse on SB's grid only: SB's tile (or a widget inside it) hovered, never ours.
     sb_hovered_reads_sbs_tiles_only = function()
