@@ -1397,6 +1397,24 @@ return run('page', {
         S.sel = nil; S.alias = 'HR_01'; p.tick() -- SB's Apply of the hair it wore before.
         eq(#s.wears, 2) same(map(s.wears[2]), {FullOutfit = 'x'}, 'the SB hair: the closet hair off')
     end,
+    -- Review of 23e461c9: an SB rebuild marks its old hair Equiped again; while the chunked fill runs aim has not
+    -- taken that badge off yet, so the SB-equip rule waits for the fill (the closet hair stays).
+    a_salon_rebuild_during_a_chunked_fill_keeps_the_closet_hair = function()
+        local p, s, L, S = make({FullOutfit = 'x'})
+        L.kind, S.up, S.alias = nil, true, 'HR_01'
+        p.tick()
+        local mark = S.mark
+        function S.mark(prop, fn) mark(prop, fn); if S.sel and S.sel.Equiped then S.alias = nil end end
+        S.sel = {id = 'hair:h', fit = 'h'}; p.tick()
+        eq(p.pad('select'), true)
+        eq(#s.wears, 1) p.tick()
+        local fill = true
+        S.filling = function() return fill end; S.fill_step = function() end
+        S.sel = nil; S.alias = 'HR_01'; p.tick(); p.tick() -- The rebuild: SB's old badge back, the fill running.
+        eq(#s.wears, 1, 'no drop while the fill runs')
+        fill = false; S.alias = nil; p.tick() -- The fill in: aim took the badge off again.
+        eq(#s.wears, 1, 'the closet hair stays')
+    end,
     sb_equip_with_nothing_left_takes_the_look_off = function()
         local p, s, L = make({FullOutfit = 'x'})
         p.tick(); L.alias = 'BS_Raven'; p.tick()

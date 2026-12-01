@@ -455,6 +455,8 @@ function EquipPage.new(o)
                 base_alias=alias
             end
         else base_kind,base_alias=nil,nil end
+        -- A running fill: aim has not taken a rebuild's old SB badge off yet (review of 23e461c9), so wait for it.
+        if salon.shown() and salon.filling and salon.filling() then return end
         if salon.shown() then
             local alias=salon.worn_alias()
             if not salon_base then salon_base,salon_alias=true,alias
