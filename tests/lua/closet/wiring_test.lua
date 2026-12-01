@@ -61,6 +61,7 @@ local function wire(raising, real)
             given.icons = o
             return {row = function() end, waiting = function() return given.waiting or 0 end,
                 drop = function(file) given.dropped = file end,
+                pass = function() given.passes = (given.passes or 0) + 1 end,
                 path = function(file) given.pathed = file; return 'path', 'tex' end,
                 frame_next = function()
                     given.framed = (given.framed or 0) + 1
@@ -331,6 +332,7 @@ local tests = {
         given.waiting = 2
         M.closet.tick()
         eq(given.framed, nil, 'the salon is not up: no frame')
+        eq(given.passes, 1, "B12: each tick ends the icons' frame")
         given.salon_up = true
         M.closet.tick()
         eq(given.framed, nil, 'the frame the salon opens: no frame')

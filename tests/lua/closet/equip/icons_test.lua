@@ -19,9 +19,10 @@ local function make(o)
     local spy = {imports = {}, logs = {}}
     local textures = o and o.textures or {}
     local icons = Icons.new({log = function(m) spy.logs[#spy.logs + 1] = m end, folder = o and o.folder,
-        exists = o and o.exists or function() return false end,
+        exists = o and o.exists or function() return false end, clock = o and o.clock,
         import = function(file)
             spy.imports[#spy.imports + 1] = file
+            if o and o.cost then o.cost(file) end
             local t = textures[file]
             if t == 'raise' then error('bad png') end
             return t
@@ -97,6 +98,40 @@ return run('icons', {
         eq(icons.row({fit = 'c.suit', icon = suit}), "Texture2D'" .. suit .. "'", 'no slot')
         eq(icons.row({fit = 'p.face', slot = 'Face', icon = suit}), "Texture2D'/Engine/Transient.face.png'", 'face glyph')
     end,
+    -- B12 (run10 to run14: 6151 to 6300 ms on the first Nano Suit list open of a game session): while rows are
+    -- built, PNG imports stop once this frame's took BUDGET; the later rows take their glyph and their file waits.
+    -- frame_next imports one a call; pass() ends the frame and says one over SLOW.
+    row_imports_are_capped_a_frame = function()
+        local now = 0
+        local icons, spy = make({folder = 'M', clock = function() return now end,
+            exists = function(f) return f:find('framed', 1, true) ~= nil end,
+            cost = function(f) if f:find('framed', 1, true) then now = now + 0.026 end end,
+            textures = setmetatable({}, {__index = function(_, f)
+                return tex('/Engine/Transient.' .. f:match('[^/\\]+$'))
+            end})})
+        local got = {}
+        for i = 1, 10 do got[i] = icons.row({fit = 'c' .. i, slot = 'FullOutfit'}) end
+        local framed = 0
+        for _, f in ipairs(spy.imports) do if f:find('framed', 1, true) then framed = framed + 1 end end
+        eq(framed, 2, 'the second import of 26 ms passes the 30 ms budget')
+        eq(got[1], "Texture2D'/Engine/Transient.c1.png'", 'the first rows take their square')
+        eq(got[10], "Texture2D'/Engine/Transient.full_outfit.png'", 'a later row the glyph for now')
+        eq(icons.waiting(), 8, 'the others wait')
+        icons.pass()
+        ok(table.concat(spy.logs, ' | '):find('a frame took 52 ms of icon work (2 imports, 0 frames; 8 waiting)', 1,
+            true), table.concat(spy.logs, ' | '))
+        local fit, path = icons.frame_next()
+        eq(fit, 'c3') eq(path, "Texture2D'/Engine/Transient.c3.png'")
+        eq(icons.waiting(), 7, 'one a call')
+        icons.pass()
+        local n = #spy.logs
+        icons.pass()
+        eq(#spy.logs, n, 'a light frame says nothing')
+        eq(icons.row({fit = 'c3', slot = 'FullOutfit'}), "Texture2D'/Engine/Transient.c3.png'", 'cached: no budget')
+        for _ = 1, 7 do icons.frame_next() end
+        eq(icons.waiting(), 0)
+        eq(icons.row({fit = 'c10', slot = 'FullOutfit'}), "Texture2D'/Engine/Transient.c10.png'", 'all in at the end')
+    end,
     a_file_is_imported_once = function()
         local t = tex('/Engine/Transient.Texture2D_1')
         local icons, spy = make({textures = {['a.png'] = t}})
@@ -167,8 +202,10 @@ return run('icons', {
         local fit, path, t = icons.frame_next()
         eq(fit, 'p.hair') eq(path, "Texture2D'/Engine/Transient.Framed'") ok(t == framed, 'its texture')
         eq(#asked, 1, 'one frame a call')
+        eq(icons.frame_next(), nil, 'B12: an image that does not load ends the call')
+        eq(#asked, 2, 'one try a call, also when it fails')
         fit = icons.frame_next()
-        eq(fit, 'c.suit', 'an image that does not load is skipped')
+        eq(fit, 'c.suit', 'the next one at the next call')
         eq(icons.waiting(), 0)
         eq(icons.frame_next(), nil, 'nothing left')
         local said = table.concat(spy.logs, ' | ')

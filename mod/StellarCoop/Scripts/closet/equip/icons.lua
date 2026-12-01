@@ -12,15 +12,21 @@
 --     (the preview pictures), exists=fn(file) -> bool (default io.open)}
 -- Icons.new(o) -> {path(file) -> 'Texture2D\'<path>\'' and its texture, or nil, glyph(name) -> the path of
 --     closet/ui/icons/<name>.png, row(row) -> IconAssetPath|nil, frame_next() -> fit, path, texture | nil,
---     waiting() -> how many icons wait for a frame, drop(file), forget()}
+--     waiting() -> how many icons wait for a frame, pass() -> ends an engine frame's work, drop(file), forget()}
 -- A pack image is never framed while a row is built (game check of 77d1e14c: 4520 ms on the salon's open frame). The
 -- row takes the pack image and its fit waits; frame_next frames one waiting icon a call (closet/wiring.lua: one a
 -- frame while the salon or a list shows, never on the frame it opens).
+-- B12 (run10 to run14: 6151 to 6300 ms on the first open of SB's Nano Suit list in a game session): rows import their
+-- framed or preview PNG only while this engine frame's imports took under BUDGET; a later row takes its slot's glyph
+-- and its file waits for frame_next like a framing. frame_next does one waiting icon a call, also when its image does
+-- not load (it went on to the next: 37 images at about 170 ms each in one call). pass() says a frame over SLOW.
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Thumbs=require('closet.thumbs')
 local Slots=require('closet.slots')
 local Icons={}
+Icons.BUDGET=0.03 -- s of PNG imports a frame while rows are built.
+Icons.SLOW=0.05 -- s of icon work in one frame that is said.
 
 -- SB's own Nano Suit icon, the last fallback of a suit or earring row [V P3 log:602].
 Icons.DEFAULT="Texture2D'/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_01.NanoSuit_Icon_BS_01'"
@@ -58,6 +64,9 @@ function Icons.new(o)
     local log=o.log
     local import=o.import or default_import
     local exists=o.exists or default_exists
+    local clock=o.clock or os.clock
+    local spent,done=0,{import=0,frame=0} -- This frame's icon work: its time and what it did.
+    local files={} -- Fits whose framed or preview file waits for its import (B12).
     local cache,said={},{}
     local waiting,wanted,framed,total={},{},0,0 -- Fits in frame order, fit -> pack image, framed and asked this load.
     local failed={} -- Fits whose pack image did not load: their rows take their slot's glyph.
@@ -91,6 +100,21 @@ function Icons.new(o)
         return c.path,x
     end
     function self.glyph(name) return self.path(GLYPHS..name..'.png') end
+    local function timed(what,fn,...)
+        local t=clock()
+        local a,b,c,d=fn(...)
+        spent,done[what]=spent+clock()-t,done[what]+1
+        return a,b,c,d
+    end
+    -- A row's file imported now when it is in the cache or this frame's imports took under BUDGET; else nil and the
+    -- fit waits (frame_next imports it).
+    local function load(fit,file)
+        if cache[file] or spent<Icons.BUDGET then return timed('import',self.path,file) end
+        if not files[fit] then
+            files[fit]=file
+            if wanted[fit]==nil then waiting[#waiting+1]=fit end
+        end
+    end
     -- A row's icon: a stock row's table icon (ItemTable row+0xd0, FSBItemTableProperty.Asset2D FString [V Ghidra
     -- 2026-11-29: property record 0x145e0edf0, name 0x145dd4bb0, gen 0x15 Str, offset 0xd0; struct params
     -- 0x146db2cb0], read into the fit's Image by closet/head/stock.lua and closet/suits.lua), then a fit's preview
@@ -117,11 +141,15 @@ function Icons.new(o)
                 local stock=not outfit and image:find('^/Game/Art/UI/') and (Fits.get(row.fit) or {}).Origin~='original'
                 -- Square 256x256 cache first (note 32): pack thumbs are taller and overflowed SB's frame.
                 local framed=Thumbs.framed_file(o.folder,row.fit)
-                local p=exists(framed) and (not stock or exists(Thumbs.made_file(o.folder,row.fit))) and self.path(framed)
+                local p=exists(framed) and (not stock or exists(Thumbs.made_file(o.folder,row.fit)))
+                    and load(row.fit,framed)
                 if p then decided(row,'framed '..framed); return p end
-                local file=Thumbs.file(o.folder,row.fit,Slots.group(slot)=='head' and slot or Thumbs.FULL)
-                p=exists(file) and self.path(file)
+                local file=not files[row.fit] and Thumbs.file(o.folder,row.fit,
+                    Slots.group(slot)=='head' and slot or Thumbs.FULL)
+                p=file and exists(file) and load(row.fit,file)
                 if p then decided(row,'preview '..file); return p end
+                -- Its file waits for a later frame: the glyph until then.
+                if files[row.fit] then return self.glyph(Icons.GLYPH[slot] or Slots.glyph(slot) or 'full_outfit') end
                 if stock then
                     decided(row,"glyph: its OutfitImage is SB's stock UI texture")
                 elseif failed[row.fit] then
@@ -152,26 +180,49 @@ function Icons.new(o)
     -- An image that does not load is said once and dropped (its rows take their slot's glyph from then on); with no
     -- world it waits for a later call.
     function self.frame_next()
-        while #waiting>0 do
+        if #waiting>0 then
             local fit=waiting[1]
-            local made,why,took,parts=Thumbs.ensure_framed(o.folder,fit,wanted[fit],o.world and o.world())
+            local file=files[fit]
+            if file then
+                table.remove(waiting,1)
+                files[fit]=nil
+                local p,t=timed('import',self.path,file)
+                if p then return fit,p,t end
+                return nil
+            end
+            local t0=clock()
+            local made,why,took,parts=timed('frame',Thumbs.ensure_framed,o.folder,fit,wanted[fit],o.world and o.world())
             if why=='no world' then return nil end
             table.remove(waiting,1)
             if made then
                 framed=framed+1
-                local p=exists(made) and self.path(made)
+                local p=exists(made) and timed('import',self.path,made)
                 local c=cache[made]
                 log(('closet thumbs: framed %d of %d (%s%s)'):format(framed,total,fit,
                     took and (', %.0f ms: %s'):format(took*1000,parts) or ''))
                 if p then return fit,p,c and c.o end
                 return nil
             end
-            if why~='no texture' then waiting={}; return nil end -- Framing is off (said by closet/thumbs.lua).
+            if why~='no texture' then -- Framing is off (said by closet/thumbs.lua): only the file imports stay.
+                local keep={}
+                for _,f in ipairs(waiting) do if files[f] then keep[#keep+1]=f end end
+                waiting=keep
+                return nil
+            end
             failed[fit]=true
-            log('closet thumbs: '..fit..' image '..tostring(wanted[fit])..' did not load: its rows take the glyph')
+            log(('closet thumbs: %s image %s did not load: its rows take the glyph (%.0f ms)'):format(fit,
+                tostring(wanted[fit]),(clock()-t0)*1000))
         end
     end
     function self.waiting() return #waiting end
+    -- The end of an engine frame's icon work: said when it took over SLOW.
+    function self.pass()
+        if spent>Icons.SLOW then
+            log(('closet icons: a frame took %.0f ms of icon work (%d imports, %d frames; %d waiting)'):format(spent*1000,
+                done.import,done.frame,#waiting))
+        end
+        spent,done.import,done.frame=0,0,0
+    end
     -- One file's texture dropped (a new preview picture of it): the next path imports it again. Its holder stays.
     function self.drop(file) cache[file]=nil end
     -- The cache dropped, no engine call (the holders stay in the root set).

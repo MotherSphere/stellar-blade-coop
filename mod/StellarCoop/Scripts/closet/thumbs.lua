@@ -223,6 +223,8 @@ function Thumbs.framed_originals(root) return root..'\\'..Thumbs.DIR..'\\'..Thum
 function Thumbs.framed_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.png' end
 -- The mark make writes next to the framed square: that square is a Make preview picture, not a framed pack image.
 function Thumbs.made_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.made' end
+-- The mark of a pack image that did not load: its object path (B12: not looked up again while it reads the same).
+function Thumbs.none_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.none' end
 
 -- Draw source (a Texture2D) letterboxed into a SIZE x SIZE PNG at dest, with a transparent pad (note 32).
 -- Pack OutfitImage assets live in user paks and are not edited. The copy is written to our cache only.
@@ -358,14 +360,17 @@ function Thumbs.ensure_framed(root, id, source, world)
     if Thumbs.fs.exists(dest) then return dest end
     if frame.off then return nil,'off' end
     local tex
+    local none, path = Thumbs.none_file(root, id), nil
     if type(source) == 'string' and source ~= '' then
-        local path = source:gsub("^Texture2D'", ''):gsub("'$", '')
+        path = source:gsub("^Texture2D'", ''):gsub("'$", '')
+        -- B12: an image that did not load in an earlier Lua load is not looked up again. Each try walked the object
+        -- array and ran LoadAsset: about 170 ms, 37 of them in one frame of run14.
+        -- shortcut: a pack that starts to load its image under the same path keeps the glyph until its .none file is
+        -- deleted; check per pak mount if packs ever load their images late.
+        if Thumbs.fs.read(none) == path then return nil,'no texture' end
+        -- U.find is StaticFindObject: one walk of the object array for a path not in memory (no second walk here).
         local ok, got = pcall(function() return U.valid(U.find(path)) end)
         tex = ok and got or nil
-        if not tex then
-            ok, got = pcall(function() return U.valid(StaticFindObject(path)) end)
-            tex = ok and got or nil
-        end
         if not tex and type(LoadAsset) == 'function' then -- Not in memory yet: load it, as closet/dress.lua does.
             pcall(LoadAsset, path)
             ok, got = pcall(function() return U.valid(StaticFindObject(path)) end)
@@ -374,7 +379,10 @@ function Thumbs.ensure_framed(root, id, source, world)
     elseif source then
         tex = U.valid(source)
     end
-    if not tex then return nil,'no texture' end
+    if not tex then
+        if path then Thumbs.fs.write(none, path) end
+        return nil,'no texture'
+    end
     if not world then
         local ok, got = pcall(function()
             local p = require('core.player')

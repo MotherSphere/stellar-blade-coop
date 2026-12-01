@@ -202,7 +202,7 @@ local framing_up,relist=false,false
 -- done the page's rows read their icons again, so an image that did not load shows its slot's glyph (B15).
 local region_up=function() return false end
 local region_reicon=function() end
-local function frame_icons()
+local function frame_one()
     if not (salon.shown() or listed or region_up()) then framing_up=false; return end
     if not framing_up then framing_up=true; return end
     if icons.waiting()==0 then return end
@@ -210,6 +210,11 @@ local function frame_icons()
     if fit then salon.reicon(fit,path,tex); region_reicon(fit); relist=relist or listed end
     if icons.waiting()==0 then region_reicon(nil) end
     if relist and icons.waiting()==0 then relist=false; list.refresh() end
+end
+-- Each frame ends the icons' frame (B12: their PNG imports are capped a frame; a frame over 50 ms is said).
+local function frame_icons()
+    frame_one()
+    icons.pass()
 end
 -- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: Presets, then the regions with pieces, read at most
 -- once a second (closet/ui/model.lua's tiles walk every fit), each with its glyph (closet/ui/icons/<id>.png).

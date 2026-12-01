@@ -926,6 +926,25 @@ local tests = {
         f.done()
         eq(why, nil) eq(got, 'M\\closet-thumbs\\framed-alpha\\packed.png')
     end,
+    -- B12 (run14: 37 pack images that did not load, about 170 ms each, 6300 ms in one frame): a path that did not
+    -- load is marked in its .none file and never looked up again while the pack names the same path; one walk of the
+    -- object array before LoadAsset, not two.
+    a_pack_image_that_did_not_load_is_not_looked_up_again = function()
+        local f = frame_fake(function() end)
+        local finds, loads, sfo, la = 0, 0, StaticFindObject, LoadAsset
+        StaticFindObject = function() finds = finds + 1 end
+        LoadAsset = function() loads = loads + 1 end
+        local got, why = Thumbs.ensure_framed('M', 'gone', "Texture2D'/Game/Pack/Gone.Gone'", f.world)
+        eq(got, nil) eq(why, 'no texture')
+        eq(finds, 2, 'one walk before LoadAsset, one after') eq(loads, 1)
+        eq(f.files[Thumbs.none_file('M', 'gone')], '/Game/Pack/Gone.Gone', 'marked')
+        got, why = Thumbs.ensure_framed('M', 'gone', '/Game/Pack/Gone.Gone', f.world)
+        eq(why, 'no texture') eq(finds, 2, 'no walk again') eq(loads, 1, 'no load again')
+        Thumbs.ensure_framed('M', 'gone', '/Game/Pack/New.New', f.world)
+        eq(loads, 2, 'a new path is tried')
+        StaticFindObject, LoadAsset = sfo, la
+        f.done()
+    end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
         local dirs = {}
@@ -964,7 +983,9 @@ frame_fake = function(begin)
     function lib:ReadRenderTargetPixel(w, rt, x, y) call('pixel'); return {R = 1, G = 2, B = 3, A = 255} end
     local find, fs, clock, pr = U.find, Thumbs.fs, Thumbs.clock, print
     U.find = function(p) if p == RENDER then return lib end return find(p) end
-    Thumbs.fs = {exists = function(p) return f.files[p] == true end, mkdir = function(d) f.dirs[#f.dirs + 1] = d end}
+    Thumbs.fs = {exists = function(p) return f.files[p] == true end, mkdir = function(d) f.dirs[#f.dirs + 1] = d end,
+        read = function(p) local v = f.files[p]; return type(v) == 'string' and v or nil end,
+        write = function(p, v) f.files[p] = v; return true end}
     Thumbs.clock = function() return f.now end
     print = function(s) f.logs[#f.logs + 1] = s end
     Thumbs.frame_reset()
