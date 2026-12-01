@@ -67,7 +67,8 @@
 --     changed) shows 'Custom' or 'Stock', SB's text back after them. On the Custom list the camera works as on SB's
 --     list; a custom outfit row's Colour key (D-pad Right, Right arrow, a click on its hint) opens its Colour and
 --     options page, which hides SB's list frame, tab strip and hint bar as a first entry; its back opens the Custom
---     list again. R3 marks no favourite there.
+--     list again. R3 marks no favourite there. The Custom list alone holds pick (3), as our rows on SB's list: SB's
+--     Cancel of Esc or B leaves SB's list for the grid as from SB's own list (B1).
 --     The Custom list closing (Stock, back) gives SB's list the focus again. Each sort step and each closed page entry
 --     logs its cause once a Lua load ('closet sort step from ...', 'page entry <id> closed: <cause>').
 --   The closet's pages (closet/equip/page_model.lua on one ui/kit/online_page.lua page in the master, rows in SB's list
@@ -589,6 +590,7 @@ function EquipPage.new(o)
     end
     local closed -- Forward: every page closed after the online page turned itself off.
     local sort_off -- Forward: the closet's sort off (SB's own sort again).
+    local sb_list_shown -- Forward: SB's own list shows.
     -- SB's list takes the focus back from our Custom list, which closed with it (the game check of f57735d6: in Stock
     -- the arrows moved nothing). e.index's list (SB's ListView_Inven at the Custom open), else the drawn menu's.
     local function focus_sb(e)
@@ -742,11 +744,23 @@ function EquipPage.new(o)
         if e.region then region.close() end
         put_back(e)
         if #stack==0 then
-            ended(e,true)
+            -- B1 (game check of 0a043523): Esc on the Custom list opened SB's Default list, a second Esc the grid. SB's
+            -- Cancel of the same press now reaches SB's list (the Custom list's hold passes Cancel, level()), which
+            -- leaves for the grid as from SB's own Default list: no release hold on it.
+            ended(e,e.region~='custom')
             if e.region=='head' and cam.frame then cam.frame(false) end -- The framing from before the Head page.
-            if e.region=='custom' then sort_off(); focus_sb(e) -- Back on the Custom sort: SB's list as SB sorted it.
+            if e.region=='custom' then
+                sort_off()
+                -- SB's list still shows (this back ran before SB's Cancel, or a right click): its focus back. SB
+                -- closed it already: the grid keeps the focus SB gave it.
+                local shown=sb_list_shown()
+                if shown then focus_sb(e) end
+                why('back custom close '..tostring(shown),"back from the Custom list: SB's list "..(shown and
+                    'shown, its focus back' or 'closed by its Cancel: the grid'))
             elseif e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
         elseif e.over then -- The region page under it again.
+            -- SB's Cancel of this press never leaves SB's list under the Custom list (its hold passes Cancel).
+            release_at=clock()+EquipPage.DROP
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
             -- The row that opened the page selected again (game check of 28aab25a: back came to row 1).
@@ -831,7 +845,7 @@ function EquipPage.new(o)
         end
     end
     -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
-    local function sb_list_shown()
+    sb_list_shown=function()
         local ok,shown=pcall(function()
             local m=menu()
             local set=m and U.valid(m.WB_Equip_Set)
@@ -1450,8 +1464,10 @@ function EquipPage.new(o)
         return cur~=nil and cur.kind~=nil and list.selected()~=nil
     end
     local function level()
-        if asked~=0 then return asked end
         if clock()<release_at then return 1 end
+        -- B1: the Custom list alone holds as our rows on SB's list (pick): SB's Cancel leaves SB's list for the grid.
+        if asked==1 and custom_only() then return 3 end
+        if asked~=0 then return asked end
         -- Our Exterior button: pick (SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from
         -- SB's own buttons).
         if #stack==0 and buttons.focused and buttons.focused() then return 3 end
