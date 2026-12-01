@@ -1171,6 +1171,14 @@ return run('page', {
         s.W.inven.vis = 1; s.now = 2; p.tick() p.click('left')
         s.now = 2 + EquipPage.CLICK_FOCUS + 0.1; p.tick()
         s.W.inven.vis = 0; s.now = 4; p.tick() eq(focused, 2, 'no focus long after the click')
+        -- SB's tile read no hover (game check of 09586557): the list it opens still takes the focus.
+        local q, t = make({})
+        q.tick()
+        local got = 0
+        t.W.lv.SetUserFocus = function() got = got + 1 end
+        t.W.inven.vis = 1; t.now = 1; q.tick()
+        q.click('left') t.W.inven.vis = 0; t.now = 1.1; q.tick()
+        eq(got, 1, 'focused with no hover on SB tile')
     end,
     the_page_ticks_and_stops_the_buttons_and_region_list = function()
         local p, _, L, _, _, B, R = make({})

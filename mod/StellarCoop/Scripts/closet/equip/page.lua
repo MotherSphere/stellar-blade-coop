@@ -1892,8 +1892,11 @@ function EquipPage.new(o)
             -- WB_Equip_LookButton1..7 only [Ghidra 26123051]); SB acted on its focused tile: its 'OnDefocused' refill
             -- (FUN_141dd1d00, read in S5 round 3 at the reshow in pass()).
             local sb_tile=not salon.shown() and buttons.sb_hovered and buttons.sb_hovered()
-            if sb_tile then sb_click={at=clicked,n=0} -- B4: SB's own tile; its list takes the focus (the pass).
-            elseif not salon.shown() and not sb_list_shown() then click_at={at=clicked,x=px,y=py} end
+            -- B4: SB's list that shows after this click (CLICK_FOCUS s at most) takes the focus (the pass). Not gated
+            -- on sb_hovered: SB's tiles read no hover either (game check of 09586557, 12:27:47: the Esc after a click
+            -- on the Nano Suit tile did nothing and no focus line was logged).
+            if not salon.shown() then sb_click={at=clicked,n=0} end
+            if not sb_tile and not salon.shown() and not sb_list_shown() then click_at={at=clicked,x=px,y=py} end
         end
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
