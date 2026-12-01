@@ -325,7 +325,7 @@ return run('salon', {
         eq(s.step('down'), true) -- five columns (Salon.COLS): index 0 goes to 5
         eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 5)
         eq(tv.scroll_index, 5, 'the grid scrolls the highlight into view')
-        eq(tv.scrolled, tv:BP_GetSelectedItem())
+        eq(tv.scrolled, nil, 'ScrollIndexIntoView worked: no second scroll call')
     end,
     -- The bind does not always swallow the key: when SB already moved the selection, we do not step again.
     step_skips_when_the_selection_already_moved = function()
@@ -342,6 +342,49 @@ return run('salon', {
         eq(tv.scroll_index, 2, 'a move SB already made still scrolls into view')
         eq(s.step('right'), true)
         eq(tv:GetIndexForItem(tv:BP_GetSelectedItem()), 3, 'the next press with no SB move steps once')
+    end,
+    -- UE4SS hands a UFunction back as userdata with a __call metamethod, never a Lua function. The step scrolls only
+    -- (ScrollIndexIntoView [V Ghidra exec 0x143d4b0d0]): no NavigateToIndex, SetSelectedIndex or BP_NavigateToItem,
+    -- which navigate or select and could step twice. One log line names the function used.
+    step_scrolls_through_a_ufunction_userdata = function()
+        F.reset()
+        local g = grid(sb(8))
+        local tv = g.TileView_ItemList
+        local function ufunction(fn) return setmetatable({}, {__call = function(_, ...) return fn(...) end}) end
+        local plain = tv.ScrollIndexIntoView
+        tv.ScrollIndexIntoView = ufunction(plain)
+        local s, spy = make({now = g})
+        s.tick()
+        tv.select(0)
+        s.tick()
+        eq(s.step('down'), true)
+        eq(tv.scroll_index, 5, 'a userdata UFunction is called')
+        eq(F.count('NavigateToIndex') + F.count('SetSelectedIndex') + F.count('BP_NavigateToItem'), 0,
+            'no navigate or select call after a step')
+        eq(F.count('ScrollIndexIntoView'), 1)
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m == 'salon: scroll into view ScrollIndexIntoView ok' then said = said + 1 end end
+        eq(said, 1, 'the function used is logged once')
+        s.step('down')
+        said = 0
+        for _, m in ipairs(spy.logs) do if m:find('scroll into view', 1, true) then said = said + 1 end end
+        eq(said, 1, 'the same result is not logged again')
+    end,
+    -- No ScrollIndexIntoView (a TrivialObject raises when called): BP_ScrollItemIntoView of the item instead.
+    step_falls_back_to_scroll_item = function()
+        F.reset()
+        local g = grid(sb(8))
+        local tv = g.TileView_ItemList
+        tv.ScrollIndexIntoView = setmetatable({}, {})
+        local s, spy = make({now = g})
+        s.tick()
+        tv.select(0)
+        s.tick()
+        s.step('down')
+        eq(tv.scrolled, tv:BP_GetSelectedItem())
+        local found
+        for _, m in ipairs(spy.logs) do if m == 'salon: scroll into view BP_ScrollItemIntoView ok' then found = true end end
+        eq(found, true)
     end,
     -- Named Text_Name / Text_Desc under the salon master get the custom hair's own text, not the last SB style.
     named_detail_widgets_get_the_tile_name_and_line = function()

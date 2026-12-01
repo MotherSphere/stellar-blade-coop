@@ -414,27 +414,20 @@ function Salon.new(o)
         end
     end
     -- Scroll the selected tile into view (note 31). BP_SetSelectedItem alone left the grid static after 8059b19a
-    -- when the highlight moved past the three visible rows. Each engine name is tried in a pcall.
-    local said_scroll=false
+    -- when the highlight moved past the three visible rows. A UE4SS UFunction is userdata (never a Lua function), so
+    -- each call runs in a pcall: a missing name is a TrivialObject that raises when called. Scroll only:
+    -- UListView.ScrollIndexIntoView(int32) [V Ghidra exec 0x143d4b0d0] and BP_ScrollItemIntoView(UObject*)
+    -- [V exec 0x143d4a730] set the Slate list's item to scroll to. NavigateToIndex, SetSelectedIndex and
+    -- BP_NavigateToItem navigate or select: never called here (a second step on one press).
+    local said_scroll
     local function scroll_into_view(tv,index,item)
         if not tv or index==nil then return end
-        local tried={}
-        local function try(name,call)
-            if type(tv[name])~='function' then return end
-            local ok,err=pcall(call)
-            tried[#tried+1]=name..(ok and ' ok' or (' '..tostring(err)))
-        end
-        try('NavigateToIndex',function() tv:NavigateToIndex(index) end)
-        try('ScrollIndexIntoView',function() tv:ScrollIndexIntoView(index) end)
-        try('SetSelectedIndex',function() tv:SetSelectedIndex(index) end)
-        if item then
-            try('BP_ScrollItemIntoView',function() tv:BP_ScrollItemIntoView(item) end)
-            try('BP_NavigateToItem',function() tv:BP_NavigateToItem(item) end)
-        end
-        if not said_scroll then
-            said_scroll=true
-            log('salon: scroll into view '..(#tried>0 and table.concat(tried,', ') or 'no scroll function'))
-        end
+        local said
+        local ok,err=pcall(function() tv:ScrollIndexIntoView(index) end)
+        if ok then said='ScrollIndexIntoView ok'
+        elseif item and pcall(function() tv:BP_ScrollItemIntoView(item) end) then said='BP_ScrollItemIntoView ok'
+        else said='failed: '..tostring(err) end
+        if said~=said_scroll then said_scroll=said; log('salon: scroll into view '..said) end
     end
     -- Move the grid selection by one tile (left/right) or one row (up/down). The Hair Salon's Colour & options key
     -- is no longer Right, so the arrows can walk the grid. The UE4SS bind does not always swallow the key: SB may
