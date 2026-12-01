@@ -770,9 +770,9 @@ return run('camera', {
         end
         cam.frame(true) cam.tick(0.016, false, true)
         eq(a.LastSplineComponentTag, Cam.SPLINE, 'the spline named') eq(reached(), 0)
-        a.LastSplineProgress = 0.5 cam.tick(0.016, false, true) eq(reached(), 0, 'on the way')
+        a.LastSplineProgress = 0.3 cam.tick(0.016, false, true) eq(reached(), 0, 'on the way')
         a.LastSplineProgress = Cam.HEAD cam.tick(0.016, false, true) eq(reached(), 1, 'reached')
-        ok(s.logs[#s.logs]:find('last 1.000', 1, true), s.logs[#s.logs])
+        ok(s.logs[#s.logs]:find(('last %.3f'):format(Cam.HEAD), 1, true), s.logs[#s.logs])
         cam.tick(0.016, false, true) eq(reached(), 1, 'said once')
         -- SB's view change (a sort round trip): Target and Last to 0, the tag None again.
         a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0, 0, 'None'
