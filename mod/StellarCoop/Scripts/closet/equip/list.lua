@@ -509,9 +509,15 @@ function List.new(o)
     function self.worn_alias()
         local lv=live_list()
         if not lv then return nil end
-        for _,s in ipairs((split(lv))) do
-            if s.o.Equiped==true then return U.text(s.o.ItemAlias),s.i-1 end
+        local sb=split(lv)
+        -- Perf round: the Equiped flags are read once a pass (the page reads the worn row twice: hover and rules).
+        if memo.sb==sb and memo.p~=nil and memo.worn then return memo.worn[1],memo.worn[2] end
+        local worn={}
+        for _,s in ipairs(sb) do
+            if s.o.Equiped==true then worn={U.text(s.o.ItemAlias),s.i-1}; break end
         end
+        if memo.sb==sb then memo.worn=worn end
+        return worn[1],worn[2]
     end
     -- prop set to fn(row)==true on each of our rows that still lives in the live list (the page's worn and
     -- favourite marks). No read of a freed list.

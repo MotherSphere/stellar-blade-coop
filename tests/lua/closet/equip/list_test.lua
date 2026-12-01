@@ -455,6 +455,26 @@ return run('list', {
         local _, at = l.worn_alias()
         eq(at, 3, 'the engine index of SB\'s worn row')
     end,
+    -- Perf round (review of 76f2e4e0): the Equiped flags are read once a pass; a new pass reads them again.
+    worn_alias_reads_the_rows_once_a_pass = function()
+        F.reset()
+        local p = F.page({items = sb(6), focused = 1})
+        local at = 1
+        local l = make(p, {pass = function() return at end})
+        l.tick()
+        at = 2
+        p.lv.items[2].Equiped = true
+        eq(l.worn_alias(), 'BS_1')
+        p.lv.items[2].Equiped, p.lv.items[4].Equiped = false, true -- Not read again in this pass.
+        eq(l.worn_alias(), 'BS_1', 'the same pass: no read')
+        at = 3
+        eq(l.worn_alias(), 'BS_3', 'a new pass reads again')
+        p.lv.items[4].Equiped = false
+        at = 4
+        eq(l.worn_alias(), nil, 'none worn')
+        p.lv.items[5].Equiped = true
+        eq(l.worn_alias(), nil, 'none worn kept in the pass')
+    end,
     -- The page marks our rows (worn, favourite) on the live list only; a freed list is never read.
     mark_sets_a_prop_on_our_live_rows = function()
         F.reset()
