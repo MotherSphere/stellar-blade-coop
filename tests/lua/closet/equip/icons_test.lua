@@ -250,7 +250,8 @@ return run('icons', {
         LoadAsset = function() steps = steps + 1 end
         Thumbs.fs = {exists = function() return false end, read = function(p) return files[p] end,
             write = function(p, v) files[p] = v end}
-        local icons, spy = make({folder = 'M'})
+        -- A fixed clock: the real one made the logged '0 ms' read '1 ms' on a slow run.
+        local icons, spy = make({folder = 'M', clock = function() return 0 end})
         icons.row({fit = 'p.gone', icon = '/Game/P/Gone.Gone'})
         icons.row({fit = 'c.suit', icon = '/Game/P/S.S'})
         for call = 1, 3 do
