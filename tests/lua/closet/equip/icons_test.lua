@@ -88,6 +88,15 @@ return run('icons', {
         local glass = '/Game/Art/UI/Texture/Item/glasses/Deco_Icon_FaceAccessory_001.Deco_Icon_FaceAccessory_001'
         eq(icons3.row({fit = 'SB.glass', slot = 'Glasses', icon = glass}), "Texture2D'" .. glass .. "'", "SB's own icon")
     end,
+    -- B17b: an outfit pack whose image is SB's own costume picture keeps it; a face pack with a suit picture takes the glyph.
+    a_stock_costume_picture_stays_on_an_outfit_pack = function()
+        local suit = '/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_20.NanoSuit_Icon_BS_20'
+        local icons = make({folder = 'M', textures = setmetatable({}, {__index = function(_, f)
+            return tex('/Engine/Transient.' .. f:match('[^/\\]+$')) end})})
+        eq(icons.row({fit = 'c.suit', slot = 'FullOutfit', icon = suit}), "Texture2D'" .. suit .. "'", 'full outfit')
+        eq(icons.row({fit = 'c.suit', icon = suit}), "Texture2D'" .. suit .. "'", 'no slot')
+        eq(icons.row({fit = 'p.face', slot = 'Face', icon = suit}), "Texture2D'/Engine/Transient.face.png'", 'face glyph')
+    end,
     a_file_is_imported_once = function()
         local t = tex('/Engine/Transient.Texture2D_1')
         local icons, spy = make({textures = {['a.png'] = t}})

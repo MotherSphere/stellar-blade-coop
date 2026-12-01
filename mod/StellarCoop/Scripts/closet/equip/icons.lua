@@ -112,7 +112,9 @@ function Icons.new(o)
                 -- outline). A pack's image under SB's own UI textures takes its slot's glyph; its framed square only
                 -- when Make preview made it (Thumbs.made_file), not when it was framed from that image.
                 local image=type(row.icon)=='string' and (row.icon:match("^%w+'(.*)'$") or row.icon) or ''
-                local stock=image:find('^/Game/Art/UI/') and (Fits.get(row.fit) or {}).Origin~='original'
+                -- B17b: an outfit pack (no known slot, or FullOutfit) keeps SB's costume picture: it fits its slot.
+                local outfit=Slots.BY_ID[slot]==nil or slot==Slots.FULL_OUTFIT
+                local stock=not outfit and image:find('^/Game/Art/UI/') and (Fits.get(row.fit) or {}).Origin~='original'
                 -- Square 256x256 cache first (note 32): pack thumbs are taller and overflowed SB's frame.
                 local framed=Thumbs.framed_file(o.folder,row.fit)
                 local p=exists(framed) and (not stock or exists(Thumbs.made_file(o.folder,row.fit))) and self.path(framed)
