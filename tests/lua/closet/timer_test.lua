@@ -62,8 +62,9 @@ local tests={
             e.spend(gap or 0.05)
             e.t.part('equip',function()
                 e.spend(list); e.t.lap('list')
-                e.spend(studio); e.t.lap('studio')
+                e.spend(studio); e.kb=e.kb+2.5; e.t.lap('studio')
             end)
+            e.kb=e.kb-2.5 -- a collector step outside the parts: not counted
             e.t.finish()
         end
         pass(0.001,0.002) -- not up: no stats
@@ -78,6 +79,8 @@ local tests={
         ok(line:find('longest gap 150.0 ms',1,true),'the stall: '..line)
         ok(line:find('heap 1500 KB (+500)',1,true),'heap and its growth: '..line)
         ok(line:find('equip/studio 2.1/12.0',1,true),'a lap avg/max: '..line)
+        -- Perf round 4: the heap growth per pass of each part and lap (a collector step counts 0).
+        ok(line:find('KB/pass: equip 2.5, equip/studio 2.5',1,true),'KB per pass: '..line)
         e.up=false
         for _=1,300 do pass(0.001,0.002) end
         eq(#e.logs,2,'no summary while the menu is down')
