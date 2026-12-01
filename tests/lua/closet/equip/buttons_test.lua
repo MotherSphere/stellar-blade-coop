@@ -163,7 +163,9 @@ return run('buttons', {
             -- Review of c0d66a87: one line at the build's end names its slowest step.
             local said = 0
             for _, m in ipairs(spy.logs) do
-                if m:find('^equip buttons: build of 6 tiles in 12 steps, [%d.]+ ms, slowest step ') then said = said + 1 end
+                if m:find('^equip buttons: build of 6 tiles in 12 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
+                    said = said + 1
+                end
             end
             eq(said, 1, 'one build line')
             eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 10, 'unlock, finds and rows, then icon, six tiles, moves, Comrades')
@@ -527,6 +529,81 @@ return run('buttons', {
     -- Game check of 53f7a686: Right from Drone stayed there when Lily was locked. FUN_141dd0f00 sets
     -- bLocked through FUN_141dafb90 [V Ghidra 26123051]; FUN_143d036b0 then rejects the nav target.
     -- A later tick (the tiles already built) still clears the lock, because SB may set it again.
+    -- B15 (review of 0dacf10f): SB's Comrades tiles whose icon texture changed while our rows took their rows out and
+    -- put them back get their own texture again; a texture that changes a frame later (the next step) too. The build
+    -- says the counts; with no change it says so and sets no brush.
+    comrades_icons_changed_by_our_rows_are_put_back = function()
+        local function run_build(reset)
+            F.reset()
+            local p = F.page({})
+            local tex = {}
+            for i = 4, 6 do
+                tex[i] = F.obj('Texture2D_Comrade' .. i)
+                F.button_tree(p.buttons[i], tex[i])
+                local img = p.buttons[i].img
+                function img:SetBrushFromTexture(t) F.call('SetBrushFromTexture comrade'); self.tex = t
+                    self.Brush.ResourceObject = t end
+            end
+            local vb = p.main.VerticalBox_0
+            local add = vb.AddChild
+            function vb:AddChild(c)
+                local sl = add(self, c)
+                -- The engine's rebuild of a tile added back: its icon reset to SB's default (Lily at once, the Drone and
+                -- Adam a step later).
+                if reset and c == p.sb_rows[5] then p.buttons[5].img.Brush.ResourceObject = F.TRIANGLE end
+                if reset and c == p.sb_rows[6] then p.later = true end
+                return sl
+            end
+            local b, spy = make(p, {'head'})
+            Buttons.SPREAD = true
+            local good, why = pcall(function()
+                local ticks = 0
+                repeat
+                    b.tick()
+                    ticks = ticks + 1
+                    if p.later then
+                        p.later = false
+                        p.buttons[4].img.Brush.ResourceObject = F.TRIANGLE
+                        p.buttons[6].img.Brush.ResourceObject = F.TRIANGLE
+                    end
+                until not b.building() or ticks > 50
+            end)
+            Buttons.SPREAD = false
+            if not good then error(why, 0) end
+            local line = nil
+            for _, m in ipairs(spy.logs) do if m:find("^equip buttons: SB's Comrades images") then line = m end end
+            return p, tex, line, spy
+        end
+        local p, tex, line = run_build(true)
+        for i = 4, 6 do eq(p.buttons[i].img.tex, tex[i], 'LookButton' .. i .. ' has its own icon again') end
+        eq(F.count('SetBrushFromTexture comrade'), 3, 'each changed icon set once')
+        ok(line and line:find('3 kept, 3 put back (WB_Equip_LookButton5 Image_Icon ', 1, true), tostring(line))
+        p, tex, line = run_build(false)
+        eq(F.count('SetBrushFromTexture comrade'), 0, 'no change: no brush set')
+        for i = 4, 6 do eq(p.buttons[i].img.Brush.ResourceObject, tex[i]) end
+        eq(line, "equip buttons: SB's Comrades images through our rows: 6 kept, 0 put back")
+    end,
+    -- Review of 0dacf10f: the build's line says its first tick's ms (the first show's frame 1).
+    the_build_line_says_the_first_tick = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local spy = {logs = {}}
+        local b = Buttons.new({master = function() return p.master end, shown = function() return {'head'} end,
+            controller = function() return PC end, clock = function() now = now + 0.001; return now end,
+            log = function(m) spy.logs[#spy.logs + 1] = m end})
+        Buttons.SPREAD = true
+        local good, why = pcall(function()
+            repeat b.tick() until not b.building()
+        end)
+        Buttons.SPREAD = false
+        if not good then error(why, 0) end
+        local line = nil
+        for _, m in ipairs(spy.logs) do if m:find('^equip buttons: build of') then line = m end end
+        ok(line and line:find(', first tick [%d.]+ ms, slowest step ') ~= nil, tostring(line))
+        local first = tonumber(line:match('first tick ([%d.]+) ms'))
+        ok(first and first > 0, 'the first tick timed: ' .. tostring(first))
+    end,
     a_later_tick_unlocks_a_locked_comrades_tile = function()
         F.reset()
         local p = F.page({})

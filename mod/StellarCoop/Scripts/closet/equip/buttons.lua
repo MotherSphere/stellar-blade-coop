@@ -361,10 +361,40 @@ function Buttons.new(o)
         for _,r in ipairs(rows) do if live(r) then r.w:RemoveFromParent() end end
         kept,rows={},{}
     end
+    -- B15 (run18: SB's Comrades tiles showed dim slot icons): the textures of the Images of SB's tiles in the rows
+    -- add_rows takes out and puts back, read before it ({img, tile, name, tex, was}); kept_images puts a changed one's
+    -- texture back and adds the change to back for the build's line. The engine may build a widget again when
+    -- it is added back; whether that resets a tile's icon is not read yet: the line tells at the next game check.
+    local function tile_images(tail)
+        local out={}
+        for _,t in ipairs(tail) do
+            local n=0
+            pcall(function() n=tonumber(t.w:GetChildrenCount()) or 0 end)
+            for i=0,n-1 do
+                local tile=U.valid(t.w:GetChildAt(i))
+                for name,img in pairs(tile and images(tile) or EMPTY) do
+                    local ok,tex=pcall(function() return U.valid(img.Brush.ResourceObject) end)
+                    if ok and tex then
+                        out[#out+1]={img=img,tile=U.text(tile:GetFName()),name=name,tex=tex,was=resource(img)}
+                    end
+                end
+            end
+        end
+        return out
+    end
+    local function kept_images(list,back)
+        for _,e in ipairs(list or EMPTY) do
+            local now=U.valid(e.img) and resource(e.img)
+            if now and now~=e.was then
+                pcall(function() e.img:SetBrushFromTexture(e.tex,false) end)
+                back[#back+1]=('%s %s %s -> %s'):format(e.tile,e.name,now,e.was)
+            end
+        end
+    end
     -- New rows for n buttons, per to a row, between SB's Exterior rows and its Comrades title (without the title: after SB's rows);
-    -- their boxes in order.
+    -- their boxes in order, and tile_images of the rows taken out.
     local function add_rows(main,vb,lb3,n,per)
-        local tail={}
+        local tail,snap={},{}
         local title=find(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
         if at>=0 then
@@ -372,6 +402,7 @@ function Buttons.new(o)
                 local c=U.valid(vb:GetChildAt(i))
                 if c then tail[#tail+1]={w=c,slot=slot_of(c)} end
             end
+            snap=tile_images(tail)
             for _,t in ipairs(tail) do vb:RemoveChild(t.w) end
         else once("equip buttons: no "..TITLE..": our rows after SB's") end
         local ref=slot_of(U.valid(lb3:GetParent()))
@@ -386,7 +417,7 @@ function Buttons.new(o)
             out[#out+1]=hb
         end
         for _,t in ipairs(tail) do put_slot(vb:AddChild(t.w),t.slot) end
-        return out
+        return out,snap
     end
 
     -- The widgets of one of SB's tile rows in order ({} when it is not found).
@@ -589,8 +620,21 @@ function Buttons.new(o)
             per_row=b.per
             return
         end
-        if n==3 then b.boxes=add_rows(b.main,b.vb,b.lb3,#b.ids,b.per); return end
-        if n==4 then b.name=icon_name(b.main) or false; return end
+        if n==3 then
+            b.boxes,b.snap=add_rows(b.main,b.vb,b.lb3,#b.ids,b.per)
+            b.back={}
+            kept_images(b.snap,b.back)
+            return
+        end
+        if n==4 then
+            -- B15: SB's Comrades images read again a step later (a widget built again at its next draw).
+            kept_images(b.snap,b.back)
+            if #b.snap>0 then log(("equip buttons: SB's Comrades images through our rows: %d kept, %d put back%s"):format(
+                #b.snap-#b.back,#b.back,
+                #b.back>0 and ' ('..table.concat(b.back,'; ')..')' or '')) end
+            b.name=icon_name(b.main) or false
+            return
+        end
         local i=n-4
         if i<=#b.ids then -- One tile a step, in id order: under() maps kept's index to its cell.
             local id=b.ids[i]
@@ -622,8 +666,9 @@ function Buttons.new(o)
         local n,tiles=b.slow_n,#b.ids
         local what=n==1 and 'unlock' or n==2 and 'finds' or n==3 and 'rows' or n==4 and 'icon name'
             or n<=4+tiles and 'tile '..(n-4) or n==5+tiles and 'moves' or 'Comrades moves'
-        log(('equip buttons: build of %d tiles in %d steps, %.1f ms, slowest step %s %.1f ms'):format(tiles,b.step,
-            b.spent*1000,what,b.slow*1000))
+        -- Review of 0dacf10f: the first tick (the unlock, the finds and our rows) is the first show's frame 1.
+        log(('equip buttons: build of %d tiles in %d steps, %.1f ms, first tick %.1f ms, slowest step %s %.1f ms')
+            :format(tiles,b.step,b.spent*1000,(b.first or 0)*1000,what,b.slow*1000))
     end
     local function same_ids(a,b)
         if #a~=#b then return false end
@@ -664,7 +709,9 @@ function Buttons.new(o)
         -- B15 (run18: the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's first
         -- read, c0d66a87 and de54309a): the unlock, the finds and our rows (SB's Comrades rows taken out and put back)
         -- run in the build's first tick, as before the spread; the tiles and the moves follow one a frame.
+        local b=build
         repeat step() until not build or (Buttons.SPREAD and build.step>=Buttons.FIRST)
+        b.first=b.spent
     end
     -- The region of our button with the pad's or keys' focus, or nil.
     function self.focused()
