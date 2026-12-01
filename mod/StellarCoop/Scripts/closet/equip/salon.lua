@@ -67,7 +67,10 @@ Salon.THUMB='Image_Item_Thumb'
 Salon.ICON,Salon.ITEM='Image_Icon','Image_Item'
 -- SB's salon header on WB_HairSalon_Master_C: 'Hair Salon', '// SHOP NAME', '// HAIR STYLES' (salon widget dump, game
 -- log 1 Dec 2026). The closet's page hides them while it shows over the salon (closet/equip/page.lua).
-Salon.CHROME={'Text_Header_Title','Text_Header_Title_1','Text_Header_Title_3'}
+-- WB_Shop_Signboard is the user widget that draws the 'Gwen' logo (its Image_Signboard holds
+-- /Game/Art/UI/Texture/shop/sign/Sign_Gwen, vis 4, salon widget dump of the game check of 6baae99f). The Image walk
+-- below does not enter user widgets, so the logo is named here.
+Salon.CHROME={'Text_Header_Title','Text_Header_Title_1','Text_Header_Title_3','WB_Shop_Signboard'}
 local IMAGE='/Script/UMG.Image'
 local function child(w,name)
     if not w then return nil end

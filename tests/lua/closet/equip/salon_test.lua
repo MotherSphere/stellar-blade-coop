@@ -56,14 +56,16 @@ return run('salon', {
         eq(#s.chrome(), 0, 'no salon: none')
         s.tick()
         local a, b, c = F.widget('Text_Header_Title', 0), F.widget('Text_Header_Title_1', 0), F.widget('Text_Header_Title_3', 0)
+        -- Game check of 6baae99f: the 'Gwen' logo is Image_Signboard inside the WB_Shop_Signboard user widget.
+        local sign = F.widget('WB_Shop_Signboard', 4)
         local master = F.obj('WB_HairSalon_Master_C', {GetFullName = function()
             return 'WB_HairSalon_Master_C /Engine/Transient.WB_HairSalon_Master_C_77' end,
-            Text_Header_Title = a, Text_Header_Title_1 = b, Text_Header_Title_3 = c})
+            Text_Header_Title = a, Text_Header_Title_1 = b, Text_Header_Title_3 = c, WB_Shop_Signboard = sign})
         local tree = F.obj('WidgetTree', {GetOuter = function() return master end})
         local gl = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
         tv.GetOuter = function() return gl end
         local got = s.chrome()
-        eq(#got, 3) eq(got[1], a) eq(got[2], b) eq(got[3], c)
+        eq(#got, 4) eq(got[1], a) eq(got[2], b) eq(got[3], c) eq(got[4], sign, 'the logo signboard')
         -- Game check of 8ed5d184: the 'Gwen' logo Image still drew over the colour page. Every drawn Image of the
         -- master's canvas outside the grid and SelectDetail is chrome too; a collapsed box's Images are not.
         local canvas = F.panel('CanvasPanel_20')
@@ -79,8 +81,8 @@ return run('salon', {
         canvas:AddChild(footer) canvas:AddChild(shut) canvas:AddChild(box)
         master.WidgetTree = F.obj('WidgetTree', {RootWidget = canvas})
         got = s.chrome()
-        eq(#got, 5, 'the three headers and two drawn Images')
-        eq(got[4], footer) eq(got[5], logo)
+        eq(#got, 6, 'the three headers, the signboard and two drawn Images')
+        eq(got[5], footer) eq(got[6], logo)
     end,
     -- F4 (1 Dec 2026): SB's lists showed raw name keys. An SB tile whose ItemName is a raw key gets its words (its
     -- entries drawn again); on SB's tile the detail title (RichTextBlock_Item) gets them too.
