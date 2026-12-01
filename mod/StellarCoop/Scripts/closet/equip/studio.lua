@@ -27,6 +27,9 @@ local Studio={FIND=1} -- s between two walks for the studio while none is found 
 -- Perf round: a tick whose quiet signature (Studio.quiet) is unchanged does nothing; a full tick still runs every
 -- RECHECK s (SB may set a material on a component whose mesh stayed: no signature sees that).
 Studio.RECHECK=1
+-- Perf round 3 (run17: studio 30-60 ms on a new look): a new look's painters run one a tick (options, then colour,
+-- then shape), each later tick going on with the ones before; false: all three in one tick (tests of the result).
+Studio.SPLIT=true
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
 -- EVE's head component names -> the studio's (closet/head/wear.lua's o.names) [V P3 log:104-125].
@@ -66,6 +69,7 @@ function Studio.new(o)
     local choices=nil -- What show put on, or nil: SB's own look.
     local said,again_said=false,false -- 'no studio' logged; a failed put-on-again logged.
     local painted=nil -- dress.applied() at the last paint.
+    local stage=3 -- The painters the look shown has had their first paint from: 1 options, 2 colour, 3 shape.
     local dumped_mats={} -- Mesh paths whose material parameter names were logged this Lua load.
     local scanned=false -- A one-shot walk of nearby preview meshes (note 22, 23, 28).
     local look_sig=nil -- Mesh_Body's and the comrades' bodies' meshes at the last component dump.
@@ -408,10 +412,14 @@ function Studio.new(o)
         end
         local again=key~=painted
         painted=key
-        paint_options(parts,again)
-        paint_colour(colour,again)
-        paint_shape(parts,again)
-        return true
+        if again then stage=0 end
+        -- One more painter a tick, its first paint of the look its 'again' one; the ones before go on as usual.
+        local n=Studio.SPLIT and stage+1 or 3
+        paint_options(parts,stage<1)
+        if n>=2 then paint_colour(colour,stage<2) end
+        if n>=3 then paint_shape(parts,stage<3) end
+        stage=math.max(stage,n)
+        return stage>=3 -- Not quiet before the last painter had its first paint.
     end
     -- A comrade's preview (kind: 'lily', 'adam', 'drone'): a fit (our row on its Clothes list), false (SB's row: SB's
     -- own), nil (off its list: its closet choice). Shown at the next tick, on its body only: a comrade's outfit is never

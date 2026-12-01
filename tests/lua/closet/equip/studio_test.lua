@@ -183,7 +183,10 @@ local function world(o)
         colour = w.L.colour, lily_colour = w.L.lily, colours = {adam = w.L.adam}, shape = w.L.shape, toggles = function() end, packs = function() end,
         find = function() w.finds = w.finds + 1; return w.found end, clock = function() return w.now end}
     for k, v in pairs(o or {}) do args[k] = v end
-    w.studio = require('closet.equip.studio').new(args)
+    local Studio = require('closet.equip.studio')
+    -- Every painter's first paint in one tick (a_new_looks_painters_run_one_a_tick checks the split).
+    Studio.SPLIT = (o and o.split) == true
+    w.studio = Studio.new(args)
     return w
 end
 local function done(f)
@@ -286,6 +289,22 @@ run('studio_test', {
         local layers_seen = {}
         for i = 1, 3 do layers_seen[i] = eves(w)[i].layer end
         same(layers_seen, {'options', 'colour', 'shape'}, 'the three painters in order')
+    end),
+    -- Perf round 3 (run17: studio 30-60 ms on a new look): its painters' first paints come one a tick, options,
+    -- colour, then shape; the studio is not quiet before the last; the ones started go on painting each tick.
+    a_new_looks_painters_run_one_a_tick = done(function()
+        local w = world({split = true})
+        ok(w.studio.show(SUIT_LOOK))
+        local function layers_of()
+            local out = {}
+            for _, p in ipairs(eves(w)) do out[#out + 1] = p.layer .. (p.again and '!' or '') end
+            w.L.paints = {}
+            return table.concat(out, ' ')
+        end
+        w.studio.tick() eq(layers_of(), 'options!', 'tick 1: options from scratch')
+        w.studio.tick() eq(layers_of(), 'options colour!', 'tick 2: colour from scratch')
+        w.studio.tick() eq(layers_of(), 'options colour shape!', 'tick 3: shape from scratch')
+        w.studio.tick() eq(layers_of(), '', 'quiet after the last')
     end),
     -- A new look on the studio (a show, a re-apply) paints from scratch: its materials and curves are new.
     a_new_look_paints_again = done(function()
