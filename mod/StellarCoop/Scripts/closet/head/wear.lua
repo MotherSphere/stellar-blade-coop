@@ -955,12 +955,13 @@ function Head.new(o)
     -- as on a closet hair, again when the game showed one again; every part shown again once none is off.
     local function own_parts()
         if parts[HAIR] and parts[HAIR].worn then return end -- put_on keeps a closet hair's.
+        local on=toggles()
+        if not own_cut and next(on)==nil then return end -- No toggle kept, nothing hidden: no engine read.
         local eve=her()
         local c=eve and components(eve)[HAIR]
         local m=c and mesh_of(c)
         local off={}
         if m then
-            local on=toggles()
             for _,id in ipairs(fits.heads and fits.heads('Hair') or {}) do
                 local f=fits.get(id)
                 if f and f.Origin=='original' and f.Mesh==m then

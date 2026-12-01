@@ -434,10 +434,12 @@ local tests = {
     sbs_own_hair_hides_its_parts_turned_off = function()
         local w = world()
         local function tick() w.now = w.now + 1; w.head.parts_tick() end
-        tick() eq(w.eve.hair.cut, nil, 'nothing off: no call')
+        player = nil
+        tick() eq(w.eve.hair.cut, nil, 'no toggle kept: no call') eq(#w.logs, 0, 'and no EVE read')
+        player = w.eve
         w.on['SB.Hair_Own'] = {[0] = false}
         tick()
-        same(w.eve.hair.cut, {[0] = true}, 'its part hidden') same(w.reads, {'SB.Hair_Own', 'SB.Hair_Own'})
+        same(w.eve.hair.cut, {[0] = true}, 'its part hidden') same(w.reads, {'SB.Hair_Own'})
         eq(count(w.logs, "head: SB's own hair CH_P_EVE_Hair01: parts 0 hidden"), 1)
         local n = #calls
         tick() eq(#calls, n, 'still hidden: no call')
