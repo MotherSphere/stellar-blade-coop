@@ -18,6 +18,7 @@
 -- tests/lua/closet/equip/studio_test.lua covers it over fakes.
 local U=require('core.unreal')
 local Dress=require('closet.dress')
+local Fits=require('closet.fits')
 local Head=require('closet.head.wear')
 local Made=require('closet.head.made')
 local Tints=require('closet.tints')
@@ -367,6 +368,30 @@ function Studio.new(o)
         return true,why
     end
     function self.showing() return choices end
+    -- Perf round 4 (review of 2dbaa8da: a rested hover still loaded its pack's assets in the wear's frame, 50-109 ms
+    -- in run17): fit's mesh, physics asset, AnimBP and materials found in memory, or one of them loaded (closet/dress.lua's
+    -- resolve), a call. True once every one is in memory and this call loaded none. The page then wears it.
+    local warm_fit,warm_paths,warm_i=nil,{},1
+    function self.warm(fit)
+        if fit~=warm_fit then
+            warm_fit,warm_paths,warm_i=fit,{},1
+            local f=(o.fits or Fits).get(fit)
+            local function add(p) if type(p)=='string' and p~='' then warm_paths[#warm_paths+1]=p end end
+            if f then
+                add(f.Mesh); add(f.PhysicsAsset)
+                if type(f.AnimationBP)=='string' then add((f.AnimationBP:gsub('_C$',''))) end -- Its Blueprint's package.
+                for _,m in ipairs(type(f.Materials)=='table' and f.Materials or {}) do add(m) end
+            end
+        end
+        while warm_i<=#warm_paths do
+            local p=warm_paths[warm_i]
+            warm_i=warm_i+1
+            if not U.valid(StaticFindObject(p)) then pcall(Dress.resolve,p); return false end
+        end
+        return true
+    end
+    -- Whether warm(fit) ended with every asset of fit in memory.
+    function self.warmed(fit) return fit==warm_fit and warm_i>#warm_paths end
     -- The studio actor (the kept one, else a walk at most once a FIND s), or nil: closet/equip/camera.lua's.
     function self.actor() return studio() end
     -- Each tick: the shown look's components dumped once per mesh when it changes, each comrade's look (its own dress

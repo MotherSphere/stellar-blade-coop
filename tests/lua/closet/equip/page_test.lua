@@ -2444,6 +2444,50 @@ return run('page', {
         EquipPage.HOVER_WEAR = 0
         if not good then error(why, 0) end
     end,
+    -- Perf round 4 (review of 2dbaa8da): a rested row's pack assets load one a frame (studio.warm) before the wear, so
+    -- the wear's frame loads nothing; a row left while warming stops its loads; select wears at once.
+    a_rested_row_wears_once_its_assets_are_in = function()
+        EquipPage.HOVER_WEAR, EquipPage.TICK = HOVER_WEAR, 0.1
+        local good, why = pcall(function()
+            local p, s, L, _, ST = make({FullOutfit = 'x'})
+            local loads, mem = {}, {}
+            local need = {y = 2, y2 = 2} -- Two assets each to load.
+            function ST.warm(fit)
+                if mem[fit] then return true end
+                loads[#loads + 1] = fit
+                need[fit] = need[fit] - 1
+                if need[fit] == 0 then mem[fit] = true end
+                return false
+            end
+            function ST.warmed(fit) return mem[fit] == true end
+            L.rows = {row('custom:x'), row('custom:y'), row('custom:y2')}
+            Fits.PACKS.y2 = suit('Y2')
+            s.now = 1; L.at = 4; p.tick()
+            local shows = ST.shows
+            s.now = 1.01; p.tick() s.now = 1.02; p.tick()
+            eq(#loads, 0, 'resting: nothing loads before the rest ends')
+            s.now = 1 + HOVER_WEAR + 0.001; p.tick() eq(ST.shows, shows, 'rested: its assets first')
+            s.now = 1.13; p.tick() eq(#loads, 1, 'one load a frame')
+            eq(ST.shows, shows, 'no wear in a load frame')
+            s.now = 1.14; p.tick() s.now = 1.15; p.tick()
+            eq(#loads, 2) eq(ST.shows, shows, 'all in: the next frame reads')
+            s.now = 1.16; p.tick() eq(ST.shows, shows + 1, 'worn with nothing to load')
+            same(map(ST.showing()), {FullOutfit = 'y'})
+            -- A row left while it warms: its loads stop.
+            s.now = 2; L.at = 5; p.tick()
+            s.now = 2 + HOVER_WEAR + 0.001; p.tick()
+            s.now = 2.13; p.tick() eq(#loads, 3)
+            s.now = 2.23; L.at = 3; p.tick() -- The next read: another row.
+            s.now = 2.24; p.tick() s.now = 2.25; p.tick()
+            eq(#loads, 3, 'left: no more loads for y2')
+            -- Select wears at once, loads or not.
+            s.now = 3; L.at = 5; p.tick()
+            eq(p.pad('select'), true)
+            s.now = 3.11; p.tick() same(map(ST.showing()), {FullOutfit = 'y2'}, 'select: shown at the next read')
+        end)
+        EquipPage.HOVER_WEAR, EquipPage.TICK = 0, 0
+        if not good then error(why, 0) end
+    end,
     a_region_row_wears_after_the_rest = function()
         EquipPage.HOVER_WEAR = HOVER_WEAR
         local good, why = pcall(function()

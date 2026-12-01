@@ -363,9 +363,18 @@ function EquipPage.new(o)
     function pace.rest(kind,id,i,t)
         local p=pace.pend
         if not p then p={}; pace.pend=p end
-        if p.kind~=kind or p.id~=id or p.i~=i or not p.at then p.kind,p.id,p.i,p.at=kind,id,i,t end
+        if p.kind~=kind or p.id~=id or p.i~=i or not p.at then p.kind,p.id,p.i,p.at,pace.warm=kind,id,i,t,nil end
         if t-p.at>=EquipPage.HOVER_WEAR then return true end
         if p.at+EquipPage.HOVER_WEAR<at then at=p.at+EquipPage.HOVER_WEAR end
+        return false
+    end
+    -- Perf round 4 (review of 2dbaa8da): the rested row's pack assets go into memory first (studio.warm, one load a
+    -- frame between the reads), then it wears: the wear's frame loads nothing. A selected row (rested) wears at once.
+    -- True: wear now.
+    function pace.ready(row)
+        local fit=row and row.fit
+        if not (fit and studio.warmed) or pace.pend.at==-math.huge or studio.warmed(fit) then pace.warm=nil; return true end
+        pace.warm=fit
         return false
     end
     -- The row just selected counts as rested: its look goes on the studio at the next read.
@@ -2019,7 +2028,9 @@ function EquipPage.new(o)
                 local id=on_region()=='head' and row and row.id or nil
                 if id and id~=probed and cam.probe then probed=id; pcall(cam.probe,'head row '..tostring(id)) end
                 -- Framing: the look kept. The row's look once the cursor rested on it (EquipPage.HOVER_WEAR).
-                if not framing and pace.rest(on_region(),row and row.id,nil,t) then show(region_look(row)) end
+                if not framing and pace.rest(on_region(),row and row.id,nil,t) and pace.ready(row) then
+                    show(region_look(row))
+                end
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 -- The hover part's sub-laps (sort, rules, read, then hover: the wear) name a slow hover pass.
                 sort_read(kind)
@@ -2036,7 +2047,7 @@ function EquipPage.new(o)
                     local now=read(kind)
                     lap('read')
                     cur=now -- The hints and select read the row under the cursor at once; the studio waits the rest.
-                    if pace.rest(now.kind,now.row and now.row.id,now.i,t) then hover(now) end
+                    if pace.rest(now.kind,now.row and now.row.id,now.i,t) and pace.ready(now.row) then hover(now) end
                 end
             end
             lap(on_region() and 'region' or 'hover')
@@ -2047,6 +2058,12 @@ function EquipPage.new(o)
         if up and not clean then -- A read frame stepped them in its ticks.
             if list.filling and list.filling() then pcall(list.fill_step); lap('list') end
             if salon.filling and salon.filling() then pcall(salon.fill_step); lap('salon') end
+            -- The rested row's assets, one load a frame; all in: a read at the next frame wears it (pace.ready).
+            if pace.warm then
+                local fine,done=pcall(studio.warm,pace.warm)
+                if not fine or done then pace.warm,at=nil,t end
+                lap('warm')
+            end
         end
         -- A build of our buttons runs one step a frame (closet/equip/buttons.lua Buttons.SPREAD), not one a list read.
         if up and pace.bt~=t and o.pause_page()==1 and buttons.building and buttons.building() then
@@ -2436,7 +2453,7 @@ function EquipPage.new(o)
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
         reselect,asked,release_at=nil,0,-math.huge
-        pace.pend=nil
+        pace.pend,pace.warm=nil,nil
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.

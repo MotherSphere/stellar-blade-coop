@@ -218,6 +218,27 @@ local SUIT_LOOK, HAIR_LOOK, EAR_LOOK = {{fit = 'p.suit'}}, {{fit = 'h.hair', slo
     {{fit = 'e.ear', slots = {'EarringL'}}}
 
 run('studio_test', {
+    -- Perf round 4 (review of 2dbaa8da): warm loads a fit's assets one a call; true once all are in and it loaded none.
+    warm_loads_one_asset_a_call = done(function()
+        local w = world()
+        local loads = {}
+        local f = require('closet.fits').get('h.hair')
+        f.PhysicsAsset = '/Game/P/Hair_Phys.Hair_Phys'
+        f.AnimationBP = '/Game/P/Hair_AnimBP.Hair_AnimBP_C'
+        local kept = w.assets[HAIR]
+        w.assets[HAIR] = nil
+        LoadAsset = function(p)
+            loads[#loads + 1] = p
+            w.assets[p] = p == HAIR and kept or mesh(p, 1)
+        end
+        eq(w.studio.warmed('h.hair'), false)
+        eq(w.studio.warm('h.hair'), false) same(loads, {HAIR}, 'the mesh first, alone')
+        eq(w.studio.warm('h.hair'), false) eq(#loads, 2, 'the physics asset')
+        eq(w.studio.warm('h.hair'), false) eq(loads[3], '/Game/P/Hair_AnimBP.Hair_AnimBP', "the AnimBP's Blueprint")
+        eq(w.studio.warmed('h.hair'), true, 'the last one loaded: all in')
+        eq(w.studio.warm('h.hair'), true) eq(#loads, 3, 'all in: no load')
+        eq(w.studio.warm('p.suit'), true) eq(#loads, 3, 'a fit already in memory: true at once')
+    end),
     actor_gives_the_studio = done(function()
         local w = world()
         eq(w.studio.actor(), w.s1, 'the studio found')
