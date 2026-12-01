@@ -12,6 +12,7 @@ local Fits = require('closet.fits')
 local Slots = require('closet.slots')
 local Model = require('closet.ui.model')
 local Buttons = require('closet.equip.buttons')
+Buttons.SPREAD = false -- Every build step in one tick (a_build_is_spread_one_tile_a_tick checks the spread).
 
 local function fit(slot, name, origin)
     return {Outfit = name, Pack = 'p', Origin = origin or 'custom', Slot = slot, Mesh = '/Game/M.M', Whole = true,
@@ -126,6 +127,39 @@ return run('buttons', {
     end,
     head_has_no_hair_or_earring = function()
         same(Buttons.slots('head', Slots), {'Face', 'Eyes', 'Glasses', 'Headwear', 'Mask'})
+    end,
+    -- Perf round 3 (run17: buttons 199 ms in one pass): a build makes at most one tile a tick, in id order, and ends
+    -- with the same tiles, rows and moves as a build in one tick. building() answers while it runs.
+    a_build_is_spread_one_tile_a_tick = function()
+        local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
+        F.reset()
+        local q = F.page({})
+        local one = make(q, ids)
+        one.tick()
+        local whole = {}
+        for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then whole[#whole + 1] = c end end
+        eq(#whole > 10, true, 'the one-tick build: rows and moves logged')
+        Buttons.SPREAD = true
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({})
+            local b = make(p, ids)
+            local ticks, most = 0, 0
+            repeat
+                local before = F.count('Create')
+                b.tick()
+                ticks = ticks + 1
+                most = math.max(most, F.count('Create') - before)
+            until not b.building() or ticks > 50
+            eq(most, 1, 'no tick creates more than one tile')
+            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 12, 'unlock, finds, rows, icon, six tiles, moves, Comrades')
+            local got = {}
+            for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end
+            same(got, whole, 'the same rows and moves as a build in one tick')
+            F.reset() b.tick() eq(F.count('Create'), 0, 'built: no tile made again')
+        end)
+        Buttons.SPREAD = false
+        if not good then error(why, 0) end
     end,
     tick_adds_each_button_once = function()
         F.reset()

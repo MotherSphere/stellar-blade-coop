@@ -2441,6 +2441,21 @@ return run('page', {
         EquipPage.HOVER_WEAR = 0
         if not good then error(why, 0) end
     end,
+    -- A build of our buttons (closet/equip/buttons.lua building) steps each frame, not only at the list's reads.
+    a_running_button_build_ticks_each_frame = function()
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            local p, s, _, _, _, B = make({FullOutfit = 'x'})
+            s.now = 1; p.tick() eq(B.ticks, 1, 'the read')
+            s.now = 1.01; p.tick() eq(B.ticks, 1, 'no build: no tick between reads')
+            B.building = function() return true end
+            s.now = 1.02; p.tick() s.now = 1.03; p.tick()
+            eq(B.ticks, 3, 'a build: one tick a frame')
+            s.now = 1.2; p.tick() eq(B.ticks, 4, 'a read frame: one tick, not two')
+        end)
+        EquipPage.TICK = 0
+        if not good then error(why, 0) end
+    end,
     a_first_show_takes_one_part_a_frame = function()
         EquipPage.WARM = WARM
         local good, why = pcall(function()

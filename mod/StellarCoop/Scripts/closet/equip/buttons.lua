@@ -55,6 +55,10 @@ local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
 local Buttons={}
 Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may lock one again).
+-- Perf round 3 (run17: buttons 199 ms in the first show's pass): a build runs one step a tick (SB's tiles unlocked,
+-- the finds, our rows, the icon name, then one tile a step, the moves, the Comrades moves). false: every step in
+-- one tick (tests that check the result, not the spread). The page ticks a running build each frame (building()).
+Buttons.SPREAD=true
 
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
@@ -314,7 +318,7 @@ function Buttons.new(o)
     -- The icon Image's name: the one LookButton1 and LookButton3 hold with different brush resources.
     local function icon_name(main)
         if icon~=false then return icon end
-        local a,b=images(find(main,'WB_Equip_LookButton1')),images(find(main,'WB_Equip_LookButton3'))
+        local a,b=images(find_kept(main,'WB_Equip_LookButton1')),images(find_kept(main,'WB_Equip_LookButton3'))
         local hits,seen={},{}
         for name,img in pairs(a) do
             seen[#seen+1]=name..'='..resource(img)
@@ -382,7 +386,15 @@ function Buttons.new(o)
     end
     -- A tile's widget and its inner Buttons: the rule goes on each (Slate asks the focused leaf first, then its
     -- parents). The move lands on the tile's first inner Button (the focusable one), else on the tile.
-    local function holders(w) local out={w} for _,b in ipairs(inner_buttons(w)) do out[#out+1]=b end return out end
+    -- A tile's inner Buttons: ours from kept (read at its creation), SB's by name once a build (unlock reads them).
+    local function inner_of(w)
+        for _,k in ipairs(kept) do if k.w==w then return k.inner end end
+        local key='inner '..U.text(w:GetFName())
+        local x=found[key]
+        if not x then x=inner_buttons(w); found[key]=x end
+        return x
+    end
+    local function holders(w) local out={w} for _,b in ipairs(inner_of(w)) do out[#out+1]=b end return out end
     -- SB's rule in direction dir on h before ours: kept once per widget and direction. One that is not Escape (or
     -- not read) goes into said for the log.
     local function keep_sb(h,dir,said)
@@ -412,7 +424,7 @@ function Buttons.new(o)
         for _,l in ipairs(Buttons.links(#ours,per,#top,#low)) do
             local a,b=list[l.from[1]][l.from[2]],list[l.to[1]][l.to[2]]
             if a and b then
-                local into=inner_buttons(b)[1] or b
+                local into=inner_of(b)[1] or b
                 for _,h in ipairs(holders(a)) do
                     if l.from[1]~='ours' then keep_sb(h,l.dir,said) end
                     local ok=pcall(function() h:SetNavigationRuleExplicit(Buttons.DIR[l.dir],into) end)
@@ -489,7 +501,7 @@ function Buttons.new(o)
     end
     local function set_link(a,dir,b,said)
         if not (a and b) then return end
-        local into=inner_buttons(b)[1] or b
+        local into=inner_of(b)[1] or b
         for _,h in ipairs(holders(a)) do
             keep_sb(h,dir,said)
             pcall(function() h:SetNavigationRuleExplicit(Buttons.DIR[dir],into) end)
@@ -519,19 +531,94 @@ function Buttons.new(o)
     end
 
     local self={}
+    -- The running build, or nil: {ids, step, main, vb, lb, lb3, pc, bslot, size, per, boxes, name}.
+    local build=nil
+    -- The copy's own SizeBox_0 sized to the tile (one line when it has none or a setter fails).
+    local function shrink(btn,size)
+        local ok,e=pcall(function()
+            local sb=assert(find(btn,'SizeBox_0'),'no SizeBox_0 in the copy')
+            sb:SetWidthOverride(size.w)
+            sb:SetHeightOverride(size.h)
+        end)
+        if not ok then once('equip buttons: no small tile: '..tostring(e)) end
+    end
+    -- One step of the build; build is nil once it ended (done or a piece missing).
+    local function step()
+        local b=build
+        b.step=b.step+1
+        local n=b.step
+        if n==1 then unlock_look(b.main); return end
+        if n==2 then
+            local main=b.main
+            b.vb,b.lb,b.lb3=find_kept(main,'VerticalBox_0'),find_kept(main,'WB_Equip_LookButton1'),
+                find_kept(main,'WB_Equip_LookButton3')
+            b.pc=controller()
+            local missing={}
+            if not main then missing[#missing+1]='WB_Equip_MainTab' end
+            if not b.vb then missing[#missing+1]='VerticalBox_0' end
+            if not b.lb then missing[#missing+1]='WB_Equip_LookButton1' end
+            if not b.lb3 then missing[#missing+1]='WB_Equip_LookButton3' end
+            if not b.pc then missing[#missing+1]='the player controller' end
+            if #missing>0 then
+                miss_at=clock()+MISS_EVERY
+                once('equip buttons: no '..table.concat(missing,', '))
+                build=nil
+                return
+            end
+            b.bslot=slot_of(b.lb3)
+            local size,why=Buttons.tile(find(b.lb3,'SizeBox_0'),b.bslot)
+            if size then
+                once(('equip buttons: SB tile %gx%g, padding %g: ours %gx%g, %d to a row'):format(size.W,size.H,
+                    size.p,size.w,size.h,SMALL_ROW))
+            else once('equip buttons: '..tostring(why)..": ours at SB's size, "..PER_ROW..' to a row') end
+            b.size,b.per=size,size and SMALL_ROW or PER_ROW
+            per_row=b.per
+            return
+        end
+        if n==3 then b.boxes=add_rows(b.main,b.vb,b.lb3,#b.ids,b.per); return end
+        if n==4 then b.name=icon_name(b.main) or false; return end
+        local i=n-4
+        if i<=#b.ids then -- One tile a step, in id order: under() maps kept's index to its cell.
+            local id=b.ids[i]
+            local hb=b.boxes[math.ceil(i/b.per)]
+            local btn=hb and U.valid(U.find(WIDGETS):Create(b.pc,b.lb:GetClass(),b.pc))
+            if btn then
+                put_slot(hb:AddChild(btn),b.bslot)
+                if b.size then shrink(btn,b.size) end
+                glyph(btn,id,b.name or nil)
+                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
+            else once('equip buttons: Create gave no button') end
+            return
+        end
+        if i==#b.ids+1 then navigate(b.vb,b.lb3,b.per); return end
+        comrades_nav(b.vb)
+        build=nil
+    end
+    local function same_ids(a,b)
+        if #a~=#b then return false end
+        for i=1,#a do if a[i]~=b[i] then return false end end
+        return true
+    end
+    -- A build is running: the page ticks it each frame, not only at its list reads.
+    function self.building() return build~=nil end
     -- The buttons for o.shown() on the live pause menu, made again when the menu or the regions changed.
     function self.tick()
         local m=o.master and U.valid(o.master())
         if not m then return end
         menu=m
-        if full(m)~=mname then mname,rows,kept,icon,sb_rules,found,nav_n=full(m),{},{},false,{},{},nil end
-        for _,r in ipairs(rows) do if not live(r) then rows,kept={},{}; break end end
+        if full(m)~=mname then mname,rows,kept,icon,sb_rules,found,nav_n,build=full(m),{},{},false,{},{},nil,nil end
+        for _,r in ipairs(rows) do if not live(r) then rows,kept,build={},{},nil; break end end
         local ids=o.shown() or {}
+        if build and same_ids(build.ids,ids) then
+            repeat step() until not build or Buttons.SPREAD
+            return
+        end
+        build=nil
         local same=#ids==#kept
         for i,id in ipairs(ids) do same=same and kept[i].id==id and live(kept[i]) end
         local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
-        if not same or clock()>=unlock_at then unlock_look(main) end
         if same then
+            if clock()>=unlock_at then unlock_look(main) end
             local vb=main and find_kept(main,'VerticalBox_0')
             local n=nil
             if vb then pcall(function() n=tonumber(vb:GetChildrenCount()) end) end
@@ -540,54 +627,10 @@ function Buttons.new(o)
         end
         found,nav_n={},nil -- A build: SB's tiles found again.
         remove_all()
-        if #ids==0 then give_back() end -- No tile of ours: SB's tiles move as before.
+        if #ids==0 then unlock_look(main); give_back() end -- No tile of ours: SB's tiles move as before.
         if #ids==0 or clock()<miss_at then return end
-        main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
-        local vb,lb=find(main,'VerticalBox_0'),find(main,'WB_Equip_LookButton1')
-        local lb3=find(main,'WB_Equip_LookButton3')
-        local pc=controller()
-        local missing={}
-        if not main then missing[#missing+1]='WB_Equip_MainTab' end
-        if not vb then missing[#missing+1]='VerticalBox_0' end
-        if not lb then missing[#missing+1]='WB_Equip_LookButton1' end
-        if not lb3 then missing[#missing+1]='WB_Equip_LookButton3' end
-        if not pc then missing[#missing+1]='the player controller' end
-        if #missing>0 then
-            miss_at=clock()+MISS_EVERY
-            once('equip buttons: no '..table.concat(missing,', '))
-            return
-        end
-        local bslot=slot_of(lb3)
-        local size,why=Buttons.tile(find(lb3,'SizeBox_0'),bslot)
-        if size then
-            once(('equip buttons: SB tile %gx%g, padding %g: ours %gx%g, %d to a row'):format(size.W,size.H,size.p,
-                size.w,size.h,SMALL_ROW))
-        else once('equip buttons: '..tostring(why)..": ours at SB's size, "..PER_ROW..' to a row') end
-        local per=size and SMALL_ROW or PER_ROW
-        per_row=per
-        local boxes=add_rows(main,vb,lb3,#ids,per)
-        local name=icon_name(main)
-        -- The copy's own SizeBox_0 sized to the tile (one line when it has none or a setter fails).
-        local function shrink(btn)
-            local ok,e=pcall(function()
-                local sb=assert(find(btn,'SizeBox_0'),'no SizeBox_0 in the copy')
-                sb:SetWidthOverride(size.w)
-                sb:SetHeightOverride(size.h)
-            end)
-            if not ok then once('equip buttons: no small tile: '..tostring(e)) end
-        end
-        for i,id in ipairs(ids) do
-            local hb=boxes[math.ceil(i/per)]
-            local btn=hb and U.valid(U.find(WIDGETS):Create(pc,lb:GetClass(),pc))
-            if btn then
-                put_slot(hb:AddChild(btn),bslot)
-                if size then shrink(btn) end
-                glyph(btn,id,name)
-                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
-            else once('equip buttons: Create gave no button') end
-        end
-        navigate(vb,lb3,per)
-        comrades_nav(vb)
+        build={ids=ids,step=0,main=main}
+        repeat step() until not build or Buttons.SPREAD
     end
     -- The region of our button with the pad's or keys' focus, or nil.
     function self.focused()
@@ -733,7 +776,7 @@ function Buttons.new(o)
     function self.stop()
         give_back()
         remove_all()
-        mname,rows,kept,menu,icon=nil,{},{},nil,false
+        mname,rows,kept,menu,icon,build=nil,{},{},nil,false,nil
     end
     return self
 end

@@ -1984,6 +1984,7 @@ function EquipPage.new(o)
                 local fine,e=pcall(buttons.tick)
                 if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
                 lap('buttons')
+                pace.bt=t
             end
             if not up then
                 if was then self.forget(('pause page %s, salon %s'):format(tostring(o.pause_page() or 'none'),
@@ -2019,6 +2020,12 @@ function EquipPage.new(o)
             end
             lap(on_region() and 'region' or 'hover')
             clean=true -- A list read in this pass: a clean end of the pass ends the error state.
+        end
+        -- A build of our buttons runs one step a frame (closet/equip/buttons.lua Buttons.SPREAD), not one a list read.
+        if up and pace.bt~=t and o.pause_page()==1 and buttons.building and buttons.building() then
+            local fine,e=pcall(buttons.tick)
+            if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
+            lap('buttons')
         end
         if up then
             -- SB's refill shows its list again: after its own sort over the Custom list (game check of 58cd56e5: SB's
