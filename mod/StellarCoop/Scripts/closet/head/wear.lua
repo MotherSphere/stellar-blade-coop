@@ -305,7 +305,9 @@ local function parts_off(f,id,on)
     table.sort(out)
     return out
 end
--- Every material section of c shown, then each slot of off hidden (closet/dress.lua's show_only, every LOD).
+-- Every material section of c shown, then each slot of off hidden (closet/dress.lua's show_only, every LOD). Read in
+-- Ghidra (build 26123051, 1 Dec 2026): ShowAllMaterialSections native entry 0x14665f230 (name 0x14665bb60), exec
+-- 0x144927630; ShowMaterialSection entry 0x14665f240 (name 0x14665bad8), exec 0x144927700.
 local function cut(c,count,off)
     local show={}
     for i=0,count-1 do show[i]=true end
@@ -982,7 +984,8 @@ function Head.new(o)
         end
         local sig=path_of(c)..'|'..m..'|'..table.concat(off,',')
         local held=own_cut~=nil and own_cut.sig==sig
-        for _,i in ipairs(held and off or {}) do -- IsMaterialSectionShown(slot, LOD 0): see closet/dress.lua.
+        -- IsMaterialSectionShown(slot, LOD 0): native entry 0x14665f110 (name 0x14665bf58), exec 0x144927490.
+        for _,i in ipairs(held and off or {}) do
             if select(2,pcall(c.IsMaterialSectionShown,c,i,0))==true then held=false end
         end
         if held then return end
