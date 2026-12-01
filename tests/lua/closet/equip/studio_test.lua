@@ -622,4 +622,33 @@ run('studio_test', {
         w.studio.tick()
         eq(count(w, 'studio: material dump look mesh ' .. LILY_OWN), 1, 'once per mesh')
     end),
+    -- S4 (sweep of c972e17c): after the custom outfit came off (closet body none) Mesh_Body kept drawing it while SB's
+    -- rows were hovered: the studio dress had read our pack mesh as SB's own (a dress made again over a studio that
+    -- still wore it), and SB dresses the studio again only on its own moves. With no body of ours a pack mesh on
+    -- Mesh_Body is taken off: SB's own suit back (the last one SB put there, its overrides off).
+    no_body_of_ours_gives_sbs_suit_back = done(function()
+        local w = world()
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB's preview of its hovered row.
+        w.studio.tick() eq(path(w.s1.MeshBody), SUIT, 'our suit put on again')
+        w.studio.forget() -- A tab change: the dress made again, the studio still wears our suit.
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        w.s1.MeshBody:SetMaterial(0, mat('/Game/P/MI_Pack.MI_Pack'))
+        ok(w.studio.show(HAIR_LOOK)) -- The suit off: a look with no body.
+        w.studio.tick()
+        eq(path(w.s1.MeshBody), SB_SUIT, "SB's own suit back on Mesh_Body")
+        eq(w.s1.MeshBody.mats[0], nil, 'the pack override off')
+        eq(count(w, "studio: SB's own suit back on Mesh_Body"), 1, 'one line')
+        local sets = #w.sets
+        w.studio.tick() eq(#w.sets, sets, 'once')
+        -- SB's next preview stays.
+        w.s1.MeshBody.SkeletalMesh = w.assets[OWN]
+        w.studio.tick() eq(path(w.s1.MeshBody), OWN, "SB's own move stays")
+        -- show(nil): the same.
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        w.studio.forget()
+        ok(w.studio.show(SUIT_LOOK)) ok(w.studio.show(nil))
+        w.studio.tick()
+        eq(path(w.s1.MeshBody), OWN, "SB's own suit back with no look of ours")
+    end),
 })

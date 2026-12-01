@@ -66,6 +66,8 @@ function Studio.new(o)
     local scanned=false -- A one-shot walk of nearby preview meshes (note 22, 23, 28).
     local look_sig=nil -- Mesh_Body's and the comrades' bodies' meshes at the last component dump.
     local stock_painted=nil -- What EVE's stock paint last covered (parts_key).
+    local sb_suit=nil -- The last mesh path SB put on Mesh_Body that is no fit's mesh (S4).
+    local sb_said={} -- 'SB's own suit back' said once a mesh.
     -- The stock tint reader: stock_n[side] keeps the slots with a tint parameter in the last stock read ('eve' or a
     -- comrade's kind).
     local tints=Tints.new({log=log,fits=o.fits})
@@ -262,6 +264,29 @@ function Studio.new(o)
         end
         return table.concat(out,'|')
     end
+    -- Whether path is the mesh of a fit of ours (a pack suit, a hand fit).
+    local function fit_mesh(path)
+        local fits=o.fits
+        for _,f in pairs(fits and (fits.all and fits.all() or fits.BY_ID) or {}) do if f.Mesh==path then return true end end
+        return false
+    end
+    -- S4 (sweep of c972e17c): after a custom outfit came off (closet body none) Mesh_Body kept drawing it while SB's
+    -- rows were hovered. A dress made again over a studio that still wore our mesh reads that mesh as SB's own, and SB
+    -- dresses the studio again only on its own moves. SB's suit is kept as SB puts it (a mesh that is no fit's); with
+    -- no body of ours a fit's mesh on Mesh_Body gives way to it, its overrides off. A is the studio, ours our plan's
+    -- body (nil: none).
+    local function sb_body(a,ours)
+        local body=U.valid(body_of(a))
+        local m=body and mesh_of(body)
+        if not m then return end
+        if not fit_mesh(m) then sb_suit=m; return end
+        if ours or not sb_suit then return end
+        local mesh=Dress.usable(sb_suit)
+        if not mesh then return end
+        body:SetSkeletalMesh(mesh,true)
+        Dress.clear(body)
+        if not sb_said[sb_suit] then sb_said[sb_suit]=true; log("studio: SB's own suit back on Mesh_Body: "..sb_suit) end
+    end
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -276,6 +301,7 @@ function Studio.new(o)
             return false,'no studio'
         end
         said=false
+        pcall(sb_body,actor,true) -- SB's suit read before ours goes on.
         local ok,why=dress.wear(c)
         if not ok then return false,why end
         choices=c
@@ -296,6 +322,10 @@ function Studio.new(o)
         local sig=look_of(a)
         if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
         for _,c in ipairs(comrades) do comrade_tick(c,a) end
+        local plan=choices and dress.plan()
+        -- A look of ours not put on yet (no plan) is left to the wear below.
+        local fine,e=pcall(sb_body,a,plan and plan.body or (choices~=nil and plan==nil))
+        if not fine and not sb_said.err then sb_said.err=true; log("studio: SB's suit not read: "..tostring(e)) end
         if not choices then
             local parts=stock_parts(body_of(a),'eve')
             local key='stock '..parts_key(parts)
