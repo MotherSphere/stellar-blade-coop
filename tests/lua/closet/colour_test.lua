@@ -105,6 +105,24 @@ local tests = {
         ok(studio.mats[3].mid, 'the studio top has an instance')
         same(studio.mats[3].values, r.body.mats[3].values, 'tinted as the tick tinted the pawn')
     end,
+    -- A part's tints ({[index]=name}, the studio's stock suits: BaseTint on a stock material) name the tint parameter
+    -- of a slot in place of Base Color Tint. Off gives the value from before back on that name.
+    a_part_tint_names_the_parameter = function()
+        local r = rig()
+        r.c.set('primary', 'crimson')
+        local base = material('Suit', {BaseTint = {R = 0.5, G = 0.5, B = 0.5, A = 0.25}})
+        local studio = component('StudioBody', {[1] = base})
+        local paint = r.c.painter()
+        eq(paint({{c = studio, slots = {[1] = 'FullOutfit'}, tints = {[1] = 'BaseTint'}}}), 1)
+        local mid = studio.mats[1]
+        local cr, cg, cb = rgb('crimson')
+        near(mid.values.BaseTint, {R = cr, G = cg, B = cb, A = 0.25}, 'BaseTint painted, alpha kept')
+        eq(mid.values[TINT], nil, 'no Base Color Tint write')
+        r.c.set('primary', 'off')
+        paint({{c = studio, slots = {[1] = 'FullOutfit'}, tints = {[1] = 'BaseTint'}}})
+        ok(studio.mats[1] == base, 'off: the stock material back')
+        near(mid.values.BaseTint, {R = 0.5, G = 0.5, B = 0.5, A = 0.25}, 'its value from before back')
+    end,
     -- A painter keeps its own slots: it never gives back the pawn's, and the tick never gives back the studio's.
     a_painter_keeps_its_own_state = function()
         local r = rig()

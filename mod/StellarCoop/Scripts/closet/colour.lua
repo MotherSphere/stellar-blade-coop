@@ -13,7 +13,8 @@
 -- never take a role; a pack suit
 -- worn whole: its PieceHints' slot, else FullOutfit, closet/dress.lua's parts), so mixed
 -- outfits from different packs share one palette. Primary, Secondary and Accent set 'Base Color Tint' to the colour
--- (the slot's alpha kept). Glow sets 'EmissiveColor' on the slots of its own role (Dermal: body glows) whose glow is on
+-- (the slot's alpha kept), or the parameter a part's tints name for that slot ({[index]=name}: closet/equip/studio.lua
+-- names BaseTint, Base Color Tint or Tint as read on a stock suit's material). Glow sets 'EmissiveColor' on the slots of its own role (Dermal: body glows) whose glow is on
 -- (not black): the colour times the glow's brightness (its largest channel), alpha kept. A slot whose glow is off keeps
 -- it off. The glow of a piece in another role's slot (a jacket's, a watch's) keeps the pack's colour.
 -- tick (each frame, on the game thread, menu open or not) puts the palette on when dress.applied() changes (the dress
@@ -221,14 +222,14 @@ function Colour.new(o)
     end
     -- A slot's dynamic instance (an instance already there is reused), its material before and the values it had;
     -- nil when the slot has no material or the engine refuses (said in the log).
-    local function instance(c,index)
+    local function instance(c,index,tint)
         local made,got=pcall(function()
             local original=U.valid(c:GetMaterial(index))
             if not original then return nil end
             local mid=U.valid(c:CreateDynamicMaterialInstance(index,original,fname('None')))
             if not mid then return nil end
             local was={}
-            local names={TINT,GLOW}
+            local names={tint or TINT,GLOW}
             for _,param in pairs(hair_maps()) do names[#names+1]=param end
             for _,extra in ipairs({'RootColor','TipColor','Root Color','Tip Color'}) do
                 names[#names+1]=extra
@@ -292,8 +293,9 @@ function Colour.new(o)
                 local maps=Slots.group(slot)=='head' and hair_maps() or nil
                 local hair_paint=maps and next(maps)~=nil
                 local key=i..':'..index
+                local name=part.tints and part.tints[index] or TINT -- A stock material's own tint (studio.lua).
                 local s=(tint or glow or hair_paint) and not owned(part.c,index)
-                    and (mine(st.slots[key],part.c) or part.c and instance(part.c,index))
+                    and (mine(st.slots[key],part.c) or part.c and instance(part.c,index,name))
                 if s then
                     kept[key],coloured,hit=s,coloured+1,true
                     if hair_paint then
@@ -305,7 +307,7 @@ function Colour.new(o)
                             put(s,param,rp and {R=rp.R,G=rp.G,B=rp.B,A=was.A} or nil)
                         end
                     else
-                        put(s,TINT,tint and {R=tint.R,G=tint.G,B=tint.B,A=s.was[TINT].A} or nil)
+                        put(s,name,tint and {R=tint.R,G=tint.G,B=tint.B,A=(s.was[name] or {A=1}).A} or nil)
                         local was=s.was[GLOW]
                         local bright=math.max(was.R,was.G,was.B)
                         put(s,GLOW,glow and bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
