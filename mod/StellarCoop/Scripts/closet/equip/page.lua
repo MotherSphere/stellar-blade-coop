@@ -176,6 +176,9 @@ EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=
 EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
 EquipPage.CLICK_SAME=0.5 -- s after a left click counted on a page in which the bind's left click is dropped.
 EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
+-- Times one region page puts our list in again after SB showed its own list under it (S5): SB's open of its list for
+-- the same click comes once; a cap keeps a list SB shows each frame from making ours again each frame.
+EquipPage.REMOUNT=3
 -- s after a click that found no hint hovered in which a hint's hover that starts acts once (B21, game check of 635127f9:
 -- SB's hint took its hover a frame after the click). shortcut: a mouse moved onto a hint this soon after a stray click
 -- also acts; narrow it if the game check shows such clicks.
@@ -1742,6 +1745,20 @@ function EquipPage.new(o)
                     said_reshow[r]=true
                     log(r=='custom' and "equip: SB's list showed under the Custom sort: hidden again"
                         or "equip: SB's list showed under the "..r.." page: hidden again")
+                end
+                -- S5 (game check of 0a043523): one click on the Presets tile opened our page, then SB opened its
+                -- focused Nano Suit list for the same click. Hidden again, SB's ListView went and our rows did not
+                -- draw (page blank). Over a region page (not the Custom sort, whose refill keeps our list) our list is
+                -- put in again after SB's open, as the keyboard's open puts it: SB's list frame as SB left it, our
+                -- ListView in its parent panel, SB's texts written, the row under the cursor kept. REMOUNT times an
+                -- entry at most.
+                if r~='custom' and (e.remounts or 0)<EquipPage.REMOUNT then
+                    e.remounts=(e.remounts or 0)+1
+                    local row=region.selected()
+                    local fine,err=pcall(region.open,r,e.rows or region_rows(r,e.sort),menu(),sb_view(),
+                        row and row.id or nil,region_label(e))
+                    log(("equip: our list put in again over SB's list under the %s page (%d): %s"):format(r,
+                        e.remounts,fine and (region.info and region.info() or 'no info') or tostring(err)))
                 end
             end
             -- Game check of 53f7a686: the Presets and Head pages wrote their rows and took the

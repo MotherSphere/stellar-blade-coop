@@ -688,12 +688,19 @@ return run('page', {
         eq(p.click('left'), true) eq(#R.opens, 0) eq(s.W.inven.vis, 4)
         s.W.inven.vis = 1 -- The grid.
         eq(p.click('left'), true) eq(#R.opens, 1) eq(s.W.lv.vis, HIDDEN)
-        for _ = 1, 2 do
+        R.sel = {id = 'head:Hair'}
+        for i = 1, 2 do
             s.W.lv.vis = 0 -- SB refilled its list under our page: its ListView shows again.
             p.tick()
             eq(R.up, true, 'the region page stays') eq(s.W.lv.vis, HIDDEN, "SB's ListView hidden again")
             eq(s.W.inven.vis, 4, "SB's list frame still shown") eq(p.showing(), true)
+            -- S5 (game check of 0a043523): our list put in again after SB's open, in SB's ListView's panel, on the
+            -- row under the cursor.
+            eq(#R.opens, 1 + i, 'our list put in again') eq(R.opens[#R.opens], 'head') eq(R.into, s.W.lv)
+            eq(R.at, 'head:Hair')
         end
+        for _ = 1, EquipPage.REMOUNT do s.W.lv.vis = 0; p.tick() end
+        eq(#R.opens, 1 + EquipPage.REMOUNT, 'at most REMOUNT times an entry')
         local n, again = 0, 0
         for _, l in ipairs(s.logs) do
             if l:find("SB's list opened", 1, true) then n = n + 1 end
@@ -703,7 +710,9 @@ return run('page', {
         eq(p.pad('back'), true) eq(s.W.inven.vis, 1, 'back: the grid as before the page')
         local count = 0
         for _, l in ipairs(s.logs) do
-            if l == "equip: SB's list hidden again 2 times under the head page" then count = count + 1 end
+            if l == ("equip: SB's list hidden again %d times under the head page"):format(2 + EquipPage.REMOUNT) then
+                count = count + 1
+            end
         end
         eq(count, 1, 'the count once at close')
     end,
