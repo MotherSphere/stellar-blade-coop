@@ -2449,6 +2449,36 @@ return run('page', {
         eq(#c.words, 5, 'too late: no step')
         late('leave') eq(c.on, false, 'one click leaves')
     end,
+    -- Review: the bar is restored only while still Hidden (our value) and not under the Hair Salon.
+    camera_off_leaves_a_bar_the_salon_or_sb_changed = function()
+        local bar = F.widget('WB_Common_Indicator_C', 4)
+        FindAllOf = function(cls) if cls == 'WB_Common_Indicator_C' then return {bar} end end
+        local good, why = pcall(function()
+            local c = fake_cam()
+            local p, s, L, S = make({}, nil, {cam = c})
+            L.on('custom:x'); p.tick()
+            p.key('cam_mode'); p.tick() eq(bar.vis, HIDDEN)
+            S.up = true; c.on = false; p.tick() eq(bar.vis, HIDDEN, 'the salon is up: not forced back on')
+            S.up = false; p.tick() eq(bar.vis, 4, 'the salon closed: back')
+            p.key('cam_mode'); p.tick() eq(bar.vis, HIDDEN)
+            bar.vis = 1; c.on = false; p.tick() eq(bar.vis, 1, 'SB changed it: left alone')
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
+    -- Review: a click that found no hint arms the delayed hover only while the pointer stays within DRAG.
+    hint_click_ignores_a_hover_after_the_pointer_moved = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.on('custom:x'); p.tick()
+        s.mouse = {2400, 1000}; p.click('left')
+        s.now = s.now + 0.05; s.mouse = {2400 + require('closet.equip.camera').DRAG + 2, 1000}
+        s.hint_hover = 'camera'; p.tick(); s.hint_hover = nil; p.tick()
+        eq(c.on, false, 'moved past DRAG onto a hint: no action')
+        s.mouse = {2400, 1000}; p.click('left')
+        s.now = s.now + 0.02; s.hint_hover = 'camera'; p.tick(); p.tick(); s.hint_hover = nil
+        eq(c.toggles, 1, 'pointer still: acts once')
+    end,
     camera_mode_light_keys_and_dpad = function()
         local c = fake_cam()
         local p, s, L = make({}, nil, {cam = c})

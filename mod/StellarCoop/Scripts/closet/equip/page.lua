@@ -536,6 +536,7 @@ function EquipPage.new(o)
     -- takes its row. Off: each one's own visibility back where SB's bar shows (SB's grid, its list, the Custom list
     -- alone); under another closet page it waits for that page to close (the page hides the bar there).
     local cam_bars={}
+    local function w_hidden(w) return U.valid(w) and w:GetVisibility()==HIDDEN end
     local function cam_bar(on)
         if on then
             local m=menu()
@@ -547,8 +548,14 @@ function EquipPage.new(o)
                     w:SetVisibility(HIDDEN)
                 end
             end
-        elseif #cam_bars>0 and (#stack==0 or #stack==1 and stack[1].region=='custom') then
-            put_back({hid=cam_bars})
+        elseif #cam_bars>0 and not salon.shown() and (#stack==0 or #stack==1 and stack[1].region=='custom') then
+            -- Only a bar still Hidden (our value): one SB changed since, or the Hair Salon took, is left alone.
+            local back={}
+            for _,b in ipairs(cam_bars) do
+                local ok,hid=pcall(w_hidden,b.w)
+                if ok and hid then back[#back+1]=b end
+            end
+            put_back({hid=back})
             cam_bars={}
         end
     end
@@ -1594,7 +1601,9 @@ function EquipPage.new(o)
         if not up then return false end
         local h=hints.hovered and hints.hovered()
         -- B21: SB's hint takes its hover a frame after the click; a hover starting within CLICK_HINT s acts (pass).
-        hint_wait=not h and {button=button,at=clock()} or nil
+        local px,py=nil,nil
+        if o.pointer then px,py=o.pointer() end
+        hint_wait=not h and {button=button,at=clock(),x=px,y=py} or nil
         if framing then -- Its hints are its mouse path; a drag moves the camera.
             if h then hint_act(h,button) end
             return true
@@ -1777,6 +1786,12 @@ function EquipPage.new(o)
             if hint_wait then
                 local hw=hint_wait
                 local id=clock()-hw.at<=EquipPage.CLICK_HINT and hints.hovered and hints.hovered()
+                local px,py=nil,nil
+                if o.pointer then px,py=o.pointer() end
+                -- A pointer that moved Cam.DRAG units since the click is a drag or a move onto the hint: no act.
+                if hw.x and px and py and math.abs(px-hw.x)+math.abs(py-hw.y)>=require('closet.equip.camera').DRAG then
+                    hint_wait,id=nil,nil
+                end
                 if id or clock()-hw.at>EquipPage.CLICK_HINT then hint_wait=nil end
                 if id then
                     log('equip: hint '..id..' hovered after the click: acted')
