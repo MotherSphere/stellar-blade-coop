@@ -7,16 +7,28 @@
 -- io.open takes the ANSI code page while the list is UTF-8, so for a path with a byte outside ASCII the DLL writes a
 -- copy of the pack beside the list and ends the line with a tab and the copy's name: that pack is read from the copy.
 -- Packs.new{paks = SB\Content\Paks (core/pak_gate.lua paks_of) or nil, list = full path of coop-cns-packs.txt,
---     read = function(path, limit) -> text | nil, message (core/link.lua Link.files.read), log = function(line)}
---   loader.scan()      -> catalogue, report {packs = listed packs, reused = of them taken from the cache,
---                         items = outfits in the catalogue, failed = {[path] = why: no outfit came from it},
---                         why = nil | 'no pack folder' | 'no pack list'}
---   loader.catalogue() -> the last scan's {[UniqueFitID] = item with File = its path} ({} before the first scan)
---   loader.items(slot) -> that slot's items, sorted by DisplayName in any case, then by UniqueFitID
--- A pack whose size and time match the last scan's keeps its parsed items without a read. Each log line is said once
--- per pack path and stamp. Of two packs with one UniqueFitID the first by sorted path wins.
--- shortcut: the DLL lists packs only at game start, so rescan sees new files after a restart; add a native re-list
--- when packs change in play.
+--     read = function(path, limit) -> text | nil, message (core/link.lua Link.files.read), log = function(line),
+--     index = closet/cache/index.lua's index or nil (each pack's outfits across game sessions),
+--     size = function(path) -> bytes | nil (the load check; nil: no such file), clock = function() -> s}
+--   loader.scan()        -> catalogue, report: the whole read in one call (coop closet rescan, a page that cannot
+--                           wait); a read in steps going on is ended in this call
+--   loader.begin(check)  -> starts a read in steps (check: the load check first: each listed pack's size again)
+--   loader.step(budget)  -> true, catalogue, report once the read ended; false while it goes on. Each call does at
+--                           least one pack, then more while its time stays under budget s.
+--   loader.busy()        -> whether a read in steps goes on
+--   report {packs = listed packs, reused = of them kept from the last read, indexed = of them from the index,
+--           read = of them read and parsed, new, changed, removed = against what the last read or the index knew,
+--           items = outfits in the catalogue, failed = {[path] = why: no outfit came from it}, ms, steps,
+--           why = nil | 'no pack folder' | 'no pack list'}
+--   loader.catalogue()   -> the last read's {[UniqueFitID] = item with File = its path} ({} before the first)
+--   loader.items(slot)   -> that slot's items, sorted by DisplayName in any case, then by UniqueFitID
+-- A pack whose size and time match the last read's keeps its parsed items without a read; one the index holds with
+-- that stamp is taken from it. Each log line is said once per pack path and stamp. Of two packs with one UniqueFitID
+-- the first by sorted path wins. The index is written when a read ends with anything new in it.
+-- The load check (each save load, closet/wiring.lua) sizes each listed pack again (io.open and seek, no read): a pack
+-- gone leaves the catalogue, a pack of another size is read again.
+-- shortcut: the DLL lists packs only at game start, so a pack added in play shows after a restart; a native re-list
+-- (a new closet export, registered in the shared glue/) would add it at the next save load.
 local CnsImport = require('closet.cns_import')
 
 local Packs = {}
@@ -38,7 +50,7 @@ function Packs.entries(text)
     return out
 end
 
--- A scan's report as one line (the log, coop closet rescan).
+-- A read's report as one line (the log, coop closet rescan).
 function Packs.line(report)
     if report.why == 'no pack list' then
         return 'closet packs: no pack list (coop-cns-packs.txt: an older DLL or no start yet)'
@@ -47,8 +59,10 @@ function Packs.line(report)
     end
     local failed = 0
     for _ in pairs(report.failed) do failed = failed + 1 end
-    return ('closet packs: %d packs (%d reused), %d outfits, %d failed'):format(report.packs, report.reused,
-        report.items, failed)
+    return ('closet packs: %s%d packs (%d reused, %d from the index, %d read), %d new, %d changed, %d removed, '
+        .. '%d outfits, %d failed, %.0f ms in %d steps'):format(report.check and 'load check: ' or '', report.packs,
+        report.reused, report.indexed or 0, report.read or 0, report.new or 0, report.changed or 0,
+        report.removed or 0, report.items, failed, report.ms or 0, report.steps or 0)
 end
 
 function Packs.new(env)
@@ -77,8 +91,11 @@ function Packs.new(env)
         return {stamp = stamp, items = out.items, why = #out.items == 0 and out.errors[1] or nil}
     end
 
-    function self.scan()
-        local report = {packs = 0, reused = 0, items = 0, failed = {}}
+    local clock = env.clock or os.clock
+    local job = nil -- the read in steps: {entries, i, catalogue, seen, report, before, spent, checking}
+    local function begin(check)
+        local report = {packs = 0, reused = 0, indexed = 0, read = 0, new = 0, changed = 0, removed = 0, items = 0,
+            failed = {}, steps = 0, check = check or nil}
         local text
         if not env.paks then
             report.why = 'no pack folder'
@@ -86,28 +103,97 @@ function Packs.new(env)
             text = env.list and env.read(env.list)
             if not text then report.why = 'no pack list' end
         end
-        local catalogue, seen = {}, {}
-        for _, entry in ipairs(Packs.entries(text)) do
-            local stamp = entry.size .. ':' .. entry.time
-            local known = cache[entry.path]
-            if known and known.stamp == stamp then
-                report.reused = report.reused + 1
+        -- What was known before: the last read's packs, else (the first read of a Lua load) the index's.
+        local before = {}
+        if next(cache) then
+            for path, known in pairs(cache) do before[path] = known.stamp end
+        elseif env.index then
+            env.index.open()
+            for path, stamp in pairs(env.index.known()) do before[path] = stamp end
+        end
+        job = {entries = Packs.entries(text), i = 1, catalogue = {}, seen = {}, report = report, before = before,
+            spent = 0, checking = check and 1 or nil}
+    end
+    -- The load check's step: one listed pack's size; a pack gone leaves the list, one of another size is read again.
+    local function check_one(e)
+        if e.copy or not env.size then return end -- A copy is the DLL's of start; its original Lua cannot open.
+        local size = env.size(env.paks .. '\\' .. e.path)
+        if size == nil then e.gone = true elseif size ~= e.size then e.size, e.time = size, 0 end
+    end
+    local function one(entry)
+        local stamp = entry.size .. ':' .. entry.time
+        local report, known = job.report, cache[entry.path]
+        local was = job.before[entry.path]
+        if was == nil then report.new = report.new + 1 elseif was ~= stamp then report.changed = report.changed + 1 end
+        if known and known.stamp == stamp then
+            report.reused = report.reused + 1
+        else
+            local rec = env.index and env.index.get(entry.path, stamp)
+            if rec then
+                known = {stamp = stamp, items = rec.items, why = rec.why}
+                report.indexed = report.indexed + 1
             else
                 known = load(entry, stamp)
-                cache[entry.path] = known
+                report.read = report.read + 1
+                if env.index then env.index.put(entry.path, stamp, known) end
             end
-            seen[entry.path] = true
-            report.packs = report.packs + 1
-            report.failed[entry.path] = known.why
-            for _, line in ipairs(CnsImport.merge(catalogue, known.items, entry.path)) do say(line, line) end
+            cache[entry.path] = known
+        end
+        job.seen[entry.path] = true
+        report.packs = report.packs + 1
+        report.failed[entry.path] = known.why
+        for _, line in ipairs(CnsImport.merge(job.catalogue, known.items, entry.path)) do say(line, line) end
+    end
+    local function finish()
+        local report, catalogue = job.report, job.catalogue
+        for path in pairs(job.before) do
+            if not job.seen[path] then report.removed = report.removed + 1 end
         end
         for path in pairs(cache) do
-            if not seen[path] then cache[path] = nil end
+            if not job.seen[path] then cache[path] = nil end
         end
+        if env.index and not report.why then env.index.save(job.seen) end
         for _ in pairs(catalogue) do report.items = report.items + 1 end
         current = catalogue
+        report.ms = job.spent * 1000
+        job = nil
         local line = Packs.line(report)
         if report.why then say(line, line) else env.log(line) end
+        return catalogue, report
+    end
+
+    function self.begin(check) begin(check) end
+    function self.busy() return job ~= nil end
+    function self.step(budget)
+        if not job then begin() end
+        local began = clock()
+        job.report.steps = job.report.steps + 1
+        repeat
+            if job.checking then
+                local e = job.entries[job.checking]
+                if e then
+                    check_one(e)
+                    job.checking = job.checking + 1
+                else
+                    local keep = {}
+                    for _, x in ipairs(job.entries) do if not x.gone then keep[#keep + 1] = x end end
+                    job.entries, job.checking = keep, nil
+                end
+            else
+                local e = job.entries[job.i]
+                if not e then
+                    job.spent = job.spent + clock() - began
+                    return true, finish()
+                end
+                one(e)
+                job.i = job.i + 1
+            end
+        until clock() - began >= budget
+        job.spent = job.spent + clock() - began
+        return false
+    end
+    function self.scan()
+        local _, catalogue, report = self.step(math.huge)
         return catalogue, report
     end
 

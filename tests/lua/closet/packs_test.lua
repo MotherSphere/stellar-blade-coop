@@ -5,6 +5,7 @@
 -- cache, the log said once and the catalogue by UniqueFitID. Samples are written here; no creator's pack is copied.
 local run=dofile('tests/lua/closet/run.lua')
 local Packs=require('closet.packs')
+local Index=require('closet.cache.index')
 
 local PAKS='C:\\SB\\Content\\Paks'
 local LIST='C:\\SB\\Binaries\\Win64\\Mods\\StellarCoop\\coop-cns-packs.txt'
@@ -17,9 +18,12 @@ end
 -- false for a file io.open cannot open}, copies = {[name] = text} of the DLL's copies beside the list. Returns the
 -- loader, the log lines and the reads by full path.
 local DIR=LIST:match('^(.*)\\')
-local function fake(list,files,copies)
+-- more: the loader's other fields (index, size, clock).
+local function fake(list,files,copies,more)
     local env={list_text=list,files=files,copies=copies or {},logs={},reads={}}
+    more=more or {}
     env.loader=Packs.new({paks=PAKS,list=LIST,log=function(m) env.logs[#env.logs+1]=m end,
+        index=more.index,size=more.size,clock=more.clock,
         read=function(path,limit)
             env.reads[path]=(env.reads[path] or 0)+1
             if path==LIST then
@@ -189,9 +193,68 @@ local tests={
     end,
     report_line=function()
         eq(Packs.line({packs=3,reused=1,items=5,failed={[A]='x'}}),
-            'closet packs: 3 packs (1 reused), 5 outfits, 1 failed')
+            'closet packs: 3 packs (1 reused, 0 from the index, 0 read), 0 new, 0 changed, 0 removed, 5 outfits, '..
+            '1 failed, 0 ms in 0 steps')
+        eq(Packs.line({packs=2,reused=0,indexed=1,read=1,new=1,changed=0,removed=3,items=2,failed={},ms=4.4,steps=2,
+            check=true}),'closet packs: load check: 2 packs (0 reused, 1 from the index, 1 read), 1 new, 0 changed, '..
+            '3 removed, 2 outfits, 0 failed, 4 ms in 2 steps')
         eq(Packs.line({packs=0,reused=0,items=0,failed={},why='no pack list'}),
             'closet packs: no pack list (coop-cns-packs.txt: an older DLL or no start yet)')
+    end,
+    -- Feature (1) of the perf round: a second game session takes each unchanged pack from the index, no read.
+    index_keeps_packs_across_sessions=function()
+        local disk={}
+        local function index()
+            return Index.new({file='I',version='v1',read=function(p) return disk[p] end,
+                write=function(p,t) disk[p]=t; return true end,log=function() end})
+        end
+        local files={[A]=pack('a','A'),[B]=pack('b','B')}
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index()})
+        local _,report=env.loader.scan()
+        same({report.read,report.indexed,report.new},{2,0,2},'first session: read and parsed, all new')
+        ok(disk.I,'the index written')
+        env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index()})
+        local cat
+        cat,report=env.loader.scan()
+        same({report.read,report.indexed,report.new,report.changed,report.removed},{0,2,0,0,0},'second session')
+        eq(env.reads[PAKS..'\\'..A],nil,'no pack read') eq(cat.a.DisplayName,'A') eq(cat.b.File,B,'File set')
+        -- A changed, B gone, C new: only A and C are read; the index keeps A's new stamp and C, not B.
+        local C='~mods\\C\\c.dekcns.json'
+        files[A],files[C]=pack('a','A2'),pack('c','C')
+        env=fake('1 9 '..A..'\n3 3 '..C..'\n',files,nil,{index=index()})
+        cat,report=env.loader.scan()
+        same({report.read,report.indexed,report.new,report.changed,report.removed},{2,0,1,1,1},'changes counted')
+        eq(cat.a.DisplayName,'A2') eq(cat.b,nil,'B left the catalogue')
+        ok(not disk.I:find(B,1,true),'B left the index') ok(disk.I:find('1:9',1,true),"A's new stamp kept")
+    end,
+    a_read_in_steps_keeps_to_its_budget=function()
+        local now=0
+        local files={[A]=pack('a','A'),[B]=pack('b','B')}
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{clock=function() now=now+0.003; return now end})
+        eq(env.loader.step(0.004),false,'one pack, then the budget is spent') ok(env.loader.busy())
+        same(env.loader.catalogue(),{},'no catalogue before the read ends')
+        local done,cat,report=env.loader.step(0.004)
+        eq(done,true,'the second pack ends it') eq(cat.b.DisplayName,'B') eq(report.steps,2)
+        ok(not env.loader.busy()) eq(count(env.logs,'in 2 steps'),1,'one line for the read')
+        -- A page that cannot wait ends a read in steps at once.
+        env.loader.begin()
+        eq(env.loader.scan().a.DisplayName,'A','scan ends it') ok(not env.loader.busy())
+    end,
+    load_check_drops_a_gone_pack_and_reads_a_resized_one=function()
+        local sizes={}
+        local files={[A]=pack('a','A'),[B]=pack('b','B')}
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{size=function(p) return sizes[p:sub(#PAKS+2)] end})
+        env.loader.scan()
+        sizes[A],sizes[B]=1,2
+        env.loader.begin(true)
+        local done,cat,report=env.loader.step(math.huge)
+        ok(done) same({report.reused,report.read,report.removed},{2,0,0},'nothing changed: no read')
+        ok(env.logs[#env.logs]:find('^closet packs: load check: 2 packs'),'the load check said')
+        sizes[A],sizes[B],files[A]=5,nil,pack('a','Bigger')
+        env.loader.begin(true)
+        done,cat,report=env.loader.step(math.huge)
+        eq(cat.b,nil,'the gone pack left') eq(cat.a.DisplayName,'Bigger','the resized pack read again')
+        same({report.changed,report.removed,report.read},{1,1,1})
     end,
 }
 run('packs_test',tests)

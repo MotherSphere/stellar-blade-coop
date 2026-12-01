@@ -17,7 +17,7 @@ local USE='Use: coop closet [status|wear <fit>[:<Slot>,...] ...|off|fits|menu|th
     'preset save [name]|preset wear|overwrite|delete <n>|preset rename <n> [name]|favourite <fit>]'
 -- rescan reads every installed pack again (closet/packs.lua) and answers its report line.
 local ok,line=Cmd.closet('rescan')
-assert(ok and line=='closet packs: 2 packs (1 reused), 3 outfits, 0 failed',line)
+assert(ok and line=='closet packs: 2 packs (1 reused, 0 from the index, 0 read), 0 new, 0 changed, 0 removed, 3 outfits, 0 failed, 0 ms in 0 steps',line)
 ok,line=Cmd.closet('rescan','extra')
 assert(not ok and line==USE,line)
 assert(scans==1,scans)

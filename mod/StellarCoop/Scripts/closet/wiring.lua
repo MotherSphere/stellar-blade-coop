@@ -290,9 +290,13 @@ M.closet_thumbs=thumbs -- The Equipment page's Make preview pictures row starts 
 -- The pack catalogue (closet/packs.lua): every installed *.dekcns.json pack from the DLL's list coop-cns-packs.txt,
 -- read at the Equipment page's first show or the dress's restore of a kept look (never at boot: up to 256 packs of
 -- pure-Lua JSON) and again by coop closet rescan.
--- It has no tick.
+-- It has no tick. Each pack's outfits are kept across game sessions in closet-index.txt beside closet-thumbs
+-- (closet/cache/index.lua, keyed by the mod's version): an unchanged pack is not parsed again.
+local Index=require('closet.cache.index')
 M.closet_packs=require('closet.packs').new({paks=require('core.pak_gate').paks_of(M.folder),
     list=M.folder and M.folder..'\\coop-cns-packs.txt',read=require('core.link').files.read,
+    index=M.folder and Index.new({file=M.folder..'\\closet-index.txt',version=M.VERSION,
+        read=require('core.link').files.read,write=Index.write_file,log=log}),
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- Each scan's suits and head pieces become closet/fits.lua's pack fits (Fits.use): Full outfit lists the suits, the
 -- Head tab the rest. The stock hairs and ponytails (closet/head/stock.lua, read from the game's tables) and the
