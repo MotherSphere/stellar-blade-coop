@@ -499,7 +499,7 @@ return {
             save_look='Guardar look actual',load='Cargar',overwrite='Sobrescribir con el look actual',
             overwrite_ask='¿Sobrescribir %s con el look actual?',missing='Faltan piezas',load_failed='Este preajuste no se ha cargado. UE4SS.log indica por qué.',
             tiles={presets='Guarda y carga el aspecto completo de EVE.',region='Las piezas de atuendo para esta parte del cuerpo.',coming='Esta página está en beta. Aún no está lista.'},
-            hints={colour='Color y opciones',camera='Cámara/Iluminación',pan='Mover/Altura',light='Luz',bright='Brillo',reset='Restablecer',leave='Salir',sort='Orden: %s',
+            hints={colour='Color y opciones',colour_short='Personalizar',camera='Cámara/Iluminación',pan='Mover/Altura',light='Luz',bright='Brillo',reset='Restablecer',leave='Salir',sort='Orden: %s',
                 zoom='Zoom',bright_hold='Mantén + zoom: Brillo',move='Mover luz',
                 move_hold='Mantén: Mover luz',
                 save_preset='Guardar preajuste',preset_saved='%s guardado',

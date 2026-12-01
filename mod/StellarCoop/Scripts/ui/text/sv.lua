@@ -483,7 +483,7 @@ return {
             save_look='Spara nuvarande look',load='Läs in',overwrite='Skriv över med nuvarande look',
             overwrite_ask='Skriva över %s med nuvarande look?',missing='Saknade delar',load_failed='Den här förinställningen lästes inte in. UE4SS.log säger varför.',
             tiles={presets='Spara och läs in hela EVEs utseende.',region='Klädesplaggen för den här delen av kroppen.',coming='Den här sidan är i beta. Den är inte klar ännu.'},
-            hints={colour='Färg och alternativ',camera='Kamera/Ljus',pan='Panorera/Höjd',light='Ljus',bright='Ljusstyrka',reset='Återställ',leave='Lämna',sort='Sortering: %s',
+            hints={colour='Färg och alternativ',colour_short='Anpassa',camera='Kamera/Ljus',pan='Panorera/Höjd',light='Ljus',bright='Ljusstyrka',reset='Återställ',leave='Lämna',sort='Sortering: %s',
                 zoom='Zoom',bright_hold='Håll + zoom: Ljusstyrka',move='Flytta ljus',
                 move_hold='Håll: Flytta ljus',
                 save_preset='Spara förval',preset_saved='%s sparat',

@@ -489,7 +489,7 @@ return {
             save_look='Zapisz obecny wygląd',load='Wczytaj',overwrite='Nadpisz obecnym wyglądem',
             overwrite_ask='Nadpisać %s obecnym wyglądem?',missing='Brakujące elementy',load_failed='Ten zestaw nie został wczytany. Przyczyna jest w UE4SS.log.',
             tiles={presets='Zapisz i wczytaj cały wygląd EVE.',region='Elementy stroju dla tej części ciała.',coming='Ta strona jest w wersji beta. Nie jest jeszcze gotowa.'},
-            hints={colour='Kolor i opcje',camera='Kamera/Oświetlenie',pan='Ruch/Wysokość',light='Światło',bright='Jasność',reset='Reset',leave='Wyjście',sort='Sortuj: %s',
+            hints={colour='Kolor i opcje',colour_short='Dostosuj',camera='Kamera/Oświetlenie',pan='Ruch/Wysokość',light='Światło',bright='Jasność',reset='Reset',leave='Wyjście',sort='Sortuj: %s',
                 zoom='Zoom',bright_hold='Przytrzymaj + zoom: Jasność',move='Przesuń światło',
                 move_hold='Przytrzymaj: Przesuń światło',
                 save_preset='Zapisz preset',preset_saved='Zapisano: %s',

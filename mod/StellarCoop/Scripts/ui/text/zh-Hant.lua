@@ -395,7 +395,7 @@ return {
             save_look='儲存目前造型',load='載入',overwrite='以目前造型覆蓋',
             overwrite_ask='以目前造型覆蓋 %s？',missing='缺少部件',load_failed='此預設未能載入。原因見 UE4SS.log。',
             tiles={presets='儲存並讀取 EVE 的完整造型。',region='身體這一部位的服裝部件。',coming='此頁面仍在測試中。尚未完成。'},
-            hints={colour='顏色與選項',camera='相機/燈光',pan='平移/高度',light='燈光',bright='亮度',reset='重設',leave='退出',sort='排序：%s',
+            hints={colour='顏色與選項',colour_short='自訂',camera='相機/燈光',pan='平移/高度',light='燈光',bright='亮度',reset='重設',leave='退出',sort='排序：%s',
                 zoom='縮放',bright_hold='按住＋縮放：亮度',move='移動燈光',
                 move_hold='按住：移動燈光',
                 save_preset='儲存預設',preset_saved='已儲存%s',

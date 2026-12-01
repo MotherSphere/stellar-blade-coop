@@ -503,7 +503,7 @@ return {
             save_look='Enregistrer le look actuel',load='Charger',overwrite='Remplacer par le look actuel',
             overwrite_ask='Remplacer %s par le look actuel ?',missing='Pièces manquantes',load_failed="Ce préréglage n'a pas été chargé. UE4SS.log indique pourquoi.",
             tiles={presets="Enregistre et charge toute l'apparence d'EVE.",region='Les pièces de tenue pour cette partie du corps.',coming="Cette page est en bêta. Elle n'est pas encore prête."},
-            hints={colour='Couleur et options',camera='Caméra/Éclairage',pan='Bouger/Hauteur',light='Lumière',bright='Luminosité',reset='Réinitialiser',leave='Quitter',sort='Tri : %s',
+            hints={colour='Couleur et options',colour_short='Personnaliser',camera='Caméra/Éclairage',pan='Bouger/Hauteur',light='Lumière',bright='Luminosité',reset='Réinitialiser',leave='Quitter',sort='Tri : %s',
                 zoom='Zoom',bright_hold='Maintenir + zoom : Luminosité',move='Déplacer la lumière',
                 move_hold='Maintenir : Déplacer la lumière',
                 save_preset='Enregistrer un préréglage',preset_saved='%s enregistré',

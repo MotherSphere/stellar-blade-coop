@@ -1650,11 +1650,15 @@ return run('page', {
             eq(#s.tells, 0, how .. ': no chat line') eq(held(s), 3, how .. ': our row: pick')
             local function preview_label()
                 p.tick()
-                for _, h in ipairs(s.hint_line or {}) do if h.id == 'preview' then return h[1] end end
+                for _, h in ipairs(s.hint_line or {}) do if h.id == 'preview' then return h[1], h.base end end
             end
-            eq(preview_label(), T.en.closet.picture.saved:format('X'), how .. ': the hint says it')
+            -- B18: the message is laid out in its hint's place (base), never on a row more.
+            local said, base = preview_label()
+            eq(said, T.en.closet.picture.saved:format('X'), how .. ': the hint says it')
+            eq(base, T.en.closet.equip.hints.preview, how .. ': in the place of Make preview')
             s.now = (s.now or 0) + EquipPage.SAVED + 1
-            eq(preview_label(), T.en.closet.equip.hints.preview, how .. ': then Make preview again')
+            said, base = preview_label()
+            eq(said, T.en.closet.equip.hints.preview, how .. ': then Make preview again') eq(base, nil)
             -- Back leaves it with no picture.
             p.key('picture')
             if how == 'key' then p.key('back') elseif how == 'pad' then p.pad('back')
@@ -2245,8 +2249,9 @@ return run('page', {
         eq(p.key('preset_save'), true) same(s.saves, {'nil'}, 'N: a new preset, no name')
         s.now = s.now + 0.2; p.tick()
         eq(hint()[1], h.preset_saved:format('Preset 1'), 'the confirmation')
+        eq(hint().base, h.save_preset, 'B18: in the place of Save preset, never on a row more')
         s.now = s.now + EquipPage.SAVED + 0.1; p.tick()
-        eq(hint()[1], h.save_preset, 'back after SAVED s')
+        eq(hint()[1], h.save_preset, 'back after SAVED s') eq(hint().base, nil)
         s.pad_dev = true; s.now = s.now + 0.2; p.tick()
         same(hint(), {h.save_preset, 'UI_SpecialLeft', id = 'save_preset'}, 'the pad hint: the View glyph')
         s.bits = 8; s.now = s.now + 0.2; p.tick()
@@ -2534,7 +2539,8 @@ return run('page', {
         local h = T.en.closet.equip.hints
         s.pad_dev = true
         L.on('custom:x'); p.tick()
-        same(shows[#shows], {{h.preview, 'UI_SpecialLeft', id = 'preview'}, {h.colour, 'UI_DPad_Right', id = 'colour'},
+        same(shows[#shows], {{h.preview, 'UI_SpecialLeft', id = 'preview'}, {h.colour, 'UI_DPad_Right', id = 'colour',
+            short = h.colour_short},
             {h.camera, 'UI_LeftThumbstick'}},
             'L3 Camera on a custom outfit row of SB\'s list, Colour & options and Make preview beside it')
         p.key('cam_mode'); p.tick()
@@ -2556,7 +2562,7 @@ return run('page', {
         eq(line[4][1], 'Left Right PgUp PgDn  ' .. h.move) eq(line[3][1], 'Shift+Right drag  ' .. h.move)
         p.key('cam_mode'); p.tick()
         same(shows[#shows], {{h.preview, 'None', key = 'P', id = 'preview'},
-            {h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour'}, {h.camera, 'None', key = 'C'}})
+            {h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour', short = h.colour_short}, {h.camera, 'None', key = 'C'}})
         same(s.tells, {}, 'no notice')
         -- A region page: the camera line too (Schizo 1 Dec 2026: its bottom bar was empty).
         L.kind = nil; s.W.inven.vis = 1; p.tick()

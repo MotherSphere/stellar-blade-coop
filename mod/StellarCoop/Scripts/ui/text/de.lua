@@ -511,7 +511,7 @@ return {
             save_look='Aktuellen Look speichern',load='Laden',overwrite='Mit aktuellem Look überschreiben',
             overwrite_ask='%s mit dem aktuellen Look überschreiben?',missing='Fehlende Teile',load_failed='Diese Vorlage wurde nicht geladen. UE4SS.log nennt den Grund.',
             tiles={presets='Speichere und lade EVEs gesamten Look.',region='Die Outfitteile für diesen Körperbereich.',coming='Diese Seite ist in der Beta. Sie ist noch nicht fertig.'},
-            hints={colour='Farbe und Optionen',camera='Kamera/Licht',pan='Schwenken/Höhe',light='Licht',bright='Helligkeit',reset='Zurücksetzen',leave='Verlassen',sort='Sortierung: %s',
+            hints={colour='Farbe und Optionen',colour_short='Anpassen',camera='Kamera/Licht',pan='Schwenken/Höhe',light='Licht',bright='Helligkeit',reset='Zurücksetzen',leave='Verlassen',sort='Sortierung: %s',
                 zoom='Zoom',bright_hold='Halten + Zoom: Helligkeit',move='Licht bewegen',
                 move_hold='Halten: Licht bewegen',
                 save_preset='Vorlage speichern',preset_saved='%s gespeichert',

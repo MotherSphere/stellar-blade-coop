@@ -1217,14 +1217,15 @@ function EquipPage.new(o)
         local t=(o.words and o.words() or {}).closet
         local h=t and t.equip and t.equip.hints
         if not (h and h.save_preset) then return nil end
-        local label=h.save_preset
+        local label,base=h.save_preset,nil
         if saved and clock()-saved.at<EquipPage.SAVED then
             local name=nil
             for _,x in ipairs(o.presets.list and o.presets.list() or {}) do if x.n==saved.n then name=x.name end end
             label=h.preset_saved:format(name or t.presets.name:format(saved.n))
+            base=h.save_preset -- The message in place of its label: no row more (closet/equip/hints.lua).
         end
-        if o.pad_device and o.pad_device() then return {label,'UI_SpecialLeft',id='save_preset'} end
-        return {label,'None',key='N',id='save_preset'}
+        if o.pad_device and o.pad_device() then return {label,'UI_SpecialLeft',id='save_preset',base=base} end
+        return {label,'None',key='N',id='save_preset',base=base}
     end
     -- A row with options to open: our custom outfit or pack row (fit), not a base-game row (a stock row: display; SB's
     -- own rows are nil). Game check of 28aab25a: in Stock the Colour & options hint showed on base-game suit rows.
@@ -1694,17 +1695,19 @@ function EquipPage.new(o)
             if can_colour() then
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 local c=eq and eq.hints and eq.hints.colour
+                -- Schizo 1 Dec 2026: 'Customize' when the line does not fit two rows (closet/equip/hints.lua).
+                local cs=eq and eq.hints.colour_short
                 if c then
                     line=line or {}
                     if salon.shown() then
                         -- UI_FaceButton_Top also paints the keyboard F next to its glyph (game check of
                         -- aae42b6a: a white circle and F crowded together). A text-only hint matches SB's
                         -- own salon prompts (ESC Back).
-                        line[#line+1]=o.pad_device and o.pad_device() and {'Y  '..c,'None',id='colour'}
-                            or {c,'None',key='F',id='colour'}
+                        line[#line+1]=o.pad_device and o.pad_device() and {'Y  '..c,'None',id='colour',short=cs and 'Y  '..cs}
+                            or {c,'None',key='F',id='colour',short=cs}
                     else
-                        line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour'}
-                            or {c,'None',key='Right',text='Right arrow',id='colour'}
+                        line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour',short=cs}
+                            or {c,'None',key='Right',text='Right arrow',id='colour',short=cs}
                     end
                 end
             end
@@ -1742,13 +1745,14 @@ function EquipPage.new(o)
                 local t=(o.words and o.words() or {}).closet or {}
                 local h=(t.equip or {}).hints
                 if h and h.preview then
-                    local label=h.preview
+                    local label,base=h.preview,nil
                     if snapped and clock()-snapped.at<EquipPage.SAVED and t.picture then
                         label=snapped.name and t.picture.saved:format(snapped.name) or t.picture.failed
+                        base=h.preview -- The message in place of its label: no row more (closet/equip/hints.lua).
                     end
                     line=line or {}
-                    line[#line+1]=o.pad_device and o.pad_device() and {label,'UI_SpecialLeft',id='preview'}
-                        or {label,'None',key='P',id='preview'}
+                    line[#line+1]=o.pad_device and o.pad_device() and {label,'UI_SpecialLeft',id='preview',base=base}
+                        or {label,'None',key='P',id='preview',base=base}
                 end
             end
             show_hints(line)

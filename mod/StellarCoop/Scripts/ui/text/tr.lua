@@ -496,7 +496,7 @@ return {
             save_look='Mevcut görünümü kaydet',load='Yükle',overwrite='Mevcut görünümle değiştir',
             overwrite_ask='%s mevcut görünümle değiştirilsin mi?',missing='Eksik parçalar',load_failed='Bu ön ayar yüklenmedi. Nedeni UE4SS.log dosyasında.',
             tiles={presets="EVE'in tüm görünümünü kaydet ve yükle.",region='Vücudun bu bölümü için kıyafet parçaları.',coming='Bu sayfa beta aşamasında. Henüz hazır değil.'},
-            hints={colour='Renk ve seçenekler',camera='Kamera/Işık',pan='Taşı/Yükseklik',light='Işık',bright='Parlaklık',reset='Sıfırla',leave='Çık',sort='Sıralama: %s',
+            hints={colour='Renk ve seçenekler',colour_short='Özelleştir',camera='Kamera/Işık',pan='Taşı/Yükseklik',light='Işık',bright='Parlaklık',reset='Sıfırla',leave='Çık',sort='Sıralama: %s',
                 zoom='Yakınlaştır',bright_hold='Tut + yakınlaştır: Parlaklık',move='Işığı taşı',
                 move_hold='Tut: Işığı taşı',
                 save_preset='Hazır ayarı kaydet',preset_saved='%s kaydedildi',

@@ -503,7 +503,7 @@ return {
             save_look='Salva il look attuale',load='Carica',overwrite='Sovrascrivi con il look attuale',
             overwrite_ask='Sovrascrivere %s con il look attuale?',missing='Pezzi mancanti',load_failed='Questo preset non è stato caricato. UE4SS.log spiega perché.',
             tiles={presets="Salva e carica l'intero aspetto di EVE.",region='I capi per questa parte del corpo.',coming='Questa pagina è in beta. Non è ancora pronta.'},
-            hints={colour='Colore e opzioni',camera='Telecamera/Illuminazione',pan='Sposta/Altezza',light='Luce',bright='Luminosità',reset='Ripristina',leave='Esci',sort='Ordine: %s',
+            hints={colour='Colore e opzioni',colour_short='Personalizza',camera='Telecamera/Illuminazione',pan='Sposta/Altezza',light='Luce',bright='Luminosità',reset='Ripristina',leave='Esci',sort='Ordine: %s',
                 zoom='Zoom',bright_hold='Tieni + zoom: Luminosità',move='Sposta luce',
                 move_hold='Tieni: Sposta luce',
                 save_preset='Salva preset',preset_saved='%s salvato',

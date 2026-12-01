@@ -16,14 +16,42 @@ F.paths[Parts.CLASS.hint] = F.class('WB_Common_IndicatorBtnDefault', function(w)
     function w:SetResourceAction2(a) self.icon2 = a end
     function w:SetButtonClickable(b) self.clickable = b end
     function w:IsHovered() return self.hover == true end
+    function w:GetDesiredSize() return {X = self.desired or 0, Y = 60} end
 end)
 local PC = F.obj('PlayerController')
 
 local function make()
     F.reset()
     local p = F.page({})
-    local h = Hints.new({master = function() return p.master end, controller = function() return PC end})
+    local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+        sb_bar = function() return 0 end})
     return h, p
+end
+
+-- The rows a line takes in reading order split at the fewest rows by hand (widths ws; the first row's room a, the
+-- others' b): the layout must take no more.
+local function fewest(ws, a, b)
+    local rows, room, used = 1, a, false
+    for _, w in ipairs(ws) do
+        if used and room - w < 0 then rows, room, used = rows + 1, b, false end
+        room, used = room - w - Hints.GAP, true
+    end
+    return rows
+end
+-- Every hint inside LEFT..RIGHT, rows from SB's row up, no two over each other, the same GAP between every two
+-- neighbours of a row, SB's bar (width bar) left clear on its row.
+local function check(at, ws, bar, what)
+    local rows = {}
+    for i, a in ipairs(at) do
+        ok(a.x >= Hints.LEFT and a.x + ws[i] <= Hints.RIGHT, what .. ': ' .. a.label .. ' at ' .. a.x)
+        if a.y == Hints.BAR_Y then
+            ok(bar ~= nil, what .. ": SB's row only when SB's bar is measured")
+            ok(a.x + ws[i] <= Hints.RIGHT - (bar > 0 and bar + Hints.GAP or 0), what .. ": SB's bar clear")
+        else ok(a.y <= Hints.Y and (Hints.Y - a.y) % Hints.ROW == 0, what .. ': a row of ours') end
+        local r = rows[a.y]
+        if r then eq(r.x - (a.x + ws[i]), Hints.GAP, what .. ': the same gap before ' .. a.label) end
+        rows[a.y] = {x = a.x}
+    end
 end
 
 return run('hints', {
@@ -34,7 +62,7 @@ return run('hints', {
         eq(#kids, 2)
         eq(kids[1].text, 'Leave') eq(kids[1].icon, 'Negative') eq(kids[1].icon2, 'None') eq(kids[1].clickable, false)
         eq(kids[2].icon, 'UI_LeftTrigger') eq(kids[2].icon2, 'UI_RightTrigger')
-        eq(kids[1].slot.SetPosition_v.Y, Hints.Y)
+        eq(kids[1].slot.SetPosition_v.Y, Hints.BAR_Y, "SB's bar hidden: our line on its row")
         ok(kids[2].slot.SetPosition_v.X < kids[1].slot.SetPosition_v.X, 'right to left')
         h.show({{'Leave', 'Negative'}, {'Brightness', 'UI_LeftTrigger', 'UI_RightTrigger'}})
         eq(F.count('Create'), 2, 'the same line is not drawn again')
@@ -69,39 +97,63 @@ return run('hints', {
             'a CJK character two columns')
     end,
     -- The game check of 6b1fa8d: the camera line ran past the right edge ('Leave' cut off) and its words overlapped.
-    -- Every camera line of every language (pad and keyboard, with the sort hint) fits between LEFT and RIGHT, in rows
-    -- going up from Y above SB's bar, with no two hints of a row over each other. Fixed numbers: geometry reads 0 while
-    -- paused.
-    every_camera_line_fits_the_screen = function()
+    -- B18 (Schizo 1 Dec 2026): our hints and SB's bar take at most two rows with the same gap between every two hints;
+    -- the Head page showed three. The busiest lines of every language (the Head page with SB's bar hidden there, SB's
+    -- Nano Suit list beside SB's bar, the salon, the camera mode; pad and keyboard) by the estimate: inside LEFT..RIGHT,
+    -- no two over each other, equal gaps, rows from SB's row up and never more than the fewest a split in reading
+    -- order needs. The Head page of English fits two rows.
+    the_busiest_lines_take_the_fewest_rows = function()
         ok(Hints.RIGHT <= 3840 - 150, 'a margin from the right edge of 3840 (1920 px at scale 0.5)')
         ok(Hints.COLUMN >= 30 and Hints.GLYPH >= 90, 'widths the game check showed: about twice the old estimate')
+        local width = function(h) return Hints.width(h, h.key ~= nil) end
         local langs = {'ar', 'da', 'de', 'en', 'es-MX', 'es', 'fi', 'fr', 'it', 'ja', 'ko', 'nl', 'no', 'pl', 'pt-BR',
             'pt', 'ru', 'sv', 'th', 'tr', 'zh-Hans', 'zh-Hant'}
         for _, lang in ipairs(langs) do
-            local h = require('ui.text.' .. lang).closet.equip.hints
-            local sort = {h.sort:format('Custom'), 'UI_FaceButton_Top'}
-            local pad = {{h.leave, 'Negative'}, {h.reset, 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
-                {h.bright_hold, 'UI_FaceButton_Left'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
-                {h.pan, 'UI_RightThumbstick'}, sort}
-            local keys = {{h.leave, 'None', key = 'C'}, {h.reset, 'None', key = 'BackSpace', text = 'Backspace'},
-                {'Shift+U O  ' .. h.bright, 'None'}, {h.light, 'None', key = 'V'}, {'Shift+I J K L  ' .. h.pan, 'None'},
-                sort}
-            for _, line in ipairs({pad, keys}) do
-                local at = Hints.layout(line)
-                local rows = {}
-                for i, a in ipairs(at) do
-                    local w = Hints.width(line[i])
-                    ok(a.x >= Hints.LEFT and a.x + w <= Hints.RIGHT, lang .. ': ' .. line[i][1] .. ' at ' .. a.x)
-                    ok(a.y <= Hints.Y and (Hints.Y - a.y) % Hints.ROW == 0, lang .. ': a row above SB\'s bar')
-                    rows[a.y] = rows[a.y] or {}
-                    for _, b in ipairs(rows[a.y]) do
-                        ok(a.x + w + Hints.GAP <= b.x or b.x + b.w + Hints.GAP <= a.x, lang .. ': ' .. line[i][1])
-                    end
-                    rows[a.y][#rows[a.y] + 1] = {x = a.x, w = w}
+            local T = require('ui.text.' .. lang).closet.equip
+            local h = T.hints
+            ok(h.colour_short and h.colour_short ~= '', lang .. ': the short Colour & options label')
+            local sb, custom = h.sort:format(T.sorts.sb), h.sort:format(T.sorts.custom)
+            -- SB's list hints (Favorite, Equip, View Stats, Back: page_test's SB hint bar) as SB's bar by the estimate.
+            local bar = 0
+            for _, l in ipairs({'Favorite', 'Equip', 'View Stats', 'Back'}) do
+                bar = bar + Hints.width({l, 'X'}) + Hints.GAP
+            end
+            local lines = {
+                head_pad = {0, {sb, 'UI_FaceButton_Top', id = 'region_sort'}, {h.camera, 'UI_LeftThumbstick'},
+                    {h.colour, 'UI_DPad_Right', short = h.colour_short}, {h.fav, 'UI_RightThumbstick'},
+                    {h.preview, 'UI_SpecialLeft'}},
+                head_keys = {0, {sb, 'UI_FaceButton_Top'}, {h.camera, 'None', key = 'C'},
+                    {h.colour, 'None', key = 'Right', text = 'Right arrow', short = h.colour_short},
+                    {h.fav, 'None', key = 'G'}, {h.preview, 'None', key = 'P'}},
+                list_pad = {bar, {custom, 'UI_FaceButton_Top'}, {h.camera, 'UI_LeftThumbstick'},
+                    {h.save_preset, 'UI_SpecialLeft'}, {h.colour, 'UI_DPad_Right', short = h.colour_short},
+                    {h.preview, 'UI_SpecialLeft'}},
+                salon_keys = {bar, {h.colour, 'None', key = 'F', short = h.colour_short},
+                    {h.preview, 'None', key = 'P'}},
+                camera_pad = {bar, {custom, 'UI_FaceButton_Top'}, {h.pan, 'UI_RightThumbstick'},
+                    {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'}, {h.bright_hold, 'UI_FaceButton_Left'},
+                    {h.move_hold, 'UI_FaceButton_Left', 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
+                    {h.reset, 'UI_RightThumbstick'}, {h.leave, 'Negative'}},
+                camera_keys = {bar, {custom, 'UI_FaceButton_Top'}, {'Shift+I J K L  ' .. h.pan, 'None'},
+                    {h.light, 'None', key = 'V'}, {'Shift+U O  ' .. h.bright, 'None'},
+                    {'Left Right PgUp PgDn  ' .. h.move, 'None'}, {'Shift+Right drag  ' .. h.move, 'None'},
+                    {h.reset, 'None', key = 'BackSpace', text = 'Backspace'}, {h.leave, 'None', key = 'C'}},
+            }
+            for name, l in pairs(lines) do
+                local line = {}
+                for i = #l, 2, -1 do line[#line + 1] = l[i] end -- Reading order to right to left.
+                local at = Hints.layout(line, {width = width, bar = l[1]})
+                local ws = {}
+                for i, a in ipairs(at) do ws[i] = width(setmetatable({a.label}, {__index = line[i]})) end
+                check(at, ws, l[1], lang .. ' ' .. name)
+                local room = Hints.RIGHT - Hints.LEFT
+                local first = room - (l[1] > 0 and l[1] + Hints.GAP or 0)
+                local need = math.min(fewest(ws, first, room), 1 + fewest(ws, room, room))
+                ok(at.rows <= need, lang .. ' ' .. name .. ': ' .. at.rows .. ' rows, ' .. need .. ' do')
+                if lang == 'en' and name:find('^head') then
+                    eq(at.rows, 2, 'the Head page: two rows') eq(at.over, false)
+                    eq(at[1].y, Hints.BAR_Y, "SB's bar hidden on a region page: its row ours")
                 end
-                local n = 0
-                for _ in pairs(rows) do n = n + 1 end
-                ok(n <= 3, lang .. ': ' .. n .. ' rows')
             end
         end
         -- Right to left, then the next row up from the right again.
@@ -112,6 +164,80 @@ return run('hints', {
         local first
         for i, a in ipairs(at) do if a.y < Hints.Y and not first then first = i end end
         eq(at[first].x, Hints.RIGHT - Hints.width(wide[first]), 'the row up starts at the right')
+    end,
+    -- B18 by numbers: SB's row left of SB's measured bar first, then the row above; nil (SB's bar shown, not
+    -- measured): its row is never ours. The short label only when the full labels do not fit two rows.
+    two_rows_with_sbs_bar = function()
+        local W = {a = 400, b = 500, c = 600, d = 300, C = 200}
+        local width = function(h) return W[h[1]] end
+        local line = {{'a', 'X'}, {'b', 'X'}, {'c', 'X', short = 'C'}}
+        local at = Hints.layout(line, {width = width, bar = 900})
+        eq(at[1].y, Hints.BAR_Y) eq(at[1].x, Hints.RIGHT - 900 - Hints.GAP - 400)
+        eq(at[2].y, Hints.Y, 'b passes LEFT on SB\'s row: the row above') eq(at[2].x, Hints.RIGHT - 500)
+        eq(at[3].y, Hints.Y) eq(at[3].x, at[2].x - Hints.GAP - 600) eq(at[3].label, 'c', 'fits: the full label')
+        eq(at.rows, 2) eq(at.over, false)
+        line[4] = {'d', 'X'} line[5] = {'d', 'X'}
+        at = Hints.layout(line, {width = width, bar = 900})
+        eq(at[3].label, 'C', 'Customize when the full labels need a third row') eq(at.over, false)
+        at = Hints.layout({{'a', 'X'}}, {width = width, bar = nil})
+        eq(at[1].y, Hints.Y, "SB's bar not measured: its row not ours")
+        at = Hints.layout({{'a', 'X'}}, {width = width, bar = 0})
+        eq(at[1].y, Hints.BAR_Y) eq(at[1].x, Hints.RIGHT - 400, "SB's bar hidden: its row from the right")
+        W.e = 1800
+        at = Hints.layout({{'e', 'X'}, {'a', 'X'}}, {width = width, bar = 0})
+        eq(at[1].x, Hints.LEFT, 'wider than the room: at LEFT') eq(at[2].y, Hints.Y)
+    end,
+    -- A result message ('<preset> saved', 'Preview picture saved for X.') takes its hint's place: the line is laid out
+    -- with the hint's own label (base), the message runs left over its row's hints there, which are hidden for its
+    -- 2 s. No row more.
+    a_message_takes_its_hints_place = function()
+        local W = {Preview = 300, Colour = 400, Camera = 400, Sort = 300, ['Preview picture saved for X.'] = 900}
+        local width = function(h) return W[h[1]] end
+        local line = {{'Preview', 'X'}, {'Colour', 'X'}, {'Camera', 'X'}, {'Sort', 'X'}}
+        local before = Hints.layout(line, {width = width, bar = 0})
+        line[1] = {'Preview picture saved for X.', 'X', base = 'Preview'}
+        local at = Hints.layout(line, {width = width, bar = 0})
+        eq(at.rows, before.rows, 'no row more')
+        eq(at[1].x + at[1].w, before[1].x + before[1].w, 'its right end kept') eq(at[1].w, 900)
+        eq(at[2].hide, true, 'Colour under it: hidden') eq(at[3].hide, true, 'Camera under it: hidden')
+        eq(at[4].hide, nil, 'Sort clear of it') eq(at[4].x, before[4].x, 'the others keep their places')
+        -- Drawn: a hidden hint is not made, the message is.
+        local h, p = make()
+        h.show({{string.rep('Saved ', 6), 'X', base = 'Make'}, {'Colour', 'X'}})
+        eq(#p.root.children, 1, 'Colour under the message: not drawn')
+        eq(p.root.children[1].text, string.rep('Saved ', 6))
+    end,
+    -- The widths drawn: each hint's GetDesiredSize a frame after its Create (0 before); the line is laid out again
+    -- with them, the same gap between every two.
+    measured_widths_lay_out_the_line = function()
+        local logs = {}
+        F.reset()
+        local p = F.page({})
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return 0 end, log = function(m) logs[#logs + 1] = m end})
+        local line = {{'Leave', 'Negative'}, {'Brightness', 'UI_LeftTrigger', 'UI_RightTrigger'}}
+        h.show(line)
+        local kids = p.root.children
+        eq(kids[1].slot.SetPosition_v.X, Hints.RIGHT - Hints.width(line[1]), 'the estimate first')
+        kids[1].desired, kids[2].desired = 150, 330
+        h.show(line)
+        kids = p.root.children
+        eq(F.count('Create'), 4, 'laid out again with the measured widths')
+        eq(kids[#kids - 1].slot.SetPosition_v.X, Hints.RIGHT - 150)
+        eq(kids[#kids].slot.SetPosition_v.X, Hints.RIGHT - 150 - Hints.GAP - 330, 'the same gap')
+        h.show(line)
+        eq(F.count('Create'), 4, 'measured once: not drawn again')
+        local said = 0
+        for _, l in ipairs(logs) do if l:find('measured 150 wide', 1, true) then said = said + 1 end end
+        eq(said, 1, 'each width said once')
+        -- SB's bar shown and measured: our line left of it on its row.
+        F.reset()
+        p = F.page({})
+        h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return 600 end})
+        h.show({{'Leave', 'Negative'}})
+        eq(p.root.children[1].slot.SetPosition_v.Y, Hints.BAR_Y)
+        eq(p.root.children[1].slot.SetPosition_v.X, Hints.RIGHT - 600 - Hints.GAP - Hints.width({'Leave', 'Negative'}))
     end,
     -- Schizo 1 Dec 2026: our keyboard hints drew a white dot and a letter ('C  Camera'); SB's own bar draws a square
     -- key icon (KeyIcon_KeyBoard_<key>). A hint with a key takes that texture on the Image SB's own hints draw their

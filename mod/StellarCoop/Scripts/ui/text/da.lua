@@ -485,7 +485,7 @@ return {
             save_look='Gem nuværende look',load='Indlæs',overwrite='Overskriv med nuværende look',
             overwrite_ask='Overskriv %s med det nuværende look?',missing='Manglende dele',load_failed='Denne forudindstilling blev ikke indlæst. UE4SS.log siger hvorfor.',
             tiles={presets='Gem og indlæs hele EVEs udseende.',region='Tøjdelene til denne del af kroppen.',coming='Denne side er i beta. Den er ikke klar endnu.'},
-            hints={colour='Farve og indstillinger',camera='Kamera/lys',pan='Panorer/højde',light='Lys',bright='Lysstyrke',reset='Nulstil',leave='Forlad',sort='Sortering: %s',
+            hints={colour='Farve og indstillinger',colour_short='Tilpas',camera='Kamera/lys',pan='Panorer/højde',light='Lys',bright='Lysstyrke',reset='Nulstil',leave='Forlad',sort='Sortering: %s',
                 zoom='Zoom',bright_hold='Hold + zoom: Lysstyrke',move='Flyt lys',
                 move_hold='Hold: Flyt lys',
                 save_preset='Gem forvalg',preset_saved='%s gemt',

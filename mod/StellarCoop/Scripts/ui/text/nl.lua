@@ -495,7 +495,7 @@ return {
             save_look='Huidige look opslaan',load='Laden',overwrite='Overschrijven met huidige look',
             overwrite_ask='%s overschrijven met de huidige look?',missing='Ontbrekende delen',load_failed='Deze voorinstelling is niet geladen. UE4SS.log zegt waarom.',
             tiles={presets='Sla de hele look van EVE op en laad hem.',region='De kledingstukken voor dit deel van het lichaam.',coming='Deze pagina is in bèta. Hij is nog niet klaar.'},
-            hints={colour='Kleur en opties',camera='Camera/Belichting',pan='Schuif/Hoogte',light='Licht',bright='Helderheid',reset='Herstellen',leave='Verlaten',sort='Sorteren: %s',
+            hints={colour='Kleur en opties',colour_short='Aanpassen',camera='Camera/Belichting',pan='Schuif/Hoogte',light='Licht',bright='Helderheid',reset='Herstellen',leave='Verlaten',sort='Sorteren: %s',
                 zoom='Zoom',bright_hold='Vasthouden + zoom: Helderheid',move='Licht verplaatsen',
                 move_hold='Vasthouden: Licht verplaatsen',
                 save_preset='Voorkeuze opslaan',preset_saved='%s opgeslagen',

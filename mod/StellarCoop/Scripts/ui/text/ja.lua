@@ -430,7 +430,7 @@ return {
             save_look='現在のルックを保存',load='読み込む',overwrite='現在のルックで上書き',
             overwrite_ask='%sを現在のルックで上書きしますか？',missing='足りないパーツ',load_failed='このプリセットは読み込めませんでした。理由は UE4SS.log にあります。',
             tiles={presets='EVEの見た目全体を保存・読み込みします。',region='体のこの部位の衣装パーツです。',coming='このページはベータです。まだ準備できていません。'},
-            hints={colour='カラーとオプション',camera='カメラ/ライティング',pan='移動/高さ',light='ライト',bright='明るさ',reset='リセット',leave='終了',sort='並び替え: %s',
+            hints={colour='カラーとオプション',colour_short='カスタマイズ',camera='カメラ/ライティング',pan='移動/高さ',light='ライト',bright='明るさ',reset='リセット',leave='終了',sort='並び替え: %s',
                 zoom='ズーム',bright_hold='長押し＋ズーム：明るさ',move='ライト移動',
                 move_hold='長押し：ライト移動',
                 save_preset='プリセットを保存',preset_saved='%sを保存しました',

@@ -1,18 +1,24 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Stellar Closet inside SB's Equipment page: one line of key hints above SB's own hint bar (the studio camera's keys,
+-- Stellar Closet inside SB's Equipment page: key hints beside and above SB's own hint bar (the studio camera's keys,
 -- the Custom or Stock sort, Colour & options). Each hint is SB's WB_Common_IndicatorBtnDefault (ui/kit/parts.lua's
 -- hint part: its label, its glyph by SB's resource action, not clickable unless it has an id) made by
 -- WidgetBlueprintLibrary's Create in the pause menu's root canvas at fixed numbers: no geometry reads while paused
--- [V P4 log P11]. The line is made again when the hints or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
+-- [V P4 log P11]. The line is made again when the hints, their places or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
 --
 -- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log, and for tests key_texture=fn(key)
---     -> Texture2D|nil, sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets}
+--     -> Texture2D|nil, sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets, sb_bar=fn(menu) -> the width of
+--     SB's shown hint bar (0: none shown, nil: shown and not measured)}
 -- Hints.new(o) -> {show(list), shown() -> list|nil, hovered() -> id|nil, stop()}: list {{label, icon, icon2, id=,
--- key=, text=}, ...} right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the label alone (the
--- keyboard's words). A hint with an id is clickable: hovered() gives the id of the one under the mouse (its
--- IsHovered), for the page's click.
+-- key=, text=, short=, base=}, ...} right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the
+-- label alone (the keyboard's words). A hint with an id is clickable: hovered() gives the id of the one under the
+-- mouse (its IsHovered), for the page's click. short: the label used when the line does not fit two rows with the
+-- full labels (Colour & options: 'Customize', approved by Schizo 1 Dec 2026). base: the hint's own label while label is a result message ('<preset> saved'): the line is laid out
+-- with base, the message takes the room to its left (Hints.layout).
+-- Schizo 1 Dec 2026: our hints and SB's bar take at most two rows, with the same gap between every two hints. Each
+-- hint drawn is measured (its GetDesiredSize a frame after its Create, kept by label and glyphs); the line is laid out
+-- again with the measured widths. Before a measure: Hints.width's estimate.
 -- A keyboard hint with key (a texture name, 'C') puts SB's square key icon KeyIcon_KeyBoard_<key> (Hints.key_path) on
 -- the Image that SB's own hints draw their key icons on (read from SB's live hints, never guessed, one line): only an
 -- Image whose boxes are all drawn counts (icon_ps in SizeBox_1, dump of 8ed5d184). With the icon the label stands
@@ -20,18 +26,21 @@
 -- load names each widget of our first key hint and of SB's 'View Stats' hint (else SB's first hint with a key icon):
 -- name, class, visibility, brush resource, text.
 -- shortcut: IsHovered on SB's indicator made clickable is not seen in game yet, check it at the game check.
--- Hints.layout(list) -> {x, y} of each: right to left from RIGHT on the row at Y; a hint that would pass LEFT starts
--- the next row up (ROW higher) from RIGHT again. Hints.width(hint) -> its width by its glyphs and label columns, so a long label never
--- runs under its neighbour.
+-- Hints.layout(list, o) -> {x, y, label, w, hide} of each, plus rows (the rows of ours) and over (more than two rows
+-- with SB's bar): see Hints.layout. Hints.width(hint, keyed) -> its estimated width by its glyphs and label columns
+-- (keyed: its key draws as SB's key icon), so a long label never runs under its neighbour.
 local U=require('core.unreal')
 local Parts=require('ui.kit.parts')
 local Hints={}
 
--- In the pause menu's root canvas units (3840 by 2160, 1920 px at scale 0.5): the line right-aligned one row above
+-- In the pause menu's root canvas units (3840 by 2160, 1920 px at scale 0.5): the row Y right-aligned one row above
 -- SB's hint bar (y 1990 in the lobby's and the SBO menu's hint rows [R ui/kit/hub_view.lua HINT_Y,
 -- online/session/ui/create.lua HINT_Y]), more rows ROW higher each, between LEFT (the studio half) and RIGHT.
 -- shortcut: SB's own bar is not measured while paused, tune Y at the game check.
 Hints.LEFT,Hints.RIGHT,Hints.Y,Hints.ROW=1920,3640,1880,90
+-- SB's bar's row: the row of the lobby's and the SBO menu's hints, made to sit as SB's [R ui/kit/hub_view.lua HINT_Y].
+-- shortcut: SB's bar's place is not read (geometry reads 0 while paused [V probe log P7]), tune at the game check.
+Hints.BAR_Y=1990
 -- A hint's width: PAD for its frame, GLYPH a glyph, COLUMN a column of its label (a CJK character two), GAP between
 -- two. The old 78 a glyph and 17 a column [R tests/lua/ui/text_test.lua] ran 'Leave' past the right edge of 3840 and
 -- overlapped the words (game check of 6b1fa8d): about twice that each. shortcut: estimated, no geometry while paused.
@@ -40,6 +49,7 @@ local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class,
 -- SB's keyboard key icons [R ui/kit/kit.lua KEY; game logs: KeyIcon_KeyBoard_F8, _Enter, _G].
 Hints.KEY='/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_'
 Hints.SB_HINT='WB_Common_IndicatorBtnDefault_C' -- SB's own hints, the class of Parts.CLASS.hint.
+Hints.SB_BAR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
 local IMAGE='/Script/UMG.Image'
 function Hints.key_path(k) return Hints.KEY..k..'.KeyIcon_KeyBoard_'..k end
 
@@ -49,10 +59,10 @@ local function columns(text)
     for _,c in utf8.codes(text) do n=n+((c>=0x1100 and c<=0xFFE6) and 2 or 1) end
     return n
 end
--- A key hint is a glyph wide, or its key's text wide when no icon comes.
-function Hints.width(h)
+-- A key hint is a glyph wide (keyed), or its key's text wide when no icon comes.
+function Hints.width(h,keyed)
     local glyphs=(h[2]~='None' and 1 or 0)+(h[3] and 1 or 0)
-    local key=h.key and math.max(Hints.GLYPH,columns((h.text or h.key)..'  ')*Hints.COLUMN) or 0
+    local key=h.key and (keyed and Hints.GLYPH or math.max(Hints.GLYPH,columns((h.text or h.key)..'  ')*Hints.COLUMN)) or 0
     return Hints.PAD+glyphs*Hints.GLYPH+key+columns(h[1])*Hints.COLUMN
 end
 -- Copied from closet/equip/buttons.lua's images: the Images of w's tree by name. A Collapsed (1) or Hidden (2) widget
@@ -102,22 +112,75 @@ function Hints.tree_lines(w)
     go(w,0)
     return out
 end
-function Hints.layout(list)
-    local out,right,y=({}),Hints.RIGHT,Hints.Y
-    for i,h in ipairs(list) do
-        local w=Hints.width(h)
-        if right-w<Hints.LEFT and right<Hints.RIGHT then right,y=Hints.RIGHT,y-Hints.ROW end
-        out[i]={x=math.max(Hints.LEFT,right-w),y=y}
-        right=right-w-Hints.GAP
+-- The rows, bottom up: 1 SB's bar's row (BAR_Y) left of SB's shown bar (o.bar its width, 0 none shown; nil: shown
+-- and not measured, the row not ours), 2 the row above (Y), then ROW higher each (over: past two rows with SB's bar).
+-- Right to left from each row's right end, GAP between every two hints; a hint that would pass LEFT goes to the next
+-- row. A line that does not fit two rows is laid out again with each hint's short label where it is narrower. A
+-- line that still does not fit goes on up (over), never over another hint. A hint with base is placed
+-- by its base label's width; its label (a message) runs left from its right end over the hints of its row there,
+-- which are hidden (hide). o.width(hint) -> its width (default Hints.width).
+local function plan(list,o,short)
+    local width=o.width or Hints.width
+    local function row(k)
+        if k==1 then
+            if o.bar==nil then return nil end
+            return {y=Hints.BAR_Y,right=Hints.RIGHT-(o.bar>0 and o.bar+Hints.GAP or 0)}
+        end
+        return {y=Hints.Y-(k-2)*Hints.ROW,right=Hints.RIGHT}
     end
+    local out,k,r,top={},nil,nil,0
+    local function next_row()
+        repeat k=(k or 0)+1; r=row(k) until r
+        r.used=false
+    end
+    next_row()
+    for i,h in ipairs(list) do
+        local label=h[1]
+        local w=width(setmetatable({[1]=h.base or label},{__index=h}))
+        if short and h.short and not h.base then -- Its short label only where it is narrower.
+            local ws=width(setmetatable({[1]=h.short},{__index=h}))
+            if ws<w then label,w=h.short,ws end
+        end
+        while r.right-w<Hints.LEFT and (r.used or r.right<Hints.RIGHT) do next_row() end
+        local x=math.max(Hints.LEFT,r.right-w)
+        out[i]={x=x,y=r.y,label=label,w=w,k=k}
+        r.right,r.used,top=x-Hints.GAP,true,math.max(top,k)
+    end
+    -- A message over its neighbours: its real width from its right end; the hints of its row it covers hidden.
+    for i,h in ipairs(list) do
+        if h.base then
+            local a=out[i]
+            local real=width(setmetatable({[1]=a.label},{__index=h}))
+            if real>a.w then
+                a.x,a.w=math.max(Hints.LEFT,a.x+a.w-real),real
+                for j=i+1,#list do
+                    local b=out[j]
+                    if b.k==a.k and b.x+b.w+Hints.GAP>a.x then b.hide=true end
+                end
+            end
+        end
+    end
+    out.rows,out.over=0,top>2
+    local seen={}
+    for _,a in ipairs(out) do if not seen[a.k] then seen[a.k]=true; out.rows=out.rows+1 end end
     return out
+end
+function Hints.layout(list,o)
+    o=o or {}
+    local out=plan(list,o,false)
+    if not out.over then return out end
+    local has=false
+    for _,h in ipairs(list) do if h.short then has=true end end
+    if not has then return out end
+    local cut=plan(list,o,true)
+    return (not cut.over or cut.rows<out.rows) and cut or out
 end
 
 function Hints.new(o)
     local log=o.log or function() end
     local controller=o.controller or U.controller
-    local kept={} -- {w, full}: the hints drawn.
-    local sig,mname=nil,nil -- The list and the pause menu they were drawn for.
+    local kept={} -- {w, full, id, sig, label, est}: the hints drawn.
+    local sig,mname,placed=nil,nil,nil -- The list, the pause menu and the places they were drawn for.
     local said=false
     local told={}
     local function once(m) if not told[m] then told[m]=true; log(m) end end
@@ -167,16 +230,69 @@ function Hints.new(o)
         if not pick then log("equip hints: no SB hint with 'View Stats' or a key icon to dump") return end
         for _,l in ipairs(pick) do log("equip hints: SB's "..l) end
     end
+    local texs={} -- Each key's texture, or false: none (asked once a key).
     local function texture(k)
-        local t=key_texture(k)
-        if not t then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
-        return t
+        if texs[k]==nil then texs[k]=key_texture(k) or false end
+        if not texs[k] then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
+        return texs[k] or nil
+    end
+    -- The drawn widths (GetDesiredSize) by a hint's label and glyphs; the estimate until one is measured.
+    local measured={}
+    local function hsig(h,label) return label..'|'..h[2]..'|'..(h[3] or '')..'|'..(h.key or '') end
+    local function width(h) return measured[hsig(h,h[1])] or Hints.width(h,h.key~=nil and texture(h.key)~=nil) end
+    -- Each hint drawn: its desired width once Slate measured it (0 on its Create's frame).
+    local function measure()
+        for _,k in ipairs(kept) do
+            local ok,x=pcall(function()
+                return U.valid(k.w) and full(k.w)==k.full and tonumber(k.w:GetDesiredSize().X) or 0
+            end)
+            if ok and x and x>0 and math.abs((measured[k.sig] or 0)-x)>0.5 then
+                if not measured[k.sig] then
+                    log(('equip hints: %s measured %.0f wide (estimate %.0f)'):format(k.label,x,k.est))
+                end
+                measured[k.sig]=x
+            end
+        end
+    end
+    -- SB's shown hint bar's width in menu m (SB_BAR widgets found once a menu): 0 none shown, nil shown and not
+    -- measured or wider than our half. One line a Lua load names the bar, its desired size and its slot.
+    local bars,bars_in={},nil
+    local bar_said=false
+    local sb_bar=o.sb_bar or function(m)
+        local menu=full(m)
+        if bars_in~=menu then
+            bars,bars_in={},menu
+            U.each(FindAllOf and FindAllOf(Hints.SB_BAR) or {},function(_,w)
+                w=U.valid(w)
+                if w then bars[#bars+1]={w=w,full=full(w)} end
+            end)
+        end
+        local most=0
+        for _,b in ipairs(bars) do
+            local ok,shown=pcall(function() return U.valid(b.w) and full(b.w)==b.full and b.w:IsVisible() end)
+            if ok and shown then
+                local okx,x=pcall(function() return tonumber(b.w:GetDesiredSize().X) or 0 end)
+                x=okx and x or 0
+                if not bar_said and x>0 then
+                    bar_said=true
+                    local bits={}
+                    pcall(function() local s=b.w:GetDesiredSize() bits[#bits+1]=('desired %.0fx%.0f'):format(s.X,s.Y) end)
+                    pcall(function() local v=b.w.Slot:GetPosition() bits[#bits+1]=('slot at %.0f,%.0f'):format(v.X,v.Y) end)
+                    pcall(function() local v=b.w.Slot:GetSize() bits[#bits+1]=('size %.0f,%.0f'):format(v.X,v.Y) end)
+                    pcall(function() local v=b.w.Slot:GetAlignment() bits[#bits+1]=('alignment %.2f,%.2f'):format(v.X,v.Y) end)
+                    log("equip hints: SB's bar "..b.full..' '..table.concat(bits,' '))
+                end
+                if not (x>0 and x<=Hints.RIGHT-Hints.LEFT) then return nil end
+                most=math.max(most,x)
+            end
+        end
+        return most
     end
     local function drop()
         for _,k in ipairs(kept) do
             pcall(function() if U.valid(k.w) and full(k.w)==k.full then k.w:RemoveFromParent() end end)
         end
-        kept,sig,mname={},nil,nil
+        kept,sig,mname,placed={},nil,nil,nil
     end
     local function live()
         for _,k in ipairs(kept) do if not (U.valid(k.w) and full(k.w)==k.full) then return false end end
@@ -196,23 +312,34 @@ function Hints.new(o)
         end
         local m=o.master and U.valid(o.master())
         local menu=m and full(m)
-        if s==sig and menu==mname and live() then return end
+        if s==sig and menu==mname and live() then measure() end
+        local at,p=nil,nil
+        if list and m then
+            local okb,bar=pcall(sb_bar,m)
+            at=Hints.layout(list,{width=width,bar=okb and bar or nil})
+            local bits={}
+            for i,a in ipairs(at) do bits[i]=a.label..'@'..a.x..','..a.y..(a.hide and 'h' or '') end
+            p=table.concat(bits,';')
+            if at.over then once('equip hints: the line takes '..at.rows..' rows of ours: '..p) end
+        end
+        if s==sig and menu==mname and p==placed and live() then return end
         drop()
-        now=list
+        now,placed=list,p
         if not (list and m) then return end
         local ok,why=pcall(function()
             local root=assert(U.valid(U.valid(m.WidgetTree).RootWidget),'the pause menu has no root widget')
             local pc=assert(controller(),'no player controller')
             local cls=assert(U.valid(StaticFindObject(Parts.CLASS.hint)),'no '..Parts.CLASS.hint)
-            local at=Hints.layout(list)
-            for i,h in ipairs(list) do
+            for i,h in ipairs(list) do if not at[i].hide then
+                local label=at[i].label
                 local tex=h.key and texture(h.key)
                 local name=tex and key_image()
                 -- No icon to draw the key with: its text before the label, so a hint is never blank.
-                local spoken=h.key and not name and ((h.text or h.key)..'  '..h[1])
-                local spec=Parts.hint(at[i].x,at[i].y,spoken or h[1],h[2],h[3])
+                local spoken=h.key and not name and ((h.text or h.key)..'  '..label)
+                local spec=Parts.hint(at[i].x,at[i].y,spoken or label,h[2],h[3])
                 local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
-                kept[#kept+1]={w=w,full=full(w)}
+                local one=setmetatable({[1]=label},{__index=h})
+                kept[#kept+1]={w=w,full=full(w),id=h.id,sig=hsig(h,label),label=label,est=width(one)}
                 local slot=assert(U.valid(root:AddChildToCanvas(w)),'the root took no hint')
                 slot:SetPosition({X=spec.x,Y=spec.y})
                 slot:SetAutoSize(true)
@@ -224,12 +351,12 @@ function Hints.new(o)
                         pcall(function() img:SetVisibility(4) end) -- SelfHitTestInvisible: shown.
                     else
                         once('equip hints: no Image '..name..' in our hint: the key as text')
-                        pcall(function() w:SetText(FText((h.text or h.key)..'  '..h[1])) end)
+                        pcall(function() w:SetText(FText((h.text or h.key)..'  '..label)) end)
                     end
                 end
                 if h.key then dump(w) end
                 if h.id then w:SetButtonClickable(true) end
-            end
+            end end
         end)
         if ok then sig,mname=s,menu return end
         drop()
@@ -237,8 +364,8 @@ function Hints.new(o)
     end
     function self.shown() return now end
     function self.hovered()
-        for i,k in ipairs(kept) do
-            local id=now and now[i] and now[i].id
+        for _,k in ipairs(kept) do
+            local id=k.id
             if id then
                 local ok,on=pcall(function() return U.valid(k.w) and full(k.w)==k.full and k.w:IsHovered() end)
                 if ok and on then return id end
