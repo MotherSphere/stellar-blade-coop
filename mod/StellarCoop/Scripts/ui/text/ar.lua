@@ -502,7 +502,7 @@ return {
         row={none='لا شيء'},
         head={face_rig='هذا الوجه غير مبني على هيكل EVE، لذا قد لا يتحرك.'},
         presets={name='إعداد مسبق %d'},
-        options={variant='النسخة',on='تشغيل',off='إيقاف',other='أخرى',parts='الأجزاء',
+        options={variant='النسخة',on='تشغيل',off='إيقاف',other='أخرى',parts='الأجزاء',part='الجزء %d',part_named='الجزء %d (%s)',
             kinds={finish='اللمسة',colour='اللون',number='رقم'},named='%s: %s',
             shape='الشكل',reset='إعادة ضبط هذا الزي',pack='لون الحزمة',
             channels={r='أحمر',g='أخضر',b='أزرق',a='الشفافية'}},

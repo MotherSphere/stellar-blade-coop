@@ -497,6 +497,15 @@ local tests = {
         end)
     end,
 
+    -- A part made from a mesh slot (closet/fits.lua's Part) carries its place for the 'Part N' label.
+    a_mesh_slot_part_carries_its_place = function()
+        with_heads(function()
+            Fits.PACKS.b.Controls = {MaterialToggles = {{DisplayName = 'Material #26', MaterialIndex = 1, Part = 2,
+                Value = true}}}
+            same(new().options('b')[3], {toggle = 1, name = 'Material #26', section = 'Parts', depth = 1, part = 2})
+        end)
+    end,
+
     -- Game check of 6baae99f: [BG3] Shadowheart lost its Other section once its parts covered every mesh slot. A
     -- hair's parts cover no control: Accessory Color and Root Color stay rows of Other next to the Parts section.
     a_hairs_parts_leave_its_controls_in_other = function()

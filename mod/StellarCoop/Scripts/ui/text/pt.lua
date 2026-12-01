@@ -530,7 +530,7 @@ return {
         row={none='Nada'},
         head={face_rig='Este rosto não foi feito para o esqueleto da EVE, por isso pode não se mexer.'},
         presets={name='Predefinição %d'},
-        options={variant='Variante',on='Ligado',off='Desligado',other='Outros',parts='Partes',
+        options={variant='Variante',on='Ligado',off='Desligado',other='Outros',parts='Partes',part='Parte %d',part_named='Parte %d (%s)',
             kinds={finish='Acabamento',colour='Cor',number='Número'},named='%s: %s',
             shape='Forma',reset='Repor esta roupa',pack='Cor do pacote',
             channels={r='Vermelho',g='Verde',b='Azul',a='Alfa'}},

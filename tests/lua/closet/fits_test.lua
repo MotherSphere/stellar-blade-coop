@@ -42,9 +42,10 @@ local tests = {
         same(Fits.pack(it, 1).Controls.MaterialToggles, {}, 'no slot names read: no parts')
         Fits.SLOT_NAMES['/Game/P/V1.V1'] = {[0] = 'Hair', [1] = 'Headphones', [2] = ''}
         local fit = Fits.pack(it, 1)
-        same(fit.Controls.MaterialToggles, {{MaterialIndex = 0, DisplayName = 'Hair', Value = true},
-            {MaterialIndex = 1, DisplayName = 'Headphones', Value = true}, {MaterialIndex = 2, DisplayName = '2',
-            Value = true}}, 'one toggle a slot, named by the slot (its index when unnamed)')
+        same(fit.Controls.MaterialToggles, {{MaterialIndex = 0, DisplayName = 'Hair', Part = 1, Value = true},
+            {MaterialIndex = 1, DisplayName = 'Headphones', Part = 2, Value = true},
+            {MaterialIndex = 2, DisplayName = '', Part = 3, Value = true}},
+            'one toggle a slot, named by the slot, Part its place')
         same(fit.Toggles, {[0] = true, [1] = true, [2] = true}, 'all on')
         same(it.UserConfigs.MaterialToggles, {}, "the item's own list untouched")
         same(Fits.pack(it, 2).Controls.MaterialToggles, {}, 'variant 2 has another mesh: no names read')

@@ -530,7 +530,7 @@ return {
         row={none='Ei mitään'},
         head={face_rig='Näitä kasvoja ei ole tehty EVEn luurangolle, joten ne eivät ehkä liiku.'},
         presets={name='Esiasetus %d'},
-        options={variant='Versio',on='Päällä',off='Pois',other='Muut',parts='Osat',
+        options={variant='Versio',on='Päällä',off='Pois',other='Muut',parts='Osat',part='Osa %d',part_named='Osa %d (%s)',
             kinds={finish='Pinta',colour='Väri',number='Luku'},named='%s: %s',
             shape='Muoto',reset='Palauta tämä asu',pack='Paketin väri',
             channels={r='Punainen',g='Vihreä',b='Sininen',a='Alfa'}},

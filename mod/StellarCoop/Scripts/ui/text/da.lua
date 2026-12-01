@@ -516,7 +516,7 @@ return {
         row={none='Ingen'},
         head={face_rig='Dette ansigt er ikke bygget på EVEs skelet, så det bevæger sig måske ikke.'},
         presets={name='Forvalg %d'},
-        options={variant='Variant',on='Til',off='Fra',other='Andet',parts='Dele',
+        options={variant='Variant',on='Til',off='Fra',other='Andet',parts='Dele',part='Del %d',part_named='Del %d (%s)',
             kinds={finish='Overflade',colour='Farve',number='Tal'},named='%s: %s',
             shape='Form',reset='Nulstil denne dragt',pack='Pakkens farve',
             channels={r='Rød',g='Grøn',b='Blå',a='Alfa'}},

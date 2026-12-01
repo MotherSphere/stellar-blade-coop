@@ -535,7 +535,7 @@ return {
         row={none='Nessuno'},
         head={face_rig='Questo viso non è fatto sullo scheletro di EVE, quindi potrebbe non muoversi.'},
         presets={name='Preset %d'},
-        options={variant='Variante',on='Sì',off='No',other='Altro',parts='Parti',
+        options={variant='Variante',on='Sì',off='No',other='Altro',parts='Parti',part='Parte %d',part_named='Parte %d (%s)',
             kinds={finish='Finitura',colour='Colore',number='Numero'},named='%s: %s',
             shape='Forma',reset='Ripristina questo outfit',pack='Colore del pacchetto',
             channels={r='Rosso',g='Verde',b='Blu',a='Alfa'}},

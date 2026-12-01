@@ -521,7 +521,7 @@ return {
         row={none='Brak'},
         head={face_rig='Ta twarz nie jest zbudowana na szkielecie EVE, więc może się nie ruszać.'},
         presets={name='Preset %d'},
-        options={variant='Wariant',on='Wł.',off='Wył.',other='Inne',parts='Części',
+        options={variant='Wariant',on='Wł.',off='Wył.',other='Inne',parts='Części',part='Część %d',part_named='Część %d (%s)',
             kinds={finish='Wykończenie',colour='Kolor',number='Liczba'},named='%s: %s',
             shape='Kształt',reset='Resetuj ten strój',pack='Kolor paczki',
             channels={r='Czerwony',g='Zielony',b='Niebieski',a='Alfa'}},

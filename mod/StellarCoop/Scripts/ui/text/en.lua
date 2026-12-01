@@ -645,7 +645,7 @@ return {
         -- Variant row, a piece's value, the Other section, a hair's Parts section, a control row's kind and the title
         -- of one whose name differs from its piece's (the kind, then the name), the Shape section, the Reset this
         -- outfit row, a colour's Pack colour value and the Custom colour's channel rows.
-        options={variant='Variant',on='On',off='Off',other='Other',parts='Parts',
+        options={variant='Variant',on='On',off='Off',other='Other',parts='Parts',part='Part %d',part_named='Part %d (%s)',
             kinds={finish='Finish',colour='Colour',number='Number'},named='%s: %s',
             shape='Shape',reset='Reset this outfit',pack='Pack colour',channels={r='Red',g='Green',b='Blue',a='Alpha'}},
         -- The notices of the Preview picture (P or View held, closet/thumbs.lua's snap from the studio camera): a

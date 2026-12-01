@@ -422,7 +422,7 @@ return {
         row={none='无'},
         head={face_rig='这张脸不是基于 EVE 的骨骼制作的，因此可能不会动。'},
         presets={name='预设 %d'},
-        options={variant='款式',on='开',off='关',other='其他',parts='部件',
+        options={variant='款式',on='开',off='关',other='其他',parts='部件',part='部件 %d',part_named='部件 %d（%s）',
             kinds={finish='质感',colour='颜色',number='数值'},named='%s：%s',
             shape='形态',reset='重置此服装',pack='包内颜色',channels={r='红',g='绿',b='蓝',a='透明度'}},
         -- The camera row's Preview picture chip (closet/thumbs.lua's snap: the worn outfit as the screen shows EVE),

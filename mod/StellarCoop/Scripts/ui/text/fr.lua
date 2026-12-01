@@ -535,7 +535,7 @@ return {
         row={none='Aucun'},
         head={face_rig="Ce visage n'est pas fait pour le squelette d'EVE, il risque donc de ne pas bouger."},
         presets={name='Préréglage %d'},
-        options={variant='Variante',on='Oui',off='Non',other='Autres',parts='Pièces',
+        options={variant='Variante',on='Oui',off='Non',other='Autres',parts='Pièces',part='Pièce %d',part_named='Pièce %d (%s)',
             kinds={finish='Finition',colour='Couleur',number='Nombre'},named='%s : %s',
             shape='Forme',reset='Réinitialiser cette tenue',pack='Couleur du pack',
             channels={r='Rouge',g='Vert',b='Bleu',a='Alpha'}},

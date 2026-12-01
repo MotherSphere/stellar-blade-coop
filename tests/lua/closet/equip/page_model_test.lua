@@ -206,6 +206,30 @@ return run('page_model', {
         pm.owner(r).change(nil, nil, 1)
         ok(table.concat(s.calls, ' '):find('options.set toggle:1 false', 1, true), 'the part hidden')
     end,
+    -- Game check of 6baae99f: hair parts made from mesh slots read 'Part 2 (Material #26)' ('Part 3' with no slot
+    -- name); a pack's own toggle keeps its name.
+    hair_parts_from_mesh_slots_read_part_n = function()
+        OPTIONS.hp = {{header = 'HP'}, {section = 'Parts', toggles = {0, 1, 2}},
+            {toggle = 0, name = 'Accessories', section = 'Parts', depth = 1},
+            {toggle = 1, name = 'Material #26', section = 'Parts', depth = 1, part = 2},
+            {toggle = 2, name = '', section = 'Parts', depth = 1, part = 3}, {reset_fit = true}}
+        local pm = make()
+        pm.open_outfit('hp', {{fit = 'hp', slots = {'Hair'}}})
+        local cat
+        for _, c in ipairs(pm.categories({})) do if c.id == 'section:Parts' then cat = c end end
+        OPTIONS.hp = nil
+        local rows = cat.sections[1].rows
+        eq(rows[2].text, 'Accessories') eq(rows[3].text, 'Part 2 (Material #26)') eq(rows[4].text, 'Part 3')
+        local n = 0
+        for lang in ('ar da de en es-MX es fi fr it ja ko nl no pl pt-BR pt ru sv th tr zh-Hans zh-Hant'):gmatch('%S+') do
+            local t = dofile('mod/StellarCoop/Scripts/ui/text/' .. lang .. '.lua')
+            n = n + 1
+            ok(t.closet.options.part:find('%d', 1, true), lang .. ' part')
+            ok(t.closet.options.part_named:find('%d', 1, true) and t.closet.options.part_named:find('%s', 1, true),
+                lang .. ' part_named')
+        end
+        eq(n, 22, 'every language file')
+    end,
     global_colours_come_first = function()
         local pm = make()
         pm.open_outfit('x', {{fit = 'x'}})

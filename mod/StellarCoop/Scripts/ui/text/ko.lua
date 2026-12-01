@@ -458,7 +458,7 @@ return {
         row={none='없음'},
         head={face_rig='이 얼굴은 EVE의 스켈레톤용으로 만들어지지 않아 움직이지 않을 수 있습니다.'},
         presets={name='프리셋 %d'},
-        options={variant='베리에이션',on='켜짐',off='꺼짐',other='기타',parts='파츠',
+        options={variant='베리에이션',on='켜짐',off='꺼짐',other='기타',parts='파츠',part='파츠 %d',part_named='파츠 %d (%s)',
             kinds={finish='마감',colour='색상',number='수치'},named='%s: %s',
             shape='셰이프',reset='이 의상 초기화',pack='팩 색상',
             channels={r='빨강',g='초록',b='파랑',a='알파'}},

@@ -542,7 +542,7 @@ return {
         row={none='Nichts'},
         head={face_rig='Dieses Gesicht ist nicht für EVEs Skelett gebaut, daher bewegt es sich vielleicht nicht.'},
         presets={name='Vorlage %d'},
-        options={variant='Variante',on='An',off='Aus',other='Sonstiges',parts='Teile',
+        options={variant='Variante',on='An',off='Aus',other='Sonstiges',parts='Teile',part='Teil %d',part_named='Teil %d (%s)',
             kinds={finish='Oberfläche',colour='Farbe',number='Zahl'},named='%s: %s',
             shape='Form',reset='Dieses Outfit zurücksetzen',pack='Farbe des Pakets',
             channels={r='Rot',g='Grün',b='Blau',a='Alpha'}},

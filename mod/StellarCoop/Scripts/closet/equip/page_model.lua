@@ -192,7 +192,12 @@ function PageModel.new(o)
                         end)
                 elseif item.toggle then
                     local on = opt.get(fit, v, 'toggle:' .. item.toggle)
-                    r = rolling('toggle:' .. item.toggle, item.name or '', on and to.on or to.off, function(_, sel)
+                    -- A hair part made from a mesh slot: 'Part 2 (Material #26)', 'Part 3' when the slot has no name.
+                    local label = item.name or ''
+                    if item.part then
+                        label = label ~= '' and to.part_named:format(item.part, label) or to.part:format(item.part)
+                    end
+                    r = rolling('toggle:' .. item.toggle, label, on and to.on or to.off, function(_, sel)
                         if sel and item.controls then -- Select shows or hides its controls.
                             page.open = page.open ~= item.toggle and item.toggle or nil
                             return 'set'

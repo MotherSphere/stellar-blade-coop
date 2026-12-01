@@ -110,15 +110,16 @@ end
 Fits.SLOT_NAMES = {}
 
 -- A hair item's parts (Schizo 1 Dec 2026: remove the headphones of Poppin Twin Tails): with no MaterialToggles of its
--- own, one toggle per material slot of its variant's mesh once Fits.SLOT_NAMES has them, named by the slot (its index
--- when unnamed), on by default. Else nil: the pack's own toggles.
+-- own, one toggle per material slot of its variant's mesh once Fits.SLOT_NAMES has them, named by the slot ('' when
+-- unnamed) with Part = its place (slot index + 1: the page reads 'Part 2 (Material #26)'), on by default. Else nil:
+-- the pack's own toggles.
 local function hair_parts(item, variant, controls)
     local names = item.Slot == 'Hair' and Fits.SLOT_NAMES[variant.Mesh]
     if not names or #item.UserConfigs.MaterialToggles > 0 or #(controls.MaterialToggles or {}) > 0 then return nil end
     local list = {}
     for i = 0, math.huge do
         if names[i] == nil then break end
-        list[#list + 1] = {MaterialIndex = i, DisplayName = names[i] ~= '' and names[i] or tostring(i), Value = true}
+        list[#list + 1] = {MaterialIndex = i, DisplayName = names[i], Part = i + 1, Value = true}
     end
     local out = {}
     for k, x in pairs(controls) do out[k] = x end

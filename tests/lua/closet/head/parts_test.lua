@@ -28,8 +28,8 @@ local tests = {
         end}
         eq(Parts.read('SB.Hair_Poppin', o), true)
         same(Fits.get('SB.Hair_Poppin').Controls.MaterialToggles, {
-            {MaterialIndex = 0, DisplayName = 'Hair', Value = true},
-            {MaterialIndex = 1, DisplayName = 'Headphones', Value = true}}, 'one toggle a slot')
+            {MaterialIndex = 0, DisplayName = 'Hair', Part = 1, Value = true},
+            {MaterialIndex = 1, DisplayName = 'Headphones', Part = 2, Value = true}}, 'one toggle a slot')
         same(lines, {'hair parts: /Game/H/Poppin.Poppin: 2 slot(s): 0=Hair 1=Headphones'})
         eq(Parts.read('SB.Hair_Poppin', o), true, 'read before') eq(Parts.read('SB.Hair_Twin', o), true, 'same mesh')
         eq(loads, 1, 'one load a mesh') eq(#lines, 1)

@@ -517,7 +517,7 @@ return {
         row={none='Ingen'},
         head={face_rig='Dette ansiktet er ikke bygget på EVEs skjelett, så det beveger seg kanskje ikke.'},
         presets={name='Forhåndsvalg %d'},
-        options={variant='Variant',on='På',off='Av',other='Annet',parts='Deler',
+        options={variant='Variant',on='På',off='Av',other='Annet',parts='Deler',part='Del %d',part_named='Del %d (%s)',
             kinds={finish='Overflate',colour='Farge',number='Tall'},named='%s: %s',
             shape='Form',reset='Tilbakestill antrekket',pack='Pakkens farge',
             channels={r='Rød',g='Grønn',b='Blå',a='Alfa'}},

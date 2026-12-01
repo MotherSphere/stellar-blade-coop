@@ -141,7 +141,7 @@ function Model.new(o)
     -- slots}), sections in closet/slots.lua's order, Other last. A follower (ControlledBy) and a second toggle on one
     -- material slot get no row. A piece's section: the hand map's piece (or skin: Body) on its slot, else its piece
     -- hint's slot, else a word of Model.SECTION_WORDS in its name, else Other. A hair's pieces are all in Parts and
-    -- cover no control: its controls are rows of Other.
+    -- cover no control: its controls are rows of Other. A part made from a mesh slot carries part=<its place>.
     -- The piece whose toggle is open (open: its material slot) has its controls as rows right below it: each finish
     -- ({finish=n}, TextureOptions), colour ({colour=n}, VectorControls) and, when custom(n) says its colour is Custom,
     -- its channels ({channel=n, c='r'|'g'|'b'|'a'}, those its Sliders show: R, G, B when left out), each number
@@ -218,7 +218,9 @@ function Model.new(o)
                 end
                 id = id or 'Other'
                 if not sections[id] then sections[id] = {}; sections[#sections + 1] = id end
-                local piece = {toggle = index, name = name, section = id, desc = text(t.Description), depth = 1}
+                -- part: a hair part made from a mesh slot (closet/fits.lua's hair_parts), its place; nil: the pack's.
+                local piece = {toggle = index, name = name, section = id, desc = text(t.Description), depth = 1,
+                    part = math.tointeger(t.Part)}
                 local rows = {}
                 for _, i in ipairs(covers[index] or {}) do
                     for _, row in ipairs(on_slot[i] or {}) do
