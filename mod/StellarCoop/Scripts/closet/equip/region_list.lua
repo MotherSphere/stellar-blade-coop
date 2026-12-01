@@ -77,6 +77,9 @@ local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class,
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local REFOCUS=5 -- Focus retakes an open at most: a focus read that never answers true must not refocus each frame.
+-- Ticks after an open with a row (AT) that put that row back when the selection moves off it: back to Default from
+-- Favorites the cursor came on row 1 (game checks of 8ed5d184 and 0e3cff2c, B5b; the mover is not read: logged).
+local AT_HOLD=3
 local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class.
 -- SB's list texts in WB_Equip_Inven (TITLE): true the page's name, false blank.
 RegionList.TEXTS={Text_ListName=true,Text_ListName_ar=true,Text_Sort=false,Text_Sort_ar=false,Text_Message=false}
@@ -201,7 +204,7 @@ function RegionList.new(o)
             if x and fine then
                 cur.kept[#cur.kept+1]={o=x,full=full(x),row=row}
                 if not first and not row.header then first=x end
-                if cur.at and row.id==cur.at then picked=x end
+                if cur.at and row.id==cur.at then picked=x; cur.picked={o=x,full=full(x)} end
             end
         end
         -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
@@ -305,7 +308,7 @@ function RegionList.new(o)
                 ' ('..table.concat(theirs,'; ')..')')
         end
         cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,refills=0,slot=slot,m=m,at=at,
-            moved=moved and {w=moved,full=full(moved)}}
+            hold=AT_HOLD,moved=moved and {w=moved,full=full(moved)}}
         if moved and region~='custom' then
             local fine,e=pcall(titled,m,region,label)
             if not fine then once("region list: SB's list texts not written: "..tostring(e)) end
@@ -314,7 +317,8 @@ function RegionList.new(o)
             local msg=o.message and o.message(region,cur.rows) or nil
             cur.empty={text=o.title and o.title(region) or label or '',line=type(msg)=='string' and msg or ''}
         end
-        last_hover,last_sel,by_mouse=nil,nil,false
+        -- false: the hover not read since the open (the first entries drawn under a pointer at rest are no mouse move).
+        last_hover,last_sel,by_mouse=false,nil,false
         fill()
         return true
     end
@@ -323,11 +327,12 @@ function RegionList.new(o)
     function self.selected()
         local lv=list_live()
         if not lv then return nil end
-        local h
+        local h,drawn=nil,false
         local found,lib=pcall(U.find,ENTRY_LIB)
         lib=found and lib or nil
         U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
             e=U.valid(e)
+            drawn=drawn or e~=nil
             if lib and e and e:IsHovered() then
                 local it=U.valid(lib:GetListItemObject(e))
                 if it then h=lv:GetIndexForItem(it) end
@@ -335,7 +340,15 @@ function RegionList.new(o)
         end)
         local sel=U.valid(lv:BP_GetSelectedItem())
         local s=sel and lv:GetIndexForItem(sel) or -1
-        if h~=last_hover then last_hover=h; if h then by_mouse=true end end
+        if last_hover==false then
+            if drawn then
+                last_hover=h
+                local k=h and cur.kept[h+1]
+                if k then
+                    once('region list: the pointer rests on row '..tostring(k.row.id)..' at an open: no mouse move')
+                end
+            end
+        elseif h~=last_hover then last_hover=h; if h then by_mouse=true end end
         if s~=last_sel then last_sel=s; by_mouse=false end
         local at=(by_mouse and h) or s
         local k=at and at>=0 and cur.kept[at+1]
@@ -402,6 +415,19 @@ function RegionList.new(o)
         pcall(texts_keep)
         local lv=list_live()
         if lv then keep(lv); lv=list_live() end
+        if lv and cur.hold>0 then -- AT_HOLD: the open's row put back once the selection left it.
+            cur.hold=cur.hold-1
+            local p=cur.picked
+            local sel=U.valid(lv:BP_GetSelectedItem())
+            local s=sel and lv:GetIndexForItem(sel) or -1
+            local k=s>=0 and cur.kept[s+1]
+            if p and live(p.o,p.full) and not (k and k.row.id==cur.at) then
+                lv:BP_SetSelectedItem(p.o)
+                last_sel=nil
+                log(('region list: the selection left row %s for %s after the open: put back'):format(tostring(cur.at),
+                    k and tostring(k.row.id) or 'none'))
+            end
+        end
         if lv then
             local t=top(lv)
             if t and cur.top and t~=cur.top then pcall(function() lv:RegenerateAllEntries() end) end

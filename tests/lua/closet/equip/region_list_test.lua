@@ -238,6 +238,37 @@ return run('region_list', {
         lv = p.overlay.children[2]
         eq(lv.sel, lv.items[2], 'the first tile') eq(lv.scrolled, nil, 'no scroll')
     end,
+    -- Game check of 0e3cff2c (B5b): sort back to Default put the cursor on row 1. Entries drawn a frame after the open
+    -- under a pointer at rest are no mouse move: the open's row stays the row under the cursor.
+    a_pointer_at_rest_over_new_entries_is_no_mouse_move = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        r.open('custom', rows(), nil, p.lv, 'Eyes:f2')
+        local lv = p.overlay.children[2]
+        local drawn = lv.GetDisplayedEntryWidgets
+        lv.GetDisplayedEntryWidgets = function() return {} end -- The open's frame: no entries drawn yet.
+        eq(r.selected().id, 'Eyes:f2')
+        lv.GetDisplayedEntryWidgets = drawn
+        lv.hover(1) eq(r.selected().id, 'Eyes:f2', 'the pointer at rest on row 1')
+        ok(table.concat(spy.logs, ' | '):find('pointer rests on row Face:f1', 1, true), 'logged')
+        lv.hover(3) eq(r.selected().id, 'Face:f3', 'a mouse move')
+    end,
+    -- The open's row selected again when the selection moves off it in the first ticks after the open (logged).
+    the_open_row_is_put_back_when_the_selection_moves_after_the_open = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        r.open('custom', rows(), nil, p.lv, 'Eyes:f2')
+        local lv = p.overlay.children[2]
+        lv.select(1) r.tick()
+        eq(lv.sel, lv.items[7], 'put back') eq(r.selected().id, 'Eyes:f2')
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m:find('left row Eyes:f2 for Face:f1', 1, true) then said = said + 1 end end
+        eq(said, 1, 'logged')
+        for _ = 1, 5 do r.tick() end
+        lv.select(2) r.tick() eq(r.selected().id, 'Face:f2', 'later moves are the user\'s')
+    end,
     -- INTO (the Custom sort, game check of 70c7d235: our whole copy drawn in the root canvas showed a second list
     -- over SB's place): open with SB's ListView puts only our ListView in its parent panel with its slot's alignment
     -- and padding; nothing goes in the root canvas; close, forget and a second open leave SB's panel with SB's ListView

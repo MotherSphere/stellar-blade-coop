@@ -1392,7 +1392,8 @@ function EquipPage.new(o)
         if row then e.sort_at=row.id end
         e.sort=e.sort~='fav' and 'fav' or nil
         region.open(e.region,region_rows(e.region,e.sort),menu(),sb_view(),e.sort_at,region_label(e))
-        log('equip: '..e.region..' page sort '..(e.sort or 'default'))
+        log('equip: '..e.region..' page sort '..(e.sort or 'default')..': cursor row '..tostring(row and row.id)..
+            ', opened on '..tostring(e.sort_at))
         return true
     end
     -- The piece under the cursor marked a favourite or not (presets.fav), the page filled again on that row.
