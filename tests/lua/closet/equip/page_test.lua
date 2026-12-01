@@ -2431,6 +2431,21 @@ return run('page', {
         q.pad('back'); B.focus_id = 'head'; q.tick(); q.pad('select')
         q.forget('test') same(c.frames, {true, false, true, false}, 'forget puts it back')
     end,
+    -- B6b: each row change on the Head page logs the studio (cam.probe with the row's id); other pages do not.
+    head_page_probes_the_studio_on_a_row_change = function()
+        local c = fake_cam()
+        c.probes = {}
+        function c.probe(tag) c.probes[#c.probes + 1] = tag end
+        local p, _, _, _, _, _, R = on_button({}, 'head', {cam = c})
+        p.pad('select')
+        R.sel = {id = 'none:Face', slot = 'Face', none = true} p.tick() p.tick()
+        R.sel = {id = 'Face:f', slot = 'Face', fit = 'f'} p.tick() p.tick()
+        same(c.probes, {'head row none:Face', 'head row Face:f'}, 'once a change')
+        p.pad('back')
+        local q, _, _, _, _, B, Q = on_button({}, 'presets', {cam = c})
+        q.pad('select') Q.sel = {id = 'save', action = 'save'} q.tick()
+        eq(#c.probes, 2, 'Presets: no probe')
+    end,
     -- A pack piece of a region page (Head's glasses): Colour & options by D-pad Right, the Right arrow and a click on
     -- its hint; the hint shows on a piece only (not None); back opens the Head page on that row.
     region_piece_opens_colour_by_dpad_key_and_hint = function()

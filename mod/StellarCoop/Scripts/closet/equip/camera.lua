@@ -145,6 +145,10 @@ Cam.TURN=90
 -- spline's end, the nearest SB's studio camera goes [V camera.lua facts: TargetSplineProgress clamped 0..1, the zoom in
 -- is up]. shortcut: whether the end of SB's spline frames the head is not read; frame() logs the camera's place.
 Cam.HEAD=1
+-- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
+Cam.PROBE_T=1
+-- The face component the probe names the mesh of [R closet/head/wear.lua FACE]; its class [R closet/head/wear.lua].
+local FACE,SKINNED='Mesh_Face','/Script/Engine.SkeletalMeshComponent'
 -- Moving the light around her (the pivot, camera mode only): SPIN degrees a Left or Right arrow, RAISE cm a Page Up or
 -- Page Down; SPIN_RATE degrees and LIFT_RATE cm a second with Square held and the right stick at full; MSPIN degrees
 -- and MLIFT cm a layout unit of a Shift + right drag. The height within LIFT either way. Starting values to tune in game.
@@ -206,6 +210,9 @@ function Cam.new(o)
     -- 8ed5d184: the Head page's 'Face: None' row moved the framing). shortcut: who writes it is not read in Ghidra;
     -- the one-shot line names the values.
     local hold,hold_said=nil,false
+    local carrier_said=false -- The carrier hold's line said (once while framed).
+    local probe_t,probe_tag=nil,nil -- The probe's second line due in probe_t s.
+    local said_studio -- probe's line (below).
     local loaded=false -- The file read.
     -- at: {a=actor, full, roots={{c, base}}, light={c, base} (Ch_Light_Root's), lights={{c, name, i, col}},
     -- spots={{c, name, i}}, pivot (nil: not made yet, false: none), held={SB's lights on it}} for the studio last read.
@@ -369,6 +376,24 @@ function Cam.new(o)
                     dzoom,dyaw=hold.tsp-tsp,hold.yaw-yw
                 end
             end
+            -- The carrier (every Spline_Root) off the place the last apply left with no pan of ours due: put back where
+            -- it was, then nudged so SB re-poses (as the zoom).
+            local back=false
+            if framed~=nil and hold and hold.roots and not carrier and not base then
+                for _,r in ipairs(s.roots) do
+                    local l=U.valid(r.c) and r.c.RelativeLocation
+                    local w=hold.roots[r]
+                    if l and w and math.abs(l.X-w.X)+math.abs(l.Y-w.Y)+math.abs(l.Z-w.Z)>0.5 then
+                        if not carrier_said then
+                            carrier_said=true
+                            log(('camera: the head framing carrier %s moved without us: %.1f %.1f %.1f, put back to '..
+                                '%.1f %.1f %.1f'):format(U.text(r.c:GetFName()),l.X,l.Y,l.Z,w.X,w.Y,w.Z))
+                        end
+                        r.c:K2_SetRelativeLocation({X=w.X,Y=w.Y,Z=w.Z},false,{},false)
+                        back=true
+                    end
+                end
+            end
             if zero then
                 a.TargetCameraRotationYaw,tsp=0,0
                 a.TargetSplineProgress=0
@@ -377,7 +402,12 @@ function Cam.new(o)
                 tsp=clamp(tsp+dzoom,0,1)
                 a.TargetSplineProgress=tsp
             end
-            if carrier then
+            if back and Cam.NUDGE then -- The carrier put back: a nudge re-poses the camera from it.
+                flip=not (nudged and flip)
+                saved=tsp
+                a.TargetSplineProgress=flip and tsp+(tsp+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY) or tsp
+                nudged,nudge_t=true,Cam.NUDGE_T
+            elseif carrier then
                 for _,r in ipairs(s.roots) do
                     local b=r.base
                     local dy,dz=base and 0 or pan,base and 0 or height
@@ -400,7 +430,14 @@ function Cam.new(o)
                 nudged,saved=false,nil
             end
             if base and nudged then a.TargetSplineProgress=saved; nudged,saved=false,nil end
-            hold=framed~=nil and {tsp=nudged and saved or a.TargetSplineProgress,yaw=a.TargetCameraRotationYaw} or nil
+            hold=framed~=nil and {tsp=nudged and saved or a.TargetSplineProgress,yaw=a.TargetCameraRotationYaw,
+                roots={}} or nil
+            if hold then
+                for _,r in ipairs(s.roots) do
+                    local l=U.valid(r.c) and r.c.RelativeLocation
+                    if l then hold.roots[r]={X=l.X,Y=l.Y,Z=l.Z} end
+                end
+            end
             if lit then
                 local sb=base
                 for _,l in ipairs(s.lights) do
@@ -495,6 +532,10 @@ function Cam.new(o)
     function self.tick(dt,top,view)
         dt=clamp(tonumber(dt) or 0,0,0.1)
         nudge_t=nudge_t-dt
+        if probe_t then
+            probe_t=probe_t-dt
+            if probe_t<=0 then probe_t=nil; said_studio(tostring(probe_tag)..' +'..Cam.PROBE_T..' s') end
+        end
         if not loaded then load() end
         local bits=o.pad_bits and o.pad_bits() or 0
         local now=bits//2%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
@@ -632,6 +673,47 @@ function Cam.new(o)
         if not ran then fail(why) end
         apply()
     end
+    -- One line of the studio as it frames her now (B6b, game check of 0e3cff2c: the 'Face: None' row moved the framing
+    -- with no zoom or yaw change): the camera's place and front (shot), TargetSplineProgress, LastSplineProgress,
+    -- TargetCameraRotationYaw, LastCameraRotationYaw and LastSplineComponentTag (ASBStudioActor +0x810, +0x814, +0x820,
+    -- +0x824, +0x818 [V pass2]; names read in Ghidra 1 Dec 2026: 0x145efdf20, 0x145efdf08), every Spline_Root's
+    -- RelativeLocation and Mesh_Face's mesh. Each value '?' when it does not read.
+    said_studio=function(tag)
+        local a=U.valid(o.studio and o.studio())
+        if not a then log('camera: probe '..tostring(tag)..': no studio'); return end
+        local function get(f) local ok,v=pcall(f); return ok and v~=nil and v or '?' end
+        local function n(v) return type(v)=='number' and ('%.3f'):format(v) or tostring(v) end
+        local c=self.shot()
+        local roots={}
+        pcall(function()
+            U.each(a:GetComponentsByTag(U.find(Cam.SCENE),FName(Cam.TAG)),function(_,r)
+                r=U.valid(r)
+                local l=r and r.RelativeLocation
+                if l then roots[#roots+1]=('%s %.1f %.1f %.1f'):format(U.text(r:GetFName()),l.X,l.Y,l.Z) end
+            end)
+        end)
+        local face=get(function()
+            local m
+            U.each(a:K2_GetComponentsByClass(U.find(SKINNED)),function(_,x)
+                x=U.valid(x)
+                if x and U.text(x:GetFName())==FACE then m=U.valid(x.SkeletalMesh) end
+            end)
+            return m and full(m) or 'none'
+        end)
+        log(('camera: probe %s: camera %s; progress %s last %s; yaw %s last %s; spline %s; carrier %s; face %s')
+            :format(tostring(tag),c and ('%.1f %.1f %.1f looking %.3f %.3f %.3f'):format(c.at.X,c.at.Y,c.at.Z,
+            (c.look.X-c.at.X)/Cam.LOOK,(c.look.Y-c.at.Y)/Cam.LOOK,(c.look.Z-c.at.Z)/Cam.LOOK) or '?',
+            n(get(function() return a.TargetSplineProgress end)),n(get(function() return a.LastSplineProgress end)),
+            n(get(function() return a.TargetCameraRotationYaw end)),
+            n(get(function() return a.LastCameraRotationYaw end)),
+            get(function() return U.text(a.LastSplineComponentTag) end),#roots>0 and table.concat(roots,', ') or '?',
+            tostring(face)))
+    end
+    -- A Head page row change: the studio's line now and again PROBE_T s later (tick).
+    function self.probe(tag)
+        said_studio(tag)
+        probe_t,probe_tag=Cam.PROBE_T,tag
+    end
     function self.light() if not loaded then load() end return preset,factor,spin,lift end
     function self.forget()
         -- Coop off / Reset Stellar Closet: SB's own lights back (ours off) and the file cleared.
@@ -652,6 +734,7 @@ function Cam.new(o)
         pan,height=0,0
         carrier,nudged,saved=false,false,nil
         framed,hold=nil,nil -- No Head page framing held over SB's own views after the page stops.
+        carrier_said,probe_t=false,nil
         at=nil -- Read again next time: SB's values are back.
         px,py=nil,nil
     end

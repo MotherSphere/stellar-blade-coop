@@ -775,6 +775,60 @@ return run('camera', {
         s.actor.TargetSplineProgress = 0.5
         cam.tick(0.016, false, true) near(zoom(s), 0.5, 'no framing: nothing held')
     end,
+    -- B6b (game check of 0e3cff2c): the 'Face: None' row moved the framing with no zoom or yaw change. While framed, a
+    -- carrier (Spline_Root) moved by no pan of ours is put back where the last tick left it, with a nudge so SB
+    -- re-poses (one line); our own pan still moves it.
+    head_framing_holds_the_carrier = function()
+        local cam, s = make()
+        cam.frame(true)
+        cam.tick(0.016, false, true)
+        s.actor.roots[1].RelativeLocation = {X = -31, Y = 15.5, Z = 600}
+        cam.tick(0.016, false, true)
+        same(s.actor.roots[1].RelativeLocation, {X = -31, Y = 15.5, Z = 559}, 'put back')
+        ok(math.abs(zoom(s) - Cam.HEAD) > 0, 'nudged so SB re-poses')
+        local function said()
+            local n = 0
+            for _, l in ipairs(s.logs) do if l:find('carrier Spline_Root moved without us', 1, true) then n = n + 1 end end
+            return n
+        end
+        eq(said(), 1)
+        s.actor.roots[1].RelativeLocation = {X = -31, Y = 15.5, Z = 610}
+        cam.tick(0.016, false, true) near(height(s), 0, 'again') eq(said(), 1, 'said once')
+        s.keys = 4 + 8 cam.tick(0.1, false, true) s.keys = nil
+        near(height(s), Cam.SLIDE * 0.1, 'our own raise moves it')
+        cam.tick(0.016, false, true) near(height(s), Cam.SLIDE * 0.1, 'and stays')
+        cam.frame(false)
+        s.actor.roots[1].RelativeLocation = {X = -31, Y = 15.5, Z = 700}
+        cam.tick(0.016, false, true) near(height(s), 141, 'no framing: nothing held')
+    end,
+    -- B6b: probe(tag) logs the studio's camera, progress, yaw, spline tag, carrier and face mesh now and PROBE_T s
+    -- later.
+    the_head_row_probe_logs_the_studio_now_and_later = function()
+        local cam, s = make()
+        local SKIN = {name = 'SkeletalMeshComponent', type = function() return 'UObject' end,
+            IsValid = function() return true end}
+        local find = StaticFindObject
+        StaticFindObject = function(path) if path == '/Script/Engine.SkeletalMeshComponent' then return SKIN end
+            return find(path) end
+        local a = s.actor
+        a.LastSplineProgress, a.LastCameraRotationYaw, a.LastSplineComponentTag = 0.5, 3, 'Spline_Eve'
+        local face = obj('Mesh_Face', {SkeletalMesh = obj('/Game/F/AiK_Face.AiK_Face')})
+        local by = a.K2_GetComponentsByClass
+        function a:K2_GetComponentsByClass(cls) if cls == SKIN then return {obj('Mesh_Body'), face} end
+            return by(self, cls) end
+        cam.probe('none:Face')
+        StaticFindObject = find
+        local l = s.logs[#s.logs]
+        ok(l:find('camera: probe none:Face: camera 1.0 2.0 3.0 looking 1.000 0.000 0.000', 1, true), l)
+        ok(l:find('progress 0.000 last 0.500; yaw 0.000 last 3.000; spline Spline_Eve', 1, true), l)
+        ok(l:find('carrier Spline_Root -31.0 15.5 559.0, Ch_Light_Root -31.0 15.5 559.0', 1, true), l)
+        ok(l:find('face Class /Game/F/AiK_Face.AiK_Face', 1, true), l)
+        local n = #s.logs
+        cam.tick(0.1, false, true) eq(#s.logs, n, 'not yet')
+        for _ = 1, 10 do cam.tick(0.1, false, true) end
+        ok(s.logs[n + 1] and s.logs[n + 1]:find('camera: probe none:Face +1 s:', 1, true), tostring(s.logs[n + 1]))
+        eq(#s.logs, n + 1, 'once')
+    end,
     -- A region page (tick's view): the pad turns and zooms outside the camera mode, as SB's own right stick on a list
     -- (SB's sticks paused there by the page). Elsewhere the right stick turns nothing outside the mode.
     a_region_page_turns_and_zooms_by_the_pad = function()

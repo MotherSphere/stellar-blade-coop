@@ -757,6 +757,7 @@ function EquipPage.new(o)
         return true
     end
     local function on_region() local top=stack[#stack]; return top and top.region or nil end
+    local probed=nil -- The Head page row the camera's probe last logged.
     -- The Custom list alone on the stack: SB's list frame, tab strip and hint bar show, as on SB's own list.
     local function custom_only() return #stack==1 and stack[1].region=='custom' end
     -- The top hold handed to pause_top on a change: on while the closet's sort is on (SB's sort presses then reach
@@ -1588,7 +1589,12 @@ function EquipPage.new(o)
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
                 region.tick()
-                if not framing then show(region_look(region.selected())) end -- Framing: the look kept.
+                local row=region.selected()
+                -- B6b (game check of 0e3cff2c): the Head page's 'Face: None' row moved the framing; each row change
+                -- logs the studio (cam.probe) to show what moved.
+                local id=on_region()=='head' and row and row.id or nil
+                if id and id~=probed and cam.probe then probed=id; pcall(cam.probe,'head row '..tostring(id)) end
+                if not framing then show(region_look(row)) end -- Framing: the look kept.
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 sort_read(kind)
                 -- A comrade's Clothes (not a region page): one preview-mesh walk each, even with no name hit (notes 23,
