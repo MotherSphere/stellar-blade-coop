@@ -2464,6 +2464,22 @@ return run('page', {
         EquipPage.TICK = 0
         if not good then error(why, 0) end
     end,
+    -- Perf round 3 (per-frame garbage): the hint line of a frame like the last is the same tables, not new ones.
+    the_same_hint_line_is_not_built_again = function()
+        local p, s, L = make({FullOutfit = 'x'}, nil, {cam = fake_cam()})
+        L.kind = nil
+        s.W.inven.vis = 1
+        local function camera()
+            for _, h in ipairs(s.hint_line or {}) do if h.id == 'camera' then return h end end
+        end
+        p.tick()
+        local line, first = s.hint_line, camera()
+        ok(first ~= nil, 'a camera hint shown')
+        p.tick()
+        eq(s.hint_line, line, 'the same line table') eq(camera(), first, 'the same camera hint')
+        s.pad_dev = true; p.tick()
+        ok(camera() ~= first, 'another device: its own hints')
+    end,
     a_first_show_takes_one_part_a_frame = function()
         EquipPage.WARM = WARM
         local good, why = pcall(function()

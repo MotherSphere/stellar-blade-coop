@@ -306,6 +306,24 @@ run('studio_test', {
         w.studio.tick() eq(layers_of(), 'options colour shape!', 'tick 3: shape from scratch')
         w.studio.tick() eq(layers_of(), '', 'quiet after the last')
     end),
+    -- Perf round 3 (per-frame garbage): a quiet tick reads the studio's values into a kept array, no string or table.
+    a_quiet_tick_allocates_almost_nothing = done(function()
+        local w = world()
+        w.s1.GetAddress = function() return 4242 end
+        local n = 5000
+        for _, m in pairs(w.assets) do n = n + 1; local at = n; m.GetAddress = function() return at end end
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 3 do w.studio.tick() end
+        w.L.paints = {}
+        collectgarbage('collect')
+        collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 100 do w.studio.tick() end
+        local kb = collectgarbage('count') - before
+        collectgarbage('restart')
+        eq(#w.L.paints, 0, 'quiet: no paint')
+        ok(kb < 20, ('100 quiet ticks allocated %.1f KB'):format(kb))
+    end),
     -- A new look on the studio (a show, a re-apply) paints from scratch: its materials and curves are new.
     a_new_look_paints_again = done(function()
         local w = world()

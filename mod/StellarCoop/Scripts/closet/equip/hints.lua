@@ -378,16 +378,26 @@ function Hints.new(o)
         log(('equip hints: key icons preloaded: %d of %d in %.0f ms, one a frame'):format(pre_n,#Hints.KEYS,pre_ms))
         return false
     end
+    -- The line's signature as a number (perf round 3: a string of the whole line was built every frame): ver goes up
+    -- when a hint's label, glyphs, id or key differ from the last call's line, kept flat in prev (5 values a hint).
+    local ver,prev,prev_n=0,{},-1
+    local function version(list)
+        local n=list and #list or 0
+        local same=n==prev_n
+        for i=1,n do
+            local h,j=list[i],(i-1)*5
+            if same and not (prev[j+1]==h[1] and prev[j+2]==h[2] and prev[j+3]==h[3] and prev[j+4]==h.id
+                and prev[j+5]==h.key) then same=false end
+            prev[j+1],prev[j+2],prev[j+3],prev[j+4],prev[j+5]=h[1],h[2],h[3],h.id,h.key
+        end
+        prev_n=n
+        if not same then ver=ver+1 end
+        return ver
+    end
     function self.show(list)
         list=list and #list>0 and list or nil
-        local s=nil
-        if list then
-            local parts={}
-            for _,h in ipairs(list) do
-                parts[#parts+1]=h[1]..'|'..h[2]..'|'..(h[3] or '')..'|'..(h.id or '')..'|'..(h.key or '')
-            end
-            s=table.concat(parts,';')
-        end
+        local v=version(list)
+        local s=list and v or nil
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
         if s==quiet_s and m_id==quiet_m and clock()<quiet_until then return end

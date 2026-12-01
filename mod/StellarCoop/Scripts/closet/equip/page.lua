@@ -1298,12 +1298,9 @@ function EquipPage.new(o)
     -- it on, where the camera works (no closet page, no salon); the pad's glyphs while SB reads a pad (o.pad_device),
     -- else the keyboard's words (closet keys of main/keys.lua). A hint with an id is the mouse's way to its word
     -- (self.click: camera, light, bright, reset, leave); the drags and the wheel move the view.
-    local function camera_hints()
-        if cam_where() then return nil end
-        local t=(o.words and o.words() or {}).closet
-        local h=t and t.equip and t.equip.hints
-        if not h then return nil end
-        local pad=o.pad_device and o.pad_device()
+    -- Perf round 3 (per-frame garbage): the camera's hints are made once a words table, device and mode (pace.cam), the
+    -- line handed out is one table kept (pace.line) that the frame's other hints are added to.
+    function pace.camera_items(h,pad) -- A field of pace, not a local: the page's function is at Lua's 200 locals.
         if pad then
             if not cam_on then return {{h.camera,'UI_LeftThumbstick',id='camera'}} end
             -- B20: in an order that fills two rows (closet/equip/hints_test.lua the_busiest_lines_take_the_fewest_rows).
@@ -1319,10 +1316,32 @@ function EquipPage.new(o)
             {'Left Right PgUp PgDn  '..h.move,'None'},{h.light,'None',key='V',id='light'},
             {h.reset,'None',key='BackSpace',text='Backspace',id='reset'},{h.leave,'None',key='C',id='leave'}}
     end
+    local function camera_hints()
+        if cam_where() then return nil end
+        local t=(o.words and o.words() or {}).closet
+        local h=t and t.equip and t.equip.hints
+        if not h then return nil end
+        local pad=(o.pad_device and o.pad_device()) and true or false
+        local c=pace.cam
+        if not (c and c.h==h and c.pad==pad and c.on==cam_on) then
+            c={h=h,pad=pad,on=cam_on,items=pace.camera_items(h,pad)}
+            pace.cam=c
+        end
+        local line=pace.line
+        if not line then line={}; pace.line=line end
+        for i=#line,1,-1 do line[i]=nil end
+        for i,x in ipairs(c.items) do line[i]=x end
+        return line
+    end
     -- The hint line shown: reading order to the hints' right-to-left slots.
     local function show_hints(list)
         local out=nil
-        if list then out={} for i=#list,1,-1 do out[#out+1]=list[i] end end
+        if list then
+            out=pace.out
+            if not out then out={}; pace.out=out end
+            for i=#out,1,-1 do out[i]=nil end
+            for i=#list,1,-1 do out[#out+1]=list[i] end
+        end
         lap('frame')
         if out and not pace.ok(2) then return end -- A first show: the hints wait their frame.
         local ok,e=pcall(hints.show,out)

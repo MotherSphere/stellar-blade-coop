@@ -242,11 +242,15 @@ end
 -- its glyph (closet/ui/icons/<id>.png). Perf round: the regions are read again only when the catalogue (Fits.use
 -- makes a new Fits.PACKS) or the count of shape rows changed, not each second (closet/ui/model.lua's tiles walk every fit).
 local Buttons=require('closet.equip.buttons')
-local shown_key,shown_ids=nil,{}
+-- The key: the catalogue tables and the shape row count, compared one by one (no string built at each read).
+local shown_packs,shown_by,shown_n,shown_ids=nil,nil,nil,{}
 local buttons=Buttons.new({log=log,master=menu_up,glyph=icons.glyph,
     pass=function() return in_pass and pass_n or nil end,shown=function()
-    local key=tostring(equip_fits.PACKS)..'|'..tostring(equip_fits.BY_ID)..'|'..#(shape.rows() or {})
-    if key~=shown_key then shown_key,shown_ids=key,Buttons.shown(model,require('closet.slots'),shape) end
+    local n=#(shape.rows() or {})
+    if equip_fits.PACKS~=shown_packs or equip_fits.BY_ID~=shown_by or n~=shown_n then
+        shown_packs,shown_by,shown_n=equip_fits.PACKS,equip_fits.BY_ID,n
+        shown_ids=Buttons.shown(model,require('closet.slots'),shape)
+    end
     return shown_ids
 end})
 -- A region's page (closet/equip/region_list.lua): our instance of SB's live list class with copies of SB's row (the

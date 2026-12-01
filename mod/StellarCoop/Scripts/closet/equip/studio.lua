@@ -305,30 +305,47 @@ function Studio.new(o)
     -- What a tick reads, as one string with no GetFullName: the studio, each watched component's mesh object (Mesh_Body,
     -- the head components, each comrade's body, Comrades.SEEN), the look shown and each comrade's want, the dresses'
     -- generations, the catalogue and the layers' values (options changes, each palette's and the shape's words).
-    local function id_of(x)
-        if x==nil then return '-' end
+    -- Perf round 3 (per-frame garbage: about 25 strings and 20 closures a pass): the values go into a kept array, each
+    -- object by its address, compared value by value with the one kept after the last quiet full tick.
+    local function addr(x)
+        if x==nil then return false end
         local ok,at=pcall(U.address,x)
-        return ok and tostring(at) or tostring(x)
+        if ok then return at end
+        return x
     end
-    local function mesh_id(a,field)
-        local ok,m=pcall(function() local c=a[field]; return c and c.SkeletalMesh end)
-        return ok and id_of(m) or '?'
+    local function mesh_read(a,field) local c=a[field]; return c and c.SkeletalMesh end
+    local function mesh_at(a,field)
+        local ok,m=pcall(mesh_read,a,field)
+        if not ok then return '?' end
+        return addr(m)
     end
     local function words_of(layer) return layer and layer.wanted and layer.wanted() or '' end
-    local function quiet(a)
-        local bits={id_of(a),mesh_id(a,'MeshBody'),tostring(choices),tostring(dress.applied()),
-            tostring(head.applied and head.applied()),tostring(o.fits and o.fits.PACKS),
-            tostring(o.options.changes and o.options.changes()),words_of(o.colour),words_of(o.shape)}
-        for _,n in pairs(Studio.NAMES) do bits[#bits+1]=mesh_id(a,n) end
-        for _,n in ipairs(Comrades.SEEN) do bits[#bits+1]=mesh_id(a,n) end
+    -- buf filled with what a tick reads (its count in buf.n); buf handed back.
+    local function quiet(a,buf)
+        local n=9
+        buf[1],buf[2],buf[3],buf[4]=addr(a),mesh_at(a,'MeshBody'),choices or false,dress.applied() or false
+        buf[5]=head.applied and head.applied() or false
+        buf[6]=o.fits and o.fits.PACKS or false
+        buf[7]=o.options.changes and o.options.changes() or false
+        buf[8],buf[9]=words_of(o.colour),words_of(o.shape)
+        for _,f in pairs(Studio.NAMES) do n=n+1; buf[n]=mesh_at(a,f) end
+        for _,f in ipairs(Comrades.SEEN) do n=n+1; buf[n]=mesh_at(a,f) end
         for _,c in ipairs(comrades) do
-            bits[#bits+1]=c.kind..'='..mesh_id(a,c.comp)..','..tostring(c.hover)..','..tostring(c.worn)..','
-                ..tostring(c.on)..','..tostring(c.dress.applied())..','..words_of((o.colours or {})[c.kind]
-                or (c.kind=='lily' and o.lily_colour))
+            buf[n+1],buf[n+2],buf[n+3],buf[n+4]=mesh_at(a,c.comp),c.hover,c.worn,c.on
+            buf[n+5]=c.dress.applied() or false
+            buf[n+6]=words_of(o.colours and o.colours[c.kind] or (c.kind=='lily' and o.lily_colour))
+            n=n+6
         end
-        return table.concat(bits,'|')
+        buf.n=n
+        return buf
     end
-    local quiet_sig,recheck_at=nil,-math.huge -- The signature after the last full tick that left nothing waiting.
+    local function same(x,y)
+        if x.n~=y.n then return false end
+        for i=1,x.n do if x[i]~=y[i] then return false end end
+        return true
+    end
+    local read_now,read_kept={n=-1},{n=-1} -- This tick's values and the ones of the last quiet full tick.
+    local quiet_ok,recheck_at=false,-math.huge -- read_kept holds the values after a full tick that left nothing waiting.
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -361,14 +378,15 @@ function Studio.new(o)
     local full_tick
     function self.tick()
         local a=(choices or hovered()) and studio() or live()
-        if not a then quiet_sig=nil; return end
-        local sig=quiet(a)
+        if not a then quiet_ok=false; return end
+        quiet(a,read_now)
         local now=clock()
-        if sig==quiet_sig and now<recheck_at then return end -- Nothing changed: no engine read, no paint.
-        quiet_sig=nil
+        if quiet_ok and same(read_now,read_kept) and now<recheck_at then return end -- Nothing changed: no paint.
+        quiet_ok=false
         if full_tick(a) then
             for _,c in ipairs(comrades) do if want_of(c)~=c.on then return end end -- A comrade's wear waits.
-            quiet_sig,recheck_at=quiet(a),now+Studio.RECHECK
+            quiet(a,read_kept)
+            quiet_ok,recheck_at=true,now+Studio.RECHECK
         end
     end
     -- One full tick on studio a; true when it ended with nothing left to do (no wear waiting or failed).

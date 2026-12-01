@@ -402,6 +402,27 @@ return run('hints', {
         h.show({{'Leave', 'None', key = 'C'}})
         eq(walks, w, "SB's hints with no key Image: not walked again")
     end,
+    -- Perf round 3 (per-frame garbage): the same line shown again builds no signature string; a changed one is drawn.
+    the_same_line_again_builds_no_string = function()
+        local h, p = make()
+        local line = {{'Leave', 'Negative', id = 'leave'}, {'Pan', 'UI_RightThumbstick'}}
+        h.show(line)
+        for _, w in ipairs(p.root.children) do w.desired = 120 end
+        h.show(line) -- Measured: laid out again.
+        for _, w in ipairs(p.root.children) do w.desired = 120 end
+        h.show(line) h.show(line) -- Placed and measured: quiet.
+        local n = #p.root.children
+        collectgarbage('collect')
+        collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 200 do h.show(line) end
+        local kb = collectgarbage('count') - before
+        collectgarbage('restart')
+        ok(kb < 10, ('200 shows of the same line allocated %.1f KB'):format(kb))
+        eq(#p.root.children, n, 'not drawn again')
+        h.show({{'Leave', 'Negative', id = 'leave'}, {'Zoom', 'UI_RightThumbstick'}})
+        eq(p.root.children[#p.root.children].text, 'Zoom', 'a changed label: drawn again')
+    end,
     no_menu_draws_nothing = function()
         F.reset()
         local h = Hints.new({master = function() return nil end, controller = function() return PC end})
