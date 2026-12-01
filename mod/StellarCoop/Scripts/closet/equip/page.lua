@@ -208,8 +208,8 @@ EquipPage.SAVED=2 -- s the Save preset hint reads '<preset> saved' after a save.
 EquipPage.COMING={torso=true,arms=true,hips=true,legs=true,body=true}
 -- s before a look the studio did not show is asked again (perf round: a failed wear was tried again at each pass).
 EquipPage.RETRY=1
--- Frames a first show of the page is spread over (perf round: 869 ms in one frame in run16): frame 1 SB's list and
--- the salon, frame 2 on our buttons, frame 3 on the hints, from frame WARM on the studio and the hover's look.
+-- Frames a first show of the page is spread over (perf round: 869 ms in one frame in run16): frame 1 SB's list, the
+-- salon and our buttons' first build step (B15), frame 3 on the hints, from frame WARM on the studio and the hover's look.
 EquipPage.WARM=3
 local HIDDEN=2 -- ESlateVisibility.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
@@ -2010,7 +2010,9 @@ function EquipPage.new(o)
             local was=up
             local equip=o.pause_page()==1
             up=equip or salon.shown()
-            if equip and pace.ok(1) then -- Our buttons never stop the page's reads: one line a Lua load when they raise.
+            -- B15: our buttons from the first read (their rows before SB fills its Comrades tiles); the build spreads
+            -- its tiles. Our buttons never stop the page's reads: one line a Lua load when they raise.
+            if equip then
                 local fine,e=pcall(buttons.tick)
                 if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
                 lap('buttons')

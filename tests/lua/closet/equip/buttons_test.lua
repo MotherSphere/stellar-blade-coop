@@ -150,6 +150,14 @@ return run('buttons', {
                 b.tick()
                 ticks = ticks + 1
                 most = math.max(most, F.count('Create') - before)
+                -- B15: the first tick takes SB's Comrades rows out and puts them back after ours (the unlock, the
+                -- finds and our rows), as the build in one tick did; no tile yet.
+                if ticks == 1 then
+                    local out = 0
+                    for _, c in ipairs(F.calls) do if c:find('^RemoveChild') then out = out + 1 end end
+                    eq(out > 0, true, 'first tick: the Comrades rows taken out')
+                    eq(F.count('Create'), 0, 'first tick: no tile')
+                end
             until not b.building() or ticks > 50
             eq(most, 1, 'no tick creates more than one tile')
             -- Review of c0d66a87: one line at the build's end names its slowest step.
@@ -158,7 +166,7 @@ return run('buttons', {
                 if m:find('^equip buttons: build of 6 tiles in 12 steps, [%d.]+ ms, slowest step ') then said = said + 1 end
             end
             eq(said, 1, 'one build line')
-            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 12, 'unlock, finds, rows, icon, six tiles, moves, Comrades')
+            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 10, 'unlock, finds and rows, then icon, six tiles, moves, Comrades')
             local got = {}
             for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end
             same(got, whole, 'the same rows and moves as a build in one tick')

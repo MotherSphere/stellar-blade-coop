@@ -2549,18 +2549,19 @@ return run('page', {
             L.on('custom:y')
             local function at() return {L.ticks, B.ticks, s.hint_line ~= nil, ST.ticks, ST.shows} end
             p.tick()
-            same(at(), {1, 0, false, 0, 0}, 'frame 1: the list alone')
+            -- B15: our buttons' first step (their rows) in frame 1, before SB fills its Comrades tiles.
+            same(at(), {1, 1, false, 0, 0}, 'frame 1: the list and our buttons')
             p.tick()
-            same(at(), {2, 1, false, 0, 0}, 'frame 2: our buttons')
+            same(at(), {2, 2, false, 0, 0}, 'frame 2: our buttons go on')
             p.tick()
-            same(at(), {3, 2, true, 0, 0}, 'frame 3: the hints')
+            same(at(), {3, 3, true, 0, 0}, 'frame 3: the hints')
             p.tick()
             eq(ST.ticks, 1, 'frame 4: the studio') eq(ST.shows, 1, 'and the look under the cursor')
             s.page = 2; p.tick() -- another tab: the page goes down
             s.page = 1
             local b = B.ticks
             p.tick()
-            eq(B.ticks, b, 'up again: frame 1 again, no buttons yet')
+            eq(B.ticks, b + 1, 'up again: frame 1 again, our buttons from the first read')
         end)
         EquipPage.WARM = 0
         ok(good, why)

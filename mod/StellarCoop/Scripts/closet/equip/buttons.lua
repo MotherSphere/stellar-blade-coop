@@ -59,6 +59,7 @@ Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may 
 -- the finds, our rows, the icon name, then one tile a step, the moves, the Comrades moves). false: every step in
 -- one tick (tests that check the result, not the spread). The page ticks a running build each frame (building()).
 Buttons.SPREAD=true
+Buttons.FIRST=3 -- Steps of a spread build's first tick: the unlock, the finds and our rows (B15).
 
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
@@ -647,7 +648,10 @@ function Buttons.new(o)
         if #ids==0 then unlock_look(main); give_back() end -- No tile of ours: SB's tiles move as before.
         if #ids==0 or clock()<miss_at then return end
         build={ids=ids,step=0,main=main}
-        repeat step() until not build or Buttons.SPREAD
+        -- B15 (run18: the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's first
+        -- read, c0d66a87 and de54309a): the unlock, the finds and our rows (SB's Comrades rows taken out and put back)
+        -- run in the build's first tick, as before the spread; the tiles and the moves follow one a frame.
+        repeat step() until not build or (Buttons.SPREAD and build.step>=Buttons.FIRST)
     end
     -- The region of our button with the pad's or keys' focus, or nil.
     function self.focused()
