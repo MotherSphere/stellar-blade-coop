@@ -70,6 +70,7 @@ for _,k in ipairs(Comrades.KINDS) do
     List.BY_SLOT[c.slot],List.SLOT[k],List.BUTTONS[c.button]=k,c.slot,k
 end
 List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks that read a raw key [game logs 1 Dec].
+List.NAME_SLICE=25 -- SB rows whose names a pass over the same rows reads (about 100 rows: all in 4 passes).
 List.AHEAD=12 -- Rows past the last drawn entry whose icons load: one page ahead (SB's list draws about 9).
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
@@ -245,15 +246,20 @@ function List.new(o)
     -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
     local rows_key=nil -- SB's rows at the last names pass: their count, first and last object.
+    local rows_at=0 -- The next row of the slice read on a pass over the same rows.
     local function name_rows(lv,sb)
         local changed=false
-        -- Perf round: SB writes its rows' names only when it builds them (new objects), so a pass over the same rows
-        -- reads no name again.
+        -- Perf round: new rows (count, first or last object) are all read; a pass over the same rows reads a slice of
+        -- List.NAME_SLICE in turn, so a key SB writes again on a kept row (no Ghidra read rules that out) gets its
+        -- words within a few passes.
         local key=#sb..'|'..(sb[1] and full(sb[1].o) or '')..'|'..(sb[#sb] and full(sb[#sb].o) or '')
-        if key~=rows_key then
-            rows_key=key
-            for _,s in ipairs(sb) do if names.item(s.o) then changed=true end end
+        local from,to=1,#sb
+        if key==rows_key then
+            from=rows_at<=#sb and rows_at or 1
+            to=math.min(#sb,from+List.NAME_SLICE-1)
         end
+        rows_key,rows_at=key,to+1
+        for i=from,to do if names.item(sb[i].o) then changed=true end end
         if changed then pcall(function() lv:RegenerateAllEntries() end) end
         local shown,bits={},{}
         pcall(function()

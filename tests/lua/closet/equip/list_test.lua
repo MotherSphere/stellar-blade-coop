@@ -52,11 +52,15 @@ return run('list', {
         l.tick()
         eq(F.count('RegenerateAllEntries'), 0, 'once') eq(F.count('SetText Text_ItemName'), 0, 'no write on words')
         eq(#spy.logs, 1, 'said once')
-        -- Perf round: the same rows are not read again (a key put back on the same object stays); a rebuild of SB's
-        -- rows (a new row object) reads them again.
+        -- Perf round: a pass over the same rows reads a slice of them in turn, so a key SB puts back on a kept row
+        -- gets its words within a few passes; a rebuild of SB's rows (a new row object) reads them all again.
+        local slice = List.NAME_SLICE
+        List.NAME_SLICE = 1
         p.lv.items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
-        l.tick()
-        eq(p.lv.items[2].ItemName, '<Item_BS_Bayonetta_01_Name>', 'the same rows: no read')
+        for _ = 1, 3 do l.tick() end
+        List.NAME_SLICE = slice
+        eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'a key put back on a kept row: words within 3 passes of 1')
+        p.lv.items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
         table.insert(p.lv.items, 3, F.row(9))
         l.tick()
         eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'rows rebuilt: read again')
