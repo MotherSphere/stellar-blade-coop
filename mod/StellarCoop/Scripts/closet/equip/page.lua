@@ -1387,10 +1387,8 @@ function EquipPage.new(o)
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
             local l=(bits//2)%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
-            -- Our studio lights only while the closet owns the view; SB's own lights on SB's view (handoff 4.5).
-            if cam.own then
-                cam.own(cam.mode() and 'camera mode' or #stack>0 and 'a closet page' or ours() and 'a row of ours' or nil)
-            end
+            -- The lighting set in Camera/Lighting holds everywhere (Schizo 1 Dec 2026): no page, list or row of ours
+            -- changes it. Where the camera does not tick, keep() still puts it on a studio that came.
             if not cam_where() then
                 cam_said=nil
                 local t=clock()
@@ -1401,6 +1399,7 @@ function EquipPage.new(o)
             else
                 cam_at=nil
                 if cam_on then leave() end
+                if cam.keep then cam.keep() end
                 if l==1 and l3==0 then refused() end
             end
             l3=l

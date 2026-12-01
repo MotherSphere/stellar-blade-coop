@@ -273,8 +273,8 @@ return run('camera', {
     brightness_scales_sbs_body_lights = function()
         local cam, s = make()
         local sp = s.actor.spots
-        for _ = 1, 4 do cam.word('light_next') end -- game: hair lights not dimmed
-        eq(cam.light(), 'game')
+        cam.toggle()
+        eq(cam.light(), 'game', 'game: hair lights not dimmed')
         for _ = 1, 10 do cam.word('light_down') end
         local _, f = cam.light() eq(f, Cam.LEVELS[1])
         ok(f <= 0.05, 'near dark')
@@ -367,7 +367,8 @@ return run('camera', {
     -- lights scaled along; a preset change makes them again, a step sets their intensity, stop takes them off.
     our_lights_light_the_whole_body = function()
         local cam, s = make()
-        cam.tick(0.1) -- studio (the default): a key, a fill and a rim.
+        s.file = 'studio\t1'
+        cam.tick(0.1) -- studio: a key, a fill and a rim.
         local a = s.actor
         eq(#a.added, 3, 'three lights')
         local key = a.added[1]
@@ -380,6 +381,7 @@ return run('camera', {
         same(key.at, {X = -120, Y = -100, Z = 40})
         near(a.added[2].at.Y, 130, 'the fill right')
         near(a.added[3].at.X, 90, 'the rim behind her')
+        cam.toggle()
         cam.word('light_up') eq(key.SetIntensity_v, 80, 'the factor on ours')
         near(a.lights[1].Intensity, 15 * Cam.DIM * 2, "SB's hair lights dimmed along")
         cam.word('light_next') -- warm: made again.
@@ -432,10 +434,12 @@ return run('camera', {
     end,
     lights_cycle_and_step = function()
         local cam, s = make()
+        cam.toggle()
         local got = {}
         for _ = 1, 5 do cam.word('light_next'); got[#got + 1] = cam.light() end
-        same(got, {'warm', 'cool', 'rim', 'game', 'studio'})
-        cam.word('light_prev') cam.word('light_prev') eq(cam.light(), 'rim')
+        same(got, {'studio', 'warm', 'cool', 'rim', 'game'})
+        cam.word('light_prev') cam.word('light_prev') eq(cam.light(), 'cool')
+        cam.word('light_next') eq(cam.light(), 'rim')
         local _, f = cam.light() eq(f, 1)
         cam.word('light_up') _, f = cam.light() eq(f, 2)
         for _ = 1, 10 do cam.word('light_up') end
@@ -448,10 +452,12 @@ return run('camera', {
     end,
     the_presets_set_the_four_lights = function()
         local cam, s = make()
-        cam.tick(0.1) -- studio is the default: SB's hair lights dimmed so ours light her.
+        s.file = 'studio\t1'
+        cam.tick(0.1) -- studio: SB's hair lights dimmed so ours light her.
         near(s.actor.lights[1].Intensity, 15 * Cam.DIM) near(s.actor.lights[3].Intensity, 5 * Cam.DIM)
         ok(Cam.DIM <= 0.5, 'dimmed to half or less')
         same(s.actor.lights[3].LightColor, {R = 255, G = 255, B = 255, A = 255}, 'white')
+        cam.toggle()
         cam.word('light_next') -- warm
         near(s.actor.lights[1].Intensity, 15 * Cam.DIM)
         same(s.actor.lights[2].LightColor, {R = 255, G = 200, B = 150, A = 255})
@@ -461,7 +467,8 @@ return run('camera', {
     end,
     the_file_keeps_preset_and_factor = function()
         local cam, s = make()
-        cam.word('light_next')
+        cam.toggle()
+        cam.word('light_next') cam.word('light_next')
         cam.word('light_up')
         eq(s.saved, 'warm\t2\t0\t0', 'preset, factor, spin, lift')
         -- A new camera reads it back at its first tick.
@@ -473,10 +480,11 @@ return run('camera', {
         local cam3, s3 = make()
         s3.file = 'disco\tlots'
         cam3.tick(0.1)
-        p, f = cam3.light() eq(p, 'studio') eq(f, 1)
+        p, f = cam3.light() eq(p, 'game', "SB's own") eq(f, 1)
     end,
     forget_puts_the_lights_back = function()
         local cam, s = make()
+        cam.toggle()
         cam.word('light_next') cam.word('light_next') cam.word('light_up')
         cam.word('cam_in') cam.word('cam_up')
         cam.forget()
@@ -491,12 +499,12 @@ return run('camera', {
     stop_puts_the_studio_back_and_keeps_the_preset = function()
         local cam, s = make()
         s.actor.TargetSplineProgress = 0.5
-        cam.word('light_next') cam.word('cam_up') cam.toggle()
+        cam.toggle() cam.word('light_next') cam.word('cam_up')
         near(zoom(s), 0.502, 'nudged')
         cam.stop()
         near(height(s), 0) near(s.actor.lights[1].Intensity, 15) eq(cam.mode(), false)
         near(zoom(s), 0.5, 'the pre-nudge value written back')
-        eq(cam.light(), 'warm', 'kept for the next open')
+        eq(cam.light(), 'studio', 'kept for the next open')
         cam.tick(0.1)
         near(s.actor.lights[1].Intensity, 15 * Cam.DIM, 'put on again at the next tick')
     end,
@@ -550,58 +558,72 @@ return run('camera', {
     no_studio_keeps_the_state = function()
         local cam, s = make()
         s.actor = nil
+        cam.toggle()
         cam.word('light_next') cam.word('cam_left') cam.tick(0.1)
-        eq(cam.light(), 'warm') eq(#s.logs, 0)
+        eq(cam.light(), 'studio') eq(#s.logs, 0)
         eq(cam.shot(), nil)
         s.actor = studio()
         cam.tick(0.1)
         near(s.actor.lights[1].Intensity, 15 * Cam.DIM, 'the preset on the studio that came')
     end,
-    -- Our rig is on only while the closet owns the view (own(why): camera mode, a closet page, a row of ours). On SB's
-    -- own Equipment view (own(nil)) SB's lights are back exactly and ours are off: SB's right-drag orbit left our
-    -- rig behind her (handoff 4.5). One log line per change of the lights in use.
-    sbs_view_has_sbs_own_lights = function()
+    -- Schizo 1 Dec 2026: before any set SB's own lights. Once the lighting is set in Camera/Lighting it stays exactly
+    -- the same on every page, list, salon and SB's own view, across a menu reopen (stop) and a game restart (the
+    -- file), until a reset inside Camera/Lighting. No page, list or row changes it (the old owner rule lit her
+    -- brighter on a CNS tile in the Salon). keep() is the page's call where the camera does not tick.
+    the_lighting_stays_until_reset_in_camera_mode = function()
         local cam, s = make()
         local a = s.actor
-        cam.own(nil)
         cam.tick(0.1)
-        eq(#a.added, 0, "no light of ours on SB's view")
+        eq(cam.light(), 'game', "SB's own before any set") eq(#a.added, 0)
         eq(a.lights[1].Intensity, 15) eq(a.spots[1].Intensity, 400)
-        cam.own('a closet page')
-        cam.tick(0.1)
-        eq(#a.added, 3, 'our rig on a closet page')
-        near(a.lights[1].Intensity, 15 * Cam.DIM)
-        cam.own(nil)
-        cam.tick(0.1)
-        eq(a.destroyed, 3, 'ours off when the closet lets go')
-        eq(a.lights[1].Intensity, 15) same(a.lights[1].LightColor, {R = 255, G = 255, B = 255, A = 255})
-        eq(a.spots[1].Intensity, 400, "SB's body light back")
-        cam.own(nil) cam.tick(0.1)
-        same(s.logs, {"camera: lights game (SB's view)", 'camera: lights studio (a closet page)',
-            "camera: lights game (SB's view)"})
-    end,
-    -- own() alone (a page where the camera does not tick) applies the change at once.
-    own_applies_with_no_tick = function()
-        local cam, s = make()
-        cam.own('camera mode')
-        eq(#s.actor.added, 3)
-        cam.own(nil)
-        eq(s.actor.destroyed, 3) eq(s.actor.lights[1].Intensity, 15)
-    end,
-    -- The pause menu closed (page.forget calls stop) and opened again with the same owner: our lights come back.
-    own_applies_again_after_stop = function()
-        local cam, s = make()
-        cam.own('a closet page')
-        eq(#s.actor.added, 3)
+        cam.toggle()
+        cam.word('light_next') cam.word('light_up') cam.word('light_right')
+        cam.toggle()
+        local function lit()
+            near(a.lights[1].Intensity, 15 * Cam.DIM * 2, 'studio x2 on the hair lights')
+            near(a.spots[1].Intensity, 400 * 2, 'and the body lights')
+            eq(a.pivots[#a.pivots].RelativeRotation.Yaw, Cam.SPIN, 'the light where it was put')
+        end
+        lit()
+        local n = #a.added
+        for _ = 1, 5 do cam.tick(0.1) end
+        for _ = 1, 5 do cam.keep() end
+        lit() eq(#a.added, n, 'nothing built again') eq(a.destroyed, 0)
+        -- A menu reopen: SB's lights back while closed, the same lighting again at the next tick or keep.
         cam.stop()
-        cam.own('a closet page')
-        eq(#s.actor.added, 6)
+        eq(a.lights[1].Intensity, 15, "closed: SB's values back")
+        cam.keep()
+        lit() eq(#a.added, n + 3)
+        -- A game restart: the file.
+        eq(s.saved, 'studio\t2\t' .. Cam.SPIN .. '\t0')
+        local cam2, s2 = make()
+        s2.file = s.saved
+        cam2.keep()
+        near(s2.actor.lights[1].Intensity, 15 * Cam.DIM * 2) eq(s2.actor.pivots[1].RelativeRotation.Yaw, Cam.SPIN)
+        -- Outside the camera mode: no light word, no Square step and no reset of the lighting.
+        for _, w in ipairs({'light_next', 'light_prev', 'light_up', 'light_down', 'light_left', 'light_raise'}) do
+            eq(cam.word(w), true, w)
+        end
+        s.bits, s.levels = 1, {0, 0, 0, 1, 0, 0}; cam.tick(0.1); s.bits, s.levels = 0, {0, 0, 0, 0, 0, 0}
+        eq(cam.word('cam_reset'), true) cam.tick(0.1)
+        lit()
+        local p, f, sp, li = cam.light() eq(p, 'studio') eq(f, 2) eq(sp, Cam.SPIN) eq(li, 0)
+        -- A reset inside Camera/Lighting: SB's own lights at SB's place, ours off, the file written.
+        cam.toggle()
+        cam.reset()
+        p, f, sp, li = cam.light() eq(p, 'game') eq(f, 1) eq(sp, 0) eq(li, 0)
+        eq(a.lights[1].Intensity, 15) eq(a.spots[1].Intensity, 400)
+        eq(a.pivots[#a.pivots].RelativeRotation.Yaw, 0)
+        for _, c in ipairs(a.added) do eq(c.gone, true, 'ours off') end
+        eq(s.saved, 'game\t1\t0\t0')
+        eq(s.logs[#s.logs], "camera: lighting reset to SB's own")
     end,
     -- Schizo 1 Dec 2026: the light moves around her inside the camera mode only. Pad: Square held + the right stick
     -- (X around her, Y up). Mouse: Shift + right drag. Keys: Left and Right arrows (light_left, light_right), Page Up
     -- and Page Down (light_raise, light_lower). The pivot turns and rises; the file keeps spin and lift.
     the_light_moves_around_her_in_camera_mode = function()
         local cam, s = make()
+        s.file = 'studio\t1'
         local a = s.actor
         cam.tick(0.1)
         local pv = a.pivots[1]
@@ -687,6 +709,7 @@ return run('camera', {
         local cam, s = make()
         local a = s.actor
         a.roots = {a.roots[1]}
+        s.file = 'studio\t1'
         cam.tick(0.1)
         eq(#a.pivots, 0) eq(a.spots[1].parent, nil)
         eq(#a.added, 3, 'ours still on')

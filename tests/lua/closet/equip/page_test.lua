@@ -313,8 +313,9 @@ local function fake_cam()
     function c.reset() c.resets = c.resets + 1 end
     function c.forget() end
     function c.stop() c.stops = c.stops + 1; c.on = false end
-    c.owners = {}
-    function c.own(why) c.owners[#c.owners + 1] = why or 'sb' end
+    c.keeps = 0
+    function c.keep() c.keeps = c.keeps + 1 end
+    function c.own() error('no owner rule: the lighting holds everywhere') end
     return c
 end
 
@@ -2140,19 +2141,27 @@ return run('page', {
         s.bits = 4; p.tick()
         eq(c.resets, 1) same(s.fav_calls, {'x'}, 'no favourite in camera mode')
     end,
-    -- The camera is told each frame who owns the view: our studio lights only then (handoff 4.5). SB's own view on
-    -- SB's grid, a closet page on a region page, the camera mode on the list.
-    the_camera_is_told_who_owns_the_view = function()
+    -- Schizo 1 Dec 2026: the lighting set in Camera/Lighting holds on every page and list, the salon and SB's own
+    -- view; no page or row of ours changes it (the old owner rule lit her brighter on a CNS tile in the Salon). Where
+    -- the camera does not tick (a region page, the Hair Salon) the page calls keep(); the camera's tick covers the rest.
+    the_lighting_follows_no_page_or_row = function()
         local c = fake_cam()
-        local p, s = on_button({}, 'head', {cam = c})
-        p.tick()
-        eq(c.owners[#c.owners], 'sb', "SB's grid: SB's view")
+        local p, s, L, S, _, B = on_button({}, 'head', {cam = c})
+        local ticks, keeps = c.ticks, c.keeps
+        p.tick() ok(c.ticks > ticks, "SB's grid: the camera ticks") eq(c.keeps, keeps)
         p.pad('select'); p.tick()
-        eq(c.owners[#c.owners], 'a closet page')
+        ok(c.keeps > keeps, 'a region page: kept')
         p.pad('back'); p.tick()
-        eq(c.owners[#c.owners], 'sb', "the page closed: SB's view again")
-        c.on = true; p.tick()
-        eq(c.owners[#c.owners], 'camera mode')
+        -- The Hair Salon: a stock tile, then a CNS tile, then a stock tile again: kept each frame, nothing else.
+        local c2 = fake_cam()
+        local q, _, L2, S2 = make({}, nil, {cam = c2})
+        L2.kind = nil; S2.up = true
+        for _, sel in ipairs({false, true, false}) do
+            local k = c2.keeps
+            S2.sel = sel and row('pack:h2') or nil; q.tick()
+            eq(c2.keeps, k + 1, 'kept on every frame') eq(c2.ticks, 0, 'no camera tick in the salon')
+        end
+        same(c2.words, {}, 'no light word from a tile')
     end,
     camera_keys_do_nothing_on_a_region_page = function()
         local c = fake_cam()
