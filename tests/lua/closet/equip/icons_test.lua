@@ -145,6 +145,31 @@ return run('icons', {
         eq(icons.row({fit = 'p.hair', icon = '/Game/P/H.H'}), "Texture2D'/Engine/Transient.Framed'", 'framed after')
         Thumbs.ensure_framed, Thumbs.prepare = ensure, prepare
     end,
+    -- B15 (game check of 0e3cff2c: most CNS Head rows drew a generic suit outline): a pack image that does not load
+    -- gives its rows their slot's glyph; each fit's icon decision is said once with its OutfitImage.
+    a_pack_image_that_does_not_load_gives_the_glyph = function()
+        local Thumbs = require('closet.thumbs')
+        local ensure = Thumbs.ensure_framed
+        Thumbs.ensure_framed = function() return nil, 'no texture' end
+        local icons, spy = make({folder = 'M', textures = setmetatable({}, {__index = function(_, f)
+            if f:find('icons', 1, true) then return tex('/Engine/Transient.Glyph') end
+        end})})
+        local img = '/Game/Art/UI/Texture/Item/Mask/Icon_Mask_CNS.Icon_Mask_CNS'
+        local row = {fit = 'p.mask', slot = 'Mask', icon = img}
+        eq(icons.row(row), "Texture2D'" .. img .. "'", 'the pack image first')
+        eq(icons.frame_next(), nil, 'not framed')
+        eq(icons.row(row), "Texture2D'/Engine/Transient.Glyph'", 'then the glyph')
+        Thumbs.ensure_framed = ensure
+        local said = table.concat(spy.logs, ' | ')
+        ok(said:find('closet icons: p.mask (Mask): pack image, framed at a later frame; OutfitImage ' .. img, 1, true),
+            said)
+        ok(said:find('p.mask image ' .. img .. ' did not load: its rows take the glyph', 1, true), said)
+        local n = 0
+        for _, l in ipairs(spy.logs) do if l:find('closet icons: p.mask (', 1, true) then n = n + 1 end end
+        eq(n, 1, 'the decision said once')
+        icons.row({fit = 'c.suit', slot = 'Mask'})
+        ok(table.concat(spy.logs, ' | '):find('c.suit (Mask): glyph: no OutfitImage; OutfitImage none', 1, true))
+    end,
     -- A hair pack with no OutfitImage and no preview picture: said once (its tile shows the glyph or SB's icon).
     a_hair_pack_with_no_image_is_said_once = function()
         local icons, spy = make({folder = 'M'})

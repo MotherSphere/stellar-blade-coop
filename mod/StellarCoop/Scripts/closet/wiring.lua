@@ -198,15 +198,17 @@ local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned)
 -- icon goes on its salon tile at once; SB's list fills its rows again once the last waiting icon is framed.
 local framing_up,relist=false,false
 -- A region page shows (its list made below): its pieces' pack images are framed there too (Schizo 1 Dec 2026: every
--- Head row showed the face glyph). shortcut: a framed icon reaches its region row at the page's next open (no refill
--- of a shown region page), refill it in place if a game check asks for it.
+-- Head row showed the face glyph). A framed icon goes on its shown region rows at once; once the last waiting icon is
+-- done the page's rows read their icons again, so an image that did not load shows its slot's glyph (B15).
 local region_up=function() return false end
+local region_reicon=function() end
 local function frame_icons()
     if not (salon.shown() or listed or region_up()) then framing_up=false; return end
     if not framing_up then framing_up=true; return end
     if icons.waiting()==0 then return end
     local fit,path,tex=icons.frame_next()
-    if fit then salon.reicon(fit,path,tex); relist=relist or listed end
+    if fit then salon.reicon(fit,path,tex); region_reicon(fit); relist=relist or listed end
+    if icons.waiting()==0 then region_reicon(nil) end
     if relist and icons.waiting()==0 then relist=false; list.refresh() end
 end
 -- Our Exterior buttons (closet/equip/buttons.lua) under SB's seven: Presets, then the regions with pieces, read at most
@@ -244,6 +246,7 @@ local region_list=require('closet.equip.region_list').new({log=log,master=menu_u
         return ok and r or nil
     end})
 region_up=function() return region_list.shown() end
+region_reicon=function(fit) region_list.reicon(fit) end
 -- The list the page ticks: read only on the Equipment page; its kind also tells the salon's walk to wait.
 local paced=setmetatable({tick=function()
     if not (menu_up() and equip_page()) then listed=false; return nil end

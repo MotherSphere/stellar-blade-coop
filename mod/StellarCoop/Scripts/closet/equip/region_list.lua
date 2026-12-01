@@ -58,7 +58,7 @@
 --     each one whose text differs from ours; close gives back SB's text from the open.
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
---     mark(slot, fit), tick(),
+--     mark(slot, fit), reicon(fit) -> rows changed, tick(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
@@ -384,6 +384,24 @@ function RegionList.new(o)
                 if x and full(x)==k.full then x.Equiped=r.worn==true end
             end
         end
+    end
+    -- B15: our rows' icons read again (o.icon) once framing made or dropped a pack image (closet/wiring.lua), so a
+    -- shown page takes its framed squares and glyphs without a new open; fit: that fit's rows only (nil: every row).
+    -- The entries made again (RegenerateAllEntries) when an icon changed. The count of rows changed.
+    function self.reicon(fit)
+        local lv=list_live()
+        if not lv then return 0 end
+        local n=0
+        for _,k in ipairs(cur.kept) do
+            local x=U.valid(k.o)
+            if x and full(x)==k.full and k.row.fit and (fit==nil or k.row.fit==fit) then
+                local p=o.icon(k.row)
+                local ok,was=pcall(function() return U.text(x.IconAssetPath) end)
+                if p and not (ok and was==p) then x.IconAssetPath=p; n=n+1 end
+            end
+        end
+        if n>0 then pcall(function() lv:RegenerateAllEntries() end) end
+        return n
     end
     -- The index of the first row our ListView draws, or nil.
     local function top(lv)

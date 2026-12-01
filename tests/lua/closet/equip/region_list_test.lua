@@ -269,6 +269,26 @@ return run('region_list', {
         for _ = 1, 5 do r.tick() end
         lv.select(2) r.tick() eq(r.selected().id, 'Face:f2', 'later moves are the user\'s')
     end,
+    -- B15: once framing made a fit's square (or dropped its image), the shown page's rows of that fit take their new
+    -- icon (o.icon read again) and the entries are made again; unchanged icons make nothing again.
+    reicon_puts_the_new_icons_on_a_shown_page = function()
+        F.reset()
+        local p = F.page({})
+        local framed = {}
+        local r = make(p, {icon = function(row) return framed[row.fit] or ("Texture2D'/G/" .. row.id .. "'") end})
+        r.open('custom', rows(), nil, p.lv)
+        local lv = p.overlay.children[2]
+        eq(r.reicon('f2'), 0, 'nothing new')
+        framed.f2 = "Texture2D'/M/f2'"
+        local n0 = F.count('RegenerateAllEntries')
+        eq(r.reicon('f2'), 2, "f2's rows (Face and Eyes)")
+        eq(lv.items[3].IconAssetPath, "Texture2D'/M/f2'") eq(lv.items[7].IconAssetPath, "Texture2D'/M/f2'")
+        eq(lv.items[2].IconAssetPath, "Texture2D'/G/Face:f1'", 'other fits kept')
+        eq(F.count('RegenerateAllEntries'), n0 + 1, 'the entries made again once')
+        framed.f1 = "Texture2D'/M/f1'"
+        eq(r.reicon(nil), 2, 'every row read again') eq(r.reicon(nil), 0)
+        r.close() eq(r.reicon(nil), 0, 'no page: nothing')
+    end,
     -- INTO (the Custom sort, game check of 70c7d235: our whole copy drawn in the root canvas showed a second list
     -- over SB's place): open with SB's ListView puts only our ListView in its parent panel with its slot's alignment
     -- and padding; nothing goes in the root canvas; close, forget and a second open leave SB's panel with SB's ListView

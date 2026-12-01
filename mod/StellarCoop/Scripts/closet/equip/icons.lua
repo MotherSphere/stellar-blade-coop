@@ -60,6 +60,17 @@ function Icons.new(o)
     local exists=o.exists or default_exists
     local cache,said={},{}
     local waiting,wanted,framed,total={},{},0,0 -- Fits in frame order, fit -> pack image, framed and asked this load.
+    local failed={} -- Fits whose pack image did not load: their rows take their slot's glyph.
+    -- B15 (game check of 0e3cff2c: most CNS Head rows drew a generic suit outline): each fit's icon decision, said
+    -- once a Lua load (its OutfitImage path, the framed file, the glyph's reason). Whether the image loads is said by
+    -- frame_next ('framed N of M' or 'did not load'): a lookup here of a path not in memory costs 4 to 35 ms a row
+    -- [R core/unreal.lua found].
+    local function decided(row,what)
+        if said['row:'..row.fit] then return end
+        said['row:'..row.fit]=true
+        local img=type(row.icon)=='string' and row.icon~='' and row.icon or 'none'
+        log(('closet icons: %s (%s): %s; OutfitImage %s'):format(row.fit,tostring(row.slot or '-'),what,img))
+    end
     local self={}
     if o.folder then Thumbs.prepare(o.folder) end -- At Lua load: no mkdir on a menu's frame.
     -- The imported texture's IconAssetPath, imported again when the engine freed it; nil when it does not import
@@ -100,17 +111,21 @@ function Icons.new(o)
                 -- Square 256x256 cache first (note 32): pack thumbs are taller and overflowed SB's frame.
                 local framed=Thumbs.framed_file(o.folder,row.fit)
                 local p=exists(framed) and self.path(framed)
-                if p then return p end
+                if p then decided(row,'framed '..framed); return p end
                 local file=Thumbs.file(o.folder,row.fit,Slots.group(slot)=='head' and slot or Thumbs.FULL)
                 p=exists(file) and self.path(file)
-                if p then return p end
-                if type(row.icon)=='string' and row.icon~='' then
+                if p then decided(row,'preview '..file); return p end
+                if failed[row.fit] then
+                    decided(row,'glyph: its pack image did not load')
+                elseif type(row.icon)=='string' and row.icon~='' then
+                    decided(row,'pack image, framed at a later frame')
                     if wanted[row.fit]==nil and not Thumbs.framing_off() then
                         wanted[row.fit],total=row.icon,total+1
                         waiting[#waiting+1]=row.fit
                     end
                     return row.icon:find("'",1,true) and row.icon or "Texture2D'"..row.icon.."'"
                 end
+                if not failed[row.fit] then decided(row,'glyph: no OutfitImage') end
                 if HAIR[slot] and not said['image:'..row.fit] then
                     said['image:'..row.fit]=true
                     log('closet icons: '..row.fit..' has no OutfitImage and no preview picture: its tile shows the '
@@ -125,7 +140,8 @@ function Icons.new(o)
         if not HAIR[slot] then return Icons.DEFAULT end
     end
     -- The next waiting icon framed (one engine frame at most): its fit, its IconAssetPath and its texture, else nil.
-    -- An image that does not load is said once and dropped; with no world it waits for a later call.
+    -- An image that does not load is said once and dropped (its rows take their slot's glyph from then on); with no
+    -- world it waits for a later call.
     function self.frame_next()
         while #waiting>0 do
             local fit=waiting[1]
@@ -142,7 +158,8 @@ function Icons.new(o)
                 return nil
             end
             if why~='no texture' then waiting={}; return nil end -- Framing is off (said by closet/thumbs.lua).
-            log('closet thumbs: '..fit..' image '..tostring(wanted[fit])..' did not load: its tile keeps the pack image')
+            failed[fit]=true
+            log('closet thumbs: '..fit..' image '..tostring(wanted[fit])..' did not load: its rows take the glyph')
         end
     end
     function self.waiting() return #waiting end
