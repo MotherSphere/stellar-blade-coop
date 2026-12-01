@@ -388,6 +388,20 @@ function Presets.new(o)
         table.sort(out)
         return table.concat(out,'	')
     end
+    -- A snapshot without its head: no head choice, no values of a fit worn only there, no SB word of a head slot. B9
+    -- (game check of 30fbada4): an older preset's keep=head leaves the worn head as it is, so it is no part of the
+    -- look that preset compares.
+    local function headless(s)
+        local look,opts,sb={},{},{}
+        for _,c in ipairs(s.look) do
+            if not is_head(c) then look[#look+1]=c; opts[c.fit]=s.opts[c.fit] end
+        end
+        for _,w in ipairs(s.sb or {}) do
+            local slot=Presets.SB[tonumber(w:match('^(%d+)=') or '')]
+            if not (slot and Slots.group(slot)=='head') then sb[#sb+1]=w end
+        end
+        return {look=look,opts=opts,colour=s.colour,shape=s.shape,sb=sb,keep=s.keep}
+    end
     -- The preset EVE wears now: the lowest n whose snapshot her look still equals, else nil (Schizo, 1 Dec 2026: any
     -- change to her look leaves the loaded preset; the preset itself changes only by overwrite).
     function self.worn()
@@ -397,9 +411,9 @@ function Presets.new(o)
         for n,p in pairs(presets) do
             if not p.raw and (not best or n<best) then
                 snap=snap or snapshot(true)
-                local now=look_sig({look=snap.look,opts=snap.opts,colour=snap.colour,shape=snap.shape,sb=snap.sb,
-                    keep=p.keep})
-                if look_sig(p)==now then best=n end
+                local now={look=snap.look,opts=snap.opts,colour=snap.colour,shape=snap.shape,sb=snap.sb,keep=p.keep}
+                if p.keep.head then now,p=headless(now),headless(p) end
+                if look_sig(p)==look_sig(now) then best=n end
             end
         end
         return best

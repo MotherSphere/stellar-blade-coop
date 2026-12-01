@@ -462,6 +462,30 @@ run('presets', {
             r.shape.set('Breasts', 40) eq(r.p.worn(), nil, 'the shape')
         end)
     end,
+    -- B9 (game check of 30fbada4): Load of the installed converted preset (keep=colour, keep=head, keep=shape) showed
+    -- no worn mark. Its compare held the worn head (the hair, SB's ponytail, SB's empty earring slot) the preset leaves
+    -- as it is. A keep=head preset compares the look without the head; its own outfit still counts.
+    a_loaded_older_preset_counts_as_worn = function()
+        with_suit(function()
+            Fits.use({s = suit('s'), t = suit('t'), h = hair('h'), y = hair('y', 'Ponytail')})
+            local r = rig()
+            r.pstore.file = '1 keep=colour	1 keep=head	1 keep=shape	1 look s	' ..
+                '1 o:s colour:1=custom:0.75,0.75,0.75,1	1 o:s variant=1	v2'
+            r.sb, r.ponytail = '10=-', function() return 'y' end
+            r.p = r.new()
+            r.choices = {{fit = 't'}, {fit = 'h', slots = {'Hair'}}}
+            r.colour.turn('glow', true)
+            eq(r.p.worn(), nil, 'another outfit')
+            ok(r.p.wear(1))
+            r.choices = r.worn[#r.worn]
+            same(r.choices, {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'the worn hair stays')
+            eq(r.p.worn(), 1, 'Load: worn')
+            r.choices = {{fit = 's'}}
+            eq(r.p.worn(), 1, 'its head is no part of it')
+            r.options.set('s', 1, 'colour:1', {R = 0.5, G = 0.5, B = 0.5, A = 1, custom = true})
+            eq(r.p.worn(), nil, 'its outfit changed')
+        end)
+    end,
     delete_and_rename_keep_the_other_numbers = function()
         with_suit(function()
             local r = rig()

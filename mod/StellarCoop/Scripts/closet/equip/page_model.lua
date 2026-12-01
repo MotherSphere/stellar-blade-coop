@@ -365,6 +365,7 @@ function PageModel.new(o)
     -- The open page's kind ('outfit', 'preset', 'name', 'confirm', 'shape') or nil: the hint line's page.
     function self.kind() return page and page.kind or nil end
     function self.open_shape() open({kind = 'shape', look = o.dress.choices and o.dress.choices() or nil}) end
+    local said_worn = false -- The worn mark logged last (B9: one line a change, for the game check).
     -- The Presets page's rows (region_rows('presets')).
     local function preset_rows(t)
         local eq, region = t.closet.equip, t.closet.tabs.presets
@@ -372,6 +373,10 @@ function PageModel.new(o)
         local out = {{id = 'save', text = eq.save_look, action = 'save', glyph = 'presets', line = eq.save_look_line or region}}
         -- Marked worn only while EVE's look still equals its snapshot (presets.worn).
         local on = o.presets.worn and o.presets.worn() or nil
+        if on ~= said_worn then
+            said_worn = on
+            log('presets page: worn mark on ' .. (on and label(on) or 'no preset'))
+        end
         for _, p in ipairs(o.presets.list()) do
             local f = p.fit and Fits.get(p.fit)
             out[#out + 1] = {id = 'preset:' .. p.n, preset = p.n, text = p.name or t.closet.presets.name:format(p.n),

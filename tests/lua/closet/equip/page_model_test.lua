@@ -412,6 +412,9 @@ return run('page_model', {
         s.preset_worn = nil
         rows = pm.region_rows('presets')
         eq(rows[3].worn, nil, 'the look left it')
+        pm.region_rows('presets')
+        -- B9: one line a change of the mark, for the game check.
+        same(s.calls, {'log presets page: worn mark on Preset 3', 'log presets page: worn mark on no preset'})
     end,
     presets_page_rows = function()
         local by, packs = Fits.BY_ID, Fits.PACKS
