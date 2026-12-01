@@ -352,8 +352,11 @@ function Salon.new(o)
         local row,item=self.hovered()
         local sel=U.valid(tv:BP_GetSelectedItem())
         stepped_at=sel and tv:GetIndexForItem(sel) or stepped_at
-        -- SB's colour swatches (OL_ColorSlot_Group) are hidden on our custom tiles; given back on SB's.
-        local colors=master and child(master,Salon.COLOR_GROUP)
+        -- SB's colour preset row (OL_ColorSlot_Group: 1, four swatches, 3) is hidden on our custom tiles; given back on
+        -- SB's. It is bound on the SelectDetail [V Ghidra FUN_141e2b3d0], a user widget whose tree the master's
+        -- GetWidgetFromName does not reach (game check 1 Dec 2026: the row still showed on our tiles).
+        local box=self.detail()
+        local colors=(box and named(box,Salon.COLOR_GROUP)) or (master and child(master,Salon.COLOR_GROUP))
         if colors then
             if row then
                 if color_vis==nil then color_vis=colors:GetVisibility() end

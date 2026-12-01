@@ -443,4 +443,26 @@ return run('salon', {
         tv.select(0); s.tick()
         eq(colors.vis, 0, 'the swatches given back on an SB tile')
     end,
+    -- SB's colour preset row (OL_ColorSlot_Group: 1, four swatches, 3) lives in the SelectDetail's own tree
+    -- [V Ghidra FUN_141e2b3d0], which the master's GetWidgetFromName does not reach: found there, hidden on our tile.
+    the_colour_row_in_the_detail_tree_hides_on_our_tile = function()
+        F.reset()
+        local g = grid(sb(3))
+        local tv = g.TileView_ItemList
+        local s = make({now = g}, {rows = function() return {{id = 'pack:h', text = 'Isobel', fit = 'h'}} end})
+        local colors = F.widget('OL_ColorSlot_Group', 0)
+        local panel = F.obj('WB_HairSalon_SelectDetail', {GetFullName = function()
+            return 'WB_HairSalon_SelectDetail_C /T.WB_HairSalon_Master_C_1.WidgetTree.WB_HairSalon_SelectDetail' end})
+        panel.WidgetTree = F.obj('WidgetTree', {OL_ColorSlot_Group = colors})
+        local master = F.obj('WB_HairSalon_Master_C', {WB_HairSalon_SelectDetail = panel, GetFullName = function()
+            return 'WB_HairSalon_Master_C /T.WB_HairSalon_Master_C_1' end})
+        local tree = F.obj('WidgetTree', {GetOuter = function() return master end})
+        local gridw = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
+        tv.GetOuter = function() return gridw end
+        s.tick()
+        tv.select(3) s.tick()
+        eq(colors.vis, 1, 'hidden on our tile')
+        tv.select(1) s.tick()
+        eq(colors.vis, 0, "shown again on SB's tile")
+    end,
 })
