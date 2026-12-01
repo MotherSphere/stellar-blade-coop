@@ -32,6 +32,27 @@ local function ours(lv)
 end
 
 return run('list', {
+    -- Game logs 1 Dec 2026: SB's owned Bayonetta rows (DataIndex 44-47) and its detail title read the wrapped key
+    -- <Item_BS_Bayonetta_01_Name>; no string table has it. The rows' ItemName and the title get the words.
+    sbs_raw_name_keys_read_as_words = function()
+        F.reset()
+        local p = F.page({items = sb(3), focused = 1})
+        p.lv.items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
+        local ar = F.text('Text_ItemName_Ar', '<Item_BS_Bayonetta_01_Name>')
+        p.detail.Text_ItemName_Ar = ar
+        p.title.t = '<Item_BS_Bayonetta_01_Name>'
+        local l, spy = make(p)
+        p.lv.select(1)
+        l.tick()
+        eq(p.lv.items[2].ItemName, 'Bayonetta 01', "SB's row") eq(p.lv.items[1].ItemName, 'Name 0', 'a name left alone')
+        eq(F.count('RegenerateAllEntries'), 1, 'its entries drawn again')
+        eq(p.title.t, 'Bayonetta 01', 'the detail title') eq(ar.t, 'Bayonetta 01', 'its Arabic layout too')
+        eq(#spy.logs, 1) eq(spy.logs[1], 'closet names: Item_BS_Bayonetta_01_Name -> Bayonetta 01')
+        F.reset()
+        l.tick()
+        eq(F.count('RegenerateAllEntries'), 0, 'once') eq(F.count('SetText Text_ItemName'), 0, 'no write on words')
+        eq(#spy.logs, 1, 'said once')
+    end,
     appends_rows_after_sbs = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})

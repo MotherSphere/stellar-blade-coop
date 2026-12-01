@@ -84,7 +84,7 @@ local function wire(raising, real)
                 nav = function(w) given.navs = (given.navs or '') .. w .. ' ' end,
                 off = function() return false end, forget = none}
         end},
-        ['closet.head.stock'] = {build = function() return {} end, env = function() end},
+        ['closet.head.stock'] = {build = function() return {} end, env = function() end, loc_key = function() end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', BACKUP = 'p1', new = function(o) given.presets = o; return {} end},

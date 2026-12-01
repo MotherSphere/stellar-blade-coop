@@ -39,9 +39,16 @@
 --     WB_DetailSelect tree, P4 log P2b detail]: hidden while ours shows, given back on SB's rows. On an SB row
 --     SB's texts go back (SB sets the visibility for its row); off the list and
 --     on stop its visibility too.
+--   NAMES: SB's own rows (owned suits, DataIndex 44-47) and its detail title (Text_ItemName, Text_ItemName_Ar) read
+--     the wrapped key <Item_BS_Bayonetta_01_Name> [game logs 1 Dec 2026, probe4 15:10:18, pad 15:40:27]. The exe has
+--     no Item_BS_Bayonetta string [V Ghidra 1 Dec 2026]. Such a key gets its string table entry, else its words
+--     (closet/head/stock.lua's plain_name: Bayonetta 01), written on SB's list data and title only (display only).
+--     The list draws its entries again by UListViewBase.RegenerateAllEntries (name string 0x1461ebc38 [V Ghidra 1 Dec
+--     2026]; closet/equip/region_list.lua calls it too).
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
+local Stock=require('closet.head.stock')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
@@ -50,6 +57,7 @@ List.MARK=-1 -- Our rows' DataIndex.
 List.BY_SLOT={[1]='suit',[6]='face',[7]='earring',[9]='lily'} -- SlotType -> kind [V FUN_141dcffd0].
 List.SLOT={suit=1,face=6,earring=7,lily=9}
 List.BUTTONS={[1]='suit',[2]='face',[3]='earring',[5]='lily'} -- WB_Equip_LookButtonN -> kind; LookButton7 the salon.
+List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks that read a raw key [game logs 1 Dec].
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -111,6 +119,36 @@ function List.new(o)
     local said_kind=false -- The visible list that read no kind logged.
     local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
+    -- A string table entry by key (closet/head/stock.lua's env, asked in plain_name's pcall).
+    local text=o.text or function(key) return Stock.env(log).text(key) end
+    local named={} -- Raw key -> its words, said once a Lua load.
+    -- The words for a raw name key, or nil for a name that is no key.
+    local function words(t)
+        local key=Stock.loc_key(t)
+        if not key then return nil end
+        if not named[key] then
+            named[key]=Stock.plain_name(key,text)
+            log('closet names: '..key..' -> '..named[key])
+        end
+        return named[key]
+    end
+    -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed.
+    local function name_rows(lv,sb)
+        local changed=false
+        for _,s in ipairs(sb) do
+            local w=words(U.text(s.o.ItemName))
+            if w then s.o.ItemName=FText(w); changed=true end
+        end
+        if changed then pcall(function() lv:RegenerateAllEntries() end) end
+    end
+    -- SB's detail title on its own row: a raw key gets its words.
+    local function name_title(d)
+        for _,name in ipairs(List.TITLES) do
+            local t=d and child(d,name)
+            local w=t and words(U.text(t:GetText()))
+            if w then t:SetText(FText(w)) end
+        end
+    end
 
     -- The live list of the live master, or nil. No walk.
     -- note: say once per master each of WB_Equip_Set and WB_Equip_Inven that does not resolve (the tick's reads).
@@ -279,6 +317,7 @@ function List.new(o)
         if not up then note_button(set); return off(set) end
         if full(lv)~=lname then kept,filled,lname=({}),false,full(lv) end
         local sb,mine=split(lv)
+        name_rows(lv,sb)
         local k=sb[1] and List.BY_SLOT[tonumber(sb[1].o.SlotType)]
         if not sb[1] then k=List.BUTTONS[button] end
         if not k then
@@ -295,7 +334,7 @@ function List.new(o)
         local d=child(set,'WB_DetailSelect')
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
         if row and d and not hiding() then List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end)
-        elseif not row then show_detail(set,true) end
+        elseif not row then show_detail(set,true); name_title(not hiding() and d) end
         return kind
     end
     function self.refresh() dirty=true end
