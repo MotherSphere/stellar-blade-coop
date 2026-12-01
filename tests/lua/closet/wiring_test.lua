@@ -334,6 +334,34 @@ local tests = {
     end,
     -- The studio part (closet/equip/studio.lua): one, with added parts (the PARTS pick: yes), ticked by the page
     -- after the list and the salon, after the options layer, under the page's guard.
+    -- Perf round 4 (run18: the heap grew about 40 MB in 10 s idle on SB's Exterior grid, about 3.8 KB a closet pass):
+    -- idle on the grid, a closet pass (the wiring, its timer and memos, the page over stub parts) allocates next to
+    -- nothing.
+    an_idle_pass_on_the_grid_allocates_next_to_nothing = function()
+        -- The hint line drawn and quiet, as in game (a fake menu takes no hint, so the real line would be drawn again
+        -- each frame; closet/equip/hints_test.lua covers its quiet frames).
+        local noop = function() end
+        package.loaded['closet.equip.hints'] = {new = function()
+            return setmetatable({}, {__index = function() return noop end})
+        end}
+        local M, _, logged = wire({})
+        package.loaded['closet.equip.hints'] = nil
+        -- The pause menu as UE4SS gives it (a fake that answers type and IsValid; a plain table made every U.valid
+        -- raise, an error string a call).
+        local master = {type = function() return 'UObject' end, IsValid = function() return true end,
+            GetFullName = function() return 'WB_PauseMenu_C /Engine/Transient.Menu' end,
+            GetAddress = function() return 1 end}
+        arm(M, master)
+        for _ = 1, 50 do M.closet.tick() end
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        local n = 2000
+        for _ = 1, n do M.closet.tick() end
+        local kb = (collectgarbage('count') - before) / n
+        collectgarbage('restart')
+        ok(kb < 0.25, ('%.3f KB a pass'):format(kb))
+        same(logged, {}, 'nothing raised')
+    end,
     the_studio_ticks_after_the_options_layer = function()
         local M, _, logged, given = wire({})
         eq(given.studio.parts, true, 'added parts')

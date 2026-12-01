@@ -357,7 +357,16 @@ function EquipPage.new(o)
     end
     -- Perf round (one local: the page's function is at Lua's 200 locals): n page ticks since the page went up
     -- (EquipPage.WARM), refused[look sig] = when a look the studio refused is asked again.
-    local pace={n=0,refused={}}
+    local pace={n=0,refused={},hints={}}
+    -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a hint table kept per slot while its
+    -- fields stay; a new one a frame was garbage (closet/equip/hints.lua compares the fields, not the tables).
+    function pace.hint(slot,a,b,id,key,text,short)
+        local k=pace.hints[slot]
+        if k and k[1]==a and k[2]==b and k.id==id and k.key==key and k.text==text and k.short==short then return k end
+        k={a,b,id=id,key=key,text=text,short=short}
+        pace.hints[slot]=k
+        return k
+    end
     function pace.ok(k) return pace.n>=math.min(k,EquipPage.WARM) end
     -- True once the cursor rested EquipPage.HOVER_WEAR s on the same row (kind, our row's id, the engine index) at
     -- clock t; until then the next list read is pulled to the rest's end. No string is built: fields compared.
@@ -2283,11 +2292,12 @@ function EquipPage.new(o)
                         -- UI_FaceButton_Top also paints the keyboard F next to its glyph (game check of
                         -- aae42b6a: a white circle and F crowded together). A text-only hint matches SB's
                         -- own salon prompts (ESC Back).
-                        line[#line+1]=o.pad_device and o.pad_device() and {'Y  '..c,'None',id='colour',short=cs and 'Y  '..cs}
-                            or {c,'None',key='F',id='colour',short=cs}
+                        line[#line+1]=o.pad_device and o.pad_device()
+                            and pace.hint('colour','Y  '..c,'None','colour',nil,nil,cs and 'Y  '..cs)
+                            or pace.hint('colour',c,'None','colour','F',nil,cs)
                     else
-                        line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour',short=cs}
-                            or {c,'None',key='Right',text='Right arrow',id='colour',short=cs}
+                        line[#line+1]=o.pad_device and o.pad_device() and pace.hint('colour',c,'UI_DPad_Right','colour',nil,nil,cs)
+                            or pace.hint('colour',c,'None','colour','Right','Right arrow',cs)
                     end
                 end
             end
@@ -2295,7 +2305,7 @@ function EquipPage.new(o)
                 local t=(o.words and o.words() or {}).closet
                 local eq=t and t.equip
                 if eq and eq.hints and eq.sorts then
-                    local h={eq.hints.sort:format(eq.sorts[sort]),'UI_FaceButton_Top'}
+                    local h=pace.hint('sort',eq.hints.sort:format(eq.sorts[sort]),'UI_FaceButton_Top')
                     line=line or {}
                     table.insert(line,1,h)
                 end
@@ -2306,11 +2316,12 @@ function EquipPage.new(o)
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 if eq and eq.hints and eq.sorts then
                     line=line or {}
-                    table.insert(line,1,{eq.hints.sort:format(region_label(e) or ''),'UI_FaceButton_Top',id='region_sort'})
+                    table.insert(line,1,pace.hint('region_sort',eq.hints.sort:format(region_label(e) or ''),
+                        'UI_FaceButton_Top','region_sort'))
                     local row=region.selected()
                     if row and row.fit and row.slot then
-                        line[#line+1]=o.pad_device and o.pad_device() and {eq.hints.fav,'UI_RightThumbstick',id='fav'}
-                            or {eq.hints.fav,'None',key='G',id='fav'}
+                        line[#line+1]=o.pad_device and o.pad_device() and pace.hint('fav',eq.hints.fav,'UI_RightThumbstick','fav')
+                            or pace.hint('fav',eq.hints.fav,'None','fav','G')
                     end
                 end
             end
@@ -2320,8 +2331,8 @@ function EquipPage.new(o)
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 if eq and eq.hints then
                     line=line or {}
-                    line[#line+1]=o.pad_device and o.pad_device() and {eq.hints.fav,'UI_RightThumbstick',id='fav'}
-                        or {eq.hints.fav,'None',key='G',id='fav'}
+                    line[#line+1]=o.pad_device and o.pad_device() and pace.hint('fav',eq.hints.fav,'UI_RightThumbstick','fav')
+                        or pace.hint('fav',eq.hints.fav,'None','fav','G')
                 end
             end
             -- The Body page off a pack piece: the Shape page (D-pad Right, the Right arrow, a click on this hint).
@@ -2329,8 +2340,8 @@ function EquipPage.new(o)
                 local w=((o.words and o.words() or {}).closet or {}).options
                 if w and w.shape then
                     line=line or {}
-                    line[#line+1]=o.pad_device and o.pad_device() and {w.shape,'UI_DPad_Right',id='shape'}
-                        or {w.shape,'None',key='Right',text='Right arrow',id='shape'}
+                    line[#line+1]=o.pad_device and o.pad_device() and pace.hint('shape',w.shape,'UI_DPad_Right','shape')
+                        or pace.hint('shape',w.shape,'None','shape','Right','Right arrow')
                 end
             end
             local ph=presets_hints()
