@@ -273,6 +273,20 @@ local tests = {
             eq(studio.MeshBody.SkeletalMesh.path, OWN, 'off gives the studio body its mesh back')
         end)
     end,
+    -- Perf round 3: a dress with no store (the studio) builds no line to keep: the head's line is never asked.
+    no_store_builds_no_line = function()
+        with_head(function(w, h)
+            local lines = 0
+            function h.line() lines = lines + 1; return h.out end
+            local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, clock = function() return w.now end,
+                head = h})
+            assert(d.wear(HAIR_ONLY))
+            eq(lines, 0, 'no line without a store')
+            local kept = headed(w, h)
+            assert(kept.wear(HAIR_ONLY))
+            ok(lines > 0, 'a stored dress still keeps its line')
+        end)
+    end,
     -- watch=false: the studio has no outside change to fight. Its body set to another mesh stays so.
     no_watch_ignores_an_outside_change = function()
         local w = world()

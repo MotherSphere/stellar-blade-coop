@@ -516,6 +516,9 @@ function Dress.new(o)
     end
 
     local function keep()
+        -- No store (the Equipment page's studio): no line built (perf round 3: Dress.words and the head's line at each
+        -- hover wear).
+        if not o.store then return nil end
         if not state then return store.clear() end
         local added={}
         for _,a in ipairs(state.added) do added[#added+1]=a.mesh end
