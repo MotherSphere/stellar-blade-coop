@@ -111,7 +111,8 @@
 --     look); select (pad A, Enter, Space, a left click) on Save current look saves EVE's whole look as a preset, then
 --     its name page opens over the list; on a preset row its preset page (Load, Overwrite with current look, Rename,
 --     Delete) opens over the list. Back (B, Esc, a right click) on those pages opens the list again, the row that
---     opened them selected; Load and Delete's Yes close every page (the focus back on the Presets button). The Colour
+--     opened them selected (land); a Yes/No question opens on No (B8); Load and Delete's Yes close every page (the
+--     focus back on the Presets button). The Colour
 --     key does nothing there. Its list and pages show Select (A, Enter) and Back (B, Esc) hints, the name page also
 --     Change letter (D-pad Left and Right, the arrows); a click on each does its word (presets_hints, page_hint).
 --     A click on our button that SB's own button took too (not seen in the probe, kept safe): SB's list showing at the
@@ -717,6 +718,24 @@ function EquipPage.new(o)
         log("equip: the Hair Salon's root is not a canvas: no closet page there")
         return nil
     end
+    -- The kit's cursor (on the page's first row at its show) walked down onto our row id (the page is flat: one
+    -- line a row). B7: back onto the row that opened the page above; B8: a Yes/No question opens on No.
+    local function land(id,why)
+        if not (id and kit) then return end
+        local i=0
+        for _,c in ipairs(pm.categories({})) do
+            for _,sec in ipairs(c.sections) do
+                for _,r in ipairs(sec.rows) do
+                    if r.id==id then
+                        for _=1,i do kit.nav('down',clock()) end
+                        log('equip: the cursor on '..tostring(id)..' ('..why..')')
+                        return
+                    end
+                    i=i+1
+                end
+            end
+        end
+    end
     local function open(how,from,same)
         local e={how=how,from=from,same=same}
         local top=stack[#stack]
@@ -748,6 +767,7 @@ function EquipPage.new(o)
         how()
         stack[#stack+1]=e
         kit.show(true)
+        if pm.kind()=='confirm' then land('no','a Yes/No question opens on No') end
         self.hold(1)
         return not gone()
     end
@@ -821,6 +841,7 @@ function EquipPage.new(o)
         else
             stack[#stack].how()
             kit.show(true)
+            land(e.from,'back on the row that opened the page')
             gone()
         end
         return true
@@ -1241,8 +1262,8 @@ function EquipPage.new(o)
         if not t then return end
         if t[1]=='back' then back()
         elseif t[1]=='close' then while #stack>0 do back() end
-        elseif t[1]=='name' then open(function() pm.open_name(t[2]) end)
-        elseif t[1]=='confirm' then open(function() pm.open_confirm(t[2]) end) end
+        elseif t[1]=='name' then open(function() pm.open_name(t[2]) end,pm.pressed())
+        elseif t[1]=='confirm' then open(function() pm.open_confirm(t[2]) end,pm.pressed()) end
     end
     -- The direction held now for a slider's repeat: the keys (nav_held: 4 left, 8 right [R main/boot.lua coop_nav]),
     -- the D-pad (h, coop_held: 1 Left alone, 3 Right alone) or the left stick's x past half (pad_levels' fifth).

@@ -336,13 +336,15 @@ function PageModel.new(o)
             option('no', eq.no, function() return 'closet', 'back' end)})}
     end
     -- online_page's owner of one of our rows (online_model.lua's contract): change for left and right, select.
+    local pressed = nil -- The id of the row selected last (B7: the row a page opened from it lands on at its back).
     function self.owner(r)
         if not mine[r] then return nil end
         local pointed = nil
         return {point = function(_, x) pointed = x end, current = function() return pointed end,
             change = function(_, _, dir) return r.run(dir, false) end,
-            select = function() return r.run(1, true) end}
+            select = function() pressed = r.id; return r.run(1, true) end}
     end
+    function self.pressed() return pressed end
     function self.forget() end -- No confirm window: Yes and No are rows.
 
     function self.open_outfit(fit, look, who)

@@ -228,8 +228,9 @@ local function make(w, real, opts)
         local f = pm[k]
         pm[k] = function(a, b, c) s.opens[#s.opens + 1] = {k, a, b, c}; return f(a, b, c) end
     end
-    -- The online page: K.at is the id of its cursor's row (nil: the first row); select, left, right and a click press
-    -- it through the model's owner and hand the answer to the page's act, as online_page's press does.
+    -- The online page: K.at is the id of its cursor's row (nil: the first row; a show puts it there, down walks to the
+    -- next row, as the real page's flat rows); select, left, right and a click press it through the model's owner and
+    -- hand the answer to the page's act, as online_page's press does.
     local K = {navs = {}, shows = {}, clicks = 0, ticks = 0, removes = 0, builds = 0, forgets = 0, off = false}
     local function press(word)
         local r
@@ -257,9 +258,19 @@ local function make(w, real, opts)
                 return true
             end,
             off = function() return K.off end, forget = function() K.forgets = K.forgets + 1 end,
-            show = function(on) K.shows[#K.shows + 1] = on; K.up = on end, shown = function() return K.up end,
+            show = function(on) K.shows[#K.shows + 1] = on; K.up = on; if on then K.at = nil end end,
+            shown = function() return K.up end,
             nav = function(word, now)
                 K.navs[#K.navs + 1] = word
+                if word == 'down' then
+                    local ids = {}
+                    for _, c in ipairs(K.opts.model.categories({})) do
+                        for _, sec in ipairs(c.sections) do for _, x in ipairs(sec.rows) do ids[#ids + 1] = x.id end end
+                    end
+                    local i = 1
+                    for k, id in ipairs(ids) do if id == K.at then i = k end end
+                    K.at = ids[i % #ids + 1]
+                end
                 if word == 'select' or word == 'left' or word == 'right' then press(word) end
             end,
             -- K.miss: the click finds no row under the mouse (the game check of c6cf001 on the preset page).
@@ -2138,6 +2149,30 @@ return run('page', {
         L.alias = 'BS_Raven'; p.tick()
         eq(#s.wears, 0, 'no SB-equip rule either')
     end,
+    -- B7 (game check of 30fbada4): back from the name page and No on the Delete question put the cursor on Load. The
+    -- row that opened them is under the cursor again. B8: Delete's and Overwrite's questions open on No.
+    back_lands_on_the_row_that_opened_the_page = function()
+        local p, s, _, _, _, _, R = on_button({}, 'presets')
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.key('select')
+        same(opened(s), {'open_preset', 1})
+        s.K.at = 'rename'; p.key('select')
+        same(opened(s), {'open_name', 1})
+        p.key('back')
+        same(opened(s), {'open_preset', 1}) eq(s.K.at, 'rename', 'back from the name page: on Rename')
+        eq(count(s.logs, 'equip: the cursor on rename (back on the row that opened the page)'), 1)
+        s.K.at = 'delete'; p.key('select')
+        same(opened(s), {'open_confirm', {delete = 1}}) eq(s.K.at, 'no', 'the Delete question opens on No')
+        eq(count(s.logs, 'equip: the cursor on no (a Yes/No question opens on No)'), 1)
+        p.key('select')
+        eq(s.deletes, nil, 'No keeps the preset') same(opened(s), {'open_preset', 1})
+        eq(s.K.at, 'delete', 'No: on Delete')
+        s.K.at = 'overwrite'; p.key('select')
+        same(opened(s), {'open_confirm', {overwrite = 1}}) eq(s.K.at, 'no', 'the Overwrite question opens on No')
+        p.key('back')
+        same(opened(s), {'open_preset', 1}) eq(s.K.at, 'overwrite', 'back: on Overwrite')
+    end,
     back_pops_one_level = function()
         local p, s, _, _, _, _, R = on_button({}, 'presets')
         p.pad('select')
@@ -2270,7 +2305,8 @@ return run('page', {
         p.stop()
         eq(s.K.removes, 1, 'the canvas out of the master') eq(s.K.forgets, 1) eq(s.W.inven.vis, 4)
     end,
-    -- The real online page over the real page model, flat (no list): No on the Yes/No page reaches the act as back.
+    -- The real online page over the real page model, flat (no list): the Yes/No page opens on No (B8), select there
+    -- reaches the act as back.
     a_real_online_page_runs_no_as_back = function()
         local find, construct = StaticFindObject, StaticConstructObject
         StaticFindObject = function(path) if path:find('^/Script/UMG%.') then return any(path) end return find(path) end
@@ -2279,7 +2315,7 @@ return run('page', {
             local p, s, L = make({}, true)
             L.on('clear_thumbs'); p.tick()
             eq(p.pad('select'), true) eq(p.showing(), true) eq(s.W.inven.vis, HIDDEN)
-            p.pad('down'); p.pad('select')
+            p.pad('select')
             eq(p.showing(), false, 'No: back') same(s.thumbs, {}, 'no call') eq(s.W.inven.vis, 4)
         end)
         StaticFindObject, StaticConstructObject = find, construct
