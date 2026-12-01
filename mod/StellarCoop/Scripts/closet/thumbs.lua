@@ -351,10 +351,26 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
 end
 function Thumbs.framing_off() return frame.off end
 
+-- A texture by object path while it is in memory, never a load: core/unreal.lua's object_at, the engine's name-hash
+-- find once proven (execConv_SoftObjectReferenceToObject 0x14482c540 calls FSoftObjectPath::ResolveObject
+-- 0x142b82f40, whose only lookup is StaticFindObject 0x142b957b0 at 0x142b82f9a; build 26123051). Until the proof
+-- (no pawn yet), or where the soft call fails, UE4SS's StaticFindObject walk.
+function Thumbs.find(path)
+    local ok, x, known = pcall(function() return U.object_at(path, U.controller()) end)
+    if ok and known ~= nil then return U.valid(x) end
+    return U.valid(StaticFindObject(path))
+end
+-- The lookup of a pack image path in steps: 'find' (in memory), 'load' (LoadAsset), 'found' (in memory again).
+local LOOKUP = {'find', 'load', 'found'}
+
 -- Build or reuse the square cache PNG for fit. source is a pack OutfitImage object path or a Texture2D.
 -- User pak files are never written. nil and why: 'off' (framing is off for this Lua load), 'no texture' (the image
--- did not load: the tile keeps its pack icon), 'no world' (try again later) or the frame's error.
-function Thumbs.ensure_framed(root, id, source, world)
+-- did not load: the tile keeps its pack icon), 'no world' (try again later), 'later' (stage only: the next step waits
+-- for the next call) or the frame's error.
+-- stage (B12 review of 8a2c3e45: each failing lookup still took 120 to 170 ms in one call): a table the caller keeps
+-- per fit. With it, one step a call: the find, LoadAsset, the second find, then the frame, each on its own call.
+-- Without it, all steps in one call. stage.steps counts the lookup steps taken.
+function Thumbs.ensure_framed(root, id, source, world, stage)
     if not (root and id) then return nil,'no folder' end
     local dest = Thumbs.framed_file(root, id)
     if Thumbs.fs.exists(dest) then return dest end
@@ -368,13 +384,21 @@ function Thumbs.ensure_framed(root, id, source, world)
         -- shortcut: a pack that starts to load its image under the same path keeps the glyph until its .none file is
         -- deleted; check per pak mount if packs ever load their images late.
         if Thumbs.fs.read(none) == path then return nil,'no texture' end
-        -- U.find is StaticFindObject: one walk of the object array for a path not in memory (no second walk here).
-        local ok, got = pcall(function() return U.valid(U.find(path)) end)
-        tex = ok and got or nil
-        if not tex and type(LoadAsset) == 'function' then -- Not in memory yet: load it, as closet/dress.lua does.
-            pcall(LoadAsset, path)
-            ok, got = pcall(function() return U.valid(StaticFindObject(path)) end)
-            tex = ok and got or nil
+        local st = stage or {}
+        tex = U.valid(st.tex)
+        while not tex and (st.n or 0) < #LOOKUP do
+            st.n = (st.n or 0) + 1
+            st.steps = (st.steps or 0) + 1
+            local step = LOOKUP[st.n]
+            if step == 'load' then
+                if type(LoadAsset) == 'function' then pcall(LoadAsset, path) end -- As closet/dress.lua does.
+            else
+                local ok, got = pcall(Thumbs.find, path)
+                tex = ok and got or nil
+            end
+            st.tex = tex
+            if tex and stage then return nil,'later' end -- Found: framed at the next call.
+            if stage and st.n < #LOOKUP then return nil,'later' end
         end
     elseif source then
         tex = U.valid(source)

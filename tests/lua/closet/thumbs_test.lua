@@ -945,6 +945,33 @@ local tests = {
         StaticFindObject, LoadAsset = sfo, la
         f.done()
     end,
+    -- Review of 8a2c3e45 (B12): with a stage, one step a call. A failing path: the find, LoadAsset, the second find on
+    -- three calls ('later', 'later', 'no texture'). A path found in memory is framed at the next call.
+    a_staged_lookup_takes_one_step_a_call = function()
+        local f
+        f = frame_fake(function(_, w, rt, canvas, size, ctx)
+            canvas.Canvas = f.canvas
+            ctx.RenderTarget = rt
+        end)
+        local finds, loads, find, la = 0, 0, Thumbs.find, LoadAsset
+        Thumbs.find = function(p) finds = finds + 1; if p == '/Game/Pack/Icon.Icon' then return f.tex end end
+        LoadAsset = function() loads = loads + 1 end
+        local st = {}
+        local got, why = Thumbs.ensure_framed('M', 'gone', '/Game/Pack/Gone.Gone', f.world, st)
+        eq(why, 'later') eq(finds, 1) eq(loads, 0)
+        got, why = Thumbs.ensure_framed('M', 'gone', '/Game/Pack/Gone.Gone', f.world, st)
+        eq(why, 'later') eq(finds, 1) eq(loads, 1)
+        got, why = Thumbs.ensure_framed('M', 'gone', '/Game/Pack/Gone.Gone', f.world, st)
+        eq(got, nil) eq(why, 'no texture') eq(finds, 2) eq(loads, 1) eq(st.steps, 3)
+        eq(f.files[Thumbs.none_file('M', 'gone')], '/Game/Pack/Gone.Gone', 'marked')
+        st = {}
+        got, why = Thumbs.ensure_framed('M', 'packed', "Texture2D'/Game/Pack/Icon.Icon'", f.world, st)
+        eq(why, 'later', 'found: framed at the next call') eq(f.count('draw'), 0)
+        got, why = Thumbs.ensure_framed('M', 'packed', "Texture2D'/Game/Pack/Icon.Icon'", f.world, st)
+        eq(why, nil) eq(got, Thumbs.framed_file('M', 'packed')) eq(finds, 3, 'no new find')
+        Thumbs.find, LoadAsset = find, la
+        f.done()
+    end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
         local dirs = {}

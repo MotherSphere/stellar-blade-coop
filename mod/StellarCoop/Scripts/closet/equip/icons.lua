@@ -20,6 +20,9 @@
 -- framed or preview PNG only while this engine frame's imports took under BUDGET; a later row takes its slot's glyph
 -- and its file waits for frame_next like a framing. frame_next does one waiting icon a call, also when its image does
 -- not load (it went on to the next: 37 images at about 170 ms each in one call). pass() says a frame over SLOW.
+-- Review of 8a2c3e45: one failing lookup (walk, LoadAsset, walk) still took 120 to 170 ms in one call. frame_next now
+-- takes one lookup step a call (closet/thumbs.lua's ensure_framed with a stage: the find, LoadAsset, the second find,
+-- then the frame) and does nothing in a frame whose imports already took BUDGET.
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Thumbs=require('closet.thumbs')
@@ -70,6 +73,7 @@ function Icons.new(o)
     local cache,said={},{}
     local waiting,wanted,framed,total={},{},0,0 -- Fits in frame order, fit -> pack image, framed and asked this load.
     local failed={} -- Fits whose pack image did not load: their rows take their slot's glyph.
+    local stages={} -- Fit -> its lookup's stage over calls (closet/thumbs.lua's ensure_framed), with its time.
     -- B15 (game check of 0e3cff2c: most CNS Head rows drew a generic suit outline): each fit's icon decision, said
     -- once a Lua load (its OutfitImage path, the framed file, the glyph's reason). Whether the image loads is said by
     -- frame_next ('framed N of M' or 'did not load'): a lookup here of a path not in memory costs 4 to 35 ms a row
@@ -180,6 +184,7 @@ function Icons.new(o)
     -- An image that does not load is said once and dropped (its rows take their slot's glyph from then on); with no
     -- world it waits for a later call.
     function self.frame_next()
+        if spent>=Icons.BUDGET then return nil end -- This frame's imports took the budget: the next frame goes on.
         if #waiting>0 then
             local fit=waiting[1]
             local file=files[fit]
@@ -190,10 +195,15 @@ function Icons.new(o)
                 if p then return fit,p,t end
                 return nil
             end
+            local st=stages[fit] or {ms=0}
+            stages[fit]=st
             local t0=clock()
-            local made,why,took,parts=timed('frame',Thumbs.ensure_framed,o.folder,fit,wanted[fit],o.world and o.world())
-            if why=='no world' then return nil end
+            local made,why,took,parts=timed('frame',Thumbs.ensure_framed,o.folder,fit,wanted[fit],o.world and o.world(),
+                st)
+            st.ms=st.ms+(clock()-t0)*1000
+            if why=='later' or why=='no world' then return nil end
             table.remove(waiting,1)
+            stages[fit]=nil
             if made then
                 framed=framed+1
                 local p=exists(made) and timed('import',self.path,made)
@@ -210,8 +220,8 @@ function Icons.new(o)
                 return nil
             end
             failed[fit]=true
-            log(('closet thumbs: %s image %s did not load: its rows take the glyph (%.0f ms)'):format(fit,
-                tostring(wanted[fit]),(clock()-t0)*1000))
+            log(('closet thumbs: %s image %s did not load: its rows take the glyph (%.0f ms in %d steps, one a frame)')
+                :format(fit,tostring(wanted[fit]),st.ms,st.steps or 0))
         end
     end
     function self.waiting() return #waiting end

@@ -128,7 +128,7 @@ return run('icons', {
         icons.pass()
         eq(#spy.logs, n, 'a light frame says nothing')
         eq(icons.row({fit = 'c3', slot = 'FullOutfit'}), "Texture2D'/Engine/Transient.c3.png'", 'cached: no budget')
-        for _ = 1, 7 do icons.frame_next() end
+        for _ = 1, 7 do icons.frame_next(); icons.pass() end -- One a frame: each frame ends with pass().
         eq(icons.waiting(), 0)
         eq(icons.row({fit = 'c10', slot = 'FullOutfit'}), "Texture2D'/Engine/Transient.c10.png'", 'all in at the end')
     end,
@@ -239,6 +239,49 @@ return run('icons', {
         eq(n, 1, 'the decision said once')
         icons.row({fit = 'c.suit', slot = 'Mask'})
         ok(table.concat(spy.logs, ' | '):find('c.suit (Mask): glyph: no OutfitImage; OutfitImage none', 1, true))
+    end,
+    -- Review of 8a2c3e45 (B12): a failing lookup (find, LoadAsset, find) took 120 to 170 ms in one call. frame_next
+    -- takes one engine step a call; the third call says it did not load and marks it.
+    a_failing_lookup_takes_one_engine_step_a_call = function()
+        local Thumbs = require('closet.thumbs')
+        local find, fs, la = Thumbs.find, Thumbs.fs, LoadAsset
+        local steps, files = 0, {}
+        Thumbs.find = function() steps = steps + 1 end
+        LoadAsset = function() steps = steps + 1 end
+        Thumbs.fs = {exists = function() return false end, read = function(p) return files[p] end,
+            write = function(p, v) files[p] = v end}
+        local icons, spy = make({folder = 'M'})
+        icons.row({fit = 'p.gone', icon = '/Game/P/Gone.Gone'})
+        icons.row({fit = 'c.suit', icon = '/Game/P/S.S'})
+        for call = 1, 3 do
+            eq(icons.frame_next(), nil)
+            eq(steps, call, 'one engine step in call ' .. call)
+            icons.pass()
+        end
+        eq(icons.waiting(), 1, 'the next fit waits for the next call')
+        Thumbs.find, Thumbs.fs, LoadAsset = find, fs, la
+        eq(files[Thumbs.none_file('M', 'p.gone')], '/Game/P/Gone.Gone', 'marked')
+        ok(table.concat(spy.logs, ' | '):find('p.gone image /Game/P/Gone.Gone did not load: its rows take the glyph'
+            .. ' (0 ms in 3 steps, one a frame)', 1, true), table.concat(spy.logs, ' | '))
+    end,
+    -- A frame whose row imports took BUDGET does no frame_next work; the next frame goes on.
+    frame_next_waits_when_the_frame_took_its_budget = function()
+        local Thumbs = require('closet.thumbs')
+        local ensure = Thumbs.ensure_framed
+        local asked = 0
+        Thumbs.ensure_framed = function() asked = asked + 1; return nil, 'later' end
+        local now = 0
+        local icons = make({folder = 'M', clock = function() return now end,
+            exists = function(f) return f == Thumbs.framed_file('M', 'c1') end,
+            cost = function() now = now + Icons.BUDGET end,
+            textures = setmetatable({}, {__index = function() return tex('/Engine/Transient.T') end})})
+        icons.row({fit = 'c1', slot = 'FullOutfit'})
+        icons.row({fit = 'p.hair', icon = '/Game/P/H.H'})
+        eq(icons.frame_next(), nil) eq(asked, 0, 'no lookup in a frame over its budget')
+        icons.pass()
+        icons.frame_next()
+        eq(asked, 1, 'the next frame goes on')
+        Thumbs.ensure_framed = ensure
     end,
     -- A hair pack with no OutfitImage and no preview picture: said once (its tile shows the glyph or SB's icon).
     a_hair_pack_with_no_image_is_said_once = function()
