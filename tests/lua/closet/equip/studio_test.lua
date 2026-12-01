@@ -345,6 +345,39 @@ run('studio_test', {
         eq(#w.L.paints, 0, 'quiet: no paint')
         ok(kb < 20, ('100 quiet ticks allocated %.1f KB'):format(kb))
     end),
+    -- Perf round 4 (run18: studio 19-22 ms once a second): the RECHECK of a quiet studio takes one target a tick (each
+    -- comrade, then EVE); the fits' meshes are walked again only when the catalogue changed; the studio's full name is
+    -- read once a closet pass.
+    a_recheck_takes_one_target_a_tick = done(function()
+        local pass = 1
+        local w = world({pass = function() return pass end})
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 4 do pass = pass + 1; w.studio.tick() end
+        local Fits = require('closet.fits')
+        local all, walks = Fits.all, 0
+        Fits.all = function(...) walks = walks + 1; return all(...) end
+        local names = 0
+        local full = w.s1.GetFullName
+        w.s1.GetFullName = function(...) names = names + 1; return full(...) end
+        w.L.paints = {}
+        w.now = w.now + require('closet.equip.studio').RECHECK
+        local seen = {}
+        for _ = 1, 4 do
+            pass = pass + 1
+            w.studio.tick() w.studio.tick() -- Twice in one pass: one full name read.
+            local targets = {}
+            for _, p in ipairs(w.L.paints) do
+                local t = p.layer == 'lily' and 'lily' or p.layer == 'adam' and 'adam' or 'eve'
+                if not targets[t] then targets[t] = true; targets[#targets + 1] = t; seen[t] = true end
+            end
+            ok(#targets <= 1, 'one target a tick: ' .. table.concat(targets, ' '))
+            w.L.paints = {}
+        end
+        Fits.all = all
+        ok(seen.lily and seen.eve, 'Lily and EVE each rechecked')
+        eq(walks, 0, 'the fits not walked again')
+        eq(names, 4, 'one full name a pass')
+    end),
     -- A new look on the studio (a show, a re-apply) paints from scratch: its materials and curves are new.
     a_new_look_paints_again = done(function()
         local w = world()
@@ -761,6 +794,7 @@ run('studio_test', {
         for k, v in pairs(Fits.PACKS['p.suit']) do v2[k] = v end
         v2.Mesh = V2
         Fits.PACKS['p.suit'] = v2 -- The same table: only the entry changes.
+        Fits.REV = Fits.REV + 1 -- As Fits.choose and options.lua's fallback count it.
         w.studio.forget()
         w.s1.MeshBody.SkeletalMesh = w.assets[V2] -- Variant 2 on Mesh_Body.
         ok(w.studio.show(SUIT_LOOK)) w.studio.tick()

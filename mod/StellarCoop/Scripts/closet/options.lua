@@ -238,6 +238,7 @@ function Options.new(o)
             elseif f and not dress.loads(f.Mesh) then
                 -- Fits.CHOSEN keeps v: the next pack scan tries it again (the pack may be fixed).
                 Fits.PACKS[fit]=Fits.pack(Fits.ITEMS[fit],1)
+                Fits.REV=Fits.REV+1 -- Changed in place: the studio's mesh set made again.
                 redress[fit]=true
                 say('options: '..fit..' variant '..v..': its mesh does not load: the first is worn')
             end

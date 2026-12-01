@@ -85,10 +85,18 @@ function Studio.new(o)
     local paint_options,answers=o.options.painter()
     local paint_colour=o.colour.painter(answers)
     local paint_shape=o.shape.painter(answers)
-    -- The kept studio while it lives under its full name, else nil. No walk.
+    -- The kept studio while it lives under its full name, else nil. No walk. Perf round 4 (run18: about 3.8 KB of
+    -- garbage a closet pass idle on the grid): read once a closet pass (o.pass: its number, nil outside one); the
+    -- dress, the head and the camera ask it many times a frame.
+    local pass=o.pass or function() return nil end
+    local live_at,live_a=nil,nil
     local function live()
+        local p=pass()
+        if p~=nil and p==live_at then return live_a end
         local a=U.valid(actor)
-        if a and U.text(a:GetFullName())==named then return a end
+        live_a=(a and U.text(a:GetFullName())==named) and a or nil
+        live_at=p
+        return live_a
     end
     local dress,head
     local function never() return false end
@@ -145,7 +153,7 @@ function Studio.new(o)
         if now<find_at then return nil end
         a=U.valid(find())
         if not a then find_at=now+Studio.FIND; return nil end
-        actor,named=a,U.text(a:GetFullName())
+        actor,named,live_at=a,U.text(a:GetFullName()),nil
         return a
     end
     -- Whether a component the plan set wears another mesh than the planned one (SB dressed the studio again).
@@ -277,14 +285,21 @@ function Studio.new(o)
         end
         return table.concat(out,'|')
     end
-    -- Whether path is the mesh of a fit of ours (a pack suit, a hand fit).
-    -- Read each time: a variant pick (Fits.choose) changes a fit inside Fits.PACKS in place. sb_body runs on full ticks only.
+    -- Whether path is the mesh of a fit of ours (a pack suit, a hand fit). Perf round 4 (run18: studio 19-22 ms once a
+    -- second): the set of every fit's mesh, made again when the catalogue (Fits.PACKS) or its revision (Fits.REV: a
+    -- variant pick changes a fit inside Fits.PACKS in place) changed; a catalogue with no revision is walked each time.
+    local meshes,meshes_of,meshes_rev=nil,nil,nil
     local function fit_mesh(path)
         local fits=o.fits
-        for _,f in pairs(fits and (fits.all and fits.all() or fits.BY_ID) or {}) do
-            if f.Mesh==path then return true end
+        if not fits then return false end
+        local rev=fits.REV
+        if rev==nil or not meshes or meshes_of~=fits.PACKS or meshes_rev~=rev then
+            meshes,meshes_of,meshes_rev={},fits.PACKS,rev
+            for _,f in pairs(fits.all and fits.all() or fits.BY_ID or {}) do
+                if f.Mesh then meshes[f.Mesh]=true end
+            end
         end
-        return false
+        return meshes[path]==true
     end
     -- S4 (sweep of c972e17c): after a custom outfit came off (closet body none) Mesh_Body kept drawing it while SB's
     -- rows were hovered. A dress made again over a studio that still wore our mesh reads that mesh as SB's own, and SB
@@ -314,7 +329,15 @@ function Studio.new(o)
         if ok then return at end
         return x
     end
-    local function mesh_read(a,field) local c=a[field]; return c and c.SkeletalMesh end
+    -- The studio's components by field, kept for the studio object they were read on (perf round 4: each read of a
+    -- component field was a new UE4SS object a frame, nine a tick); its meshes are read each tick.
+    local comps,comps_of={},nil
+    local function mesh_read(a,field)
+        if not rawequal(a,comps_of) then comps,comps_of={},a end
+        local c=comps[field]
+        if c==nil then c=a[field] or false; comps[field]=c end
+        if c then return c.SkeletalMesh end
+    end
     local function mesh_at(a,field)
         local ok,m=pcall(mesh_read,a,field)
         if not ok then return '?' end
@@ -347,6 +370,7 @@ function Studio.new(o)
     end
     local read_now,read_kept={n=-1},{n=-1} -- This tick's values and the ones of the last quiet full tick.
     local quiet_ok,recheck_at=false,-math.huge -- read_kept holds the values after a full tick that left nothing waiting.
+    local recheck_i=0 -- The RECHECK's last target: 1..#comrades a comrade, 0 none (EVE ends it).
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -400,14 +424,22 @@ function Studio.new(o)
     -- ours: Global colours on SB's own studio look (a stock Nano Suit); the layers' ticks serve the real EVE.
     -- A walk for the studio only while the page shows a look of ours or a comrade's list (choices, a hover): a saved
     -- comrade choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
-    local full_tick
+    local full_tick,eve_tick
     function self.tick()
         local a=(choices or hovered()) and studio() or live()
         if not a then quiet_ok=false; return end
         quiet(a,read_now)
         local now=clock()
-        if quiet_ok and same(read_now,read_kept) and now<recheck_at then return end -- Nothing changed: no paint.
-        quiet_ok=false
+        if quiet_ok and same(read_now,read_kept) then
+            if now<recheck_at then return end -- Nothing changed: no paint.
+            -- Perf round 4 (run18: studio 19-22 ms once a second): the RECHECK of a quiet studio takes one target a
+            -- tick (each comrade, then EVE), never all in one frame.
+            recheck_i=recheck_i+1
+            if recheck_i<=#comrades then comrade_tick(comrades[recheck_i],a); return end
+            recheck_i=0
+            if eve_tick(a) then recheck_at=now+Studio.RECHECK; return end
+        end
+        quiet_ok,recheck_i=false,0
         if full_tick(a) then
             for _,c in ipairs(comrades) do if want_of(c)~=c.on then return end end -- A comrade's wear waits.
             quiet(a,read_kept)
@@ -421,6 +453,10 @@ function Studio.new(o)
             if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
         end
         for _,c in ipairs(comrades) do comrade_tick(c,a) end
+        return eve_tick(a)
+    end
+    -- EVE's part of a full tick: true when it ended with nothing left to do.
+    function eve_tick(a)
         local plan=choices and dress.plan()
         -- A look of ours not put on yet (no plan) is left to the wear below.
         local fine,e=pcall(sb_body,a,plan and plan.body or (choices~=nil and plan==nil))
@@ -523,7 +559,7 @@ function Studio.new(o)
             ..(seen>cap and (', first '..cap..' listed') or ''))
     end
     function self.forget()
-        actor,named,choices=nil,nil,nil
+        actor,named,choices,live_at=nil,nil,nil,nil
         make()
     end
     -- coop off: SB's own look back on a studio that still lives, then forgotten.

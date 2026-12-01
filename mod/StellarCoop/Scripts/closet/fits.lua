@@ -84,6 +84,7 @@ Fits.BY_ID = {
 
 -- The pack fits of the catalogue last given to Fits.use (closet/wiring.lua, at each pack scan), by UniqueFitID.
 Fits.PACKS = {}
+Fits.REV = 0 -- Counts the in-place changes of Fits.PACKS (a variant pick): a cache of its fits keys on PACKS and REV.
 
 -- A pack's name for the menu: its file name without the .dekcns.json ending (with or without the dot).
 local function pack_name(file)
@@ -179,7 +180,7 @@ function Fits.choose(fit_id, v)
     local fit = item and Fits.pack(item, v)
     if item and not fit then return false end
     Fits.CHOSEN[fit_id] = v ~= 1 and v or nil
-    if fit then Fits.PACKS[fit_id] = fit end
+    if fit then Fits.PACKS[fit_id] = fit; Fits.REV = Fits.REV + 1 end
     return true
 end
 

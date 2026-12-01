@@ -116,7 +116,10 @@ for _,k in ipairs(Comrades.KINDS) do
     comrade_stores[k]=M.link and M.link.store(Comrades[k].file)
 end
 local lily_colour=comrade_colours.lily
-local studio=Studio.new({stores=comrade_stores,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+-- Inside M.closet.tick (in_pass), pass_n numbers the closet pass: the parts' once-a-pass memos (per_pass below).
+local in_pass,pass_n=false,0
+local function closet_pass() return in_pass and pass_n or nil end
+local studio=Studio.new({pass=closet_pass,stores=comrade_stores,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
     colour=colour,colours=comrade_colours,shape=shape,parts=true,read_parts=read_parts})
 -- Lily in the world (closet/lily_world.lua): her closet choice and her own palette on the world Lily's body, ticked
@@ -138,7 +141,6 @@ local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=e
 local T=require('ui.text')
 -- Perf round: reads every part makes many times a pass (the pause menu, the language), kept for the pass. Inside
 -- M.closet.tick (in_pass) a memo answers its first value of the pass; outside a pass each call reads again.
-local in_pass,pass_n=false,0
 local function per_pass(read)
     local at,v=-1,nil
     return function()
