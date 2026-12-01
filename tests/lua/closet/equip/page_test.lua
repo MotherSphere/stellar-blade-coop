@@ -1131,21 +1131,16 @@ return run('page', {
         s.hint_hover = 'save_preset'; s.now = 1.45; s.clicks = 1; p.tick(); s.hint_hover = nil
         eq(#s.saves, 2, 'a second hint click 0.35 s later saves')
     end,
-    -- S5 (game check of 70ba5632): a click with no move read 'presets copy 0/1, button 0' after another window came in
-    -- front: Slate dropped the hover with the pointer still on the tile. A click within Cam.DRAG of where our tile last
-    -- read the hover is on it; a pointer that moved off is not.
-    a_click_under_the_unmoved_pointer_opens_the_tile_slate_dropped = function()
+    -- Game check of de200e32: a click on SB's Exospine tile opened our Presets page from a stale hover. A place
+    -- verdict of none opens nothing, whatever the hover and focus read.
+    a_click_placed_outside_our_tiles_ignores_a_stale_hover = function()
         local p, s, L, _, _, B, R = make({})
-        L.kind = nil; s.W.inven.vis = 1
+        L.kind = nil; s.W.inven.vis = 1; s.clicking, s.clicks = true, 0
         B.sb_hovered = function() return false end
-        s.mouse = {100, 100}; B.hover_id = 'presets'; s.now = 1; p.tick()
-        B.focus_id = 'presets'; s.now = 1.1; p.tick()
-        B.hover_id = nil; s.now = 2; p.tick()
-        eq(p.click('left'), true) same(R.opens, {'presets'})
-        eq(count(s.logs, 'equip: click on presets under the unmoved pointer (its hover read 0)'), 1)
-        p.pad('back'); s.now = 3; p.tick()
-        s.mouse = {130, 100}; s.now = 4; p.tick()
-        eq(p.click('left'), false) same(R.opens, {'presets'}, 'moved off: no tile')
+        function B.under(x, y) return nil, 'pointer ' .. x .. ',' .. y .. ': none' end
+        B.hover_id = 'presets'; B.focus_id = 'presets'; s.now = 1; p.tick()
+        s.mouse = {166, 516}; s.clicks = 1; s.now = 1.1; p.tick()
+        eq(#R.opens, 0, 'placed outside: no page')
     end,
     -- B4 (game check of 70ba5632): a click on SB's own tile opened SB's list with the keys' focus left on the tile;
     -- the next Esc did nothing. SB's ListView takes the focus when the list shows and once more a frame later;

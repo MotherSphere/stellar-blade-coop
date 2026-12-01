@@ -285,10 +285,6 @@ function EquipPage.new(o)
     -- on SB's grid the native count (left_clicks) presses too. clicks_read: the last pass read it (grid or page), so
     -- the count holds no backlog from another tab or a region page.
     local clicks_read=false
-    -- {id, x, y}: our tile hovered at the pointer's place. Slate dropped the hover with no move (the game check of
-    -- 70ba5632: 'presets copy 0/1' at a click with no move, after another window came in front): while the pointer
-    -- stays within Cam.DRAG of that place a click there is on that tile.
-    local last_hov=nil
     local sb_click=nil -- {at, n}: a left click on SB's own grid tile (B4): SB's list it opens takes the keys' focus.
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
@@ -1866,19 +1862,19 @@ function EquipPage.new(o)
         -- a hover read that misses the click must not leave it focused only).
         -- S5 (game check of 2779a9bc): the pointer inside our tile's on-screen rectangle first; IsHovered read 0 on
         -- Presets under the still pointer. IsHovered stays the second sign.
-        local placed=nil
+        -- A place verdict is final (game check of de200e32: a stale hover opened Presets on a click on SB's
+        -- Exospine tile); hover and focus decide only where the place cannot be read.
+        local placed,by_place=nil,false
         if #stack==0 and button=='left' and px and py and buttons.under and not salon.shown() then
             local line
             placed,line=buttons.under(px,py)
-            log('equip: grid click by place: '..line)
+            by_place=line~=nil
+            log('equip: grid click by place: '..tostring(line))
         end
-        local hovered=#stack==0 and button=='left' and (placed or buttons.hovered and (buttons.hovered() or hov))
-        local f=not hovered and #stack==0 and button=='left' and buttons.focused and buttons.focused()
+        local hovered=#stack==0 and button=='left' and (placed or not by_place and buttons.hovered and
+            (buttons.hovered() or hov))
+        local f=not hovered and not by_place and #stack==0 and button=='left' and buttons.focused and buttons.focused()
         if f and f~=focus.id then hovered=f end -- Focused by this click: the last frame's read had another.
-        if #stack==0 and button=='left' and not hovered and last_hov and not salon.shown() then
-            hovered=last_hov.id
-            log('equip: click on '..hovered..' under the unmoved pointer (its hover read 0)')
-        end
         if #stack==0 and button=='left' and not hovered then
             clicked=clock()
             -- What our buttons read at a click that found none (the game check of b2183eca: a click on a small tile
@@ -2116,14 +2112,6 @@ function EquipPage.new(o)
                     else log('equip: '..hov..' hovered after the click: opened'); open_region(hov) end
                 end
             end
-            -- last_hov: kept while the pointer stays within Cam.DRAG of where our tile last read the hover.
-            if hov or last_hov then
-                local px,py=nil,nil
-                if o.pointer then px,py=o.pointer() end
-                if hov and px and py then last_hov={id=hov,x=px,y=py}
-                elseif last_hov and not (px and py and math.abs(px-last_hov.x)+math.abs(py-last_hov.y)<
-                        require('closet.equip.camera').DRAG) then last_hov=nil end
-            end
             -- B4 (game check of 70ba5632): a click on SB's own tile opened SB's list with the keys' focus left on the
             -- tile (the next Esc did nothing). SB's ListView takes the focus when the list shows, and once more at
             -- the next pass (Slate's focus may come a frame late). 'focused' only when SetUserFocus ran.
@@ -2360,7 +2348,7 @@ function EquipPage.new(o)
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
-        texts_at,hint_wait,last_hov,sb_click,clicks_read=nil,nil,nil,nil,false
+        texts_at,hint_wait,sb_click,clicks_read=nil,nil,nil,false
         pcall(put_back,{hid=cam_bars}) -- SB's hint bar back from the camera mode.
         cam_bars={}
         top(false)
