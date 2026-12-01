@@ -61,6 +61,7 @@ Salon.HOLD='WB_Common_HoldButton' -- SPACE Apply all [V Ghidra FUN_141e2b3d0].
 Salon.COUNT,Salon.NEED='Text_CountValue','Text_NeedValue' -- The swatch index (1/3) [V Ghidra FUN_141e2b3d0].
 Salon.GRID_CHILD='WB_GridList' -- The grid widget name under the master [V Ghidra FUN_141e234f0].
 Salon.THUMB='Image_Item_Thumb'
+Salon.SAY_ENTRIES=15 -- Drawn entries the one-shot entry lines name: the first three rows of five.
 -- Our pack icons sit inside SB's 256x256 tile frame by the transparent pad of their framed PNG (closet/thumbs.lua
 -- INSET), never by a render scale: SetRenderScale on the tile's Image (0904b09c) left every custom tile blank (game
 -- check of 8498f988).
@@ -338,6 +339,40 @@ function Salon.new(o)
         log("salon: SB's tile image: "..image_line(sb_img))
         log('salon: our tile image: '..image_line(our_img))
     end
+    -- One-shot diagnostic (game check of 6baae99f: a gap at row 2 column 1 of the salon grid): once a Lua load after
+    -- the fill, one line per drawn entry (the first Salon.SAY_ENTRIES): its list index, the tile's alias, Index,
+    -- Equiped, name and icon path, the entry's visibility and its icon Image. It names the tile drawn blank.
+    local said_entries=false
+    local function say_entries(tv)
+        if said_entries or not filled then return end
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if not (found and lib) then return end
+        local n=0
+        U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
+            e=U.valid(e)
+            if not e or n>=Salon.SAY_ENTRIES then return end
+            n=n+1
+            local bits={}
+            local function add(k,f)
+                local ok,v=pcall(f)
+                bits[#bits+1]=k..' '..(ok and tostring(v) or '?')
+            end
+            local it=U.valid(lib:GetListItemObject(e))
+            add('at',function() return tv:GetIndexForItem(it) end)
+            add('ours',function() return ours(it) end)
+            add('alias',function() return U.text(it.ItemAlias) end)
+            add('index',function() return it.Index end)
+            add('equiped',function() return it.Equiped end)
+            add('name',function() return U.text(it.ItemName) end)
+            add('icon path',function() return U.text(it.IconAssetPath) end)
+            add('entry vis',function() return e:GetVisibility() end)
+            add('opacity',function() return e:GetRenderOpacity() end)
+            local img=thumb(e)
+            bits[#bits+1]=img and image_line(img) or 'no icon Image'
+            log('salon: entry '..n..': '..table.concat(bits,', '))
+        end)
+        if n>0 then said_entries=true end
+    end
     local self={}
     -- Salon up: our tiles added when missing, our tile's text in the detail panel. Salon down: forget.
     function self.tick()
@@ -415,6 +450,7 @@ function Salon.new(o)
                 end)
             end
         end)
+        pcall(say_entries,tv)
         local row,item=self.hovered()
         local sel=U.valid(tv:BP_GetSelectedItem())
         stepped_at=sel and tv:GetIndexForItem(sel) or stepped_at

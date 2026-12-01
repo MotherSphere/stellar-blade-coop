@@ -434,6 +434,13 @@ return run('salon', {
             if l:find('salon: our tile image: ', 1, true) and l:find('size 256x256', 1, true) then our_line = our_line + 1 end
         end
         eq(sb_line, 1, 'once') eq(our_line, 1, 'once, with its brush size')
+        -- Game check of 6baae99f (a gap at row 2 column 1): one line per drawn entry, once a Lua load.
+        local entry_lines = {}
+        for _, l in ipairs(spy.logs) do
+            if l:find('salon: entry ', 1, true) then entry_lines[#entry_lines + 1] = l end
+        end
+        eq(#entry_lines, 3, 'one line per drawn entry, once')
+        ok(entry_lines[1]:find('alias HR_0', 1, true) and entry_lines[3]:find('ours true', 1, true), entry_lines[1])
     end,
     -- SALON_UP: a visible grid with a TileView_ItemList while the hint bar says HairSalon or HairSalon_Back.
     find_takes_the_salon_grid_only_while_the_salon_is_up = function()
@@ -479,13 +486,19 @@ return run('salon', {
         F.reset()
         local g = grid(sb(2))
         local s, spy = make({now = g})
+        -- The one-shot entry lines (each new Salon) are left out here.
+        local function lines()
+            local out = {}
+            for _, l in ipairs(spy.logs) do if not l:find('salon: entry ', 1, true) then out[#out + 1] = l end end
+            return out
+        end
         s.tick()
-        same(spy.logs, {"salon: 3 tiles added after SB's 2"})
+        same(lines(), {"salon: 3 tiles added after SB's 2"})
         F.reset()
         g = grid(sb(2))
         s, spy = make({now = g}, {n = 0})
         s.tick() s.forget() s.tick()
-        same(spy.logs, {'salon: no hair row to add', "salon: 0 tiles added after SB's 2",
+        same(lines(), {'salon: no hair row to add', "salon: 0 tiles added after SB's 2",
             "salon: 0 tiles added after SB's 2"})
         F.reset()
         g = grid(sb(2))
@@ -494,7 +507,7 @@ return run('salon', {
         StaticConstructObject = function() return nil end
         s.tick() s.forget() s.tick()
         StaticConstructObject = construct
-        same(spy.logs, {'salon: a tile was not made', "salon: 0 tiles added after SB's 2",
+        same(lines(), {'salon: a tile was not made', "salon: 0 tiles added after SB's 2",
             "salon: 0 tiles added after SB's 2"})
     end,
     an_empty_grid_with_no_class_is_quiet = function()
