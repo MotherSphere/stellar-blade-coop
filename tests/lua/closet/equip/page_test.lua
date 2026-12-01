@@ -747,6 +747,17 @@ return run('page', {
         eq(p.pad('select'), true) eq(R.up, true) eq(p.pad('back'), true)
         same(sent, {}, "SB's list open: no event")
     end,
+    -- B4 (game check of 30fbada4): a click on our tile while SB's list shows focused our tile; the first Esc then did
+    -- nothing. SB's list takes the keys' focus back.
+    a_click_on_our_tile_over_sbs_list_gives_it_the_focus_back = function()
+        local p, s, _, _, _, B, R = on_button({}, nil)
+        local focused = 0
+        s.W.lv.SetUserFocus = function() focused = focused + 1 end
+        B.hover_id = 'presets'
+        s.W.inven.vis = 4 -- SB's Nano Suit list.
+        eq(p.click('left'), true) eq(#R.opens, 0) eq(focused, 1, "SB's ListView focused again")
+        eq(count(s.logs, "equip: SB's list opened by the click: no region page; SB's list focused again"), 1)
+    end,
     -- In game the first Esc on the grid right after a region page was swallowed: the focus was back on our button,
     -- whose hold 1 kept SB's Cancel and whose back only moved the focus. Now back there is SB's (pick passes Cancel).
     back_on_our_button_is_sbs_back = function()

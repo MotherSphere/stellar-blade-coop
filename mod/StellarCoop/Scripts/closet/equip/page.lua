@@ -641,6 +641,13 @@ function EquipPage.new(o)
         end)
         if not ok then why('focus',"SB's list not focused: "..tostring(err)) end
     end
+    -- A left click on our tile while SB's list shows (SB's own tile took that click, or SB's list was open): no region
+    -- page. B4 (game check of 30fbada4): the first Esc after such a click did nothing, the second left SB's list. The
+    -- press focused our tile (UMG focuses a button on its press), so SB's list lost the keys' focus: it is given back.
+    local function sb_took(on)
+        focus_sb(nil)
+        log("equip: SB's list opened by the click"..on..": no region page; SB's list focused again")
+    end
     -- true when the online page turned itself off (an engine error): the stack closed with one line.
     local function gone()
         if not (kit and kit.off()) then return false end
@@ -1690,7 +1697,7 @@ function EquipPage.new(o)
         end
         if hovered then
             -- SB's own button took the click too and opened its list: no region page over it.
-            if sb_list_shown() then log("equip: SB's list opened by the click: no region page"); return true end
+            if sb_list_shown() then sb_took(''); return true end
             return open_region(hovered)
         end
         if #stack==0 and button=='right' and salon.shown() then -- The mouse's Colour key on our hair tile.
@@ -1840,7 +1847,7 @@ function EquipPage.new(o)
                 -- Focused after a left click that found no button (Slate's focus came after the click's read).
                 if f and clicked and clock()-clicked<=EquipPage.CLICK_FOCUS then
                     clicked=nil
-                    if sb_list_shown() then log("equip: SB's list opened by the click: no region page")
+                    if sb_list_shown() then sb_took('')
                     else log('equip: '..f..' focused by the click a frame later: opened'); open_region(f) end
                 end
             end
@@ -1855,7 +1862,7 @@ function EquipPage.new(o)
                 if #stack>0 or moved or clock()-ca.at>EquipPage.CLICK_FOCUS then click_at=nil
                 elseif hov then
                     click_at,clicked=nil,nil
-                    if sb_list_shown() then log("equip: SB's list opened by the click on "..hov..': no region page')
+                    if sb_list_shown() then sb_took(' on '..hov)
                     else log('equip: '..hov..' hovered after the click: opened'); open_region(hov) end
                 end
             end
