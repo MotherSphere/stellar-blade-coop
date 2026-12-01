@@ -25,6 +25,14 @@ local function mesh(path, n)
     for i = 1, n do m.Materials[i] = {MaterialInterface = obj(path .. ':M' .. (i - 1))} end
     return m
 end
+-- A material with these vector parameter names (as VectorParameterValues lists them) and a parent.
+local function mat(path, vecs, parent)
+    local m = obj(path)
+    m.VectorParameterValues = {}
+    for _, n in ipairs(vecs or {}) do m.VectorParameterValues[#m.VectorParameterValues + 1] = {ParameterInfo = {Name = n}} end
+    m.Parent = parent
+    return m
+end
 -- A skeletal mesh component (tests/lua/closet/dress_test.lua's): each SetSkeletalMesh counted in w.sets.
 local addresses = 0
 local function component(w, path, owner)
@@ -59,6 +67,11 @@ local OWN = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29.CH_P_EVE_29' -- The 
 local SB_SUIT = '/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09.CH_P_EVE_09' -- SB's re-dress [V P3 log:623].
 local SB_HAIR = '/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01.EVE_HR_01' -- Mesh_Frindge's own [V P3 log:27].
 local SUIT, HAIR, EAR = '/Game/P/V1.V1', '/Game/H/Hair.Hair', '/Game/E/Ear.Ear'
+-- Lily's studio body mesh on her Clothes list [game log 30 Nov 2026 18:36:12]; a Lily pack outfit's mesh.
+local LILY_OWN = '/Game/Art/Character/NPC/CH_NPC_Lily_02/CH_NPC_Lily_02_TypeB.CH_NPC_Lily_02_TypeB'
+local LSUIT = '/Game/L/Lily.Lily'
+-- Her skin's parent [game log 30 Nov 2026: MI_NPC_Lilly_Body_01 parent MA_Skin_EVE].
+local SKIN_PARENT = '/Game/Art/Character/Common/MA_Skin_EVE.MA_Skin_EVE'
 local MESH = {['h.hair'] = HAIR, ['e.ear'] = EAR}
 local SLOT_PART = {Hair = 'SBHair', EarringL = 'SBAccSlot1'}
 
@@ -101,13 +114,15 @@ end
 -- The fake options, colour and shape layers: each painter counted, each paint recorded {layer, parts, again}.
 local function layers(w)
     local L = {made = {options = 0, colour = 0, shape = 0}, paints = {}, ticks = 0}
+    -- Each paint names its painter: 'colour1' EVE's, 'colour2' Lily's (made in that order).
     L.answers = {owns = function() return false end, holds = function() return false end, shaped = function() end}
     local function painter(name)
         return function(given)
             L.made[name] = L.made[name] + 1
-            L[name .. '_given'] = given
+            L[name .. '_given'] = L[name .. '_given'] or given
+            local id = name .. L.made[name]
             local paint = function(parts, again)
-                L.paints[#L.paints + 1] = {layer = name, parts = parts, again = again}
+                L.paints[#L.paints + 1] = {layer = name, painter = id, parts = parts, again = again}
                 return 0
             end
             if name == 'options' then return paint, L.answers end
@@ -135,6 +150,7 @@ local function actor(w, name)
     add('Mesh_Frindge', 'Mesh_Frindge', SB_HAIR)
     add('Mesh_Ponytail', 'Mesh_Ponytail')
     add('Mesh_Acc1', 'Mesh_Acc1')
+    add('Lily_Mesh_Body', 'Lily_Mesh_Body', LILY_OWN) -- [game log 30 Nov 18:36:12: Lily_Mesh_Body wears it].
     function s:K2_GetComponentsByClass() return {table.unpack(self.comps)} end
     function s:AddComponentByClass() error('the studio adds no mesh (parts=false)') end
     return s
@@ -143,7 +159,7 @@ end
 -- A world with the studio s1, the pack suit, hair and earring, and a Studio over them. o: overrides for Studio.new.
 local function world(o)
     local w = {assets = {}, log = {}, sets = {}, now = 100}
-    for _, p in ipairs({OWN, SB_SUIT, SB_HAIR, SUIT, HAIR, EAR}) do w.assets[p] = mesh(p, 4) end
+    for _, p in ipairs({OWN, SB_SUIT, SB_HAIR, SUIT, HAIR, EAR, LILY_OWN, LSUIT}) do w.assets[p] = mesh(p, 4) end
     StaticFindObject = function(path)
         if path:find('^/Game/') then return w.assets[path] end
         return obj(path)
@@ -156,7 +172,7 @@ local function world(o)
     package.loaded['closet.equip.studio'] = nil
     local Fits = require('closet.fits')
     Fits.use({['p.suit'] = item('p.suit', 'FullOutfit', SUIT), ['h.hair'] = item('h.hair', 'Hair', HAIR),
-        ['e.ear'] = item('e.ear', 'EarringL', EAR)})
+        ['e.ear'] = item('e.ear', 'EarringL', EAR), ['l.suit'] = item('l.suit', 'FullOutfit', LSUIT)})
     w.s1 = actor(w, 'BP_Studio_GameMenu_2')
     w.found = w.s1
     w.finds = 0
@@ -181,6 +197,17 @@ local function count(w, needle)
     local n = 0
     for _, l in ipairs(w.log) do if l:find(needle, 1, true) then n = n + 1 end end
     return n
+end
+-- EVE's painters' paints (not Lily's: options2, colour2).
+local function eves(w)
+    local out = {}
+    for _, p in ipairs(w.L.paints) do if p.painter:sub(-1) == '1' then out[#out + 1] = p end end
+    return out
+end
+local function by(w, painter)
+    local out = {}
+    for _, p in ipairs(w.L.paints) do if p.painter == painter then out[#out + 1] = p end end
+    return out
 end
 local SUIT_LOOK, HAIR_LOOK, EAR_LOOK = {{fit = 'p.suit'}}, {{fit = 'h.hair', slots = {'Hair'}}},
     {{fit = 'e.ear', slots = {'EarringL'}}}
@@ -209,20 +236,20 @@ run('studio_test', {
         w.L.paints = {}
         w.studio.tick()
         eq(path(w.s1.MeshBody), SUIT, 'the suit back')
-        eq(w.L.paints[1].layer, 'options', 'the options painter first')
-        eq(w.L.paints[1].parts[1].c, w.s1.MeshBody, 'with the studio parts')
+        eq(eves(w)[1].layer, 'options', 'the options painter first')
+        eq(eves(w)[1].parts[1].c, w.s1.MeshBody, 'with the studio parts')
     end),
     the_studio_paints_with_its_own_painters = done(function()
         local w = world()
-        same(w.L.made, {options = 1, colour = 1, shape = 1}, 'each painter made once in new')
+        same(w.L.made, {options = 2, colour = 2, shape = 1}, "each painter made once in new, Lily's options and colour too")
         eq(w.L.colour_given, w.L.answers, 'the colour painter asks the studio options answers')
         eq(w.L.shape_given, w.L.answers, 'the shape painter too')
         ok(w.studio.show(SUIT_LOOK))
         w.studio.tick() w.studio.tick()
-        same(w.L.made, {options = 1, colour = 1, shape = 1}, 'no other painter made')
+        same(w.L.made, {options = 2, colour = 2, shape = 1}, 'no other painter made')
         eq(w.L.ticks, 0, "the layers' own ticks are never called")
         local layers_seen = {}
-        for i = 1, 3 do layers_seen[i] = w.L.paints[i].layer end
+        for i = 1, 3 do layers_seen[i] = eves(w)[i].layer end
         same(layers_seen, {'options', 'colour', 'shape'}, 'the three painters in order')
     end),
     -- A new look on the studio (a show, a re-apply) paints from scratch: its materials and curves are new.
@@ -230,14 +257,14 @@ run('studio_test', {
         local w = world()
         ok(w.studio.show(SUIT_LOOK))
         w.studio.tick()
-        for _, p in ipairs(w.L.paints) do eq(p.again, true, p.layer .. ': the first paint of a look') end
+        for _, p in ipairs(eves(w)) do eq(p.again, true, p.layer .. ': the first paint of a look') end
         w.L.paints = {}
         w.studio.tick()
-        for _, p in ipairs(w.L.paints) do eq(p.again, false, p.layer .. ': the same look') end
+        for _, p in ipairs(eves(w)) do eq(p.again, false, p.layer .. ': the same look') end
         w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT]
         w.L.paints = {}
         w.studio.tick()
-        for _, p in ipairs(w.L.paints) do eq(p.again, true, p.layer .. ': after a re-apply') end
+        for _, p in ipairs(eves(w)) do eq(p.again, true, p.layer .. ': after a re-apply') end
     end),
     a_late_sb_redress_is_undone = done(function()
         local w = world()
@@ -276,14 +303,16 @@ run('studio_test', {
         eq(path(w.s1.MeshBody), OWN, "SB's own body mesh back")
         eq(w.studio.showing(), nil)
         w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT]
+        w.s1.MeshBody.mats[1] = mat('/Game/S/MI_Suit.MI_Suit', {'BaseTint'})
         local sets = #w.sets
         w.L.paints = {}
         w.studio.tick()
         eq(#w.sets, sets, 'no SetSkeletalMesh') eq(path(w.s1.MeshBody), SB_SUIT, "SB's re-dress stays")
-        eq(#w.L.paints, 1, 'Global colours paint SB\'s own look')
-        eq(w.L.paints[1].layer, 'colour')
-        eq(w.L.paints[1].parts[1].c, w.s1.MeshBody)
-        eq(w.L.paints[1].parts[1].slots[0], 'FullOutfit')
+        local p = by(w, 'colour1')
+        eq(#p, 1, "Global colours paint SB's own look")
+        eq(p[1].parts[1].c, w.s1.MeshBody)
+        same(p[1].parts[1].slots, {[1] = 'FullOutfit'}, 'only the slot with a tint parameter')
+        same(p[1].parts[1].tints, {[1] = 'BaseTint'})
     end),
     a_freed_studio_is_not_read = done(function()
         local w = world()
@@ -346,5 +375,132 @@ run('studio_test', {
         eq(#w.sets, sets, 'no SetSkeletalMesh') eq(w.finds, finds, 'no find') eq(w.studio.showing(), nil)
         ok(w.studio.show(SUIT_LOOK))
         eq(path(w.s1.MeshBody), SUIT, 'a new show dresses it again')
+    end),
+    -- Lily's CNS outfit: a hover previews it on the studio's Lily_Mesh_Body, never on EVE's Mesh_Body; SB's re-dress
+    -- of Lily is undone; SB's row (false) gives SB's Lily back.
+    a_lily_hover_previews_on_lily_mesh_body = done(function()
+        local w = world()
+        local lily = w.s1.Lily_Mesh_Body
+        w.studio.lily('l.suit')
+        w.studio.actor() w.studio.tick()
+        eq(path(lily), LSUIT, 'the outfit on Lily_Mesh_Body') eq(path(w.s1.MeshBody), OWN, 'EVE untouched')
+        eq(count(w, 'lily: preview l.suit on Lily_Mesh_Body'), 1)
+        w.studio.tick()
+        eq(count(w, 'lily: preview l.suit on Lily_Mesh_Body'), 1, 'put on once')
+        lily.SkeletalMesh = w.assets[LILY_OWN]
+        w.studio.tick()
+        eq(path(lily), LSUIT, "SB's re-dress undone")
+        w.studio.lily(false)
+        w.studio.tick()
+        eq(path(lily), LILY_OWN, "SB's row: SB's own Lily back")
+        eq(path(w.s1.MeshBody), OWN, 'EVE still untouched')
+    end),
+    -- Wear keeps the outfit as Lily's closet choice in its own file; it shows whenever Lily shows; Unequip gives SB's
+    -- Lily back and clears the file; a new Lua load wears the kept choice.
+    a_lily_wear_is_kept = done(function()
+        local file = {}
+        local store = {save = function(l) file.line = l; return true end, load = function() return file.line end,
+            clear = function() file.line = nil end}
+        local w = world({lily_store = store})
+        local lily = w.s1.Lily_Mesh_Body
+        ok(w.studio.lily_wear('l.suit'))
+        eq(file.line, 'l.suit', 'kept in its file') eq(w.studio.lily_worn(), 'l.suit')
+        eq(count(w, 'lily: worn l.suit'), 1)
+        eq(count(w, 'lily: only the studio'), 1, 'no world Lily: said once')
+        w.studio.lily(nil)
+        w.studio.actor() w.studio.tick()
+        eq(path(lily), LSUIT, 'off her list: her worn choice shows')
+        w.studio.lily(false) w.studio.tick()
+        eq(path(lily), LILY_OWN, "SB's row hovered: SB's Lily")
+        w.studio.lily(nil) w.studio.tick()
+        eq(path(lily), LSUIT)
+        ok(w.studio.lily_wear(nil))
+        w.studio.tick()
+        eq(path(lily), LILY_OWN, "Unequip: SB's Lily back") eq(file.line, nil, 'the file cleared')
+        file.line = 'l.suit'
+        local w2 = world({lily_store = store})
+        eq(w2.studio.lily_worn(), 'l.suit', 'read at new')
+        w2.studio.actor() w2.studio.tick()
+        eq(path(w2.s1.Lily_Mesh_Body), LSUIT, 'the kept choice on a new studio')
+    end),
+    -- Lily with no mesh (not shown): nothing is put on until SB gives her one.
+    a_lily_with_no_mesh_waits = done(function()
+        local w = world()
+        local lily = w.s1.Lily_Mesh_Body
+        lily.SkeletalMesh = nil
+        w.studio.lily('l.suit')
+        w.studio.actor() w.studio.tick()
+        eq(path(lily), nil, 'nothing put on') eq(#w.sets, 0)
+        lily.SkeletalMesh = w.assets[LILY_OWN]
+        w.studio.tick()
+        eq(path(lily), LSUIT, 'put on once she shows')
+    end),
+    -- Lily's look is painted by her own options and colour painters, with her parts only.
+    lily_paints_with_her_own_painters = done(function()
+        local w = world()
+        w.studio.lily('l.suit')
+        w.studio.actor() w.studio.tick()
+        local lc, lo = by(w, 'colour2'), by(w, 'options2')
+        ok(#lc > 0 and #lo > 0, "Lily's painters ran")
+        eq(lc[#lc].parts[1].c, w.s1.Lily_Mesh_Body, 'her colour paint on Lily_Mesh_Body')
+        for _, p in ipairs(by(w, 'colour1')) do
+            for _, part in ipairs(p.parts) do ok(part.c ~= w.s1.Lily_Mesh_Body, "EVE's painter never paints Lily") end
+        end
+    end),
+    -- A stock look: the slots whose material (or a parent) has a tint parameter, named per slot; her skin (parent
+    -- MA_Skin_EVE) and a slot with none are left out; one line per component and mesh.
+    stock_tints_follow_the_material = done(function()
+        local w = world()
+        local body = w.s1.MeshBody
+        body.mats[0] = mat('/Game/S/MI_Skin.MI_Skin', {'BaseTint'}, mat(SKIN_PARENT))
+        body.mats[1] = mat('/Game/S/MI_Suit.MI_Suit', {'BaseTint'})
+        body.mats[2] = mat('/Game/S/MI_Plain.MI_Plain', {})
+        body.mats[3] = mat('/Game/S/MI_Cloth.MI_Cloth', {}, mat('/Game/S/MA_Cloth.MA_Cloth', {'Base Color Tint'}))
+        w.studio.actor() w.studio.tick() w.studio.tick()
+        local p = by(w, 'colour1')
+        same(p[#p].parts[1].slots, {[1] = 'FullOutfit', [3] = 'FullOutfit'})
+        same(p[#p].parts[1].tints, {[1] = 'BaseTint', [3] = 'Base Color Tint'})
+        eq(count(w, 'colour: stock ' .. OWN .. ' on Class ' .. LEVEL .. 'BP_Studio_GameMenu_2.Mesh_Body: 2 param(s) '
+            .. 'BaseTint, Base Color Tint'), 1, 'said once')
+        eq(w.studio.stock_tints(), 2, "EVE's stock tint slots")
+    end),
+    stock_with_no_tint_parameter_is_said = done(function()
+        local w = world()
+        w.studio.actor() w.studio.tick()
+        eq(w.studio.stock_tints(), 0)
+        eq(count(w, 'colour: stock ' .. OWN .. ' on Class ' .. LEVEL .. 'BP_Studio_GameMenu_2.Mesh_Body: 0 param(s)'), 1)
+    end),
+    -- Lily's stock outfit (SB's row on her list): her own painter tints her body slots, never her skin.
+    lily_stock_tints = done(function()
+        local w = world()
+        local lily = w.s1.Lily_Mesh_Body
+        lily.mats[0] = mat('/Game/L/MI_NPC_Lilly_Body_01.MI_NPC_Lilly_Body_01', {'BaseTint'}, mat(SKIN_PARENT))
+        lily.mats[1] = mat('/Game/L/MI_Upper.MI_Upper', {'BaseTint'})
+        w.studio.lily(false)
+        w.studio.actor() w.studio.tick()
+        local p = by(w, 'colour2')
+        eq(p[#p].parts[1].c, lily) same(p[#p].parts[1].slots, {[1] = 'FullOutfit'})
+        eq(w.studio.stock_tints(), 1, "Lily's side: her stock tint slots")
+    end),
+    -- coop off: each colour painter gives its slots back (an empty paint) before SB's look comes back.
+    stop_gives_the_stock_tints_back = done(function()
+        local w = world()
+        w.s1.MeshBody.mats[1] = mat('/Game/S/MI_Suit.MI_Suit', {'BaseTint'})
+        w.studio.actor() w.studio.tick()
+        w.studio.stop()
+        local p, l = by(w, 'colour1'), by(w, 'colour2')
+        same(p[#p].parts, {}, "EVE's painter gives back") same(l[#l].parts, {}, "Lily's painter gives back")
+    end),
+    -- Each shown look change dumps every skeletal component of the studio (K2_GetComponentsByClass) once per mesh:
+    -- its name, mesh, each slot's material, parent and parameter names, the parent chain's too.
+    a_look_change_dumps_the_studio_components = done(function()
+        local w = world()
+        w.s1.Lily_Mesh_Body.mats[1] = mat('/Game/L/MI_Upper.MI_Upper', {}, mat('/Game/L/MA_Up.MA_Up', {'BaseTint'}))
+        w.studio.actor() w.studio.tick()
+        eq(count(w, 'studio: material dump look mesh ' .. LILY_OWN), 1, 'Lily_Mesh_Body dumped by the walk')
+        eq(count(w, 'slot 1 /Game/L/MI_Upper.MI_Upper parent /Game/L/MA_Up.MA_Up params vec:BaseTint'), 1,
+            "the parent's parameter names")
+        w.studio.tick()
+        eq(count(w, 'studio: material dump look mesh ' .. LILY_OWN), 1, 'once per mesh')
     end),
 })
