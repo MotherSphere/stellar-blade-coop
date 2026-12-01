@@ -1683,12 +1683,12 @@ return run('page', {
         end
         L.kind = 'lily'
         L.on('custom:y'); p.tick()
-        local h = has({'Right arrow  Colour & options', 'None'})
-        ok(h, 'the keyboard hint on our Lily row') eq(h.id, 'colour')
+        local h = has({'Colour & options', 'None'})
+        ok(h, 'the keyboard hint on our Lily row') eq(h.id, 'colour') eq(h.key, 'Right') eq(h.text, 'Right arrow')
         eq(p.key('right'), true) eq(p.showing(), true) eq(opened(s)[2], 'y')
         p.key('back') eq(p.showing(), false)
         L.sb(); p.tick()
-        ok(has({'Right arrow  Colour & options', 'None'}), "on SB's Lily stock row, as on Eve's")
+        ok(has({'Colour & options', 'None'}), "on SB's Lily stock row, as on Eve's")
         eq(p.key('right'), true, 'Right opens Global colours on Lily stock rows')
         eq(p.showing(), true) eq(opened(s)[2], nil)
     end,
@@ -1698,8 +1698,9 @@ return run('page', {
             for _, h in ipairs(s.hint_line or {}) do if h[1] == want[1] and h[2] == want[2] then return h end end
         end
         L.on('custom:x'); p.tick()
-        local h = has({'Right arrow  Colour & options', 'None'})
-        ok(h, 'the keyboard hint') eq(h.id, 'colour') ok(has({'C  Camera/Lighting', 'None'}), 'beside the camera hint')
+        local h = has({'Colour & options', 'None'})
+        ok(h, 'the keyboard hint') eq(h.id, 'colour') eq(h.key, 'Right')
+        ok(has({'Camera/Lighting', 'None'}).key == 'C', 'beside the camera hint, its key C')
         s.pad_dev = true; p.tick()
         ok(has({'Colour & options', 'UI_DPad_Right'}), 'the pad hint')
         L.sb(); p.tick() ok(has({'Colour & options', 'UI_DPad_Right'}), "on SB's suit row in SB's sort")
@@ -2272,10 +2273,14 @@ return run('page', {
         s.pad_dev = false; p.tick()
         line = shows[#shows]
         eq(#line, 7, 'the keyboard line with the light keys and Shift + right drag')
-        eq(line[7][1], 'Shift+I J K L  ' .. h.pan) eq(line[7][2], 'None') eq(line[1][1], 'C  ' .. h.leave)
+        eq(line[7][1], 'Shift+I J K L  ' .. h.pan) eq(line[7][2], 'None')
+        same(line[1], {h.leave, 'None', key = 'C'}, "SB's key icon C")
+        same(line[2], {h.reset, 'None', key = 'BackSpace', text = 'Backspace'})
+        same(line[6], {h.light, 'None', key = 'V'})
         eq(line[4][1], 'Left Right PgUp PgDn  ' .. h.move) eq(line[3][1], 'Shift+Right drag  ' .. h.move)
         p.key('cam_mode'); p.tick()
-        same(shows[#shows], {{'Right arrow  ' .. h.colour, 'None', id = 'colour'}, {'C  ' .. h.camera, 'None'}})
+        same(shows[#shows], {{h.colour, 'None', key = 'Right', text = 'Right arrow', id = 'colour'},
+            {h.camera, 'None', key = 'C'}})
         same(s.tells, {}, 'no notice')
         -- A region page: no camera line.
         L.kind = nil; s.W.inven.vis = 1; p.tick()
@@ -2347,12 +2352,12 @@ return run('page', {
         local p, s, L, S = make({FullOutfit = 'x'})
         L.kind = nil; S.up = true
         S.sel = row('pack:h2'); p.tick()
-        local function has(label, icon)
+        local function has(label, icon, key)
             for _, h in ipairs(s.hint_line or {}) do
-                if h[1] == label and h[2] == icon and h.id == 'colour' then return true end
+                if h[1] == label and h[2] == icon and h.id == 'colour' and h.key == key then return true end
             end
         end
-        ok(has('F  Colour & options', 'None'), 'the keyboard salon hint')
+        ok(has('Colour & options', 'None', 'F'), 'the keyboard salon hint: the F key icon')
         s.pad_dev = true; p.tick()
         ok(has('Y  Colour & options', 'None'), 'the pad salon hint (Y, no crowded glyph)')
         eq(p.key('right'), true) same(S.steps, {'right'}) eq(p.showing(), false, 'Right does not open options')

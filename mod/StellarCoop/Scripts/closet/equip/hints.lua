@@ -7,10 +7,16 @@
 -- WidgetBlueprintLibrary's Create in the pause menu's root canvas at fixed numbers: no geometry reads while paused
 -- [V P4 log P11]. The line is made again when the hints or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
 --
--- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log}
--- Hints.new(o) -> {show(list), shown() -> list|nil, hovered() -> id|nil, stop()}: list {{label, icon, icon2, id=}, ...}
--- right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the label alone (the keyboard's words). A
--- hint with an id is clickable: hovered() gives the id of the one under the mouse (its IsHovered), for the page's click.
+-- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log, and for tests key_texture=fn(key)
+--     -> Texture2D|nil, sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets}
+-- Hints.new(o) -> {show(list), shown() -> list|nil, hovered() -> id|nil, stop()}: list {{label, icon, icon2, id=,
+-- key=, text=}, ...} right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the label alone (the
+-- keyboard's words). A hint with an id is clickable: hovered() gives the id of the one under the mouse (its
+-- IsHovered), for the page's click.
+-- A keyboard hint with key (a texture name, 'C') draws SB's square key icon like SB's own bar (R View Stats, ESC):
+-- KeyIcon_KeyBoard_<key> (Hints.key_path) on the Image that SB's own hints draw their key icons on. That Image's name
+-- is read from SB's live hints (the one whose brush is a KeyIcon_KeyBoard_ texture), never guessed, one line. A key
+-- with no texture, or no such Image read, keeps its text (text, else key) before the label, one line each.
 -- shortcut: IsHovered on SB's indicator made clickable is not seen in game yet, check it at the game check.
 -- Hints.layout(list) -> {x, y} of each: right to left from RIGHT on the row at Y; a hint that would pass LEFT starts
 -- the next row up (ROW higher) from RIGHT again. Hints.width(hint) -> its width by its glyphs and label columns, so a long label never
@@ -29,6 +35,11 @@ Hints.LEFT,Hints.RIGHT,Hints.Y,Hints.ROW=1920,3640,1880,90
 -- overlapped the words (game check of 6b1fa8d): about twice that each. shortcut: estimated, no geometry while paused.
 Hints.PAD,Hints.GLYPH,Hints.COLUMN,Hints.GAP=24,96,32,48
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
+-- SB's keyboard key icons [R ui/kit/kit.lua KEY; game logs: KeyIcon_KeyBoard_F8, _Enter, _G].
+Hints.KEY='/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_'
+Hints.SB_HINT='WB_Common_IndicatorBtnDefault_C' -- SB's own hints, the class of Parts.CLASS.hint.
+local IMAGE='/Script/UMG.Image'
+function Hints.key_path(k) return Hints.KEY..k..'.KeyIcon_KeyBoard_'..k end
 
 local function full(x) return U.text(x:GetFullName()) end
 local function columns(text)
@@ -36,9 +47,30 @@ local function columns(text)
     for _,c in utf8.codes(text) do n=n+((c>=0x1100 and c<=0xFFE6) and 2 or 1) end
     return n
 end
+-- A key hint is a glyph wide, or its key's text wide when no icon comes.
 function Hints.width(h)
     local glyphs=(h[2]~='None' and 1 or 0)+(h[3] and 1 or 0)
-    return Hints.PAD+glyphs*Hints.GLYPH+columns(h[1])*Hints.COLUMN
+    local key=h.key and math.max(Hints.GLYPH,columns((h.text or h.key)..'  ')*Hints.COLUMN) or 0
+    return Hints.PAD+glyphs*Hints.GLYPH+key+columns(h[1])*Hints.COLUMN
+end
+-- Copied from closet/equip/buttons.lua's images: the Images of w's tree by name.
+local function images(w)
+    local out={}
+    local function go(v)
+        v=U.valid(v)
+        if not v then return end
+        if v:IsA(U.find(IMAGE)) then out[U.text(v:GetFName())]=v end
+        local n=0
+        pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+        for i=0,n-1 do go(v:GetChildAt(i)) end
+    end
+    local tree=U.valid(w and w.WidgetTree)
+    if tree then go(tree.RootWidget) end
+    return out
+end
+local function resource(img)
+    local ok,r=pcall(function() return U.text(U.valid(img.Brush.ResourceObject):GetFullName()) end)
+    return ok and r or 'none'
 end
 function Hints.layout(list)
     local out,right,y=({}),Hints.RIGHT,Hints.Y
@@ -57,6 +89,39 @@ function Hints.new(o)
     local kept={} -- {w, full}: the hints drawn.
     local sig,mname=nil,nil -- The list and the pause menu they were drawn for.
     local said=false
+    local told={}
+    local function once(m) if not told[m] then told[m]=true; log(m) end end
+    local key_texture=o.key_texture or function(k)
+        local p=Hints.key_path(k)
+        local t=U.valid(StaticFindObject(p))
+        if not t and type(LoadAsset)=='function' then pcall(LoadAsset,p); t=U.valid(StaticFindObject(p)) end
+        return t
+    end
+    local sb_hints=o.sb_hints or function() return FindAllOf and FindAllOf(Hints.SB_HINT) or {} end
+    local key_img=nil -- The Image name SB's hints draw key icons on (nil: not read yet).
+    local function key_image()
+        if key_img then return key_img end
+        local count,seen={},{}
+        U.each(sb_hints() or {},function(_,w)
+            w=U.valid(w)
+            if not w then return end
+            for name,img in pairs(images(w)) do
+                local r=resource(img)
+                if r:find('KeyIcon_KeyBoard_',1,true) then count[name]=(count[name] or 0)+1 end
+                if #seen<12 then seen[#seen+1]=name..'='..r end
+            end
+        end)
+        local n=0
+        for name,c in pairs(count) do if c>n then key_img,n=name,c end end
+        if key_img then log("equip hints: key icons on SB's Image "..key_img)
+        else once("equip hints: no key icon Image in SB's hints: "..(#seen>0 and table.concat(seen,', ') or 'none')) end
+        return key_img
+    end
+    local function texture(k)
+        local t=key_texture(k)
+        if not t then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
+        return t
+    end
     local function drop()
         for _,k in ipairs(kept) do
             pcall(function() if U.valid(k.w) and full(k.w)==k.full then k.w:RemoveFromParent() end end)
@@ -74,7 +139,9 @@ function Hints.new(o)
         local s=nil
         if list then
             local parts={}
-            for _,h in ipairs(list) do parts[#parts+1]=h[1]..'|'..h[2]..'|'..(h[3] or '')..'|'..(h.id or '') end
+            for _,h in ipairs(list) do
+                parts[#parts+1]=h[1]..'|'..h[2]..'|'..(h[3] or '')..'|'..(h.id or '')..'|'..(h.key or '')
+            end
             s=table.concat(parts,';')
         end
         local m=o.master and U.valid(o.master())
@@ -89,13 +156,26 @@ function Hints.new(o)
             local cls=assert(U.valid(StaticFindObject(Parts.CLASS.hint)),'no '..Parts.CLASS.hint)
             local at=Hints.layout(list)
             for i,h in ipairs(list) do
-                local spec=Parts.hint(at[i].x,at[i].y,h[1],h[2],h[3])
+                local tex=h.key and texture(h.key)
+                local name=tex and key_image()
+                local spoken=h.key and ((h.text or h.key)..'  '..h[1])
+                local spec=Parts.hint(at[i].x,at[i].y,name and h[1] or spoken or h[1],h[2],h[3])
                 local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
                 kept[#kept+1]={w=w,full=full(w)}
                 local slot=assert(U.valid(root:AddChildToCanvas(w)),'the root took no hint')
                 slot:SetPosition({X=spec.x,Y=spec.y})
                 slot:SetAutoSize(true)
                 spec.fill(w)
+                if name then
+                    local img=images(w)[name]
+                    if img then
+                        img:SetBrushFromTexture(tex,false)
+                        pcall(function() img:SetVisibility(4) end) -- SelfHitTestInvisible: shown.
+                    else
+                        w:SetText(FText(spoken))
+                        once('equip hints: no Image '..name..' in our hint: the key as text')
+                    end
+                end
                 if h.id then w:SetButtonClickable(true) end
             end
         end)

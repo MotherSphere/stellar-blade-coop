@@ -83,8 +83,8 @@ return run('hints', {
             local pad = {{h.leave, 'Negative'}, {h.reset, 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
                 {h.bright_hold, 'UI_FaceButton_Left'}, {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'},
                 {h.pan, 'UI_RightThumbstick'}, sort}
-            local keys = {{'C  ' .. h.leave, 'None'}, {'Backspace  ' .. h.reset, 'None'},
-                {'Shift+U O  ' .. h.bright, 'None'}, {'V  ' .. h.light, 'None'}, {'Shift+I J K L  ' .. h.pan, 'None'},
+            local keys = {{h.leave, 'None', key = 'C'}, {h.reset, 'None', key = 'BackSpace', text = 'Backspace'},
+                {'Shift+U O  ' .. h.bright, 'None'}, {h.light, 'None', key = 'V'}, {'Shift+I J K L  ' .. h.pan, 'None'},
                 sort}
             for _, line in ipairs({pad, keys}) do
                 local at = Hints.layout(line)
@@ -112,6 +112,55 @@ return run('hints', {
         local first
         for i, a in ipairs(at) do if a.y < Hints.Y and not first then first = i end end
         eq(at[first].x, Hints.RIGHT - Hints.width(wide[first]), 'the row up starts at the right')
+    end,
+    -- Schizo 1 Dec 2026: our keyboard hints drew a white dot and a letter ('C  Camera'); SB's own bar draws a square
+    -- key icon (KeyIcon_KeyBoard_<key>). A hint with a key takes that texture on the Image SB's own hints draw their
+    -- key icons on (read from SB's hints, never guessed); its label loses the key. A key with no texture, or no such
+    -- Image read, keeps the text.
+    a_key_hint_draws_sbs_key_icon = function()
+        F.reset()
+        local p = F.page({})
+        local KEY_C, KEY_ESC = F.obj('Texture2D_C'), F.obj('KeyIcon_KeyBoard_Escape')
+        local function tree(w, res)
+            local root = F.panel('Overlay')
+            local img = F.panel('Image_Key')
+            img.Brush = {ResourceObject = res}
+            function img:SetBrushFromTexture(t) self.tex = t end
+            local dot = F.panel('Image_Dot')
+            dot.Brush = {ResourceObject = F.obj('Dot')}
+            root:AddChild(dot) root:AddChild(img)
+            w.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+            w.key_img = img
+        end
+        local sb = F.panel('WB_Common_IndicatorBtnDefault')
+        KEY_ESC.GetFullName = function() return 'Texture2D /Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_Escape' end
+        tree(sb, KEY_ESC)
+        local made = F.paths[Parts.CLASS.hint].make
+        F.paths[Parts.CLASS.hint].make = function() local w = made() tree(w, nil) return w end
+        local asked = {}
+        local logs = {}
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_hints = function() return {sb} end, log = function(m) logs[#logs + 1] = m end,
+            key_texture = function(k) asked[#asked + 1] = k return k == 'C' and KEY_C or nil end})
+        h.show({{'Camera', 'None', key = 'C'}, {'Reset', 'None', key = 'BackSpace', text = 'Backspace'}})
+        local kids = p.root.children
+        eq(kids[1].text, 'Camera', 'the key is the icon') ok(kids[1].key_img.tex == KEY_C, 'on the key Image')
+        eq(kids[2].text, 'Backspace  Reset', 'no texture: the text') eq(kids[2].key_img.tex, nil)
+        same(asked, {'C', 'BackSpace'})
+        eq(Hints.key_path('C'), '/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_C.KeyIcon_KeyBoard_C')
+        ok(Hints.width({'Camera', 'None', key = 'C'}) >= Hints.PAD + Hints.GLYPH + 6 * Hints.COLUMN, 'a glyph wide')
+        ok(Hints.width({'Reset', 'None', key = 'BackSpace', text = 'Backspace'}) >= Hints.PAD + 16 * Hints.COLUMN,
+            'its text fits when no icon comes')
+        -- No Image of SB's hints holds a key icon: every key stays text.
+        F.reset()
+        p = F.page({})
+        sb.key_img.Brush.ResourceObject = F.obj('Other')
+        h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_hints = function() return {sb} end, log = function() end,
+            key_texture = function() return KEY_C end})
+        h.show({{'Camera', 'None', key = 'C'}})
+        eq(p.root.children[1].text, 'C  Camera')
+        F.paths[Parts.CLASS.hint].make = made
     end,
     no_menu_draws_nothing = function()
         F.reset()

@@ -972,10 +972,11 @@ function EquipPage.new(o)
                 {h.bright_hold,'UI_FaceButton_Left'},{h.move_hold,'UI_FaceButton_Left','UI_RightThumbstick'},
                 {h.light,'UI_DPad_Right'},{h.reset,'UI_RightThumbstick'},{h.leave,'Negative'}}
         end
-        if not cam_on then return {{'C  '..h.camera,'None'}} end
-        return {{'Shift+I J K L  '..h.pan,'None'},{'V  '..h.light,'None'},{'Shift+U O  '..h.bright,'None'},
+        -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); key chords stay text.
+        if not cam_on then return {{h.camera,'None',key='C'}} end
+        return {{'Shift+I J K L  '..h.pan,'None'},{h.light,'None',key='V'},{'Shift+U O  '..h.bright,'None'},
             {'Left Right PgUp PgDn  '..h.move,'None'},{'Shift+Right drag  '..h.move,'None'},
-            {'Backspace  '..h.reset,'None'},{'C  '..h.leave,'None'}}
+            {h.reset,'None',key='BackSpace',text='Backspace'},{h.leave,'None',key='C'}}
     end
     -- The hint line shown: reading order to the hints' right-to-left slots.
     local function show_hints(list)
@@ -1443,10 +1444,10 @@ function EquipPage.new(o)
                         -- aae42b6a: a white circle and F crowded together). A text-only hint matches SB's
                         -- own salon prompts (ESC Back).
                         line[#line+1]=o.pad_device and o.pad_device() and {'Y  '..c,'None',id='colour'}
-                            or {'F  '..c,'None',id='colour'}
+                            or {c,'None',key='F',id='colour'}
                     else
                         line[#line+1]=o.pad_device and o.pad_device() and {c,'UI_DPad_Right',id='colour'}
-                            or {'Right arrow  '..c,'None',id='colour'}
+                            or {c,'None',key='Right',text='Right arrow',id='colour'}
                     end
                 end
             end
