@@ -102,13 +102,15 @@
 --     (pad A, Enter, Space) or a left click on the button under the mouse (at the click or at the last frame's read:
 --     the click may run after Slate moved the hover or the focus), or on the one the click focused (its focus changed
 --     since the last frame's read: by this click; or at a frame up to CLICK_FOCUS s after a click that found none,
---     each such click logged with buttons.info()), opens its region's page: the first entry of the stack
+--     each such click logged with buttons.info()), or the one last hovered with the pointer not moved Cam.DRAG since
+--     (Slate may drop a hover with no move), opens its region's page: the first entry of the stack
 --     (SB's hint bar hidden, SB's grid drawn HitTestInvisible; SB's list frame shown with its ListView hidden),
 --     closet/equip/region_list.lua's ListView in SB's ListView's place (INTO) with page_model.region_rows, SB's
 --     header the page's name and its sort label blank (region_list TITLE). SB refills the list frame our page shows: its ListView
 --     showing again under a region page is Hidden again. A page opened over a region page hides SB's list frame as
 --     a first entry.
---     Back (B, Esc) on our button is SB's.
+--     Back (B, Esc) on our button is SB's. On SB's grid the left clicks come from left_clicks while it counts (the
+--     bind's then dropped; a count made before a pass that read none dropped).
 --   On a region page: the row under the cursor shows on the studio (a piece: model.choose into the worn choices; a
 --     header: the worn look); select on a piece or None (pad A, Enter, Space, a left click) wears it (model.choose
 --     then closet.wear); on a header nothing; the pad's and arrows' moves are the list's own (UMG). Back (B, Esc, a
@@ -278,6 +280,14 @@ function EquipPage.new(o)
     local clicked=nil -- When a left click found none of our buttons: a focus it gives at a later frame opens it.
     local click_at=nil -- {at, x, y}: a click that read nothing hovered on the grid: our tile hovered soon opens (S5).
     local hint_wait=nil -- {button, at}: a click that found no hint hovered (EquipPage.CLICK_HINT).
+    -- S5 (game check of 70ba5632): UE4SS's left mouse bind ran no line for two of four clicks on the Presets tile, so
+    -- on SB's grid the native count (left_clicks) presses too. clicks_read: the last pass read it (grid or page), so
+    -- the count holds no backlog from another tab or a region page.
+    local clicks_read=false
+    -- {id, x, y}: our tile hovered at the pointer's place. Slate dropped the hover with no move (the game check of
+    -- 70ba5632: 'presets copy 0/1' at a click with no move, after another window came in front): while the pointer
+    -- stays within Cam.DRAG of that place a click there is on that tile.
+    local last_hov=nil
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
     -- step changed (texts_at: the texts at the last SortIndex read), or of several the one back at its text for that
@@ -1824,8 +1834,12 @@ function EquipPage.new(o)
         return nil
     end
     -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.
-    function self.click(button)
+    -- counted: the click came from left_clicks (the pass); the bind's left click on SB's grid is then left to it.
+    function self.click(button,counted)
         if not up then return false end
+        if button=='left' and not counted and #stack==0 and not framing and clicks_counted and clicks_read then
+            return true
+        end
         local h=hints.hovered and hints.hovered()
         -- B21: SB's hint takes its hover a frame after the click; a hover starting within CLICK_HINT s acts (pass).
         local px,py=nil,nil
@@ -1837,7 +1851,7 @@ function EquipPage.new(o)
         end
         local r=h and hint_act(h,button)
         if r~=nil then return r end
-        if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
+        if button=='left' and not counted and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
         if on_region() then
             if button=='right' then
                 if region_view() and off_list() then return true end -- Over EVE: the camera's right drag turns.
@@ -1851,6 +1865,10 @@ function EquipPage.new(o)
         local hovered=#stack==0 and button=='left' and buttons.hovered and (buttons.hovered() or hov)
         local f=not hovered and #stack==0 and button=='left' and buttons.focused and buttons.focused()
         if f and f~=focus.id then hovered=f end -- Focused by this click: the last frame's read had another.
+        if #stack==0 and button=='left' and not hovered and last_hov and not salon.shown() then
+            hovered=last_hov.id
+            log('equip: click on '..hovered..' under the unmoved pointer (its hover read 0)')
+        end
         if #stack==0 and button=='left' and not hovered then
             clicked=clock()
             -- What our buttons read at a click that found none (the game check of b2183eca: a click on a small tile
@@ -2085,6 +2103,14 @@ function EquipPage.new(o)
                     else log('equip: '..hov..' hovered after the click: opened'); open_region(hov) end
                 end
             end
+            -- last_hov: kept while the pointer stays within Cam.DRAG of where our tile last read the hover.
+            if hov or last_hov then
+                local px,py=nil,nil
+                if o.pointer then px,py=o.pointer() end
+                if hov and px and py then last_hov={id=hov,x=px,y=py}
+                elseif last_hov and not (px and py and math.abs(px-last_hov.x)+math.abs(py-last_hov.y)<
+                        require('closet.equip.camera').DRAG) then last_hov=nil end
+            end
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
             local fine_tile,e_tile=pcall(tile_panel,tile)
             if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
@@ -2212,6 +2238,7 @@ function EquipPage.new(o)
             local names=(((o.words and o.words() or {}).closet or {}).equip or {}).sorts
             local ok_label,e_label=pcall(label_show,sort and names and names[sort] or nil)
             if not ok_label then why('label',"SB's sort label: "..tostring(e_label)) end
+            local reading=false -- left_clicks read in this pass (clicks_read).
             if framing then -- Its words only (pad words and keys): no R3, D-pad or count here.
             elseif on_region() and not custom_only() then
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: in the camera mode the light preset, on Body the
@@ -2231,6 +2258,7 @@ function EquipPage.new(o)
                 for _=1,d or 0 do if #stack>0 then nav('down') end end
                 local c=o.left_clicks and o.left_clicks()
                 clicks_counted=c~=nil
+                reading=true
                 local top0=stack[#stack]
                 for _=1,c or 0 do -- A click that closed the pages, opened a region page or another page ends the clicks.
                     if #stack==0 or on_region() or custom_only() then break end
@@ -2257,7 +2285,22 @@ function EquipPage.new(o)
                     if h==3 and dpad~=nil and dpad~=3 then cam.word('light_next') end
                 elseif (not salon.shown()) and h==3 and dpad~=nil and dpad~=3 and colour() then
                     dropped_at=clock()+EquipPage.DROP end
+                -- S5: SB's grid's left clicks from the native count (each WM_LBUTTONDOWN), pressed as the bind's
+                -- (self.click); a count after a pass with no read is a backlog (another tab, a region page): dropped.
+                if #stack==0 and o.left_clicks then
+                    local c=o.left_clicks()
+                    clicks_counted=c~=nil
+                    if c and not clicks_read then c=0 end
+                    reading=c~=nil
+                    for i=1,c or 0 do
+                        if #stack>0 or not up then break end -- A click that opened a page ends the clicks.
+                        if i==1 then log('equip: '..c..' left click(s) counted on the grid') end
+                        self.click('left',true)
+                        clicks_at=clock() -- A late bind of this click presses nothing on the page it opened.
+                    end
+                end
             end
+            clicks_read=reading
             r3,dpad=r,h
         end
         local n=up and level() or 0
@@ -2274,7 +2317,7 @@ function EquipPage.new(o)
             send(0)
             top(false)
             counted=false
-            clicks_counted=false
+            clicks_counted,clicks_read=false,false
         end
         studio.tick()
     end
@@ -2287,7 +2330,7 @@ function EquipPage.new(o)
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
-        texts_at,hint_wait=nil,nil
+        texts_at,hint_wait,last_hov,clicks_read=nil,nil,nil,false
         pcall(put_back,{hid=cam_bars}) -- SB's hint bar back from the camera mode.
         cam_bars={}
         top(false)

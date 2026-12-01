@@ -1083,6 +1083,38 @@ return run('page', {
         -- The click is spent: SB's list closing within the window opens nothing.
         s.W.inven.vis = 1; s.now = 1.2; p.tick() eq(#R.opens, 0)
     end,
+    -- S5 (game check of 70ba5632): UE4SS's left mouse bind ran no line for two of four clicks on the Presets tile. On
+    -- SB's grid the native count presses: the bind's click is left to it, a backlog from before is dropped, and the
+    -- late bind of a click that opened a page presses nothing there.
+    grid_clicks_come_from_the_native_count = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1
+        s.clicking, s.clicks = true, 3 -- Made on another tab.
+        s.now = 1; p.tick()
+        eq(#R.opens, 0, 'the backlog dropped') eq(s.clicks, 0)
+        B.hover_id = 'presets'; s.now = 1.1; p.tick()
+        eq(p.click('left'), true) eq(#R.opens, 0, "the bind's click left to the count")
+        s.clicks = 1; s.now = 1.2; p.tick()
+        same(R.opens, {'presets'}, 'one counted click opens the tile')
+        eq(count(s.logs, 'equip: 1 left click(s) counted on the grid'), 1)
+        eq(p.click('left'), true) same(R.opens, {'presets'}, 'its late bind presses nothing on the page')
+    end,
+    -- S5 (game check of 70ba5632): a click with no move read 'presets copy 0/1, button 0' after another window came in
+    -- front: Slate dropped the hover with the pointer still on the tile. A click within Cam.DRAG of where our tile last
+    -- read the hover is on it; a pointer that moved off is not.
+    a_click_under_the_unmoved_pointer_opens_the_tile_slate_dropped = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1
+        B.sb_hovered = function() return false end
+        s.mouse = {100, 100}; B.hover_id = 'presets'; s.now = 1; p.tick()
+        B.focus_id = 'presets'; s.now = 1.1; p.tick()
+        B.hover_id = nil; s.now = 2; p.tick()
+        eq(p.click('left'), true) same(R.opens, {'presets'})
+        eq(count(s.logs, 'equip: click on presets under the unmoved pointer (its hover read 0)'), 1)
+        p.pad('back'); s.now = 3; p.tick()
+        s.mouse = {130, 100}; s.now = 4; p.tick()
+        eq(p.click('left'), false) same(R.opens, {'presets'}, 'moved off: no tile')
+    end,
     the_page_ticks_and_stops_the_buttons_and_region_list = function()
         local p, _, L, _, _, B, R = make({})
         p.tick() eq(B.ticks, 1, 'on the Equipment page')
