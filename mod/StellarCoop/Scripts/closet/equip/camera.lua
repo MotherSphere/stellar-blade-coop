@@ -205,7 +205,7 @@ function Cam.new(o)
     -- While framed: {tsp, yaw} the last apply left. A change no input of ours made is put back (game check of
     -- 8ed5d184: the Head page's 'Face: None' row moved the framing). shortcut: who writes it is not read in Ghidra;
     -- the one-shot line names the values.
-    local held,held_said=nil,false
+    local hold,hold_said=nil,false
     local loaded=false -- The file read.
     -- at: {a=actor, full, roots={{c, base}}, light={c, base} (Ch_Light_Root's), lights={{c, name, i, col}},
     -- spots={{c, name, i}}, pivot (nil: not made yet, false: none), held={SB's lights on it}} for the studio last read.
@@ -358,15 +358,15 @@ function Cam.new(o)
         local ran,why=pcall(function()
             local a=s.a
             local tsp=nudged and saved or a.TargetSplineProgress -- The live progress, the nudge left out.
-            if framed~=nil and held and not zero and dyaw==0 and dzoom==0 and not base then
+            if framed~=nil and hold and not zero and dyaw==0 and dzoom==0 and not base then
                 local yw=a.TargetCameraRotationYaw
-                if math.abs(tsp-held.tsp)>0.001 or math.abs(yw-held.yaw)>0.01 then
-                    if not held_said then
-                        held_said=true
+                if math.abs(tsp-hold.tsp)>0.001 or math.abs(yw-hold.yaw)>0.01 then
+                    if not hold_said then
+                        hold_said=true
                         log(('camera: the head framing moved without us: progress %.3f yaw %.1f, put back to %.3f %.1f')
-                            :format(tsp,yw,held.tsp,held.yaw))
+                            :format(tsp,yw,hold.tsp,hold.yaw))
                     end
-                    dzoom,dyaw=held.tsp-tsp,held.yaw-yw
+                    dzoom,dyaw=hold.tsp-tsp,hold.yaw-yw
                 end
             end
             if zero then
@@ -400,7 +400,7 @@ function Cam.new(o)
                 nudged,saved=false,nil
             end
             if base and nudged then a.TargetSplineProgress=saved; nudged,saved=false,nil end
-            held=framed~=nil and {tsp=nudged and saved or a.TargetSplineProgress,yaw=a.TargetCameraRotationYaw} or nil
+            hold=framed~=nil and {tsp=nudged and saved or a.TargetSplineProgress,yaw=a.TargetCameraRotationYaw} or nil
             if lit then
                 local sb=base
                 for _,l in ipairs(s.lights) do
@@ -651,7 +651,7 @@ function Cam.new(o)
         if at then carrier,lit=true,true; apply(true); unrig(at) end
         pan,height=0,0
         carrier,nudged,saved=false,false,nil
-        framed,held=nil,nil -- No Head page framing held over SB's own views after the page stops.
+        framed,hold=nil,nil -- No Head page framing held over SB's own views after the page stops.
         at=nil -- Read again next time: SB's values are back.
         px,py=nil,nil
     end
