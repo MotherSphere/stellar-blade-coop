@@ -34,6 +34,28 @@ local tests = {
         same(fit.Pieces, {}, 'no piece map') eq(Fits.pack(it, 3), nil, 'no third variant')
         eq(Fits.pack(item('q', {File = '~mods\\Q\\QDekcns.json'}), 1).Pack, 'Q', 'a name without the dot')
     end,
+    -- Hair parts (Schizo 1 Dec 2026): a hair with no part toggles of its own gets one per material slot of its mesh,
+    -- named by its slot, on by default, once closet/head/parts.lua read the slot names. A pack's own toggles win.
+    a_hair_without_toggles_gets_one_per_mesh_slot = function()
+        local it = item('h.hair', {Slot = 'Hair'})
+        it.UserConfigs.MaterialToggles = {}
+        same(Fits.pack(it, 1).Controls.MaterialToggles, {}, 'no slot names read: no parts')
+        Fits.SLOT_NAMES['/Game/P/V1.V1'] = {[0] = 'Hair', [1] = 'Headphones', [2] = ''}
+        local fit = Fits.pack(it, 1)
+        same(fit.Controls.MaterialToggles, {{MaterialIndex = 0, DisplayName = 'Hair', Value = true},
+            {MaterialIndex = 1, DisplayName = 'Headphones', Value = true}, {MaterialIndex = 2, DisplayName = '2',
+            Value = true}}, 'one toggle a slot, named by the slot (its index when unnamed)')
+        same(fit.Toggles, {[0] = true, [1] = true, [2] = true}, 'all on')
+        same(it.UserConfigs.MaterialToggles, {}, "the item's own list untouched")
+        same(Fits.pack(it, 2).Controls.MaterialToggles, {}, 'variant 2 has another mesh: no names read')
+        local own = item('k.hair', {Slot = 'Hair'})
+        own.Variants[1].Mesh = '/Game/P/V1.V1'
+        same(Fits.pack(own, 1).Toggles, {[3] = false, [4] = true, [5] = false}, "the pack's own toggles win")
+        local suit = item('s.suit')
+        suit.UserConfigs.MaterialToggles = {}
+        same(Fits.pack(suit, 1).Controls.MaterialToggles, {}, 'a suit gets no parts')
+        Fits.SLOT_NAMES['/Game/P/V1.V1'] = nil
+    end,
     a_whole_fit_shows_all_but_hidden_and_off_toggles = function()
         same(Fits.shows(Fits.pack(item('p.suit'), 1), 9), {[0] = true, [1] = true, [2] = true, [4] = true,
             [6] = true, [8] = true}, '3 and 5 off, 7 hidden')

@@ -527,7 +527,7 @@ return {
         row={none='Hiçbiri'},
         head={face_rig="Bu yüz EVE'in iskeletine göre yapılmadı, bu yüzden hareket etmeyebilir."},
         presets={name='Hazır ayar %d'},
-        options={variant='Varyant',on='Açık',off='Kapalı',other='Diğer',
+        options={variant='Varyant',on='Açık',off='Kapalı',other='Diğer',parts='Parçalar',
             kinds={finish='Yüzey',colour='Renk',number='Sayı'},named='%s: %s',
             shape='Şekil',reset='Bu kıyafeti sıfırla',pack='Paketin rengi',
             channels={r='Kırmızı',g='Yeşil',b='Mavi',a='Alfa'}},

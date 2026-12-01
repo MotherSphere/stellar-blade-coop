@@ -421,7 +421,7 @@ return {
         row={none='無'},
         head={face_rig='這張臉不是基於 EVE 的骨架製作的，因此可能不會動。'},
         presets={name='預設 %d'},
-        options={variant='款式',on='開',off='關',other='其他',
+        options={variant='款式',on='開',off='關',other='其他',parts='部件',
             kinds={finish='質感',colour='顏色',number='數值'},named='%s：%s',
             shape='形態',reset='重設此服裝',pack='包內顏色',channels={r='紅',g='綠',b='藍',a='透明度'}},
         -- The camera row's Preview picture chip (closet/thumbs.lua's snap: the worn outfit as the screen shows EVE),

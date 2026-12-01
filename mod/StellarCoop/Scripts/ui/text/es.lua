@@ -531,7 +531,7 @@ return {
         row={none='Nada'},
         head={face_rig='Esta cara no está hecha sobre el esqueleto de EVE, así que puede que no se mueva.'},
         presets={name='Preajuste %d'},
-        options={variant='Variante',on='Sí',off='No',other='Otros',
+        options={variant='Variante',on='Sí',off='No',other='Otros',parts='Partes',
             kinds={finish='Acabado',colour='Color',number='Número'},named='%s: %s',
             shape='Forma',reset='Restablecer este traje',pack='Color del pack',
             channels={r='Rojo',g='Verde',b='Azul',a='Alfa'}},

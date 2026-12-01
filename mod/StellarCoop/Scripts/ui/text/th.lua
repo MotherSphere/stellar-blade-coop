@@ -484,7 +484,7 @@ return {
         row={none='ไม่มี'},
         head={face_rig='ใบหน้านี้ไม่ได้สร้างบนโครงกระดูกของ EVE จึงอาจไม่ขยับ'},
         presets={name='พรีเซ็ต %d'},
-        options={variant='แบบ',on='เปิด',off='ปิด',other='อื่น ๆ',
+        options={variant='แบบ',on='เปิด',off='ปิด',other='อื่น ๆ',parts='ชิ้นส่วน',
             kinds={finish='ผิวสัมผัส',colour='สี',number='ตัวเลข'},named='%s: %s',
             shape='รูปทรง',reset='รีเซ็ตชุดนี้',pack='สีของแพ็ก',
             channels={r='แดง',g='เขียว',b='น้ำเงิน',a='อัลฟา'}},

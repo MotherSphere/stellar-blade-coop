@@ -106,12 +106,35 @@ local function plain_name(name)
     return name
 end
 
+-- A hair mesh's material slot names as closet/head/parts.lua read them: {[mesh path] = {[slot index] = name}}.
+Fits.SLOT_NAMES = {}
+
+-- A hair item's parts (Schizo 1 Dec 2026: remove the headphones of Poppin Twin Tails): with no MaterialToggles of its
+-- own, one toggle per material slot of its variant's mesh once Fits.SLOT_NAMES has them, named by the slot (its index
+-- when unnamed), on by default. Else nil: the pack's own toggles.
+local function hair_parts(item, variant, controls)
+    local names = item.Slot == 'Hair' and Fits.SLOT_NAMES[variant.Mesh]
+    if not names or #item.UserConfigs.MaterialToggles > 0 or #(controls.MaterialToggles or {}) > 0 then return nil end
+    local list = {}
+    for i = 0, math.huge do
+        if names[i] == nil then break end
+        list[#list + 1] = {MaterialIndex = i, DisplayName = names[i] ~= '' and names[i] or tostring(i), Value = true}
+    end
+    local out = {}
+    for k, x in pairs(controls) do out[k] = x end
+    out.MaterialToggles = list
+    return out
+end
+
 function Fits.pack(item, v)
     local variant = item.Variants[v]
     if not variant then return nil end
     local hand = Fits.BY_ID[item.UniqueFitID] or {}
+    local controls = variant.UserConfigs or item.UserConfigs
+    local parts = hair_parts(item, variant, controls)
+    controls = parts or controls
     local toggles = {}
-    for _, t in ipairs(item.UserConfigs.MaterialToggles) do
+    for _, t in ipairs(parts and parts.MaterialToggles or item.UserConfigs.MaterialToggles) do
         local index = type(t) == 'table' and type(t.MaterialIndex) == 'number' and math.tointeger(t.MaterialIndex)
         if index and index >= 0 then toggles[index] = toggles[index] ~= false and t.Value ~= false end
     end
@@ -126,7 +149,7 @@ function Fits.pack(item, v)
         Unlisted = item.Unlisted,
         Mesh = variant.Mesh, Image = item.Image or hand.Image, Variant = v, Hidden = variant.HiddenMats,
         Materials = variant.Materials, Parameters = variant.Parameters, Variants = item.Variants,
-        Toggles = toggles, Controls = variant.UserConfigs or item.UserConfigs, Hints = item.PieceHints, Whole = true,
+        Toggles = toggles, Controls = controls, Hints = item.PieceHints, Whole = true,
         Skin = hand.Skin, Pieces = head and {{Slot = item.Slot, Name = plain_name(item.DisplayName)}} or hand.Pieces or {},
         Unknown = hand.Unknown}
 end

@@ -191,6 +191,21 @@ return run('page_model', {
         eq(pm.categories({})[1].label, T.en.closet.options.shape)
         Fits.BY_ID, Fits.PACKS = {}, nil
     end,
+    -- Hair parts: the Parts section reads 'Parts' (closet.options.parts), its rows toggle each part.
+    a_hair_parts_section_is_named_parts = function()
+        OPTIONS.hp = {{header = 'HP'}, {section = 'Parts', toggles = {1}},
+            {toggle = 1, name = 'Headphones', section = 'Parts', depth = 1}, {reset_fit = true}}
+        local pm, s = make()
+        pm.open_outfit('hp', {{fit = 'hp', slots = {'Hair'}}})
+        local cat
+        for _, c in ipairs(pm.categories({})) do if c.id == 'section:Parts' then cat = c end end
+        OPTIONS.hp = nil
+        ok(cat, 'a Parts section') eq(cat.label, T.en.closet.options.parts) eq(T.en.closet.options.parts, 'Parts')
+        local r = cat.sections[1].rows[2]
+        eq(r.id, 'toggle:1') eq(r.text, 'Headphones')
+        pm.owner(r).change(nil, nil, 1)
+        ok(table.concat(s.calls, ' '):find('options.set toggle:1 false', 1, true), 'the part hidden')
+    end,
     global_colours_come_first = function()
         local pm = make()
         pm.open_outfit('x', {{fit = 'x'}})

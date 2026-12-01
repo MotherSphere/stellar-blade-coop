@@ -513,7 +513,7 @@ return {
         row={none='Inget'},
         head={face_rig='Det här ansiktet är inte byggt på EVEs skelett, så det kanske inte rör sig.'},
         presets={name='Förval %d'},
-        options={variant='Variant',on='På',off='Av',other='Övrigt',
+        options={variant='Variant',on='På',off='Av',other='Övrigt',parts='Delar',
             kinds={finish='Yta',colour='Färg',number='Tal'},named='%s: %s',
             shape='Form',reset='Återställ dräkten',pack='Paketets färg',
             channels={r='Röd',g='Grön',b='Blå',a='Alfa'}},

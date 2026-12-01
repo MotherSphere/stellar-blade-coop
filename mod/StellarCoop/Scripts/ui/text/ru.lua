@@ -519,7 +519,7 @@ return {
         row={none='Ничего'},
         head={face_rig='Это лицо не сделано под скелет EVE, поэтому оно может не двигаться.'},
         presets={name='Пресет %d'},
-        options={variant='Вариант',on='Вкл.',off='Выкл.',other='Прочее',
+        options={variant='Вариант',on='Вкл.',off='Выкл.',other='Прочее',parts='Части',
             kinds={finish='Отделка',colour='Цвет',number='Число'},named='%s: %s',
             shape='Форма',reset='Сбросить этот костюм',pack='Цвет пака',
             channels={r='Красный',g='Зелёный',b='Синий',a='Альфа'}},

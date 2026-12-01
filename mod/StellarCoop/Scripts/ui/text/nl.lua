@@ -526,7 +526,7 @@ return {
         row={none='Geen'},
         head={face_rig='Dit gezicht is niet op het skelet van EVE gebouwd, dus het beweegt misschien niet.'},
         presets={name='Voorkeuze %d'},
-        options={variant='Variant',on='Aan',off='Uit',other='Overig',
+        options={variant='Variant',on='Aan',off='Uit',other='Overig',parts='Onderdelen',
             kinds={finish='Afwerking',colour='Kleur',number='Getal'},named='%s: %s',
             shape='Vorm',reset='Deze outfit herstellen',pack='Kleur van het pakket',
             channels={r='Rood',g='Groen',b='Blauw',a='Alfa'}},

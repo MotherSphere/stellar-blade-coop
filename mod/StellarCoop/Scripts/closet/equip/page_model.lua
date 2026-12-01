@@ -170,7 +170,8 @@ function PageModel.new(o)
                 out[#out + 1] = cat('reset_fit', to.reset, {option('reset_fit', to.reset,
                     function() return wrote(opt.reset(fit)) end)})
             elseif item.toggles then -- A section row (a piece names its section too).
-                local name = item.section == 'Shape' and to.shape or t.closet.slots[item.section] or to.other
+                local name = item.section == 'Shape' and to.shape or item.section == 'Parts' and to.parts
+                    or t.closet.slots[item.section] or to.other
                 cur = cat('section:' .. item.section, name, {})
                 out[#out + 1] = cur
                 if #item.toggles > 0 then

@@ -485,6 +485,18 @@ local tests = {
         end)
     end,
 
+    -- Hair parts (Schizo 1 Dec 2026): every toggle of a hair (its pack's or one per mesh slot) is in the Parts section,
+    -- whatever its name says ('hair' would put it under Hair).
+    a_hair_lists_its_toggles_under_parts = function()
+        with_heads(function()
+            Fits.PACKS.b.Controls = {MaterialToggles = {{DisplayName = 'Hair', MaterialIndex = 0, Value = true},
+                {DisplayName = 'Hat', MaterialIndex = 1, Value = true}}}
+            same(new().options('b'), {{header = 'Bee'}, {section = 'Parts', toggles = {0, 1}},
+                {toggle = 0, name = 'Hair', section = 'Parts', depth = 1},
+                {toggle = 1, name = 'Hat', section = 'Parts', depth = 1}, {reset_fit = true}}, 'both under Parts')
+        end)
+    end,
+
     whole_keeps_the_head_choices = function()
         with_heads(function()
             same(new().whole('q.suit', {{fit = 'p.suit'}, {fit = 'b', slots = {'Hair'}}}),

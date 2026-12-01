@@ -460,7 +460,7 @@ return {
         row={none='なし'},
         head={face_rig='この顔はEVEのスケルトン用に作られていないため、動かない場合があります。'},
         presets={name='プリセット %d'},
-        options={variant='バリエーション',on='オン',off='オフ',other='その他',
+        options={variant='バリエーション',on='オン',off='オフ',other='その他',parts='パーツ',
             kinds={finish='仕上げ',colour='カラー',number='数値'},named='%s：%s',
             shape='シェイプ',reset='この衣装をリセット',pack='パックの色',
             channels={r='赤',g='緑',b='青',a='アルファ'}},
