@@ -18,7 +18,7 @@ local function make(p, o)
     o = o or {}
     local spy = {rows = {}, logs = {}}
     local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
-        hiding = o.hiding, icon = o.icon,
+        hiding = o.hiding, icon = o.icon, pass = o.pass,
         rows = o.rows or function(kind, owned)
             spy.rows[#spy.rows + 1] = {kind, owned}
             return F.rows(o.n or 10)
@@ -32,6 +32,26 @@ local function ours(lv)
 end
 
 return run('list', {
+    -- Perf round: SB's items are read once a closet pass (o.pass), shared by the tick, hovered, native and worn_alias;
+    -- a new pass reads them again, a fill too.
+    items_read_once_a_pass = function()
+        F.reset()
+        local p = F.page({items = sb(6), focused = 1})
+        local reads, at = 0, 1
+        local get = p.lv.GetListItems
+        p.lv.GetListItems = function(...) reads = reads + 1; return get(...) end
+        local l = make(p, {pass = function() return at end})
+        l.tick() -- the fill reads again after it changed the items
+        local filled = reads
+        at = 2
+        reads = 0
+        l.tick() l.hovered() l.native() l.worn_alias()
+        eq(reads, 1, 'one read in a pass')
+        at = 3
+        l.native()
+        eq(reads, 2, 'a new pass reads again')
+        ok(filled >= 2, 'the fill read the new items: ' .. filled)
+    end,
     -- Game logs 1 Dec 2026: SB's owned Bayonetta rows (DataIndex 44-47) and its detail title read the wrapped key
     -- <Item_BS_Bayonetta_01_Name>; no string table has it. The rows' ItemName and the title get the words.
     sbs_raw_name_keys_read_as_words = function()

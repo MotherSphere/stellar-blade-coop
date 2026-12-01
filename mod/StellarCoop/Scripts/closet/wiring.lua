@@ -176,6 +176,7 @@ local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil end})
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
+    pass=function() return in_pass and pass_n or nil end, -- One read of SB's items a closet pass.
     placeholder=icons.placeholder,
     hiding=function() return M.closet_equip.showing()==true end})
 local Salon=require('closet.equip.salon')

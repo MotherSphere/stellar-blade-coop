@@ -77,6 +77,27 @@ local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
 local function full(x) return U.text(x:GetFullName()) end
+-- An object's address (no string built, no outer walk), else the value itself (the tests' fakes).
+local function id_of(x)
+    if x==nil then return nil end
+    local ok,at=pcall(U.address,x)
+    return ok and at or x
+end
+-- Perf round (list 26-30 ms a pass in run16): List.detail and List.learn ran every pass, the page's tile panel every
+-- frame, each reading Overlay_Root's parent chain and children by full name. A learn that learned on the same panel
+-- is not run again for List.QUIET s; the full names of the panel's widgets are kept by address for List.QUIET s.
+List.QUIET=0.5
+List.clock=os.clock
+local quiet={} -- learn = {key, till, n}
+local names,names_till={},-math.huge
+local function name_of(x)
+    local now=List.clock()
+    if now>=names_till then names,names_till={},now+List.QUIET end
+    local at=id_of(x)
+    local n=names[at]
+    if n==nil then n=full(x); names[at]=n end
+    return n
+end
 -- A named widget: the BP variable, else UUserWidget.GetWidgetFromName by the same name.
 local function child(w,name)
     if not w then return nil end
@@ -143,14 +164,14 @@ local function kids(root)
 end
 -- Our blocks and their boxes up to root's child, by full name.
 local function chain(root,blocks)
-    local rname,keep=full(root),{}
+    local rname,keep=name_of(root),{}
     for _,b in pairs(blocks) do
         local up_to,w={},U.valid(b)
         while w and #up_to<16 do
             up_to[#up_to+1]=w
             local up=U.valid(w.GetParent and w:GetParent())
-            if up and full(up)==rname then
-                for _,x in ipairs(up_to) do keep[full(x)]=x end
+            if up and name_of(up)==rname then
+                for _,x in ipairs(up_to) do keep[name_of(x)]=x end
                 break
             end
             w=up
@@ -174,14 +195,22 @@ local function learn(root,keep,detail)
     local off={}
     for _,c in ipairs(kids(root)) do
         if detail and detail.ours(c) then return false end
-        if not keep[full(c)] and not c:IsVisible() then off[full(c)]=true end
+        if not keep[name_of(c)] and not c:IsVisible() then off[name_of(c)]=true end
     end
-    List.SB_ITEM[full(root)]=off
+    List.SB_ITEM[name_of(root)]=off
     return true
 end
 -- SB's own row or tile in panel d: what SB does not draw on a real item learned (nothing while SB shows its
 -- empty-slot message). true when learned.
 function List.learn(d)
+    local key,now=tostring(d and id_of(d))..'|'..tostring(d and id_of(child(d,List.ROOT))),List.clock()
+    local q=quiet.learn
+    if q and q.n and q.key==key and now<q.till then return q.n end -- Learned: not read again for a while.
+    local n=List.learn_now(d)
+    quiet.learn={key=key,till=now+List.QUIET,n=n}
+    return n
+end
+function List.learn_now(d)
     local root=d and child(d,List.ROOT)
     if not root then return false end
     local keep=chain(root,{child(d,'Text_ItemName'),child(d,'Text_Desc')})
@@ -192,14 +221,14 @@ function List.empty_off(d,detail,blocks,kind,say)
     if not root then return 0 end
     local keep=chain(root,blocks)
     if not next(keep) then return 0 end
-    local rname=full(root)
+    local rname=name_of(root)
     local all=kids(root)
     if Debug.on and say and kind and not List.DUMPED[kind] then -- coop closet debug
         List.DUMPED[kind]=true
         local parts={}
         for _,c in ipairs(all) do
             parts[#parts+1]=('%s %s %s%s'):format(U.text(c:GetFName()) or '?',class_of(c),vis_of(c),
-                keep[full(c)] and ' (ours)' or '')
+                keep[name_of(c)] and ' (ours)' or '')
         end
         say(("equip detail: %s: Overlay_Root's children (name class visibility): %s"):format(kind,
             #parts>0 and table.concat(parts,', ') or 'none'))
@@ -208,7 +237,7 @@ function List.empty_off(d,detail,blocks,kind,say)
     local item=List.SB_ITEM[rname]
     local msg,shut={},{}
     for _,c in ipairs(all) do
-        if item and item[full(c)] and not keep[full(c)] and c:IsVisible() then msg[#msg+1]=c end
+        if item and item[name_of(c)] and not keep[name_of(c)] and c:IsVisible() then msg[#msg+1]=c end
     end
     for _,w in pairs(keep) do shut[#shut+1]=w end
     local n=detail.show(shut)+detail.hide(msg)
@@ -253,7 +282,8 @@ function List.new(o)
         -- Perf round: new rows (count, first or last object) are all read; a pass over the same rows reads a slice of
         -- List.NAME_SLICE in turn, so a key SB writes again on a kept row (no Ghidra read rules that out) gets its
         -- words within a few passes.
-        local key=#sb..'|'..(sb[1] and full(sb[1].o) or '')..'|'..(sb[#sb] and full(sb[#sb].o) or '')
+        -- Addresses: the list holds its rows and drawn entries, so none is freed while it is read.
+        local key=#sb..'|'..tostring(sb[1] and id_of(sb[1].o))..'|'..tostring(sb[#sb] and id_of(sb[#sb].o))
         local from,to=1,#sb
         if key==rows_key then
             from=rows_at<=#sb and rows_at or 1
@@ -266,7 +296,7 @@ function List.new(o)
         pcall(function()
             U.each(lv:GetDisplayedEntryWidgets() or {},function(_,e)
                 e=U.valid(e)
-                if e then shown[#shown+1]=e; bits[#bits+1]=full(e) end
+                if e then shown[#shown+1]=e; bits[#bits+1]=tostring(id_of(e)) end
             end)
         end)
         local sig=table.concat(bits,';')
@@ -297,15 +327,24 @@ function List.new(o)
         local inven=need(set,'WB_Equip_Inven')
         return m,set,inven,child(inven,'ListView_Inven')
     end
+    -- The list the tick read (its full name checked once a pass there), by address in the reads between.
+    local l_at=nil
     local function live_list()
         local _,_,_,lv=widgets()
-        if lv and full(lv)==lname then return lv end
+        if lv and l_at~=nil and id_of(lv)==l_at then return lv end
     end
+    -- Perf round: the items are read once a closet pass (o.pass: its number, nil outside one) and shared by the tick,
+    -- hovered, native and worn_alias (GetListItems marshals every row; five reads a pass in run16). A fill reads again.
+    local pass=o.pass or function() return nil end
+    local memo={}
     local function split(lv)
+        local p,at=pass(),id_of(lv)
+        if p~=nil and memo.p==p and memo.at==at then return memo.sb,memo.mine end
         local sb,mine={},{}
         for i,x in ipairs(items_of(lv)) do
             if ours(x) then mine[#mine+1]={o=x,i=i} else sb[#sb+1]={o=x,i=i} end
         end
+        memo={p=p,at=at,sb=sb,mine=mine}
         return sb,mine
     end
     -- SB's texts back. sb_row: SB's own row is hovered, SB set the panel's visibility for it: left alone. Else
@@ -334,13 +373,13 @@ function List.new(o)
         if not filled or #mine~=#kept then return false end
         local last_sb=sb[#sb] and sb[#sb].i or 0
         for k,m in ipairs(mine) do
-            if m.i<last_sb or full(m.o)~=kept[k].full then return false end
+            if m.i<last_sb or id_of(m.o)~=kept[k].at then return false end -- Held by the list: never freed.
         end
         return true
     end
     local function fill(lv,sb,mine)
         for _,m in ipairs(mine) do lv:RemoveItem(m.o) end
-        kept,filled,dirty={},false,false
+        kept,filled,dirty,memo={},false,false,{}
         local src=sb[1] and sb[1].o
         cls=src and U.valid(src:GetClass()) or U.valid(cls)
         if not cls then
@@ -361,7 +400,7 @@ function List.new(o)
                 x.SlotType=List.SLOT[kind]
                 x.RedDotState=2 -- No red dot: SB's normal rows read 2 [V P3 log:556-595, 606].
                 lv:AddItem(x)
-                kept[#kept+1]={o=x,full=full(x),row=row}
+                kept[#kept+1]={o=x,full=full(x),at=id_of(x),row=row}
             end
         end
         filled=true
@@ -415,8 +454,8 @@ function List.new(o)
         local lv=live_list()
         local sel=lv and U.valid(lv:BP_GetSelectedItem())
         if not (sel and ours(sel)) then return nil end
-        local name=full(sel)
-        for _,k in ipairs(kept) do if k.full==name then return k.row end end
+        local at=id_of(sel) -- The list holds it: an address names it.
+        for _,k in ipairs(kept) do if k.at==at then return k.row end end
         return nil
     end
     function self.hovered()
@@ -485,6 +524,7 @@ function List.new(o)
         if not hiding() then up=inven:IsVisible() end
         if not up then note_button(set); return off(set) end
         if full(lv)~=lname then kept,filled,lname=({}),false,full(lv) end
+        l_at=id_of(lv)
         local sb,mine=split(lv)
         name_rows(lv,sb)
         local k=sb[1] and List.BY_SLOT[tonumber(sb[1].o.SlotType)]
@@ -527,7 +567,7 @@ function List.new(o)
     end
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
-        kept,kind,filled,dirty,lname,hid,up,rows_key=({}),nil,false,false,nil,nil,false,nil
+        kept,kind,filled,dirty,lname,hid,up,rows_key,l_at,memo=({}),nil,false,false,nil,nil,false,nil,nil,{}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
     end

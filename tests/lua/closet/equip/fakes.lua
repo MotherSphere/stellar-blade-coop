@@ -23,7 +23,8 @@ function F.obj(name, fields)
     local full = 'Class ' .. (name or 'Object') .. '_' .. n
     o.type = function() return 'UObject' end
     o.IsValid = function() return true end
-    o.GetAddress = function() return n end
+    local at = n -- Each object its own address (a read of the counter gave every object the latest one).
+    o.GetAddress = function() return at end
     o.GetFullName = o.GetFullName or function() return full end
     o.GetFName = o.GetFName or function() return name or 'Object' end
     return o
