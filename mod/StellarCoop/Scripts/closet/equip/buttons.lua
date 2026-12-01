@@ -59,6 +59,8 @@ Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may 
 -- the finds, our rows, the icon name, then one tile a step, the moves, the Comrades moves). false: every step in
 -- one tick (tests that check the result, not the spread). The page ticks a running build each frame (building()).
 Buttons.SPREAD=true
+Buttons.NAMED=0.25 -- s between two full-name checks of one of our kept widgets inside closet passes (perf round 4).
+local EMPTY={} -- Never written: an empty list to walk with no table made.
 Buttons.FIRST=3 -- Steps of a spread build's first tick: the unlock, the finds and our rows (B15).
 
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
@@ -307,12 +309,23 @@ function Buttons.new(o)
     end
     -- A kept widget still ours: valid under its full name. Perf round: read once a closet pass (o.pass: its number,
     -- nil outside one); focused() and hovered() ask each button each frame.
+    -- Perf round 4 (run18: about 8 full names a frame idle on the grid): inside a pass the address and IsValid say it,
+    -- the full name is compared at most once a Buttons.NAMED s (another object at a freed one's address shows then).
     local pass=o.pass or function() return nil end
     local function live(k)
         if k==nil then return false end
         local p=pass()
         if p~=nil and k.live_at==p then return k.live end
-        k.live=U.valid(k.w)~=nil and full(k.w)==k.full
+        local w=U.valid(k.w)
+        if w==nil then k.live=false
+        else
+            local now=clock()
+            local ok,at=pcall(U.address,w)
+            if not ok then at=nil end
+            if not (k.live and at~=nil and at==k.at and now<k.named_at+Buttons.NAMED) then
+                k.live,k.at,k.named_at=full(w)==k.full,at,now
+            end
+        end
         k.live_at=p
         return k.live
     end
@@ -662,12 +675,13 @@ function Buttons.new(o)
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
     -- game check of 1f93a90: a click on our button read no hover on the user widget). info() logs each read at a click
     -- that finds none.
+    local function inner_hovered(b) return U.valid(b) and b:IsHovered() end
     function self.hovered()
         for _,k in ipairs(kept) do
             if live(k) then
                 if k.w:IsHovered() then return k.id end
-                for _,b in ipairs(k.inner or {}) do
-                    local ok,h=pcall(function() return U.valid(b) and b:IsHovered() end)
+                for _,b in ipairs(k.inner or EMPTY) do
+                    local ok,h=pcall(inner_hovered,b)
                     if ok and h then return k.id end
                 end
             end

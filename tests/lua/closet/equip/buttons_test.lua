@@ -577,16 +577,18 @@ return run('buttons', {
         b.tick()
         ok((counted.moves or 0) > 0, 'a new Comrades row: its moves set')
     end,
-    -- Perf round: a kept button's full name is read once a closet pass (o.pass), however often focused and hovered ask.
+    -- Perf round: a kept button is checked once a closet pass (o.pass), however often focused and hovered ask. Perf
+    -- round 4: by its address and IsValid; its full name at most once a Buttons.NAMED s.
     a_button_is_checked_once_a_pass = function()
         F.reset()
         local p = F.page({})
-        local at = 1
+        local at, now = 1, 0
         local b = Buttons.new({master = function() return p.master end, shown = function() return {'presets'} end,
             glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
-            pass = function() return at end})
+            pass = function() return at end, clock = function() return now end})
         b.tick()
         local tile = p.main.VerticalBox_0.children[4].children[1]
+        tile.GetAddress = function() return 77 end
         local reads = 0
         local get = tile.GetFullName
         tile.GetFullName = function(...) reads = reads + 1; return get(...) end
@@ -595,7 +597,14 @@ return run('buttons', {
         eq(reads, 1, 'one read in a pass')
         at = 3
         b.focused()
-        eq(reads, 2, 'a new pass reads again')
+        eq(reads, 1, 'a new pass inside NAMED s: the address only')
+        tile.GetAddress = function() return 78 end -- Another object at this place.
+        at = 4
+        b.focused()
+        eq(reads, 2, 'another address: the full name read')
+        at, now = 5, now + Buttons.NAMED
+        b.focused()
+        eq(reads, 3, 'NAMED s later: read again')
     end,
     no_tile_left_gives_sb_rules_back = function()
         F.reset()
