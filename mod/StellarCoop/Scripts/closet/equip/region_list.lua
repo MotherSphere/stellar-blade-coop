@@ -418,22 +418,27 @@ function RegionList.new(o)
     end
     -- S1 (sweep of c972e17c): the selected row of our list drew SB's stars and no name. SB's entry widget shows its
     -- selected style in a TextBlock our row object does not fill (which one is not read: its TextBlocks are logged
-    -- once). On the selected row's displayed entry, while no shown TextBlock has the row's name, each shown blank one
-    -- takes it; the next selection gives those texts back.
-    -- shortcut: blank-and-shown picks the block, not its name; name it from the dump at the next game check.
+    -- once). On the selected row's displayed entry, while no shown TextBlock has the row's name, the one shown blank
+    -- TextBlock takes it (two or more: none, the count logged once); the next selection gives that text back.
+    -- Shown: the block and each parent up to the entry's root visible (UMG's IsVisible reads the widget's own
+    -- visibility only), and on a WidgetSwitcher only its active page.
+    -- shortcut: one-shown-blank picks the block, not its name; name it from the dump at the next game check.
     local function texts_of(e)
         local cls=U.find(TEXT)
         local out,seen={},0
-        local function go(v)
+        local function go(v,up)
             v=U.valid(v)
             if not v or seen>=WALK_CAP then return end
             seen=seen+1
-            if v:IsA(cls) then out[#out+1]=v; return end
-            local n=0
+            local ok,vis=pcall(function() return v:IsVisible() end)
+            up=up and ok and vis==true
+            if v:IsA(cls) then out[#out+1]={w=v,shown=up}; return end
+            local n,active=0,nil
             pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
-            for i=0,n-1 do go(v:GetChildAt(i)) end
+            pcall(function() active=tonumber(v:GetActiveWidgetIndex()) end) -- A WidgetSwitcher's shown page.
+            for i=0,n-1 do go(v:GetChildAt(i),up and (active==nil or active==i)) end
         end
-        pcall(function() go(U.valid(e.WidgetTree).RootWidget) end)
+        pcall(function() go(U.valid(e.WidgetTree).RootWidget,true) end)
         return out
     end
     local function named_back()
@@ -459,21 +464,24 @@ function RegionList.new(o)
         end)
         if not entry then return end
         local blank,said={},{}
-        local function shown(t) local ok,v=pcall(function() return t:IsVisible() end); return ok and v==true end
-        for _,t in ipairs(texts_of(entry)) do
+        for _,b in ipairs(texts_of(entry)) do
+            local t=b.w
             local s=U.text(t:GetText()) or ''
-            said[#said+1]=("%s='%s' %s"):format(U.text(t:GetFName()) or '?',s,shown(t) and 'shown' or 'hidden')
-            if shown(t) then
+            said[#said+1]=("%s='%s' %s"):format(U.text(t:GetFName()) or '?',s,b.shown and 'shown' or 'hidden')
+            if b.shown then
                 if s==text then return end -- The name shows.
                 if s=='' then blank[#blank+1]=t end
             end
         end
         once("region list: selected entry's texts: "..(#said>0 and table.concat(said,', ') or 'none'))
-        cur.named=cur.named or {}
-        for _,t in ipairs(blank) do
-            cur.named[#cur.named+1]={w=t,full=full(t),was=t:GetText()}
-            t:SetText(FText(text))
+        if #blank>1 then
+            once(('region list: the selected entry not named: %d shown blank TextBlocks'):format(#blank))
+            return
         end
+        local t=blank[1]
+        if not t then return end
+        cur.named={{w=t,full=full(t),was=t:GetText()}}
+        t:SetText(FText(text))
     end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry
     -- widgets SB's list reuses drew the old row's text over the new one (game check of 1f93a90): a scroll makes them

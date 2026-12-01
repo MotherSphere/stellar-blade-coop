@@ -506,4 +506,59 @@ return run('region_list', {
         e2.sel.t = 'B'
         r.tick() eq(F.count('SetText Text_Name_Selected'), 0)
     end,
+    -- Review of e4001c0a: UMG's IsVisible reads the widget's own visibility only. A name block in a collapsed parent
+    -- or on an inactive WidgetSwitcher page is not shown; a second shown blank block (a count, a badge) never takes
+    -- the name: with more than one shown blank block nothing is written and the count is logged.
+    the_selected_entry_reads_shown_through_its_parents = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        r.open('custom', {{id = 'custom:a', text = 'A2 Special', fit = 'a'}})
+        local lv = ours(p).ListView_Inven
+        -- root > Normal (collapsed) > Text_Name 'A2 Special'; root > Selected > Text_Name_Selected ''.
+        local root, normal, selected = F.panel('Overlay'), F.panel('Normal'), F.panel('Selected')
+        local name, sel = F.text('Text_Name', 'A2 Special'), F.text('Text_Name_Selected', '')
+        for _, t in ipairs({name, sel}) do function t:IsVisible() return true end end
+        normal.vis = 1
+        normal:AddChild(name) selected:AddChild(sel) root:AddChild(normal) root:AddChild(selected)
+        local e = F.obj('Entry', {item = lv.items[1], IsHovered = function() return false end,
+            WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+        function lv:GetDisplayedEntryWidgets() return {e} end
+        r.tick()
+        eq(sel.t, 'A2 Special', 'the name in a collapsed parent is not shown: the selected block takes it')
+        -- The same on a WidgetSwitcher: its inactive page is not shown.
+        F.reset()
+        normal.vis = 0
+        sel.t = ''
+        function root:GetActiveWidgetIndex() return 1 end
+        r.close()
+        r.open('custom', {{id = 'custom:a', text = 'A2 Special', fit = 'a'}})
+        lv = ours(p).ListView_Inven
+        e.item = lv.items[1]
+        function lv:GetDisplayedEntryWidgets() return {e} end
+        r.tick()
+        eq(sel.t, 'A2 Special', "the switcher's inactive page is not shown")
+        -- An extra shown blank block: nothing written, the count logged.
+        F.reset()
+        root.GetActiveWidgetIndex = nil
+        normal.vis = 1
+        sel.t = ''
+        local count = F.text('Text_Count', '')
+        function count:IsVisible() return true end
+        selected:AddChild(count)
+        r.close()
+        r.open('custom', {{id = 'custom:a', text = 'A2 Special', fit = 'a'}})
+        lv = ours(p).ListView_Inven
+        e.item = lv.items[1]
+        function lv:GetDisplayedEntryWidgets() return {e} end
+        r.tick()
+        eq(sel.t, '', 'two blank blocks: none takes the name') eq(count.t, '')
+        local said = 0
+        for _, l in ipairs(spy.logs) do
+            if l:find('region list: the selected entry not named: 2 shown blank TextBlocks', 1, true) then
+                said = said + 1
+            end
+        end
+        eq(said, 1, 'the count logged once')
+    end,
 })
