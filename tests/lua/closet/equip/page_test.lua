@@ -316,6 +316,8 @@ local function make(w, real, opts)
         made = function(fit) s.made = s.made or {}; s.made[#s.made + 1] = fit end,
         read_parts = function(fit) s.reads = s.reads or {}; s.reads[#s.reads + 1] = fit; return true end,
         sb_equip = function(kind) s.sb_equips = s.sb_equips or {}; s.sb_equips[#s.sb_equips + 1] = kind end,
+        -- UE4SS's RegisterHook: s.hooks[path] the callback.
+        register_hook = function(path, fn) s.hooks = s.hooks or {}; s.hooks[path] = fn end,
         -- Make preview's guide: s.guide true while shown, its shows counted.
         frame_guide = {show = function(_, box)
                 s.guide, s.guide_shows, s.guide_box = true, (s.guide_shows or 0) + 1, box
@@ -829,6 +831,71 @@ return run('page', {
         s.W.inven.vis = 4
         eq(p.pad('select'), true) eq(R.up, true) eq(p.pad('back'), true)
         same(sent, {}, "SB's list open: no event")
+    end,
+    -- S5 round 2: the close is sent only when our open was the last one sent and SB is still on its grid. SB's own
+    -- InvenOpen after ours (the click's press reached SB's tile: SB in list state 2) keeps SB's list open at our
+    -- close; SB's own InvenClose after ours sends none either. The hook leaves our own events.
+    sbs_own_list_open_after_our_click_open_gets_no_close = function()
+        local function hooked(s)
+            s.W.set.GetClass = function() return F.obj('X', {GetFullName = function()
+                return 'WidgetBlueprintGeneratedClass /Game/UI/WB_Equip_Set.WB_Equip_Set_C' end}) end
+        end
+        local function say(s, name)
+            s.hooks['/Game/UI/WB_Equip_Set.WB_Equip_Set_C:EventNotification'](s.W.set,
+                {get = function() return {ToString = function() return name end} end})
+        end
+        for _, ev in ipairs({'none', 'InvenOpen', 'InvenClose'}) do
+            local p, s, _, _, _, B, R = on_button({}, nil)
+            hooked(s)
+            local sent = {}
+            s.W.set.EventNotification = function(_, n)
+                sent[#sent + 1] = n
+                say(s, n) -- Our own event goes through the hook too (SB's ProcessEvent): it is left.
+            end
+            s.W.inven.EventNotification = function(_, n) sent[#sent + 1] = n end
+            B.hover_id = 'presets'
+            eq(p.click('left'), true) eq(R.up, true, ev)
+            same(sent, {'InvenOpen', 'DimOff'}, ev .. ': our open')
+            eq(count(s.logs, "equip: SB's list frame events watched (EventNotification on WB_Equip_Set)"), 1, ev)
+            if ev ~= 'none' then
+                say(s, ev) -- SB's own, from the same click.
+                s.W.lv.vis = 0 -- SB's refill shows its ListView.
+            end
+            p.tick()
+            eq(p.pad('back'), true)
+            if ev == 'none' then
+                same(sent, {'InvenOpen', 'DimOff', 'DimOn', 'InvenClose'}, 'ours last: close sent')
+                eq(count(s.logs, "equip: SB's list frame at the presets page's close: our open was the last one "..
+                    'sent, SB on its grid: close sent'), 1)
+                eq(s.W.inven.vis, 1, 'the grid as before the page')
+            elseif ev == 'InvenOpen' then
+                same(sent, {'InvenOpen', 'DimOff'}, "SB's open after ours: no close")
+                eq(count(s.logs, "equip: SB sent its own InvenOpen after ours under the presets page: SB's list is "..
+                    'open (SB took the click)'), 1)
+                eq(count(s.logs, "equip: SB's list frame at the presets page's close: SB opened its own list after "..
+                    'ours: no close sent, its list stays open'), 1)
+                eq(s.W.inven.vis, 4, "SB's list stays shown") eq(s.W.lv.vis, 0, "SB's ListView as SB showed it")
+            else
+                same(sent, {'InvenOpen', 'DimOff'}, "SB's close after ours: no close")
+                eq(count(s.logs, "equip: SB's list frame at the presets page's close: SB closed its list itself "..
+                    'after ours: no close sent'), 1)
+            end
+        end
+        -- No RegisterHook answer (the class does not read): the close is sent as before, said so.
+        local p, s, _, _, _, B = on_button({}, nil)
+        B.hover_id = 'presets'
+        eq(p.click('left'), true) eq(p.pad('back'), true)
+        local said = 0
+        for _, l in ipairs(s.logs) do
+            if l:find("equip: SB's list frame at the presets page's close: SB's events not watched (", 1, true)
+                and l:find('): close sent', 1, true) then said = said + 1 end
+        end
+        eq(said, 1, 'not watched: close sent')
+        local closes = 0
+        for _, l in ipairs(s.logs) do
+            if l:find("equip: SB's list frame drawn closed for the presets page:", 1, true) then closes = closes + 1 end
+        end
+        eq(closes, 1, 'the close tried as before')
     end,
     -- B4 (game check of 30fbada4): a click on our tile while SB's list shows focused our tile; the first Esc then did
     -- nothing. SB's list takes the keys' focus back.

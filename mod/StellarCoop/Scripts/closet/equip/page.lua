@@ -547,14 +547,43 @@ function EquipPage.new(o)
     -- WB_Equip_Inven (FUN_141dcdb20(inven, 0)); its close to the grid (FUN_141db6680) sends 'DimOn' to WB_Equip_Inven
     -- and 'InvenClose' to WB_Equip_Set. A region page opened on the grid sends SB's open, its close SB's close: the
     -- frame draws as when SB opens a list, whatever SB drew before. One line each.
+    -- S5 round 2: which of SB's list open or close was the last one sent. 'InvenOpen' is sent only by SB's list
+    -- open (FUN_141db6090, the enter of list state 2: string 0x145c2a510, read there alone) and 'InvenClose' only by
+    -- its close to the grid (FUN_141db6680: string 0x145c2a4f8, read there alone) [V Ghidra 26123051]. SB's grid tile
+    -- select (FUN_141dd1d00, bound to each WB_Equip_LookButton by FUN_141dd08a0) refills the list (FUN_141db8c60) and
+    -- sends neither: SB's list showing under a page is not by itself SB's list open. A hook on WB_Equip_Set's
+    -- EventNotification (SB calls it through ProcessEvent, FUN_1427e4c60) sees SB's own; ours run with sending set.
+    local frame_watch=nil -- nil: not tried this Lua load; true: hooked; else why not (a string).
+    local sb_event=nil -- SB's last 'InvenOpen' or 'InvenClose' the hook saw since the last pass read it.
+    local sending=false -- Our own EventNotification runs: the hook leaves it.
+    local off=false -- coop off ran: the hook does nothing.
+    local function watch_frame(set)
+        if frame_watch~=nil then return end
+        local ok,err=pcall(function()
+            local reg=assert(o.register_hook or RegisterHook,'no RegisterHook')
+            local cls=assert(U.valid(set:GetClass()),'WB_Equip_Set has no class')
+            local path=assert(U.text(cls:GetFullName()):match('^%S+%s+(.+)$'),'no class path')
+            reg(path..':EventNotification',function(_,text)
+                if sending or off then return end
+                local fine,name=pcall(function() return text:get():ToString() end)
+                if fine and (name=='InvenOpen' or name=='InvenClose') then sb_event=name end
+            end)
+        end)
+        frame_watch=ok or tostring(err)
+        log(ok and "equip: SB's list frame events watched (EventNotification on WB_Equip_Set)"
+            or "equip: SB's list frame events not watched: "..tostring(err))
+    end
     local function sb_frame(opened,region)
         local m=menu()
         local set=m and U.valid(m.WB_Equip_Set)
         local inven=set and U.valid(set.WB_Equip_Inven)
+        if set then watch_frame(set) end
         local said={}
         local function event(w,name,what)
             if not w then said[#said+1]=name..': no '..what; return end
+            sending=true
             local fine,err=pcall(function() w:EventNotification(name) end)
+            sending=false
             said[#said+1]=name..' on '..what..' '..(fine and 'sent' or tostring(err))
         end
         if opened then
@@ -567,10 +596,33 @@ function EquipPage.new(o)
     end
     -- What an entry hid back, on the widgets that still live (by full name); the list's index back. An entry that
     -- drew SB's list frame open (e.frame) draws it closed again.
+    -- S5 round 2: the close is sent only when our open was the last one sent and SB is still on its grid. SB's own
+    -- open after ours (e.sb 'InvenOpen': SB in list state 2) keeps SB's list open: WB_Equip_Inven stays shown, SB's
+    -- ListView takes the visibility SB gave it (e.sb_vis). SB's own close after ours: SB drew it closed. One line.
     local function put_back(e)
+        local open_sb=e.sb=='InvenOpen'
+        if e.frame or e.sb then
+            local case=e.sb=='InvenOpen' and 'SB opened its own list after ours: no close sent, its list stays open'
+                or e.sb=='InvenClose' and 'SB closed its list itself after ours: no close sent'
+                or frame_watch==true and 'our open was the last one sent, SB on its grid: close sent'
+                or "SB's events not watched ("..tostring(frame_watch).."): close sent"
+            log(("equip: SB's list frame at the %s page's close: %s"):format(tostring(e.region),case))
+        end
         if e.frame then e.frame=nil; pcall(sb_frame,false,e.region) end
+        local inven_full,lv_full
+        if open_sb then
+            pcall(function()
+                local inven=U.valid(menu().WB_Equip_Set.WB_Equip_Inven)
+                inven_full=full(inven)
+                lv_full=full(U.valid(inven.ListView_Inven))
+            end)
+        end
         for _,h in ipairs(e.hid or {}) do
-            pcall(function() if U.valid(h.w) and full(h.w)==h.full then h.w:SetVisibility(h.vis) end end)
+            pcall(function()
+                if not (U.valid(h.w) and full(h.w)==h.full) then return end
+                if open_sb and h.full==inven_full then return end
+                h.w:SetVisibility(open_sb and h.full==lv_full and e.sb_vis or h.vis)
+            end)
         end
         local x=e.index
         if x and x.i>=0 then
@@ -819,6 +871,7 @@ function EquipPage.new(o)
             ended(e,true)
             if e.region=='head' and cam.frame then cam.frame(false) end -- The framing from before the Head page.
             if e.region=='custom' then sort_off(); focus_sb(e) -- Back on the Custom sort: SB's list as SB sorted it.
+            elseif e.sb=='InvenOpen' then focus_sb(nil) -- SB opened its own list under it: that list keeps the keys.
             elseif e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
         elseif e.over then -- The region page under it again.
             if kit then pcall(kit.show,false) end
@@ -878,7 +931,7 @@ function EquipPage.new(o)
         end
         counted=drain()
         stack[#stack+1]=e
-        if grid then e.frame=true; pcall(sb_frame,true,id) end
+        if grid then sb_event=nil; e.frame=true; pcall(sb_frame,true,id) end -- SB's events from before ours dropped.
         self.hold(1)
         -- The Head page frames her head (Schizo 1 Dec 2026); its close puts the zoom from before back.
         if id=='head' and cam.frame then cam.frame(true) end
@@ -1840,10 +1893,23 @@ function EquipPage.new(o)
             -- click under a region page (HitTestInvisible) and the native hold keeps SB's Confirm: no user action of
             -- SB's opens its list there.
             local r=on_region()
+            -- S5 round 2: SB's own list open or close after ours, seen by the frame hook (watch_frame): our close is
+            -- not sent then (put_back); one line.
+            if sb_event then
+                local ev=sb_event
+                sb_event=nil
+                local e=stack[1]
+                if e and e.frame then
+                    e.frame,e.sb=nil,ev
+                    log(("equip: SB sent its own %s after ours under the %s page: SB's list is %s"):format(ev,
+                        tostring(e.region),ev=='InvenOpen' and 'open (SB took the click)' or 'closed'))
+                end
+            end
             local sb=r and sb_view()
             if sb and sb:IsVisible() then
-                pcall(function() sb:SetVisibility(HIDDEN) end)
                 local e=stack[#stack]
+                if e.sb_vis==nil then pcall(function() e.sb_vis=sb:GetVisibility() end) end -- SB's own, for put_back.
+                pcall(function() sb:SetVisibility(HIDDEN) end)
                 e.rehid=(e.rehid or 0)+1
                 if not said_reshow[r] then
                     said_reshow[r]=true
@@ -2155,6 +2221,7 @@ function EquipPage.new(o)
     end
     -- coop off: our rows and tiles out of SB's widgets, SB's look back on the studio; one that raises skips nothing.
     function self.stop()
+        off=true -- The frame hook (watch_frame) does nothing from now on.
         pcall(tile_panel,nil) -- SB's detail panel back.
         reset('stop')
         if kit then -- The canvas out of the master, every reference of the online page dropped.
