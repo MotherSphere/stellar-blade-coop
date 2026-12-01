@@ -754,6 +754,27 @@ return run('camera', {
         cam.frame(false) near(zoom(s), 0.3, 'nothing framed: nothing moves')
         ok(#s.logs > 0 and s.logs[1]:find('head framing', 1, true), 'logged: ' .. tostring(s.logs[1]))
     end,
+    -- Game check of 8ed5d184: on the Head page the 'Face: None' row made the framing jump (cropped at the forehead).
+    -- While the Head page frames her, a zoom or yaw that no input of ours made is put back on the next tick (one line
+    -- names the values SB wrote); our own turns and zooms move the held framing.
+    head_framing_stays_put = function()
+        local cam, s = make()
+        s.actor.TargetSplineProgress = 0.3
+        cam.frame(true)
+        cam.tick(0.016, false, true)
+        s.actor.TargetSplineProgress, s.actor.TargetCameraRotationYaw = 0.6, 12
+        cam.tick(0.016, false, true)
+        near(zoom(s), Cam.HEAD, 'the zoom put back') near(yaw(s), 0, 'the yaw put back')
+        local said = 0
+        for _, l in ipairs(s.logs) do if l:find('camera: the head framing moved without us', 1, true) then said = said + 1 end end
+        eq(said, 1, 'said once')
+        cam.word('cam_left') cam.tick(0.016, false, true)
+        near(yaw(s), -Cam.YAW, 'our own turn moves it')
+        cam.tick(0.016, false, true) near(yaw(s), -Cam.YAW, 'and stays')
+        cam.frame(false) near(zoom(s), 0.3, 'the zoom from before')
+        s.actor.TargetSplineProgress = 0.5
+        cam.tick(0.016, false, true) near(zoom(s), 0.5, 'no framing: nothing held')
+    end,
     -- A region page (tick's view): the pad turns and zooms outside the camera mode, as SB's own right stick on a list
     -- (SB's sticks paused there by the page). Elsewhere the right stick turns nothing outside the mode.
     a_region_page_turns_and_zooms_by_the_pad = function()
