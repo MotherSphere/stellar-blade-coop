@@ -249,7 +249,8 @@ local paced=setmetatable({tick=function()
 end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
-equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
+equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,
+    sb_equip=function(kind) if kind=='lily' then lily_world.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=function()
         return M.words and M.words() or T.en end,
@@ -399,7 +400,7 @@ equip=function(M,Ui)
         if equip.salon.shown() then return equip.salon.master() end
         return equip.master()
     end,log=equip.log}),
-        custom_rows=equip.custom_rows,
+        custom_rows=equip.custom_rows,sb_equip=equip.sb_equip,
         pause_top=function(on) if M.pause_top then return M.pause_top(on) end end,
         top_presses=function() if M.top_presses then return (M.top_presses()) end end,
         pause_sticks=function(on) if M.pause_sticks then return M.pause_sticks(on) end end,

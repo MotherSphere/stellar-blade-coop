@@ -295,6 +295,7 @@ local function make(w, real, opts)
         master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
         made = function(fit) s.made = s.made or {}; s.made[#s.made + 1] = fit end,
+        sb_equip = function(kind) s.sb_equips = s.sb_equips or {}; s.sb_equips[#s.sb_equips + 1] = kind end,
         -- Make preview's guide: s.guide true while shown, its shows counted.
         frame_guide = {show = function() s.guide, s.guide_shows = true, (s.guide_shows or 0) + 1; return true end,
             hide = function() s.guide = false end, shown = function() return s.guide == true end},
@@ -1033,6 +1034,7 @@ return run('page', {
         L.kind, L.alias = 'lily', 'LilyCostume_001'; p.tick()
         L.alias = 'LilyCostume_002'; p.tick()
         eq(ST.lily_fit, nil, "Lily's closet choice off") eq(#s.wears, 0, "EVE's suit kept") eq(s.offs, 0)
+        same(s.sb_equips, {'lily'}, "SB's equip told (closet/lily_world.lua seeks her again)")
     end,
     a_salon_rebuild_is_not_an_sb_equip = function()
         local p, s, L, S = make({Hair = 'h'})

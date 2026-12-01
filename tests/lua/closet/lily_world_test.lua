@@ -191,21 +191,29 @@ run('lily_world_test', {
         w.L.tick() w.L.tick()
         eq(path(again.body), LSUIT, 'the new Lily dressed')
     end),
-    no_lily_walks_back_off_until_the_map_changes = done(function()
+    -- The world search is never periodic: a map load (a new player), a new choice or palette, or SB's equip of her
+    -- costume (seek) starts at most TRIES walks backing off from FIND s, then none until the next such event.
+    no_lily_walks_only_after_a_map_load_a_choice_or_an_equip = done(function()
         local w = world({worn = 'l.suit'})
         w.path = '/Game/None/Nothing'
         local walks = 0
         local chars = w.chars
         local function walk_at(t) w.now = t w.L.tick() end
         w.chars = setmetatable({}, {__index = function(_, i) if i == 1 then walks = walks + 1 end return chars[i] end})
-        for t = 100, 400, 0.5 do walk_at(t) end
-        ok(walks >= 4 and walks <= 9, 'walks back off: ' .. walks .. ' in 300 s, not 150')
+        for t = 100, 3700, 0.5 do walk_at(t) end
+        local LilyWorld = require('closet.lily_world')
+        eq(walks, LilyWorld.TRIES, 'TRIES walks in an hour, then none')
         eq(count(w, 'lily: a world walk took'), 1, 'the cost is logged once')
-        local before = walks
         w.eve = character(w, 'EVE2', 1, EVE_SUIT) -- A map change: a new player.
         chars[1] = w.eve
-        walk_at(401) walk_at(403) walk_at(406)
-        ok(walks >= before + 2, 'a map change walks again within FIND s, then again soon')
+        for t = 3701, 7300, 0.5 do walk_at(t) end
+        eq(walks, 2 * LilyWorld.TRIES, 'a map load: TRIES walks again')
+        w.L.seek() -- SB's equip of her costume (closet/equip/page.lua's drop).
+        for t = 7301, 10900, 0.5 do walk_at(t) end
+        eq(walks, 3 * LilyWorld.TRIES, "SB's equip: TRIES walks again")
+        w.worn = 'l.other'
+        for t = 10901, 14500, 0.5 do walk_at(t) end
+        eq(walks, 4 * LilyWorld.TRIES, 'a new choice: TRIES walks again')
     end),
     stop_gives_sbs_lily_back = done(function()
         local w = world({worn = 'l.suit'})

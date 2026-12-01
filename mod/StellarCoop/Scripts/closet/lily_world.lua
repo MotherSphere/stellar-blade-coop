@@ -6,10 +6,11 @@
 -- MeshInfoList body wears the costume SB gives her (SBBlueprintLibrary.GetEquipLilyMeshAssetPath). Her own
 -- closet/dress.lua dresses that body (no added parts, no head, no file). SB dresses her again on an equip and on each
 -- spawn: a body that wears another costume than ours drops our state with no engine call and is dressed again with
--- SB's new costume as her own. A map change frees her: she is found again. While she is not found, the walks back
--- off from FIND s to MAX s (each walk lists every SBCharacter: a hitch). A map change (a new player) or a new choice
--- or palette starts again at once. The first walk's cost is logged once. Nothing is walked while she has no choice
--- and her palette is empty. Each walk with no Lily logs every candidate once a map
+-- SB's new costume as her own. A map change frees her: she is found again. The search is never periodic (each walk
+-- lists every SBCharacter: a hitch): a map load (a new player), a new choice or palette, or SB's equip of her costume
+-- (seek, from closet/equip/page.lua) starts at most TRIES walks, the first at once, then backing off from FIND s (she
+-- may spawn after the map). Then no walk until the next such event. The first walk's cost is logged once. Nothing is
+-- walked while she has no choice and her palette is empty. Each walk with no Lily logs every candidate once a map
 -- (its CharacterDataId and body mesh) for the next research pass.
 -- Facts (Ghidra, SB-Win64-Shipping.exe build 26123051, 1 Dec 2026; world-facts.md):
 --   SBBlueprintLibrary (/Script/SB, FUN_14266d070) native entry 0x145d68840 {name 0x145d619b8
@@ -23,7 +24,7 @@ local U=require('core.unreal')
 local Dress=require('closet.dress')
 local Tints=require('closet.tints')
 local Stock=require('closet.head.stock')
-local LilyWorld={FIND=2,MAX=60} -- s: the first and the longest wait between two walks while no Lily is found.
+local LilyWorld={FIND=2,TRIES=4} -- s: the first wait between two walks; the walks after one event.
 LilyWorld.LIB='/Script/SB.Default__SBBlueprintLibrary' -- GetEquipLilyMeshAssetPath's class default object.
 LilyWorld.CLASS='/Script/SB.SBCharacter'
 LilyWorld.CANDIDATES=16 -- Candidates logged at most per map.
@@ -59,6 +60,7 @@ function LilyWorld.new(o)
     local actor,named,comp=nil,nil,nil -- The world Lily, her full name and her body component.
     local find_at,check_at,wait=-math.huge,-math.huge,LilyWorld.FIND
     local seek=nil -- The player's address, choice and palette the walks back off for.
+    local tries=0 -- Walks left for this seek.
     local timed=false -- The cost of a walk was logged.
     local on=nil -- The fit her dress wears now (nil: SB's own Lily).
     local painted=nil -- {key, mesh}: what her painter last covered.
@@ -146,10 +148,11 @@ function LilyWorld.new(o)
             check_at=now+LilyWorld.FIND
             local eve=player()
             local key=(eve and Tints.address(eve) or 'none')..'|'..tostring(want)..'|'..words
-            if key~=seek then seek,wait,find_at=key,LilyWorld.FIND,now end -- A new map or choice: walk now.
-            if now<find_at then return end
+            if key~=seek then seek,wait,find_at,tries=key,LilyWorld.FIND,now,LilyWorld.TRIES end -- Walk now.
+            if now<find_at or tries<=0 then return end
+            tries=tries-1
             find_at=now+wait
-            wait=math.min(wait*2,LilyWorld.MAX)
+            wait=wait*2
             local c
             local t0=os.clock()
             a,c=find(eve)
@@ -203,6 +206,8 @@ function LilyWorld.new(o)
         end
         painted={key=key,mesh=Tints.mesh_of(comp)}
     end
+    -- SB equipped a Lily costume (closet/equip/page.lua): the walks start again at the next tick.
+    function self.seek() seek=nil end
     -- coop off: her palette and SB's own Lily back while she lives, then nothing kept.
     function self.stop()
         if live() then
