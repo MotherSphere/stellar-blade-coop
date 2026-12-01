@@ -327,6 +327,19 @@ return run('hints', {
         local again = 0
         for i = before + 1, #logs do if logs[i]:find('^equip hints: ours ') then again = again + 1 end end
         eq(again, 0, 'one dump a Lua load')
+        -- B3 (game check of 0a043523, crash in SImage's paint on a freed brush resource): the collector freed key C's
+        -- texture once no hint of ours drew it. The next hint with C finds it again and never puts the freed one on
+        -- a brush.
+        local old = KEY_C
+        F.free(old)
+        KEY_C = F.obj('Texture2D_C')
+        local n = #asked
+        h.show({{'Camera', 'None', key = 'C'}})
+        eq(asked[n + 1], 'C', 'the freed key icon found again')
+        ok(p.root.children[1].key_img.tex == KEY_C, 'the live texture on the brush')
+        local said = false
+        for _, l in ipairs(logs) do said = said or l:find('key icon C was freed', 1, true) ~= nil end
+        ok(said, 'one line says the key icon was found again')
         -- No Image of SB's hints holds a key icon: every key stays text.
         F.reset()
         p = F.page({})

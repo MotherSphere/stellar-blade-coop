@@ -244,11 +244,24 @@ function Hints.new(o)
         if not pick then log("equip hints: no SB hint with 'View Stats' or a key icon to dump") return end
         for _,l in ipairs(pick) do log("equip hints: SB's "..l) end
     end
-    local texs={} -- Each key's texture, or false: none (asked once a key).
+    -- Each key's texture {o, full}, or false: none (asked once a key). B3 (game check of 0a043523: a crash in SImage's
+    -- paint, SB+0x3c777d7 under FUN_142c90750, on a brush whose ResourceObject was a freed object): a key icon only
+    -- our hints draw is held only by our hint's Image, so the collector frees it once that hint is gone. A cached
+    -- texture is used only while it reads valid with its own full name, else it is found again (LoadAsset).
+    local texs={}
     local function texture(k)
-        if texs[k]==nil then texs[k]=key_texture(k) or false end
-        if not texs[k] then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
-        return texs[k] or nil
+        local c=texs[k]
+        if c and not (U.valid(c.o) and full(c.o)==c.full) then
+            once('equip hints: key icon '..k..' was freed since its last hint: found again')
+            c=nil
+        end
+        if c==nil then
+            local t=U.valid(key_texture(k))
+            c=t and {o=t,full=full(t)} or false
+            texs[k]=c
+        end
+        if not c then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
+        return c and c.o or nil
     end
     -- The drawn widths (GetDesiredSize) by a hint's label and glyphs; the estimate until one is measured.
     -- S2 (sweep of c972e17c): a label never drawn (Customize) kept its raw estimate, wider than the drawn ones
