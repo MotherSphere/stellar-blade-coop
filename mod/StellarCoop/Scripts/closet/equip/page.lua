@@ -175,6 +175,10 @@ EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=
 EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
 EquipPage.CLICK_SAME=0.5 -- s after a left click counted on a page in which the bind's left click is dropped.
 EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
+-- s after a click that found no hint hovered in which a hint's hover that starts acts once (B21, game check of 635127f9:
+-- SB's hint took its hover a frame after the click). shortcut: a mouse moved onto a hint this soon after a stray click
+-- also acts; narrow it if the game check shows such clicks.
+EquipPage.CLICK_HINT=0.3
 EquipPage.DROP=0.25 -- s after a D-pad Right open in which the same press's pad word right is dropped.
 EquipPage.SAVED=2 -- s the Save preset hint reads '<preset> saved' after a save.
 -- Region tiles whose page is not built yet (Schizo 2026-11-30): Torso, Arms, Hips, Legs and Body
@@ -256,6 +260,7 @@ function EquipPage.new(o)
     local focus={id=nil} -- Our Exterior button with the focus at the last frame's read.
     local hov=nil -- Our Exterior button under the mouse at the last frame's read.
     local clicked=nil -- When a left click found none of our buttons: a focus it gives at a later frame opens it.
+    local hint_wait=nil -- {button, at}: a click that found no hint hovered (EquipPage.CLICK_HINT).
     local said_why={} -- The causes of a closed page entry or a sort step logged (one line a cause a Lua load).
     -- SB's sort label: no name of it is read, so it is the one TextBlock of WB_Equip_Inven whose text SB's own sort
     -- step changed (texts_at: the texts at the last SortIndex read), or of several the one back at its text for that
@@ -1535,34 +1540,45 @@ function EquipPage.new(o)
         if word=='fav' then return fav() end
         return false
     end
-    -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.
-    function self.click(button)
-        if not up then return false end
-        if framing then -- Its hints are its mouse path; a drag moves the camera.
-            local h=button=='left' and hints.hovered and hints.hovered()
+    -- A click on our hint id (closet/equip/hints.lua): its word, or nil when it does nothing there. Framing: Take
+    -- picture and Cancel. Camera/Lighting's hints: the mouse's way to L3/C, D-pad Right/V, Square+RT/Shift+O (a right
+    -- click: Square+LT/Shift+U), R3/Backspace and B/C. The rest, left clicks only, not CLICK_SAME s after a counted one.
+    local function hint_act(h,button)
+        if framing then
             if h=='snap' then return frame_snap() end
             if h=='cancel' then frame_end('cancelled') end
             return true
         end
-        if button=='left' and hints.hovered and hints.hovered()=='preview' and frame_start() then return true end
-        -- Camera/Lighting's hints: the mouse's way to L3/C, D-pad Right/V, Square+RT/Shift+O (a right click:
-        -- Square+LT/Shift+U), R3/Backspace and B/C.
-        local ch=hints.hovered and hints.hovered()
-        if ch=='camera' and not cam_on then return cam_word('cam_mode') end
-        if cam_on and (ch=='light' or ch=='bright' or ch=='reset') then
-            return cam_word(ch=='light' and 'light_next' or ch=='reset' and 'cam_reset'
+        if button=='left' and h=='preview' and frame_start() then return true end
+        if h=='camera' and not cam_on then return cam_word('cam_mode') end
+        if cam_on and (h=='light' or h=='bright' or h=='reset') then
+            return cam_word(h=='light' and 'light_next' or h=='reset' and 'cam_reset'
                 or button=='right' and 'light_down' or 'light_up')
         end
-        if cam_on and ch=='leave' then return leave() end
+        if cam_on and h=='leave' then return leave() end
+        if button~='left' then return nil end
         -- A late bind of a click left_clicks ran: nothing under the page it pressed.
-        if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
-        if button=='left' and can_colour() and hints.hovered and hints.hovered()=='colour' then return colour() end
-        if button=='left' and hints.hovered and hints.hovered()=='save_preset' then return save_preset('a click') end
-        if button=='left' and hints.hovered and hints.hovered()=='region_sort' and region_sort() then return true end
-        if button=='left' and hints.hovered and hints.hovered()=='fav' and (region_fav() or fav()) then return true end
-        if button=='left' and hints.hovered and hints.hovered()=='shape' and on_shape() then
-            return open(function() pm.open_shape() end)
+        if clock()-clicks_at<EquipPage.CLICK_SAME then return true end
+        if h=='colour' and can_colour() then return colour() end
+        if h=='save_preset' then return save_preset('a click') end
+        if h=='region_sort' and region_sort() then return true end
+        if h=='fav' and (region_fav() or fav()) then return true end
+        if h=='shape' and on_shape() then return open(function() pm.open_shape() end) end
+        return nil
+    end
+    -- A left click on the row the cursor was on at the last read wears it; on another row it only hovers.
+    function self.click(button)
+        if not up then return false end
+        local h=hints.hovered and hints.hovered()
+        -- B21: SB's hint takes its hover a frame after the click; a hover starting within CLICK_HINT s acts (pass).
+        hint_wait=not h and {button=button,at=clock()} or nil
+        if framing then -- Its hints are its mouse path; a drag moves the camera.
+            if h then hint_act(h,button) end
+            return true
         end
+        local r=h and hint_act(h,button)
+        if r~=nil then return r end
+        if button=='left' and clock()-clicks_at<EquipPage.CLICK_SAME then return true end
         if on_region() then
             if button=='right' then
                 if region_view() and off_list() then return true end -- Over EVE: the camera's right drag turns.
@@ -1734,6 +1750,16 @@ function EquipPage.new(o)
                 if #stack>0 and not custom_only() then n=0 end -- A closet page over the Custom list: not a step.
                 for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
+            -- B21: a hint whose hover started after a click that found none acts once for that click.
+            if hint_wait then
+                local hw=hint_wait
+                local id=clock()-hw.at<=EquipPage.CLICK_HINT and hints.hovered and hints.hovered()
+                if id or clock()-hw.at>EquipPage.CLICK_HINT then hint_wait=nil end
+                if id then
+                    log('equip: hint '..id..' hovered after the click: acted')
+                    hint_act(id,hw.button)
+                end
+            end
             local line=camera_hints()
             local sh=save_hint()
             if sh then line=line or {}; line[#line+1]=sh end
@@ -1896,7 +1922,7 @@ function EquipPage.new(o)
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
-        texts_at=nil
+        texts_at,hint_wait=nil,nil
         top(false)
         sticks(false)
         at=-math.huge

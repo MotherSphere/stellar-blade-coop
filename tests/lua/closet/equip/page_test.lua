@@ -2399,6 +2399,29 @@ return run('page', {
             eq(click('leave'), true) eq(c.on, false, where .. ': left') eq(#s.opens, 0, where)
         end
     end,
+    -- B21 (game check of 635127f9): SB's hint takes its hover a frame after the click, so the click read none and a
+    -- second click acted. A hint whose hover starts within CLICK_HINT s after a click that found none acts once; a
+    -- click that found its hint acts once at the click, never again at the next frames.
+    hint_click_acts_when_its_hover_comes_a_frame_later = function()
+        local c = fake_cam()
+        local p, s, L = make({}, nil, {cam = c})
+        L.on('custom:x'); p.tick()
+        local function late(id, button)
+            s.hint_hover = nil; p.click(button or 'left')
+            s.now = s.now + 0.02; s.hint_hover = id; p.tick()
+            s.now = s.now + 0.02; p.tick(); s.hint_hover = nil; p.tick()
+        end
+        late('camera') eq(c.on, true, 'one click turns Camera/Lighting on')
+        late('light') late('bright') late('bright', 'right') late('reset')
+        same(c.words, {'light_next', 'light_up', 'light_down', 'cam_reset'}, 'each once')
+        -- Hovered at the click: acts at the click only.
+        s.hint_hover = 'light'; p.click('left'); s.now = s.now + 0.02; p.tick(); p.tick(); s.hint_hover = nil
+        same(c.words, {'light_next', 'light_up', 'light_down', 'cam_reset', 'light_next'}, 'not again a frame later')
+        -- A hover that starts later than CLICK_HINT s after the click does nothing.
+        p.click('left'); s.now = s.now + EquipPage.CLICK_HINT + 0.1; s.hint_hover = 'light'; p.tick(); s.hint_hover = nil
+        eq(#c.words, 5, 'too late: no step')
+        late('leave') eq(c.on, false, 'one click leaves')
+    end,
     camera_mode_light_keys_and_dpad = function()
         local c = fake_cam()
         local p, s, L = make({}, nil, {cam = c})
