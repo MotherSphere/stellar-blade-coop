@@ -396,7 +396,9 @@ local function packs_tick()
         if not stock_ok then build_stock() end
         merge()
         ready,phase=true,nil
-    elseif ready and hud and keys_left then -- The hints' key icons, one a frame, before the pause menu's first show.
+    -- The hints' key icons, one a frame, on the title screen (review of 57f3c169: a LoadAsset of about 55 ms in a world
+    -- is a frame over 16 ms while the player is in control). A Lua load in a world loads them at the first show.
+    elseif keys_left and not hud and M.at_title==true then
         keys_left=equip.hints.preload_next()
     end
 end

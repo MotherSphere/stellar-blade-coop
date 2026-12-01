@@ -254,6 +254,32 @@ local tests = {
         eq(given.dress.packs(true), true, 'the catalogue stays while the check goes on')
         ok(given.packs.size, 'the loader can size a pack')
     end,
+    -- Review of 57f3c169: the hints' key icons load one a frame on the title screen only, never in a world (a load of
+    -- about 55 ms there is a frame over 16 ms in play), on a loading screen or in a photo.
+    the_key_icons_preload_on_the_title_screen_only = function()
+        local Hints = require('closet.equip.hints')
+        local new, pre = Hints.new, 0
+        Hints.new = function(o)
+            local h = new(o)
+            h.preload_next = function() pre = pre + 1; return pre < 3 end
+            return h
+        end
+        local good, why = pcall(function()
+            local M, _, _, given = wire({})
+            given.step_done = true
+            M.hud_shown = true
+            for _ = 1, 3 do M.closet.tick() end
+            eq(pre, 0, 'never in a world')
+            M.hud_shown, M.at_title = false, false
+            M.closet.tick()
+            eq(pre, 0, 'not on a loading screen or in a photo')
+            M.at_title = true
+            for _ = 1, 5 do M.closet.tick() end
+            eq(pre, 3, 'one a frame on the title screen until done')
+        end)
+        Hints.new = new
+        if not good then error(why, 0) end
+    end,
     -- The Equipment page (the pause menu's tab 1, M.pause_page) opens the head, dress and thumbs gates while paused;
     -- another tab, or no export (nil and why), keeps them shut.
     paused_gates_open_on_the_equipment_page = function()
