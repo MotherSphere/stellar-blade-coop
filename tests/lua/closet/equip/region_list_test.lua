@@ -701,6 +701,7 @@ return run('region_list', {
         local many = {}
         for i = 1, 40 do many[i] = {id = 'r' .. i, text = 'R' .. i, fit = 'f' .. i} end
         r.open('head', many)
+        repeat r.tick() until not r.filling() -- Perf round 6: a chunk a tick.
         r.tick()
         local lv = ours(p).ListView_Inven
         eq(#lv.items, 40, 'every row in the list') eq(#spy.icons, 24, 'two pages of icons at the open')
@@ -724,17 +725,34 @@ return run('region_list', {
         eq(#lv.items, 70, 'the chunk runs on to the open row') eq(spy.made, 70)
         eq(lv.sel, lv.items[70], 'the open row selected') eq(lv.scrolled, lv.items[70])
         eq(r.filling(), true)
-        r.fill_step()
-        eq(#lv.items, 100, 'the rest in one step') eq(r.filling(), false)
+        while r.filling() do r.fill_step() end
+        eq(#lv.items, 100, 'the rest a chunk a step') eq(r.filling(), false)
         eq(lv.sel, lv.items[70], 'the selection kept') eq(r.selected().id, 'custom:c70')
         r.open('custom', many, nil, p.lv, nil)
         lv = p.overlay.children[2]
         eq(#lv.items, RegionList.CHUNK, 'no open row: one chunk') eq(lv.sel, lv.items[1])
-        r.tick()
-        eq(#lv.items, 2 * RegionList.CHUNK, 'the tick steps it too')
-        r.fill_step() r.fill_step()
-        eq(#lv.items, 100) eq(r.filling(), false)
+        -- Perf round 6 (run20: region 22 ms, rows, icons and RegenerateAllEntries in one pass): each tick puts in at
+        -- most a chunk or draws, never both; the first tick after the open draws.
+        local ticks, both, most = 0, 0, 0
+        repeat
+            local calls = #F.calls
+            r.tick()
+            ticks = ticks + 1
+            local adds, regen = 0, 0
+            for i = calls + 1, #F.calls do
+                if F.calls[i] == 'AddItem' then adds = adds + 1 end
+                if F.calls[i] == 'RegenerateAllEntries' then regen = regen + 1 end
+            end
+            if ticks == 1 then eq(adds, 0, 'tick 1: the first draw, no row') eq(regen, 1, 'tick 1: drawn') end
+            if adds > 0 and regen > 0 then both = both + 1 end
+            most = math.max(most, adds)
+        until not r.filling() or ticks > 50
+        eq(both, 0, 'no tick puts rows in and draws') eq(most, RegionList.CHUNK, 'at most a chunk a tick')
+        eq(#lv.items, 100)
         r.fill_step()
         eq(#lv.items, 100, 'done: no row twice')
-    end,
+        -- Rows a fill_step put in on the second page read their icons at a later tick.
+        local iconed = 0
+        for i = 1, 24 do if lv.items[i].IconAssetPath == "Texture2D'/G/custom:c" .. i .. "'" then iconed = iconed + 1 end end
+        eq(iconed, 24, 'two pages of icons')    end,
 })

@@ -72,7 +72,9 @@ local RegionList={}
 -- title drew over the list's right edge (game check of 1f93a90): 1240 ends left of it.
 -- shortcut: SB's Nano Suit list box has no readable geometry while paused [V P4 log P11], tune at the game check.
 RegionList.AT={x=100,y=452,w=1240,h=1448}
-RegionList.CHUNK=40 -- Rows put in at an open and at each fill_step (perf round 6); false: all at the open.
+-- Rows put in at an open and at each fill_step (perf round 6); false: all at the open. Perf round 6 (run20: region 22
+-- ms for 40 rows, about 0.5 ms a row): 12.
+RegionList.CHUNK=12
 local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
@@ -90,6 +92,12 @@ RegionList.SORTS={Text_Sort=true,Text_Sort_ar=true} -- SB's sort labels: their b
 local WALK_CAP=500 -- Widgets read at most by one walk of SB's list's tree.
 
 local function full(x) return U.text(x:GetFullName()) end
+local function address_of(x) local ok,a=pcall(U.address,x); return ok and a or nil end
+-- A kept row's object while it lives at its address, else nil.
+local function row_of(k)
+    local x=U.valid(k.o)
+    if x and k.at~=nil and address_of(x)==k.at then return x end
+end
 local function child(w,name)
     if not w then return nil end
     local x=U.valid(w[name])
@@ -279,7 +287,9 @@ function RegionList.new(o)
             if not fine then once('region list: '..tostring(cur.region)..': row '..tostring(row.id)..' left out: '..
                 tostring(e)) end
             if x and fine then
-                cur.kept[#cur.kept+1]={o=x,full=full(x),row=row}
+                -- Perf round 6: a row is known by its address (one full name a row was garbage and time); the list
+                -- holds it while it lives.
+                cur.kept[#cur.kept+1]={o=x,at=address_of(x),row=row}
                 if not cur.first and not row.header then cur.first=x end
                 if cur.at and row.id==cur.at then cur.picked={o=x,full=full(x)}; cur.picked_at=#cur.kept end
             end
@@ -428,15 +438,17 @@ function RegionList.new(o)
     function self.shown() return cur~=nil end
     -- Perf round 6: true while the open's rows are still being put in (fill_step, a chunk a frame).
     function self.filling() return cur~=nil and cur.lv~=nil and cur.next~=nil and cur.next<=#cur.rows end
+    -- true when it put rows in.
     function self.fill_step()
-        if not self.filling() then return end
+        if not self.filling() then return false end
         local lv=list_live()
         local cls=lv and o.row_class()
-        if not cls then return end
+        if not cls then return false end
         local had_first=cur.first
         add_rows(lv,cls,math.min(#cur.rows,cur.next+(RegionList.CHUNK or #cur.rows)-1))
         -- No row but headers in the open's chunk: the first other row selected once put in.
         if not had_first and cur.first then pcall(function() lv:BP_SetSelectedItem(cur.first) end) end
+        return true
     end
     -- Our row under the cursor: the mouse's hovered entry while it moved last, else the selection; nil off a row.
     function self.selected()
@@ -519,8 +531,8 @@ function RegionList.new(o)
             local r=k.row
             if r.slot==slot and not r.header then
                 r.worn=(fit==nil and r.none==true or fit~=nil and r.fit==fit) or nil
-                local x=U.valid(k.o)
-                if x and full(x)==k.full then x.Equiped=r.worn==true end
+                local x=row_of(k)
+                if x then x.Equiped=r.worn==true end
             end
         end
     end
@@ -532,8 +544,8 @@ function RegionList.new(o)
         if not lv then return 0 end
         local n=0
         for _,k in ipairs(cur.kept) do
-            local x=k.iconed and U.valid(k.o) -- A row not at its turn yet reads its icon then.
-            if x and full(x)==k.full and k.row.fit and (fit==nil or k.row.fit==fit) then
+            local x=k.iconed and row_of(k) -- A row not at its turn yet reads its icon then.
+            if x and k.row.fit and (fit==nil or k.row.fit==fit) then
                 local p=o.icon(k.row)
                 local ok,was=pcall(function() return U.text(x.IconAssetPath) end)
                 if p and not (ok and was==p) then x.IconAssetPath=p; n=n+1 end
@@ -543,14 +555,14 @@ function RegionList.new(o)
         return n
     end
     -- Lazy icons (perf round, feature 3): rows from (0-based) from to 2 * AHEAD on read their icon (o.icon) once;
-    -- true when one of the first AHEAD (drawn now) got one.
+    -- true when one of the first AHEAD (drawn now) got one, then true when any row read its icon.
     local AHEAD=12
     function ahead(from)
-        local late=false
+        local late,read=false,false
         for i=from+1,math.min(#cur.kept,from+2*AHEAD) do
             local k=cur.kept[i]
             if not k.iconed then
-                k.iconed=true
+                k.iconed,read=true,true
                 local x=U.valid(k.o)
                 -- An icon that raises leaves the row its glyph, logged once; the next rows still read theirs.
                 local fine,p=pcall(function() return x and o.icon(k.row) end)
@@ -560,7 +572,7 @@ function RegionList.new(o)
                 elseif p then x.IconAssetPath=p; late=late or i<=from+AHEAD end
             end
         end
-        return late
+        return late,read
     end
     -- The index of the first row our ListView draws, or nil.
     local function top(lv)
@@ -610,7 +622,7 @@ function RegionList.new(o)
         local sel=U.valid(lv:BP_GetSelectedItem())
         local i=sel and lv:GetIndexForItem(sel) or -1
         local k=i>=0 and cur.kept[i+1]
-        local key=k and k.full or nil
+        local key=k or nil
         if key~=cur.named_key then named_back(); cur.named_key=key end
         local text=k and k.row.text
         if not (text and text~='') then return end
@@ -655,7 +667,10 @@ function RegionList.new(o)
             return
         end
         if not cur then return end
-        if not cur.lv then fill() else self.fill_step() end
+        -- Perf round 6 (run20: region 22 ms, the rows, the first draw's icons and RegenerateAllEntries in one pass): a
+        -- tick puts rows in or draws (icons read, entries made again), never both.
+        local busy=false
+        if not cur.lv then fill(); busy=true end
         pcall(texts_keep)
         local lv=list_live()
         if lv then keep(lv); lv=list_live() end
@@ -672,12 +687,16 @@ function RegionList.new(o)
                     k and tostring(k.row.id) or 'none'))
             end
         end
-        if lv then
+        if lv and not busy then
             local t=top(lv)
-            -- Lazy icons: the rows from the first drawn one to two pages on, at the first draw and at each scroll.
-            local late=t and t~=cur.top and ahead(t)
-            if t and (cur.top and t~=cur.top or late) then pcall(function() lv:RegenerateAllEntries() end) end
+            -- Lazy icons: the rows from the first drawn one to two pages on, at the first draw, at each scroll and
+            -- for rows a fill_step put in there.
+            local late,read=false,false
+            if t then late,read=ahead(t) end
+            busy=read
+            if t and (cur.top and t~=cur.top or late) then busy=true; pcall(function() lv:RegenerateAllEntries() end) end
             cur.top=t or cur.top
+            if not busy then self.fill_step() end
         end
         if lv then
             local fine,e=pcall(name_selected,lv)
