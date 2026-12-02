@@ -697,11 +697,16 @@ function Dress.new(o)
         if plan.body.whole then plan.body.show=Fits.shows(plan.body.whole,count) end
         body:SetSkeletalMesh(body_mesh,true)
         clear(body) -- Hers, an earlier mix's variant and the colour layer's instances: only the look's own go on.
-        pinned(pin.fit,eve,body,own and own~='' and resolve(own) or nil)
+        lap('set') -- Perf round 8: the body lap in parts (set, pin, variant, show), each named in the slow line.
+        -- Perf round 8 (run22: body 75 ms, a synchronous LoadAsset of the studio's own suit): her own mesh is looked
+        -- up only by a pin that needs it (closet/pin.lua: a body with no SC_HairACC). The studio dress has no pin.
+        if o.pin then pinned(pin.fit,eve,body,function() return own and own~='' and resolve(own) or nil end) end
+        lap('pin')
         wear_variant(body,plan.body.whole)
+        lap('variant')
         show_only(body,count,plan.body.show)
         state.count=count
-        lap('body')
+        lap('show')
         for i,a in ipairs(o.parts~=false and plan.added or {}) do
             local c=valid(eve:AddComponentByClass(StaticFindObject(SKINNED),true,
                 {Translation={X=0,Y=0,Z=0},Rotation={X=0,Y=0,Z=0,W=1},Scale3D={X=1,Y=1,Z=1}},false))

@@ -255,6 +255,37 @@ local function held(c)
 end
 
 local tests = {
+    -- Perf round 8 (run22: the studio dress's wear 81 ms, body 75: a synchronous LoadAsset of the studio's own suit,
+    -- out of memory after the Hair Salon): her own body mesh is looked up only for a hairpin that needs it, never for
+    -- a dress with no pin (the studio's) nor for a body with the pin's socket.
+    own_body_mesh_is_looked_up_only_for_the_pin = function()
+        with_packs(function(w)
+            local finds, find = 0, StaticFindObject
+            StaticFindObject = function(p) if p == OWN then finds = finds + 1 end return find(p) end
+            local studio = studio_of(w)
+            local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, clock = function() return w.now end,
+                her = function() return studio end, body = function(a) return a.MeshBody end, watch = false,
+                packs = function() end})
+            assert(d.wear({{fit = 'p.suit'}}))
+            eq(finds, 0, 'the studio dress: no lookup of its own mesh')
+            local got = {}
+            local pin = {give_back = function() end,
+                fit = function(_, body, own)
+                    if body.socket then return true end
+                    got[#got + 1] = type(own) == 'function' and own() or own
+                end}
+            local e = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+                clock = function() return w.now end, paused = function() return false end, pin = pin})
+            w.eve.Mesh.socket = true
+            assert(e.wear({{fit = 'p.suit'}}))
+            eq(finds, 0, 'a body with the socket: no lookup') same(got, {})
+            assert(e.off())
+            w.eve.Mesh.socket = nil
+            assert(e.wear({{fit = 'p.suit'}}))
+            eq(#got, 1, 'no socket: the pin reads her own mesh') eq(got[1] and got[1].path, OWN)
+            StaticFindObject = find
+        end)
+    end,
     -- The Equipment page's studio dress: o.her gives the studio actor, o.body its Mesh_Body. EVE is not touched and
     -- no file is written (no store).
     a_studio_target_dresses_its_body = function()
@@ -283,7 +314,7 @@ local tests = {
             local line = nil
             for _, m in ipairs(w.log) do if m:find('^dress: wear took') then line = m end end
             ok(line ~= nil, table.concat(w.log, '\n'))
-            ok(line:find('loads 3.0, head 3.0, sweep 3.0, body 3.0, parts 3.0', 1, true) ~= nil, line)
+            ok(line:find('loads 3.0, head 3.0, sweep 3.0, set 3.0, pin 3.0, variant 3.0, show 3.0, parts 3.0', 1, true) ~= nil, line)
             w.log = {}
             w.Dress.now = function() return now end
             assert(w.d.wear(B))
@@ -1961,6 +1992,7 @@ local tests = {
         with_head(function(w, h)
             local calls = {}
             local pin = {fit = function(eve, body, own)
+                if type(own) == 'function' then own = own() end -- Her own mesh is looked up by the pin (perf round 8).
                 calls[#calls + 1] = {'fit', eve == w.eve, body.SkeletalMesh.path, own and own.path}
             end, give_back = function(body, eve)
                 calls[#calls + 1] = {'give_back', body.SkeletalMesh.path, eve == w.eve}
