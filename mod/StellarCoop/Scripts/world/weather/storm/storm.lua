@@ -61,6 +61,7 @@ function Storm.new(o)
             end
         end
         local b=s.bolt
+        if s.stopped then pending=nil end -- A thunder never plays late after a stop.
         if s.stopped or not b or not b.n or b.n==0 then return end
         if b.n~=seen then
             seen=b.n

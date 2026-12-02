@@ -51,6 +51,12 @@ S.pass({bolt={n=10,age=1000,m=300},held=true}); assert(#played==4 and played[4]=
 -- A stopped state: nothing.
 S.pass({bolt={n=11,age=50,m=300},stopped=true}); S.pass({bolt={n=11,age=1000,m=300},stopped=true})
 assert(#strikes==n and #played==4)
+-- A stop inside a thunder's delay (a training room): no late thunder when the weather draws again.
+S.pass({bolt={n=13,age=50,m=1029}}); assert(#strikes==n+1)
+S.pass({bolt={n=13,age=1000,m=1029},stopped=true})
+S.pass({bolt={n=13,age=20000,m=1029}}); assert(#played==4,'No thunder after a stop')
+for _=1,Storm.LIFE do S.pass({}) end
+n=#strikes
 -- Not kept: one log line, no call.
 assets[Storm.STRIKES[1]]=nil
 S.pass({bolt={n=12,age=50,m=300}}); S.pass({bolt={n=14,age=50,m=300}})
