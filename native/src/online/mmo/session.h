@@ -4,10 +4,11 @@
 // One realm session, the game's side, between a 200 join answer and its end (relay.md "Timings"): hello every 500 ms
 // until the welcome, at most 10; then presence 10 a second, ping every 2 s and an ack within 100 ms of a rel; the
 // reliable layer's receiving half, delivering numbers in order only; the roster of the channel; mid and far sets
-// counted, never drawn (milestone 1); chat and notices as log lines; the clock sample of the lowest rtt of the last 8
-// pongs; bye three times on leave; its end on 10 hellos with no welcome, 15 s of silence or a bye from the relay. The
-// game sends no rel in milestone 1, so it has no sending half. It gets opened plaintexts and gives plaintexts: the glue
-// seals and opens (glue/realm.h). Pure: tests/native/online/mmo/session_test.cpp checks it.
+// counted, never drawn (milestone 1); chat and notices as log lines; the world lines of wire 2 for the weather; the
+// clock sample of the lowest rtt of the last 8 pongs; bye three times on leave; its end on 10 hellos with no
+// welcome, 15 s of silence or a bye from the relay. The game sends no rel in milestone 1, so it has no sending half. It
+// gets opened plaintexts and gives plaintexts: the glue seals and opens (glue/realm.h). Pure:
+// tests/native/online/mmo/session_test.cpp checks it.
 #pragma once
 
 #include "link/protocol.h" // clean
@@ -161,6 +162,8 @@ public:
   uint64_t batches() const { return mid_set_.batches + far_set_.batches; }
   // The log lines since the last call: welcome, roster changes, chat, notices, pull asks, channel moves.
   std::vector<std::string> take_lines() { return std::move(lines_); }
+  // The world lines (wire 2, online/mmo/world.h) since the last call, in order.
+  std::vector<std::string> take_world() { return std::move(world_); }
 
 private:
   struct Set {
@@ -200,6 +203,9 @@ private:
     case kPullAsk:
       lines_.push_back("pull ask: not answered in milestone 1"); // The asker gets expired after 10 s.
       break;
+    case kWorld:
+      world_.push_back(m.text);
+      break;
     default: // near: none in milestone 1.
       break;
     }
@@ -233,7 +239,7 @@ private:
   std::array<uint32_t, kClockSamples> rtts_{};
   std::array<int64_t, kClockSamples> measures_{};
   size_t samples_ = 0, next_sample_ = 0;
-  std::vector<std::string> lines_;
+  std::vector<std::string> lines_, world_;
 };
 
 } // namespace coop::mmo

@@ -4,7 +4,7 @@ The shared world puts players of one map in channels on the SBO server's relay, 
 the owner's local test build only (`tools/install.py --auth-local`, see [SBO sign-in](auth.md)). It talks to her own
 `sbo-api` on 127.0.0.1:8787. Other players are counted, not drawn: drawing strangers comes later.
 
-The server side is SBO-Server's `docs/relay.md`, realm wire revision 1. The mod's code is written from that page.
+The server side is SBO-Server's `docs/relay.md`, realm wire revision 2. The mod's code is written from that page.
 
 ## Commands
 
@@ -71,6 +71,22 @@ change does not join again. A join answer that comes after a map change is dropp
 The joined flag stays on for 60 s after a lost session. Past that the notice says: Lost the SBO server. Your game
 goes on alone.
 
+## Weather from the server
+
+Realm wire 2 adds the `world` message. Each one carries one line:
+
+```
+wx <weather region> <from_ms> <to_ms> <kind> <peak 1..100> <ramp_s 1..600>
+wx end <weather region> <from_ms>
+```
+
+The region is a word of `game/worldclock.h`'s region table, so one storm covers SBO Xion and Xion. The game writes
+each `wx` line into the weather's override table with `src=server`, so the `wx=` status line shows `src=server` while
+it runs. `wx end` moves its end to now and the weather ramps out. A new session first drops every override of the
+server, then takes the relay's snapshot. A lost session keeps them until their own end. The game drops a line with an
+unknown region, kind or topic, a span over 6 hours, a start more than 1 hour ahead or a number out of its range, with
+one `realm world line dropped` line in `coop-link.log`. Staff force a storm with `sbo-admin weather force`.
+
 ## The clock and the shared features
 
 Each `pong` gives a sample of the relay's clock: `server_ms + rtt / 2` minus the PC's UTC clock at receipt. The
@@ -88,9 +104,10 @@ the reason shown. `coop weather set` is refused. The flag holds 60 s past a lost
 | `mod/StellarCoop/Scripts/online/mmo/hash.lua` | FNV-1a 32 of a map path |
 | `mod/StellarCoop/Scripts/online/mmo/rule.lua` | The `realm=` line read, a map's hash, its weather region |
 | `mod/StellarCoop/Scripts/online/mmo/mmo.lua` | The 250 ms tick: `realm map`, `realm at`, the notices; `state()` for other modules |
-| `native/src/online/mmo/wire.h` | Realm wire 1: header, nonce, the game's messages, the strict reader, the replay window |
+| `native/src/online/mmo/wire.h` | Realm wire 2: header, nonce, the game's messages, the strict reader, the replay window |
 | `native/src/online/mmo/session.h` | One session's timers, the reliable receive, the roster, the mid and far counts, the clock sample |
 | `native/src/online/mmo/join.h` | The group, the join body, every answer, the backoff, the 60 s grace, the status line |
+| `native/src/online/mmo/world.h` | The `wx` lines into the weather's override table |
 | `native/src/online/mmo/json.h` | online.mmo's copy of `online/auth/json.h` |
 | `native/src/glue/realm.h` | The join's HTTPS thread, the UDP socket, the worker's pass |
 | `native/src/glue/realm_crypt.h` | AES-128-GCM on CNG |
@@ -103,7 +120,7 @@ realm=<off|signing|joining|hello|on|lost|closed> joined=<0|1> map=<hex8> r=<hex8
 ```
 
 `coop-link.log` gets a line for each join answer (`realm join: ok`, `realm join: region_closed`), the session's
-start and end, each roster change, each chat line, each relay notice and each notice Lua shows. It never holds the
+start and end, each roster change, each world line, each chat line, each relay notice and each notice Lua shows. It never holds the
 key, the token or a full SteamID.
 
 `tools/wine_realm.py` checks the CNG sealing under wine against `docs/relay.md`'s two test vectors. With `--live` it

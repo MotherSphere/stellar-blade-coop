@@ -54,7 +54,7 @@ int main() {
   assert(hex(reinterpret_cast<const uint8_t *>(ping.data()), ping.size()) == "03e8030000");
   assert(hello_msg(0, 0, "").size() == 9 && hello_msg(1, 7, "EVE").size() == 12);
   const std::string hello = hello_msg(0, 0x01020304, "EVE");
-  assert(hello == bytes({0x01, 1, 0, 0, 4, 3, 2, 1, 3, 'E', 'V', 'E'}));
+  assert(kRealmWire == 2 && hello == bytes({0x01, 2, 0, 0, 4, 3, 2, 1, 3, 'E', 'V', 'E'})); // Revision 2: world.
   assert(hello_msg(0, 0, std::string(60, 'a')).size() == 9 + 48);
   // A 48-byte cut never splits a character: 47 ASCII bytes then a 2-byte é keeps 47.
   assert(hello_msg(0, 0, std::string(47, 'a') + "\xc3\xa9").size() == 9 + 47);
@@ -94,10 +94,11 @@ int main() {
     std::string pull(1, char(kPullAsk));
     le(pull, 76561198100000003ull, 8);
     all += rel(6, pull);
+    all += rel(7, bytes({kWorld, 4}) + "wx a");
   }
   all += bytes({kBye, 1});
   std::vector<In> in;
-  assert(read_text(all, in) && in.size() == 13);
+  assert(read_text(all, in) && in.size() == 14);
   assert(in[0].kind == kWelcome && in[0].wire == 1 && in[0].region == 0x77c240fe && in[0].channel == 3 &&
          in[0].server_ms == 1795564800000ull);
   assert(in[1].kind == kPong && in[1].echo == 1000 && in[1].server_ms == 1795564800123ull);
@@ -109,7 +110,8 @@ int main() {
   assert(in[8].kind == kChannel && in[8].channel == 2 && in[9].kind == kChatIn && in[9].scope == 1 && in[9].text == "hi");
   assert(in[10].kind == kNotice && in[10].code == 8 && std::strcmp(notice_word(8), "expired") == 0);
   assert(in[11].kind == kPullAsk && in[11].id == 76561198100000003ull);
-  assert(in[12].kind == kBye && in[12].bye == Bye::server_stop && std::strcmp(word(in[12].bye), "server_stop") == 0);
+  assert(in[12].kind == kWorld && in[12].reliable && in[12].rel == 7 && in[12].text == "wx a");
+  assert(in[13].kind == kBye && in[13].bye == Bye::server_stop && std::strcmp(word(in[13].bye), "server_stop") == 0);
 
   // Each rule drops the whole datagram. out keeps what it held.
   for (const std::string &bad : {
@@ -139,7 +141,10 @@ int main() {
     flag2 += char(0), le(flag2, 1, 8), le(flag2, 0, 4), flag2 += char(2), flag2 += char(0);
     std::string name49(1, char(kRosterAdd));
     name49 += char(0), le(name49, 1, 8), le(name49, 0, 4), name49 += char(0), name49 += char(49), name49 += std::string(49, 'a');
-    for (const std::string &bad : {chat0, scope2, flag2, name49}) {
+    // A world line of 0 bytes, of 201, or with a byte outside 0x20 to 0x7e.
+    const std::string world0 = bytes({kWorld, 0}), world201 = bytes({kWorld, 201}) + std::string(201, 'a');
+    const std::string world_tab = bytes({kWorld, 2}) + "a\t", world_high = bytes({kWorld, 1}) + "\x80";
+    for (const std::string &bad : {chat0, scope2, flag2, name49, world0, world201, world_tab, world_high}) {
       std::vector<In> out;
       assert(!read_text(rel(0, bad), out));
     }

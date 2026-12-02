@@ -263,6 +263,14 @@ public:
     return ask;
   }
 
+  // The world lines of wire 2 since the last call (online/mmo/world.h). True when a session opened since: the server's
+  // overrides of the old one go first.
+  bool take_world(std::vector<std::string> &lines) {
+    lines = std::move(world_), world_.clear();
+    const bool fresh = world_fresh_;
+    world_fresh_ = false;
+    return fresh;
+  }
   // A new realm clock sample (Session::clock()), ms of server time minus the PC's UTC clock.
   bool clock(int64_t &measured_ms) { return socket_.is_open() && session_.welcomed() && session_.clock(measured_ms); }
   bool joined(uint64_t now_ms) const { return realm_.joined(now_ms); }
@@ -306,6 +314,7 @@ private:
     }
     sid_ = seat.session, seq_ = 0, replay_ = coop::mmo::Replay();
     session_.open(0, 0, name);
+    world_fresh_ = true, world_.clear();
     event("realm session open: channel " + std::to_string(seat.channel));
   }
   void send(const std::string &plain) {
@@ -333,6 +342,8 @@ private:
       send(plain_out);
     for (const std::string &line : session_.take_lines())
       event("realm " + line);
+    for (std::string &line : session_.take_world()) // Kept past the session's end: steam.cpp takes them this pass.
+      world_.push_back(std::move(line));
     if (session_.end() != coop::mmo::End::none) {
       event(std::string("realm session ended: ") +
             (session_.end() == coop::mmo::End::bye ? std::string("bye ") + coop::mmo::word(session_.bye())
@@ -356,8 +367,9 @@ private:
   uint64_t seq_ = 0, place_ms_ = 0, dropped_ = 0, note_ = 0;
   uint64_t with_ = 0;       // realm with's SteamID, 0 for none.
   coop::mmo::Group group_; // The group her joins name.
-  bool has_place_ = false;
+  bool has_place_ = false, world_fresh_ = false;
   std::string note_word_;
+  std::vector<std::string> world_; // World lines not taken yet.
 };
 
 } // namespace coop::net

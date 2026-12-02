@@ -109,6 +109,14 @@ int main() {
   lines = s.take_lines();
   assert(s.roster() == 1 && lines.size() == 5);
   assert(lines[2] == "chat say #9999: he?ll" && lines[3] == "notice: busy" && lines[4] == "roster remove: slot 5");
+  // World lines (wire 2) go to take_world() in order, once each, not to the log lines.
+  std::string world_a(1, char(kWorld)), world_b(1, char(kWorld));
+  world_a += char(4), world_a += "wx a", world_b += char(4), world_b += "wx b";
+  assert(s.take_world().empty());
+  s.take(parse(rel(5, world_a) + rel(6, world_b)), 2310, 0);
+  const std::vector<std::string> world = s.take_world();
+  assert(world.size() == 2 && world[0] == "wx a" && world[1] == "wx b" && s.take_world().empty());
+  assert(s.take_lines().empty());
 
   // mid and far: a newer tick starts a set, the same tick adds to it, an older tick is dropped.
   s.take(parse(batch(kMid, 10, 3) + batch(kFar, 10, 2)), 2400, 0);

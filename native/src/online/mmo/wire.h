@@ -1,9 +1,9 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// The SBO realm wire, revision 1, the game's side: the datagram header and the AES-GCM nonce, the messages the game
+// The SBO realm wire, revision 2, the game's side: the datagram header and the AES-GCM nonce, the messages the game
 // sends, the strict reader of what the relay sends and the 64-datagram replay window. Written from SBO-Server's
-// docs/relay.md ("Realm wire, revision 1"), never from the server's code. No Windows types and no cipher here: the
+// docs/relay.md ("Realm wire, revision 2"), never from the server's code. No Windows types and no cipher here: the
 // glue seals and opens (glue/realm.h). tests/native/online/mmo/wire_test.cpp checks it.
 #pragma once
 
@@ -15,7 +15,7 @@
 
 namespace coop::mmo {
 
-constexpr uint16_t kRealmWire = 1; // relay.md's kRealmWire: the join's wire, the hello's and the welcome's.
+constexpr uint16_t kRealmWire = 2; // relay.md's kRealmWire: the join's wire, the hello's and the welcome's. 2: world.
 constexpr size_t kHeader = 12, kTag = 16, kMaxPlain = 1200;
 constexpr size_t kMinDatagram = kHeader + 1 + kTag, kMaxDatagram = kHeader + kMaxPlain + kTag; // 29 and 1228.
 constexpr size_t kMaxName = 48, kMaxChat = 200;
@@ -26,7 +26,7 @@ enum Kind : uint8_t {
   kHello = 0x01, kPresence = 0x02, kPing = 0x03, kWelcome = 0x11, kPong = 0x12, kMid = 0x13, kFar = 0x14,
   kAck = 0x21, kRel = 0x22, kBye = 0x23,
   kChatOut = 0x41, kRosterAdd = 0x51, kRosterRemove = 0x52, kNear = 0x53, kChannel = 0x54, kChatIn = 0x55,
-  kNotice = 0x56, kPullAsk = 0x57,
+  kNotice = 0x56, kPullAsk = 0x57, kWorld = 0x58,
 };
 // bye's reason byte.
 enum class Bye : uint8_t { leave, server_stop, replaced, timeout, lost, wire, caps, flood };
@@ -130,7 +130,7 @@ struct In {
   uint64_t server_ms = 0, id = 0; // welcome, pong: the relay's clock. roster_add, chat, pull_ask: a SteamID.
   uint8_t slot = 0, flags = 0, scope = 0, count = 0; // count: mid and far entries, near ids.
   Bye bye = Bye::leave;
-  std::string text;        // roster_add: the name. chat: the line.
+  std::string text;        // roster_add: the name. chat: the line. world: the world line.
 };
 
 // The plaintext of a relay datagram, every message or none: false (and out unchanged in meaning) on an unknown kind, a
@@ -232,6 +232,15 @@ inline bool read(const uint8_t *p, size_t n, std::vector<In> &out) {
         if (!has(9))
           return false;
         size = 9, m.id = get(q + 1, 8);
+        break;
+      case kWorld: // 1 to 200 bytes of 0x20 to 0x7e.
+        if (!has(2) || q[1] < 1 || q[1] > kMaxChat || !has(size_t(2) + q[1]))
+          return false;
+        size = 2 + q[1];
+        m.text.assign(reinterpret_cast<const char *>(q + 2), q[1]);
+        for (char c : m.text)
+          if (c < 0x20 || c > 0x7e)
+            return false;
         break;
       default:
         return false;
