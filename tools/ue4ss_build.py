@@ -2,11 +2,11 @@
 # Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 # SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 # SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-"""Builds the UE4SS.dll of SBO's UE4SS package on Linux: UE4SS-RE/RE-UE4SS tag v4.0.0 with PATCH, for Windows x64 in
-the Game__Shipping__Win64 configuration of the official release.
+"""Builds the UE4SS.dll of SBO's UE4SS package on Linux: UE4SS-RE/RE-UE4SS tag v4.0.0 with PATCHES, for Windows x64
+in the Game__Shipping__Win64 configuration of the official release.
 
-It clones the tag with its submodules into <work>/src, checks that the tag is commit COMMIT, applies PATCH with git am
-and checks that this gives commit PATCHED, then configures and builds the UE4SS target into <work>/build-rel with
+It clones the tag with its submodules into <work>/src, checks that the tag is commit COMMIT, applies PATCHES in order
+with git am and checks that this gives commit PATCHED, then configures and builds the UE4SS target into <work>/build-rel with
 clang-cl, lld-link and Ninja through the repository's xwin toolchain file. Cargo builds patternsleuth for
 x86_64-pc-windows-msvc with CARGO_HOME in <work>/cargo-home. The compiler and Rust flags map the local folders to src,
 build, cargo, rustup and xwin. /PDBALTPATH keeps the PDB's local path out of the DLL. /Brepro puts a hash of the DLL in
@@ -14,8 +14,8 @@ its PE header in place of the link time. No local path is written into the DLL a
 SHA-256. tools/ue4ss.py packages the DLL only when that SHA-256 is its pin.
 
 This build does not give the pinned DLL, so tools/ue4ss.py refuses its output. The pin was built by hand from commit
-9a61a393, a commit of the same tree as PATCHED. The DLL holds the short hash of its commit: 4c8e4f4d from this tool,
-9a61a393 in the pin. docs/dev/ue4ss.md names the other differences.
+9a61a393: patch 0001 alone, without the EngineTick fallback of patch 0002. The DLL holds the short hash of its commit:
+e4d3f53c from this tool, 9a61a393 in the pin. docs/dev/ue4ss.md names the other differences.
 
 The proxy target (dwmapi.dll) is not built: its sources come from a Windows program that the build would run. No
 Windows binary runs here. The package keeps the release's dwmapi.dll.
@@ -42,11 +42,10 @@ ROOT = Path(__file__).resolve().parent.parent
 URL = 'https://github.com/UE4SS-RE/RE-UE4SS.git'
 TAG = 'v4.0.0'
 COMMIT = '30afe5fff94a94c2313e220b2002059a080da9a0'  # Tag v4.0.0, the commit of the official release.
-# COMMIT with PATCH, as am() and am_environment() make it on any PC: tree 874b6855. UE4SS's CMakeLists.txt compiles
+# COMMIT with PATCHES, as am() and am_environment() make it on any PC: tree e2840d7a. UE4SS's CMakeLists.txt compiles
 # its short hash into the DLL (version info, log, window titles), so another commit gives another DLL.
-PATCHED = '4c8e4f4dfe73e08a5dba821c2536f743f9d1ceaa'
-PATCH = ROOT / ('ue4ss/patches/0001-fix-Lua-don-t-block-loading-threads-on-m_thread_actions_mutex-in-the-'
-                'StaticConstructObject-hook.patch')
+PATCHED = 'e4d3f53c8c27d4f1ac736ea9d4a01dbfba027a0c'
+PATCHES = sorted((ROOT / 'ue4ss/patches').glob('*.patch'))  # 0001, 0002, ...: git am order.
 WORK = Path.home() / '.cache/sbo-ue4ss/ue4ss-build'
 DLL = 'build-rel/Game__Shipping__Win64/bin/UE4SS.dll'  # Under the work folder.
 JOBS = '6'
@@ -69,14 +68,14 @@ def check_commit(got, want=COMMIT, what=f'Tag {TAG}'):
 
 
 def am(work):
-    """git am of PATCH. The commit date is the author's date from the patch, not the time of the run."""
-    return ['git', '-C', str(work / 'src'), 'am', '--committer-date-is-author-date', str(PATCH)]
+    """git am of PATCHES. Each commit date is the author's date from its patch, not the time of the run."""
+    return ['git', '-C', str(work / 'src'), 'am', '--committer-date-is-author-date', *map(str, PATCHES)]
 
 
 def am_environment(env):
-    """env for am(): the patch's author as committer and no user or system Git config, so the commit is PATCHED on any
-    PC. commit.gpgsign=true would sign it, am.messageid=true would add a line to its message."""
-    name, mail = email.utils.parseaddr(email.message_from_string(PATCH.read_text(encoding='utf-8'))['From'])
+    """env for am(): the first patch's author as committer and no user or system Git config, so the commit is PATCHED
+    on any PC. commit.gpgsign=true would sign it, am.messageid=true would add a line to its message."""
+    name, mail = email.utils.parseaddr(email.message_from_string(PATCHES[0].read_text(encoding='utf-8'))['From'])
     return {**env, 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1',
             'GIT_COMMITTER_NAME': name, 'GIT_COMMITTER_EMAIL': mail}
 

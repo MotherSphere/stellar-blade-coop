@@ -44,10 +44,22 @@ the package's objects. The `StaticConstructObject` hook made it wait for the sam
 With the patch, the two `NotifyOnNewObject` containers get their own mutex. A loading thread takes only that one in the
 hook and queues what it finds for the game thread. The patch's commit message gives the details.
 
-The patch file is `git format-patch` output of a commit on tag v4.0.0. The note below its `---` line says where SBO uses
-it. `git am` leaves that note out of the commit. Applied to v4.0.0, the patch gives the source tree `874b6855`.
-`tools/ue4ss_build.py` applies it as commit `4c8e4f4d` on any PC. UE4SS compiles the short hash of the source commit
-into the DLL.
+`tools/ue4ss_build.py` also applies a second patch,
+`ue4ss/patches/0002-fix-Lua-fall-back-to-ProcessEvent-when-the-EngineTick-hook-never-runs.patch`. The pinned DLL does
+not have it yet. It answers a Nexus report from a player with DekCNS 3.0 on Windows. In 8 of 9 launches UE4SS 4.0 installed
+its hook on `UGameEngine::Tick` (0x1441e28d0 on build 26123051). The game then never passed through it. Every
+`ExecuteInGameThread` action waited for ever. The DNA loader of DekCNS 3.0 hooks the same function. Who breaks the hook
+is not proven. With the patch, the first `ExecuteInGameThread` on EngineTick also starts a watch on
+ProcessEvent. If the game thread id is still unset 20 s after the first ProcessEvent it sees, the EngineTick hook never
+ran. The queued actions and the time delays then move to ProcessEvent, the path of UE4SS 3.x. UE4SS logs one warning
+with the 16 bytes at `GameEngine::Tick`. It logs the same 16 bytes once after its init. The two lines show whether
+another module's jump replaced UE4SS's patch. Frame delays (`ExecuteInGameThreadAfterFrames`,
+`LoopInGameThreadAfterFrames`) still need the EngineTick hook. When the hook runs, nothing changes.
+
+Each patch file is `git format-patch` output of a commit on tag v4.0.0. The note below its `---` line says where SBO
+uses it. `git am` leaves that note out of the commit. Applied to v4.0.0, patch 0001 alone gives the source tree
+`874b6855`. Both patches in order give the tree `e2840d7a`. `tools/ue4ss_build.py` applies them as commit `e4d3f53c` on
+any PC. UE4SS compiles the short hash of the source commit into the DLL.
 
 Git does not hold the DLL. It is 27,089,920 bytes. `tools/ue4ss.py` pins its SHA-256 in `DLL_SHA256`
 (`791a90ea71c6ffb3743d34f8c1afb239c201984de177286b25ba853e5a1e876b`). It refuses a missing file or a file of other bytes
@@ -57,12 +69,13 @@ hand in the work folder `~/.cache/sbo-ue4ss/ue4ss-build`, from commit `9a61a393`
 `874b6855`.
 
 `python3 tools/ue4ss_build.py` builds the DLL on Linux ([Building](building.md#ue4ssdll) lists what it needs). It clones
-the tag with its submodules, checks the commit, applies the patch with `git am`, checks the patched commit and builds
+the tag with its submodules, checks the commit, applies the patches with `git am`, checks the patched commit and builds
 the `UE4SS` target in the `Game__Shipping__Win64` configuration of the official release. The pinned DLL came from the
 same toolchain: clang-cl and lld-link of LLVM 23.1.5, CMake 4.5.1, Ninja 1.13.2, rustc 1.99.1 for
 `x86_64-pc-windows-msvc`, the MSVC CRT 14.44.35220 and the Windows SDK 10.0.26100 from xwin.
 
-A build with the tool does not give the pinned bytes. Its DLL holds `4c8e4f4d` where the pinned one holds `9a61a393`.
+A build with the tool does not give the pinned bytes. It has patch 0002, which the pin does not have. Its DLL holds
+`e4d3f53c` where the pinned one holds `9a61a393`.
 Its layout also depends on the absolute path of the work folder. The `patternsleuth` and `patternsleuth_scanner` crates
 sit outside the Cargo workspace of `patternsleuth_bind`. So Cargo hashes their absolute path into the names of the Rust
 symbols. A tool build in another folder with the same toolchain had the same size and the same strings as the pinned
