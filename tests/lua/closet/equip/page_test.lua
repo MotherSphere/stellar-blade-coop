@@ -2420,6 +2420,30 @@ return run('page', {
             ok(root.vis ~= 1, tag .. ": the hint's content back")
         end
     end,
+    -- B28 (game check of 43ebf5e7): Lily's Clothes opened on our worn Cindy row showed SB's 'G Favorite' beside ours.
+    -- SB's bar had no list type yet at the open: it is read again while our row stays and switched once it has one;
+    -- after FAV_WAIT s it is read no more.
+    sbs_favorite_hint_is_switched_when_a_list_opens_on_our_row = function()
+        local p, s, L = make({})
+        s.now = 0
+        local bar = F.widget('WB_Common_Indicator', 4)
+        bar.IndicatorType = 'Main'
+        local refreshes = 0
+        function bar:EventNotification(name) if name == 'Refresh' then refreshes = refreshes + 1 end end
+        s.master.WB_Common_Indicator = bar
+        L.kind = 'lily'
+        L.on('custom:x'); p.tick()
+        eq(bar.IndicatorType, 'Main', 'no list type: nothing switched') eq(refreshes, 0)
+        eq(count(s.logs, "equip hints: SB's bar reads Main on our custom:x row: read again until it reads Equip or UnEquip"), 1)
+        s.now = 0.5; bar.IndicatorType = 'UnEquip'; p.tick()
+        eq(bar.IndicatorType, 'UnEquip_FavoritesOff', "SB's list type: switched") eq(refreshes, 1)
+        eq(count(s.logs, "equip hints: SB's bar switched on our custom:x row (UnEquip -> UnEquip_FavoritesOff), once it read its list type"), 1)
+        L.on('stock:y'); p.tick()
+        bar.IndicatorType = 'Main'
+        L.on('custom:x'); p.tick()
+        s.now = 0.5 + 2 + 0.1; bar.IndicatorType = 'Equip'; p.tick()
+        eq(bar.IndicatorType, 'Equip', 'past FAV_WAIT s: read no more') eq(refreshes, 2)
+    end,
     -- Without a changed label SB's hint stays, said once after FAV_TRIES frames.
     sbs_favorite_hint_not_told_is_said_once = function()
         local p, s, L = make({})

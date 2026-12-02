@@ -902,9 +902,14 @@ function EquipPage.new(o)
         local ok,r=pcall(function() return U.valid(U.valid(b.WidgetTree).RootWidget) end)
         return ok and r or nil
     end
+    -- B28 (game check of 43ebf5e7: Lily's Clothes opened on our worn Cindy row showed 'G Favorite' twice): a list that
+    -- opens on our row reads SB's bar before SB gave it its list type (no Equip or UnEquip), so nothing was switched.
+    -- The bar's type is read again each frame while our row stays, for FAV_WAIT s, and switched once it reads one.
+    pace.FAV_WAIT=2
     function pace.sb_fav(id,sb_row)
-        if pace.fav_bar and pace.fav_bar.id==id then return pace.sb_fav_hide(pace.fav_bar) end
         local f=pace.fav_bar
+        if f and f.id==id and (f.w or not f.wait or clock()>=f.wait) then return pace.sb_fav_hide(f) end
+        local wait=f and f.id==id and f.wait or nil -- Our row stays: its first read's deadline kept.
         pace.fav_bar=nil
         if f and f.root and U.valid(f.root) then pcall(f.root.SetVisibility,f.root,f.root_vis or 3) end -- Its content back.
         if f and f.w and not sb_row and U.valid(f.w) and full(f.w)==f.full and U.text(f.w.IndicatorType)==f.set then
@@ -917,13 +922,21 @@ function EquipPage.new(o)
         if m and not w then why('fav_bar',"no WB_Common_Indicator in the pause menu: SB's Favorite hint stays") end
         local was=w and U.text(w.IndicatorType)
         local base=was and was:gsub('_FavoritesOff$','')
-        if base~='Equip' and base~='UnEquip' then pace.fav_bar={id=id}; return end
+        if base~='Equip' and base~='UnEquip' then
+            if w and not wait then
+                log(("equip hints: SB's bar reads %s on our %s row: read again until it reads Equip or UnEquip")
+                    :format(tostring(was),id))
+            end
+            pace.fav_bar={id=id,wait=w and (wait or clock()+pace.FAV_WAIT) or nil}
+            return
+        end
         local set=was==base and base..'_FavoritesOff' or base -- The item's other state.
         local before=pace.bar_labels(w)
         w.IndicatorType=FName(set)
         w:EventNotification('Refresh')
         pace.fav_bar={id=id,w=w,full=full(w),was=was,set=set,before=before,tries=0}
-        log("equip hints: SB's bar switched on our "..id..' row ('..was..' -> '..set..')')
+        log("equip hints: SB's bar switched on our "..id..' row ('..was..' -> '..set..')'..(wait and ', once it read'
+            ..' its list type' or ''))
         pace.sb_fav_hide(pace.fav_bar) -- A Refresh run at once: found now.
     end
     -- The root's child count of master m, or nil.
