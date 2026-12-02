@@ -426,8 +426,10 @@ When a `coop devmenu` row ran, `coop off` runs its `clear` and `lockswitch` rows
 only the enemies near EVE at that moment, and both are skipped while a respawn or a warp is under way (see
 [Developer menu](cutmenus/menus.md#developer-menu-coop-devmenu-and-coop-devinfo)). A `coop gift send` caught after
 the items left your inventory and before the gift reached your mailbox file stops there. Those items go into the
-mailbox file and come back the next time the game starts on that co-op save. Gift
-lines from your friend that arrive after `coop off` are dropped without an answer. Afterwards only `coop status` and
+mailbox file. They come back the next time the game starts on that co-op save. There are two limits. A `coop off`
+while the game is paused, then a quit before it plays again, can give them back twice. A Lua reload (Ctrl+R) in that
+wait loses them. [cutmenus/menus.md](cutmenus/menus.md#cut-mailbox-coop-gift) lists the cases that can lose or double
+a gift. Gift lines from your friend that arrive after `coop off` are dropped without an answer. Afterwards only `coop status` and
 `coop report` answer. Every other command answers `STOP: coop off is active until the game restarts`, and so do the
 menu, host, leave and bike keys. The race key does nothing.
 
