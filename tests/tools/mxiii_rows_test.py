@@ -25,6 +25,8 @@ spec.loader.exec_module(gen)
 # 1. The tree's generated files are what the data gives.
 done = subprocess.run([sys.executable, ROOT / 'tools/mxiii_rows.py', '--check'], capture_output=True, text=True)
 assert done.returncode == 0, done.stderr
+# The owner calls Matrix XIII an area, never a dungeon: the header's text says so too.
+assert 'dungeon' not in ' '.join(gen.HEAD).lower()
 
 data = json.loads((ROOT / 'data/mxiii-world.json').read_text())
 gen.check(data)
