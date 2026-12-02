@@ -99,6 +99,10 @@ local WALK_CAP=500 -- Widgets read at most by one walk of SB's list's tree.
 RegionList.NAMED=0.25
 -- s a selected entry's name, once seen or written, rests before its entry is walked again (SB redrawing it).
 RegionList.RENAME=0.5
+-- Perf round 13 (run32: region 6.0 KB a pass idle on the Earrings Custom page, about 60 KB a read: three reads of the
+-- drawn entries and the detail panel written each read): s after our entries were made again (B34: SB drew a row's
+-- name blank 1 to 3 s after a regen) in which a still tick still reads them.
+RegionList.SETTLE=5
 
 local function full(x) return U.text(x:GetFullName()) end
 local function address_of(x) local ok,a=pcall(U.address,x); return ok and a or nil end
@@ -107,6 +111,7 @@ local function row_of(k)
     local x=U.valid(k.o)
     if x and k.at~=nil and address_of(x)==k.at then return x end
 end
+local function has_focus(lv) return lv:HasKeyboardFocus() or lv:HasFocusedDescendants() end
 local function child(w,name)
     if not w then return nil end
     local x=U.valid(w[name])
@@ -143,13 +148,32 @@ function RegionList.new(o)
     -- calls +0x208's vtable slot +0x250. GetDisplayedEntryWidgets (exec 0x143d4cad0) copies the array +0x140. So the
     -- walk after a regen finds no old entry: it returns before done() until the new entries are drawn.
     local function regen(lv)
-        if cur then cur.gen=(cur.gen or 0)+1 end
+        if cur then cur.gen,cur.regen_at,cur.de=(cur.gen or 0)+1,clock(),nil end
         pcall(function() lv:RegenerateAllEntries() end)
     end
+    -- Perf round 13: the drawn entries read once a tick (top, the selected entry's name and the hover share them); a
+    -- read outside a tick reads them now.
+    local shown_buf=nil
+    local function keep_shown(_,e) e=U.valid(e); if e then shown_buf[#shown_buf+1]=e end end
+    local function displayed(lv)
+        if cur and cur.de then return cur.de end
+        shown_buf={}
+        U.each(lv:GetDisplayedEntryWidgets(),keep_shown)
+        local out=shown_buf
+        shown_buf=nil
+        if cur and cur.in_tick then cur.de=out end
+        return out
+    end
     local function alive() return cur~=nil and live(cur.w,cur.full) end
+    -- Perf round 13: kept by the menu's address for a List.QUIET s (two field reads a tick before).
     local function panel()
         local m=cur and cur.m and U.valid(cur.m) or o.master and U.valid(o.master())
-        return m and child(child(m,'WB_Equip_Set'),'WB_DetailSelect')
+        if not m then return nil end
+        local at,now,k=address_of(m),clock(),cur and cur.pk
+        if k and at~=nil and k.at==at and now<k.till and U.valid(k.d) then return k.d end
+        local d=child(child(m,'WB_Equip_Set'),'WB_DetailSelect')
+        if cur then cur.pk={at=at,d=d,till=now+List.QUIET} end
+        return d
     end
     -- SB's list texts written by TITLE back, on the ones that still live.
     local texts={} -- {w, full, was, ours}
@@ -363,7 +387,7 @@ function RegionList.new(o)
     end
     local function list_live() return alive() and cur.lv and live(cur.lv,cur.lfull) and cur.lv or nil end
     local function focused(lv)
-        local ok,yes=pcall(function() return lv:HasKeyboardFocus() or lv:HasFocusedDescendants() end)
+        local ok,yes=pcall(has_focus,lv) -- Perf round 13: no closure made a tick.
         return ok and yes==true
     end
     -- The rows in our ListView: its items of SB's row class (SB's empty slots are not, EMPTY); all items without the
@@ -460,7 +484,7 @@ function RegionList.new(o)
                 ' ('..table.concat(theirs,'; ')..')')
         end
         cur={w=w,full=full(w),region=region,rows=rows or {},kept={},refocus=0,refills=0,slot=slot,m=m,at=at,
-            hold=AT_HOLD,moved=moved and {w=moved,full=full(moved)}}
+            hold=AT_HOLD,moved=moved and {w=moved,full=full(moved)},dk={next=-math.huge,hot=-math.huge}}
         if moved and region~='custom' then
             local fine,e=pcall(titled,m,region,label)
             if not fine then once("region list: SB's list texts not written: "..tostring(e)) end
@@ -506,17 +530,17 @@ function RegionList.new(o)
         if cur then cur.seen_ok=false end
         local lv=list_live()
         if not lv then return nil end
-        local h,drawn=nil,false
+        local h=nil
         local found,lib=pcall(U.find,ENTRY_LIB)
         lib=found and lib or nil
-        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
-            e=U.valid(e)
-            drawn=drawn or e~=nil
-            if lib and e and e:IsHovered() then
+        local shown=displayed(lv)
+        local drawn=#shown>0
+        for _,e in ipairs(shown) do
+            if lib and e:IsHovered() then
                 local it=U.valid(lib:GetListItemObject(e))
                 if it then h=lv:GetIndexForItem(it) end
             end
-        end)
+        end
         local sel=U.valid(lv:BP_GetSelectedItem())
         local s=sel and lv:GetIndexForItem(sel) or -1
         if last_hover==false then
@@ -641,12 +665,11 @@ function RegionList.new(o)
         local t=nil
         local found,lib=pcall(U.find,ENTRY_LIB)
         if not found or not lib then return nil end
-        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
-            e=U.valid(e)
-            local it=e and U.valid(lib:GetListItemObject(e))
+        for _,e in ipairs(displayed(lv)) do
+            local it=U.valid(lib:GetListItemObject(e))
             local i=it and lv:GetIndexForItem(it)
             if i and i>=0 and (not t or i<t) then t=i end
-        end)
+        end
         return t
     end
     -- S1 (sweep of c972e17c): the selected row of our list drew SB's stars and no name. SB's entry widget shows its
@@ -697,10 +720,9 @@ function RegionList.new(o)
         local found,lib=pcall(U.find,ENTRY_LIB)
         if not (found and lib) then return end
         local entry=nil
-        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
-            e=U.valid(e)
-            if e and U.valid(lib:GetListItemObject(e))==sel then entry=e end
-        end)
+        for _,e in ipairs(displayed(lv)) do
+            if U.valid(lib:GetListItemObject(e))==sel then entry=e end
+        end
         if not entry then return end
         local blank,said={},{}
         local function done()
@@ -733,7 +755,37 @@ function RegionList.new(o)
     -- widgets SB's list reuses drew the old row's text over the new one (game check of 1f93a90): a scroll makes them
     -- again (RegenerateAllEntries), once a scroll.
     -- shortcut: the reuse is not read in game (no probe of SB's entry Blueprint), remake on scroll until it is.
-    function self.tick()
+    -- Perf round 13 (run32: region 6.0 KB a pass idle): the row in SB's detail panel is written at each tick for
+    -- List.QUIET s after the row or the panel changed (SB's refill writes over it then, as closet/equip/list.lua's
+    -- rest), then checked once a List.QUIET s: written again only when the panel no longer shows it (List.holds).
+    local function panel_write(row)
+        local d=row and panel()
+        if not d then return end
+        local now,at=clock(),address_of(d)
+        local dk=cur.dk
+        if at~=dk.at or row~=dk.row then dk.at,dk.row,dk.hot=at,row,now+List.QUIET end
+        local write=now<dk.hot
+        if not write and now>=dk.next then
+            dk.next=now+List.QUIET
+            write=not List.holds(d,row)
+            if not told.holds then
+                told.holds=true
+                log("region list: the row's detail checked once a List.QUIET s, written when SB wrote over it "..
+                    '(perf round 13)')
+            end
+        end
+        if not write then return end
+        local n=List.detail(d,detail,row,function(vis) hid=hid or {d=d,full=full(d),vis=vis} end,
+            cur.region=='presets' and 'presets' or 'region',log)
+        -- B5: SB's empty-slot message was over our texts (List.empty_off).
+        if n>0 then once(("region list: %s: SB's empty-slot detail switched to our row's texts (%d widgets)"):format(
+            tostring(cur.region),n)) end
+    end
+    -- Perf round 13 (run32: region 6.0 KB a pass idle on the Earrings Custom page): still (the page: no input for its
+    -- SENSE s, the pointer and the mouse wheel still) ticks after a calm one (every drawn row's icon read, no fill, no
+    -- regen in the last RegionList.SETTLE s, the open's row in) keep the last read's first drawn row, hover and row:
+    -- no drawn entry is read. SB's list texts are written again once a List.QUIET s there. Said once a Lua load.
+    local function tick(still)
         if cur and not alive() then
             local c=cur
             cur=nil; detail.forget(); hid=nil; texts_back()
@@ -747,9 +799,24 @@ function RegionList.new(o)
         -- tick puts rows in or draws (icons read, entries made again), never both.
         local busy=false
         if not cur.lv then fill(); busy=true end
-        pcall(texts_keep)
         local lv=list_live()
         if lv then keep(lv); lv=list_live() end
+        local now=clock()
+        local rest=still==true and lv~=nil and not busy and cur.calm==true and cur.hold<=0
+            and now>=(cur.regen_at or -math.huge)+RegionList.SETTLE
+        if rest and not told.rest then
+            told.rest=true
+            log('region list: still ticks read no drawn entry (perf round 13)')
+        end
+        if not rest or now>=(cur.texts_at or -math.huge) then
+            cur.texts_at=now+List.QUIET
+            pcall(texts_keep)
+        end
+        cur.calm=false
+        if rest then
+            cur.seen_ok,cur.calm=true,true
+            return panel_write(cur.seen_row or #cur.kept==0 and cur.empty or nil)
+        end
         if lv and cur.hold>0 then -- AT_HOLD: the open's row put back once the selection left it.
             cur.hold=cur.hold-1
             local p=cur.picked
@@ -788,20 +855,21 @@ function RegionList.new(o)
             end
             cur.top=t or cur.top
             if not busy then self.fill_step() end
+            cur.calm=t~=nil and not busy and not cur.regen and not cur.vis_left and not self.filling()
         end
         if lv then
             local fine,e=pcall(name_selected,lv)
             if not fine then once('region list: the selected entry not named: '..tostring(e)) end
         end
-        local row=self.selected() or #cur.kept==0 and cur.empty or nil
-        local d=panel()
-        if row and d then
-            local n=List.detail(d,detail,row,function(vis) hid=hid or {d=d,full=full(d),vis=vis} end,
-                cur.region=='presets' and 'presets' or 'region',log)
-            -- B5: SB's empty-slot message was over our texts (List.empty_off).
-            if n>0 then once(("region list: %s: SB's empty-slot detail switched to our row's texts (%d widgets)"):format(
-                tostring(cur.region),n)) end
-        end
+        local row=self.selected()
+        if last_hover==false then cur.calm=false end -- No entry drawn yet: the next tick reads them.
+        panel_write(row or #cur.kept==0 and cur.empty or nil)
+    end
+    function self.tick(still)
+        if cur then cur.in_tick,cur.de=true,nil end
+        local fine,e=pcall(tick,still)
+        if cur then cur.in_tick,cur.de=false,nil end
+        if not fine then error(e,0) end
     end
     -- Our list out of the pause menu, SB's detail texts back.
     function self.close()

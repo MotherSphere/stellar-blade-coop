@@ -152,6 +152,53 @@ return run('region_list', {
         lv.first = 0 r.tick()
         eq(F.count('RegenerateAllEntries'), 3, 'scrolled back up')
     end,
+    -- Perf round 13 (run32: region 6.0 KB a pass idle on the Earrings Custom page, about 60 KB a read): a tick reads
+    -- the drawn entries once; a still tick after a calm one reads none and keeps its row; a tick that is not still, or
+    -- a still one less than RegionList.SETTLE s after a regen, reads them. The row's detail is written for List.QUIET s
+    -- after a row change, then only when SB wrote over it.
+    a_still_tick_reads_no_drawn_entry = function()
+        F.reset()
+        local now = 0
+        local p = F.page({})
+        local suffix = ''
+        local r, spy = make(p, {clock = function() return now end,
+            icon = function(row) return "Texture2D'/G/" .. row.id .. suffix .. "'" end})
+        r.open('head', rows())
+        local lv = ours(p).ListView_Inven
+        local shown, reads = lv.GetDisplayedEntryWidgets, 0
+        lv.GetDisplayedEntryWidgets = function(...) reads = reads + 1; return shown(...) end
+        local detail, writes = List.detail, 0
+        List.detail = function(...) writes = writes + 1; return detail(...) end
+        local good, why = pcall(function()
+            for _ = 1, 4 do now = now + 0.1; r.tick() end -- The first draw: icons, the regen, the name.
+            reads = 0
+            now = now + 0.1; r.tick()
+            eq(reads, 1, 'one read of the drawn entries a tick')
+            now = now + RegionList.SETTLE
+            reads, writes = 0, 0
+            for _ = 1, 30 do now = now + 0.1; r.tick(true) end -- 3 s still.
+            eq(reads, 0, 'no drawn entry read on still ticks')
+            ok(writes <= 1, writes .. ' detail writes in 3 s still')
+            eq(r.seen().id, 'Face:f1', 'the row kept') eq(p.title.t, 'Face 1')
+            p.title.t = 'Name 2' -- SB's refill wrote its row over ours.
+            for _ = 1, math.ceil(List.QUIET / 0.1) + 1 do now = now + 0.1; r.tick(true) end
+            eq(p.title.t, 'Face 1', 'ours again within List.QUIET s')
+            lv.select(3)
+            now = now + 0.1; r.tick(false)
+            eq(r.seen().id, 'Face:f3', 'a tick that is not still reads the selection')
+            ok(reads >= 1, 'and the drawn entries')
+            suffix = '2'
+            eq(r.reicon(nil) > 0, true) -- Our entries made again (B34): still ticks read for RegionList.SETTLE s.
+            reads = 0
+            for _ = 1, 5 do now = now + 0.1; r.tick(true) end
+            ok(reads >= 1, 'read after a regen')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('(perf round 13)', 1, true) then said = said + 1 end end
+            eq(said, 2, 'the still ticks and the detail check said once each')
+        end)
+        List.detail = detail
+        if not good then error(why, 0) end
+    end,
     a_mouse_hover_counts_until_the_pad_moves = function()
         F.reset()
         local p = F.page({})

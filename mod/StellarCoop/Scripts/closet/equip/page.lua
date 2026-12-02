@@ -393,6 +393,17 @@ function EquipPage.new(o)
         if not pace.read then pace.read=true; pace.kx,pace.ky=o.pointer() end
         return pace.kx,pace.ky
     end
+    -- Perf round 13 (run32: region 6.0 KB a pass idle): a region page's tick is still when no input came for
+    -- EquipPage.SENSE s (pad, keys, held keys, clicks, the mouse wheel: sense.at), the stack is the one the frame part
+    -- last read and the pointer did not move since the last region tick (closet/equip/region_list.lua keeps its last
+    -- read then).
+    function pace.still(t)
+        local s=pace.sense
+        local px,py=pace.pointer()
+        local moved=px~=s.rx or py~=s.ry
+        s.rx,s.ry=px,py
+        return not moved and t-s.at>=EquipPage.SENSE and s.depth==#stack and s.top==stack[#stack]
+    end
     -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a hint table kept per slot while its
     -- fields stay; a new one a frame was garbage (closet/equip/hints.lua compares the fields, not the tables).
     function pace.hint(slot,a,b,id,key,text,short)
@@ -2380,8 +2391,10 @@ function EquipPage.new(o)
                     salon.shown() and 'up' or 'down')) end
             elseif on_region() then -- A region page: its row under the cursor on the studio.
                 if on_region()=='custom' then sort_read(kind) end
-                region.tick()
-                local row=region.selected()
+                -- Perf round 13 (run32: region 6.0 KB a pass idle): the row the tick read (one read of the drawn
+                -- entries, none on a still tick), not a read of its own.
+                region.tick(pace.still(t))
+                local row=region.seen()
                 -- B6b (game check of 0e3cff2c): the Head page's 'Face: None' row moved the framing; each row change
                 -- logs the studio (cam.probe) to show what moved.
                 local id=on_region()=='head' and row and row.id or nil
@@ -2608,6 +2621,8 @@ function EquipPage.new(o)
                 local view=region_view() or framing~=nil
                 cam.tick(cam_at and t-cam_at or 0,framing~=nil or #stack==0 and not sb_list_shown() or view and off_list(),
                     view)
+                -- Perf round 13: a wheel notch the camera read is input (it scrolls a list under a still pointer).
+                if cam.wheel and (cam.wheel() or 0)~=0 then sense.at=t end
                 cam_at=t
                 sync()
             else

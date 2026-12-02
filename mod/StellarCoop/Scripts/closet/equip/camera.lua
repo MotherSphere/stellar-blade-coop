@@ -258,6 +258,7 @@ function Cam.new(o)
     local l3,lt,rt=0,false,false -- The last L3 bit and trigger presses.
     local px,py=nil,nil -- The mouse at the last tick while a drag button was held.
     local down,dragging=nil,false -- Where the left press started; past DRAG from there (a pan, no click).
+    local wheel_n=0 -- The wheel notches the last tick read (perf round 13: the page counts one as input).
     local spin,lift=0,0 -- The light pivot's yaw (degrees) and height (cm) from SB's place.
     local said=false -- An engine error logged.
     local square=false -- Square seen held in this camera mode session (logged).
@@ -694,6 +695,7 @@ function Cam.new(o)
         end
         px,py=x,y
         local n=o.mouse_wheel and o.mouse_wheel() or 0
+        wheel_n=n
         if (on or top) and n~=0 then turn(0,n*Cam.ZOOM) end
         if unsaved and not aiming then write() end
         apply()
@@ -727,6 +729,7 @@ function Cam.new(o)
         apply()
     end
     function self.mode() return on end
+    function self.wheel() return wheel_n end
     function self.toggle() set_mode(not on); return on end
     -- Zoom and yaw 0, the carrier back on its base and re-posed by the nudge (even with no offset of ours). In the
     -- camera mode the lighting too: SB's own lights at SB's place (game, x1, spin 0, lift 0), the file written.

@@ -203,6 +203,18 @@ function List.detail(d,detail,row,shown,kind,say)
     detail.put(blocks,{row.text or '',row.line or (f and Fits.pack_line(f,row.fit)) or ''})
     return List.empty_off(d,detail,blocks,kind,say)
 end
+-- Perf round 13 (run32: region 6.0 KB a pass idle, each write about 30 full names): whether panel d still shows our
+-- row: drawn, its title reading the row's text. SB's refill writes its own title when it writes the panel, so a rest
+-- write that finds this true needs no List.detail.
+local function shows(d,text)
+    if not d:IsVisible() then return false end
+    local t=child(d,'Text_ItemName')
+    return t~=nil and (U.text(t:GetText()) or '')==text
+end
+function List.holds(d,row)
+    local ok,yes=pcall(shows,d,row.text or '')
+    return ok and yes==true
+end
 -- B5 (game check of 30fbada4): after an empty SB slot (Earrings) SB's panel shows its empty-slot message and collapses
 -- its item box, so our texts went in unseen. Overlay_Root (WB_DetailSelect's root bound by name [V Ghidra FUN_141dc24b0,
 -- logic +0xb8], as Text_ItemName +0xf0 and Text_Desc +0xb68): the children holding our blocks and the boxes between
@@ -1045,7 +1057,10 @@ function List.new(o)
             if at~=dk.at or row.id~=dk.id then dk.at,dk.id,dk.hot=at,row.id,now+List.QUIET end
             if now<dk.hot or now>=dk.next then
                 dk.next=now+List.QUIET
-                List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end,'custom',log)
+                -- Perf round 13: a rest write past the hot window writes only when SB wrote over ours (List.holds).
+                if now<dk.hot or not List.holds(d,row) then
+                    List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end,'custom',log)
+                end
             elseif not dk.said then
                 dk.said=true
                 log("equip: our row's detail panel rests between writes once a List.QUIET s (perf round 11)")

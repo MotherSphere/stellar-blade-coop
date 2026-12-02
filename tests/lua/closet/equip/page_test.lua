@@ -964,6 +964,34 @@ return run('page', {
         eq(p.pad('select'), true)
         eq(#R.rows > 0, true, 'Head still lists its pieces')
     end,
+    -- Perf round 13 (run32: region 6.0 KB a pass idle): the region page's tick is still once no input came for
+    -- EquipPage.SENSE s with the pointer and the wheel still; a key, a pointer move or a wheel notch ends it.
+    a_region_tick_is_still_with_no_input = function()
+        local cam = {wheel = function() return 0 end, mode = function() return false end, tick = function() end,
+            keep = function() end, stop = function() end}
+        local p, s, _, _, _, _, R = on_button({}, 'head', {cam = cam})
+        s.mouse = {500, 700}
+        p.pad('select') eq(R.up, true)
+        local stills = {}
+        R.tick = function(still) stills[#stills + 1] = still end
+        local function step(secs) for _ = 1, math.floor(secs / 0.05) do s.now = s.now + 0.05; p.tick() end end
+        step(EquipPage.SENSE + 0.2)
+        eq(stills[#stills], true, 'still after SENSE s')
+        s.mouse = {510, 700}
+        step(0.05)
+        eq(stills[#stills], false, 'a pointer move')
+        step(EquipPage.SENSE + 0.2)
+        eq(stills[#stills], true)
+        p.key('down')
+        step(0.05)
+        eq(stills[#stills], false, 'a key')
+        step(EquipPage.SENSE + 0.2)
+        cam.wheel = function() return 1 end
+        step(0.05)
+        cam.wheel = function() return 0 end
+        step(0.05)
+        eq(stills[#stills], false, 'a wheel notch')
+    end,
     -- forget on a tab change (or the menu closing) closes the region list and puts SB's widgets back.
     a_tab_change_closes_the_region_page = function()
         local p, s, _, _, _, _, R = on_button({}, 'legs')
