@@ -208,6 +208,9 @@ Hints.QUIET=0.25
 -- Perf round 10 (the first show's hints 10 ms in run19, a Create each hint): a line is drawn a part a frame. A show
 -- makes hints until BUDGET s passed (one at least); the next show of the same line, menu and places goes on.
 Hints.BUDGET=0.004
+-- Perf round 12 (run31: hints 0.2 KB a pass idle): our hints and SB's bars are checked by address, their full names
+-- (a new string each) once a Hints.NAMED s, the pause menu's for SB's bars too.
+Hints.NAMED=1
 function Hints.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
@@ -219,8 +222,25 @@ function Hints.new(o)
         local ok,at=pcall(U.address,x)
         return ok and at or tostring(x)
     end
+    -- A kept widget k ({w, full, at, named}) still the one kept: its address each call, its full name once a
+    -- Hints.NAMED s (another object at a freed one's address shows then).
+    local named_said=false
+    local function alive(k)
+        local w=U.valid(k.w)
+        if not (w and id_of(w)==k.at) then return false end
+        local now=clock()
+        if k.named and now<k.named then
+            if not named_said then
+                named_said=true
+                log('equip hints: hints checked by address, full names once a Hints.NAMED s (perf round 12)')
+            end
+            return true
+        end
+        k.named=now+Hints.NAMED
+        return full(w)==k.full
+    end
     local controller=o.controller or U.controller
-    local kept={} -- {w, full, id, sig, label, est}: the hints drawn.
+    local kept={} -- {w, full, at, named, id, sig, label, est}: the hints drawn.
     local sig,mname,placed=nil,nil,nil -- The list, the pause menu and the places they were drawn for.
     local rest=nil -- A line part drawn: {i=its next hint, at=its layout, list, s, menu, m}.
     local said=false
@@ -312,7 +332,7 @@ function Hints.new(o)
     local function measure()
         for _,k in ipairs(kept) do
             local ok,x=pcall(function()
-                return U.valid(k.w) and full(k.w)==k.full and tonumber(k.w:GetDesiredSize().X) or 0
+                return alive(k) and tonumber(k.w:GetDesiredSize().X) or 0
             end)
             if ok and x and x>0 and math.abs((measured[k.sig] or 0)-x)>0.5 then
                 if not measured[k.sig] then
@@ -326,19 +346,24 @@ function Hints.new(o)
     -- SB's shown hint bar's width in menu m (SB_BAR widgets found once a menu): 0 none shown, nil shown and not
     -- measured or wider than our half. One line a width a Lua load names the bar, its desired size and its slot.
     local bars,bars_in={},nil
+    local bars_at,bars_till=nil,-math.huge -- The menu's address and when its full name is read again.
     local bar_said={} -- The widths of SB's bar logged.
     local sb_bar=o.sb_bar or function(m)
-        local menu=full(m)
-        if bars_in~=menu then
-            bars,bars_in={},menu
-            U.each(FindAllOf and FindAllOf(Hints.SB_BAR) or {},function(_,w)
-                w=U.valid(w)
-                if w then bars[#bars+1]={w=w,full=full(w)} end
-            end)
+        local m_at,now=id_of(m),clock()
+        if m_at~=bars_at or now>=bars_till then
+            local menu=full(m)
+            bars_at,bars_till=m_at,now+Hints.NAMED
+            if bars_in~=menu then
+                bars,bars_in={},menu
+                U.each(FindAllOf and FindAllOf(Hints.SB_BAR) or {},function(_,w)
+                    w=U.valid(w)
+                    if w then bars[#bars+1]={w=w,full=full(w),at=id_of(w),named=now+Hints.NAMED} end
+                end)
+            end
         end
         local most=0
         for _,b in ipairs(bars) do
-            local ok,shown=pcall(function() return U.valid(b.w) and full(b.w)==b.full and b.w:IsVisible() end)
+            local ok,shown=pcall(function() return alive(b) and b.w:IsVisible() end)
             if ok and shown then
                 local okx,x=pcall(function() return tonumber(b.w:GetDesiredSize().X) or 0 end)
                 x=okx and x or 0
@@ -360,13 +385,13 @@ function Hints.new(o)
     end
     local function drop()
         for _,k in ipairs(kept) do
-            pcall(function() if U.valid(k.w) and full(k.w)==k.full then k.w:RemoveFromParent() end end)
+            pcall(function() if alive(k) then k.w:RemoveFromParent() end end)
         end
         kept,sig,mname,placed,rest={},nil,nil,nil,nil
         quiet_s,quiet_until=nil,-math.huge
     end
     local function live()
-        for _,k in ipairs(kept) do if not (U.valid(k.w) and full(k.w)==k.full) then return false end end
+        for _,k in ipairs(kept) do if not alive(k) then return false end end
         return true
     end
     local self={}
@@ -460,7 +485,7 @@ function Hints.new(o)
                     local spec=Parts.hint(at[i].x,at[i].y,spoken or label,h[2],h[3])
                     local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
                     local one=setmetatable({[1]=label},{__index=h})
-                    kept[#kept+1]={w=w,full=full(w),id=h.id,sig=hsig(h,label),label=label,est=width(one),raw=raw(one)}
+                    kept[#kept+1]={w=w,full=full(w),at=id_of(w),named=clock()+Hints.NAMED,id=h.id,sig=hsig(h,label),label=label,est=width(one),raw=raw(one)}
                     local slot=assert(U.valid(root:AddChildToCanvas(w)),'the root took no hint')
                     slot:SetPosition({X=spec.x,Y=spec.y})
                     slot:SetAutoSize(true)
@@ -506,7 +531,7 @@ function Hints.new(o)
         for _,k in ipairs(kept) do
             local id=k.id
             if id then
-                local ok,on=pcall(function() return U.valid(k.w) and full(k.w)==k.full and k.w:IsHovered() end)
+                local ok,on=pcall(function() return alive(k) and k.w:IsHovered() end)
                 if ok and on then return id end
             end
         end

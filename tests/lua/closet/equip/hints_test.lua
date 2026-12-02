@@ -457,6 +457,35 @@ return run('hints', {
         Hints.layout = layout
         ok(good, why)
     end,
+    -- Perf round 12 (run31: hints 0.2 KB a pass idle): the quiet line's hints are checked by address at each QUIET s,
+    -- their full names once a Hints.NAMED s; a hint freed is still seen at once.
+    a_quiet_line_reads_full_names_once_a_named = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local logs = {}
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return 0 end, clock = function() return now end,
+            log = function(m) logs[#logs + 1] = m end})
+        local line = {{'Leave', 'Negative', id = 'leave'}, {'Pan', 'UI_RightThumbstick'}}
+        h.show(line)
+        for _, w in ipairs(p.root.children) do w.desired = 120 end
+        h.show(line) h.show(line)
+        local fulls = 0
+        for _, w in ipairs(p.root.children) do
+            local f = w.GetFullName
+            w.GetFullName = function(...) fulls = fulls + 1; return f(...) end
+        end
+        local secs = 4
+        for _ = 1, secs / Hints.QUIET do now = now + Hints.QUIET; h.show(line) end
+        local n = #p.root.children
+        ok(fulls <= n * (secs / Hints.NAMED + 1), fulls .. ' full names of ' .. n .. ' hints in ' .. secs .. ' s')
+        ok(table.concat(logs, ' | '):find('hints checked by address', 1, true), table.concat(logs, ' | '))
+        local creates = F.count('Create')
+        F.free(p.root.children[1]) -- Freed: drawn again at the next check.
+        now = now + Hints.QUIET; h.show(line)
+        eq(F.count('Create') > creates, true, 'a freed hint: the line drawn again')
+    end,
     -- Perf round 10 (run19: the first show's hints 10 ms; run23 hints 21 ms): over a clock that charges each engine
     -- call (Create 7 ms as closet/equip/buttons_test.lua guesses for a widget Create, any other logged call 0.1), each
     -- show of a six-hint line stays under 16 ms. The line ends drawn as a show in one go draws it, then rests.
