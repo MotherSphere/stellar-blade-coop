@@ -373,5 +373,67 @@ int main() {
     assert(dark.pass(0xD000, w, Want{Mode::pinned, 0, 8, 0, 100, false, 127}, kBase) == State::pinned);
     assert(near(get<float>(e, kSun), 0.6) && near(get<float>(e, kSky), 0.24) && near(dark.light().k, 0.06));
   }
+  // 29. Rain's light and fog (DESIGN-A 4.1) at a = 1 on a sunlit element: sun 10 -> 4, sky 2 -> 1.5, glow 1 -> 0.4,
+  //     fog colour 0.2 half way to (0.50, 0.55, 0.60), density 0.02 -> 0.05, max opacity 0.6 -> 0.72. a = 0 changes
+  //     nothing. Through the writer: a covered element gets no fog write, the gated path writes nothing, every written
+  //     float is finite and >= 0, max opacity stays <= 1, off puts the fog fields back.
+  {
+    Values v{};
+    v.sun = 10, v.sky = 2, v.density = 0.02f, v.max_opacity = 0.6f, v.falloff = 0.2f, v.start = 100;
+    for (int i = 0; i < 3; ++i)
+      v.glow[i] = 1, v.fog[i] = 0.2f;
+    Values r = v;
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::rain, w.amount = 1;
+    weather_light(r, w);
+    assert(near(r.sun, 4) && near(r.sky, 1.5) && near(r.glow[0], 0.4) && near(r.glow[2], 0.4));
+    assert(near(r.fog[0], 0.35) && near(r.fog[1], 0.375) && near(r.fog[2], 0.40));
+    assert(near(r.density, 0.05) && near(r.max_opacity, 0.72) && r.falloff == v.falloff && r.start == v.start);
+    Values z = v;
+    w.amount = 0;
+    weather_light(z, w);
+    assert(std::memcmp(&z, &v, sizeof v) == 0);
+    Values big = v; // Max opacity never goes over 1, a broken original never writes a NaN or a negative.
+    big.max_opacity = 1.4f, big.density = -1, big.sky = std::nanf("");
+    w.amount = 1;
+    weather_light(big, w);
+    assert(big.max_opacity == 1 && big.density == 0 && big.sky == 0);
+
+    std::vector<uint8_t> set(0x2100), arr(2 * kStride);
+    const uintptr_t ws2 = reinterpret_cast<uintptr_t>(set.data()), sl = reinterpret_cast<uintptr_t>(arr.data());
+    const uintptr_t cv = sl + kStride;
+    put<uint64_t>(sl, kVolume, 0x1000), put<uint64_t>(sl, kData, 0x2000), put<float>(sl, kSun, 10);
+    put<float>(sl, kSky, 2), put<float>(sl, kFogDensity, 0.02f), put<float>(sl, kFogMaxOpacity, 0.6f);
+    put<float>(sl, kFogFalloff, 0.2f), put<float>(sl, kFogStart, 100), put<float>(sl, kAerialScale, 1);
+    put<float>(sl, kHazeFog, 1);
+    put<uint64_t>(cv, kVolume, 0x1001), put<uint64_t>(cv, kData, 0x2001), put<float>(cv, kSky, 1);
+    put<float>(cv, kFogDensity, 0.02f), put<float>(cv, kFogMaxOpacity, 0.6f);
+    put<uint64_t>(ws2, kArray, sl), put<int32_t>(ws2, kNum, 2);
+    coop::worldclock::Overrides ov;
+    coop::worldclock::Override o;
+    o.region = 0, o.from_ms = 0, o.to_ms = kBase + 10 * 3600000ULL, o.kind = coop::worldclock::Kind::rain, o.peak = 1;
+    ov.put(o);
+    const uint64_t noon = kBase + 1920000; // 12:00 of the game day.
+    static Sky rain;
+    const Want wet{Mode::cycle, 0, 8, 0, 50, true, 0};
+    put<uint8_t>(ws2, kGated, 1);
+    assert(rain.pass(0xE000, ws2, wet, noon, &ov) == State::gated);
+    assert(get<float>(sl, kSun) == 10 && get<float>(sl, kFogDensity) == 0.02f); // Gated: nothing written.
+    put<uint8_t>(ws2, kGated, 0);
+    assert(rain.pass(0xE000, ws2, wet, noon, &ov) == State::cycle);
+    assert(near(get<float>(sl, kSun), 4) && near(get<float>(sl, kFogDensity), 0.05));
+    assert(near(get<float>(sl, kFogMaxOpacity), 0.72));
+    assert(get<float>(cv, kFogDensity) == 0.02f && get<float>(cv, kFogMaxOpacity) == 0.6f); // Covered: no fog write.
+    for (size_t off : {kFogDensity, kFogFalloff, kFogMaxOpacity, kFogStart, kAerialScale, kHazeFog, kSun, kSky})
+      assert(std::isfinite(get<float>(sl, off)) && get<float>(sl, off) >= 0);
+    assert(get<float>(sl, kFogMaxOpacity) <= 1);
+    // Photo mode holds the weather with the hour: past the override's end the held pass still draws the rain.
+    const Want held{Mode::held, 0, 8, 0, 50, true, 0};
+    rain.pass(0xE000, ws2, held, noon + 1000, &ov);
+    rain.pass(0xE000, ws2, held, o.to_ms + 120000, &ov);
+    assert(near(get<float>(sl, kFogDensity), 0.05));
+    assert(rain.pass(0xE000, ws2, Want{}, noon, &ov) == State::off);
+    assert(get<float>(sl, kSun) == 10 && get<float>(sl, kFogDensity) == 0.02f && get<float>(sl, kFogMaxOpacity) == 0.6f);
+  }
   return 0;
 }
