@@ -39,7 +39,7 @@ return {
         photo_pause='フォトモードの一時停止（実験的）',menu='協力プレイメニュー',hangup='電話を切る',status_overlay='ステータス表示',
         race_key='レースのチェックポイント設置',
         bike='バイク',bike_key='バイクに乗る・降りる',bike_pose='乗車ポーズ（テスト）',
-        gun_mode='ライフルモード',gun_key='ライフルを構える・しまう',daynight='昼と夜',weather='天候',
+        gun_mode='ライフルモード',gun_key='ライフルを構える・しまう',daynight='昼と夜',weather='天候',daynight_dark='夜の暗さ',
         pause_tab='ポーズメニューのオンラインタブ',
         hide_popups='オンライン中はポップアップを非表示',
         spectate='倒れたら仲間を観戦',

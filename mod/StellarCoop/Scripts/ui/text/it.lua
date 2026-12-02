@@ -42,7 +42,7 @@ return {
         photo_pause='Pausa foto (sperimentale)',menu='Menu co-op',hangup='Riaggancia',status_overlay='Riga di stato',
         race_key='Piazza un checkpoint',
         bike='Moto',bike_key='Sali o scendi dalla moto',bike_pose='Posa in moto (test)',
-        gun_mode='Modalità fucile',gun_key='Estrai o riponi il fucile',daynight='Giorno e notte',weather='Meteo',
+        gun_mode='Modalità fucile',gun_key='Estrai o riponi il fucile',daynight='Giorno e notte',weather='Meteo',daynight_dark='Buio della notte',
         pause_tab='Scheda Online nel menu di pausa',
         hide_popups='Nascondi i popup online',
         spectate='Guarda un amico quando cado',

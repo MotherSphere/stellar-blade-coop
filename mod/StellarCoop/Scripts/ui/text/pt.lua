@@ -42,7 +42,7 @@ return {
         photo_pause='Pausa da fotografia (experimental)',menu='Menu co-op',hangup='Desligar',
         status_overlay='Linha de estado',race_key='Colocar ponto de controlo',
         bike='Mota',bike_key='Subir ou descer da mota',bike_pose='Pose na mota (teste)',
-        gun_mode='Modo espingarda',gun_key='Sacar ou guardar a espingarda',daynight='Dia e noite',weather='Meteorologia',
+        gun_mode='Modo espingarda',gun_key='Sacar ou guardar a espingarda',daynight='Dia e noite',weather='Meteorologia',daynight_dark='Escuridão da noite',
         pause_tab='Separador Online no menu de pausa',
         hide_popups='Ocultar pop-ups online',
         spectate='Ver um amigo quando caio',

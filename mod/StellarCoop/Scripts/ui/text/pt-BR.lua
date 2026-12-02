@@ -41,7 +41,7 @@ return {
         photo_pause='Pausa da fotografia (em teste)',menu='Menu co-op',hangup='Desligar',
         status_overlay='Linha de status',race_key='Colocar checkpoint',
         bike='Moto',bike_key='Subir ou descer da moto',bike_pose='Pose na moto (teste)',
-        gun_mode='Modo fuzil',gun_key='Sacar ou guardar o fuzil',daynight='Dia e noite',weather='Clima',
+        gun_mode='Modo fuzil',gun_key='Sacar ou guardar o fuzil',daynight='Dia e noite',weather='Clima',daynight_dark='Escuridão da noite',
         pause_tab='Aba Online no menu de pausa',
         hide_popups='Ocultar pop-ups online',
         spectate='Assistir a um amigo se eu cair',

@@ -39,7 +39,7 @@ return {
         follow_host='Follow the host',follow_key='Travel to the host',menu='Co-op menu',hangup='Hang up',
         status_overlay='Status line',race_key='Set a race checkpoint',
         bike='Bike',bike_key='Get on or off the bike',bike_pose='Riding pose (test)',
-        gun_mode='Gun mode',gun_key='Bring out or put away the rifle',daynight='Day and night',weather='Weather',
+        gun_mode='Gun mode',gun_key='Bring out or put away the rifle',daynight='Day and night',weather='Weather',daynight_dark='Night darkness',
         pause_tab='Online tab in the pause menu',
         hide_popups='Hide popups online',
         spectate='Watch a friend when I fall',

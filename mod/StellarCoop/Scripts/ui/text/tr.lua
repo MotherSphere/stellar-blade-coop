@@ -41,7 +41,7 @@ return {
         photo_pause='Fotoğraf duraklaması (deneysel)',menu='Co-op menüsü',hangup='Telefonu kapat',
         status_overlay='Durum satırı',race_key='Kontrol noktası koy',
         bike='Motosiklet',bike_key='Motosiklete bin veya in',bike_pose='Sürüş pozu (test)',
-        gun_mode='Tüfek modu',gun_key='Tüfeği çıkar veya kaldır',daynight='Gündüz ve gece',weather='Hava durumu',
+        gun_mode='Tüfek modu',gun_key='Tüfeği çıkar veya kaldır',daynight='Gündüz ve gece',weather='Hava durumu',daynight_dark='Gece karanlığı',
         pause_tab='Duraklatmada Çevrimiçi sekmesi',
         hide_popups='Çevrimiçi açılır pencereleri gizle',
         spectate='Yere düşünce arkadaşımı izle',

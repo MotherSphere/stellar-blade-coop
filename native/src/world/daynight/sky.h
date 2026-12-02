@@ -22,7 +22,20 @@
 namespace coop::sky {
 
 constexpr double kPeak = 65, kDeep = 30; // The sun's noon peak and midnight depth, degrees.
-constexpr double kMoon = 0.15, kNightSky = 0.2, kNightEve = 0.5, kNightFog = 0.15, kNightEv = -1.0; // Full night.
+// Full night's factors at the night darkness 0, 50 and 100 (the daynight_dark setting, DESIGN-A 6.3), linear between:
+// the moon's light, the sky light, EVE's lights, the fog colour and the exposure offset (EV). 50 is the default.
+struct Night {
+  double moon, sky, eve, fog, ev;
+};
+constexpr Night kNight[3] = {
+    {0.30, 0.45, 0.75, 0.35, -0.4}, {0.15, 0.20, 0.50, 0.15, -1.0}, {0.06, 0.06, 0.30, 0.05, -1.8}};
+inline Night night_at(int dark) {
+  dark = dark < 0 ? 0 : dark > 100 ? 100 : dark;
+  const Night &a = kNight[dark <= 50 ? 0 : 1], &b = kNight[dark <= 50 ? 1 : 2];
+  const double t = (dark <= 50 ? dark : dark - 50) / 50.0;
+  const auto mix = [t](double x, double y) { return x + (y - x) * t; };
+  return {mix(a.moon, b.moon), mix(a.sky, b.sky), mix(a.eve, b.eve), mix(a.fog, b.fog), mix(a.ev, b.ev)};
+}
 constexpr double kPi = 3.14159265358979323846;
 
 // The hour of the shared game day, in [0, 24): the shared clock's (game/worldclock.h).
@@ -50,7 +63,8 @@ struct Light {
   bool moon;    // The moon is the light: the sun is under -4 degrees.
 };
 
-inline Light light_at(double hour, int hz, int heading) {
+inline Light light_at(double hour, int hz, int heading, int dark = 50) {
+  const Night night = night_at(dark);
   Light l{};
   l.hour = hour;
   double yaw;
@@ -68,7 +82,7 @@ inline Light light_at(double hour, int hz, int heading) {
   if (l.moon) {
     l.le = -l.el;
     l.ly = std::fmod(yaw + 180 + 720, 360);
-    l.k = kMoon * ramp(l.el, -4, -12);
+    l.k = night.moon * ramp(l.el, -4, -12);
     l.tint[0] = 0.70f;
     l.tint[1] = 0.80f;
     l.tint[2] = 1.00f;
@@ -79,11 +93,11 @@ inline Light light_at(double hour, int hz, int heading) {
     sun_tint(l.el, hz, l.tint);
   }
   const double n = 1 - ramp(l.el, -12, 6);
-  l.amb = 1 - (1 - kNightSky) * n;
-  l.eve = 1 - (1 - kNightEve) * n;
-  l.fog = 1 - (1 - kNightFog) * n;
+  l.amb = 1 - (1 - night.sky) * n;
+  l.eve = 1 - (1 - night.eve) * n;
+  l.fog = 1 - (1 - night.fog) * n;
   l.glow = sun;
-  l.ev = kNightEv * n;
+  l.ev = night.ev * n;
   const double le = l.le * kPi / 180, ly = l.ly * kPi / 180;
   l.dir[0] = static_cast<float>(std::cos(le) * std::cos(ly));
   l.dir[1] = static_cast<float>(std::cos(le) * std::sin(ly));
@@ -242,7 +256,7 @@ public:
       pending_ = true;
     last_ = want.mode;
     last_minute_ = want.minute;
-    light_ = light_at(hour, want.hz, want.heading);
+    light_ = light_at(hour, want.hz, want.heading, want.dark);
     if (settings == 0 || world != world_ || settings != settings_) { // The old array died with its world.
       drop();
       world_ = world;

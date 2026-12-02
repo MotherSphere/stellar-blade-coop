@@ -74,6 +74,20 @@ and 1 at `b`. `hz` is the map's horizon: 2 degrees on flat desert, 8 elsewhere.
 | Sun colour | from (1.00, 0.55, 0.30) at `hz` to white at `hz + 15` | white | |
 | Moon colour | (0.70, 0.80, 1.00) | | cold |
 
+The full-night values above are those of `daynight_dark=50`, the default. The Night darkness slider (Options, Display,
+0 to 100 in steps of 10) moves them along this table, linear between two columns (`sky::night_at`):
+
+| Factor | 0 | 50 | 100 |
+| --- | --- | --- | --- |
+| Moon light | 0.30 | 0.15 | 0.06 |
+| Sky light | 0.45 | 0.20 | 0.06 |
+| EVE's two character lights | 0.75 | 0.50 | 0.30 |
+| Fog colour | 0.35 | 0.15 | 0.05 |
+| Exposure | -0.4 EV | -1.0 EV | -1.8 EV |
+
+The day is the same at every value. The slider never turns the night or the weather off, so it counts in an online
+session too. It changes the night on this PC only.
+
 With `hz` 8 the sun is full until about :48 and gone at :50. The moon fades in from :53 to :55. Full night runs from
 :55 to :09 and the moon fades out from :09 to :11. The sun is back at :14 and full at :16. The stars show from about :54
 to :10.

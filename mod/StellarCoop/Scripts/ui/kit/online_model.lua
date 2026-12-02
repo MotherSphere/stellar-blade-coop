@@ -61,7 +61,7 @@ M.CATEGORIES={
         section('interface',opt('status_overlay'),opt('ui_scale'),opt('ui_language'),opt('ui_sounds'),
             opt('pause_tab'),opt('hide_popups')),
         section('names',opt('name_tag')),
-        section('sky',opt('daynight'),opt('weather'))),
+        section('sky',opt('daynight'),opt('weather'),opt('daynight_dark'))),
     category('others',BOTH,
         section('look',opt('partner_bar'),opt('partner_arrow'),opt('partner_card'),opt('card_details'),
             opt('cloth'),opt('dyes'),opt('effects'),opt('drone'),opt('faces')),

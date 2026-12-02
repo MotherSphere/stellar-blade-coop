@@ -40,7 +40,7 @@ return {
         follow_host="Suivre l'hôte",follow_key="Rejoindre l'hôte",menu='Menu co-op',hangup='Raccrocher',
         status_overlay="Ligne d'état",race_key='Poser un point de contrôle',
         bike='Moto',bike_key='Monter ou descendre de la moto',bike_pose='Pose sur la moto (test)',
-        gun_mode='Mode fusil',gun_key='Sortir ou ranger le fusil',daynight='Jour et nuit',weather='Météo',
+        gun_mode='Mode fusil',gun_key='Sortir ou ranger le fusil',daynight='Jour et nuit',weather='Météo',daynight_dark='Obscurité de la nuit',
         pause_tab='Onglet En ligne du menu pause',
         hide_popups='Masquer les popups en ligne',
         spectate='Regarder un ami quand je tombe',

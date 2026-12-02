@@ -40,7 +40,7 @@ return {
         photo_pause='Pauze fotomodus (experimenteel)',menu='Co-opmenu',hangup='Ophangen',status_overlay='Statusregel',
         race_key='Racecheckpoint plaatsen',
         bike='Motor',bike_key='Op of van de motor stappen',bike_pose='Rijhouding (test)',
-        gun_mode='Geweermodus',gun_key='Geweer trekken of wegbergen',daynight='Dag en nacht',weather='Weer',
+        gun_mode='Geweermodus',gun_key='Geweer trekken of wegbergen',daynight='Dag en nacht',weather='Weer',daynight_dark='Donkerte van de nacht',
         pause_tab='Online-tab in het pauzemenu',
         hide_popups='Pop-ups online verbergen',
         spectate='Naar vriend kijken als ik val',

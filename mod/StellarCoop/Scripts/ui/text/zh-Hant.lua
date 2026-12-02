@@ -35,7 +35,7 @@ return {
         follow_host='跟隨主機',follow_key='前往主機處',
         photo_pause='相片模式暫停（實驗性）',menu='合作選單',hangup='掛斷',status_overlay='狀態列',race_key='設置比賽檢查點',
         bike='機車',bike_key='上下機車',bike_pose='騎乘姿勢（測試）',
-        gun_mode='步槍模式',gun_key='拿出或收起步槍',daynight='晝夜交替',weather='天氣',
+        gun_mode='步槍模式',gun_key='拿出或收起步槍',daynight='晝夜交替',weather='天氣',daynight_dark='夜晚暗度',
         pause_tab='暫停選單中的線上分頁',
         hide_popups='線上時隱藏彈出視窗',
         spectate='倒地時觀戰隊友',

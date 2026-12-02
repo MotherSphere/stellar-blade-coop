@@ -41,7 +41,7 @@ return {
         photo_pause='Pauza w trybie foto (eksperyment)',menu='Menu co-op',hangup='Rozłącz się',
         status_overlay='Pasek stanu',race_key='Ustaw punkt kontrolny',
         bike='Motocykl',bike_key='Wsiądź na motocykl lub zsiądź',bike_pose='Poza na motocyklu (test)',
-        gun_mode='Tryb karabinu',gun_key='Wyjmij lub schowaj karabin',daynight='Dzień i noc',weather='Pogoda',
+        gun_mode='Tryb karabinu',gun_key='Wyjmij lub schowaj karabin',daynight='Dzień i noc',weather='Pogoda',daynight_dark='Ciemność nocy',
         pause_tab='Karta Online w menu pauzy',
         hide_popups='Ukryj wyskakujące okna online',
         spectate='Oglądaj przyjaciela po upadku',

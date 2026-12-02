@@ -42,7 +42,7 @@ return {
         photo_pause='Pausa en modo foto (experimental)',menu='Menú co-op',hangup='Colgar',
         status_overlay='Línea de estado',race_key='Poner un punto de control',
         bike='Moto',bike_key='Subir o bajar de la moto',bike_pose='Postura en moto (prueba)',
-        gun_mode='Modo fusil',gun_key='Sacar o guardar el fusil',daynight='Día y noche',weather='Tiempo atmosférico',
+        gun_mode='Modo fusil',gun_key='Sacar o guardar el fusil',daynight='Día y noche',weather='Tiempo atmosférico',daynight_dark='Oscuridad de la noche',
         pause_tab='Pestaña En línea del menú de pausa',
         hide_popups='Ocultar pop-ups en línea',
         spectate='Ver a un amigo al caer',

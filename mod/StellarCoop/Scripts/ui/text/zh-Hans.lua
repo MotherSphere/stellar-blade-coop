@@ -37,7 +37,7 @@ return {
         follow_host='跟随房主',follow_key='前往房主处',
         photo_pause='拍照模式暂停（实验性）',menu='合作菜单',hangup='挂断',status_overlay='状态栏',race_key='设置比赛检查点',
         bike='摩托车',bike_key='上下摩托车',bike_pose='骑乘姿势（测试）',
-        gun_mode='步枪模式',gun_key='拿出或收起步枪',daynight='昼夜交替',weather='天气',
+        gun_mode='步枪模式',gun_key='拿出或收起步枪',daynight='昼夜交替',weather='天气',daynight_dark='夜晚暗度',
         pause_tab='暂停菜单中的在线标签',
         hide_popups='在线时隐藏弹窗',
         spectate='倒地时观战队友',

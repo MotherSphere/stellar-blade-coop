@@ -40,7 +40,7 @@ return {
         photo_pause='Fotomoduspause (eksperimentelt)',menu='Co-op-meny',hangup='Legg på',status_overlay='Statuslinje',
         race_key='Sett et sjekkpunkt',
         bike='Motorsykkel',bike_key='På eller av motorsykkelen',bike_pose='Kjørestilling (test)',
-        gun_mode='Geværmodus',gun_key='Ta frem eller legg bort geværet',daynight='Dag og natt',weather='Vær',
+        gun_mode='Geværmodus',gun_key='Ta frem eller legg bort geværet',daynight='Dag og natt',weather='Vær',daynight_dark='Nattens mørke',
         pause_tab='Online-fane i pausemenyen',
         hide_popups='Skjul popup-vinduer på nett',
         spectate='Se på en venn når jeg faller',
