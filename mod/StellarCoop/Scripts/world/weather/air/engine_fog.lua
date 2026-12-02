@@ -19,7 +19,10 @@ function Fog.new(o)
     end
 
     function self.pass(s)
-        if s.world~=world then world,c,orig,wrote=s.world,nil,nil,nil end -- The old one died with its world.
+        if s.world~=world then -- Another world or EVE respawned: the original back first where the component lives on.
+            put_back()
+            world,c,orig=s.world,nil,nil
+        end
         if not s.engine then return end
         if orig==nil then
             c=o.find()

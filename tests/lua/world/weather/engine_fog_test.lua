@@ -24,12 +24,18 @@ F.pass({amount=1,stopped=true,engine=true,world=2}); assert(#writes==3,'Stopped 
 F.pass({amount=1,engine=true,world=2}); assert(near(comp.density,0.05))
 F.off(); assert(comp.density==0.02)
 F.off(); assert(#writes==5,'Once')
+-- EVE respawns in the same world (a new address, the same component): the original back first, so the thicker fog
+-- is never read as the original.
+F.pass({amount=1,engine=true,world=6}); assert(near(comp.density,0.05))
+F.pass({amount=1,engine=true,world=7}); assert(near(comp.density,0.05),'Not thickened twice')
+F.off(); assert(comp.density==0.02)
 -- A new world looks the component up again, once; a map with no fog component looks once and writes nothing.
 local before=finds
 comp={density=0.01,alive=true}
 F.pass({amount=1,engine=true,world=3}); F.pass({amount=1,engine=true,world=3})
 assert(finds==before+1 and near(comp.density,0.025))
 local none=comp
+none.alive=false -- It died with its world.
 comp=nil
 F.pass({amount=1,engine=true,world=4}); F.pass({amount=1,engine=true,world=4}); assert(finds==before+2)
 -- Leaving for a map that is no engine map: the old world's component is gone, nothing written to it.
