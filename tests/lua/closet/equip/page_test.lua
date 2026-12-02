@@ -4089,6 +4089,53 @@ return run('page', {
             ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
         end
     end,
+    -- Perf round 10 (run23: list 55 ms on the sort step, f_focus 23 ms): over a clock that charges each logged engine
+    -- call (Create 7 ms as closet/equip/buttons_test.lua guesses, any other 0.1 ms), with the real list and buttons
+    -- over engine-like objects, every pass of the Custom sort step, SB's sort again and the idle grid after it (the
+    -- focus and hover part included) stays under 16 ms.
+    a_sort_step_and_the_focus_stay_under_16_ms_a_pass = function()
+        local Buttons, List = require('closet.equip.buttons'), require('closet.equip.list')
+        local tick, spread, lclock = EquipPage.TICK, Buttons.SPREAD, List.clock
+        EquipPage.TICK, Buttons.SPREAD = 0.1, true
+        local calls = F.calls
+        local s
+        local laps, worst, at = {}, 0, nil
+        local good, why = pcall(function()
+            local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs'}
+            local rows = {}
+            for i = 1, 238 do rows[i] = {id = 'custom:' .. i, fit = 'f' .. i, text = 'Row ' .. i} end
+            local p
+            p, s = make({}, nil, {engine = true, real_buttons = ids, lap = function(name) laps[name] = true end,
+                real_list = function() return rows end})
+            List.clock = function() return s.now end
+            F.calls = setmetatable({}, {__newindex = function(t, k, v)
+                rawset(t, k, v); s.now = s.now + (v == 'Create' and 0.007 or 0.0001)
+            end})
+            local W = s.W
+            local function step(n, what)
+                for _ = 1, n do
+                    s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009
+                    local t0 = s.now
+                    p.tick()
+                    if s.now - t0 > worst then worst, at = s.now - t0, what end
+                end
+            end
+            step(40, 'the first show')
+            W.inven.SortIndex = 0; step(12, "SB's list")
+            W.inven.SortIndex = 1; W.label.t = 'By Name'; step(12, "SB's sort")
+            W.inven.SortIndex = 0; W.label.t = 'Default'; step(24, 'the Custom sort step')
+            eq(p.sort(), 'custom')
+            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; step(12, 'the stock sort step')
+            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; step(12, "SB's sort again")
+            W.inven.vis = 1
+            step(60, 'the idle grid')
+        end)
+        F.calls = calls
+        EquipPage.TICK, Buttons.SPREAD, List.clock = tick, spread, lclock
+        ok(good, why)
+        ok(laps.f_focus and laps.list, 'the focus and list parts ran')
+        ok(worst < 0.016, ('%s: a pass took %.1f ms'):format(tostring(at), worst * 1000))
+    end,
     -- Perf round 8 (run22: f_line 0.5 KB a pass idle while a closet sort is on): the sort hint's text is formatted
     -- once a change, not each frame.
     an_idle_frame_with_a_closet_sort_formats_no_hint = function()
