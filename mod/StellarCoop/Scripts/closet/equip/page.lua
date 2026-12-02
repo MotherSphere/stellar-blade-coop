@@ -2354,6 +2354,9 @@ function EquipPage.new(o)
         if f and f~=focus.id then hovered=f end -- Focused by this click: the last frame's read had another.
         if #stack==0 and button=='left' and not hovered then
             clicked=clock()
+            -- B36 (game check of ffff77e3): the place read none of ours, so a focus that comes later is no click on
+            -- our tile. A click that brought SB's window to the front gave the keys' focus back to Legs and opened it.
+            pace.sense.click_placed=by_place
             -- What our buttons read at a click that found none (the game check of b2183eca: a click on a small tile
             -- only focused it): the next game check shows which widget had the hover or the focus.
             if buttons.info then log('equip: left click on none of our buttons: '..buttons.info()) end
@@ -2720,6 +2723,8 @@ function EquipPage.new(o)
                 if f and clicked and clock()-clicked<=EquipPage.CLICK_FOCUS then
                     clicked=nil
                     if sb_list_shown() then sb_took('')
+                    elseif sense.click_placed then
+                        log('equip: '..f..' focused after a click whose place read none of ours: not opened (B36)')
                     else log('equip: '..f..' focused by the click a frame later: opened'); open_region(f) end
                 end
             end

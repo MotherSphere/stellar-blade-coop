@@ -1389,6 +1389,21 @@ return run('page', {
         s.mouse = {166, 516}; s.clicks = 1; s.now = 1.1; p.tick()
         eq(#R.opens, 0, 'placed outside: no page')
     end,
+    -- B36 (game check of ffff77e3): the keys left the focus on Legs; SB's window went behind another one and the
+    -- focus read nothing. A click on empty space brought the window back, SB gave Legs its focus again a frame later
+    -- and our page opened Legs. A place verdict of none opens nothing on a later focus either.
+    a_focus_after_a_click_placed_outside_opens_nothing = function()
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil; s.W.inven.vis = 1; s.clicking, s.clicks = true, 0
+        B.sb_hovered = function() return false end
+        function B.under(x, y) return nil, 'pointer ' .. x .. ',' .. y .. ': none' end
+        B.focus_id = 'legs'; s.now = 1; p.tick()
+        B.focus_id = nil; s.now = 1.5; p.tick()
+        s.mouse = {1583, 1794}; s.clicks = 1; s.now = 2; p.tick()
+        B.focus_id = 'legs'; s.now = 2.05; p.tick()
+        eq(#R.opens, 0, 'the focus given back after a click placed outside: no page')
+        eq(count(s.logs, 'equip: legs focused after a click whose place read none of ours: not opened (B36)'), 1)
+    end,
     -- B4 (game check of 70ba5632): a click on SB's own tile opened SB's list with the keys' focus left on the tile;
     -- the next Esc did nothing. SB's ListView takes the focus when the list shows and once more a frame later;
     -- 'focused' only when SetUserFocus ran.
