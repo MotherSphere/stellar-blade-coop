@@ -39,6 +39,8 @@ ComradeWorld.CANDIDATES=16 -- Candidates logged at most per map.
 -- Perf round 9 (run23: lily world 0.3 KB a pass idle): s between two reads of its name, body mesh and parts while its
 -- choice, look, palette and options stay the same. SB dressing it again is seen within it.
 ComradeWorld.READ=0.1
+-- Perf round 10 (run30: 0.3 KB a pass each): s its full name is trusted while its address stays the same.
+ComradeWorld.NAMED=1
 -- shortcut: costumes learnt at most per comrade (Adam has a handful); later ones are not kept. Raise it if one is missed.
 ComradeWorld.COSTUMES=16
 
@@ -117,9 +119,16 @@ function ComradeWorld.new(o)
         return actor~=nil and want==on and held.applied==dress.applied() and held.words==wanted()
             and held.rev==rev() and held.changes==changes() and held.packs==o.fits.PACKS
     end
+    local at,named_until=nil,-math.huge -- The comrade's address and until when its name holds by that address alone.
     local function live()
         local a=U.valid(actor)
-        if a and U.text(a:GetFullName())==named and U.valid(comp) then return a end
+        if not a then return nil end
+        local now=clock()
+        if not (now<named_until and Tints.address(a)==at) then
+            if U.text(a:GetFullName())~=named then return nil end
+            at,named_until=Tints.address(a),now+ComradeWorld.NAMED
+        end
+        if U.valid(comp) then return a end
     end
     local function unpaint()
         if not painted then return end
@@ -208,7 +217,7 @@ function ComradeWorld.new(o)
         local a=live()
         if not a then
             if actor then actor,named,comp,painted,seek=nil,nil,nil,nil,nil; new_dress() end -- Gone with the map.
-            local words=colour.words() or ''
+            local words=wanted() or '' -- The kept words: no rebuild each frame while no comrade is found.
             if not want and words=='' then return end
             if now<check_at then return end
             check_at=now+ComradeWorld.FIND
@@ -231,6 +240,7 @@ function ComradeWorld.new(o)
                 return
             end
             actor,named,comp,said=a,U.text(a:GetFullName()),c,nil
+            named_until=-math.huge
             log(kind..': world '..name..' '..named..', body '..Tints.full_name(comp))
         end
         local m=Tints.mesh_of(comp)

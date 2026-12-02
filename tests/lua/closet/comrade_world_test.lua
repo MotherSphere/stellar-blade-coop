@@ -110,7 +110,7 @@ local function world(o)
     w.palette = o.palette or ''
     w.L = require('closet.comrade_world').new({log = function(m) w.log[#w.log + 1] = m end, fits = Fits,
         options = {painter = painter('options')},
-        colour = {painter = painter('colour'), words = function() return w.palette end},
+        colour = {painter = painter('colour'), words = o.words or function() return w.palette end, wanted = o.wanted},
         toggles = function() end, packs = function() end, worn = function() return w.worn end,
         clock = function() return w.now end, player = function() return w.eve end,
         path = not o.kind and function() return w.path end or nil, kind = o.kind, store = o.store,
@@ -251,6 +251,36 @@ run('comrade_world_test', {
         w.palette = 'primary=on:0,1,0'
         w.now = w.now + 0.01 w.L.tick()
         ok(#w.paints > paints, 'a palette change paints at once')
+    end),
+    -- Perf round 10 (run30: lily, adam and drone world 0.3 KB a pass each): with no world comrade found, the frames
+    -- between walks take the kept palette words (colour.wanted), never a rebuilt string (colour.words).
+    no_world_comrade_allocates_nothing_between_walks = done(function()
+        local built = 0
+        local w
+        w = world({worn = 'l.suit', palette = 'primary=on:1,0,0 secondary=on:0,1,0',
+            words = function() built = built + 1; return ('%s'):format(w.palette) .. '' end,
+            wanted = function() return w.palette end})
+        w.chars = {w.eve, w.npc}
+        w.L.tick()
+        built = 0
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 50 do w.now = w.now + 0.01; w.L.tick() end
+        local kb = (collectgarbage('count') - before) / 50
+        collectgarbage('restart')
+        eq(built, 0, 'no palette words rebuilt between walks')
+        ok(kb < 0.02, ('%.3f KB a tick'):format(kb))
+    end),
+    -- Its full name is read once a NAMED s while its address holds; a new object at its address is dropped then.
+    a_found_lily_reads_her_name_once_a_named_window = done(function()
+        local w = world({worn = 'l.suit', palette = 'primary=on:1,0,0'})
+        local LilyWorld = require('closet.comrade_world')
+        w.L.tick() w.L.tick()
+        local names = 0
+        local g = w.lily.GetFullName
+        w.lily.GetFullName = function(...) names = names + 1; return g(...) end
+        for _ = 1, 20 do w.now = w.now + LilyWorld.READ; w.L.tick() end
+        ok(names <= math.ceil(20 * LilyWorld.READ / LilyWorld.NAMED) + 1, names .. ' name reads in 2 s')
     end),
     stop_gives_sbs_lily_back = done(function()
         local w = world({worn = 'l.suit'})
