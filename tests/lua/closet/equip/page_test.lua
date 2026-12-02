@@ -869,7 +869,7 @@ return run('page', {
         for _ = 1, 30 do s.now = s.now + 0.1; p.tick() end
         eq(#sent, 2, 'idle: nothing more sent') eq(W.title.t, 'Presets', '3 s later')
         eq(count(s.logs, "equip: SB's detail layouts watched (EventNotification on WB_DetailSelect) (B32)"), 1)
-        eq(count(s.logs, "equip: our tile presets: InfoDetail sent (B32)"), 1)
+        eq(count(s.logs, "equip: our tile presets: InfoDetail sent (B32, B37)"), 1)
         -- The mouse leaves our tile: no focus moved, no SB layout since: SB's empty one back.
         B.focus_id = nil; s.now = s.now + 0.1; p.tick()
         eq(sent[#sent], 'UnEquipedDetail', "SB's layout back") eq(#sent, 3)
@@ -979,7 +979,7 @@ return run('page', {
         same(sent, {}, "SB's tile: nothing of ours")
         B.focus_id = 'legs'; s.now = s.now + 0.1; p.tick()
         same(sent, {'InfoDetail'}, 'our tile: no Equipped badge')
-        eq(count(s.logs, 'equip: our tile legs: InfoDetail sent (B32)'), 1)
+        eq(count(s.logs, 'equip: our tile legs: InfoDetail sent (B32, B37)'), 1)
         B.focus_id = nil; s.now = s.now + 0.1; p.tick()
         same(sent, {'InfoDetail', 'EquipedDetail'}, "SB's tile again: SB's own layout")
     end,
@@ -1035,8 +1035,8 @@ return run('page', {
         eq(#sent, n + 1, 'ours again after SB touched the panel') eq(badge.vis, 4)
         for _ = 1, 3 do hook('Refresh'); s.now = s.now + 0.1; p.tick() end
         eq(#sent, n + 1, 'SB touching it each frame: at most one send a Layout.AGAIN s')
-        eq(count(s.logs, 'equip: our custom row: EquipedDetail sent (B32)'), 1)
-        eq(count(s.logs, 'equip: our custom row: InfoDetail sent (B32)'), 1)
+        eq(count(s.logs, 'equip: our custom row: EquipedDetail sent (B37)'), 1)
+        eq(count(s.logs, 'equip: our custom row: InfoDetail sent (B37)'), 1)
     end,
     -- The pause menu leaving the equip tab with our tile in the panel gives SB's name and lines back.
     forget_gives_sbs_detail_panel_back = function()

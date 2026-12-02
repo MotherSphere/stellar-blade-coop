@@ -29,8 +29,9 @@
 -- o: {log, say=fn(key, line) (once a key), register_hook (default RegisterHook), debug=fn -> bool, where=fn -> text,
 --     changed=fn() (SB's event on the panel: the page writes it again), off=fn -> bool (coop off: the hook idles),
 --     clock=fn (default os.clock)}
--- Layout.new(o) -> {hook(d), want(d, name, cause) -> bool sent, back(d, cause) -> bool sent, stale(name) -> bool,
---     tick() (the page each frame: the toggle read when due), state() -> text, forget()}
+-- Layout.new(o) -> {hook(d), want(d, name, cause, bug) -> bool sent, back(d, cause, bug) -> bool sent,
+--     stale(name) -> bool, tick() (the page each frame: the toggle read when due), state() -> text, forget()}
+-- cause names the place in the send's line, bug its tag ('B32').
 local U=require('core.unreal')
 local Layout={}
 Layout.NAMES={UnEquipedDetail=true,EquipedDetail=true,InfoDetail=true}
@@ -116,12 +117,13 @@ function Layout.new(o)
         log(ok and "equip: SB's detail layouts watched (EventNotification on WB_DetailSelect) (B32)"
             or "equip: SB's detail layouts not watched: "..tostring(err))
     end
-    local function send(d,name,cause)
+    local function send(d,name,cause,bug)
         sending=true
         local fine,err=pcall(function() d:EventNotification(name) end)
         sending=false
         if fine then s.now,s.touched,s.sent_at=name,false,clock() end
-        say('layout '..name..' '..cause,cause..': '..name..' '..(fine and 'sent' or tostring(err)))
+        say('layout '..name..' '..cause,cause..': '..name..' '..(fine and 'sent' or tostring(err))..
+            (bug and ' ('..bug..')' or ''))
         if debug() then
             log(('equip layout: sent %s (%s, at %s; %s); the panel draws %s'):format(name,cause,where(),self.state(),
                 labels(drawn(d))))
@@ -148,18 +150,18 @@ function Layout.new(o)
     function self.stale(name)
         return s.now~=name or s.touched and clock()>=(s.sent_at or -math.huge)+Layout.AGAIN
     end
-    function self.want(d,name,cause)
+    function self.want(d,name,cause,bug)
         self.hook(d)
         if not self.stale(name) then return false end
         s.ours=s.ours or s.now~=name
-        return send(d,name,cause)
+        return send(d,name,cause,bug)
     end
-    function self.back(d,cause)
+    function self.back(d,cause,bug)
         self.hook(d)
         if not (s.ours and s.sb) then s.ours=false; return false end
         s.ours=false
         if s.now==s.sb then return false end
-        return send(d,s.sb,cause)
+        return send(d,s.sb,cause,bug)
     end
     -- The pause menu went: its panel's state is no longer known (the hook stays).
     function self.forget() s.at,s.now,s.sb,s.ours,s.touched,s.learn=nil,nil,nil,false,false,nil end

@@ -1106,7 +1106,7 @@ function EquipPage.new(o)
     -- our tile keeps ours; a region page's row takes its own (pass). One line each; coop closet debug on logs every
     -- event and send.
     -- lay.said: the tiles whose B5 switch was logged.
-    local lay=Layout.new({log=log,say=function(k,line) why(k,line..' (B32)') end,register_hook=o.register_hook,
+    local lay=Layout.new({log=log,say=function(k,line) why(k,line) end,register_hook=o.register_hook,
         clock=clock,
         debug=function() return Debug.on end,off=function() return off end,
         changed=function() pace.sense.tile_at=nil end,
@@ -1132,7 +1132,7 @@ function EquipPage.new(o)
         if title then
             local d=U.valid(menu() and U.valid(menu().WB_Equip_Set) and menu().WB_Equip_Set.WB_DetailSelect)
             if not d then return end
-            lay.want(d,'InfoDetail','our tile '..id)
+            lay.want(d,'InfoDetail','our tile '..id,'B32, B37')
             local lines=t.closet.equip and t.closet.equip.tiles or {}
             local kind=id=='presets' and 'presets' or EquipPage.COMING[id] and 'coming' or 'region'
             local n=List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
@@ -1149,7 +1149,7 @@ function EquipPage.new(o)
             local m=menu()
             local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
             -- A page of ours over the panel keeps its layout.
-            if d and not keep and #stack==0 then lay.back(d,"SB's tile again") end
+            if d and not keep and #stack==0 then lay.back(d,"SB's tile again",'B32') end
             List.learn(d)
         end
     end
@@ -2500,7 +2500,7 @@ function EquipPage.new(o)
                 if lw and lay.stale(lw) then
                     local m=menu()
                     local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
-                    if d then lay.want(d,lw,'our '..on_region()..' row') end
+                    if d then lay.want(d,lw,'our '..on_region()..' row','B37') end
                 end
                 -- B6b (game check of 0e3cff2c): the Head page's 'Face: None' row moved the framing; each row change
                 -- logs the studio (cam.probe) to show what moved.
