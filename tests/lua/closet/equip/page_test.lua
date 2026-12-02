@@ -2821,6 +2821,13 @@ return run('page', {
             local n = #sent
             for _ = 1, 3 do s.now = s.now + 0.1; p.tick() end
             eq(#sent, n, kind .. ': idle: nothing more')
+            -- Worn again, then SB's own worn row: SB writes its UnEquip itself; nothing of ours given back over it.
+            L.rows[1].worn = true
+            s.now = s.now + 0.1; p.tick()
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'UnEquip', kind .. ': worn again')
+            L.sb(); bar.IndicatorType = 'UnEquip'
+            s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'UnEquip', kind .. ": SB's worn row: SB's own type left alone")
         end
     end,
     -- B17 (world comrades check of 111755e4): on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our

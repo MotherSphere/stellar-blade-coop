@@ -1078,9 +1078,11 @@ function EquipPage.new(o)
     -- its worn mark stay; the bar is read again once a List.QUIET s (SB's refill writes its own type). One line a type.
     -- pace.bar: {want, w, full, was, set, at}.
     -- B37b: on SB's list pace.sb_fav switches the Favorite part of the type we set, so the bar reads ours while its
-    -- Equip or UnEquip part is ours; SB's own part comes back with the Favorite part it reads then.
+    -- Equip or UnEquip part is ours; SB's own part comes back with the Favorite part it reads then. on_list: row is ours
+    -- on SB's list (pace.bar.list); sb_row: the cursor left such a row for SB's own row, whose type SB wrote itself on
+    -- its selection: nothing given back.
     function pace.part(t) return t and (t:gsub('_FavoritesOff$','')) end
-    function pace.sb_equip(row)
+    function pace.sb_equip(row,sb_row,on_list)
         local b=pace.bar
         local want=row and (row.worn and 'UnEquip' or 'Equip') or nil
         if b and b.want==want and clock()<b.at then return end
@@ -1088,7 +1090,7 @@ function EquipPage.new(o)
             pace.bar=nil
             local now=U.valid(b.w) and full(b.w)==b.full and U.text(b.w.IndicatorType) or nil
             local back=pace.part(b.was)
-            if now and pace.part(now)==b.want and back~=b.want then
+            if now and not (sb_row and b.list) and pace.part(now)==b.want and back~=b.want then
                 local to=back..now:sub(#b.want+1)
                 b.w.IndicatorType=FName(to)
                 b.w:EventNotification('Refresh')
@@ -1109,7 +1111,7 @@ function EquipPage.new(o)
         end
         local set=want..now:sub(#base+1)
         local was=b and b.w and base==b.want and b.was or now -- SB's own type: the bar's unless it still reads ours.
-        pace.bar={want=want,w=w,full=b and b.full or full(w),was=was,set=set,at=clock()+List.QUIET}
+        pace.bar={want=want,w=w,full=b and b.full or full(w),was=was,set=set,at=clock()+List.QUIET,list=on_list}
         if now==set then return end
         w.IndicatorType=FName(set)
         w:EventNotification('Refresh')
@@ -3094,7 +3096,8 @@ function EquipPage.new(o)
             -- our worn row of SB's list too (SB gives a row past its own Equip, list_layout); not worn, SB's own.
             local lrow=#stack==0 and not cam_on and cur and cur.target==list and cur.row
             local crow=custom_only() and not cam_on and region.seen() or lrow and lrow.fit and lrow.worn and lrow or nil
-            local fine_eq,e_eq=pcall(pace.sb_equip,crow and crow.fit and crow or nil)
+            local fine_eq,e_eq=pcall(pace.sb_equip,crow and crow.fit and crow or nil,
+                #stack==0 and cur and cur.target==list and cur.row==nil,crow~=nil and crow==lrow)
             if not fine_eq then why('sb_equip',"SB's Equip hint on our Custom row: "..tostring(e_eq)) end
             -- A custom outfit row of SB's list: its favourite mark (G, R3, a click on this hint).
             local fr=#stack==0 and not cam_on and cur and cur.target==list and cur.row
