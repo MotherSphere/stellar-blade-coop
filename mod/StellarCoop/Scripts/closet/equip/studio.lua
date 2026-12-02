@@ -535,6 +535,9 @@ function Studio.new(o)
         return done
     end
     local async=nil -- The async warm going on: {t0, n}, or nil.
+    -- The async warm of warm_fit timed out: the fallback loads each path not loaded through. A path asked async can be
+    -- in memory and still loading (the find above passes internal flags 0): Dress.resolve's LoadAsset gets it whole.
+    local flush=false
     local async_off=nil -- Why async loads do not go this Lua load (a call raised, no flag table), or nil.
     local uuid=0
     -- Each path of warm_paths not loaded through asked once; the count asked, or nil and why.
@@ -554,7 +557,7 @@ function Studio.new(o)
     end
     function self.warm(fit)
         if fit~=warm_fit then
-            warm_fit,warm_paths,warm_i,async=fit,{},1,nil
+            warm_fit,warm_paths,warm_i,async,flush=fit,{},1,nil,false
             local f=(o.fits or Fits).get(fit)
             local function add(p) if type(p)=='string' and p~='' then warm_paths[#warm_paths+1]=p end end
             if f then
@@ -588,12 +591,14 @@ function Studio.new(o)
             end
             if took<Studio.ASYNC_WAIT then return false end
             log(('studio: warm fallback: %d paths not in after %.1f s: one load a frame'):format(async.n,took))
-            async=nil
+            async,flush=nil,true
         end
         while warm_i<=#warm_paths do
             local p=warm_paths[warm_i]
             warm_i=warm_i+1
-            if not Studio.in_memory(p) then pcall(Dress.resolve,p,true); return false end
+            local load
+            if flush then load=loaded(p)~=true else load=not Studio.in_memory(p) end
+            if load then pcall(Dress.resolve,p,true); return false end
         end
         return true
     end
@@ -651,7 +656,12 @@ function Studio.new(o)
             if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
         end
         -- EVE's wear on a tick of its own (SPLIT): the comrades wait for the next tick.
-        if Studio.SPLIT and choices and not dress.plan() then eve_tick(a); return false end
+        -- A wear that failed (no plan) leaves the tick to the comrades, as before the split: EVE's tick is not run twice.
+        local eve=nil
+        if Studio.SPLIT and choices and not dress.plan() then
+            eve=eve_tick(a)
+            if dress.plan() then return false end
+        end
         local stock=0
         for _,c in ipairs(comrades) do
             if c.on or c.hover~=nil or want_of(c)~=c.on then
@@ -664,7 +674,8 @@ function Studio.new(o)
             local c=comrades[full_i]
             if not (c.on or c.hover~=nil or want_of(c)~=c.on) then comrade_tick(c,a); full_n=full_n+1; break end
         end
-        return eve_tick(a) and full_n>=stock
+        if eve==nil then eve=eve_tick(a) end
+        return eve and full_n>=stock
     end
     -- EVE's part of a full tick: true when it ended with nothing left to do.
     function eve_tick(a)
@@ -683,7 +694,8 @@ function Studio.new(o)
         if Debug.on and not scanned then scanned=true; pcall(scan_actor,a,'studio') end
         local ok,why=true,nil
         local first=not dress.plan()
-        if first then wore,what=true,'eve wear'; ok,why=dress.wear(choices)
+        -- wore only when the wear held: a failed one does not keep the comrades' wears waiting.
+        if first then what='eve wear'; ok,why=dress.wear(choices); wore=wore or ok
         elseif differs(a) then what='eve again'; ok,why=dress.again() end
         if not ok then
             if not again_said then again_said=true; log('studio: not dressed again: '..tostring(why)) end

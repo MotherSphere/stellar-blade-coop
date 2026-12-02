@@ -313,6 +313,24 @@ run('studio_test', {
         eq(count(w2, 'studio: warm fallback: 1 paths not in after'), 1)
         ok(f, 'the hair fit')
     end),
+    -- Review of 26e4967e: a path asked async that is in memory but still loading at the timeout is loaded through
+    -- (Dress.resolve's LoadAsset), never skipped as in memory: SetSkeletalMesh never gets a mesh still loading.
+    warm_loads_a_path_still_loading_at_the_timeout = done(function()
+        local w = world()
+        local Studio = require('closet.equip.studio')
+        local kept = w.assets[HAIR]
+        w.assets[HAIR] = nil
+        local sync, loading = {}, {}
+        LoadAsset = function(p) sync[#sync + 1] = p; loading[p] = nil end
+        Studio.done_loading = function(obj) return not loading[obj.path] end
+        Studio.load_async = function(p) w.assets[p] = kept; loading[p] = true end -- Found at once, never done.
+        w.studio.actor()
+        eq(w.studio.warm('h.hair'), false) eq(#sync, 0, 'asked async')
+        w.now = w.now + Studio.ASYNC_WAIT * 2
+        eq(w.studio.warm('h.hair'), false, 'still loading at the timeout: no wear')
+        same(sync, {HAIR}, 'the path still loading loaded through')
+        eq(w.studio.warm('h.hair'), true) eq(w.studio.warmed('h.hair'), true)
+    end),
     actor_gives_the_studio = done(function()
         local w = world()
         eq(w.studio.actor(), w.s1, 'the studio found')
@@ -810,6 +828,23 @@ run('studio_test', {
         local _, p2 = step()
         eq(path(s2.Lily_Mesh_Body), LSUIT, 'tick 3: the other') eq(path(adam2), LSUIT)
         ok(p2 > 0, "EVE's painters went on meanwhile")
+    end),
+    -- Review of 9c785353: EVE's wear failing on a new studio (her fit's pack gone: no fit map) keeps no comrade's tick
+    -- waiting: Lily's wear still goes on.
+    a_failed_eve_wear_keeps_the_comrades_going = done(function()
+        local w = world({split = true})
+        ok(w.studio.lily_wear('l.suit'))
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 8 do w.studio.tick() end
+        eq(path(w.s1.Lily_Mesh_Body), LSUIT)
+        local Fits = require('closet.fits')
+        Fits.use({['l.suit'] = item('l.suit', 'FullOutfit', LSUIT)}) -- The suit's pack removed.
+        w.s1.alive = false
+        local s2 = actor(w, 'BP_Studio_GameMenu_3')
+        w.found = s2
+        for _ = 1, 4 do w.studio.tick() end
+        eq(path(s2.Lily_Mesh_Body), LSUIT, "Lily's wear on the new studio though EVE's fails")
+        ok(path(s2.MeshBody) ~= SUIT, "EVE's suit not on")
     end),
     -- Lily with no mesh (not shown): nothing is put on until SB gives her one.
     a_lily_with_no_mesh_waits = done(function()
