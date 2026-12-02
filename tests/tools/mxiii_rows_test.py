@@ -93,7 +93,7 @@ for r in names:
 assert '{u"MX13_Region", ' in text and text.count('{u"MX13_') == 12
 assert not [f for r in rows.values() for f, _, _ in r['set'] if f in ('CampName', 'RegionName')]
 
-# 2c. Lily's menu: the three IsInWorld rows name the dungeon's world, each group of the Great Desert branch turns to OR
+# 2c. Lily's menu: the three IsInWorld rows name the area's world, each group of the Great Desert branch turns to OR
 # (one of its two conditions is that world's, the other the Great Desert actor), shipped rows on their own IDs.
 lily = {r['name']: r for b in data['batches'] if b['word'] == 'mxlily' for r in b['rows']}
 P = 'Xion01_NPC_Lily_01_'
