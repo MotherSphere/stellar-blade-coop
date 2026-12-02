@@ -853,9 +853,12 @@ function Stock.wanted(env) return to_end(env, 'wanted') end
 -- the polls in order. step() answers true once Stock.build may run: every path in, the wait out, or no async route
 -- (the build then loads what is missing as before). One line at each end.
 -- o.what names its lines (default 'closet stock'; the restore's preload, closet/wiring.lua, is 'closet restore').
+-- Perf round 15 (run34: 'probe 43 ms' in one pass, the stock's tables read whole with every name looked up): wanted
+-- may answer false while its probe goes on in steps (Stock.steps' 'wanted' mode): the probe is then a step a call.
 function Stock.preload(o)
     local what = o.what or 'closet stock'
     local stage, paths, i, t0 = 'probe', nil, 1, nil
+    local probe_s, probes = 0, 0 -- The probe's time and steps.
     local function done(line)
         if line then o.log(line) end
         stage = 'done'
@@ -866,10 +869,12 @@ function Stock.preload(o)
         local began = o.clock()
         if stage == 'probe' then
             local ok, p, why = pcall(o.wanted)
+            probe_s, probes = probe_s + o.clock() - began, probes + 1
+            if ok and p == false then return false end
             if not (ok and p) then return done(what .. ': no async preload: ' .. tostring(ok and why or p)) end
             paths = p
-            o.log(('%s: %d path(s) to load asked async before the read (perf round 13; probe %.0f ms)')
-                :format(what, #paths, (o.clock() - began) * 1000))
+            o.log(('%s: %d path(s) to load asked async before the read (perf round 13; probe %.0f ms in %d pass(es), '
+                .. 'perf round 15)'):format(what, #paths, probe_s * 1000, probes))
             if #paths == 0 then return done() end
             stage = 'ask'
             return false

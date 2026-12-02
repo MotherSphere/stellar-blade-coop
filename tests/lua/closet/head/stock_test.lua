@@ -256,6 +256,49 @@ local tests = {
         restore() eq(restore(), true)
         ok(lines[#lines]:find('^closet restore: 1 path%(s%) in after'), lines[#lines])
     end,
+    -- Perf round 15 (run34: 'probe 43 ms' in one pass): the probe runs in steps. wanted answers false while it goes on,
+    -- each call a step of the preload; the asks start at the step after it ended; its line gives its time and steps.
+    -- Stock.steps' wanted mode is that probe: Stock.wanted's paths, a 5 ms find one a step, no name looked up.
+    the_preload_probe_runs_in_steps = function()
+        local env = live()
+        local now, lines, asked, texts = 0, {}, {}, 0
+        local text = env.text
+        env.text = function(v) texts = texts + 1; return text(v) end
+        env.in_memory = function() now = now + 0.005; return nil end
+        local probe = Stock.steps(env, {mode = 'wanted', clock = function() return now end})
+        local step = Stock.preload({wanted = function()
+                local done, paths, why = probe(0.004)
+                if not done then return false end
+                return paths, why
+            end,
+            ask = function(p) asked[#asked + 1] = p end, loaded = function() return true end,
+            clock = function() return now end, budget = 0.004, wait = 10, log = function(m) lines[#lines + 1] = m end})
+        local steps = 0
+        repeat steps = steps + 1 until step() == false and #lines > 0 or steps > 100
+        ok(steps > 3, 'the probe took ' .. steps .. ' steps') same(asked, {}, 'no ask in a probe step')
+        local function none_in()
+            local e = live()
+            e.in_memory = function() return nil end
+            return Stock.wanted(e)
+        end
+        local n = #none_in()
+        ok(lines[1]:find(('^closet stock: %d path%%(s%%) to load asked async before the read %%(perf round 13; probe '
+            .. '%%d+ ms in %d pass%%(es%%), perf round 15%%)$'):format(n, steps)), lines[1])
+        eq(texts, 0, 'no name looked up by the probe')
+        eq(step(), false) eq(#asked, n, 'the asks at the step after it')
+        -- Its paths are Stock.wanted's, each find of 5 ms in a step of its own.
+        env = live()
+        env.in_memory = function() now = now + 0.005; return nil end
+        probe = Stock.steps(env, {mode = 'wanted', clock = function() return now end})
+        local finds, done, paths = 0, false, nil
+        repeat
+            local t = now
+            done, paths = probe(0.004)
+            ok(now - t <= 0.005 + 1e-9, 'one 5 ms find a step at most')
+            finds = finds + 1
+        until done or finds > 100
+        same(paths, none_in(), "Stock.wanted's paths")
+    end,
     a_row_text_that_is_its_key_is_looked_up = function()
         -- In game the live row's FText gave back its ItemStringTable key (Item_Hair_003_Name on the tiles, Schizo's
         -- screenshot of 27 Nov 2026): such words are looked up as a key; a key the table lacks keeps the key.

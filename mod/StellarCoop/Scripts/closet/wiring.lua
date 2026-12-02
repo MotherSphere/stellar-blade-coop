@@ -513,17 +513,24 @@ end
 -- or a call that raises: the read as before. The probe and the read still read the tables in their frames.
 local STOCK_WAIT=10
 local function stock_preloaded()
-    if not (Stock.preload and Stock.wanted and Studio.load_async and Studio.done_loading) then return true end
+    if not (Stock.preload and Stock.steps and Studio.load_async and Studio.done_loading) then return true end
     if not stock_step then
         local U=require('core.unreal')
         local pc=U.controller()
         local eve=pc and U.valid(pc:K2_GetPawn())
         if not eve then return true end
         local uuid=0
-        local function find(p) return stock_find(p,pc) end
+        local function find(p) return stock_find(p,step_pc) end
         local env=stock_env({soft=0,walk=0})
         env.in_memory=function(p) return (find(p)) end
-        stock_step=Stock.preload({wanted=function() return Stock.wanted(env) end,
+        -- Perf round 15 (run34: 'probe 43 ms' in the pass of the canvas warm-up's 30 ms): the probe in Stock.steps'
+        -- units, STOCK_BUDGET s a pass (false until it ended), its row names looked up in none.
+        local probe=Stock.steps(env,{mode='wanted'})
+        stock_step=Stock.preload({wanted=function()
+                local done,paths,why=probe(STOCK_BUDGET)
+                if not done then return false end
+                return paths,why
+            end,
             ask=function(p)
                 assert(U.valid(eve),'EVE is gone')
                 uuid=uuid+1
