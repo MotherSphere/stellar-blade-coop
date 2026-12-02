@@ -28,6 +28,9 @@ private:
     }
     if (mode_.empty() || find_mode(mode_)) {
       room_ = data_word(kRoomKey), hall_ = data_word(kHallKey);
+      const char *hour = api_.lobby_data(mm_, lobby_, kHourKey);
+      if (!hour || !minute_word(hour, hour_))
+        hour_ = -1;
       return true;
     }
     event("lobby " + std::to_string(lobby_) + " runs an unknown match mode " + mode_);
@@ -57,6 +60,7 @@ private:
     mode_.clear();
     room_.clear();
     hall_.clear();
+    hour_ = -1;
     count_end_ = 0; // The countdown and the round in play belong to that lobby.
     if (round_.playing)
       end_round("left");
@@ -239,6 +243,8 @@ private:
               put(kStateKey, "open");
             put(kRoomKey, want_room_);
             put(kHallKey, want_hall_);
+            if (want_hour_ >= 0)
+              put(kHourKey, std::to_string(want_hour_));
           }
           // The session list's rows on Public and Friends only online sessions, sbo_list on Public ones; sbo_ask on any
           // whose host asks friends too; a Private one shut to joins.
@@ -380,7 +386,8 @@ private:
         std::sort(found_.begin(), found_.end());
         if (found_.empty() || !lone_public_host())
           return found_.clear();
-        seeking_ = mode_, want_room_ = room_, want_hall_ = hall_; // Our lobby's words, for a create if the join fails.
+        // Our lobby's words, for a create if the join fails. A Public lobby pins no hour.
+        seeking_ = mode_, want_room_ = room_, want_hall_ = hall_, want_hour_ = -1;
         return join(found_[0], "a lower " + mode_ + " lobby");
       }
       if (!got)
