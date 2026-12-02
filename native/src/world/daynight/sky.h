@@ -150,6 +150,13 @@ constexpr size_t kOverlayNum = 0x308;
 constexpr size_t kStride = 0xB30, kVolume = 0x18, kData = 0x20, kDir = 0x4C, kColor = 0x5C, kSun = 0x70, kSky = 0x180;
 constexpr size_t kEve = 0x1D8, kEveSub = 0x20C, kFog = 0x254, kGlow = 0x2AC, kBiasBits = 0x43B, kBias = 0x76C;
 constexpr uint8_t kBiasBit = 0x02;
+// The element's fog fields, summed by FUN_1444F60D0 with no bUse test (weather/ghidra/env.md #20, #21, #26, #27, #39,
+// #40, #43): FogDensity +0x234, FogHeightFalloff +0x23C, FogMaxOpacity +0x284, StartDistance +0x28C, haze
+// AerialPespectiveViewDistanceScale +0x3D8 and HeightFogContribution +0x3E0. The renderer's fog constants
+// (FUN_142FC1CD0) copy the view's sum into the map's height fog through FUN_14331D2B0 when the map holds one (env.md,
+// build read of stage 3). No clamp of FogMaxOpacity was found there: ours stays in [0, 1].
+constexpr size_t kFogDensity = 0x234, kFogFalloff = 0x23C, kFogMaxOpacity = 0x284, kFogStart = 0x28C;
+constexpr size_t kAerialScale = 0x3D8, kHazeFog = 0x3E0;
 constexpr int kMaxElements = 256; // The largest array in the map dump holds 114.
 constexpr uint64_t kPassMs = 100; // The sun moves 0.01 degree in that time.
 constexpr uint64_t kGlideMs = 2000; // A change of draw (a hold released, a pinned hour) moves the light over this time.
@@ -212,9 +219,10 @@ inline std::string line(State s, const Light &l, int n, int lit, bool seen, uint
   return b;
 }
 
-// The 17 floats a write puts in an element.
+// The 23 floats a write puts in an element.
 struct Values {
   float sun, color[3], sky, eve, eve_sub, fog[3], glow[3], bias, dir[3];
+  float density, falloff, max_opacity, start, aerial, haze_fog; // The fog fields, drawn by the weather only.
 };
 
 } // namespace coop::sky
@@ -234,9 +242,10 @@ public:
              const worldclock::Overrides *overrides = nullptr) {
     elements_ = sunlit_ = 0;
     wx_ = want.wx;
-    weather_ = want.wx ? worldclock::weather_at(want.region, utc_ms, overrides) : worldclock::Weather{};
     if (want.mode != Mode::held)
       held_ = false;
+    else if (!held_)
+      held_ms_ = utc_ms; // Photo mode holds the weather with the hour.
     double hour = hour_at(utc_ms);
     if (want.mode == Mode::pinned)
       hour = want.minute / 60.0;
@@ -247,6 +256,8 @@ public:
       }
       hour = held_hour_;
     }
+    weather_ = want.wx ? worldclock::weather_at(want.region, want.mode == Mode::held ? held_ms_ : utc_ms, overrides)
+                       : worldclock::Weather{};
     // A change of draw between two live wants (a hold released, a pinned minute set, changed or cleared). It waits in
     // pending_ for the first pass that reaches the element loop, even with no element (a hall's empty array), so a
     // change seen under SB's forced settings glides once they end. A new world, an off or a fault drop it (drop()).
@@ -395,6 +406,12 @@ private:
     rd3(e + kGlow, v.glow);
     v.bias = rd<float>(e + kBias);
     rd3(e + kDir, v.dir);
+    v.density = rd<float>(e + kFogDensity);
+    v.falloff = rd<float>(e + kFogFalloff);
+    v.max_opacity = rd<float>(e + kFogMaxOpacity);
+    v.start = rd<float>(e + kFogStart);
+    v.aerial = rd<float>(e + kAerialScale);
+    v.haze_fog = rd<float>(e + kHazeFog);
     return v;
   }
 
@@ -412,7 +429,7 @@ private:
   Values target(const Entry &c) const {
     const Light &l = light_;
     const Values &o = c.orig;
-    Values v;
+    Values v = o; // The fog fields keep the originals unless the weather draws them.
     // 0 culls the light (FUN_1430FA210): no sunlight through the ground at night.
     v.sun = static_cast<float>(o.sun * l.k);
     for (int i = 0; i < 3; ++i) {
@@ -444,6 +461,12 @@ private:
     wr3(e + kGlow, v.glow);
     if (c.bias_bits & kBiasBit)
       wr(e + kBias, v.bias);
+    wr(e + kFogDensity, v.density);
+    wr(e + kFogFalloff, v.falloff);
+    wr(e + kFogMaxOpacity, v.max_opacity);
+    wr(e + kFogStart, v.start);
+    wr(e + kAerialScale, v.aerial);
+    wr(e + kHazeFog, v.haze_fog);
   }
 
   // The hour's values, or during a glide each field's blend at s from what the element held when it started.
@@ -453,6 +476,8 @@ private:
       const Values &f = c.from;
       const auto mix = [s](float &to, float from) { to = static_cast<float>(from + (to - from) * s); };
       mix(v.sun, f.sun), mix(v.sky, f.sky), mix(v.eve, f.eve), mix(v.eve_sub, f.eve_sub), mix(v.bias, f.bias);
+      mix(v.density, f.density), mix(v.falloff, f.falloff), mix(v.max_opacity, f.max_opacity), mix(v.start, f.start);
+      mix(v.aerial, f.aerial), mix(v.haze_fog, f.haze_fog);
       for (int i = 0; i < 3; ++i)
         mix(v.color[i], f.color[i]), mix(v.fog[i], f.fog[i]), mix(v.glow[i], f.glow[i]);
       glide_dir(f.dir, v.dir, s, v.dir);
@@ -475,6 +500,7 @@ private:
   Mode last_ = Mode::off; // The last pass's mode and pinned minute: light_ holds the hour it drew.
   uint16_t last_minute_ = 0;
   double held_hour_ = 0;
+  uint64_t held_ms_ = 0; // The UTC ms the running hold started: the weather it draws.
   worldclock::Weather weather_{}; // The weather of this pass's region and time, drawn when the ask has wx.
   bool wx_ = false;
   uint64_t glide_ms_ = 0; // The UTC ms the running glide started.

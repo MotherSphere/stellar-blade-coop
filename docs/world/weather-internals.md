@@ -1,8 +1,7 @@
 # Weather: how it works
 
-The player's side is in [Weather](weather.md). This page covers stage 1: the clock, the calendar, the switches and the
-status lines. Nothing is drawn on screen yet. No game address is read or written by the weather in this build. It has
-not run in game yet.
+The player's side is in [Weather](weather.md). This page covers stages 1 and 3: the clock, the calendar, the switches,
+the status lines, the rain and the frame time bench. Rain has not run in game yet.
 
 The code:
 
@@ -17,7 +16,11 @@ The code:
 - `mod/StellarCoop/Scripts/core/regions.lua` (shared): the map of each weather region;
 - `mod/StellarCoop/Scripts/world/weather/rule.lua`: the lines' parse, solo, the state, the sky bits;
 - `mod/StellarCoop/Scripts/world/weather/weather.lua`: the 250 ms pass and the test commands;
-- `mod/StellarCoop/Scripts/world/weather/commands.lua`: `coop weather`.
+- `mod/StellarCoop/Scripts/world/weather/commands.lua`: `coop weather`;
+- `mod/StellarCoop/Scripts/world/weather/rain/rain.lua`: the falling rain and the screen drops;
+- `mod/StellarCoop/Scripts/world/weather/air/engine_fog.lua`: the fog of the engine maps;
+- `native/src/world/daynight/weather_light.h`: the weather's factors on one env element, used by the day/night writer;
+- `native/src/game/frametime.h` (shared): the percentiles of the last 4096 frame spacings.
 
 ## The clock
 
@@ -84,12 +87,12 @@ Lua asks through `coop-request.txt`:
 weather want <on|off|held|still|none|down> <region 0 to 127> <exposed 0|1>
 weather set <clear|rain|storm|snow|sand|toxic|wind> <game hours 1 to 24>
 weather clear
-weather bench                   not built yet: one log line
+weather bench
 ```
 
 `set` puts a test override on the region of the last `want`; it is refused with a log line while that region is 127.
 `coop-link.log` gets `weather: <state> in <region>` at each new state or region, one line per `set` and one per `clear`
-that took a test spell away.
+that took a test spell away. `bench` starts a new frame time window (below).
 
 ## The status lines
 
@@ -103,7 +106,9 @@ wxf=desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000
 `wx=` gives the state, the region, the kind, its amount, the wind, the mist, the aurora, the last bolt (its window
 number, its age in ms, its distance in metres; 0,0,0 for none), the clock's source (`pc` or `steam`, or `test` or
 `server` where an override covers `t`) and the calendar. `wxf=` gives every region's next two spells inside the next
-120 real minutes, in UTC seconds. Both stay out of the `link:` lines of `UE4SS.log`.
+120 real minutes, in UTC seconds. Both stay out of the `link:` lines of `UE4SS.log`. From the first `weather bench` of
+the run a third line follows: `wxt=p50=16667 p95=17012 p99=33340 n=3598`, the frame time of the window since the last
+`weather bench`, in us, with its frame count.
 
 ## The state
 
@@ -130,3 +135,67 @@ Solo is `Rule.solo`: no member linked (hosting with nobody linked counts), no ma
 module exists). `weather=off` and `daynight=off` count in solo only. When an online session, a match or the realm
 starts with one of them off, `UE4SS.log` gets one line and the screen one notice ("Weather and day/night stay on in an
 online session"). When solo ends, Lua asks `weather clear` once, so a test spell never outlives solo.
+
+## Rain light and fog
+
+The day/night writer (`world/daynight/sky.h`) draws the weather into each sunlit element of SB's env array when its
+sky request carries `wx`. Besides the fields it writes for the hour it now holds six fog fields of the element, each
+read from SB's reflection table on build 26123051:
+
+| Field | Offset |
+| --- | --- |
+| FogDensity | +0x234 |
+| FogHeightFalloff | +0x23C |
+| FogMaxOpacity | +0x284 |
+| StartDistance | +0x28C |
+| AerialPespectiveViewDistanceScale (SB's spelling) | +0x3D8 |
+| HeightFogContribution | +0x3E0 |
+
+SB's blend sums them with no `bUse` test, so a scaled field scales the view's sum. The renderer's fog constants
+(`FUN_142FC1CD0`) copy the view's sum into the map's height fog (`FUN_14331D2B0`, density and falloff times 0.001)
+when the map holds a height fog actor and the view's blend gave a result. The two haze fields are not read by that copy;
+the writer keeps them at their originals. A covered element (no sun) gets no fog write. Under SB's gated blend the writer
+writes nothing, as before. `coop off` puts every field back.
+
+Rain at amount `a` (`weather_light.h`, values to tune in game): sun and directional inscattering times `1 - 0.6a`, sky
+light times `1 - 0.25a`, fog colour toward (0.50, 0.55, 0.60) by `0.5a`, density times `1 + 1.5a`, max opacity toward 1
+by `0.3a`. Every value it writes stays finite and at 0 or more. Max opacity stays at 1 or under: SB's fog copy does not
+clamp it. In photo mode the writer holds the weather of the hold's start along with the hour.
+
+## The falling rain
+
+`rain/rain.lua` spawns `/SkyCreatorPlugin/Effects/SC_WeatherFX_System` and the prologue's screen drops
+`NS_B_CameraEnv_Rain_01` once on the root of the player camera manager. SB's camera-particle removal walks only the
+camera component's children, so it leaves them alone. At spawn it sets the values SB set on the Eidos 7 component
+(spawn radius 1000, precipitation spawn radius 600, max view distance 4000, rain gravity -1000 to -1200, lifetime 0.3 to
+0.6, size 0.2 to 0.4, length 10 to 20, wind direction 60, speed 4, snow rates 0). Each pass sets `Rain Spawn Rate` to
+4000 times the amount, `Rain Distant Spawn Rate` and `Rain Splash Spawn Rate` to 2000 times it: SkyCreator's own
+`RainSpawnRateMax` defaults, which no placed actor changes. A change under 0.02 writes nothing. Niagara's user
+parameter store maps the bare name to `User.<name>`.
+
+The rate fades over 1 s (4 passes) when the state stops drawing or starts again. A new world or a Lua load starts at the
+current amount. Photo mode hides the screen drops. `coop off` destroys both systems.
+
+The asset keep (`core/keep.lua`, `game/keep.h`) takes only `/Game/` and `/Engine/` paths. The SkyCreator system lives
+under `/SkyCreatorPlugin/`, so this build logs one line and draws no falling rain. A keep that takes that mount point
+is a change to a shared piece.
+
+## The roof rule
+
+Not in this build. The covered test (`Rule.covered`: the native `seen` field, the boxes of `data/cover.lua`, SBO
+Xion's indoor places) comes with SBO Xion's next door build. Until then `covered` is false everywhere.
+
+## Engine maps
+
+On a map whose `core/regions.lua` row says `engine` (the halls, Matrix XIII) there is no SB env array to write.
+`air/engine_fog.lua` finds the map's `ExponentialHeightFog` once a world, keeps its `FogDensity` and sets it through
+`SetFogDensity` to the original times `1 + 1.5a`, on a change of 0.02 or more. It puts the original back at amount 0
+and at `coop off`. A new world drops the old component with its world.
+
+## Frame time and the bench
+
+`coop_tick` adds the spacing of its calls (under 1 ms counts as a second Lua loop's call in the same frame and is left
+out) to two windows of `game/frametime.h`, behind a lock it never waits on. The native tick line of `coop-link.log`
+gains `frame p50 .. us p95 .. us p99 .. us` for its 60 s. `coop weather bench` sets each kind for 2 game hours, waits 60
+s for the override's ramp, asks `weather bench` (the second window starts again), then after 60 s more logs the `wxt=`
+numbers for that kind. The budget for a full storm against clear at the same spot is p50 +0.5 ms and p95 +1.0 ms.

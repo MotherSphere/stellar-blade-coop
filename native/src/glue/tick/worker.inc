@@ -6,6 +6,12 @@
 
 namespace coop::pose {
 
+// Frame time (game/frametime.h): coop_tick adds the spacing of its calls under frame_m with a try_lock, never waiting;
+// the worker reads under the lock. frame_minute feeds the native tick line and is cleared with it; frame_bench feeds
+// the weather bench's wxt= line (world/weather/weather_worker.inc) and is cleared at each weather bench ask.
+std::mutex frame_m;
+FrameTimes frame_minute, frame_bench;
+
 // At most about max bytes of the file (read on in 4 KB steps while under it): Lua's files and the remote table are
 // under 64 KB, a recording under 25 MiB, so a longer file reads past its cap and is refused by its parser.
 std::string read_file(const std::wstring &path, bool &exists, size_t max) {
@@ -908,6 +914,12 @@ void worker_poll(const std::wstring &folder, uint64_t now_ms, const std::functio
     next_counters = now_ms + 60000;
     uint64_t n = window_ticks.exchange(0), us = window_us.exchange(0), max_us = window_max_us.exchange(0),
              max_gap = window_max_gap_us.exchange(0), long_gaps = window_long_gaps.exchange(0);
+    uint32_t f50 = 0, f95 = 0, f99 = 0;
+    {
+      std::lock_guard<std::mutex> lock(frame_m);
+      f50 = frame_minute.pct(50), f95 = frame_minute.pct(95), f99 = frame_minute.pct(99);
+      frame_minute.clear();
+    }
     uint64_t sent = window_sent.exchange(0), sent_bytes = window_sent_bytes.exchange(0),
              clamped = window_clamped.exchange(0), capture_refused = window_capture_refused.exchange(0),
              line_lost = window_line_lost.exchange(0), inbox_full = window_inbox_full.exchange(0),
@@ -958,10 +970,12 @@ void worker_poll(const std::wstring &folder, uint64_t now_ms, const std::functio
       char line[1100];
       std::snprintf(line, sizeof line,
                     "native tick, last 60 s: %llu ticks, mean %llu us, max %llu us, max gap %llu ms, %llu gaps over "
-                    "100 ms, %llu doubles",
+                    "100 ms, %llu doubles, frame p50 %llu us p95 %llu us p99 %llu us",
                     static_cast<unsigned long long>(n), static_cast<unsigned long long>(us / n),
                     static_cast<unsigned long long>(max_us), static_cast<unsigned long long>(max_gap / 1000),
-                    static_cast<unsigned long long>(long_gaps), static_cast<unsigned long long>(doubles.load()));
+                    static_cast<unsigned long long>(long_gaps), static_cast<unsigned long long>(doubles.load()),
+                    static_cast<unsigned long long>(f50), static_cast<unsigned long long>(f95),
+                    static_cast<unsigned long long>(f99));
       event(line);
       if (sent || capture_refused || tables_in || poses || rejected || foreign || malformed || drawn || keyless) {
         std::snprintf(line, sizeof line,

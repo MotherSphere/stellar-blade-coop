@@ -14,7 +14,7 @@ local w=Weather.new({log=function() end,ask=function(line) asked[#asked+1]=line;
     address=function() return 0 end,map_of=function() return nil end,solo=function() return solo end,
     why=function() return 'clock' end,tell=function() end})
 local C=Commands.new({weather=w})
-local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear]'
+local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | bench]'
 local ok,text=C.weather('set','rain','3')
 assert(ok and asked[#asked]=='weather set rain 3',tostring(text))
 ok=C.weather('set','storm'); assert(ok and asked[#asked]=='weather set storm 4','4 game hours by default')
@@ -26,10 +26,11 @@ ok,text=C.weather('set','rain','2.5'); assert(not ok and text==USE and #asked==b
 solo=false
 ok,text=C.weather('set','rain','3'); assert(not ok and text:find('online session',1,true) and #asked==before,text)
 ok,text=C.weather('clear'); assert(not ok and text:find('online session',1,true) and #asked==before,text)
+ok,text=C.weather('bench'); assert(not ok and text:find('online session',1,true) and #asked==before,text)
 ok,text=C.weather(); assert(ok and text:find('xion',1,true),text)
 ok,text=C.weather('status'); assert(ok and text:find('clear',1,true),text)
 ok,text=C.weather('forecast'); assert(ok and text:find('rain',1,true),text)
-for _,bad in ipairs({{'sometimes'},{'status','x'},{'forecast','x'},{'set'},{'clear','x'},{'set','rain','3','x'}}) do
+for _,bad in ipairs({{'sometimes'},{'status','x'},{'forecast','x'},{'set'},{'clear','x'},{'set','rain','3','x'},{'bench','x'}}) do
     ok,text=C.weather(table.unpack(bad)); assert(not ok and text==USE,table.concat(bad,' '))
 end
 print('weather commands_test ok')

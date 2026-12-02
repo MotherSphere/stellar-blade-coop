@@ -57,4 +57,44 @@ eve={at=0x300,map='/game/art/bg/worldmap/level_p/e04'}; W.slow(false); assert(as
 local before=#asked
 W.slow(true); W.slow(true)
 assert(#asked==before+1 and asked[#asked]=='weather want none 127 0' and W.sky_bits()==false)
+-- The drawn parts: a pass each slow(false) with the wx= line's rain amount, stopped while the state draws nothing,
+-- photo from day/night's reason; off() once at coop off.
+local passes,offs={},0
+local part={pass=function(s) passes[#passes+1]=s end,off=function() offs=offs+1 end}
+local P=Weather.new(setmetatable({parts={part}},{__index=o}))
+why='clock'; solo=true; settings.weather=true; eve={at=0x400,map='/game/sbo_world/xion_p'}
+P.slow(false); assert(#passes==1 and passes[1].amount==0.5 and not passes[1].stopped and not passes[1].photo)
+assert(passes[1].engine==false and passes[1].world==0x400,'Xion is no engine map; the world key is the address of EVE')
+why='photo mode'; P.slow(false); assert(passes[2].photo and not passes[2].stopped,'Held still draws')
+why='training room'; P.slow(false); assert(passes[3].stopped)
+P.slow(true); P.slow(true); assert(offs==1 and #passes==3)
+-- coop weather bench, solo only: each kind set for 2 game hours, 60 s of ramp, then weather bench starts the measured
+-- window; 60 s later one log line with the wxt= numbers and the next kind; weather clear and a done line after toxic.
+-- Refused with no region; stopped when solo ends.
+do
+    local t,bl,ba=1000,{},{}
+    local wxt='wxt=p50=16667 p95=17012 p99=33340 n=3598\n'
+    local B=Weather.new(setmetatable({now=function() return t end,log=function(l) bl[#bl+1]=l end,
+        ask=function(line) ba[#ba+1]=line; return true end,status=function() return o.status()..wxt end},{__index=o}))
+    why='clock'; solo=true; settings.weather=true; eve=nil; B.slow(false)
+    local ok,text=B.command('bench'); assert(not ok and text:find('no weather region',1,true),text)
+    eve={at=0x500,map='/game/sbo_world/xion_p'}; B.slow(false)
+    ok,text=B.command('bench'); assert(ok and ba[#ba]=='weather set clear 2',text)
+    t=t+59; B.slow(false); assert(ba[#ba]=='weather set clear 2')
+    t=t+1; B.slow(false); assert(ba[#ba]=='weather bench')
+    t=t+60; B.slow(false)
+    assert(bl[#bl]=='weather bench: clear frame p50 16667 us p95 17012 us p99 33340 us, 3598 frames',bl[#bl])
+    assert(ba[#ba]=='weather set rain 2')
+    for _,k in ipairs({'rain','storm','snow','sand'}) do t=t+60; B.slow(false); t=t+60; B.slow(false) end
+    assert(ba[#ba]=='weather set toxic 2')
+    t=t+60; B.slow(false); t=t+60; B.slow(false)
+    assert(bl[#bl]=='weather bench: done' and ba[#ba]=='weather clear')
+    local n=#ba
+    t=t+600; B.slow(false); assert(#ba==n,'Nothing more')
+    ok=B.command('bench'); assert(ok)
+    solo=false; B.slow(false)
+    assert(bl[#bl]=='weather bench: stopped (solo ended)')
+    n=#ba; t=t+600; B.slow(false); assert(#ba==n)
+    solo=true
+end
 print('weather weather_test ok')
