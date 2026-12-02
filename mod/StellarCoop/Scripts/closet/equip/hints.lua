@@ -205,6 +205,9 @@ end
 -- Perf round (hints 2-3 ms each frame in run16): a line found drawn, placed and measured is not read again (its
 -- widths, SB's bar, the layout) for QUIET s while the list and the pause menu object stay the same.
 Hints.QUIET=0.25
+-- Perf round 10 (the first show's hints 10 ms in run19, a Create each hint): a line is drawn a part a frame. A show
+-- makes hints until BUDGET s passed (one at least); the next show of the same line, menu and places goes on.
+Hints.BUDGET=0.004
 function Hints.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
@@ -219,6 +222,7 @@ function Hints.new(o)
     local controller=o.controller or U.controller
     local kept={} -- {w, full, id, sig, label, est}: the hints drawn.
     local sig,mname,placed=nil,nil,nil -- The list, the pause menu and the places they were drawn for.
+    local rest=nil -- A line part drawn: {i=its next hint, at=its layout, list, s, menu, m}.
     local said=false
     local told={}
     local function once(m) if not told[m] then told[m]=true; log(m) end end
@@ -358,7 +362,7 @@ function Hints.new(o)
         for _,k in ipairs(kept) do
             pcall(function() if U.valid(k.w) and full(k.w)==k.full then k.w:RemoveFromParent() end end)
         end
-        kept,sig,mname,placed={},nil,nil,nil
+        kept,sig,mname,placed,rest={},nil,nil,nil,nil
         quiet_s,quiet_until=nil,-math.huge
     end
     local function live()
@@ -367,6 +371,7 @@ function Hints.new(o)
     end
     local self={}
     local now=nil
+    local build -- The line's next part (below).
     -- One key icon of Hints.KEYS looked up (LoadAsset when not in memory) and held a call, off the pause menu (closet/
     -- wiring.lua: in a world once the catalogue is in). true while keys remain; one line at the end.
     local next_key,pre_ms,pre_n=1,0,0
@@ -420,6 +425,7 @@ function Hints.new(o)
             p=table.concat(bits,';')
             if at.over then once('equip hints: the line takes '..at.rows..' rows of ours: '..p) end
         end
+        if rest and s==rest.s and menu==rest.menu and p==placed and live() then return build() end
         if s==sig and menu==mname and p==placed and live() then
             local all=true
             for _,k in ipairs(kept) do all=all and measured[k.sig]~=nil end
@@ -429,54 +435,69 @@ function Hints.new(o)
         drop()
         now,placed=list,p
         if not (list and m) then return end
+        rest={i=1,at=at,list=list,s=s,menu=menu,m=m}
+        return build()
+    end
+    -- The line's next hints from rest.i until BUDGET s passed; the last one sets the line drawn (sig, mname).
+    build=function()
+        local r,t0=rest,clock()
+        local list,at,m=r.list,r.at,r.m
         local ok,why=pcall(function()
             local root=assert(U.valid(U.valid(m.WidgetTree).RootWidget),'the pause menu has no root widget')
             local pc=assert(controller(),'no player controller')
             local found,cls=pcall(U.find,Parts.CLASS.hint) -- Kept while it lives: no array walk at each rebuild.
             cls=assert(found and cls,'no '..Parts.CLASS.hint)
-            for i,h in ipairs(list) do if not at[i].hide then
-                local label=at[i].label
-                local tex=h.key and texture(h.key)
-                local name=tex and key_image()
-                -- No icon to draw the key with: its text before the label, so a hint is never blank.
-                local spoken=h.key and not name and ((h.text or h.key)..'  '..label)
-                local spec=Parts.hint(at[i].x,at[i].y,spoken or label,h[2],h[3])
-                local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
-                local one=setmetatable({[1]=label},{__index=h})
-                kept[#kept+1]={w=w,full=full(w),id=h.id,sig=hsig(h,label),label=label,est=width(one),raw=raw(one)}
-                local slot=assert(U.valid(root:AddChildToCanvas(w)),'the root took no hint')
-                slot:SetPosition({X=spec.x,Y=spec.y})
-                slot:SetAutoSize(true)
-                spec.fill(w)
-                if h[2]=='None' and not name then
-                    -- B20: SB's hint draws a white dot on its key Image for the action 'None'; words alone collapse
-                    -- that Image's SizeBox (SizeBox_1 > Overlay_0 > icon_ps, dump of 635127f9).
-                    local img=key_image() and images(w)[key_image()]
-                    local box=img
-                    for _=1,3 do
-                        local up=box and U.valid(box:GetParent())
-                        if not up then break end
-                        box=up
-                        if tostring(U.text(up:GetFName())):find('^SizeBox') then break end
+            while r.i<=#list do
+                if r.i>1 and clock()-t0>=Hints.BUDGET then return end
+                local i,h=r.i,list[r.i]
+                r.i=r.i+1
+                if not at[i].hide then
+                    local label=at[i].label
+                    local tex=h.key and texture(h.key)
+                    local name=tex and key_image()
+                    -- No icon to draw the key with: its text before the label, so a hint is never blank.
+                    local spoken=h.key and not name and ((h.text or h.key)..'  '..label)
+                    local spec=Parts.hint(at[i].x,at[i].y,spoken or label,h[2],h[3])
+                    local w=assert(U.valid(U.find(WIDGETS):Create(pc,cls,pc)),'Create gave no hint')
+                    local one=setmetatable({[1]=label},{__index=h})
+                    kept[#kept+1]={w=w,full=full(w),id=h.id,sig=hsig(h,label),label=label,est=width(one),raw=raw(one)}
+                    local slot=assert(U.valid(root:AddChildToCanvas(w)),'the root took no hint')
+                    slot:SetPosition({X=spec.x,Y=spec.y})
+                    slot:SetAutoSize(true)
+                    spec.fill(w)
+                    if h[2]=='None' and not name then
+                        -- B20: SB's hint draws a white dot on its key Image for the action 'None'; words alone collapse
+                        -- that Image's SizeBox (SizeBox_1 > Overlay_0 > icon_ps, dump of 635127f9).
+                        local img=key_image() and images(w)[key_image()]
+                        local box=img
+                        for _=1,3 do
+                            local up=box and U.valid(box:GetParent())
+                            if not up then break end
+                            box=up
+                            if tostring(U.text(up:GetFName())):find('^SizeBox') then break end
+                        end
+                        if box and not tostring(U.text(box:GetFName())):find('^SizeBox') then box=img end
+                        if box then pcall(function() box:SetVisibility(1) end) end -- Collapsed.
                     end
-                    if box and not tostring(U.text(box:GetFName())):find('^SizeBox') then box=img end
-                    if box then pcall(function() box:SetVisibility(1) end) end -- Collapsed.
-                end
-                if name then
-                    local img=images(w)[name]
-                    if img then
-                        img:SetBrushFromTexture(tex,false)
-                        pcall(function() img:SetVisibility(4) end) -- SelfHitTestInvisible: shown.
-                    else
-                        once('equip hints: no Image '..name..' in our hint: the key as text')
-                        pcall(function() w:SetText(FText((h.text or h.key)..'  '..label)) end)
+                    if name then
+                        local img=images(w)[name]
+                        if img then
+                            img:SetBrushFromTexture(tex,false)
+                            pcall(function() img:SetVisibility(4) end) -- SelfHitTestInvisible: shown.
+                        else
+                            once('equip hints: no Image '..name..' in our hint: the key as text')
+                            pcall(function() w:SetText(FText((h.text or h.key)..'  '..label)) end)
+                        end
                     end
+                    if h.key and Debug.on then dump(w) end -- coop closet debug
+                    if h.id then w:SetButtonClickable(true) end
                 end
-                if h.key and Debug.on then dump(w) end -- coop closet debug
-                if h.id then w:SetButtonClickable(true) end
-            end end
+            end
         end)
-        if ok then sig,mname=s,menu return end
+        if ok then
+            if r.i>#list then rest,sig,mname=nil,r.s,r.menu end
+            return
+        end
         drop()
         if not said then said=true; log('equip hints: '..tostring(why)) end
     end

@@ -457,6 +457,43 @@ return run('hints', {
         Hints.layout = layout
         ok(good, why)
     end,
+    -- Perf round 10 (run19: the first show's hints 10 ms; run23 hints 21 ms): over a clock that charges each engine
+    -- call (Create 7 ms as closet/equip/buttons_test.lua guesses for a widget Create, any other logged call 0.1), each
+    -- show of a six-hint line stays under 16 ms. The line ends drawn as a show in one go draws it, then rests.
+    a_line_is_drawn_a_part_a_show_under_16_ms = function()
+        F.reset()
+        local now = 0
+        local calls = F.calls
+        F.calls = setmetatable({}, {__newindex = function(t, k, v)
+            rawset(t, k, v); now = now + (v == 'Create' and 0.007 or 0.0001)
+        end})
+        local good, why = pcall(function()
+            local p = F.page({})
+            local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+                sb_bar = function() return 0 end, clock = function() return now end})
+            local line = {{'Leave', 'Negative'}, {'Pan', 'UI_RightThumbstick'}, {'Zoom', 'UI_LeftTrigger'},
+                {'Rotate', 'UI_LeftThumbstick'}, {'Light', 'UI_RightTrigger'}, {'Sort', 'UI_Up', id = 'sort'}}
+            local shows, worst = 0, 0
+            repeat
+                local t0 = now
+                h.show(line)
+                shows = shows + 1
+                worst = math.max(worst, now - t0)
+            until #p.root.children == #line or shows > 20
+            eq(#p.root.children, #line, 'every hint drawn')
+            ok(shows > 1, 'drawn over ' .. shows .. ' shows')
+            ok(worst < 0.016, ('a show took %.1f ms'):format(worst * 1000))
+            for i, w in ipairs(p.root.children) do eq(w.text, line[i][1]) end
+            eq(p.root.children[6].clickable, true, 'its id: clickable')
+            local n = F.count('Create')
+            for _ = 1, 3 do h.show(line) end
+            eq(F.count('Create'), n, 'drawn: not drawn again')
+            eq(F.count('RemoveFromParent WB_Common_IndicatorBtnDefault'), 0, 'no part dropped')
+        end)
+        F.calls = calls
+        F.reset()
+        ok(good, why)
+    end,
     no_menu_draws_nothing = function()
         F.reset()
         local h = Hints.new({master = function() return nil end, controller = function() return PC end})
