@@ -228,13 +228,14 @@ local function class_of(w)
     local ok,c=pcall(function() return U.text(w:GetClass():GetFName()) end)
     return ok and c or '?'
 end
--- SB's real item in the panel (every box of keep drawn, none switched by detail): what SB does not draw then.
-local function learn(root,keep,detail)
+-- SB's real item in the panel (every box of keep drawn, none switched by detail): what SB does not draw then. all:
+-- root's children already read (List.empty_off's walk), else read here.
+local function learn(root,keep,detail,all)
     for _,w in pairs(keep) do
         if not w:IsVisible() or (detail and detail.ours(w)) then return false end
     end
     local off={}
-    for _,c in ipairs(kids(root)) do
+    for _,c in ipairs(all or kids(root)) do
         if detail and detail.ours(c) then return false end
         if not keep[name_of(c)] and not c:IsVisible() then off[name_of(c)]=true end
     end
@@ -263,13 +264,34 @@ function List.learn_now(d)
     local keep=chain(root,{child(d,'Text_ItemName'),child(d,'Text_Desc')})
     return next(keep)~=nil and learn(root,keep,nil)
 end
+-- Perf round 12 (run31: l_detail up to 59 ms at the first write of a list open, 14-15 ms a write): Overlay_Root's
+-- children and our blocks' boxes up to it (BP data: SB never adds one) are walked once a List.AGAIN s per root and
+-- blocks (their addresses), not at each write; a kept widget no longer valid walks again. Said once a Lua load.
+List.tree={}
+local function tree_of(root,blocks,say)
+    local t,now=List.tree,List.clock()
+    local at,b1,b2,n=id_of(root),id_of(blocks[1]),id_of(blocks[2]),#blocks
+    local fresh=t.at==at and t.b1==b1 and t.b2==b2 and t.n==n and now<t.till
+    if fresh then
+        for _,w in pairs(t.keep) do if not U.valid(w) then fresh=false; break end end
+        for _,c in ipairs(t.all) do if not U.valid(c) then fresh=false; break end end
+    end
+    if fresh then
+        if say and not List.tree_said then
+            List.tree_said=true
+            say('equip detail: Overlay_Root walked once a List.AGAIN s, not each write (perf round 12)')
+        end
+        return t.keep,t.all,t.rname
+    end
+    local keep=chain(root,blocks)
+    List.tree={at=at,b1=b1,b2=b2,n=n,keep=keep,all=kids(root),rname=name_of(root),till=now+List.AGAIN}
+    return keep,List.tree.all,List.tree.rname
+end
 function List.empty_off(d,detail,blocks,kind,say)
     local root=child(d,List.ROOT)
     if not root then return 0 end
-    local keep=chain(root,blocks)
+    local keep,all,rname=tree_of(root,blocks,say)
     if not next(keep) then return 0 end
-    local rname=name_of(root)
-    local all=kids(root)
     if Debug.on and say and kind and not List.DUMPED[kind] then -- coop closet debug
         List.DUMPED[kind]=true
         local parts={}
@@ -280,7 +302,7 @@ function List.empty_off(d,detail,blocks,kind,say)
         say(("equip detail: %s: Overlay_Root's children (name class visibility): %s"):format(kind,
             #parts>0 and table.concat(parts,', ') or 'none'))
     end
-    learn(root,keep,detail)
+    learn(root,keep,detail,all)
     local item=List.SB_ITEM[rname]
     local msg,shut={},{}
     for _,c in ipairs(all) do

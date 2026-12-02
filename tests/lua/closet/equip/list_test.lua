@@ -527,6 +527,53 @@ return run('list', {
         p.lv.select(48) l.tick()
         eq(contents.vis, 1, 'no Overlay_Root: nothing shown') eq(empty.vis, 4, 'nothing hidden')
     end,
+    -- Perf round 12 (run31: l_detail up to 59 ms at a list open's first write): Overlay_Root's children and our
+    -- blocks' boxes are walked once a List.AGAIN s per root and blocks; the visibilities are still read each write.
+    overlay_root_is_walked_once_an_again = function()
+        local clock, now = List.clock, 0
+        List.clock = function() return now end
+        local good, why = pcall(function()
+            F.reset()
+            List.SB_ITEM, List.DUMPED, List.tree_said = {}, {}, nil
+            local p = F.page({items = sb(4), focused = 1})
+            local root, contents = F.panel('Overlay_Root'), F.panel('SizeBox_Contents')
+            local empty = F.widget('SizeBox_EmptyMessage', 4)
+            root.children, contents.parent, empty.parent = {contents, empty}, root, root
+            contents.children = {p.title, p.desc}
+            local ups, counts = 0, 0
+            for _, t in ipairs({p.title, p.desc}) do
+                t.parent, t.vis = contents, 0
+                function t:GetParent() ups = ups + 1; return self.parent end
+                function t:IsVisible() return self.vis ~= 1 and self.vis ~= 2 end
+                function t:GetVisibility() return self.vis end
+                function t:SetVisibility(v) self.vis = v end
+            end
+            local cc = root.GetChildrenCount
+            root.GetChildrenCount = function(...) counts = counts + 1; return cc(...) end
+            p.detail.Overlay_Root = root
+            local said = {}
+            local det = {hide = function() return 0 end, show = function() return 0 end, ours = function() return false end}
+            List.empty_off(p.detail, det, {p.title, p.desc}, 'custom', function(m) said[#said + 1] = m end)
+            ok(ups > 0 and counts == 1, ups .. ' parent reads, ' .. counts .. ' child counts at the first write')
+            ups, counts = 0, 0
+            contents.vis = 1 -- SB collapsed our box: read again at the next write.
+            local switched = 0
+            det.show = function(ws) for _, w in ipairs(ws) do if not w:IsVisible() then switched = switched + 1 end end return 0 end
+            now = now + List.AGAIN / 2
+            List.empty_off(p.detail, det, {p.title, p.desc}, 'custom', function(m) said[#said + 1] = m end)
+            eq(ups, 0, 'no parent read inside List.AGAIN s') eq(counts, 0, 'no child read')
+            eq(switched, 1, 'the visibility read live')
+            ok(table.concat(said, ' | '):find('Overlay_Root walked once a List.AGAIN s', 1, true), table.concat(said, ' | '))
+            now = now + List.AGAIN
+            List.empty_off(p.detail, det, {p.title, p.desc}, 'custom', nil)
+            ok(ups > 0 and counts == 1, 'walked again after List.AGAIN s')
+            ups, counts = 0, 0
+            List.empty_off(p.detail, det, {p.title}, 'custom', nil)
+            ok(ups > 0, 'other blocks: walked')
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- Perf round 4 (run18: equip/frame 31-38 ms once a window idle on the grid): a learned panel is not read again
     -- while it and its Overlay_Root stay, until List.AGAIN s; another panel is learned at once.
     a_learned_panel_is_not_read_again = function()
