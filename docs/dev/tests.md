@@ -749,7 +749,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `online/modes/scoreattack/run_test`, `challenges_test` and `waves_test` hold their Night Operation originals' cases
   for the copies, with what the copy changes: each start refusal with no spawn, a whole Target Practice run from a
   lobby spot, `best_match_targets` kept in `coop-records.txt` beside the solo bests, every abort and, after a death,
-  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again).
+  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again). The death
+  screen is told once that its revival ended, by the event name SB's dead HUD compares, before the result line and
+  before the hide when EVE lives, never while she stays down. No widget and a call that raises each change one log
+  line and not the result.
   `online/modes/scoreattack/board_test` covers the card, the in-round board and the result panel on a fake kit, their
   words in the game's language, the notices with the kit off and the HUD's STOP line. `main/scoreattack_test` covers
   the pass line and the `coop off` stop through `main.lua`, then the wiring on a fake run, SB's chair sit-out with
