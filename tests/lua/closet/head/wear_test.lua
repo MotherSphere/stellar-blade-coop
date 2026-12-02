@@ -339,6 +339,10 @@ end
 -- A new world: an EVE, a head part on her, the dress's store and clock. o: eve_of's options.
 local function world(o)
     calls, chosen = {}, {}
+    -- Each world's fakes have their own assets: the paths closet/dress.lua kept as gone go with the last one.
+    local Dress = require('closet.dress')
+    for p in pairs(Dress.GONE) do Dress.GONE[p] = nil end
+    Dress.log = function() end
     local w = {logs = {}, now = 0, paused = false, told = {}}
     w.eve = eve_of('EVE_1', o)
     player = w.eve
@@ -1036,6 +1040,7 @@ local tests = {
         assets[h07.at_path] = nil
         local good, why = w.wear({hair('SB.Hair_001')})
         assets[h07.at_path] = saved
+        require('closet.dress').GONE[h07.at_path] = nil -- Back in the game (the fake's own): kept as gone for the Lua load otherwise.
         eq(good, nil) ok(why:find('H07', 1, true), why)
         eq(since(0), 'save', 'no call')
         good, why = w.wear({hair('nope')})

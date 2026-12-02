@@ -75,7 +75,15 @@ local function her() return U.her(valid(UE.GetPlayer())) end
 -- (a mod pack's asset that the cooked registry does not list). Copy of online/partner/puppet.lua's resolve.
 -- cold: the caller just found it not in memory (closet/equip/studio.lua's warm): no first find (a find of a path not
 -- in memory walks the object array, 4 to 35 ms in game).
+-- Perf round 15 (review of run34's restore pass): a path the game does not have costs each call a walk of the object
+-- array, a LoadAsset that finds nothing, a walk again and the registry's GetAsset. Such a path is kept for the Lua load
+-- (Dress.GONE): no synchronous load asks it again, one line says it. A class path (_C) is not kept: closet/head/wear.lua's
+-- class_of asks it again once its Blueprint's package loaded.
+Dress.GONE={}
+local gone=Dress.GONE
+Dress.log=function(m) print('[StellarCoop][CL] '..m..'\n') end
 local function resolve(path,cold)
+    if gone[path] then return nil end
     local o=not cold and valid(StaticFindObject(path))
     if o then return o end
     if type(LoadAsset)=='function' then
@@ -87,7 +95,12 @@ local function resolve(path,cold)
         local helpers=StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers')
         return helpers:GetAsset({ObjectPath=FName(path)})
     end)
-    return ok and valid(got) or nil
+    o=ok and valid(got) or nil
+    if not o and type(path)=='string' and path~='' and not path:find('_C$') then
+        gone[path]=true
+        Dress.log('dress: '..path..' is not in this game: no load asks it again this Lua load (perf round 15)')
+    end
+    return o
 end
 -- B24: pack meshes cooked against a skeleton path the game does not have, and the game's skeleton they meant. Both
 -- SrPoolStrange meshes import /Game/Art/Character/PC/00_ACC/ACCC_EAR_01/ACC_EAR_01M_Skeleton (three C's: the name map

@@ -175,6 +175,7 @@ local function world(o)
     package.loaded['closet.dress'] = nil
     package.loaded['closet.head.wear'] = fake_head(w)
     package.loaded['closet.equip.studio'] = nil
+    require('closet.dress').log = function(m) w.gone_said = (w.gone_said or '') .. m .. '\n' end
     local Fits = require('closet.fits')
     Fits.use({['p.suit'] = item('p.suit', 'FullOutfit', SUIT), ['h.hair'] = item('h.hair', 'Hair', HAIR),
         ['e.ear'] = item('e.ear', 'EarringL', EAR), ['l.suit'] = item('l.suit', 'FullOutfit', LSUIT)})

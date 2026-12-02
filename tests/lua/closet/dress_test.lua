@@ -122,6 +122,7 @@ local function world(wrapped)
     fresh.her = function(pawn) return pawn and pawn.is_eve and pawn or nil end
     package.loaded['closet.dress'] = nil
     local Dress = require('closet.dress')
+    Dress.log = function(m) w.gone_said = (w.gone_said or '') .. m .. '\n' end
     w.Dress = Dress
     w.loads = 0
     w.store = {save = function(line) w.file = line; return true end,
@@ -1339,6 +1340,27 @@ local tests = {
         local d3 = new(function() return nil end) -- No EVE for the route: worn at once.
         d3.tick()
         ok(logged(w, 'worn again: AiK_CH27_14595:Chest'), 'no route: worn at once')
+    end,
+    -- Perf round 15 (review of run34's restore pass): a path the game does not have is kept as gone for the Lua load.
+    -- No synchronous load asks it again (each ask was a walk, a LoadAsset and a walk again), one line says it. A class
+    -- path (_C) is asked each time: its Blueprint may load since.
+    a_path_the_game_does_not_have_is_asked_once_a_lua_load = function()
+        local w = world()
+        local finds, loads = 0, 0
+        local find = StaticFindObject
+        StaticFindObject = function(p) if p:find('Nowhere', 1, true) then finds = finds + 1 end return find(p) end
+        LoadAsset = function() loads = loads + 1 end
+        eq(w.Dress.resolve('/Game/Nowhere/M.M'), nil)
+        local f, l = finds, loads
+        ok(f > 0 and l == 1, 'asked: ' .. f .. ' finds, ' .. l .. ' load')
+        eq(w.Dress.resolve('/Game/Nowhere/M.M'), nil) eq(select(1, w.Dress.usable('/Game/Nowhere/M.M')), nil)
+        eq(finds, f, 'no find again') eq(loads, 1, 'no load again')
+        eq(w.gone_said, 'dress: /Game/Nowhere/M.M is not in this game: no load asks it again this Lua load (perf '
+            .. 'round 15)\n', 'one line')
+        eq(w.Dress.resolve('/Game/Nowhere/BP.BP_C'), nil)
+        eq(w.Dress.resolve('/Game/Nowhere/BP.BP_C'), nil)
+        eq(loads, 3, 'a class path asked again')
+        StaticFindObject = find
     end,
     a_restart_wears_the_look_again = function()
         local w = world()
