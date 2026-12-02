@@ -76,6 +76,9 @@ RegionList.AT={x=100,y=452,w=1240,h=1448}
 -- Rows put in at an open and at each fill_step (perf round 6); false: all at the open. Perf round 6 (run20: region 22
 -- ms for 40 rows, about 0.5 ms a row): 12.
 RegionList.CHUNK=12
+-- Perf round 9 (run23: region 11-22 ms a fill step, about 0.5 ms a row in game): a step also ends once its rows took
+-- BUDGET s (at least one row a step), as closet/equip/list.lua's fill.
+RegionList.BUDGET=0.004
 local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
@@ -91,6 +94,11 @@ local IMAGE='/Script/UMG.Image' -- UMG's image widget class: SB's sort key icon 
 RegionList.TEXTS={Text_ListName=true,Text_ListName_ar=true,Text_Sort=false,Text_Sort_ar=false,Text_Message=false}
 RegionList.SORTS={Text_Sort=true,Text_Sort_ar=true} -- SB's sort labels: their box is SB's sort mark (B10).
 local WALK_CAP=500 -- Widgets read at most by one walk of SB's list's tree.
+-- Perf round 9 (run23: region 11-22 ms a read, 15.6 KB a pass on the Custom list): a widget checked live once is
+-- known by its address; its full name is read again at most once a RegionList.NAMED s.
+RegionList.NAMED=0.25
+-- s a selected entry's name, once seen or written, rests before its entry is walked again (SB redrawing it).
+RegionList.RENAME=0.5
 
 local function full(x) return U.text(x:GetFullName()) end
 local function address_of(x) local ok,a=pcall(U.address,x); return ok and a or nil end
@@ -118,7 +126,22 @@ function RegionList.new(o)
     local last_hover,last_sel,by_mouse=nil,nil,false
     local told={}
     local function once(m) if not told[m] then told[m]=true; log(m) end end
-    local function live(w,name) return U.valid(w)~=nil and full(w)==name end
+    local clock=o.clock or os.clock
+    local seen=setmetatable({},{__mode='k'}) -- [w] = {at, name, till}: w read live by its full name at address at.
+    local function live(w,name)
+        if U.valid(w)==nil then return false end
+        local at,now,k=address_of(w),clock(),seen[w]
+        if k and at~=nil and k.at==at and k.name==name and now<k.till then return true end
+        if full(w)~=name then return false end
+        if k then k.at,k.name,k.till=at,name,now+RegionList.NAMED
+        else seen[w]={at=at,name=name,till=now+RegionList.NAMED} end
+        return true
+    end
+    -- The entries made again: a name written on a selected entry is looked at again (name_selected).
+    local function regen(lv)
+        if cur then cur.gen=(cur.gen or 0)+1 end
+        pcall(function() lv:RegenerateAllEntries() end)
+    end
     local function alive() return cur~=nil and live(cur.w,cur.full) end
     local function panel()
         local m=cur and cur.m and U.valid(cur.m) or o.master and U.valid(o.master())
@@ -261,6 +284,7 @@ function RegionList.new(o)
     -- Rows cur.next to upto of cur.rows put in lv (cls: SB's row class); cur.first, the first row that is no header,
     -- and cur.picked (the row with id cur.at) noted when put in.
     local function add_rows(lv,cls,upto)
+        local t0=clock()
         for i=cur.next,upto do
             local row=cur.rows[i]
             local x=o.make_row(cls,lv,nil)
@@ -294,6 +318,7 @@ function RegionList.new(o)
                 if not cur.first and not row.header then cur.first=x end
                 if cur.at and row.id==cur.at then cur.picked={o=x,full=full(x)}; cur.picked_at=#cur.kept end
             end
+            if i<upto and RegionList.BUDGET and clock()-t0>=RegionList.BUDGET then cur.next=i+1; return end
         end
         cur.next=upto+1
     end
@@ -313,11 +338,12 @@ function RegionList.new(o)
         -- 45e465d3: putting every row down to it in at the open was about 0.5 ms a row, over 16 ms past 30 rows).
         local upto=#cur.rows
         cur.late=nil
-        if RegionList.CHUNK then
-            upto=math.min(upto,RegionList.CHUNK)
-            for i=upto+1,cur.at and #cur.rows or 0 do if cur.rows[i].id==cur.at then cur.late=true; break end end
-        end
+        if RegionList.CHUNK then upto=math.min(upto,RegionList.CHUNK) end
         add_rows(lv,cls,upto)
+        -- The open's row not put in by this step (past the chunk or the budget): a later fill_step selects it.
+        if cur.at and not cur.picked then
+            for i=cur.next,#cur.rows do if cur.rows[i].id==cur.at then cur.late=true; break end end
+        end
         local picked=cur.picked and cur.picked.o
         local first=cur.first
         -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
@@ -347,8 +373,14 @@ function RegionList.new(o)
     end
     -- REFILL: rows not ours in our ListView out, ours in again (fill selects the first tile and focuses the list);
     -- our list without the focus takes it again.
+    -- Perf round 9 (run23: every read walked all 238 rows of the Custom list, IsA on each): the walk runs only when
+    -- the list's item count changed since the last walk that found our rows whole.
+    -- shortcut: SB swapping one row for another at the same count is not seen; SB's refills change the count.
     local function keep(lv)
-        local n=rows_in(lv)
+        local total=tonumber(lv:GetNumItems())
+        local n=#cur.kept
+        if total==nil or total~=cur.items_n then n=rows_in(lv) end
+        cur.items_n=n==#cur.kept and total or nil
         if n and n~=#cur.kept then
             cur.refills=cur.refills+1
             once(('region list: %d rows not ours in our list (%d of ours): ours put in again'):format(n-#cur.kept,
@@ -467,6 +499,7 @@ function RegionList.new(o)
     end
     -- Our row under the cursor: the mouse's hovered entry while it moved last, else the selection; nil off a row.
     function self.selected()
+        if cur then cur.seen_ok=false end
         local lv=list_live()
         if not lv then return nil end
         local h,drawn=nil,false
@@ -494,7 +527,14 @@ function RegionList.new(o)
         if s~=last_sel then last_sel=s; by_mouse=false end
         local at=(by_mouse and h) or s
         local k=at and at>=0 and cur.kept[at+1]
-        return k and k.row or nil
+        cur.seen_ok,cur.seen_row=true,k and k.row or nil
+        return cur.seen_row
+    end
+    -- Perf round 9 (run23: the page's hint line read the list 2 to 4 times a frame, f_line 12.2 KB a pass): the row
+    -- selected() answered last since the last tick (each tick reads it again), else a read now.
+    function self.seen()
+        if cur and cur.seen_ok then return cur.seen_row end
+        return self.selected()
     end
     -- S5 (game check of 30fbada4: our list 'visible yes' in Overlay_2, nothing drawn): UMG's IsVisible reads the
     -- widget's own visibility only, so each ancestor up to the pause menu with its visibility (v) and render opacity
@@ -566,7 +606,7 @@ function RegionList.new(o)
                 if p and not (ok and was==p) then x.IconAssetPath=p; n=n+1 end
             end
         end
-        if n>0 then pcall(function() lv:RegenerateAllEntries() end) end
+        if n>0 then regen(lv) end
         return n
     end
     -- Lazy icons (perf round, feature 3): rows from (0-based) from to 2 * AHEAD on read their icon (o.icon) once;
@@ -644,6 +684,12 @@ function RegionList.new(o)
         if key~=cur.named_key then named_back(); cur.named_key=key end
         local text=k and k.row.text
         if not (text and text~='') then return end
+        -- Perf round 9 (run23: a walk of up to WALK_CAP widgets each read): once the selected row's name shows or was
+        -- written, nothing is walked again until the selection, the first drawn row or the drawn entries change, or
+        -- RENAME s went by.
+        if cur.named_ok==k and cur.named_top==cur.top and cur.named_gen==cur.gen and clock()<cur.named_till then
+            return
+        end
         local found,lib=pcall(U.find,ENTRY_LIB)
         if not (found and lib) then return end
         local entry=nil
@@ -653,12 +699,15 @@ function RegionList.new(o)
         end)
         if not entry then return end
         local blank,said={},{}
+        local function done()
+            cur.named_ok,cur.named_top,cur.named_gen,cur.named_till=k,cur.top,cur.gen,clock()+RegionList.RENAME
+        end
         for _,b in ipairs(texts_of(entry)) do
             local t=b.w
             local s=U.text(t:GetText()) or ''
             said[#said+1]=("%s='%s' %s"):format(U.text(t:GetFName()) or '?',s,b.shown and 'shown' or 'hidden')
             if b.shown then
-                if s==text then return end -- The name shows.
+                if s==text then done(); return end -- The name shows.
                 if s=='' then blank[#blank+1]=t end
             end
         end
@@ -671,6 +720,7 @@ function RegionList.new(o)
         if not t then return end
         cur.named={{w=t,full=full(t),was=t:GetText()}}
         t:SetText(FText(text))
+        done()
     end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry
     -- widgets SB's list reuses drew the old row's text over the new one (game check of 1f93a90): a scroll makes them
@@ -685,6 +735,7 @@ function RegionList.new(o)
             return
         end
         if not cur then return end
+        cur.seen_ok=false -- The row read again at the end of this tick (selected).
         -- Perf round 6 (run20: region 22 ms, the rows, the first draw's icons and RegenerateAllEntries in one pass): a
         -- tick puts rows in or draws (icons read, entries made again), never both.
         local busy=false
@@ -714,7 +765,7 @@ function RegionList.new(o)
             -- again in a tick, never both. A draw waits for the drawn rows' icons, the rows two pages on after it.
             if cur.regen and not cur.vis_left then
                 cur.regen,busy=false,true
-                pcall(function() lv:RegenerateAllEntries() end)
+                regen(lv)
             elseif t then
                 Pace.start(o.clock)
                 local fine,late,read,left=pcall(ahead,t)
@@ -725,7 +776,7 @@ function RegionList.new(o)
                 busy=read
                 if not read and cur.regen then
                     cur.regen,busy=false,true
-                    pcall(function() lv:RegenerateAllEntries() end)
+                    regen(lv)
                 end
             end
             cur.top=t or cur.top

@@ -625,6 +625,69 @@ return run('region_list', {
         e2.sel.t = 'B'
         r.tick() eq(F.count('SetText Text_Name_Selected'), 0)
     end,
+    -- Perf round 9 (run23: region 11-22 ms a fill step): a fill step ends once its rows took BUDGET s (each clock
+    -- read here 0.5 ms later, about a row's cost in game), at least one row a step; the open's row further down is
+    -- still selected when it comes.
+    a_fill_step_ends_at_its_budget = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local r = make(p, {clock = function() now = now + 0.0005; return now end})
+        local many = {}
+        for i = 1, 60 do many[i] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many, nil, nil, 'custom:30')
+        local lv = ours(p).ListView_Inven
+        local most, before = #lv.items, #lv.items
+        for _ = 1, 40 do
+            r.fill_step()
+            most, before = math.max(most, #lv.items - before), #lv.items
+        end
+        ok(most <= RegionList.BUDGET / 0.0005 + 1, most .. ' rows in one step')
+        eq(#lv.items, 60, 'every row in') eq(lv.sel, lv.items[30], "the open's row selected")
+    end,
+    -- Perf round 9 (run23: region 11-22 ms a read and 15.6 KB a pass on the Custom list of 238 rows): a steady read
+    -- walks none of the rows (GetListItems), reads a full name once a NAMED s, walks the selected entry's tree again
+    -- only after RENAME s, and seen() between two reads reads nothing.
+    a_steady_read_of_238_rows_walks_nothing = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local r = make(p, {clock = function() return now end})
+        local many = {}
+        for i = 1, 238 do many[i] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many)
+        local lv = ours(p).ListView_Inven
+        lv.shown = 12
+        for _ = 1, 40 do now = now + 0.1; r.tick() end
+        eq(r.filling(), false, 'every row in') eq(#lv.items, 238)
+        local root = F.panel('Overlay')
+        local name = F.text('Text_Name', 'Row 1')
+        function name:IsVisible() return true end
+        root:AddChild(name)
+        local e = F.obj('Entry', {item = lv.items[1], IsHovered = function() return false end,
+            WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+        function lv:GetDisplayedEntryWidgets() return {e} end
+        now = now + 0.1; r.tick()
+        local n = {}
+        local function count(x, k)
+            local f = x[k]
+            x[k] = function(...) n[k] = (n[k] or 0) + 1; return f(...) end
+        end
+        count(lv, 'GetListItems') count(lv, 'GetDisplayedEntryWidgets') count(lv, 'GetFullName')
+        count(ours(p), 'GetFullName') count(name, 'GetText')
+        local reads = 0
+        for _ = 1, 2 do now = now + 0.1; r.tick(); reads = reads + 1 end
+        eq(n.GetListItems, nil, 'no row walk') ok((n.GetFullName or 0) <= 2, (n.GetFullName or 0) .. ' full names: once a NAMED s each')
+        eq(n.GetText, nil, "the name shows: the entry's texts not read again")
+        local drawn = n.GetDisplayedEntryWidgets
+        ok(drawn <= 2 * reads, drawn .. ' entry reads in ' .. reads .. ' reads')
+        eq(r.seen(), many[1], 'the row the last read saw') eq(n.GetDisplayedEntryWidgets, drawn, 'seen read nothing')
+        now = now + RegionList.RENAME; r.tick()
+        eq(n.GetText, 1, 'RENAME s later: looked at again')
+        lv.items[#lv.items + 1] = F.item({}) -- SB put a row of its own in: the count changed, the rows walked.
+        now = now + 0.1; r.tick()
+        eq(n.GetListItems, 1, 'a new count: one walk')
+    end,
     -- Review of e4001c0a: UMG's IsVisible reads the widget's own visibility only. A name block in a collapsed parent
     -- or on an inactive WidgetSwitcher page is not shown; a second shown blank block (a count, a badge) never takes
     -- the name: with more than one shown blank block nothing is written and the count is logged.
