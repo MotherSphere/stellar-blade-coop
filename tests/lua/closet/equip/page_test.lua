@@ -5016,6 +5016,59 @@ return run('page', {
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         if not good then error(why, 0) end
     end,
+    -- Perf round 16 (run34: top screen 1.2 KB a pass idle, f_focus 0.5 with SB's tile focused): between the reads SB's
+    -- tile that held the keys' focus is asked first, one engine call a frame while it keeps it; our rows are read once
+    -- it lost it. A move onto our tile with no input is still seen at the next frame.
+    an_idle_grid_frame_with_sbs_tile_focused_asks_that_tile_only = function()
+        local Buttons = require('closet.equip.buttons')
+        local tick, spread = EquipPage.TICK, Buttons.SPREAD
+        EquipPage.TICK, Buttons.SPREAD = 0.1, false
+        local good, why = pcall(function()
+            local laps, last = {}, 0
+            local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+            local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs', 'feet', 'body'}
+            local c = fake_cam()
+            c.tops = 0
+            function c.top_view() c.tops = c.tops + 1 end
+            local p, s = make({}, nil, {engine = true, real_buttons = ids, lap = lap, cam = c,
+                real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+            local W = s.W
+            local function step(n) for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end end
+            W.inven.vis = 1 -- SB's grid: its list closed.
+            W.focused = 3 -- SB's Earring tile holds the keys' focus.
+            step(math.ceil(EquipPage.SENSE / 0.009) + 50)
+            local asks = 0
+            local rows = {}
+            for _, r in ipairs(W.main.VerticalBox_0.children) do
+                if r:GetFName() == 'HorizontalBox' then
+                    rows[#rows + 1] = r
+                    local has = r.HasFocusedDescendants
+                    r.HasFocusedDescendants = function(...) asks = asks + 1; return has(...) end
+                end
+            end
+            ok(#rows >= 4, 'our rows built: ' .. #rows)
+            local n = 220
+            collectgarbage('collect') collectgarbage('stop')
+            for k in pairs(laps) do laps[k] = 0 end
+            last = collectgarbage('count')
+            step(n)
+            collectgarbage('restart')
+            ok(asks <= 2 * math.ceil(n * 0.009 / EquipPage.IDLE) * #rows + #rows, asks .. ' row reads in ' .. n .. ' frames')
+            -- One engine call a frame: about 0.15 KB in these fakes (880 row reads in 220 frames before).
+            ok(laps.f_focus / n < 0.2, ('f_focus %.3f KB a frame'):format(laps.f_focus / n))
+            ok(count(s.logs, "equip buttons: SB's focused tile asked first, no row read while it keeps the focus "
+                .. '(perf round 16)') == 1, 'one line')
+            -- A move onto our Presets tile with no input (a stick tap under a frame): seen at the next frame (B26's
+            -- top view follows the focus).
+            W.focused = nil
+            rows[1].children[1].focus = true
+            local tops = c.tops
+            step(1)
+            eq(c.tops, tops + 1, 'the move onto our tile seen at the next frame')
+        end)
+        EquipPage.TICK, Buttons.SPREAD = tick, spread
+        if not good then error(why, 0) end
+    end,
     an_idle_grid_frame_allocates_under_half_a_kb = function()
         local Buttons = require('closet.equip.buttons')
         local tick, spread = EquipPage.TICK, Buttons.SPREAD

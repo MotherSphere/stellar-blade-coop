@@ -802,7 +802,15 @@ function Buttons.new(o)
         end
         return false
     end
+    -- Perf round 16 (run34: f_focus 0.5 KB a pass idle on the top screen with SB's tile focused, one engine call a row
+    -- of ours a frame): focus_seen asks SB's tile that held the keys' focus at its last look first (sbf: {w, inside}),
+    -- one engine call a frame while it keeps it. false: none of SB's tiles held it; looked for again after the page's
+    -- next full read (focused).
+    local sbf=nil
+    local SB_TILES={}
+    for i=1,7 do SB_TILES[i]='WB_Equip_LookButton'..i end
     function self.focused()
+        if sbf==false then sbf=nil end
         if not row_focused() then return nil end
         for _,k in ipairs(kept) do
             if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
@@ -823,7 +831,7 @@ function Buttons.new(o)
             if k.w:HasKeyboardFocus() then return true end
             if k.w:HasFocusedDescendants() then
                 k.inside=true
-                if not told.inside then
+                if k.id and not told.inside then
                     told.inside=true
                     log('equip buttons: a focus inside our tile asked first while it stays (perf round 14)')
                 end
@@ -850,9 +858,26 @@ function Buttons.new(o)
                 end
             end
         end
-        if not row_focused() then return nil end
-        for _,k in ipairs(kept) do
-            if k.id~=prev and live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
+        if sbf and not (U.valid(sbf.w) and keeps(sbf)) then sbf=nil end
+        if sbf then
+            if not told.sb_first then
+                told.sb_first=true
+                log("equip buttons: SB's focused tile asked first, no row read while it keeps the focus (perf round 16)")
+            end
+            return nil
+        end
+        if row_focused() then
+            for _,k in ipairs(kept) do
+                if k.id~=prev and live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
+            end
+        end
+        if sbf==nil then -- SB's tiles found under the main tab (find_kept), no walk.
+            sbf=false
+            for _,name in ipairs(SB_TILES) do
+                local w=U.valid(found[name])
+                local k=w and {w=w}
+                if k and keeps(k) then sbf=k; break end
+            end
         end
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
