@@ -4858,6 +4858,31 @@ return run('page', {
         ok(reads >= 4, reads .. ' focus reads while D-pad Right is held')
         EquipPage.TICK = tick
     end,
+    -- Perf round 14 (run33: f_focus 0.5 KB a pass on the idle Drone list): while SB's list shows, the frames between
+    -- the list reads do not ask our tiles' focus; on the grid they do.
+    no_tile_focus_read_between_reads_while_sbs_list_shows = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s, L, _, _, B = make({})
+        L.kind = 'suit'
+        s.W.inven.vis = 4
+        s.now = 1; p.tick()
+        local function step(secs) for _ = 1, math.floor(secs / 0.009) do s.now = s.now + 0.009; p.tick() end end
+        local good, why = pcall(function()
+            step(EquipPage.SENSE + 0.05)
+            B.seen = 0
+            step(3)
+            eq(B.seen, 0, "no focus_seen while SB's list shows")
+            eq(count(s.logs, "equip: our tiles' focus not read between list reads while SB's list shows (perf round 14)"),
+                1)
+            L.kind = nil
+            s.W.inven.vis = 1 -- SB's list closed: the grid.
+            step(0.5)
+            ok(B.seen > 10, B.seen .. ' focus_seen on the grid')
+        end)
+        EquipPage.TICK = tick
+        if not good then error(why, 0) end
+    end,
     -- Perf round 5 (run19: equip/frame made 16 KB of garbage a pass idle on SB's Exterior grid, the top allocator,
     -- while the plain-table fakes made none): idle on the grid over engine-like objects (fakes.lua F.engine), with six
     -- tiles of ours with their inner buttons, SB's list closed and SB's sort label learned, the frame part of a pass

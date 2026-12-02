@@ -2744,6 +2744,14 @@ function EquipPage.new(o)
             lap('f_cam')
             local f=sense.f
             if live then f=#stack==0 and buttons.focused and buttons.focused() or nil
+            -- Perf round 14 (run33: f_focus 0.5 KB a pass on the idle Drone list): SB's list shown (the last read's,
+            -- kept for the frame) holds the keys' focus; our tiles are read at the reads and after input, not each
+            -- frame between.
+            elseif #stack==0 and buttons.focus_seen and sb_list_shown() then
+                if not sense.seen_said then
+                    sense.seen_said=true
+                    log("equip: our tiles' focus not read between list reads while SB's list shows (perf round 14)")
+                end
             elseif #stack==0 and buttons.focus_seen then
                 -- Review of 807ecca5: a focus move no input showed (the left stick, a key tap under a frame) is seen at
                 -- once (level's hold 3 before an Enter or A reaches SB's Confirm on our tile); the frames after read all.

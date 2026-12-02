@@ -811,16 +811,25 @@ function Buttons.new(o)
     -- Review of 807ecca5 (a stick move or a key tap shorter than a frame moves the focus with no input the page sees):
     -- the page's frames between its reads ask this, not focused(). Our focused button, or nil, with one read a row of
     -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
+    -- Perf round 14 (run33: f_focus 0.5 KB a pass idle on the top screen with our Presets tile focused): prev's tile
+    -- is asked first; while it keeps the focus no row is read (one or two engine calls a frame, not three or four).
     function self.focus_seen(prev)
-        if #rows==0 or not row_focused() then return nil end
-        for _,k in ipairs(kept) do
-            if k.id==prev then
-                if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return prev end
-                break
+        if #rows==0 then return nil end
+        if prev~=nil then
+            for _,k in ipairs(kept) do
+                if k.id==prev then
+                    if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then
+                        once('equip buttons: our focused tile asked first, no row read while it keeps the focus '..
+                            '(perf round 14)')
+                        return prev
+                    end
+                    break
+                end
             end
         end
+        if not row_focused() then return nil end
         for _,k in ipairs(kept) do
-            if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
+            if k.id~=prev and live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
         end
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the

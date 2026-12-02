@@ -318,7 +318,11 @@ return run('buttons', {
         box.children[2].focus = true
         eq(b.focus_seen(nil), 'body', 'a move onto ours seen')
         tiles = 0
+        -- Perf round 14 (run33: f_focus 0.5 KB a pass idle with our tile focused): no row read while it keeps it.
+        local row_reads, has = 0, box.HasFocusedDescendants
+        box.HasFocusedDescendants = function(...) row_reads = row_reads + 1; return has(...) end
         eq(b.focus_seen('body'), 'body', 'kept') eq(tiles, 1, 'one tile read while it keeps the focus')
+        eq(row_reads, 0, 'no row read while it keeps the focus')
         box.children[2].focus, box.children[1].focus = false, true
         eq(b.focus_seen('body'), 'head', 'a move between ours seen')
         box.children[1].focus = false
