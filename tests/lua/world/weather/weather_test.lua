@@ -99,6 +99,28 @@ do
     eve={at=0x450,map='/game/sbo_world/xion_p'}; Q.slow(false)
     assert(got[3].clouds==0 and got[3].wind==0.8,'Wind alone brings no clouds')
 end
+-- Sand: its amount and the region's name go to the parts; SB's story sandstorm (sb_sand) stands it down: want down,
+-- the parts stopped, no weather light. Its end brings ours back.
+do
+    local line='wx=on r=desert k=sand a=0.800 w=1.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
+    local got,sb={},false
+    local ask={}
+    local Q=Weather.new(setmetatable({status=function() return line end,sb_sand=function() return sb end,
+        ask=function(l) ask[#ask+1]=l; return true end,
+        parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
+    why='clock'; solo=true; settings.weather=true
+    eve={at=0x460,map='/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p'}; Q.slow(false)
+    assert(got[1].sand==0.8 and got[1].region=='desert' and got[1].clouds==0.8 and not got[1].stopped)
+    assert(ask[#ask]=='weather want on 1 0' and Q.sky_bits()==true)
+    sb=true; Q.slow(false)
+    assert(ask[#ask]=='weather want down 1 0' and got[2].stopped and Q.sky_bits()==false)
+    sb=false; Q.slow(false)
+    assert(ask[#ask]=='weather want on 1 0' and not got[3].stopped)
+    line='wx=on r=desert k=toxic a=1.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
+    sb=true; Q.slow(false)
+    assert(ask[#ask]=='weather want on 1 0' and got[4].sand==0,'SB\'s sandstorm stands only a sandstorm down')
+    assert(got[4].toxic==1 and got[4].clouds==0 and got[1].toxic==0,'The toxic amount goes to the parts')
+end
 -- coop weather bench, solo only: each kind set for 2 game hours, 60 s of ramp, then weather bench starts the measured
 -- window; 60 s later one log line with the wxt= numbers and the next kind; weather clear and a done line after toxic.
 -- Refused with no region; stopped when solo ends.

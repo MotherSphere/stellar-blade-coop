@@ -48,6 +48,14 @@ for _,why in ipairs({'clock','fixed map','daynight=off','coop daynight off','Xio
     assert(st({region=X,setting_on=true,solo=true,why=why})=='on',why)
 end
 assert(st({region=X,setting_on=true,solo=true})=='on','Day/night off: nil')
+-- SB's story sandstorm stands a sandstorm down, after the zone rule; any other kind goes on.
+local D={name='desert',index=1}
+assert(st({region=D,setting_on=true,solo=true,why='clock',kind='sand',sb_sand=true})=='down')
+assert(select(2,Rule.state({region=D,setting_on=true,solo=true,why='clock',kind='sand',sb_sand=true}))=='SB sandstorm')
+assert(select(2,Rule.state({region=D,setting_on=true,solo=true,why='training room',kind='sand',sb_sand=true}))==
+    'training room')
+assert(st({region=D,setting_on=true,solo=true,why='clock',kind='toxic',sb_sand=true})=='on')
+assert(st({region=D,setting_on=true,solo=true,why='clock',kind='sand',sb_sand=false})=='on')
 
 -- 4. The sky bits: the weather's light only while on or held; the region always, 127 without one.
 assert(select(1,Rule.sky_bits('on',X))==true and select(2,Rule.sky_bits('on',X))==4)

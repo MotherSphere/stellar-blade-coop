@@ -58,10 +58,12 @@ local DOWN={['Boss Challenge']=true,['training room']=true,['SBO lobby']=true}
 local HELD={['photo mode']=true,["another player's pause"]=true}
 local STILL={pinned=true,['Night Operation']=true,['match hour']=true}
 -- The state and its reason for s={region (core/regions.lua's row or nil), setting_on, solo, why (day/night's reason,
--- nil when that module is off)}. First match wins. Talks and cutscenes are no input: the weather keeps running.
+-- nil when that module is off), kind (the wx= line's, nil before one), sb_sand (SB's story sandstorm is on)}. First
+-- match wins. Talks and cutscenes are no input: the weather keeps running.
 function Rule.state(s)
     if not s.region then return 'none','no region' end
     if DOWN[s.why] then return 'down',s.why end
+    if s.sb_sand and s.kind=='sand' then return 'down','SB sandstorm' end
     if not s.setting_on and s.solo then return 'off','weather=off' end
     if HELD[s.why] then return 'held',s.why end
     if STILL[s.why] then return 'still',s.why end

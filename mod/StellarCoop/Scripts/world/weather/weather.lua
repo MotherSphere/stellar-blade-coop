@@ -8,10 +8,11 @@
 -- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
 -- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/, storm/ and air/:
--- pass(s) each pass with s={amount (rain's, a storm's off a dry map), snow (its amount), wind, clouds (the amount of
--- rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's),
--- stopped, engine (the map's core/regions.lua flag), world (EVE's address)},
--- off() at coop off), now() (seconds, os.time by default). coop weather bench, solo only: each kind of BENCH set
+-- pass(s) each pass with s={amount (rain's, a storm's off a dry map), snow, sand, toxic (each its amount), wind,
+-- clouds (the amount of rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's),
+-- stopped, engine (the map's core/regions.lua flag), world (EVE's address), region (the region's name)},
+-- off() at coop off), sb_sand() (SB's story sandstorm is on: it stands a sandstorm down; optional), now() (seconds,
+-- os.time by default). coop weather bench, solo only: each kind of BENCH set
 -- for 2 game hours, BENCH_S of ramp, then weather bench starts the measured window (the native frame times start
 -- again) and BENCH_S later one log line gives its wxt= numbers; the next kind follows. It stops with solo or coop off.
 local Rule=require('world.weather.rule')
@@ -91,16 +92,18 @@ function Weather.new(o)
             end
         end
         local why
+        local n=Rule.native(o.status())
         state,why=Rule.state({region=region,setting_on=o.settings==nil or o.settings.weather~=false,solo=solo,
-            why=o.why()})
+            why=o.why(),kind=n and n.k,sb_sand=o.sb_sand~=nil and o.sb_sand()})
         local _,index=Rule.sky_bits(state,region)
         send('weather want '..state..' '..index..' 0',
             'weather: '..state..(region and ' in '..region.name or '')..' ('..why..')')
         if o.parts then
-            local n=Rule.native(o.status())
             -- covered: the roof rule comes with stage 3's Task 3.3. A storm is heavy rain, none on a dry map.
             local wet=n and (n.k=='rain' or (n.k=='storm' and not (region and region.dry)))
             local s={amount=wet and tonumber(n.a) or 0,snow=n and n.k=='snow' and tonumber(n.a) or 0,
+                sand=n and n.k=='sand' and tonumber(n.a) or 0,toxic=n and n.k=='toxic' and tonumber(n.a) or 0,
+                region=region and region.name,
                 wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
                 held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],
                 engine=region~=nil and region.engine,world=eve_at}
