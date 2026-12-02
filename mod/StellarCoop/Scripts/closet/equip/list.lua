@@ -984,6 +984,7 @@ function List.new(o)
         return row
     end
     -- still: the caller's read is still (closet/equip/page.lua's tick: no input for its SENSE s, the pointer still).
+    -- Review of a9b2b694: a third value, the selection's index (-1: none); the mouse moves only the hover.
     function self.hovered(still)
         local lv=live_list()
         if not lv then return nil,-1 end
@@ -1001,7 +1002,7 @@ function List.new(o)
         local p=pass()
         if hv.lv==l_at and hv.memo==memo and (p~=nil and hv.p==p or still==true) then
             hv.p=p
-            return hv.row,hv.at
+            return hv.row,hv.at,hv.s
         end
         local h
         local found,lib=pcall(U.find,ENTRY_LIB) -- U.find keeps it while it lives.
@@ -1023,8 +1024,8 @@ function List.new(o)
         local ks=s>=n and kept[s-n+1]
         sel_id=ks and ks.row.id or nil
         local k=at>=n and kept[at-n+1]
-        hv.p,hv.lv,hv.memo,hv.row,hv.at=p,l_at,memo,k and k.row or nil,at
-        return hv.row,at
+        hv.p,hv.lv,hv.memo,hv.row,hv.at,hv.s=p,l_at,memo,k and k.row or nil,at,s
+        return hv.row,at,s
     end
     -- B40 (run34: a click with the pointer jumped onto a row, no move the list saw, wore the selected row): the row
     -- whose drawn entry the pointer hovers now, read at the click. Ours and its engine index, nil and SB's index, or

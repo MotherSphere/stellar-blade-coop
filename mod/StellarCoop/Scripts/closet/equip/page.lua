@@ -561,9 +561,9 @@ function EquipPage.new(o)
             return {row=row,tile=tile,kind='hair',target=salon,i=i}
         end
         if not kind then return pace.no_kind end
-        local row,i=list.hovered(still)
+        local row,i,sel=list.hovered(still)
         local _,worn_at=list.worn_alias()
-        return {row=row,kind=kind,target=list,sb_worn=row==nil and i==worn_at,i=i}
+        return {row=row,kind=kind,target=list,sb_worn=row==nil and i==worn_at,i=i,sel=sel}
     end
     local function hover(now)
         cur=now
@@ -1081,8 +1081,12 @@ function EquipPage.new(o)
     -- Equip or UnEquip part is ours; SB's own part comes back with the Favorite part it reads then. on_list: row is ours
     -- on SB's list (pace.bar.list); sb_row: the cursor left such a row for SB's own row, whose type SB wrote itself on
     -- its selection: nothing given back.
+    -- Review of a9b2b694: SB writes its type only on a selection move [V Ghidra 26123051: SBO_EquipInven_SetIndicator's
+    -- one caller is SBO_EquipInven_SelectRow; FUN_141dc9560 calls it on 'ListFocusChanged' at 0x141dc9722]. The mouse
+    -- moves only the hover [V P4 log HOVER]: nothing given back only when SB's selection (sel, list.hovered's third
+    -- value) moved since the bar was set (pace.bar.sel).
     function pace.part(t) return t and (t:gsub('_FavoritesOff$','')) end
-    function pace.sb_equip(row,sb_row,on_list)
+    function pace.sb_equip(row,sb_row,on_list,sel)
         local b=pace.bar
         local want=row and (row.worn and 'UnEquip' or 'Equip') or nil
         if b and b.want==want and clock()<b.at then return end
@@ -1090,7 +1094,11 @@ function EquipPage.new(o)
             pace.bar=nil
             local now=U.valid(b.w) and full(b.w)==b.full and U.text(b.w.IndicatorType) or nil
             local back=pace.part(b.was)
-            if now and not (sb_row and b.list) and pace.part(now)==b.want and back~=b.want then
+            local moved=sb_row and b.list and sel~=b.sel
+            if moved and now and pace.part(now)==b.want then
+                why('bar sb sel',"SB's bar type left to SB: its selection moved from our row to its own (B37b)")
+            end
+            if now and not moved and pace.part(now)==b.want and back~=b.want then
                 local to=back..now:sub(#b.want+1)
                 b.w.IndicatorType=FName(to)
                 b.w:EventNotification('Refresh')
@@ -1111,7 +1119,7 @@ function EquipPage.new(o)
         end
         local set=want..now:sub(#base+1)
         local was=b and b.w and base==b.want and b.was or now -- SB's own type: the bar's unless it still reads ours.
-        pace.bar={want=want,w=w,full=b and b.full or full(w),was=was,set=set,at=clock()+List.QUIET,list=on_list}
+        pace.bar={want=want,w=w,full=b and b.full or full(w),was=was,set=set,at=clock()+List.QUIET,list=on_list,sel=sel}
         if now==set then return end
         w.IndicatorType=FName(set)
         w:EventNotification('Refresh')
@@ -3097,7 +3105,7 @@ function EquipPage.new(o)
             local lrow=#stack==0 and not cam_on and cur and cur.target==list and cur.row
             local crow=custom_only() and not cam_on and region.seen() or lrow and lrow.fit and lrow.worn and lrow or nil
             local fine_eq,e_eq=pcall(pace.sb_equip,crow and crow.fit and crow or nil,
-                #stack==0 and cur and cur.target==list and cur.row==nil,crow~=nil and crow==lrow)
+                #stack==0 and cur and cur.target==list and cur.row==nil,crow~=nil and crow==lrow,cur and cur.sel)
             if not fine_eq then why('sb_equip',"SB's Equip hint on our Custom row: "..tostring(e_eq)) end
             -- A custom outfit row of SB's list: its favourite mark (G, R3, a click on this hint).
             local fr=#stack==0 and not cam_on and cur and cur.target==list and cur.row

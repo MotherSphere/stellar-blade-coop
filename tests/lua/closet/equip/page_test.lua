@@ -84,10 +84,11 @@ local function make(w, real, opts)
     -- The list: SB's n rows then ours (s.rows); s.at the engine index under the cursor; s.kind its kind.
     local L = {n = 3, rows = {}, at = 0, kind = 'suit', alias = 'BS_01', wi = 0, ticks = 0, stops = 0, refreshes = 0}
     function L.tick() L.ticks = L.ticks + 1; return L.kind end
+    -- The third value: SB's selection's index, L.sel (the mouse moved only the hover), else the cursor's.
     function L.hovered()
         local r = L.at >= L.n and L.rows[L.at - L.n + 1]
-        if r then return r, L.at end
-        return nil, L.at
+        if r then return r, L.at, L.sel or L.at end
+        return nil, L.at, L.sel or L.at
     end
     function L.selected() return (L.hovered()) end -- The pad's selection: the fake's cursor.
     -- B40: the row under the pointer at a click: L.pointer (false: none, an index: that engine index), else the cursor.
@@ -2828,6 +2829,32 @@ return run('page', {
             L.sb(); bar.IndicatorType = 'UnEquip'
             s.now = s.now + 0.1; p.tick()
             eq(bar.IndicatorType, 'UnEquip', kind .. ": SB's worn row: SB's own type left alone")
+        end
+    end,
+    -- Review of a9b2b694: on SB's list the mouse moves only the hover; SB runs no SelectRow and writes no type. The
+    -- pointer leaving our worn row for SB's row gives SB's own type back; a selection move (keys, pad) leaves SB's type.
+    the_hover_leaving_our_worn_row_gives_sbs_bar_type_back = function()
+        for _, kind in ipairs({'lily', 'suit'}) do
+            local p, s, L = make({})
+            local bar = F.widget('WB_Common_Indicator', 4)
+            bar.IndicatorType = 'Equip' -- SB's SetIndicator on a row past its own.
+            function bar:EventNotification() end
+            s.master.WB_Common_Indicator = bar
+            L.kind = kind
+            L.on('custom:x').worn = true
+            L.sel = L.n -- SB's selection on our row.
+            s.now = 0.1; p.tick()
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'UnEquip', kind .. ': the worn row: Unequip')
+            L.sb() -- The pointer onto SB's row: the hover moved, the selection stayed.
+            s.now = 0.2; p.tick()
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'Equip', kind .. ": the hover alone: SB's type back")
+            L.at = L.n; s.now = 0.3; p.tick()
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'UnEquip', kind .. ': back on the worn row')
+            L.sel = nil; L.sb(); bar.IndicatorType = 'UnEquip' -- The pad onto SB's worn row: SB wrote its type.
+            s.now = 0.4; p.tick()
+            eq(bar.IndicatorType, 'UnEquip', kind .. ": the selection moved: SB's own type left alone")
+            eq(count(s.logs, "equip: SB's bar type left to SB: its selection moved from our row to its own (B37b)"), 1,
+                kind)
         end
     end,
     -- B17 (world comrades check of 111755e4): on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our
