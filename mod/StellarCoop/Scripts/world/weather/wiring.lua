@@ -12,7 +12,10 @@
 -- reflection, SpawnSystemAttached on her Mesh, UKismetMaterialLibrary.Set/GetScalarParameterValue on the kept
 -- GlobalMaterialParameterCollection) and the wind part's (SetScalarParameterValue on the kept MPC_WindParam and
 -- MPC_MW_Wind, SpawnSound2D for the howl) and the cloud part's (each SkyCreator found through the class hash as
--- day/night finds them, its WeatherSettings.VolumetricCloudSettings read by reflection, SetVolumetricCloudSettings).
+-- day/night finds them, its WeatherSettings.VolumetricCloudSettings read by reflection, SetVolumetricCloudSettings)
+-- and the sand part's (SpawnSystemAttached on the camera manager's root as the rain part does, SetVariableFloat,
+-- SpawnSound2D, SB's story sandstorm volume found once per world by StaticFindObject, its bActiveVolume read by
+-- reflection).
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -25,10 +28,12 @@ local Storm=require('world.weather.storm.storm')
 local Wet=require('world.weather.rain.wet')
 local Wind=require('world.weather.air.wind')
 local Clouds=require('world.weather.air.clouds')
+local Sand=require('world.weather.air.sand')
 Keep.want({Rain.SYSTEM,Rain.DROPS})
 Keep.want(Storm.PATHS)
 Keep.want(Wet.PATHS)
 Keep.want(Wind.PATHS)
+Keep.want(Sand.PATHS)
 local names={} -- FNames made once.
 local function name(text) names[text]=names[text] or FName(text); return names[text] end
 local function try(f,...) local ok,v=pcall(f,...); return ok and v or nil end
@@ -132,6 +137,28 @@ local clouds=Clouds.new({log=M.log,
     end) end,
     call=function(a,block) pcall(function() a:SetVolumetricCloudSettings(block) end) end,
     valid=function(a) return try(U.valid,a)~=nil end})
+local sand=Sand.new({log=M.log,asset=kept,
+    root=function() return try(function()
+        local pc=U.controller()
+        local m=pc and U.valid(pc.PlayerCameraManager)
+        return m and U.valid(m.RootComponent)
+    end) end,
+    address=function(r) return try(U.address,r) end,
+    spawn=function(fx,root) return try(function()
+        return U.valid(U.find('/Script/Niagara.Default__NiagaraFunctionLibrary'):SpawnSystemAttached(fx,root,
+            name('None'),{X=0,Y=0,Z=0},{Pitch=0,Yaw=0,Roll=0},2,false,true,0,false)) -- SnapToTarget, kept, active.
+    end) end,
+    valid=function(c) return try(U.valid,c)~=nil end,
+    set=function(c,text,v) pcall(function() c:SetVariableFloat(name(text),v) end) end,
+    play=function(cue) return try(function()
+        return U.valid(U.find('/Script/Engine.Default__GameplayStatics'):SpawnSound2D(eve(),cue,1,1,0,nil,false,true))
+    end) end,
+    destroy=function(c) pcall(function()
+        if c:IsA(U.find('/Script/Engine.AudioComponent')) then c:Stop() end
+        c:K2_DestroyComponent(c)
+    end) end,
+    find=function(path) return try(function() return U.valid(StaticFindObject(path)) end) end,
+    active=function(v) return assert(U.valid(v),'it is gone').bActiveVolume==true end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -144,7 +171,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    tell=M.tell,parts={rain,fog,storm,wet,wind,clouds}})
+    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }
