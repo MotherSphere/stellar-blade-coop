@@ -281,6 +281,23 @@ return run('buttons', {
         box.children[1].focus = false
         eq(b.focus_seen('head'), nil, 'back on SB')
     end,
+    -- Perf round 9 (run23: f_focus 0.9 KB a pass idle): focused() reads our rows first, no tile while the focus is on
+    -- SB's tiles; a tile of ours focused is still found.
+    focused_reads_no_tile_while_sb_has_the_focus = function()
+        F.reset()
+        local p = F.page({})
+        local b = make(p, {'head', 'body'})
+        b.tick() b.tick()
+        local box = p.main.VerticalBox_0.children[4]
+        local tiles = 0
+        for _, t in ipairs(box.children) do
+            local f = t.HasKeyboardFocus
+            t.HasKeyboardFocus = function(self) tiles = tiles + 1; return f(self) end
+        end
+        eq(b.focused(), nil, 'no focus on ours') eq(tiles, 0, 'no tile read')
+        box.children[2].focus = true
+        eq(b.focused(), 'body', 'our focused tile found')
+    end,
     -- S5 (game check of 2779a9bc): under(x, y) finds our tile by its on-screen rectangle (cached geometry through
     -- SlateBlueprintLibrary's LocalToViewport, the pointer's units) with no hover read; a tile whose rectangle reads
     -- empty is no hit and says so.
@@ -760,15 +777,16 @@ return run('buttons', {
         at = 2
         for _ = 1, 3 do b.focused() b.hovered() end
         eq(reads, 1, 'one read in a pass')
+        -- Perf round 9: focused() asks the tiles only while a row of ours holds the focus; hovered() asks each.
         at = 3
-        b.focused()
+        b.hovered()
         eq(reads, 1, 'a new pass inside NAMED s: the address only')
         tile.GetAddress = function() return 78 end -- Another object at this place.
         at = 4
-        b.focused()
+        b.hovered()
         eq(reads, 2, 'another address: the full name read')
         at, now = 5, now + Buttons.NAMED
-        b.focused()
+        b.hovered()
         eq(reads, 3, 'NAMED s later: read again')
     end,
     no_tile_left_gives_sb_rules_back = function()

@@ -749,7 +749,17 @@ function Buttons.new(o)
         b.first=b.spent
     end
     -- The region of our button with the pad's or keys' focus, or nil.
+    -- Perf round 9 (run23: f_focus 0.9 KB a pass idle, 12 focus calls a read with SB's tile focused): our rows are
+    -- asked first (HasFocusedDescendants, as focus_seen); the tiles only when one row holds the focus.
+    local function row_focused()
+        if #rows==0 then return true end -- No row of ours kept: the tiles are asked as before.
+        for _,r in ipairs(rows) do
+            if live(r) and r.w:HasFocusedDescendants() then return true end
+        end
+        return false
+    end
     function self.focused()
+        if not row_focused() then return nil end
         for _,k in ipairs(kept) do
             if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
         end
@@ -758,18 +768,16 @@ function Buttons.new(o)
     -- the page's frames between its reads ask this, not focused(). Our focused button, or nil, with one read a row of
     -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
     function self.focus_seen(prev)
-        local any=false
-        for _,r in ipairs(rows) do
-            if live(r) and r.w:HasFocusedDescendants() then any=true; break end
-        end
-        if not any then return nil end
+        if #rows==0 or not row_focused() then return nil end
         for _,k in ipairs(kept) do
             if k.id==prev then
                 if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return prev end
                 break
             end
         end
-        return self.focused()
+        for _,k in ipairs(kept) do
+            if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
+        end
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
     -- game check of 1f93a90: a click on our button read no hover on the user widget). info() logs each read at a click

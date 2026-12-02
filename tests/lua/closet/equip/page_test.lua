@@ -4051,6 +4051,11 @@ return run('page', {
         collectgarbage('restart')
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         ok(kb < 0.5, ('%.3f KB a frame'):format(kb))
+        -- Perf round 9 (run23: f_focus 0.9 and list 0.5 KB a pass idle): our tiles' focus is read through our rows
+        -- while SB's tile holds it (0.28 KB a frame here before), SB's list widgets are kept (0.13 before).
+        for k, most in pairs({f_focus = 0.2, list = 0.05}) do
+            ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
+        end
     end,
     -- Perf round 8 (run22: f_line 0.5 KB a pass idle while a closet sort is on): the sort hint's text is formatted
     -- once a change, not each frame.
