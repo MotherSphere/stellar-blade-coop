@@ -12,6 +12,9 @@ The server side is SBO-Server's `docs/relay.md`, realm wire revision 1. The mod'
   sign-in. A build without the sign-in refuses it on screen and with `realm on refused` in `coop-link.log`.
 - `coop realm off` leaves it. The game sends `bye` three times, so the relay frees the seat at once.
 - `coop realm` or `coop realm status` shows the native part's `realm=` line.
+- `coop realm with <steamid>` adds that SteamID to the members her join lists. `coop realm with off` drops it. It is
+  for the one-PC group test with a member bot (`sbo-world-bots --host <her steamid>`). A build without the sign-in
+  refuses it.
 
 While realm is on, a map change leaves the session and joins the new map's region.
 
@@ -19,7 +22,9 @@ While realm is on, a map change leaves the session and joins the new map's regio
 
 - The join over HTTPS, `POST /v1/realm/join` with the API token of the sign-in. Its body names the map's hash as
   `region`, the link protocol, the mod's x.y.z version and the game build. A solo player names herself as host with no
-  members.
+  members. The host of an online session lists her members past the handshake, 7 at most. A member names her host and
+  lists none. A match lobby is no group. When the group changes while realm is on, the game leaves the session and
+  joins again with the new group. A member whose host has no seat yet gets 409 and tries again every 7 s.
 - Over UDP, sealed with AES-128-GCM and the join's key: `hello` with the Steam name, then `presence` 10 times a second,
   `ping` every 2 s and `ack` for each reliable message. `presence` carries the map's hash, EVE's place in centimetres,
   her yaw and a velocity from two places. The state flags and the animation class stay 0 until a read of the game in
@@ -85,7 +90,7 @@ the reason shown. `coop weather set` is refused. The flag holds 60 s past a lost
 | `mod/StellarCoop/Scripts/online/mmo/mmo.lua` | The 250 ms tick: `realm map`, `realm at`, the notices; `state()` for other modules |
 | `native/src/online/mmo/wire.h` | Realm wire 1: header, nonce, the game's messages, the strict reader, the replay window |
 | `native/src/online/mmo/session.h` | One session's timers, the reliable receive, the roster, the mid and far counts, the clock sample |
-| `native/src/online/mmo/join.h` | The join body, every answer, the backoff, the 60 s grace, the status line |
+| `native/src/online/mmo/join.h` | The group, the join body, every answer, the backoff, the 60 s grace, the status line |
 | `native/src/online/mmo/json.h` | online.mmo's copy of `online/auth/json.h` |
 | `native/src/glue/realm.h` | The join's HTTPS thread, the UDP socket, the worker's pass |
 | `native/src/glue/realm_crypt.h` | AES-128-GCM on CNG |

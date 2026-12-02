@@ -952,10 +952,14 @@ void realm_pass(uint64_t now_ms) {
   const std::string token = login.proof(now).empty() ? std::string() : login.token();
   const char *name = api.persona && api.friends ? api.persona(api.friends()) : nullptr;
   const coop::auth::State state = login.state(now, true);
+  // Her group of an online session: a match lobby is no group.
+  const bool grouped = !link->match();
   const coop::net::RealmLink::Ask ask = realm_link.pass(
       now_ms, utc_now_ms(), token, login.running(),
-      state == coop::auth::State::unreachable || state == coop::auth::State::banned, link->me(), name ? name : "",
-      coop::kProtocol, link->build(), STELLARCOOP_VERSION, [](const std::string &line) { event(line); });
+      state == coop::auth::State::unreachable || state == coop::auth::State::banned, link->me(),
+      grouped ? link->leader() : 0, grouped && link->host() ? link->members() : std::vector<uint64_t>(),
+      name ? name : "", coop::kProtocol, link->build(), STELLARCOOP_VERSION,
+      [](const std::string &line) { event(line); });
   if (ask.renew)
     login.lapse(); // A 401: the next auth_pass signs in again.
   if (int64_t measured = 0; realm_link.clock(measured)) // The relay's clock replaces Steam's (game/worldclock.h).

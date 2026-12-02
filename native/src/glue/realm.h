@@ -181,6 +181,11 @@ public:
       realm_.want(false, now_ms);
       leave();
       return "realm off";
+    case coop::RealmAsk::with:
+      if (!coop::kSignIn)
+        return "realm with refused: the shared world needs the SBO sign-in of the local test build";
+      with_ = r.realm_with;
+      return with_ ? "realm with #" + std::to_string(with_ % 10000) : "realm with off";
     case coop::RealmAsk::map:
       if (r.map_hash != realm_.map())
         leave(); // The old map's session ends with bye; a new join follows for the new one.
@@ -209,11 +214,20 @@ public:
   }
 
   // Each worker pass. token: the sign-in's API token, "" when none holds; signing: a sign-in runs; sign_failed: the
-  // last sign-in failed (unreachable or banned), so the realm waits as for an unreachable server.
+  // last sign-in failed (unreachable or banned), so the realm waits as for an unreachable server. leader: her host in
+  // an online session when she is a member, else 0; members: the members past the handshake when she hosts one, else
+  // none (DESIGN 1.8). A new group leaves the session and joins again with it.
   Ask pass(uint64_t now_ms, int64_t utc_ms, const std::string &token, bool signing, bool sign_failed, uint64_t me,
-           const std::string &name,
-           int protocol, uint32_t build, const char *version, const std::function<void(const std::string &)> &event) {
+           uint64_t leader, const std::vector<uint64_t> &members, const std::string &name, int protocol,
+           uint32_t build, const char *version, const std::function<void(const std::string &)> &event) {
     Ask ask;
+    if (coop::mmo::Group g = coop::mmo::group_of(me, leader, members, with_); g != group_) {
+      group_ = std::move(g);
+      if (realm_.wanted()) {
+        leave();
+        realm_.regroup(now_ms);
+      }
+    }
     if (job_.phase.load(std::memory_order_acquire) == 2) {
       job_.phase.store(0, std::memory_order_relaxed);
       const coop::mmo::Read r = coop::mmo::read_answer(job_.answer.status, job_.answer.body);
@@ -228,7 +242,7 @@ public:
         realm_.sign_in_failed(now_ms);
       break;
     case coop::mmo::Do::post:
-      job_.body = coop::mmo::join_body(protocol, realm_.map(), me, version, build);
+      job_.body = coop::mmo::join_body(protocol, realm_.map(), group_.host, group_.members, version, build);
       job_.token = token;
       if (!start(job_)) {
         job_.token.clear();
@@ -340,6 +354,8 @@ private:
   RealmSocket socket_;
   uint32_t sid_ = 0;
   uint64_t seq_ = 0, place_ms_ = 0, dropped_ = 0, note_ = 0;
+  uint64_t with_ = 0;       // realm with's SteamID, 0 for none.
+  coop::mmo::Group group_; // The group her joins name.
   bool has_place_ = false;
   std::string note_word_;
 };

@@ -20,6 +20,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace coop::mmo {
 
@@ -160,12 +161,38 @@ inline std::string semver(std::string_view v) {
   return "0.0.0";
 }
 
-// The join body of a solo player: she names herself as host with no members (DESIGN 1.5). caps 0: no near stranger
-// streams over Steam P2P in milestone 1.
-inline std::string join_body(int protocol, uint32_t region, uint64_t me, std::string_view version, uint32_t build) {
+// The group her joins name (DESIGN 1.8). leader: her host when she is a member of an online session, else 0. members:
+// her members past the handshake when she hosts one. with: the SteamID of realm with (a member bot of SBO-Server's
+// sbo-world-bots --host on one PC), 0 for none. A member names her host and lists none. A host or a solo player names
+// herself with her members and with's SteamID, sorted: the same members in a new order are the same group.
+struct Group {
+  uint64_t host = 0;
+  std::vector<uint64_t> members;
+  bool operator==(const Group &o) const { return host == o.host && members == o.members; }
+  bool operator!=(const Group &o) const { return !(*this == o); }
+};
+inline Group group_of(uint64_t me, uint64_t leader, std::vector<uint64_t> members, uint64_t with) {
+  if (leader)
+    return Group{leader, {}};
+  if (with && with != me && std::find(members.begin(), members.end(), with) == members.end())
+    members.push_back(with);
+  std::sort(members.begin(), members.end());
+  return Group{me, std::move(members)};
+}
+
+// The join body (DESIGN 1.5, 1.8): a solo player and a host name themselves as host, a host lists her members (at
+// most kMaxMembers), a member names her host and lists none. caps 0: no near stranger streams over Steam P2P in
+// milestone 1.
+constexpr size_t kMaxMembers = 7; // relay.md: a host lists at most 7.
+inline std::string join_body(int protocol, uint32_t region, uint64_t host, const std::vector<uint64_t> &members,
+                             std::string_view version, uint32_t build) {
+  std::string list;
+  for (size_t i = 0; i < members.size() && i < kMaxMembers; ++i)
+    list += (i ? ",\"" : "\"") + std::to_string(members[i]) + "\"";
   return "{\"wire\":" + std::to_string(kRealmWire) + ",\"protocol\":" + std::to_string(protocol) +
-         ",\"region\":" + std::to_string(region) + ",\"caps\":0,\"group\":{\"host\":\"" + std::to_string(me) +
-         "\",\"members\":[]},\"mod_version\":\"" + semver(version) + "\",\"build\":" + std::to_string(build) + "}";
+         ",\"region\":" + std::to_string(region) + ",\"caps\":0,\"group\":{\"host\":\"" + std::to_string(host) +
+         "\",\"members\":[" + list + "]},\"mod_version\":\"" + semver(version) + "\",\"build\":" +
+         std::to_string(build) + "}";
 }
 
 // The realm's state, as the status line names it.
@@ -205,9 +232,11 @@ public:
     if (hash == map_)
       return;
     map_ = hash, told_closed_ = false;
-    if (wanted_ && !banned_ && !stopped_ && !held_ && phase_ != Phase::off)
-      phase_ = Phase::signing, next_ms_ = now_ms, tries_ = 0, step_ = 0;
+    rejoin(now_ms);
   }
+  // Her group changed (a member came or left, she became a member): a new join lists it, under the same rule as a
+  // new map.
+  void regroup(uint64_t now_ms) { rejoin(now_ms); }
   uint32_t map() const { return map_; }
 
   // Each pass: sign in, post a join or nothing. signed_in: the sign-in holds a token. signing: one runs.
@@ -232,15 +261,15 @@ public:
     joins_.push_back(now_ms);
     if (phase_ != Phase::lost) // A lost session keeps its word through the joins that try to get it back.
       phase_ = Phase::joining;
-    posting_ = true, posted_map_ = map_;
+    posting_ = true, posted_gen_ = gen_;
     return Do::post;
   }
 
-  // The answer to the posted join. True: open the UDP session on r.seat. The answer for a map she left since is
-  // dropped: map() already asked a join on the new one.
+  // The answer to the posted join. True: open the UDP session on r.seat. The answer for a map she left since, or for
+  // her old group, is dropped: map() or regroup() already asked a new join.
   bool answer(const Read &r, uint64_t now_ms) {
     posting_ = false;
-    if (!wanted_ || posted_map_ != map_)
+    if (!wanted_ || posted_gen_ != gen_)
       return false;
     err_ = r.code;
     switch (r.answer) {
@@ -351,6 +380,11 @@ public:
   std::string take_notice() { return std::move(notice_); }
 
 private:
+  void rejoin(uint64_t now_ms) {
+    ++gen_;
+    if (wanted_ && !banned_ && !stopped_ && !held_ && phase_ != Phase::off)
+      phase_ = Phase::signing, next_ms_ = now_ms, tries_ = 0, step_ = 0;
+  }
   // Closed until realm on again: a map change does not join.
   bool close(const char *notice) {
     phase_ = Phase::closed, notice_ = notice, held_ = true;
@@ -374,7 +408,7 @@ private:
   bool wanted_ = false, posting_ = false, banned_ = false, stopped_ = false, token_retry_ = false, renew_ = false;
   bool told_closed_ = false, lost_told_ = false, held_ = false;
   Phase phase_ = Phase::off;
-  uint32_t map_ = 0, posted_map_ = 0;
+  uint32_t map_ = 0, gen_ = 0, posted_gen_ = 0; // gen_: one more at each new map or group.
   uint64_t next_ms_ = 0, lost_ms_ = 0;
   size_t step_ = 0;
   int tries_ = 0;

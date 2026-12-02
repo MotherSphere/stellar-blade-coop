@@ -72,4 +72,10 @@ assert(m.command('off') and asks[2]=='realm off')
 local ok,text=m.command('status')
 assert(ok and text:match('^realm=closed joined=0 map=77c240fe'))
 assert(not m.command('maybe'))
+-- realm with: a 17-digit SteamID or off, nothing else (the one-PC test of a member bot).
+asks={}
+assert(select(2,m.command('with','76561198100000001'))=='realm with 76561198100000001' and
+    asks[1]=='realm with 76561198100000001')
+assert(m.command('with','off') and asks[2]=='realm with off')
+assert(not m.command('with') and not m.command('with','123') and not m.command('on','x') and #asks==2)
 print('online.mmo mmo_test ok')

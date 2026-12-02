@@ -9,6 +9,8 @@
 
 #include <cassert>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 using namespace coop::mmo;
 
@@ -29,9 +31,24 @@ Realm posted(uint64_t t) {
 } // namespace
 
 int main() {
-  assert(join_body(31, 2009219326u, 76561198000000001ull, "v0.11.0-1464-g5474096e", 26123051) ==
-         R"({"wire":1,"protocol":31,"region":2009219326,"caps":0,"group":{"host":"76561198000000001","members":[]},)"
-         R"("mod_version":"0.11.0","build":26123051})");
+  assert(join_body(31, 2009219326u, 76561198000000001ull, {}, "v0.11.0-1464-g5474096e", 26123051) ==
+         R"({"wire":)" + std::to_string(kRealmWire) +
+             R"(,"protocol":31,"region":2009219326,"caps":0,"group":{"host":"76561198000000001","members":[]},)"
+             R"("mod_version":"0.11.0","build":26123051})");
+  // A host lists her members, 7 at most.
+  std::vector<uint64_t> eight;
+  for (uint64_t i = 2; i < 10; ++i)
+    eight.push_back(76561198000000000ull + i);
+  const std::string host = join_body(31, 7, 76561198000000001ull, eight, "0.11.0", 26123051);
+  assert(host.find(R"("group":{"host":"76561198000000001","members":["76561198000000002","76561198000000003",)") !=
+             std::string::npos &&
+         host.find("76561198000000008\"]}") != std::string::npos &&
+         host.find("76561198000000009") == std::string::npos);
+  // The group: a member names her host and lists none; a host lists her members and with's SteamID, sorted, once.
+  assert(group_of(1, 9, {2, 3}, 4) == (Group{9, {}}));
+  assert(group_of(1, 0, {3, 2}, 0) == (Group{1, {2, 3}}));
+  assert(group_of(1, 0, {3, 2}, 4) == (Group{1, {2, 3, 4}}) && group_of(1, 0, {3}, 3) == (Group{1, {3}}));
+  assert(group_of(1, 0, {}, 1) == (Group{1, {}}) && group_of(1, 0, {2, 3}, 0) != group_of(1, 0, {2}, 0));
   assert(semver("dev") == "0.0.0" && semver("1.2") == "0.0.0" && semver("x10.20.30-4") == "10.20.30" &&
          semver("0.11.0") == "0.11.0" && semver("v1.2.3.4") == "1.2.3");
 
@@ -281,6 +298,16 @@ int main() {
     a.want(false, 100);
     a.ended(End::left, Bye::leave, 110);
     assert(!a.joined(110) && a.phase() == Phase::off);
+  }
+  // A new group while on starts a new join. The answer to the join of the old group is dropped.
+  {
+    Realm a = posted(0);
+    a.regroup(5);
+    assert(!a.answer(read_answer(200, kSeat), 10) && a.phase() == Phase::signing);
+    assert(a.pass(10, true, false) == Do::post && a.answer(read_answer(200, kSeat), 20));
+    a.welcomed();
+    a.regroup(500);
+    assert(a.phase() == Phase::signing && a.pass(500, true, false) == Do::post);
   }
   // A map change while on starts a new join.
   {

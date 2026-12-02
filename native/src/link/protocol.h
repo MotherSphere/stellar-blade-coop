@@ -1201,8 +1201,9 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // realm (online/mmo/): "realm on" and "realm off" (join or leave the SBO shared world), "realm map <hash>" (the map's
 // hash, online/mmo/hash.lua's FNV-1a 32 of its package path, 0 for none; Lua sends it at each map change) and "realm at
 // <x> <y> <z> <yaw>" (EVE's place in whole centimetres within kMaxSpotAt and her yaw in whole degrees within
-// kMaxSpotYaw, as Lua reads it while realm is on).
-enum class RealmAsk : uint8_t { on, off, map, at };
+// kMaxSpotYaw, as Lua reads it while realm is on). "realm with <steamid>" and "realm with off" add a SteamID to her
+// join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host).
+enum class RealmAsk : uint8_t { on, off, map, at, with };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1270,6 +1271,7 @@ struct Request {
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
   RealmAsk realm = RealmAsk::off; // realm: what.
   uint32_t map_hash = 0;          // realm map: the hash. realm at uses at.
+  uint64_t realm_with = 0;        // realm with: the SteamID, 0 for off.
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
   std::string text;             // mark: its text, or empty. gift: the payload. guardtext: what follows the word.
@@ -1808,6 +1810,9 @@ inline Request parse_request(std::string text) {
   } else if (uint64_t hash = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "map" && number(f[2], hash) &&
                                 hash <= UINT32_MAX) {
     r.command = Command::realm, r.realm = RealmAsk::map, r.map_hash = static_cast<uint32_t>(hash);
+  } else if (uint64_t id = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "with" &&
+                              (f[2] == "off" || (f[2].size() == 17 && number(f[2], id) && id))) {
+    r.command = Command::realm, r.realm = RealmAsk::with, r.realm_with = id;
   } else if (text.rfind("realm at ", 0) == 0) {
     std::string w[6];
     bool ok = split(text, w, 6, nullptr);

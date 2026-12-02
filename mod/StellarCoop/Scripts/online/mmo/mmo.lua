@@ -8,7 +8,7 @@
 -- nil; map_of(eve); place(eve) -> x, y, z (cm), yaw (degrees); tell(fn(words) -> text); log(line).
 local Rule=require('online.mmo.rule')
 local Mmo={}
-Mmo.USE='Use: coop realm [on|off|status]'
+Mmo.USE='Use: coop realm [on|off|status|with <steamid>|with off]'
 Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 function Mmo.new(o)
     local self={}
@@ -51,7 +51,13 @@ function Mmo.new(o)
             end
         end
     end
-    function self.command(sub)
+    function self.command(sub,arg)
+        if sub=='with' then -- A member bot's SteamID listed in her join, or none: the one-PC group test.
+            if arg~='off' and not (arg and arg:match('^%d+$') and #arg==17) then return false,Mmo.USE end
+            local ok,why=o.ask('realm with '..arg)
+            return ok,ok and ('realm with '..arg) or why
+        end
+        if arg~=nil then return false,Mmo.USE end
         if sub=='on' or sub=='off' then
             -- A build without the SBO sign-in says signin=0: its native part refuses realm on too.
             local r=Rule.read(o.status())
