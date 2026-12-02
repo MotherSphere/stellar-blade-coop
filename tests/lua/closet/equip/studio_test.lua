@@ -468,6 +468,102 @@ run('studio_test', {
         w.studio.tick() eq(layers_of(), 'options colour shape!', 'tick 3: shape from scratch')
         w.studio.tick() eq(layers_of(), '', 'quiet after the last')
     end),
+    -- Perf round 7 (run21: 'tick took 1747.0 ms ... eve paint 1747.0'): a new look's first paint runs as a paced job.
+    -- An options painter of 20 slots at 3 ms each is split over ticks, none over the budget by more than one slot;
+    -- the colour painter starts only after its last slot.
+    a_first_paint_is_split_over_ticks_under_the_budget = done(function()
+        local Pace = require('closet.pace')
+        local slow = {slots = 0, tick = function() end, toggles = function() end}
+        local answers = {owns = function() return false end, holds = function() return false end, shaped = function() end}
+        -- A painter of 20 slots at 3 ms each that keeps its place as closet/options.lua's does.
+        function slow.painter()
+            local done = 20
+            return function(_, again, go_on)
+                if again and not go_on then done = 0 end
+                local worked = false
+                while done < 20 do
+                    if worked and Pace.over() then return 1, 'budget' end
+                    worked, done = true, done + 1
+                    slow.w.now, slow.slots = slow.w.now + 0.003, slow.slots + 1
+                end
+                return 1, false
+            end, answers
+        end
+        local w = world({split = true, options = slow})
+        slow.w = w
+        ok(w.studio.show(SUIT_LOOK))
+        local ticks, most = 0, 0
+        while slow.slots < 20 and ticks < 50 do
+            local t0 = w.now
+            w.studio.tick()
+            ticks = ticks + 1
+            most = math.max(most, w.now - t0)
+            if slow.slots < 20 then eq(#by(w, 'colour1'), 0, 'no colour paint before the last options slot') end
+        end
+        eq(slow.slots, 20, 'every slot painted') eq(ticks, 10, 'two slots a tick')
+        ok(most <= Pace.BUDGET + 0.003 + 1e-9, 'no tick over the budget by more than one slot')
+        w.studio.tick()
+        local colour = by(w, 'colour1')
+        eq(#colour, 1, 'the colour painter next') eq(colour[1].again, true, 'its first paint')
+        eq(slow.slots, 20, 'the options painter not again')
+        eq(count(w, 'studio: eve steps'), 0, 'no tick slow')
+    end),
+    -- A slow step names itself: an EVE tick of Studio.SLOW s or more logs the time of each step it ran.
+    a_slow_eve_tick_names_its_steps = done(function()
+        local slow = {}
+        function slow.painter() return function() slow.w.now = slow.w.now + 0.020; return 0 end end
+        slow.tick = function() end
+        local w = world({colour = slow})
+        slow.w = w
+        ok(w.studio.show(SUIT_LOOK))
+        w.studio.tick()
+        eq(count(w, 'studio: eve steps (ms): colour 20.0'), 1)
+    end),
+    -- Perf round 7 (run21: the async warm asked TK_REKU251226A's mesh alone): the finish textures of the current values
+    -- (the options layer's assets) and the variant's Parameters textures are asked with the mesh, before it.
+    warm_asks_the_finish_and_parameter_textures = done(function()
+        local L = {tick = function() end, toggles = function() end}
+        function L.painter() return function() return 0, false end, {} end
+        function L.assets(fit) return fit == 'p.suit' and {'/Game/P/T0.T0', '/Game/P/T1.T1'} or {} end
+        local w = world({options = L})
+        local Studio = require('closet.equip.studio')
+        local f = require('closet.fits').get('p.suit')
+        f.Parameters = {{ParamType = 'Texture', ParamName = 'Base', MaterialIndex = 0, Value = '/Game/P/T9.T9'},
+            {ParamType = 'Scalar', ParamName = 'Shine', MaterialIndex = 0, Value = 0.5}, {ParamType = 'Texture',
+                ParamName = 'Again', MaterialIndex = 1, Value = '/Game/P/T1.T1'}}
+        local kept = w.assets[SUIT]
+        w.assets[SUIT] = nil
+        local asked, sync = {}, {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function(p) asked[#asked + 1] = p; w.assets[p] = p == SUIT and kept or mesh(p, 1) end
+        w.studio.actor()
+        eq(w.studio.warm('p.suit'), true)
+        same(asked, {'/Game/P/T0.T0', '/Game/P/T1.T1', '/Game/P/T9.T9', SUIT}, 'the textures once each, the mesh last')
+        eq(#sync, 0, 'no synchronous load')
+        f.Parameters = nil
+    end),
+    -- The options painter's route on the studio: a finish in memory is found with no load; a missing one is asked
+    -- async once and waited for ASYNC_WAIT s, then left to the paint's own load.
+    the_studio_route_asks_a_finish_async_then_stops_waiting = done(function()
+        local L = {tick = function() end, toggles = function() end}
+        function L.painter(route) L.route = L.route or route; return function() return 0, false end, {} end
+        local w = world({options = L})
+        local Studio = require('closet.equip.studio')
+        local asked = {}
+        Studio.done_loading = function() return true end
+        Studio.load_async = function(p) asked[#asked + 1] = p end
+        local T = '/Game/P/T5.T5'
+        eq(L.route.find(T), nil, 'not in memory')
+        eq(L.route.ask(T), false, 'no studio yet: not waited for')
+        w.studio.actor()
+        eq(L.route.ask(T), true, 'asked') eq(L.route.ask(T), true, 'waiting') same(asked, {T}, 'asked once')
+        w.assets[T] = mesh(T, 1)
+        eq(L.route.find(T), w.assets[T], 'in: found')
+        w.now = w.now + Studio.ASYNC_WAIT * 2
+        eq(L.route.ask('/Game/P/T6.T6'), true)
+        eq(L.route.ask(T), false, 'after the wait: loaded in the paint')
+    end),
     -- Perf round 3 (per-frame garbage): a quiet tick reads the studio's values into a kept array, no string or table.
     a_quiet_tick_allocates_almost_nothing = done(function()
         local w = world()

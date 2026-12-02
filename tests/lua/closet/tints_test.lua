@@ -55,6 +55,40 @@ end
 local function last(w) return w.paints[#w.paints] end
 
 run('tints_test', {
+    -- Perf round 7: inside a closet/pace.lua span a tint read stops at the budget (nil) and goes on at the next call;
+    -- the parts it ends with are the ones a read run through gives.
+    a_paced_tint_read_goes_on_over_calls = function()
+        world()
+        local Pace = require('closet.pace')
+        local Tints = require('closet.tints')
+        local function body()
+            local c = obj('/Game/Level.Level:PersistentLevel.Studio.Mesh')
+            c.SkeletalMesh = obj(SB_SUIT)
+            c.SkeletalMesh.Materials = {}
+            for i = 1, 6 do
+                c.SkeletalMesh.Materials[i] = {MaterialInterface = mat(SB_SUIT .. ':M' .. i, i % 2 == 0 and {'BaseTint'} or {})}
+            end
+            function c:GetNumMaterials() return #self.SkeletalMesh.Materials end
+            function c:GetMaterial(i) return self.SkeletalMesh.Materials[i + 1].MaterialInterface end
+            return c
+        end
+        local slots = {[0] = 'FullOutfit', [1] = 'FullOutfit', [2] = 'FullOutfit', [3] = 'FullOutfit', [4] = 'FullOutfit',
+            [5] = 'FullOutfit'}
+        local c = body()
+        local whole = Tints.new({}).tinted({{c = body(), fit = 'f', mesh = SB_SUIT, slots = slots}}, false, 1, 'eve')
+        local t = Tints.new({})
+        local now = 0
+        local clock = function() now = now + 0.003; return now end
+        local calls, out = 0, nil
+        while not out and calls < 20 do
+            Pace.start(clock)
+            out = t.tinted({{c = c, fit = 'f', mesh = SB_SUIT, slots = slots}}, false, 1, 'eve')
+            Pace.stop()
+            calls = calls + 1
+        end
+        ok(out, 'ended') ok(calls >= 3, 'split over ' .. calls .. ' calls')
+        same(out[1].tints, whole[1].tints, 'the same tint names') same(out[1].slots, whole[1].slots, 'the same slots')
+    end,
     sbs_suit_is_painted_with_its_tint_names = function()
         local w = world()
         w.tints.tick()

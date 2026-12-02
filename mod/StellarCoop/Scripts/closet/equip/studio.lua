@@ -24,6 +24,7 @@ local Made=require('closet.head.made')
 local Tints=require('closet.tints')
 local Comrades=require('closet.equip.comrades')
 local Debug=require('closet.debug')
+local Pace=require('closet.pace')
 local Studio={FIND=1} -- s between two walks for the studio while none is found (FindAllOf walks every object).
 -- Perf round: a tick whose quiet signature (Studio.quiet) is unchanged does nothing; a full tick still runs every
 -- RECHECK s (SB may set a material on a component whose mesh stayed: no signature sees that).
@@ -120,6 +121,12 @@ function Studio.new(o)
     local said,again_said=false,false -- 'no studio' logged; a failed put-on-again logged.
     local painted=nil -- dress.applied() at the last paint.
     local stage=3 -- The painters the look shown has had their first paint from: 1 options, 2 colour, 3 shape.
+    -- Perf round 7 (run21: 'tick took 1747.0 ms ... eve paint 1747.0' on TK_REKU251226A): a paint of the look runs as a
+    -- job inside a closet/pace.lua span of Pace.BUDGET s a tick; a painter stopped at the budget goes on at the next
+    -- tick. job: {on, n (the painters it runs: 1 options, 2 colour, 3 shape), at (the one under way), go (that one
+    -- goes on), colour (the colour painter's parts once read)}. pend: the options painter waits for a finish texture's
+    -- async load (painted again each tick until it is in).
+    local job,pend={on=false},false
     local dumped_mats={} -- Mesh paths whose material parameter names were logged this Lua load.
     local scanned=false -- A one-shot walk of nearby preview meshes (note 22, 23, 28).
     local look_sig=nil -- Mesh_Body's and the comrades' bodies' meshes at the last component dump.
@@ -131,7 +138,10 @@ function Studio.new(o)
     local tints=Tints.new({log=log,fits=o.fits})
     local stock_n=tints.stock_n
     -- The studio's own painters: the colour and shape ones ask the options painter's answers (owns, holds, shaped).
-    local paint_options,answers=o.options.painter()
+    -- route: the options painter's finishes found with no load and asked async (filled once the warm's loaders are
+    -- made, below).
+    local route={}
+    local paint_options,answers=o.options.painter(route)
     local paint_colour=o.colour.painter(answers)
     local paint_shape=o.shape.painter(answers)
     -- The kept studio while it lives under its full name, else nil. No walk. Perf round 4 (run18: about 3.8 KB of
@@ -200,7 +210,7 @@ function Studio.new(o)
         dress=Dress.new({log=log,her=live,body=body_of,watch=false,parts=o.parts==true,head=head,fits=o.fits,
             packs=o.packs,toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
         for _,c in ipairs(comrades) do c.reset() end
-        painted,stock_painted,look_sig=nil,nil,nil
+        painted,stock_painted,look_sig,job.on,pend=nil,nil,nil,false,false
     end
     make()
     -- The studio: the kept one, else a new one found (at most once a FIND s while none is found). A kept one that went
@@ -555,12 +565,39 @@ function Studio.new(o)
         end
         return n
     end
+    -- The options painter's route: a finish in memory and loaded through, else asked async once (with the studio as
+    -- context) and waited for ASYNC_WAIT s; no studio, async off or a raise: not waited for (loaded in the paint).
+    local route_asked={}
+    function route.find(p)
+        if loaded(p)==false then return nil end
+        return object(p)
+    end
+    function route.ask(p)
+        local t=route_asked[p]
+        if t then return clock()-t<Studio.ASYNC_WAIT end
+        local a=not async_off and live()
+        if not a then return false end
+        uuid=uuid+1
+        if not pcall(Studio.load_async,p,a,uuid) then return false end
+        route_asked[p]=clock()
+        return true
+    end
     function self.warm(fit)
         if fit~=warm_fit then
             warm_fit,warm_paths,warm_i,async,flush=fit,{},1,nil,false
             local f=(o.fits or Fits).get(fit)
-            local function add(p) if type(p)=='string' and p~='' then warm_paths[#warm_paths+1]=p end end
+            local added={}
+            local function add(p)
+                if type(p)=='string' and p~='' and not added[p] then added[p]=true; warm_paths[#warm_paths+1]=p end
+            end
             if f then
+                -- Perf round 7 (run21: the async warm asked TK_REKU251226A's mesh alone, then its first paint loaded
+                -- 28 finish textures in one tick, 1747 ms): the finish textures of the current values and the
+                -- variant's Parameters textures come in with the rest.
+                if o.options and o.options.assets then for _,p in ipairs(o.options.assets(fit)) do add(p) end end
+                for _,x in ipairs(type(f.Parameters)=='table' and f.Parameters or {}) do
+                    if type(x)=='table' and x.ParamType=='Texture' then add(x.Value) end
+                end
                 for _,m in ipairs(type(f.Materials)=='table' and f.Materials or {}) do add(m) end
                 add(f.PhysicsAsset)
                 add(f.PonyPhysics) -- A pack hair's collision (Fits.pack: the variant's), resolved by the head wear.
@@ -691,9 +728,45 @@ function Studio.new(o)
         if eve==nil then eve=eve_tick(a) end
         return eve and full_n>=stock
     end
+    -- Perf round 7: the time an EVE tick spent in each step, said when the tick took Studio.SLOW s or more. lap(name)
+    -- ends the step under way and starts name (nil: none).
+    local STEPS={'body','wear','differs','again','parts','tinted','options','colour','shape'}
+    local spent,step,step_at={},nil,0
+    local function lap(name)
+        local now=clock()
+        if step then spent[step]=spent[step]+now-step_at end
+        step,step_at=name,now
+    end
+    -- The job's painters from the one under way (job.at) to job.n, each first paint of the look its again one, within
+    -- the span; true when the last one ended. colour_of() gives the colour painter's parts, nil when its tint read
+    -- stopped at the budget.
+    local function run_job(parts,colour_of)
+        while job.at<=job.n do
+            local k,more=job.at,nil
+            if k==1 then
+                lap('options')
+                more=select(2,paint_options(parts,stage<1,job.go))
+                pend=more=='wait'
+            elseif k==2 then
+                job.colour=job.colour or colour_of()
+                if not job.colour then return false end
+                lap('colour')
+                more=select(2,paint_colour(job.colour,stage<2,job.go))
+            else
+                lap('shape')
+                paint_shape(parts,stage<3)
+            end
+            if more=='budget' then job.go=true; return false end
+            job.at,job.go=k+1,false
+            if job.at<=job.n and Pace.over() then return false end
+        end
+        stage=math.max(stage,job.n)
+        return true
+    end
     -- EVE's part of a full tick: true when it ended with nothing left to do.
-    function eve_tick(a)
+    local function eve_run(a)
         local plan=choices and dress.plan()
+        lap('body')
         -- A look of ours not put on yet (no plan) is left to the wear below.
         local fine,e=pcall(sb_body,a,plan and plan.body or (choices~=nil and plan==nil))
         if not fine and not sb_said.err then sb_said.err=true; log("studio: SB's suit not read: "..tostring(e)) end
@@ -701,6 +774,7 @@ function Studio.new(o)
             local parts,key=stock_of(body_of(a),'eve')
             local again=key~=stock_painted
             stock_painted,painted=key,nil
+            lap('colour')
             paint_colour(parts,again)
             return true
         end
@@ -709,8 +783,11 @@ function Studio.new(o)
         local ok,why=true,nil
         local first=not dress.plan()
         -- wore only when the wear held: a failed one does not keep the comrades' wears waiting.
-        if first then what='eve wear'; ok,why=dress.wear(choices); wore=wore or ok
-        elseif differs(a) then what='eve again'; ok,why=dress.again() end
+        if first then lap('wear'); what='eve wear'; ok,why=dress.wear(choices); wore=wore or ok
+        else
+            lap('differs')
+            if differs(a) then lap('again'); what='eve again'; ok,why=dress.again() end
+        end
         if not ok then
             if not again_said then again_said=true; log('studio: not dressed again: '..tostring(why)) end
             return false
@@ -718,27 +795,58 @@ function Studio.new(o)
         again_said=false
         if first and Studio.SPLIT then return false end -- Its first paint at the next tick.
         what='eve paint'
+        lap('parts')
         local parts=dress.parts()
         if not parts then return false end
         local gen=dress.applied()
-        local key,colour=tostring(gen),nil
-        if dress.plan().body then colour=tinted(parts,false,gen,'eve') else
+        local key,base=tostring(gen),nil
+        if not dress.plan().body then
             -- A look with no body (game log 30 Nov 2026 19:17): SB's suit on Mesh_Body is a stock look, tinted as one.
             -- dress.parts()'s first part is that body with no slot (its mesh at wear time): SB's suit of now instead.
-            colour=stock_parts(body_of(a),'eve')
-            key=key..' stock '..parts_key(colour)
-            for _,p in ipairs(tinted({table.unpack(parts,2)},false,gen,'eve')) do colour[#colour+1]=p end
+            lap('tinted')
+            base=stock_parts(body_of(a),'eve')
+            key=key..' stock '..parts_key(base)
+        end
+        -- The colour painter's parts, read in its own step (perf round 7: the tint read of every slot ran in the
+        -- options painter's tick before).
+        local function colour_of()
+            lap('tinted')
+            if not base then return tinted(parts,false,gen,'eve') end
+            local rest=tinted({table.unpack(parts,2)},false,gen,'eve')
+            if not rest then return nil end
+            for _,p in ipairs(rest) do base[#base+1]=p end
+            return base
         end
         local again=key~=painted
         painted=key
-        if again then stage=0 end
-        -- One more painter a tick, its first paint of the look its 'again' one; the ones before go on as usual.
-        local n=Studio.SPLIT and stage+1 or 3
-        paint_options(parts,stage<1)
-        if n>=2 then paint_colour(colour,stage<2) end
-        if n>=3 then paint_shape(parts,stage<3) end
-        stage=math.max(stage,n)
-        return stage>=3 -- Not quiet before the last painter had its first paint.
+        if again then stage,job.on,pend=0,false,false end
+        -- SPLIT: one more painter a job until each had its first paint; then every painter, a value change painted
+        -- within the budget too.
+        if not job.on then
+            job.on,job.n,job.at,job.go,job.colour=true,(stage>=3 or not Studio.SPLIT) and 3 or stage+1,1,false,nil
+        end
+        Pace.start(clock)
+        local fine2,ended=pcall(run_job,parts,colour_of)
+        Pace.stop()
+        if not fine2 then job.on=false; error(ended,0) end
+        if not ended then return false end
+        job.on=false
+        return stage>=3 and not pend -- Not quiet before the last painter had its first paint and every finish is in.
+    end
+    function eve_tick(a)
+        for _,k in ipairs(STEPS) do spent[k]=0 end
+        step=nil
+        local t0=clock()
+        local r=eve_run(a)
+        lap(nil)
+        if clock()-t0>=Studio.SLOW then
+            local out={}
+            for _,k in ipairs(STEPS) do
+                if spent[k]>0 then out[#out+1]=('%s %.1f'):format(k,spent[k]*1000) end
+            end
+            log('studio: eve steps (ms): '..table.concat(out,', '))
+        end
+        return r
     end
     -- A comrade's preview (kind: 'lily', 'adam', 'drone'): a fit (our row on its Clothes list), false (SB's row: SB's
     -- own), nil (off its list: its closet choice). Shown at the next tick, on its body only: a comrade's outfit is never

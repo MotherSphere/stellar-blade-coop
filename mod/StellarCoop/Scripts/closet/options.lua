@@ -67,6 +67,7 @@
 local U=require('core.unreal')
 local Fits=require('closet.fits')
 local Colour=require('closet.colour')
+local Pace=require('closet.pace')
 local Options={}
 Options.FILE='coop-closet-options.txt'
 Options.CHECK=1 -- s: how often the shape keys written are read back.
@@ -261,12 +262,21 @@ function Options.new(o)
         end
     end
     -- A finish's texture, nil when it does not load (said once; a texture the engine freed is found again).
-    local function texture(path)
+    -- route (the studio painter's, perf round 7: run21's 1747 ms tick loaded TK_REKU251226A's 28 finishes one by one):
+    -- {find=fn(path)->obj|nil, a lookup with no load; ask=fn(path)->true while an async load of it is under way}.
+    -- A texture not in memory is then asked and left for a later paint (route.waiting); one still not in after the
+    -- ask's wait is loaded here as before (said in the log).
+    local function texture(path,route)
         local t=textures[path]
         if t==false then return nil end
         if t and U.valid(t) then return t end
+        local found=route and route.find(path)
+        if route and not found then
+            if route.ask(path) then route.waiting=true; return nil end
+            log('options: '..tostring(path)..' not in after its async load: loaded in this frame')
+        end
         local ok,got=pcall(function()
-            local x=U.valid(StaticFindObject(path))
+            local x=found or U.valid(StaticFindObject(path))
             if not x then
                 pcall(LoadAsset,path)
                 x=U.valid(StaticFindObject(path))
@@ -563,6 +573,18 @@ function Options.new(o)
             if x==lead then return self.get(fit,v,kind..':'..n) end
         end
     end
+    -- The finish textures fit's current values paint (each TextureOptions control's option, a follower's its
+    -- leader's), known missing ones left out: closet/equip/studio.lua's warm asks them before the wear (perf round 7).
+    function self.assets(fit)
+        local f,out=Fits.get(fit),{}
+        local list=f and type(f.Controls)=='table' and f.Controls.TextureOptions
+        for _,c in ipairs(type(list)=='table' and list or {}) do
+            local v=type(c)=='table' and value_of(fit,f.Variant,'finish',list,c)
+            local path=math.type(v) and type(c.Textures)=='table' and c.Textures[v+1]
+            if type(path)=='string' and path~='' and textures[path]~=false then out[#out+1]=path end
+        end
+        return out
+    end
     -- The stock hair fit worn in parts, or nil: a stock ponytail follows its variant and values.
     local function stock_hair(parts)
         for _,part in ipairs(parts) do
@@ -572,12 +594,17 @@ function Options.new(o)
     end
     -- Every material value and shape key of each worn pack outfit on its component, kept in state st ({slots, morphs,
     -- owned, held}). Returns the values written and how many parts it painted.
-    local function paint_in(st,parts)
-        local kept,mine_now,held_now,shaped={},{},{},{}
-        local wrote,painted_parts=0,0
+    -- Perf round 7: r (a run, the studio painter's) keeps the paint's place. Each slot value or shape key is a unit;
+    -- once closet/pace.lua's span is spent (Pace.over, asked before each unit but a call's first) the paint stops and
+    -- answers nil. The next call with the same r skips the units done (no engine call) and goes on. Outside a span it
+    -- runs through in one call.
+    local function paint_in(st,parts,r)
+        r=r or {}
+        if not r.kept then r.kept,r.mine,r.held,r.shaped,r.hits,r.wrote,r.done={},{},{},{},{},0,0 end
+        local kept,mine_now,held_now,shaped=r.kept,r.mine,r.held,r.shaped
+        local u,worked=0,false
         local hair_fit,hair=stock_hair(parts)
         for i,part in ipairs(parts) do
-            local hit=false
             local f=part.c and Fits.PACKS[part.fit]
             local cfg=f and f.Controls
             local follows=part.head and Fits.follows(hair,f)
@@ -588,7 +615,10 @@ function Options.new(o)
                     for n,c in ipairs(list) do
                         for _,index in ipairs(indices_of(c)) do
                             local name=type(c.ParamName)=='string' and c.ParamName
-                            if name then
+                            if name then u=u+1 end
+                            if name and u>r.done then
+                                if worked and Pace.over() then return nil end
+                                worked,r.done=true,u
                                 local lead_fit,lead_n=part.fit,n -- The control whose value it takes.
                                 local value
                                 if follows then
@@ -611,13 +641,13 @@ function Options.new(o)
                                 if kind=='colour' then value={R=value.R,G=value.G,B=value.B,A=value.A}
                                 elseif kind=='finish' then
                                     local path=type(c.Textures)=='table' and c.Textures[value+1]
-                                    value=type(path)=='string' and texture(path) or nil
+                                    value=type(path)=='string' and texture(path,st.route) or nil
                                 end
                                 local key=i..':'..index
                                 local s=kept[key] or mine(st.slots[key],part.c) or instance(part.c,index)
                                 if s then
-                                    kept[key],hit=s,true
-                                    if value~=nil then put(s,kind,name,value); wrote=wrote+1 end
+                                    kept[key],r.hits[i]=s,true
+                                    if value~=nil then put(s,kind,name,value); r.wrote=r.wrote+1 end
                                 end
                             end
                         end
@@ -627,19 +657,23 @@ function Options.new(o)
                 for _,c in ipairs(list) do
                     local name=type(c)=='table' and (type(c.ShapeKeyName)=='string' and c.ShapeKeyName~='' and
                         c.ShapeKeyName or type(c.DisplayName)=='string' and c.DisplayName~='' and c.DisplayName)
-                    if name then
+                    if name then u=u+1 end
+                    if name and u>r.done then
+                        if worked and Pace.over() then return nil end
+                        worked,r.done=true,u
                         local value=value_of(part.fit,f.Variant,'shape',list,c)
                         local key=i..':'..name
                         local was=st.morphs[key]
-                        shaped[key],hit={c=part.c,name=name,v=value},true
-                        if not (was and was.v==value) then morph(part.c,name,value); wrote=wrote+1 end
+                        shaped[key],r.hits[i]={c=part.c,name=name,v=value},true
+                        if not (was and was.v==value) then morph(part.c,name,value); r.wrote=r.wrote+1 end
                     end
                 end
             end
-            if hit then painted_parts=painted_parts+1 end
         end
+        local painted_parts=0
+        for _ in pairs(r.hits) do painted_parts=painted_parts+1 end
         st.slots,st.morphs,st.owned,st.held=kept,shaped,mine_now,held_now
-        return wrote,painted_parts
+        return r.wrote,painted_parts
     end
     local function paint(parts) return paint_in(st,parts) end
     -- A paint of the values on another parts list (the Equipment page's studio) with its own state: it never gives back
@@ -648,20 +682,32 @@ function Options.new(o)
     -- The second value answers holds, owns and shaped for this painter's state (the studio's colour and shape painters).
     -- Perf round (as closet/colour.lua's painter): a paint with the same parts (component, fit, mesh), the same values
     -- (changed) and the same catalogue as the last one makes no engine call; again always paints.
-    function self.painter()
-        local own={slots={},morphs={},owned={},held={}}
-        local drawn,n=nil,0
-        return function(parts,again)
+    -- Perf round 7: route is texture()'s (the studio painter's), nil: a finish loads in the paint. paint(parts,again,
+    -- go_on) also answers more: 'budget' when the paint stopped at its span's budget (a later call with go_on and the
+    -- same parts key goes on from there, again ignored), 'wait' when a finish waits for its async load (painted at the
+    -- next call), else false.
+    function self.painter(route)
+        local own={slots={},morphs={},owned={},held={},route=route}
+        local drawn,n,run,run_key=nil,0,nil,nil
+        return function(parts,again,go_on)
             local bits={tostring(changed),tostring(Fits.PACKS)}
             for _,part in ipairs(parts) do
                 local ok,at=pcall(U.address,part.c)
                 bits[#bits+1]=tostring(ok and at or part.c)..'|'..tostring(part.fit)..'|'..tostring(part.mesh)
             end
             local key=table.concat(bits,';')
-            if not again and key==drawn then return n end
-            if again then own.slots,own.morphs={},{} end
-            n,drawn=select(2,paint_in(own,parts)),key
-            return n
+            if not (go_on and run and key==run_key) then
+                if not again and key==drawn then return n,false end
+                if again then own.slots,own.morphs={},{} end
+                if route then route.waiting=false end
+                run,run_key={},key
+            end
+            local _,got=paint_in(own,parts,run)
+            if got==nil then return n,'budget' end
+            n,run=got,nil
+            local wait=route~=nil and route.waiting==true
+            drawn=not wait and key or nil
+            return n,wait and 'wait' or false
         end,answers(own)
     end
     -- A variant or toggle change of a worn outfit shown (a head fit: put on again by head.rewear); one that cannot show

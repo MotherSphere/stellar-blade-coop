@@ -58,6 +58,7 @@
 -- Tint' is the cloth tint of 446 controls in 37 packs, 'EmissiveColor' the glow of 117 controls in 15 packs.
 local U=require('core.unreal')
 local Slots=require('closet.slots')
+local Pace=require('closet.pace')
 local Colour={}
 Colour.FILE='coop-closet-colour.txt'
 Colour.ROLES={'primary','secondary','accent','glow'} -- The Colour tab's rows, in order.
@@ -279,44 +280,55 @@ function Colour.new(o)
     -- The palette on the worn parts; the slots it no longer reaches given back. st.slots: the slots this painter
     -- coloured ('part:slot' -> its record); st.options: the options answers it asks (o.options when none). Returns how
     -- many parts it coloured.
-    local function paint_in(st,parts)
+    -- Perf round 7 (closet/options.lua's paint_in): r keeps the paint's place, a slot a unit; nil when it stopped at
+    -- closet/pace.lua's budget (the next call with r goes on), else how many parts it painted.
+    local function paint_in(st,parts,r)
         local options=st.options or o.options
         local function owned(c,index) return options~=nil and options.owns(c,index) end
-        local kept,coloured,back,n={},0,0,0
+        r=r or {}
+        if not r.kept then r.kept,r.hits,r.coloured,r.done={},{},0,0 end
+        local kept,back,n=r.kept,0,0
+        local u,worked=0,false
         for i,part in ipairs(parts) do
-            local hit=false
             for index,slot in pairs(part.slots) do
-                local role=Colour.role(slot)
-                local p=role and palette[role]
-                p=p and p.on and p or nil
-                local tint=role~='glow' and p
-                local glow=role=='glow' and p
-                local maps=Slots.group(slot)=='head' and hair_maps() or nil
-                local hair_paint=maps and next(maps)~=nil
-                local key=i..':'..index
-                local name=part.tints and part.tints[index] or TINT -- A stock material's own tint (studio.lua).
-                local s=(tint or glow or hair_paint) and not owned(part.c,index)
-                    and (mine(st.slots[key],part.c) or part.c and instance(part.c,index,name))
-                if s then
-                    kept[key],coloured,hit=s,coloured+1,true
-                    if hair_paint then
-                        -- Head slots: Global roles write the pack's real params (note 30), not Base Color Tint.
-                        for map_role,param in pairs(maps) do
-                            local rp=palette[map_role]
-                            rp=rp and rp.on and rp or nil
-                            local was=s.was[param] or {R=1,G=1,B=1,A=1}
-                            put(s,param,rp and {R=rp.R,G=rp.G,B=rp.B,A=was.A} or nil)
+                u=u+1
+                if u>r.done then
+                    if worked and Pace.over() then return nil end
+                    worked,r.done=true,u
+                    local role=Colour.role(slot)
+                    local p=role and palette[role]
+                    p=p and p.on and p or nil
+                    local tint=role~='glow' and p
+                    local glow=role=='glow' and p
+                    local maps=Slots.group(slot)=='head' and hair_maps() or nil
+                    local hair_paint=maps and next(maps)~=nil
+                    local key=i..':'..index
+                    local name=part.tints and part.tints[index] or TINT -- A stock material's own tint (studio.lua).
+                    local s=(tint or glow or hair_paint) and not owned(part.c,index)
+                        and (mine(st.slots[key],part.c) or part.c and instance(part.c,index,name))
+                    if s then
+                        kept[key],r.coloured,r.hits[i]=s,r.coloured+1,true
+                        if hair_paint then
+                            -- Head slots: Global roles write the pack's real params (note 30), not Base Color Tint.
+                            for map_role,param in pairs(maps) do
+                                local rp=palette[map_role]
+                                rp=rp and rp.on and rp or nil
+                                local was=s.was[param] or {R=1,G=1,B=1,A=1}
+                                put(s,param,rp and {R=rp.R,G=rp.G,B=rp.B,A=was.A} or nil)
+                            end
+                        else
+                            put(s,name,tint and {R=tint.R,G=tint.G,B=tint.B,A=(s.was[name] or {A=1}).A} or nil)
+                            local was=s.was[GLOW]
+                            local bright=math.max(was.R,was.G,was.B)
+                            put(s,GLOW,glow and bright>0 and
+                                {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
                         end
-                    else
-                        put(s,name,tint and {R=tint.R,G=tint.G,B=tint.B,A=(s.was[name] or {A=1}).A} or nil)
-                        local was=s.was[GLOW]
-                        local bright=math.max(was.R,was.G,was.B)
-                        put(s,GLOW,glow and bright>0 and {R=glow.R*bright,G=glow.G*bright,B=glow.B*bright,A=was.A} or nil)
                     end
                 end
             end
-            if hit then n=n+1 end
         end
+        for _ in pairs(r.hits) do n=n+1 end
+        local coloured=r.coloured
         for key,s in pairs(st.slots) do
             if not kept[key] and not owned(s.c,s.index) then give_back(s,options); back=back+1 end
         end
@@ -346,15 +358,22 @@ function Colour.new(o)
         end
         return table.concat(bits,';')
     end
+    -- Perf round 7: paint(parts,again,go_on) also answers more: 'budget' when the paint stopped at closet/pace.lua's
+    -- budget (a later call with go_on and the same key goes on from there, again ignored), else false.
     function self.painter(options)
         local own={slots={},options=options}
-        local drawn_key,n=nil,0
-        return function(parts,again)
+        local drawn_key,n,run,run_key=nil,0,nil,nil
+        return function(parts,again,go_on)
             local key=paint_key(parts,options or o.options)
-            if not again and key==drawn_key then return n end -- Nothing changed: no engine call, no line.
-            if again then own.slots={} end
-            n,drawn_key=paint_in(own,parts),key
-            return n
+            if not (go_on and run and key==run_key) then
+                if not again and key==drawn_key then return n,false end -- Nothing changed: no engine call, no line.
+                if again then own.slots={} end
+                run,run_key={},key
+            end
+            local got=paint_in(own,parts,run)
+            if got==nil then return n,'budget' end
+            n,drawn_key,run=got,key,nil
+            return n,false
         end
     end
 

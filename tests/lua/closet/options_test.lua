@@ -564,6 +564,88 @@ local tests = {
             same({r.o.range('s', 'shape:1')}, {-2, 0, 0.5}, 'a shape key: the pack range and step')
         end)
     end,
+    -- Perf round 7 (run21: a studio tick of 1747 ms loading 28 finishes): with a route the painter never loads in its
+    -- paint while the finish's async load is under way: it answers more and paints the finish once it is in.
+    a_routed_painter_waits_for_a_finish_with_no_load = function()
+        dyed_rig(function(r)
+            local loads, gets = 0, 0
+            LoadAsset = function() loads = loads + 1 end
+            local get = HELPERS.GetAsset
+            HELPERS.GetAsset = function(...) gets = gets + 1; return get(...) end
+            local here = {}
+            local route = {find = function(p) return here[p] end, ask = function() return true end}
+            local studio = component('Studio', {3, 4, 5})
+            local parts = {{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local paint = r.o.painter(route)
+            local n, more = paint(parts, true)
+            eq(n, 1) eq(more, 'wait', 'a finish waits')
+            eq(loads, 0, 'no LoadAsset') eq(gets, 0, 'no GetAsset')
+            eq(studio.mats[3].values.BaseColor, nil, 'the finish not written yet')
+            ok(studio.mats[3].values.Metallic, 'the rest painted')
+            n, more = paint(parts)
+            eq(more, 'wait', 'painted again while it waits')
+            here['/Game/P/T0.T0'] = r.t0
+            n, more = paint(parts)
+            eq(more, false, 'in') eq(studio.mats[3].values.BaseColor, r.t0, 'the finish written')
+            eq(loads, 0) eq(gets, 0)
+            local writes = studio.mats[3].writes
+            paint(parts)
+            eq(studio.mats[3].writes, writes, 'done: the same values make no call')
+            HELPERS.GetAsset = get
+            LoadAsset = function() end
+        end)
+    end,
+    -- A finish still not in after the ask's wait is loaded in the paint, as before, and said.
+    -- Perf round 7: inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
+    -- next call with go_on; the paint split over calls ends as one paint does (the same values, the same answers).
+    a_paced_painter_goes_on_over_calls = function()
+        dyed_rig(function(r)
+            local Pace = require('closet.pace')
+            ok(r.o.step('s', 1, 'colour:1', 1, 'r')) ok(r.o.step('s', 1, 'shape:1', -1))
+            local whole, split = component('Whole', {3, 4, 5}), component('Split', {3, 4, 5})
+            r.o.painter()({{c = whole, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            local now = 0
+            local clock = function() now = now + 0.003; return now end -- 3 ms a unit.
+            local paint, answers = r.o.painter()
+            local parts = {{c = split, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local calls, more, n = 0, 'budget', nil
+            while more == 'budget' and calls < 20 do
+                Pace.start(clock)
+                n, more = paint(parts, true, calls > 0)
+                Pace.stop()
+                calls = calls + 1
+            end
+            eq(more, false) eq(n, 1, 'one part painted') ok(calls >= 3, 'split over ' .. calls .. ' calls')
+            for _, i in ipairs({3, 4, 5}) do same(split.mats[i].values, whole.mats[i].values, 'slot ' .. i) end
+            same(split.morphs, whole.morphs, 'the shape keys')
+            eq(split.creates, 3, 'one instance a slot over every call')
+            ok(answers.owns(split, 3), 'its answers once ended')
+            local writes = split.mats[3].writes
+            eq(select(2, paint(parts)), false) eq(split.mats[3].writes, writes, 'done: nothing again')
+        end)
+    end,
+    a_routed_finish_not_in_after_the_wait_loads_in_the_paint = function()
+        dyed_rig(function(r)
+            local route = {find = function() return nil end, ask = function() return false end}
+            local studio = component('Studio', {3, 4, 5})
+            local n, more = r.o.painter(route)({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(more, false) eq(studio.mats[3].values.BaseColor, r.t0, 'found by the paint')
+            eq(count(r.log, 'options: /Game/P/T0.T0 not in after its async load: loaded in this frame'), 1)
+            ok(n)
+        end)
+    end,
+    -- assets(fit): the finish textures the current values paint (closet/equip/studio.lua's warm asks them).
+    assets_give_the_current_finish_textures = function()
+        dyed_rig(function(r)
+            same(r.o.assets('s'), {'/Game/P/T0.T0'}, 'the pack value')
+            ok(r.o.set('s', 1, 'finish:1', 2))
+            same(r.o.assets('s'), {'/Game/P/T2.T2'}, 'the kept value')
+            same(r.o.finishes('s', 1), {0, 2}) -- Stripes (T1) found missing.
+            ok(r.o.set('s', 1, 'finish:1', 1))
+            same(r.o.assets('s'), {}, 'a known missing texture left out')
+            same(r.o.assets('nothing'), {}, 'no such outfit')
+        end)
+    end,
     a_finish_only_the_asset_registry_finds_is_kept = function()
         dyed_rig(function(r)
             -- Stripes (T1) is in no memory and LoadAsset finds nothing: a mod pack's texture the registry lists.

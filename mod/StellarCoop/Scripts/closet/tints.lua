@@ -10,6 +10,7 @@
 -- off (the palette's empty paint) and at coop off.
 local U=require('core.unreal')
 local Made=require('closet.head.made')
+local Pace=require('closet.pace')
 local Tints={}
 -- The tint parameters read on the studio's materials (game log 30 Nov 2026): BaseTint (CH_P_EVE_46, MA_Skin_EVE,
 -- MA_NPC_01_Upper_2), Base Color Tint (MI_CH_P_EVE_Fusion_Suit03), Tint (MA_CH_NPC_01_Cloth). The first one a
@@ -141,9 +142,13 @@ function Tints.new(o)
     -- component, mesh, slots and gen (dress.applied: a new look's materials). A stock part (no fit, or a stock fit)
     -- says what it found once ('colour: <label> ...'); stock_n[side] keeps its count for the Colour and options page.
     local tint_cache,cached={},0
+    -- Perf round 7 (run21: about 39 slots read in the 1747 ms studio tick): a read stopped at closet/pace.lua's budget
+    -- (asked before each slot but a call's first) is kept here by its key and goes on at the next call; that call
+    -- answers nil. Outside a span every read runs through.
+    local reading={}
     local slots_said={} -- Meshes whose slot line was said this Lua load.
     function self.tinted(parts,strict,gen,side)
-        local out={}
+        local out,worked={},false
         for _,p in ipairs(parts or {}) do
             local c=p.c and U.valid(p.c)
             if p.head or not c then out[#out+1]=p else
@@ -154,9 +159,12 @@ function Tints.new(o)
                     ..tostring(strict)..'|'..tostring(gen)
                 local t=tint_cache[key]
                 if not t then
-                    if cached>=64 then tint_cache,cached={},0 end
-                    t={slots={},tints={},names={},n=0,read={}}
-                    for _,index in ipairs(idx) do
+                    t=reading[key] or {slots={},tints={},names={},n=0,read={},at=0}
+                    reading[key]=nil
+                    for k=t.at+1,#idx do
+                        if worked and Pace.over() then reading[key]=t; return nil end
+                        worked,t.at=true,k
+                        local index=idx[k]
                         local name,seen=Tints.tint_of(c,index,strict)
                         t.read[#t.read+1]=('%d %s: %s%s -> %s'):format(index,tostring(p.slots[index]),
                             tostring(seen and seen.mat or '?'),
@@ -169,6 +177,7 @@ function Tints.new(o)
                             if not t.names[name] then t.names[name]=true; t.names[#t.names+1]=name end
                         elseif name==nil and not strict then t.slots[index]=p.slots[index] end
                     end
+                    if cached>=64 then tint_cache,cached,reading={},0,{} end
                     tint_cache[key],cached=t,cached+1
                     local f=p.fit and o.fits and o.fits.get and o.fits.get(p.fit)
                     if not p.fit or (f and f.Origin=='original') then

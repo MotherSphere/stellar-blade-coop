@@ -105,6 +105,34 @@ local tests = {
         ok(studio.mats[3].mid, 'the studio top has an instance')
         same(studio.mats[3].values, r.body.mats[3].values, 'tinted as the tick tinted the pawn')
     end,
+    -- Perf round 7: inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
+    -- next call with go_on; the split paint ends as one paint does.
+    a_paced_painter_goes_on_over_calls = function()
+        local Pace = require('closet.pace')
+        local r = rig()
+        r.c.set('primary', 'crimson') r.c.set('glow', 'crimson')
+        local function body(name)
+            return component(name, {[0] = material('Skin'), [3] = material('Top', {[TINT] = {R = 0.75, G = 0.75,
+                B = 0.75, A = 1}}), [4] = material('Glove', {[GLOW] = {R = 8, G = 0, B = 0, A = 0}}),
+                [5] = material('Chain')})
+        end
+        local slots = {[0] = 'BaseBody', [3] = 'Chest', [4] = 'Gloves', [5] = 'Necklace'}
+        local whole, split = body('Whole'), body('Split')
+        r.c.painter()({{c = whole, slots = slots}}, true)
+        local now = 0
+        local clock = function() now = now + 0.003; return now end
+        local paint = r.c.painter()
+        local calls, more, n = 0, 'budget', nil
+        while more == 'budget' and calls < 20 do
+            Pace.start(clock)
+            n, more = paint({{c = split, slots = slots}}, true, calls > 0)
+            Pace.stop()
+            calls = calls + 1
+        end
+        eq(more, false) eq(n, 1) ok(calls >= 2, 'split over ' .. calls .. ' calls')
+        for _, i in ipairs({3, 4}) do same(split.mats[i].values, whole.mats[i].values, 'slot ' .. i) end
+        eq(split.creates, whole.creates, 'one instance a slot over every call')
+    end,
     -- A part's tints ({[index]=name}, the studio's stock suits: BaseTint on a stock material) name the tint parameter
     -- of a slot in place of Base Color Tint. Off gives the value from before back on that name.
     a_part_tint_names_the_parameter = function()
