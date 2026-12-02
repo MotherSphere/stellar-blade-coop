@@ -26,8 +26,8 @@ clone made before that file keeps its CRLF files. With no uncommitted changes, `
 
 The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`, `others`, `paint`, `park`, `ride`,
 `rig`, `stand`; `core/`: `actors`, `actors_of`, `class_at`, `effect`, `enemy`, `items`, `keep`, `keybind`, `line`,
-`link`, `mask`, `pak_gate`, `picks`, `player`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`, `where`,
-`worlds`; `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`,
+`link`, `mask`, `pak_gate`, `picks`, `player`, `regions`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`,
+`where`, `worlds`; `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`,
 `flight`, `glide`, `off`, `wear`, `wiring`; `eve/ui/`: `tools`, `wheel`; `fight/bosses/ui/`: `viewer`;
 `closet/`: `camera`, `closet`, `cns_import`, `colour`, `dress`, `fits`, `hud`, `json`, `lights`, `menu`, `model`,
 `off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:

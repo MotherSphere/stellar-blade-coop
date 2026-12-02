@@ -33,6 +33,14 @@ local X=Rule.row('/game/art/bg/worldmap/level_p/e04')
 assert(X.day_dome and X.night_dome and X.flag and X.stars=='night_dome')
 assert(Rule.row('/game/art/bg/worldmap_dlc_01/level_p/mxiii_p').engine.ppv=='Z0_PPV_Desert')
 assert(Rule.row('/game/sbo_lobby/lobby_foyer').engine.ppv==nil)
+-- The weather regions (the shared core/regions.lua) mark the same maps engine as this table's sky='engine' rows.
+local Regions=require('core.regions')
+for map,row in pairs(Rule.MAPS) do
+    if row.sky=='engine' then assert(Regions.of(map) and Regions.of(map).engine,map) end
+end
+for map,region in pairs(Regions.MAPS) do
+    assert(region.engine==(Rule.row(map)~=nil and Rule.row(map).sky=='engine'),map)
+end
 -- 2. The rules, in their order.
 local s={setting=true,map=W}
 assert(Rule.decide(s)=='sky cycle 8 0' and select(2,Rule.decide(s))=='clock')

@@ -282,6 +282,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'core/items',
                               'core/effect',
                               'core/worlds',
+                              'core/regions',
                               'core/keep',
                               'ui/kit/hud_parts',
                               'ui/text/culture',
