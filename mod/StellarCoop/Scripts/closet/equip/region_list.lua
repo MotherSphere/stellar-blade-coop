@@ -608,16 +608,25 @@ function RegionList.new(o)
             lv and focused(lv) and 'yes' or 'no')
     end
     -- After a wear: slot's rows marked Equiped for fit (nil: its None row), on our live rows only.
+    -- B38 (run34: after Mai was worn on the Custom list SB's E marker stayed on the VIP Guard row): SB's entry draws
+    -- Equiped when it is made, so a mark that changed a row makes the drawn entries again. One line a Lua load.
     function self.mark(slot,fit)
-        if not list_live() then return end
+        local lv=list_live()
+        if not lv then return end
+        local moved=false
         for _,k in ipairs(cur.kept) do
             local r=k.row
             if r.slot==slot and not r.header then
+                local was=r.worn==true
                 r.worn=(fit==nil and r.none==true or fit~=nil and r.fit==fit) or nil
                 local x=row_of(k)
                 if x then x.Equiped=r.worn==true end
+                moved=moved or was~=(r.worn==true)
             end
         end
+        if not moved then return end
+        regen(lv)
+        once('region list: a wear moved the worn row: entries made again (B38)')
     end
     -- B15: our rows' icons read again (o.icon) once framing made or dropped a pack image (closet/wiring.lua), so a
     -- shown page takes its framed squares and glyphs without a new open; fit: that fit's rows only (nil: every row).

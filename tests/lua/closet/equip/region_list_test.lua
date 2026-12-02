@@ -235,6 +235,28 @@ return run('region_list', {
         eq(items[7].Equiped, false, 'Eyes untouched') eq(items[1].Equiped, false, 'a header')
         r.mark('Face', nil) eq(items[2].Equiped, true, 'None worn') eq(items[4].Equiped, false)
     end,
+    -- B38 (run34: on the Nano Suit Custom list after Mai was worn SB's E marker stayed on the VIP Guard row and Mai's
+    -- row got none): SB's list entry draws Equiped when it is made, so a mark that changed a row makes the drawn
+    -- entries again. A mark that changed nothing makes none.
+    a_mark_that_moves_the_worn_row_draws_the_entries_again = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        r.open('head', rows())
+        local items = ours(p).ListView_Inven.items
+        r.mark('Face', 'f1')
+        eq(items[2].Equiped, true)
+        local n = F.count('RegenerateAllEntries')
+        ok(n >= 1, 'the worn row moved: entries made again')
+        r.mark('Face', 'f1')
+        eq(F.count('RegenerateAllEntries'), n, 'nothing changed: none')
+        r.mark('Face', 'f2')
+        eq(items[2].Equiped, false) eq(items[3].Equiped, true)
+        eq(F.count('RegenerateAllEntries'), n + 1, 'moved again: made again')
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('(B38)', 1, true) then said = said + 1 end end
+        eq(said, 1, 'one line a Lua load')
+    end,
     close_removes_it = function()
         F.reset()
         local p = F.page({})
