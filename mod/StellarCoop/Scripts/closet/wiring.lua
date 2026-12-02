@@ -422,8 +422,8 @@ end
 local stock_step=nil -- The async preload before the stock read (Stock.preload), or nil.
 -- Review of 01c37afe: the stock read and its preload find through core/unreal.lua's object_at (the soft path, a
 -- name-hash find), not UE4SS's StaticFindObject, a walk of the object array (25 to 35 ms a path not in memory: run32's
--- 'stock 5079 ms' are about 28.5 ms for each of its 178 loads, 'Asset loaded' lines 25 ms apart). The object in memory
--- or nil, and whether object_at could tell (no pawn for its proof yet: not).
+-- 'stock 5079 ms' are about 28.5 ms for each of its 178 loads, 'Asset loaded' lines 25 ms apart). Gives the object in
+-- memory (or nil) with whether object_at could tell (no pawn for its proof yet: it cannot).
 local function stock_find(p,pc)
     local ok,x,told=pcall(require('core.unreal').object_at,p,pc)
     if ok and told~=nil then return x,true end
