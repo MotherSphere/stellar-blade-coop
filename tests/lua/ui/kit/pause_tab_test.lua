@@ -24,6 +24,8 @@
 -- once unpaused (o.away), or give up after 2 s; a run that raises is one line.
 -- A freed pause menu or button (the crash of 25 November 2026): no read of it from the frame's hover look, a click or
 -- LB and RB; a rebuilt row gets ours again; another widget at the kept button's address is not asked.
+-- Another mod's button after ours: ours is found by its name, never made again or moved. A new pause menu whose row
+-- ends with another mod's button gets ours once, after it, with SB's 8th button's style.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local MASTER='/Game/Art/UI/Widget/GameMenu/WB_GameMenu_Master.WB_GameMenu_Master'
 local MASTER_KEEPER=MASTER..'.StellarCoop_PauseTabKeeper'
@@ -521,4 +523,24 @@ b24[9].Button_Action.IsHovered=function() asks=asks+1; return true end
 free(m24)
 s.tab.tick(11); s.tab.click(12)
 assert(asks==0 and touched==0 and not s.tab.armed(),'The button of a freed pause menu is not asked')
+-- Another mod's button appended after ours (30 November 2026: SB Mod Menu's "Mods button last" rule and the old "Online
+-- button last" rule here made one more Online button a round). Ours is found anywhere in the row by its full name. It
+-- is never made again or moved: twenty passes of the 250 ms loop and a second Construct leave SB's 8, ours and the
+-- other mod's button.
+reset(); s=new(); s.tab.tick(0)
+local m30,b30=menu(); construct(m30)
+local ours30=b30[9]
+b30[10]=object({GetFullName=function() return 'WB_Common_Tab_Btn_C of another mod' end})
+for _=1,20 do s.tab.slow() end
+construct(m30)
+assert(#b30==10 and b30[9]==ours30 and s.tab.armed(),'One Online button with another after it: '..#b30..' buttons')
+-- A new pause menu whose row already ends with another mod's button: ours once, after it, styled as SB's 8th.
+local m31,b31=menu()
+b31[9]=object({GetFullName=function() return 'WB_Common_Tab_Btn_C of another mod' end})
+construct(m31); construct(m31)
+for _=1,20 do s.tab.slow() end
+assert(#b31==10 and b31[10].TextValue=='Online' and #b30==10,'One Online button in the new pause menu: '..#b31)
+for _,k in ipairs({'TextWidthValue','MinTextMargin','TextColor','TextFont','TextShadowColor'}) do
+    assert(b31[10][k]==b31[8][k],'Style copied from SB\'s 8th button: '..k)
+end
 print('pause_tab_test ok')

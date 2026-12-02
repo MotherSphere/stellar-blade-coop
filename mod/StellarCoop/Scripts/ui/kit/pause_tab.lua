@@ -28,9 +28,9 @@
 -- close the native part cannot make at all stops the tab as an error does.
 --
 -- The button copies its text style from SB's last button. A container rebuilt without it gets it again from the 250 ms
--- loop while the game is paused. The kept pause menu and button are asked whether they still live before each use from
--- the frame, a click or LB and RB: SB frees them after a close or a rebuilt row, while a cursor left shown still reads
--- as a paused game. A rooted, never-shown master keeps the class in memory, so the hook stays on it. Every
+-- loop while the game is paused. A button of ours still in the row, at any place, is never made again or moved. The
+-- kept pause menu and button are asked whether they still live before each use from the frame, a click or LB and RB:
+-- SB frees them after a close or a rebuilt row, while a cursor left shown still reads as a paused game. A rooted, never-shown master keeps the class in memory, so the hook stays on it. Every
 -- engine call runs in pcall on the game thread; the first error stops the tab until the next Lua load with one STOP
 -- line. The native part is then asked pausetab off, so RB on Settings wraps to Equipment as in the game. Only UI: no
 -- save, trophy or inventory call of its own (SB's close saves only as it does on Back). Its [PT] lines answer what only
@@ -79,15 +79,21 @@ function Tab.new(o)
         failed=true
         log('STOP: '..tostring(e)..'; the pause menu keeps its 8 tabs until the mod reloads')
     end
-    -- Ours after SB's buttons, unless it is already the last one. No half-made button stays.
+    -- Ours once per pause menu, at the end of its tab row. Ours is looked for in the whole row by its full name: found
+    -- anywhere, it is kept where it is. Another mod's button after ours changes nothing. On 30 November 2026 an "ours
+    -- must be last" rule here and one in SB Mod Menu made one more Online button a round. The style comes from SB's
+    -- 8th button. No half-made button stays.
     local function add()
         local tabs=assert(U.valid(master.WB_Tap_Set),'the pause menu has no WB_Tap_Set')
         tabs=assert(U.valid(tabs.WB_Common_Tabs),'WB_Tap_Set has no WB_Common_Tabs')
         local row=assert(U.valid(tabs.TabButtonContainer),'the tabs have no TabButtonContainer')
         local n=row:GetChildrenCount()
         assert(n>0,'the tab row is empty')
-        local last=assert(U.valid(row:GetChildAt(n-1)),'the tab row has no last button')
-        if button and U.address(last)==U.address(button) then return end
+        for i=0,named and n-1 or -1 do
+            local c=U.valid(row:GetChildAt(i))
+            if c and U.text(c:GetFullName())==named then button=c; return end
+        end
+        local last=assert(U.valid(row:GetChildAt(math.min(n,8)-1)),"the tab row has no SB's last button")
         local made=assert(U.valid(tabs:CreateDynamicChildUserWidget(tabs.TabButtonClass,row)),'no tab button')
         local ok,e=pcall(function()
             for _,k in ipairs(STYLE) do made[k]=last[k] end
