@@ -150,17 +150,21 @@ return run('buttons', {
                 b.tick()
                 ticks = ticks + 1
                 most = math.max(most, F.count('Create') - before)
-                -- Perf round 8 (run22: our moves 41 ms in one step): our moves one tile a tick (ticks 10 to 15); a
-                -- tile has 4 moves at most (no inner Button in the fakes).
-                if ticks >= 10 and ticks <= 15 then
+                -- Perf round 8 (run22: our moves 41 ms in one step): our moves one tile a tick (ticks 17 to 22, perf
+                -- round 9: each tile over two ticks and SB's moves over two before them); a tile has 4 moves at most
+                -- (no inner Button in the fakes).
+                if ticks >= 17 and ticks <= 22 then
                     local n = 0
                     for i = calls + 1, #F.calls do if F.calls[i] == 'WB_Equip_LookButton_C explicit' then n = n + 1 end end
                     ours_most = math.max(ours_most, n)
                     if n > 0 then ours_ticks = ours_ticks + 1 end
                 end
-                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 15), one
-                -- Comrades move a tick: its tile and the tile's inner Buttons.
-                if ticks > 15 then
+                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 22) and the
+                -- Comrades rows read (tick 23, perf round 9), one Comrades move a tick: its tile and its inner Buttons.
+                if ticks == 23 then
+                    for i = calls + 1, #F.calls do ok(not F.calls[i]:find('explicit$'), 'the rows read: no move') end
+                end
+                if ticks > 23 then
                     local n = 0
                     for i = calls + 1, #F.calls do if F.calls[i]:find('explicit$') then n = n + 1 end end
                     moves = math.max(moves, n)
@@ -180,18 +184,52 @@ return run('buttons', {
             -- Review of c0d66a87: one line at the build's end names its slowest step.
             local said = 0
             for _, m in ipairs(spy.logs) do
-                if m:find('^equip buttons: build of 6 tiles in 22 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
+                if m:find('^equip buttons: build of 6 tiles in 30 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
                     said = said + 1
                 end
             end
             eq(said, 1, 'one build line')
-            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 20, "unlock, finds and rows, then icon, six tiles, SB's moves, our six tiles' moves, five Comrades moves")
+            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 28, "unlock, finds and rows, then icon, six tiles in two ticks each, SB's moves above and below, "
+                .. "our six tiles' moves, the Comrades rows, five Comrades moves")
             local got = {}
             for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end
             same(got, whole, 'the same rows and moves as a build in one tick')
             F.reset() b.tick() eq(F.count('Create'), 0, 'built: no tile made again')
         end)
         Buttons.SPREAD = false
+        if not good then error(why, 0) end
+    end,
+    -- Perf round 9 (run23: tile steps 11-14 ms, the first Comrades step 80 ms): over a clock that charges each engine
+    -- call (Create 7 ms and SetBrushFromTexture 3, run23's tile step split as guessed; SetNavigationRuleExplicit 1.1,
+    -- run22's 41 ms for our six tiles' moves; any other logged call 0.1), every tick of a spread build after its first
+    -- stays under 8 ms.
+    a_spread_build_tick_stays_under_8_ms = function()
+        local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
+        Buttons.SPREAD = true
+        local good, why = pcall(function()
+            F.reset()
+            local now = 0
+            local function charge(c)
+                now = now + (c == 'Create' and 0.007 or c:find('^SetBrushFromTexture') and 0.003
+                    or c:find('explicit$') and 0.0011 or 0.0001)
+            end
+            F.calls = setmetatable({}, {__newindex = function(t, k, v) rawset(t, k, v); charge(v) end})
+            local p = F.page({})
+            local b = Buttons.new({master = function() return p.master end, shown = function() return ids end,
+                glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
+                clock = function() return now end, log = function() end})
+            local ticks, worst, at = 0, 0, 0
+            repeat
+                local t0 = now
+                b.tick()
+                ticks = ticks + 1
+                if ticks > 1 and now - t0 > worst then worst, at = now - t0, ticks end
+            until not b.building() or ticks > 60
+            eq(b.building(), false, 'built')
+            ok(worst < 0.008, ('tick %d took %.1f ms'):format(at, worst * 1000))
+        end)
+        Buttons.SPREAD = false
+        F.reset()
         if not good then error(why, 0) end
     end,
     -- Perf round 6 (run19: the first build's moves step took 21 ms): SB's tiles' moves and ours are two steps.
@@ -210,11 +248,11 @@ return run('buttons', {
                 end
                 return sb, ours
             end
-            for _ = 1, 8 do b.tick() end -- Unlock, finds and rows, icon name, six tiles.
+            for _ = 1, 14 do b.tick() end -- Unlock, finds and rows, icon name, six tiles in two ticks each.
             eq(F.count('Create'), 6)
             local sb, ours = moves()
             eq(sb, 0) eq(ours, 0)
-            b.tick()
+            b.tick() b.tick()
             sb, ours = moves()
             ok(sb > 0, "SB's moves set") eq(ours, 0, 'ours not yet')
             b.tick()

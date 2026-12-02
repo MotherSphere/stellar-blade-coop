@@ -459,8 +459,9 @@ function Buttons.new(o)
     end
     -- The explicit moves of Buttons.links on our tiles, SB's Earring and Hair row (the row of LookButton3) and SB's
     -- first row after the Comrades title.
-    -- Perf round 6 (run19: the first build's moves step took 21 ms): part 'sb' sets the moves from SB's tiles (their
-    -- own rules read and kept first), part 'ours' the moves from our tiles, each its own build step.
+    -- Perf round 6 (run19: the first build's moves step took 21 ms): part 'top' and 'low' set the moves from SB's
+    -- tiles above and below ours (their own rules read and kept first, perf round 9: a step each), part 'ours' the
+    -- moves from our tiles, each its own build step; nil all.
     -- Perf round 8 (run22: our moves 41 ms in one step): only, the moves from our tile only alone; rows, SB's rows
     -- around ours ({top, low}) read once a build and kept for its steps.
     local function around(vb,lb3)
@@ -477,7 +478,7 @@ function Buttons.new(o)
         local bad,said=0,{}
         for _,l in ipairs(Buttons.links(#ours,per,#top,#low)) do
             local a,b=list[l.from[1]][l.from[2]],list[l.to[1]][l.to[2]]
-            if a and b and (part==nil or (l.from[1]=='ours')==(part=='ours')) and (not only or l.from[2]==only) then
+            if a and b and (part==nil or part==l.from[1]) and (not only or l.from[2]==only) then
                 local into=inner_of(b)[1] or b
                 for _,h in ipairs(holders(a)) do
                     if l.from[1]~='ours' then keep_sb(h,l.dir,said) end
@@ -654,24 +655,38 @@ function Buttons.new(o)
             return
         end
         local i=n-4
-        if i<=#b.ids then -- One tile a step, in id order: under() maps kept's index to its cell.
-            local id=b.ids[i]
-            local hb=b.boxes[math.ceil(i/b.per)]
-            local btn=hb and U.valid(U.find(WIDGETS):Create(b.pc,b.lb:GetClass(),b.pc))
+        -- One tile in two steps, in id order (under() maps kept's index to its cell). Perf round 9 (run23: a tile
+        -- step 11-14 ms): Create, AddChild and its size in one, its glyph and its inner Buttons read in the next.
+        if i<=2*#b.ids then
+            local t=math.ceil(i/2)
+            if i%2==1 then
+                local hb=b.boxes[math.ceil(t/b.per)]
+                local btn=hb and U.valid(U.find(WIDGETS):Create(b.pc,b.lb:GetClass(),b.pc))
+                b.made=btn
+                if btn then
+                    put_slot(hb:AddChild(btn),b.bslot)
+                    if b.size then shrink(btn,b.size) end
+                else once('equip buttons: Create gave no button') end
+                return
+            end
+            local btn=b.made
+            b.made=nil
             if btn then
-                put_slot(hb:AddChild(btn),b.bslot)
-                if b.size then shrink(btn,b.size) end
-                glyph(btn,id,b.name or nil)
-                kept[#kept+1]={id=id,w=btn,full=full(btn),inner=inner_buttons(btn)}
-            else once('equip buttons: Create gave no button') end
+                glyph(btn,b.ids[t],b.name or nil)
+                kept[#kept+1]={id=b.ids[t],w=btn,full=full(btn),inner=inner_buttons(btn)}
+            end
             return
         end
-        if i==#b.ids+1 then b.rows=around(b.vb,b.lb3); navigate(b.vb,b.lb3,b.per,'sb',nil,b.rows); return end
-        local j=i-#b.ids-1
+        i=i-#b.ids
+        -- Perf round 9: SB's moves from the row above ours, then from the row below, each a step.
+        if i==#b.ids+1 then b.rows=around(b.vb,b.lb3); navigate(b.vb,b.lb3,b.per,'top',nil,b.rows); return end
+        if i==#b.ids+2 then navigate(b.vb,b.lb3,b.per,'low',nil,b.rows); return end
+        local j=i-#b.ids-2
         if j<=#b.ids then navigate(b.vb,b.lb3,b.per,'ours',j,b.rows); return end -- One tile's moves a step.
         -- Perf round 6 (run20: the Comrades moves step took 135 ms after the Hair Salon, each
-        -- SetNavigationRuleExplicit rebuilds the widget's Slate navigation): one Comrades move a step.
-        if not b.links then b.links,b.link_i,b.said=comrades_links(b.vb),0,{} end
+        -- SetNavigationRuleExplicit rebuilds the widget's Slate navigation): one Comrades move a step. Perf round 9
+        -- (run23: the first Comrades step 80 ms): the Comrades rows are read in a step of their own.
+        if not b.links then b.links,b.link_i,b.said=comrades_links(b.vb),0,{}; return end
         b.link_i=b.link_i+1
         local l=b.links[b.link_i]
         if l then set_link(l[1],l[2],l[3],b.said) end
@@ -680,8 +695,8 @@ function Buttons.new(o)
         build,b.done=nil,true
     end
     -- Review of c0d66a87 (each step's cost not measured): a step timed; at the build's end one line names its slowest
-    -- step (1 unlock, 2 finds, 3 rows, 4 icon name, then the tiles, SB's moves, our moves, the Comrades moves) and its
-    -- ms.
+    -- step (1 unlock, 2 finds, 3 rows, 4 icon name, then the tiles and their glyphs, SB's moves, our moves, the Comrades
+    -- rows and moves) and its ms.
     local function step()
         local b=build
         local t0=clock()
@@ -693,8 +708,10 @@ function Buttons.new(o)
         if not (b.done and Buttons.SPREAD) then return end
         local n,tiles=b.slow_n,#b.ids
         local what=n==1 and 'unlock' or n==2 and 'finds' or n==3 and 'rows' or n==4 and 'icon name'
-            or n<=4+tiles and 'tile '..(n-4) or n==5+tiles and "SB's moves" or n<=5+2*tiles and 'our moves '..(n-5-tiles)
-            or 'Comrades move '..(n-5-2*tiles)
+            or n<=4+2*tiles and 'tile '..math.ceil((n-4)/2)..((n-4)%2==0 and ' glyph' or '')
+            or n==5+2*tiles and "SB's moves above" or n==6+2*tiles and "SB's moves below"
+            or n<=6+3*tiles and 'our moves '..(n-6-2*tiles)
+            or n==7+3*tiles and 'Comrades rows' or 'Comrades move '..(n-7-3*tiles)
         -- Review of 0dacf10f: the first tick (the unlock, the finds and our rows) is the first show's frame 1.
         log(('equip buttons: build of %d tiles in %d steps, %.1f ms, first tick %.1f ms, slowest step %s %.1f ms')
             :format(tiles,b.step,b.spent*1000,(b.first or 0)*1000,what,b.slow*1000))
