@@ -72,6 +72,7 @@
 #include "game/anim.h"   // path_ok: the anim request's clip
 #include "game/bike.h"   // clip_ok: the bike preload's clip
 #include "game/memory.h" // plausible: the rows requests' addresses
+#include "game/worldclock.h" // Kind, kNoRegion: the sky and weather asks
 #include "link/pak_list.h"
 
 namespace coop {
@@ -995,8 +996,11 @@ inline std::string masked(std::string_view text) {
 // on|off"; for the closet's pad tap (ui/pad.h's kCloset, main/pass.lua) "closet on|off"; for Doro races' hold on
 // EVE (online/modes/race/hold.h) "race hold on|off" (drive.lua: her movement's four fields at 0) and "race tick
 // on|off" (doro.lua: her mesh's tick option); for the day/night cycle
-// (world/daynight/sky.h, world/daynight/daynight.lua) "sky off|hold", "sky cycle <hz> <heading>" and "sky hour <minute>
-// <hz> <heading>" (whole numbers: hz 0 to 30, heading 0 to 359, minute 0 to 1439); for the SBO lobby arrival's black
+// (world/daynight/sky.h, world/daynight/daynight.lua) "sky off|hold", "sky cycle <hz> <heading> [<dark> <wx> <region>]"
+// and "sky hour <minute> <hz> <heading> [<dark> <wx> <region>]" (whole numbers: hz 0 to 30, heading 0 to 359, minute 0
+// to 1439, dark 0 to 100, wx 0 or 1, region 0 to 127); for the weather (world/weather/weather.lua) "weather want
+// <on|off|held|still|none|down> <region 0 to 127> <exposed 0 or 1>", "weather set <kind> <game hours 1 to 24>",
+// "weather clear" and "weather bench"; for the SBO lobby arrival's black
 // (online/lobby/arrival.lua, online/lobby/loading_game.inc) "loading lift"; for the co-op saves (game/slot.h,
 // game/twins.h) "saves probe" (read-only lines in the log), "saves convert" (make the co-op copies),
 // "saves coop" (make them, then switch to them), "saves main" (switch back to the player's own saves) and "saves
@@ -1075,7 +1079,8 @@ enum class Command {
   none, host, invite, join, leave, report, off, loopback, record, replay, nightop, fight, freeze, saves, allow, deny,
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
-  pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet
+  pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
+  weather
 };
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall>" (a private match lobby joined with its code), "match cancel" (forget the
@@ -1142,6 +1147,9 @@ enum class BikeAsk : uint8_t { load, free, gate_on, gate_off };
 // sky: SB's light back, the minute shown kept (photo mode), the shared clock, or a pinned minute
 // (world/daynight/sky.h's Mode).
 enum class SkyAsk : uint8_t { off, cycle, hour, hold };
+// weather (world/weather/weather.lua, world/weather/weather_worker.inc): the module's state with the map's region and
+// whether EVE stands exposed, a test spell for the current region, the test spells cleared, the frame time bench.
+enum class WeatherAsk : uint8_t { want, set, clear, bench };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1229,6 +1237,14 @@ struct Request {
   uint16_t minute = 0;          // sky hour: the minute of the game day, 0 to 1439.
   uint8_t horizon = 0;          // sky cycle, sky hour: the map's horizon in degrees, 0 to 30.
   uint16_t heading = 0;         // sky cycle, sky hour: the map's noon heading in degrees, 0 to 359.
+  uint8_t dark = 50;            // sky cycle, sky hour: the night's darkness, 0 to 100 (50 when the line has none).
+  bool wx = false;              // sky cycle, sky hour: the weather's light drawn too (0 when the line has none).
+  uint8_t region = worldclock::kNoRegion; // sky cycle, sky hour, weather want: the weather region, 0 to 127.
+  WeatherAsk weather = WeatherAsk::want; // weather: what.
+  uint8_t wx_state = 0;         // weather want: world/weather/weather.h's State (on, off, held, still, none, down).
+  worldclock::Kind kind = worldclock::Kind::clear; // weather set: the kind.
+  uint8_t hours = 0;            // weather set: game hours, 1 to 24.
+  bool exposed = false;         // weather want: EVE stands under the open sky.
 };
 // What follows "fight ": its words split on single spaces. Command::none when anything is off.
 inline Request parse_fight(const std::string &text) {
@@ -1693,16 +1709,40 @@ inline Request parse_request(std::string text) {
     r.command = Command::sky;
     r.sky = text[4] == 'o' ? SkyAsk::off : SkyAsk::hold;
   } else if (text.rfind("sky ", 0) == 0) {
-    const bool hour = split(text, f, 5, nullptr) && f[1] == "hour";
-    const bool cycle = !hour && split(text, f, 4, nullptr) && f[1] == "cycle";
-    uint64_t minute = 0, hz = 0, heading = 0;
-    if ((hour && number(f[2], minute) && minute <= 1439 && number(f[3], hz) && number(f[4], heading)) ||
-        (cycle && number(f[2], hz) && number(f[3], heading))) {
-      if (hz <= 30 && heading <= 359) {
-        r.command = Command::sky;
-        r.sky = hour ? SkyAsk::hour : SkyAsk::cycle;
-        r.minute = uint16_t(minute), r.horizon = uint8_t(hz), r.heading = uint16_t(heading);
-      }
+    std::string w[8];
+    // Without or with the tail <dark> <wx> <region>: 5 or 8 fields for hour, 4 or 7 for cycle.
+    const bool hour = (split(text, w, 5, nullptr) || split(text, w, 8, nullptr)) && w[1] == "hour";
+    const bool cycle = !hour && (split(text, w, 4, nullptr) || split(text, w, 7, nullptr)) && w[1] == "cycle";
+    const size_t at = hour ? 3 : 2; // The horizon's field.
+    uint64_t minute = 0, hz = 0, heading = 0, dark = 50, wx = 0, region = worldclock::kNoRegion;
+    bool ok = (hour && number(w[2], minute) && minute <= 1439) || cycle;
+    ok = ok && number(w[at], hz) && number(w[at + 1], heading);
+    if (ok && !w[at + 2].empty())
+      ok = number(w[at + 2], dark) && number(w[at + 3], wx) && number(w[at + 4], region);
+    if (ok && hz <= 30 && heading <= 359 && dark <= 100 && wx <= 1 && region <= worldclock::kNoRegion) {
+      r.command = Command::sky;
+      r.sky = hour ? SkyAsk::hour : SkyAsk::cycle;
+      r.minute = uint16_t(minute), r.horizon = uint8_t(hz), r.heading = uint16_t(heading);
+      r.dark = uint8_t(dark), r.wx = wx == 1, r.region = uint8_t(region);
+    }
+  } else if (text == "weather clear" || text == "weather bench") {
+    r.command = Command::weather;
+    r.weather = text[8] == 'c' ? WeatherAsk::clear : WeatherAsk::bench;
+  } else if (text.rfind("weather ", 0) == 0) {
+    static const char *const states[] = {"on", "off", "held", "still", "none", "down"};
+    static const char *const kinds[] = {"clear", "rain", "storm", "snow", "sand", "toxic", "wind"};
+    uint64_t region = 0, exposed = 0, hours = 0;
+    if (split(text, f, 5, nullptr) && f[1] == "want" && number(f[3], region) && region <= worldclock::kNoRegion &&
+        number(f[4], exposed) && exposed <= 1) {
+      for (uint8_t i = 0; i < 6; ++i)
+        if (f[2] == states[i])
+          r.command = Command::weather, r.weather = WeatherAsk::want, r.wx_state = i,
+          r.region = uint8_t(region), r.exposed = exposed == 1;
+    } else if (split(text, f, 4, nullptr) && f[1] == "set" && number(f[3], hours) && hours >= 1 && hours <= 24) {
+      for (uint8_t i = 0; i < 7; ++i)
+        if (f[2] == kinds[i])
+          r.command = Command::weather, r.weather = WeatherAsk::set, r.kind = worldclock::Kind(i),
+          r.hours = uint8_t(hours);
     }
   } else if (text == "loading lift") {
     r.command = Command::loading;

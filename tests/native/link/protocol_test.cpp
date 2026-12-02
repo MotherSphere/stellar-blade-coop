@@ -1144,6 +1144,44 @@ int main() {
                           "sky cycle -1 0", "sky hour 1440 8 0", "sky hour 12 8", "sky cycle 8 0 1", "sky cycle 8.5 0",
                           "Sky off", "sky  off", "sky hold now", "sky cycle 8 x", "sky hour 1 2 3 4", "sky off 1"})
     assert(parse_request(bad).command == Command::none);
+  // The sky ask's darkness, weather and region: old lines read as 50, 0, 127.
+  k = parse_request("sky cycle 8 205");
+  assert(k.dark == 50 && !k.wx && k.region == 127);
+  k = parse_request("sky cycle 8 205 80 1 4");
+  assert(k.command == Command::sky && k.sky == SkyAsk::cycle && k.dark == 80 && k.wx && k.region == 4);
+  k = parse_request("sky hour 600 8 205 0 0 127\n");
+  assert(k.command == Command::sky && k.sky == SkyAsk::hour && k.minute == 600 && k.dark == 0 && !k.wx &&
+         k.region == 127);
+  for (const char *bad : {"sky cycle 8 205 101 1 4", "sky cycle 8 205 80 1 128", "sky cycle 8 205 80 2 4",
+                          "sky cycle 8 205 80 1", "sky cycle 8 205 80", "sky hour 600 8 205 80 1",
+                          "sky cycle 8 205 80 1 4 0", "sky hour 600 8 205 80 1 4 1", "sky cycle 8 205 -1 1 4"})
+    assert(parse_request(bad).command == Command::none);
+  // The weather's asks: want <state> <region> <exposed>, set <kind> <game hours>, clear, bench.
+  {
+    const char *states[] = {"on", "off", "held", "still", "none", "down"};
+    for (int i = 0; i < 6; ++i) {
+      const Request w = parse_request(std::string("weather want ") + states[i] + " 4 1\n");
+      assert(w.command == Command::weather && w.weather == WeatherAsk::want && w.wx_state == i && w.region == 4 &&
+             w.exposed);
+    }
+    Request w = parse_request("weather want none 127 0");
+    assert(w.command == Command::weather && w.region == 127 && !w.exposed);
+    const char *kinds[] = {"clear", "rain", "storm", "snow", "sand", "toxic", "wind"};
+    for (int i = 0; i < 7; ++i) {
+      w = parse_request(std::string("weather set ") + kinds[i] + " 3");
+      assert(w.command == Command::weather && w.weather == WeatherAsk::set && int(w.kind) == i && w.hours == 3);
+    }
+    assert(parse_request("weather set rain 24").hours == 24 && parse_request("weather set rain 1").hours == 1);
+    assert(parse_request("weather clear").weather == WeatherAsk::clear &&
+           parse_request("weather clear").command == Command::weather);
+    assert(parse_request("weather bench\r\n").weather == WeatherAsk::bench);
+    for (const char *bad : {"weather", "weather want", "weather want on 4", "weather want rainy 4 1",
+                            "weather want on 128 1", "weather want on 4 2", "weather want on 4 1 1",
+                            "weather set hail 3", "weather set rain 25", "weather set rain 0", "weather set rain",
+                            "weather set rain 3 1", "weather clear now", "Weather clear", "weather  clear",
+                            "weather bench 1"})
+      assert(parse_request(bad).command == Command::none);
+  }
   // The SBO lobby arrival's black lifted (online/lobby/arrival.lua): loading lift, nothing else.
   assert(parse_request("loading lift\n").command == Command::loading &&
          parse_request("loading lift\r\n").command == Command::loading);

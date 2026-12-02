@@ -15,7 +15,7 @@ bool sky_fault_logged = false, sky_refusal_logged = false;
 
 // Lua's sky request, for the game thread's next pass. A hold keeps the map's horizon and heading of the last ask.
 void ask_sky(const Request &r) {
-  sky::Want w = sky_unpack(sky_want_word);
+  sky::Want w = sky::unpack(sky_want_word);
   w.mode = r.sky == SkyAsk::off     ? sky::Mode::off
            : r.sky == SkyAsk::cycle ? sky::Mode::cycle
            : r.sky == SkyAsk::hour  ? sky::Mode::pinned
@@ -24,8 +24,11 @@ void ask_sky(const Request &r) {
     w.minute = r.minute;
     w.hz = r.horizon;
     w.heading = r.heading;
+    w.dark = r.dark;
+    w.wx = r.wx;
+    w.region = r.region;
   }
-  sky_want_word = sky_pack(w);
+  sky_want_word = sky::pack(w);
   sky_refusal_logged = false;
 }
 
@@ -44,7 +47,7 @@ void sky_pass() {
     say(text);
     return;
   }
-  const sky::Want w = sky_unpack(sky_want_word);
+  const sky::Want w = sky::unpack(sky_want_word);
   if (!game_pinned) {
     if (w.mode != sky::Mode::off && !sky_refusal_logged) {
       sky_refusal_logged = true;
@@ -92,7 +95,7 @@ void sky_pass() {
 // only there); else the one the ask gives now. refused off the pinned build: the values are computed, nothing is
 // written.
 std::string sky_status() {
-  const sky::Want w = sky_unpack(sky_want_word);
+  const sky::Want w = sky::unpack(sky_want_word);
   sky::State s = sky_faulted ? sky::State::fault
                  : !game_pinned ? (w.mode == sky::Mode::off ? sky::State::off : sky::State::refused)
                  : blocked      ? sky::State::off

@@ -146,7 +146,31 @@ struct Want {
   uint16_t minute = 0; // Pinned: the minute of the game day.
   uint8_t hz = 8;      // The map's horizon, degrees.
   uint16_t heading = 0; // The map's noon heading, degrees.
+  uint8_t dark = 50;    // The night's darkness, 0 to 100 (the daynight_dark setting).
+  bool wx = false;      // The weather's light and fog drawn with the hour.
+  uint8_t region = worldclock::kNoRegion; // The map's weather region (game/worldclock.h's kRegionTable index).
+  bool operator==(const Want &o) const {
+    return mode == o.mode && minute == o.minute && hz == o.hz && heading == o.heading && dark == o.dark &&
+           wx == o.wx && region == o.region;
+  }
 };
+// The ask in one word for the worker and the game thread: bits 0-7 the mode, 8-23 the minute, 24-31 the horizon,
+// 32-47 the heading, 48-55 the darkness, 56 wx, 57-63 the region.
+inline uint64_t pack(const Want &w) {
+  return uint64_t(w.mode) | uint64_t(w.minute) << 8 | uint64_t(w.hz) << 24 | uint64_t(w.heading) << 32 |
+         uint64_t(w.dark) << 48 | uint64_t(w.wx) << 56 | uint64_t(w.region & 0x7f) << 57;
+}
+inline Want unpack(uint64_t v) {
+  Want w;
+  w.mode = Mode(v & 0xff);
+  w.minute = uint16_t(v >> 8);
+  w.hz = uint8_t(v >> 24);
+  w.heading = uint16_t(v >> 32);
+  w.dark = uint8_t(v >> 48);
+  w.wx = (v >> 56) & 1;
+  w.region = uint8_t(v >> 57);
+  return w;
+}
 enum class State : uint8_t { off, cycle, pinned, held, waiting, forced, gated, full, fault, refused };
 
 inline const char *word(State s) {
@@ -168,14 +192,29 @@ inline std::string line(State s, const Light &l, int n, int lit, bool seen) {
   return b;
 }
 
+// The 17 floats a write puts in an element.
+struct Values {
+  float sun, color[3], sky, eve, eve_sub, fog[3], glow[3], bias, dir[3];
+};
+
+} // namespace coop::sky
+
+#include "world/daynight/weather_light.h" // After Values: the weather's factors on an element's values.
+
+namespace coop::sky {
+
 // Writes the light of the hour into every element of SB's env array from the originals it read there, so SB's own
 // blend does the per-frame work. Memory is reached by address: the caller runs it under its own fault guard. SB's
 // array changes only when a volume registers or leaves (Transient, no Interp; DESIGN section 4), so the caller runs a
 // pass in the frame moved() says it changed.
 class Sky {
 public:
-  State pass(uintptr_t world, uintptr_t settings, const Want &want, uint64_t utc_ms) {
+  // overrides: the server's and the test's weather (glue/tick/weather_worker_shared.inc's copy), or null.
+  State pass(uintptr_t world, uintptr_t settings, const Want &want, uint64_t utc_ms,
+             const worldclock::Overrides *overrides = nullptr) {
     elements_ = sunlit_ = 0;
+    wx_ = want.wx;
+    weather_ = want.wx ? worldclock::weather_at(want.region, utc_ms, overrides) : worldclock::Weather{};
     if (want.mode != Mode::held)
       held_ = false;
     double hour = hour_at(utc_ms);
@@ -295,9 +334,6 @@ public:
   int overlay() const { return overlay_; }
 
 private:
-  struct Values { // The 17 floats a write puts in an element.
-    float sun, color[3], sky, eve, eve_sub, fog[3], glow[3], bias, dir[3];
-  };
   struct Entry {
     uint64_t volume, data;
     Values orig, from; // The element's originals; what it held when a glide started.
@@ -369,6 +405,8 @@ private:
     v.eve = static_cast<float>(o.eve * l.eve);
     v.eve_sub = static_cast<float>(o.eve_sub * l.eve);
     v.bias = static_cast<float>(o.bias + l.ev);
+    if (wx_)
+      weather_light(v, weather_);
     return v;
   }
 
@@ -417,6 +455,8 @@ private:
   Mode last_ = Mode::off; // The last pass's mode and pinned minute: light_ holds the hour it drew.
   uint16_t last_minute_ = 0;
   double held_hour_ = 0;
+  worldclock::Weather weather_{}; // The weather of this pass's region and time, drawn when the ask has wx.
+  bool wx_ = false;
   uint64_t glide_ms_ = 0; // The UTC ms the running glide started.
   bool held_ = false, holding_ = false, seen_ = false, gliding_ = false, pending_ = false;
   bool drew_ = false; // A pass of this world and WorldSettings reached the elements: drawn_ is a light of this world.
