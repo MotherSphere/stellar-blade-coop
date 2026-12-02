@@ -23,6 +23,7 @@ start with `coop`.
 
 | Page | What it covers |
 | --- | --- |
+| [SBO sign-in](online/auth.md) | When public play signs in to the SBO server, what the mod sends and keeps, bans, an outage, the notices |
 | [SBO lobby and matches](online/lobby.md) | The recruiter's Join, the lobby menu, Search, private matches, the countdown, leaving, the hall lobbies, the PvP test, the link protocol |
 | [Ghost](online/partner.md) | The ghost's looks, .pak mods and CNS outfits, the solid partner |
 | [Night Operation](online/modes/nightop.md) | The cut mode, the plan, the solo run, the co-op run, credits |
@@ -103,6 +104,7 @@ left. The pages still name build 24463856 where a fact was read on that build, s
 | [How it works](#how-stellar-blade-online-works) | Index of the internals pages, and where each section of the old single page went |
 | [Architecture](dev/architecture.md) | The Lua and native parts, the Lua scripts, the files they share, the modules and their isolation, the co-op UI's input, loopback, record and replay |
 | [The Steam link](online/steam-link-internals.md) | Lobby and invites, the handshake, channels 0 and 1, protocol versions, link health |
+| [SBO sign-in: how it works](online/auth.md#how-it-works) | The `online.auth` files, the peer proofs in the link, the `auth=` status line, the log lines |
 | [The ghost pipeline](online/partner-internals.md) | The ghost in seven steps, looks, the CNS guard and crash sentinel, the solid partner |
 | [Group play: how it works](online/group-internals.md) | Shared quests, following the host, the teleport screen, the revive, camp rests, the cutscene wait |
 | [Doro races: how they work](online/modes/race-internals.md) | The display Doro, the Doro look, the ghost's Doro mode, driving, the native hold, race lines, races in a match and their dr lines |

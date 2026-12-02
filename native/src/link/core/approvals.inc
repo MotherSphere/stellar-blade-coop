@@ -48,7 +48,7 @@ private:
 
   // Why a non-peer's messages are ignored, for the log.
   const char *outsider(uint64_t id) const {
-    return refused_.count(id) ? (host_ ? "refused by the host" : "refused for a flood")
+    return refused_.count(id) ? (host_ ? "refused by the host" : "refused for a flood or a failed SBO sign-in")
            : barred(id)       ? "on the block list"
            : closed()         ? "our session is private"
            : std::any_of(peers_.begin(), peers_.end(), [id](const Peer &p) { return p.id == id && p.no_relay; })
@@ -82,7 +82,7 @@ private:
   // The host's no (deny, remove, or no answer in time): a reject with why, which every protocol reads and on which a
   // StellarCoop game leaves, then she is out for the rest of this lobby (after a remove, the block list keeps her out
   // of the later ones). Her session stays open, so the reject still goes out (CloseSessionWithUser drops unsent
-  // reliable data).
+  // reliable data). An empty text shows no notice.
   // ponytail: Steam has no kick, so a game that ignores the reject keeps its place in the lobby (rejects every 10 s,
   // never greeted); the host hosts again for a new code.
   void refuse(uint64_t id, const std::string &why, const std::string &text) {
@@ -91,7 +91,8 @@ private:
     allowed_.erase(id);
     refused_[id] = now_ + kHelloAgainMs;
     event("refused " + p->name + " (" + std::to_string(id) + "): " + why);
-    notice(text);
+    if (!text.empty())
+      notice(text);
     peers_.erase(peers_.begin() + (p - peers_.data()));
   }
   // The host's questions, one at a time (online/session/join.lua shows the first pending= line): the first joiner

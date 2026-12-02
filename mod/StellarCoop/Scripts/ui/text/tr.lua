@@ -149,7 +149,8 @@ return {
         ['online.saves']='Co-op kayıtları',
         ['world.teamshop']='Takım mağazası',['fight.gunmode']='Tüfek modu',['online.modes.scoreattack']='Skor avı',
         ['online.modes.fishing']='Balıkçılık turnuvası',['online.modes.photohunt']='Fotoğraf avı',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion asansörü'},
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion asansörü',
+        ['online.auth']='SBO girişi'},
     fight={on='Ortak düşmanlar açık: %d düşman bağlandı.',one='Ortak düşmanlar açık: 1 düşman bağlandı.',
         scale='Düşman canı %%%d, denge %%%d (ev sahibinin ayarı).',
         off='Ortak düşmanlar kapandı. Nedeni coop-link.log dosyasında.',
@@ -625,4 +626,17 @@ return {
         plate_resident_a='Sakin',plate_resident_a_hello='İstersen içeri gel. Sadece dart tahtasından uzak dur.',
         plate_mechanic='Makine ustası',plate_mechanic_hello='Yukarı sokakların attığını bana getir.',
         plate_resident_b='Sakin',plate_resident_b_hello='Merdivenler bitince aşağı indik.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing="Herkese açık oyun için SBO'ya giriş yapılıyor.",
+        ok="SBO'ya giriş yapıldı: herkese açık oyun kullanılabilir.",
+        banned='SBO bu hesabı herkese açık oyundan yasakladı: %s',
+        no_reason='sebep belirtilmedi',
+        unreachable='SBO sunucusu yanıt vermiyor: herkese açık oyun, sunucu yanıt verene kadar kapalı. Yalnızca '
+            ..'arkadaşlar ve Davet oturumları çalışmaya devam ediyor.',
+        expired='SBO girişinin süresi doldu: herkese açık oyun, sunucu yanıt verene kadar kapalı. Yalnızca arkadaşlar '
+            ..'ve Davet oturumları çalışmaya devam ediyor.',
+        host_bad='Katılınamadı: o herkese açık oturumun ev sahibinin geçerli bir SBO girişi yok.',
+        player_refused='Geçerli SBO girişi olmayan bir oyuncu reddedildi.'},
 }

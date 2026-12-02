@@ -147,7 +147,7 @@ return {
         ['world.teamshop']='Holdets butik',['fight.gunmode']='Geværtilstand',
         ['online.modes.scoreattack']='Pointjagt',['online.modes.fishing']='Fiskekonkurrence',
         ['online.modes.photohunt']='Fotojagt',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
-        ['world.xionlift']='Xion-elevator'},
+        ['world.xionlift']='Xion-elevator',['online.auth']='SBO-login'},
     fight={on='Delte fjender slået til: %d fjender forbundet.',one='Delte fjender slået til: 1 fjende forbundet.',
         scale='Fjendernes HP %d %%, balance %d %% (værtens indstilling).',
         off='Delte fjender slået fra. coop-link.log forklarer hvorfor.',
@@ -615,4 +615,17 @@ return {
         plate_resident_a='Beboer',plate_resident_a_hello='Kom gerne ind. Hold dig bare væk fra dartskiven.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Kom med det, gaderne deroppe har smidt ud.',
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom herned, da trappen var færdig.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Logger ind på SBO til offentligt spil.',
+        ok='Logget ind på SBO: offentligt spil er åbent.',
+        banned='SBO har udelukket denne konto fra offentligt spil: %s',
+        no_reason='ingen grund angivet',
+        unreachable='SBO-serveren svarer ikke: offentligt spil forbliver lukket, indtil den svarer. Sessioner med Kun '
+            ..'venner og Invitation virker stadig.',
+        expired='Dit SBO-login er udløbet: offentligt spil forbliver lukket, indtil serveren svarer. Sessioner med '
+            ..'Kun venner og Invitation virker stadig.',
+        host_bad='Kunne ikke deltage: værten for den offentlige session har ikke et gyldigt SBO-login.',
+        player_refused='En spiller uden et gyldigt SBO-login blev afvist.'},
 }

@@ -147,7 +147,7 @@ return {
         ['world.teamshop']='Sklep zespołu',['fight.gunmode']='Tryb karabinu',
         ['online.modes.scoreattack']='Pogoń za punktami',['online.modes.fishing']='Turniej wędkarski',
         ['online.modes.photohunt']='Polowanie na zdjęcia',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='Winda Xionu'},
+        ['closet']='Stellar Closet',['world.xionlift']='Winda Xionu',['online.auth']='Logowanie do SBO'},
     fight={on='Wspólni wrogowie: włączono, połączono %d wrogów.',one='Wspólni wrogowie: włączono, połączono 1 wroga.',
         scale='PŻ wrogów %d%%, równowaga %d%% (ustawienie hosta).',
         off='Wspólni wrogowie: wyłączono. coop-link.log podaje powód.',
@@ -622,4 +622,17 @@ return {
         plate_resident_a='Mieszkaniec',plate_resident_a_hello='Wejdź, jeśli chcesz. Tylko trzymaj się z dala od tarczy do rzutek.',
         plate_mechanic='Mechanik',plate_mechanic_hello='Przynieś mi to, co wyrzuciły górne ulice.',
         plate_resident_b='Mieszkanka',plate_resident_b_hello='Zeszliśmy, kiedy skończono schody.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Logowanie do SBO na potrzeby gry publicznej.',
+        ok='Zalogowano do SBO: gra publiczna jest otwarta.',
+        banned='SBO zablokowało to konto w grze publicznej: %s',
+        no_reason='nie podano powodu',
+        unreachable='Serwer SBO nie odpowiada: gra publiczna pozostaje zamknięta, dopóki nie odpowie. Sesje Tylko '
+            ..'znajomi i Zaproszenie nadal działają.',
+        expired='Twoje logowanie do SBO wygasło: gra publiczna pozostaje zamknięta, dopóki serwer nie odpowie. Sesje '
+            ..'Tylko znajomi i Zaproszenie nadal działają.',
+        host_bad='Nie można dołączyć: host tej sesji publicznej nie ma ważnego logowania do SBO.',
+        player_refused='Odrzucono gracza bez ważnego logowania do SBO.'},
 }

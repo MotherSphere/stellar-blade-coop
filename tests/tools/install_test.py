@@ -182,6 +182,16 @@ with tempfile.TemporaryDirectory() as tmp:
     dll = tmp / 'StellarCoop.dll'
     dll.write_bytes(b'dll')
     files = install.package('v', dll)
+    # A DLL whose bytes hold the local sign-in test build's load line or host stops a package made without local: a CL,
+    # _CL_ or CXXFLAGS variable can define SBO_AUTH_LOCAL behind the CMake option. With local (--auth-local) it goes in.
+    local_dll = tmp / 'local/StellarCoop.dll'
+    local_dll.parent.mkdir()
+    for mark in (b'LOCAL TEST BUILD', b'127.0.0.1'):
+        local_dll.write_bytes(b'dll ' + mark + b' dll')
+        assert run(install.package, 'v', local_dll) == (
+            f'{local_dll} is the local sign-in test build. A CL, _CL_ or CXXFLAGS variable may have defined '
+            f'SBO_AUTH_LOCAL: unset it, remove {local_dll.parent}, then run this again.', '')
+        assert install.package('v', local_dll, True)['StellarCoop.dll'] == b'dll ' + mark + b' dll'
     docs = {'INSTALL.md', 'LICENSE', 'NOTICE', 'EXCLUDED-PARTIES.md', 'CHANGELOG.md', 'SHA256SUMS.txt'}
     shipped = {'enabled.txt', 'StellarCoop.dll', *docs,
                'Assets/MotherSphere.png', 'Scripts/online/modes/race/match/tracks/xion_eight.txt',
@@ -262,7 +272,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/session/booth', 'online/session/chat',
                               'online/group/group', 'online/lobby/halls_rows', 'world/teamshop/rows',
                               'online/session/join',
-                              'online/saves/saves', 'online/lobby/sbo',
+                              'online/saves/saves', 'online/lobby/sbo', 'online/auth/auth',
                               'online/lobby/arrival', 'online/lobby/sbo_maps', 'online/group/travel',
                               'world/daynight/daynight', 'world/daynight/rule',
                               'world/weather/weather', 'world/weather/rule',
@@ -329,7 +339,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'online/saves', 'world/teamshop',
                                                                    'fight/gunmode', 'online/modes/scoreattack',
                                                                    'online/modes/fishing', 'online/modes/photohunt',
-                                                                   'world/maps/sboxion', 'closet', 'world/xionlift')),
+                                                                   'world/maps/sboxion', 'closet', 'world/xionlift',
+                                                                   'online/auth')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files
@@ -477,7 +488,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert pak(tmp / 'empty') == (f'No {", ".join(install.PAK)} in {tmp / "empty"}', '')
         install.subprocess = types.SimpleNamespace(run=lambda *args, **kwargs: None, DEVNULL=None)
         install.sanitizers, install.version = (lambda: []), (lambda: 'v')
-        install.package = lambda ver, dll: {'enabled.txt': b''}
+        install.package = lambda ver, dll, local: {'enabled.txt': b''}
         assert pak(src, '--dry-run') == (None, f'Version: v\nDry run: would install 1 files into {target2}\n'
                                                f'Dry run: would install 3 pak files into {lobby2}\n')
         assert not target2.exists() and not lobby2.exists()
@@ -590,7 +601,7 @@ with tempfile.TemporaryDirectory() as tmp:
             'SB', 'SB/Binaries', 'SB/Binaries/Win64', 'SB/Binaries/Win64/SB-Win64-Shipping.exe']
         install.subprocess = types.SimpleNamespace(run=lambda *args, **kwargs: None, DEVNULL=None)
         install.sanitizers, install.version = (lambda: []), (lambda: 'v')
-        install.package = lambda ver, dll: {'enabled.txt': b''}
+        install.package = lambda ver, dll, local: {'enabled.txt': b''}
         packaged = []
         real_package, install.ue4ss.package = install.ue4ss.package, lambda path: packaged.append(path) or ue4ss_files
         try:
@@ -607,6 +618,40 @@ with tempfile.TemporaryDirectory() as tmp:
     assert files_of(win64c) == {**ue4ss_files, 'SB-Win64-Shipping.exe': header(0x6ad8eff1, 0x15fa3000),
                                 'ue4ss/Mods/StellarCoop/enabled.txt': b'',
                                 f'ue4ss/Mods/StellarCoop/{install.MANIFEST}': b'enabled.txt\n'}
+
+    # 22. --auth-local: never with --zip, refused before the tests. It configures build/windows-auth-local with
+    # -DSBO_AUTH_LOCAL=ON and says so; every other run configures build/windows with OFF. Each run builds the native
+    # endpoint test twice: as it is, then with -DSBO_AUTH_LOCAL under a name that ends in _SBO_AUTH_LOCAL. package()
+    # gets local only with --auth-local: every other run refuses a DLL of the local test build (part 11).
+    saved = install.subprocess, install.sanitizers, install.version, install.package
+    install.subprocess = types.SimpleNamespace(run=tests_ran)
+    try:
+        code, out = run(install.main, ['--auth-local', '--zip', '--game', str(game2)])
+        assert code == 2 and ('argument --auth-local: not allowed with --zip: a release never carries the local '
+                              'sign-in') in out, (code, out)
+        calls = []
+        install.subprocess = types.SimpleNamespace(run=lambda argv, **kwargs: calls.append([str(a) for a in argv]),
+                                                   DEVNULL=None)
+        install.sanitizers, install.version = (lambda: []), (lambda: 'v')
+        locals_ = []
+        install.package = lambda ver, dll, local: locals_.append(local) or {'enabled.txt': b''}
+        endpoint = install.ROOT / 'tests/native/online/auth/endpoint_test.cpp'
+        for extra, folder, value in (([], 'build/windows', 'OFF'),
+                                     (['--auth-local'], 'build/windows-auth-local', 'ON')):
+            calls.clear()
+            locals_.clear()
+            code, out = run(install.main, [*extra, '--dry-run', '--game', str(game2)])
+            assert code is None and out.startswith('Version: v\n'), (code, out)
+            assert locals_ == [bool(extra)], locals_  # package() checks the DLL unless --auth-local.
+            said = 'Local test build: the SBO sign-in goes to http://127.0.0.1:8787\n' in out
+            assert said == bool(extra), out
+            configure = [c for c in calls if c[:2] == ['cmake', '-S']]
+            assert len(configure) == 1 and configure[0][configure[0].index('-B') + 1] == str(install.ROOT / folder)
+            assert [a for a in configure[0] if 'AUTH_LOCAL' in a] == [f'-DSBO_AUTH_LOCAL={value}'], configure
+            built = [c for c in calls if c[0] == 'c++' and '-o' in c and Path(c[c.index('-o') - 1]) == endpoint]
+            assert sorted(('-DSBO_AUTH_LOCAL' in c, c[-1].endswith('_SBO_AUTH_LOCAL')) for c in built) == [
+                (False, False), (True, True)], built
+    finally: install.subprocess, install.sanitizers, install.version, install.package = saved
 
 # 13. CHANGELOG.md: features and fixes from the commit subjects, newest first; other types and empty sections left out.
 # The subjects are those after the last GPL-3.0 commit: none of 0.9.0's history.

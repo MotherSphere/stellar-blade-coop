@@ -147,7 +147,8 @@ return {
         ['world.daynight']='Päivä ja yö',['world.weather']='Sää',['cutmenus']='Poistetut valikot',['online.saves']='Co-op-tallennukset',
         ['world.teamshop']='Tiimin kauppa',['fight.gunmode']='Kivääritila',['online.modes.scoreattack']='Pistejahti',
         ['online.modes.fishing']='Kalastuskilpailu',['online.modes.photohunt']='Valokuvajahti',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xionin hissi'},
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xionin hissi',
+        ['online.auth']='SBO-kirjautuminen'},
     fight={on='Jaetut viholliset päällä: %d vihollista yhdistetty.',
         one='Jaetut viholliset päällä: 1 vihollinen yhdistetty.',
         scale='Vihollisten HP %d %%, tasapaino %d %% (isännän asetus).',
@@ -631,4 +632,17 @@ return {
         plate_resident_a='Asukas',plate_resident_a_hello='Tule sisään, jos haluat. Pysy vain poissa tikkataulun luota.',
         plate_mechanic='Mekaanikko',plate_mechanic_hello='Tuo minulle se, minkä yläkadut heittivät pois.',
         plate_resident_b='Asukas',plate_resident_b_hello='Tulimme alas, kun portaat valmistuivat.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Kirjaudutaan SBO:hon julkista peliä varten.',
+        ok='Kirjauduttu SBO:hon: julkinen peli on auki.',
+        banned='SBO on estänyt tämän tilin julkisesta pelistä: %s',
+        no_reason='syytä ei annettu',
+        unreachable='SBO-palvelin ei vastaa: julkinen peli pysyy suljettuna, kunnes se vastaa. Vain kaverit- ja '
+            ..'Kutsu-istunnot toimivat yhä.',
+        expired='SBO-kirjautumisesi vanheni: julkinen peli pysyy suljettuna, kunnes palvelin vastaa. Vain kaverit- ja '
+            ..'Kutsu-istunnot toimivat yhä.',
+        host_bad='Liittyminen ei onnistunut: sen julkisen istunnon isännällä ei ole voimassa olevaa SBO-kirjautumista.',
+        player_refused='Pelaaja ilman voimassa olevaa SBO-kirjautumista hylättiin.'},
 }

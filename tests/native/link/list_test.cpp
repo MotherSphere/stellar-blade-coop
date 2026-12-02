@@ -39,10 +39,10 @@ void lobby_of(uint64_t id, uint64_t owner, int type, bool full, const std::map<s
     F.members[id].push_back(kStranger);
   F.data[id] = data;
 }
-// The rows of a Public online session hosted by owner, as its game writes them.
+// The rows of a Public online session hosted by owner, as its game writes them, with her SBO peer proof.
 std::map<std::string, std::string> rows(uint64_t owner, const std::string &name = "Host") {
   return {{kLobbyKey, kTag}, {kListKey, "1"}, {kOwnerKey, std::to_string(owner)}, {kHostKey, name},
-          {kPlayersKey, "1/2"}};
+          {kPlayersKey, "1/2"}, {kProofKey, fake_proof(owner)}};
 }
 // Rounds until links a and b are each linked, 12 at most, 600 ms apart.
 bool pair(Mesh &m, int a, int b) {

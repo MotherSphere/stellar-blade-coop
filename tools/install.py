@@ -9,7 +9,8 @@ after the last GPL-3.0 commit. --pak also copies the hall lobby pak, kept on thi
 SB/Content/Paks/~mods; --uninstall backs up and removes its three files there, and nothing else in ~mods. --ue4ss
 also installs SBO's UE4SS package (tools/ue4ss.py) into SB/Binaries/Win64: the official UE4SS v4.0.0 with SBO's build
 of UE4SS.dll (tools/ue4ss_build.py), SBO's settings and the files of the game's build. A UE4SS.dll that is not the
-pinned build stops it before the tests. It backs up what it replaces or removes."""
+pinned build stops it before the tests. It backs up what it replaces or removes. --auth-local builds the owner's test
+DLL, whose SBO sign-in goes to http://127.0.0.1:8787 (CMake option SBO_AUTH_LOCAL); --zip refuses it."""
 import argparse
 import concurrent.futures
 import hashlib
@@ -45,6 +46,10 @@ UE4SS_OLD = ('ue4ss/Changelog.md',)  # The 1.3 package's UE4SS 3.0.1 changelog: 
 # sanitizers takes a GB of RAM). STELLAR_JOBS=1 runs them one at a time, in the old order.
 JOBS = int(os.environ.get('STELLAR_JOBS') or 0) or max(1, len(getattr(os, 'sched_getaffinity', lambda _: range(
     os.cpu_count() or 1))(0)) // 2)
+# Native tests built and run a second time with these defines: each checks a compile-time option of the DLL both ways.
+TWICE = {'online/auth/endpoint_test.cpp': ('-DSBO_AUTH_LOCAL',)}
+# Bytes only the DLL of the local sign-in test build holds: its load line and its host (online/auth/login.h).
+LOCAL_MARKS = (b'LOCAL TEST BUILD', b'127.0.0.1')
 
 
 def running_game():
@@ -115,10 +120,12 @@ def built_key(test, flags, compiler):
     return key.hexdigest()
 
 
-def native_test(test, checks, compiler):
-    """One native test: built again only when built_key changed, then run. Its output."""
-    exe = ROOT / 'build/host' / '_'.join(test.relative_to(ROOT / 'tests/native').with_suffix('').parts)
-    flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror', *checks, '-I', str(ROOT / 'native/src')]
+def native_test(test, checks, compiler, defines=()):
+    """One native test: built again only when built_key changed, then run. Its output. defines (TWICE) are added to
+    its flags and their names to its file name."""
+    exe = ROOT / 'build/host' / '_'.join([*test.relative_to(ROOT / 'tests/native').with_suffix('').parts,
+                                          *(define.removeprefix('-D') for define in defines)])
+    flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror', *checks, *defines, '-I', str(ROOT / 'native/src')]
     key, kept, out = built_key(test, flags, compiler), exe.with_name(exe.name + '.key'), b''
     if not (key and exe.is_file() and kept.is_file() and kept.read_text() == key):
         out = step(['c++', *flags, test, '-o', exe])
@@ -137,13 +144,18 @@ def sanitizers():
     return []
 
 
-def package(ver, dll):
-    """Every file the mod folder gets, as {relative path: content}. Nothing under THUMBS."""
+def package(ver, dll, local=False):
+    """Every file the mod folder gets, as {relative path: content}. Nothing under THUMBS. Without local (--auth-local),
+    the DLL of the local sign-in test build stops it: a CL, _CL_ or CXXFLAGS variable can define SBO_AUTH_LOCAL behind
+    the CMake option."""
     mod = ROOT / 'mod/StellarCoop'
     files = {p.relative_to(mod).as_posix(): p.read_bytes() for p in sorted(mod.rglob('*'))
              if p.is_file() and p.relative_to(mod).parts[0] != THUMBS}
     files['Scripts/version.lua'] = f"return '{ver}'\n".encode()
     files['StellarCoop.dll'] = dll.read_bytes()
+    if not local and any(mark in files['StellarCoop.dll'] for mark in LOCAL_MARKS):
+        sys.exit(f'{dll} is the local sign-in test build. A CL, _CL_ or CXXFLAGS variable may have defined '
+                 f'SBO_AUTH_LOCAL: unset it, remove {dll.parent}, then run this again.')
     return files
 
 
@@ -336,6 +348,9 @@ def main(argv=None):
     mode.add_argument('--pak', type=Path, metavar='DIR',
                       help=f'After the install, also copy {", ".join(PAK)} from DIR into SB/Content/Paks/~mods, '
                            'backing up the ones they replace')
+    parser.add_argument('--auth-local', action='store_true',
+                        help="The owner's test build: the DLL's SBO sign-in goes to http://127.0.0.1:8787, her own "
+                             'sbo-api, never to the SBO server. Built in build/windows-auth-local. Never with --zip')
     parser.add_argument('--ue4ss', action='store_true',
                         help="Also install UE4SS v4.0.0 with SBO's build of UE4SS.dll, SBO's settings and the files "
                              "of the game's build (tools/ue4ss.py) into SB/Binaries/Win64, backing up the files it "
@@ -343,6 +358,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.ue4ss and (args.zip or args.uninstall):
         parser.error('argument --ue4ss: not allowed with --zip or --uninstall')
+    if args.auth_local and args.zip:
+        parser.error('argument --auth-local: not allowed with --zip: a release never carries the local sign-in')
     # Only a committed tree: the zip, its version and its changelog all name one commit.
     if args.zip and git('status', '--porcelain'):
         sys.exit('A release zip needs a clean tree: commit first (git status is not empty).')
@@ -366,16 +383,20 @@ def main(argv=None):
     told = subprocess.run(['c++', '--version'], capture_output=True)
     compiler = told.stdout.decode() if told is not None else ''
     # Platform-free native code, run on this machine.
-    side_by_side([lambda t=t: native_test(t, checks, compiler)
-                  for t in sorted((ROOT / 'tests/native').rglob('*_test.cpp'))])
+    builds = [(t, ()) for t in sorted((ROOT / 'tests/native').rglob('*_test.cpp'))]
+    builds += [(ROOT / 'tests/native' / t, defines) for t, defines in TWICE.items()]
+    side_by_side([lambda t=t, d=d: native_test(t, checks, compiler, d) for t, d in builds])
     ver = version()
     print(f'Version: {ver}', flush=True)
-    build = ROOT / 'build/windows'
+    if args.auth_local: print('Local test build: the SBO sign-in goes to http://127.0.0.1:8787', flush=True)
+    # Its own folder with the option always given: a release build never reuses a CMake cache that holds ON.
+    build = ROOT / ('build/windows-auth-local' if args.auth_local else 'build/windows')
     subprocess.run(['cmake', '-S', ROOT / 'native', '-B', build, '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
-                    f'-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}', f'-DSTELLARCOOP_VERSION={ver}'],
+                    f'-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}', f'-DSTELLARCOOP_VERSION={ver}',
+                    f'-DSBO_AUTH_LOCAL={"ON" if args.auth_local else "OFF"}'],
                    check=True, stdout=subprocess.DEVNULL)
     subprocess.run(['cmake', '--build', build], check=True)
-    files = package(ver, build / 'StellarCoop.dll')
+    files = package(ver, build / 'StellarCoop.dll', args.auth_local)
     if args.zip:
         path = ROOT / f'build/StellarCoop-{ver}.zip' if args.zip is True else Path(args.zip)
         when = int(git('log', '-1', '--format=%ct'))

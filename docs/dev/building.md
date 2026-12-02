@@ -27,6 +27,7 @@ is no runtime DLL to ship.
 
 ```
 python3 tools/install.py [--game <Stellar Blade folder>] [--dry-run] [--ue4ss] [--zip [PATH] | --uninstall | --pak <folder>]
+python3 tools/install.py --auth-local [--game <Stellar Blade folder>] [--dry-run] [--ue4ss] [--pak <folder>]
 ```
 
 | Option | What it does |
@@ -37,6 +38,7 @@ python3 tools/install.py [--game <Stellar Blade folder>] [--dry-run] [--ue4ss] [
 | `--zip [PATH]` | Runs the tests and the build, then writes a release zip (by default `build/StellarCoop-<version>.zip`) instead of installing. Needs a clean tree; no game folder needed |
 | `--uninstall` | Backs up the hall lobby pak files in `~mods` and the installed folder, then removes them. No tests and no build; with `--dry-run` it changes nothing |
 | `--pak <folder>` | Installs the mod, then copies the hall lobby pak `zSBO_Lobby.pak`, `.ucas` and `.utoc` from the folder into `<game>/SB/Content/Paks/~mods`. With `--dry-run` it changes nothing |
+| `--auth-local` | Builds the owner's test DLL, whose SBO sign-in goes to `http://127.0.0.1:8787` (see [Local sign-in test build](#local-sign-in-test-build)). Not with `--zip` |
 | `--ue4ss` | Installs the mod, then SBO's UE4SS package for the game's build into `<game>/SB/Binaries/Win64` (see [UE4SS](#ue4ss)). Not with `--zip` or `--uninstall`. With `--dry-run` it changes nothing |
 
 Except with `--zip` or `--ue4ss`, the game's UE4SS `Mods` folder must exist. `--pak` also needs
@@ -46,9 +48,12 @@ A run does these steps in order:
 
 1. runs the Lua tests (`tests/lua/**/*_test.lua`), the Python tests (`tests/tools/*_test.py`) and the native tests
    (`tests/native/**/*_test.cpp`, built and run on this machine as `build/host/<its path with _>_test`:
-   `tests/native/online/lobby/loading_test.cpp` builds `online_lobby_loading_test` there);
+   `tests/native/online/lobby/loading_test.cpp` builds `online_lobby_loading_test` there). It builds
+   `tests/native/online/auth/endpoint_test.cpp` a second time with `-DSBO_AUTH_LOCAL`, as
+   `online_auth_endpoint_test_SBO_AUTH_LOCAL` (`TWICE` in `install.py`);
 2. configures and builds the DLL in `build/windows` with the clang-cl toolchain, and writes the version
-   (`git describe`) into it;
+   (`git describe`) into it. It passes `-DSBO_AUTH_LOCAL=OFF`, or `ON` with `--auth-local`, which builds in
+   `build/windows-auth-local`;
 3. installs, writes a dry-run report, or writes the zip.
 
 An install puts into the mod folder the scripts, `enabled.txt`, `StellarCoop.dll`, `Scripts/version.lua` (the
@@ -76,6 +81,43 @@ The release zip from `--zip` holds the mod folder with `INSTALL.md`, `LICENSE`, 
 GPL-3.0-or-later; the repository's own `CHANGELOG.md` is the one Release Please writes (see [Releases](#releases)).
 Commit subjects follow Conventional Commits. The zip's changelog lists the `feat` and `fix` subjects only, newest first,
 with their scope; a `!` marks a breaking change.
+
+### Local sign-in test build
+
+The SBO sign-in of a release talks TLS to `auth.stellarbladeonline.com` on port 443 (see
+[SBO sign-in](../online/auth.md)). No setting, file, environment variable or console command changes that at run time.
+To test the sign-in against the SBO server running on the builder's own PC, the CMake option `SBO_AUTH_LOCAL` (off by
+default) builds a DLL whose sign-in goes to `http://127.0.0.1:8787`, the port `sbo-api` listens on. Both endpoints are
+in `kEndpoint` in `native/src/online/auth/login.h`; `native/src/glue/auth.h` reads nothing else.
+
+```
+python3 tools/install.py --auth-local --dry-run
+python3 tools/install.py --auth-local
+```
+
+The first runs the tests and builds the test DLL in `build/windows-auth-local`. The second also installs it, like any
+other build. The test DLL:
+
+- connects to `127.0.0.1` on port 8787 over plain HTTP, without Windows' proxy settings, so the Steam ticket stays on
+  this PC;
+- adds `X-Forwarded-Proto: https` to each request. The proxy in front of the server sets that header in production;
+  without it `sbo-api` answers 400 `https_required`;
+- writes `auth: LOCAL TEST BUILD: the SBO sign-in goes to http://127.0.0.1:8787, never to the SBO server` into
+  `coop-link.log` when it loads. `coop report` lists the line too;
+- writes `auth=local <state> ...` in place of `auth=<state> ...` into `coop-status.txt`, so `coop status` shows the
+  word. `online/auth/auth.lua` reads the line after the word, so the sign-in's notices are those of a release.
+
+The mod checks that a proof's issuer is `https://auth.stellarbladeonline.com`, which `sbo-api` writes wherever it runs.
+A released mod checks proofs against the SBO server's keys. It refuses a proof from the local server unless that server
+signs with the same key.
+
+The test build never ships. `--zip` refuses `--auth-local`. `tools/release.py` builds a release only through
+`install.py --zip`. `tests/tools/auth_local_scan_test.py` fails when a file under `.github/`, a file under `tools/`
+other than `install.py` or a file at the repository's root names the option. clang-cl also reads the `CL` and `_CL_`
+environment variables. CMake reads `CXXFLAGS` at a first configure. Any of them can define `SBO_AUTH_LOCAL` behind
+the option. So every run without `--auth-local`, `--zip` included, reads the built DLL. When it holds
+`LOCAL TEST BUILD` or `127.0.0.1` the run stops before the install or the zip. Reinstall without `--auth-local`
+before playing with others.
 
 ## UE4SS
 
@@ -199,6 +241,15 @@ and adds the `feat`, `fix`, `perf` and `revert` commits since the last release t
 raises the minor version and a `fix` the patch version. On 0.x a `!` raises the minor version too, set by
 `bump-minor-pre-major` in `release-please-config.json`. For 1.0.0, push a commit to `main` whose message ends with
 the footer `Release-As: 1.0.0`.
+
+Before step 1, copy the SBO server's current key into the mod (see [SBO sign-in](../online/auth.md)). Read
+`https://auth.stellarbladeonline.com/.well-known/jwks.json`: the first key of `keys` is the current one. During a key
+change the previous key follows it. Copy that key's `kid`, `x` and `y` into `kFallbackKid`, `kFallbackX` and
+`kFallbackY` in `native/src/online/auth/keys.h`, then commit it to `dev`. These are public values. The mod checks proofs
+with the keys of the JWKS it fetches at each sign-in. It uses this built-in key only while no JWKS fetch of that game
+run gave a key, so a leaked key the server took out of its JWKS stops working at each player's next sign-in. While the
+slot is empty, a sign-in whose JWKS fetch fails cannot check its own proof: it counts as no answer from the server, so
+public play stays closed.
 
 A release goes through these steps, in order:
 

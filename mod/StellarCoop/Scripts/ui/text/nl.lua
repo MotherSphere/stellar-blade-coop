@@ -148,7 +148,8 @@ return {
         ['world.daynight']='Dag en nacht',['world.weather']='Weer',['cutmenus']="Geschrapte menu's",['online.saves']='Opgeslagen co-opgames',
         ['world.teamshop']='Teamwinkel',['fight.gunmode']='Geweermodus',['online.modes.scoreattack']='Scorejacht',
         ['online.modes.fishing']='Viswedstrijd',['online.modes.photohunt']='Fotojacht',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-lift'},
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-lift',
+        ['online.auth']='SBO-aanmelding'},
     fight={on='Gedeelde vijanden aan: %d vijanden gekoppeld.',one='Gedeelde vijanden aan: 1 vijand gekoppeld.',
         scale='HP vijanden %d %%, balans %d %% (instelling van de host).',
         off='Gedeelde vijanden uit. coop-link.log zegt waarom.',
@@ -624,4 +625,17 @@ return {
         plate_resident_a='Bewoner',plate_resident_a_hello='Kom gerust binnen. Blijf alleen uit de buurt van het dartbord.',
         plate_mechanic='Monteur',plate_mechanic_hello='Breng me wat de bovenstraten hebben weggegooid.',
         plate_resident_b='Bewoonster',plate_resident_b_hello='We kwamen naar beneden toen de trap af was.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Aanmelden bij SBO voor openbaar spel.',
+        ok='Aangemeld bij SBO: openbaar spel is open.',
+        banned='SBO heeft dit account uitgesloten van openbaar spel: %s',
+        no_reason='geen reden opgegeven',
+        unreachable='De SBO-server antwoordt niet: openbaar spel blijft dicht tot hij antwoordt. Sessies met Alleen '
+            ..'vrienden en Uitnodiging werken nog.',
+        expired='Je SBO-aanmelding is verlopen: openbaar spel blijft dicht tot de server antwoordt. Sessies met '
+            ..'Alleen vrienden en Uitnodiging werken nog.',
+        host_bad='Deelnemen mislukt: de host van die openbare sessie heeft geen geldige SBO-aanmelding.',
+        player_refused='Een speler zonder geldige SBO-aanmelding is geweigerd.'},
 }

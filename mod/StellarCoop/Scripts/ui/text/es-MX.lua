@@ -150,7 +150,7 @@ return {
         ['world.teamshop']='Tienda del equipo',['fight.gunmode']='Modo rifle',
         ['online.modes.scoreattack']='Ataque de puntos',['online.modes.fishing']='Torneo de pesca',
         ['online.modes.photohunt']='Caza de fotos',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
-        ['world.xionlift']='Elevador de Xion'},
+        ['world.xionlift']='Elevador de Xion',['online.auth']='Inicio de sesión en SBO'},
     fight={on='Enemigos compartidos activados: %d enemigos vinculados.',
         one='Enemigos compartidos activados: 1 enemigo vinculado.',
         scale='Salud enemiga %d%%, equilibrio %d%% (configuración del anfitrión).',
@@ -633,4 +633,17 @@ return {
         plate_resident_a='Vecino',plate_resident_a_hello='Pásale si quieres. Nomás no te acerques a la diana.',
         plate_mechanic='Mecánico',plate_mechanic_hello='Tráeme lo que las calles de arriba tiraron.',
         plate_resident_b='Vecina',plate_resident_b_hello='Bajamos cuando terminaron la escalera.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Iniciando sesión en SBO para el juego público.',
+        ok='Sesión iniciada en SBO: el juego público está abierto.',
+        banned='SBO vetó esta cuenta en el juego público: %s',
+        no_reason='sin motivo indicado',
+        unreachable='El servidor de SBO no responde: el juego público sigue cerrado hasta que responda. Las sesiones '
+            ..'Solo amigos e Invitación siguen funcionando.',
+        expired='Tu inicio de sesión en SBO expiró: el juego público sigue cerrado hasta que el servidor responda. '
+            ..'Las sesiones Solo amigos e Invitación siguen funcionando.',
+        host_bad='No se pudo entrar: el anfitrión de esa sesión pública no tiene un inicio de sesión válido en SBO.',
+        player_refused='Se rechazó a un jugador sin un inicio de sesión válido en SBO.'},
 }

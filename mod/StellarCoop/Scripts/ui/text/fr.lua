@@ -150,7 +150,7 @@ return {
         ['world.teamshop']="Boutique de l'équipe",['fight.gunmode']='Mode fusil',
         ['online.modes.scoreattack']='Course au score',['online.modes.fishing']='Tournoi de pêche',
         ['online.modes.photohunt']='Chasse aux photos',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='Ascenseur de Xion'},
+        ['closet']='Stellar Closet',['world.xionlift']='Ascenseur de Xion',['online.auth']='Connexion SBO'},
     fight={on='Ennemis partagés actifs : %d ennemis liés.',one='Ennemis partagés actifs : 1 ennemi lié.',
         scale="PV des ennemis %d %%, équilibre %d %% (réglage de l'hôte).",
         off='Ennemis partagés coupés. coop-link.log dit pourquoi.',
@@ -636,4 +636,17 @@ return {
         plate_resident_a='Habitant',plate_resident_a_hello='Entre si tu veux. Reste juste loin de la cible de fléchettes.',
         plate_mechanic='Mécanicien',plate_mechanic_hello='Apporte-moi ce que les rues d\'en haut ont jeté.',
         plate_resident_b='Habitante',plate_resident_b_hello='On est descendus quand l\'escalier a été fini.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Connexion à SBO pour le jeu public.',
+        ok='Connecté à SBO : le jeu public est ouvert.',
+        banned='SBO a banni ce compte du jeu public : %s',
+        no_reason='aucune raison donnée',
+        unreachable="Le serveur SBO ne répond pas : le jeu public reste fermé tant qu'il ne répond pas. Les sessions "
+            ..'Amis seulement et Sur invitation fonctionnent toujours.',
+        expired='Votre connexion SBO a expiré : le jeu public reste fermé tant que le serveur ne répond pas. Les '
+            ..'sessions Amis seulement et Sur invitation fonctionnent toujours.',
+        host_bad="Impossible de rejoindre : l'hôte de cette session publique n'a pas de connexion SBO valide.",
+        player_refused='Un joueur sans connexion SBO valide a été refusé.'},
 }

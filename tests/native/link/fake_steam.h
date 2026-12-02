@@ -496,8 +496,17 @@ inline int ops_with(const std::string &prefix) {
   return n;
 }
 
-// n Links on clients 0 to n-1, each ready, named P1 to P8 by Steam, their events starting "P<i+1>: ". got[i] keeps
-// what link i's channel 1 hands on, with the sender's slot.
+// The SBO peer proofs of the link's tests: fake_check passes fake_proof(id) for that SteamID only, waits on
+// "wait.<id>.sig" (a proof whose key the glue fetches first) and fails anything else.
+inline std::string fake_proof(uint64_t id) { return "ok." + std::to_string(id) + ".sig"; }
+inline ProofCheck fake_check(uint64_t id, const std::string &proof) {
+  return proof == fake_proof(id)                            ? ProofCheck::pass
+         : proof == "wait." + std::to_string(id) + ".sig" ? ProofCheck::wait
+                                                            : ProofCheck::fail;
+}
+
+// n Links on clients 0 to n-1, each ready, named P1 to P8 by Steam, their events starting "P<i+1>: ", each with
+// fake_check and its own fake_proof. got[i] keeps what link i's channel 1 hands on, with the sender's slot.
 struct Mesh {
   explicit Mesh(int n) : n_(n) {
     assert(n >= 1 && n <= 8);
@@ -510,6 +519,8 @@ struct Mesh {
             got[i].push_back({slot, std::string(reinterpret_cast<const char *>(d), size)});
           });
       assert(link_[i]->ready(L"SB.exe") == Link::Ready::now);
+      link_[i]->set_proof_check(fake_check);
+      link_[i]->set_proof(fake_proof(kPlayer[i]));
     }
   }
   Link &operator[](int i) { return *link_[i]; }

@@ -46,6 +46,27 @@ int main() {
   m = parse_text(hello(kProtocol, "", 5));
   assert(m.kind == Kind::hello && m.text == "dev");
 
+  // The joiner's SBO peer proof rides as the hello's sixth field; junk there makes the whole hello invalid.
+  {
+    assert(hello(30, "v1", 26123051) == "SBC hello 30 v1 26123051");
+    assert(hello(30, "v1", 26123051, "a.b-_.c") == "SBC hello 30 v1 26123051 a.b-_.c");
+    assert(hello(30, "v1", 26123051, "a=b") == "SBC hello 30 v1 26123051");
+    const std::string withp = hello(30, "v1", 26123051, "a.b-_.c");
+    Message h = parse(withp.data(), withp.size());
+    assert(h.kind == Kind::hello && h.a == 30 && h.b == 26123051 && h.text == "v1" && h.proof == "a.b-_.c");
+    const std::string plain = hello(30, "v1", 26123051);
+    assert(parse(plain.data(), plain.size()).proof.empty());
+    for (const std::string &bad : std::vector<std::string>{"a=b", "a+b", "a/b", "a b", std::string(kMaxProof + 1, 'a'),
+                                                          std::string("a\0b", 3)}) {
+      const std::string line = "SBC hello 30 v1 26123051 " + bad;
+      assert(parse(line.data(), line.size()).kind == Kind::invalid);
+    }
+    const std::string edge = "SBC hello 30 v1 26123051 " + std::string(kMaxProof, 'a');
+    assert(parse(edge.data(), edge.size()).kind == Kind::hello);
+    assert(hello(kProtocol, std::string(40, 'v'), 4294967295u, std::string(kMaxProof, 'a')).size() <= kMaxMessage);
+    assert(std::string(kProofKey) == "sbo_proof" && kMaxProof == 440);
+  }
+
   // Other kinds carry the protocol: ours round-trips, another protocol's is dropped.
   m = parse_text(ping(3, 123456));
   assert(m.kind == Kind::ping && m.a == 3 && m.b == 123456);
@@ -125,7 +146,7 @@ int main() {
   m = parse_text(p + " say  two spaces ");
   assert(m.kind == Kind::say && m.text == "two spaces");
 
-  // The race line, reliable: Lua's text after "SBC30 race ", printable ASCII only, the whole line within kMaxMessage.
+  // The race line, reliable: Lua's text after "SBC31 race ", printable ASCII only, the whole line within kMaxMessage.
   // Anything else is invalid, never cleaned into another line.
   assert(race_line("cp 7 1 2 34567") == p + " race cp 7 1 2 34567");
   m = parse_text(race_line("cp 7 1 2 34567"));
@@ -142,7 +163,7 @@ int main() {
   assert(parse(race.data(), race.size() + 1).kind == Kind::invalid); // A NUL after the prefix.
   for (const char *other : {"SBC24 race cp 7 1 2 3", "SBC25 race cp 7 1 2 3", "SBC26 race cp 7 1 2 3",
                             "SBC27 race cp 7 1 2 3", "SBC28 race cp 7 1 2 3", "SBC29 race cp 7 1 2 3",
-                            "SBC31 race cp 7 1 2 3",
+                            "SBC30 race cp 7 1 2 3", "SBC32 race cp 7 1 2 3",
                             "SBC race end 7"})
     assert(parse_text(other).kind == Kind::invalid);
   for (int c = 0x20; c < 0x7f; ++c) { // Every printable byte passes as it is.
@@ -150,7 +171,7 @@ int main() {
     assert(m.kind == Kind::race && m.text == std::string("x") + static_cast<char>(c) + "x");
   }
 
-  // The score attack line, reliable: Lua's text after "SBC30 score ", read as the race line is and never as one.
+  // The score attack line, reliable: Lua's text after "SBC31 score ", read as the race line is and never as one.
   assert(score_line("rank 7 1001:1620:10:win,2002:0:900:dead") == p + " score rank 7 1001:1620:10:win,2002:0:900:dead");
   m = parse_text(score_line("go 4294967295 targets"));
   assert(m.kind == Kind::score && m.text == "go 4294967295 targets");
@@ -161,7 +182,8 @@ int main() {
                                  score, p + " Score go 7 targets", std::string("SBC24 score go 7 targets"),
                                  std::string("SBC25 score go 7 targets"), std::string("SBC26 score go 7 targets"),
                                  std::string("SBC27 score go 7 targets"), std::string("SBC28 score go 7 targets"),
-                                 std::string("SBC29 score go 7 targets"), std::string("SBC31 score go 7 targets")})
+                                 std::string("SBC29 score go 7 targets"),
+                                 std::string("SBC30 score go 7 targets"), std::string("SBC32 score go 7 targets")})
     assert(parse_text(bad).kind == Kind::invalid);
   assert(parse_text(race_line("go 7 targets")).kind == Kind::race);
 
@@ -195,7 +217,8 @@ int main() {
         p + " mode Fish go", p + " mode fi5h go", p + " mode fish_x go", p + " mode abcdefghijklmnopq go",
         p + " mode  fish go", p + " Mode fish go", std::string("SBC23 mode fish go"),
         std::string("SBC25 mode fish go"), std::string("SBC26 mode fish go"), std::string("SBC27 mode fish go"),
-        std::string("SBC28 mode fish go"), std::string("SBC29 mode fish go"), std::string("SBC31 mode fish go")})
+        std::string("SBC28 mode fish go"), std::string("SBC29 mode fish go"),
+        std::string("SBC30 mode fish go"), std::string("SBC32 mode fish go")})
     assert(parse_text(bad).kind == Kind::invalid);
   assert(parse_text(score_line("fish go 7")).kind == Kind::score);
 
@@ -224,7 +247,7 @@ int main() {
   }
   for (const char *other :
        {"SBC24 gift a 1", "SBC25 gift a 1", "SBC26 gift a 1", "SBC27 gift a 1", "SBC28 gift a 1", "SBC29 gift a 1",
-        "SBC31 gift a 1",
+        "SBC30 gift a 1", "SBC32 gift a 1",
         "SBC gift a 1"})
     assert(parse_text(other).kind == Kind::invalid);
 
@@ -385,7 +408,8 @@ int main() {
                                  p + " mark x", p + " mark 3 ", p + " mark  3", p + " mark 3x boss", p + " marks 3",
                                  std::string("SBC24 mark 3 x"), std::string("SBC mark 3"), std::string("SBC25 mark 3"),
                                  std::string("SBC26 mark 3"), std::string("SBC27 mark 3"), std::string("SBC28 mark 3"),
-                                 std::string("SBC29 mark 3"), std::string("SBC31 mark 3")})
+                                 std::string("SBC29 mark 3"),
+                                 std::string("SBC30 mark 3"), std::string("SBC32 mark 3")})
     assert(parse_text(bad).kind == Kind::invalid);
 
   // A v0.1.1 peer runs protocol 6, and her lobby tag says so. Her hello still parses, so the link answers it with a
@@ -438,8 +462,13 @@ int main() {
   // Protocol 29 refuses the link.
   // Protocol 29 (the shared boss fight's lines) draws no weather: its builds have no calendar, so their sky would
   // differ from ours on the same map. Protocol 30 refuses the link.
-  static_assert(kProtocol == 30, "30 adds weather calendar 1 (game/worldclock.h); "
-                                 "29 adds the shared boss fight's fin, qte-own and spec lines, the bosses line's "
+  // Protocol 30 (weather calendar 1) was never released either: its builds send no SBO peer proof and write no
+  // sbo_proof, so the host of a Public lobby would refuse them. They would count a hello with a proof invalid.
+  // Protocol 31 refuses the link.
+  static_assert(kProtocol == 31, "31 adds the SBO peer proofs of Public lobbies: the hello's sixth field and the "
+                                 "sbo_proof key; "
+                                 "30 weather calendar 1 (game/worldclock.h); "
+                                 "29 the shared boss fight's fin, qte-own and spec lines, the bosses line's "
                                  "finisher word and a summon's owner in its key; "
                                  "28 her drone, six effect slots, event slots with the SBA lines and morph weights "
                                  "to the pose and the table; "
@@ -466,7 +495,7 @@ int main() {
          lobby_tag(24463856) != "23:24463856" && lobby_tag(24463856) != "24:24463856" &&
          lobby_tag(24463856) != "25:24463856" && lobby_tag(24463856) != "26:24463856" &&
          lobby_tag(24463856) != "27:24463856" && lobby_tag(24463856) != "28:24463856" &&
-         lobby_tag(24463856) != "29:24463856");
+         lobby_tag(24463856) != "29:24463856" && lobby_tag(24463856) != "30:24463856");
   assert(parse_text("SBC23 ping 1 2").kind == Kind::invalid &&
          parse_text("SBC24 score go 7 targets").kind == Kind::invalid);
   // A well-formed let line under another protocol's tag: refused by its tag alone (the same line with ours is read).
@@ -477,18 +506,19 @@ int main() {
          parse_text("SBC27 let 0 2002 4").kind == Kind::invalid &&
          parse_text("SBC28 let 0 2002 4").kind == Kind::invalid &&
          parse_text("SBC29 let 0 2002 4").kind == Kind::invalid &&
-         parse_text("SBC31 let 0 2002 4").kind == Kind::invalid &&
+         parse_text("SBC30 let 0 2002 4").kind == Kind::invalid &&
+         parse_text("SBC32 let 0 2002 4").kind == Kind::invalid &&
          parse_text(let_line(0, {2002}, 4)).kind == Kind::let);
   // The spot?, spot, rest and 13-number vit lines (protocol 25), the mode line (protocol 26) and the dr line
-  // (protocol 27) under protocol 24's to 29's tags: refused by the tag alone.
+  // (protocol 27) under protocol 24's to 30's tags: refused by the tag alone.
   {
     Vitals alive{};
     alive[vital::max_hp] = 1600, alive[vital::life] = 1;
     for (std::string line : {spot_ask_line(5), spot_line(5, Spot{100, -200, 300, 90}), rest_line("Zone_Xion_10", 1001),
                              vit_line(alive), mode_line("fish go 7 10 1001,2002"), dr_line("go 7 4242 xion_eight"),
-                             std::string("SBC30 ping 1 2")}) {
-      assert(parse_text(line).kind != Kind::invalid && line.rfind("SBC30 ", 0) == 0);
-      for (const char *old : {"24", "25", "26", "27", "28", "29"}) {
+                             std::string("SBC31 ping 1 2")}) {
+      assert(parse_text(line).kind != Kind::invalid && line.rfind("SBC31 ", 0) == 0);
+      for (const char *old : {"24", "25", "26", "27", "28", "29", "30"}) {
         std::string under = line;
         under.replace(3, 2, old);
         assert(parse_text(under).kind == Kind::invalid);
@@ -550,9 +580,9 @@ int main() {
         p + " ping 1 2x", p + " ping -1 2", p + " ping 99999999999999999999 1", p + "  ping 1 2",
         std::string("SBC hello"), std::string("SBC hello 2 v1"), std::string("SBC hello x v1 3"),
         std::string("SBC hello 2  3"), std::string("SBC accept now"), std::string("sbc accept"),
-        std::string("SBC hello 2 v1 3 extra"), p + " photo", p + " photo 1", p + " photo 2 both", p + " photo S both",
-        p + " photo 1 Both", p + " photo 1 off", p + " photo 1 both now", p + " photo 01 both", p + " photo  1 both",
-        p + " photo 1 both ", p + " photo s"})
+        std::string("SBC hello 2 v1 3 extra words"), std::string("SBC hello 2 v1 3 "), p + " photo", p + " photo 1",
+        p + " photo 2 both", p + " photo S both", p + " photo 1 Both", p + " photo 1 off", p + " photo 1 both now",
+        p + " photo 01 both", p + " photo  1 both", p + " photo 1 both ", p + " photo s"})
     assert(parse_text(bad).kind == Kind::invalid);
   const char zero[] = {'S', 'B', 'C', ' ', 'a', 'c', 'c', 'e', 'p', 't', '\0'};
   assert(parse(zero, sizeof zero).kind == Kind::invalid); // An embedded NUL is junk, not an end.
@@ -567,7 +597,8 @@ int main() {
                                cycle_line(3, 1), let_line(2002, {2002, 4003}, 4), wait_line(120),
                                spot_ask_line(5), spot_line(5, Spot{-1235, 0, 7, -180}), spot_none_line(5, "air"),
                                rest_line("Zone_Xion_10", 1001), score_line("done 7 win 900 412"),
-                               mode_line("fish catch 7 9220 138"), dr_line("done 7 fin 61200 1")};
+                               mode_line("fish catch 7 9220 138"), dr_line("done 7 fin 61200 1"),
+                               hello(kProtocol, "v1", 24463856, "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln")};
   for (int round = 0; round < 200000; ++round) {
     std::string text;
     if (round % 2) {
@@ -580,6 +611,8 @@ int main() {
         text[rng() % text.size()] = static_cast<char>(rng());
     }
     Message f = parse(text.data(), text.size());
+    if (f.kind == Kind::hello) // A proof only as proof_text() takes it.
+      assert(f.proof.empty() || proof_text(f.proof));
     if (f.kind == Kind::photo) // Only a state and a mode, whatever the bytes.
       assert((f.a == '0' || f.a == '1' || f.a == 's' || f.a == 'c') && f.b <= 1 && text == photo_line(char(f.a), f.b));
     if (f.kind == Kind::say) // Cleaned, never empty.

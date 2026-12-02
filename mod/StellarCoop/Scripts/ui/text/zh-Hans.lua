@@ -130,7 +130,7 @@ return {
         ['online.saves']='合作存档',
         ['world.teamshop']='团队商店',['fight.gunmode']='步枪模式',['online.modes.scoreattack']='得分挑战',
         ['online.modes.fishing']='钓鱼大赛',['online.modes.photohunt']='拍照寻宝',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='希雍升降梯'},
+        ['closet']='Stellar Closet',['world.xionlift']='希雍升降梯',['online.auth']='SBO登录'},
     fight={on='共享敌人已启用：已关联%d个敌人。',one='共享敌人已启用：已关联1个敌人。',
         scale='敌人生命%d%%，平衡%d%%（房主的设置）。',
         off='共享敌人已关闭。原因见coop-link.log。',
@@ -498,4 +498,15 @@ return {
         plate_resident_a='居民',plate_resident_a_hello='想进来就进来吧。只是离飞镖靶远一点。',
         plate_mechanic='机械师',plate_mechanic_hello='把上面街道扔掉的东西拿给我。',
         plate_resident_b='居民',plate_resident_b_hello='楼梯修好的时候，我们就下来了。'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='正在登录SBO以进行公开游戏。',
+        ok='已登录SBO：公开游戏已开放。',
+        banned='SBO已禁止此账号进行公开游戏：%s',
+        no_reason='未说明原因',
+        unreachable='SBO服务器无响应：在其响应前公开游戏保持关闭。“仅好友”和“邀请”房间仍可使用。',
+        expired='你的SBO登录已过期：在服务器响应前公开游戏保持关闭。“仅好友”和“邀请”房间仍可使用。',
+        host_bad='无法加入：该公开房间的房主没有有效的SBO登录。',
+        player_refused='已拒绝一名没有有效SBO登录的玩家。'},
 }

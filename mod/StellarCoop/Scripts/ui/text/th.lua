@@ -137,7 +137,8 @@ return {
         ['cutmenus']='เมนูที่ถูกตัด',['online.saves']='เซฟ co-op',
         ['world.teamshop']='ร้านค้าทีม',['fight.gunmode']='โหมดปืนไรเฟิล',['online.modes.scoreattack']='ล่าคะแนน',
         ['online.modes.fishing']='การแข่งขันตกปลา',['online.modes.photohunt']='ล่าภาพถ่าย',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='ลิฟต์ไซโยน'},
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='ลิฟต์ไซโยน',
+        ['online.auth']='ล็อกอิน SBO'},
     fight={on='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู %d ตัว',one='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู 1 ตัว',
         scale='HP ศัตรู %d%% บาลานซ์ %d%% (ค่าของโฮสต์)',
         off='ปิดศัตรูร่วมแล้ว ดูสาเหตุใน coop-link.log',
@@ -573,4 +574,15 @@ return {
         plate_resident_a='ผู้อยู่อาศัย',plate_resident_a_hello='เข้ามาได้นะถ้าอยากเข้า แค่อย่าเข้าใกล้กระดานปาเป้าก็พอ',
         plate_mechanic='ช่างเครื่อง',plate_mechanic_hello='เอาของที่ถนนข้างบนทิ้งมาให้ฉัน',
         plate_resident_b='ผู้อยู่อาศัย',plate_resident_b_hello='เราลงมาตอนที่บันไดสร้างเสร็จ'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='กำลังล็อกอิน SBO เพื่อเล่นแบบสาธารณะ',
+        ok='ล็อกอิน SBO แล้ว: เปิดเล่นแบบสาธารณะได้',
+        banned='SBO แบนบัญชีนี้จากการเล่นแบบสาธารณะ: %s',
+        no_reason='ไม่ระบุเหตุผล',
+        unreachable='SBO ไม่ตอบ: ปิดเล่นสาธารณะชั่วคราว เพื่อนเท่านั้นและคำเชิญยังเล่นได้',
+        expired='ล็อกอิน SBO หมดอายุ: ปิดเล่นสาธารณะ เพื่อนเท่านั้นและคำเชิญยังเล่นได้',
+        host_bad='เข้าร่วมไม่ได้: โฮสต์ของเซสชันสาธารณะนี้ไม่มีล็อกอิน SBO ที่ใช้ได้',
+        player_refused='ปฏิเสธผู้เล่นที่ไม่มีล็อกอิน SBO ที่ใช้ได้'},
 }

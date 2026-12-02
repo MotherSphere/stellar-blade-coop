@@ -33,6 +33,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:
 `made`, `stock`, `wear`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
 `lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
+`online/auth/`: `auth`, `off`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
@@ -1207,7 +1208,7 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   lines (places within 10,000,000 cm, a yaw within 360, the six reasons) and the `rest` line (a zone alias, a SteamID
   other than 0) with a fuzz seed each, Lua's `spot?`, `spot`, `rest` and `travel spot` requests,
   `spectate on|off|status|test` and nothing else, a player's life from her vitals (life state 2 read as Coma before
-  the 0 HP rule), then protocol 30 refusing a protocol-29 lobby and line;
+  the 0 HP rule), then protocol 31 refusing a protocol-29 or protocol-30 lobby and line;
 - `link_core_test`: the link against the shared fake Steam, and two links through it with the handshake both ways,
   channel 1 and channel 2 with their checks, the photo line, the chat and vitals lines, Night Operation's night line, a
   mode line before the handshake that never reaches Lua, an
@@ -1324,6 +1325,41 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   block`, our own) and its order by ping; the Friends tab's walk (a lobby read only once Steam answered, dropped after 5
   s with no answer); the list search's refusals and a match search ending it; the row cleaner; `sbo_ping` waiting for
   Steam's ping location; a new Steam name reaching `sbo_host` within 5 s;
+- `link_proof_test`: the SBO peer proofs ([SBO sign-in](../online/auth.md#what-other-players-see)) through the same
+  fake Steam, with a fake checker: the host of a Public online session writes her proof in `sbo_proof` and again when it
+  changes; Friends only and Invitation sessions carry none; the joiner's first hello to the host ends with her proof;
+  a joiner whose proof fails, or any proof with no checker set, is refused with the reason and counted; a host whose
+  proof fails is left before any hello and counted; a joiner with no proof yet holds her hello until her login brings
+  one, then leaves once if the login ends without one; a running session is never checked again; the Public tab hides
+  a row whose proof fails or is missing; quick match skips a Public match lobby whose owner's proof fails; a new owner
+  writes her proof; a host whose proof lapses keeps her session while new joiners leave; a proof signed with a key we
+  lack waits, unanswered and uncounted; in a Public match lobby, a member with no valid proof who greets a guest and
+  never the host is refused by that guest and counted, never answered or linked; a match guest with no proof yet greets
+  no member, then links with all once her login brings one;
+
+### SBO sign-in
+
+The headers of `native/src/online/auth/` ([SBO sign-in](../online/auth.md)). The ES256 vectors in
+`tests/native/online/auth/vectors.h` were made once with
+`node tests/native/online/auth/make_vectors.mjs > tests/native/online/auth/vectors.h`, from a throwaway P-256 key that
+stays in memory, never the server's. Run it again only to change a vector.
+
+- `online_auth_ticket_test`: the Web API ticket's Steam facts (`ticket.h`), its hex and its length kept within the
+  array;
+- `online_auth_json_test`: object members, array elements, string escapes, the size and depth caps, integers and
+  base64url (`json.h`);
+- `online_auth_jwt_test`: the proof's parts and claims, junk refused (8 KB, a NUL byte, padding, spaces), the time
+  window with its 60 s leeway, the CNG key blob, a JWKS with members and keys the mod does not use, `check()` over a
+  fake verifier, a key id our keys lack, the key ring, which takes the fallback key only while no JWKS fetch gave a
+  key (`jwt.h`, `keys.h`);
+- `online_auth_login_test`: the server's answers, the requests the gate holds and the ones that drop a held one, the
+  login's states, the renewal and retry waits, a ban, a PC clock hours off, the newest public ask held and the status
+  line (`login.h`);
+- `online_auth_endpoint_test` and `online_auth_endpoint_test_SBO_AUTH_LOCAL`: one test, built twice by
+  `tools/install.py`, the second time with `-DSBO_AUTH_LOCAL` (see
+  [Local sign-in test build](building.md#local-sign-in-test-build)). Each checks `kEndpoint` (host, port, TLS, the
+  `X-Forwarded-Proto` header, the proxy choice), the headers a request adds, the line `coop-link.log` gets at load and
+  the status line's `local` word for its own build (`login.h`);
 
 ### Poses
 
@@ -2041,7 +2077,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   build, on a `UE4SS.dll` of other bytes and on a cached zip of other bytes. Its dry run and its install say the mod's
   lines, then the UE4SS lines. The tests it runs side by side write their output in their own order and stop at the
   first failure. A native test is built again only when its source, a file it includes, the flags or the compiler
-  changed;
+  changed. `main` refuses `--auth-local` with `--zip` before the tests. A dry run configures `build/windows` with
+  `-DSBO_AUTH_LOCAL=OFF`, or `build/windows-auth-local` with `ON` under `--auth-local`, which it says. Either way the
+  endpoint test is built twice, the second time with `-DSBO_AUTH_LOCAL`;
 - `ue4ss_test.py`: the files under `ue4ss/`. Each build set is named after its executable. The set's signature scripts
   run under `lua5.4` on made-up matches and, when this PC has Ghidra's copy of build 26123051, on its executable. Its
   `VTableLayout.ini` gives the offsets read in Ghidra. Its `MemberVariableLayout.ini` holds only values read there.
@@ -2179,6 +2217,12 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   and gives the address read in Ghidra (FText constructor 0x142862fc0, GNatives 0x146f17900, GUObjectArray
   0x146ddd240). A PC without that file skips this part and says so. A port points `EXE` at the new build's copy (see
   [Porting](porting.md#the-port-step-by-step) and [SBO UE4SS](ue4ss.md#adding-a-build));
+- `auth_secrets_scan_test.py`: a scan of `native/src/glue/steam.cpp`, `native/src/glue/auth.h` and
+  `native/src/online/auth/` that fails when a call to `event(`, `append(`, `write_text(` or `notice(` names the SBO
+  login's Web API ticket, its API token or a peer proof. It first runs on a planted bad line and a planted good line;
+- `auth_local_scan_test.py`: no release path can make the local sign-in test build. It fails when a file under
+  `.github/`, a file under `tools/` other than `install.py` or a file at the repository's root names `auth-local`,
+  `auth_local` or `SBO_AUTH_LOCAL`, in any case. It first runs on a planted tree with a bad file and a good one;
 - `release_test.py`: `tools/release.py`'s build, upload and publish steps and its refusals, with git, gh and
   `tools/install.py` faked;
 - `save_read_test.py`: `tools/save_read.py` on GVAS bodies built in the test (the header, values, containers, the EVAS
@@ -2216,7 +2260,7 @@ outside the gate: `tools/install.py` does not run it.
 
 ## Grouped game test: travel, camp rests and solo areas
 
-These rows need the game on two or more PCs. Every PC runs this build (protocol 30). A PC on a protocol-29 build is
+These rows need the game on two or more PCs. Every PC runs this build (protocol 31). A PC on a protocol-30 build is
 refused at the hello. Read `UE4SS.log` and `coop-link.log` on every PC after each row. None of these rows has run yet.
 
 1. Same map, over 150 m apart: the offer shows. F7 puts the guest on the host's last ground point after the game's
