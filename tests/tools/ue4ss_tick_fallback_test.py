@@ -24,6 +24,17 @@ end = added.index('    }', start)
 function = '\n'.join(added[start:end + 1])
 assert 'wait_ns = 20\'000\'000\'000;' in function, function
 
+# The watchdog watches engine_tick_hook itself. The game thread id stays unset with HookEngineTick = 0 while
+# engine_tick_hook runs, so it would switch for nothing.
+body = '\n'.join(added)
+assert 'IsGameThreadInitialized' not in body
+assert '        s_engine_tick_hook_ran.store(true, std::memory_order_relaxed);' in added
+assert 'const bool tick_ran = s_engine_tick_hook_ran.load(std::memory_order_relaxed);' in body
+# After the switch every watchdog call moves late EngineTick actions, behind process_event_hook's try-lock.
+watchdog = body[body.index('auto static engine_tick_watchdog('):]
+assert watchdog.index('std::try_to_lock') < watchdog.index('move_engine_tick_actions_to_process_event();') \
+    < watchdog.index('process_event_hook(CallbackIterationData'), watchdog
+
 CHECK = '''#include <cstdint>
 #include <cstdio>
 %s

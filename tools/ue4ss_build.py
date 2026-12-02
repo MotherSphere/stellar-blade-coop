@@ -15,7 +15,7 @@ SHA-256. tools/ue4ss.py packages the DLL only when that SHA-256 is its pin.
 
 This build does not give the pinned DLL, so tools/ue4ss.py refuses its output. The pin was built by hand from commit
 9a61a393: patch 0001 alone, without the EngineTick fallback of patch 0002. The DLL holds the short hash of its commit:
-e4d3f53c from this tool, 9a61a393 in the pin. docs/dev/ue4ss.md names the other differences.
+20d323ee from this tool, 9a61a393 in the pin. docs/dev/ue4ss.md names the other differences.
 
 The proxy target (dwmapi.dll) is not built: its sources come from a Windows program that the build would run. No
 Windows binary runs here. The package keeps the release's dwmapi.dll.
@@ -42,9 +42,9 @@ ROOT = Path(__file__).resolve().parent.parent
 URL = 'https://github.com/UE4SS-RE/RE-UE4SS.git'
 TAG = 'v4.0.0'
 COMMIT = '30afe5fff94a94c2313e220b2002059a080da9a0'  # Tag v4.0.0, the commit of the official release.
-# COMMIT with PATCHES, as am() and am_environment() make it on any PC: tree e2840d7a. UE4SS's CMakeLists.txt compiles
+# COMMIT with PATCHES, as am() and am_environment() make it on any PC: tree cb1ffa58. UE4SS's CMakeLists.txt compiles
 # its short hash into the DLL (version info, log, window titles), so another commit gives another DLL.
-PATCHED = 'e4d3f53c8c27d4f1ac736ea9d4a01dbfba027a0c'
+PATCHED = '20d323ee72e42e34fe8cbc702b1da597cd7472c8'
 PATCHES = sorted((ROOT / 'ue4ss/patches').glob('*.patch'))  # 0001, 0002, ...: git am order.
 WORK = Path.home() / '.cache/sbo-ue4ss/ue4ss-build'
 DLL = 'build-rel/Game__Shipping__Win64/bin/UE4SS.dll'  # Under the work folder.

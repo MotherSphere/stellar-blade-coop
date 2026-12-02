@@ -50,15 +50,15 @@ not have it yet. It answers a Nexus report from a player with DekCNS 3.0 on Wind
 its hook on `UGameEngine::Tick` (0x1441e28d0 on build 26123051). The game then never passed through it. Every
 `ExecuteInGameThread` action waited for ever. The DNA loader of DekCNS 3.0 hooks the same function. Who breaks the hook
 is not proven. With the patch, the first `ExecuteInGameThread` on EngineTick also starts a watch on
-ProcessEvent. If the game thread id is still unset 20 s after the first ProcessEvent it sees, the EngineTick hook never
-ran. The queued actions and the time delays then move to ProcessEvent, the path of UE4SS 3.x. UE4SS logs one warning
+ProcessEvent. If UE4SS's EngineTick callback has still not run 20 s after the first ProcessEvent it sees, the queued
+actions and the time delays move to ProcessEvent, the path of UE4SS 3.x. Actions queued later go there too. UE4SS logs one warning
 with the 16 bytes at `GameEngine::Tick`. It logs the same 16 bytes once after its init. The two lines show whether
 another module's jump replaced UE4SS's patch. Frame delays (`ExecuteInGameThreadAfterFrames`,
 `LoopInGameThreadAfterFrames`) still need the EngineTick hook. When the hook runs, nothing changes.
 
 Each patch file is `git format-patch` output of a commit on tag v4.0.0. The note below its `---` line says where SBO
 uses it. `git am` leaves that note out of the commit. Applied to v4.0.0, patch 0001 alone gives the source tree
-`874b6855`. Both patches in order give the tree `e2840d7a`. `tools/ue4ss_build.py` applies them as commit `e4d3f53c` on
+`874b6855`. Both patches in order give the tree `cb1ffa58`. `tools/ue4ss_build.py` applies them as commit `20d323ee` on
 any PC. UE4SS compiles the short hash of the source commit into the DLL.
 
 Git does not hold the DLL. It is 27,089,920 bytes. `tools/ue4ss.py` pins its SHA-256 in `DLL_SHA256`
@@ -75,7 +75,7 @@ same toolchain: clang-cl and lld-link of LLVM 23.1.5, CMake 4.5.1, Ninja 1.13.2,
 `x86_64-pc-windows-msvc`, the MSVC CRT 14.44.35220 and the Windows SDK 10.0.26100 from xwin.
 
 A build with the tool does not give the pinned bytes. It has patch 0002, which the pin does not have. Its DLL holds
-`e4d3f53c` where the pinned one holds `9a61a393`.
+`20d323ee` where the pinned one holds `9a61a393`.
 Its layout also depends on the absolute path of the work folder. The `patternsleuth` and `patternsleuth_scanner` crates
 sit outside the Cargo workspace of `patternsleuth_bind`. So Cargo hashes their absolute path into the names of the Rust
 symbols. A tool build in another folder with the same toolchain had the same size and the same strings as the pinned

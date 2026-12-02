@@ -145,7 +145,7 @@ Git does not hold the DLL. The build needs:
 
 The work folder (default `~/.cache/sbo-ue4ss/ue4ss-build`) must be missing or empty. The tool clones the tag with its
 submodules into `src/`, stops unless the tag is commit `30afe5ff`, applies the patches in file name order with `git am`,
-stops unless that gives commit `e4d3f53c`, then configures and builds the `UE4SS` target into `build-rel/` with the repository's
+stops unless that gives commit `20d323ee`, then configures and builds the `UE4SS` target into `build-rel/` with the repository's
 `cmake/toolchains/xwin-clang-cl-toolchain.cmake`. UE4SS's `CMakeLists.txt` compiles the short hash of that commit into
 the DLL: its version information, the first line of its log and the titles of its debugging windows hold it. `git am`
 runs without the user's and the system's Git config, with the first patch's author as committer and the author's date as

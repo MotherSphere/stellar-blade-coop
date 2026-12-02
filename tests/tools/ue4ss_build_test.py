@@ -58,10 +58,10 @@ assert tool.check_commit(tool.COMMIT + '\n') is None
 assert stop(tool.check_commit, 'f' * 40 + '\n') == (
     f'Tag v4.0.0 is commit {"f" * 40}, not {tool.COMMIT}: refused. Nothing was built.')
 
-# git am of the patches must give commit e4d3f53c on every PC: UE4SS's CMakeLists.txt compiles its short hash into the
+# git am of the patches must give commit 20d323ee on every PC: UE4SS's CMakeLists.txt compiles its short hash into the
 # DLL. The committer is the first patch's author. No user or system Git config is read: commit.gpgsign=true or
 # am.messageid=true would give another commit.
-assert tool.PATCHED == 'e4d3f53c8c27d4f1ac736ea9d4a01dbfba027a0c'
+assert tool.PATCHED == '20d323ee72e42e34fe8cbc702b1da597cd7472c8'
 assert tool.check_commit(tool.PATCHED + '\n', tool.PATCHED, 'The patched source') is None
 assert stop(tool.check_commit, tool.COMMIT + '\n', tool.PATCHED, 'The patched source') == (
     f'The patched source is commit {tool.COMMIT}, not {tool.PATCHED}: refused. Nothing was built.')
