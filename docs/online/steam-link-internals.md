@@ -95,7 +95,7 @@ it holds letters, digits and `_` and is 40 bytes at most, and the status shows t
 - In a match lobby, public or private, nobody waits for the host's answer, Steam friend or not. The host can still
   `remove` a player.
 - `match search` and `match create` are refused while the game is in a lobby.
-- Match sessions, and co-op sessions with a player who is not your Steam friend, go through Steam's relays only, so
+- Match sessions, and online sessions with a player who is not your Steam friend, go through Steam's relays only, so
   no player learns another's IP address. The game sets `P2P_Transport_ICE_Enable` (104) to 0 before a match's search,
   create or join, on entering a match lobby joined by its code, on joining a co-op lobby whose host is not a Steam
   friend, and on a co-op host before its first session with a member who is not one (before it accepts her session,
