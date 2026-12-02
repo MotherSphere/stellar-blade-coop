@@ -7,7 +7,8 @@
 // 127.0.0.1 send each other a datagram, non-blocking, with nothing waiting at first.
 // With "live <port> <session hex8> <key hex32>" it also plays one session against a running sbo-world on 127.0.0.1
 // (a seat the caller took over the control socket): hello until the welcome, presence and pings for 6 s, then bye
-// leave three times. It prints the welcome's channel, the roster, the mid and far counts and the lowest rtt.
+// leave three times. It prints the welcome's channel, the roster, each world line with what online/mmo/world.h did
+// with it, the mid and far counts and the lowest rtt.
 // Exit code 0 on success.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -18,9 +19,15 @@
 #include <string>
 
 #include "glue/realm.h"
+#include "online/mmo/world.h"
 
 namespace {
 int failures = 0;
+uint64_t utc_now() { // The PC's UTC clock in ms, for the world lines' range checks.
+  FILETIME ft;
+  GetSystemTimePreciseAsFileTime(&ft);
+  return ((uint64_t(ft.dwHighDateTime) << 32 | ft.dwLowDateTime) - 116444736000000000ULL) / 10000;
+}
 void check(bool ok, const char *what) {
   std::printf("%s: %s\n", ok ? "ok" : "FAILED", what);
   failures += !ok;
@@ -53,6 +60,8 @@ int live(int port, uint32_t session, const char *key) {
   coop::mmo::Presence here;
   uint64_t seq = 0, start = GetTickCount64(), dropped = 0, rtt_min = 999999;
   bool welcomed = false;
+  coop::worldclock::Overrides table;
+  int worlds = 0;
   while (GetTickCount64() < start + 8000 && s.end() == coop::mmo::End::none) {
     const uint64_t now = GetTickCount64();
     std::string d, plain;
@@ -75,6 +84,10 @@ int live(int port, uint32_t session, const char *key) {
     }
     for (auto &l : s.take_lines())
       std::printf("live: %s\n", l.c_str());
+    for (auto &l : s.take_world()) { // Wire 2: each world line through online/mmo/world.h, as the glue does.
+      ++worlds;
+      std::printf("live: world %s -> %s\n", l.c_str(), coop::mmo::apply_world(table, l, utc_now()).c_str());
+    }
     here.map = s.region();
     for (const std::string &p : s.due(now, welcomed ? &here : nullptr))
       sock.send(cipher.seal(session, ++seq, coop::mmo::kGameDir, p));
@@ -84,6 +97,7 @@ int live(int port, uint32_t session, const char *key) {
   }
   for (const std::string &p : s.due(GetTickCount64(), nullptr))
     sock.send(cipher.seal(session, ++seq, coop::mmo::kGameDir, p));
+  std::printf("live: world lines %d, server overrides %d\n", worlds, table.n);
   std::printf("live: roster %zu, mid %u, far %u, batches %llu, rtt min %llu ms, dropped %llu, end %d\n", s.roster(),
               s.mids(), s.fars(), (unsigned long long)s.batches(), (unsigned long long)rtt_min,
               (unsigned long long)dropped, int(s.end()));
