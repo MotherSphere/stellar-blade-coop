@@ -438,5 +438,13 @@ do -- test_probe: alone at life 3, the ask, the camera over our EVE, 10 s later 
     assert(#W.calls==0 and logged('camera ours, respawn refused: the game is not standalone')==1,
         table.concat(W.logs,'|'))
     assert(#W.notes==0 and W.looks==0,'Still down: not told')
+    -- A refused respawn with our life up by the read: no respawn of ours, so not told.
+    s=world(function(w) w.mode='none'; w.standalone=false end)
+    s.tick(0); s.test()
+    for t=0.25,11,0.25 do s.tick(t) end
+    W.life={state=1,hp=900}
+    for t=11.25,12,0.25 do s.tick(t) end
+    assert(logged('life 1, camera ours, respawn refused: the game is not standalone')==1,table.concat(W.logs,'|'))
+    assert(#W.notes==0 and W.looks==0,'Refused: not told')
 end
 io.stdout:write('spectate_test ok\n')
