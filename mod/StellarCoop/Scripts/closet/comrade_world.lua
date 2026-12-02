@@ -101,7 +101,7 @@ function ComradeWorld.new(o)
     -- Perf round 14 (run33: 'lily world 117 ms' at the first world pass after a load, its wear's loads 106 ms): the
     -- fit's meshes asked async first (o.preload, closet/wiring.lua's restore route); pre: {fit, step}, step true once
     -- it ended or no route ran.
-    local pre=nil
+    local pre,pre_said=nil,false
     local painted=nil -- {key, mesh}: what its painter last covered.
     local said,listed=nil,nil -- The last 'no world comrade' why; the player's address whose map's candidates were listed.
     local dress
@@ -223,7 +223,19 @@ function ComradeWorld.new(o)
         read_at=-math.huge
         local a=live()
         if not a then
-            if actor then actor,named,comp,painted,seek=nil,nil,nil,nil,nil; new_dress() end -- Gone with the map.
+            if actor then -- Gone with the map.
+                actor,named,comp,painted,seek=nil,nil,nil,nil,nil
+                new_dress()
+                -- Perf round 14 (review of 63d0962f): the next map's comrade asks her outfit async again (a map
+                -- change can unload it). One line a Lua load.
+                if pre then
+                    pre=nil
+                    if not pre_said then
+                        pre_said=true
+                        log(kind..": the world comrade's preload dropped with her (perf round 14)")
+                    end
+                end
+            end
             local words=wanted() or '' -- The kept words: no rebuild each frame while no comrade is found.
             if not want and words=='' then return end
             if now<check_at then return end
@@ -263,7 +275,9 @@ function ComradeWorld.new(o)
                 if o.preload and not (pre and pre.fit==want and pre.step==true) then
                     if not (pre and pre.fit==want) then
                         local f=o.fits and o.fits.get(want)
-                        local fine,step=pcall(o.preload,{f and f.Mesh})
+                        local fm=f and f.Mesh
+                        -- Review of 63d0962f: the skeleton Dress.SKELETONS puts on her mesh too, as the restore's.
+                        local fine,step=pcall(o.preload,{fm,fm and Dress.SKELETONS[fm]})
                         pre={fit=want,step=fine and step or true}
                         if type(pre.step)=='function' then
                             log(kind..': world '..want..' asked async before it is worn (perf round 14)')

@@ -154,6 +154,37 @@ run('comrade_world_test', {
         eq(path(w.lily.body), LSUIT, 'worn after the preload')
         eq(count(w, 'lily: world l.suit asked async before it is worn (perf round 14)'), 1)
     end),
+    -- Perf round 14 (review of 63d0962f: the preload's state outlived a map change, so the second load of the same fit
+    -- in a Lua load wore it with a synchronous load, 'lily world 108 ms' after a warp): the Lily found again after a
+    -- map change has her outfit's mesh asked again first; its skeleton too when Dress.SKELETONS puts one on it.
+    her_choice_is_asked_async_again_after_a_map_change = done(function()
+        local asked = {}
+        local w = world({worn = 'l.suit', preload = function(paths)
+            asked[#asked + 1] = paths
+            return function() return true end
+        end})
+        local Dress = require('closet.dress')
+        local skel = '/Game/S/Skel.Skel'
+        Dress.SKELETONS[LSUIT] = skel
+        local good, why = pcall(function()
+            for _ = 1, 3 do w.now = w.now + 0.1; w.L.tick() end
+            eq(path(w.lily.body), LSUIT, 'worn after the preload')
+            same(asked, {{LSUIT, skel}}, 'her mesh and its skeleton asked once')
+            w.lily.alive = false -- The map changes.
+            local again = character(w, 'Lily2', 30010, LILY_OWN)
+            w.chars = {w.eve, again}
+            w.L.tick()
+            w.now = w.now + 10
+            w.L.tick()
+            eq(#asked, 2, 'asked again for the Lily found again')
+            eq(path(again.body), LILY_OWN, 'not worn while it loads')
+            for _ = 1, 3 do w.now = w.now + 0.1; w.L.tick() end
+            eq(path(again.body), LSUIT, 'the new Lily dressed')
+            eq(count(w, "lily: the world comrade's preload dropped with her (perf round 14)"), 1)
+        end)
+        Dress.SKELETONS[LSUIT] = nil
+        if not good then error(why, 0) end
+    end),
     her_choice_goes_on_the_world_lily_only = done(function()
         local w = world({worn = 'l.suit'})
         w.L.tick()
