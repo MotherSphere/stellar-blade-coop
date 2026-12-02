@@ -139,7 +139,7 @@ return {
         ['story.scenes']='Borttagna scener',['world.maps.matrix13']='Matrix XIII',['online.session']='Onlinesessioner',
         ['online.photo']='Synkat fotoläge',['fight.enemies']='Delade fiender',['story.quests']='Delade uppdrag',
         ['world.objects']='Delad värld',['story.together']='Delad berättelse',['online.lobby']='SBO-lobbyn',
-        ['vehicles.bike']='Motorcykeln',['world.daynight']='Dag och natt',['cutmenus']='Borttagna menyer',
+        ['vehicles.bike']='Motorcykeln',['world.daynight']='Dag och natt',['world.weather']='Väder',['cutmenus']='Borttagna menyer',
         ['online.saves']='Sparfiler för co-op',
         ['world.teamshop']='Lagets butik',['fight.gunmode']='Gevärsläge',['online.modes.scoreattack']='Poängjakt',
         ['online.modes.fishing']='Fisketävling',['online.modes.photohunt']='Fotojakt',

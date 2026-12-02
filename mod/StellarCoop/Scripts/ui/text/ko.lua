@@ -130,7 +130,7 @@ return {
         ['online.group']='그룹 플레이',['online.modes.race']='도로 레이스',['eve']='EVE의 삭제된 동작',['story.scenes']='삭제된 장면',
         ['world.maps.matrix13']='Matrix XIII',['online.session']='온라인 세션',['online.photo']='포토 모드 동기화',
         ['fight.enemies']='적 공유',['story.quests']='퀘스트 공유',['world.objects']='월드 공유',['story.together']='스토리 공유',
-        ['online.lobby']='SBO 로비',['vehicles.bike']='바이크',['world.daynight']='낮과 밤',['cutmenus']='삭제된 메뉴',
+        ['online.lobby']='SBO 로비',['vehicles.bike']='바이크',['world.daynight']='낮과 밤',['world.weather']='날씨',['cutmenus']='삭제된 메뉴',
         ['online.saves']='코옵 세이브',
         ['world.teamshop']='팀 상점',['fight.gunmode']='소총 모드',['online.modes.scoreattack']='스코어 어택',
         ['online.modes.fishing']='낚시 대회',['online.modes.photohunt']='포토 헌트',['world.maps.sboxion']='SBO Xion',

@@ -144,7 +144,7 @@ return {
         ['world.maps.matrix13']='Matrix XIII',['online.session']='Onlinesessies',['online.photo']='Fotosynchronisatie',
         ['fight.enemies']='Gedeelde vijanden',['story.quests']='Gedeelde quests',['world.objects']='Gedeelde wereld',
         ['story.together']='Gedeeld verhaal',['online.lobby']='De SBO-lobby',['vehicles.bike']='De motor',
-        ['world.daynight']='Dag en nacht',['cutmenus']="Geschrapte menu's",['online.saves']='Opgeslagen co-opgames',
+        ['world.daynight']='Dag en nacht',['world.weather']='Weer',['cutmenus']="Geschrapte menu's",['online.saves']='Opgeslagen co-opgames',
         ['world.teamshop']='Teamwinkel',['fight.gunmode']='Geweermodus',['online.modes.scoreattack']='Scorejacht',
         ['online.modes.fishing']='Viswedstrijd',['online.modes.photohunt']='Fotojacht',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-lift'},

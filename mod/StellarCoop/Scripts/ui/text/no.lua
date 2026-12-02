@@ -143,7 +143,7 @@ return {
         ['eve']='EVEs fjernede bevegelser',['story.scenes']='Fjernede scener',['world.maps.matrix13']='Matrix XIII',
         ['online.session']='Nettøkter',['online.photo']='Fotosynkronisering',['fight.enemies']='Delte fiender',
         ['story.quests']='Delte oppdrag',['world.objects']='Delt verden',['story.together']='Delt historie',
-        ['online.lobby']='SBO-lobbyen',['vehicles.bike']='Motorsykkelen',['world.daynight']='Dag og natt',
+        ['online.lobby']='SBO-lobbyen',['vehicles.bike']='Motorsykkelen',['world.daynight']='Dag og natt',['world.weather']='Vær',
         ['cutmenus']='Fjernede menyer',['online.saves']='Co-op-lagringer',
         ['world.teamshop']='Lagets butikk',['fight.gunmode']='Geværmodus',['online.modes.scoreattack']='Poengjakt',
         ['online.modes.fishing']='Fiskekonkurranse',['online.modes.photohunt']='Fotojakt',

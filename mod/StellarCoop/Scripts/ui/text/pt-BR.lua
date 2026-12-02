@@ -143,7 +143,7 @@ return {
         ['online.session']='Sessões online',['online.photo']='Modo de Fotografia sincronizado',
         ['fight.enemies']='Inimigos compartilhados',['story.quests']='Missões compartilhadas',
         ['world.objects']='Mundo compartilhado',['story.together']='História compartilhada',
-        ['online.lobby']='O lobby SBO',['vehicles.bike']='A moto',['world.daynight']='Dia e noite',
+        ['online.lobby']='O lobby SBO',['vehicles.bike']='A moto',['world.daynight']='Dia e noite',['world.weather']='Clima',
         ['cutmenus']='Menus cortados',['online.saves']='Jogos salvos co-op',
         ['world.teamshop']='Loja da equipe',['fight.gunmode']='Modo fuzil',
         ['online.modes.scoreattack']='Corrida por pontos',['online.modes.fishing']='Torneio de pesca',

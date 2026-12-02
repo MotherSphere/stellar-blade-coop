@@ -144,7 +144,7 @@ return {
         ['world.maps.matrix13']='Matrix XIII',['online.session']='Çevrim içi oturumlar',
         ['online.photo']='Fotoğraf modu eşitleme',['fight.enemies']='Ortak düşmanlar',['story.quests']='Ortak görevler',
         ['world.objects']='Ortak dünya',['story.together']='Ortak hikâye',['online.lobby']='SBO lobisi',
-        ['vehicles.bike']='Motosiklet',['world.daynight']='Gündüz ve gece',['cutmenus']='Kesilmiş menüler',
+        ['vehicles.bike']='Motosiklet',['world.daynight']='Gündüz ve gece',['world.weather']='Hava durumu',['cutmenus']='Kesilmiş menüler',
         ['online.saves']='Co-op kayıtları',
         ['world.teamshop']='Takım mağazası',['fight.gunmode']='Tüfek modu',['online.modes.scoreattack']='Skor avı',
         ['online.modes.fishing']='Balıkçılık turnuvası',['online.modes.photohunt']='Fotoğraf avı',

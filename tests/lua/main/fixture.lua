@@ -734,6 +734,15 @@ package.loaded['world.daynight.daynight']={new=function(o)
     return {slow=function(off) dn.slows[#dn.slows+1]=off end,status=function() return 'daynight: test' end,
         command=function(word,arg) dn.words[#dn.words+1]={word,arg}; return true,'dn '..word end}
 end}
+-- The weather (world/weather/weather.lua; world/weather/weather_test tests it): what new got (o), each 250 ms pass's
+-- off, coop weather's words.
+wx={}
+package.loaded['world.weather.weather']={new=function(o)
+    wx.o=o
+    return {slow=function(off) wx.slows[#wx.slows+1]=off end,status=function() return 'weather: test' end,
+        forecast=function() return 'weather: forecast' end,sky_bits=function() return false,127 end,
+        command=function(word,a,b) wx.words[#wx.words+1]={word,a,b}; return true,'wx '..word end}
+end}
 -- The Doro race (online/modes/race/run.lua; race_test tests it): what race.new got, coop race's words, her race lines,
 -- its ticks, slows, stops and keys, whether it is armed, what a tick or the key answers, a stop, a steer or a tick that
 -- raises, its HUD; its steers and the native ticks made before the last one.
@@ -1257,6 +1266,7 @@ function load_main(with_native,no_folder,source)
     bo.o,bo.slows,bo.restores,bo.cleared=nil,0,0,nil
     dr.active,gl.active=nil,nil
     dn.o,dn.slows,dn.words=nil,{},{}
+    wx.o,wx.slows,wx.words=nil,{},{}
     ra.o,ra.cmds,ra.received,ra.ticks,ra.slows,ra.stops,ra.keys,ra.armed,ra.hud={},{},{},0,0,0,0,false,nil
     ra.tick_raise,ra.steer_raise=nil,nil
     ra.steers,ra.steered_at,dv.restores=0,nil,0

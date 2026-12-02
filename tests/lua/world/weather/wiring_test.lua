@@ -1,0 +1,28 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- The weather's manifest (world/weather/wiring.lua): what it reads late, what it exports, its words; built with
+-- world/weather/weather.lua stubbed (weather_test tests it), day/night's reason read late through M.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+local got
+package.loaded['world.weather.weather']={new=function(o) got=o; return {slow=function() end} end}
+package.loaded['core.unreal']={her=function(x) return x end,valid=function(x) return x end,address=function() end,
+    map_of=function() end}
+package.loaded['UEHelpers']={GetPlayer=function() return nil end}
+local wiring=require('world.weather.wiring')
+assert(#wiring.uses==1 and wiring.uses[1]=='world.daynight')
+assert(#wiring.exports==1 and wiring.exports[1]=='weather')
+local reason='clock'
+local M={log=function() end,print=function() end,settings={weather=true},off_modules={},
+    ask=function() return function() return true end end,
+    daynight={reason=function() return reason end},
+    link={status=function() return '' end,mode=function() return 'host' end,members=function() return {} end,
+        match=function() return nil end}}
+local words=wiring.new(M)
+assert(M.weather and type(words.weather)=='function','The export and the coop weather word')
+assert(got.why()=='clock' and got.solo()==true)
+M.off_modules['world.daynight']=true
+assert(got.why()==nil,'Day/night off: no reason')
+M.link.members=function() return {{id='1',linked=true}} end
+assert(got.solo()==false)
+print('weather wiring_test ok')

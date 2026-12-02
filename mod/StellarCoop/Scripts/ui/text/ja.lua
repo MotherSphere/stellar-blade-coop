@@ -133,7 +133,7 @@ return {
         ['online.group']='グループプレイ',['online.modes.race']='ドロレース',['eve']='EVEのカットされた動き',['story.scenes']='カットされたシーン',
         ['world.maps.matrix13']='Matrix XIII',['online.session']='オンラインセッション',['online.photo']='フォトモード同期',
         ['fight.enemies']='敵の共有',['story.quests']='クエスト共有',['world.objects']='ワールド共有',['story.together']='ストーリー共有',
-        ['online.lobby']='SBOロビー',['vehicles.bike']='バイク',['world.daynight']='昼と夜',['cutmenus']='カットされたメニュー',
+        ['online.lobby']='SBOロビー',['vehicles.bike']='バイク',['world.daynight']='昼と夜',['world.weather']='天候',['cutmenus']='カットされたメニュー',
         ['online.saves']='協力プレイ用セーブ',
         ['world.teamshop']='チームショップ',['fight.gunmode']='ライフルモード',['online.modes.scoreattack']='スコアアタック',
         ['online.modes.fishing']='釣り大会',['online.modes.photohunt']='フォトハント',['world.maps.sboxion']='SBO Xion',

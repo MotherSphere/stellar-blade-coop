@@ -125,7 +125,7 @@ return {
         ['online.modes.race']='DORO竞速',['eve']='EVE的删减动作',['story.scenes']='删减的场景',
         ['world.maps.matrix13']='Matrix XIII',['online.session']='在线房间',['online.photo']='拍照同步',
         ['fight.enemies']='共享敌人',['story.quests']='共享任务',['world.objects']='共享世界',['story.together']='共享剧情',
-        ['online.lobby']='SBO大厅',['vehicles.bike']='摩托车',['world.daynight']='昼夜交替',['cutmenus']='删减的菜单',
+        ['online.lobby']='SBO大厅',['vehicles.bike']='摩托车',['world.daynight']='昼夜交替',['world.weather']='天气',['cutmenus']='删减的菜单',
         ['online.saves']='合作存档',
         ['world.teamshop']='团队商店',['fight.gunmode']='步枪模式',['online.modes.scoreattack']='得分挑战',
         ['online.modes.fishing']='钓鱼大赛',['online.modes.photohunt']='拍照寻宝',['world.maps.sboxion']='SBO Xion',

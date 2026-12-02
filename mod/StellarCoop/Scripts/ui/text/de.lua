@@ -149,7 +149,7 @@ return {
         ['online.session']='Online-Sitzungen',['online.photo']='Synchroner Fotomodus',
         ['fight.enemies']='Gemeinsame Gegner',['story.quests']='Gemeinsame Quests',['world.objects']='Gemeinsame Welt',
         ['story.together']='Gemeinsame Story',['online.lobby']='Die SBO-Lobby',['vehicles.bike']='Das Motorrad',
-        ['world.daynight']='Tag und Nacht',['cutmenus']='Entfernte Menüs',['online.saves']='Koop-Speicherstände',
+        ['world.daynight']='Tag und Nacht',['world.weather']='Wetter',['cutmenus']='Entfernte Menüs',['online.saves']='Koop-Speicherstände',
         ['world.teamshop']='Team-Shop',['fight.gunmode']='Gewehrmodus',['online.modes.scoreattack']='Punktejagd',
         ['online.modes.fishing']='Angelturnier',['online.modes.photohunt']='Fotojagd',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-Aufzug'},

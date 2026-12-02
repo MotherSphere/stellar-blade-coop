@@ -132,7 +132,7 @@ return {
         ['eve']='ท่าที่ถูกตัดของ EVE',['story.scenes']='ฉากที่ถูกตัด',['world.maps.matrix13']='Matrix XIII',
         ['online.session']='เซสชันออนไลน์',['online.photo']='ซิงค์โหมดถ่ายภาพ',['fight.enemies']='ศัตรูร่วม',
         ['story.quests']='แชร์เควสต์',['world.objects']='แชร์โลก',['story.together']='แชร์เนื้อเรื่อง',
-        ['online.lobby']='ล็อบบี้ SBO',['vehicles.bike']='มอเตอร์ไซค์',['world.daynight']='กลางวันและกลางคืน',
+        ['online.lobby']='ล็อบบี้ SBO',['vehicles.bike']='มอเตอร์ไซค์',['world.daynight']='กลางวันและกลางคืน',['world.weather']='สภาพอากาศ',
         ['cutmenus']='เมนูที่ถูกตัด',['online.saves']='เซฟ co-op',
         ['world.teamshop']='ร้านค้าทีม',['fight.gunmode']='โหมดปืนไรเฟิล',['online.modes.scoreattack']='ล่าคะแนน',
         ['online.modes.fishing']='การแข่งขันตกปลา',['online.modes.photohunt']='ล่าภาพถ่าย',

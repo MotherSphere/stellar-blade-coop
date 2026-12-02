@@ -141,7 +141,7 @@ return {
         ['story.scenes']='Wycięte sceny',['world.maps.matrix13']='Matrix XIII',['online.session']='Sesje online',
         ['online.photo']='Wspólny tryb fotograficzny',['fight.enemies']='Wspólni wrogowie',
         ['story.quests']='Wspólne zadania',['world.objects']='Wspólny świat',['story.together']='Wspólna fabuła',
-        ['online.lobby']='Lobby SBO',['vehicles.bike']='Motocykl',['world.daynight']='Dzień i noc',
+        ['online.lobby']='Lobby SBO',['vehicles.bike']='Motocykl',['world.daynight']='Dzień i noc',['world.weather']='Pogoda',
         ['cutmenus']='Wycięte menu',['online.saves']='Zapisy co-op',
         ['world.teamshop']='Sklep zespołu',['fight.gunmode']='Tryb karabinu',
         ['online.modes.scoreattack']='Pogoń za punktami',['online.modes.fishing']='Turniej wędkarski',

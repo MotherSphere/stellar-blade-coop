@@ -10,7 +10,10 @@
 -- pause tag held for another player's photo mode or the host's cutscene), night() (Night Operation runs), lobby()
 -- (EVE stands in the SBO lobby in Xion's training room), find(path) -> object or nil, actors_of(class path) -> list,
 -- load(path), exists(path), cps (the third-party plugin's file), level(package) -> the streaming level of a sublevel in
--- EVE's world or nil, stars_ready() -> the star material can be had without a load on the game thread (the keep's).
+-- EVE's world or nil, stars_ready() -> the star material can be had without a load on the game thread (the keep's),
+-- weather() -> the weather flag and region index the cycle's ask carries (world/weather's sky_bits), nothing while
+-- that module is off. A cycle or hour ask ends with <dark> <wx> <region> when one differs from 50, 0, 127 (the values
+-- the native part reads for a line without them).
 -- The sky dressing, from the status line's sun while the native part's light is ours: the painted domes of a real-sky
 -- map hidden; SBO's star layer (a StaticMeshComponent tagged SBO_Stars on the first dome's actor, the dome's
 -- mesh with SB's star material, found again by its tag after a Lua reload) shown at night; each SkyCreator's own time
@@ -549,13 +552,26 @@ function Daynight.new(o)
             s.frozen=o.frozen()
             s.night=o.night()
         end
-        send(Rule.decide(s))
+        local want,reason=Rule.decide(s)
+        if want:find('^sky cycle') or want:find('^sky hour') then
+            local wx,region=nil,nil
+            if o.weather then wx,region=o.weather() end
+            local dark=math.tointeger(o.settings and o.settings.daynight_dark) or 50
+            region=math.tointeger(region) or 127
+            if dark~=50 or wx or region~=127 then
+                want=want..' '..dark..' '..(wx and 1 or 0)..' '..region
+            end
+        end
+        send(want,reason)
         if row and row.cycle=='on' then
             local n=Rule.native(o.status())
             dress(row,line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil,n,
                 why=='Xion story night')
         else leftover=false end
     end
+
+    -- The reason of the last decision (clock, pinned, photo mode, ...), nil before the first pass.
+    function self.reason() return why end
 
     -- coop daynight status: the decision, the map's row, the native part's hour, sun and volumes, the next night.
     function self.status()

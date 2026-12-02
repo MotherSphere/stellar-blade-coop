@@ -41,6 +41,8 @@ if M.link then
         for _,line in ipairs(M.link.changes()) do log('link: '..line) end
         M.guarded('keep',require('core.keep').slow) -- After coop off too: the status's coop_off turns it off.
         M.guarded('daynight',M.daynight.slow,M.off) -- After coop off too: it asks sky off once.
+        -- After day/night, whose reason it reads; after coop off too: it asks none once.
+        M.guarded('weather',M.weather.slow,M.off)
         M.guarded('pause tab',M.pause_tab.slow) -- Asks pausetab on or off; nothing after coop off.
         if not M.off then M.guarded('popups',switch_pass,'hide_popups','popups') end -- Asks popups on or off.
         -- Asks closet on or off: a tap of D-pad Left makes the pad's closet event only while the closet module is on.

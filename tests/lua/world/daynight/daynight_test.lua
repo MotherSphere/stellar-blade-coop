@@ -189,11 +189,24 @@ local function count_logged(pattern)
 end
 local function logged(pattern) return count_logged(pattern)>0 end
 local D=Daynight.new(o)
+assert(D.reason()==nil,'No reason before the first pass')
 
 -- 1. First pass on the Wasteland at noon: one ask; nothing more while nothing changes; the map read once per EVE.
 D.slow(false); D.slow(false)
 assert(#asked==1 and asked[1]=='sky cycle 8 0' and calls.map_of==1)
 assert(logged('^daynight: cycle 8 0 %(clock%)$') and count_logged('^daynight: cycle')==1)
+assert(D.reason()=='clock')
+-- The weather's flag and region, the darkness setting: the tail <dark> <wx> <region> once one differs from 50 0 127.
+local wx,region=nil,nil
+o.weather=function() return wx,region end
+wx,region=true,0; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 50 1 0',asked[#asked])
+wx,region=false,0; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 50 0 0',asked[#asked])
+settings.daynight_dark=80; wx,region=nil,nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 80 0 127')
+settings.daynight_dark=nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0')
+world.photo='1'; wx,region=true,0; D.slow(false); assert(asked[#asked]=='sky hold','A hold carries no tail')
+assert(D.reason()=='photo mode')
+world.photo='0'; o.weather=nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0')
+asked={asked[1]}
 -- 2. daynight=off from the menu: one off; back on: one cycle.
 settings.daynight=false; D.slow(false); assert(asked[2]=='sky off' and logged('daynight: off %(daynight=off%)'))
 settings.daynight=true; D.slow(false); assert(asked[3]=='sky cycle 8 0')

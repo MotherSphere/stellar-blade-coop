@@ -142,7 +142,7 @@ return {
         ['eve']='Вырезанные движения EVE',['story.scenes']='Вырезанные сцены',['world.maps.matrix13']='Matrix XIII',
         ['online.session']='Онлайн-сессии',['online.photo']='Синхронный фоторежим',['fight.enemies']='Общие враги',
         ['story.quests']='Общие задания',['world.objects']='Общий мир',['story.together']='Общий сюжет',
-        ['online.lobby']='Лобби SBO',['vehicles.bike']='Мотоцикл',['world.daynight']='День и ночь',
+        ['online.lobby']='Лобби SBO',['vehicles.bike']='Мотоцикл',['world.daynight']='День и ночь',['world.weather']='Погода',
         ['cutmenus']='Вырезанные меню',['online.saves']='Кооперативные сохранения',
         ['world.teamshop']='Магазин команды',['fight.gunmode']='Режим винтовки',
         ['online.modes.scoreattack']='Погоня за очками',['online.modes.fishing']='Рыболовный турнир',

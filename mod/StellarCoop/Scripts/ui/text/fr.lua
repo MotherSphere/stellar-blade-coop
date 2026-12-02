@@ -145,7 +145,7 @@ return {
         ['online.session']='Sessions en ligne',['online.photo']='Mode photo synchronisé',
         ['fight.enemies']='Ennemis partagés',['story.quests']='Quêtes partagées',['world.objects']='Monde partagé',
         ['story.together']='Histoire partagée',['online.lobby']='Le lobby SBO',['vehicles.bike']='La moto',
-        ['world.daynight']='Jour et nuit',['cutmenus']='Menus coupés',['online.saves']='Sauvegardes co-op',
+        ['world.daynight']='Jour et nuit',['world.weather']='Météo',['cutmenus']='Menus coupés',['online.saves']='Sauvegardes co-op',
         ['world.teamshop']="Boutique de l'équipe",['fight.gunmode']='Mode fusil',
         ['online.modes.scoreattack']='Course au score',['online.modes.fishing']='Tournoi de pêche',
         ['online.modes.photohunt']='Chasse aux photos',['world.maps.sboxion']='SBO Xion',

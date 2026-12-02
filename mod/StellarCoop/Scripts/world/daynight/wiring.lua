@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The day/night cycle's wiring (world/daynight/): the request for the native part's env writer.
 return {
-uses={'online.lobby','online.modes.nightop'},
+uses={'online.lobby','online.modes.nightop','world.weather'},
 exports={'daynight'},
 new=function(M)
 local print,log=M.print,M.log
@@ -14,15 +14,21 @@ local Rule=require('world.daynight.rule')
 -- (world/daynight/sky.h), decided in the 250 ms loop of main/pass.lua from the map, the setting and SB's state; coop
 -- daynight reads and pins it (world/daynight/commands.lua).
 -- The lobby rule is Xion's training room only: a hall lobby has its own row.
+-- The weather's export (world/weather) gives the weather flag and the region the ask carries: none while it is off.
 -- coop-sky.txt keeps the originals of the world's lights, so a Lua reload does not take the dimmed ones for them.
 -- The star material is the keep's (core/keep.lua): the layer waits for it, never loads it on the game thread.
 Keep.want({Rule.STARS})
+local weather=require('main.loader').get(M,'world.weather','weather')
 M.daynight=require('world.daynight.daynight').new({log=log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
     store=M.link and M.link.store('coop-sky.txt'),
     her=function() return U.her(U.valid(require('UEHelpers').GetPlayer())) end,address=U.address,map_of=U.map_of,
     world=function(eve) return U.address(eve:GetWorld()) end,
     photo=M.photo_state,
+    weather=function()
+        local w=weather()
+        if w and w.sky_bits then return w.sky_bits() end
+    end,
     night=function() return M.night.running() end,
     frozen=function()
         local p=M.link and M.link.photo()

@@ -143,7 +143,7 @@ return {
         ['online.session']='Verkkoistunnot',['online.photo']='Synkronoitu kuvaustila',
         ['fight.enemies']='Jaetut viholliset',['story.quests']='Jaetut tehtävät',['world.objects']='Jaettu maailma',
         ['story.together']='Jaettu tarina',['online.lobby']='SBO-aula',['vehicles.bike']='Moottoripyörä',
-        ['world.daynight']='Päivä ja yö',['cutmenus']='Poistetut valikot',['online.saves']='Co-op-tallennukset',
+        ['world.daynight']='Päivä ja yö',['world.weather']='Sää',['cutmenus']='Poistetut valikot',['online.saves']='Co-op-tallennukset',
         ['world.teamshop']='Tiimin kauppa',['fight.gunmode']='Kivääritila',['online.modes.scoreattack']='Pistejahti',
         ['online.modes.fishing']='Kalastuskilpailu',['online.modes.photohunt']='Valokuvajahti',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xionin hissi'},

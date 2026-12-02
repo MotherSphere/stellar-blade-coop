@@ -136,7 +136,7 @@ return {
         ['online.session']='الجلسات عبر الإنترنت',['online.photo']='مزامنة وضع الصور',
         ['fight.enemies']='مشاركة الأعداء',['story.quests']='مشاركة المهام',['world.objects']='مشاركة العالم',
         ['story.together']='مشاركة القصة',['online.lobby']='ردهة SBO',['vehicles.bike']='الدراجة النارية',
-        ['world.daynight']='النهار والليل',['cutmenus']='القوائم المحذوفة',['online.saves']='ملفات الحفظ التعاونية',
+        ['world.daynight']='النهار والليل',['world.weather']='الطقس',['cutmenus']='القوائم المحذوفة',['online.saves']='ملفات الحفظ التعاونية',
         ['world.teamshop']='متجر الفريق',['fight.gunmode']='وضع البندقية',['online.modes.scoreattack']='سباق النقاط',
         ['online.modes.fishing']='بطولة صيد السمك',['online.modes.photohunt']='صيد الصور',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='مصعد زيون'},
