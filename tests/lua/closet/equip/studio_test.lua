@@ -794,6 +794,31 @@ run('studio_test', {
         eq(walks, 0, 'the fits not walked again')
         eq(names, 4, 'one full name a pass')
     end),
+    -- Perf round 13 (run32: studio 0.2 KB a pass idle on the top screen, 0.3-0.4 on an idle list; each RECHECK paints
+    -- EVE and each comrade, about 2 KB over these fakes): a RECHECK that found the studio as it was doubles the span to
+    -- the next one, up to Studio.RECHECK_MAX s. A change starts again at Studio.RECHECK.
+    a_still_studio_rechecks_less_and_less_often = done(function()
+        local Studio = require('closet.equip.studio')
+        local w = world()
+        local words = 'a'
+        w.L.colour.wanted = function() return words end
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 4 do w.studio.tick() end
+        local function rechecks(secs)
+            w.L.paints = {}
+            for _ = 1, math.floor(secs / 0.01) do w.now = w.now + 0.01; w.studio.tick() end
+            return #by(w, 'options1')
+        end
+        local n = rechecks(30)
+        ok(n >= 4 and n <= 6, n .. " EVE rechecks in 30 s still (one a second before)")
+        words = 'b' -- A palette change: a full tick, then the RECHECK s again.
+        w.now = w.now + 0.01; w.studio.tick()
+        w.now = w.now + 0.01; w.studio.tick()
+        w.L.paints = {}
+        for _ = 1, math.floor((Studio.RECHECK + 0.1) / 0.01) do w.now = w.now + 0.01; w.studio.tick() end
+        eq(#by(w, 'options1'), 1, 'one recheck within RECHECK s after a change')
+        eq(count(w, 'studio: a recheck that found nothing changed waits twice as long, up to'), 1, 'said once')
+    end),
     -- A new look on the studio (a show, a re-apply) paints from scratch: its materials and curves are new.
     a_new_look_paints_again = done(function()
         local w = world()

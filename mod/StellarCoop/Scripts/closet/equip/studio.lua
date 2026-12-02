@@ -26,9 +26,15 @@ local Comrades=require('closet.equip.comrades')
 local Debug=require('closet.debug')
 local Pace=require('closet.pace')
 local Studio={FIND=1} -- s between two walks for the studio while none is found (FindAllOf walks every object).
--- Perf round: a tick whose quiet signature (Studio.quiet) is unchanged does nothing; a full tick still runs every
--- RECHECK s (SB may set a material on a component whose mesh stayed: no signature sees that).
+-- Perf round: a tick whose quiet signature (Studio.quiet) is unchanged does nothing; a full tick still runs RECHECK s
+-- after a change, then at spans that double (RECHECK_MAX) (SB may set a material on a component whose mesh stayed: no
+-- signature sees that).
 Studio.RECHECK=1
+-- Perf round 13 (run32: studio 0.2 KB a pass idle on the top screen, 0.3-0.4 on an idle list): a RECHECK that found the
+-- studio as it was doubles the span to the next one, up to RECHECK_MAX s; any change starts again at RECHECK. The
+-- painters skip a paint whose key stayed (closet/colour.lua, options.lua, shape.lua) and the quiet values hold the
+-- full tick's other inputs: a recheck of a still studio paints nothing new.
+Studio.RECHECK_MAX=8
 -- Perf round 3 (run17: studio 30-60 ms on a new look): a new look's painters run one a tick (options, then colour,
 -- then shape), each later tick going on with the ones before; false: all three in one tick (tests of the result).
 Studio.SPLIT=true
@@ -500,6 +506,7 @@ function Studio.new(o)
     end
     local read_now,read_kept={n=-1},{n=-1} -- This tick's values and the ones of the last quiet full tick.
     local quiet_ok,recheck_at=false,-math.huge -- read_kept holds the values after a full tick that left nothing waiting.
+    local recheck_gap,gap_said=Studio.RECHECK,false -- s from a recheck that changed nothing to the next one.
     local recheck_i=0 -- The RECHECK's last target: 1..#comrades a comrade, 0 none (EVE ends it).
     -- Perf round 5 (run19: studio 27-36 ms on the first show, every comrade's stock read in one tick): a full tick takes
     -- EVE, each comrade whose list shows or that wears or waits for a look of ours, and one other comrade in turn (its
@@ -714,9 +721,19 @@ function Studio.new(o)
             what='recheck'
             if recheck_i<=#comrades then comrade_tick(comrades[recheck_i],a); return end
             recheck_i=0
-            if eve_tick(a) then recheck_at=now+Studio.RECHECK; return end
+            if eve_tick(a) then
+                recheck_gap=math.min(recheck_gap*2,Studio.RECHECK_MAX)
+                recheck_at=now+recheck_gap
+                if not gap_said then
+                    gap_said=true
+                    log(('studio: a recheck that found nothing changed waits twice as long, up to %d s (perf round 13)')
+                        :format(Studio.RECHECK_MAX))
+                end
+                return
+            end
         end
         what='full'
+        recheck_gap=Studio.RECHECK
         if quiet_ok then full_n=0 end -- A change: each comrade gets its tick again.
         quiet_ok,recheck_i=false,0
         if full_tick(a) then
