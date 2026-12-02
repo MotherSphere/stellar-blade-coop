@@ -7,8 +7,9 @@
 -- then nothing. When solo ends it asks weather clear once. weather=off and daynight=off count in solo only: when an
 -- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
--- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/ and air/: pass(s) each
--- pass with s={amount, covered, photo, stopped, engine (the map's core/regions.lua flag), world (EVE's address)},
+-- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/, storm/ and air/:
+-- pass(s) each pass with s={amount (rain's, a storm's off a dry map), covered, photo, held, bolt (the wx= line's),
+-- stopped, engine (the map's core/regions.lua flag), world (EVE's address)},
 -- off() at coop off), now() (seconds, os.time by default). coop weather bench, solo only: each kind of BENCH set
 -- for 2 game hours, BENCH_S of ramp, then weather bench starts the measured window (the native frame times start
 -- again) and BENCH_S later one log line gives its wxt= numbers; the next kind follows. It stops with solo or coop off.
@@ -95,9 +96,11 @@ function Weather.new(o)
             'weather: '..state..(region and ' in '..region.name or '')..' ('..why..')')
         if o.parts then
             local n=Rule.native(o.status())
-            -- covered: the roof rule comes with stage 3's Task 3.3.
-            local s={amount=n and n.k=='rain' and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
-                stopped=not DRAWN[state],engine=region~=nil and region.engine,world=eve_at}
+            -- covered: the roof rule comes with stage 3's Task 3.3. A storm is heavy rain, none on a dry map.
+            local wet=n and (n.k=='rain' or (n.k=='storm' and not (region and region.dry)))
+            local s={amount=wet and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
+                held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],
+                engine=region~=nil and region.engine,world=eve_at}
             for _,p in ipairs(o.parts) do p.pass(s) end
         end
         if bench and not solo then

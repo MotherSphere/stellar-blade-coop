@@ -68,6 +68,21 @@ assert(passes[1].engine==false and passes[1].world==0x400,'Xion is no engine map
 why='photo mode'; P.slow(false); assert(passes[2].photo and not passes[2].stopped,'Held still draws')
 why='training room'; P.slow(false); assert(passes[3].stopped)
 P.slow(true); P.slow(true); assert(offs==1 and #passes==3)
+-- A storm is heavy rain with its bolt; on a dry map (Spire 4) it brings no rain. held: photo mode or a pause.
+do
+    local line='wx=on r=xion k=storm a=0.900 w=0.630 m=0.000 au=0 bolt=12,40,700 src=pc cal=1\n'
+    local got={}
+    local Q=Weather.new(setmetatable({status=function() return line end,
+        parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
+    why='clock'; eve={at=0x410,map='/game/sbo_world/xion_p'}; Q.slow(false)
+    assert(got[1].amount==0.9 and got[1].bolt.n==12 and got[1].bolt.age==40 and got[1].bolt.m==700)
+    assert(not got[1].held)
+    eve={at=0x420,map='/game/art/bg/worldmap/level_p/b07'}; Q.slow(false)
+    assert(got[2].amount==0 and got[2].bolt.n==12,'Spire 4: the bolts without rain')
+    why='photo mode'; Q.slow(false); assert(got[3].held and got[3].photo)
+    why="another player's pause"; Q.slow(false); assert(got[4].held and not got[4].photo)
+    why='clock'
+end
 -- coop weather bench, solo only: each kind set for 2 game hours, 60 s of ramp, then weather bench starts the measured
 -- window; 60 s later one log line with the wxt= numbers and the next kind; weather clear and a done line after toxic.
 -- Refused with no region; stopped when solo ends.

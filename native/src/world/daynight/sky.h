@@ -258,6 +258,18 @@ public:
     }
     weather_ = want.wx ? worldclock::weather_at(want.region, want.mode == Mode::held ? held_ms_ : utc_ms, overrides)
                        : worldclock::Weather{};
+    // A held sky draws no flash: a hold that starts inside a pulse never leaves the sky lit. Else the last bolt's and
+    // the next one's moments, so the game thread runs a pass each frame through their pulses (flashing()).
+    flash_lit_ = false;
+    last_bolt_ms_ = next_bolt_ms_ = 0;
+    if (want.mode == Mode::held)
+      weather_.bolt = {};
+    else if (want.wx) {
+      if (weather_.bolt.n)
+        last_bolt_ms_ = utc_ms - weather_.bolt.age_ms;
+      if (weather_.kind == worldclock::Kind::storm)
+        next_bolt_ms_ = next_bolt(want.region, utc_ms, overrides);
+    }
     // A change of draw between two live wants (a hold released, a pinned minute set, changed or cleared). It waits in
     // pending_ for the first pass that reaches the element loop, even with no element (a hall's empty array), so a
     // change seen under SB's forced settings glides once they end. A new world, an off or a fault drop it (drop()).
@@ -328,6 +340,7 @@ public:
       write(c, e, s);
       sunlit_ += c.lit;
     }
+    flash_lit_ = wx_ && weather_.bolt.n && flash_at(weather_.bolt.age_ms) > 0 && n > 0;
     drawn_ = gliding_ ? mix_light(start_, light_, s) : light_; // Only a pass that gets here: start_ is a drawn light.
     drew_ = true;
     cur_ ^= 1;
@@ -358,6 +371,12 @@ public:
   const Light &light() const { return light_; } // A glide's target: the hold logic reads its hour.
   // From the pass that starts a glide until the one that reaches kGlideMs, or the first that stops before the elements.
   bool gliding() const { return gliding_; }
+  // While a bolt's kFlashMs run at now (the last pass's bolt, or the one it saw coming next). Also until a pass has
+  // drawn the unlit values back over a pulse. The game thread runs a pass each frame then, as during a glide.
+  bool flashing(uint64_t now_ms) const {
+    const auto in = [now_ms](uint64_t at) { return at && now_ms >= at && now_ms - at < kFlashMs; };
+    return wx_ && !held_ && (flash_lit_ || in(last_bolt_ms_) || in(next_bolt_ms_));
+  }
   const Light &drawn() const { return drawn_; } // The light the last live pass drew: a glide's mix, else light().
   uintptr_t settings() const { return settings_; } // The last pass's WorldSettings and world, 0 for none.
   uintptr_t world() const { return world_; }
@@ -393,6 +412,23 @@ private:
       if (old[k].volume == volume && old[k].data == data)
         return &old[k];
     return nullptr;
+  }
+
+  // The moment of the region's next bolt after t in this window or the next (worldclock::bolt_at's rule: a storm of
+  // kStormBolts or more at that moment), 0 for none.
+  static uint64_t next_bolt(uint8_t region, uint64_t t, const worldclock::Overrides *o) {
+    const int64_t now = static_cast<int64_t>(t) / worldclock::kBoltWindowMs;
+    for (int64_t w = now; w <= now + 1; ++w) {
+      uint32_t moment = 0;
+      uint16_t metres = 0;
+      if (!worldclock::window_bolt(w, region, moment, metres))
+        continue;
+      const uint64_t at = static_cast<uint64_t>(w * worldclock::kBoltWindowMs + moment);
+      const worldclock::Value v = at > t ? worldclock::value_at(region, at, o) : worldclock::Value{};
+      if (v.kind == worldclock::Kind::storm && v.amount >= worldclock::kStormBolts)
+        return at;
+    }
+    return 0;
   }
 
   static Values take(uintptr_t e) {
@@ -503,6 +539,8 @@ private:
   uint64_t held_ms_ = 0; // The UTC ms the running hold started: the weather it draws.
   worldclock::Weather weather_{}; // The weather of this pass's region and time, drawn when the ask has wx.
   bool wx_ = false;
+  bool flash_lit_ = false;                     // This pass drew a pulse's lit values into the elements.
+  uint64_t last_bolt_ms_ = 0, next_bolt_ms_ = 0; // The UTC ms of the last bolt and of the next one seen, 0 for none.
   uint64_t glide_ms_ = 0; // The UTC ms the running glide started.
   bool held_ = false, holding_ = false, seen_ = false, gliding_ = false, pending_ = false;
   bool drew_ = false; // A pass of this world and WorldSettings reached the elements: drawn_ is a light of this world.

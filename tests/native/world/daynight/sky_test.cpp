@@ -436,5 +436,74 @@ int main() {
     assert(get<float>(sl, kSun) == 10 && get<float>(sl, kFogDensity) == 0.02f);
     assert(get<float>(sl, kFogMaxOpacity) == 0.6f);
   }
+  // 30. Lightning (DESIGN-A 4.2): a storm draws rain's light at its amount; a bolt's flash is two 40 ms pulses, at 0
+  //     and at 80 ms after it, that raise sun and sky light by 1 + 3f. One bolt never gives more than 2 flashes.
+  //     flashing() is true inside the 120 ms of a bolt, including the one a pass sees coming before the next, and
+  //     until a pass has drawn the unlit values back; a held sky (photo mode) gives no flash, even from inside a pulse.
+  {
+    assert(flash_at(0) == 1 && flash_at(39) == 1 && flash_at(40) == 0 && flash_at(79) == 0 && flash_at(80) == 1);
+    assert(flash_at(119) == 1 && flash_at(120) == 0 && flash_at(5000) == 0 && kFlashMs == 120);
+    int flashes = 0;
+    for (uint32_t ms = 0; ms < 10000; ++ms)
+      flashes += flash_at(ms) > 0 && (ms == 0 || flash_at(ms - 1) == 0);
+    assert(flashes == 2);
+    Values v{};
+    v.sun = 10, v.sky = 2;
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::storm, w.amount = 1, w.bolt.n = 5, w.bolt.age_ms = 10;
+    Values f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 16) && near(f.sky, 6)); // Rain at 1: 4 and 1.5, then times 4.
+    w.bolt.age_ms = 50, f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 4) && near(f.sky, 1.5));
+    w.bolt.n = 0, w.bolt.age_ms = 10, f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 4)); // No bolt, no flash.
+    w.kind = coop::worldclock::Kind::rain, w.bolt.n = 5, f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 4)); // A bolt counts only in a storm.
+
+    std::vector<uint8_t> set(0x2100), arr(kStride);
+    const uintptr_t ws = reinterpret_cast<uintptr_t>(set.data()), e = reinterpret_cast<uintptr_t>(arr.data());
+    put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 10), put<float>(e, kSky, 2);
+    put<uint64_t>(ws, kArray, e), put<int32_t>(ws, kNum, 1);
+    coop::worldclock::Overrides ov;
+    coop::worldclock::Override o;
+    o.region = 0, o.from_ms = 0, o.to_ms = kBase + 10 * 3600000ULL, o.kind = coop::worldclock::Kind::storm;
+    o.peak = 1;
+    ov.put(o);
+    const uint64_t noon = kBase + 1920000;
+    uint64_t t0 = 0; // The first bolt of region 0 after noon at least 200 ms into its window.
+    for (int64_t win = int64_t(noon / 10000) + 1; !t0; ++win) {
+      uint32_t moment = 0;
+      uint16_t metres = 0;
+      if (coop::worldclock::window_bolt(win, 0, moment, metres) && moment >= 200)
+        t0 = uint64_t(win) * 10000 + moment;
+    }
+    static Sky storm;
+    const Want wet{Mode::cycle, 0, 8, 0, 50, true, 0};
+    assert(storm.pass(0xF000, ws, wet, t0 - 50, &ov) == State::cycle);
+    assert(near(get<float>(e, kSun), 4) && near(get<float>(e, kSky), 1.5));
+    assert(!storm.flashing(t0 - 1) && storm.flashing(t0) && storm.flashing(t0 + 119) && !storm.flashing(t0 + 120));
+    storm.pass(0xF000, ws, wet, t0 + 10, &ov);
+    assert(near(get<float>(e, kSun), 16) && near(get<float>(e, kSky), 6) && storm.flashing(t0 + 10));
+    storm.pass(0xF000, ws, wet, t0 + 50, &ov);
+    assert(near(get<float>(e, kSun), 4) && storm.flashing(t0 + 50));
+    storm.pass(0xF000, ws, wet, t0 + 90, &ov);
+    assert(near(get<float>(e, kSun), 16));
+    assert(storm.flashing(t0 + 130)); // Lit values on the elements: one more pass draws them back.
+    storm.pass(0xF000, ws, wet, t0 + 130, &ov);
+    assert(near(get<float>(e, kSun), 4) && !storm.flashing(t0 + 130));
+    // Photo mode from inside a pulse: no flash, never lit.
+    const Want held{Mode::held, 0, 8, 0, 50, true, 0};
+    storm.pass(0xF000, ws, held, t0 + 10, &ov);
+    assert(near(get<float>(e, kSun), 4) && !storm.flashing(t0 + 10) && !storm.flashing(t0 + 90));
+    // Without the weather in the ask, nothing flashes.
+    static Sky dry;
+    put<float>(e, kSun, 10), put<float>(e, kSky, 2);
+    dry.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0, 50, false, 0}, t0 + 10, &ov);
+    assert(near(get<float>(e, kSun), 10) && !dry.flashing(t0 + 10));
+  }
   return 0;
 }
