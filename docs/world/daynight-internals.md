@@ -114,8 +114,8 @@ row is never touched.
 | Terrace hall | engine, a day of its own | 8 | 65 |
 
 These maps keep their fixed light: the NIKKE boss arena (a night map, SBO's free-for-all arena), the prologue's beach
-(G03), the Nest (C05, covered, with story skies), Altess Levoire, Abyss Levoire, the ending and the epilogue and the
-title world.
+(G03), the Nest (C05, covered, with story skies), Altess Levoire, Abyss Levoire, the ending, the epilogue and the title
+world.
 
 SBO Xion streams SB's own `E04_SkySphere_01`, so it has Xion's two domes. Its module first writes the day table (which
 volumes are live, its `sboxion: light: ...` line), then the cycle draws the hour on those volumes (the `daynight: cycle
@@ -168,7 +168,7 @@ How each kind of sky is dressed:
 | A map with no row or a fixed one | the table | `sky off` |
 | The SBO lobby in Xion's training room | `sbo.in_lobby()` with no hall | `sky off` |
 | Xion's story night (Burning Xion) | `bActiveVolume` of `E04_Area_02_Global_ENV_01_NIGHT`, read every 2 s on Xion | `sky off`, Xion's domes left to SB |
-| A Boss Challenge zone on a map with SB's env settings | `zt=5` on the native sky line | `sky off`: SB's light |
+| A Boss Challenge zone on an SB map with SB's env settings (not under `/game/sbo_`) | `zt=5` on the native sky line | `sky off`: SB's light |
 | The training room | `zt=2` on the native sky line | `sky off`: SB's light |
 | Photo mode | `photo_state()` | `sky hold`: the hour it opened at, a pinned one included |
 | Our game paused for another player's photo mode or the host's cutscene | `link.photo().frozen` | `sky hold`, as in photo mode |
@@ -293,7 +293,7 @@ light's colour, `n` the elements, `lit` the sunlit ones and `seen` 1 when EVE st
 SB's ZoneTable gives the client's zone (2 the training room, 5 a Boss Challenge), `-` before a read. The game thread
 looks the row up only when the zone's FName changes, with a world loaded and SB's tables already made. While the cycle
 is off and nothing of ours is in SB's array it reads the zone only while that type is 2 or 5, so the cycle comes back
-when EVE leaves. SBO's halls use Boss Challenge zones: their rows draw the sky with SBO's own lights, so they keep the
+when EVE leaves. SBO's own maps under `/game/sbo_` (the halls, SBO Xion) are Boss Challenge zones too: they keep the
 cycle. `h`, `le` and `ly`
 keep four and three decimals: Lua turns the SBO maps' Sun and SB's SkyCreators from them each 250 ms, about 0.02 degree
 a pass. Rounded to one decimal, they moved in steps of 0.1 to 0.15 degree every second or so. The line moves each
