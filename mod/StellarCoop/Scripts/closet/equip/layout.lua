@@ -79,6 +79,40 @@ Layout.seen={} -- [layout] = drawn(d) a LEARN s after our first send of it this 
 -- FUN_1426339f0 at 0x141dc70bc, then 'Refresh' (DAT_146f52fb0) at once at 0x141dc713d]. Our layouts write none of
 -- them, so the panel keeps SB's last item's. The stars' widget is Blueprint data: no exe value names one that draws
 -- none. One line a cause (our tile or row kind) a Lua load names what the panel keeps, for the next game check.
+-- B37 stars, round 2 (run34: 'the panel keeps SB's last item's EnumRarity 3, Equip true, Text_Grade 'Rare' not drawn';
+-- the stars still drawn): ESBItemRarityType reads None 0, Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5 [V Ghidra
+-- 26123051: its names table at 0x145e2bba0]. How the Blueprint draws the stars from EnumRarity is BP data, not in the
+-- exe, so nothing hides them yet. With coop closet debug on, a Layout.LEARN s after the first send of a Lua load,
+-- WB_DetailSelect's whole widget tree is dumped once (nested user widgets too, Layout.DUMP_CAP widgets at most,
+-- Layout.DUMP_LINE a log line): each widget's depth, name, class and visibility, a text's text, an image's brush
+-- resource. The next game run names the stars' widget from it.
+Layout.DUMP_CAP=400
+Layout.DUMP_LINE=25
+function Layout.tree(d)
+    local n=0
+    local lines={}
+    local function get(f)
+        local ok,v=pcall(f)
+        return ok and v or nil
+    end
+    local function go(w,depth)
+        w=U.valid(w)
+        if not w or n>=Layout.DUMP_CAP then return end
+        n=n+1
+        local text=get(function() return U.text(w:GetText()) end)
+        local brush=get(function() return U.text(U.valid(w.Brush.ResourceObject):GetFName()) end)
+        lines[#lines+1]=('%d %s %s v%s%s%s'):format(depth,get(function() return U.text(w:GetFName()) end) or '?',
+            get(function() return U.text(w:GetClass():GetFName()) end) or '?',
+            tostring(get(function() return w:GetVisibility() end) or '?'),text and (" '%s'"):format(text) or '',
+            brush and ' brush '..brush or '')
+        go(get(function() return U.valid(w.WidgetTree).RootWidget end),depth+1)
+        for i=0,(tonumber(get(function() return w:GetChildrenCount() end)) or 0)-1 do
+            go(get(function() return w:GetChildAt(i) end),depth+1)
+        end
+    end
+    go(d,0)
+    return lines
+end
 local function kept(d)
     local function read(f)
         local ok,v=pcall(f)
@@ -155,9 +189,27 @@ function Layout.new(o)
         if fine and Layout.TOGGLE[name] and not Layout.seen[name] then
             s.learn={name=name,d=d,at=clock()+Layout.LEARN}
         end
+        if fine and debug() and not Layout.dumped then
+            Layout.dumped=true
+            s.dump={d=d,cause=cause,at=clock()+Layout.LEARN}
+        end
         return fine
     end
+    -- The B37 stars tree dump (coop closet debug), a Layout.LEARN s after the send that asked it.
+    local function dump(x)
+        local ok,lines=pcall(Layout.tree,x.d)
+        if not ok then log('equip layout: WB_DetailSelect tree not read: '..tostring(lines)); return end
+        local n=#lines
+        log(("equip layout: WB_DetailSelect tree after %s's send, %d widget(s), %s (debug, B37 stars): depth name class "..
+            "visibility 'text' brush"):format(x.cause,n,kept(x.d)))
+        for i=1,n,Layout.DUMP_LINE do
+            log(('equip layout: tree %d-%d: %s'):format(i,math.min(n,i+Layout.DUMP_LINE-1),
+                table.concat(lines,'; ',i,math.min(n,i+Layout.DUMP_LINE-1))))
+        end
+    end
     function self.tick()
+        local x=s.dump
+        if x and clock()>=x.at then s.dump=nil; dump(x) end
         local l=s.learn
         if not l or clock()<l.at then return end
         s.learn=nil
@@ -188,7 +240,7 @@ function Layout.new(o)
         return send(d,s.sb,cause,bug)
     end
     -- The pause menu went: its panel's state is no longer known (the hook stays).
-    function self.forget() s.at,s.now,s.sb,s.ours,s.touched,s.learn=nil,nil,nil,false,false,nil end
+    function self.forget() s.at,s.now,s.sb,s.ours,s.touched,s.learn,s.dump=nil,nil,nil,false,false,nil,nil end
     return self
 end
 
