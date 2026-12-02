@@ -1,0 +1,121 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- online/modes/sp/economy/contract.lua: the key=value files SP and SBO exchange for the economy. Pure parsing, no state.
+local Contract={}
+
+local function int(v,lo,hi)
+    local n=math.tointeger(tonumber(v))
+    if n and n>=lo and n<=hi then return n end
+end
+local function word(v,max) return v and #v>=1 and #v<=(max or 40) and not v:find('[^%w_-]') and v or nil end
+
+-- lines(text) -> list of {key,value} or nil,why. The first line must be version=1.
+local function lines(text)
+    if type(text)~='string' or text=='' then return nil,'empty file' end
+    local out={}
+    for line in text:gmatch('[^\r\n]+') do
+        local k,v=line:match('^([%w_]+)=(.*)$')
+        if k then out[#out+1]={k,v} end
+    end
+    if not out[1] or out[1][1]~='version' or out[1][2]~='1' then return nil,'version is not 1' end
+    return out
+end
+
+local ENDED={clear=true,fail=true,quit=true}
+local ROLE={solo=true,host=true,guest=true}
+local function flag(v) if v=='0' then return false elseif v=='1' then return true end end
+
+function Contract.result(text)
+    local ls,why=lines(text)
+    if not ls then return nil,why end
+    local kv={}
+    for _,p in ipairs(ls) do kv[p[1]]=p[2] end
+    local r={
+        run=word(kv.run), slot=int(kv.slot,0,4), tier=int(kv.tier,1,6), waves=int(kv.waves,0,20),
+        subboss=flag(kv.subboss), final=flag(kv.final), open=flag(kv.open),
+        steamid=kv.steamid and kv.steamid:match('^%d+$'),
+        ended=ENDED[kv.ended] and kv.ended, role=ROLE[kv.role] and kv.role,
+    }
+    for _,key in ipairs({'run','steamid','slot','tier','waves','subboss','final','ended','role','open'}) do
+        if r[key]==nil then return nil,'missing or bad '..key end
+    end
+    return r
+end
+
+local function item(v)
+    local id,tier,kind,owned,needs,name=v:match('^([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|(.*)$')
+    if not id then return nil end
+    tier=int(tier,1,6)
+    owned=flag(owned)
+    if not (word(id) and tier and word(kind) and owned~=nil and name~='') then return nil end
+    local list={}
+    if needs~='-' then
+        for n in needs:gmatch('[^,]+') do
+            if not word(n) then return nil end
+            list[#list+1]=n
+        end
+        if #list==0 then return nil end
+    end
+    return {id=id,tier=tier,kind=kind,name=name,owned=owned,needs=list}
+end
+
+function Contract.catalogue(text)
+    local ls,why=lines(text)
+    if not ls then return nil,why end
+    local c={cleared={},items={},skipped=0}
+    for _,p in ipairs(ls) do
+        if p[1]=='cleared' then
+            local t,n=p[2]:match('^(%d+):(%d+)$')
+            t,n=int(t,1,6),int(n,0,1000000)
+            if not (t and n) then return nil,'bad cleared line' end
+            c.cleared[t]=n
+        elseif p[1]=='item' then
+            local it=item(p[2])
+            if it then c.items[#c.items+1]=it else c.skipped=c.skipped+1 end
+        end
+    end
+    return c
+end
+
+function Contract.bought(text)
+    local set={}
+    for line in (text or ''):gmatch('[^\r\n]+') do
+        local id=line:match('^%s*(.-)%s*$')
+        if id~='' and id:sub(1,1)~='#' then set[id]=true end
+    end
+    return set
+end
+
+function Contract.bought_text(set)
+    local ids={}
+    for id in pairs(set) do ids[#ids+1]=id end
+    table.sort(ids)
+    return #ids>0 and table.concat(ids,'\n')..'\n' or ''
+end
+
+local STATE={pending=true,done=true,dropped=true,unclear=true}
+function Contract.ledger(text)
+    local out={}
+    for line in (text or ''):gmatch('[^\r\n]+') do
+        local kind,key,amount,before,state=line:match('^(%a+) (%S+) (%-?%d+) (%-?%d+) (%a+)$')
+        if (kind=='pay' or kind=='buy') and STATE[state] then
+            out[#out+1]={kind=kind,key=key,amount=math.tointeger(tonumber(amount)),before=math.tointeger(tonumber(before)),state=state}
+        end
+    end
+    return out
+end
+
+function Contract.ledger_text(entries)
+    local out={}
+    for _,e in ipairs(entries) do
+        out[#out+1]=string.format('%s %s %d %d %s\n',e.kind,e.key,e.amount,e.before,e.state)
+    end
+    return table.concat(out)
+end
+
+function Contract.request_text(r)
+    return string.format('version=1\nrun=%s\nsteamid=%s\nslot=%d\ntier=%d\nrole=%s\n',r.run,r.steamid,r.slot,r.tier,r.role)
+end
+
+return Contract
