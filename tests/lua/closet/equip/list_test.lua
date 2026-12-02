@@ -161,12 +161,14 @@ return run('list', {
         eq(#spy.logs, 1, 'said once')
         -- Perf round: a pass over the same rows reads a slice of them in turn, so a key SB puts back on a kept row
         -- gets its words within a few passes; a rebuild of SB's rows (a new row object) reads them all again.
-        local slice = List.NAME_SLICE
+        -- Perf round 10: once every row was read, a slice comes once a List.QUIET s.
+        local slice, clock, t = List.NAME_SLICE, List.clock, 1000
         List.NAME_SLICE = 1
+        List.clock = function() return t end
         p.lv.items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
-        for _ = 1, 3 do l.tick() end
-        List.NAME_SLICE = slice
-        eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'a key put back on a kept row: words within 3 passes of 1')
+        for _ = 1, 3 do t = t + List.QUIET; l.tick() end
+        List.NAME_SLICE, List.clock = slice, clock
+        eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'a key put back on a kept row: words within 3 slices of 1')
         -- Perf round 9: a rebuild reads its new rows at once (a kept row in its turn, as above).
         local new = F.row(9)
         new.ItemName = '<Item_BS_Bayonetta_01_Name>'
@@ -758,6 +760,46 @@ return run('list', {
             p.inven.vis, p.lv.items = 4, {}
             t = t + 0.1
             eq(l.tick(), 'lily', 'the newly focused LookButton5 noted (an empty list: Lily Clothes)')
+        end)
+        List.clock = clock
+        collectgarbage('restart')
+        ok(good, why)
+    end,
+    -- Perf round 10 (run27-28: list 12.8-17.5 KB a pass with SB's Earring list open): an open list read over
+    -- UE4SS-like objects, once every row was named, reads no ItemName inside a List.QUIET s, reads the drawn entries
+    -- once a pass (shared by the names and the hover) and builds no signature string.
+    an_idle_open_list_read_reads_no_names_inside_quiet = function()
+        F.reset()
+        local p = F.page({items = sb(30), focused = 1})
+        local names = 0
+        for _, x in ipairs(p.lv.items) do
+            local name = x.ItemName
+            x.ItemName = nil
+            setmetatable(x, {__index = function(_, k) if k == 'ItemName' then names = names + 1; return name end end})
+        end
+        local shows, get = 0, p.lv.GetDisplayedEntryWidgets
+        p.lv.GetDisplayedEntryWidgets = function(...) shows = shows + 1; return get(...) end
+        local master = F.engine(p.master)
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            local l = List.new({master = function() return master end, log = function() end,
+                pass = function() return pass end, rows = function() return F.rows(10) end})
+            for _ = 1, 40 do pass = pass + 1; t = t + 0.1; l.tick(); l.hovered() end
+            pass = pass + 1; t = t + List.QUIET; l.tick() -- A slice now: the next one a List.QUIET s later.
+            names, shows = 0, 0
+            local n = 4
+            collectgarbage('collect') collectgarbage('stop')
+            local before = collectgarbage('count')
+            for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick(); l.hovered() end
+            local kb = (collectgarbage('count') - before) / n
+            collectgarbage('restart')
+            eq(names, 0, 'no ItemName read inside a List.QUIET s')
+            eq(shows, n, 'the drawn entries once a pass')
+            -- 16.5 KB a read over these fakes before perf round 10; most of the rest is the fakes' wrap of each item.
+            ok(kb < 13, ('%.3f KB a read'):format(kb))
+            t = t + List.QUIET; pass = pass + 1; l.tick()
+            ok(names > 0 and names <= List.NAME_SLICE, names .. ' names in the slice after it')
         end)
         List.clock = clock
         collectgarbage('restart')

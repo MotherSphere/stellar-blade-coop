@@ -103,11 +103,20 @@ function F.view(items)
     function lv:BP_NavigateToItem(x) call('BP_NavigateToItem'); self.navigated_item = x end
     function lv:ClearListItems() call('ClearListItems'); self.items, self.sel = {}, nil end
     -- lv.first: the 0-based index of the first entry drawn (a scroll), lv.shown: how many are drawn (nil: all).
+    -- One entry widget an item, kept across calls (UMG keeps its drawn entries until it draws them again).
     function lv:GetDisplayedEntryWidgets()
         local out = {}
+        self.entry_of = self.entry_of or {}
         for i, x in ipairs(self.items) do
             if i - 1 < (self.first or 0) or (self.shown and i - 1 >= (self.first or 0) + self.shown) then goto skip end
-            out[#out + 1] = F.obj('Entry', {item = x, IsHovered = function() return self.hovered == i - 1 end})
+            local e = self.entry_of[x]
+            if not e then
+                local list = self
+                e = F.obj('Entry', {item = x, IsHovered = function(w) return list.hovered == w.at end})
+                self.entry_of[x] = e
+            end
+            e.at = i - 1
+            out[#out + 1] = e
             ::skip::
         end
         return out

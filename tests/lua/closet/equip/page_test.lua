@@ -4089,6 +4089,22 @@ return run('page', {
     -- Game check of 101205e5: each SB sort step changed 2 texts of its list, nothing learned before, and the label read
     -- Default in Custom and Stock. Over SB's full cycle the label is the one text back at its text for that SortIndex
     -- when the cycle wraps: it shows Custom. The other text is left alone.
+    -- Perf round 10 (run28: f_label 1.4-2.0 KB a pass under a closet sort): the label's full name is read at most once
+    -- an EquipPage.LABEL_NAMED s; SB's write over it is still undone in the next frame.
+    sbs_sort_label_is_named_once_a_span = function()
+        local p, s = make({}, nil, {real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; p.tick()
+        W.inven.SortIndex = 0; W.label.t = 'Default'; p.tick(); p.tick()
+        eq(p.sort(), 'custom') eq(W.label.t, 'Custom')
+        local names, get = 0, W.label.GetFullName
+        W.label.GetFullName = function(...) names = names + 1; return get(...) end
+        for _ = 1, 40 do s.now = s.now + 0.009; p.tick() end
+        ok(names <= math.ceil(40 * 0.009 / EquipPage.LABEL_NAMED) + 1, names .. ' full names in 40 frames')
+        W.label.t = 'Default'; s.now = s.now + 0.009; p.tick()
+        eq(W.label.t, 'Custom', "SB's write undone in the next frame")
+    end,
     sbs_sort_label_is_the_text_back_when_the_cycle_wraps = function()
         local p, s = make({}, nil, {real_list = function() return {} end})
         local W = s.W

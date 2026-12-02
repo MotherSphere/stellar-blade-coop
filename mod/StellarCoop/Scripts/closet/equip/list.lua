@@ -316,14 +316,32 @@ function List.new(o)
     local gone=nil -- The ItemAlias of SB's row whose Equiped badge a comrade's closet outfit took off.
     -- Raw name keys -> words (closet/equip/names.lua; o.text: the string table, for tests).
     local names=Names.new({log=log,text=o.text})
-    local entries_sig=nil -- The drawn entries' full names at the last words pass.
+    local entries_at={} -- The drawn entries' addresses at the last words pass (perf round 10: no string built).
+    -- Perf round 10 (run27-28: list 12.8-17.5 KB a pass with SB's Earring list open): the drawn entries read once a
+    -- pass (p, at: the pass and the list's address; e: the valid entries), shared by name_rows and hovered.
+    local de={e={}}
+    local function each_entry(_,e) e=U.valid(e); if e then de.e[#de.e+1]=e end end
+    local pass=o.pass or function() return nil end
+    -- Perf round 10: closet/timer.lua's lap, the open list read's parts (l_split, l_names, l_hover, l_detail).
+    local lap=o.lap or function() end
+    local function displayed(lv)
+        local p,at=pass(),id_of(lv)
+        if p~=nil and de.p==p and de.at==at then return de.e end
+        de.p,de.at,de.e=p,at,{}
+        local got=pcall(U.each,lv:GetDisplayedEntryWidgets() or {},each_entry)
+        if not got then de.p=nil end
+        return de.e
+    end
     local icons_ahead -- Below: our rows' icons up to AHEAD past the last drawn entry.
     local m_named,l_named={},{} -- The master's and SB's ListView's address, full name and its time (named).
     local icons_left,redraw_due=false,false -- Icons still to read after a budget stop; drawn entries to make again.
     -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
-    local rows_key=nil -- SB's rows at the last names pass: their count, first and last object.
+    local rows_n,rows_first,rows_last=nil,nil,nil -- SB's rows at the last names pass: their count, first and last object.
     local rows_at=0 -- The next row of the slice read on a pass over the same rows.
+    -- Perf round 10: once every row of these rows was read (swept), the next slice over them comes once a List.QUIET s
+    -- (slice_at), not each read.
+    local slice_at,swept=-math.huge,false
     local named_at={} -- [address]: SB's rows of this list whose name was read (perf round 9).
     local function name_rows(lv,sb)
         local changed=false
@@ -331,38 +349,43 @@ function List.new(o)
         -- List.NAME_SLICE in turn, so a key SB writes again on a kept row (no Ghidra read rules that out) gets its
         -- words within a few passes. Perf round 9: on new rows only the ones not read before, NAME_NEW a pass.
         -- Addresses: the list holds its rows and drawn entries, so none is freed while it is read.
-        local key=#sb..'|'..tostring(sb[1] and id_of(sb[1].o))..'|'..tostring(sb[#sb] and id_of(sb[#sb].o))
-        local from,to,new=1,#sb,key~=rows_key
-        if not new then
-            from=rows_at<=#sb and rows_at or 1
-            to=math.min(#sb,from+List.NAME_SLICE-1)
-        end
-        local read=0
-        for i=from,to do
-            local x=sb[i].o
-            local at=id_of(x)
-            if not (new and named_at[at]) then
-                if names.item(x) then changed=true end
-                named_at[at]=true
-                read=read+1
-                if new and read>=List.NAME_NEW then to=i; break end
+        local first,last=sb[1] and id_of(sb[1].o),sb[#sb] and id_of(sb[#sb].o)
+        local new=#sb~=rows_n or first~=rows_first or last~=rows_last
+        local now=List.clock()
+        if new or not swept or now>=slice_at then
+            local from,to=1,#sb
+            if not new then
+                from=rows_at<=#sb and rows_at or 1
+                to=math.min(#sb,from+List.NAME_SLICE-1)
             end
+            slice_at=now+List.QUIET
+            if new then swept=false end
+            local read=0
+            for i=from,to do
+                local x=sb[i].o
+                local at=id_of(x)
+                if not (new and named_at[at]) then
+                    if names.item(x) then changed=true end
+                    named_at[at]=true
+                    read=read+1
+                    if new and read>=List.NAME_NEW then to=i; break end
+                end
+            end
+            rows_n,rows_first,rows_last,rows_at=#sb,first,last,to+1
+            if to>=#sb then swept=true end
         end
-        rows_key,rows_at=key,to+1
         if changed then pcall(function() lv:RegenerateAllEntries() end) end
-        local shown,bits={},{}
-        pcall(function()
-            U.each(lv:GetDisplayedEntryWidgets() or {},function(_,e)
-                e=U.valid(e)
-                if e then shown[#shown+1]=e; bits[#bits+1]=tostring(id_of(e)) end
-            end)
-        end)
-        local sig=table.concat(bits,';')
-        if sig==entries_sig and not changed then
+        local shown=displayed(lv)
+        local same=#shown==#entries_at
+        for i=1,#shown do
+            local at=id_of(shown[i])
+            if entries_at[i]~=at then same=false; entries_at[i]=at end
+        end
+        for i=#shown+1,#entries_at do entries_at[i]=nil end
+        if same and not changed then
             if filled and icons_left then icons_ahead(lv,shown) end -- The reads a budget stopped go on.
             return
         end
-        entries_sig=sig
         for _,e in ipairs(shown) do names.tree(e) end
         if filled then icons_ahead(lv,shown) end
     end
@@ -370,11 +393,20 @@ function List.new(o)
     -- The Arabic layout's description twin has no name read: the panel's tree is walked for wrapped keys on a new
     -- panel or SB selection, then once a List.QUIET s.
     local desc_key,desc_till=nil,-math.huge
+    -- Perf round 10: the title and description blocks are read at each read for List.QUIET s after the panel, SB's
+    -- selection or the hovered row changed (hot), then once a List.QUIET s (next).
+    local tk={next=-math.huge,hot=-math.huge}
     local function name_title(d)
-        for _,name in ipairs(List.TITLES) do names.block(d and child(d,name)) end
         if not d then return end
+        local now,at=List.clock(),id_of(d)
+        if at~=tk.at or last_sel~=tk.sel or last_hover~=tk.hov then
+            tk.at,tk.sel,tk.hov,tk.hot=at,last_sel,last_hover,now+List.QUIET
+        end
+        if now>=tk.hot and now<tk.next then return end
+        tk.next=now+List.QUIET
+        for _,name in ipairs(List.TITLES) do names.block(child(d,name)) end
         for _,name in ipairs(List.DESCS) do names.desc_block(child(d,name)) end
-        local key,now=tostring(id_of(d))..'|'..tostring(last_sel),List.clock()
+        local key=tostring(id_of(d))..'|'..tostring(last_sel)
         if key==desc_key and now<desc_till then return end
         desc_key,desc_till=key,now+List.QUIET
         names.desc_tree(d)
@@ -415,7 +447,6 @@ function List.new(o)
     end
     -- Perf round: the items are read once a closet pass (o.pass: its number, nil outside one) and shared by the tick,
     -- hovered, native and worn_alias (GetListItems marshals every row; five reads a pass in run16). A fill reads again.
-    local pass=o.pass or function() return nil end
     local memo={}
     local function split(lv)
         local p,at=pass(),id_of(lv)
@@ -629,13 +660,14 @@ function List.new(o)
         local h
         local found,lib=pcall(U.find,ENTRY_LIB) -- U.find keeps it while it lives.
         lib=found and lib or nil
-        U.each(lv:GetDisplayedEntryWidgets(),function(_,e)
-            e=U.valid(e)
-            if lib and e and e:IsHovered() then
-                local it=U.valid(lib:GetListItemObject(e))
-                if it then h=lv:GetIndexForItem(it) end
+        if lib then
+            for _,e in ipairs(displayed(lv)) do
+                if U.valid(e) and e:IsHovered() then
+                    local it=U.valid(lib:GetListItemObject(e))
+                    if it then h=lv:GetIndexForItem(it) end
+                end
             end
-        end)
+        end
         local sel=U.valid(lv:BP_GetSelectedItem())
         local s=sel and lv:GetIndexForItem(sel) or -1
         if h~=last_hover then last_hover=h; if h then by_mouse=true end end
@@ -765,7 +797,9 @@ function List.new(o)
         if named(lv,l_named)~=lname then kept,filled,lname,pend,named_at=({}),false,l_named.full,nil,{} end
         l_at=id_of(lv)
         local sb,mine=split(lv)
+        lap('l_split')
         name_rows(lv,sb)
+        lap('l_names')
         local k=sb[1] and List.BY_SLOT[tonumber(sb[1].o.SlotType)]
         if not sb[1] then k=List.BUTTONS[button] end
         if not k then
@@ -785,6 +819,7 @@ function List.new(o)
         -- A running fill goes on (its stages keep the list as it found it); a list not intact after it is filled again.
         if dirty or (not pend and not intact(sb,mine)) then fill(lv,sb,mine) elseif pend then step_fill(lv) end
         local row=self.hovered()
+        lap('l_hover')
         local d=child(set,'WB_DetailSelect')
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
         if row and d and not hiding() then
@@ -793,6 +828,7 @@ function List.new(o)
             show_detail(set,true); name_title(not hiding() and d)
             List.learn(not hiding() and d) -- B5: SB's row: what SB does not draw on a real item.
         end
+        lap('l_detail')
         return kind
     end
     function self.refresh() dirty=true end
@@ -819,8 +855,10 @@ function List.new(o)
     end
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
-        kept,kind,filled,dirty,lname,hid,up,rows_key,l_at,memo,pend=({}),nil,false,false,nil,nil,false,nil,nil,{},nil
+        kept,kind,filled,dirty,lname,hid,up,rows_n,l_at,memo,pend=({}),nil,false,false,nil,nil,false,nil,nil,{},nil
+        de,entries_at,slice_at={e={}},{},-math.huge
         wk,bk,named_at={},{},{}
+        tk={next=-math.huge,hot=-math.huge}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
         aimed,marked,gone=false,false,nil

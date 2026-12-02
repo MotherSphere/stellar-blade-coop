@@ -225,6 +225,7 @@ EquipPage.SETTLE=1
 -- pointer stays still (each tick there draws the page again: about 10 KB). A pointer move ticks it at once; the page's
 -- own presses draw at once.
 EquipPage.STILL=1
+EquipPage.LABEL_NAMED=0.25 -- s between two full-name checks of SB's kept sort label (perf round 10).
 local HIDDEN=2 -- ESlateVisibility.
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
@@ -1412,11 +1413,22 @@ function EquipPage.new(o)
         keep_texts(now,v)
     end
     -- Each of SB's sort labels shows text (a closet sort's name); nil: SB's own text back (when ours still shows).
+    -- Perf round 10 (run28: f_label 1.4-2.0 KB a pass under a closet sort): a label is ours by its address each frame,
+    -- by its full name at most once an EquipPage.LABEL_NAMED s (another object at a freed one's address shows then).
+    function pace.label_ok(l,w)
+        local got,at=pcall(U.address,w)
+        at=got and at or nil
+        local now=clock()
+        if at~=nil and at==l.at and now<l.named_till then return true end
+        local good=full(w)==l.full
+        l.at,l.named_till=good and at or nil,now+EquipPage.LABEL_NAMED
+        return good
+    end
     local function label_show(text)
         for _,l in ipairs(label or EMPTY) do
             local w=l.w
             -- Perf round 5: SB's own text with none of ours to give back reads nothing (a full name a label a frame).
-            if (text~=nil or l.sb~=nil) and U.valid(w) and full(w)==l.full then
+            if (text~=nil or l.sb~=nil) and U.valid(w) and pace.label_ok(l,w) then
                 if text then
                     if not l.sb then l.sb=w:GetText() end
                     -- Again after SB's UpdateSort wrote it.
