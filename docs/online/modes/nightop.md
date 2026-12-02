@@ -107,8 +107,11 @@ Protocol, with its author's permission (see [Credits](../../../README.md#credits
 
 1. Load a co-op save, as in step 1 of [Before you try a preview](nightop-previews.md#before-you-try-a-preview). For a solo run, leave any
    Steam session (`coop leave`).
-2. Back up your saves and keep Steam Cloud off for Stellar Blade (steps 2 and 3 there). Whether the game saves a wave
-   monster that is still alive when it saves is not known yet.
+2. Back up your saves and keep Steam Cloud off for Stellar Blade (steps 2 and 3 there). In the game's code read so
+   far, a spawned character reaches a save through a record of its zone, which the game makes only from a spawn row
+   marked for saving (`FUN_141d148b0` on build 26123051). A wave monster comes from a spawn call with no spawn row,
+   so a save made while one lives should not keep it. That call's own code was not read to its end and no game has
+   shown it yet, so keep the backup.
 3. If you used `coop no rule` in this game run, restart the game: a run does not start while the probe's rule is set.
 
 A run edits no game table, so you can quit from the menu afterwards as usual. The co-op save keeps the session's
