@@ -395,12 +395,18 @@ function Studio.new(o)
     -- dresses the studio again only on its own moves. SB's suit is kept as SB puts it (a mesh that is no fit's); with
     -- no body of ours a fit's mesh on Mesh_Body gives way to it, its overrides off. A is the studio, ours our plan's
     -- body (nil: none).
+    local sb_wait=false -- SB's suit asked async: the full tick runs again until it is on.
     local function sb_body(a,ours)
+        sb_wait=false
         local body=U.valid(body_of(a))
         local m=body and mesh_of(body)
         if not m then return end
         if not fit_mesh(m) then sb_suit=m; return end
         if ours or not sb_suit then return end
+        -- Perf round 8 (run22: the full tick 92 and 142 ms on the new studio after the Hair Salon, one synchronous
+        -- LoadAsset of SB's suit unloaded meanwhile): a suit not loaded through is asked async and our mesh stays on
+        -- until it is in. Past ASYNC_WAIT, or with no async route, the synchronous load below.
+        if not route.find(sb_suit) and route.ask(sb_suit) then sb_wait=true; return end
         local mesh=Dress.usable(sb_suit)
         if not mesh then return end
         body:SetSkeletalMesh(mesh,true)
@@ -837,7 +843,7 @@ function Studio.new(o)
         for _,k in ipairs(STEPS) do spent[k]=0 end
         step=nil
         local t0=clock()
-        local r=eve_run(a)
+        local r=eve_run(a) and not sb_wait
         lap(nil)
         if clock()-t0>=Studio.SLOW then
             local out={}

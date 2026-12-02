@@ -1186,6 +1186,31 @@ run('studio_test', {
         w.studio.tick()
         eq(path(w.s1.MeshBody), OWN, "SB's own suit back with no look of ours")
     end),
+    -- Perf round 8 (run22: the studio's full tick 92 and 142 ms on the new studio after the Hair Salon): SB's suit was
+    -- out of memory, so its give-back was one synchronous LoadAsset in the tick. It is asked async: our suit stays on
+    -- until SB's is in, then SB's goes on with no synchronous load.
+    sbs_suit_out_of_memory_comes_back_async = done(function()
+        local w = world()
+        local Studio = require('closet.equip.studio')
+        local sync, asked = {}, {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function(p) asked[#asked + 1] = p end
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        local kept = w.assets[SB_SUIT]
+        w.s1.MeshBody.SkeletalMesh = kept -- SB's preview: its suit learned.
+        w.studio.tick() eq(path(w.s1.MeshBody), SUIT, 'our suit put on again')
+        w.studio.forget() -- The new studio after the Salon: the dress made again over our suit.
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        w.assets[SB_SUIT] = nil -- Unloaded while the Salon showed.
+        ok(w.studio.show(HAIR_LOOK)) w.studio.tick()
+        eq(#sync, 0, 'no synchronous load in the tick') same(asked, {SB_SUIT}, "SB's suit asked async")
+        eq(path(w.s1.MeshBody), SUIT, 'our suit stays until it is in')
+        w.studio.tick() eq(#asked, 1, 'asked once')
+        w.assets[SB_SUIT] = kept
+        w.studio.tick()
+        eq(path(w.s1.MeshBody), SB_SUIT, "SB's own suit back once in memory") eq(#sync, 0, 'still no synchronous load')
+    end),
     -- Review of 539aa70e: a variant pick (Fits.choose, options.lua) puts a new fit into Fits.PACKS in place. Its mesh
     -- is ours from then on, so S4 still gives SB's suit back when the look drops it.
     variant_mesh_counts_as_ours = done(function()
