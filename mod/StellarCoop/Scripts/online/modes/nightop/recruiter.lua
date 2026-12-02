@@ -243,6 +243,8 @@ function Recruiter.new(log,on_ready)
         stop=edit(SPAWN_TABLE,SPAWN,known,{{'SpawnType','n',1}},same)
         if stop then return false,stop end
         known[#known+1]={'SpawnType','n',one(1)}
+        -- SaveType 0 (ESBZoneObjectSaveType None, SBZoneEventSpawnTableProperty +0x44 on 26123051): the zone record
+        -- that carries a spawned character into a save is never made for him (FUN_141d148b0's test at 0x141d1493a).
         stop=edit(SPAWN_TABLE,SPAWN,known,{{'SaveType','n',0},{'GoPathAfterSpawn','n',false},
             {'Zone','name',z,index_of(z)},{'SpawnPointName','name',named,index_of(named)},{'Interaction','text',GRAPH}},
             same)
