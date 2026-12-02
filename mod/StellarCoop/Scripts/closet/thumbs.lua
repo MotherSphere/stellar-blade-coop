@@ -376,10 +376,8 @@ function Thumbs.prepare(root)
     if f then f:close(); return end
     Thumbs.fs.mkdir(Thumbs.framed_folder(root))
 end
--- The kept square target cleared, then tex (crop: {x, y, w, h} its part as UV, nil the whole) drawn into it with the
--- pad; a failure raises. The target and the clock after its clear.
-local function square(lib, world, tex, crop)
-    -- The render target kept for every icon while it lives; cleared to transparent for each one.
+-- The render target kept for every icon while it lives, cleared to transparent; a failure raises.
+local function kept(lib, world)
     local rt=U.valid(frame.rt)
     if not rt then
         rt=lib:CreateRenderTarget2D(world,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=0},false)
@@ -389,6 +387,12 @@ local function square(lib, world, tex, crop)
     -- ClearRenderTarget2D(WorldContextObject, TextureRenderTarget, ClearColor) [V Ghidra, build 26123051:
     -- param array 0x1465a2f20, records 0x1465a2ef0 object +0x0, 0x1465a2f68 object +0x8, 0x1465a2f38 struct +0x10].
     lib:ClearRenderTarget2D(world,rt,{R=0,G=0,B=0,A=0})
+    return rt
+end
+-- The kept square target cleared, then tex (crop: {x, y, w, h} its part as UV, nil the whole) drawn into it with the
+-- pad; a failure raises. The target and the clock after its clear.
+local function square(lib, world, tex, crop)
+    local rt=kept(lib,world)
     local t_rt=Thumbs.clock()
     local src_w=tex.SizeX or tex.Blueprint_GetSizeX and tex:Blueprint_GetSizeX() or Thumbs.SIZE
     local src_h=tex.SizeY or tex.Blueprint_GetSizeY and tex:Blueprint_GetSizeY() or Thumbs.SIZE
@@ -418,24 +422,33 @@ local function square(lib, world, tex, crop)
     return rt,t_rt
 end
 -- B35 (game check of ffff77e3: the first Take picture of a Lua load took 45 ms in one tick, draw 33 ms with the begin
--- draw line 31 ms in, export 11 ms): the first canvas draw of a Lua load pays the engine's warm-up. Make preview's
--- framing mode draws once ahead (closet/thumbs.lua's warm_step, a tick of its own): tex into the kept target, nothing
--- written. true, or nil and why ('warm': a draw already ran in this Lua load). A failure turns framing off, as a
--- frame's does.
-function Thumbs.frame_warm(world, tex)
+-- draw line 31 ms in, export 11 ms). Review of e62c7514: one call cannot be split over ticks, so it runs where the
+-- frames are slow anyway (Thumbs.new's tick: the first ticks after a load). A world makes its canvas on its first begin
+-- draw [V Ghidra, build 26123051: BeginDrawCanvasToRenderTarget FUN_1442b2cd0 (exec 0x1447fc2c0) and
+-- EndDrawCanvasToRenderTarget FUN_1442b3aa0 (exec 0x1447fc150) read it at world+0x240 (Begin through FUN_144693990)
+-- and make it (FUN_144078ec0) while that is null; UWorld.CanvasForRenderingToTarget is that field (UObject record
+-- 0x146693e90, offset 0x240)].
+-- frame_warm begins and ends one draw into the kept target with nothing drawn, nothing written. true, or nil and why
+-- ('warm': the world has its canvas). A failure turns framing off, as a frame's does.
+function Thumbs.frame_warm(world)
     if frame.off then return nil,frame.off end
-    if frame.n>0 or frame.warm then return nil,'warm' end
-    if not (world and tex) then return nil,'no world or texture' end
-    frame.warm=true
+    if not world then return nil,'no world' end
+    if U.valid(world.CanvasForRenderingToTarget) then return nil,'warm' end
+    local lib=U.find(RENDER)
+    if not lib then return nil,'no KismetRenderingLibrary' end
     local t0=Thumbs.clock()
-    local ran,why=pcall(function() square(U.find(RENDER),world,tex) end)
+    local ran,why=pcall(function()
+        local ctx={}
+        lib:BeginDrawCanvasToRenderTarget(world,kept(lib,world),{},{},ctx)
+        lib:EndDrawCanvasToRenderTarget(world,ctx)
+    end)
     if not ran then
         frame.off=tostring(why)
         print('[StellarCoop][CL] closet thumbs: canvas warm-up failed: '..frame.off..' (framing off for this Lua load)\n')
         return nil,why
     end
-    print(('[StellarCoop][CL] closet thumbs: canvas warm-up draw took %.0f ms on a tick of its own, before the first '
-        ..'frame of this Lua load (B35)\n'):format((Thumbs.clock()-t0)*1000))
+    print(('[StellarCoop][CL] closet thumbs: canvas warm-up: the world\'s first begin draw took %.0f ms, in the '
+        ..'first ticks after a load (B35)\n'):format((Thumbs.clock()-t0)*1000))
     return true
 end
 -- crop (Make preview, B30): {x, y, w, h} the part of tex drawn, as UV (Thumbs.crop); nil the whole texture.
@@ -891,15 +904,9 @@ function Thumbs.new(o)
             Thumbs.WARM_N,p.ms,p.look,p.volumes))
         return true
     end
-    -- One warm-up capture WARM_GAP ticks after the last, until WARM_N; a capture gone (a map change) ends it. The tick
-    -- after the first capture draws the canvas's first draw of this Lua load (Thumbs.frame_warm, B35), off the press.
+    -- One warm-up capture WARM_GAP ticks after the last, until WARM_N; a capture gone (a map change) ends it.
     local function warm_step()
         warm.ticks=warm.ticks+1
-        if not warm.drew then
-            warm.drew=true
-            if U.valid(warm.rt) then Thumbs.frame_warm(warm.world,warm.rt) end
-            return
-        end
         if warm.n>=Thumbs.WARM_N or warm.ticks<Thumbs.WARM_GAP then return end
         local t0=clock()
         local ran,why=pcall(function()
@@ -964,12 +971,32 @@ function Thumbs.new(o)
             if not ok then log('closet thumbs: the preview picture\'s answer failed: '..tostring(err)) end
         end
     end
-    -- Each frame on the game thread: an earlier load's rig swept once; a Make preview's export once it waited; while
-    -- running, one step unless it waits.
+    -- B35, review of e62c7514: the world's first canvas draw (Thumbs.frame_warm) in the first ticks after our HUD
+    -- shows again (a save load, a map change), where run33b's frames took 100 to 600 ms anyway, never on a press. Each
+    -- tick with our HUD shown tries until EVE is there; a world that has its canvas draws nothing.
+    local shown,canvas_due=false,false
+    local function warm_canvas()
+        local eve=her()
+        if not eve then return end
+        canvas_due=false
+        Thumbs.frame_warm(eve:GetWorld())
+    end
+    -- Each frame on the game thread: an earlier load's rig swept once; the canvas warmed after a load; a Make
+    -- preview's export once it waited; while running, one step unless it waits.
     function self.tick()
         if not swept then
             local ran,why=pcall(sweep)
             if not ran then log('closet thumbs: the sweep failed: '..tostring(why)) end
+        end
+        local up=(not o.world or o.world()) and true or false
+        if up and not shown then canvas_due=true end
+        shown=up
+        if canvas_due and up then
+            local ran,why=pcall(warm_canvas)
+            if not ran then
+                canvas_due=false
+                log('closet thumbs: the canvas warm-up failed: '..tostring(why))
+            end
         end
         if pending then
             pending.ticks=pending.ticks+1
