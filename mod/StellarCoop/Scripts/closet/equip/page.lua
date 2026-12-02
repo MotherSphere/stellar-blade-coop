@@ -1058,13 +1058,16 @@ function EquipPage.new(o)
     -- SB's tile focus delegate FUN_141dd1d00 runs it through FUN_141dd2b30 (call at 0x141dd1e92) on a focus and on a
     -- defocus, for SB's last focused tile]. Down from SB's empty tile onto ours draws SB's empty-slot layout after our
     -- texts went in, over them. closet/equip/layout.lua keeps the panel's layout from a hook on its EventNotification:
-    -- our tile takes SB's item layout 'EquipedDetail' whenever the panel's last layout is another or SB touched the
-    -- panel since, and our texts are written at the next read (each order of SB's events, a focus lost to the console
-    -- or another window and back included). Back on SB's grid tile with no page of ours (the mouse leaving our tile
-    -- moves no focus: SB sends none), SB's own last layout again. A page opened over our tile keeps ours. One line
-    -- each; coop closet debug on logs every event and send.
+    -- our tile takes SB's item layout whenever the panel's last layout is another or SB touched the panel since, and
+    -- our texts are written at the next read (each order of SB's events, a focus lost to the console or another window
+    -- and back included). B37 (game check of ffff77e3: SB's 'E Equipped' badge on our tiles): a tile is no item, so it
+    -- takes 'InfoDetail', SB's layout of an item not worn, not 'EquipedDetail'. Back on SB's grid tile with no page of
+    -- ours (the mouse leaving our tile moves no focus: SB sends none), SB's own last layout again. A page opened over
+    -- our tile keeps ours; a region page's row takes its own (pass). One line each; coop closet debug on logs every
+    -- event and send.
     -- lay.said: the tiles whose B5 switch was logged.
     local lay=Layout.new({log=log,say=function(k,line) why(k,line..' (B32)') end,register_hook=o.register_hook,
+        clock=clock,
         debug=function() return Debug.on end,off=function() return off end,
         changed=function() pace.sense.tile_at=nil end,
         where=function()
@@ -1089,7 +1092,7 @@ function EquipPage.new(o)
         if title then
             local d=U.valid(menu() and U.valid(menu().WB_Equip_Set) and menu().WB_Equip_Set.WB_DetailSelect)
             if not d then return end
-            lay.want(d,'EquipedDetail','our tile '..id)
+            lay.want(d,'InfoDetail','our tile '..id)
             local lines=t.closet.equip and t.closet.equip.tiles or {}
             local kind=id=='presets' and 'presets' or EquipPage.COMING[id] and 'coming' or 'region'
             local n=List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
@@ -2379,6 +2382,7 @@ function EquipPage.new(o)
     end
     local function pass()
         local sense=pace.sense
+        lay.tick() -- B37: the panel's drawn widgets read after our first send of each layout (before this pass sends).
         if top_on==nil then top(false) end -- A Lua reload under a closet sort leaves no native top hold on.
         if sticks_on==nil then sticks(false) end -- Nor a stick hold of the camera mode.
         local t=clock()
@@ -2435,6 +2439,15 @@ function EquipPage.new(o)
                 -- entries, none on a still tick), not a read of its own.
                 region.tick(still)
                 local row=region.seen()
+                -- B37 (game check of ffff77e3: SB's leftover 'E Equipped' on Custom rows EVE does not wear): the row's
+                -- layout as SB draws its own rows (closet/equip/layout.lua): 'EquipedDetail' on a worn row, else
+                -- 'InfoDetail'. Pure Lua while the panel holds it.
+                local lw=row and (row.worn and 'EquipedDetail' or 'InfoDetail')
+                if lw and lay.stale(lw) then
+                    local m=menu()
+                    local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
+                    if d then lay.want(d,lw,'our '..on_region()..' row') end
+                end
                 -- B6b (game check of 0e3cff2c): the Head page's 'Face: None' row moved the framing; each row change
                 -- logs the studio (cam.probe) to show what moved.
                 local id=on_region()=='head' and row and row.id or nil

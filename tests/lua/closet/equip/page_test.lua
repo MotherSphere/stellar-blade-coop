@@ -838,7 +838,7 @@ return run('page', {
     end,
     -- B32 (game check of f629afd4): Down from SB's empty Earrings tile onto the Presets tile kept SB's 'No equipped
     -- Earrings.': the defocus of SB's tile draws SB's empty-slot layout ('UnEquipedDetail' on WB_DetailSelect) after
-    -- our texts went in. SB's empty layout under our tile gets SB's 'EquipedDetail', at once and after each later SB
+    -- our texts went in. SB's empty layout under our tile gets SB's 'InfoDetail', at once and after each later SB
     -- layout, with our texts written again; idle nothing more is sent. SB's tile again with no SB layout since gets
     -- 'UnEquipedDetail' back; a page opened over our tile keeps ours.
     our_tile_takes_sbs_item_layout_over_its_empty_one = function()
@@ -859,27 +859,27 @@ return run('page', {
         s.now = s.now + 0.1; p.tick()
         same(sent, {}, "SB's tile: nothing of ours")
         B.focus_id = 'presets'; s.now = s.now + 0.1; p.tick()
-        same(sent, {'EquipedDetail'}, 'our tile: the item layout') eq(W.title.t, 'Presets')
+        same(sent, {'InfoDetail'}, 'our tile: the item layout') eq(W.title.t, 'Presets')
         -- SB's defocus events come after ours: its empty layout and a refresh of its texts.
         sb('UnEquipedDetail')
         W.title.t, W.desc.t = 'Earrings', 'No equipped Earrings.'
         s.now = s.now + 0.1; p.tick()
-        same(sent, {'EquipedDetail', 'EquipedDetail'}, 'the item layout again')
+        same(sent, {'InfoDetail', 'InfoDetail'}, 'the item layout again')
         eq(W.title.t, 'Presets', 'the tile texts at once') eq(W.desc.t, T.en.closet.equip.tiles.presets)
         for _ = 1, 30 do s.now = s.now + 0.1; p.tick() end
         eq(#sent, 2, 'idle: nothing more sent') eq(W.title.t, 'Presets', '3 s later')
         eq(count(s.logs, "equip: SB's detail layouts watched (EventNotification on WB_DetailSelect) (B32)"), 1)
-        eq(count(s.logs, "equip: our tile presets: EquipedDetail sent (B32)"), 1)
+        eq(count(s.logs, "equip: our tile presets: InfoDetail sent (B32)"), 1)
         -- The mouse leaves our tile: no focus moved, no SB layout since: SB's empty one back.
         B.focus_id = nil; s.now = s.now + 0.1; p.tick()
         eq(sent[#sent], 'UnEquipedDetail', "SB's layout back") eq(#sent, 3)
         eq(count(s.logs, "equip: SB's tile again: UnEquipedDetail sent (B32)"), 1)
         -- A page over our tile keeps the item layout for its rows.
         B.focus_id = 'presets'; s.now = s.now + 0.1; p.tick()
-        eq(sent[#sent], 'EquipedDetail')
+        eq(sent[#sent], 'InfoDetail')
         p.pad('select') eq(p.showing(), true)
         p.tick()
-        eq(sent[#sent], 'EquipedDetail', 'the page keeps it') eq(#sent, 4)
+        eq(sent[#sent], 'InfoDetail', 'the page keeps it') eq(#sent, 4)
     end,
     -- B32 (game check of ffff77e3): with the Presets tile focused, the console (F10) took the focus and gave it back;
     -- SB's 'No equipped Earrings.' stayed. Our give-back at the focus loss leaves the panel in SB's empty layout; SB's
@@ -915,14 +915,14 @@ return run('page', {
             sb('UnEquipedDetail') -- SB's empty Earrings tile focused.
             settle()
             B.focus_id = 'presets'; settle()
-            eq(W.detail.layout, 'EquipedDetail', name .. ': our tile') eq(W.title.t, 'Presets', name)
+            eq(W.detail.layout, 'InfoDetail', name .. ': our tile') eq(W.title.t, 'Presets', name)
             B.focus_id = nil; settle() -- The console (or another window) has the focus.
             eq(W.detail.layout, 'UnEquipedDetail', name .. ": SB's layout given back")
             local function back() B.focus_id = 'presets'; settle() end
             order(sb, back, to_other)
             if B.focus_id ~= 'presets' then back() end
             settle()
-            eq(W.detail.layout, 'EquipedDetail', name .. ': the item layout at the end')
+            eq(W.detail.layout, 'InfoDetail', name .. ': the item layout at the end')
             eq(W.title.t, 'Presets', name .. ': our title') eq(W.desc.t, T.en.closet.equip.tiles.presets, name)
         end
     end,
@@ -941,10 +941,10 @@ return run('page', {
         p.tick()
         hook(W.detail, 'UnEquipedDetail')
         B.focus_id = 'presets'; s.now = s.now + 0.1; p.tick()
-        same(sent, {'EquipedDetail'})
+        same(sent, {'InfoDetail'})
         hook(F.obj('WB_DetailSelect'), 'UnEquipedDetail') -- Another panel: ours keeps its layout.
         for _ = 1, 3 do s.now = s.now + 0.1; p.tick() end
-        same(sent, {'EquipedDetail'}, 'nothing sent again')
+        same(sent, {'InfoDetail'}, 'nothing sent again')
         -- coop closet debug on: each event and each send logs its panel, place and state.
         require('closet.debug').on = true
         hook(F.obj('WB_DetailSelect'), 'InfoDetail')
@@ -955,10 +955,84 @@ return run('page', {
         for _, l in ipairs(s.logs) do
             if l:find("^equip layout: SB's InfoDetail on another WB_DetailSelect") then n_other = n_other + 1 end
             if l:find("^equip layout: SB's UnEquipedDetail on our panel %(at tile presets;") then n_ours = n_ours + 1 end
-            if l:find('^equip layout: sent EquipedDetail %(our tile presets, at tile presets; now ') then n_sent = n_sent + 1 end
+            if l:find('^equip layout: sent InfoDetail %(our tile presets, at tile presets; now ') then n_sent = n_sent + 1 end
         end
         eq(n_other, 1) eq(n_ours, 1) eq(n_sent, 1)
-        same(sent, {'EquipedDetail', 'EquipedDetail'})
+        same(sent, {'InfoDetail', 'InfoDetail'})
+    end,
+    -- B37 (game check of ffff77e3): our tiles showed SB's 'E Equipped' badge. SB draws it with 'EquipedDetail' (its
+    -- worn rows and tiles); a tile is no item: 'InfoDetail' over SB's worn suit's layout, SB's own back on SB's tile.
+    our_tile_draws_no_equipped_badge = function()
+        local p, s, L, _, _, B = make({FullOutfit = 'x'})
+        L.kind = nil
+        local W = s.W
+        W.inven.vis = 1
+        local PATH = '/Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C:EventNotification'
+        W.detail.GetClass = function() return F.obj('X', {GetFullName = function()
+            return 'WidgetBlueprintGeneratedClass /Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C' end}) end
+        local sent = {}
+        local function hook(n) s.hooks[PATH](W.detail, {get = function() return {ToString = function() return n end} end}) end
+        function W.detail:EventNotification(n) sent[#sent + 1] = n; hook(n) end
+        p.tick()
+        hook('EquipedDetail') -- SB's Nano Suit tile: the worn suit.
+        s.now = s.now + 0.1; p.tick()
+        same(sent, {}, "SB's tile: nothing of ours")
+        B.focus_id = 'legs'; s.now = s.now + 0.1; p.tick()
+        same(sent, {'InfoDetail'}, 'our tile: no Equipped badge')
+        eq(count(s.logs, 'equip: our tile legs: InfoDetail sent (B32)'), 1)
+        B.focus_id = nil; s.now = s.now + 0.1; p.tick()
+        same(sent, {'InfoDetail', 'EquipedDetail'}, "SB's tile again: SB's own layout")
+    end,
+    -- B37: a Custom row's badge follows whether its fit is worn, as SB draws its own rows: 'EquipedDetail' on the worn
+    -- row, 'InfoDetail' on the others; a wear moves it; SB's touch of the panel gets it again. The badge's widget is
+    -- found by SB's own toggle: one line names what each layout draws alone.
+    custom_rows_badge_follows_worn = function()
+        local Layout = require('closet.equip.layout')
+        Layout.seen, Layout.found = {}, false
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        local W = s.W
+        local PATH = '/Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C:EventNotification'
+        W.detail.GetClass = function() return F.obj('X', {GetFullName = function()
+            return 'WidgetBlueprintGeneratedClass /Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C' end}) end
+        -- The panel's Blueprint: 'EquipedDetail' draws the badge, 'InfoDetail' hides it.
+        local root, badge = F.panel('Overlay_Root'), F.text('Text_Equipped', 'Equipped')
+        badge.vis = 4
+        function badge:GetVisibility() return self.vis end
+        function badge:IsVisible() return self.vis ~= 1 and self.vis ~= 2 end
+        root.children = {badge}
+        W.detail.Overlay_Root = root
+        local sent = {}
+        local function hook(n) s.hooks[PATH](W.detail, {get = function() return {ToString = function() return n end} end}) end
+        function W.detail:EventNotification(n)
+            sent[#sent + 1] = n
+            hook(n)
+            if n == 'EquipedDetail' then badge.vis = 4 elseif n == 'InfoDetail' then badge.vis = 1 end
+        end
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        function R.mark(slot, fit) for _, r in ipairs(R.rows) do if r.slot == slot then r.worn = r.fit == fit or nil end end end
+        R.rows[1].worn = true -- custom:x worn.
+        hook('EquipedDetail') -- SB's last row: its worn suit.
+        R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+        same(sent, {'InfoDetail'}, 'a row not worn: no badge') eq(badge.vis, 1)
+        R.sel = R.rows[1]; s.now = s.now + 0.1; p.tick()
+        same(sent, {'InfoDetail', 'EquipedDetail'}, 'the worn row: the badge') eq(badge.vis, 4)
+        for _ = 1, 5 do s.now = s.now + 0.1; p.tick() end
+        eq(#sent, 2, 'idle: nothing more')
+        eq(count(s.logs, "equip layout: drawn under 'EquipedDetail' alone: Text_Equipped='Equipped'; under 'InfoDetail' "..
+            "alone: none (B37: SB's Equipped badge found by its toggle)"), 1)
+        R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+        eq(sent[#sent], 'InfoDetail')
+        p.pad('select') -- Worn now: the badge.
+        eq(R.rows[2].worn, true)
+        s.now = s.now + 0.1; p.tick()
+        eq(sent[#sent], 'EquipedDetail', 'worn now: the badge') eq(badge.vis, 4)
+        local n = #sent
+        hook('Refresh'); badge.vis = 1 -- SB redraws its own row's layout.
+        s.now = s.now + 0.1; p.tick()
+        eq(#sent, n + 1, 'ours again after SB touched the panel') eq(badge.vis, 4)
+        eq(count(s.logs, 'equip: our custom row: EquipedDetail sent (B32)'), 1)
+        eq(count(s.logs, 'equip: our custom row: InfoDetail sent (B32)'), 1)
     end,
     -- The pause menu leaving the equip tab with our tile in the panel gives SB's name and lines back.
     forget_gives_sbs_detail_panel_back = function()

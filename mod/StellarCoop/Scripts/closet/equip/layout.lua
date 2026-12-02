@@ -1,11 +1,17 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- Stellar Closet inside SB's Equipment page: the layout of SB's detail panel (WB_DetailSelect) under our tiles (B32).
--- SB draws the panel's layout by EventNotification on it [V Ghidra 26123051: FUN_141db7710, SB's grid tile, queues
--- 'ShowDetail', 'HideDetail' or 'CollapseDetail', then 'UnEquipedDetail' (its second argument 0: an empty slot),
--- 'EquipedDetail' (sent at once through FUN_1422a71b0) or 'InfoDetail' (its fourth argument set), then 'Refresh'; the
--- queue runs FUN_1422b88b0, which finds the widget and calls EventNotification through FUN_1427e4c60].
+-- Stellar Closet inside SB's Equipment page: the layout of SB's detail panel (WB_DetailSelect) under our tiles and
+-- rows (B32, B37). SB draws the panel's layout by EventNotification on it [V Ghidra 26123051: FUN_141db7710, SB's grid
+-- tile, queues 'ShowDetail', 'HideDetail' or 'CollapseDetail', then 'UnEquipedDetail' (its second argument 0: an empty
+-- slot), 'EquipedDetail' (sent at once through FUN_1422a71b0) or 'InfoDetail' (its fourth argument set, 0x141db7934),
+-- then 'Refresh'; SBO_EquipInven_SetIndicator (FUN_141dce9a0), SB's list row, tests its second argument (the row worn,
+-- 0x141dcec44): 'EquipedDetail' (0x141dcec98) with the hint type UnEquip for a worn row, 'InfoDetail' (0x141dcee35)
+-- with Equip for a row not worn; the queue runs FUN_1422b88b0, which finds the widget and calls EventNotification
+-- through FUN_1427e4c60]. B37 (game check of ffff77e3): our tiles took 'EquipedDetail' and drew SB's 'E Equipped'
+-- badge. The badge is Blueprint data, not in the exe: it is found at run time from SB's own toggle. The widgets the
+-- panel draws a Layout.LEARN s after our first send of each of the two layouts are read once a Lua load; one line names
+-- those drawn under one and not the other (each TextBlock with its text).
 -- The hook is on WB_DetailSelect's class (UE4SS hooks a function, every instance): an event counts only when its
 -- context is the panel the page writes, compared by address (round 14 review). For that panel it keeps now, the
 -- panel's last layout (SB's or ours); sb, SB's own last layout; touched, an event of SB's of any name after our last
@@ -20,42 +26,54 @@
 -- whose panel, the place o.where() names, the state) and each send the widgets the panel draws then (each TextBlock
 -- with its text).
 -- o: {log, say=fn(key, line) (once a key), register_hook (default RegisterHook), debug=fn -> bool, where=fn -> text,
---     changed=fn() (SB's event on the panel: the page writes it again), off=fn -> bool (coop off: the hook idles)}
+--     changed=fn() (SB's event on the panel: the page writes it again), off=fn -> bool (coop off: the hook idles),
+--     clock=fn (default os.clock)}
 -- Layout.new(o) -> {hook(d), want(d, name, cause) -> bool sent, back(d, cause) -> bool sent, stale(name) -> bool,
---     state() -> text, forget()}
+--     tick() (the page each frame: the toggle read when due), state() -> text, forget()}
 local U=require('core.unreal')
 local Layout={}
 Layout.NAMES={UnEquipedDetail=true,EquipedDetail=true,InfoDetail=true}
 Layout.ROOT='Overlay_Root' -- WB_DetailSelect's root, bound by name [V Ghidra FUN_141dc24b0, logic +0xb8].
-Layout.CAP=80 -- Widgets a debug walk of the panel names at most.
+Layout.CAP=80 -- Widgets a walk of the panel names at most.
+Layout.LEARN=0.1 -- s after our send at which the panel's drawn widgets are read for the toggle (B37).
+Layout.TOGGLE={EquipedDetail=true,InfoDetail=true} -- The two layouts whose drawn widgets are compared (B37).
 local TEXT='/Script/UMG.TextBlock'
 
 local function addr(x)
     local ok,a=pcall(U.address,x)
     return ok and a or nil
 end
--- The panel's drawn widgets under Overlay_Root (debug): name, a TextBlock's text with it.
+-- The panel's drawn widgets under Overlay_Root: {[name]=label} (a TextBlock's label has its text), or nil.
 local function drawn(d)
-    local out,cls={},U.find and U.find(TEXT)
+    local out,n_out,cls={},0,U.find and U.find(TEXT)
     local function go(w,depth)
         w=U.valid(w)
-        if not w or #out>=Layout.CAP or not w:IsVisible() then return end
+        if not w or n_out>=Layout.CAP or not w:IsVisible() then return end
         local name=U.text(w:GetFName()) or '?'
-        if cls and w.IsA and w:IsA(cls) then name=name.."='"..tostring(U.text(w:GetText()) or '').."'" end
-        out[#out+1]=name
+        n_out=n_out+1
+        out[name]=cls and w.IsA and w:IsA(cls) and name.."='"..tostring(U.text(w:GetText()) or '').."'" or name
         if depth>=6 then return end
         local n=0
         pcall(function() n=tonumber(w:GetChildrenCount()) or 0 end)
         for i=0,n-1 do go(w:GetChildAt(i),depth+1) end
     end
     local ok=pcall(function() go(d[Layout.ROOT] or d:GetWidgetFromName(FName(Layout.ROOT)),0) end)
-    return ok and table.concat(out,', ') or 'not read'
+    return ok and out or nil
 end
+-- The labels of set's widgets not in but, sorted, or 'none'.
+local function labels(set,but)
+    local out={}
+    for k,v in pairs(set or {}) do if not (but and but[k]) then out[#out+1]=v end end
+    table.sort(out)
+    return #out>0 and table.concat(out,', ') or 'none'
+end
+Layout.seen={} -- [layout] = drawn(d) a LEARN s after our first send of it this Lua load (B37); found: the line said.
 
 function Layout.new(o)
     local log=o.log or function() end
     local say=o.say or function(_,line) log(line) end
     local debug=o.debug or function() return false end
+    local clock=o.clock or os.clock
     local where=o.where or function() return '?' end
     local s={at=nil,now=nil,sb=nil,ours=false,touched=false}
     local watch=nil -- nil: not tried this Lua load; true: hooked; else why not.
@@ -84,7 +102,7 @@ function Layout.new(o)
     function self.hook(d)
         if not d then return end
         local a=addr(d)
-        if a~=s.at then s.at,s.now,s.sb,s.ours,s.touched=a,nil,nil,false,false end -- Another panel: nothing known.
+        if a~=s.at then s.at,s.now,s.sb,s.ours,s.touched,s.learn=a,nil,nil,false,false,nil end -- Another panel.
         if watch~=nil then return end
         local ok,err=pcall(function()
             local reg=assert(o.register_hook or RegisterHook,'no RegisterHook')
@@ -104,9 +122,25 @@ function Layout.new(o)
         say('layout '..name..' '..cause,cause..': '..name..' '..(fine and 'sent' or tostring(err)))
         if debug() then
             log(('equip layout: sent %s (%s, at %s; %s); the panel draws %s'):format(name,cause,where(),self.state(),
-                drawn(d)))
+                labels(drawn(d))))
+        end
+        if fine and Layout.TOGGLE[name] and not Layout.seen[name] then
+            s.learn={name=name,d=d,at=clock()+Layout.LEARN}
         end
         return fine
+    end
+    function self.tick()
+        local l=s.learn
+        if not l or clock()<l.at then return end
+        s.learn=nil
+        if s.now~=l.name or s.touched then return end -- SB drew since: read at a later send.
+        Layout.seen[l.name]=drawn(l.d)
+        local e,i=Layout.seen.EquipedDetail,Layout.seen.InfoDetail
+        if e and i and not Layout.found then
+            Layout.found=true
+            log(("equip layout: drawn under 'EquipedDetail' alone: %s; under 'InfoDetail' alone: %s (B37: SB's "..
+                'Equipped badge found by its toggle)'):format(labels(e,i),labels(i,e)))
+        end
     end
     -- true when the panel needs name sent (no engine call).
     function self.stale(name) return s.now~=name or s.touched end
@@ -124,7 +158,7 @@ function Layout.new(o)
         return send(d,s.sb,cause)
     end
     -- The pause menu went: its panel's state is no longer known (the hook stays).
-    function self.forget() s.at,s.now,s.sb,s.ours,s.touched=nil,nil,nil,false,false end
+    function self.forget() s.at,s.now,s.sb,s.ours,s.touched,s.learn=nil,nil,nil,false,false,nil end
     return self
 end
 
