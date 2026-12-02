@@ -144,15 +144,23 @@ return run('buttons', {
             F.reset()
             local p = F.page({})
             local b, spy = make(p, ids)
-            local ticks, most, moves = 0, 0, 0
+            local ticks, most, moves, ours_most, ours_ticks = 0, 0, 0, 0, 0
             repeat
                 local before, calls = F.count('Create'), #F.calls
                 b.tick()
                 ticks = ticks + 1
                 most = math.max(most, F.count('Create') - before)
-                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 10), one
+                -- Perf round 8 (run22: our moves 41 ms in one step): our moves one tile a tick (ticks 10 to 15); a
+                -- tile has 4 moves at most (no inner Button in the fakes).
+                if ticks >= 10 and ticks <= 15 then
+                    local n = 0
+                    for i = calls + 1, #F.calls do if F.calls[i] == 'WB_Equip_LookButton_C explicit' then n = n + 1 end end
+                    ours_most = math.max(ours_most, n)
+                    if n > 0 then ours_ticks = ours_ticks + 1 end
+                end
+                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 15), one
                 -- Comrades move a tick: its tile and the tile's inner Buttons.
-                if ticks > 10 then
+                if ticks > 15 then
                     local n = 0
                     for i = calls + 1, #F.calls do if F.calls[i]:find('explicit$') then n = n + 1 end end
                     moves = math.max(moves, n)
@@ -168,15 +176,16 @@ return run('buttons', {
             until not b.building() or ticks > 50
             eq(most, 1, 'no tick creates more than one tile')
             eq(moves, 1, "one Comrades move a tick (the fakes' Comrades tiles have no inner Button)")
+            eq(ours_ticks, 6, 'our moves over six ticks') ok(ours_most <= 4, 'one tile a tick: ' .. ours_most)
             -- Review of c0d66a87: one line at the build's end names its slowest step.
             local said = 0
             for _, m in ipairs(spy.logs) do
-                if m:find('^equip buttons: build of 6 tiles in 17 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
+                if m:find('^equip buttons: build of 6 tiles in 22 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
                     said = said + 1
                 end
             end
             eq(said, 1, 'one build line')
-            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 15, "unlock, finds and rows, then icon, six tiles, SB's moves, our moves, five Comrades moves")
+            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 20, "unlock, finds and rows, then icon, six tiles, SB's moves, our six tiles' moves, five Comrades moves")
             local got = {}
             for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end
             same(got, whole, 'the same rows and moves as a build in one tick')
