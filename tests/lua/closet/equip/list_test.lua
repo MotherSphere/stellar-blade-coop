@@ -171,6 +171,28 @@ return run('list', {
         l.tick()
         eq(p.desc.t, 'A stock description.', "SB's own text left alone")
     end,
+    -- Perf round 17 (run34: the collector ran in l_names and l_detail at list opens, 39-79 ms passes): a walk of a
+    -- drawn entry's or the detail panel's tree makes no closure a widget (it made about 0.56 KB a widget here).
+    a_names_walk_makes_little_garbage_a_widget = function()
+        local Names = require('closet.equip.names')
+        local n = Names.new({log = function() end, text = function() return nil end})
+        local root = F.panel('Root')
+        for i = 1, 30 do
+            local box = F.panel('Box' .. i)
+            for j = 1, 4 do box.children[j] = F.text('T' .. j, 'Plain text ' .. j) end
+            root.children[i] = box
+        end
+        local e = F.obj('Entry', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+        local widgets = 1 + 30 * 5 + 1
+        for _ = 1, 3 do n.tree(e) end
+        collectgarbage('collect')
+        collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 10 do n.tree(e); n.desc_tree(e) end
+        local kb = (collectgarbage('count') - before) / 20 / widgets
+        collectgarbage('restart')
+        ok(kb < 0.35, ('%.3f KB a widget'):format(kb))
+    end,
     -- B13 regression (run34: Bayonetta Glasses 01's description read <Item_FaceAccessory_Bayonetta_001_Content>; no
     -- game log ever named that key): SB writes the description through FText::Format of its 'DescFullFormat' entry
     -- [V Ghidra 26123051: FUN_142633cc0, called by the panel filler FUN_141dc6b70 for Text_Desc (+0xb68)], so the key

@@ -18,6 +18,17 @@ local U=require('core.unreal')
 local Stock=require('closet.head.stock')
 local Names={}
 Names.MAX=200 -- Widgets read in one tree walk at most.
+-- Perf round 17 (run34: the collector ran in l_names and l_detail at list opens, 39-79 ms passes; a walk made about
+-- 0.5 KB a widget, four closures each): a walk's engine reads go through these functions under pcall, no closure a
+-- widget.
+local function text_of(w) return U.text(w:GetText()) end
+local function set_text(w,t) w:SetText(FText(t)) end
+local function root_of(v)
+    local t=U.valid(v.WidgetTree)
+    return t and U.valid(t.RootWidget)
+end
+local function count_of(v) return tonumber(v:GetChildrenCount()) or 0 end
+local function child_at(v,i) return v:GetChildAt(i) end
 
 function Names.new(o)
     local log=o.log or function() end
@@ -70,10 +81,10 @@ function Names.new(o)
     local function block(w,as)
         w=U.valid(w)
         if not w then return false end
-        local ok,t=pcall(function() return U.text(w:GetText()) end)
+        local ok,t=pcall(text_of,w)
         local words=ok and as(t)
         if not words then return false end
-        return (pcall(function() w:SetText(FText(words)) end))
+        return (pcall(set_text,w,words))
     end
     function self.block(w) return block(w,self.words) end
     function self.desc_block(w) return block(w,self.desc) end
@@ -85,15 +96,12 @@ function Names.new(o)
             if not v or seen>=Names.MAX then return end
             seen=seen+1
             if one(v) then n=n+1 end
-            pcall(function()
-                local tree=U.valid(v.WidgetTree)
-                if tree and U.valid(tree.RootWidget) then go(tree.RootWidget) end
-            end)
-            local c=0
-            pcall(function() c=tonumber(v:GetChildrenCount()) or 0 end)
-            for i=0,c-1 do
-                local ok,x=pcall(function() return v:GetChildAt(i) end)
-                if ok then go(x) end
+            local ok,r=pcall(root_of,v)
+            if ok and r then go(r) end
+            local okc,c=pcall(count_of,v)
+            for i=0,(okc and c or 0)-1 do
+                local okx,x=pcall(child_at,v,i)
+                if okx then go(x) end
             end
         end
         go(w)

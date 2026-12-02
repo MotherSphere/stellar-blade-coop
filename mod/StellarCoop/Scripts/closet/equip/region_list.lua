@@ -746,6 +746,11 @@ function RegionList.new(o)
     -- Shown: the block and each parent up to the entry's root visible (UMG's IsVisible reads the widget's own
     -- visibility only), and on a WidgetSwitcher only its active page.
     -- shortcut: one-shown-blank picks the block, not its name; name it from the dump at the next game check.
+    -- Perf round 17 (run34: the collector ran in region passes as the Custom sort opened): the walk's reads go through
+    -- named functions under pcall, no closure a widget.
+    local function shown_of(v) return v:IsVisible() end
+    local function count_of(v) return tonumber(v:GetChildrenCount()) or 0 end
+    local function active_of(v) return tonumber(v:GetActiveWidgetIndex()) end
     local function texts_of(e)
         local cls=U.find(TEXT)
         local out,seen={},0
@@ -753,13 +758,13 @@ function RegionList.new(o)
             v=U.valid(v)
             if not v or seen>=WALK_CAP then return end
             seen=seen+1
-            local ok,vis=pcall(function() return v:IsVisible() end)
+            local ok,vis=pcall(shown_of,v)
             up=up and ok and vis==true
             if v:IsA(cls) then out[#out+1]={w=v,shown=up}; return end
-            local n,active=0,nil
-            pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
-            pcall(function() active=tonumber(v:GetActiveWidgetIndex()) end) -- A WidgetSwitcher's shown page.
-            for i=0,n-1 do go(v:GetChildAt(i),up and (active==nil or active==i)) end
+            local okn,n=pcall(count_of,v)
+            local oka,active=pcall(active_of,v) -- A WidgetSwitcher's shown page.
+            active=oka and active or nil
+            for i=0,(okn and n or 0)-1 do go(v:GetChildAt(i),up and (active==nil or active==i)) end
         end
         pcall(function() go(U.valid(e.WidgetTree).RootWidget,true) end)
         return out
