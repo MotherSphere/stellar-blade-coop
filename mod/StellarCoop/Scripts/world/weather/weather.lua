@@ -8,7 +8,8 @@
 -- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
 -- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/, storm/ and air/:
--- pass(s) each pass with s={amount (rain's, a storm's off a dry map), covered, photo, held, bolt (the wx= line's),
+-- pass(s) each pass with s={amount (rain's, a storm's off a dry map), snow (its amount), wind, clouds (the amount of
+-- rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's),
 -- stopped, engine (the map's core/regions.lua flag), world (EVE's address)},
 -- off() at coop off), now() (seconds, os.time by default). coop weather bench, solo only: each kind of BENCH set
 -- for 2 game hours, BENCH_S of ramp, then weather bench starts the measured window (the native frame times start
@@ -19,6 +20,7 @@ local Weather={}
 local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | bench]'
 local BENCH,BENCH_S={'clear','rain','storm','snow','sand','toxic'},60
 local DRAWN={on=true,held=true,still=true}
+local CLOUDY={rain=true,storm=true,snow=true,sand=true} -- The kinds that thicken a SkyCreator's clouds.
 local REFUSED='refused outside solo: the weather stays on in an online session, a match and the realm'
 
 function Weather.new(o)
@@ -98,7 +100,8 @@ function Weather.new(o)
             local n=Rule.native(o.status())
             -- covered: the roof rule comes with stage 3's Task 3.3. A storm is heavy rain, none on a dry map.
             local wet=n and (n.k=='rain' or (n.k=='storm' and not (region and region.dry)))
-            local s={amount=wet and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
+            local s={amount=wet and tonumber(n.a) or 0,snow=n and n.k=='snow' and tonumber(n.a) or 0,
+                wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
                 held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],
                 engine=region~=nil and region.engine,world=eve_at}
             for _,p in ipairs(o.parts) do p.pass(s) end

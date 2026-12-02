@@ -6,8 +6,8 @@ same spell with no network message. The calendar holds clear days, rain, storms,
 plus a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits; it lasts 3 to 8
 game hours (7.5 to 20 real minutes). Snow comes on about 1 game day in 24, 1 in 12 on Spire 4.
 
-This build draws rain and storms. The other kinds run in the calendar only: nothing of them shows on screen yet.
-`coop weather` and the status lines show what the calendar gives.
+This build draws rain, storms, snow, wind and the dawn mist. Sandstorms, toxic storms and the aurora run in the calendar
+only: nothing of them shows on screen yet. `coop weather` and the status lines show what the calendar gives.
 
 ## Rain
 
@@ -34,6 +34,22 @@ A storm is heavy rain with lightning. About once every 40 s a bolt strikes 300 m
 in 120 ms, at the same moment on every PC, then thunder follows 1 to 5 s later: a close, middle or far thunder sound by
 the bolt's distance. Each player sees the bolt in another place around their own camera. In photo mode the sky does not
 flash and no bolt shows. On Spire 4 a storm brings lightning and thunder with no rain.
+
+## Snow, wind and mist
+
+In snow the sky light gets a little brighter, the sun turns colder and the fog thickens and turns pale blue. Snow falls
+around the camera from the same SkyCreator system as the rain. When a rain spell ends and a snow spell starts, the rain
+fades out over 1 s while the snow comes. The ground does not turn white: no ground material of the open maps reads SB's
+winter switch.
+
+Wind bends grass and foliage on the maps whose materials read SB's wind values. It also slants the falling rain and
+snow. Above a wind of 0.6 a howling wind sound plays. Storms, sandstorms and snow bring wind of their own.
+
+On the regions with a dawn mist the fog gets 4 times denser and hugs the ground between 04:00 and 07:30, strongest
+from 05:00 to 06:00.
+
+On maps with a SkyCreator sky, rain, storms, snow and sandstorms thicken the low clouds. Clear weather and `coop off`
+put SB's clouds back.
 
 The regions:
 
