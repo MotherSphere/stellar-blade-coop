@@ -148,7 +148,8 @@ function Weather.new(o)
             local ok,why=o.ask('weather set '..BENCH[1]..' 2')
             if not ok then return false,'coop weather bench: not asked: '..tostring(why) end
             bench={i=1,at=now(),measuring=false}
-            return true,'weather: bench of '..#BENCH..' kinds, '..(#BENCH*2)..' minutes; stand still, one log line a kind'
+            return true,'weather: bench of '..#BENCH..' kinds, '..(#BENCH*2)..
+                ' minutes; stand still, one log line a kind'
         elseif word=='clear' then
             if not o.solo() then return false,'coop weather clear: '..REFUSED end
             local ok,why=o.ask('weather clear')
