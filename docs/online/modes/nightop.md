@@ -391,8 +391,9 @@ did before the revive.
 - Her partner revives her by standing next to her EVE (its ghost within 2 m across and 1 m up or down of the partner's
   EVE) and holding the interact key, F or the pad's right trigger, for 3 s. The partner's card reads
   `Resuscitate [F]` and her time left, then the percent of the hold. Letting go, stepping away or a pause starts the hold over. The keys
-  bound to the game's interact action count, a key rebound in the game's options included. If the mod cannot read the
-  game's input settings, F and the right trigger count, and the log says so once.
+  that the engine's input settings map to the game's interact action count. When they map none, F and the right
+  trigger count. When the mod cannot read them, F and the right trigger count and the log says so once. Whether a key
+  rebound in the game's options shows in those settings is not known yet: SB's code was only seen emptying them.
 - Once the hold is full, her game calls the game's in-place respawn on her EVE, the call that `coop revive test` makes
   (see [players/playing-with-a-friend.md](../../players/playing-with-a-friend.md#revive-by-your-friend-experimental)). She gets up where she fell with full health and her
   recovery items refilled, as after a camp respawn. The zone does not reset. She reads `Revived by <partner>.`,

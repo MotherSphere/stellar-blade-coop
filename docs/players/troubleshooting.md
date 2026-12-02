@@ -850,8 +850,9 @@ friend's distance, the shared fight or the boss rule above. Its `[StellarCoop][N
 - No `down (life 3): ...` line after a death, and the run failed at once: the dead player's `revive` setting is off,
   or the game's own life state was not read (`coop status` shows no `life=` line). The down needs both.
 - On the partner's side, `revive of <name> stopped at <n> %`: the interact key was let go, the partner's EVE stepped
-  more than 2 m across or 1 m up or down from the downed EVE's ghost, or the game was paused. Only F and the pad's right
-  trigger count, not a rebound interact key.
+  more than 2 m across or 1 m up or down from the downed EVE's ghost, or the game was paused. The keys that the engine's
+  input settings map to the interact action count, else F and the pad's right trigger. A key rebound in the game's
+  options may not count.
 - On the downed side, `revive not asked (friend): <why>` or `(self): <why>`: the reasons of the list above that the
   call itself checks, such as `revive=off`, `a respawn or a warp is under way` or `no death screen`. For her own
   revive, `your EVE lies <n> m across and <n> m up or down from where she last walked` means the body is more than

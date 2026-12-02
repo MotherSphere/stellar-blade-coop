@@ -94,10 +94,12 @@ local ASK,QUIET,EVERY_LINE,FAR=20,20,4,50
 -- fallback's 2 s, a read).
 local ACROSS,UP,CALL=200,100,5
 local GROUND={[1]=true,[2]=true} -- EMovementMode: Walking, NavWalking (a floor under the capsule).
--- SB's interact action and where its key options keep its keys (Ghidra, build 26123051): FUN_1422f7800 gives an
--- interaction the action Interaction_Key (its text at 0x145c0b778). The options edit the input settings' ActionMappings
--- (+0x80, the config property at 0x14656b408) in FUN_1423cf890, save the Input config, then rebuild every PlayerInput's
--- key maps (FUN_144664bb0). The keys bound to it there are read through the player controller's IsInputKeyDown.
+-- SB's interact action and the engine's list of action keys (Ghidra, build 26123051): FUN_1422f7800 gives an
+-- interaction the action Interaction_Key (its text at 0x145c0b778). The engine keeps action keys in the input settings'
+-- ActionMappings (+0x80, the config property at 0x14656b408). SB's own code was only seen emptying that list
+-- (FUN_1423cf890: removes every action and axis mapping, saves the Input config, rebuilds the key maps with
+-- FUN_144664bb0). Whether SB's key options write a rebound key there is not read. The keys found there are read
+-- through the player controller's IsInputKeyDown.
 local ACTION,SETTINGS='Interaction_Key','/Script/Engine.Default__InputSettings'
 local KEYS={'F','Gamepad_RightTrigger'} -- Its default keys (DefaultInput.ini), when the settings name none.
 -- The cut mode's words for the revive in StringTable_UI, with the game's English for each (no table, or
@@ -799,8 +801,8 @@ function Run.new(o)
         input.down=d.both~=nil and (r.ticks-d.both)*TICK>=CALL+1
     end
     local fkeys,unread={},false
-    -- The keys bound to ACTION in the input settings, a key rebound in the game's options included; KEYS when the
-    -- settings name none or do not read (logged once a Lua load).
+    -- The keys mapped to ACTION in the input settings; KEYS when the settings name none or do not read (logged once a
+    -- Lua load).
     local function bound()
         local list={}
         local ok,e=pcall(function()

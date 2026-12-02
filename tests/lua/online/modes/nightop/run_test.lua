@@ -217,7 +217,7 @@ local by_path={['/Script/SB.SBCharacter']=SBCharacter,['/Script/SB.SBNetworkPlay
         for _,m in ipairs(bodies) do out[#out+1]=m.obj end
     end}),
     ['/Script/Engine.PlayerController']=PCClass,
-    -- The game's key options keep the interact action's keys in the input settings' ActionMappings.
+    -- The engine keeps action keys in the input settings' ActionMappings.
     -- Interaction_Key's mappings as the game ships them, and one other action's; of(action,key) makes one.
     ['/Script/Engine.Default__InputSettings']=uobject('InputSettings','InputSettings',{},{ActionMappings=(function()
         local function of(action,key) return {ActionName=FName(action),Key={KeyName=FName(key)}} end
@@ -1865,7 +1865,7 @@ assert(Hs.sent[#Hs.sent]:find(' 0 0$') and #Gs.revives==0,'Far from her ghost')
 Hs.key,Hs.ghost=false,{X=Hs.eve_at.X+150,Y=Hs.eve_at.Y,Z=Hs.eve_at.Z-90}
 round(4)
 assert(Hs.sent[#Hs.sent]:find(' 0 0$') and #Gs.revives==0,'No key')
--- The interact key rebound to E in the game's options: E counts, F no longer does.
+-- The interact action mapped to E in the input settings: E counts, F no longer does.
 do
     local interact=StaticFindObject('/Script/Engine.Default__InputSettings').ActionMappings
     interact[1]=interact.of('Interaction_Key','E')
@@ -1878,6 +1878,15 @@ do
     Hs.key,Hs.keyname,interact[1]=false,nil,interact.of('Interaction_Key','F')
     round(1)
     assert(Hs.sent[#Hs.sent]:find(' 0 0$'),'A release starts over')
+    -- SB can empty these mappings (FUN_1423cf890): with no interact key named there, F counts again.
+    local kept={interact[1],interact[2],interact[3]}
+    interact[1],interact[2],interact[3]=nil,nil,nil
+    Hs.key=true
+    round(2)
+    assert(Hs.sent[#Hs.sent]:find(' 0 [1-9]%d*$'),'No mapping: F counts: '..Hs.sent[#Hs.sent])
+    Hs.key=false
+    round(1)
+    interact[1],interact[2],interact[3]=kept[1],kept[2],kept[3]
 end
 -- Half a hold, a release: it starts over.
 Hs.key=true

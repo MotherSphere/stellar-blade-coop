@@ -9,7 +9,7 @@ challenges](challenges.md).
   `coop recruiter` does it by hand. You can talk to him.
 
 Both are research tools. The two commands run only on a co-op save; the recruiter's automatic appearance runs on any
-save. Neither writes a game file. Their changes stay in the running game until it ends. A save does not keep the
+save. Neither writes a game file. Their changes stay in the running game until it ends. A save should not keep the
 recruiter (see [What stays changed](#what-stays-changed)).
 
 ## Before you try a preview
@@ -126,10 +126,10 @@ despawns him too. A map change removes him.
 ### What stays changed
 
 Everything the command changes stays in the running game until it ends: the Join event, the network condition, the test
-spawn row and the test filter. The mod neither undoes nor saves any of it. The game keeps a character spawned from a
-spawn row in a save only through a record of its zone, and it makes no record for a row marked not for saving
-(`FUN_141d148b0` on build 26123051 tests the row's `SaveType` and returns with no record when it is 0). His row is
-marked that way, so a save does not keep him, an autosave in Xion included. This was read in the game's code and not
+spawn row and the test filter. The mod neither undoes nor saves any of it. The game makes a zone record for a character
+spawned from a spawn row only when the row is marked for saving (`FUN_141d148b0` on build 26123051 tests the row's
+`SaveType` and returns with no record when it is 0, `ESBZoneObjSaveType_None`). His row is marked not for saving, so a
+save should not keep him, an autosave in Xion included. This was read in the game's code and not
 yet seen in a game. Steps 4 and 5 of [Before you try a preview](#before-you-try-a-preview) still apply. His
 texts are written in memory only and never saved. `coop off` puts the Korean back.
 
