@@ -6,8 +6,8 @@
 -- Spectate's Lua side (phase 3): the camera, the respawn, the switch and coop spectate test. The native part decides
 -- (fight/enemies/spectate.h): it holds the death screen hidden while our EVE is down in a shared boss fight. It writes
 -- spec=, watch=, up=, upn=, her_spec= and mem= on the fight= line, with spectate= and hud= on the engine line. Lua
--- hides no widget: the hold keeps SB's own Hidden state. online/group/group.lua stays the only module that touches the
--- death screen widget.
+-- hides no widget: the hold keeps SB's own Hidden state. Its one touch of the death screen widget is revived() below,
+-- once our life reads alive after a respawn.
 -- The camera: at spec=1, a camera actor of core/actors.lua (one made before by an earlier Lua load is swept at the
 -- first tick, its path kept in coop-spectate.txt). The view goes to it only from our pawn and back to our pawn only
 -- from it, each tick, with a BLEND s blend: a theater's camera (an HP scene) keeps the view on both edges. Each frame
@@ -18,7 +18,9 @@
 -- controller, the game standalone and our EVE: pc:ServerRequest_ActorRespawn(me, false), SB's in-place respawn (full
 -- health, the recovery items refilled as at a camp). AFTER s later, our life not moved and those checks holding again:
 -- pc:ServerRequest_ActorRevival(me, false) once. The AFTER wait stops while the fight= line reads fight=waiting (a
--- pause): the respawn waits with the game. me is our EVE's GUID from the engine line.
+-- pause): the respawn waits with the game. me is our EVE's GUID from the engine line. AFTER s after the respawn or
+-- after its fallback, a life read of 1 or 6 tells SB's death screen its revival ended (revived()), with one
+-- log line, so SB gives back the mouse cursor it holds. coop spectate test's result does the same.
 -- The fallback: the engine line reads spectate=faulted, or loses the word it had (coop off): the view goes back to our
 -- pawn. With our camera on and our life 2 or 3, one respawn call is made too, logged.
 -- Members: mem is ours; member 0 is link.host()'s id, member 1 its pair; outside an online session the other member is
@@ -29,6 +31,22 @@ local Spectate={}
 local BACK,UP,CHEST,BLEND=400,160,130,0.5 -- cm, cm, cm, s.
 local AFTER=2 -- s: the fallback's wait, as online/group/group.lua's.
 local PROBE=10 -- s: coop spectate test's camera before its respawn.
+-- Copy of world/maps/sboxion/engine.lua's Engine.revived, made for spectate's respawn (fight/enemies owns it).
+-- revived(s): tells SB's death screen widget s that its revival animation ended, the event SB's own revival closes
+-- it with. The in-place respawn plays no such animation, so the dead HUD keeps its hold on the mouse cursor.
+-- SBUserWidget::NotifyBlueprint (exec 0x1427e3920) reads one FString and hands it to 0x142537100. That first offers
+-- it to the widget's blueprint (ConsumeNotifyBlueprint, FName at 0x146f825b8). If the blueprint does not consume it,
+-- the event is queued for the widget's logic. The dead HUD's handler 0x141e46350 compares it with six names. For
+-- FinishComaRevivalAnimation (FString at 0x146f4d628) it calls the widget's release 0x142538e50, then sets its own
+-- state (+0xb0) to 0 through 0x141e46b70. The release acts only while the widget holds the cursor (flags +0x5a1 and
+-- +0x5bc set) and clears +0x5bc. true when the call was made, nil with no widget. Read on build 26123051. It has not
+-- run in game: what the blueprint does with the event is not readable in Ghidra.
+local REVIVED='FinishComaRevivalAnimation'
+local function revived(s)
+    if not s then return nil end
+    s:NotifyBlueprint(REVIVED)
+    return true
+end
 function Spectate.new(o)
     local link,log,actors,player,U=o.link,o.log,o.actors,o.player,o.unreal
     local self={}
@@ -39,7 +57,7 @@ function Spectate.new(o)
     local last_upn,her_was=nil,nil
     local had,fell=false,false -- The engine line had a spectate= word; its loss or fault was acted on.
     local cam=nil -- {actor=, path=, mesh=}: core/actors.lua's spawn, kept for the next spectate.
-    local d=nil -- The last respawn call: {at= (clock), me=, before= (life), moved=}.
+    local d=nil -- The last respawn call: {at= (clock), me=, before= (life), moved=, fallback= (its revival's read)}.
     -- coop spectate test: {at= (now), hud=, after= (hud at the call), kind= (the view then), call= (now), why=}.
     local probe=nil
     local failed=nil -- The camera's last error, logged once.
@@ -143,14 +161,24 @@ function Spectate.new(o)
         log(string.format('spectate: ServerRequest_ActorRespawn(%d, false) asked (%s; life %d)',me,why,life.state))
         pc:ServerRequest_ActorRespawn(me,false)
     end
-    -- AFTER s after a call: the fallback once if our life did not move and the checks hold again.
+    -- Our life reads alive after a respawn: SB's death screen still holds the mouse cursor. It is told its revival
+    -- ended, with one line. A raise keeps what follows. The death screen is looked up only here.
+    local function revival_ended()
+        local ok,told=pcall(function() return revived(U.death_screen()) end)
+        log('spectate: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
+            ..(ok and 'no widget' or tostring(told))))
+    end
+    -- AFTER s after a call: the death screen told when our life reads alive, else the fallback once if our life did
+    -- not move and the checks hold again, read AFTER s later the same way.
     local function after()
         local life=link.life()
-        if life and (life.state==1 or life.state==6) then d.moved=true end
+        local up=life~=nil and (life.state==1 or life.state==6)
+        if up then d.moved=true end
         if clock-d.at<AFTER then return end
         local c=d
         d=nil
-        if c.moved or not life or life.state~=c.before then return end
+        if up then revival_ended() end
+        if c.fallback or c.moved or not life or life.state~=c.before then return end
         local reason,_,pc=blocker()
         if reason then
             return log('spectate: life still '..life.state..' 2 s after the respawn, no fallback: '..reason)
@@ -158,6 +186,7 @@ function Spectate.new(o)
         log(string.format('spectate: life still %d 2 s after the respawn: ServerRequest_ActorRevival(%d, false) asked',
             life.state,c.me))
         pc:ServerRequest_ActorRevival(c.me,false)
+        d={at=clock,me=c.me,before=life.state,moved=false,fallback=true}
     end
     -- An earlier Lua load's camera: the view back on our EVE if it had it, then swept.
     local function sweep()
@@ -237,6 +266,7 @@ function Spectate.new(o)
         if probe and probe.call and now-probe.call>=AFTER then -- Our life as the respawn left it.
             local p,life=probe,link.life()
             probe=nil
+            if not p.why and life and (life.state==1 or life.state==6) then revival_ended() end
             log(string.format('spectate test: hud %s -> %s, life %s, camera %s, respawn %s',p.hud,p.after,
                 life and life.state or '?',p.kind,p.why and 'refused: '..p.why or 'asked'))
         end

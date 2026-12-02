@@ -492,7 +492,11 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   cm up, aimed 130 cm above them, its direction kept), one respawn per reason with the revival once 2 s later while
   the life did not move, the 2 s stopped while the line reads `fight=waiting`, each refused respawn with its log
   line, the view back at `spec=0`, the native fault's fallback, the camera over our EVE with no ghost anchor, the
-  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line;
+  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line. The
+  death screen is told once that its revival ended, by the event name SB's dead HUD compares, when our life reads
+  alive 2 s after the respawn, after its fallback or at the probe's line; never while it stays down or was up in
+  between only. No widget and a call that raises each give one log line. Lua hides no widget: any other touch of the
+  fake death screen raises;
 - `online/session/wiring_dlc_test` covers the DLC notice: once a session when the two lists of installed DLCs differ, in
   the menu's language with its English beside. The same DLCs, or no list yet, give none;
 - `online/session/wiring_cycle_test` covers the New Game+ notice: the guest compares with the host, the host with each
