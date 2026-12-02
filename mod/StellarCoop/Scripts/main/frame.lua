@@ -45,6 +45,12 @@ function M.peaked(key,name,f,...)
     M.took[key]=spent
     return ok,message
 end
+-- The chat's box, opened when Enter asked for it: box.open gives three results and guarded() only two, so its refusal
+-- is said in here. One function for every call, so its error is logged once a load.
+local function open_box()
+    local _,why,en=M.box.open() -- Said on screen only: Enter is the game's too.
+    if why then M.say(why,en) end
+end
 LoopInGameThreadWithDelay(1,function()
     local began=os.clock()
     if not M.off then M.gap_line(began) end -- The native part's gap lines stop at coop off too.
@@ -151,10 +157,9 @@ LoopInGameThreadWithDelay(1,function()
         if M.chat_asked and now>=M.chat_asked+0.1 then
             local asked=M.chat_asked
             M.chat_asked=nil
-            if M.typed_at<asked-0.3 and not M.menu.is_open() and not M.approval.is_open() and not M.lobby.is_open()
-                and not M.open_screen() then
-                local _,why,en=M.box.open() -- Said on screen only: Enter is the game's too.
-                if why then M.say(why,en) end
+            if M.typed_at<asked-0.3 and not M.menu.is_open() and not M.guarded('join',M.approval.is_open)
+                and not M.guarded('lobby',M.lobby.is_open) and not M.open_screen() then
+                M.guarded('chat',open_box)
             end
         end
         local t=os.clock()

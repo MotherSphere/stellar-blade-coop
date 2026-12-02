@@ -6,7 +6,9 @@
 -- 250 ms pass still says the link's notices, starts the ghost, writes the state and runs the kit's slow pass, the focus
 -- watchdog and the menu's slow pass. Then each other export the loops call raises in turn: quests_asks, world_asks,
 -- scenes_asks, puppet.active, ghost_start, race.armed (in the pass and in the frame), sbo.active (before and after
--- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause and puppet.rebuild.
+-- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause and puppet.rebuild. Then chat.fail after a
+-- refused line, the four is_open reads of the menu's slow pass (box, code_box, approval, saves_ui), and the frame's
+-- reads when Enter asked for the chat's box: approval.is_open, lobby.is_open and box.open.
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
 local M -- main.lua's state table, as main.lua hands it to the loader.
@@ -47,21 +49,33 @@ assert(errors('fight','fight_asks boom')==1 and menus==2,'Logged once a Lua load
 local function ghost_session() active,link_mode=false,'none'; quarter(); link_mode='host' end
 local function shared_changed() shared_v=(shared_v or 0)+1 end
 local function solid() M.settings.collide=true end -- sbo.active is read for a solid ghost only.
+local function refused() chat_out={'R02 line'}; say_refusal='busy' end -- Our line that link.say refuses.
+local function refused_end() chat_out,say_refusal={},nil end
+local function enter() M.chat_asked=clock-0.2 end -- Enter asked for the chat's box 0.2 s ago.
+local frame=loops[1].f
 local CASES={{M,'quests_asks','quests'},{M,'world_asks','world'},{M,'scenes_asks','scenes'},
     {M.puppet,'active','ghost',ghost_session},{M,'ghost_start','ghost',ghost_session},{M.race,'armed','race'},
     {M.race,'armed','race',nil,loops[1].f},{M.sbo,'active','sbo',solid},{M.group,'photo','revive'},
     {M.group,'cut','revive'},{M.booth,'near','booth'},{M.hud,'marking','hud'},{M,'photo_pause','photo'},
-    {M.puppet,'rebuild','ghost',shared_changed}}
+    {M.puppet,'rebuild','ghost',shared_changed},{M.chat,'fail','chat',refused,nil,refused_end},
+    {M.box,'is_open','chat'},{M.code_box,'is_open','join'},{M.approval,'is_open','join'},
+    {M.saves_ui,'is_open','saves'},{M.approval,'is_open','join',enter,frame},{M.lobby,'is_open','lobby',enter,frame},
+    {M.box,'open','chat',enter,frame}}
 for i,c in ipairs(CASES) do
-    local t,key,name,before,loop=c[1],c[2],c[3],c[4],c[5] or quarter
+    local t,key,name,before,loop,after=c[1],c[2],c[3],c[4],c[5] or quarter,c[6]
     local was,message=t[key],key..' boom '..i
     t[key]=function() error(message,0) end
+    -- The loop goes on past the raise: the pass to the menu's slow pass, the frame to its frame count.
+    local function reached() if loop==frame then return M.timed.frames end return menus end
     for _=1,2 do
         if before then before() end
+        local reached_n=reached()
         local ok,why=pcall(loop)
         assert(ok,key..': the loop raised: '..tostring(why))
+        assert(reached()==reached_n+1,key..': the loop went on')
     end
     t[key]=was
+    if after then after() end
     assert(errors(name,message)==1,key..': one line under '..name)
 end
 -- After coop off the pass still writes the state, with the SBO lobby read under guarded() too.
