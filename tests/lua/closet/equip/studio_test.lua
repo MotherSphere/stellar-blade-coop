@@ -700,6 +700,55 @@ run('studio_test', {
         eq(path(adam), LILY_OWN, "Unequip: SB's own Adam back") eq(file.line, nil)
         eq(w.studio.comrade_wear('drone', 'l.suit'), false, 'no Drone palette: no Drone')
     end),
+    -- Perf round 6 (run20: studio 111 ms in the pass after the Hair Salon closed): on a new studio with SPLIT, EVE's
+    -- wear has a tick of its own with no paint, then each comrade's wear a tick of its own; a slow tick says its parts.
+    a_new_studio_wears_one_a_tick = done(function()
+        local w = world({split = true})
+        local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
+        adam.SkeletalMesh = w.assets[LILY_OWN]
+        w.s1.Adam_Mesh_Body = adam
+        ok(w.studio.lily_wear('l.suit')) ok(w.studio.comrade_wear('adam', 'l.suit'))
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 8 do w.studio.tick() end
+        eq(path(w.s1.Lily_Mesh_Body), LSUIT) eq(path(adam), LSUIT)
+        -- SB builds the menu again: a new studio.
+        w.s1.alive = false
+        local s2 = actor(w, 'BP_Studio_GameMenu_3')
+        local adam2 = component(w, s2.path .. '.Adam_Mesh_Body', s2)
+        adam2.SkeletalMesh = w.assets[LILY_OWN]
+        s2.Adam_Mesh_Body = adam2
+        w.found = s2
+        w.L.paints = {}
+        local function step()
+            local sets = #w.sets
+            w.studio.tick()
+            local p = #w.L.paints
+            w.L.paints = {}
+            return #w.sets - sets, p
+        end
+        -- Each engine find of the wear takes 20 ms: the tick of EVE's wear is slow and says its parts.
+        local find = StaticFindObject
+        StaticFindObject = function(p) w.now = w.now + 0.02; return find(p) end
+        local sets, paints = step()
+        StaticFindObject = find
+        eq(path(s2.MeshBody), SUIT, "tick 1: EVE's suit on the new studio")
+        eq(paints, 0, "tick 1: no paint with EVE's wear")
+        eq(path(s2.Lily_Mesh_Body), LILY_OWN, 'tick 1: no comrade wear') eq(path(adam2), LILY_OWN)
+        ok(sets > 0, 'tick 1: a mesh set')
+        local said = 0
+        for _, l in ipairs(w.log) do
+            if l:find('^studio: tick took [%d.]+ ms: studio [%d.]+, values [%d.]+, then eve wear [%d.]+$') then
+                said = said + 1
+            end
+        end
+        eq(said, 1, 'the slow tick said once with its parts')
+        step()
+        local lily_on, adam_on = path(s2.Lily_Mesh_Body) == LSUIT, path(adam2) == LSUIT
+        ok(lily_on ~= adam_on, 'tick 2: one comrade wear')
+        local _, p2 = step()
+        eq(path(s2.Lily_Mesh_Body), LSUIT, 'tick 3: the other') eq(path(adam2), LSUIT)
+        ok(p2 > 0, "EVE's painters went on meanwhile")
+    end),
     -- Lily with no mesh (not shown): nothing is put on until SB gives her one.
     a_lily_with_no_mesh_waits = done(function()
         local w = world()

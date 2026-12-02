@@ -34,6 +34,9 @@ Studio.SPLIT=true
 -- Perf round 5 (run19: studio 2.4 KB of garbage a pass idle): s between two full-name checks of the kept studio inside
 -- closet passes (its address and IsValid each pass), as closet/equip/buttons.lua's Buttons.NAMED.
 Studio.NAMED=0.25
+-- Perf round 6 (run20: studio 111 ms in the pass after the Hair Salon closed, the cause not in the log): a tick that
+-- took Studio.SLOW s or more says its parts (the studio read, the values read, what it ran).
+Studio.SLOW=0.016
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
 -- EVE's head component names -> the studio's (closet/head/wear.lua's o.names) [V P3 log:104-125].
@@ -264,6 +267,10 @@ function Studio.new(o)
         stock_kept[side]=k
         return parts,k.key
     end
+    -- Perf round 6 (run20: studio 111 ms after the Hair Salon closed, a new studio dressed in one tick): with SPLIT a
+    -- tick makes at most one wear (EVE's first, then one comrade a tick) and paints nothing in the tick of EVE's wear.
+    -- wore: a wear ran this tick; what: the tick's last step for the slow line (no string a quiet tick).
+    local wore,what=false,nil
     -- A comrade's preview and closet choice on its body component. want: the hovered row's fit, SB's own (nil) for
     -- SB's row, else its worn choice. Logged as '<kind>: ...'.
     local function want_of(c)
@@ -287,6 +294,7 @@ function Studio.new(o)
                 if not mesh_of(body) then return end -- Not shown: nothing put on until SB gives it a mesh.
                 if clock()<c.retry then return end
                 if o.packs then o.packs() end
+                wore,what=true,'comrade wear '..c.kind
                 local ok,why=c.dress.wear({{fit=want}})
                 if not ok then
                     c.retry=clock()+Studio.FIND
@@ -435,6 +443,7 @@ function Studio.new(o)
     -- stock read); full_n counts those others ticked since the studio stopped being quiet, which needs each of them
     -- once.
     local full_i,full_n=0,0
+    local t_found,t_read=0,0
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -513,20 +522,24 @@ function Studio.new(o)
     -- A walk for the studio only while the page shows a look of ours or a comrade's list (choices, a hover): a saved
     -- comrade choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
     local full_tick,eve_tick
-    function self.tick()
+    local function tick()
         local a=(choices or hovered()) and studio() or live()
+        t_found=clock()
         if not a then quiet_ok=false; return end
         quiet(a,read_now)
         local now=clock()
+        t_read=now
         if quiet_ok and same(read_now,read_kept) then
             if now<recheck_at then return end -- Nothing changed: no paint.
             -- Perf round 4 (run18: studio 19-22 ms once a second): the RECHECK of a quiet studio takes one target a
             -- tick (each comrade, then EVE), never all in one frame.
             recheck_i=recheck_i+1
+            what='recheck'
             if recheck_i<=#comrades then comrade_tick(comrades[recheck_i],a); return end
             recheck_i=0
             if eve_tick(a) then recheck_at=now+Studio.RECHECK; return end
         end
+        what='full'
         if quiet_ok then full_n=0 end -- A change: each comrade gets its tick again.
         quiet_ok,recheck_i=false,0
         if full_tick(a) then
@@ -535,15 +548,30 @@ function Studio.new(o)
             quiet_ok,recheck_at=true,now+Studio.RECHECK
         end
     end
+    function self.tick()
+        local t0=clock()
+        wore,what,t_found,t_read=false,nil,t0,t0
+        tick()
+        local took=clock()-t0
+        if took<Studio.SLOW then return end
+        log(('studio: tick took %.1f ms: studio %.1f, values %.1f, then %s %.1f'):format(took*1000,
+            (t_found-t0)*1000,(math.max(t_read,t_found)-t_found)*1000,tostring(what or 'nothing'),
+            (t0+took-math.max(t_read,t_found))*1000))
+    end
     -- One full tick on studio a; true when it ended with nothing left to do (no wear waiting or failed).
     function full_tick(a)
         if Debug.on then -- coop closet debug: five GetFullName a frame and the dumps.
             local sig=look_of(a)
             if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
         end
+        -- EVE's wear on a tick of its own (SPLIT): the comrades wait for the next tick.
+        if Studio.SPLIT and choices and not dress.plan() then eve_tick(a); return false end
         local stock=0
         for _,c in ipairs(comrades) do
-            if c.on or c.hover~=nil or want_of(c)~=c.on then comrade_tick(c,a) else stock=stock+1 end
+            if c.on or c.hover~=nil or want_of(c)~=c.on then
+                -- One comrade wear a tick (SPLIT): another waiting one wears at a later tick.
+                if not (Studio.SPLIT and wore and want_of(c)~=c.on) then comrade_tick(c,a) end
+            else stock=stock+1 end
         end
         for _=1,#comrades do -- The next comrade on SB's own look.
             full_i=full_i%#comrades+1
@@ -568,12 +596,16 @@ function Studio.new(o)
         stock_painted=nil
         if Debug.on and not scanned then scanned=true; pcall(scan_actor,a,'studio') end
         local ok,why=true,nil
-        if not dress.plan() then ok,why=dress.wear(choices) elseif differs(a) then ok,why=dress.again() end
+        local first=not dress.plan()
+        if first then wore,what=true,'eve wear'; ok,why=dress.wear(choices)
+        elseif differs(a) then what='eve again'; ok,why=dress.again() end
         if not ok then
             if not again_said then again_said=true; log('studio: not dressed again: '..tostring(why)) end
             return false
         end
         again_said=false
+        if first and Studio.SPLIT then return false end -- Its first paint at the next tick.
+        what='eve paint'
         local parts=dress.parts()
         if not parts then return false end
         local gen=dress.applied()
