@@ -11,8 +11,9 @@ assert(type(LoopInGameThreadWithDelay)=='function','This UE4SS lacks game-thread
 -- run in that pass.
 -- The once goes by the function, not the name: a module's other calls under the same name still log their own first
 -- error. A guarded call gives back its first two results, or nothing after an error. Measured with Lua 5.4 on the build
--- machine, the xpcall adds about 40 ns a call: under 2.5 µs a frame for the per-frame loop's 38 to 59 calls (50 with
--- the UI, plus the inbox while a race is armed and up to 8 pad events).
+-- machine, the xpcall adds about 40 ns a call: under 3 µs a frame. The per-frame loop makes 35 calls without the native
+-- part. With the Steam link it makes 41 to 65 (53 with the UI, plus the inbox while a race is armed, up to 8 pad events
+-- and up to 3 in the frame where Enter opens the chat's box).
 local escaped={} -- The guarded functions whose error was logged this Lua load.
 local running -- The guarded function under way: its traceback is built only for the error that gets logged.
 local function traced(message)
@@ -44,6 +45,12 @@ function M.peaked(key,name,f,...)
     if spent>M.timed[key] then M.timed[key]=spent end
     M.took[key]=spent
     return ok,message
+end
+-- The chat's box, opened when Enter asked for it: box.open gives three results and guarded() only two, so its refusal
+-- is said in here. One function for every call, so its error is logged once a load.
+local function open_box()
+    local _,why,en=M.box.open() -- Said on screen only: Enter is the game's too.
+    if why then M.say(why,en) end
 end
 LoopInGameThreadWithDelay(1,function()
     local began=os.clock()
@@ -151,10 +158,9 @@ LoopInGameThreadWithDelay(1,function()
         if M.chat_asked and now>=M.chat_asked+0.1 then
             local asked=M.chat_asked
             M.chat_asked=nil
-            if M.typed_at<asked-0.3 and not M.menu.is_open() and not M.approval.is_open() and not M.lobby.is_open()
-                and not M.open_screen() then
-                local _,why,en=M.box.open() -- Said on screen only: Enter is the game's too.
-                if why then M.say(why,en) end
+            if M.typed_at<asked-0.3 and not M.menu.is_open() and not M.guarded('join',M.approval.is_open)
+                and not M.guarded('lobby',M.lobby.is_open) and not M.open_screen() then
+                M.guarded('chat',open_box)
             end
         end
         local t=os.clock()
