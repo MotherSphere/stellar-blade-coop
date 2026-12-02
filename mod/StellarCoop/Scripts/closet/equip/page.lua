@@ -156,8 +156,8 @@
 --     row; no closet page, not the camera mode) opens the framing mode: its square guide (closet/equip/frame_guide.lua)
 --     centred on her (guide_box: her head on the Head page and in the salon, her body elsewhere), hold 1, the camera free (the mouse as on the top screen, the keys' camera words, the pad's
 --     view: right stick turns, LT and RT zoom), the look kept. Enter, Space, A or a click on Take picture captures the
---     guide's square into the fit's square icon (thumbs.make with cam.shot()), then made(fit) and a region page filled
---     again; told saved or failed (logged). Esc, B or a click on Cancel leaves with no picture. On an SB row: nothing,
+--     guide's square into the fit's square icon (thumbs.make with cam.shot()); once thumbs answers (B35: a few ticks
+--     later) made(fit) and the region page's icons read again; told saved or failed (logged). Esc, B or a click on Cancel leaves with no picture. On an SB row: nothing,
 --     false. Make preview pictures (pad A, Enter, Space, a click) starts the bulk run while paused:
 --     thumbs.run(false, nil, true), its answer logged; when a run it started ends, list.refresh() once.
 --   The pause menu off tab 1 with no Hair Salon up: forget (the studio drops its look, no engine call).
@@ -1910,28 +1910,33 @@ function EquipPage.new(o)
         return true
     end
     -- Take picture (Enter, Space, the pad's A, a click on its hint): the guide's square from the studio camera into the
-    -- row's square icon (thumbs.make), told; every row of its fit shows it (o.made). The framing mode ends either way.
+    -- row's square icon (thumbs.make). The framing mode ends at once either way.
     local function frame_snap()
         local fit=framing.fit
+        -- Its answer, once thumbs.make wrote the square (B35: a few ticks after the capture) or failed: every row of
+        -- its fit shows it (o.made), told in the Make preview hint for SAVED s, as Save preset (game check of
+        -- 8ed5d184: a chat line over the list).
+        local function answer(good,why)
+            if not good then
+                log('equip: preview picture not taken: '..tostring(why))
+                snapped={at=clock()}
+                return
+            end
+            if o.made then o.made(fit) end
+            -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1
+            -- to 3 s): a region page or the Custom list was opened again on its row, a new list whose first draws show
+            -- the selected row without its name. Its rows of fit take the new icon in place (region.reicon, as
+            -- list.reicon for B29): the list, its selection and the name on the selected entry stay.
+            if region_view() or custom_only() then
+                log(('equip: Make preview of %s: icon read again on %d row(s) of the region page, no reopen (B34)')
+                    :format(fit,region.reicon(fit)))
+            end
+            snapped={at=clock(),name=Fits.get(fit) and Fits.get(fit).Outfit or fit}
+        end
         pcall(guide.hide) -- The guide out of the picture.
-        local ran,good,why=pcall(o.thumbs.make,fit,cam.shot(),framing.box)
+        local ran,good,why=pcall(o.thumbs.make,fit,cam.shot(),framing.box,answer)
         frame_end(ran and good and 'taken' or 'failed')
-        -- Told in the Make preview hint for SAVED s, as Save preset (game check of 8ed5d184: a chat line over the list).
-        if not (ran and good) then
-            log('equip: preview picture not taken: '..tostring(ran and why or good))
-            snapped={at=clock()}
-            return true
-        end
-        if o.made then o.made(fit) end
-        -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3
-        -- s): a region page or the Custom list was opened again on its row, a new list whose first draws show the
-        -- selected row without its name. Its rows of fit take the new icon in place (region.reicon, as list.reicon
-        -- for B29): the list, its selection and the name on the selected entry stay.
-        if region_view() or custom_only() then
-            log(('equip: Make preview of %s: icon read again on %d row(s) of the region page, no reopen (B34)')
-                :format(fit,region.reicon(fit)))
-        end
-        snapped={at=clock(),name=Fits.get(fit) and Fits.get(fit).Outfit or fit}
+        if not (ran and good) then answer(false,ran and why or good) end
         return true
     end
     -- A word in the framing mode: select takes the picture, back cancels, the rest is taken and does nothing (the

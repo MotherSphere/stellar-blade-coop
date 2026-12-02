@@ -63,6 +63,7 @@ local Player=require('core.player')
 local Fits=require('closet.fits')
 local Slots=require('closet.slots')
 local Dress=require('closet.dress')
+local Debug=require('closet.debug')
 local Thumbs={}
 Thumbs.DIR='closet-thumbs'
 Thumbs.FULL='full' -- The whole outfit's picture: full.png.
@@ -105,9 +106,22 @@ Thumbs.SCREEN={w=3840,h=2160}
 -- model (front at 1920 1080, 7200 units a tangent right and up). shortcut: a viewport that is not 16:9 maps the
 -- canvas to the view another way; measure it if a player reports a crop off on such a screen.
 Thumbs.VIEW_W,Thumbs.VIEW_H=1920,1080
--- The last full view, written at each Make preview press for the next game check (compared with a screenshot).
+-- The last full view, written at a Make preview press while coop closet debug is on (closet/debug.lua), for a game
+-- check to compare with a screenshot.
 Thumbs.MAKE_VIEW='make-view'
 Thumbs.MAKE_LAST='last.png'
+-- B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms: 3 captures at 1920x1080, last.png
+-- written as a 1080p PNG, a pixel read on the 1080p target): make captures once into a view only as big as the square
+-- needs (view_size). The square is drawn and written MAKE_WAIT ticks later (tick), when the capture has rendered, so
+-- the export's flush does not wait for it on the press's frame.
+Thumbs.VIEW_SS=2 -- Capture pixels per pixel of the drawn square, each way: the draw filters 2x2 into 1.
+Thumbs.MAKE_WAIT=3 -- Ticks from the capture to the square's draw and export.
+-- The full view's size, 16:9 in steps of 16 by 9 and at most VIEW_W x VIEW_H, whose crop (Thumbs.crop) holds VIEW_SS
+-- capture pixels per pixel of the square frame_texture draws (SIZE x INSET).
+function Thumbs.view_size(crop)
+    local k=math.min(Thumbs.VIEW_W//16,math.ceil(Thumbs.SIZE*Thumbs.INSET*Thumbs.VIEW_SS/crop.w/16))
+    return 16*k,9*k
+end
 -- LAYOUT: GetViewportSize [R ui/kit/kit.lua viewport].
 local LAYOUT='/Script/UMG.Default__WidgetLayoutLibrary'
 -- The screen place (SCREEN units) of the world point p by pc:ProjectWorldLocationToScreen(p, out, false) [R ui/kit/
@@ -124,13 +138,17 @@ end
 -- (UCameraComponent +0x320, record 0x14650cfc0) and PostProcessBlendWeight (+0x2f0, record 0x14650cf98) are copied
 -- onto the capture's (USceneCaptureComponent2D +0x340, record 0x14664cad8; +0x8e0, record 0x14664cbc0; both
 -- FPostProcessSettings, StaticStruct 0x144907270). Its rendering state is kept (USceneCaptureComponent
--- bAlwaysPersistRenderingState, record 0x14664d6a8) and its auto exposure made fast (FPostProcessSettings
--- bOverride_AutoExposureSpeedUp/Down, records 0x146642170 and 0x146642288; AutoExposureSpeedUp +0x370 and
--- AutoExposureSpeedDown +0x374, records 0x146641740 and 0x146641808), so ADAPT captures of the same view reach the
--- exposure the screen adapted to. shortcut: how SB's renderer adapts a scene capture is not read in Ghidra; the
--- make-view picture and the logged pixel at the next game check say whether ADAPT and SPEED reach the screen.
-Thumbs.ADAPT=3
-Thumbs.SPEED=1000
+-- bAlwaysPersistRenderingState, record 0x14664d6a8, the byte at +0x263: GetViewState FUN_144101490 keeps the view
+-- state while it or bCaptureEveryFrame, +0x262 bit 0, is set, read at 0x14410154e).
+-- B31 still open at the game check of f629afd4 (3 captures in one frame, auto exposure sped up to 1000: still
+-- darker): the capture's view is a camera cut, so its auto exposure goes straight to the target of its own picture,
+-- as the screen's settles there. Read in Ghidra: USceneCaptureComponent2D.bCameraCutThisFrame (record 0x14664c840,
+-- SetBit 0x14490a0c0: or dword [rcx+0x94c],1); the 2D capture's update FUN_14331adf0 copies bit 0 of +0x94c into
+-- each view's bCameraCut (view +0xd90: lea r12,[r15+0x6b0] at 0x14331b596, mov [r12+0x6e0],al at 0x14331b5df), then
+-- clears it (0x14331b651), so it is set before each CaptureScene; GetEyeAdaptationParameters FUN_1431d2770 sets
+-- ForceTarget to 1 when view +0xd90 is set (cmp at 0x1431d2ec1, the store at +0x48 at 0x1431d2fda; FEyeAdaptation-
+-- Parameters member 'ForceTarget' at offset 0x48, FUN_1431c7dc0). shortcut: what the shader does with ForceTarget
+-- is in the shader cache, not in the exe; the next game check compares the picture with the screen.
 -- Every field of struct src set on dst (the same struct type); a field that does not take its value whole is copied
 -- field by field one level down (deep). The fields copied and the ones that failed.
 function Thumbs.copy_struct(dst,src,deep)
@@ -144,8 +162,8 @@ function Thumbs.copy_struct(dst,src,deep)
     end)
     return n,bad
 end
--- The capture component c given the look of cam (the studio's CineCamera; nil: only the fast exposure). A line for
--- the log: the fields copied and the exposure both read back.
+-- The capture component c given the look of cam (the studio's CineCamera; nil: only its rendering state kept). A
+-- line for the log: the fields copied and the exposure both read back.
 function Thumbs.look_like(c,cam)
     local line='no camera'
     if cam then
@@ -155,9 +173,6 @@ function Thumbs.look_like(c,cam)
         if not okw then line=line..', weight not copied' end
     end
     c.bAlwaysPersistRenderingState=true
-    local s=c.PostProcessSettings
-    s.bOverride_AutoExposureSpeedUp,s.AutoExposureSpeedUp=true,Thumbs.SPEED
-    s.bOverride_AutoExposureSpeedDown,s.AutoExposureSpeedDown=true,Thumbs.SPEED
     local function exposure(x)
         local ok,got=pcall(function()
             local q=x.PostProcessSettings
@@ -512,6 +527,9 @@ function Thumbs.new(o)
     -- material slots, wait=no capture before, made, failed, fit_made, fit_failed, check_at, busy, dirs={made folders}}.
     local run
     local swept=false
+    -- Make preview between its capture and its export (B35): {fit, done, world, a=the capture, rt=its target, crop,
+    -- line=its 'preview made' words, view, look, ticks, press=the press's s}.
+    local pending
 
     -- The key of the first wait (WHY), or nil; the menu left out with skip_menu.
     local function busy(skip_menu)
@@ -676,11 +694,67 @@ function Thumbs.new(o)
         log(line)
         return true,line..' (UE4SS.log follows)'
     end
-    -- Each frame on the game thread: an earlier load's rig swept once; while running, one step unless it waits.
+    -- Make preview's capture and its target gone.
+    local function drop(p)
+        if p.rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(p.rt) end) end
+        if p.a then pcall(function() p.a:K2_DestroyActor() end) end
+    end
+    -- Make preview's second half, MAKE_WAIT ticks after its capture: last.png while coop closet debug is on, the guide
+    -- square drawn and written (frame_texture), the capture gone, the mark, three log lines, then done(true, file) or
+    -- done(false, why).
+    local function finish_make()
+        local p=pending
+        pending=nil
+        local t0=clock()
+        local file
+        local ran,why=pcall(function()
+            if not (U.valid(p.a) and U.valid(p.rt)) then error('the capture went before its export',0) end
+            if Debug.on then
+                local dir=o.folder..'\\'..Thumbs.DIR..'\\'..Thumbs.MAKE_VIEW
+                local last=dir..'\\'..Thumbs.MAKE_LAST
+                find(RENDER):ExportRenderTarget(p.world,p.rt,dir,Thumbs.MAKE_LAST)
+                if not fs.exists(last) then -- The export made no folder: made, the view exported again.
+                    fs.mkdir(dir)
+                    find(RENDER):ExportRenderTarget(p.world,p.rt,dir,Thumbs.MAKE_LAST)
+                end
+                if not fs.exists(last) then log('closet thumbs: '..last..' not written') end
+            end
+            local made,err=Thumbs.frame_texture(p.world,p.rt,Thumbs.framed_folder(o.folder),Thumbs.key(p.fit)..'.png',
+                p.crop)
+            file=made or error(tostring(err),0)
+        end)
+        drop(p)
+        local good,answer=ran,file
+        if ran then
+            if not fs.write(Thumbs.made_file(o.folder,p.fit),'make') then
+                log('closet thumbs: '..p.fit..' mark not written')
+            end
+            local export=clock()-t0
+            -- B35's check: the press's game-thread time, both halves.
+            log(('%s; took %.0f ms on the game thread (press %.0f, export %.0f, %d ticks apart); %s\\%s %s'):format(
+                p.line,(p.press+export)*1000,p.press*1000,export*1000,p.ticks,Thumbs.MAKE_VIEW,Thumbs.MAKE_LAST,
+                Debug.on and 'written (coop closet debug on)' or 'off (coop closet debug on writes it)'))
+            log(p.view)
+            log(p.look)
+        else
+            answer='closet thumbs: '..tostring(why)
+            log('closet thumbs: '..p.fit..' preview not made: '..tostring(why))
+        end
+        if p.done then
+            local ok,err=pcall(p.done,good,answer)
+            if not ok then log('closet thumbs: the preview picture\'s answer failed: '..tostring(err)) end
+        end
+    end
+    -- Each frame on the game thread: an earlier load's rig swept once; a Make preview's export once it waited; while
+    -- running, one step unless it waits.
     function self.tick()
         if not swept then
             local ran,why=pcall(sweep)
             if not ran then log('closet thumbs: the sweep failed: '..tostring(why)) end
+        end
+        if pending then
+            pending.ticks=pending.ticks+1
+            if pending.ticks>=Thumbs.MAKE_WAIT then finish_make() end
         end
         if not run then return end
         local rig=run.rig
@@ -693,8 +767,15 @@ function Thumbs.new(o)
         end)
         if not ran then finish('stopped: '..tostring(why)) end
     end
-    -- coop off: the run ends, its rig removed.
-    function self.stop() if run then finish('stopped') end end
+    -- coop off: the run ends, its rig removed; a Make preview not yet written goes with its capture.
+    function self.stop()
+        if run then finish('stopped') end
+        if pending then
+            drop(pending)
+            log('closet thumbs: '..pending.fit..' preview stopped before its export')
+            pending=nil
+        end
+    end
     function self.running() return run~=nil end
     -- The Equipment page's Clear preview pictures: <mod folder>\closet-thumbs deleted with every picture and stamp in
     -- it;
@@ -712,17 +793,19 @@ function Thumbs.new(o)
     -- whole scene, a SNAP_W x SNAP_H target, exported, then the capture and the target go. The file is there, or why
     -- not.
     -- Make preview (closet/equip/page.lua's framing mode): box ({x, y, s}, the guide in SCREEN units) as the studio
-    -- camera shows it now (shot: {at, look, tanv, fov, rot}): its whole view captured (B30: VIEW_W x VIEW_H, the
-    -- camera's place, rotation and FieldOfView), written to <mod folder>\closet-thumbs\make-view\last.png, then the
-    -- box cropped from it (Thumbs.crop) into fit's square icon (framed_file, INSET: the picture every row of fit
-    -- shows). The file, or false and why.
-    function self.make(fit,shot,box)
+    -- camera shows it now (shot: {at, look, tanv, fov, rot}): its whole view captured once (B30: the camera's place,
+    -- rotation and FieldOfView; B35: view_size), a camera cut (B31). MAKE_WAIT ticks later (tick) the box is cropped
+    -- from it (Thumbs.crop) into fit's square icon (framed_file, INSET: the picture every row of fit shows), then
+    -- done(true, file) or done(false, why). true when the capture is made, or false and why.
+    function self.make(fit,shot,box,done)
         if run then return false,'closet thumbs: running' end
+        if pending then return false,'closet thumbs: a preview picture is being made' end
         if not o.folder then return false,'closet thumbs: the mod folder is not known' end
         if not (fit and fits.get(fit)) then return false,'closet thumbs: no fit map for '..tostring(fit) end
         if not (shot and shot.at and shot.look and shot.tanv and box) then return false,'closet thumbs: no closet camera' end
         local eve=her()
         if not eve then return false,'closet thumbs: '..WHY.loading end
+        local t0=clock()
         local world=eve:GetWorld()
         -- The controller's camera (APlayerCameraManager GetCameraLocation, GetFOVAngle [R fight/gunmode/g0.lua;
         -- closet/ui/probe.lua: GetFOVAngle native table 0x14661c960]), logged next to the studio camera.
@@ -738,33 +821,28 @@ function Thumbs.new(o)
         local rot=shot.rot or Thumbs.aim(shot.at,shot.look,1,1)
         local fov=tonumber(shot.fov) or 2*math.deg(math.atan(shot.tanv*Thumbs.VIEW_W/Thumbs.VIEW_H))
         local crop=Thumbs.crop(box)
-        local view=Thumbs.DIR..'\\'..Thumbs.MAKE_VIEW
-        local a,rt,file,back,look
+        local w,h=Thumbs.view_size(crop)
+        local p={fit=fit,done=done,world=world,crop=crop,ticks=0}
+        local back,look,cut
         local ran,why=pcall(function()
-            a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,{Pitch=0,Yaw=0,Roll=0}))
+            p.a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,{Pitch=0,Yaw=0,Roll=0}))
                 or error('no SceneCapture2D could be spawned',0)
-            local c=a.CaptureComponent2D
+            local c=p.a.CaptureComponent2D
             -- B30: placed by USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep,
             -- SweepHitResult, bTeleport) (native pair 0x14664bbc0: name 0x1466487d8, exec 0x14490a790), a reflected
             -- FRotator by field names, not SpawnActor's rotator (the picture came out turned up as far as the camera
             -- looked down).
             c:K2_SetWorldLocationAndRotation(shot.at,rot,false,{},true)
-            rt=find(RENDER):CreateRenderTarget2D(world,Thumbs.VIEW_W,Thumbs.VIEW_H,RGBA8,{R=0,G=0,B=0,A=1},false)
-            c.TextureTarget=rt
+            p.rt=find(RENDER):CreateRenderTarget2D(world,w,h,RGBA8,{R=0,G=0,B=0,A=1},false)
+            c.TextureTarget=p.rt
             c.bCaptureEveryFrame=false
             c.bCaptureOnMovement=false
             c.CaptureSource=FINAL_LDR
             c.FOVAngle=fov
-            look=Thumbs.look_like(c,shot.cam) -- B31.
-            for _=1,Thumbs.ADAPT do c:CaptureScene() end
-            -- B31's check: the pixel at the guide square's middle (ReadRenderTargetPixel, as frame_texture), to set
-            -- against a screenshot's.
-            local okp,px=pcall(function()
-                return find(RENDER):ReadRenderTargetPixel(world,rt,math.floor((crop.x+crop.w/2)*Thumbs.VIEW_W+0.5),
-                    math.floor((crop.y+crop.h/2)*Thumbs.VIEW_H+0.5))
-            end)
-            look=look..'; guide middle pixel '..(okp and type(px)=='table' and ('R %s G %s B %s'):format(tostring(px.R),
-                tostring(px.G),tostring(px.B)) or 'not read')
+            look=Thumbs.look_like(c,shot.cam)
+            c.bCameraCutThisFrame=true -- B31: its exposure straight to its target (header).
+            cut=tostring(U.value_of(c.bCameraCutThisFrame))
+            c:CaptureScene()
             -- Read back: K2_GetComponentLocation, K2_GetComponentRotation (native entries 0x14664bb30, 0x14664bb40),
             -- FOVAngle (+0x324).
             local okb,got=pcall(function()
@@ -773,29 +851,19 @@ function Thumbs.new(o)
                     r.Yaw,r.Roll,tonumber(U.value_of(c.FOVAngle)) or -1)
             end)
             back=okb and got or 'not read: '..tostring(got)
-            local dir=o.folder..'\\'..view
-            local last=dir..'\\'..Thumbs.MAKE_LAST
-            find(RENDER):ExportRenderTarget(world,rt,dir,Thumbs.MAKE_LAST)
-            if not fs.exists(last) then -- The export made no folder: made, the view exported again.
-                fs.mkdir(dir)
-                find(RENDER):ExportRenderTarget(world,rt,dir,Thumbs.MAKE_LAST)
-            end
-            if not fs.exists(last) then log('closet thumbs: '..last..' not written') end
-            local made,err=Thumbs.frame_texture(world,rt,Thumbs.framed_folder(o.folder),Thumbs.key(fit)..'.png',crop)
-            file=made or error(tostring(err),0)
         end)
-        if rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(rt) end) end
-        if a then pcall(function() a:K2_DestroyActor() end) end
-        if not ran then return false,'closet thumbs: '..tostring(why) end
-        if not fs.write(Thumbs.made_file(o.folder,fit),'make') then log('closet thumbs: '..fit..' mark not written') end
-        log(('closet thumbs: %s preview made from box %d %d %d: uv %.3f %.3f %.3f %.3f of the full view %s'):format(
-            fit,box.x,box.y,box.s,crop.x,crop.y,crop.w,crop.h,view..'\\'..Thumbs.MAKE_LAST))
+        if not ran then drop(p); return false,'closet thumbs: '..tostring(why) end
+        -- The log lines finish_make writes once the picture is there.
+        p.line=('closet thumbs: %s preview made from box %d %d %d: uv %.3f %.3f %.3f %.3f of a %dx%d view'):format(
+            fit,box.x,box.y,box.s,crop.x,crop.y,crop.w,crop.h,w,h)
         -- B30's check: the capture as it read back against the studio camera asked for and the controller's.
-        log(('closet thumbs: preview view: capture at %s; asked %.1f %.1f %.1f, pitch %.1f yaw %.1f roll %.1f, fov %.1f'
-            ..'; controller camera %s fov %s'):format(back,shot.at.X,shot.at.Y,shot.at.Z,rot.Pitch,rot.Yaw,rot.Roll or 0,
-            fov,seen,sfov))
-        log(('closet thumbs: preview look: %d captures, %s'):format(Thumbs.ADAPT,tostring(look)))
-        return true,file
+        p.view=('closet thumbs: preview view: capture at %s; asked %.1f %.1f %.1f, pitch %.1f yaw %.1f roll %.1f, fov '
+            ..'%.1f; controller camera %s fov %s'):format(back,shot.at.X,shot.at.Y,shot.at.Z,rot.Pitch,rot.Yaw,
+            rot.Roll or 0,fov,seen,sfov)
+        p.look=('closet thumbs: preview look: 1 capture, camera cut %s; %s'):format(cut,tostring(look))
+        p.press=clock()-t0
+        pending=p
+        return true
     end
     -- Make preview's guide place (B19): region's (REGIONS: head, full) two bones on mesh (the studio's Mesh_Body,
     -- EVE's skeleton) framed as Thumbs.span, projected as make's crop (Thumbs.project with the controller and

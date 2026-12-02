@@ -185,10 +185,12 @@ local function make(w, real, opts)
         end,
         clear = function() s.thumbs[#s.thumbs + 1] = 'clear' end,
         running = function() return s.running == true end,
-        make = function(fit, shot, box)
+        -- B35: the answer comes through done, at once here unless s.snap_later keeps it (s.snap_done) for the test.
+        make = function(fit, shot, box, done)
             s.thumbs[#s.thumbs + 1] = {'make', fit, shot, box}
             if s.snap_fails then return false, 'closet thumbs: no closet camera' end
-            return true, 'framed.png'
+            if s.snap_later then s.snap_done = done else done(true, 'framed.png') end
+            return true
         end,
         -- B19: her place on the screen for Make preview's guide: s.spots[region], asks kept in s.spot_asks.
         spot = function(mesh, region)
@@ -2594,6 +2596,31 @@ return run('page', {
         p.pad('select') eq(#R.opens, opens, 'not opened again') same(R.reicons, {'g'}, 'its icon read again in place')
         eq(R.sel.id, 'Glasses:g') eq(p.showing(), true) eq(held(s), 1)
         eq(count(s.logs, 'equip: Make preview of g: icon read again on 1 row(s) of the region page, no reopen (B34)'), 1)
+    end,
+    -- B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms): thumbs.make answers a few ticks
+    -- after its capture. The framing mode ends on the press; the icon is read again and the hint tells saved only once
+    -- the answer comes, failed when it says so.
+    make_preview_waits_for_the_picture = function()
+        local c = fake_cam()
+        function c.shot() return {} end
+        local p, s, L = make({FullOutfit = 'y'}, nil, {cam = c})
+        L.on('custom:x'); p.tick()
+        s.snap_later = true
+        local function preview_label()
+            p.tick()
+            for _, h in ipairs(s.hint_line or {}) do if h.id == 'preview' then return h[1] end end
+        end
+        p.key('picture'); p.key('select')
+        eq(s.guide, false, 'the framing mode ends on the press') eq(s.made, nil, 'no icon before the answer')
+        eq(preview_label(), T.en.closet.equip.hints.preview, 'nothing told yet')
+        s.snap_done(true, 'framed.png')
+        same(s.made, {'x'}, 'the icon read again on the answer')
+        eq(preview_label(), T.en.closet.picture.saved:format('X'), 'told saved')
+        s.now = (s.now or 0) + EquipPage.SAVED + 1
+        p.key('picture'); p.key('select')
+        s.snap_done(false, 'closet thumbs: the capture went before its export')
+        eq(#s.made, 1, 'never on a failure') eq(preview_label(), T.en.closet.picture.failed, 'told failed')
+        eq(count(s.logs, 'equip: preview picture not taken: closet thumbs: the capture went before its export'), 1)
     end,
     -- B19: Make preview's guide opens centred on her: her head (thumbs.spot 'head') on the Head page, her body
     -- ('full') on SB's lists, from the studio's Mesh_Body (cam.body), placed by FrameGuide.place and logged once; the

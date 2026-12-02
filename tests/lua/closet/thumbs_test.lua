@@ -53,7 +53,11 @@ local function game(opt)
     function mesh:K2_SetWorldLocationAndRotation(at, rot) call('place mesh', at, rot) end
     local capture = obj({PostProcessSettings = {}})
     function capture:ShowOnlyComponent(c) call('show only', c) end
-    function capture:CaptureScene() call('capture') end
+    -- The engine clears bCameraCutThisFrame after each capture (FUN_14331adf0 at 0x14331b651).
+    function capture:CaptureScene()
+        call('capture', capture.bCameraCutThisFrame == true)
+        capture.bCameraCutThisFrame = false
+    end
     function capture:K2_SetWorldLocationAndRotation(at, rot, sweep, _, teleport)
         call('place capture', at, rot, sweep, teleport)
         capture.at, capture.rot = at, rot
@@ -633,10 +637,12 @@ local tests = {
         none, why = r.thumbs.spot({}, 'head')
         eq(none, nil) ok(why ~= nil, 'a mesh with no bones: why')
     end,
-    -- make(fit, shot, box), B30 (game check of 43ebf5e7: every picture aimed higher than the guide): the studio
-    -- camera's whole view captured (VIEW_W x VIEW_H, its place, its own rotation set on the capture component after
-    -- the spawn, its FieldOfView), written to closet-thumbs\make-view\last.png, then the box cropped from it by UV
-    -- into the fit's square icon; the capture and its target go; the read back logged.
+    -- make(fit, shot, box, done), B30 (game check of 43ebf5e7: every picture aimed higher than the guide): the studio
+    -- camera's whole view captured (its place, its own rotation set on the capture component after the spawn, its
+    -- FieldOfView), then the box cropped from it by UV into the fit's square icon; the capture and its target go; the
+    -- read back logged. B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms): one capture into
+    -- a view only as big as the square needs; the square is drawn and written MAKE_WAIT ticks later, then done(true,
+    -- file); no pixel read and no last.png (coop closet debug off); the press's time logged.
     make_crops_the_box_from_the_full_view = function()
         local r = game({no_dirs = true})
         local framed = {}
@@ -648,30 +654,34 @@ local tests = {
         local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9,
             rot = {Pitch = -3, Yaw = 180, Roll = 0}}
         local box = {x = 1520, y = 0, s = 2160}
-        local good, file = r.thumbs.make(MAID, shot, box)
-        Thumbs.frame_texture = frame
-        ok(good, tostring(file))
+        local answers = {}
+        local good, why = r.thumbs.make(MAID, shot, box, function(...) answers[#answers + 1] = {...} end)
+        ok(good, tostring(why))
         same(named(r, 'spawn')[1][4], {Pitch = 0, Yaw = 0, Roll = 0}, 'spawned unturned')
         same(named(r, 'place capture')[1], {'place capture', shot.at, shot.rot, false, true}, "the camera's rotation")
-        same(named(r, 'rt')[1], {'rt', 1920, 1080, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'the full view')
+        same(named(r, 'rt')[1], {'rt', 736, 414, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'the view the square needs')
         eq(r.capture.FOVAngle, 29.9, 'its FieldOfView')
-        eq(#named(r, 'capture'), Thumbs.ADAPT, 'ADAPT captures (B31)')
-        local view = 'M\\closet-thumbs\\make-view'
-        same(named(r, 'mkdir')[1], {'mkdir', view}, 'the view folder made when the export did not make it')
-        eq(#named(r, 'export'), 2, 'exported again') ok(r.files[view .. '\\last.png'], 'last.png')
+        same(named(r, 'capture'), {{'capture', true}}, 'one capture, a camera cut (B31)')
+        eq(#framed, 0, 'not framed on the press') eq(#answers, 0, 'no answer yet')
+        for i = 1, Thumbs.MAKE_WAIT - 1 do r.thumbs.tick() end
+        eq(#framed, 0, 'not framed before MAKE_WAIT ticks') eq(#named(r, 'release'), 0, 'the target kept meanwhile')
+        r.thumbs.tick()
+        eq(#named(r, 'export'), 0, 'no last.png') eq(#named(r, 'mkdir'), 0) eq(#named(r, 'pixel'), 0, 'no pixel read')
         eq(#framed, 1, 'framed once') eq(framed[1][1], r.rt, 'from the full view')
         same(framed[1][4], Thumbs.crop(box), 'the guide square cropped by UV')
         eq(framed[1][2], Thumbs.framed_folder('M')) eq(framed[1][3], Thumbs.key(MAID) .. '.png')
-        eq(file, Thumbs.framed_file('M', MAID))
+        same(answers, {{true, Thumbs.framed_file('M', MAID)}}, 'answered with the file')
         eq(r.stamps[Thumbs.made_file('M', MAID)], 'make', 'marked as a Make preview picture (B17)')
         eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
         ok(r.log[#r.log - 1]:find('preview view: capture at 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, FOVAngle '
             .. '29.9; asked 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, fov 29.9; controller camera ? fov ?', 1,
             true), r.log[#r.log - 1])
-        ok(r.log[#r.log - 2]:find('uv 0.396 0.000 0.562 1.000', 1, true), r.log[#r.log - 2])
-        same(named(r, 'pixel')[1], {'pixel', 1300, 540}, "the guide's middle read back")
-        ok(r.log[#r.log]:find('preview look: 3 captures, no camera; capture weight nil', 1, true), r.log[#r.log])
-        ok(r.log[#r.log]:find('guide middle pixel R 9 G 8 B 7', 1, true), r.log[#r.log])
+        ok(r.log[#r.log - 2]:find('uv 0.396 0.000 0.562 1.000 of a 736x414 view; took 0 ms on the game thread (press '
+            .. '0, export 0, 3 ticks apart); make-view\\last.png off (coop closet debug on writes it)', 1, true),
+            r.log[#r.log - 2])
+        ok(r.log[#r.log]:find('preview look: 1 capture, camera cut true; no camera; capture weight nil', 1, true),
+            r.log[#r.log])
+        r.thumbs.tick() eq(#answers, 1, 'answered once')
         -- No rotation in the shot: the camera's front (Thumbs.aim); no fov: the tanv view's width.
         r.actor.valid = true
         Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
@@ -680,17 +690,62 @@ local tests = {
         function manager:GetFOVAngle() return 50 end
         r.pc = {PlayerCameraManager = manager}
         good = r.thumbs.make(MAID, {at = shot.at, look = shot.look, tanv = 0.15}, box)
+        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
         Thumbs.frame_texture = frame
         ok(good, 'made')
         same(named(r, 'place capture')[2][3], Thumbs.aim(shot.at, shot.look, 1, 1), 'its front')
         ok(math.abs(r.capture.FOVAngle - 2 * math.deg(math.atan(0.15 * 16 / 9))) < 1e-9, 'tanv wide')
         ok(r.log[#r.log - 1]:find('controller camera 301.0 0.0 100.0 fov 50.0', 1, true), r.log[#r.log - 1])
-        local bad, why = r.thumbs.make(MAID, nil, box)
+        local bad
+        bad, why = r.thumbs.make(MAID, nil, box)
         ok(not bad and why:find('camera', 1, true), tostring(why))
+    end,
+    -- B35: the view is 16:9 in steps of 16 by 9, VIEW_SS capture pixels a pixel of the drawn square across the crop,
+    -- at most VIEW_W x VIEW_H.
+    view_size_fits_the_square = function()
+        same({Thumbs.view_size(Thumbs.crop({x = 0, y = 0, s = 2160}))}, {736, 414}, 'the full height')
+        local w = Thumbs.view_size(Thumbs.crop({x = 0, y = 0, s = 1000}))
+        ok(w * 1000 / 3840 >= Thumbs.SIZE * Thumbs.INSET * Thumbs.VIEW_SS, 'the crop holds VIEW_SS pixels a pixel')
+        same({Thumbs.view_size(Thumbs.crop({x = 0, y = 0, s = 300}))}, {Thumbs.VIEW_W, Thumbs.VIEW_H}, 'at most')
+    end,
+    -- B35: last.png only while coop closet debug is on (closet/debug.lua), its folder made when the export did not
+    -- make it; a second Make preview waits for the first's export; coop off drops a capture not yet written; a
+    -- capture gone before its export (a map change) answers false.
+    make_keeps_last_png_behind_the_debug_switch = function()
+        local Debug = require('closet.debug')
+        local r = game({no_dirs = true})
+        local frame = Thumbs.frame_texture
+        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '\\' .. name end
+        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9}
+        local box = {x = 1520, y = 0, s = 2160}
+        Debug.on = true
+        ok(r.thumbs.make(MAID, shot, box))
+        local busy, why = r.thumbs.make(MAID, shot, box)
+        ok(not busy and why:find('being made', 1, true), tostring(why))
+        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+        Debug.on = false
+        local view = 'M\\closet-thumbs\\make-view'
+        same(named(r, 'mkdir')[1], {'mkdir', view}, 'the view folder made when the export did not make it')
+        eq(#named(r, 'export'), 2, 'exported again') ok(r.files[view .. '\\last.png'], 'last.png')
+        ok(r.log[#r.log - 2]:find('last.png written (coop closet debug on)', 1, true), r.log[#r.log - 2])
+        r.actor.valid = true
+        ok(r.thumbs.make(MAID, shot, box))
+        r.thumbs.stop()
+        eq(#named(r, 'destroy'), 2, 'coop off: the capture gone') eq(#named(r, 'release'), 2, 'its target released')
+        ok(logged(r, 'preview stopped before its export'))
+        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+        eq(#named(r, 'export'), 2, 'nothing written after coop off')
+        r.actor.valid = true
+        local answers = {}
+        ok(r.thumbs.make(MAID, shot, box, function(...) answers[#answers + 1] = {...} end))
+        r.actor.valid = false
+        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+        Thumbs.frame_texture = frame
+        eq(answers[1][1], false) ok(answers[1][2]:find('went before its export', 1, true), tostring(answers[1][2]))
     end,
     -- B31 (game check of 43ebf5e7: full-body pictures much darker than the screen): the capture takes the studio
     -- camera's PostProcessSettings, field by field (a struct field that does not take its value whole: its fields one
-    -- by one) and its blend weight; its rendering state kept and its auto exposure fast, for ADAPT captures.
+    -- by one) and its blend weight; its rendering state kept.
     make_gives_the_capture_the_cameras_look = function()
         local function struct(t, names)
             function t:ForEachProperty(fn) for _, n in ipairs(names) do fn({GetFName = function() return n end}) end end
@@ -709,15 +764,15 @@ local tests = {
         Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
         local good, why = r.thumbs.make(MAID, {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15,
             fov = 29.9, cam = cam}, {x = 1520, y = 0, s = 2160})
+        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
         Thumbs.frame_texture = frame
         ok(good, tostring(why))
         eq(store.AutoExposureBias, 1.5) eq(store.bOverride_AutoExposureBias, true) eq(store.AutoExposureMethod, 1)
         eq(store.Film.Slope, 0.88, 'a struct field copied one level down')
         eq(r.capture.PostProcessBlendWeight, 1, 'its weight')
         eq(r.capture.bAlwaysPersistRenderingState, true, 'its rendering state kept')
-        eq(store.bOverride_AutoExposureSpeedUp, true) eq(store.AutoExposureSpeedUp, Thumbs.SPEED)
-        eq(store.bOverride_AutoExposureSpeedDown, true) eq(store.AutoExposureSpeedDown, Thumbs.SPEED)
-        eq(#named(r, 'capture'), Thumbs.ADAPT, 'captured ADAPT times')
+        eq(store.AutoExposureSpeedUp, nil, 'no speed: the camera cut sets the exposure')
+        same(named(r, 'capture'), {{'capture', true}}, 'one capture, a camera cut')
         ok(r.log[#r.log]:find('4 fields copied, 0 not; capture weight 1, method 1, bias 1.5', 1, true), r.log[#r.log])
         ok(r.log[#r.log]:find('camera weight 1, method 1, bias 1.5', 1, true), r.log[#r.log])
     end,
