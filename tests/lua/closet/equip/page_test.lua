@@ -2788,6 +2788,15 @@ return run('page', {
             local calls = #F.calls
             p.tick() p.tick()
             eq(#F.calls, calls, tag .. ': nothing written once found')
+            -- Perf round 14 (run33: f_line 1.0 KB a pass on the idle Drone list): the content is asked through the
+            -- root kept, no WidgetTree read a frame.
+            local hb = box.children[2]
+            local tree, tree_reads = rawget(hb, 'WidgetTree'), 0
+            hb.WidgetTree = nil
+            setmetatable(hb, {__index = function(_, k) if k == 'WidgetTree' then tree_reads = tree_reads + 1; return tree end end})
+            p.tick() p.tick() p.tick()
+            setmetatable(hb, nil); hb.WidgetTree = tree
+            eq(tree_reads, 0, tag .. ': no WidgetTree read a frame')
             -- Game check of f477f5c4: SB showed the hint again right after; the next tick Collapses it again.
             local root = box.children[2].WidgetTree.RootWidget
             eq(root.vis, 1, tag .. ": the hint's content Collapsed (SB's Refresh leaves it)")
@@ -2897,6 +2906,11 @@ return run('page', {
             end
             -- B18: the message is laid out in its hint's place (base), never on a row more.
             local said, base = preview_label()
+            -- Perf round 14 (run33: f_line 1.0 KB a pass on the idle Drone list): the same hint table a frame.
+            local function preview() for _, h in ipairs(s.hint_line or {}) do if h.id == 'preview' then return h end end end
+            local kept = preview()
+            p.tick()
+            ok(rawequal(preview(), kept), how .. ': the Make preview hint table kept')
             eq(said, T.en.closet.picture.saved:format('X'), how .. ': the hint says it')
             eq(base, T.en.closet.equip.hints.preview, how .. ': in the place of Make preview')
             s.now = (s.now or 0) + EquipPage.SAVED + 1

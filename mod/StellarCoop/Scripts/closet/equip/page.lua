@@ -406,10 +406,13 @@ function EquipPage.new(o)
     end
     -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a hint table kept per slot while its
     -- fields stay; a new one a frame was garbage (closet/equip/hints.lua compares the fields, not the tables).
-    function pace.hint(slot,a,b,id,key,text,short)
+    -- Perf round 14: base too (Make preview's message in its hint's place).
+    function pace.hint(slot,a,b,id,key,text,short,base)
         local k=pace.hints[slot]
-        if k and k[1]==a and k[2]==b and k.id==id and k.key==key and k.text==text and k.short==short then return k end
-        k={a,b,id=id,key=key,text=text,short=short}
+        if k and k[1]==a and k[2]==b and k.id==id and k.key==key and k.text==text and k.short==short and k.base==base then
+            return k
+        end
+        k={a,b,id=id,key=key,text=text,short=short,base=base}
         pace.hints[slot]=k
         return k
     end
@@ -914,9 +917,15 @@ function EquipPage.new(o)
                     if t and (t==f.labels[1] or t==f.labels[2]) then f.hb,b=c,c; break end
                 end
             end
-            local r=b and pace.fav_root(b)
+            -- Perf round 14 (run33: f_line 1.0 KB a pass on the idle Drone list): the content Collapsed is asked
+            -- through the root kept since (no WidgetTree read a frame); a hint SB made again reads its own.
+            local r=f.root and f.root_of==b and U.valid(f.root) or (b and pace.fav_root(b))
+            if r and not f.root_said then
+                f.root_said=true
+                log("equip hints: SB's Favorite hint's content kept, read through it each frame (perf round 14)")
+            end
             if r and r:IsVisible() then
-                if not rawequal(r,f.root) then f.root,f.root_vis=r,r:GetVisibility() end
+                if not rawequal(r,f.root) then f.root,f.root_vis,f.root_of=r,r:GetVisibility(),b end
                 r:SetVisibility(1)
                 if not f.again then f.again=true; log("equip hints: SB's Favorite hint shown again on our "..f.id..' row: Collapsed again') end
             end
@@ -933,7 +942,7 @@ function EquipPage.new(o)
             local b=U.valid(U.valid(f.w.ButtonHorizontalBox):GetChildAt(at-1))
             b:SetVisibility(1) -- Collapsed.
             local r=pace.fav_root(b)
-            if r then f.root,f.root_vis=r,r:GetVisibility(); r:SetVisibility(1) end
+            if r then f.root,f.root_vis,f.root_of=r,r:GetVisibility(),b; r:SetVisibility(1) end
             log(("equip hints: SB's Favorite hint hidden on our %s row (hint %d of %d: '%s' -> '%s')")
                 :format(f.id,at,#now,tostring(f.before[at] or ''),now[at]))
             f.hb,f.labels=b,{f.before[at],now[at]}
@@ -2969,8 +2978,10 @@ function EquipPage.new(o)
                         base=h.preview -- The message in place of its label: no row more (closet/equip/hints.lua).
                     end
                     line=line or {}
-                    line[#line+1]=o.pad_device and o.pad_device() and {label,'UI_SpecialLeft',id='preview',base=base}
-                        or {label,'None',key='P',id='preview',base=base}
+                    -- Perf round 14 (run33: f_line 1.0 KB a pass on the idle Drone list): the hint table kept.
+                    line[#line+1]=o.pad_device and o.pad_device()
+                        and pace.hint('preview',label,'UI_SpecialLeft','preview',nil,nil,nil,base)
+                        or pace.hint('preview',label,'None','preview','P',nil,nil,base)
                 end
             end
             show_hints(line)
