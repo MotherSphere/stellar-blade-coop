@@ -1536,6 +1536,27 @@ return run('page', {
         eq(ST.lily_fit, nil, "Lily's closet choice off") eq(#s.wears, 0, "EVE's suit kept") eq(s.offs, 0)
         same(s.sb_equips, {'lily'}, "SB's equip told (closet/comrade_world.lua seeks her again)")
     end,
+    -- B19 (world comrades check of 111755e4): Lily's Clothes opens on her worn closet outfit (list.aim with her closet
+    -- choice, before the SB-equip rule). aim took SB's badge off after the rule's first read: SB's equip of that same
+    -- item later is still SB's equip and drops her closet choice.
+    a_lily_list_opens_on_her_worn_closet_outfit = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        ST.lily_fit = 'y'
+        local aims, filled, took = {}, false, false
+        function L.aim(fit) -- SB's badge off once a fill.
+            aims[#aims + 1] = fit or 'none'
+            if filled and not took then took, L.alias = true, nil; return true end
+            return false
+        end
+        L.kind, L.alias = 'lily', 'LilyCostume_001'; p.tick()
+        eq(aims[1], 'y', 'aimed at her closet choice')
+        filled = true; p.tick()
+        eq(L.alias, nil, "SB's badge off") eq(ST.lily_fit, 'y', 'not an SB equip')
+        L.alias = 'LilyCostume_001'; p.tick()
+        eq(ST.lily_fit, nil, "SB's equip of the item it badged before: her closet choice off")
+        same(s.sb_equips, {'lily'})
+        L.kind = 'suit'; local n = #aims; p.tick() eq(#aims, n, "EVE's Nano Suit list: no aim")
+    end,
     a_salon_rebuild_is_not_an_sb_equip = function()
         local p, s, L, S = make({Hair = 'h'})
         L.kind, S.up = nil, true

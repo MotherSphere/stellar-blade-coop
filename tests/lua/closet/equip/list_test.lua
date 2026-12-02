@@ -874,6 +874,54 @@ return run('list', {
             eq(List.BUTTONS[c[2]], c[3], c[3] .. ': an empty list answers by its button') eq(List.SLOT[c[3]], c[1])
         end
     end,
+    -- B19 (world comrades check of 111755e4): Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
+    -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
+    -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark
+    -- moves the badge at once (the drawn entries made again); the closet outfit off gives SB's badge back.
+    a_comrade_list_opens_on_its_worn_closet_outfit = function()
+        F.reset()
+        local items = sb(3, 9)
+        items[2].Equiped = true
+        local p = F.page({items = items, focused = 5})
+        local rows = {{id = 'custom:a', text = 'A', fit = 'a'}, {id = 'custom:b', text = 'B', fit = 'b', worn = true}}
+        local l, spy = make(p, {rows = function() return rows end})
+        eq(l.tick(), 'lily')
+        local a, b = p.lv.items[4], p.lv.items[5]
+        eq(b.Equiped, true, 'our worn row badged at the fill')
+        eq(l.worn_alias(), 'BS_1', "SB's badge before the aim")
+        eq(l.aim('b'), true, "SB's badge changed")
+        eq(items[2].Equiped, false, "SB's badge off") eq(b.Equiped, true) eq(l.worn_alias(), nil)
+        eq(p.lv.sel, b, 'the list opens on our row') eq(p.lv.scrolled, b, 'scrolled into view')
+        ok(F.count('RegenerateAllEntries') >= 1, 'drawn again')
+        ok(table.concat(spy.logs, ' | '):find("lily list opens on the worn b row, SB's BS_1 badge off", 1, true),
+            table.concat(spy.logs, ' | '))
+        p.lv.sel = nil
+        eq(l.aim('b'), false, 'once a list open') eq(p.lv.sel, nil)
+        local before = F.count('RegenerateAllEntries')
+        eq(l.mark('Equiped', function(r) return r.fit == 'a' end), false, "SB's badge stays off")
+        eq(a.Equiped, true) eq(b.Equiped, false, 'the badge moved') eq(items[2].Equiped, false)
+        eq(F.count('RegenerateAllEntries'), before + 1, 'the moved badge drawn at once')
+        eq(l.mark('Equiped', function() return false end), true, 'the closet outfit off')
+        eq(items[2].Equiped, true, "SB's badge back") eq(l.worn_alias(), 'BS_1')
+        eq(l.aim(nil), false, 'nothing taken off: nothing to give back')
+        -- LB/RB to Adam's Clothes in the same list: it opens on his own worn row.
+        local adam = sb(3, 10)
+        p.lv.items, p.lv.sel = adam, nil
+        eq(l.tick(), 'adam')
+        eq(l.aim('b'), false, 'no SB badge on his list') eq(p.lv.sel, p.lv.items[5], 'his list opens on his worn row')
+    end,
+    -- B19: EVE's Nano Suit list keeps SB's badge (SB's suit stays worn under the closet outfit); aim is for comrades.
+    the_nano_suit_list_keeps_sbs_badge = function()
+        F.reset()
+        local items = sb(3)
+        items[2].Equiped = true
+        local p = F.page({items = items, focused = 1})
+        local l = make(p, {rows = function() return {{id = 'custom:b', text = 'B', fit = 'b'}} end})
+        eq(l.tick(), 'suit')
+        eq(l.aim('b'), false) eq(p.lv.sel, nil)
+        eq(l.mark('Equiped', function(r) return r.fit == 'b' end), false)
+        eq(p.lv.items[4].Equiped, true) eq(items[2].Equiped, true, "SB's badge stays")
+    end,
     a_new_master_forgets_with_no_call = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})

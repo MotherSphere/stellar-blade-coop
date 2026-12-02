@@ -430,13 +430,15 @@ function EquipPage.new(o)
         -- A comrade's own choice (studio.comrade_wear), not EVE's.
         if Comrades.is(kind) then by.FullOutfit=studio.comrade_worn(kind)
         else for _,c in ipairs(worn()) do for _,s in ipairs(slots(c)) do by[s]=c.fit end end end
-        target.mark('Equiped',function(r)
+        local moved=target.mark('Equiped',function(r)
             if not r.fit then return false end
             for _,s in ipairs(Rows.SLOTS[kind] or {}) do if by[s]==r.fit then return true end end
             return false
         end)
         -- B14: salon.mark took SB's badge off for a closet hair: SB's Apply of that hair later is still read as SB's.
         if target==salon and salon_base then salon_alias=salon.worn_alias() end
+        -- B19: the same on a comrade's list (list.mark moved SB's badge).
+        if target==list and moved and base_kind==kind then base_alias=list.worn_alias() end
     end
     -- kind's closet choice off (an SB equip), when one is set.
     local function drop(kind,target)
@@ -2118,6 +2120,11 @@ function EquipPage.new(o)
                 if Debug.on and Comrades.is(kind) and not scanned[kind] and o.studio and o.studio.scan then
                     scanned[kind]=true
                     pcall(o.studio.scan, kind)
+                end
+                -- B19: a comrade's list opens on its worn closet outfit (our row marked, SB's badge off, the cursor
+                -- there), before equip_rules reads SB's badge.
+                if Comrades.is(kind) and list.aim and list.aim(studio.comrade_worn(kind)) and base_kind==kind then
+                    base_alias=list.worn_alias()
                 end
                 equip_rules(kind)
                 lap('rules')

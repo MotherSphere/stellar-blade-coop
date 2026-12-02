@@ -17,8 +17,13 @@
 -- image's framing) is read only for the rows drawn and AHEAD rows past the last drawn one, at the fill and at each
 -- change of the drawn entries (a scroll). A drawn row that got its icon late has its entries made again.
 -- owned: the set of ItemAlias names of SB's own rows read this tick.
--- List.new(o) -> {row_class, tick, hovered, native, worn_alias, sort_index, mark, refresh, select_id, forget, stop}:
--- see each function.
+-- List.new(o) -> {row_class, tick, hovered, native, worn_alias, sort_index, mark, aim, refresh, select_id, forget,
+-- stop}: see each function.
+-- B19 (world comrades check of 111755e4): on a comrade's Clothes list the comrade's closet outfit is the worn one, as
+-- the Hair Salon's closet hair (closet/equip/salon.lua aim and mark): our row of it carries the Equiped badge, SB's
+-- badge goes off (given back when the closet outfit comes off), the list opens on our row. EVE's Nano Suit list keeps
+-- SB's badge: SB's suit stays worn under the closet outfit there. The drawn entries are made again
+-- (RegenerateAllEntries) when a mark changed a row, so the badge moves at once.
 --
 -- Facts:
 --   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:641 path of the copy row],
@@ -307,6 +312,8 @@ function List.new(o)
     local said_kind=false -- The visible list that read no kind logged.
     local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
+    local aimed,marked=false,false -- aim moved the selection in this list open; aim marked the rows of this fill.
+    local gone=nil -- The ItemAlias of SB's row whose Equiped badge a comrade's closet outfit took off.
     -- Raw name keys -> words (closet/equip/names.lua; o.text: the string table, for tests).
     local names=Names.new({log=log,text=o.text})
     local entries_sig=nil -- The drawn entries' full names at the last words pass.
@@ -430,7 +437,7 @@ function List.new(o)
         hid=nil
     end
     local function off(set)
-        up=false
+        up,aimed=false,false
         show_detail(set)
         return nil
     end
@@ -550,6 +557,7 @@ function List.new(o)
             return
         end
         base=#sb
+        marked=false
         pend={stage='owned',sb=sb,j=1,owned={},i=1,src=src,marks={},want=want}
         step_fill(lv)
     end
@@ -666,15 +674,77 @@ function List.new(o)
         if memo.sb==sb then memo.worn=worn end
         return worn[1],worn[2]
     end
+    -- B19: SB's badge on a comrade's list. on: one of ours is worn, SB's badge goes off (gone keeps its alias; another
+    -- alias is SB's own equip after it and stays). Off: gone's badge back unless SB marked another row. True when a
+    -- badge changed.
+    local function sb_badge(lv,on)
+        local changed=false
+        if on then
+            for _,s in ipairs((split(lv))) do
+                local a=U.text(s.o.ItemAlias)
+                if s.o.Equiped==true and (gone==nil or a==gone) then gone=a; s.o.Equiped=false; changed=true end
+            end
+        elseif gone then
+            local back=nil
+            for _,s in ipairs((split(lv))) do
+                if s.o.Equiped==true then back=nil; break end
+                if U.text(s.o.ItemAlias)==gone then back=s.o end
+            end
+            if back then back.Equiped=true; changed=true end
+            gone=nil
+        end
+        if changed then memo.worn=nil end
+        return changed
+    end
     -- prop set to fn(row)==true on each of our rows that still lives in the live list (the page's worn and
-    -- favourite marks). No read of a freed list.
+    -- favourite marks). No read of a freed list. On a comrade's list an Equiped mark moves SB's badge (sb_badge). The
+    -- drawn entries made again when a value changed. True when an SB badge changed.
     function self.mark(prop,fn)
-        if not live_list() then return end
+        local lv=live_list()
+        if not lv then return end
         if pend then pend.marks[prop]=fn end -- Rows the running fill adds later take it too.
+        local changed,any=false,false
         for _,k in ipairs(kept) do
             local x=U.valid(k.o)
-            if x and full(x)==k.full then x[prop]=fn(k.row)==true end
+            if x and full(x)==k.full then
+                local v=fn(k.row)==true
+                if x[prop]~=v then x[prop]=v; changed=true end
+                any=any or v
+            end
         end
+        local sb=prop=='Equiped' and Comrades.is(kind) and sb_badge(lv,any)
+        if sb then changed=true end
+        if changed then pcall(function() lv:RegenerateAllEntries() end) end
+        return sb==true
+    end
+    -- B19: the comrade's closet outfit fit (nil: none) on its Clothes list once our rows are in: our row of fit marked
+    -- Equiped and SB's badge off once a fill, the selection on our row and scrolled into view once a list open (the
+    -- page then previews it). Display only. True when an SB badge changed (the page reads SB's worn row again).
+    function self.aim(fit)
+        local lv=filled and Comrades.is(kind) and live_list()
+        if not lv then return false end
+        if not fit then
+            local back=sb_badge(lv,false)
+            if back then pcall(function() lv:RegenerateAllEntries() end) end
+            return back
+        end
+        local mine,took=nil,false
+        for _,k in ipairs(kept) do
+            local x=U.valid(k.o)
+            if x and full(x)==k.full and k.row.fit==fit then mine=mine or x end
+        end
+        if not mine then return false end
+        if not marked then
+            marked=true
+            took=self.mark('Equiped',function(r) return r.fit==fit end)
+        end
+        if aimed then return took end
+        aimed=true
+        lv:BP_SetSelectedItem(mine)
+        pcall(function() lv:BP_ScrollItemIntoView(mine) end)
+        log(('equip: %s list opens on the worn %s row%s'):format(tostring(kind),fit,
+            gone and (", SB's "..gone..' badge off') or ''))
+        return took
     end
     -- On an open Nano Suit, comrade Clothes, Earring or Face Decorations list: our rows added when missing (none on
     -- Face Decorations), the detail panel written on ours; the kind.
@@ -704,7 +774,8 @@ function List.new(o)
             name_title(not hiding() and child(set,'WB_DetailSelect'))
             return nil
         end
-        if k~=kind then kind,filled,pend=k,false,nil end
+        -- B19: another list (LB/RB) opens on its own worn row.
+        if k~=kind then kind,filled,pend,aimed=k,false,nil,false end
         -- A running fill goes on (its stages keep the list as it found it); a list not intact after it is filled again.
         if dirty or (not pend and not intact(sb,mine)) then fill(lv,sb,mine) elseif pend then step_fill(lv) end
         local row=self.hovered()
@@ -743,6 +814,7 @@ function List.new(o)
         wk,bk,named_at={},{},{}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
+        aimed,marked,gone=false,false,nil
     end
     -- Our rows out of SB's live list, its detail panel's visibility back, then forget.
     function self.stop()
