@@ -4507,8 +4507,8 @@ return run('page', {
         ok(after <= before + 0.05, ('%.3f KB a frame after, %.3f before'):format(after, before))
     end,
     -- Perf round 10 (run30: f_input 2.1 KB a pass idle on the Presets Delete Yes/No page): on a real online page with
-    -- the pointer still, the kit ticks (its hover test, Page.under, and its draw) once an EquipPage.STILL s, not each
-    -- frame, and the pointer is read once a pass. A pointer move reaches the kit's hover test in the same frame.
+    -- the pointer still, the kit ticks (its hover test Page.under and its draw) once an EquipPage.STILL s, not each
+    -- frame. The pointer is read once a pass. A pointer move reaches the kit's hover test in the same frame.
     an_idle_closet_page_frame_allocates_under_a_tenth_of_a_kb = function()
         local Page = require('ui.kit.online_page')
         local find, construct, under = StaticFindObject, StaticConstructObject, Page.under
