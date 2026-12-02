@@ -423,7 +423,15 @@ and the `MX13_DLC02_40_EnvS_611_ToClose` sequence) and opens both on its death.
 
 Its death also enables the fan levers 023 to 025 (`DLC02_40_E_EnvC_631` to `633`), which start disabled. The fallback
 Lion of `coop mxiii boss` has no spawn row and so no EventOnDead: `boss.lua` fires the same three events with
-`CreateSBZoneEvent` kind 10 when it reads that Lion dead [inference: never run in game]. A save whose Lion died on a
+`CreateSBZoneEvent` kind 10 when it reads that Lion dead (read in Ghidra on build 26123051, never run in game). Its exec
+(`0x142669a50`) refuses kind 35 (`ZoneEvent_Max`) and a None name, then queues an event of that kind and name on the
+game's message queue (`FUN_141a98bc0()` `+0x50`). The queue's handler (`FUN_141abdd80`) passes it to the world's
+RunEvent (`FUN_141ca5a10`) with the local player as the caster, as a spawn row's EventOnDead would run it. Kind 10 is
+`ZoneEvent_ZoneEnvControl` (`ESBZoneEventType` value 10), whose case (`FUN_141ca3000`) finds the EventEnvControlTable
+row of that name (`FUN_141cb5b10`, table index `0x2f`), checks its condition and applies it to the row's `EnvSpawnAlias`
+(`+0x14`). Rows 631 to 633 are `EnvControlType` 1 with `Activate` 1 and no tag: a loaded lever is enabled through its
+own call (vtable `+0x78`); an unloaded one gets the value in its zone record, which SB hands to the lever's logic object when it makes it
+(`FUN_141d207c0`). A save whose Lion died on a
 build without these rows keeps its levers disabled and needs a new run. `world/maps/matrix13/level/fans.lua` holds each
 cooked rotor's RotatingMovementComponent off until that fan's lever reads On, so the fans stand still from arrival
 without a cook change. It walks for the rotors once under the arrival's black, then finds them by path. Lever 023's On
@@ -431,8 +439,16 @@ also fires scene 4G.
 
 The counters, the zone 2 wave triggers, the 14 zone 3 and fan room arena doors and every opener a lock disables (D7's)
 are `ResetZone` (2), as SE_08's counter `SE_08_EnvS_090` is: if EVE dies in an arena, the zone reset puts them back, the
-arena doors to their Open start, the other doors keep their saved state, and the next fight locks them again (that a
-death resets ResetZone rows and keeps Save rows is not traced).
+arena doors to their Open start, the other doors keep their saved state, and the next fight locks them again.
+
+What the code shows on build 26123051: the death screen's respawn (`FUN_141e47070`, the `DeadUI_RespawnLoading` fade)
+calls `FUN_141cdb440`, which asks a zone reset (`FUN_141cdbbc0`, reset type 2 at world `+0xb84`) when the respawn camp
+is in the same world. Otherwise it asks a world change. A row gets a zone record only when its `SaveType` is not None
+(`FUN_141d14620` reads the row's byte at `+0x6c`). The record keeps that type at `+0x1c` (`FUN_141aaac00`;
+`ESBZoneObjSaveType`: None 0, Save 1, ResetZone 2, SaveWithTransform 3, ResetZoneWithTransform 4). Where the reset
+sorts the records by that type was not found: the reset steps (`FUN_141c12080`, `FUN_141c12e00`, `FUN_141c12ff0`,
+`FUN_141c13180`) work on lists built elsewhere. `ASBZoneEnvActor`'s own functions run in the protected part of the
+binary. So a death asks a reset; that it puts back ResetZone rows and keeps Save rows is still not read.
 
 The zone 2 waves moved to new triggers 601 to 603 (the cooked boxes inside each arena doorway), which also shut the
 arena gate behind EVE but leave switches 005, 007 and 009 alone; triggers 001, 005 and 006 go back to their shipped
@@ -500,8 +516,12 @@ match the proxies on the rail line only.
 
 A ledge gets the climbing mesh `006_B_SM`. A rope gets its drop (`RopeDistanceB`) and the `EnvActorName` of its row
 (R28's `DLC02_10_EnvS_642`, zone 4's `DLC02_40_EnvS_022`), which its winch turns On; gate 435's ladder gets
-`DLC02_10_EnvS_437`, the row the gate's lever turns On. Whether an SBZoneEnvActor spawned after its zone's rows were
-made registers with its row is untested.
+`DLC02_10_EnvS_437`, the row the gate's lever turns On. On build 26123051 SB makes an env row's logic object when the
+zone's rows are created (`FUN_141d207c0`, `ZoneEnvFunc_CreateEnvObject`): it looks for the row's actor, logs
+`PendingBind` and marks the object (`+0x50`) when there is none yet. It then lists the object by its alias
+(`FUN_141fd8240` into `+0x60`, through `FSBZone::AppendObjectInstance`, `FUN_141fd9fe0`). The row's events reach that
+object whether or not an actor is bound. Whether a late actor binds to a pending object was not read: the bind runs in
+`ASBZoneEnvActor`'s protected code (its `SetEnvActorName` exec jumps into it). Untested in game.
 
 A cooked map never reruns a placed actor's construction script, so these values must reach the actor at spawn. The spawn
 is deferred (`BeginDeferredActorSpawnFromClass`, the fields, `FinishSpawningActor`); if that call fails, `SpawnActor`
@@ -576,7 +596,9 @@ writes its own `[MX] [MXBREAK]` line only when it did not spawn as listed: not s
 proxy in the cook (the R23 box). After the last entry come one line per class, the spread and the total; a spread cut
 short gives one `spread stopped after` line with the entries it reached, the spawns and hidden proxies so far, and why.
 Each PC spawns its own boxes, so a box broken on one PC stays whole on the other. Whether a ZoneEventActor spawned after
-its level loaded registers with its row and breaks is untested.
+its level loaded registers with its row and breaks was not read on build 26123051 (its reset,
+`FSBZoneEventActorLogicObject::Reset`, `FUN_141c06630`, works on a logic object by GUID, as the env rows' objects do)
+and is untested.
 
 ### Export
 
@@ -667,8 +689,11 @@ every row of this batch family.
 
 Not run in game. The first run has to show `mxrecords=rows added=100/100`, the prompt at each of the 25 spots, the
 reader's text with its line breaks, the tile opening with the group counter, no Steam popup, and the tile still open
-after a reload. Whether the achievement system fires for rows added at the title and whether `BP_Env_Empty_Arrow` shows a
-reading prompt are [inference].
+after a reload. On build 26123051 an achievement's progress (`FSBActorProgressAchievement::Execute`, `FUN_141b1c4c0`)
+reads its AchievementTable row by ID at the time it runs (`FUN_141a2cfe0`, table index `0x49`), so a row added at the
+title is found there. Which code turns an env row's `CallPuzzle` into that progress was not found, so whether the
+system fires for the added rows is still [inference]. `BP_Env_Empty_Arrow` is a blueprint, not code of the binary:
+whether it shows a reading prompt cannot be read in Ghidra and needs the game run above.
 
 ## Open questions
 

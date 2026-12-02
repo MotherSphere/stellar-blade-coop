@@ -25,7 +25,9 @@
 -- A ledge gets the shipped climbing mesh 006_B_SM (its grab line on the actor's +Y). A rope gets its drop
 -- (RopeDistanceB) and, with a ladder bound to a row, its EnvActorName, the name its env row looks for: rope rows start
 -- Off (hidden) until their winch turns them On, and ladder gate 435's lowered ladder starts with its row 437 Off.
--- [inference] Whether an SBZoneEnvActor spawned after its zone's rows were made registers with its row is untested.
+-- [inference] Whether an SBZoneEnvActor spawned after its zone's rows were made registers with its row is untested. On
+-- build 26123051 SB makes the row's logic object with the zone (FUN_141d207c0, PendingBind when no actor is there yet);
+-- the late bind runs in ASBZoneEnvActor's protected code and was not read.
 local U=require('core.unreal')
 local Keep=require('core.keep')
 local N=require('core.player')
