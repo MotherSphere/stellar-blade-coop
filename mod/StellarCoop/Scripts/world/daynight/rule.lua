@@ -58,7 +58,11 @@ Rule.MAPS={
     ['/game/art/bg/worldmap/dungeon_p/epilogue_p']={cycle='fixed'},
     -- The Terrace hall: its cooked light is a moon (Rule.TERRACE gives its day).
     ['/game/sbo_lobby/lobby_terrace']={cycle='on',hz=8,heading=65,sky='engine',engine=HALL,terrace=true},
-    ['/game/sbo_world/xion_p']={cycle='fixed'}, -- SBO Xion: the day its module sets (world/maps/sboxion).
+    -- SBO Xion: its module's day table picks the live volumes first, then the cycle draws the hour on them. Its pak
+    -- streams SB's E04_SkySphere_01, so Xion's domes. No story-night flag: the day table keeps that volume off.
+    ['/game/sbo_world/xion_p']={cycle='on',hz=8,heading=205,sky='painted',stars='night_dome',
+        day_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere2',
+        night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT'},
     ['/game/lobby/lobby']={cycle='fixed'}, -- The title world.
 }
 -- SB's star sky of the Nest's night ending, the material of SBO's star layer.

@@ -104,6 +104,7 @@ row is never touched.
 | Eidos 7 (F02) | real, SkyCreator stars | 8 | 88 |
 | Eidos 9 (F01) | real, SkyCreator stars | 8 | 88 |
 | Xion (E04) | painted, SB's night dome | 8 | 205 |
+| SBO Xion | painted, SB's night dome | 8 | 205 |
 | Matrix 11 | real, SBO's star layer | 8 | 172 |
 | Spire 4 (B07) | real (four domes), SkyCreator stars | 8 | 242 |
 | NIKKE minigame, Waste | real, SBO's star layer | 8 | 60 |
@@ -115,6 +116,12 @@ row is never touched.
 These maps keep their fixed light: the NIKKE boss arena (a night map, SBO's free-for-all arena), the prologue's beach
 (G03), the Nest (C05, covered, with story skies), Altess Levoire, Abyss Levoire, the ending and the epilogue and the
 title world.
+
+SBO Xion streams SB's own `E04_SkySphere_01`, so it has Xion's two domes. Its module first writes the day table (which
+volumes are live, its `sboxion: light: ...` line), then the cycle draws the hour on those volumes (the `daynight: cycle
+8 205` line after it). The cycle reads each element's values after the day table: `bActiveVolume` changes a volume's
+weight only, so no night value becomes an original. The story-night flag is left out of its row: the day table keeps
+that volume off.
 
 The Terrace hall was built as a night hall: its cooked light is a moon (1.4 lux, 8500 K), its height fog holds a star
 cube with a strong blue tint and 24 lamps of `Lobby_Terrace_Lounge` have a name that starts with `night`. While the sun
