@@ -50,6 +50,17 @@ local function per_pass(read)
         return v
     end
 end
+-- Perf round 10 (run30: f_line 0.6 KB a pass, the language read each pass): inside passes a read kept for up to s
+-- seconds (os.clock) across passes; outside a pass each call reads again.
+local function per_while(s,read)
+    local at,v=-math.huge,nil
+    return function()
+        if not in_pass then return read() end
+        local now=os.clock()
+        if now>=at then at,v=now+s,read() end
+        return v
+    end
+end
 local game_paused=per_pass(function() return M.kit~=nil and M.kit.paused(true) end)
 -- Perf round 9 (run23: dress 0.4 KB a pass idle): the dress, its head part and thumbs ask paused several times a pass;
 -- kit.paused (a pcall closure and the controller) runs once a pass.
@@ -163,7 +174,8 @@ local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
     installed=M.closet.installed,presets=M.closet_presets})
 local T=require('ui.text')
-local all_words=per_pass(function() return M.words and M.words() or T.en end)
+-- A language change shows within a second.
+local all_words=per_while(1,function() return M.words and M.words() or T.en end)
 local function words() return all_words().closet end
 -- The worn choices as Rows takes them: {[slot]=fit}; a whole fit by its own Slot.
 local function worn()
@@ -339,6 +351,10 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     -- The Custom sort's rows by the sorted list's kind: the CNS earrings on SB's Earring list (B22), else EVE's outfits.
     custom_rows=function(kind) return rows_of(kind=='earring' and 'earring' or 'suit',{},'custom') end,
     region_list=region_list,words=all_words,
+    -- The online page's guide words (ui/text/guide.lua) in the game's language, kept as the words.
+    guide_words=per_while(1,function()
+        return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
+    end),
     -- The native input reads on one kept coroutine, the ones that do not consume kept for the pass (closet/reads.lua).
     reads=require('closet.reads').new({M=M,pass=closet_pass}),
     hints=require('closet.equip.hints').new({master=function()
@@ -595,9 +611,7 @@ equip=function(M,Ui)
             equip.list.refresh()
         end,
         pause_page=equip.pause_page,lap=equip.lap,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
-        guide_words=function()
-            return require('ui.text.guide').pick(M.kit and M.kit.language(),M.settings and M.settings.ui_language)
-        end,
+        guide_words=equip.guide_words,
         theme=Ui and Ui.THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
         pad_bits=equip.reads.pad_bits,dpad_held=equip.reads.dpad_held,nav_presses=equip.reads.nav_presses,

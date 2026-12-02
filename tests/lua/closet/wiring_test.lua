@@ -796,6 +796,24 @@ local tests = {
         p.master.GetAddress = addr
         same(logged, {}, 'nothing raised')
     end,
+    -- Perf round 10 (run30: f_line 0.6 KB a pass, the language read each pass): inside passes the words are read at
+    -- most once a second (os.clock), not once a pass.
+    words_read_once_a_second_across_passes = function()
+        local F = dofile('tests/lua/closet/equip/fakes.lua')
+        F.reset()
+        local p = F.page({items = {F.row(0), F.row(1)}, focused = 1})
+        local M, _, logged = wire({})
+        local langs = 0
+        M.pause_tab = {master = function() return p.master end}
+        M.kit.paused = function() return true end
+        M.words = function() langs = langs + 1; return require('ui.text').en end
+        M.pause_page = function() return 1 end
+        local t0 = os.clock()
+        for _ = 1, 100 do M.closet.tick() end
+        local runs = math.floor(os.clock() - t0) + 1
+        ok(langs <= runs, langs .. ' language reads in 100 passes (' .. runs .. ' s)')
+        same(logged, {}, 'nothing raised')
+    end,
     -- Until main/ui.lua's step equip builds the page, M.closet_equip answers nothing; the rows read the page's filter.
     the_page_owns_the_filter = function()
         local M, _, _, given = wire({})
