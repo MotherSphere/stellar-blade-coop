@@ -834,6 +834,25 @@ function EquipPage.new(o)
     end
     -- f (pace.fav_bar) with its labels before the switch: the one hint whose label changed since, Collapsed.
     function pace.sb_fav_hide(f)
+        -- Game check of f477f5c4: SB shows the hint again right after it was Collapsed (a later Refresh). While our
+        -- row stays, the hint found is read each frame and Collapsed again; one rebuilt by SB is found by its labels.
+        if f.hb then
+            local b=U.valid(f.hb)
+            if not b then
+                f.hb=nil
+                local box=U.valid(f.w) and U.valid(f.w.ButtonHorizontalBox)
+                for i=0,(box and tonumber(box:GetChildrenCount()) or 0)-1 do
+                    local c=U.valid(box:GetChildAt(i))
+                    local t=c and pace.label(c)
+                    if t and (t==f.labels[1] or t==f.labels[2]) then f.hb,b=c,c; break end
+                end
+            end
+            if b and b:IsVisible() then
+                b:SetVisibility(1)
+                if not f.again then f.again=true; log("equip hints: SB's Favorite hint shown again on our "..f.id..' row: Collapsed again') end
+            end
+            return
+        end
         if not f.before then return end
         if not (U.valid(f.w) and full(f.w)==f.full) then f.before=nil; return end
         f.tries=f.tries+1
@@ -846,6 +865,7 @@ function EquipPage.new(o)
             b:SetVisibility(1) -- Collapsed.
             log(("equip hints: SB's Favorite hint hidden on our %s row (hint %d of %d: '%s' -> '%s')")
                 :format(f.id,at,#now,tostring(f.before[at] or ''),now[at]))
+            f.hb,f.labels=b,{f.before[at],now[at]}
             f.before=nil
         elseif n>1 or f.tries>=pace.FAV_TRIES then
             why('fav_hide',("SB's Favorite hint not told in its bar (%d labels changed in %d frames): it stays")
