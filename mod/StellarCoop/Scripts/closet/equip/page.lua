@@ -986,6 +986,46 @@ function EquipPage.new(o)
             ..' its list type' or ''))
         pace.sb_fav_hide(pace.fav_bar) -- A Refresh run at once: found now.
     end
+    -- B37 (game check of ffff77e3: SB's 'Unequip' (Space) on Custom rows EVE does not wear): SB's bar type follows its
+    -- row worn: Equip for a row not worn, UnEquip for a worn one, each with or without _FavoritesOff [V Ghidra 26123051:
+    -- SBO_EquipInven_SetIndicator (FUN_141dce9a0) tests its second argument (0x141dcec44) and writes
+    -- WB_Common_Indicator.IndicatorType, then sends it 'Refresh']. On the Custom list SB's bar keeps the type of SB's
+    -- hidden row. The Custom row under the cursor (row, nil off it) gets the same from its fit worn, the Favorite part
+    -- of SB's type kept; SB's type back when the row leaves (while the bar still reads ours). Pure Lua while the row and
+    -- its worn mark stay; the bar is read again once a List.QUIET s (SB's refill writes its own type). One line a type.
+    -- pace.bar: {want, w, full, was, set, at}.
+    function pace.sb_equip(row)
+        local b=pace.bar
+        local want=row and (row.worn and 'UnEquip' or 'Equip') or nil
+        if b and b.want==want and clock()<b.at then return end
+        if b and b.w and b.want~=want then
+            pace.bar=nil
+            if U.valid(b.w) and full(b.w)==b.full and U.text(b.w.IndicatorType)==b.set and b.set~=b.was then
+                b.w.IndicatorType=FName(b.was)
+                b.w:EventNotification('Refresh')
+            end
+            b=nil
+        end
+        if not want then pace.bar=nil; return end
+        local w=b and b.w and U.valid(b.w) and full(b.w)==b.full and b.w
+        if not w then local m=menu(); w=m and U.valid(m.WB_Common_Indicator) end
+        local now=w and U.text(w.IndicatorType)
+        local base=now and now:gsub('_FavoritesOff$','')
+        if base~='Equip' and base~='UnEquip' then
+            why('bar type '..tostring(now),("SB's bar reads %s on our Custom row: no Equip or UnEquip to set (B37)")
+                :format(tostring(now)))
+            pace.bar={want=want,at=clock()+List.QUIET}
+            return
+        end
+        local set=want..now:sub(#base+1)
+        local was=b and b.w and now==b.set and b.was or now -- SB's own type: the bar's unless it still reads ours.
+        pace.bar={want=want,w=w,full=b and b.full or full(w),was=was,set=set,at=clock()+List.QUIET}
+        if now==set then return end
+        w.IndicatorType=FName(set)
+        w:EventNotification('Refresh')
+        why('bar '..set,("SB's bar on our Custom row: %s -> %s, as the row is %s (B37)"):format(now,set,
+            row.worn and 'worn' or 'not worn'))
+    end
     -- The root's child count of master m, or nil.
     local function children(m)
         local ok,n=pcall(function() return tonumber(U.valid(U.valid(m.WidgetTree).RootWidget):GetChildrenCount()) end)
@@ -2846,6 +2886,10 @@ function EquipPage.new(o)
                     end
                 end
             end
+            -- B37: SB's Equip or Unequip hint on the Custom row under the cursor as it is worn (pace.sb_equip).
+            local crow=custom_only() and not cam_on and region.seen() or nil
+            local fine_eq,e_eq=pcall(pace.sb_equip,crow and crow.fit and crow or nil)
+            if not fine_eq then why('sb_equip',"SB's Equip hint on our Custom row: "..tostring(e_eq)) end
             -- A custom outfit row of SB's list: its favourite mark (G, R3, a click on this hint).
             local fr=#stack==0 and not cam_on and cur and cur.target==list and cur.row
             local fav_id=fr and fr.fit and fr.id:find('^custom:') and fr.id or nil
@@ -3025,6 +3069,8 @@ function EquipPage.new(o)
         cam_bars={}
         pcall(pace.sb_fav,nil) -- SB's Favorite hint back while its bar still reads ours.
         pace.fav_bar=nil
+        pcall(pace.sb_equip,nil) -- B37: SB's Equip or UnEquip type back while its bar still reads ours.
+        pace.bar=nil
         top(false)
         sticks(false)
         at=-math.huge

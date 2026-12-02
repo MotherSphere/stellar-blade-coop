@@ -2616,6 +2616,49 @@ return run('page', {
         eq(fav_hint(), nil, 'an SB row: no hint')
         eq(p.key('fav'), false) eq(#s.fav_calls, 3, 'an SB row: no call')
     end,
+    -- B37 (game check of ffff77e3): SB's bar showed 'Unequip' (Space) on Custom rows EVE does not wear: it kept the
+    -- type of SB's hidden worn row. SB's rule on its own rows: Equip for a row not worn, UnEquip for a worn one, the
+    -- Favorite part kept. A Custom row gets it from its fit worn; SB's type back when the Custom list closes. Space
+    -- there: hold 1 keeps SB's Confirm (state 2's FUN_141db7110, SB's equip or unequip of its hidden row) from SB, so
+    -- only our outfit goes on or off; SB's worn suit is never touched.
+    custom_rows_take_sbs_equip_or_unequip_hint = function()
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        local bar = F.widget('WB_Common_Indicator', 4)
+        bar.IndicatorType = 'UnEquip' -- SB's hidden row: its worn suit.
+        local refreshes = 0
+        function bar:EventNotification(name) if name == 'Refresh' then refreshes = refreshes + 1 end end
+        s.master.WB_Common_Indicator = bar
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        function R.mark(slot, fit) for _, r in ipairs(R.rows) do if r.slot == slot then r.worn = r.fit == fit or nil end end end
+        R.rows[1].worn = true -- custom:x worn.
+        R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'Equip', 'a row not worn: Equip') eq(refreshes, 1)
+        for _ = 1, 3 do s.now = s.now + 0.1; p.tick() end
+        eq(refreshes, 1, 'idle: nothing more')
+        R.sel = R.rows[1]; s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'UnEquip', 'the worn row: UnEquip')
+        -- SB's refill writes its own type: ours again within a List.QUIET s.
+        R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'Equip')
+        bar.IndicatorType = 'UnEquip_FavoritesOff'
+        s.now = s.now + require('closet.equip.list').QUIET; p.tick()
+        eq(bar.IndicatorType, 'Equip_FavoritesOff', "ours again, SB's Favorite part kept")
+        -- Space on the row not worn: hold 1 (SB's Confirm kept); our outfit on, SB's suit untouched.
+        eq(held(s), 1, "the Custom list keeps SB's Confirm")
+        local wears = #s.wears
+        p.key('select')
+        eq(#s.wears, wears + 1) same(map(s.wears[#s.wears]), {FullOutfit = 'y'}, 'ours worn')
+        eq(held(s), 1, 'still held')
+        s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'UnEquip_FavoritesOff', 'worn now: Unequip')
+        eq(count(s.logs, "equip: SB's bar on our Custom row: UnEquip -> Equip, as the row is not worn (B37)"), 1)
+        -- Back closes the Custom list: SB's type back.
+        p.key('back')
+        eq(p.sort(), nil)
+        s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'UnEquip_FavoritesOff', "SB's type back (it read this at the row's first read)")
+    end,
     -- B17 (world comrades check of 111755e4): on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our
     -- custom row SB's WB_Common_Indicator takes its FavoritesOff type (one Refresh), our clickable hint stays; on our
     -- other rows its type comes back; on an SB row SB's own type is left alone; Lily's list as the Nano Suit list.
