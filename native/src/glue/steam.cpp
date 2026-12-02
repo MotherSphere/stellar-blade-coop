@@ -582,6 +582,7 @@ bool names_linked = false;
 coop::pose::SlotWatch names_slots;
 // Link::solo_pair() at the last pass: story together and the shared fight send nothing to the pair while it holds.
 bool pair_paused = false;
+uint64_t next_clock = 0;  // The next read of Steam's server time for the world clock: every 60 s.
 uint64_t next_vitals = 0; // Our vitals are read every 100 ms in a chat session (500 after a read over 1 ms).
 bool switched_off = false; // coop off: until the game restarts, only coop status and coop report get an answer.
 std::wstring command_line;
@@ -1026,6 +1027,14 @@ bool step() {
         if (uint64_t user = chat_user.exchange(0))
           link->member_update({chat_lobby.load(), user, 0, chat_state.load()});
         link->tick(GetTickCount64(), request, join, session);
+        // Steam's server time for the world clock (glue/tick/clock_shared.inc), every 60 s; none without the export.
+        if (const uint64_t now = GetTickCount64(); api.server_time && now >= next_clock) {
+          next_clock = now + 60000;
+          void *utils = api.utils();
+          if (const uint32_t server_s = utils ? api.server_time(utils) : 0)
+            if (const std::string said = coop::pose::clock_measure(server_s); !said.empty())
+              event(said);
+        }
         if (link->take_report())
           write_report();
         if (const std::string blocks = link->take_blocks(); !blocks.empty()) {

@@ -354,4 +354,23 @@ inline int64_t slew(int64_t current, int64_t target, uint64_t dt_ms) {
   return current - target <= step ? target : current - step;
 }
 
+// The clock offset: the target from the 60 s measures, the one in use slewed toward it.
+struct Offset {
+  int64_t target = 0, used = 0;
+  Src src = Src::pc;
+  uint64_t carry = 0; // The ms of step() not yet turned into slew (dt mod 4).
+  // A whole-second measure of server time minus the PC clock, in ms. True when the source changed.
+  bool measure(int64_t measured_ms) {
+    target = next_offset(target, measured_ms);
+    const Src was = src;
+    src = target != 0 ? Src::steam : Src::pc;
+    return src != was;
+  }
+  void step(uint64_t dt_ms) {
+    const uint64_t d = dt_ms + carry;
+    carry = d % 4;
+    used = slew(used, target, d - carry);
+  }
+};
+
 } // namespace coop::worldclock

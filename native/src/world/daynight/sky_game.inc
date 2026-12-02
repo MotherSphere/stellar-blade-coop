@@ -41,13 +41,6 @@ sky::Want sky_unpack(uint64_t v) {
   w.heading = uint16_t(v >> 32);
   return w;
 }
-// The PC's UTC clock in ms since 1970: every SBO player's sky follows it.
-uint64_t utc_ms() {
-  FILETIME ft;
-  GetSystemTimePreciseAsFileTime(&ft);
-  const uint64_t t = uint64_t(ft.dwHighDateTime) << 32 | ft.dwLowDateTime; // 100 ns since 1601.
-  return (t - 116444736000000000ULL) / 10000;
-}
 
 // SB's player controller, its world and that world's WorldSettings, each pointer checked: 0 for a missing link.
 void sky_reach(uintptr_t &world, uintptr_t &settings) {
@@ -62,7 +55,7 @@ void sky_reach(uintptr_t &world, uintptr_t &settings) {
 __declspec(noinline) void sky_body(const sky::Want &want) {
   uintptr_t world = 0, settings = 0;
   sky_reach(world, settings);
-  const sky::State s = sky_writer.pass(world, settings, want, utc_ms());
+  const sky::State s = sky_writer.pass(world, settings, want, now_ms()); // The shared clock (glue/tick/clock_shared.inc).
   sky_elements = sky_writer.elements();
   sky_sunlit = sky_writer.sunlit();
   sky_overlay = sky_writer.overlay();

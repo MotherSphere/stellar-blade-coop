@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // game/worldclock.h on the build machine: the clock, the region table, the calendar's rates, ramps and overlays, the
-// bolts, the overrides, the forecast, the offset rules and 20 pinned spells.
+// bolts, the overrides, the forecast, the offset rules, the offset itself and 20 pinned spells.
 #include "game/worldclock.h"
 
 #include <cassert>
@@ -235,6 +235,19 @@ int main() {
   assert(next_offset(0, 2000) == 0 && next_offset(0, 3500) == 3500 && next_offset(3500, 2000) == 2000);
   assert(next_offset(3500, 1000) == 0 && next_offset(0, -3500) == -3500 && next_offset(0, 3000) == 0);
   assert(slew(0, 3500, 1000) == 250 && slew(3500, 0, 100) == 3475 && slew(10, 12, 1000) == 12);
+  {
+    Offset off;
+    assert(off.measure(3500) && off.src == Src::steam && off.target == 3500);
+    assert(!off.measure(3400) && off.src == Src::steam && off.target == 3400);
+    off.target = 3500;
+    for (int i = 0; i < 20; ++i) {
+      const int64_t was = off.used;
+      off.step(250);
+      assert(off.used - was >= 0 && off.used - was <= 63);
+    }
+    assert(off.used == 1250);
+    assert(off.measure(1000) && off.target == 0 && off.src == Src::pc);
+  }
 
   // 13. Golden: 20 spells pinned, (day, region day % 10) -> kind, start, length. A change here is a calendar change.
   {

@@ -384,6 +384,8 @@
 #include "online/photo/freeze_game.inc"
 #include "online/session/options_game.inc"
 #include "online/lobby/hud_game.inc" // After freeze_game_shared.inc: its MakeName.
+// After pose_game_shared.inc (clock_us): the shared clock the sky and weather parts read.
+#include "glue/tick/clock_shared.inc"
 #include "world/daynight/sky_game.inc" // After freeze_game_shared.inc: its controller reach.
 #include "online/lobby/loading_game.inc"
 #include "glue/tick/quests_game_shared.inc"
@@ -609,6 +611,7 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   QueryPerformanceCounter(&entry);
   if (blocked) // The closet's subclass of the game window, given back once after coop off.
     wheel_give_back();
+  clock_step(); // The world clock's offset slewed toward Steam's (glue/tick/clock_shared.inc): no game memory.
   if (engine_on && !blocked)
     guarded_tick();
   // Her drone for the capture, its own latch: a look each second while her capture is live, none after coop off or its

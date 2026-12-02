@@ -394,6 +394,10 @@ void options_pass(bool linked);
 std::string ask_loading();
 // Every pass: logs the game thread's answer to the last lift and its fault.
 void loading_pass();
+// The world clock (glue/tick/clock_shared.inc, game/worldclock.h), worker thread, every 60 s with Steam: Steam's server
+// time in Unix seconds sets the offset the game thread slews toward. Returns a log line when its source changed (pc or
+// steam), else empty.
+std::string clock_measure(uint32_t server_s);
 // The day/night cycle (world/daynight/sky_game.inc, world/daynight/sky.h), worker thread. Lua's sky request
 // (Command::sky): SB's light back (off), the shared clock (cycle), a pinned minute (hour) or the hour shown kept
 // (hold), with the map's horizon and noon heading, from the game thread's next 100 ms pass; coop off puts SB's light
