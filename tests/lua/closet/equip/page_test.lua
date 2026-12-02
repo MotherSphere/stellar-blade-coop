@@ -2722,6 +2722,48 @@ return run('page', {
         p.forget('menu')
         eq(bar.IndicatorType, 'UnEquip', "a forget (Esc): SB's type back")
     end,
+    -- B37b (run34: on Lily's list our row 'Lily - FFXV Cindy' was worn and drew SB's E marker, yet the panel showed no
+    -- Equipped badge and SB's bar said Equip): SB draws a row past its own as one not worn [V Ghidra 26123051:
+    -- SBO_EquipInven_SelectRow calls SetIndicator(inven, 0, 1, 0, 0) at 0x141dcd3f6]. Our worn row of SB's list takes
+    -- 'EquipedDetail' and UnEquip, the Favorite part kept; once it is no longer worn SB's own layout and type come back.
+    -- EVE's Nano Suit list as Lily's.
+    our_worn_row_of_sbs_list_shows_the_badge_and_unequip = function()
+        for _, kind in ipairs({'lily', 'suit'}) do
+            local Layout = require('closet.equip.layout')
+            Layout.seen, Layout.found = {}, false
+            local p, s, L = make({})
+            local W = s.W
+            local PATH = '/Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C:EventNotification'
+            W.detail.GetClass = function() return F.obj('X', {GetFullName = function()
+                return 'WidgetBlueprintGeneratedClass /Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C' end}) end
+            local sent = {}
+            local function hook(n) s.hooks[PATH](W.detail, {get = function() return {ToString = function() return n end} end}) end
+            function W.detail:EventNotification(n) sent[#sent + 1] = n; hook(n) end
+            local bar = F.widget('WB_Common_Indicator', 4)
+            bar.IndicatorType = 'Equip' -- SB's SetIndicator on a row past its own.
+            function bar:EventNotification() end
+            s.master.WB_Common_Indicator = bar
+            L.kind = kind
+            L.on('custom:x').worn = true
+            s.now = 0.1; p.tick()
+            same(sent, {'EquipedDetail'}, kind .. ': the worn row: the badge')
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'UnEquip', kind .. ': the worn row: Unequip')
+            eq(count(s.logs, 'equip: our ' .. kind .. ' list row: EquipedDetail sent (B37b)'), 1, kind)
+            hook('InfoDetail') -- SB selects our row again: its own layout of a row past its own.
+            s.now = 0.2; p.tick()
+            eq(sent[#sent], 'EquipedDetail', kind .. ': ours again')
+            for _ = 1, 3 do s.now = s.now + 0.1; p.tick() end
+            eq(#sent, 2, kind .. ': idle: nothing more')
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'UnEquip', kind .. ': still Unequip')
+            L.rows[1].worn = nil -- Taken off (select on it again).
+            s.now = s.now + 0.1; p.tick()
+            eq(sent[#sent], 'InfoDetail', kind .. ": not worn: SB's own layout back")
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'Equip', kind .. ": not worn: SB's Equip back")
+            local n = #sent
+            for _ = 1, 3 do s.now = s.now + 0.1; p.tick() end
+            eq(#sent, n, kind .. ': idle: nothing more')
+        end
+    end,
     -- B17 (world comrades check of 111755e4): on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our
     -- custom row SB's WB_Common_Indicator takes its FavoritesOff type (one Refresh), our clickable hint stays; on our
     -- other rows its type comes back; on an SB row SB's own type is left alone; Lily's list as the Nano Suit list.

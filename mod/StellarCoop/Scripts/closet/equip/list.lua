@@ -832,7 +832,11 @@ function List.new(o)
                 x.bFavorites=row.fav==true
                 x.SlotType=List.SLOT[kind]
                 x.RedDotState=2 -- No red dot: SB's normal rows read 2 [V P3 log:556-595, 606].
-                for prop,fn in pairs(p.marks) do x[prop]=fn(row)==true end
+                for prop,fn in pairs(p.marks) do
+                    local v=fn(row)==true
+                    x[prop]=v
+                    if prop=='Equiped' then row.worn=v or nil end -- B37b: the page reads row.worn.
+                end
                 lv:AddItem(x)
                 kept[#kept+1]={o=x,full=full(x),at=id_of(x),row=row}
                 if p.want==row.id then lv:BP_SetSelectedItem(x); p.want=nil; hv,sl={},{} end
@@ -1053,6 +1057,9 @@ function List.new(o)
     -- prop set to fn(row)==true on each of our rows that still lives in the live list (the page's worn and
     -- favourite marks). No read of a freed list. On a comrade's list an Equiped mark moves SB's badge (sb_badge). The
     -- drawn entries made again when a value changed. True when an SB badge changed.
+    -- B37b (run34: Lily's worn Cindy row had SB's E marker, yet the panel had no Equipped badge and SB's bar said
+    -- Equip): an Equiped mark keeps row.worn too, which the page reads for the row's layout and SB's bar. One line a
+    -- Lua load.
     function self.mark(prop,fn)
         local lv=live_list()
         if not lv then return end
@@ -1064,8 +1071,13 @@ function List.new(o)
             if x and full(x)==k.full then
                 local v=fn(k.row)==true
                 if x[prop]~=v then x[prop]=v; changed=true end
+                if prop=='Equiped' then k.row.worn=v or nil end
                 any=any or v
             end
+        end
+        if prop=='Equiped' and not List.worn_said then
+            List.worn_said=true
+            log("equip: our rows' worn state follows the Equiped mark: the panel and SB's bar read it (B37b)")
         end
         local sb=prop=='Equiped' and Comrades.is(kind) and sb_badge(lv,any)
         if sb then changed=true end

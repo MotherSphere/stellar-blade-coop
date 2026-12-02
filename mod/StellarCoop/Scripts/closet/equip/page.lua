@@ -1043,17 +1043,22 @@ function EquipPage.new(o)
     -- of SB's type kept; SB's type back when the row leaves (while the bar still reads ours). Pure Lua while the row and
     -- its worn mark stay; the bar is read again once a List.QUIET s (SB's refill writes its own type). One line a type.
     -- pace.bar: {want, w, full, was, set, at}.
+    -- B37b: on SB's list pace.sb_fav switches the Favorite part of the type we set, so the bar reads ours while its
+    -- Equip or UnEquip part is ours; SB's own part comes back with the Favorite part it reads then.
+    function pace.part(t) return t and (t:gsub('_FavoritesOff$','')) end
     function pace.sb_equip(row)
         local b=pace.bar
         local want=row and (row.worn and 'UnEquip' or 'Equip') or nil
         if b and b.want==want and clock()<b.at then return end
         if b and b.w and b.want~=want then
             pace.bar=nil
-            if U.valid(b.w) and full(b.w)==b.full and U.text(b.w.IndicatorType)==b.set and b.set~=b.was then
-                b.w.IndicatorType=FName(b.was)
+            local now=U.valid(b.w) and full(b.w)==b.full and U.text(b.w.IndicatorType) or nil
+            local back=pace.part(b.was)
+            if now and pace.part(now)==b.want and back~=b.want then
+                local to=back..now:sub(#b.want+1)
+                b.w.IndicatorType=FName(to)
                 b.w:EventNotification('Refresh')
-                why('bar back '..b.was,("SB's bar type back as our Custom row leaves: %s -> %s (B37)"):format(b.set,
-                    b.was))
+                why('bar back '..to,("SB's bar type back as our Custom row leaves: %s -> %s (B37)"):format(now,to))
             end
             b=nil
         end
@@ -1069,7 +1074,7 @@ function EquipPage.new(o)
             return
         end
         local set=want..now:sub(#base+1)
-        local was=b and b.w and now==b.set and b.was or now -- SB's own type: the bar's unless it still reads ours.
+        local was=b and b.w and base==b.want and b.was or now -- SB's own type: the bar's unless it still reads ours.
         pace.bar={want=want,w=w,full=b and b.full or full(w),was=was,set=set,at=clock()+List.QUIET}
         if now==set then return end
         w.IndicatorType=FName(set)
@@ -1168,6 +1173,25 @@ function EquipPage.new(o)
                 or 'tile '..tostring(pace.sense.tile)
         end})
     lay.said={}
+    -- B37b (run34: on Lily's list our worn row 'Lily - FFXV Cindy' drew SB's E marker, yet the panel showed no Equipped
+    -- badge): SB draws a row past its own as one not worn [V Ghidra 26123051: SBO_EquipInven_SelectRow calls
+    -- SBO_EquipInven_SetIndicator(inven, 0, 1, 0, 0) at 0x141dcd3f6: 'InfoDetail', Equip]. Our row of SB's list (now:
+    -- the list read) takes 'EquipedDetail' while its fit is worn (row.worn, kept by the list's Equiped mark); once it
+    -- is not, SB's own last layout comes back. Pure Lua while nothing changes (pace.lsent: our send stands).
+    function pace.list_layout(now)
+        local r=now.target==list and now.row
+        local worn=r and r.fit and r.worn==true
+        if not (worn and lay.stale('EquipedDetail') or not worn and pace.lsent) then return end
+        local m=menu()
+        local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
+        if not d then return end
+        if worn then
+            if lay.want(d,'EquipedDetail','our '..tostring(now.kind)..' list row','B37b') then pace.lsent=true end
+        else
+            pace.lsent=nil
+            lay.back(d,'our '..tostring(now.kind)..' list row not worn','B37b')
+        end
+    end
     local function tile_back()
         tile_on=false
         tile_detail.give_back()
@@ -1199,8 +1223,8 @@ function EquipPage.new(o)
             -- B5: SB's own tile in the panel: what SB does not draw on a real item (List.learn).
             local m=menu()
             local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
-            -- A page of ours over the panel keeps its layout.
-            if d and not keep and #stack==0 then lay.back(d,"SB's tile again",'B32') end
+            -- A page of ours over the panel keeps its layout; so does our worn list row's (B37b, pace.list_layout).
+            if d and not keep and #stack==0 and not pace.lsent then lay.back(d,"SB's tile again",'B32') end
             List.learn(d)
         end
     end
@@ -2593,6 +2617,7 @@ function EquipPage.new(o)
                     local now=read(kind,still)
                     lap('read')
                     cur=now -- The hints and select read the row under the cursor at once; the studio waits the rest.
+                    pace.list_layout(now)
                     if pace.rest(now.kind,now.row and now.row.id,now.i,t) and pace.ready(now.row)
                         and not pace.same_look(now.kind,now.row,now.i) then
                         hover(now)
@@ -2992,8 +3017,10 @@ function EquipPage.new(o)
                     end
                 end
             end
-            -- B37: SB's Equip or Unequip hint on the Custom row under the cursor as it is worn (pace.sb_equip).
-            local crow=custom_only() and not cam_on and region.seen() or nil
+            -- B37: SB's Equip or Unequip hint on the Custom row under the cursor as it is worn (pace.sb_equip). B37b:
+            -- our worn row of SB's list too (SB gives a row past its own Equip, list_layout); not worn, SB's own.
+            local lrow=#stack==0 and not cam_on and cur and cur.target==list and cur.row
+            local crow=custom_only() and not cam_on and region.seen() or lrow and lrow.fit and lrow.worn and lrow or nil
             local fine_eq,e_eq=pcall(pace.sb_equip,crow and crow.fit and crow or nil)
             if not fine_eq then why('sb_equip',"SB's Equip hint on our Custom row: "..tostring(e_eq)) end
             -- A custom outfit row of SB's list: its favourite mark (G, R3, a click on this hint).

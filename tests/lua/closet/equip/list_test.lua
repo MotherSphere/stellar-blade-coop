@@ -1070,6 +1070,36 @@ return run('list', {
         l.mark('Equiped', function() return true end)
         eq(F.touched, 0) same(F.calls, {})
     end,
+    -- B37b (run34: Lily's worn 'Lily - FFXV Cindy' row showed SB's E marker, yet the panel had no Equipped badge and
+    -- SB's bar said Equip): the page reads a row's worn state from row.worn, so the Equiped mark keeps it: a marked
+    -- row reads worn, the others not, the rows a running fill adds later too.
+    the_equiped_mark_keeps_row_worn = function()
+        List.CHUNK, List.worn_said = 1, nil
+        local good, why = pcall(function()
+            F.reset()
+            local items = sb(3, 9)
+            local p = F.page({items = items, focused = 1})
+            local rows = {{id = 'custom:a', text = 'A', fit = 'a'}, {id = 'custom:b', text = 'B', fit = 'b', worn = true},
+                {id = 'custom:c', text = 'C', fit = 'c'}}
+            local l, spy = make(p, {rows = function() return rows end})
+            eq(l.tick(), 'lily')
+            eq(l.filling(), true, 'one row a step')
+            l.mark('Equiped', function(r) return r.fit == 'a' end)
+            eq(rows[1].worn, true, 'a row in the list: marked worn')
+            l.mark('Equiped', function(r) return r.fit == 'c' end)
+            eq(rows[1].worn, nil, 'not worn now')
+            while l.filling() do l.fill_step() end
+            eq(rows[2].worn, nil, 'the mark took it off as the fill added it')
+            eq(rows[3].worn, true, 'a row the fill added after the mark') eq(p.lv.items[6].Equiped, true)
+            p.lv.select(5)
+            eq(l.selected().worn, true, 'the selected row reads worn')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('(B37b)', 1, true) then said = said + 1 end end
+            eq(said, 1, 'one line a Lua load')
+        end)
+        List.CHUNK = math.huge
+        if not good then error(why, 0) end
+    end,
     rows_get_sbs_aliases = function()
         F.reset()
         local p = F.page({items = {F.row(0, 'BS_01'), F.row(1, 'BS_Raven')}, focused = 1})
