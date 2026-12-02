@@ -163,16 +163,47 @@ return run('buttons', {
             -- Review of c0d66a87: one line at the build's end names its slowest step.
             local said = 0
             for _, m in ipairs(spy.logs) do
-                if m:find('^equip buttons: build of 6 tiles in 12 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
+                if m:find('^equip buttons: build of 6 tiles in 13 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
                     said = said + 1
                 end
             end
             eq(said, 1, 'one build line')
-            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 10, 'unlock, finds and rows, then icon, six tiles, moves, Comrades')
+            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 11, "unlock, finds and rows, then icon, six tiles, SB's moves, our moves, Comrades")
             local got = {}
             for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end
             same(got, whole, 'the same rows and moves as a build in one tick')
             F.reset() b.tick() eq(F.count('Create'), 0, 'built: no tile made again')
+        end)
+        Buttons.SPREAD = false
+        if not good then error(why, 0) end
+    end,
+    -- Perf round 6 (run19: the first build's moves step took 21 ms): SB's tiles' moves and ours are two steps.
+    sbs_moves_and_ours_are_two_steps = function()
+        local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
+        Buttons.SPREAD = true
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({})
+            local b = make(p, ids)
+            local function moves()
+                local sb, ours = 0, 0
+                for _, c in ipairs(F.calls) do
+                    if c:find('^WB_Equip_LookButton_C explicit$') then ours = ours + 1
+                    elseif c:find('^WB_Equip_LookButton%d explicit$') then sb = sb + 1 end
+                end
+                return sb, ours
+            end
+            for _ = 1, 8 do b.tick() end -- Unlock, finds and rows, icon name, six tiles.
+            eq(F.count('Create'), 6)
+            local sb, ours = moves()
+            eq(sb, 0) eq(ours, 0)
+            b.tick()
+            sb, ours = moves()
+            ok(sb > 0, "SB's moves set") eq(ours, 0, 'ours not yet')
+            b.tick()
+            local sb2
+            sb2, ours = moves()
+            eq(sb2, sb, "SB's not set again") ok(ours > 0, 'ours set')
         end)
         Buttons.SPREAD = false
         if not good then error(why, 0) end

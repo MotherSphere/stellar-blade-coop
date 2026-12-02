@@ -457,7 +457,9 @@ function Buttons.new(o)
     end
     -- The explicit moves of Buttons.links on our tiles, SB's Earring and Hair row (the row of LookButton3) and SB's
     -- first row after the Comrades title.
-    local function navigate(vb,lb3,per)
+    -- Perf round 6 (run19: the first build's moves step took 21 ms): part 'sb' sets the moves from SB's tiles (their
+    -- own rules read and kept first), part 'ours' the moves from our tiles, each its own build step.
+    local function navigate(vb,lb3,per,part)
         local top=sb_row(lb3:GetParent())
         local title=find(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
@@ -468,7 +470,7 @@ function Buttons.new(o)
         local bad,said=0,{}
         for _,l in ipairs(Buttons.links(#ours,per,#top,#low)) do
             local a,b=list[l.from[1]][l.from[2]],list[l.to[1]][l.to[2]]
-            if a and b then
+            if a and b and (part==nil or (l.from[1]=='ours')==(part=='ours')) then
                 local into=inner_of(b)[1] or b
                 for _,h in ipairs(holders(a)) do
                     if l.from[1]~='ours' then keep_sb(h,l.dir,said) end
@@ -479,7 +481,7 @@ function Buttons.new(o)
         end
         if #said>0 then log('equip buttons: SB rules before ours (not Escape): '..table.concat(said,', ')) end
         if bad>0 then once('equip buttons: '..bad..' SetNavigationRuleExplicit calls failed') end
-        if #top==0 or #low==0 then
+        if part~='ours' and (#top==0 or #low==0) then
             once("equip buttons: SB's tiles around ours: "..#top..' above, '..#low..' below')
         end
     end
@@ -648,12 +650,14 @@ function Buttons.new(o)
             else once('equip buttons: Create gave no button') end
             return
         end
-        if i==#b.ids+1 then navigate(b.vb,b.lb3,b.per); return end
+        if i==#b.ids+1 then navigate(b.vb,b.lb3,b.per,'sb'); return end
+        if i==#b.ids+2 then navigate(b.vb,b.lb3,b.per,'ours'); return end
         comrades_nav(b.vb)
         build,b.done=nil,true
     end
     -- Review of c0d66a87 (each step's cost not measured): a step timed; at the build's end one line names its slowest
-    -- step (1 unlock, 2 finds, 3 rows, 4 icon name, then the tiles, the moves, the Comrades moves) and its ms.
+    -- step (1 unlock, 2 finds, 3 rows, 4 icon name, then the tiles, SB's moves, our moves, the Comrades moves) and its
+    -- ms.
     local function step()
         local b=build
         local t0=clock()
@@ -665,7 +669,8 @@ function Buttons.new(o)
         if not (b.done and Buttons.SPREAD) then return end
         local n,tiles=b.slow_n,#b.ids
         local what=n==1 and 'unlock' or n==2 and 'finds' or n==3 and 'rows' or n==4 and 'icon name'
-            or n<=4+tiles and 'tile '..(n-4) or n==5+tiles and 'moves' or 'Comrades moves'
+            or n<=4+tiles and 'tile '..(n-4) or n==5+tiles and "SB's moves" or n==6+tiles and 'our moves'
+            or 'Comrades moves'
         -- Review of 0dacf10f: the first tick (the unlock, the finds and our rows) is the first show's frame 1.
         log(('equip buttons: build of %d tiles in %d steps, %.1f ms, first tick %.1f ms, slowest step %s %.1f ms')
             :format(tiles,b.step,b.spent*1000,(b.first or 0)*1000,what,b.slow*1000))
