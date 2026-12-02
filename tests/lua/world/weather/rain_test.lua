@@ -7,13 +7,17 @@
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Rain=require('world.weather.rain.rain')
 local spawned,destroyed,sets,shown,logs={},{},{},{},{}
-local root={id=1}
+local root,world={id=1},1 -- A component lives as long as the world it was spawned in.
 local assets={[Rain.SYSTEM]={name='system'},[Rain.DROPS]={name='drops'}}
 local function last(name) for i=#sets,1,-1 do if sets[i].name==name then return sets[i].value end end end
 local function count(name) local n=0; for _,s in ipairs(sets) do if s.name==name then n=n+1 end end; return n end
-local o={log=function(l) logs[#logs+1]=l end,asset=function(p) return assets[p] end,root=function() return root end,
-    spawn=function(asset,parent) local c={asset=asset,parent=parent,alive=true}; spawned[#spawned+1]=c; return c end,
-    valid=function(c) return c and c.alive and c.parent==root end,
+-- UE4SS hands a new wrapper at each read: root() gives a fresh table each pass, told by its id.
+local o={log=function(l) logs[#logs+1]=l end,asset=function(p) return assets[p] end,
+    root=function() return root and {id=root.id} end,address=function(r) return r.id end,
+    spawn=function(asset,parent)
+        local c={asset=asset,parent=parent,world=world,alive=true}; spawned[#spawned+1]=c; return c
+    end,
+    valid=function(c) return c and c.alive and c.world==world end,
     set=function(c,name,value) sets[#sets+1]={c=c,name=name,value=value} end,
     show=function(c,on) shown[#shown+1]={c=c,on=on} end,
     destroy=function(c) c.alive=false; destroyed[#destroyed+1]=c end}
@@ -24,7 +28,7 @@ R.pass({amount=0}); assert(#spawned==0)
 -- Rain at 0.6, exposed: one system and the drops on the root, the rate RATE * 0.6, the user values once.
 R.pass({amount=0.6})
 assert(#spawned==2 and spawned[1].asset.name=='system' and spawned[2].asset.name=='drops')
-assert(spawned[1].parent==root and spawned[2].parent==root)
+assert(spawned[1].parent.id==root.id and spawned[2].parent.id==root.id)
 assert(near(last('Rain Spawn Rate'),Rain.RATE*0.6) and near(last('Rain Distant Spawn Rate'),Rain.DISTANT*0.6))
 assert(near(last('Rain Splash Spawn Rate'),Rain.SPLASH*0.6) and last('Snow Spawn Rate')==0)
 assert(last('Spawn Radius')==1000 and last('Precipitation Spawn Radius')==600)
@@ -61,15 +65,21 @@ R.off(); assert(#destroyed==2,'Once')
 -- A new world (another root): the old components died with it; the next pass spawns them again at the current
 -- amount, no fade.
 R.pass({amount=0.6}); assert(#spawned==4 and near(last('Rain Spawn Rate'),Rain.RATE*0.6))
-root={id=2}
-R.pass({amount=0.6}); assert(#spawned==6 and spawned[5].parent==root and near(last('Rain Spawn Rate'),Rain.RATE*0.6))
--- No camera manager root yet (a loading screen): nothing spawned, no error.
-root=nil; R.pass({amount=0.6}); assert(#spawned==6)
+root,world={id=2},2
+R.pass({amount=0.6}); assert(#spawned==6 and spawned[5].parent.id==root.id and near(last('Rain Spawn Rate'),Rain.RATE*0.6))
+-- No camera manager root for a pass in the same world: the live ones are destroyed, not left raining unowned; the
+-- root back, they come again once.
+local gone=#destroyed
+local keep=root
+root=nil; R.pass({amount=0.6}); assert(#spawned==6 and #destroyed==gone+2)
+root=keep; R.pass({amount=0.6}); R.pass({amount=0.6}); assert(#spawned==8 and #destroyed==gone+2)
 -- The system not kept: one log line, the drops still come.
-root={id=3}; assets[Rain.SYSTEM]=nil
+root,world={id=3},3; assets[Rain.SYSTEM]=nil
 R.pass({amount=0.6}); R.pass({amount=0.6})
-assert(#spawned==7 and spawned[7].asset.name=='drops')
+assert(#spawned==9 and spawned[9].asset.name=='drops')
 local said=0
 for _,l in ipairs(logs) do if l:find('not kept',1,true) then said=said+1 end end
 assert(said==1,'One line')
+-- off() with the drops alone (no system kept): the drops go too.
+R.off(); assert(not spawned[9].alive,'The drops destroyed')
 print('world.weather rain_test ok')

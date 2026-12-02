@@ -9,7 +9,8 @@
 -- turns into User.<name> (weather/ghidra/skycreator.md, build read of stage 3). Rates are written on a change of
 -- 0.02 or more only. Covered, stopped or back on, the rain fades over 1 s (4 passes); a new world or a Lua load
 -- starts at the current amount. o: log, asset(path) (the kept object or nil), root() (the camera manager's root or
--- nil), spawn(asset, root), valid(component), set(component, name, value), show(component, on), destroy(component).
+-- nil), address(object) (UE4SS hands a new wrapper at each read: the root is told by its address), spawn(asset,
+-- root), valid(component), set(component, name, value), show(component, on), destroy(component).
 local Rain={STEP=0.25,MIN=0.02}
 -- The full rates: SkyCreator's own defaults, RainSpawnRateMax 4000, RainDistantSpawnRateMax 2000 and
 -- RainSplashSpawnRateMax 2000 (constructor FUN_1414E9CF0 at 0x1414E9FFA, 0x1414EA004, 0x1414EA022; no placed actor
@@ -27,7 +28,7 @@ Rain.VALUES={{'Spawn Radius',1000},{'Precipitation Spawn Radius',600},{'Precipit
 
 function Rain.new(o)
     local self={}
-    local root,system,drops=nil,nil,nil -- The root they hang on, the two components.
+    local root,system,drops=nil,nil,nil -- The address of the root they hang on, the two components.
     local fade,wrote,seen=nil,nil,nil -- 0 to 1; the amount written last; the drops shown last.
     local told=false
 
@@ -39,7 +40,8 @@ function Rain.new(o)
     end
 
     local function drop()
-        for _,c in ipairs({system,drops}) do if c and o.valid(c) then o.destroy(c) end end
+        if system and o.valid(system) then o.destroy(system) end -- Each on its own: either may be missing.
+        if drops and o.valid(drops) then o.destroy(drops) end
         system,drops,wrote,seen=nil,nil,nil,nil
     end
 
@@ -49,7 +51,8 @@ function Rain.new(o)
         fade=fade==nil and want or (fade<want and math.min(want,fade+Rain.STEP) or math.max(want,fade-Rain.STEP))
         local x=amount*fade
         local r=o.root()
-        if r~=root then system,drops,wrote,seen,root=nil,nil,nil,nil,r end -- The old ones died with their world.
+        local at=r and o.address(r)
+        if at~=root then drop(); root=at end -- Another root: the old ones go, unless they died with their world.
         if not r or (x<=0 and not system) then return end
         if not (system and o.valid(system)) then
             system=nil

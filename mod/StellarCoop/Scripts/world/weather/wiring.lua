@@ -26,6 +26,7 @@ local rain=Rain.new({log=M.log,
         local m=pc and U.valid(pc.PlayerCameraManager)
         return m and U.valid(m.RootComponent)
     end) end,
+    address=function(r) return try(U.address,r) end,
     spawn=function(fx,root) return try(function()
         return U.valid(U.find('/Script/Niagara.Default__NiagaraFunctionLibrary'):SpawnSystemAttached(fx,root,
             name('None'),{X=0,Y=0,Z=0},{Pitch=0,Yaw=0,Roll=0},2,false,true,0,false)) -- SnapToTarget, kept, active.
