@@ -4052,4 +4052,45 @@ return run('page', {
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         ok(kb < 0.5, ('%.3f KB a frame'):format(kb))
     end,
+    -- Perf round 8 (run22: equip 3.8 KB a pass idle before the Hair Salon, 13.2 after; f_focus 0.9 -> 5.8, f_tile
+    -- 0.4 -> 4.4): the left click that opens the Salon finds none of our buttons and left `clicked` set for good, so
+    -- every frame read the focus, the hover and the detail panel. After that click and a new master, an idle grid frame
+    -- allocates no more than before, and reads no focus or hover between the reads.
+    an_idle_frame_after_a_stray_click_and_a_new_master_allocates_as_before = function()
+        local Buttons = require('closet.equip.buttons')
+        local tick, spread = EquipPage.TICK, Buttons.SPREAD
+        EquipPage.TICK, Buttons.SPREAD = 0.1, false
+        local laps, last = {}, 0
+        local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+        local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs'}
+        local p, s = make({}, nil, {engine = true, real_buttons = ids, lap = lap,
+            real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        local function step(n)
+            for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end
+        end
+        W.inven.vis = 1
+        step(50)
+        local function measure()
+            local n = 220
+            collectgarbage('collect') collectgarbage('stop')
+            for k in pairs(laps) do laps[k] = 0 end
+            last = collectgarbage('count')
+            step(n)
+            local kb = 0
+            for k, v in pairs(laps) do if k:find('^f_') then kb = kb + v end end
+            collectgarbage('restart')
+            return kb / n
+        end
+        local before = measure()
+        eq(p.click('left'), false, 'a click on none of our buttons opens nothing')
+        -- SB builds a new WB_GameMenu_Master (back from the Hair Salon): a new address and full name.
+        local at = W.master.GetAddress() + 100000
+        W.master.GetAddress = function() return at end
+        W.master.GetFullName = function() return 'WB_GameMenu_Master_C /Engine/Transient.WB_GameMenu_Master_C_2' end
+        step(math.ceil((EquipPage.CLICK_FOCUS + 3 * EquipPage.TICK) / 0.009))
+        local after = measure()
+        EquipPage.TICK, Buttons.SPREAD = tick, spread
+        ok(after <= before + 0.05, ('%.3f KB a frame after, %.3f before'):format(after, before))
+    end,
 })

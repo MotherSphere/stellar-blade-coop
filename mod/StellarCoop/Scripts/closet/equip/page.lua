@@ -2225,6 +2225,10 @@ function EquipPage.new(o)
             if bits~=0 or bits~=sense.bits or h~=sense.h or (o.held_keys and o.held_keys() or 0)~=0
                 or (o.nav_held and o.nav_held() or 0)~=0 then sense.at=t end
             sense.bits,sense.h=bits,h
+            -- Perf round 8 (run22: f_focus 0.9 -> 5.8 and f_tile 0.4 -> 4.4 KB a pass after the click that opened the
+            -- Hair Salon): a click older than CLICK_FOCUS opens nothing (each use checks that age), so it no longer
+            -- keeps every frame a read frame.
+            if clicked and clock()-clicked>EquipPage.CLICK_FOCUS then clicked=nil end
             local live=clean or t-sense.at<EquipPage.SENSE or sense.depth~=#stack or sense.top~=stack[#stack]
                 or refocus or clicked~=nil or click_at~=nil or sb_click~=nil or hint_wait~=nil
             local listed=sense.listed
@@ -2559,7 +2563,7 @@ function EquipPage.new(o)
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.
-        texts_at,hint_wait,sb_click,clicks_read=nil,nil,nil,false
+        texts_at,hint_wait,sb_click,clicks_read,clicked,click_at=nil,nil,nil,false,nil,nil
         pcall(put_back,{hid=cam_bars}) -- SB's hint bar back from the camera mode.
         cam_bars={}
         top(false)
