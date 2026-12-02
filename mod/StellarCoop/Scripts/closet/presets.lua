@@ -402,21 +402,22 @@ function Presets.new(o)
         end
         return {look=look,opts=opts,colour=s.colour,shape=s.shape,sb=sb,keep=s.keep}
     end
-    -- The preset EVE wears now: the lowest n whose snapshot her look still equals, else nil (Schizo, 1 Dec 2026: any
-    -- change to her look leaves the loaded preset; the preset itself changes only by overwrite).
+    -- The presets EVE wears now: {[n]=true} for each n whose snapshot her look still equals, else nil (Schizo, 1 Dec
+    -- 2026: any change to her look leaves the loaded preset; the preset itself changes only by overwrite). B20: every
+    -- match, so a preset saved from the look is marked next to an older keep=head one that matches on the body.
     function self.worn()
         if not ensure() then return nil end
         local snap=nil
-        local best=nil
+        local on=nil
         for n,p in pairs(presets) do
-            if not p.raw and (not best or n<best) then
+            if not p.raw then
                 snap=snap or snapshot(true)
                 local now={look=snap.look,opts=snap.opts,colour=snap.colour,shape=snap.shape,sb=snap.sb,keep=p.keep}
                 if p.keep.head then now,p=headless(now),headless(p) end
-                if look_sig(p)==look_sig(now) then best=n end
+                if look_sig(p)==look_sig(now) then on=on or {}; on[n]=true end
             end
         end
-        return best
+        return on
     end
     -- EVE's whole look as preset n (the first free number), named or not.
     function self.save(name)

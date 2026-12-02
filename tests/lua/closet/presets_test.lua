@@ -446,19 +446,19 @@ run('presets', {
             eq(r.p.save('A'), 1)
             r.choices = {{fit = 't'}}
             eq(r.p.save('B'), 2)
-            eq(r.p.worn(), 2, 'the look now is preset 2')
+            same(r.p.worn(), {[2] = true}, 'the look now is preset 2')
             r.choices = {{fit = 'h', slots = {'Hair'}}, {fit = 's'}}
-            eq(r.p.worn(), 1, 'the same pieces in another order')
+            same(r.p.worn(), {[1] = true}, 'the same pieces in another order')
             local file = r.pstore.file
             r.choices = {{fit = 's'}} eq(r.p.worn(), nil, 'an item off')
             r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
             r.options.set_variant('h', 2) eq(r.p.worn(), nil, 'a swap of variant')
-            r.options.set_variant('h', 1) eq(r.p.worn(), 1)
+            r.options.set_variant('h', 1) same(r.p.worn(), {[1] = true})
             r.options.set('s', 1, 'toggle:4', false) eq(r.p.worn(), nil, 'an option')
-            r.options.set('s', 1, 'toggle:4', true) eq(r.p.worn(), 1)
+            r.options.set('s', 1, 'toggle:4', true) same(r.p.worn(), {[1] = true})
             r.colour.channel('primary', 'r', 0.5) eq(r.p.worn(), nil, 'a colour')
             eq(r.pstore.file, file, 'the presets are never changed by it')
-            ok(r.p.overwrite(1)) eq(r.p.worn(), 1, 'Overwrite takes the look now')
+            ok(r.p.overwrite(1)) same(r.p.worn(), {[1] = true}, 'Overwrite takes the look now')
             r.shape.set('Breasts', 40) eq(r.p.worn(), nil, 'the shape')
         end)
     end,
@@ -479,11 +479,27 @@ run('presets', {
             ok(r.p.wear(1))
             r.choices = r.worn[#r.worn]
             same(r.choices, {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}, 'the worn hair stays')
-            eq(r.p.worn(), 1, 'Load: worn')
+            same(r.p.worn(), {[1] = true}, 'Load: worn')
             r.choices = {{fit = 's'}}
-            eq(r.p.worn(), 1, 'its head is no part of it')
+            same(r.p.worn(), {[1] = true}, 'its head is no part of it')
             r.options.set('s', 1, 'colour:1', {R = 0.5, G = 0.5, B = 0.5, A = 1, custom = true})
             eq(r.p.worn(), nil, 'its outfit changed')
+        end)
+    end,
+    -- B20 (sweep of 519a5db9): Save made Preset 4 from the look; only Preset 1 (keep=head, equal on the body) was
+    -- marked worn. Every preset that equals the look is marked, the new one too.
+    a_saved_preset_is_worn_next_to_an_older_match = function()
+        with_suit(function()
+            Fits.use({s = suit('s'), h = hair('h')})
+            local r = rig()
+            r.pstore.file = '1 keep=head	1 look s	1 o:s variant=1	v2'
+            r.p = r.new()
+            r.choices = {{fit = 's'}, {fit = 'h', slots = {'Hair'}}}
+            same(r.p.worn(), {[1] = true}, 'the keep=head preset matches on the body')
+            eq(r.p.save(), 2)
+            same(r.p.worn(), {[1] = true, [2] = true}, 'the saved preset is worn too')
+            r.choices = {{fit = 's'}}
+            same(r.p.worn(), {[1] = true}, 'the hair off: only the keep=head one')
         end)
     end,
     delete_and_rename_keep_the_other_numbers = function()

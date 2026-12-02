@@ -365,23 +365,26 @@ function PageModel.new(o)
     -- The open page's kind ('outfit', 'preset', 'name', 'confirm', 'shape') or nil: the hint line's page.
     function self.kind() return page and page.kind or nil end
     function self.open_shape() open({kind = 'shape', look = o.dress.choices and o.dress.choices() or nil}) end
-    local said_worn = false -- The worn mark logged last (B9: one line a change, for the game check).
+    local said_worn = false -- The worn marks logged last (B9: one line a change, for the game check).
     -- The Presets page's rows (region_rows('presets')).
     local function preset_rows(t)
         local eq, region = t.closet.equip, t.closet.tabs.presets
         -- B5: its line says what it does (SB's detail panel under the row).
         local out = {{id = 'save', text = eq.save_look, action = 'save', glyph = 'presets', line = eq.save_look_line or region}}
-        -- Marked worn only while EVE's look still equals its snapshot (presets.worn).
-        local on = o.presets.worn and o.presets.worn() or nil
-        if on ~= said_worn then
-            said_worn = on
-            log('presets page: worn mark on ' .. (on and label(on) or 'no preset'))
+        -- Marked worn only while EVE's look still equals its snapshot (presets.worn: each preset that does).
+        local on = o.presets.worn and o.presets.worn() or {}
+        local list, marked = o.presets.list(), {}
+        for _, p in ipairs(list) do if on[p.n] then marked[#marked + 1] = label(p.n) end end
+        local said = #marked > 0 and table.concat(marked, ', ') or 'no preset'
+        if said ~= said_worn then
+            said_worn = said
+            log('presets page: worn mark on ' .. said)
         end
-        for _, p in ipairs(o.presets.list()) do
+        for _, p in ipairs(list) do
             local f = p.fit and Fits.get(p.fit)
             out[#out + 1] = {id = 'preset:' .. p.n, preset = p.n, text = p.name or t.closet.presets.name:format(p.n),
                 fit = p.fit, line = p.gone and eq.missing or f and (f.Outfit or p.fit) or region,
-                worn = on == p.n or nil}
+                worn = on[p.n] or nil}
         end
         return out
     end
