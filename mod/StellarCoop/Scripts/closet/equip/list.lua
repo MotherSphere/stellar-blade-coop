@@ -187,6 +187,11 @@ function List.make_row(cls,list,src)
     return x
 end
 
+-- Our row's line in SB's detail description: its own, else its pack's name, else empty.
+function List.line(row)
+    local f=row.fit and Fits.get(row.fit)
+    return row.line or (f and Fits.pack_line(f,row.fit)) or ''
+end
 -- Our row's text and its pack's name in SB's detail panel d through detail (closet/equip/detail.lua); a panel SB hid
 -- is shown, its visibility handed to shown(vis) first. closet/equip/region_list.lua writes its rows the same way.
 List.SB_LINES={'VB_Skill','SB_Option','WB_EnhanceLevel','VB_Skill_ar','SB_Option_Ar','WB_EnhanceLevel_ar'}
@@ -198,21 +203,29 @@ function List.detail(d,detail,row,shown,kind,say)
     local lines={}
     for _,name in ipairs(List.SB_LINES) do lines[#lines+1]=child(d,name) end
     detail.hide(lines)
-    local f=row.fit and Fits.get(row.fit)
     local blocks={child(d,'Text_ItemName'),child(d,'Text_Desc')}
-    detail.put(blocks,{row.text or '',row.line or (f and Fits.pack_line(f,row.fit)) or ''})
+    detail.put(blocks,{row.text or '',List.line(row)})
     return List.empty_off(d,detail,blocks,kind,say)
 end
 -- Perf round 13 (run32: region 6.0 KB a pass idle, each write about 30 full names): whether panel d still shows our
 -- row: drawn, its title reading the row's text. SB's refill writes its own title when it writes the panel, so a rest
--- write that finds this true needs no List.detail.
-local function shows(d,text)
-    if not d:IsVisible() then return false end
-    local t=child(d,'Text_ItemName')
+-- write that finds this true needs no List.detail. Review of round 13: its description too (SB's empty-slot view,
+-- 'No equipped Earrings.', keeps our title and writes its own description); say(line) tells that once a Lua load.
+local function reads(d,name,text)
+    local t=child(d,name)
     return t~=nil and (U.text(t:GetText()) or '')==text
 end
-function List.holds(d,row)
-    local ok,yes=pcall(shows,d,row.text or '')
+local function shows(d,row,say)
+    if not (d:IsVisible() and reads(d,'Text_ItemName',row.text or '')) then return false end
+    if reads(d,'Text_Desc',List.line(row)) then return true end
+    if say and not List.desc_said then
+        List.desc_said=true
+        say("equip: SB's description over ours under our title: written again (review of round 13)")
+    end
+    return false
+end
+function List.holds(d,row,say)
+    local ok,yes=pcall(shows,d,row,say)
     return ok and yes==true
 end
 -- B5 (game check of 30fbada4): after an empty SB slot (Earrings) SB's panel shows its empty-slot message and collapses
@@ -569,7 +582,7 @@ function List.new(o)
             if not empty then log('equip: '..List.EMPTY..' not found: blank entries count as SB rows') end
         end
         if not empty then return false end
-        local ok,yes=pcall(function() return x:IsA(empty) end)
+        local ok,yes=pcall(x.IsA,x,empty) -- Review of round 13: no closure an item at a split.
         return ok and yes==true
     end
     -- Perf round 13 (run32: l_split 15-29 KB a pass on the 237 rows of an idle Nano Suit list, 1.8 on the Earrings
@@ -583,9 +596,19 @@ function List.new(o)
         local ok,v=pcall(sort_of,inven)
         return ok and v or nil
     end
+    -- Review of round 13: a rest only on a still read (closet/equip/page.lua's: no input for its SENSE s, the pointer
+    -- still); a read after input reads the items. One line a Lua load.
+    local still_read=false
     local function rests(lv,at)
         local m=memo
         if not (m.all and m.at==at and List.clock()<m.till) then return false end
+        if not still_read then
+            if not List.input_said then
+                List.input_said=true
+                log("equip: SB's list items read at a read after input, rested on still reads only (review of round 13)")
+            end
+            return false
+        end
         local ok,same=pcall(same_rows,lv,m)
         if not (ok and same and sort_now()==m.si) then return false end
         if not List.rest_said then
@@ -997,6 +1020,7 @@ function List.new(o)
     -- focus) off a list the focused LookButton is not asked (the focus moves with input; the reads as the page comes
     -- up count as input: review of fb992dc3).
     function self.tick(still)
+        still_read=still==true
         local m=o.master and U.valid(o.master())
         if m and named(m,m_named)~=mname then self.forget(); mname,missing=m_named.full,{} end
         local _,set,inven,lv=widgets(true)
@@ -1069,7 +1093,7 @@ function List.new(o)
             if now<dk.hot or now>=dk.next then
                 dk.next=now+List.QUIET
                 -- Perf round 13: a rest write past the hot window writes only when SB wrote over ours (List.holds).
-                if now<dk.hot or not List.holds(d,row) then
+                if now<dk.hot or not List.holds(d,row,log) then
                     List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end,'custom',log)
                 end
             elseif not dk.said then

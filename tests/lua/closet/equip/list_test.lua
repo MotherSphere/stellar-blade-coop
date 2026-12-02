@@ -436,13 +436,19 @@ return run('list', {
             local spy = {logs = {}}
             local l = List.new({master = function() return master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
                 pass = function() return pass end, rows = function() return F.rows(2) end})
-            local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick(); l.worn_alias() end end
+            -- Review of round 13: still reads (the page's: no input, the pointer still) rest; one after input does not.
+            local still = true
+            local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick(still); l.worn_alias() end end
             read(5)
             eq(ours(p.lv), 2)
             local get, calls = p.lv.GetListItems, 0
             p.lv.GetListItems = function(...) calls = calls + 1; return get(...) end
             read(100) -- 10 s idle.
             ok(calls <= math.ceil(10 / List.AGAIN) + 1, calls .. ' item reads in 10 s idle')
+            calls, still = 0, false
+            read(3)
+            eq(calls, 3, 'a read after input reads the items')
+            still = true
             local said = 0
             for _, m in ipairs(spy.logs) do if m:find('(perf round 13)', 1, true) then said = said + 1 end end
             eq(said, 1, 'said once')
@@ -1308,6 +1314,27 @@ return run('list', {
         end)
         List.clock = clock
         if not good then error(why, 0) end
+    end,
+    -- Review of round 13: a split asks each item's class through UE4SS's IsA itself (pcall(x.IsA, x, empty)), with
+    -- no closure made an item.
+    a_split_asks_is_a_with_no_closure = function()
+        F.reset()
+        local items, wrapped = sb(5, 8), 0
+        for _ = 1, 4 do
+            local b = F.blank()
+            local is_a = b.IsA
+            b.IsA = function(...)
+                -- A closure's 'return x:IsA(empty)' reaches it as a tail call; pcall calls it.
+                if debug.getinfo(1, 't').istailcall then wrapped = wrapped + 1 end
+                return is_a(...)
+            end
+            items[#items + 1] = b
+        end
+        local p = F.page({items = items, focused = 4})
+        local l = make(p, {rows = function() return {{id = 'custom:bw', text = 'Bayonetta Weapons', fit = 'bw'}} end})
+        eq(l.tick(), 'drone')
+        eq(l.native(), 5, "SB's own rows")
+        eq(wrapped, 0, 'IsA called by pcall itself, not through a closure')
     end,
     -- Perf round 11 (run31: l_names 22-27 ms in the pass of a sort change): on a list kind that read a raw key, new
     -- drawn entries are walked List.BUDGET s a pass (at least one entry), the rest at the next passes; every entry is

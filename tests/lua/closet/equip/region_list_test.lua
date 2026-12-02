@@ -183,6 +183,11 @@ return run('region_list', {
             p.title.t = 'Name 2' -- SB's refill wrote its row over ours.
             for _ = 1, math.ceil(List.QUIET / 0.1) + 1 do now = now + 0.1; r.tick(true) end
             eq(p.title.t, 'Face 1', 'ours again within List.QUIET s')
+            -- Review of round 13: SB's empty-slot view keeps our title and writes its own description.
+            local line = p.desc.t
+            p.desc.t = 'No equipped Earrings.'
+            for _ = 1, math.ceil(List.QUIET / 0.1) + 1 do now = now + 0.1; r.tick(true) end
+            eq(p.desc.t, line, 'our description again within List.QUIET s')
             lv.select(3)
             now = now + 0.1; r.tick(false)
             eq(r.seen().id, 'Face:f3', 'a tick that is not still reads the selection')

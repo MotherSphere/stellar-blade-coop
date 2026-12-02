@@ -767,7 +767,7 @@ function RegionList.new(o)
         local write=now<dk.hot
         if not write and now>=dk.next then
             dk.next=now+List.QUIET
-            write=not List.holds(d,row)
+            write=not List.holds(d,row,log)
             if not told.holds then
                 told.holds=true
                 log("region list: the row's detail checked once a List.QUIET s, written when SB wrote over it "..

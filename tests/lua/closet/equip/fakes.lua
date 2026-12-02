@@ -143,7 +143,9 @@ end
 local LIB = F.obj('UserObjectListEntryLibrary', {GetListItemObject = function(_, e) return e.item end})
 -- SB's blank list entry class (closet/equip/list.lua List.EMPTY); F.blank() one such entry.
 F.EMPTY = F.obj('SBListViewEmptyItem')
-function F.blank() return F.item({}, F.EMPTY) end
+-- Review of round 13: it has an SB row's name fields, so a check that took a blank for a row fails on the loop it
+-- makes, not on a nil read.
+function F.blank() return F.item({ItemName = '', ItemAlias = 'None', SlotType = 0, DataIndex = 0}, F.EMPTY) end
 local found_paths = {['/Script/UMG.Default__UserObjectListEntryLibrary'] = LIB, ['/Script/SB.SBListViewEmptyItem'] = F.EMPTY}
 F.paths = found_paths
 StaticFindObject = function(path) return found_paths[path] end
