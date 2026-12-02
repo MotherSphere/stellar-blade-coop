@@ -176,8 +176,13 @@ return run('region_list', {
             eq(reads, 1, 'one read of the drawn entries a tick')
             now = now + RegionList.SETTLE
             reads, writes = 0, 0
+            local count, counts = lv.GetNumItems, 0
+            lv.GetNumItems = function(...) counts = counts + 1; return count(...) end
             for _ = 1, 30 do now = now + 0.1; r.tick(true) end -- 3 s still.
+            lv.GetNumItems = count
             eq(reads, 0, 'no drawn entry read on still ticks')
+            -- Perf round 14 (run33: region 0.6 KB a pass idle): our list's count once a List.QUIET s on still ticks.
+            ok(counts <= math.ceil(3 / List.QUIET) + 1, counts .. ' count reads in 3 s still')
             ok(writes <= 1, writes .. ' detail writes in 3 s still')
             eq(r.seen().id, 'Face:f1', 'the row kept') eq(p.title.t, 'Face 1')
             p.title.t = 'Name 2' -- SB's refill wrote its row over ours.
@@ -200,6 +205,9 @@ return run('region_list', {
             local said = 0
             for _, m in ipairs(spy.logs) do if m:find('(perf round 13)', 1, true) then said = said + 1 end end
             eq(said, 2, 'the still ticks and the detail check said once each')
+            local said14 = 0
+            for _, m in ipairs(spy.logs) do if m:find('(perf round 14)', 1, true) then said14 = said14 + 1 end end
+            eq(said14, 1, 'the count check said once')
         end)
         List.detail = detail
         if not good then error(why, 0) end

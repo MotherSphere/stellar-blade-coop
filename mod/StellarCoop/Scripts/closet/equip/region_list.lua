@@ -800,8 +800,16 @@ function RegionList.new(o)
         local busy=false
         if not cur.lv then fill(); busy=true end
         local lv=list_live()
-        if lv then keep(lv); lv=list_live() end
         local now=clock()
+        -- Perf round 14 (run33: region 0.6 KB a pass idle on the Nano Suit Custom page: our list's count and focus
+        -- read at each tick): a still tick checks them once a List.QUIET s (SB's refill and a focus taken follow input).
+        if lv and (still~=true or now>=(cur.keep_at or -math.huge)) then
+            cur.keep_at=now+List.QUIET
+            keep(lv); lv=list_live()
+        elseif lv and not told.keep then
+            told.keep=true
+            log("region list: our list's count and focus checked once a List.QUIET s on still ticks (perf round 14)")
+        end
         local rest=still==true and lv~=nil and not busy and cur.calm==true and cur.hold<=0
             and now>=(cur.regen_at or -math.huge)+RegionList.SETTLE
         if rest and not told.rest then
