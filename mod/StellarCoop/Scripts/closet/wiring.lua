@@ -130,16 +130,27 @@ for _,k in ipairs(Comrades.KINDS) do
         log=function(m) print('[StellarCoop][CL] '..k..' '..tostring(m)..'\n') end})
     comrade_stores[k]=M.link and M.link.store(Comrades[k].file)
 end
-local lily_colour=comrade_colours.lily
 local function closet_pass() return in_pass and pass_n or nil end
+-- Each comrade in the world (closet/comrade_world.lua), by kind: made after the studio, which tells it SB's costumes.
+local comrade_worlds={}
 local studio=Studio.new({pass=closet_pass,stores=comrade_stores,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
-    colour=colour,colours=comrade_colours,shape=shape,parts=true,read_parts=read_parts})
--- Lily in the world (closet/lily_world.lua): her closet choice and her own palette on the world Lily's body, ticked
--- after the world tint, stopped at coop off. Never on EVE: the player is never a candidate.
-local lily_world=require('closet.lily_world').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
-    fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,options=options,
-    lily_colour=lily_colour,worn=studio.lily_worn})
+    colour=colour,colours=comrade_colours,shape=shape,parts=true,read_parts=read_parts,
+    sb_mesh=function(kind,mesh) local w=comrade_worlds[kind]; if w then w.learn(mesh) end end})
+-- Lily, Adam and the Drone in the world (closet/comrade_world.lua, B18): each one's closet choice and own palette on
+-- the world comrade's body, ticked after the world tint, stopped at coop off. Never on EVE: the player is never a
+-- candidate. The comrades that search in one pass share one walk. Adam and the Drone keep the costumes learnt off the
+-- studio in coop-closet-<kind>-world.txt.
+local ComradeWorld=require('closet.comrade_world')
+local world_characters=ComradeWorld.characters(closet_pass)
+local world_parts={} -- {timer part, guard name, comrade world} in Comrades.KINDS order (no string made a pass).
+for _,k in ipairs(Comrades.KINDS) do
+    comrade_worlds[k]=ComradeWorld.new({kind=k,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+        fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,
+        options=options,colour=comrade_colours[k],worn=function() return studio.comrade_worn(k) end,
+        store=k~='lily' and M.link and M.link.store(Comrades[k].world) or nil,characters=world_characters})
+    world_parts[#world_parts+1]={k..' world','closet '..k..' world',comrade_worlds[k]}
+end
 -- Our rows in SB's Nano Suit and Earring lists (closet/equip/list.lua) and our tiles in its Hair Salon grid
 -- (closet/equip/salon.lua), over closet/equip/rows.lua's rows of a model with no filter (Rows applies it) and the
 -- icons of closet/equip/icons.lua. The page ticks both at most every EquipPage.TICK s from M.closet.tick, the list
@@ -324,7 +335,7 @@ end},{__index=list})
 -- Until main/ui.lua's step equip builds the page (with the native part loaded, M.link): every field does nothing.
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
 equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read_parts=read_parts,
-    sb_equip=function(kind) if kind=='lily' then lily_world.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
+    sb_equip=function(kind) local w=comrade_worlds[kind]; if w then w.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=all_words,
     -- The native input reads on one kept coroutine, the ones that do not consume kept for the pass (closet/reads.lua).
@@ -497,7 +508,7 @@ M.closet.tick=function()
     run('icons','closet icons',frame_icons)
     run('colour','closet colour',colour.tick)
     run('world tint','closet world tint',world_tint.tick)
-    run('lily world','closet lily world',lily_world.tick)
+    for i=1,#world_parts do local p=world_parts[i]; run(p[1],p[2],p[3].tick) end
     run('shape','closet shape',shape.tick)
     run('probe','closet probe',probe.tick)
     run('thumbs','closet thumbs',thumbs.tick)
@@ -511,7 +522,7 @@ M.closet.stop=function()
     M.guarded('closet',dress_stop)
     M.guarded('closet head',head.stop)
     M.guarded('closet options',options.stop)
-    M.guarded('closet lily world',lily_world.stop)
+    for i=1,#world_parts do local p=world_parts[i]; M.guarded(p[2],p[3].stop) end
     M.guarded('closet world tint',world_tint.stop) -- SB's suit values back before the colour records go.
     M.guarded('closet colour',colour.stop)
     M.guarded('closet shape',shape.stop)

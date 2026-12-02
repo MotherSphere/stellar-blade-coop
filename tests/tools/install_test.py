@@ -315,7 +315,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/slots', 'closet/ui/model', 'closet/ui/probe',
                               'closet/colour', 'closet/shape', 'closet/thumbs', 'closet/packs', 'closet/options',
                               'closet/presets', 'closet/head/cut', 'closet/head/stock',
-                              'closet/head/wear', 'closet/head/made', 'closet/head/parts', 'closet/suits', 'closet/pin', 'closet/tints', 'closet/lily_world',
+                              'closet/head/wear', 'closet/head/made', 'closet/head/parts', 'closet/suits', 'closet/pin', 'closet/tints', 'closet/comrade_world',
                               'closet/equip/studio', 'closet/equip/rows', 'closet/equip/list', 'closet/equip/icons',
                               'closet/equip/salon', 'closet/equip/page', 'closet/equip/page_model',
                               'closet/equip/buttons', 'closet/equip/region_list', 'closet/equip/detail',

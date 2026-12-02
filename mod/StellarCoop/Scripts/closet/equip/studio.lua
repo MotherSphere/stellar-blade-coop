@@ -113,7 +113,8 @@ end
 -- paints EVE or another comrade; lily_colour stands for colours.lily), read_parts (closet/head/parts.lua's read: a
 -- hair's parts turned off hidden on the studio's hair too), stores={[kind]=its closet choice's store}
 -- (lily_store stands for stores.lily), parts=bool (the PARTS pick, default false), find=fn -> actor|nil (default:
--- FindAllOf above), clock}. A comrade with no colour given is left out.
+-- FindAllOf above), sb_mesh=fn(kind, mesh path) (SB's own costume seen on a comrade's body when its stock parts are
+-- read again), clock}. A comrade with no colour given is left out.
 function Studio.new(o)
     local log=o.log
     local find=o.find or default_find
@@ -305,6 +306,8 @@ function Studio.new(o)
         local parts=stock_parts(body,side)
         k={b=b,m=m,parts=parts,key='stock '..parts_key(parts)}
         stock_kept[side]=k
+        -- B18: SB's own costume on a comrade's body, told to its world comrade (closet/comrade_world.lua's learn).
+        if mesh and side~='eve' and o.sb_mesh then o.sb_mesh(side,mesh_of(body)) end
         return parts,k.key
     end
     -- Perf round 6 (run20: studio 111 ms after the Hair Salon closed, a new studio dressed in one tick): with SPLIT a

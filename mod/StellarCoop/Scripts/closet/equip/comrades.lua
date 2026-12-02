@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The Comrades of SB's Equipment page (Lily, Adam, the Drone): pure data, no engine call. Each one's list kind on SB's
--- Equipment page, the CNS CharacterID of its packs, its studio body component and its own files (its closet choice and
--- its own palette). EVE is not a comrade: her lists are 'suit', 'face', 'earring' and the salon.
+-- Equipment page, the CNS CharacterID of its packs, its studio body component and its own files (its closet choice,
+-- its own palette and, for Adam and the Drone, the costumes closet/comrade_world.lua learnt off the studio). EVE is
+-- not a comrade: her lists are 'suit', 'face', 'earring' and the salon.
 -- Facts (Ghidra, SB-Win64-Shipping.exe build 26123051, 1 Dec 2026):
 --   FUN_141dcffd0 binds each LookButton with FUN_141dd08a0(page, mount, SlotType, name, tag): LookButton4 mount 10
 --     SlotType 8 tag DAT_146f4bd60 = FName 'GameMenuEquipDrone' (written by FUN_140725ef0, string 0x145c2c160);
@@ -23,9 +24,9 @@ Comrades.KINDS = {'lily', 'adam', 'drone'}
 Comrades.lily = {id = 'LILY', slot = 9, button = 5, body = 'Lily_Mesh_Body', name = 'Lily',
     file = 'coop-closet-lily.txt', colour = 'coop-closet-lily-colour.txt'}
 Comrades.adam = {id = 'ADAM', slot = 10, button = 6, body = 'Adam_Mesh_Body', name = 'Adam',
-    file = 'coop-closet-adam.txt', colour = 'coop-closet-adam-colour.txt'}
+    file = 'coop-closet-adam.txt', colour = 'coop-closet-adam-colour.txt', world = 'coop-closet-adam-world.txt'}
 Comrades.drone = {id = 'DRONE', slot = 8, button = 4, body = 'Drone_Mesh_Body', name = 'Drone',
-    file = 'coop-closet-drone.txt', colour = 'coop-closet-drone-colour.txt'}
+    file = 'coop-closet-drone.txt', colour = 'coop-closet-drone-colour.txt', world = 'coop-closet-drone-world.txt'}
 Comrades.SEEN = {'Drone_02_murge'} -- More studio components logged with the comrades' bodies.
 
 -- Whether kind is a comrade's list kind.

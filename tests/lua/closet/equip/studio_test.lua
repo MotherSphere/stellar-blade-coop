@@ -950,7 +950,7 @@ run('studio_test', {
         ok(w.studio.lily_wear('l.suit'))
         eq(file.line, 'l.suit', 'kept in its file') eq(w.studio.lily_worn(), 'l.suit')
         eq(count(w, 'lily: worn l.suit'), 1)
-        eq(count(w, 'lily: only the studio'), 0, 'the world Lily is closet/lily_world.lua\'s')
+        eq(count(w, 'lily: only the studio'), 0, 'the world Lily is closet/comrade_world.lua\'s')
         w.studio.lily(nil)
         w.studio.actor() w.studio.tick()
         eq(path(lily), LSUIT, 'off her list: her worn choice shows')
@@ -966,6 +966,20 @@ run('studio_test', {
         eq(w2.studio.lily_worn(), 'l.suit', 'read at new')
         w2.studio.actor() w2.studio.tick()
         eq(path(w2.s1.Lily_Mesh_Body), LSUIT, 'the kept choice on a new studio')
+    end),
+    -- B18: SB's own costume on a comrade's body is told once (closet/comrade_world.lua learns it; the world Lily
+    -- ignores it); EVE's never, nor a pack outfit of ours.
+    sbs_comrade_costume_is_told_to_the_world = done(function()
+        local told = {}
+        local w = world({sb_mesh = function(k, m) if k ~= 'lily' then told[#told + 1] = k .. '=' .. m end end})
+        local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
+        adam.SkeletalMesh = w.assets[LILY_OWN]
+        w.s1.Adam_Mesh_Body = adam
+        w.studio.comrade('adam', false)
+        w.studio.actor() w.studio.tick() w.studio.tick()
+        same(told, {'adam=' .. LILY_OWN}, "SB's costume on Adam_Mesh_Body, once")
+        w.studio.comrade('adam', 'l.suit') w.studio.tick() w.studio.tick()
+        same(told, {'adam=' .. LILY_OWN}, 'our outfit is never told')
     end),
     -- Adam (closet/equip/comrades.lua): his outfit previews and is worn on Adam_Mesh_Body only, painted by his own
     -- painters; Lily and EVE stay untouched. The Drone has no palette given: left out, no error.

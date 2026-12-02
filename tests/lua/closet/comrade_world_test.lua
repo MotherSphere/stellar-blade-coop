@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- closet/lily_world.lua over a fake world: the player EVE and two other SBCharacters, one of them Lily (her
+-- closet/comrade_world.lua over a fake world: the player EVE and two other SBCharacters, one of them Lily (her
 -- MeshInfoList body wears the costume SB's GetEquipLilyMeshAssetPath gives), the real closet/dress.lua and fake options
 -- and colour painters. Her closet choice goes on her body only, again after SB dresses her again and after a map
 -- change; her own palette paints her; EVE is never dressed; coop off gives SB's Lily back.
@@ -54,6 +54,10 @@ local NEW_COSTUME = '/Game/Art/Character/NPC/CH_NPC_Lily_03/CH_NPC_Lily_03.CH_NP
 local EVE_SUIT = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29.CH_P_EVE_29'
 local NPC = '/Game/Art/Character/NPC/CH_NPC_01/CH_NPC_01_Body.CH_NPC_01_Body'
 local LSUIT = '/Game/L/Lily.Lily'
+-- Adam's costume as the studio's Adam_Mesh_Body shows it, another Adam costume, and a pack suit.
+local ADAM_OWN = '/Game/Art/Character/NPC/CH_NPC_Adam_01/CH_NPC_Adam_01_Body.CH_NPC_Adam_01_Body'
+local ADAM_OTHER = '/Game/Art/Character/NPC/CH_NPC_Adam_02/CH_NPC_Adam_02_Body.CH_NPC_Adam_02_Body'
+local ASUIT = '/Game/A/Adam.Adam'
 
 -- An SBCharacter: CharacterDataId (BroadcastSpawnInfo) and a MeshInfoList whose first entry is its body.
 local function character(w, name, id, body_mesh)
@@ -71,7 +75,7 @@ end
 local function world(o)
     o = o or {}
     local w = {assets = {}, log = {}, sets = {}, paints = {}, now = 100, worn = o.worn, path = COSTUME}
-    for _, p in ipairs({LILY_OWN, NEW_COSTUME, EVE_SUIT, NPC, LSUIT}) do w.assets[p] = mesh(p, 4) end
+    for _, p in ipairs({LILY_OWN, NEW_COSTUME, EVE_SUIT, NPC, LSUIT, ADAM_OWN, ADAM_OTHER, ASUIT}) do w.assets[p] = mesh(p, 4) end
     StaticFindObject = function(path)
         if path:find('^/Game/') then return w.assets[path] end
         return obj(path)
@@ -81,15 +85,19 @@ local function world(o)
     package.loaded['core.unreal'] = nil
     package.loaded['closet.dress'] = nil
     package.loaded['closet.tints'] = nil
-    package.loaded['closet.lily_world'] = nil
+    package.loaded['closet.comrade_world'] = nil
     local Fits = require('closet.fits')
     Fits.use({['l.suit'] = {UniqueFitID = 'l.suit', DisplayName = 'l.suit', Slot = 'FullOutfit',
         File = '~mods\\P\\p.dekcns.json', Variants = {{Mesh = LSUIT, HiddenMats = {}}},
+        UserConfigs = {MaterialToggles = {}}},
+        ['a.suit'] = {UniqueFitID = 'a.suit', DisplayName = 'a.suit', Slot = 'FullOutfit',
+        File = '~mods\\P\\a.dekcns.json', Variants = {{Mesh = ASUIT, HiddenMats = {}}},
         UserConfigs = {MaterialToggles = {}}}})
     w.eve = character(w, 'EVE', 1, EVE_SUIT)
     w.npc = character(w, 'NPC', 2, NPC)
     w.lily = character(w, 'Lily', 30010, LILY_OWN)
-    w.chars = {w.eve, w.npc, w.lily}
+    w.adam = character(w, 'Adam', 30020, ADAM_OWN)
+    w.chars = {w.eve, w.npc, w.lily, w.adam}
     local function painter(name)
         return function()
             local paint = function(parts, again) w.paints[#w.paints + 1] = {layer = name, parts = parts, again = again} end
@@ -100,12 +108,12 @@ local function world(o)
         end
     end
     w.palette = o.palette or ''
-    w.L = require('closet.lily_world').new({log = function(m) w.log[#w.log + 1] = m end, fits = Fits,
+    w.L = require('closet.comrade_world').new({log = function(m) w.log[#w.log + 1] = m end, fits = Fits,
         options = {painter = painter('options')},
-        lily_colour = {painter = painter('colour'), words = function() return w.palette end},
+        colour = {painter = painter('colour'), words = function() return w.palette end},
         toggles = function() end, packs = function() end, worn = function() return w.worn end,
         clock = function() return w.now end, player = function() return w.eve end,
-        lily_path = function() return w.path end,
+        path = not o.kind and function() return w.path end or nil, kind = o.kind, store = o.store,
         characters = function() return w.chars end})
     return w
 end
@@ -128,7 +136,7 @@ local function done(f)
     end
 end
 
-run('lily_world_test', {
+run('comrade_world_test', {
     her_choice_goes_on_the_world_lily_only = done(function()
         local w = world({worn = 'l.suit'})
         w.L.tick()
@@ -137,6 +145,7 @@ run('lily_world_test', {
         eq(count(w, 'lily: world l.suit on Class ' .. LEVEL .. 'Lily.Body'), 1)
         local c = colours(w)
         eq(c[#c].parts[1].c, w.lily.body, 'her own palette paints her')
+        eq(path(w.adam.body), ADAM_OWN, 'Adam untouched by her choice')
     end),
     the_candidates_are_logged_once = done(function()
         local w = world({worn = 'l.suit'})
@@ -173,7 +182,7 @@ run('lily_world_test', {
         local w = world({worn = 'l.suit'})
         w.L.tick()
         w.lily.body.SkeletalMesh = w.assets[NEW_COSTUME] -- SB's equip of another costume.
-        local READ = require('closet.lily_world').READ
+        local READ = require('closet.comrade_world').READ
         w.L.tick()
         eq(path(w.lily.body), NEW_COSTUME, 'not read again inside READ s')
         w.now = w.now + READ w.L.tick() w.L.tick()
@@ -204,7 +213,7 @@ run('lily_world_test', {
         local function walk_at(t) w.now = t w.L.tick() end
         w.chars = setmetatable({}, {__index = function(_, i) if i == 1 then walks = walks + 1 end return chars[i] end})
         for t = 100, 3700, 0.5 do walk_at(t) end
-        local LilyWorld = require('closet.lily_world')
+        local LilyWorld = require('closet.comrade_world')
         eq(walks, LilyWorld.TRIES, 'TRIES walks in an hour, then none')
         eq(count(w, 'lily: a world walk took'), 1, 'the cost is logged once')
         w.eve = character(w, 'EVE2', 1, EVE_SUIT) -- A map change: a new player.
@@ -250,5 +259,84 @@ run('lily_world_test', {
         eq(path(w.lily.body), LILY_OWN, "SB's costume back")
         local c = colours(w)
         same(c[#c].parts, {}, 'her palette given back')
+    end),
+    -- B18 (run24: Adam's recolour reached only the studio): Adam has no GetEquip call in the exe. The costume SB shows
+    -- on the studio's Adam_Mesh_Body (learn) finds the world Adam, kept in his file for a new session.
+    adam_is_found_by_the_costume_seen_on_the_studio = done(function()
+        local file = {}
+        local store = {save = function(l) file.line = l; return true end, load = function() return file.line end,
+            clear = function() file.line = nil end}
+        local w = world({kind = 'adam', worn = 'a.suit', palette = 'primary=on:0,1,1', store = store})
+        local walks = 0
+        local chars = w.chars
+        w.chars = setmetatable({}, {__index = function(_, i) if i == 1 then walks = walks + 1 end return chars[i] end})
+        w.L.tick()
+        eq(walks, 0, 'no costume learnt: no walk') eq(path(w.adam.body), ADAM_OWN)
+        eq(count(w, 'adam: no world Adam: no Adam costume seen on the studio yet'), 1)
+        w.L.learn(ADAM_OWN)
+        eq(file.line, '/Game/Art/Character/NPC/CH_NPC_Adam_01/CH_NPC_Adam_01_Body', 'kept in his file')
+        eq(count(w, 'adam: costume /Game/Art/Character/NPC/CH_NPC_Adam_01/CH_NPC_Adam_01_Body seen on the studio'), 1)
+        w.L.learn(ADAM_OWN)
+        eq(count(w, 'adam: costume '), 1, 'a costume once')
+        w.now = w.now + 5
+        w.L.tick()
+        eq(walks, 1, 'learnt: walked at once')
+        eq(path(w.adam.body), ASUIT, 'his closet outfit on the world Adam')
+        eq(path(w.lily.body), LILY_OWN, 'Lily untouched') eq(path(w.eve.body), EVE_SUIT, 'EVE never dressed')
+        eq(count(w, 'adam: world Adam Class ' .. LEVEL .. 'Adam, body Class ' .. LEVEL .. 'Adam.Body'), 1)
+        eq(count(w, 'adam: world a.suit on Class ' .. LEVEL .. 'Adam.Body'), 1)
+        local c = colours(w)
+        eq(c[#c].parts[1].c, w.adam.body, 'his own palette paints him')
+    end),
+    adams_palette_alone_paints_his_world_costume_after_a_new_session = done(function()
+        local store = {save = function() return true end, clear = function() end,
+            load = function() return '/Game/Art/Character/NPC/CH_NPC_Adam_09/X /Game/Art/Character/NPC/CH_NPC_Adam_01/CH_NPC_Adam_01_Body' end}
+        local w = world({kind = 'adam', palette = 'primary=on:0,1,1', store = store})
+        w.L.tick()
+        eq(path(w.adam.body), ADAM_OWN, 'his costume kept')
+        local c = colours(w)
+        ok(#c > 0, 'painted') eq(c[#c].parts[1].c, w.adam.body, 'his costume painted, from the kept file')
+    end),
+    the_player_is_never_adam = done(function()
+        local w = world({kind = 'adam', worn = 'a.suit'})
+        w.eve.body.SkeletalMesh = w.assets[ADAM_OWN]
+        w.chars = {w.eve, w.npc}
+        w.L.learn(ADAM_OWN)
+        w.L.tick()
+        eq(path(w.eve.body), ADAM_OWN, 'EVE never dressed')
+        eq(count(w, 'adam: no world Adam: no SBCharacter wears /Game/Art/Character/NPC/CH_NPC_Adam_01/CH_NPC_Adam_01_Body'), 1)
+    end),
+    -- Any SB costume seen on his studio body finds him: a hovered SB row's preview does not hide the worn one.
+    any_learnt_adam_costume_finds_him = done(function()
+        local w = world({kind = 'adam', palette = 'primary=on:0,1,1'})
+        w.L.learn(ADAM_OTHER) w.L.learn(ADAM_OWN)
+        w.L.tick()
+        local c = colours(w)
+        ok(#c > 0 and c[#c].parts[1].c == w.adam.body, 'found by his second costume')
+    end),
+    lily_never_learns = done(function()
+        local w = world({worn = 'l.suit'})
+        w.L.learn(ADAM_OWN)
+        eq(count(w, 'costume'), 0, 'Lily is found by SB\'s call only')
+    end),
+    -- The comrades searching in one closet pass share one walk of every SBCharacter.
+    one_walk_a_pass_is_shared = done(function()
+        local CW = require('closet.comrade_world')
+        local U = require('core.unreal')
+        local walks, n = 0, 1
+        local actors_of = U.actors_of
+        U.actors_of = function() walks = walks + 1 return {} end
+        local good, why = pcall(function()
+            local chars = CW.characters(function() return n end)
+            chars() chars()
+            eq(walks, 1, 'one walk in a pass')
+            n = 2 chars()
+            eq(walks, 2, 'a new pass walks again')
+            local outside = CW.characters(function() return nil end)
+            outside() outside()
+            eq(walks, 4, 'outside a pass each call walks')
+        end)
+        U.actors_of = actors_of
+        ok(good, why)
     end),
 })

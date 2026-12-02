@@ -1534,7 +1534,7 @@ return run('page', {
         L.kind, L.alias = 'lily', 'LilyCostume_001'; p.tick()
         L.alias = 'LilyCostume_002'; p.tick()
         eq(ST.lily_fit, nil, "Lily's closet choice off") eq(#s.wears, 0, "EVE's suit kept") eq(s.offs, 0)
-        same(s.sb_equips, {'lily'}, "SB's equip told (closet/lily_world.lua seeks her again)")
+        same(s.sb_equips, {'lily'}, "SB's equip told (closet/comrade_world.lua seeks her again)")
     end,
     a_salon_rebuild_is_not_an_sb_equip = function()
         local p, s, L, S = make({Hair = 'h'})
@@ -4105,7 +4105,7 @@ return run('page', {
         end
         -- Perf round 10 (run23: hints 0.2 KB a pass idle, equip 3.8 in all): the real hint line rests, and the whole
         -- equip pass (every lap) stays under 0.5 KB. The studio, the dress and the world Lily have their own bounds
-        -- (studio_test, dress_test, lily_world_test); wiring_test bounds the closet pass's other parts.
+        -- (studio_test, dress_test, comrade_world_test); wiring_test bounds the closet pass's other parts.
         ok(hints.shown(), 'a hint line shown')
         ok((laps.hints or 0) / n < 0.02, ('hints %.3f KB a frame'):format((laps.hints or 0) / n))
         local all = 0

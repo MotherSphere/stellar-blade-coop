@@ -34,6 +34,7 @@ local function wire(raising, real)
             given.studio_part = p
             p.show, p.forget = function() return true end, function() end
             p.lily_worn = function() end
+            p.comrade_worn = function(k) return k .. '.fit' end
             return p
         end},
         ['closet.equip.list'] = {new = function(o)
@@ -96,7 +97,17 @@ local function wire(raising, real)
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', BACKUP = 'p1', new = function(o) given.presets = o; return {} end},
         ['closet.colour'] = {FILE = 'c', new = function() return part('colour') end},
-        ['closet.lily_world'] = {new = function(o) given.lily_world = o; return part('lily world') end},
+        ['closet.comrade_world'] = {characters = function(pass)
+            given.world_pass = pass
+            return function() return 'one walk a pass' end
+        end, new = function(o)
+            given.worlds = given.worlds or {}
+            given.worlds[o.kind] = o
+            local w = part(o.kind .. ' world')
+            w.learn = function(m) given.learnt = (given.learnt or '') .. o.kind .. '=' .. m .. ' ' end
+            w.seek = function() given.sought = (given.sought or '') .. o.kind .. ' ' end
+            return w
+        end},
         ['closet.tints'] = {world = function(o)
             given.world_tint = o
             local p = part('world tint')
@@ -154,7 +165,7 @@ local function arm(M, master)
     M.closet.tick()
 end
 
-local ALL = {'dress', 'head', 'options', 'lily world', 'world tint', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
+local ALL = {'dress', 'head', 'options', 'lily world', 'adam world', 'drone world', 'world tint', 'colour', 'shape', 'probe', 'thumbs', 'list', 'salon', 'studio'}
 
 local tests = {
     -- A preset is a snapshot of the dress's choices and the options, colour and shape layers: made after them, given
@@ -323,8 +334,16 @@ local tests = {
         eq(given.world_tint.dress, M.closet) eq(given.world_tint.colour, M.closet_colour)
         given.dress.unpaint()
         eq(given.unpainted, 1, "the dress's unpaint is the world tint's")
-        -- The world Lily (closet/lily_world.lua): her choice is the studio's, her palette her own.
-        eq(given.lily_world.worn, given.studio_part.lily_worn) eq(given.lily_world.lily_colour, given.studio.colours.lily)
+        -- Each world comrade (closet/comrade_world.lua, B18): its choice is the studio's, its palette its own, one
+        -- walk a pass shared; SB's costume seen on the studio teaches it, SB's equip seeks it again.
+        for _, k in ipairs({'lily', 'adam', 'drone'}) do
+            local w = given.worlds[k]
+            eq(w.worn(), k .. '.fit', k .. ': the studio choice') eq(w.colour, given.studio.colours[k], k .. ': its palette')
+            eq(w.characters(), 'one walk a pass', k .. ': the shared walk')
+        end
+        eq(type(given.world_pass), 'function', 'walked once a closet pass')
+        given.studio.sb_mesh('adam', '/Game/A/Adam.Adam') given.studio.sb_mesh('eve', '/Game/E/E.E')
+        eq(given.learnt, 'adam=/Game/A/Adam.Adam ', "the studio's costume reaches the world Adam only")
         -- Each comrade (closet/equip/comrades.lua) has a palette of its own on the studio: never EVE's, never another's.
         local seen = {[given.world_tint.colour] = true}
         for _, k in ipairs({'lily', 'adam', 'drone'}) do
@@ -398,7 +417,8 @@ local tests = {
         M.pause_page = function() return 1 end
         M.pause_tab, M.kit.paused = {master = function() return {} end}, function() return true end
         M.closet.tick()
-        same(given.ticked, {'dress', 'head', 'head parts', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'lily world', 'shape', 'probe',
+        same(given.ticked, {'dress', 'head', 'head parts', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'lily world',
+            'adam world', 'drone world', 'shape', 'probe',
             'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
@@ -419,6 +439,9 @@ local tests = {
         eq(given.dropped, Thumbs.framed_file(M.folder, 'fit1')) eq(given.pathed, given.dropped)
         same(given.reicon, {'fit1', 'path', 'tex'}, 'on its salon tile') eq(refreshes, 1, "SB's list filled again")
         eq(type(opts.read_parts), 'function', "the page reads a hair's parts before its options page")
+        -- B18: SB's equip of a comrade's costume seeks that world comrade again, no other.
+        opts.sb_equip('adam') opts.sb_equip('suit')
+        eq(given.sought, 'adam ', 'the world Adam sought again')
         same(logged, {}, 'nothing raised')
     end,
     -- P4 (Schizo 1 Dec 2026): a region page's pack images are framed too, one a frame, never on its open frame.
@@ -628,7 +651,7 @@ local tests = {
             now = now + 0.1
             given.ticked = {}
             M.closet.tick() M.closet.tick()
-            eq(#given.ticked, 2 * 11 + 2, 'list and salon once in 0.1 s')
+            eq(#given.ticked, 2 * 13 + 2, 'list and salon once in 0.1 s')
             now = now + 0.1
             given.ticked = {}
             M.closet.tick()

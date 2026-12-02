@@ -23,7 +23,7 @@
 --     tell=fn(picker) (M.tell: a notice in the player's language) or nil, made=fn(fit) (Make preview's new square
 --     icon of fit: imported again, our rows filled again) or nil, hints=closet/equip/hints.lua's or nil,
 --     frame_guide=closet/equip/frame_guide.lua's (default: a new one), sb_equip=fn(kind) (SB equipped a comrade's
---     costume on its list: closet/lily_world.lua seeks Lily again) or nil,
+--     costume on its list: closet/comrade_world.lua seeks Lily again) or nil,
 --     pad_device=fn -> true while SB reads a pad, or nil,
 --     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
 --     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
@@ -442,7 +442,7 @@ function EquipPage.new(o)
     local function drop(kind,target)
         if Comrades.is(kind) then -- SB's own equip on a comrade: its closet choice off, never EVE's suit.
             if studio.comrade_worn(kind) then studio.comrade_wear(kind,nil) end
-            if o.sb_equip then o.sb_equip(kind) end -- The world comrade is sought again (closet/lily_world.lua).
+            if o.sb_equip then o.sb_equip(kind) end -- The world comrade is sought again (closet/comrade_world.lua).
             return mark_worn(target,kind)
         end
         local c,hit=without(worn(),kind)
