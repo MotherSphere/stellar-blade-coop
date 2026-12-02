@@ -113,8 +113,9 @@ List.QUIET=0.5
 List.clock=os.clock
 -- Perf round 8 (run22: list 0.5 KB a pass idle, two GetFullName strings a read): the master and SB's ListView are
 -- compared by address each read, by full name at most once a List.NAMED s (another object at a freed one's address
--- shows then), as closet/equip/buttons.lua's Buttons.NAMED.
-List.NAMED=0.25
+-- shows then), as closet/equip/buttons.lua's Buttons.NAMED. Perf round 12 (run31: list 0.4 KB a pass idle on the
+-- top screen): 1 s, was 0.25.
+List.NAMED=1
 local function named(x,k)
     local at,now=id_of(x),List.clock()
     if at~=nil and at==k.at and now<k.t+List.NAMED then return k.full end

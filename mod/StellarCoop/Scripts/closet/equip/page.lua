@@ -225,7 +225,9 @@ EquipPage.SETTLE=1
 -- pointer stays still (each tick there draws the page again: about 10 KB). A pointer move ticks it at once; the page's
 -- own presses draw at once.
 EquipPage.STILL=1
-EquipPage.LABEL_NAMED=0.25 -- s between two full-name checks of SB's kept sort label (perf round 10).
+-- s between two full-name checks of SB's kept sort label (perf round 10). Perf round 12: 1 s, was 0.25 (each check a
+-- new string).
+EquipPage.LABEL_NAMED=1
 -- Perf round 11 (run31: f_focus 3.4 KB a pass idle): s between two reads of our tiles' focus and hover that only a
 -- list read makes (input, a page change, a click, a settle or a pointer move read them at once).
 EquipPage.IDLE=1
@@ -2281,6 +2283,11 @@ function EquipPage.new(o)
         if t>=at then
             at=t+EquipPage.TICK
             local kind=list.tick()
+            if not EquipPage.named_said then -- Once a Lua load: the full-name check spans the next game check reads.
+                EquipPage.named_said=true
+                log(('equip: full names checked once a %.2f s (buttons), %.2f s (list), %.2f s (sort label) '..
+                    '(perf round 12)'):format(require('closet.equip.buttons').NAMED,List.NAMED,EquipPage.LABEL_NAMED))
+            end
             if reselect then list.select_id(reselect); reselect=nil end
             lap('list')
             salon.tick()

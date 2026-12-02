@@ -53,6 +53,11 @@ local function make(p, ids)
 end
 
 return run('buttons', {
+    -- Perf round 12 (run31: buttons 0.3 KB and f_focus 3.4 KB a pass idle): a kept widget's full name (a new string)
+    -- is checked at most once a second; its address and IsValid every pass.
+    full_names_are_checked_once_a_second = function()
+        ok(Buttons.NAMED >= 1, 'Buttons.NAMED ' .. Buttons.NAMED)
+    end,
     -- In game WB_Equip_MainTab's VerticalBox_0 and LookButton1 are not its properties: found in its own WidgetTree
     -- (Overlay_MainTab > VerticalBox_0) by a walk.
     found_by_a_walk_of_the_tab_strip = function()

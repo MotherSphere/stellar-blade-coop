@@ -36,6 +36,11 @@ local function ours(lv)
 end
 
 return run('list', {
+    -- Perf round 12 (run31: list 0.4 KB a pass idle on the top screen): the master's and SB's ListView's full names
+    -- are checked at most once a second.
+    full_names_are_checked_once_a_second = function()
+        ok(List.NAMED >= 1, 'List.NAMED ' .. List.NAMED)
+    end,
     -- Perf round 3 (run17: list 106 ms at the first Nano Suit open): a fill adds at most CHUNK rows a step, in order;
     -- the list reads intact meanwhile (no refill), a selection asked before its row is in lands when it comes, a mark
     -- set meanwhile reaches the later rows.

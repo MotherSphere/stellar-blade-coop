@@ -59,7 +59,9 @@ Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may 
 -- the finds, our rows, the icon name, then one tile a step, the moves, the Comrades moves). false: every step in
 -- one tick (tests that check the result, not the spread). The page ticks a running build each frame (building()).
 Buttons.SPREAD=true
-Buttons.NAMED=0.25 -- s between two full-name checks of one of our kept widgets inside closet passes (perf round 4).
+-- s between two full-name checks of one of our kept widgets inside closet passes (perf round 4). Perf round 12
+-- (run31: buttons 0.3 KB, f_focus 3.4 KB a pass idle, a full name a string): 1 s, was 0.25.
+Buttons.NAMED=1
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 Buttons.FIRST=3 -- Steps of a spread build's first tick: the unlock, the finds and our rows (B15).
 

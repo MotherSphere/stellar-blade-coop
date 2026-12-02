@@ -419,6 +419,10 @@ local function on_button(w, id, opts)
 end
 
 return run('page', {
+    -- Perf round 12: SB's kept sort label's full name is checked at most once a second; the full-name spans said once.
+    full_names_are_checked_once_a_second = function()
+        ok(EquipPage.LABEL_NAMED >= 1, 'EquipPage.LABEL_NAMED ' .. EquipPage.LABEL_NAMED)
+    end,
     -- Perf round 6: a region page's rows after the open's chunk go in a chunk a frame (closet/equip/region_list.lua
     -- fill_step), not only at the list read.
     a_region_page_fills_its_rows_each_frame = function()
