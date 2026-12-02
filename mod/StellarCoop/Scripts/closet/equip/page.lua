@@ -1003,6 +1003,8 @@ function EquipPage.new(o)
             if U.valid(b.w) and full(b.w)==b.full and U.text(b.w.IndicatorType)==b.set and b.set~=b.was then
                 b.w.IndicatorType=FName(b.was)
                 b.w:EventNotification('Refresh')
+                why('bar back '..b.was,("SB's bar type back as our Custom row leaves: %s -> %s (B37)"):format(b.set,
+                    b.was))
             end
             b=nil
         end

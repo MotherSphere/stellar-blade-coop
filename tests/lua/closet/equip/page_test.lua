@@ -2673,6 +2673,38 @@ return run('page', {
         s.now = s.now + 0.1; p.tick()
         eq(bar.IndicatorType, 'UnEquip_FavoritesOff', "SB's type back (it read this at the row's first read)")
     end,
+    -- B37 review of af7092d5: SB's type comes back when our Custom row not worn leaves, whatever ours was. SB's hidden
+    -- row is worn (UnEquip); the cursor on a Custom row not worn set Equip. Off the row, Back and a menu forget each
+    -- give UnEquip back, so SB's own worn row never shows Equip.
+    custom_row_leaving_gives_sbs_bar_type_back = function()
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        local bar = F.widget('WB_Common_Indicator', 4)
+        bar.IndicatorType = 'UnEquip'
+        function bar:EventNotification() end
+        s.master.WB_Common_Indicator = bar
+        local function custom()
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            eq(p.sort(), 'custom')
+            R.rows[1].worn = true
+            R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'Equip', 'the row not worn: Equip')
+        end
+        custom()
+        -- Its read again after a List.QUIET s finds ours: SB's type stays the one read first.
+        s.now = s.now + require('closet.equip.list').QUIET + 0.1; p.tick()
+        R.sel = nil; s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'UnEquip', "off the row: SB's type back")
+        eq(count(s.logs, "equip: SB's bar type back as our Custom row leaves: Equip -> UnEquip (B37)"), 1)
+        R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'Equip')
+        p.key('back')
+        eq(p.sort(), nil)
+        s.now = s.now + 0.1; p.tick()
+        eq(bar.IndicatorType, 'UnEquip', "Back: SB's type back")
+        custom()
+        p.forget('menu')
+        eq(bar.IndicatorType, 'UnEquip', "a forget (Esc): SB's type back")
+    end,
     -- B17 (world comrades check of 111755e4): on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our
     -- custom row SB's WB_Common_Indicator takes its FavoritesOff type (one Refresh), our clickable hint stays; on our
     -- other rows its type comes back; on an SB row SB's own type is left alone; Lily's list as the Nano Suit list.
