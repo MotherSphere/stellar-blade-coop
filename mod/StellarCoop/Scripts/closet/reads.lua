@@ -13,6 +13,10 @@ local M={}
 -- Perf round 11 (run31: f_reads 0.4 KB a pass idle): s the six pad levels stay kept while all of them read at rest
 -- (main/boot.lua's M.pad_levels makes a table each read). A push is seen within it.
 M.REST=0.03
+-- Perf round 13 (run32: f_reads 0.3 KB a pass idle): levels each within DRIFT of rest (a stick a level or two off its
+-- centre) are kept REST s as at rest, the values read handed back. Every reader has a larger dead zone: the camera's
+-- Cam.DEAD 0.2 and trigger release 0.15 (closet/equip/camera.lua), the page's slider repeat 0.5 (closet/equip/page.lua).
+M.DRIFT=0.1
 
 -- One kept coroutine that runs f() and hands its results back. A read that raises ends the coroutine: the error goes
 -- to the caller and the next call makes a new one.
@@ -52,8 +56,9 @@ function M.new(o)
     kept('dpad_held',function() return B.wheel_reads and B.wheel_reads.held() end)
     -- The six levels kept in six upvalues: no table a call.
     local lv_at,a1,a2,a3,a4,a5,a6=nil,nil,nil,nil,nil,nil,nil
-    local rest_till,said=-math.huge,false -- Until then levels read at rest stay kept between passes.
+    local rest_till,said,drift_said=-math.huge,false,false -- Until then levels read at rest stay kept between passes.
     local function levels() if B.pad_levels then return B.pad_levels() end end
+    local function near(v) return v~=nil and v>=-M.DRIFT and v<=M.DRIFT end
     function self.pad_levels()
         local n=pass()
         if n==nil or n~=lv_at then
@@ -65,6 +70,15 @@ function M.new(o)
                     if not said then
                         said=true
                         if o.log then o.log(('closet reads: pad levels at rest kept %.2f s (perf round 11)'):format(M.REST)) end
+                    end
+                elseif near(a1) and near(a2) and near(a3) and near(a4) and near(a5) and near(a6) then
+                    rest_till=now+M.REST
+                    if not drift_said then
+                        drift_said=true
+                        if o.log then
+                            o.log(('closet reads: pad levels within %.2f of rest kept %.2f s (perf round 13)'):format(
+                                M.DRIFT,M.REST))
+                        end
                     end
                 else rest_till=-math.huge end
             end

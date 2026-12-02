@@ -114,6 +114,25 @@ local tests={
         n=7; now=now+0.009; local _,y=r.pad_levels()
         eq(calls.pad_levels,4,'off rest: each pass reads') eq(y,0.5)
     end,
+    -- Perf round 13 (run32: f_reads 0.3 KB a pass idle): a stick or trigger that drifts a level or two off rest (each
+    -- level under Reads.DRIFT, below every reader's dead zone) is kept REST s as at rest; the values read come back.
+    levels_that_drift_near_rest_are_kept_rest_s=function()
+        local calls,n,now,said={},1,0,{}
+        local B=boot(calls)
+        local lv=B.pad_levels
+        B.pad_levels=function() lv(); return 1/32,-2/32,1/64,0,0,1/32 end
+        local r=Reads.new({M=B,pass=function() return n end,clock=function() return now end,
+            log=function(m) said[#said+1]=m end})
+        local x,y=r.pad_levels()
+        for p=2,4 do n=p; now=now+0.009; r.pad_levels() end
+        eq(calls.pad_levels,1,'a drift: kept inside REST s') eq(x,1/32) eq(y,-2/32)
+        eq(said[#said],('closet reads: pad levels within %.2f of rest kept %.2f s (perf round 13)'):format(Reads.DRIFT,
+            Reads.REST))
+        B.pad_levels=function() lv(); return Reads.DRIFT+0.05,0,0,0,0,0 end
+        n=5; now=now+Reads.REST; r.pad_levels()
+        n=6; now=now+0.009; r.pad_levels()
+        eq(calls.pad_levels,3,'past the drift: each pass reads')
+    end,
     a_read_that_raises_gives_its_error_and_the_next_call_works=function()
         local bad=true
         local B={held_keys=function() if bad then error('dll gone') end return 7 end}
