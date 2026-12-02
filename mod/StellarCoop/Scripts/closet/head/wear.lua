@@ -844,8 +844,13 @@ function Head.new(o)
         if not field or field=='' then return end
         local f={}
         for x in (field..'|'):gmatch('([^|]*)|') do f[#f+1]=x end
-        local eve=U.her(valid(StaticFindObject(f[1])))
+        -- Perf round 15 (run34 12:44:08: 57 ms before this line after a save load): the EVE the line names is looked
+        -- for as the EVE of now by her path. A StaticFindObject of the kept path walked the whole object array: after a
+        -- load that EVE is gone (a path not in memory).
+        local now=her()
+        local eve=now and path_of(now)==f[1] and now or nil
         local lines={}
+        if now and not eve then lines[1]='the EVE of the line is gone (a load), no walk for her (perf round 15)' end
         -- The made pieces first: their sweep needs only the mesh the line names.
         for i=2,#f do
             local n,state,own=decode(f[i])

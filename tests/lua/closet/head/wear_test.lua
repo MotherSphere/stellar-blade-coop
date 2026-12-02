@@ -784,6 +784,33 @@ local tests = {
         eq(#calls, n)
     end,
 
+    -- Perf round 15 (run34 12:44:08: 57 ms before the head restore's line after a save load): the line's EVE is found
+    -- as the EVE of now by her path, never by a StaticFindObject of the kept path (a walk of the object array for an
+    -- EVE a load took away). An EVE of another path: nothing given back, said once in the line.
+    the_restore_finds_her_by_path_with_no_walk = function()
+        local w = world()
+        ok(w.wear({hair('SB.Hair_001')}))
+        local line = w.file
+        local find, asked = StaticFindObject, {}
+        StaticFindObject = function(p) asked[#asked + 1] = p; return find(p) end
+        local good, why = pcall(function()
+            local logs = {}
+            Head.new({log = function(m) logs[#logs + 1] = m end, fits = fits}).restore(line)
+            for _, p in ipairs(asked) do ok(p ~= '/Game/Map.Map:PersistentLevel.EVE_1', 'no find of the kept EVE') end
+            ok(logs[1]:find('SBHair back', 1, true), logs[1])
+            -- A load: a new EVE of another path. Her pieces are the game's: nothing to give back, no walk.
+            w.wear({hair('SB.Hair_001')})
+            line = w.file:gsub('EVE_1', 'EVE_0')
+            asked, logs = {}, {}
+            Head.new({log = function(m) logs[#logs + 1] = m end, fits = fits}).restore(line)
+            for _, p in ipairs(asked) do ok(not p:find('EVE_0', 1, true), 'no find of the gone EVE: ' .. p) end
+            ok(logs[1]:find('^head: restore from coop%-closet%.txt: the EVE of the line is gone %(a load%), no walk for '
+                .. 'her %(perf round 15%); SBHair: nothing to give back'), logs[1])
+            eq(w.eve.hair.SkeletalMesh, h07, 'the new EVE keeps what she wears')
+        end)
+        StaticFindObject = find
+        ok(good, why)
+    end,
     restore_after_two_wears_gives_her_own_hair_back = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001')}))
