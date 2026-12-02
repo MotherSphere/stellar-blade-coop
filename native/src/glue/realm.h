@@ -164,10 +164,9 @@ private:
 // The realm on the worker: Lua's realm requests, the join, the session, the status line and the notices.
 class RealmLink {
 public:
-  // What the worker's sign-in does for the realm at this pass.
+  // What the worker's sign-in does for the realm at this pass (a sign-in it wants: wants_sign_in()).
   struct Ask {
-    bool sign_in = false; // A sign-in is wanted (none holds a token).
-    bool renew = false;   // A 401 came: drop the held token, sign in again.
+    bool renew = false; // A 401 came: drop the held token, sign in again.
   };
 
   // Lua's realm request; the log line, "" for none.
@@ -183,8 +182,8 @@ public:
       leave();
       return "realm off";
     case coop::RealmAsk::map:
-      if (r.map_hash != realm_.map() && session_.welcomed())
-        leave();
+      if (r.map_hash != realm_.map())
+        leave(); // The old map's session ends with bye; a new join follows for the new one.
       realm_.map(r.map_hash, now_ms);
       has_place_ = false;
       return std::string();
@@ -209,8 +208,10 @@ public:
     return std::string();
   }
 
-  // Each worker pass. token: the sign-in's API token, "" when none holds; signing: a sign-in runs.
-  Ask pass(uint64_t now_ms, int64_t utc_ms, const std::string &token, bool signing, uint64_t me, const std::string &name,
+  // Each worker pass. token: the sign-in's API token, "" when none holds; signing: a sign-in runs; sign_failed: the
+  // last sign-in failed (unreachable or banned), so the realm waits as for an unreachable server.
+  Ask pass(uint64_t now_ms, int64_t utc_ms, const std::string &token, bool signing, bool sign_failed, uint64_t me,
+           const std::string &name,
            int protocol, uint32_t build, const char *version, const std::function<void(const std::string &)> &event) {
     Ask ask;
     if (job_.phase.load(std::memory_order_acquire) == 2) {
@@ -223,7 +224,8 @@ public:
     }
     switch (realm_.pass(now_ms, !token.empty(), signing)) {
     case coop::mmo::Do::sign_in:
-      ask.sign_in = true;
+      if (sign_failed)
+        realm_.sign_in_failed(now_ms);
       break;
     case coop::mmo::Do::post:
       job_.body = coop::mmo::join_body(protocol, realm_.map(), me, version, build);
