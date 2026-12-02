@@ -217,6 +217,12 @@ local by_path={['/Script/SB.SBCharacter']=SBCharacter,['/Script/SB.SBNetworkPlay
         for _,m in ipairs(bodies) do out[#out+1]=m.obj end
     end}),
     ['/Script/Engine.PlayerController']=PCClass,
+    -- The engine keeps action keys in the input settings' ActionMappings.
+    -- Interaction_Key's mappings as the game ships them, and one other action's; of(action,key) makes one.
+    ['/Script/Engine.Default__InputSettings']=uobject('InputSettings','InputSettings',{},{ActionMappings=(function()
+        local function of(action,key) return {ActionName=FName(action),Key={KeyName=FName(key)}} end
+        return {of=of,of('Interaction_Key','F'),of('Interaction_Key','Gamepad_RightTrigger'),of('Jump','E')}
+    end)()}),
     ['/Script/AIModule.Default__AISense_Damage']=uobject('Damage','AISense_Damage',{ReportDamageEvent=function() end}),
     ['/Script/AIModule.Default__AISense_Hearing']=uobject('Hearing','AISense_Hearing',
         {ReportNoiseEvent=function() end}),
@@ -1608,7 +1614,7 @@ local function enter(w)
         ..(w.rtt or 40)..' session=3 session_ping=20'
         ..(w.night and not w.link:find('none') and '\nnight='..w.night or '')..(w.fight and '\n'..w.fight or '')
         ..(w.life and '\nlife='..w.life or '')..(w.members or '')
-    keys_down={F=w.key}
+    keys_down={[w.keyname or 'F']=w.key}
 end
 local function leave(w) w.bodies,w.gt,w.eve_at,w.map,w.dying=bodies,gt,eve_at,map,dying end
 local function on(w,f)
@@ -1859,6 +1865,29 @@ assert(Hs.sent[#Hs.sent]:find(' 0 0$') and #Gs.revives==0,'Far from her ghost')
 Hs.key,Hs.ghost=false,{X=Hs.eve_at.X+150,Y=Hs.eve_at.Y,Z=Hs.eve_at.Z-90}
 round(4)
 assert(Hs.sent[#Hs.sent]:find(' 0 0$') and #Gs.revives==0,'No key')
+-- The interact action mapped to E in the input settings: E counts, F no longer does.
+do
+    local interact=StaticFindObject('/Script/Engine.Default__InputSettings').ActionMappings
+    interact[1]=interact.of('Interaction_Key','E')
+    Hs.key=true
+    round(4)
+    assert(Hs.sent[#Hs.sent]:find(' 0 0$') and #Gs.revives==0,'F is no interact key now')
+    Hs.keyname='E'
+    round(2)
+    assert(Hs.sent[#Hs.sent]:find(' 0 [1-9]%d*$'),'The rebound key counts: '..Hs.sent[#Hs.sent])
+    Hs.key,Hs.keyname,interact[1]=false,nil,interact.of('Interaction_Key','F')
+    round(1)
+    assert(Hs.sent[#Hs.sent]:find(' 0 0$'),'A release starts over')
+    -- SB can empty these mappings (FUN_1423cf890): with no interact key named there, F counts again.
+    local kept={interact[1],interact[2],interact[3]}
+    interact[1],interact[2],interact[3]=nil,nil,nil
+    Hs.key=true
+    round(2)
+    assert(Hs.sent[#Hs.sent]:find(' 0 [1-9]%d*$'),'No mapping: F counts: '..Hs.sent[#Hs.sent])
+    Hs.key=false
+    round(1)
+    interact[1],interact[2],interact[3]=kept[1],kept[2],kept[3]
+end
 -- Half a hold, a release: it starts over.
 Hs.key=true
 round(6)
