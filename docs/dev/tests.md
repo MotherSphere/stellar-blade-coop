@@ -202,8 +202,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   library looked up once a ride), `bike_pose`'s two ways (on the rig way: the rig made in her body or the spare body,
   fields 8 and 9 written, a gone rig, an outfit change, a lost hook hooked again once and ending the ride the second
   time within 1 s, the rig released after Ctrl+R, the rig kept through photo mode, photo mode opened while she rides
-  the rig with no unhook, hook or remove, `pose_source`; on the hold way: the riding clip played again or ending the ride, read in the 250 ms pass only, as no frame reads the status), the 250 ms
-  checks (EVE down read from the status line's `bike_life=` with no session, or from
+  the rig with no unhook, hook or remove, `pose_source`; on the hold way: the riding clip played again or ending the
+  ride, read in the 250 ms pass only, as no frame reads the status), the 250 ms checks (EVE down read from the status line's `bike_life=` with no session, or from
   the session's life state without that word), `coop-bike.txt` and its restore after its own drive's
   (`vehicles/bike/drive.lua`), `coop bike status` and `tune`, a mount refused while the races' drive runs, `idle_part`
   (the part the capture leaves out) before the part, on and off the bike, after a ride ended on a fault, after a reload
