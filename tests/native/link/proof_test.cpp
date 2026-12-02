@@ -92,6 +92,16 @@ int main() {
     assert(!m[1].waits_proof() && linked_to(m, 0, kPlayer[1]) && linked_to(m, 1, kPlayer[0]));
     for (auto &h : all_hellos())
       assert(fields(h) == 5);
+    // Its Public tab shows rows with no proof or a bad one: it checks none.
+    reset();
+    Mesh l(1);
+    auto bad = rows(kPlayer[4]);
+    bad[kProofKey] = "bad";
+    lobby_of(7000, kPlayer[3], kPublic, 2, rows(kPlayer[3]));
+    lobby_of(7001, kPlayer[4], kPublic, 2, bad);
+    l.tick(0, "list public");
+    l.round();
+    assert(l.status(0).find("\nlist=public done 2\n") != std::string::npos);
     std::puts("link_proof_test: ok (no sign-in)");
     return 0;
   }

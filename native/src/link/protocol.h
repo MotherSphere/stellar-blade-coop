@@ -77,8 +77,8 @@
 
 namespace coop {
 // The SBO sign-in for public play (online/auth/) runs in the owner's test build only (CMake option SBO_AUTH_LOCAL,
-// tools/install.py --auth-local). Any other build keeps public play as it was before the sign-in: no login, and no SBO
-// peer proof asked, sent or checked. Lobbies, hellos and lines read the same in both.
+// tools/install.py --auth-local). Any other build keeps public play as it was before the sign-in: no login and no SBO
+// peer proof asked, sent or checked. Both builds read the same wire: this one sends no proof field and no sbo_proof.
 #ifdef SBO_AUTH_LOCAL
 constexpr bool kSignIn = true;
 #else
