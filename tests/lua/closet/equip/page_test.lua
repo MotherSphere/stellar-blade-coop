@@ -3687,6 +3687,19 @@ return run('page', {
         q.pad('back'); B.focus_id = 'head'; q.tick(); q.pad('select')
         q.forget('test') same(c.frames, {true, false, true, false}, 'forget puts it back')
     end,
+    -- B26: focus on our Presets tile on the top screen frames her whole body (cam.top_view), once a focus change; the Head
+    -- tile and a page over the grid do not; back on the tile after the Presets page frames it again.
+    presets_tile_focus_frames_her_whole_body = function()
+        local c = fake_cam()
+        c.tops = 0
+        function c.top_view() c.tops = c.tops + 1 end
+        local p, _, _, _, _, B = on_button({}, 'presets', {cam = c})
+        eq(c.tops, 1, 'focused: the top view') p.tick() eq(c.tops, 1, 'once a focus change')
+        B.focus_id = 'head'; p.tick() eq(c.tops, 1, 'the Head tile: no top view')
+        B.focus_id = 'presets'; p.tick() eq(c.tops, 2, 'back on Presets')
+        p.pad('select') p.tick() eq(c.tops, 2, 'the Presets page: none')
+        p.pad('back') p.tick() eq(c.tops, 3, 'the grid on the Presets tile again')
+    end,
     -- B6b: each row change on the Head page logs the studio (cam.probe with the row's id); other pages do not.
     head_page_probes_the_studio_on_a_row_change = function()
         local c = fake_cam()

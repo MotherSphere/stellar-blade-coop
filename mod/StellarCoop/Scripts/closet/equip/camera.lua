@@ -65,7 +65,8 @@
 -- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
 -- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
 -- Cam.new(o) -> {tick(dt, top, view), keep(), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look,
--- tanv}|nil, body() -> the studio's Mesh_Body|nil, frame(head), light() -> preset, factor, spin, lift, forget(), stop()}.
+-- tanv}|nil, body() -> the studio's Mesh_Body|nil, frame(head), top_view(), light() -> preset, factor, spin, lift,
+-- forget(), stop()}.
 -- Facts:
 --   ASBStudioActor.TargetSplineProgress float +0x810 (clamped 0..1), TargetCameraRotationYaw float +0x820, written by
 --     reflected name [V pass2; P3 log step 4: damped, moves in SB's list only].
@@ -147,6 +148,15 @@ Cam.TURN=90
 -- the detail text) [V camera.lua facts: TargetSplineProgress clamped 0..1, the zoom in is up]. shortcut: a value seen
 -- in game, to tune; frame() logs the camera's place.
 Cam.HEAD=0.85
+-- B26 (game check of 43ebf5e7): on our Presets tile the camera showed SB's close-up of a slot (her chest, head cut
+-- off). SB's tile focus handler FUN_141dd1d00 is bound to its own 13 tiles only (FUN_141dd08a0 in FUN_141dcffd0). It
+-- writes the tile's SlotType (+0xb4) into the BP's SlotType, CurrSlotType (FUN_141dd2b30) and EnumSlotType
+-- (FUN_141dc49e0) [V Ghidra 2 Dec 2026]. Our copy has no such binding, so SB's last camera stays. top_view() frames her
+-- whole body there: TargetSplineProgress TOP on Spline_Eve, reached as a zoom step is. 0 is the far end of the spline
+-- (HEAD's note: 0.6 her upper body, 1 an extreme close-up; game check of 9c3b2088: 10 wheel notches up from SB's top
+-- view gave a head close-up).
+-- shortcut: the end of the spline, not SB's own top view read; tune at the game check from the 'top view' line.
+Cam.TOP=0
 -- The spline SB's studio camera goes along for EVE (tag Spline_Eve, an SBCineCameraSplineComponent under Spline_Root
 -- [V P3 log:100,112]). SB's studio tick (FUN_1424c3960) re-poses through FUN_1424c5380(studio, &LastSplineComponentTag
 -- +0x818, progress), which finds the spline by that tag (FUN_1424c51d0: component by tag) and does nothing for None,
@@ -231,6 +241,7 @@ function Cam.new(o)
     -- A framing (on or off) until LastSplineProgress reaches it: {goal, n applies, done (reached said), tag (the tag
     -- text before ours, nil: not written)}.
     local want=nil
+    local top=false -- B26: the whole-body view due (top_view()).
     local carrier_said=false -- The carrier hold's line said (once while framed).
     local probe_t,probe_tag=nil,nil -- The probe's second line due in probe_t s.
     local said_studio -- probe's line (below).
@@ -456,6 +467,20 @@ function Cam.new(o)
                 -- A zoom step (wheel, U/O, triggers) on the top screen: SB re-poses only while LastSplineComponentTag
                 -- names a spline (None there), as for the head framing: reached through want, its tag put back after.
                 if dzoom~=0 and framed==nil then want={goal=tsp,n=0,done=false,tag=want and want.tag} end
+            elseif top and framed==nil then
+                -- B26: SB damps from the view (Cam.SPLINE_CLASS) to TOP. A view already at TOP starts a nudge off it:
+                -- SB re-poses only while LastSplineProgress differs from the target.
+                local read,p=pcall(view_progress,a)
+                if not read then fail(p); p=nil end
+                p=p or tsp
+                if math.abs(p-Cam.TOP)<=0.001 then
+                    p=Cam.TOP+(Cam.TOP+Cam.NUDGE_BY>1 and -Cam.NUDGE_BY or Cam.NUDGE_BY)
+                end
+                log(('camera: top view on our Presets tile (B26): progress %.3f to %.3f'):format(p,Cam.TOP))
+                a.LastSplineProgress=p
+                tsp=Cam.TOP
+                a.TargetSplineProgress=tsp
+                want={goal=tsp,n=0,done=false,tag=want and want.tag}
             end
             if back and Cam.NUDGE then -- The carrier put back: a nudge re-poses the camera from it.
                 flip=not (nudged and flip)
@@ -536,7 +561,7 @@ function Cam.new(o)
         local s=studio()
         if not s then return end
         local ran,why=pcall(apply_writes,s,base)
-        carrier,lit,dyaw,dzoom,zero=false,false,0,0,false
+        carrier,lit,dyaw,dzoom,zero,top=false,false,0,0,false,false
         if not ran then fail(why) end
         ours(s,base)
         if aimed and U.valid(s.pivot) then
@@ -765,6 +790,12 @@ function Cam.new(o)
                 (c.look.X-c.at.X)/Cam.LOOK,(c.look.Y-c.at.Y)/Cam.LOOK,(c.look.Z-c.at.Z)/Cam.LOOK) or 'unread'))
         end)
         if not ran then fail(why) end
+        apply()
+    end
+    -- B26: her whole body on the top screen (Cam.TOP), as a zoom step reaches it; nothing while the Head page frames.
+    function self.top_view()
+        if not loaded then load() end
+        top=true
         apply()
     end
     -- One line of the studio as it frames her now (B6b, game check of 0e3cff2c: the 'Face: None' row moved the framing

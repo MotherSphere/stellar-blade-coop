@@ -831,6 +831,38 @@ return run('camera', {
         s.wheel = -1; cam.tick(0.016, true)
         near(a.LastSplineProgress, 1.6 / 5, 'closed: key / points') near(zoom(s), 1.6 / 5 - Cam.ZOOM)
     end,
+    -- B26: top_view() frames her whole body from SB's view (the nearest Spline_Eve point), naming the spline until reached,
+    -- then the tag from before; one line says it. A view already at TOP starts a nudge off it. The Head page's framing
+    -- wins. The wheel then zooms from there (up in).
+    top_view_frames_her_whole_body = function()
+        local cam, s = make()
+        local a = s.actor
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 1, 0, 'None'
+        local sp = obj('Spline_Eve')
+        function sp:GetNumberOfSplinePoints() return 5 end
+        function sp:IsClosedLoop() return false end
+        function sp:FindInputKeyClosestToWorldLocation() return 3.2 end
+        a.splines = {sp}
+        cam.top_view()
+        near(zoom(s), Cam.TOP, 'the whole body') near(a.LastSplineProgress, 0.8, 'from the view: key 3.2 of 4')
+        eq(a.LastSplineComponentTag, Cam.SPLINE, 'named so SB re-poses')
+        ok(s.logs[#s.logs]:find('camera: top view on our Presets tile (B26): progress 0.800 to 0.000', 1, true),
+            s.logs[#s.logs])
+        a.LastSplineProgress = Cam.TOP; cam.tick(0.016, true)
+        eq(a.LastSplineComponentTag, 'None', 'reached: the tag from before')
+        cam.tick(0.016, true) near(zoom(s), Cam.TOP, 'held: no second write')
+        -- The wheel up zooms in from there.
+        function sp:FindInputKeyClosestToWorldLocation() return 0 end
+        s.wheel = 1; cam.tick(0.016, true) near(zoom(s), Cam.TOP + Cam.ZOOM, 'wheel up: in')
+        -- A view at TOP already: a nudge off it, so SB re-poses.
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0, 0, 'None'
+        cam.top_view()
+        near(a.LastSplineProgress, Cam.TOP + Cam.NUDGE_BY, 'nudged') eq(a.LastSplineComponentTag, Cam.SPLINE)
+        -- The Head page frames: top_view() moves nothing.
+        local cam2, s2 = make()
+        s2.actor.TargetSplineProgress = 0.3
+        cam2.frame(true) cam2.top_view() near(zoom(s2), Cam.HEAD, 'the head framing kept')
+    end,
     head_framing_names_the_spline_until_reached = function()
         local cam, s = make()
         local a = s.actor
