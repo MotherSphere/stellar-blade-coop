@@ -417,6 +417,9 @@ function Cam.new(o)
                 a.TargetCameraRotationYaw=a.TargetCameraRotationYaw+dyaw
                 tsp=clamp(tsp+dzoom,0,1)
                 a.TargetSplineProgress=tsp
+                -- A zoom step (wheel, U/O, triggers) on the top screen: SB re-poses only while LastSplineComponentTag
+                -- names a spline (None there), as for the head framing: reached through want, its tag put back after.
+                if dzoom~=0 and framed==nil then want={goal=tsp,n=0,done=false,tag=want and want.tag} end
             end
             if back and Cam.NUDGE then -- The carrier put back: a nudge re-poses the camera from it.
                 flip=not (nudged and flip)

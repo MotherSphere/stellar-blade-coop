@@ -785,6 +785,18 @@ return run('camera', {
     -- along the spline named by LastSplineComponentTag and finds none for None [V Ghidra FUN_1424c5380, FUN_1424c51d0].
     -- While the framing is not reached the tag is Spline_Eve; one line says when LastSplineProgress reaches it; after
     -- the framing off is reached the tag from before is back. A view change of SB's (sort, second open) is re-posed.
+    -- Game check of 5e6f7a7f (Schizo: wheel up zooms in): a wheel notch on the top screen set TargetSplineProgress
+    -- but SB did not re-pose with the tag None. The step names the spline until reached, then the tag from before.
+    top_screen_wheel_names_the_spline_until_reached = function()
+        local cam, s = make()
+        local a = s.actor
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0.5, 0.5, 'None'
+        s.wheel = 1; cam.tick(0.016, true)
+        near(zoom(s), 0.5 + Cam.ZOOM, 'wheel up: closer')
+        eq(a.LastSplineComponentTag, Cam.SPLINE, 'the spline named so SB re-poses')
+        a.LastSplineProgress = 0.5 + Cam.ZOOM; cam.tick(0.016, true)
+        eq(a.LastSplineComponentTag, 'None', 'reached: the tag from before')
+    end,
     head_framing_names_the_spline_until_reached = function()
         local cam, s = make()
         local a = s.actor
