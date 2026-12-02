@@ -129,6 +129,24 @@ __declspec(noinline) devinfo::Why devinfo_body(devinfo::Panel want, uint8_t &ope
   const devinfo::Reads r = ui_reads();
   if (const devinfo::Why why = devinfo::refuse(r, want != devinfo::kOff); why != devinfo::Why::none)
     return why;
+  if (want != devinfo::kOff) { // The client tick's other open tests (game/dev_panels.h), in its order.
+    devinfo::Tick t;
+    t.a21 = at<uint8_t>(r.client + devinfo::kA21); // client +0xa21
+    t.b60 = at<uint8_t>(r.client + devinfo::kB60); // client +0xb60
+    t.b61 = at<uint8_t>(r.client + devinfo::kB61); // client +0xb61
+    if (devinfo::refuse_tick(t) == devinfo::Why::player) {
+      using PlayerRow = uintptr_t (*)(const void *id); // FUN_141d01910: the row for an 8-byte id, or null.
+      const uintptr_t row = game_function<PlayerRow>(devinfo::kPlayerRow)(
+          reinterpret_cast<const void *>(r.client + devinfo::kPlayerId));
+      t.player = row ? at<uint8_t>(row + devinfo::kPlayerState) : -1; // row +0x25
+      if (t.player == devinfo::kPlayerWanted) {
+        using ClientReady = uint64_t (*)(void *client); // FUN_141cf29a0: 1 in its low byte when the tick may open.
+        t.ready = uint8_t(game_function<ClientReady>(devinfo::kClientReady)(reinterpret_cast<void *>(r.client))) == 1;
+      }
+    }
+    if (const devinfo::Why why = devinfo::refuse_tick(t); why != devinfo::Why::none)
+      return why;
+  }
   void *manager = reinterpret_cast<void *>(r.manager);
   void *entries[devinfo::kPanels] = {};
   bool open[devinfo::kPanels] = {};
