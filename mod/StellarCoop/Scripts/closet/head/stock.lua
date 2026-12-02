@@ -808,9 +808,30 @@ local ITEM_STRINGS = '/Game/Local/Localize/ItemStringTable.ItemStringTable'
 -- build 26123051). One in memory only is asked (game_text needs it found).
 local OTHER_STRINGS = {'StringTable_UI', 'CharacterStringTable', 'StringTable_Seq', 'QuestStringTable',
     'EffectStringTable', 'SkillStringTable', 'StringTable_Records', 'StringTable_Activity'}
+local TABLE_LIB = '/Script/Engine.Default__KismetStringTableLibrary'
+local TEXT_LIB = '/Script/Engine.Default__KismetTextLibrary'
+-- Copy of core/unreal.lua's U.game_text: the string table and the two libraries are found through find, not UE4SS's
+-- StaticFindObject (review of 083f44eb: tests/lua/main/idle_test.lua counted 18 StaticFindObject calls with EVE in a
+-- world, the cut hairs' names asked in ItemStringTable and the 8 other tables). With closet/wiring.lua's find each
+-- one is the soft path: FSoftObjectPath::ResolveObject 0x142b82f40 calls StaticFindObject 0x142b957b0 at 0x142b82f9a
+-- with UObject's class (0x142bb0670), no outer and the whole path, so a library's default object is found as a table
+-- (Ghidra, build 26123051). lib finds the libraries. nil while the table is not in memory or the key not registered, or
+-- on any error.
+local function game_text(find, lib, key, path)
+    local good, text = pcall(function()
+        if not find(path) then return nil end
+        local id = FName(path, EFindName.FNAME_Find)
+        if id:GetComparisonIndex() == 0 or not lib(TABLE_LIB):IsRegisteredTableEntry(id, key) then return nil end
+        return U.text(lib(TEXT_LIB):TextFromStringTable(id, key))
+    end)
+    return good and text ~= '' and text or nil
+end
 -- find (review of 01c37afe: closet/wiring.lua gives core/unreal.lua's object_at, a name-hash find) -> the object in
--- memory or nil, for both the find and the load; nil: UE4SS's StaticFindObject, a walk of the object array.
+-- memory or nil, for the find, the load, the string tables and their libraries; nil: UE4SS's StaticFindObject, a walk
+-- of the object array, with the libraries found once a Lua load (core/unreal.lua's U.find).
+local text_said = false -- One line a Lua load: the string tables found through the find given.
 function Stock.env(log,find)
+    local given, lib = find ~= nil, find or U.find
     find=find or function(path) return U.valid(StaticFindObject(path)) end
     return {find = find, log = log,
         load = function(path)
@@ -821,9 +842,15 @@ function Stock.env(log,find)
         end,
         text = function(v)
             if type(v) == 'string' then
-                local words = U.game_text(v, ITEM_STRINGS)
+                if given and not text_said then
+                    text_said = true
+                    if log then
+                        log('stock: string tables and their libraries found through the find given (review of 083f44eb)')
+                    end
+                end
+                local words = game_text(find, lib, v, ITEM_STRINGS)
                 for _, t in ipairs(OTHER_STRINGS) do
-                    words = words or U.game_text(v, '/Game/Local/Localize/' .. t .. '.' .. t)
+                    words = words or game_text(find, lib, v, '/Game/Local/Localize/' .. t .. '.' .. t)
                 end
                 return words
             end

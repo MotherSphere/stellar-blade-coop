@@ -530,7 +530,8 @@ end
 -- 18 of the cut hairs' string tables): with no EVE the read ran at once. object_at cannot tell a path in memory
 -- without her pawn, so each of its finds walked the object array (25 to 35 ms a path not in memory). Now the read
 -- waits for EVE in a world; a page that opens first reads at once (M.closet_packs.once). One line says how long it
--- waited once she comes.
+-- waited once she comes. Review of 083f44eb: the 18 string-table finds came with or without her pawn (core/unreal.lua's
+-- game_text). Stock.env's text now finds the tables through the env's find too (closet/head/stock.lua).
 local STOCK_WAIT=10
 local eve_wait=nil -- os.clock() when the stock began to wait for EVE in this world, or nil.
 local function stock_preloaded()

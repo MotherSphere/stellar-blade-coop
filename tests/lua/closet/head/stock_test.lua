@@ -209,6 +209,39 @@ local tests = {
         StaticFindObject, LoadAsset = saved_find, saved_load
         ok(good, why)
     end,
+    -- Review of 083f44eb (tests/lua/main/idle_test.lua with EVE in a world: 18 StaticFindObject calls, the cut hairs'
+    -- names asked in each string table through core/unreal.lua's game_text): a key's words come through the find given,
+    -- the string table and the two libraries alike, never through UE4SS's StaticFindObject.
+    the_env_texts_find_the_string_tables_through_the_find_given = function()
+        local saved = {StaticFindObject, FName, EFindName}
+        local walks, finds = 0, {}
+        StaticFindObject = function() walks = walks + 1 end
+        EFindName = {FNAME_Find = 0}
+        FName = function(path) return {path = path, GetComparisonIndex = function() return 7 end} end
+        local function obj(t)
+            t.IsValid, t.type = function() return true end, function() return 'UObject' end
+            return t
+        end
+        local UI = '/Game/Local/Localize/StringTable_UI.StringTable_UI'
+        local mem = {[UI] = obj({}),
+            ['/Script/Engine.Default__KismetStringTableLibrary'] = obj({IsRegisteredTableEntry = function(_, id, key)
+                return id.path == UI and key == 'Item_Suit_001_Name' end}),
+            ['/Script/Engine.Default__KismetTextLibrary'] = obj({TextFromStringTable = function(_, id, key)
+                return {ToString = function() return id.path == UI and key == 'Item_Suit_001_Name' and 'Suit 01' end}
+            end})}
+        local good, why = pcall(function()
+            local env = Stock.env(function() end, function(p) finds[#finds + 1] = p; return mem[p] end)
+            eq(env.text('Item_Suit_001_Name'), 'Suit 01', 'the words of the table in memory')
+            eq(env.text('Item_None_Name'), nil, 'a key no table has')
+            eq(walks, 0, 'no StaticFindObject')
+            ok(#finds > 0 and finds[1] == '/Game/Local/Localize/ItemStringTable.ItemStringTable', tostring(finds[1]))
+            local libs = 0
+            for _, p in ipairs(finds) do if p:find('^/Script/Engine%.Default__Kismet') then libs = libs + 1 end end
+            ok(libs >= 2, 'the libraries through the find given: ' .. libs)
+        end)
+        StaticFindObject, FName, EFindName = saved[1], saved[2], saved[3]
+        ok(good, why)
+    end,
     -- Perf round 13: the preload runs a step a frame: the probe alone, then the asks and the polls each to the budget;
     -- it ends once every path is in, at its wait, at an ask that raises or a load that cannot be told.
     the_preload_asks_then_waits_a_step_a_frame = function()
