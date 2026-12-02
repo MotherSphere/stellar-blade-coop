@@ -700,6 +700,44 @@ return run('list', {
         F.reset()
         eq(List.make_row(nil, lv, src), nil) same(F.calls, {})
     end,
+    -- Perf round 9 (run23: list 0.5 KB a pass idle on the grid): a read off a list over UE4SS-like objects (F.engine)
+    -- reads its widgets through kept objects and asks at most two LookButton focus calls (3.1 KB a read before).
+    an_idle_grid_read_allocates_next_to_nothing = function()
+        F.reset()
+        local p = F.page({items = sb(4), focused = 3, list = false})
+        local asks = 0
+        p.main.HasFocusedDescendants = function() return p.focused ~= nil end -- Not counted: the tab's own ask.
+        for _, b in ipairs(p.buttons) do
+            local k, d = b.HasKeyboardFocus, b.HasFocusedDescendants
+            b.HasKeyboardFocus = function(...) asks = asks + 1; return k(...) end
+            b.HasFocusedDescendants = function(...) asks = asks + 1; return d(...) end
+        end
+        local master = F.engine(p.master)
+        local clock, t = List.clock, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            local l = List.new({master = function() return master end, log = function() end,
+                rows = function() return F.rows(10) end})
+            for _ = 1, 20 do t = t + 0.1; l.tick() end
+            asks = 0
+            collectgarbage('collect') collectgarbage('stop')
+            local before = collectgarbage('count')
+            local n = 40
+            for _ = 1, n do t = t + 0.1; l.tick() end
+            local kb = (collectgarbage('count') - before) / n
+            collectgarbage('restart')
+            ok(kb < 0.6, ('%.3f KB a read (3.1 before perf round 9; a method read is a new function)'):format(kb))
+            ok(asks <= 2 * n, asks .. ' focus asks in ' .. n .. ' reads')
+            p.focused = 5
+            t = t + 0.1 l.tick()
+            p.inven.vis, p.lv.items = 4, {}
+            t = t + 0.1
+            eq(l.tick(), 'lily', 'the newly focused LookButton5 noted (an empty list: Lily Clothes)')
+        end)
+        List.clock = clock
+        collectgarbage('restart')
+        ok(good, why)
+    end,
     row_class_is_kept = function()
         F.reset()
         local p = F.page({items = sb(48), focused = 1})

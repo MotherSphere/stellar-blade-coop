@@ -176,6 +176,15 @@ function F.page(o)
     p.title, p.desc = F.text('Text_ItemName', 'SB name'), F.text('Text_Desc', 'SB desc')
     p.detail.Text_ItemName, p.detail.Text_Desc = p.title, p.desc
     p.main = F.obj('WB_Equip_MainTab')
+    -- Focus inside the tab: one of its LookButtons (or a copy there) is focused.
+    p.main.HasFocusedDescendants = function(self)
+        for k, b in pairs(self) do
+            if type(k) == 'string' and k:find('^WB_Equip_LookButton') and type(b) == 'table' and not getmetatable(b)
+                and b.HasKeyboardFocus
+                and (b:HasKeyboardFocus() or b:HasFocusedDescendants()) then return true end
+        end
+        return false
+    end
     p.buttons = {}
     local vb = F.panel('VerticalBox_0')
     p.main.VerticalBox_0 = vb

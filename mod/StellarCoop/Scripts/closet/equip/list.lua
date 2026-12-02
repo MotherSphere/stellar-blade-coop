@@ -370,12 +370,21 @@ function List.new(o)
         end
         return x
     end
+    -- Perf round 9 (run23: list 0.5 KB a pass idle): the three widgets kept by the master's address, read again
+    -- through the fields once a List.QUIET s (each field read made a new object).
+    local wk={}
     local function widgets(note)
         local m=o.master and U.valid(o.master())
         if not m then return nil end
+        local at,now=id_of(m),List.clock()
+        if at~=nil and wk.at==at and now<wk.till and U.valid(wk.set) and U.valid(wk.inven) and U.valid(wk.lv) then
+            return m,wk.set,wk.inven,wk.lv
+        end
         local set=need(note,m,'WB_Equip_Set')
         local inven=need(note,set,'WB_Equip_Inven')
-        return m,set,inven,child(inven,'ListView_Inven')
+        local lv=child(inven,'ListView_Inven')
+        if lv then wk.at,wk.set,wk.inven,wk.lv,wk.till=at,set,inven,lv,now+List.QUIET else wk.at=nil end
+        return m,set,inven,lv
     end
     -- The list the tick read (its full name checked once a pass there), by address in the reads between.
     local l_at=nil
@@ -412,11 +421,22 @@ function List.new(o)
         return nil
     end
     -- The focused SB LookButton (only WB_Equip_LookButton1..7 by name), noted off a list.
-    local function note_button(set)
-        local main=child(set,'WB_Equip_MainTab')
+    -- Perf round 9 (run23: 7 to 14 focus calls each read off a list): the tab and its seven buttons kept by the
+    -- master's address; nothing asked while the tab holds no focus; the last noted button asked first.
+    local bk={}
+    local function focused_button(b) return b and (b:HasKeyboardFocus() or b:HasFocusedDescendants()) end
+    local function note_button(set,m)
+        local at=id_of(m)
+        local main=bk.at==at and U.valid(bk.main)
+        if not main then
+            main=child(set,'WB_Equip_MainTab')
+            bk={at=at,main=main}
+            for n=1,7 do bk[n]=child(main,'WB_Equip_LookButton'..n) end
+        end
+        if not main or not main:HasFocusedDescendants() then return end
+        if button and focused_button(U.valid(bk[button])) then return end
         for n=1,7 do
-            local b=child(main,'WB_Equip_LookButton'..n)
-            if b and (b:HasKeyboardFocus() or b:HasFocusedDescendants()) then button=n end
+            if focused_button(U.valid(bk[n])) then button=n; return end
         end
     end
     local function intact(sb,mine)
@@ -649,10 +669,10 @@ function List.new(o)
         if m and named(m,m_named)~=mname then self.forget(); mname,missing=m_named.full,{} end
         local _,set,inven,lv=widgets(true)
         if not m then hid=nil; return off(nil) end
-        if not lv then note_button(set); return off(set) end -- The Hair Salon: no WB_Equip_Inven.
+        if not lv then note_button(set,m); return off(set) end -- The Hair Salon: no WB_Equip_Inven.
         -- Under a closet page the state stays as before it: a region page shows SB's list frame over the grid itself.
         if not hiding() then up=inven:IsVisible() end
-        if not up then note_button(set); return off(set) end
+        if not up then note_button(set,m); return off(set) end
         if named(lv,l_named)~=lname then kept,filled,lname,pend=({}),false,l_named.full,nil end
         l_at=id_of(lv)
         local sb,mine=split(lv)
@@ -706,6 +726,7 @@ function List.new(o)
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
         kept,kind,filled,dirty,lname,hid,up,rows_key,l_at,memo,pend=({}),nil,false,false,nil,nil,false,nil,nil,{},nil
+        wk,bk={},{}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
     end

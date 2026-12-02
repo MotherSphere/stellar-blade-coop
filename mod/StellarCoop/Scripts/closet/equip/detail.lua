@@ -68,6 +68,8 @@ function Detail.new()
         end
     end
     function self.give_back()
+        -- Perf round 9: nothing kept, nothing made (three new tables each read off a list were garbage).
+        if next(kept)==nil and next(hidden)==nil and next(shown)==nil then return end
         for _,k in ipairs(kept) do
             pcall(function()
                 if U.valid(k.w) and full(k.w)==k.full and U.text(k.w:GetText())==k.ours then k.w:SetText(k.sb) end
