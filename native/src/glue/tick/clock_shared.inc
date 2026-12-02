@@ -44,10 +44,19 @@ void clock_step() {
 std::string clock_measure(uint32_t server_s) {
   const int64_t measured = (int64_t(server_s) - int64_t(utc_ms() / 1000)) * 1000; // Whole seconds both sides.
   std::lock_guard<std::mutex> lock(clock_m);
-  if (!clock_offset.measure(measured))
+  if (!clock_offset.measure(measured, worldclock::Src::steam, clock_us() / 1000)) // Not within a realm's hold.
     return std::string();
   clock_src = uint8_t(clock_offset.src);
   return "clock: " + std::string(worldclock::word(clock_offset.src)) + ", offset " + std::to_string(clock_offset.target) +
          " ms";
+}
+// Worker thread, at each pong of the SBO relay (glue/realm.h): its measure in ms. The log line when the source
+// changed, else empty.
+std::string clock_measure_realm(int64_t measured_ms) {
+  std::lock_guard<std::mutex> lock(clock_m);
+  if (!clock_offset.measure(measured_ms, worldclock::Src::realm, clock_us() / 1000))
+    return std::string();
+  clock_src = uint8_t(clock_offset.src);
+  return "clock: realm, offset " + std::to_string(clock_offset.target) + " ms";
 }
 } // namespace coop::pose

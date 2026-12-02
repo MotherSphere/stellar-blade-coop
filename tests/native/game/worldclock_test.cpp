@@ -263,6 +263,17 @@ int main() {
     assert(off.used == 1250);
     assert(off.measure(1000) && off.target == 0 && off.src == Src::pc);
   }
+  {
+    // The realm's measure: realm even at offset 0 (a relay on the same PC); Steam's dropped for 10 minutes after the
+    // last realm one, then back to steam.
+    Offset off;
+    assert(off.measure(4000, Src::steam, 1000) && off.src == Src::steam && off.target == 4000);
+    assert(off.measure(20, Src::realm, 2000) && off.src == Src::realm && off.target == 0);
+    assert(!off.measure(4000, Src::steam, 62000) && off.src == Src::realm && off.target == 0);
+    assert(!off.measure(3600, Src::realm, 4000) && off.target == 3600);
+    assert(!off.measure(4000, Src::steam, 4000 + kRealmHoldMs - 1) && off.target == 3600);
+    assert(off.measure(4000, Src::steam, 4000 + kRealmHoldMs) && off.src == Src::steam && off.target == 4000);
+  }
 
   // 13. Golden: 20 spells pinned, (day, region day % 10) -> kind, start, length. A change here is a calendar change.
   {

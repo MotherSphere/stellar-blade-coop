@@ -398,6 +398,9 @@ void loading_pass();
 // time in Unix seconds sets the offset the game thread slews toward. Returns a log line when its source changed (pc or
 // steam), else empty.
 std::string clock_measure(uint32_t server_s);
+// The world clock from the SBO relay's pongs (glue/realm.h), worker thread: their best measure in ms. It holds
+// game/worldclock.h's kRealmHoldMs over Steam's. Returns a log line when the source changed, else empty.
+std::string clock_measure_realm(int64_t measured_ms);
 // Worker thread, at each realm map request: the map's hash (online/mmo/hash.lua), which every pose header sent from
 // then on carries in its map field; 0 for none. No peer reads the field yet.
 void set_map_hash(uint32_t hash);

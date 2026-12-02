@@ -956,6 +956,9 @@ void realm_pass(uint64_t now_ms) {
                       link->build(), STELLARCOOP_VERSION, [](const std::string &line) { event(line); });
   if (ask.renew)
     login.lapse(); // A 401: the next auth_pass signs in again.
+  if (int64_t measured = 0; realm_link.clock(measured)) // The relay's clock replaces Steam's (game/worldclock.h).
+    if (const std::string said = coop::pose::clock_measure_realm(measured); !said.empty())
+      event(said);
 }
 
 // One pass of the worker; false stops it for good.
