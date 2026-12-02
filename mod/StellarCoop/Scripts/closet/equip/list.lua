@@ -649,10 +649,14 @@ function List.new(o)
     end
     -- Review of round 13: a rest only on a still read (still_read above); a read after input reads the items. One line
     -- a Lua load.
+    -- Perf round 16 (run34: l_split 0.4 KB a pass on the idle Nano Suit Custom list, about one items read a list
+    -- read): under a closet page (hiding) SB's hidden list takes none of the user's input (our page has it), so its
+    -- reads rest as still reads do. A rest that fails there names its check once a Lua load (the next game check).
     local function rests(lv,at)
         local m=memo
         if not (m.all and m.at==at and List.clock()<m.till) then return false end
-        if not still_read then
+        local hid=hiding()
+        if not (still_read or hid) then
             if not List.input_said then
                 List.input_said=true
                 log("equip: SB's list items read at a read after input, rested on still reads only (review of round 13)")
@@ -660,7 +664,20 @@ function List.new(o)
             return false
         end
         local ok,same=pcall(same_rows,lv,m)
-        if not (ok and same and sort_now()==m.si) then return false end
+        local si=ok and same and sort_now()
+        if not (ok and same and si==m.si) then
+            if hid and not List.hid_said then
+                List.hid_said=true
+                log(("equip: SB's hidden list under a closet page read again: %s (perf round 16)"):format(not ok
+                    and 'its rows did not read: '..tostring(same) or not same and 'its count or first rows moved'
+                    or ('its SortIndex %s, was %s'):format(tostring(si),tostring(m.si))))
+            end
+            return false
+        end
+        if hid and not still_read and not List.hid_rest_said then
+            List.hid_rest_said=true
+            log("equip: SB's hidden list under a closet page rests on reads after input too (perf round 16)")
+        end
         if not List.rest_said then
             List.rest_said=true
             log("equip: SB's list items read once a List.AGAIN s while its count, sort and first rows stay (perf round 13)")

@@ -525,6 +525,56 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Perf round 16 (run34: l_split 0.4 KB a pass on the idle Nano Suit Custom list): under a closet page (hiding) SB's
+    -- hidden list rests on reads after input too, over engine-like objects l_split makes a tenth of a full read's
+    -- garbage; a sort under it is still read, its cause said once a Lua load.
+    a_hidden_list_rests_on_reads_after_input = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local hid_said, rest_said = List.hid_said, List.hid_rest_said
+        local good, why = pcall(function()
+            F.reset()
+            List.hid_said, List.hid_rest_said = nil, nil -- Said once a Lua load: another check may have said them.
+            local p = F.page({items = sb(200), focused = 1})
+            local master = F.engine(p.master)
+            local spy = {logs = {}}
+            local hide = false
+            local laps, last = {}, 0
+            local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+            local l = List.new({master = function() return master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+                pass = function() return pass end, rows = function() return F.rows(30) end,
+                hiding = function() return hide end, lap = lap})
+            local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.1; last = collectgarbage('count'); l.tick(false) end end
+            read(5)
+            eq(ours(p.lv), 30)
+            local get, calls = p.lv.GetListItems, 0
+            p.lv.GetListItems = function(...) calls = calls + 1; return get(...) end
+            collectgarbage('collect') collectgarbage('stop')
+            laps.l_split = 0
+            read(10)
+            local full = laps.l_split / 10
+            eq(calls, 10, 'off a closet page a read after input reads the items')
+            hide = true
+            calls, laps.l_split = 0, 0
+            read(100) -- 10 s under a closet page, no still read.
+            local rested = laps.l_split / 100
+            collectgarbage('restart')
+            ok(calls <= math.ceil(10 / List.AGAIN) + 1, calls .. ' item reads in 10 s under a closet page')
+            ok(rested < full / 10, ('l_split %.3f KB a read, %.3f with each read'):format(rested, full))
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('rests on reads after input too (perf round 16)', 1, true) then said = said + 1 end end
+            eq(said, 1, 'said once')
+            calls = 0
+            p.inven.SortIndex = 1
+            read(1)
+            eq(calls, 1, 'a sort under it is read')
+            ok(table.concat(spy.logs, ' | '):find("equip: SB's hidden list under a closet page read again: its SortIndex 1, "
+                .. 'was nil (perf round 16)', 1, true), table.concat(spy.logs, ' | '))
+        end)
+        collectgarbage('restart')
+        List.clock, List.hid_said, List.hid_rest_said = clock, hid_said, rest_said
+        if not good then error(why, 0) end
+    end,
     -- Perf round 13 (run32: list 0.3 KB a pass idle on the top screen): off a list, a still read (the page's: no
     -- input) asks no LookButton for the focus; a read with input does.
     a_still_read_off_a_list_asks_no_look_button = function()
