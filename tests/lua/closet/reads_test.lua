@@ -1,0 +1,108 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- The closet's native input reads (closet/reads.lua): reads shaped as main/boot.lua's (1024 and 390 arguments
+-- through select), each frame on a fresh Lua thread as UE4SS's frame callback runs. The frame's own stack never grows
+-- (perf round 6: 11.3 KB a pass in run20); the reads that do not consume are kept for the pass, the others never.
+local run=dofile('tests/lua/closet/run.lua')
+local Reads=require('closet.reads')
+
+local zeros={}
+for i=1,1024 do zeros[i]=0 end
+local function sink(...) return select('#',...) end
+-- main/boot.lua's shapes: the bits are how many arguments come back.
+local function boot(calls)
+    local B={}
+    local function count(k) calls[k]=(calls[k] or 0)+1 end
+    function B.pad_bits() count('pad_bits'); return sink(table.unpack(zeros,1,16))-16 end
+    function B.held_keys() count('held_keys'); return sink(table.unpack(zeros,1,1024))-1024+4 end
+    function B.nav_held() count('nav_held'); return sink(table.unpack(zeros,1,16))-16 end
+    function B.pad_levels()
+        count('pad_levels')
+        local got={32,32,0,0,32,32}
+        for _=1,6 do got[1]=sink(table.unpack(zeros,1,390))-358 end
+        return (got[1]-32)/32,(got[2]-32)/32,got[3]/64,got[4]/64,(got[5]-32)/32,(got[6]-32)/32
+    end
+    function B.mouse_wheel() count('mouse_wheel'); return sink(table.unpack(zeros,1,130))-130 end
+    B.wheel_reads={held=function() count('dpad_held'); return sink(0,0,0,0)-4 end}
+    return B
+end
+
+-- One idle frame's reads, as the page and the camera make them: each read twice.
+local function frame(r)
+    for _=1,2 do
+        r.pad_bits(); r.dpad_held(); r.held_keys(); r.nav_held(); r.pad_levels(); r.mouse_wheel()
+    end
+end
+-- KB the frame's own reads allocate on a fresh thread (the collector stopped; a collector cycle shrinks the kept
+-- coroutine's stack, so the first frame after one grows it again).
+local function fresh_kb(f)
+    collectgarbage('stop')
+    local kb
+    coroutine.wrap(function()
+        local before=collectgarbage('count')
+        f()
+        kb=collectgarbage('count')-before
+    end)()
+    collectgarbage('restart')
+    return kb
+end
+
+local tests={
+    a_fresh_frame_thread_does_not_grow=function()
+        local calls,n={},0
+        local r=Reads.new({M=boot(calls),pass=function() return n end})
+        n=1; fresh_kb(function() frame(r) end) -- The kept coroutine's own stack grows once.
+        local worst=0
+        for p=2,20 do
+            n=p
+            worst=math.max(worst,fresh_kb(function() frame(r) end))
+        end
+        ok(worst<1,('a frame on a fresh thread allocated %.2f KB'):format(worst))
+        -- Without the kept coroutine the same reads grow each frame's stack by KBs.
+        local B=boot({})
+        local bare=fresh_kb(function() B.held_keys(); B.pad_levels() end)
+        ok(bare>4,('bare reads on a fresh thread: %.2f KB'):format(bare))
+    end,
+    reads_that_do_not_consume_are_kept_for_the_pass=function()
+        local calls,n={},1
+        local r=Reads.new({M=boot(calls),pass=function() return n end})
+        frame(r)
+        eq(calls.pad_bits,1,'pad bits once a pass')
+        eq(calls.held_keys,1,'held keys once a pass')
+        eq(calls.nav_held,1,'menu keys once a pass')
+        eq(calls.dpad_held,1,'D-pad once a pass')
+        eq(calls.pad_levels,1,'levels once a pass')
+        eq(calls.mouse_wheel,2,'the wheel consumes: each call reads')
+        n=2; frame(r)
+        eq(calls.held_keys,2,'read again in the next pass')
+    end,
+    outside_a_pass_each_call_reads=function()
+        local calls={}
+        local r=Reads.new({M=boot(calls),pass=function() return nil end})
+        r.held_keys(); r.held_keys(); r.pad_levels(); r.pad_levels()
+        eq(calls.held_keys,2,'no pass: no keep')
+        eq(calls.pad_levels,2,'no pass: no keep')
+    end,
+    values_and_missing_reads=function()
+        local r=Reads.new({M=boot({}),pass=function() return 1 end})
+        eq(r.held_keys(),4,'the read value comes back')
+        local x,y,lt,rt,lx,ly=r.pad_levels()
+        eq(x,0,'six levels come back')
+        eq(y,0,'second level'); eq(lt,0,'trigger'); eq(rt,0,'trigger'); eq(lx,0,'left x'); eq(ly,0,'left y')
+        local none=Reads.new({M={},pass=function() return 1 end})
+        eq(none.held_keys(),nil,'no native read: nil')
+        eq(none.pad_levels(),nil,'no native levels: nil')
+        eq(none.nav_presses(),nil,'no arrow presses: nil')
+    end,
+    a_read_that_raises_gives_its_error_and_the_next_call_works=function()
+        local bad=true
+        local B={held_keys=function() if bad then error('dll gone') end return 7 end}
+        local r=Reads.new({M=B,pass=function() return nil end})
+        local good,why=pcall(r.held_keys)
+        ok(not good and tostring(why):find('dll gone'),'the error reaches the caller')
+        bad=false
+        eq(r.held_keys(),7,'a new coroutine reads again')
+    end,
+}
+run('reads_test',tests)

@@ -177,7 +177,9 @@ local game_paused=per_pass(function() return M.kit~=nil and M.kit.paused(true) e
 -- a MASTER_NAMED s and at each pause (a menu opened again is read again at once).
 local MASTER_NAMED=0.25
 local kept_menu={m=nil,at=nil,till=-math.huge}
-local function address_of(x) local ok,a=pcall(function() return x:GetAddress() end); return ok and a or nil end
+-- Perf round 6: one closure for every call (a new closure a call was garbage each pass).
+local function get_address(x) return x:GetAddress() end
+local function address_of(x) local ok,a=pcall(get_address,x); return ok and a or nil end
 local menu_up=per_pass(function()
     local k=kept_menu
     if not (M.pause_tab~=nil and game_paused()) then k.m=nil; return nil end
@@ -323,6 +325,8 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     sb_equip=function(kind) if kind=='lily' then lily_world.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
     custom_rows=function() return rows_of('suit',{},'custom') end,
     region_list=region_list,words=all_words,
+    -- The native input reads on one kept coroutine, the ones that do not consume kept for the pass (closet/reads.lua).
+    reads=require('closet.reads').new({M=M,pass=closet_pass}),
     hints=require('closet.equip.hints').new({master=function()
         if salon.shown() then return salon.master() end
         return menu_up()
@@ -543,10 +547,8 @@ equip=function(M,Ui)
     end
     local Cam=require('closet.equip.camera')
     local cam=Cam.new({studio=equip.studio.actor,store=M.link and M.link.store(Cam.FILE),log=equip.log,
-        pad_bits=function() return M.pad_bits and M.pad_bits() end,
-        pad_levels=function() if M.pad_levels then return M.pad_levels() end end,
-        held_keys=function() return M.held_keys and M.held_keys() end,
-        mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
+        pad_bits=equip.reads.pad_bits,pad_levels=equip.reads.pad_levels,held_keys=equip.reads.held_keys,
+        mouse_wheel=equip.reads.mouse_wheel,
         pointer=function() if M.kit then return M.kit.pointer() end end})
     local pm=require('closet.equip.page_model').new({model=equip.model,options=M.closet_options,
         colour=M.closet_colour,comrade_colours=equip.comrade_colours,shape=M.closet_shape,presets=M.closet_presets,thumbs=M.closet_thumbs,dress=M.closet,
@@ -579,14 +581,10 @@ equip=function(M,Ui)
         end,
         theme=Ui and Ui.THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
-        pad_bits=function() return M.pad_bits and M.pad_bits() end,
-        dpad_held=function() return M.wheel_reads and M.wheel_reads.held() end,
-        nav_presses=function() if M.nav_presses then return M.nav_presses() end end,
+        pad_bits=equip.reads.pad_bits,dpad_held=equip.reads.dpad_held,nav_presses=equip.reads.nav_presses,
         nav_drop=function() if M.nav_presses_drop then M.nav_presses_drop() end end,
-        left_clicks=function() if M.left_clicks then return M.left_clicks() end end,
-        held_keys=function() return M.held_keys and M.held_keys() end,
-        nav_held=function() return M.nav_held and M.nav_held() end,
-        pad_levels=function() if M.pad_levels then return M.pad_levels() end end,
+        left_clicks=equip.reads.left_clicks,held_keys=equip.reads.held_keys,nav_held=equip.reads.nav_held,
+        pad_levels=equip.reads.pad_levels,
         pause_hold=function(n) if M.pause_hold then return (M.pause_hold(n)) end end})
 end,
 },
