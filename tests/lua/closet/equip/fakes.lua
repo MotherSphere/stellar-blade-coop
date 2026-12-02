@@ -141,7 +141,10 @@ function F.view(items)
 end
 -- UserObjectListEntryLibrary's default object: GetListItemObject(entry).
 local LIB = F.obj('UserObjectListEntryLibrary', {GetListItemObject = function(_, e) return e.item end})
-local found_paths = {['/Script/UMG.Default__UserObjectListEntryLibrary'] = LIB}
+-- SB's blank list entry class (closet/equip/list.lua List.EMPTY); F.blank() one such entry.
+F.EMPTY = F.obj('SBListViewEmptyItem')
+function F.blank() return F.item({}, F.EMPTY) end
+local found_paths = {['/Script/UMG.Default__UserObjectListEntryLibrary'] = LIB, ['/Script/SB.SBListViewEmptyItem'] = F.EMPTY}
 F.paths = found_paths
 StaticFindObject = function(path) return found_paths[path] end
 

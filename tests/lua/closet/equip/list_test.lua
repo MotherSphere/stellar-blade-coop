@@ -1159,6 +1159,69 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- B27 round 3 (game check of f629afd4: the Drone's list filled again ten times a second): SB's list pads its items
+    -- with blank entries (SBListViewEmptyItem) and keeps them after every other item at each change, one blank fewer
+    -- for an item added, one more for one removed. Our row lands before the blanks: the list stays intact, SB's row
+    -- count is its own rows', keys, pad and mouse land on our row. A list of blanks alone answers by its button.
+    sbs_blank_rows_are_no_sb_rows = function()
+        local clock, t = List.clock, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local items = sb(5, 8)
+            for _ = 1, 4 do items[#items + 1] = F.blank() end
+            local p = F.page({items = items, focused = 4})
+            local lv = p.lv
+            local function pad(n) -- SBListViewWidget's change of its items: others first, blanks after.
+                local others, blanks = {}, {}
+                for _, x in ipairs(lv.items) do
+                    if x:GetClass() == F.EMPTY then blanks[#blanks + 1] = x else others[#others + 1] = x end
+                end
+                for _ = 1, n do if #blanks > 0 then table.remove(blanks) end end
+                for _ = 1, -n do blanks[#blanks + 1] = F.blank() end
+                for _, x in ipairs(blanks) do others[#others + 1] = x end
+                lv.items = others
+            end
+            local add, remove = lv.AddItem, lv.RemoveItem
+            function lv:AddItem(x) add(self, x); pad(1) end
+            function lv:RemoveItem(x) remove(self, x); pad(-1) end
+            local listings = 0
+            local rows = {{id = 'custom:bw', text = 'Bayonetta Weapons', fit = 'bw'}}
+            local l, spy = make(p, {rows = function() listings = listings + 1 return rows end})
+            local function said(s) local n = 0 for _, m in ipairs(spy.logs) do if m == s then n = n + 1 end end return n end
+            eq(l.tick(), 'drone')
+            local mine = lv.items[6]
+            eq(mine.ItemName, 'Bayonetta Weapons', 'our row after the 5 SB rows') eq(#lv.items, 9, '3 blanks after it')
+            for _ = 1, 10 do t = t + 0.1; eq(l.tick(), 'drone') end
+            eq(lv.items[6], mine, 'intact: not filled again') eq(listings, 1)
+            eq(F.count('RemoveItem'), 0, 'never taken out')
+            for _, m in ipairs(spy.logs) do ok(not m:find('filled again', 1, true), m) end
+            eq(l.native(), 5, "SB's own rows")
+            lv.select(5) -- Keys and pad: the selection on our row.
+            eq(l.selected().id, 'custom:bw')
+            local row, at = l.hovered()
+            eq(row.id, 'custom:bw') eq(at, 5)
+            lv.select(0) l.hovered()
+            lv.hover(5) -- The mouse on our row.
+            row, at = l.hovered()
+            eq(row.id, 'custom:bw', 'the mouse') eq(at, 5)
+            eq(said("equip: drone list holds 4 blank row(s) of SB's (SBListViewEmptyItem) after 5 SB row(s): not SB "
+                .. 'rows (B27)'), 1, table.concat(spy.logs, ' | '))
+            -- Adam's list with no row of SB's: blanks alone; its kind by its button, no row copied from a blank.
+            local blanks = {}
+            for i = 1, 9 do blanks[i] = F.blank() end
+            local p2 = F.page({items = blanks, focused = 6, list = false})
+            local l2, spy2 = make(p2, {rows = function() return rows end})
+            local constructs = F.count('construct')
+            eq(l2.tick(), nil, 'the grid: its focused button noted')
+            p2.inven.vis = 4 -- The list opens.
+            eq(l2.tick(), 'adam', 'the kind by its button') eq(l2.native(), 0)
+            eq(l2.row_class(), nil, 'no row class from a blank') eq(F.count('construct'), constructs, 'no row made')
+            ok(table.concat(spy2.logs, ' | '):find('equip: no row class yet', 1, true), table.concat(spy2.logs, ' | '))
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- Perf round 11 (run31: l_names 22-27 ms in the pass of a sort change): on a list kind that read a raw key, new
     -- drawn entries are walked List.BUDGET s a pass (at least one entry), the rest at the next passes; every entry is
     -- walked in the end.

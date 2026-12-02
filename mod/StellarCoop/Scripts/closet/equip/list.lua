@@ -96,6 +96,14 @@ List.SAY=1 -- B27: one line about refills of a list found not intact at most eac
 -- shortcut: a change of the closet's data that calls no list.refresh or list.mark shows at the latest RELIST s later
 -- (each change seen in round 10 calls one of them); shorten RELIST if a stale row is seen.
 List.RELIST=5
+-- B27 round 3 (game check of f629afd4: the Drone's list filled again ten times a second; on screen SB's 5 rows, our
+-- Bayonetta Weapons row, then 3 blank rows): SB's ListView_Inven pads its items with blank entries, objects of the
+-- class SBListViewEmptyItem, not SB's row class [V Ghidra 26123051: FUN_142741340 registers SBListViewEmptyItem in
+-- /Script/SB; FUN_142530870, in the list widget's vtable at 0x145d100e8, with bFillEmptySlot (+0x8a4, cmp at
+-- 0x14253088c) set writes the items back (+0x810) with every item of another class first and the blank ones after
+-- them]. So our rows land before SB's blanks. A blank entry is no SB row: split leaves it out of SB's rows (the order
+-- check, the engine index of our first row, SB's row count, the first row's class and SlotType).
+List.EMPTY='/Script/SB.SBListViewEmptyItem'
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -527,6 +535,19 @@ function List.new(o)
     -- open): a read that finds the same objects at the same places as the last split (by address: the list holds
     -- them) keeps its tables, no row table made; the worn row is read again (SB's equip changes a flag, not a row).
     -- Said once a Lua load (List.split_said).
+    -- B27 round 3: SB's blank entries (List.EMPTY) are read by class when the rows change, never on a pass over the
+    -- same rows. empty: the class, false when it does not resolve (said once; every item is then a row, as before).
+    local empty,blanks_said=nil,{}
+    local function blank(x)
+        if empty==nil then
+            local ok,c=pcall(U.find,List.EMPTY)
+            empty=ok and c or false
+            if not empty then log('equip: '..List.EMPTY..' not found: blank entries count as SB rows') end
+        end
+        if not empty then return false end
+        local ok,yes=pcall(function() return x:IsA(empty) end)
+        return ok and yes==true
+    end
     local function split(lv)
         local p,at=pass(),id_of(lv)
         if p~=nil and memo.p==p and memo.at==at then return memo.sb,memo.mine end
@@ -546,13 +567,15 @@ function List.new(o)
                 return memo.sb,memo.mine
             end
         end
-        local sb,mine,rows={},{},{}
+        local sb,mine,rows,blanks={},{},{},0
         for i,x in ipairs(xs) do
             local r={o=x,i=i,at=id_of(x)}
             rows[i]=r
-            if ours(x) then mine[#mine+1]=r else sb[#sb+1]=r end
+            if ours(x) then mine[#mine+1]=r
+            elseif blank(x) then blanks=blanks+1
+            else sb[#sb+1]=r end
         end
-        memo={p=p,at=at,sb=sb,mine=mine,all=rows}
+        memo={p=p,at=at,sb=sb,mine=mine,all=rows,blanks=blanks}
         return sb,mine
     end
     -- SB's texts back. sb_row: SB's own row is hovered, SB set the panel's visibility for it: left alone. Else
@@ -957,6 +980,11 @@ function List.new(o)
             -- A list of no closet kind (an Exospine or Gear list): SB's detail title still gets words for a raw key.
             name_title(not hiding() and child(set,'WB_DetailSelect'))
             return nil
+        end
+        if (memo.blanks or 0)>0 and not blanks_said[k] then -- B27 round 3: one line a kind a Lua load.
+            blanks_said[k]=true
+            log(("equip: %s list holds %d blank row(s) of SB's (SBListViewEmptyItem) after %d SB row(s): not SB rows "..
+                '(B27)'):format(k,memo.blanks,#sb))
         end
         -- B19: another list (LB/RB) opens on its own worn row.
         -- Review of 8e457337: the badge taken off on the last kind's list is not this list's.
