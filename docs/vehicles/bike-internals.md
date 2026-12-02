@@ -473,6 +473,12 @@ a 32-byte name.
 - The player controller's `ServerRequest_ItemBucketItemRemove` (`0x1423bfa00`), which `coop gift` already calls, queues
   SB's remove request (type 0x16), whose `Simulate` (`0x141b0cc60`) runs the same `0x141ad8490` and `0x141bdfb10` with
   no category or SaveType filter. Asked for more than she has, it takes what there is, so the count comes first.
+- Nothing answers that request. `0x1423bfa00` hands `0x141afa620` two empty callbacks. `0x141afa620` builds an
+  `FSBItemBucketItemRemove` (`0x141b49a50`, vtable `0x145c0c3f0`) and queues it on SB's logic (`0x141a98a30`) under a
+  logic frame number (the logic's `+0x14`, plus 1 while its byte `+0x8` is set), or in mode 3 of `0x141a989b0` hands it
+  to `0x1423b8700` at once. `Simulate` (vtable slot 1) finds the bucket by type and GUID. Without one it does nothing;
+  with one it removes by alias and returns nothing. So the count is the only answer: a remove still queued takes the
+  money later, one that found no bucket never takes it.
 - `0x141be1580` walks the sets that `cutmenus/items.h` reads (the bucket's alias map at `+0x90`, the manager's instance
   map at `+0x210`, each item's count at `+0x6c`), so the native part's read reaches the betacrystal whatever its
   ItemTable SaveType.
@@ -485,12 +491,18 @@ The native part reads her count (`items <ask> BetaCrystal <FName index> <FName n
 `FNAME_Find` and read back as the alias). Under 500 nothing is removed (`bike fetch refused: you carry <n> betacrystal,
 500 needed`). Else, unless the game is paused or shows one of its screens, Lua calls
 `ServerRequest_ItemBucketItemRemove(1, <EVE's GUID>, BetaCrystal, 500, -1)` (`remove asked: BetaCrystal x500 of <n>
-(guid <g>)`), then reads every 0.5 s until the count fell by 500. An `unread` or `noeve` answer after the remove is read
-again. The engine line holds only the last `items=` answer, which `coop gift`'s reads share, so a read with no answer
-after 1 s goes again with its number; the fetch numbers its reads from 32768, `coop gift` from 1. 10 s of play without
-the fall (time paused, in photo mode or in the friend's photo mode that pauses ours does not count) or no answer to a
-read within 5 s fails the payment: `bike fetch failed: <why>`, which says the betacrystal may be gone once the remove
-was asked. `tests/tools/matchmaking_scan_test.py` holds `vehicles/bike/fetch.lua` to that one `ServerRequest_` call.
+(guid <g>)`), then reads every 0.5 s until the count fell by 500. The engine line holds only the last `items=` answer,
+which `coop gift`'s reads share, so a read with no answer after 1 s goes again with its number; the fetch numbers its
+reads from 32768, `coop gift` from 1. Before the remove, no answer to a read within 5 s or a read that fails ends the
+payment. After it, the payment waits for the fall. A failed read (`unread`, `noeve` or any other) is read again. A read
+with no answer within 5 s goes again with a new number. A fall within 10 s of play pays. A later one is a late remove:
+`remove taken late: after <s> s of play`. It pays the same way. Time paused, in photo mode or in the friend's photo
+mode that pauses ours does not count, since SB's logic stops then. 60 s of play without the fall fails the payment:
+`bike fetch failed: the count did not fall by 500 in 60 s of play (<before> before, <now> now): nothing was taken`.
+When no read of the count came back after the remove, the line says that the inventory was not read and that whether
+500 betacrystal went is not known. The payment lives in the Lua load: after Ctrl+R a remove still queued would take
+the money with no bike. `tests/tools/matchmaking_scan_test.py` holds `vehicles/bike/fetch.lua` to that one
+`ServerRequest_` call.
 
 ## Paint
 

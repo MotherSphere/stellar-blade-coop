@@ -256,9 +256,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `vehicles/bike/fetch_test` covers `vehicles/bike/fetch.lua` over a fake EVE, player controller and native part: the
   price and its timings, the count asked first, one payment at a time, too little money refused with the count and
   nothing removed, an answer to an earlier ask never counted, the remove's five arguments (`1`, her GUID, `BetaCrystal`,
-  `500`, `-1`), paid once the count fell by 500, paused time not counted toward the 10 s, a failure when it does not
-  fall or when no answer comes, a read whose answer was lost (`coop gift`'s answered after it) asked again with its
-  number after 1 s, the numbers from 32768;
+  `500`, `-1`), paid once the count fell by 500, paused time not counted, a late fall (after 10 s of play) still paid
+  and logged, a failure with nothing taken after 60 s of play without the fall, a read after the remove with no answer
+  or a failed read asked again, a failure when no answer comes before the remove, a read whose answer was lost (`coop
+  gift`'s answered after it) asked again with its number after 1 s, the numbers from 32768;
 - `cutmenus/mailbox_test` builds each `coop gift` notice through `tell` from a words table with a mark before and after
   every gift word and another mark around `friend`. It fails when a notice has text in front of or behind the word it
   was built from (an English literal, or English added to a word). With no name from the link, it checks that the
