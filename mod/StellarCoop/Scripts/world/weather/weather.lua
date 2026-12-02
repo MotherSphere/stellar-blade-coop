@@ -7,11 +7,13 @@
 -- then nothing. When solo ends it asks weather clear once. weather=off and daynight=off count in solo only: when an
 -- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
--- tell(build) (a notice in the menu's language).
+-- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/: pass(s) each pass with
+-- s={amount, covered, photo, stopped}, off() at coop off).
 local Rule=require('world.weather.rule')
 local Regions=require('core.regions')
 local Weather={}
 local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear]'
+local DRAWN={on=true,held=true,still=true}
 local REFUSED='refused outside solo: the weather stays on in an online session, a match and the realm'
 
 function Weather.new(o)
@@ -35,6 +37,7 @@ function Weather.new(o)
                 stopped,state,region=true,nil,nil
                 asked=nil -- Asked once more whatever came before.
                 send('weather want none 127 0','weather: none (coop off)')
+                for _,p in ipairs(o.parts or {}) do p.off() end
             end
             return
         end
@@ -63,6 +66,13 @@ function Weather.new(o)
         local _,index=Rule.sky_bits(state,region)
         send('weather want '..state..' '..index..' 0',
             'weather: '..state..(region and ' in '..region.name or '')..' ('..why..')')
+        if o.parts then
+            local n=Rule.native(o.status())
+            -- covered: the roof rule comes with stage 3's Task 3.3.
+            local s={amount=n and n.k=='rain' and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
+                stopped=not DRAWN[state]}
+            for _,p in ipairs(o.parts) do p.pass(s) end
+        end
     end
 
     -- The native part's wx= line as a table, or nil.

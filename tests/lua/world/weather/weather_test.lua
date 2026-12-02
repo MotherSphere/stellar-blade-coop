@@ -57,4 +57,14 @@ eve={at=0x300,map='/game/art/bg/worldmap/level_p/e04'}; W.slow(false); assert(as
 local before=#asked
 W.slow(true); W.slow(true)
 assert(#asked==before+1 and asked[#asked]=='weather want none 127 0' and W.sky_bits()==false)
+-- The drawn parts: a pass each slow(false) with the wx= line's rain amount, stopped while the state draws nothing,
+-- photo from day/night's reason; off() once at coop off.
+local passes,offs={},0
+local part={pass=function(s) passes[#passes+1]=s end,off=function() offs=offs+1 end}
+local P=Weather.new(setmetatable({parts={part}},{__index=o}))
+why='clock'; solo=true; settings.weather=true; eve={at=0x400,map='/game/sbo_world/xion_p'}
+P.slow(false); assert(#passes==1 and passes[1].amount==0.5 and not passes[1].stopped and not passes[1].photo)
+why='photo mode'; P.slow(false); assert(passes[2].photo and not passes[2].stopped,'Held still draws')
+why='training room'; P.slow(false); assert(passes[3].stopped)
+P.slow(true); P.slow(true); assert(offs==1 and #passes==3)
 print('weather weather_test ok')

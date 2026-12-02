@@ -265,7 +265,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/saves/saves', 'online/lobby/sbo',
                               'online/lobby/arrival', 'online/lobby/sbo_maps', 'online/group/travel',
                               'world/daynight/daynight', 'world/daynight/rule',
-                              'world/weather/weather', 'world/weather/rule',
+                              'world/weather/weather', 'world/weather/rule', 'world/weather/rain/rain',
                               'story/together/snapshot',
                               'world/maps/matrix13/quest/subtitles', 'online/session/ui/create',
                               'online/session/ui/create_model', 'ui/kit/kit',

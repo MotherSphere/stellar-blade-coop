@@ -54,8 +54,8 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/modes/photohunt/`: `board`, `game`, `model`, `off`, `photohunt`, `records`, `round`, `targets`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
-`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `commands`, `off`, `rule`, `weather`,
-`wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
+`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `commands`, `off`, `rain`, `rule`,
+`weather`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
 `ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
 `wheel`; `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
@@ -1803,7 +1803,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   glide; a new world, a clock that steps back and an element that comes during a glide; a glide with no element; a
   change under SB's forced settings gliding once they end, a forced pass stopping a running glide; a change drawn at
   once in a world no pass drew in yet; a waiting array stopping a running glide; the ask's packed word with every
-  field at its largest; a pass with the weather asked under a clear sky writing what one without it writes;
+  field at its largest; a pass with the weather asked under a clear sky writing what one without it writes; rain's
+  light and fog on a sunlit element, nothing on a covered one or on the gated path, finite values, max opacity at 1 or
+  under, photo mode holding the rain past its end, an off putting the fog fields back;
 - `game_worldclock_test`: the world clock and the weather calendar (`game/worldclock.h`): the hour and the day at :02,
   the region table's rows of 48 in index order, the same weather twice for 1000 hashed times, the rain, storm and snow
   rates over 100,000 game days (no rain in the Great Desert, on Spire 4 or in Matrix XIII, no toxic storm in Xion or
