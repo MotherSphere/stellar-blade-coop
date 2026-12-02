@@ -486,7 +486,7 @@ local STOCK_BUDGET=0.004 -- s of the stock's preload or read a frame (below).
 -- Perf round 15 (run34: perf round 14's coroutine over Stock.build stopped at its last line: UE4SS v4.0.0 refuses each
 -- of its functions called on a coroutine thread, print among them, about 4 ms a refusal. Its steps took 90 ms, then
 -- 18 to 22 ms, with the tables never read; then the read at once took 96 ms): Stock.steps' units, STOCK_BUDGET s a
--- pass, on the game thread with no coroutine. A unit of a kind that took the budget runs alone in its pass. Every line
+-- pass, on the game thread (no coroutine): a unit of a kind that took the budget runs alone in its pass. Every line
 -- is said between steps. true once the read ended. A step that raises: the read at once, as before.
 local stock_stats,stock_n,stock_t0,stock_worst=nil,nil,0,0
 local function stock_steps()
