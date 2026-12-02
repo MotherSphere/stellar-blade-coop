@@ -4,9 +4,9 @@ The player's side of the area is in [Matrix XIII](matrix13.md), and the quests t
 [Lily's signal: how it works](lily-signal-internals.md).
 
 WorldTable row `DLCMatrix13` (ID 2800) points to `/Game/Art/BG/WorldMap_DLC_01/Level_P/MXIII_P`, a map that no pak of
-build 24463856 holds (the paks of build 26123051 were not listed again; Ghidra holds the code, not the paks). ZoneTable keeps its four zones (`Zone_DLC02_10` to `Zone_DLC02_40`, IDs 2800 to 2815) and
-EventSpawnTable 92 spawn rows for them, but no camp, zone warp, world transition or cheat row leads there. `coop mxiii`
-tests one way in. The zMXIII_P test pak, built outside the repository from shipped Matrix 11 levels and never in the
+build 24463856 holds (the paks of build 26123051 were not listed again; Ghidra holds the code, not the paks).
+ZoneTable keeps its four zones (`Zone_DLC02_10` to `Zone_DLC02_40`, IDs 2800 to 2815) and EventSpawnTable 92 spawn rows
+for them, but no camp, zone warp, world transition or cheat row leads there. `coop mxiii` tests one way in. The zMXIII_P test pak, built outside the repository from shipped Matrix 11 levels and never in the
 mod's zip, puts a map at that path. Its first four builds add these spawn points:
 
 - v1: one named `DLC02_10_Camp_01`;
@@ -439,16 +439,16 @@ RunEvent (`FUN_141ca5a10`) with the local player as the caster, as a spawn row's
 `ZoneEvent_ZoneEnvControl` (`ESBZoneEventType` value 10), whose case (`FUN_141ca3000`) finds the EventEnvControlTable
 row of that name (`FUN_141cb5b10`, table index `0x2f`), checks its condition and applies it to the row's `EnvSpawnAlias`
 (`+0x14`). Rows 631 to 633 are `EnvControlType` 1 with `Activate` 1 and no tag: a loaded lever is enabled through its
-own call (vtable `+0x78`); an unloaded one gets the value in its zone record, which SB hands to the lever's logic object when it makes it
-(`FUN_141d207c0`). A save whose Lion died on a
-build without these rows keeps its levers disabled and needs a new run. `world/maps/matrix13/level/fans.lua` holds each
+own call (vtable `+0x78`); an unloaded one gets the value in its zone record, which SB hands to the lever's logic object
+when it makes it (`FUN_141d207c0`). A save whose Lion died on a build without these rows keeps its levers disabled and
+needs a new run. `world/maps/matrix13/level/fans.lua` holds each
 cooked rotor's RotatingMovementComponent off until that fan's lever reads On, so the fans stand still from arrival
 without a cook change. It walks for the rotors once under the arrival's black, then finds them by path. Lever 023's On
 also fires scene 4G.
 
 The counters, the zone 2 wave triggers, the 14 zone 3 and fan room arena doors and every opener a lock disables (D7's)
-are `ResetZone` (2), as SE_08's counter `SE_08_EnvS_090` is: if EVE dies in an arena, the zone reset puts them back, the
-arena doors to their Open start, the other doors keep their saved state, and the next fight locks them again.
+are `ResetZone` (2), as SE_08's counter `SE_08_EnvS_090` is. If EVE dies in an arena, the zone reset should put them
+back: the arena doors to their Open start while the other doors keep their saved state. The next fight locks them again.
 
 What the code shows on build 26123051: the death screen's respawn (`FUN_141e47070`, the `DeadUI_RespawnLoading` fade)
 calls `FUN_141cdb440`, which asks a zone reset (`FUN_141cdbbc0`, reset type 2 at world `+0xb84`) when the respawn camp
@@ -526,11 +526,16 @@ match the proxies on the rail line only.
 A ledge gets the climbing mesh `006_B_SM`. A rope gets its drop (`RopeDistanceB`) and the `EnvActorName` of its row
 (R28's `DLC02_10_EnvS_642`, zone 4's `DLC02_40_EnvS_022`), which its winch turns On; gate 435's ladder gets
 `DLC02_10_EnvS_437`, the row the gate's lever turns On. On build 26123051 SB makes an env row's logic object when the
-zone's rows are created (`FUN_141d207c0`, `ZoneEnvFunc_CreateEnvObject`): it looks for the row's actor, logs
-`PendingBind` and marks the object (`+0x50`) when there is none yet. It then lists the object by its alias
-(`FUN_141fd8240` into `+0x60`, through `FSBZone::AppendObjectInstance`, `FUN_141fd9fe0`). The row's events reach that
-object whether or not an actor is bound. Whether a late actor binds to a pending object was not read: the bind runs in
-`ASBZoneEnvActor`'s protected code (its `SetEnvActorName` exec jumps into it). Untested in game.
+zone's rows are created (`FUN_141d207c0`, `ZoneEnvFunc_CreateEnvObject`). It looks for the row's actor by the row's
+`EnvActorName` (`+0x30`). When there is none, it makes a pending object (`PendingBind`, flag `+0x50`) only for a row
+whose `EnvActorName` is `Env_GravityJumpPosition`. Any other row gets no object, R28's 642 and row 437 among them. An
+object it makes is listed by its alias (`FUN_141fd8240` into `+0x60`, through `FSBZone::AppendObjectInstance`,
+`FUN_141fd9fe0`). So a rope or ladder spawned after its zone's rows were made has no object. A zone env control event
+for such a row (`FUN_141ca3000`) only writes the row's zone record, when its `SaveType` is not None. How a winch's
+`LinkEnvSpawnList` reaches its rope's row was not read. Whether SB makes the object later was not read either. The
+object maker runs from `FSBZoneEnvCreate::Execute` (`FUN_141b25800`) and `FSBZoneEnvRegister::Execute` (`FUN_141b27420`,
+net mode 3 only). Neither was traced to an actor's spawn. One of the binary's two `SetEnvActorName` execs
+(`0x1427f5ae0`) jumps into its protected part. Untested in game.
 
 A cooked map never reruns a placed actor's construction script, so these values must reach the actor at spawn. The spawn
 is deferred (`BeginDeferredActorSpawnFromClass`, the fields, `FinishSpawningActor`); if that call fails, `SpawnActor`
