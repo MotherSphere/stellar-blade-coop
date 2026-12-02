@@ -573,14 +573,22 @@ function Studio.new(o)
     end
     -- The options painter's route: a finish in memory and loaded through, else asked async once (with the studio as
     -- context) and waited for ASYNC_WAIT s; no studio, async off or a raise: not waited for (loaded in the paint).
+    -- Review of 1cd3c7b4: an ask is dropped once its path is found or its wait is out, so a later unload (a second
+    -- Hair Salon trip of the same Lua load) is asked async again instead of loaded synchronously.
     local route_asked={}
     function route.find(p)
         if loaded(p)==false then return nil end
-        return object(p)
+        local x=object(p)
+        if x then route_asked[p]=nil end
+        return x
     end
     function route.ask(p)
         local t=route_asked[p]
-        if t then return clock()-t<Studio.ASYNC_WAIT end
+        if t then
+            if clock()-t<Studio.ASYNC_WAIT then return true end
+            route_asked[p]=nil -- Out of wait: the caller loads it synchronously now.
+            return false
+        end
         local a=not async_off and live()
         if not a then return false end
         uuid=uuid+1

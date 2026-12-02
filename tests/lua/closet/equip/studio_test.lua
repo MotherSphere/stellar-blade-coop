@@ -560,9 +560,13 @@ run('studio_test', {
         eq(L.route.ask(T), true, 'asked') eq(L.route.ask(T), true, 'waiting') same(asked, {T}, 'asked once')
         w.assets[T] = mesh(T, 1)
         eq(L.route.find(T), w.assets[T], 'in: found')
+        local T6 = '/Game/P/T6.T6'
+        eq(L.route.ask(T6), true)
         w.now = w.now + Studio.ASYNC_WAIT * 2
-        eq(L.route.ask('/Game/P/T6.T6'), true)
-        eq(L.route.ask(T), false, 'after the wait: loaded in the paint')
+        eq(L.route.ask(T6), false, 'after the wait: loaded in the paint')
+        -- Review of 1cd3c7b4: an ask found in, or past its wait, is dropped: a later unload is asked async again.
+        w.assets[T] = nil
+        eq(L.route.ask(T), true, 'found, then unloaded: asked again') same(asked, {T, T6, T}, 'T asked twice')
     end),
     -- Perf round 3 (per-frame garbage): a quiet tick reads the studio's values into a kept array, no string or table.
     a_quiet_tick_allocates_almost_nothing = done(function()
@@ -1232,6 +1236,47 @@ run('studio_test', {
         w.assets[SB_SUIT] = kept
         w.studio.tick()
         eq(path(w.s1.MeshBody), SB_SUIT, "SB's own suit back once in memory") eq(#sync, 0, 'still no synchronous load')
+        -- Review of 1cd3c7b4: a second Salon trip of the same Lua load asks async again (the first ask was kept by
+        -- path for good, so the second fell back to the synchronous load).
+        w.now = w.now + Studio.ASYNC_WAIT * 5
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick() -- Our suit on, as before the first trip.
+        w.studio.forget()
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        w.assets[SB_SUIT] = nil
+        ok(w.studio.show(HAIR_LOOK)) w.studio.tick()
+        eq(#sync, 0, 'second trip: no synchronous load') same(asked, {SB_SUIT, SB_SUIT}, 'second trip: asked async')
+        eq(path(w.s1.MeshBody), SUIT, 'second trip: our suit stays until it is in')
+        w.assets[SB_SUIT] = kept
+        w.studio.tick()
+        eq(path(w.s1.MeshBody), SB_SUIT, "second trip: SB's suit back") eq(#sync, 0, 'second trip: still no sync load')
+    end),
+    -- Review of 1cd3c7b4: an ask past ASYNC_WAIT gives way to the synchronous load once; a later unload asks again.
+    an_expired_ask_is_asked_again_after_the_sync_load = done(function()
+        local w = world()
+        local Studio = require('closet.equip.studio')
+        local sync, asked = {}, {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function(p) asked[#asked + 1] = p end
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        local kept = w.assets[SB_SUIT]
+        w.s1.MeshBody.SkeletalMesh = kept
+        w.studio.tick()
+        for trip = 1, 2 do
+            ok(w.studio.show(SUIT_LOOK)) w.studio.tick() -- Our suit on, as before the Salon.
+            w.studio.forget()
+            ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+            w.assets[SB_SUIT] = nil
+            ok(w.studio.show(HAIR_LOOK)) w.studio.tick()
+            eq(#asked, trip, 'trip ' .. trip .. ': asked async') eq(#sync, trip - 1, 'trip ' .. trip .. ': no sync load')
+            w.now = w.now + Studio.ASYNC_WAIT * 2 -- Never in: the synchronous load.
+            LoadAsset = function(p) sync[#sync + 1] = p; w.assets[p] = kept end
+            w.studio.tick()
+            eq(#sync, trip, 'trip ' .. trip .. ': one synchronous load past the wait')
+            eq(path(w.s1.MeshBody), SB_SUIT, 'trip ' .. trip .. ": SB's suit back")
+            LoadAsset = function(p) sync[#sync + 1] = p end
+            w.now = w.now + Studio.ASYNC_WAIT * 5
+        end
     end),
     -- Review of 539aa70e: a variant pick (Fits.choose, options.lua) puts a new fit into Fits.PACKS in place. Its mesh
     -- is ours from then on, so S4 still gives SB's suit back when the look drops it.
