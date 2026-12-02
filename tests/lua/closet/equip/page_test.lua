@@ -3565,6 +3565,21 @@ return run('page', {
         Fits.PACKS = was
         ok(good, why)
     end,
+    -- Perf round 5: SB's salon tile under the cursor is matched to its hair fit once a read (cur), not each frame.
+    a_salon_tile_is_matched_once_a_read = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s, L, S = make({})
+        L.kind = nil; S.up = true
+        local reads = 0
+        S.tile = setmetatable({}, {__index = function(_, k) if k == 'ItemAlias' then reads = reads + 1; return 'HR_None' end end})
+        s.now = 1; p.tick()
+        local first = reads
+        for i = 1, 8 do s.now = 1 + i * 0.01; p.tick() end
+        EquipPage.TICK = tick
+        ok(first >= 1, 'read at the list read')
+        eq(reads, first, 'the frames between: no read')
+    end,
     -- In the Hair Salon, Right walks the grid (it is not Colour & options). Y / F (refresh) opens options.
     -- The pad's left and right are not swallowed, so SB can move the grid too.
     salon_arrows_walk_the_grid_and_y_opens_options = function()

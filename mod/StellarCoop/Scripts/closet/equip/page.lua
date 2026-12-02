@@ -1570,16 +1570,26 @@ function EquipPage.new(o)
     -- The hair under the salon's cursor with a Colour and options page (Schizo 1 Dec 2026: parts on every hair): our
     -- tile's row (a pack or a stock hair), or SB's own tile as its stock hair fit by its ItemAlias ('SB.<alias>', else
     -- the stock hair whose Alias it is). nil: no hair fit.
+    -- Perf round 5 (run19: asked each frame by the hints, a walk of every pack on a miss): the answer kept for the read
+    -- (cur) and the catalogue (Fits.PACKS) it was made on.
     local function salon_row()
         if not (cur and cur.target==salon) then return nil end
         if cur.row then return cur.row.fit~=nil and cur.row or nil end
+        local k=pace.salon_row
+        if k and k.cur==cur and k.packs==Fits.PACKS then return k.row end
         local ok,alias=pcall(function() return U.text(cur.tile.ItemAlias) end)
-        if not (ok and alias) then return nil end
-        if Fits.get('SB.'..alias) then return {id='stock:SB.'..alias,fit='SB.'..alias} end
-        local ids={}
-        for id,f in pairs(Fits.PACKS or {}) do if f.Slot=='Hair' and f.Alias==alias then ids[#ids+1]=id end end
-        table.sort(ids)
-        return ids[1] and {id='stock:'..ids[1],fit=ids[1]} or nil
+        local row=nil
+        if ok and alias then
+            if Fits.get('SB.'..alias) then row={id='stock:SB.'..alias,fit='SB.'..alias}
+            else
+                local ids={}
+                for id,f in pairs(Fits.PACKS or {}) do if f.Slot=='Hair' and f.Alias==alias then ids[#ids+1]=id end end
+                table.sort(ids)
+                row=ids[1] and {id='stock:'..ids[1],fit=ids[1]} or nil
+            end
+        end
+        pace.salon_row={cur=cur,packs=Fits.PACKS,row=row}
+        return row
     end
     -- Make preview (Schizo 1 Dec 2026): the row of ours under the cursor that can take a picture: a custom or pack row
     -- of SB's lists (the Nano Suit list, Lily's), our pack tile in the Hair Salon, a piece of a region page or a row of

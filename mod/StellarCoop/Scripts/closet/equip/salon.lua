@@ -69,7 +69,11 @@ Salon.HOLD='WB_Common_HoldButton' -- SPACE Apply all [V Ghidra FUN_141e2b3d0].
 Salon.COUNT,Salon.NEED='Text_CountValue','Text_NeedValue' -- The swatch index (1/3) [V Ghidra FUN_141e2b3d0].
 Salon.GRID_CHILD='WB_GridList' -- The grid widget name under the master [V Ghidra FUN_141e234f0].
 Salon.THUMB='Image_Item_Thumb'
-Salon.SAY_ENTRIES=15 -- Drawn entries the one-shot entry lines name: the first three rows of five.
+Salon.SAY_ENTRIES=15
+-- Perf round 5 (run19: the salon open 85 ms, its frames 37 ms; each frame read 61 tiles, 8 outers with full names
+-- and the view's full name): s between two full-name checks of the kept view and master inside the salon (their
+-- addresses each read), as closet/equip/buttons.lua's Buttons.NAMED.
+Salon.NAMED=0.25 -- Drawn entries the one-shot entry lines name: the first three rows of five.
 -- Our pack icons sit inside SB's 256x256 tile frame by the transparent pad of their framed PNG (closet/thumbs.lua
 -- INSET), never by a render scale: SetRenderScale on the tile's Image (0904b09c) left every custom tile blank (game
 -- check of 8498f988).
@@ -182,7 +186,8 @@ function Salon.new(o)
     local last_hover,last_sel,by_mouse=nil,nil,false
     local detail=Detail.new()
     local names=Names.new({log=log,text=o.text}) -- SB's raw item name keys -> words (closet/equip/names.lua).
-    local entries_sig=nil -- The drawn entries' full names at the last words pass.
+    local entries_sig=nil -- The drawn entries' addresses (a number) at the last words pass.
+    local thumbs_key=nil -- The drawn entries', their items' and the selection's addresses at the last thumb fit.
     local sb_name=nil -- The ItemName of the SB tile the cursor was on last.
     local title=nil -- {w, full}: the detail panel's TextBlock for the style name.
     local desc=nil -- {w, full}: the detail panel's description TextBlock.
@@ -212,10 +217,20 @@ function Salon.new(o)
         end)
         return sb,mine
     end
+    -- The view still the one read (vname): its address each call, its full name once a Salon.NAMED s (perf round 5).
+    local v_at,v_named=nil,-math.huge
+    local function address(x) local ok,a=pcall(U.address,x); return ok and a or nil end
     local function live_view(tv)
         tv=U.valid(tv)
-        if tv and full(tv)==vname then return tv end
+        if not tv then return nil end
+        local at,now=address(tv),Salon.clock()
+        if at~=nil and at==v_at and now<v_named+Salon.NAMED then return tv end
+        if full(tv)==vname then v_at,v_named=at,now; return tv end
+        v_at=nil
     end
+    -- SB's tiles at the last tick's read (split): the selection and the hover index into them with no read of the
+    -- 61 tiles a frame (perf round 5).
+    local sb_seen={}
     local current=nil -- The view read at the last tick.
     local function intact(sb,mine)
         if not (filled or pend) or #mine~=#kept then return false end
@@ -423,42 +438,51 @@ function Salon.new(o)
         end
         if full(tv)~=vname then kept,filled,vname,title,desc,looked,aimed,pend=({}),false,full(tv),nil,nil,false,false,nil; detail.forget() end
         local sb,mine=split(tv)
+        sb_seen=sb
         if not intact(sb,mine) then fill(tv,sb,mine) elseif pend then step_fill(tv) end
         -- SB's tiles whose ItemName reads a raw key get its words (the drawn entries again); a drawn entry that kept
         -- a key gets them on its own text block, once a set of drawn entries.
         local renamed=false
         for _,x in ipairs(sb) do if names.item(x.o) then renamed=true end end
         if renamed then pcall(function() tv:RegenerateAllEntries() end) end
+        -- Perf round 5: one read of the drawn entries a tick, each with its item, by address (no full name): the words
+        -- pass when the entries changed, the thumb fit below when an entry, its item or the selection changed.
+        local found_lib,lib=pcall(U.find,ENTRY_LIB)
+        lib=found_lib and lib or nil
+        local shown,e_sig,i_sig={},0,0
         pcall(function()
-            local shown,bits={},{}
             U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
                 e=U.valid(e)
-                if e then shown[#shown+1]=e; bits[#bits+1]=full(e) end
+                if not e then return end
+                local it=lib and U.valid(lib:GetListItemObject(e))
+                shown[#shown+1]={e=e,it=it}
+                local a,b=address(e) or 0,it and address(it) or 0
+                e_sig=(e_sig*31+a)%4294967296
+                i_sig=(i_sig*31+b)%4294967296
             end)
-            local sig=table.concat(bits,';')
-            if sig==entries_sig and not renamed then return end
-            entries_sig=sig
-            for _,e in ipairs(shown) do names.tree(e) end
         end)
+        local sel_now=U.valid(tv:BP_GetSelectedItem())
+        local s_at=sel_now and address(sel_now) or 0
+        if e_sig~=entries_sig or renamed then
+            entries_sig=e_sig
+            for _,x in ipairs(shown) do pcall(names.tree,x.e) end
+        end
         -- Fit our tile icons to SB's framed thumbnail size. Pack images can be larger than the frame (game check
         -- of eb84151f: custom thumbs still overflowed). SetSize on the slot made entries wider and wrapped at four
         -- (7fa3a457). SetBrushFromTexture(..., false) keeps the texture from matching its own size; ImageSize is
         -- set to the SB frame. The slot size is left alone.
-        pcall(function()
-            local found,lib=pcall(U.find,ENTRY_LIB)
-            lib=found and lib or nil
+        local fit_key=(i_sig*31+e_sig+s_at)%4294967296
+        if fit_key~=thumbs_key or renamed then thumbs_key=fit_key; pcall(function()
             if not lib then return end
             local src
             local ours_imgs={}
-            U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
-                e=U.valid(e)
-                if not (e and lib) then return end
-                local it=U.valid(lib:GetListItemObject(e))
-                local img=thumb(e)
-                if not (it and img) then return end
-                if ours(it) then ours_imgs[#ours_imgs+1]=img
-                elseif not src then src=img end
-            end)
+            for _,x in ipairs(shown) do
+                local img=x.it and thumb(x.e)
+                if img then
+                    if ours(x.it) then ours_imgs[#ours_imgs+1]=img
+                    elseif not src then src=img end
+                end
+            end
             if src and ours_imgs[1] then say_images(src,ours_imgs[1]) end
             if not src then return end
             local ok,sz=pcall(function() return src.Brush and src.Brush.ImageSize or src.ImageSize end)
@@ -485,10 +509,10 @@ function Salon.new(o)
                     if img.Brush and img.Brush.ImageSize then img.Brush.ImageSize=sz end
                 end)
             end
-        end)
+        end) end
         pcall(say_entries,tv)
         local row,item=self.hovered()
-        local sel=U.valid(tv:BP_GetSelectedItem())
+        local sel=sel_now
         stepped_at=sel and tv:GetIndexForItem(sel) or stepped_at
         -- SB's colour preset row (OL_ColorSlot_Group: 1, four swatches, 3) is hidden on our custom tiles; given back on
         -- SB's. It is bound on the SelectDetail [V Ghidra FUN_141e2b3d0], a user widget whose tree the master's
@@ -666,13 +690,28 @@ function Salon.new(o)
     end
     -- The WB_HairSalon_Master_C that holds the live grid (the first outer of its view with that class), or nil: the
     -- closet's pages show in it while SB has no pause menu [V P4 log 15:09:49.974: no master while the salon shows].
+    -- Perf round 5: the master found is kept by its address for the view (Salon.NAMED: its full name checked again).
+    local m_kept={}
     function self.master()
         local x=up and live_view(current)
+        if not x then return nil end
+        local k=m_kept
+        local mw=k.view==vname and k.w and U.valid(k.w)
+        if mw then
+            local at,now=address(mw),Salon.clock()
+            if at~=nil and at==k.at and now<k.named+Salon.NAMED then return mw end
+            if full(mw)==k.full then k.at,k.named=at,now; return mw end
+        end
+        m_kept={}
         for _=1,8 do
             local ok,up_=pcall(function() return x:GetOuter() end)
             x=ok and U.valid(up_) or nil
             if not x then return nil end
-            if full(x):find('^WB_HairSalon_Master_C ') then return x end
+            local f=full(x)
+            if f:find('^WB_HairSalon_Master_C ') then
+                m_kept={w=x,full=f,at=address(x),named=Salon.clock(),view=vname}
+                return x
+            end
         end
         return nil
     end
@@ -739,7 +778,7 @@ function Salon.new(o)
         if h~=last_hover then last_hover=h; if h then by_mouse=true end end
         if s~=last_sel then last_sel=s; by_mouse=false end
         local at=(by_mouse and h) or s
-        local sb=split(tv)
+        local sb=sb_seen
         local k=at>=#sb and kept[at-#sb+1]
         if k then return k.row,nil,at end
         for _,x in ipairs(sb) do if x.i==at+1 then return nil,x.o,at end end
@@ -751,8 +790,8 @@ function Salon.new(o)
         if not tv then return nil end
         local sel=U.valid(tv:BP_GetSelectedItem())
         local at=sel and tv:GetIndexForItem(sel) or -1
-        local sb=split(tv)
-        local k=at>=#sb and kept[at-#sb+1]
+        local n=#sb_seen -- SB's tiles at the last tick (perf round 5: no read of every tile a frame).
+        local k=at>=n and kept[at-n+1]
         return k and k.row or nil
     end
     function self.worn_alias()
@@ -837,6 +876,7 @@ function Salon.new(o)
     -- Every kept object dropped, no engine call; the tile class stays.
     function self.forget()
         kept,filled,vname,current,up,grid,entries_sig,pend=({}),false,nil,nil,false,nil,nil,nil
+        thumbs_key,sb_seen,m_kept,v_at=nil,{},{},nil
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
         aimed,marked,gone=false,false,nil

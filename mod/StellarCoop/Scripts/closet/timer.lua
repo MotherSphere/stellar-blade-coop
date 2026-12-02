@@ -33,6 +33,10 @@ function Timer.new(o)
     local p_kb, l_kb = {}, {}
     local current, last, total = nil, 0, 0 -- the running part, its last lap's time, this pass's top-level time
     local last_kb = 0 -- the heap at the running part's start or its last lap
+    -- Perf round 5 (run19: the salon open went from 30 to 85 ms with no code change, the heap at 97-99 MB): a lap or a
+    -- part with no laps whose heap went down ran a collector step. This pass's first such one (gc_in) and how many
+    -- passes since the last summary had one (gc_passes).
+    local gc_in, gc_passes = nil, 0
     local said = {}
     local up = o.up or function() return false end
     local heap = o.heap or function() return collectgarbage('count') end
@@ -59,6 +63,7 @@ function Timer.new(o)
         end
         p_time[name] = p_time[name] + spent
         if grew > 0 then p_kb[name] = p_kb[name] + grew end
+        if grew < 0 and l_n[name] == 0 and not gc_in then gc_in = name end
         if not was then total = total + spent end -- a part inside another is in the breakdown, not twice in the total
         return ...
     end
@@ -96,6 +101,7 @@ function Timer.new(o)
         end
         t[name] = t[name] + now - last
         if kb > last_kb then lk[name] = lk[name] + kb - last_kb end
+        if kb < last_kb and not gc_in then gc_in = part .. '/' .. name end
         last, last_kb = now, kb
     end
 
@@ -130,8 +136,8 @@ function Timer.new(o)
                             .. (#sub > 0 and ' (' .. table.concat(sub, ', ') .. ')' or '')
                     end
                 end
-                o.log(('closet pass: %s ms, over %s ms; first for %s: %s'):format(ms(total), ms(budget), cause,
-                    table.concat(bits, ', ')))
+                o.log(('closet pass: %s ms, over %s ms; first for %s: %s%s'):format(ms(total), ms(budget), cause,
+                    table.concat(bits, ', '), gc_in and '; the collector ran in ' .. gc_in or ''))
             end
         end
         local spent = total
@@ -140,6 +146,7 @@ function Timer.new(o)
             if not since then since, heap_at = now, heap() end
             if last_end and now - spent - last_end > gap_max then gap_max = now - spent - last_end end
             passes, pass_sum = passes + 1, pass_sum + total
+            if gc_in then gc_passes = gc_passes + 1 end
             if total > pass_max then pass_max = total end
             for i = 1, n_order do
                 local name = order[i]
@@ -172,17 +179,19 @@ function Timer.new(o)
                 end
                 local kb = heap()
                 o.log(('closet summary: %.1f s, %d passes, pass avg/max %s/%s ms, longest gap %s ms, heap %d KB'
-                    .. ' (%+d); avg/max ms: %s; KB/pass: %s'):format(now - since, passes, ms(pass_sum / passes),
-                    ms(pass_max), ms(gap_max), math.floor(kb), math.floor(kb - heap_at), table.concat(bits, ', '),
-                    #kbs > 0 and table.concat(kbs, ', ') or 'none'))
+                    .. ' (%+d); avg/max ms: %s; KB/pass: %s; collector in %d passes'):format(now - since, passes,
+                    ms(pass_sum / passes), ms(pass_max), ms(gap_max), math.floor(kb), math.floor(kb - heap_at),
+                    table.concat(bits, ', '), #kbs > 0 and table.concat(kbs, ', ') or 'none', gc_passes))
                 stats, stat_order, lstats, passes, pass_sum, pass_max, gap_max, since = {}, {}, {}, 0, 0, 0, 0, nil
+                gc_passes = 0
             end
             last_end = now
         elseif since or last_end then
             stats, stat_order, lstats, passes, pass_sum, pass_max, gap_max, since, last_end =
                 {}, {}, {}, 0, 0, 0, 0, nil, nil
+            gc_passes = 0
         end
-        pass_no, n_order, current, total = pass_no + 1, 0, nil, 0
+        pass_no, n_order, current, total, gc_in = pass_no + 1, 0, nil, 0, nil
         return spent
     end
 

@@ -85,6 +85,25 @@ local tests={
         for _=1,300 do pass(0.001,0.002) end
         eq(#e.logs,2,'no summary while the menu is down')
     end,
+    -- Perf round 5 (run19: the salon open 30 to 85 ms with no code change, the heap at 97-99 MB): a lap whose heap
+    -- went down ran a collector step: the pass's line names it, the summary counts such passes.
+    a_collector_step_is_named=function()
+        local e=fake()
+        e.up=true
+        e.t.part('equip',function()
+            e.spend(0.002); e.kb=e.kb+3; e.t.lap('list')
+            e.spend(0.02); e.kb=e.kb-500; e.t.lap('salon')
+        end)
+        e.t.finish()
+        eq(e.logs[1],'closet pass: 22.0 ms, over 8.0 ms; first for equip/salon: equip 22.0 (list 2.0, salon 20.0); '..
+            'the collector ran in equip/salon')
+        e.t.part('icons',function() e.spend(0.02); e.kb=e.kb-100 end)
+        e.t.finish()
+        ok(e.logs[2]:find('; the collector ran in icons$'),'a part with no laps: '..e.logs[2])
+        for _=1,300 do e.spend(0.05); e.t.part('equip',function() e.t.lap('list') end); e.t.finish() end
+        local line=e.logs[#e.logs]
+        ok(line:find('; collector in 2 passes$'),line)
+    end,
     -- Perf round 3 (run17: heap +10 to +30 MB per 10 s): a steady pass (no line, no summary) builds no table and no
     -- string: 15 parts and 11 laps, 1000 passes with the collector stopped.
     a_steady_pass_allocates_nothing=function()

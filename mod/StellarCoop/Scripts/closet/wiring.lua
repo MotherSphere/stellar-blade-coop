@@ -188,8 +188,10 @@ local menu_up=per_pass(function()
     return m
 end)
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
--- The closet pass's timer (M.closet.tick below): its 10 s summary while the pause menu shows.
-local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil end})
+-- The closet pass's timer (M.closet.tick below): its 10 s summary while the pause menu or the Hair Salon shows (perf
+-- round 5: the salon had no summary, SB takes the pause menu out while it shows).
+local salon -- closet/equip/salon.lua's, made below.
+local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil or (salon~=nil and salon.shown()) end})
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
     pass=function() return in_pass and pass_n or nil end, -- One read of SB's items a closet pass.
@@ -210,7 +212,7 @@ end
 local function none(why) note(why); grid=nil; return nil end
 -- No pause menu needed: SB takes WB_GameMenu_Master out while the Hair Salon shows [V P4 log 15:09:49.974: no master,
 -- no LookButton, indicator HairSalon_Back].
-local salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
+salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
     hiding=function() return M.closet_equip.showing()==true end,
     find=function()
         if listed then return none("no walk while SB's list shows") end

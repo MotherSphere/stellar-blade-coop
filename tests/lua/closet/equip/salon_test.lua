@@ -103,8 +103,12 @@ return run('salon', {
         local grid = F.obj('WB_HairSalonGridList_C', {GetOuter = function() return tree end})
         tv.GetOuter = function() return grid end
         eq(s.master(), master)
-        tv.GetOuter = function() return nil end
-        eq(s.master(), nil)
+        -- Perf round 5: kept by its address while it lives (no outer walk a frame); a freed one is walked for again.
+        local outers = 0
+        tv.GetOuter = function() outers = outers + 1; return nil end
+        eq(s.master(), master, 'kept') eq(outers, 0, 'no walk')
+        F.free(master)
+        eq(s.master(), nil) eq(outers, 1, 'walked again')
     end,
     -- SB's salon header (Text_Header_Title, _1, _3 on the master) for the page to hide; none off the salon.
     chrome_is_the_salon_header = function()
@@ -297,6 +301,43 @@ return run('salon', {
         g.TileView_ItemList.select(3)
         eq(s.selected(), nil)
     end,
+    -- Perf round 5 (run19: the salon frames 37 ms, the heap at 97-99 MB): the selection read each frame reads no tile
+    -- list (SB's tile count from the last tick); the thumb fit writes our brushes again only when a drawn entry, its
+    -- item or the selection changed.
+    the_salon_reads_little_each_frame = function()
+        F.reset()
+        local g = grid(sb(12))
+        local tv = g.TileView_ItemList
+        local imgs, sets = {}, 0
+        function tv:GetDisplayedEntryWidgets()
+            local out = {}
+            for i, x in ipairs(self.items) do
+                imgs[i] = imgs[i] or F.obj('Image', {SetBrushFromTexture = function() sets = sets + 1 end,
+                    Brush = {ImageSize = {X = 256, Y = 256}, ResourceObject = F.obj('Texture2D')}})
+                local e = self.entries and self.entries[i] or F.obj('Entry', {item = x, Image_Item_Thumb = imgs[i],
+                    IsHovered = function() return false end})
+                self.entries = self.entries or {}
+                self.entries[i] = e
+                e.item = x
+                out[#out + 1] = e
+            end
+            return out
+        end
+        local s = make({now = g})
+        s.tick()
+        local lists, get = 0, tv.GetListItems
+        tv.GetListItems = function(...) lists = lists + 1; return get(...) end
+        tv.select(13)
+        for _ = 1, 10 do eq(s.selected().id, 'pack:h2') end
+        eq(lists, 0, 'no tile list read a frame')
+        s.tick()
+        sets = 0
+        s.tick()
+        eq(sets, 0, 'the same entries, items and selection: no brush written')
+        tv.select(14)
+        s.tick()
+        eq(sets, 3, 'the selection moved: our three brushes again')
+    end,
     owned_stock_hair_gets_no_tile = function()
         F.reset()
         local g = grid({F.tile(0, 'HR_01'), F.tile(1, 'HR_02')})
@@ -472,7 +513,8 @@ return run('salon', {
                 imgs[i] = imgs[i] or F.obj('Image', {SetBrushFromTexture = function(img, t, match)
                     img.tex, img.match = t, match
                 end})
-                out[#out + 1] = F.obj('Entry', {item = x, Image_Item_Thumb = imgs[i]})
+                out[#out + 1] = F.obj('Entry', {item = x, Image_Item_Thumb = imgs[i],
+                    IsHovered = function() return false end})
             end
             return out
         end
