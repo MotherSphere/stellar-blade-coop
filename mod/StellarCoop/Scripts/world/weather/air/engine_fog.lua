@@ -6,7 +6,7 @@
 -- the writer does in SB's env elements (DESIGN-A 4.1). SetFogDensity writes component +0x260 and marks the render state
 -- dirty when the value changes (exec 0x1446EB640, weather/ghidra/npc.md #19). world/weather/weather.lua calls pass(s)
 -- each pass with s={amount, stopped, engine (core/regions.lua's flag), world (a key that changes with the world)} and
--- off() at coop off. The component is looked up once a world; its original comes back at a = 0, off() and on leaving.
+-- off() at coop off. The component is looked up once a world; its original comes back at a = 0 and at off().
 -- o: find() (the map's fog component or nil), valid(c), get(c) (its density), set(c, density).
 local Fog={MIN=0.02} -- An amount change under this writes nothing.
 function Fog.new(o)

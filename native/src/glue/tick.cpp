@@ -317,6 +317,7 @@
 #include "game/camps.h"
 #include "game/anim.h"
 #include "game/bike.h"
+#include "game/frametime.h"
 #include "game/keep.h"
 #include "game/theater.h"
 #include "eve/debug_keys.h"
@@ -612,6 +613,19 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   using namespace coop::pose;
   LARGE_INTEGER entry;
   QueryPerformanceCounter(&entry);
+  { // Frame time: the spacing of these calls, no game memory read.
+    static LARGE_INTEGER last{};
+    // shortcut: a gap under 1 ms is a second Lua loop's call in the same frame (after a hot reload), not a frame;
+    // read SB's frame counter here if a game ever runs over 1000 fps.
+    const uint64_t gap = last.QuadPart ? micros_between(last, entry) : 0;
+    last = entry;
+    if (gap >= 1000 && frame_m.try_lock()) {
+      const uint32_t us = gap > 0xFFFFFFFFull ? 0xFFFFFFFFu : uint32_t(gap);
+      frame_minute.add(us);
+      frame_bench.add(us);
+      frame_m.unlock();
+    }
+  }
   if (blocked) // The closet's subclass of the game window, given back once after coop off.
     wheel_give_back();
   clock_step(); // The world clock's offset slewed toward Steam's (glue/tick/clock_shared.inc): no game memory.

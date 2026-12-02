@@ -27,6 +27,14 @@ function Rule.native(text)
     return t
 end
 
+-- coop weather bench's wxt= line as {p50, p95, p99, n} (frame times in us, the window's frame count), or nil.
+function Rule.bench(text)
+    local line=text and ('\n'..text):match('\nwxt=([^\r\n]*)')
+    if not line then return nil end
+    local p50,p95,p99,n=line:match('^p50=(%d+) p95=(%d+) p99=(%d+) n=(%d+)$')
+    return p50 and {p50=tonumber(p50),p95=tonumber(p95),p99=tonumber(p99),n=tonumber(n)} or nil
+end
+
 -- The wxf= line as a list of {r, k, from, to} (UTC seconds), empty when no spell comes; nil when the text has none.
 function Rule.forecast(text)
     local line=text and ('\n'..text):match('\nwxf=([^\r\n]*)')

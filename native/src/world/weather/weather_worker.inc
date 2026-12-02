@@ -5,7 +5,9 @@
 // The weather, the worker's side: Lua's asks (world/weather/weather.lua), the log and coop-status.txt's wx= and wxf=
 // lines (world/weather/weather.h). The weather is the shared calendar's at the shared clock (game/worldclock.h,
 // glue/tick/clock_shared.inc), with the overrides of glue/tick/weather_worker_shared.inc. Lua alone decides solo: it
-// asks set only in solo and clear when solo ends.
+// asks set only in solo and clear when solo ends. coop weather bench (Lua, solo only) asks weather bench at the start of
+// each window it measures: the frame times start again (glue/tick/worker.inc's frame_bench) and, from the first ask
+// on, the status carries a third line wxt= with that window's frame p50, p95, p99 in us and its frame count.
 
 namespace coop::pose {
 
@@ -19,6 +21,7 @@ std::string weather_lines;     // The two status lines as last written, with the
 uint64_t weather_lines_ms = 0; // When they were written; 0 asks for a new write.
 constexpr uint64_t kWeatherLinesMs = 250;
 constexpr uint64_t kForecastMs = 7200000; // The forecast's horizon: 120 real minutes.
+bool weather_bench_on = false; // A bench ask came: the wxt= line is written.
 } // namespace
 
 // Lua's weather request.
@@ -53,9 +56,12 @@ void ask_weather(const Request &r) {
     }
     break;
   }
-  case WeatherAsk::bench:
-    say("weather: bench not built yet");
+  case WeatherAsk::bench: {
+    std::lock_guard<std::mutex> lock(frame_m);
+    frame_bench.clear();
+    weather_bench_on = true;
     break;
+  }
   }
 }
 
@@ -80,6 +86,14 @@ std::string weather_status() {
     n += worldclock::forecast(r, now, kForecastMs, all + n);
   weather_lines = weather::line(weather_state, weather_region, w, worldclock::Src(clock_src.load())) + "\n" +
                   weather::forecast_line(all, n) + "\n";
+  if (weather_bench_on) {
+    static FrameTimes window; // A copy taken under the lock, read outside it: the game thread never waits long.
+    {
+      std::lock_guard<std::mutex> lock(frame_m);
+      window = frame_bench;
+    }
+    weather_lines += weather::bench_line(window.pct(50), window.pct(95), window.pct(99), window.size()) + "\n";
+  }
   weather_lines_ms = now ? now : 1;
   return weather_lines;
 }

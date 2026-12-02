@@ -1813,7 +1813,10 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   regions only, the aurora on about one night in 8, a bolt in a quarter of the windows and none under a storm of 0.5,
   thunder's delay, the overrides' glide in and out, the newest winning, the oldest dropped, the forecast in time order,
   the offset rules and their slew, 20 spells pinned;
-- `world_weather_weather_test`: the weather's state words and its `wx=` and `wxf=` lines (`world/weather/weather.h`);
+- `world_weather_weather_test`: the weather's state words and its `wx=`, `wxf=` and `wxt=` lines
+  (`world/weather/weather.h`);
+- `game_frametime_test`: the frame time ring (`game/frametime.h`): 0 when empty, p50, p95 and p99 of 100 spacings in
+  any order, the last 4096 of 5000 kept;
 - `cutmenus_items_test`: `coop gift`'s inventory read against a fake image laid out like the pinned build: the FName and
   CityHash64 hashes checked against the game's, a count over two instances and along chains of collisions, an item
   EVE does not carry, no manager, bucket or owner, an instance the manager no longer holds, and hostile memory (a
