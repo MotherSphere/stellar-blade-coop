@@ -333,6 +333,7 @@ function Studio.new(o)
     local function hide(c)
         if not c.hidden then c.hidden=true; log('studio: '..c.kind..' waits for a mesh on '..c.comp) end
     end
+    local back_said=false -- Perf round 14: a comrade's own mesh asked async before its put-back, said once.
     local function comrade_tick(c,a)
         local body=U.valid(c.body_of(a))
         if not body then hide(c); return end
@@ -342,11 +343,24 @@ function Studio.new(o)
                 -- Our mesh still on it: its own given back. Else SB dressed it again (a new row's costume): ours
                 -- is dropped with no engine call, so it never puts an older costume over SB's.
                 local plan=c.dress.plan()
+                local ours=plan and plan.body and mesh_of(body)==plan.body.mesh
+                -- Perf round 14 (review of 9b653e71, run33 09:43:48: 'Asset loaded' 83 ms into the pass, then 'drone:
+                -- SB's own Drone back'): the put-back loaded SB's own mesh synchronously. It is asked async first, as
+                -- SB's suit on Mesh_Body (sb_body): ours stays on until it is in. Past ASYNC_WAIT or with no async
+                -- route, the put-back loads it as before.
+                local own=ours and c.dress.own()
+                if own and own~='' and not route.find(own) and route.ask(own) then
+                    if not back_said then
+                        back_said=true
+                        log("studio: a comrade's own mesh asked async before it is put back (perf round 14)")
+                    end
+                    return
+                end
                 -- Perf round 14 (run33 09:43:48: 'tick took 85.0 ms ... then eve paint 85.0' as the Drone's list
                 -- closed, SB's own Drone put back in that tick): a comrade's look given back counts as its wear (SPLIT:
                 -- EVE's paint waits for the next tick) and the slow line names it.
                 wore,what=true,'comrade back '..c.kind
-                if plan and plan.body and mesh_of(body)==plan.body.mesh then c.dress.off() else c.new() end
+                if ours then c.dress.off() else c.new() end
                 c.on=nil
                 log(c.kind..": SB's own "..c.name..' back on '..c.comp)
             else

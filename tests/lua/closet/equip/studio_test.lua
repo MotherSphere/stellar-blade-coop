@@ -991,6 +991,36 @@ run('studio_test', {
         w.studio.tick()
         eq(path(w.s1.MeshBody), SUIT, "EVE's look kept")
     end),
+    -- Perf round 14 (review of 9b653e71, run33 09:43:48: 'Asset loaded' 83 ms into the pass, then 'drone: SB's own
+    -- Drone back'): a comrade's own mesh out of memory was loaded synchronously by its put-back. It is asked async:
+    -- our mesh stays on the comrade until SB's own is in, then it goes back with no synchronous load.
+    a_comrades_own_mesh_out_of_memory_comes_back_async = done(function()
+        local w = world({split = true})
+        local Studio = require('closet.equip.studio')
+        local sync, asked = {}, {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function(p) asked[#asked + 1] = p end
+        local lily = w.s1.Lily_Mesh_Body
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 8 do w.studio.tick() end
+        w.studio.lily('l.suit')
+        for _ = 1, 4 do w.studio.tick() end
+        eq(path(lily), LSUIT, 'the preview on')
+        local kept = w.assets[LILY_OWN]
+        w.assets[LILY_OWN] = nil -- SB's own Lily out of memory while ours showed.
+        w.studio.lily(nil)
+        w.studio.tick()
+        eq(#sync, 0, 'no synchronous load in the tick') same(asked, {LILY_OWN}, "SB's own Lily asked async")
+        eq(path(lily), LSUIT, 'our mesh stays until it is in')
+        w.studio.tick() eq(#asked, 1, 'asked once')
+        w.assets[LILY_OWN] = kept
+        w.studio.tick()
+        eq(path(lily), LILY_OWN, "SB's own Lily back once in memory") eq(#sync, 0, 'still no synchronous load')
+        eq(count(w, "studio: a comrade's own mesh asked async before it is put back (perf round 14)"), 1)
+        w.studio.tick()
+        eq(path(w.s1.MeshBody), SUIT, "EVE's look kept")
+    end),
     -- Wear keeps the outfit as Lily's closet choice in its own file; it shows whenever Lily shows; Unequip gives SB's
     -- Lily back and clears the file; a new Lua load wears the kept choice.
     a_lily_wear_is_kept = done(function()
