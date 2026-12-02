@@ -398,6 +398,7 @@ local ready=false -- The catalogue was merged into Fits at least once this Lua l
 local phase=nil -- The read in steps: 'read' (packs), 'stock' (waits for a world), or nil.
 local hud_was,loads=false,0 -- Our HUD at the last tick; its rises (the first is the boot's own world).
 local keys_left=true -- Key icons of the hints still to preload (closet/equip/hints.lua preload_next).
+local icons_left=true -- Framed squares still to preload (closet/equip/icons.lua preload_next).
 local scan=M.closet_packs.scan
 M.closet_packs.scan=function()
     local catalogue,report=scan()
@@ -431,6 +432,10 @@ local function packs_tick()
     -- is a frame over 16 ms while the player is in control). A Lua load in a world loads them at the first show.
     elseif keys_left and not hud and M.at_title==true then
         keys_left=equip.hints.preload_next()
+    -- Perf round 6 (run20: icons 15-16 ms a frame on a menu): then the framed squares of the catalogue, one a frame, on
+    -- the title screen only (an import in a world is a frame over 16 ms while the player is in control).
+    elseif icons_left and not hud and M.at_title==true then
+        icons_left=icons.preload_next(last)
     end
 end
 -- The catalogue for a caller: true once merged. wait (the dress's restore, the world Lily): false while the read in

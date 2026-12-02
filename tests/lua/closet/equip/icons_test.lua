@@ -31,6 +31,39 @@ local function make(o)
 end
 
 return run('icons', {
+    -- Perf round 6 (run20: icons 15-16 ms a frame, one import): preload_next imports one framed square a call, the
+    -- hair fits first; a row of a preloaded fit later imports nothing.
+    preload_imports_one_framed_square_a_call = function()
+        local Thumbs = require('closet.thumbs')
+        local framed = {[Thumbs.framed_file('M', 'p.hair')] = tex('/Engine/Transient.Hair'),
+            [Thumbs.framed_file('M', 'c.suit')] = tex('/Engine/Transient.Suit')}
+        local now = 0
+        local icons, spy = make({folder = 'M', textures = framed, clock = function() return now end,
+            exists = function(f) return framed[f] ~= nil end, cost = function() now = now + 0.015 end})
+        local catalogue = {['c.suit'] = {Slot = 'FullOutfit'}, ['p.hair'] = {Slot = 'Hair'}, ['x.none'] = {Slot = 'Face'}}
+        eq(icons.preload_next(catalogue), true) eq(#spy.imports, 1, 'one import a call')
+        eq(spy.imports[1], Thumbs.framed_file('M', 'p.hair'), 'the hair fit first')
+        eq(icons.preload_next(catalogue), true) eq(#spy.imports, 2)
+        eq(icons.preload_next(catalogue), false, 'none left') eq(#spy.imports, 2, 'no file: no import')
+        icons.pass()
+        now = now + 1
+        eq(icons.row({fit = 'c.suit'}), "Texture2D'/Engine/Transient.Suit'", 'the preloaded square')
+        eq(#spy.imports, 2, 'preloaded: no import at the menu')
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m:find('^closet icons: 2 framed icons preloaded') then said = said + 1 end end
+        eq(said, 1, 'the preload said once')
+    end,
+    a_failed_preload_import_stops_it = function()
+        local Thumbs = require('closet.thumbs')
+        local icons, spy = make({folder = 'M', exists = function() return true end})
+        eq(icons.preload_next({a = {}, b = {}}), false, 'the first import failed: stop')
+        eq(#spy.imports, 1) eq(icons.preload_next({a = {}, b = {}}), false) eq(#spy.imports, 1)
+        icons.path(Thumbs.framed_file('M', 'a'))
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m:find('did not import (', 1, true) then said = said + 1 end end
+        eq(said, 2, "the import's line at the preload, then the menu's own import says it again")
+        eq(spy.logs[2], 'closet icons: preload stopped: ' .. Thumbs.framed_file('M', 'a') .. ' did not import')
+    end,
     -- Perf round 5 (run19: a sort step's fill opened 2 or 3 files a row): each file's answer is kept; a write or
     -- removal through closet/thumbs.lua (Thumbs.REV) and a dropped file check again.
     a_file_is_checked_once_until_the_thumbs_change = function()

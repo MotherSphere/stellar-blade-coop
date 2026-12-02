@@ -31,6 +31,8 @@ local Slots=require('closet.slots')
 local Icons={}
 Icons.BUDGET=0.004 -- s of PNG imports a frame (perf round 3: 0.03 let one frame import for 30 ms of a fill).
 Icons.SLOW=0.05 -- s of icon work in one frame that is said.
+Icons.PRELOAD=96 -- Framed squares imported at most by preload_next (256x256 each).
+Icons.PRELOAD_CHECKS=16 -- File checks at most a preload_next call.
 
 -- SB's own Nano Suit icon, the last fallback of a suit or earring row [V P3 log:602].
 Icons.DEFAULT="Texture2D'/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_01.NanoSuit_Icon_BS_01'"
@@ -245,6 +247,41 @@ function Icons.new(o)
             log(('closet thumbs: %s image %s did not load: its rows take the glyph (%.0f ms in %d steps, one a frame)')
                 :format(fit,tostring(wanted[fit]),st.ms,st.steps or 0))
         end
+    end
+    -- Perf round 6 (run20: icons 15-16 ms a frame, one PNG import that cannot be split): the framed squares imported
+    -- before a menu shows, one a call (closet/wiring.lua: one a frame on the title screen, after the hints' key
+    -- icons). catalogue: the pack catalogue {[fit id]=item}; the hair fits first (the Hair Salon shows all its tiles at
+    -- once), then by id; at most Icons.PRELOAD files (each texture is GPU memory) and PRELOAD_CHECKS file checks a
+    -- call. True while more are left. An import that fails stops the preload (a menu imports as before).
+    local pre,pre_i,pre_n,pre_ms=nil,1,0,0
+    function self.preload_next(catalogue)
+        if not o.folder then return false end
+        if pre==nil then
+            pre={}
+            for id,item in pairs(catalogue or {}) do pre[#pre+1]={id=tostring(id),hair=type(item)=='table' and HAIR[item.Slot]==true} end
+            table.sort(pre,function(a,b) if a.hair~=b.hair then return a.hair end return a.id<b.id end)
+        end
+        local checks=0
+        while pre_i<=#pre and pre_n<Icons.PRELOAD and checks<Icons.PRELOAD_CHECKS do
+            local file=Thumbs.framed_file(o.folder,pre[pre_i].id)
+            pre_i,checks=pre_i+1,checks+1
+            if not cache[file] and exists(file) then
+                local t=clock()
+                local p=self.path(file)
+                pre_ms=pre_ms+(clock()-t)*1000
+                if not p then
+                    said[file]=nil -- A menu's import says it again.
+                    log('closet icons: preload stopped: '..file..' did not import')
+                    pre_i=#pre+1
+                    return false
+                end
+                pre_n=pre_n+1
+                return true
+            end
+        end
+        if pre_i<=#pre and pre_n<Icons.PRELOAD then return true end
+        if pre_n>0 then log(('closet icons: %d framed icons preloaded (%.0f ms, one a frame)'):format(pre_n,pre_ms)) end
+        return false
     end
     function self.waiting() return #waiting end
     -- The end of an engine frame's icon work: said when it took over SLOW.
