@@ -219,6 +219,14 @@ local tests = {
         eq(make({wanted = function() return nil, 'no table' end})(), true, 'no tables: the read as before')
         ok(lines[#lines]:find('no table', 1, true), lines[#lines])
         eq(make({wanted = function() return {} end})(), true, 'nothing to load')
+        -- Perf round 14: the restore's preload (closet/wiring.lua) names its own lines.
+        local restore = Stock.preload({what = 'closet restore', wanted = function() return {'/a'} end,
+            ask = function() end, loaded = function() return true end, clock = function() return now end,
+            budget = 0.004, wait = 10, log = function(m) lines[#lines + 1] = m end})
+        restore()
+        ok(lines[#lines]:find('^closet restore: 1 path%(s%) to load asked async'), lines[#lines])
+        restore() eq(restore(), true)
+        ok(lines[#lines]:find('^closet restore: 1 path%(s%) in after'), lines[#lines])
     end,
     a_row_text_that_is_its_key_is_looked_up = function()
         -- In game the live row's FText gave back its ItemStringTable key (Item_Hair_003_Name on the tiles, Schizo's

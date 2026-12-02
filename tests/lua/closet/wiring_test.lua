@@ -264,6 +264,8 @@ local tests = {
         eq(given.begun, 2, 'a load: the check begun') eq(given.check, true, 'as the load check')
         eq(given.dress.packs(true), true, 'the catalogue stays while the check goes on')
         ok(given.packs.size, 'the loader can size a pack')
+        -- Perf round 14: the restore's async preload route; with no EVE (no controller here) none, worn at once.
+        eq(given.dress.preload({'/Game/X.X'}), nil, 'no EVE: no preload')
     end,
     -- Review of 01c37afe: the stock read's env finds through core/unreal.lua's object_at (the soft path, a name-hash
     -- find), the walk (StaticFindObject) only where object_at cannot tell; one line gives the read's time and routes.

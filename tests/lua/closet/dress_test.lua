@@ -1306,6 +1306,40 @@ local tests = {
         d2.off()
         eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'off still gives her own look') eq(w.file, nil)
     end,
+    -- Perf round 14 (run33: one 556 ms closet pass at the restore, the wear's loads and the earrings' skeleton): with a
+    -- preload route (closet/wiring.lua) the kept look's meshes are asked async first, a step a pass; the look is worn
+    -- at the pass after the preload ended. A route that gives none wears at once.
+    a_restore_asks_the_kept_look_async_first = function()
+        local w = world()
+        assert(w.d.wear({{fit = 'AiK_CH27_14595', slots = {'Chest'}}, {fit = 'AiK_CH46_xSH_14462',
+            slots = {'Shoes'}}}))
+        local asked, steps = nil, 0
+        local function new(preload)
+            return w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+                clock = function() return w.now end, paused = function() return false end, preload = preload})
+        end
+        local d2 = new(function(paths)
+            asked = paths
+            return function() steps = steps + 1; return steps >= 3 end
+        end)
+        local worn = 'worn again: AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes'
+        d2.tick()
+        ok(asked, 'the kept look asked') eq(steps, 1, 'one step a pass')
+        local has = false
+        for _, p in ipairs(asked or {}) do has = has or p == KS end
+        ok(has, "the chest's mesh among the paths")
+        ok(not logged(w, worn), 'not worn while it loads')
+        d2.tick() d2.tick()
+        eq(steps, 3) ok(not logged(w, worn), 'the preload ended: worn at the next pass')
+        d2.tick()
+        ok(logged(w, worn), 'worn after the preload')
+        ok(logged(w, 'restore: the kept look asked async before it is worn (perf round 14)'))
+        d2.off()
+        assert(w.d.wear({{fit = 'AiK_CH27_14595', slots = {'Chest'}}}))
+        local d3 = new(function() return nil end) -- No EVE for the route: worn at once.
+        d3.tick()
+        ok(logged(w, 'worn again: AiK_CH27_14595:Chest'), 'no route: worn at once')
+    end,
     a_restart_wears_the_look_again = function()
         local w = world()
         assert(w.d.wear({{fit = 'AiK_CH46_xSH_14462'}}))

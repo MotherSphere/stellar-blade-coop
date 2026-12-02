@@ -474,6 +474,7 @@ function Dress.new(o)
     local state -- While a mix is on: {plan=, eve_path=, own=<mesh path>, materials=<line>, dynamic=<her dynamic slots'
                 -- values>, added={c,count,show}, count=, paused=, wrong=}
     local restored,due=false,0
+    local pre=nil -- Perf round 14: the kept look's async preload (o.preload's step), true once it ended or none ran.
     local head_kept,restoring=false,false -- head.restore called this Lua load; restore's apply going on.
     local pending,tries,retry_at=nil,0,0 -- The kept line's fields once read; restore's failed wears; its next try.
     local bare,left_out=false,{} -- Restore wears without head pieces (after RETRIES head refusals); the ones said.
@@ -1037,6 +1038,25 @@ function Dress.new(o)
     -- the game thread (a tick, or a command). It waits too while the pack catalogue is read in steps (o.packs(true)
     -- answers false: closet/wiring.lua's read at boot). A piece of any slot that no installed pack or stock read has
     -- (its pack removed) is left out the same way, logged; the rest is worn.
+    -- Perf round 14: the meshes the kept words would load (each fit's, the plan's body and added meshes) and the
+    -- skeleton Dress.SKELETONS puts on one, each once.
+    local function look_paths(kept)
+        local out,seen={},{}
+        local function add(p)
+            if type(p)=='string' and p~='' and not seen[p] then seen[p]=true; out[#out+1]=p end
+            if Dress.SKELETONS[p] and not seen[Dress.SKELETONS[p]] then add(Dress.SKELETONS[p]) end
+        end
+        local words={}
+        for x in kept:gmatch('%S+') do words[#words+1]=x end
+        local choices=Dress.parse(words)
+        for _,c in ipairs(choices or {}) do local fit=fits.get(c.fit); add(fit and fit.Mesh) end
+        local ok,plan=pcall(Dress.plan,choices or {},fits,mode,toggles())
+        if ok and plan then
+            add(plan.body and plan.body.mesh)
+            for _,a in ipairs(plan.added or {}) do add(a.mesh) end
+        end
+        return out
+    end
     function self.restore()
         if restored then return end
         local f=kept_fields()
@@ -1048,6 +1068,24 @@ function Dress.new(o)
         if now<retry_at then return end
         -- The pack catalogue read first: a pack suit on her body is a closet mesh, the kept words may name one.
         if o.packs and o.packs(true)==false then return end
+        -- Perf round 14 (run33: one 556 ms closet pass at the restore, the earrings' skeleton about 250 ms, the wear's
+        -- loads 93 ms): the kept look's meshes are asked async first (o.preload: closet/wiring.lua's route of the stock
+        -- preload, EVE as world context), one budget a pass; the look is worn at a pass after they are in (or after
+        -- its wait: the wear then loads what is missing). No route: worn at once, as before.
+        if pre~=true and o.preload and (f[5] or '')~='' then
+            if pre==nil then
+                local fine,step=pcall(o.preload,look_paths(f[5]))
+                pre=fine and step or true
+                log(type(pre)=='function' and 'restore: the kept look asked async before it is worn (perf round 14)'
+                    or 'restore: no async preload of the kept look: '..tostring(fine and 'no route' or step))
+            end
+            if type(pre)=='function' then
+                local fine,ended=pcall(pre)
+                if fine and not ended then return end
+                pre=true
+                return -- Worn at the next pass: the preload's last step and the wear in a pass each.
+            end
+        end
         local ok,removed=pcall(undo_kept,eve,f)
         restore_head(f)
         local kept=f[5] or ''

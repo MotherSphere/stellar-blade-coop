@@ -77,7 +77,9 @@ local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop]
     fits=require('closet.fits'),paused=paused,read_parts=read_parts,
     toggles=function() return M.closet_options.toggles() end,
     tell=function(build) if M.tell then M.tell(build) end end})
-M.closet=require('closet.dress').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+local look_preload -- Below: the restore's async preload of the kept look (perf round 14).
+M.closet=require('closet.dress').new({preload=function(paths) if look_preload then return look_preload(paths) end end,
+    log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
     packs=function(wait) return M.closet_packs.once(wait) end,toggles=function() return M.closet_options.toggles() end,head=head,
     busy=busy,
@@ -487,6 +489,42 @@ local function stock_preloaded()
             clock=os.clock,budget=STOCK_BUDGET,wait=STOCK_WAIT,log=say})
     end
     return stock_step()
+end
+-- Perf round 14 (run33: one 556 ms closet pass at the restore, the earrings' skeleton about 250 ms, the wear's loads
+-- 93 ms): the kept look's paths not in memory (a find through object_at, no walk) asked async with EVE as world context
+-- and callback target, polled STOCK_BUDGET s a pass for at most RESTORE_WAIT s, as the stock preload above (its own
+-- LatentInfo UUIDs from RESTORE_UUID, none of the stock's). nil (worn at once): no EVE, no route.
+local RESTORE_WAIT,RESTORE_UUID=5,1000000
+function look_preload(paths)
+    if not (Stock.preload and Studio.load_async and Studio.done_loading) then return nil end
+    local U=require('core.unreal')
+    local pc=U.controller()
+    local eve=pc and U.valid(pc:K2_GetPawn())
+    if not eve then return nil end
+    local uuid=RESTORE_UUID
+    local function find(p) return stock_find(p,pc) end
+    return Stock.preload({what='closet restore',
+        wanted=function()
+            local out={}
+            for _,p in ipairs(paths) do
+                local x,told=find(p)
+                if not told then return nil,'a find cannot tell a path in memory yet' end
+                if not x then out[#out+1]=p end
+            end
+            return out
+        end,
+        ask=function(p)
+            assert(U.valid(eve),'EVE is gone')
+            uuid=uuid+1
+            Studio.load_async(p,eve,uuid)
+        end,
+        loaded=function(p)
+            local x,told=find(p)
+            if not told then return nil end
+            if not x then return false end
+            return Studio.done_loading(x)
+        end,
+        clock=os.clock,budget=STOCK_BUDGET,wait=RESTORE_WAIT,log=say})
 end
 local ready=false -- The catalogue was merged into Fits at least once this Lua load.
 local phase=nil -- The read in steps: 'read' (packs), 'stock' (waits for a world), or nil.

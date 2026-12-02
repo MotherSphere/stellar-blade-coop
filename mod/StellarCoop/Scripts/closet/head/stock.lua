@@ -754,7 +754,9 @@ end
 -- clock, budget = s of asks or polls a step, wait = s at most, log}. The probe is a step of its own, then the asks, then
 -- the polls in order. step() answers true once Stock.build may run: every path in, the wait out, or no async route
 -- (the build then loads what is missing as before). One line at each end.
+-- o.what names its lines (default 'closet stock'; the restore's preload, closet/wiring.lua, is 'closet restore').
 function Stock.preload(o)
+    local what = o.what or 'closet stock'
     local stage, paths, i, t0 = 'probe', nil, 1, nil
     local function done(line)
         if line then o.log(line) end
@@ -766,10 +768,10 @@ function Stock.preload(o)
         local began = o.clock()
         if stage == 'probe' then
             local ok, p, why = pcall(o.wanted)
-            if not (ok and p) then return done('closet stock: no async preload: ' .. tostring(ok and why or p)) end
+            if not (ok and p) then return done(what .. ': no async preload: ' .. tostring(ok and why or p)) end
             paths = p
-            o.log(('closet stock: %d path(s) to load asked async before the read (perf round 13; probe %.0f ms)')
-                :format(#paths, (o.clock() - began) * 1000))
+            o.log(('%s: %d path(s) to load asked async before the read (perf round 13; probe %.0f ms)')
+                :format(what, #paths, (o.clock() - began) * 1000))
             if #paths == 0 then return done() end
             stage = 'ask'
             return false
@@ -777,7 +779,7 @@ function Stock.preload(o)
         if stage == 'ask' then
             while i <= #paths do
                 local ok, e = pcall(o.ask, paths[i])
-                if not ok then return done('closet stock: no async preload: ' .. tostring(e)) end
+                if not ok then return done(what .. ': no async preload: ' .. tostring(e)) end
                 i = i + 1
                 if o.clock() - began >= o.budget then break end
             end
@@ -786,16 +788,16 @@ function Stock.preload(o)
         end
         while i <= #paths do
             local l = o.loaded(paths[i])
-            if l == nil then return done('closet stock: a load cannot be told: the read loads what is missing') end
+            if l == nil then return done(what .. ': a load cannot be told: the read loads what is missing') end
             if not l then break end
             i = i + 1
             if o.clock() - began >= o.budget then break end
         end
         if i > #paths then
-            return done(('closet stock: %d path(s) in after %.0f ms'):format(#paths, (o.clock() - t0) * 1000))
+            return done(('%s: %d path(s) in after %.0f ms'):format(what, #paths, (o.clock() - t0) * 1000))
         end
         if o.clock() - t0 >= o.wait then
-            return done(('closet stock: %d of %d path(s) not in after %.0f s: the read loads them'):format(#paths - i + 1,
+            return done(('%s: %d of %d path(s) not in after %.0f s: the read loads them'):format(what, #paths - i + 1,
                 #paths, o.wait))
         end
         return false
