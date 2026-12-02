@@ -152,6 +152,14 @@ Cam.HEAD=0.85
 -- LastSplineProgress (+0x814) left as is [V Ghidra 1 Dec 2026]. On the slot grid and our pages the tag is None (game
 -- log b15: 'spline None', 'progress 1.000 last 0.000'), so a framing names it until LastSplineProgress reaches it.
 Cam.SPLINE='Spline_Eve'
+-- A zoom step from the tag None (SB's top view is not on Spline_Eve) starts from SB's view, not from
+-- TargetSplineProgress: the progress of the Spline_Eve point nearest the CineCamera. SB poses the camera at the world
+-- point of the spline's Position curve (+0x538) at input key clamp(progress, 0, 1) * span, span the point count (+0x540)
+-- less 1, or the count for a closed loop (byte +0x619) [V Ghidra FUN_1424c5380 at 0x1424c544d-0x1424c5485, 1.0 at
+-- 0x14674f988]. USplineComponent.FindInputKeyClosestToWorldLocation (exec 0x1449460c0) finds the key on that curve
+-- (+0x538) from a world place; GetNumberOfSplinePoints (exec 0x14494d050) reads +0x540, IsClosedLoop (exec
+-- 0x14494fec0) +0x619 [V Ghidra 2 Dec 2026]. Spline_Eve is found by its tag as FUN_1424c51d0 finds it.
+Cam.SPLINE_CLASS='/Script/Engine.SplineComponent'
 Cam.REACH_N=300 -- applies (frames) a framing may take before one 'not reached' line names the values.
 -- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
 Cam.PROBE_T=1
@@ -376,6 +384,24 @@ function Cam.new(o)
         restep=false
         if not ran then fail(why); clear(s) end
     end
+    -- SB's view as a Spline_Eve progress (Cam.SPLINE_CLASS) while the tag is None, or nil (a spline named, none
+    -- found). Read on a zoom step only (no per-frame cost).
+    local function view_progress(a)
+        local t=a.LastSplineComponentTag
+        if t==nil then return nil end
+        t=U.text(t)
+        if not (t==nil or t=='' or t=='None') then return nil end
+        local sp,c
+        U.each(a:GetComponentsByTag(U.find(Cam.SPLINE_CLASS),FName(Cam.SPLINE)),function(_,x) sp=sp or U.valid(x) end)
+        U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) c=c or U.valid(x) end)
+        if not (sp and c) then return nil end
+        local span=sp:GetNumberOfSplinePoints()-(sp:IsClosedLoop() and 0 or 1)
+        if not (type(span)=='number' and span>0) then return nil end
+        local at=U.value_of(c:K2_GetComponentLocation())
+        local key=sp:FindInputKeyClosestToWorldLocation({X=at.X,Y=at.Y,Z=at.Z})
+        if type(key)~='number' or key~=key then return nil end
+        return clamp(key/span,0,1)
+    end
     -- The writes due on the studio; base: SB's own values back (carrier and lights) and our lights off.
     -- apply's engine writes, made once (perf round 4: a function made each frame was garbage).
     local function apply_writes(s,base)
@@ -415,6 +441,15 @@ function Cam.new(o)
                 a.TargetSplineProgress=0
             elseif dyaw~=0 or dzoom~=0 then
                 a.TargetCameraRotationYaw=a.TargetCameraRotationYaw+dyaw
+                if dzoom~=0 and framed==nil then -- From SB's view (Cam.SPLINE_CLASS): no jump at the first step.
+                    local read,p=pcall(view_progress,a)
+                    if not read then fail(p)
+                    elseif p then
+                        log(('camera: zoom from SB\'s view: progress %.3f (target was %.3f)'):format(p,tsp))
+                        tsp=p
+                        a.LastSplineProgress=p
+                    end
+                end
                 tsp=clamp(tsp+dzoom,0,1)
                 a.TargetSplineProgress=tsp
                 -- A zoom step (wheel, U/O, triggers) on the top screen: SB re-poses only while LastSplineComponentTag

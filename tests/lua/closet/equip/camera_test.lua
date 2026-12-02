@@ -13,8 +13,9 @@ local Cam = require('closet.equip.camera')
 
 local SCENE, RECT, CINE = {name = 'SceneComponent'}, {name = 'RectLightComponent'}, {name = 'CineCameraComponent'}
 local POINT, MATH, SPOT = {name = 'PointLightComponent'}, {name = 'KismetMathLibrary'}, {name = 'SpotLightComponent'}
+local SPLINE = {name = 'SplineComponent'}
 function MATH:MakeTransform(l, r, sc) return {l = l, r = r, s = sc} end
-for _, c in ipairs({SCENE, RECT, CINE, POINT, MATH, SPOT}) do
+for _, c in ipairs({SCENE, RECT, CINE, POINT, MATH, SPOT, SPLINE}) do
     c.type = function() return 'UObject' end
     c.IsValid = function() return true end
 end
@@ -25,6 +26,7 @@ StaticFindObject = function(path)
     if path == Cam.POINT then return POINT end
     if path == Cam.MATH then return MATH end
     if path == Cam.SPOT then return SPOT end
+    if path == Cam.SPLINE_CLASS then return SPLINE end
 end
 FName = function(s) return s end
 
@@ -64,7 +66,9 @@ local function studio()
     -- Two of SB's body spot lights and a background one [V P3 log:138-140].
     a.spots = {light('Ch_Fill_SpotLight', 400, {203, 222, 255}), light('Ch_Main_SpotLight', 30, {255, 255, 255}),
         light('BG_Light', 300, {184, 202, 255})}
+    a.splines = {} -- Spline_Eve components (none unless a check adds one).
     function a:GetComponentsByTag(cls, tag)
+        if cls == SPLINE then assert(tag == Cam.SPLINE, 'Spline_Eve'); return self.splines end
         assert(cls == SCENE and tag == 'Spline_Root', 'the Spline_Root scene components')
         return self.roots
     end
@@ -796,6 +800,33 @@ return run('camera', {
         eq(a.LastSplineComponentTag, Cam.SPLINE, 'the spline named so SB re-poses')
         a.LastSplineProgress = 0.5 + Cam.ZOOM; cam.tick(0.016, true)
         eq(a.LastSplineComponentTag, 'None', 'reached: the tag from before')
+    end,
+    -- Game check of 9c3b2088: the first notch jumped from SB's top view (not on Spline_Eve) to a farther spline point.
+    -- The step starts from the Spline_Eve point nearest the CineCamera: key / (points - 1), written to
+    -- LastSplineProgress, so SB's damping starts where the camera is.
+    top_screen_wheel_starts_from_sb_view = function()
+        local cam, s = make()
+        local a = s.actor
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0, 0, 'None'
+        local sp = obj('Spline_Eve', {asked = nil})
+        function sp:GetNumberOfSplinePoints() return 5 end
+        function sp:IsClosedLoop() return false end
+        function sp:FindInputKeyClosestToWorldLocation(v) self.asked = v; return 1.6 end
+        a.splines = {sp}
+        s.wheel = 1; cam.tick(0.016, true)
+        eq(sp.asked.X, 1, 'asked at the camera') eq(sp.asked.Z, 3)
+        near(a.LastSplineProgress, 0.4, 'SB starts from its view: key 1.6 of 4')
+        near(zoom(s), 0.4 + Cam.ZOOM, 'one notch closer than the view')
+        eq(a.LastSplineComponentTag, Cam.SPLINE, 'named')
+        ok(s.logs[#s.logs]:find("zoom from SB's view: progress 0.400", 1, true), s.logs[#s.logs])
+        -- On the way (the tag named): the next notch goes from the target.
+        s.wheel = 1; cam.tick(0.016, true)
+        near(zoom(s), 0.4 + 2 * Cam.ZOOM, 'from the target') near(a.LastSplineProgress, 0.4, 'not read again')
+        -- A closed loop spans all points.
+        function sp:IsClosedLoop() return true end
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0, 0, 'None'
+        s.wheel = -1; cam.tick(0.016, true)
+        near(a.LastSplineProgress, 1.6 / 5, 'closed: key / points') near(zoom(s), 1.6 / 5 - Cam.ZOOM)
     end,
     head_framing_names_the_spline_until_reached = function()
         local cam, s = make()
