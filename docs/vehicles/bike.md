@@ -118,9 +118,11 @@ stood at the first press. The next F3 gets her on. Within reach of the bike, F3 
 nothing is paid.
 
 With less than 500 betacrystal nothing is taken: `Not enough Gold: 500 needed, you carry 120.` Any other
-failure shows `Your bike was not brought here. UE4SS.log says why.` If the game's count has not fallen by 500 within
-10 s of play after the mod asked it to take the money (time paused or in photo mode does not count), the payment fails
-and the log line says the betacrystal may be gone.
+failure shows `Your bike was not brought here. UE4SS.log says why.` The game takes the money on its own time and
+sends no answer, so the mod watches the count. When it falls, even late, the bike is brought. If it has not fallen by
+500 within 60 s of play after the mod asked (time paused or in photo mode does not count), the payment fails. The
+game may still take the money after that. Betacrystal picked up during the wait can also hide the fall. A Ctrl+R while
+the payment runs drops it: the game may still take the money then.
 
 These lines name the money as the game does in its language: Gold in English, Or in French. They say betacrystal
 with `ui_language=english`, when the mod cannot read the game's name or when that name is over 32 bytes. The offer
