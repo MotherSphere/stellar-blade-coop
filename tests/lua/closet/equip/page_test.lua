@@ -176,7 +176,11 @@ local function make(w, real, opts)
     function R.filling() return R.up and (R.left or 0) > 0 end
     function R.fill_step() R.left = R.left - 1; R.steps = (R.steps or 0) + 1 end
     function R.mark(slot, fit) R.marked = {slot, fit} end
-    function R.reicon(fit) R.reicons = R.reicons or {}; R.reicons[#R.reicons + 1] = fit; return 1 end
+    function R.reicon(fit, tex)
+        R.reicons = R.reicons or {}; R.reicons[#R.reicons + 1] = fit
+        R.reicon_tex = tex
+        return 1
+    end
     function R.forget() R.forgets = R.forgets + 1; R.up = false end
     function R.stop() R.stops = R.stops + 1; R.up = false end
     local TH = {run = function(redo, only, menu)
@@ -357,7 +361,7 @@ local function make(w, real, opts)
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
         master = function() if not s.no_menu then return master end end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
-        made = function(fit) s.made = s.made or {}; s.made[#s.made + 1] = fit end,
+        made = function(fit) s.made = s.made or {}; s.made[#s.made + 1] = fit; return s.made_tex end,
         read_parts = function(fit) s.reads = s.reads or {}; s.reads[#s.reads + 1] = fit; return true end,
         sb_equip = function(kind) s.sb_equips = s.sb_equips or {}; s.sb_equips[#s.sb_equips + 1] = kind end,
         -- UE4SS's RegisterHook: s.hooks[path] the callback.
@@ -2937,7 +2941,9 @@ return run('page', {
         R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
         p.tick() eq(p.pad('menu'), true) eq(s.guide, true, 'a region piece')
         local opens = #R.opens
+        s.made_tex = {'the new picture'} -- B39: o.made's texture goes on the region page's drawn entry.
         p.pad('select') eq(#R.opens, opens, 'not opened again') same(R.reicons, {'g'}, 'its icon read again in place')
+        eq(R.reicon_tex, s.made_tex, "B39: with o.made's texture")
         eq(R.sel.id, 'Glasses:g') eq(p.showing(), true) eq(held(s), 1)
         eq(count(s.logs, 'equip: Make preview of g: icon read again on 1 row(s) of the region page, no reopen (B34)'), 1)
     end,

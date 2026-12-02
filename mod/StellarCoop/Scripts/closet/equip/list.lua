@@ -367,6 +367,40 @@ function List.empty_off(d,detail,blocks,kind,say)
     return n
 end
 
+-- B39 (run34: after Take picture the pictured row kept its old dark icon for 12 s and more on the Drone, Earrings and
+-- Lily lists; Mai's Custom row took the new one once the selection moved away): SB's list entry draws the selected
+-- row's look in widgets of its own, set when the row is selected (S1: its name), and a regen does not set them again.
+-- Every Image in entry e (nested user widgets too, at most REBRUSH_CAP widgets) whose brush draws the texture at
+-- was (an IconAssetPath, Texture2D'<path>') takes tex (UImage.SetBrushFromTexture, its size kept). How many took it.
+List.REBRUSH_CAP=200
+local IMAGE='/Script/UMG.Image'
+function List.rebrush(e,was,tex)
+    local path=type(was)=='string' and (was:match("^%w+'(.*)'$") or was) or nil
+    local found,cls=pcall(U.find,IMAGE)
+    if not (path and path~='' and tex and found and cls) then return 0 end
+    local n,seen=0,0
+    local function go(v)
+        v=U.valid(v)
+        if not v or seen>=List.REBRUSH_CAP then return end
+        seen=seen+1
+        local is=false
+        pcall(function() is=v:IsA(cls) end)
+        if is then
+            local ok,res=pcall(function() return full(U.valid(v.Brush.ResourceObject)) end)
+            if ok and res and res:match('^%S+ (.+)$')==path and pcall(function() v:SetBrushFromTexture(tex,false) end) then
+                n=n+1
+            end
+            return
+        end
+        local c=0
+        pcall(function() c=tonumber(v:GetChildrenCount()) or 0 end)
+        for i=0,c-1 do go(v:GetChildAt(i)) end
+        pcall(function() go(v.WidgetTree.RootWidget) end) -- A user widget inside the entry.
+    end
+    pcall(function() go(e.WidgetTree.RootWidget) end)
+    return n
+end
+
 function List.new(o)
     local log=o.log
     local hiding=o.hiding or function() return false end
@@ -1154,19 +1188,40 @@ function List.new(o)
     function self.refresh() dirty,listed=true,nil end
     -- B29 (game check of 43ebf5e7: after Take picture on Lily's Cindy row the highlight went to row 1, SB's Rainy Day,
     -- and the studio showed it): Make preview's new icon of fit goes on our rows of fit in place (o.icon), with no
-    -- refill, so the selection stays on the row pictured; the drawn entries are made again. A row whose icon is not
-    -- read yet reads it at its turn. The count of rows given it.
-    function self.reicon(fit)
+    -- refill, so the selection stays on the row pictured. A row whose icon is not read yet reads it at its turn.
+    -- B39: with tex (the new picture's texture) each drawn entry of those rows takes it on the Images that drew the old
+    -- icon (List.rebrush); the entries are made again only when a drawn entry had none. The count of rows given it.
+    function self.reicon(fit,tex)
         local lv=live_list()
         if not lv then return 0 end
-        local n=0
+        local n,was=0,{}
         for _,k in ipairs(kept) do
             local x=k.iconed and k.row.fit==fit and U.valid(k.o)
             local p=x and icon(k.row)
-            if p then x.IconAssetPath=p; n=n+1 end
+            if p then
+                local ok,old=pcall(function() return U.text(x.IconAssetPath) end)
+                was[id_of(x)]=ok and old or false
+                x.IconAssetPath=p; n=n+1
+            end
         end
-        if n>0 then pcall(function() lv:RegenerateAllEntries() end) end
-        log(('equip: %s icon read again on %d row(s) of the list, no refill'):format(tostring(fit),n))
+        local drawn,brushed,bare=0,0,0
+        if n>0 and tex then
+            local found,lib=pcall(U.find,ENTRY_LIB)
+            for _,e in ipairs(found and lib and displayed(lv) or {}) do
+                local ok,it=pcall(function() return U.valid(lib:GetListItemObject(e)) end)
+                local old=ok and it and was[id_of(it)]
+                if old~=nil then
+                    local m=old and List.rebrush(e,old,tex) or 0
+                    drawn,brushed=drawn+1,brushed+m
+                    if m==0 then bare=bare+1 end
+                end
+            end
+        end
+        local regen=n>0 and (not tex or bare>0)
+        if regen then pcall(function() lv:RegenerateAllEntries() end) end
+        log(('equip: %s icon read again on %d row(s) of the list, no refill; %d drawn entry(ies), %d Image(s) given the '
+            ..'new picture, %d with none (B39)%s'):format(tostring(fit),n,drawn,brushed,bare,
+            regen and ': entries made again' or ''))
         return n
     end
     -- A fill runs (closet/equip/page.lua steps it each frame); fill_step adds its next chunk to the live list.

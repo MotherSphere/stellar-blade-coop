@@ -2033,14 +2033,15 @@ function EquipPage.new(o)
                 return
             end
             log('equip: Make preview of '..fit..' taken')
-            if o.made then o.made(fit) end
+            local tex=o.made and o.made(fit) or nil
             -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1
             -- to 3 s): a region page or the Custom list was opened again on its row, a new list whose first draws show
             -- the selected row without its name. Its rows of fit take the new icon in place (region.reicon, as
-            -- list.reicon for B29): the list, its selection and the name on the selected entry stay.
+            -- list.reicon for B29): the list, its selection and the name on the selected entry stay. B39: the new
+            -- picture's texture (o.made's answer) goes on its drawn entries at once.
             if region_view() or custom_only() then
                 log(('equip: Make preview of %s: icon read again on %d row(s) of the region page, no reopen (B34)')
-                    :format(fit,region.reicon(fit)))
+                    :format(fit,region.reicon(fit,tex)))
             end
             snapped={at=clock(),name=Fits.get(fit) and Fits.get(fit).Outfit or fit}
         end

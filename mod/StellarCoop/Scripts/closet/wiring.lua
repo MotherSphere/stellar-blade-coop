@@ -799,7 +799,9 @@ equip=function(M,Ui)
             equip.icons.drop(file)
             local path,tex=equip.icons.path(file)
             if path then equip.salon.reicon(fit,path,tex) end
-            equip.list.reicon(fit) -- B29: in place, the selection kept (a refill moved it to SB's first row).
+            -- B29: in place, the selection kept (a refill moved it to SB's first row). B39: tex on the drawn entries.
+            equip.list.reicon(fit,tex)
+            return tex -- B39: the region page's rows take it too (closet/equip/page.lua).
         end,
         pause_page=equip.pause_page,lap=equip.lap,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
         guide_words=equip.guide_words,

@@ -35,6 +35,7 @@ local Fits=require('closet.fits')
 local Detail=require('closet.equip.detail')
 local Names=require('closet.equip.names')
 local Debug=require('closet.debug')
+local List=require('closet.equip.list')
 local Salon={}
 
 Salon.PROPS={'ItemName','IconAssetPath','Purchased','ItemAlias','Equiped','Index','RedDotState',
@@ -388,7 +389,7 @@ function Salon.new(o)
     end
     -- One line a Lua load of SB's tile Image beside ours (game check of 8498f988: our tiles drew blank): the values
     -- that size an icon in SB's frame, read, never guessed.
-    local said_images,said_swap=false,false
+    local said_images,said_swap,said_rebrush=false,false,false
     local function image_line(img)
         local bits={}
         local function add(k,f)
@@ -690,12 +691,14 @@ function Salon.new(o)
     end
     -- A fit's icon framed after its tile went in (closet/equip/icons.lua's frame_next): the tile's IconAssetPath set
     -- to path (an entry made later reads it), the shown entry's thumb given tex. Returns how many tiles took it.
+    -- B39: any other Image of the entry that still drew the tile's old icon takes tex too (List.rebrush).
     function self.reicon(fit,path,tex)
         local fulls,n={},0
         for _,k in ipairs(kept) do
             if k.row and k.row.fit==fit and U.valid(k.o) then
+                local ok,was=pcall(function() return U.text(k.o.IconAssetPath) end)
                 pcall(function() k.o.IconAssetPath=path end)
-                fulls[k.full],n=true,n+1
+                fulls[k.full],n=ok and was or true,n+1
             end
         end
         local tv=n>0 and tex and live_view(current)
@@ -705,7 +708,8 @@ function Salon.new(o)
             U.each(tv:GetDisplayedEntryWidgets() or {},function(_,e)
                 e=U.valid(e)
                 local it=e and U.valid(lib:GetListItemObject(e))
-                local img=it and fulls[full(it)] and thumb(e)
+                local old=it and fulls[full(it)]
+                local img=old and thumb(e)
                 if img then
                     img:SetBrushFromTexture(tex,false)
                     -- One line a Lua load (game check of 8ed5d184: blank tiles after the swap): the brush it drew.
@@ -713,6 +717,10 @@ function Salon.new(o)
                         said_swap=true
                         log('salon: tile brush after the framed icon of '..fit..': '..image_line(img))
                     end
+                end
+                if type(old)=='string' and List.rebrush(e,old,tex)>0 and not said_rebrush then
+                    said_rebrush=true
+                    log('salon: another Image of the tile of '..fit..' drew the old icon: given the new one (B39)')
                 end
             end)
         end)

@@ -724,6 +724,40 @@ return run('region_list', {
         end
         eq(said, 1, table.concat(spy.logs, ' | '))
     end,
+    -- B39 (run34: Mai's row on the Nano Suit Custom list showed the new picture only after the selection moved away):
+    -- Make preview's texture goes on the Images of the drawn entry that drew the old icon at once; no regen, so the
+    -- selected entry keeps its name (B34). A drawn entry with no such Image: the entries made again as before.
+    reicon_puts_the_new_picture_on_the_drawn_entry = function()
+        F.reset()
+        local p = F.page({})
+        local pic = 'old'
+        local r, spy = make(p, {icon = function(row) return "Texture2D'/G/" .. row.id .. '_' .. pic .. "'" end})
+        r.open('custom', {{id = 'custom:mai', text = 'Mai', fit = 'mai'}, {id = 'custom:b', text = 'B', fit = 'b'}})
+        local lv = ours(p).ListView_Inven
+        local old = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /G/custom:mai_old' end})
+        local img = F.panel('Image_Icon')
+        img.Brush = {ResourceObject = old}
+        function img:SetBrushFromTexture(t, match) F.call('SetBrushFromTexture'); self.tex, self.match = t, match end
+        local root = F.panel('Overlay')
+        root:AddChild(img)
+        local shown = {F.obj('Entry', {item = lv.items[1], IsHovered = function() return false end,
+            WidgetTree = F.obj('WidgetTree', {RootWidget = root})})}
+        function lv:GetDisplayedEntryWidgets() return shown end
+        for _ = 1, 4 do r.tick() end
+        eq(lv.items[1].IconAssetPath, "Texture2D'/G/custom:mai_old'")
+        local n0 = F.count('RegenerateAllEntries')
+        pic = 'new'
+        local tex = F.obj('Texture2D_New')
+        eq(r.reicon('mai', tex), 1, 'its row in place')
+        eq(img.tex, tex, 'the drawn entry shows the new picture at once') eq(img.match, false)
+        eq(lv.items[1].IconAssetPath, "Texture2D'/G/custom:mai_new'")
+        eq(F.count('RegenerateAllEntries'), n0, 'no regen')
+        ok(spy.logs[#spy.logs]:find('region list: mai icon read again on 1 row(s): 1 drawn entry(ies), 1 Image(s) given '
+            .. 'the new picture, 0 with none (B39)', 1, true), spy.logs[#spy.logs])
+        pic = 'newer'
+        eq(r.reicon('mai', F.obj('Texture2D_Newer')), 1)
+        eq(F.count('RegenerateAllEntries'), n0 + 1, 'no Image drew the old icon: made again')
+    end,
     -- Perf round 9 (run23: region 11-22 ms a fill step): a fill step ends once its rows took BUDGET s (each clock
     -- read here 0.5 ms later, about a row's cost in game), at least one row a step; the open's row further down is
     -- still selected when it comes.

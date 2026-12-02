@@ -384,6 +384,55 @@ return run('list', {
         eq(F.count('RegenerateAllEntries'), 1, 'drawn again')
         ok(spy.logs[#spy.logs]:find('cindy icon read again on 1 row', 1, true), spy.logs[#spy.logs])
     end,
+    -- B39 (run34: after Take picture the Drone's Bayonetta Weapons row, the Earrings Custom row and Lily's Cindy row kept
+    -- the old dark icon 12 s and more; 'icon read again on 1 row(s)' each time): with the new picture's texture, every
+    -- Image of the drawn entry that drew the old icon takes it at once (the selected style's too, in a user widget
+    -- inside the entry); other Images stay; no regen. A drawn entry with no such Image is made again as before.
+    reicon_puts_the_new_picture_on_the_drawn_entry = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local path = "Texture2D'/Old.Old'"
+        local l, spy = make(p, {rows = function()
+            local r = F.rows(3)
+            for _, x in ipairs(r) do x.fit = x.id == 'custom:c2' and 'cindy' or 'other' end
+            return r
+        end, icon = function() return path end})
+        l.tick()
+        l.select_id('custom:c2')
+        local sel = p.lv.sel
+        p.lv:GetDisplayedEntryWidgets()
+        local entry = p.lv.entry_of[sel]
+        local old, bg = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /Old.Old' end}), F.obj('BG')
+        local function image(name, res)
+            local i = F.panel(name)
+            i.Brush = {ResourceObject = res}
+            function i:SetBrushFromTexture(t, match) F.call('SetBrushFromTexture ' .. name); self.tex, self.match = t, match end
+            return i
+        end
+        local icon, chosen, back = image('Image_Icon', old), image('Image_Selected', old), image('Image_BG', bg)
+        local inner = F.obj('WB_Selected', {WidgetTree = F.obj('WidgetTree', {RootWidget = F.panel('Overlay_Sel')})})
+        inner.WidgetTree.RootWidget:AddChild(chosen)
+        local root = F.panel('Overlay')
+        root:AddChild(back) root:AddChild(icon) root:AddChild(inner)
+        entry.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+        F.reset()
+        path = "Texture2D'/New.New'"
+        local tex = F.obj('Texture2D_New')
+        eq(l.reicon('cindy', tex), 1, 'one row of the fit')
+        eq(sel.IconAssetPath, path, 'its new icon for the next draw')
+        ok(icon.tex == tex and chosen.tex == tex, 'both Images that drew the old icon take the new picture')
+        eq(icon.match, false, 'their size kept') eq(back.tex, nil, 'another Image left alone')
+        eq(F.count('RegenerateAllEntries'), 0, 'no regen') eq(p.lv.sel, sel, 'the selection stays')
+        ok(spy.logs[#spy.logs]:find('1 drawn entry(ies), 2 Image(s) given the new picture, 0 with none (B39)', 1, true),
+            spy.logs[#spy.logs])
+        -- The next picture: the entry's Images hold tex, not the path now read: none found, the entries made again.
+        icon.Brush.ResourceObject, chosen.Brush.ResourceObject = bg, bg
+        path = "Texture2D'/Newer.Newer'"
+        eq(l.reicon('cindy', F.obj('Texture2D_Newer')), 1)
+        eq(F.count('RegenerateAllEntries'), 1, 'made again when no Image drew the old icon')
+        ok(spy.logs[#spy.logs]:find('0 Image(s) given the new picture, 1 with none (B39): entries made again', 1, true),
+            spy.logs[#spy.logs])
+    end,
     -- Perf round 12 (run31: l_split 0.6-0.7 KB a pass on an idle open list): a read over the same objects at the same
     -- places keeps the last split's tables (13.4 KB a read over these fakes before, 6.1 after); SB's equip (a flag on
     -- the same row) is still read; another order splits again.

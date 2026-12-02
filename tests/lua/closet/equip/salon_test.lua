@@ -594,6 +594,37 @@ return run('salon', {
         for _, l in ipairs(spy.logs) do if l:find('salon: tile brush after', 1, true) then said = said + 1 end end
         eq(said, 1, 'once a Lua load')
     end,
+    -- B39 (run34: after Take picture the list rows kept the old picture; the salon tile's thumb took it): any other
+    -- Image of the shown tile that still drew the tile's old icon takes the new picture too; one line a Lua load.
+    a_new_picture_goes_on_every_image_of_its_tile = function()
+        F.reset()
+        local g = grid(sb(2))
+        local s, spy = make({now = g}, {rows = function()
+            return {{id = 'pack:a', text = 'A', fit = 'a'}, {id = 'pack:b', text = 'B', fit = 'b'}}
+        end, icon = function(row) return "Texture2D'/Old/" .. row.fit .. "'" end})
+        s.tick()
+        local tv = g.TileView_ItemList
+        local function image(name, res)
+            local i = F.panel(name)
+            i.Brush = {ResourceObject = res}
+            function i:SetBrushFromTexture(t, match) self.tex, self.match = t, match end
+            return i
+        end
+        local old = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /Old/b' end})
+        local thumb, focus, frame = image('Image_Item_Thumb', old), image('Image_Focus_Icon', old), image('Image_Frame', F.BG)
+        local root = F.panel('Overlay')
+        root:AddChild(thumb) root:AddChild(focus) root:AddChild(frame)
+        local entry = F.obj('Entry', {item = tv.items[4], Image_Item_Thumb = thumb, IsHovered = function() return false end,
+            WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+        function tv:GetDisplayedEntryWidgets() return {entry} end
+        local tex = F.obj('Texture2D_New')
+        eq(s.reicon('b', "Texture2D'/New/b'", tex), 1)
+        ok(thumb.tex == tex, 'its thumb') ok(focus.tex == tex, 'its other Image that drew the old icon')
+        eq(focus.match, false) eq(frame.tex, nil, 'its frame left alone')
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('drew the old icon: given the new one (B39)', 1, true) then said = said + 1 end end
+        eq(said, 1)
+    end,
     -- Our pack icons take SB's brush size and no render scale: SetRenderScale on the tile's Image (0904b09c) left every
     -- custom tile blank (game check of 8498f988). The pad inside SB's frame is in the framed PNG (closet/thumbs.lua
     -- INSET). One line a Lua load names SB's tile Image and ours. The entry's slot is never sized (SetSize wrapped the

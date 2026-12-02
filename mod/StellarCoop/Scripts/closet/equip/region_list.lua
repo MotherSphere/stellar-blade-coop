@@ -622,19 +622,40 @@ function RegionList.new(o)
     -- B15: our rows' icons read again (o.icon) once framing made or dropped a pack image (closet/wiring.lua), so a
     -- shown page takes its framed squares and glyphs without a new open; fit: that fit's rows only (nil: every row).
     -- The entries made again (RegenerateAllEntries) when an icon changed. The count of rows changed.
-    function self.reicon(fit)
+    -- B39 (Make preview, tex: the new picture's texture): each drawn entry of the changed rows takes it on the Images
+    -- that drew the old icon (List.rebrush, closet/equip/list.lua); the entries are made again only when a drawn entry
+    -- had none. One line a call with tex.
+    function self.reicon(fit,tex)
         local lv=list_live()
         if not lv then return 0 end
-        local n=0
+        local n,olds=0,{}
         for _,k in ipairs(cur.kept) do
             local x=k.iconed and row_of(k) -- A row not at its turn yet reads its icon then.
             if x and k.row.fit and (fit==nil or k.row.fit==fit) then
                 local p=o.icon(k.row)
                 local ok,was=pcall(function() return U.text(x.IconAssetPath) end)
-                if p and not (ok and was==p) then x.IconAssetPath=p; n=n+1 end
+                if p and not (ok and was==p) then
+                    x.IconAssetPath=p; n=n+1
+                    olds[k.at]=ok and was or false
+                end
             end
         end
-        if n>0 then regen(lv) end
+        if n==0 then return 0 end
+        if not tex then regen(lv); return n end
+        local drawn,brushed,bare=0,0,0
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        for _,e in ipairs(found and lib and displayed(lv) or {}) do
+            local it=U.valid(lib:GetListItemObject(e))
+            local old=it and olds[address_of(it)]
+            if old~=nil then
+                local m=old and List.rebrush(e,old,tex) or 0
+                drawn,brushed=drawn+1,brushed+m
+                if m==0 then bare=bare+1 end
+            end
+        end
+        if bare>0 then regen(lv) end
+        log(('region list: %s icon read again on %d row(s): %d drawn entry(ies), %d Image(s) given the new picture, %d '
+            ..'with none (B39)%s'):format(tostring(fit),n,drawn,brushed,bare,bare>0 and ': entries made again' or ''))
         return n
     end
     -- Lazy icons (perf round, feature 3): rows from (0-based) from to 2 * AHEAD on read their icon (o.icon) once;
