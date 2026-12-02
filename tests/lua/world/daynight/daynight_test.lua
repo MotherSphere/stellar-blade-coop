@@ -214,10 +214,13 @@ settings.daynight=true; D.slow(false); assert(asked[3]=='sky cycle 8 0')
 local solo=false
 o.solo=function() return solo end
 settings.daynight=false; D.slow(false); assert(asked[3]=='sky cycle 8 0' and #asked==3 and D.reason()=='clock')
+-- The engine reads still run there: photo mode holds the hour with daynight=off outside solo.
+world.photo='1'; D.slow(false); assert(asked[4]=='sky hold' and D.reason()=='photo mode',asked[4])
+world.photo='0'; D.slow(false); assert(asked[5]=='sky cycle 8 0')
 local ok_off,why_off=D.command('off'); assert(not ok_off and why_off:find('outside solo',1,true),why_off)
 assert(D.command('hour','12'),'Pinned outside solo with the setting off'); assert(D.command('on'))
-solo=true; D.slow(false); assert(asked[4]=='sky off'); settings.daynight=true; D.slow(false)
-assert(asked[5]=='sky cycle 8 0'); o.solo=nil; asked={asked[1],asked[2],asked[3]}
+solo=true; D.slow(false); assert(asked[6]=='sky off'); settings.daynight=true; D.slow(false)
+assert(asked[7]=='sky cycle 8 0'); o.solo=nil; asked={asked[1],asked[2],asked[3]}
 -- 3. Photo mode, Night Operation, the SBO lobby. SB's screens, talks and cutscenes are no input
 --    (world/daynight/daynight.lua would raise on a call to o.cutscene or o.screen, which this o no longer has). A pass
 --    with nothing new asks nothing.
