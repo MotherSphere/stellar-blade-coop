@@ -505,5 +505,42 @@ int main() {
     dry.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0, 50, false, 0}, t0 + 10, &ov);
     assert(near(get<float>(e, kSun), 10) && !dry.flashing(t0 + 10));
   }
+  // 31. Mist and snow (DESIGN-A 4.1, stage 5): mist m = 1 gives density times 4, falloff times 3, the colour kept. Snow
+  //     a = 1 gives sky light times 1.1, sun colour times (0.90, 0.95, 1.05), fog colour fully at (0.80, 0.85, 0.95),
+  //     density times 2. Mixed snow and mist add their density factors (1 + 3 + 1). Mist works in clear weather.
+  {
+    Values v{};
+    v.sun = 10, v.sky = 2, v.density = 0.02f, v.falloff = 0.2f, v.max_opacity = 0.6f;
+    for (int i = 0; i < 3; ++i)
+      v.color[i] = 1, v.fog[i] = 0.2f, v.glow[i] = 1;
+    coop::worldclock::Weather w;
+    w.mist = 1;
+    Values m = v;
+    weather_light(m, w);
+    assert(near(m.density, 0.08) && near(m.falloff, 0.6) && near(m.fog[0], 0.2) && near(m.sun, 10));
+    assert(near(m.sky, 2) && near(m.color[2], 1) && near(m.max_opacity, 0.6));
+    w.mist = 0, w.kind = coop::worldclock::Kind::snow, w.amount = 1;
+    Values s = v;
+    weather_light(s, w);
+    assert(near(s.sky, 2.2) && near(s.color[0], 0.90) && near(s.color[1], 0.95) && near(s.color[2], 1.05));
+    assert(near(s.fog[0], 0.80) && near(s.fog[1], 0.85) && near(s.fog[2], 0.95) && near(s.density, 0.04));
+    assert(near(s.falloff, 0.2) && near(s.sun, 10));
+    w.amount = 0.5f;
+    s = v;
+    weather_light(s, w);
+    assert(near(s.sky, 2.1) && near(s.color[0], 0.95) && near(s.fog[0], 0.5) && near(s.density, 0.03));
+    w.amount = 1, w.mist = 1;
+    Values both = v;
+    weather_light(both, w);
+    assert(near(both.density, 0.10) && near(both.falloff, 0.6)); // 0.02 * (1 + 3 + 1).
+    w.mist = 0.5f, w.kind = coop::worldclock::Kind::clear, w.amount = 0;
+    Values half = v;
+    weather_light(half, w);
+    assert(near(half.density, 0.05) && near(half.falloff, 0.4));
+    w.mist = 0;
+    Values none = v;
+    weather_light(none, w);
+    assert(std::memcmp(&none, &v, sizeof v) == 0);
+  }
   return 0;
 }

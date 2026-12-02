@@ -21,26 +21,50 @@ constexpr uint32_t kFlashMs = 120;
 inline double flash_at(uint32_t age_ms) { return age_ms < 40 || (age_ms >= 80 && age_ms < kFlashMs) ? 1 : 0; }
 
 inline void weather_light(Values &v, const worldclock::Weather &w) {
-  const bool storm = w.kind == worldclock::Kind::storm;
-  if ((w.kind != worldclock::Kind::rain && !storm) || !(w.amount > 0))
-    return;
-  // DESIGN-A 4.1, values to tune in game: the sun and directional inscattering lose 60 %, the sky light 25 %, the fog
-  // colour goes half way to grey, the density gets 2.5 times, the max opacity goes 30 % of the way to 1.
-  const double a = w.amount > 1 ? 1.0 : w.amount;
-  static const float grey[3] = {0.50f, 0.55f, 0.60f};
-  v.sun = wx_clean(v.sun * (1 - 0.6 * a));
-  v.sky = wx_clean(v.sky * (1 - 0.25 * a));
-  for (int i = 0; i < 3; ++i) {
-    v.glow[i] = wx_clean(v.glow[i] * (1 - 0.6 * a));
-    v.fog[i] = wx_clean(v.fog[i] + (grey[i] - v.fog[i]) * 0.5 * a);
+  using worldclock::Kind;
+  const double a = !(w.amount > 0) ? 0.0 : w.amount > 1 ? 1.0 : w.amount;
+  const double m = !(w.mist > 0) ? 0.0 : w.mist > 1 ? 1.0 : w.mist;
+  const bool storm = w.kind == Kind::storm;
+  const bool wet = (w.kind == Kind::rain || storm) && a > 0, snow = w.kind == Kind::snow && a > 0;
+  // DESIGN-A 4.1, values to tune in game. Each kind and the mist add their part to one density factor.
+  double density = 1;
+  if (wet) {
+    // The sun and directional inscattering lose 60 %, the sky light 25 %, the fog colour goes half way to grey, the
+    // density gets 2.5 times, the max opacity goes 30 % of the way to 1.
+    static const float grey[3] = {0.50f, 0.55f, 0.60f};
+    v.sun = wx_clean(v.sun * (1 - 0.6 * a));
+    v.sky = wx_clean(v.sky * (1 - 0.25 * a));
+    for (int i = 0; i < 3; ++i) {
+      v.glow[i] = wx_clean(v.glow[i] * (1 - 0.6 * a));
+      v.fog[i] = wx_clean(v.fog[i] + (grey[i] - v.fog[i]) * 0.5 * a);
+    }
+    density += 1.5 * a;
+    const float opacity = wx_clean(v.max_opacity + (1 - v.max_opacity) * 0.3 * a);
+    v.max_opacity = opacity > 1 ? 1.0f : opacity; // No clamp in SB's fog copy (env.md, stage 3 build read).
   }
-  v.density = wx_clean(v.density * (1 + 1.5 * a));
-  const float opacity = wx_clean(v.max_opacity + (1 - v.max_opacity) * 0.3 * a);
-  v.max_opacity = opacity > 1 ? 1.0f : opacity; // No clamp in SB's fog copy (env.md, stage 3 build read).
+  if (snow) {
+    // The sky light gets 10 % more, the sun colour goes cold, the fog colour goes all the way to a pale blue, the
+    // density doubles.
+    static const float sun[3] = {0.90f, 0.95f, 1.05f}, pale[3] = {0.80f, 0.85f, 0.95f};
+    v.sky = wx_clean(v.sky * (1 + 0.1 * a));
+    for (int i = 0; i < 3; ++i) {
+      v.color[i] = wx_clean(v.color[i] * (1 + (sun[i] - 1) * a));
+      v.fog[i] = wx_clean(v.fog[i] + (pale[i] - v.fog[i]) * a);
+    }
+    density += a;
+  }
+  if (m > 0) { // The dawn mist: density times 4, falloff times 3, the colour kept.
+    density += 3 * m;
+    v.falloff = wx_clean(v.falloff * (1 + 2 * m));
+  }
+  if (wet || snow || m > 0)
+    v.density = wx_clean(v.density * density);
   // A storm is rain at its amount (its peak is 1.0) plus the flash of its last bolt on sun and sky light.
-  const double f = storm && w.bolt.n ? flash_at(w.bolt.age_ms) : 0;
-  v.sun = wx_clean(v.sun * (1 + 3 * f));
-  v.sky = wx_clean(v.sky * (1 + 3 * f));
+  const double f = storm && a > 0 && w.bolt.n ? flash_at(w.bolt.age_ms) : 0;
+  if (f > 0) {
+    v.sun = wx_clean(v.sun * (1 + 3 * f));
+    v.sky = wx_clean(v.sky * (1 + 3 * f));
+  }
 }
 
 } // namespace coop::sky
