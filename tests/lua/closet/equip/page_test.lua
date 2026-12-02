@@ -825,6 +825,51 @@ return run('page', {
         B.focus_id = nil; p.tick()
         eq(contents.vis, 1, "SB's state back") eq(empty.vis, 4)
     end,
+    -- B32 (game check of f629afd4): Down from SB's empty Earrings tile onto the Presets tile kept SB's 'No equipped
+    -- Earrings.': the defocus of SB's tile draws SB's empty-slot layout ('UnEquipedDetail' on WB_DetailSelect) after
+    -- our texts went in. SB's empty layout under our tile gets SB's 'EquipedDetail', at once and after each later SB
+    -- layout, with our texts written again; idle nothing more is sent. SB's tile again with no SB layout since gets
+    -- 'UnEquipedDetail' back; a page opened over our tile keeps ours.
+    our_tile_takes_sbs_item_layout_over_its_empty_one = function()
+        local p, s, L, _, _, B = make({FullOutfit = 'x'})
+        L.kind = nil
+        local W = s.W
+        W.inven.vis = 1
+        local PATH = '/Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C:EventNotification'
+        W.detail.GetClass = function() return F.obj('X', {GetFullName = function()
+            return 'WidgetBlueprintGeneratedClass /Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C' end}) end
+        local sent = {}
+        local function sb(name) -- SB's event through ProcessEvent: the hook sees it.
+            s.hooks[PATH](W.detail, {get = function() return {ToString = function() return name end} end})
+        end
+        function W.detail:EventNotification(name) sent[#sent + 1] = name; sb(name) end -- Ours pass the hook too.
+        p.tick()
+        sb('UnEquipedDetail') -- SB's empty Earrings tile focused.
+        s.now = s.now + 0.1; p.tick()
+        same(sent, {}, "SB's tile: nothing of ours")
+        B.focus_id = 'presets'; s.now = s.now + 0.1; p.tick()
+        same(sent, {'EquipedDetail'}, 'our tile: the item layout') eq(W.title.t, 'Presets')
+        -- SB's defocus events come after ours: its empty layout and a refresh of its texts.
+        sb('UnEquipedDetail')
+        W.title.t, W.desc.t = 'Earrings', 'No equipped Earrings.'
+        s.now = s.now + 0.1; p.tick()
+        same(sent, {'EquipedDetail', 'EquipedDetail'}, 'the item layout again')
+        eq(W.title.t, 'Presets', 'the tile texts at once') eq(W.desc.t, T.en.closet.equip.tiles.presets)
+        for _ = 1, 30 do s.now = s.now + 0.1; p.tick() end
+        eq(#sent, 2, 'idle: nothing more sent') eq(W.title.t, 'Presets', '3 s later')
+        eq(count(s.logs, "equip: SB's detail layouts watched (EventNotification on WB_DetailSelect) (B32)"), 1)
+        eq(count(s.logs, "equip: SB's empty-slot layout under our tile presets: EquipedDetail sent (B32)"), 1)
+        -- The mouse leaves our tile: no focus moved, no SB layout since: SB's empty one back.
+        B.focus_id = nil; s.now = s.now + 0.1; p.tick()
+        eq(sent[#sent], 'UnEquipedDetail', "SB's layout back") eq(#sent, 3)
+        eq(count(s.logs, "equip: SB's tile again: UnEquipedDetail sent (B32)"), 1)
+        -- A page over our tile keeps the item layout for its rows.
+        B.focus_id = 'presets'; s.now = s.now + 0.1; p.tick()
+        eq(sent[#sent], 'EquipedDetail')
+        p.pad('select') eq(p.showing(), true)
+        p.tick()
+        eq(sent[#sent], 'EquipedDetail', 'the page keeps it') eq(#sent, 4)
+    end,
     -- The pause menu leaving the equip tab with our tile in the panel gives SB's name and lines back.
     forget_gives_sbs_detail_panel_back = function()
         local p, s, _, _, _, B = on_button({FullOutfit = 'x'}, 'presets')
