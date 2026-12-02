@@ -2218,7 +2218,7 @@ return run('page', {
             eq(bar.IndicatorType, 'UnEquip_FavoritesOff', kind .. ": SB's Favorite off") eq(refreshes, 1, kind)
             local function fav() for _, h in ipairs(s.hint_line or {}) do if h.id == 'fav' then return h end end end
             ok(fav(), kind .. ': our Favorite hint stays (the mouse)')
-            local said = "SB's Favorite hint off on our custom:x row (UnEquip -> UnEquip_FavoritesOff)"
+            local said = "SB's bar switched on our custom:x row (UnEquip -> UnEquip_FavoritesOff)"
             ok(table.concat(s.logs, ' | '):find(said, 1, true), kind)
             p.tick() eq(refreshes, 1, kind .. ': once a row')
             L.on('stock:y'); p.tick()
@@ -2227,6 +2227,68 @@ return run('page', {
             L.sb(); bar.IndicatorType = 'Equip'; p.tick()
             eq(bar.IndicatorType, 'Equip', kind .. ": SB's row: SB's own type left alone") eq(refreshes, 3, kind)
         end
+    end,
+    -- B17 again (game run26 of 9454cc26): the FavoritesOff type still drew SB's 'G Favorite' (the item's other
+    -- state). SB's Favorite hint is the one hint of its bar's ButtonHorizontalBox whose label changed with the type: it
+    -- is Collapsed on our custom row, also when SB runs its Refresh a frame later; the type put back shows it again.
+    -- The Nano Suit list as Lily's list; a bar already on a FavoritesOff type switches to the other one.
+    sbs_favorite_hint_is_hidden_on_a_custom_row = function()
+        for _, case in ipairs({{'suit', true}, {'lily', true}, {'lily', false}}) do
+            local kind, at_once = case[1], case[2]
+            local p, s, L = make({})
+            local bar = F.widget('WB_Common_Indicator', 4)
+            bar.IndicatorType = 'Equip_FavoritesOff'
+            local box = F.panel('ButtonHorizontalBox')
+            bar.ButtonHorizontalBox = box
+            local labels = {Equip = {'Equip', 'Deselect Favorite', 'View Stats'},
+                Equip_FavoritesOff = {'Equip', 'Favorite', 'View Stats'}}
+            local texts = {}
+            for i = 1, 3 do
+                local b = F.panel('Hint' .. i)
+                texts[i] = F.text('text_ps', labels.Equip_FavoritesOff[i])
+                local root = F.panel('Overlay_1')
+                root:AddChild(texts[i])
+                b.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+                b.vis = 4
+                box:AddChild(b)
+            end
+            local function apply() -- SB's RefreshIndicator: each row's label, each hint shown.
+                for i = 1, 3 do texts[i].t = labels[bar.IndicatorType][i]; box.children[i].vis = 4 end
+            end
+            function bar:EventNotification(name) if name == 'Refresh' and at_once then apply() end end
+            s.master.WB_Common_Indicator = bar
+            L.kind = kind
+            local tag = kind .. (at_once and ' at once' or ' a frame later')
+            L.on('custom:x'); p.tick()
+            eq(bar.IndicatorType, 'Equip', tag .. ': the other type')
+            if not at_once then
+                eq(box.children[2].vis, 4, tag .. ': not hidden before SB refreshed')
+                apply(); p.tick()
+            end
+            eq(box.children[2].vis, 1, tag .. ": SB's Favorite hint Collapsed")
+            eq(box.children[1].vis, 4, tag) eq(box.children[3].vis, 4, tag)
+            local said = "equip hints: SB's Favorite hint hidden on our custom:x row (hint 2 of 3: 'Favorite' -> 'Deselect Favorite')"
+            eq(count(s.logs, said), 1, tag)
+            local function fav() for _, h in ipairs(s.hint_line or {}) do if h.id == 'fav' then return h end end end
+            ok(fav(), tag .. ': our Favorite hint stays')
+            local calls = #F.calls
+            p.tick() p.tick()
+            eq(#F.calls, calls, tag .. ': nothing written once found')
+            at_once = true
+            L.on('stock:y'); p.tick()
+            eq(bar.IndicatorType, 'Equip_FavoritesOff', tag .. ': type back') eq(box.children[2].vis, 4, tag .. ': shown again')
+        end
+    end,
+    -- Without a changed label SB's hint stays, said once after FAV_TRIES frames.
+    sbs_favorite_hint_not_told_is_said_once = function()
+        local p, s, L = make({})
+        local bar = F.widget('WB_Common_Indicator', 4)
+        bar.IndicatorType = 'UnEquip'
+        function bar:EventNotification() end
+        s.master.WB_Common_Indicator = bar
+        L.on('custom:x')
+        for _ = 1, 40 do p.tick() end
+        eq(count(s.logs, "equip: SB's Favorite hint not told in its bar (0 labels changed in 30 frames): it stays"), 1)
     end,
     a_favourite_needs_a_custom_outfit = function()
         local p, s, L = make({})

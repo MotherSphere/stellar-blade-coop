@@ -786,16 +786,75 @@ function EquipPage.new(o)
     -- B17 (world comrades check of 111755e4): on a custom outfit row SB's bar kept its own 'G Favorite' beside ours. SB
     -- switches its bar's hints by the IndicatorType FName of the menu's WB_Common_Indicator, then sends it
     -- EventNotification('Refresh'), at each of its own rows: 'Equip' or 'UnEquip', or 'Equip_FavoritesOff' and
-    -- 'UnEquip_FavoritesOff' for an item with no favourite [V Ghidra 26123051: FUN_141dce9a0, strings 0x145c2bef8 and
+    -- 'UnEquip_FavoritesOff' by the item's byte +0x4a [V Ghidra 26123051: FUN_141dce9a0, strings 0x145c2bef8 and
     -- 0x145c2bf20; its 'Refresh' runs FUN_1422b88b0 -> FUN_1427e4c60, EventNotification]. It does that only for an
     -- index in its native array (FUN_141dcd260: param_2 < inven+0x200): on our rows its bar keeps the last SB row's.
-    -- So on our custom row (where our clickable Favorite shows: the mouse's way) SB's bar takes its FavoritesOff type;
-    -- off it, onto a row of ours or off the list, SB's type comes back while the bar still reads ours. On an SB row SB
-    -- set its own: left alone. One engine read and write a row change, none idle.
-    -- pace.fav_bar: {id, w, full, was, set}, the custom row and SB's bar we switched (w nil: nothing to switch). Kept
-    -- in pace: the page's function is at Lua's 200 locals.
+    -- So on our custom row (where our clickable Favorite shows: the mouse's way) SB's bar takes the item's other type
+    -- and its Favorite hint is Collapsed (below); off it, onto a row of ours or off the list, SB's type comes back
+    -- while the bar still reads ours. On an SB row SB set its own: left alone. Engine reads and writes on a row change
+    -- and until the hint is found, none idle.
+    -- pace.fav_bar: {id, w, full, was, set, before, tries}, the custom row and SB's bar we switched (w nil: nothing to
+    -- switch). Kept in pace: the page's function is at Lua's 200 locals.
+    -- B17 again (game run26 of 9454cc26): the FavoritesOff type still draws SB's 'G Favorite' ('G Deselect Favorite'
+    -- on the other type). Both are the same item's two states: no type of SB's list's bar lacks the Favorite hint.
+    -- SB's bar (USBIndicator) builds one hint a row of its IndicatorDataMap[IndicatorType] into its ButtonHorizontalBox
+    -- in row order; its Refresh shows each of them again (SelfHitTestInvisible, Collapsed by a hidden channel) [V Ghidra
+    -- 26123051: FUN_142515aa0 adds them to +0x680 ButtonHorizontalBox and the array +0x740; FUN_1425157f0
+    -- RefreshIndicator, its text FUN_142516220]. The rows live in SB's assets, not read: the switch between the two
+    -- types tells its Favorite hint, the one hint whose label changed. That hint is Collapsed while our row stays; the
+    -- Refresh of the type put back (or SB's own on its rows) shows it again. SB may run the Refresh a frame later: the
+    -- labels are read again each frame until one changed, at most FAV_TRIES frames a row, none once it is found.
+    pace.FAV_TRIES=30
+    -- The label of a hint of SB's bar (its first TextBlock), or nil.
+    function pace.label(b)
+        local cls=U.find(TEXT)
+        local function go(v)
+            v=U.valid(v)
+            if not v then return nil end
+            if v:IsA(cls) then return U.text(v:GetText()) end
+            local n=0
+            pcall(function() n=tonumber(v:GetChildrenCount()) or 0 end)
+            for i=0,n-1 do
+                local t=go(v:GetChildAt(i))
+                if t then return t end
+            end
+        end
+        local ok,t=pcall(function() return go(U.valid(b.WidgetTree).RootWidget) end)
+        return ok and t or nil
+    end
+    -- Each hint of SB's bar w in order: its label, false while it is not shown.
+    function pace.bar_labels(w)
+        local out={}
+        local box=U.valid(w.ButtonHorizontalBox)
+        for i=0,(box and tonumber(box:GetChildrenCount()) or 0)-1 do
+            local b=U.valid(box:GetChildAt(i))
+            out[i+1]=b and b:IsVisible() and (pace.label(b) or '') or false
+        end
+        return out
+    end
+    -- f (pace.fav_bar) with its labels before the switch: the one hint whose label changed since, Collapsed.
+    function pace.sb_fav_hide(f)
+        if not f.before then return end
+        if not (U.valid(f.w) and full(f.w)==f.full) then f.before=nil; return end
+        f.tries=f.tries+1
+        local now,at,n=pace.bar_labels(f.w),nil,0
+        for i,t in ipairs(now) do
+            if t and t~=f.before[i] then at,n=i,n+1 end
+        end
+        if n==1 then
+            local b=U.valid(U.valid(f.w.ButtonHorizontalBox):GetChildAt(at-1))
+            b:SetVisibility(1) -- Collapsed.
+            log(("equip hints: SB's Favorite hint hidden on our %s row (hint %d of %d: '%s' -> '%s')")
+                :format(f.id,at,#now,tostring(f.before[at] or ''),now[at]))
+            f.before=nil
+        elseif n>1 or f.tries>=pace.FAV_TRIES then
+            why('fav_hide',("SB's Favorite hint not told in its bar (%d labels changed in %d frames): it stays")
+                :format(n,f.tries))
+            f.before=nil
+        end
+    end
     function pace.sb_fav(id,sb_row)
-        if pace.fav_bar and pace.fav_bar.id==id then return end
+        if pace.fav_bar and pace.fav_bar.id==id then return pace.sb_fav_hide(pace.fav_bar) end
         local f=pace.fav_bar
         pace.fav_bar=nil
         if f and f.w and not sb_row and U.valid(f.w) and full(f.w)==f.full and U.text(f.w.IndicatorType)==f.set then
@@ -807,12 +866,15 @@ function EquipPage.new(o)
         local w=m and U.valid(m.WB_Common_Indicator)
         if m and not w then why('fav_bar',"no WB_Common_Indicator in the pause menu: SB's Favorite hint stays") end
         local was=w and U.text(w.IndicatorType)
-        if was~='Equip' and was~='UnEquip' then pace.fav_bar={id=id}; return end
-        local set=was..'_FavoritesOff'
+        local base=was and was:gsub('_FavoritesOff$','')
+        if base~='Equip' and base~='UnEquip' then pace.fav_bar={id=id}; return end
+        local set=was==base and base..'_FavoritesOff' or base -- The item's other state.
+        local before=pace.bar_labels(w)
         w.IndicatorType=FName(set)
         w:EventNotification('Refresh')
-        pace.fav_bar={id=id,w=w,full=full(w),was=was,set=set}
-        log("equip hints: SB's Favorite hint off on our "..id..' row ('..was..' -> '..set..')')
+        pace.fav_bar={id=id,w=w,full=full(w),was=was,set=set,before=before,tries=0}
+        log("equip hints: SB's bar switched on our "..id..' row ('..was..' -> '..set..')')
+        pace.sb_fav_hide(pace.fav_bar) -- A Refresh run at once: found now.
     end
     -- The root's child count of master m, or nil.
     local function children(m)
