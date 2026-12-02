@@ -674,7 +674,8 @@ return run('page', {
         local W = s.W
         local skill = F.widget('VB_Skill', 0)
         W.detail.VB_Skill = skill
-        p.tick()
+        -- Perf round 9: the panel of the same tile is written again once a List.QUIET s.
+        s.now = s.now + require('closet.equip.list').QUIET; p.tick()
         eq(W.title.t, 'Presets') eq(W.desc.t, T.en.closet.equip.tiles.presets) eq(skill.vis, HIDDEN, 'SB lines hidden')
         B.focus_id = 'torso'; p.tick()
         eq(W.title.t, 'Torso') eq(W.desc.t, T.en.closet.equip.tiles.coming)
@@ -713,9 +714,10 @@ return run('page', {
             function t:IsVisible() return true end
         end
         W.detail.Overlay_Root = root
-        p.tick() -- SB's own tile on a real item: its message not drawn (List.learn).
+        -- SB's own tile on a real item: its message not drawn (List.learn).
+        s.now = s.now + require('closet.equip.list').QUIET; p.tick()
         contents.vis, empty.vis = 1, 4 -- SB's empty slot.
-        B.focus_id = 'presets'; p.tick()
+        B.focus_id = 'presets'; s.now = s.now + require('closet.equip.list').QUIET; p.tick()
         eq(W.title.t, 'Presets') eq(contents.vis, 4, 'the tile texts drawn') eq(empty.vis, HIDDEN)
         eq(bg.vis, 4, "SB's background untouched")
         p.tick()
@@ -730,7 +732,7 @@ return run('page', {
         local W = s.W
         local skill = F.widget('VB_Skill', 0)
         W.detail.VB_Skill = skill
-        B.focus_id = 'presets'; p.tick()
+        B.focus_id = 'presets'; s.now = s.now + require('closet.equip.list').QUIET; p.tick()
         eq(W.title.t, 'Presets') eq(skill.vis, HIDDEN)
         s.page = 2; s.now = s.now + 1; p.tick()
         eq(W.title.t, 'SB name', "SB's title back") eq(skill.vis, 0, "SB's line shown")
@@ -4080,8 +4082,9 @@ return run('page', {
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         ok(kb < 0.5, ('%.3f KB a frame'):format(kb))
         -- Perf round 9 (run23: f_focus 0.9 and list 0.5 KB a pass idle): our tiles' focus is read through our rows
-        -- while SB's tile holds it (0.28 KB a frame here before), SB's list widgets are kept (0.13 before).
-        for k, most in pairs({f_focus = 0.2, list = 0.05}) do
+        -- while SB's tile holds it (0.28 KB a frame here before), SB's list widgets are kept (0.13 before), the
+        -- detail panel is read again once a List.QUIET s (0.04 before).
+        for k, most in pairs({f_focus = 0.2, list = 0.05, f_tile = 0.02}) do
             ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
         end
     end,

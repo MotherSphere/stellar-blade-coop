@@ -2339,9 +2339,10 @@ function EquipPage.new(o)
             end
             lap('f_focus')
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
-            -- Perf round 5: the panel again on a read frame or a tile change only.
-            if live or tile~=sense.tile then
-                sense.tile=tile
+            -- Perf round 5: the panel again on a read frame or a tile change only. Perf round 9 (run23: f_tile 0.4 KB a
+            -- pass idle): on the same tile again once a List.QUIET s (SB's refill writing over ours), not each read.
+            if tile~=sense.tile or live and t>=(sense.tile_at or -math.huge) then
+                sense.tile,sense.tile_at=tile,t+List.QUIET
                 local fine_tile,e_tile=pcall(tile_panel,tile)
                 if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
             end
