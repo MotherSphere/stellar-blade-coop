@@ -147,6 +147,31 @@ return run('list', {
         l.tick()
         eq(p.desc.t, 'A stock description.', "SB's own text left alone")
     end,
+    -- B13 regression (run34: Bayonetta Glasses 01's description read <Item_FaceAccessory_Bayonetta_001_Content>; no
+    -- game log ever named that key): SB writes the description through FText::Format of its 'DescFullFormat' entry
+    -- [V Ghidra 26123051: FUN_142633cc0, called by the panel filler FUN_141dc6b70 for Text_Desc (+0xb68)], so the key
+    -- sits inside a longer text. Each wrapped Item_ key inside it gets its table text or nothing; the rest stays.
+    a_description_key_inside_sbs_text_never_shows = function()
+        F.reset()
+        local p = F.page({items = sb(3), focused = 1})
+        local table_text = {Item_FaceAccessory_Bayonetta_001_Content = 'Glasses worn by a witch.'}
+        local l, spy = make(p, {text = function(k) return table_text[k] end})
+        p.lv.select(1)
+        p.desc.t = '<Desc><Item_FaceAccessory_Bayonetta_001_Content></>'
+        l.tick()
+        eq(p.desc.t, '<Desc>Glasses worn by a witch.</>', "the table text, SB's style kept")
+        p.desc.t = '<Item_FaceAccessory_Bayonetta_002_Content>\r\n'
+        l.tick()
+        eq(p.desc.t, '\r\n', 'no table text: the key gone')
+        p.desc.t = '<Desc>A stock description.</>'
+        l.tick()
+        eq(p.desc.t, '<Desc>A stock description.</>', "SB's own text left alone")
+        eq(#(function()
+            local out = {}
+            for _, m in ipairs(spy.logs) do if m:find('inside SB', 1, true) then out[#out + 1] = m end end
+            return out
+        end)(), 1, 'one line a Lua load')
+    end,
     -- Game logs 1 Dec 2026: SB's owned Bayonetta rows (DataIndex 44-47) and its detail title read the wrapped key
     -- <Item_BS_Bayonetta_01_Name>; no string table has it. The rows' ItemName and the title get the words.
     sbs_raw_name_keys_read_as_words = function()

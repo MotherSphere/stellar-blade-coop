@@ -11,8 +11,8 @@
 -- that is a whole wrapped key gets its string table entry, else an empty line: key words are no description.
 -- Names.new(o) -> {words(t) -> words|nil (nil: t is no key), item(x) -> bool (x.ItemName set to its words),
 --     block(w) -> bool (a TextBlock's text set to its words), tree(w) -> how many blocks of w's widget tree took words,
---     desc(t) -> text|nil (nil: t is no wrapped key; a name key its words), desc_block(w), desc_tree(w): as block and
---     tree with desc}
+--     desc(t) -> text|nil (nil: t is no wrapped key and holds no wrapped Item_ key; a name key its words; a text that
+--     holds Item_ keys with each one read), desc_block(w), desc_tree(w): as block and tree with desc}
 -- log: 'closet names: <key> -> <words>' once a key a Lua load.
 local U=require('core.unreal')
 local Stock=require('closet.head.stock')
@@ -33,17 +33,31 @@ function Names.new(o)
         end
         return named[key]
     end
-    function self.desc(t)
-        if type(t)~='string' then return nil end
-        if Stock.loc_key(t) then return self.words(t) end
-        local key=t:match('^<([%w_]+)>$')
-        if not key then return nil end
+    -- A wrapped key's description: its string table entry, else an empty line.
+    local function entry(key)
         if named[key]==nil then
             local ok,s=pcall(text,key)
             named[key]=ok and type(s)=='string' and not s:match('^%s*<[%w_]+>%s*$') and s or ''
             log('closet names: '..key..' -> '..(named[key]=='' and '(an empty line)' or named[key]))
         end
         return named[key]
+    end
+    local said_inside=false
+    function self.desc(t)
+        if type(t)~='string' then return nil end
+        if Stock.loc_key(t) then return self.words(t) end
+        local key=t:match('^<([%w_]+)>$')
+        if key then return entry(key) end
+        -- B13 regression (run34): SB's description is FText::Format of its DescFullFormat entry [V Ghidra 26123051:
+        -- FUN_142633cc0], so its key sits inside a longer text. Only Item_ keys: SB's rich text tags stay.
+        if not t:find('<Item_',1,true) then return nil end
+        local out,n=t:gsub('<(Item_[%w_]+)>',function(k) return Stock.loc_key(k) and self.words(k) or entry(k) end)
+        if n==0 then return nil end
+        if not said_inside then
+            said_inside=true
+            log(("closet names: a description key inside SB's text '%s': the key read, the rest kept (B13)"):format(t))
+        end
+        return out
     end
     -- A list item (SB's row or tile object) whose ItemName reads a raw key.
     function self.item(x)
