@@ -492,14 +492,15 @@ function EquipPage.new(o)
         mark_worn(target,kind)
     end
 
-    -- The row under the cursor now: {row, kind, target} (in the salon tile: SB's tile object under it).
-    local function read(kind)
+    -- The row under the cursor now: {row, kind, target} (in the salon tile: SB's tile object under it). still: the
+    -- tick's still read (pace.still), when the list may keep its last hover; a press reads the list now.
+    local function read(kind,still)
         if salon.shown() then
             local row,tile,i=salon.hovered()
             return {row=row,tile=tile,kind='hair',target=salon,i=i}
         end
         if not kind then return {kind=nil} end
-        local row,i=list.hovered()
+        local row,i=list.hovered(still)
         local _,worn_at=list.worn_alias()
         return {row=row,kind=kind,target=list,sb_worn=row==nil and i==worn_at,i=i}
     end
@@ -2541,7 +2542,7 @@ function EquipPage.new(o)
                 equip_rules(kind)
                 lap('rules')
                 if not framing and pace.ok(EquipPage.WARM) then -- Framing: the look kept (the mouse moves the camera).
-                    local now=read(kind)
+                    local now=read(kind,still)
                     lap('read')
                     cur=now -- The hints and select read the row under the cursor at once; the studio waits the rest.
                     if pace.rest(now.kind,now.row and now.row.id,now.i,t) and pace.ready(now.row) then hover(now) end

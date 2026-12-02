@@ -911,14 +911,23 @@ function List.new(o)
         sl.p,sl.lv,sl.memo,sl.row=p,l_at,memo,row
         return row
     end
-    function self.hovered()
+    -- still: the caller's read is still (closet/equip/page.lua's tick: no input for its SENSE s, the pointer still).
+    function self.hovered(still)
         local lv=live_list()
         if not lv then return nil,-1 end
         -- Perf round 14 (run33: l_hover and read 0.3 KB a pass each on the idle Drone list: the page's read and the
         -- tick each walked the drawn entries' hover): one read a pass; a still read over the same rows keeps the last
-        -- (the pointer and the list still, no input). Our own selection writes drop it.
+        -- (the pointer and the list still, no input). Our own selection writes drop it. Review of 240e9ec5: the
+        -- caller says whether its read is still, not the last list tick: a press after a move reads the row now.
+        if still~=true and still_read then -- A read after input: SB's items read too (rests) until the next tick.
+            still_read=false
+            if not List.input_said then
+                List.input_said=true
+                log("equip: a press after a move reads the list's hover now, not the last still tick's (perf round 14)")
+            end
+        end
         local p=pass()
-        if hv.lv==l_at and hv.memo==memo and (p~=nil and hv.p==p or still_read) then
+        if hv.lv==l_at and hv.memo==memo and (p~=nil and hv.p==p or still==true) then
             hv.p=p
             return hv.row,hv.at
         end
@@ -1114,7 +1123,7 @@ function List.new(o)
             refilled(sb,mine)
             fill(lv,sb,mine)
         elseif pend then step_fill(lv) end
-        local row=not hide and self.hovered() or nil
+        local row=not hide and self.hovered(still_read) or nil
         lap('l_hover')
         local d=not hide and child(set,'WB_DetailSelect') or nil
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.

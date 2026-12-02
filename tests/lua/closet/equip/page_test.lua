@@ -5054,6 +5054,47 @@ return run('page', {
     -- Perf round 14 (run33: f_send 0.5 KB, l_hover and read 0.3 KB a pass on the idle Drone list): on SB's list with
     -- our row selected and no input, the hold's level keeps the list's last read of the selection, the reads keep the
     -- hover; a Down reads them again.
+    -- Perf round 14 (review of 240e9ec5): a move then a press (pad, keys or a click) before the next list tick reads
+    -- the row under the cursor now, not the last still tick's: idle on our row Y, then Up (or the mouse) onto SB's
+    -- row and the press with no list tick between wears nothing.
+    a_press_after_a_move_reads_the_row_under_the_cursor_now = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            for _, how in ipairs({'pad', 'key', 'mouse'}) do
+                local p, s = make({}, nil, {engine = true,
+                    real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+                local W = s.W
+                local function step(n) for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end end
+                s.mouse = {10, 10}
+                W.inven.SortIndex = 0
+                step(12)
+                eq(#W.lv.items, 9, how .. ": our row after SB's 8")
+                if how == 'mouse' then W.lv.hover(8); s.mouse = {20, 20} else W.lv.select(8); p[how]('down') end
+                step(math.ceil(EquipPage.SENSE / 0.009) + 24) -- Still list ticks on our row.
+                s.pass = nil -- The binds run outside a closet pass (closet/wiring.lua's pass()).
+                local worn = #s.wears
+                if how == 'mouse' then
+                    W.lv.hover(7); s.mouse = {20, 10}
+                    p.click('left')
+                else
+                    W.lv.select(7); p[how]('up')
+                    p[how]('select')
+                end
+                eq(#s.wears, worn, how .. ": SB's row under the cursor: nothing of ours worn")
+                if how == 'mouse' then
+                    W.lv.hover(8); s.mouse = {20, 20}
+                    p.click('left'); p.click('left')
+                else
+                    W.lv.select(8); p[how]('down')
+                    p[how]('select')
+                end
+                eq(#s.wears, worn + 1, how .. ': back on our row: it is worn')
+            end
+        end)
+        EquipPage.TICK = tick
+        if not good then error(why, 0) end
+    end,
     an_idle_list_reads_no_selection_each_frame = function()
         local tick = EquipPage.TICK
         EquipPage.TICK = 0.1
