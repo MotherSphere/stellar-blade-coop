@@ -324,7 +324,9 @@ local function make(w, real, opts)
     -- opts.real_region: the real closet/equip/region_list.lua over W in place of R.
     local region = R
     if opts and opts.real_region then
+        -- Perf round 14: on the page's clock (a still tick's checks wait List.QUIET s of it).
         region = require('closet.equip.region_list').new({master = function() return W.master end,
+            clock = function() return s.now end,
             class = function() return F.LIST_CLASS end, make_row = require('closet.equip.list').make_row,
             row_class = function() return F.CLASS end, controller = function() return PC end,
             icon = function() return nil end, log = function(m) s.logs[#s.logs + 1] = m end})
