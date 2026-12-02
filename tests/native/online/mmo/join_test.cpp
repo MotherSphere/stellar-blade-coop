@@ -227,6 +227,44 @@ int main() {
     a.ended(End::bye, b, 100);
     assert(a.phase() == Phase::closed && !a.joined(100) && a.err() == std::string("bye ") + word(b));
   }
+  // Stage 5: bye timeout and bye lost keep joined through the grace and rejoin on the backoff. A rejoin that finds the
+  // server unreachable keeps the lost phase and the grace, tells it once and steps to 120 s; past 60 s the lost notice
+  // and joined false; the next seat clears it all.
+  for (Bye b : {Bye::timeout, Bye::lost}) {
+    Realm a = posted(0);
+    a.answer(read_answer(200, kSeat), 10);
+    a.welcomed();
+    a.take_notice();
+    a.ended(End::bye, b, 1000);
+    assert(a.phase() == Phase::lost && a.joined(1000) && a.err() == std::string("bye ") + word(b));
+    assert(a.pass(60999, true, false) == Do::nothing && a.pass(61000, true, false) == Do::post);
+    a.answer(read_answer(503, R"({"error":"world_unreachable"})"), 61010);
+    assert(a.phase() == Phase::lost && a.take_notice() == "unreachable");
+    assert(a.pass(181009, true, false) == Do::nothing && a.pass(181010, true, false) == Do::post); // 120 s.
+    a.answer(read_answer(0, ""), 181020);
+    assert(a.take_notice().empty()); // Once a streak.
+    a.tick(181020);
+    assert(!a.joined(181020) && a.take_notice() == "lost");
+    assert(a.pass(421019, true, false) == Do::nothing && a.pass(421020, true, false) == Do::post); // 240 s.
+    a.answer(read_answer(200, kSeat), 421030);
+    a.welcomed();
+    assert(a.joined(421040) && a.phase() == Phase::on && a.take_notice() == "joined");
+    // The streak ended: the next loss tells unreachable again and starts at 60 s.
+    a.ended(End::silent, Bye::leave, 500000);
+    assert(a.pass(560000, true, false) == Do::post);
+    a.answer(read_answer(0, ""), 560010);
+    assert(a.take_notice() == "unreachable");
+  }
+  // server_stop: a new join at once; an unreachable answer to it then waits 60 s, the first backoff step.
+  {
+    Realm a = posted(0);
+    a.answer(read_answer(200, kSeat), 10);
+    a.welcomed();
+    a.ended(End::bye, Bye::server_stop, 1000);
+    assert(a.pass(1000, true, false) == Do::post);
+    a.answer(read_answer(0, ""), 1010);
+    assert(a.joined(1010) && a.pass(61009, true, false) == Do::nothing && a.pass(61010, true, false) == Do::post);
+  }
   // No welcome after 10 hellos: a new join after the backoff; not joined, no lost notice.
   {
     Realm a = posted(0);

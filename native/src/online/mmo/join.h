@@ -230,7 +230,9 @@ public:
       return Do::nothing;
     }
     joins_.push_back(now_ms);
-    phase_ = Phase::joining, posting_ = true, posted_map_ = map_;
+    if (phase_ != Phase::lost) // A lost session keeps its word through the joins that try to get it back.
+      phase_ = Phase::joining;
+    posting_ = true, posted_map_ = map_;
     return Do::post;
   }
 
