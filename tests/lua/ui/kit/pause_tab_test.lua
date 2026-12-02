@@ -543,4 +543,8 @@ assert(#b31==10 and b31[10].TextValue=='Online' and #b30==10,'One Online button 
 for _,k in ipairs({'TextWidthValue','MinTextMargin','TextColor','TextFont','TextShadowColor'}) do
     assert(b31[10][k]==b31[8][k],'Style copied from SB\'s 8th button: '..k)
 end
+-- The first pause menu built again after the second one: ours in each row is still found, none is made again.
+construct(m30); construct(m31); construct(m30)
+for _=1,20 do s.tab.slow() end
+assert(#b30==10 and #b31==10 and b30[9]==ours30,'One Online button per pause menu: '..#b30..' and '..#b31)
 print('pause_tab_test ok')

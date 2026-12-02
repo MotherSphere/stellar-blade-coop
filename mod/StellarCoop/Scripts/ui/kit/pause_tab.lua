@@ -69,6 +69,7 @@ function Tab.new(o)
     -- closed_at: the clock of our close; pending: the step that runs once the game is unpaused, {what=, run=}.
     local master,button,closed_at,pending=nil,nil,nil,nil
     local named=nil -- Our button's full name, read when it was made.
+    local mine={} -- The full names of every button of ours, one per pause menu, as keys.
     local asked,refused=nil,nil -- The last ask written (true: on); the last refusal logged.
     -- The page shown by us; when to log SB's pages again; a click to report at the next tick; a refused tab look said.
     local showing,look_at,clicked,look_said=false,nil,false,false
@@ -79,8 +80,9 @@ function Tab.new(o)
         failed=true
         log('STOP: '..tostring(e)..'; the pause menu keeps its 8 tabs until the mod reloads')
     end
-    -- Ours once per pause menu, at the end of its tab row. Ours is looked for in the whole row by its full name: found
-    -- anywhere, it is kept where it is. Another mod's button after ours changes nothing. On 30 November 2026 an "ours
+    -- Ours once per pause menu, at the end of its tab row. Ours is looked for in the whole row by the full names of all
+    -- the buttons we made: found anywhere, it is kept where it is. Another mod's button after ours changes nothing, nor
+    -- does an older pause menu built again. On 30 November 2026 an "ours
     -- must be last" rule here and one in SB Mod Menu made one more Online button a round. The style comes from SB's
     -- 8th button. No half-made button stays.
     local function add()
@@ -89,9 +91,10 @@ function Tab.new(o)
         local row=assert(U.valid(tabs.TabButtonContainer),'the tabs have no TabButtonContainer')
         local n=row:GetChildrenCount()
         assert(n>0,'the tab row is empty')
-        for i=0,named and n-1 or -1 do
+        for i=0,n-1 do
             local c=U.valid(row:GetChildAt(i))
-            if c and U.text(c:GetFullName())==named then button=c; return end
+            local name=c and U.text(c:GetFullName())
+            if name and mine[name] then button,named=c,name; return end
         end
         local last=assert(U.valid(row:GetChildAt(math.min(n,8)-1)),"the tab row has no SB's last button")
         local made=assert(U.valid(tabs:CreateDynamicChildUserWidget(tabs.TabButtonClass,row)),'no tab button')
@@ -111,6 +114,7 @@ function Tab.new(o)
             error(e,0)
         end
         button,named=made,U.text(made:GetFullName())
+        mine[named]=true
     end
     -- Our button while SB still has it and its pause menu, else nil with the kept one dropped. SB frees both after
     -- a close and frees the buttons when it rebuilds the tab row. A call on a freed widget crashed the game inside
