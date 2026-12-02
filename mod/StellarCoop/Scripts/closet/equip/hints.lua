@@ -209,6 +209,9 @@ function Hints.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
     local quiet_s,quiet_m,quiet_until=nil,nil,-math.huge
+    -- Perf round 9 (run23: hints 0.2 KB a pass idle): SB's bar width the quiet line was laid out on; at the end of a
+    -- QUIET s the same line on the same menu over the same bar with its hints alive rests again with no layout.
+    local quiet_bar=nil
     local function id_of(x)
         local ok,at=pcall(U.address,x)
         return ok and at or tostring(x)
@@ -356,7 +359,7 @@ function Hints.new(o)
             pcall(function() if U.valid(k.w) and full(k.w)==k.full then k.w:RemoveFromParent() end end)
         end
         kept,sig,mname,placed={},nil,nil,nil
-        quiet_until=-math.huge
+        quiet_s,quiet_until=nil,-math.huge
     end
     local function live()
         for _,k in ipairs(kept) do if not (U.valid(k.w) and full(k.w)==k.full) then return false end end
@@ -400,13 +403,18 @@ function Hints.new(o)
         local s=list and v or nil
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
-        if s==quiet_s and m_id==quiet_m and clock()<quiet_until then return end
+        if s==quiet_s and m_id==quiet_m and s~=nil then
+            if clock()<quiet_until then return end
+            local okb,bar=pcall(sb_bar,m)
+            if (okb and bar or nil)==quiet_bar and live() then quiet_until=clock()+Hints.QUIET; return end
+        end
         local menu=m and full(m)
         if s==sig and menu==mname and live() then measure() end
-        local at,p=nil,nil
+        local at,p,bar_w=nil,nil,nil
         if list and m then
             local okb,bar=pcall(sb_bar,m)
-            at=Hints.layout(list,{width=width,bar=okb and bar or nil})
+            bar_w=okb and bar or nil
+            at=Hints.layout(list,{width=width,bar=bar_w})
             local bits={}
             for i,a in ipairs(at) do bits[i]=a.label..'@'..a.x..','..a.y..(a.hide and 'h' or '') end
             p=table.concat(bits,';')
@@ -415,7 +423,7 @@ function Hints.new(o)
         if s==sig and menu==mname and p==placed and live() then
             local all=true
             for _,k in ipairs(kept) do all=all and measured[k.sig]~=nil end
-            if all then quiet_s,quiet_m,quiet_until=s,m_id,clock()+Hints.QUIET end
+            if all then quiet_s,quiet_m,quiet_until,quiet_bar=s,m_id,clock()+Hints.QUIET,bar_w end
             return
         end
         drop()

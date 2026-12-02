@@ -423,6 +423,40 @@ return run('hints', {
         h.show({{'Leave', 'Negative', id = 'leave'}, {'Zoom', 'UI_RightThumbstick'}})
         eq(p.root.children[#p.root.children].text, 'Zoom', 'a changed label: drawn again')
     end,
+    -- Perf round 9 (run23: hints 0.2 KB a pass idle): after each QUIET s the same line on the same menu over the same
+    -- SB bar with its hints alive rests again with no layout and no measure; a new bar width lays out again; after a
+    -- stop the line is drawn again.
+    a_quiet_line_rests_with_no_layout = function()
+        F.reset()
+        local p = F.page({})
+        local now, bar = 0, 0
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return bar end, clock = function() return now end})
+        local line = {{'Leave', 'Negative', id = 'leave'}, {'Pan', 'UI_RightThumbstick'}}
+        h.show(line)
+        for _, w in ipairs(p.root.children) do w.desired = 120 end
+        h.show(line) h.show(line)
+        local layout, laid = Hints.layout, 0
+        Hints.layout = function(...) laid = laid + 1; return layout(...) end
+        local good, why = pcall(function()
+            local sizes = 0
+            for _, w in ipairs(p.root.children) do
+                local f = w.GetDesiredSize
+                w.GetDesiredSize = function(...) sizes = sizes + 1; return f(...) end
+            end
+            for _ = 1, 20 do now = now + Hints.QUIET; h.show(line) end
+            eq(laid, 0, 'no layout') eq(sizes, 0, 'no measure')
+            bar = 900
+            now = now + Hints.QUIET; h.show(line)
+            eq(laid, 1, "SB's bar changed: laid out again")
+            h.stop()
+            local n = F.count('Create')
+            now = now + Hints.QUIET; h.show(line)
+            eq(F.count('Create'), n + 2, 'after a stop: drawn again')
+        end)
+        Hints.layout = layout
+        ok(good, why)
+    end,
     no_menu_draws_nothing = function()
         F.reset()
         local h = Hints.new({master = function() return nil end, controller = function() return PC end})
