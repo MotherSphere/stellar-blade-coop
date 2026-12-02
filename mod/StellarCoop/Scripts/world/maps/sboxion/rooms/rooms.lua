@@ -29,8 +29,8 @@
 -- on opens the rooms again.
 -- Copies: a room may list copies of ours (copies= in rooms/list.lua), pieces in a level of the pak that stand where a
 -- piece of SB that the room hides stands, as an edited copy of it. Both must never draw at once. So a copy is hidden
--- (with its collision) while its room waits, once it is closed, at coop xion rooms off and at every close, and shown
--- again when the room opens, in the same look that hides the rows. A copy must be found for its room to open: a pak
+-- (with its collision) while its room waits, once it is closed, at coop xion rooms off and at every close. It is
+-- shown again when the room opens, in the same look that hides the rows. A copy must be found for its room to open: a pak
 -- without it keeps the room shut with nothing hidden. The store keeps a hidden copy as it keeps a hidden row.
 -- A Lua reload (Ctrl+R) forgets what it hid. The values read before each hide are kept in the store, one line. The
 -- first pass of a Lua load puts those rows back, until the first one that is not found, so the pass that follows

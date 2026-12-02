@@ -28,8 +28,9 @@
 -- rooms and keeps the gate G18 shut. The eighth (174 levels, 140 always loaded) holds the fifteen rooms and the three
 -- levels of the underground district's plate, Under_P1_Streets, Under_P1_Shops and Under_P1_Blocks, counted
 -- always-loaded: it opens the fifteen rooms and G18 once Under_P1_Streets reads loaded and visible. The eleventh (178
--- levels, 140 always loaded) adds the underground's districts 2 to 5, Under_P2 to Under_P5, counted always-loaded: it
--- also opens the gate E2 once Under_P2 reads loaded and visible.
+-- levels, 140 always loaded) adds the underground's districts 2 to 5, Under_P2 to Under_P5, counted always-loaded. The
+-- fourteenth, with the same levels and the shell's copy in Under_P2, also opens the gate E2 once Under_P2 and its
+-- rows' sublevels read loaded and visible.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=100
 os.clock=function() return clock end
@@ -856,19 +857,21 @@ me=at({X=352.5,Y=4407.5,Z=-227.8})
 assert(select(2,x.status()):find('nearest waypoint G18 1.0 m; ',1,true),select(2,x.status()))
 x.stop()
 assert(logs[#logs]=='sboxion: rooms: closed (coop off): 68 rows put back',logs[#logs])
--- paks_14: the eleventh build lists the eighth build's levels and the four districts' levels. E2 opens too.
+-- paks_14: the eleventh to fourteenth builds list the eighth build's levels and the four districts' levels. E2 opens
+-- too: its two rows are hidden, the shell's copy is found and stays shown.
 build({'D087','D111','D109','D029','Under_P1_Streets','Under_P1_Shops','Under_P1_Blocks','Under_P2','Under_P3',
     'Under_P4','Under_P5'},178)
 assert(logged('sboxion: levels: 178 listed, 140 of 140 always-loaded ones loaded and visible, missing: none; by '
     ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
 assert(logged('sboxion: rooms: this pak holds 17 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
-    ..'D106, D039, D087, D111, D109, D029, G18, E2') and logged('sboxion: rooms: E2 open: 1 rows hidden')
-    and pieces_asked==69 and hidden_rows()==69,logs[#logs])
+    ..'D106, D039, D087, D111, D109, D029, G18, E2') and logged('sboxion: rooms: E2 open: 2 rows hidden')
+    and pieces_asked==71 and hidden_rows()==70,logs[#logs])
 assert(select(2,x.status()):find('; rooms 17 of 17 open',1,true),select(2,x.status()))
-me=at({X=-7812.0+100,Y=5712.0,Z=-167.0})
+me=at({X=-7095.9+100,Y=5866.5,Z=-307.3})
 assert(select(2,x.status()):find('nearest waypoint E2 1.0 m; ',1,true),select(2,x.status()))
 x.stop()
-assert(logs[#logs]=='sboxion: rooms: closed (coop off): 69 rows put back',logs[#logs])
+assert(logs[#logs]=='sboxion: rooms: closed (coop off): 70 rows put back, 1 copies of ours hidden',logs[#logs])
+assert(hidden_rows()==1 and rows_hidden['Under_P2.P2S00001_A_SM_E2.StaticMeshComponent0'],'Only the copy is hidden')
 
 -- The NPCs are wired: a body when EVE is near its spot in a room whose level is there, its line when she is close,
 -- coop xion npc, the body gone at a map change and at coop off.

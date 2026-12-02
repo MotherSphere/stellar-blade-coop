@@ -33,9 +33,11 @@ D.ARRIVALS={
 -- the doors of the fifteen rooms (rooms/list.lua), each the centre of its doorway as the room's layout gives it. SB's
 -- nearest door piece there has its pivot 0 to 78 cm from it (the level dumps of build 26123051). G18: the middle of
 -- the gate's plane on the lower street, where the way down to the underground district starts (the gate survey of
--- 26 November 2026). E2: the walked point on the rim of the upper street (MainStreet_00) where the stair tower of
--- the underground's district 2 starts, 15.7 m from SBSpawnPoint_Xion_Camp_10_02 (the district plan of 28 November
--- 2026).
+-- 26 November 2026). E2: the point on SB's yard floor of the MainStreet_00 underpass where the way down to the
+-- underground's district 2 starts, 1.5 m in front of SB's ENTRANCE door (Door/031_C_SM) on its middle line, heading 33
+-- toward it. Measured on SB's collision of the yard with E2's rows applied (the E2 door layout of 2 December 2026):
+-- floor -307.3, the nearest piece over step height (the upper crate) 88.2 cm from it. Up to the thirteenth build E2
+-- was the walked point on the rim of the upper street, (-7812, 5712, -167).
 D.WAYPOINTS={
     {name='tie',X=-9576.632,Y=7993.2314,Z=235.47108},
     {name='kaya',X=-8176.726,Y=-1813.0625,Z=44.0},
@@ -57,7 +59,7 @@ D.WAYPOINTS={
     {name='D109',X=9249.9,Y=1493.5,Z=1353.5},
     {name='D029',X=-6118.2,Y=4972.3,Z=212.0},
     {name='G18',X=252.5,Y=4407.5,Z=-227.8},
-    {name='E2',X=-7812.0,Y=5712.0,Z=-167.0},
+    {name='E2',X=-7095.9,Y=5866.5,Z=-307.3},
 }
 D.NEAR,D.STAY=300,5 -- A waypoint is logged once EVE has stood within NEAR cm of it (flat distance) for STAY s.
 -- The day table: bActiveVolume of 41 SBEnvControlVolume actors of the level E04_ENV_VOL, as SB's sequence
@@ -113,7 +115,11 @@ D.PROBES={'E04_DistantView_A_01','E04_DistantView_A_03'}
 -- Under_P1_Streets, _Shops, _Blocks and Under_P2 changed (the plate joins districts 2 and 3 on foot), so the module
 -- reads it as the eleventh. The thirteenth build (2 December 2026, pak word 4131_8546324) holds the same 22 room levels
 -- on the same slots with the same Xion_P. Only the contents of the seven underground levels changed (tidied floors,
--- rails and loose pieces), so the module reads it as the eleventh too.
+-- rails and loose pieces), so the module reads it as the eleventh too. The fourteenth build (2 December 2026, pak word
+-- 4621_9347889) holds the same 22 room levels on the same slots with the same Xion_P. Only Under_P2 changed: it opens
+-- E2 through SB's ENTRANCE door of the MainStreet_00 underpass yard. It adds two packages beside it: its built lighting
+-- /Game/SBO_World/Rooms/Under_P2_BuiltData and the shell's copy /Game/SBO_World/E2Bake/001_A_SM_E2 (rooms/list.lua).
+-- The module reads it as the eleventh too. E2 opens only with the copy, so the older builds keep E2 shut.
 D.VOLUMED={
     'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area02_Object_B_03',
     'E04_Area02_Object_D_09','E04_Area02_Object_E_01','E04_Area03_A_LD',

@@ -21,8 +21,9 @@
 -- fifteen. G18 is the sixteenth entry: its level is the underground district's Under_P1_Streets, so only the eighth
 -- build, which holds that level, opens it, once the district level and its rows' sublevel read loaded and visible.
 -- The seventh build, which holds the district before it as Under_D1_Arch and Under_D1_ArchHomes, keeps G18 shut.
--- E2 is the seventeenth: its level is district 2's Under_P2, so the eighth build keeps it shut and the eleventh, which
--- holds that level, opens its one row once Under_P2 and the row's sublevel read loaded and visible.
+-- E2 is the seventeenth: its level is district 2's Under_P2, so the eighth build keeps it shut. The fourteenth, which
+-- holds that level with the shell's copy, opens its two rows (SB's door unit and the wall shell) once Under_P2 and the
+-- rows' sublevels read loaded and visible. Then it shows the copy. A build without the copy keeps E2 shut.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=50
 os.clock=function() return clock end
@@ -37,8 +38,9 @@ local G18=LIST[16]
 assert(G18.name=='G18' and G18.umap=='/Game/SBO_World/Rooms/Under_P1_Streets' and G18.beside==nil and #G18.rows==6
     and table.concat(G18.needs,' ')=='Under_P1_Streets E04_Area02_Object_F_04','G18 opens with the district\'s level')
 local E2=LIST[17]
-assert(E2.name=='E2' and E2.umap=='/Game/SBO_World/Rooms/Under_P2' and E2.beside==nil and #E2.rows==1
-    and table.concat(E2.needs,' ')=='Under_P2 E04_Area02_Object_A_01','E2 opens with district 2\'s level')
+assert(E2.name=='E2' and E2.umap=='/Game/SBO_World/Rooms/Under_P2' and E2.beside==nil and #E2.rows==2
+    and #E2.copies==1 and table.concat(E2.needs,' ')=='Under_P2 E04_Area02_Object_A_01 E04_Area02_Floor_A_01',
+    'E2 opens with district 2\'s level')
 local D011,D031,D158=LIST[1],LIST[2],LIST[5]
 assert(D011.name=='D011' and D011.level=='Xion_Rooms_D011' and #D011.rows==4)
 assert(table.concat(D011.needs,' ')=='Xion_Rooms_D011 E04_Area02_Architecture_A_02 E04_Area02_Object_A_02',
@@ -58,7 +60,7 @@ for _,room in ipairs(LIST) do
         names[r.name],total=true,total+1
     end
 end
-assert(total==69)
+assert(total==70)
 local FIVE={} -- The game paths of the five rooms the paks of 24 November hold.
 for i=1,5 do FIVE[LIST[i].umap]=true end
 
@@ -466,24 +468,38 @@ assert(hidden['E04_Area02_Object_F_04.Actor_1.StaticMeshComponent_37']
 r.close('coop off')
 assert(said('rooms: closed (coop off): 68 rows put back') and size(hidden)==0 and not said('E2'))
 
--- e2: the eleventh full test build holds the fifteen rooms, the plate's level and district 2's. E2 waits for
--- Under_P2, then opens with its one row, the sign on the walk from the upper street's rim.
+-- e2: the fourteenth full test build holds the fifteen rooms, the plate's level and district 2's with the shell's
+-- copy. E2 waits for the shell's sublevel with the copy hidden, then opens: SB's door unit and wall shell are hidden,
+-- the copy is shown. A close puts SB's pieces back and hides the copy.
+local COPY='Under_P2.P2S00001_A_SM_E2.StaticMeshComponent0'
+assert(E2.copies[1].name==COPY and E2.copies[1].package=='/Game/SBO_World/Rooms/Under_P2')
 r=fresh()
 held=true
-levels=all_levels('Under_P2')
+levels=all_levels('E04_Area02_Floor_A_01')
 r.arrive()
 assert(logs[1]=='rooms: this pak holds 17 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, D106, '
     ..'D039, D087, D111, D109, D029, G18, E2',logs[1])
 r.tick()
-assert(size(hidden)==68 and said('rooms: E2 waits for Under_P2') and r.status()=='rooms 16 of 17 open, 1 waiting',
-    r.status())
+assert(size(hidden)==69 and hidden[COPY] and said('rooms: E2 waits for E04_Area02_Floor_A_01')
+    and r.status()=='rooms 16 of 17 open, 1 waiting',r.status())
 levels=all_levels()
 ticks(r,4)
-assert(size(hidden)==69 and said('rooms: E2 open: 1 rows hidden, 0 ms') and r.status()=='rooms 17 of 17 open',
-    r.status())
-assert(hidden['E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_139'],'The sign of E2')
+assert(size(hidden)==70 and not hidden[COPY] and said('rooms: E2 open: 2 rows hidden, 0 ms')
+    and r.status()=='rooms 17 of 17 open',r.status())
+assert(hidden['E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_96']
+    and hidden['E04_Area02_Floor_A_01.001_A_SM184_8.StaticMeshComponent0']
+    and not hidden['E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_139'],'The door unit and the shell of E2')
 r.close('coop off')
-assert(said('rooms: closed (coop off): 69 rows put back') and size(hidden)==0)
+assert(said('rooms: closed (coop off): 70 rows put back, 1 copies of ours hidden') and size(hidden)==1
+    and hidden[COPY] and stored==COPY..'=1,3')
+-- e2_old_pak: the eleventh to thirteenth builds hold Under_P2 with no copy. E2 stays shut: SB's door and shell stay.
+r=fresh()
+held=true
+missing[COPY]='not found'
+r.arrive()
+r.tick()
+assert(said('rooms: E2 closed: '..COPY..': not found') and size(hidden)==68
+    and r.status()=='rooms 16 of 17 open, closed: E2',r.status())
 
 -- The module over a list of the test's own.
 local function with_list(list)

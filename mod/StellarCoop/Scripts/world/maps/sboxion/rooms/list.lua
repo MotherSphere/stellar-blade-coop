@@ -33,18 +33,27 @@
 -- collision. The second barrel stays on the street side, its pivot 0.60 m in front of the gate and 1.78 m to one
 -- side. No other piece and no volume stands between the street and the tunnel. Read on 2026-11-27 from the level dump
 -- of build 26123051.
--- E2, the second way down, is no room either. Its level is Under_P2 of the eleventh full test build (1 December
--- 2026), district 2 of the underground: the stair tower from the rim of the upper street (MainStreet_00) down to the
--- E2 Court. Its one row is the sign Deco/Sign/030_A_SM of E04_Area02_Object_A_01's Actor_0 (StaticMeshComponent_139,
--- BlockAll), which stands on the walk from the rim to the stair's first step. Read on 2026-12-01 from the level dump
--- of build 26123051: with its actor's root at (-7019.594, 6625.119, 288.257) and no turn, it stands about 0.5 m from
--- the rim's walked point and 0.8 m over it.
+-- E2, the second way down, is no room either. Its level is Under_P2, district 2 of the underground. From the
+-- fourteenth full test build (2 December 2026, pak word 4621_9347889) the way goes in through SB's own door in the
+-- yard of the MainStreet_00 underpass, the ENTRANCE door: a landing behind the wall, a short flight and a corridor
+-- under the underpass at about -442 lead to lane A of the stair tower. Its two rows are SB's closed door unit
+-- Architecture/Door/031_C_SM (E04_Area02_Object_A_01, Actor_0, StaticMeshComponent_96, BlockAll, Static, baked) and
+-- the wall shell around it, Architecture/Xion/001_A_SM (E04_Area02_Floor_A_01, the StaticMeshActor 001_A_SM184_8,
+-- its StaticMeshComponent0). Under_P2 holds SB's open door Door/031_G_SM, mirrored, at the unit's place. SB's crates
+-- in the yard stay. The shell's copy: an edited copy of 001_A_SM with only the door opening cut, baked with its own
+-- lightmap, at the shell's place (the actor P2S00001_A_SM_E2 of Under_P2, StaticMeshComponent0, the mesh
+-- /Game/SBO_World/E2Bake/001_A_SM_E2). It draws only while E2 is open (rooms/rooms.lua). Read on 2026-12-02: the two
+-- rows from the level dumps of build 26123051 (E04_Area02_Object_A_01, E04_Area02_Floor_A_01), the copy from the
+-- fourteenth build's pak read back. Up to the thirteenth build E2's way started on the rim of the upper street and
+-- its one row was SB's sign Deco/Sign/030_A_SM (StaticMeshComponent_139 of the same Actor_0). That way is gone and
+-- the sign stays: with an older pak, which holds no copy, E2 stays shut.
 -- A row: the sublevel, the actor, the component's number, the instance index (-1: the whole component), the mesh
 -- under /Game/Art/BG/Actor/, then the place the piece stores (cm): a whole component's RelativeLocation, an
 -- instance's translation inside its component. An instance row ends with the number of instances its component
 -- holds. With index -1 the component is StaticMeshComponent_<number>, else
 -- HierarchicalInstancedStaticMeshComponent_<number>. A whole component may be named by its full name in place of the
--- number, as StaticMeshComponent0, the component of a StaticMeshActor.
+-- number, as StaticMeshComponent0, the component of a StaticMeshActor. A copy (copies=) has the same form: its level
+-- is a level of /Game/SBO_World/Rooms/, its mesh a full game path.
 return {
 -- D011, the repair shop: 4 rows, 1 whole component and 3 instances.
 {name='D011',level='Xion_Rooms_D011',rows={
@@ -169,8 +178,13 @@ return {
     {'E04_Area02_Object_F_04','Actor_1',37,-1,'Deco/Tarp/001_D_SM',1049.84,744.198,-559.249},
     {'E04_Area02_Object_F_04','Actor_1',9,1,'Deco/Barrel/008_A_SM',1017.83,774.909,-663.865,2},
 }},
--- E2, the way down to district 2 of the underground: 1 row, a whole component.
+-- E2, the way down to district 2 of the underground: 2 rows of whole components, then the shell's copy.
 {name='E2',level='Under_P2',rows={
-    {'E04_Area02_Object_A_01','Actor_0',139,-1,'Deco/Sign/030_A_SM',-813.632,-962.625,-374.96},
+    {'E04_Area02_Object_A_01','Actor_0',96,-1,'Architecture/Door/031_C_SM',6.971,-611.494,-598.941},
+    {'E04_Area02_Floor_A_01','001_A_SM184_8','StaticMeshComponent0',-1,'Architecture/Xion/001_A_SM',-5270.922,
+        4159.724,94.003},
+},copies={
+    {'Under_P2','P2S00001_A_SM_E2','StaticMeshComponent0',-1,'/Game/SBO_World/E2Bake/001_A_SM_E2',-5270.922,4159.724,
+        94.003},
 }},
 }

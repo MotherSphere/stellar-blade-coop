@@ -19,10 +19,11 @@
 -- rows of E04_Area02_Object_F_04's Actor_1 (two crates, two fence panels, the tarp, a barrel), no door piece and no
 -- wall panel, its waypoint the middle of the gate's plane. With it the list holds 68 rows: 28 whole components and 40
 -- instances of 31 instanced components, in 14 sublevels.
--- E2, the second way down, comes after it: the level Under_P2 of the eleventh full test build, one row (the sign of
--- E04_Area02_Object_A_01's Actor_0, a whole component), its waypoint the rim's walked point. With it the list holds 69
--- rows: 29 whole components and 40 instances of 31 instanced components, in the same 14 sublevels (D029 has a row in
--- E04_Area02_Object_A_01 too).
+-- E2, the second way down, comes after it: the level Under_P2, two rows of whole components (SB's door unit 031_C of
+-- E04_Area02_Object_A_01's Actor_0, the wall shell 001_A_SM184_8 of E04_Area02_Floor_A_01, named by its component
+-- StaticMeshComponent0, its place in the world) and the shell's copy in Under_P2. Its waypoint is the yard point in
+-- front of the door. With it the list holds 70 rows: 30 whole components and 40 instances of 31 instanced components,
+-- in 15 sublevels (D029 has a row in E04_Area02_Object_A_01 too). Only E2 holds a copy.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local List=require('world.maps.sboxion.rooms.list')
 local BESIDE={D111=true,D109=true,D029=true}
@@ -30,7 +31,8 @@ for _,room in ipairs(List) do
     local keys={}
     for k in pairs(room) do keys[#keys+1]=k end
     table.sort(keys)
-    local want=BESIDE[room.name] and 'beside level name rows' or 'level name rows'
+    local want=BESIDE[room.name] and 'beside level name rows' or room.name=='E2' and 'copies level name rows'
+        or 'level name rows'
     assert(table.concat(keys,' ')==want,tostring(room.name)..' holds '..table.concat(keys,' '))
     assert(room.beside==(BESIDE[room.name] and 'Xion_Rooms_D087' or nil),room.name..' beside '..tostring(room.beside))
 end
@@ -45,9 +47,9 @@ local SUM=2348.536-552.534+606.193-419.767-238.074+642.96-381.014-127.684+573.95
     -856.12-394.791+754.535+177.873+202.252-1652.16-808.573
 local G18_SUM=998.087+881.866-674.203+998.088+881.866-575.477+1088.62+750.618-677.787+1088.62+750.618-426.257
     +1049.84+744.198-559.249+1017.83+774.909-663.865
-local E2_SUM=-813.632-962.625-374.96
+local E2_SUM=6.971-611.494-598.941-5270.922+4159.724+94.003
 local ROWS={D011=4,D031=4,D081=4,D107=3,D158=8,D009=4,D049=5,D092=2,D036=3,D106=4,D039=1,D087=2,D111=6,D109=9,D029=3,
-    G18=6,E2=1}
+    G18=6,E2=2}
 local ORDER={'D011','D031','D081','D107','D158','D009','D049','D092','D036','D106','D039','D087','D111','D109','D029',
     'G18','E2'}
 local LEVEL={G18='Under_P1_Streets',E2='Under_P2'} -- The rooms' level is Xion_Rooms_<room>.
@@ -62,12 +64,14 @@ for i,room in ipairs(List) do
     for k,r in ipairs(room.rows) do
         local where=room.name..' row '..k
         local sublevel,actor,number,index,mesh,x,y,z,count=table.unpack(r)
+        local shell=room.name=='E2' and actor=='001_A_SM184_8' -- A StaticMeshActor: its component by name.
         assert(sublevel:match('^E04_Area02_%u%l+_%u_%d%d$'),where..': sublevel '..sublevel)
-        assert(actor:match('^Actor_%d$') or room.name=='D029' and actor=='Actor7*',where..': actor '..actor)
-        assert(math.type(number)=='integer' and number>=0 and math.type(index)=='integer',where..': numbers')
+        assert(actor:match('^Actor_%d$') or room.name=='D029' and actor=='Actor7*' or shell,where..': actor '..actor)
+        assert((math.type(number)=='integer' and number>=0 or shell and number=='StaticMeshComponent0')
+            and math.type(index)=='integer',where..': numbers')
         assert(mesh:match('^%u%l+/[%w_]+/%d%d%d_%u%l?_SM$'),where..': mesh '..mesh)
         assert(type(x)=='number' and type(y)=='number' and type(z)=='number',where..': place')
-        assert(math.abs(x)<3000 and math.abs(y)<3000 and math.abs(z)<1100,where..': a place inside its actor')
+        assert(shell or math.abs(x)<3000 and math.abs(y)<3000 and math.abs(z)<1100,where..': a place inside its actor')
         if index<0 then
             assert(index==-1 and #r==8,where..': a whole component has eight values')
             whole=whole+1
@@ -87,15 +91,15 @@ for i,room in ipairs(List) do
     end
     local door=room.rows[1][5]
     assert(door:find('^Architecture/Door/') or room.name=='D036' and door=='Architecture/Bar/005_A_SM'
-        or room.name=='G18' and door=='Deco/Box/013_A_SM' or room.name=='E2' and door=='Deco/Sign/030_A_SM',
+        or room.name=='G18' and door=='Deco/Box/013_A_SM',
         room.name..' starts with its door piece')
     local function size(t) local n=0 for _ in pairs(t) do n=n+1 end return n end
     assert(size(panels)<=1,room.name..' holds at most one wall panel')
 end
 local function size(t) local n=0 for _ in pairs(t) do n=n+1 end return n end
-assert(rows==69 and whole==29 and instances==40,rows..' rows, '..whole..' whole, '..instances..' instances')
-assert(size(components)==31 and size(sublevels)==14,size(components)..' components in '..size(sublevels)..' sublevels')
-assert(math.abs(sum-SUM-G18_SUM-E2_SUM)<0.0005,'The sum of the 69 places: '..sum)
+assert(rows==70 and whole==30 and instances==40,rows..' rows, '..whole..' whole, '..instances..' instances')
+assert(size(components)==31 and size(sublevels)==15,size(components)..' components in '..size(sublevels)..' sublevels')
+assert(math.abs(sum-SUM-G18_SUM-E2_SUM)<0.0005,'The sum of the 70 places: '..sum)
 local function same(r,want)
     for i,v in ipairs(want) do if r[i]~=v then return false end end
     return #r==#want
@@ -170,16 +174,22 @@ end
 assert(same(List[16].rows[3],{'E04_Area02_Object_F_04','Actor_1',8,0,'Deco/Fence/004_E_SM',1088.62,750.618,-677.787,2})
     and same(List[16].rows[5],{'E04_Area02_Object_F_04','Actor_1',37,-1,'Deco/Tarp/001_D_SM',1049.84,744.198,
     -559.249}),'The lower fence panel and the tarp of G18')
--- E2: the sign on the walk from the rim of the upper street to the stair tower.
-assert(#List[17].rows==1 and same(List[17].rows[1],{'E04_Area02_Object_A_01','Actor_0',139,-1,'Deco/Sign/030_A_SM',
-    -813.632,-962.625,-374.96}),'The sign of E2')
+-- E2: SB's door unit and the wall shell around it, then the shell's copy in Under_P2 at the shell's place. SB's sign
+-- of the older way (StaticMeshComponent_139) is no row: it stays.
+assert(#List[17].rows==2 and same(List[17].rows[1],{'E04_Area02_Object_A_01','Actor_0',96,-1,
+    'Architecture/Door/031_C_SM',6.971,-611.494,-598.941}) and same(List[17].rows[2],{'E04_Area02_Floor_A_01',
+    '001_A_SM184_8','StaticMeshComponent0',-1,'Architecture/Xion/001_A_SM',-5270.922,4159.724,94.003}),
+    'The door unit and the shell of E2')
+assert(#List[17].copies==1 and same(List[17].copies[1],{'Under_P2','P2S00001_A_SM_E2','StaticMeshComponent0',-1,
+    '/Game/SBO_World/E2Bake/001_A_SM_E2',-5270.922,4159.724,94.003}),'The shell\'s copy of E2')
+for i=1,16 do assert(List[i].copies==nil,List[i].name..' holds no copy') end
 -- The doors: coop xion status names the nearest one and the watch logs a stay of 5 s within 3 m of it.
 local D=require('world.maps.sboxion.data')
 local DOORS={D011={-10901.1,3360.9,411.6},D031={-5853.9,4.2,465.7},D081={-6971.5,1706.1,475.4},
     D107={8279.4,-5081.4,1374.1},D158={-4798.1,6916.7,595.5},D009={-12132.6,3785.0,541.9},
     D049={-3711.3,-52.4,346.9},D092={-1606.6,-2371.9,456.8},D036={-5705.1,7746.7,592.4},D106={7872.4,2974.4,1498.4},
     D039={-4743.0,-8.1,461.2},D087={-2313.0,-1273.4,456.8},D111={10639.6,889.7,1461.9},D109={9249.9,1493.5,1353.5},
-    D029={-6118.2,4972.3,212.0},G18={252.5,4407.5,-227.8},E2={-7812.0,5712.0,-167.0}}
+    D029={-6118.2,4972.3,212.0},G18={252.5,4407.5,-227.8},E2={-7095.9,5866.5,-307.3}}
 assert(#D.WAYPOINTS==21 and D.WAYPOINTS[1].name=='tie' and D.WAYPOINTS[4].name=='tree','The four older waypoints first')
 for i,room in ipairs(List) do
     local w,door=D.WAYPOINTS[4+i],DOORS[room.name]
