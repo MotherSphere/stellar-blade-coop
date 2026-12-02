@@ -83,6 +83,18 @@ do
     why="another player's pause"; Q.slow(false); assert(got[4].held and not got[4].photo)
     why='clock'
 end
+-- Snow: its amount goes to the parts as snow, the rain amount stays 0; on Spire 4 the snow falls too.
+do
+    local line='wx=on r=spire4 k=snow a=0.600 w=0.240 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
+    local got={}
+    local Q=Weather.new(setmetatable({status=function() return line end,
+        parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
+    why='clock'; eve={at=0x430,map='/game/art/bg/worldmap/level_p/b07'}; Q.slow(false)
+    assert(got[1].snow==0.6 and got[1].amount==0)
+    line='wx=on r=xion k=rain a=0.500 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
+    eve={at=0x440,map='/game/sbo_world/xion_p'}; Q.slow(false)
+    assert(got[2].snow==0 and got[2].amount==0.5)
+end
 -- coop weather bench, solo only: each kind set for 2 game hours, 60 s of ramp, then weather bench starts the measured
 -- window; 60 s later one log line with the wxt= numbers and the next kind; weather clear and a done line after toxic.
 -- Refused with no region; stopped when solo ends.

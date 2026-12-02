@@ -82,4 +82,31 @@ for _,l in ipairs(logs) do if l:find('not kept',1,true) then said=said+1 end end
 assert(said==1,'One line')
 -- off() with the drops alone (no system kept): the drops go too.
 R.off(); assert(not spawned[9].alive,'The drops destroyed')
+-- Falling snow: the same system's snow values once at the spawn, snow at 0.6 sets the snow rates and zero rain rates,
+-- no screen drops. A kind change (one kind a spell) fades the old rate out over 1 s while the new one comes.
+root,world={id=4},4; assets[Rain.SYSTEM]={name='system'}
+assert(Rain.SNOW==2000 and Rain.SNOW_DISTANT==1000)
+R.pass({amount=0,snow=0.6})
+local sys=spawned[#spawned-1]
+assert(sys.asset.name=='system' and spawned[#spawned].asset.name=='drops')
+assert(last('Snow Gravity Min')==-100 and last('Snow Gravity Max')==-200 and last('Snow Turbulence')==100)
+assert(last('Snow Size Min')==1 and last('Snow Size Max')==2)
+assert(near(last('Snow Spawn Rate'),Rain.SNOW*0.6) and near(last('Snow Distant Spawn Rate'),Rain.SNOW_DISTANT*0.6))
+assert(last('Rain Spawn Rate')==0 and last('Rain Distant Spawn Rate')==0 and last('Rain Splash Spawn Rate')==0)
+assert(shown[#shown].c==spawned[#spawned] and shown[#shown].on==false,'No screen drops in snow')
+-- Snow to rain: the snow rate goes 0.45, 0.3, 0.15, 0 of the full rate over 4 passes; the rain comes at once.
+R.pass({amount=0.5,snow=0})
+assert(near(last('Snow Spawn Rate'),Rain.SNOW*0.45) and near(last('Rain Spawn Rate'),Rain.RATE*0.5))
+assert(shown[#shown].on==true)
+R.pass({amount=0.5}); assert(near(last('Snow Spawn Rate'),Rain.SNOW*0.3))
+R.pass({amount=0.5}); R.pass({amount=0.5}); assert(last('Snow Spawn Rate')==0 and last('Snow Distant Spawn Rate')==0)
+local snows=count('Snow Spawn Rate')
+R.pass({amount=0.5}); assert(count('Snow Spawn Rate')==snows,'Faded once')
+-- Rain to snow the same way.
+R.pass({amount=0,snow=0.8})
+assert(near(last('Rain Spawn Rate'),Rain.RATE*0.375) and near(last('Snow Spawn Rate'),Rain.SNOW*0.8))
+for _=1,3 do R.pass({amount=0,snow=0.8}) end; assert(last('Rain Spawn Rate')==0)
+-- Covered, the snow fades as the rain does.
+R.pass({amount=0,snow=0.8,covered=true}); assert(near(last('Snow Spawn Rate'),Rain.SNOW*0.6))
+R.off(); assert(not sys.alive)
 print('world.weather rain_test ok')
