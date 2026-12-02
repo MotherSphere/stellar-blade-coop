@@ -20,8 +20,9 @@
 // +0xa21 not 1, not both +0xb60 and +0xb61 at 1, the row of the client's zone (FUN_141d01910 on the zone's FName at the
 // client's +0x68, null for None or no row) with its type (+0x25) at 3, then FUN_141cf29a0 on the client returning 1.
 // The bytes' meaning is unknown. The game thread calls the two functions only once the earlier tests pass, as the tick
-// does: FUN_141cf29a0 starts loads it keeps at the client's +0x35d0 and +0x35e0 when the zone's type is 3. A close needs only the client and its manager. The
-// client is read from its global, never through FUN_141a987d0, which allocates it when it is null.
+// does: FUN_141cf29a0 starts loads it keeps at the client's +0x35d0 and +0x35e0 when the zone's type is 3. A close
+// needs only the client and its manager. The client is read from its global, never through FUN_141a987d0, which
+// allocates it when it is null.
 // Pure, so tests/native/game/dev_panels_test.cpp checks the guard and the plan; eve/debug_game.inc makes the
 // calls on the game thread under its own SEH latch, on the pinned build only.
 #pragma once
