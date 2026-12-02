@@ -111,7 +111,9 @@ D.PROBES={'E04_DistantView_A_01','E04_DistantView_A_03'}
 -- listed). The gate E2 (rooms/list.lua) asks the pak gate for Under_P2. The twelfth build (1 December 2026, pak word
 -- 3915_7543095) holds the same 22 room levels on the same slots with the eleventh build's Xion_P. Only the contents of
 -- Under_P1_Streets, _Shops, _Blocks and Under_P2 changed (the plate joins districts 2 and 3 on foot), so the module
--- reads it as the eleventh.
+-- reads it as the eleventh. The thirteenth build (2 December 2026, pak word 4131_8546324) holds the same 22 room levels
+-- on the same slots with the same Xion_P. Only the contents of the seven underground levels changed (tidied floors,
+-- rails and loose pieces), so the module reads it as the eleventh too.
 D.VOLUMED={
     'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area02_Object_B_03',
     'E04_Area02_Object_D_09','E04_Area02_Object_E_01','E04_Area03_A_LD',
