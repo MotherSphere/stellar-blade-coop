@@ -362,7 +362,7 @@ function EquipPage.new(o)
     end
     -- Perf round (one local: the page's function is at Lua's 200 locals): n page ticks since the page went up
     -- (EquipPage.WARM), refused[look sig] = when a look the studio refused is asked again.
-    local pace={n=0,refused={},hints={}}
+    local pace={n=0,refused={},hints={},fmts={}}
     -- Perf round 5: input seen (EquipPage.SENSE): at, the clock of the last; bits, h, the pad bits and D-pad held at the
     -- last frame; depth, top, the stack at the last read; f, tile, our focused button and the tile panel's id then.
     -- listed: sb_list_shown's read kept for the frame part (on) while the stack stays (depth, top).
@@ -376,6 +376,15 @@ function EquipPage.new(o)
         k={a,b,id=id,key=key,text=text,short=short}
         pace.hints[slot]=k
         return k
+    end
+    -- Perf round 8 (run22: f_line 0.5 KB a pass while a closet sort is on): f:format(x) kept per slot, made again
+    -- only when f or x changes.
+    function pace.fmt(slot,f,x)
+        local k=pace.fmts[slot]
+        if k and k.f==f and k.x==x then return k.s end
+        k={f=f,x=x,s=f:format(x)}
+        pace.fmts[slot]=k
+        return k.s
     end
     function pace.ok(k) return pace.n>=math.min(k,EquipPage.WARM) end
     -- True once the cursor rested EquipPage.HOVER_WEAR s on the same row (kind, our row's id, the engine index) at
@@ -2385,7 +2394,7 @@ function EquipPage.new(o)
                 local t=(o.words and o.words() or {}).closet
                 local eq=t and t.equip
                 if eq and eq.hints and eq.sorts then
-                    local h=pace.hint('sort',eq.hints.sort:format(eq.sorts[sort]),'UI_FaceButton_Top')
+                    local h=pace.hint('sort',pace.fmt('sort',eq.hints.sort,eq.sorts[sort]),'UI_FaceButton_Top')
                     line=line or {}
                     table.insert(line,1,h)
                 end
@@ -2396,7 +2405,7 @@ function EquipPage.new(o)
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 if eq and eq.hints and eq.sorts then
                     line=line or {}
-                    table.insert(line,1,pace.hint('region_sort',eq.hints.sort:format(region_label(e) or ''),
+                    table.insert(line,1,pace.hint('region_sort',pace.fmt('region_sort',eq.hints.sort,region_label(e) or ''),
                         'UI_FaceButton_Top','region_sort'))
                     local row=region.selected()
                     if row and row.fit and row.slot then

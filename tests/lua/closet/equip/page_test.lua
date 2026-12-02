@@ -4052,6 +4052,30 @@ return run('page', {
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         ok(kb < 0.5, ('%.3f KB a frame'):format(kb))
     end,
+    -- Perf round 8 (run22: f_line 0.5 KB a pass idle while a closet sort is on): the sort hint's text is formatted
+    -- once a change, not each frame.
+    an_idle_frame_with_a_closet_sort_formats_no_hint = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local laps, last = {}, 0
+        local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+        local p, s = make({}, nil, {engine = true, lap = lap,
+            real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        local function step(n)
+            for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end
+        end
+        W.inven.SortIndex = 0; step(12)
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; step(12)
+        W.inven.SortIndex = 0; W.label.t = 'Default'; step(24)
+        eq(p.sort(), 'custom')
+        local format, n = string.format, 0
+        string.format = function(...) n = n + 1; return format(...) end
+        step(40)
+        string.format = format
+        EquipPage.TICK = tick
+        eq(n, 0, 'no format in 40 idle frames')
+    end,
     -- Perf round 8 (run22: equip 3.8 KB a pass idle before the Hair Salon, 13.2 after; f_focus 0.9 -> 5.8, f_tile
     -- 0.4 -> 4.4): the left click that opens the Salon finds none of our buttons and left `clicked` set for good, so
     -- every frame read the focus, the hover and the detail panel. After that click and a new master, an idle grid frame
