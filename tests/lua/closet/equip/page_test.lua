@@ -4490,4 +4490,49 @@ return run('page', {
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         ok(after <= before + 0.05, ('%.3f KB a frame after, %.3f before'):format(after, before))
     end,
+    -- Perf round 10 (run30: f_input 2.1 KB a pass idle on the Presets Delete Yes/No page): on a real online page with
+    -- the pointer still, the kit ticks (its hover test, Page.under, and its draw) once an EquipPage.STILL s, not each
+    -- frame, and the pointer is read once a pass. A pointer move reaches the kit's hover test in the same frame.
+    an_idle_closet_page_frame_allocates_under_a_tenth_of_a_kb = function()
+        local Page = require('ui.kit.online_page')
+        local find, construct, under = StaticFindObject, StaticConstructObject, Page.under
+        StaticFindObject = function(path) if path:find('^/Script/UMG%.') then return any(path) end return find(path) end
+        StaticConstructObject = function() return any('widget') end
+        local unders = 0
+        Page.under = function(...) unders = unders + 1; return under(...) end
+        local good, why = pcall(function()
+            local laps, last = {}, 0
+            local function lap(name)
+                local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now
+            end
+            local p, s, L = make({}, true, {engine = true, lap = lap})
+            s.mouse = {500, 700}
+            L.on('clear_thumbs'); p.tick()
+            eq(p.pad('select'), true) eq(p.showing(), true)
+            local function step(n) for _ = 1, n do s.now = s.now + 0.009; p.tick() end end
+            step(40)
+            -- A Yes/No page has no slider: no pad level read for a held direction.
+            local levels = 0
+            s.levels = setmetatable({}, {__len = function() levels = levels + 1; return 0 end})
+            step(5)
+            eq(levels, 0, 'no pad level read on a Yes/No page')
+            s.levels = nil
+            local n = 220
+            unders = 0
+            collectgarbage('collect') collectgarbage('stop')
+            for k in pairs(laps) do laps[k] = 0 end
+            last = collectgarbage('count')
+            step(n)
+            collectgarbage('restart')
+            ok((laps.f_input or 0) / n < 0.1, ('f_input %.3f KB a frame'):format((laps.f_input or 0) / n))
+            ok(unders <= math.ceil(n * 0.009 / EquipPage.STILL) + 1, unders .. ' hover tests in ' .. n .. ' frames')
+            unders = 0
+            s.mouse = {520, 700}
+            s.now = s.now + 0.009; p.tick()
+            eq(unders, 1, 'a pointer move: the hover test in that frame')
+            eq(p.showing(), true)
+        end)
+        StaticFindObject, StaticConstructObject, Page.under = find, construct, under
+        if not good then error(why, 0) end
+    end,
 })

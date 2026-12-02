@@ -221,6 +221,10 @@ EquipPage.SENSE=0.3
 -- may still write its last tile into the detail panel or take the keys' focus: every frame reads, the tile's texts
 -- are written again each TICK, the focus goes back to our tile while no input came since the close.
 EquipPage.SETTLE=1
+-- Perf round 10 (run30: f_input 2.1 KB a pass on a closet page): s between two ticks of the online page while the
+-- pointer stays still (each tick there draws the page again: about 10 KB). A pointer move ticks it at once; the page's
+-- own presses draw at once.
+EquipPage.STILL=1
 local HIDDEN=2 -- ESlateVisibility.
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
@@ -373,6 +377,15 @@ function EquipPage.new(o)
     -- listed: sb_list_shown's read kept for the frame part (on) while the stack stays (depth, top).
     pace.sense={at=-math.huge,bits=0,h=0,depth=0,top=nil,f=nil,tile=false,
         listed={on=false,v=false,depth=0,top=nil}}
+    -- Perf round 10 (run30: f_input 2.1 KB a pass on a closet page): the pointer read once a pass (kx, ky; inpass,
+    -- read); tx, ty, the pointer at the kit's last tick; kdue, the kit's next tick with the pointer still.
+    pace.kdue=-math.huge
+    function pace.pointer()
+        if not o.pointer then return nil end
+        if not pace.inpass then return o.pointer() end
+        if not pace.read then pace.read=true; pace.kx,pace.ky=o.pointer() end
+        return pace.kx,pace.ky
+    end
     -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a hint table kept per slot while its
     -- fields stay; a new one a frame was garbage (closet/equip/hints.lua compares the fields, not the tables).
     function pace.hint(slot,a,b,id,key,text,short)
@@ -1064,7 +1077,7 @@ function EquipPage.new(o)
             local m=host()
             if not m then if o.sound then o.sound('refuse') end return false end
             kit=kit or Page.new({log=log,words=o.words,guide_words=o.guide_words or function() return {} end,
-                ctx=function() return {} end,theme=o.theme,pointer=o.pointer or function() end,
+                ctx=function() return {} end,theme=o.theme,pointer=pace.pointer,
                 sound=o.sound or function() end,
                 model=pm,at=EquipPage.AT,act=function(action,key,arg)
                     if action=='closet' then todo={key,arg} end
@@ -1088,6 +1101,7 @@ function EquipPage.new(o)
         how()
         stack[#stack+1]=e
         kit.show(true)
+        pace.kdue=-math.huge -- The kit's first tick on the new page at once.
         if pm.kind()=='confirm' then land('no','a Yes/No question opens on No') end
         self.hold(1)
         return not gone()
@@ -1468,8 +1482,7 @@ function EquipPage.new(o)
     -- The mouse read and off our region list's box (RegionList.AT): there the mouse moves the camera, a right press
     -- turns it (on the list a right click is back). No mouse read: false.
     local function off_list()
-        local x,y=nil,nil
-        if o.pointer then x,y=o.pointer() end
+        local x,y=pace.pointer()
         local A=RegionList.AT
         return x~=nil and y~=nil and not (x>=A.x and x<A.x+A.w and y>=A.y and y<A.y+A.h)
     end
@@ -2157,8 +2170,7 @@ function EquipPage.new(o)
         end
         local h=hints.hovered and hints.hovered()
         -- B21: SB's hint takes its hover a frame after the click; a hover starting within CLICK_HINT s acts (pass).
-        local px,py=nil,nil
-        if o.pointer then px,py=o.pointer() end
+        local px,py=pace.pointer()
         hint_wait=not h and {button=button,at=clock(),x=px,y=py} or nil
         if framing then -- Its hints are its mouse path; a drag moves the camera.
             if h then hint_act(h,button) end
@@ -2513,8 +2525,7 @@ function EquipPage.new(o)
             -- click on it. SB's list opened by that click: no page over it, logged (the next game check's evidence).
             if click_at then
                 local ca=click_at
-                local px,py=nil,nil
-                if o.pointer then px,py=o.pointer() end
+                local px,py=pace.pointer()
                 local moved=ca.x and px and py and math.abs(px-ca.x)+math.abs(py-ca.y)>=require('closet.equip.camera').DRAG
                 if #stack>0 or moved or clock()-ca.at>EquipPage.CLICK_FOCUS then click_at=nil
                 elseif hov then
@@ -2557,8 +2568,7 @@ function EquipPage.new(o)
             if hint_wait then
                 local hw=hint_wait
                 local id=clock()-hw.at<=EquipPage.CLICK_HINT and hints.hovered and hints.hovered()
-                local px,py=nil,nil
-                if o.pointer then px,py=o.pointer() end
+                local px,py=pace.pointer()
                 -- A pointer that moved Cam.DRAG units since the click is a drag or a move onto the hint: no act.
                 if hw.x and px and py and math.abs(px-hw.x)+math.abs(py-hw.y)>=require('closet.equip.camera').DRAG then
                     hint_wait,id=nil,nil
@@ -2713,11 +2723,19 @@ function EquipPage.new(o)
                     if stack[#stack]~=top0 then break end -- The rest would press the new page (Yes on Delete).
                 end
                 if #stack>0 then
-                    kit.tick(clock())
-                    -- Sliders: the left mouse button held drags (held_keys 512), a held direction repeats.
+                    -- The kit's hover look only after a pointer move; with the pointer still, a tick once a STILL s.
+                    local now,px,py=clock(),pace.pointer()
+                    if px~=pace.tx or py~=pace.ty or now>=pace.kdue then
+                        if now>=pace.kdue then pace.kdue=now+EquipPage.STILL end
+                        pace.tx,pace.ty=px,py
+                        kit.tick(now)
+                    end
+                    -- Sliders: the left mouse button held drags (held_keys 512), a held direction repeats. Only the
+                    -- outfit and Shape pages have sliders (no pad level read on the others).
                     local keys=o.held_keys and o.held_keys() or 0
-                    if kit.drag then kit.drag((keys//512)%2==1,clock()) end
-                    if kit.hold then kit.hold(held_dir(h),clock()) end
+                    if kit.drag then kit.drag((keys//512)%2==1,now) end
+                    local k=pm.kind()
+                    if kit.hold then kit.hold((k=='outfit' or k=='shape') and held_dir(h) or nil,now) end
                 end
                 gone()
             else
@@ -2762,7 +2780,9 @@ function EquipPage.new(o)
     -- every frame until a list read runs clean (the frames between two list reads too); one line with its traceback.
     function self.tick()
         if bulk and not (o.thumbs.running and o.thumbs.running()) then bulk=false; list.refresh() end
+        pace.inpass,pace.read=true,false
         local fine,e=xpcall(pass,debug.traceback)
+        pace.inpass=false
         if not fine then
             if not failed then failed=true; log('equip: tick: '..tostring(e)) end
             send(0)
