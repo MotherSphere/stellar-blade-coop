@@ -7,11 +7,17 @@
 -- then nothing. When solo ends it asks weather clear once. weather=off and daynight=off count in solo only: when an
 -- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
--- tell(build) (a notice in the menu's language).
+-- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/ and air/: pass(s) each
+-- pass with s={amount, covered, photo, stopped, engine (the map's core/regions.lua flag), world (EVE's address)},
+-- off() at coop off), now() (seconds, os.time by default). coop weather bench, solo only: each kind of BENCH set
+-- for 2 game hours, BENCH_S of ramp, then weather bench starts the measured window (the native frame times start
+-- again) and BENCH_S later one log line gives its wxt= numbers; the next kind follows. It stops with solo or coop off.
 local Rule=require('world.weather.rule')
 local Regions=require('core.regions')
 local Weather={}
-local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear]'
+local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | bench]'
+local BENCH,BENCH_S={'clear','rain','storm','snow','sand','toxic'},60
+local DRAWN={on=true,held=true,still=true}
 local REFUSED='refused outside solo: the weather stays on in an online session, a match and the realm'
 
 function Weather.new(o)
@@ -20,6 +26,29 @@ function Weather.new(o)
     local eve_at,region=false,nil -- EVE's address (false before the first pass) and her map's region.
     local state,stopped=nil,false
     local was_solo,locked=nil,false -- Solo at the last pass; the lock on a setting that is off, outside solo.
+    local bench=nil -- The running bench: i (its kind), at (when its step began), measuring.
+    local now=o.now or os.time
+
+    local function bench_pass()
+        if not bench or now()-bench.at<BENCH_S then return end
+        bench.at=now()
+        if not bench.measuring then
+            bench.measuring=true
+            o.ask('weather bench')
+            return
+        end
+        local t=Rule.bench(o.status())
+        o.log(t and string.format('weather bench: %s frame p50 %d us p95 %d us p99 %d us, %d frames',BENCH[bench.i],
+            t.p50,t.p95,t.p99,t.n) or 'weather bench: '..BENCH[bench.i]..': the native part gives no wxt line')
+        bench.i,bench.measuring=bench.i+1,false
+        if bench.i>#BENCH then
+            bench=nil
+            o.ask('weather clear')
+            o.log('weather bench: done')
+            return
+        end
+        o.ask('weather set '..BENCH[bench.i]..' 2')
+    end
 
     local function send(want,text)
         if want~=asked then
@@ -32,9 +61,10 @@ function Weather.new(o)
     function self.slow(off)
         if off then
             if not stopped then
-                stopped,state,region=true,nil,nil
+                stopped,state,region,bench=true,nil,nil,nil
                 asked=nil -- Asked once more whatever came before.
                 send('weather want none 127 0','weather: none (coop off)')
+                for _,p in ipairs(o.parts or {}) do p.off() end
             end
             return
         end
@@ -63,6 +93,18 @@ function Weather.new(o)
         local _,index=Rule.sky_bits(state,region)
         send('weather want '..state..' '..index..' 0',
             'weather: '..state..(region and ' in '..region.name or '')..' ('..why..')')
+        if o.parts then
+            local n=Rule.native(o.status())
+            -- covered: the roof rule comes with stage 3's Task 3.3.
+            local s={amount=n and n.k=='rain' and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
+                stopped=not DRAWN[state],engine=region~=nil and region.engine,world=eve_at}
+            for _,p in ipairs(o.parts) do p.pass(s) end
+        end
+        if bench and not solo then
+            bench=nil
+            o.log('weather bench: stopped (solo ended)')
+        end
+        bench_pass()
     end
 
     -- The native part's wx= line as a table, or nil.
@@ -100,6 +142,14 @@ function Weather.new(o)
             local ok,why=o.ask('weather set '..kind..' '..h)
             if not ok then return false,'coop weather set: not asked: '..tostring(why) end
             return true,string.format('weather: %s for %d game hours, a test until coop weather clear',kind,h)
+        elseif word=='bench' then
+            if not o.solo() then return false,'coop weather bench: '..REFUSED end
+            if not region then return false,'coop weather bench: no weather region on this map' end
+            local ok,why=o.ask('weather set '..BENCH[1]..' 2')
+            if not ok then return false,'coop weather bench: not asked: '..tostring(why) end
+            bench={i=1,at=now(),measuring=false}
+            return true,'weather: bench of '..#BENCH..' kinds, '..(#BENCH*2)..
+                ' minutes; stand still, one log line a kind'
         elseif word=='clear' then
             if not o.solo() then return false,'coop weather clear: '..REFUSED end
             local ok,why=o.ask('weather clear')

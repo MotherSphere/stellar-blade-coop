@@ -37,5 +37,9 @@ int main() {
   assert(weather::forecast_line(c, 1) == "wxf=desert:sand:1763380920:1763381370");
   assert(weather::forecast_line(c, 2) ==
          "wxf=desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000");
+
+  // 4. The bench's wxt= line: frame p50, p95, p99 in us and the frame count of the window.
+  assert(weather::bench_line(16667, 17012, 33340, 3598) == "wxt=p50=16667 p95=17012 p99=33340 n=3598");
+  assert(weather::bench_line(0, 0, 0, 0) == "wxt=p50=0 p95=0 p99=0 n=0");
   return 0;
 }

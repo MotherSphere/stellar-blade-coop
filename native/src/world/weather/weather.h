@@ -1,7 +1,7 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// The weather's state words and its two status lines, free of Windows, tested by
+// The weather's state words and its status lines, free of Windows, tested by
 // tests/native/world/weather/weather_test.cpp. The weather itself is the shared calendar's (game/worldclock.h): every
 // PC computes the same one from the same clock, with no network line. Lua (world/weather/rule.lua) reads the lines.
 #pragma once
@@ -48,6 +48,13 @@ inline std::string forecast_line(const worldclock::Coming *c, int n) {
          std::to_string(c[i].from_ms / 1000) + ":" + std::to_string(c[i].to_ms / 1000);
   }
   return s;
+}
+
+// The wxt= row of coop weather bench, no newline: the window's frame p50, p95, p99 in us and its frame count.
+inline std::string bench_line(uint32_t p50, uint32_t p95, uint32_t p99, int n) {
+  char b[96];
+  std::snprintf(b, sizeof b, "wxt=p50=%u p95=%u p99=%u n=%d", unsigned(p50), unsigned(p95), unsigned(p99), n);
+  return b;
 }
 
 } // namespace coop::weather
