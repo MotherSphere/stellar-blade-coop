@@ -2251,7 +2251,13 @@ function EquipPage.new(o)
             end
             l3=l
             local f=sense.f
-            if live then f=#stack==0 and buttons.focused and buttons.focused() or nil end
+            if live then f=#stack==0 and buttons.focused and buttons.focused() or nil
+            elseif #stack==0 and buttons.focus_seen then
+                -- Review of 807ecca5: a focus move no input showed (the left stick, a key tap under a frame) is seen at
+                -- once (level's hold 3 before an Enter or A reaches SB's Confirm on our tile); the frames after read all.
+                f=buttons.focus_seen(f)
+                if f~=sense.f then sense.at=t end
+            end
             -- B4 round 2: our tile focused at the pass after sb_took (the button's focus came after the click's read):
             -- SB's list takes it back once more.
             if refocus then

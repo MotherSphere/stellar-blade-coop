@@ -157,6 +157,7 @@ local function make(w, real, opts)
     local B = {focuses = {}, ticks = 0, stops = 0, forgets = 0}
     function B.tick() B.ticks = B.ticks + 1 end
     function B.focused() return B.focus_id end
+    function B.focus_seen() B.seen = (B.seen or 0) + 1; return B.focus_id end
     function B.hovered() return B.hover_id end
     function B.focus(id) B.focuses[#B.focuses + 1] = id end
     function B.forget() B.forgets = B.forgets + 1 end
@@ -3958,8 +3959,20 @@ return run('page', {
         local reads, focused = 0, B.focused
         B.focused = function() reads = reads + 1; return focused() end
         B.focus_id = 'head'
+        B.seen = 0
         s.now = s.now + 0.01; p.tick()
-        eq(reads, 0, 'no input: not read') eq(held(s), 0)
+        -- Review of 807ecca5: a focus move with no input (the left stick, a key tap under a frame) is seen by
+        -- focus_seen at that frame: SB's Confirm is held before an Enter or A reaches our tile.
+        eq(B.seen, 1, 'no input: the cheap read') eq(held(s), 3, 'moved with no input: held at once')
+        eq(reads, 0, 'focused() not read at that frame')
+        s.now = s.now + 0.01; p.tick()
+        eq(reads, 1, 'the frame after the move reads all') eq(held(s), 3)
+        B.focus_id = nil
+        s.now = s.now + EquipPage.SENSE + 0.01; p.tick()
+        reads = 0
+        s.now = s.now + 0.01; p.tick()
+        eq(reads, 0, 'quiet: focused() not read') eq(held(s), 0)
+        B.focus_id = 'head'
         p.pad('down') reads = 0 -- Its own read (on_button) aside.
         s.now = s.now + 0.01; p.tick()
         eq(reads, 1, 'read after a pad word') eq(held(s), 3, "our tile: SB's Confirm held")

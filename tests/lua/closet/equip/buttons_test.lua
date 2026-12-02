@@ -210,6 +210,29 @@ return run('buttons', {
         box.children[1].btn.hover = false
         b.focus('body') eq(F.count('SetUserFocus WB_Equip_LookButton_C'), 1)
     end,
+    -- Review of 807ecca5: focus_seen(prev) answers our focused button as focused() does, reading our rows first and
+    -- no tile while the focus is on SB's tiles.
+    focus_seen_reads_the_rows_then_the_kept_tile = function()
+        F.reset()
+        local p = F.page({})
+        local b = make(p, {'head', 'body'})
+        b.tick() b.tick()
+        local box = p.main.VerticalBox_0.children[4]
+        local tiles = 0
+        for _, t in ipairs(box.children) do
+            local f = t.HasKeyboardFocus
+            t.HasKeyboardFocus = function(self) tiles = tiles + 1; return f(self) end
+        end
+        eq(b.focus_seen(nil), nil, 'no focus on ours') eq(tiles, 0, 'no tile read')
+        box.children[2].focus = true
+        eq(b.focus_seen(nil), 'body', 'a move onto ours seen')
+        tiles = 0
+        eq(b.focus_seen('body'), 'body', 'kept') eq(tiles, 1, 'one tile read while it keeps the focus')
+        box.children[2].focus, box.children[1].focus = false, true
+        eq(b.focus_seen('body'), 'head', 'a move between ours seen')
+        box.children[1].focus = false
+        eq(b.focus_seen('head'), nil, 'back on SB')
+    end,
     -- S5 (game check of 2779a9bc): under(x, y) finds our tile by its on-screen rectangle (cached geometry through
     -- SlateBlueprintLibrary's LocalToViewport, the pointer's units) with no hover read; a tile whose rectangle reads
     -- empty is no hit and says so.

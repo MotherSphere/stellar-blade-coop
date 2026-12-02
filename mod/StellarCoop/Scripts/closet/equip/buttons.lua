@@ -48,7 +48,7 @@
 -- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
 --     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
--- Buttons.new(o) -> {tick(), focused() -> region|nil, hovered() -> region|nil, under(x, y) -> region|nil, line,
+-- Buttons.new(o) -> {tick(), focused() -> region|nil, focus_seen(prev) -> region|nil, hovered() -> region|nil, under(x, y) -> region|nil, line,
 --     sb_hovered() -> bool, info() -> string,
 --     focus(region), forget(), stop()}
 local U=require('core.unreal')
@@ -718,6 +718,23 @@ function Buttons.new(o)
         for _,k in ipairs(kept) do
             if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
         end
+    end
+    -- Review of 807ecca5 (a stick move or a key tap shorter than a frame moves the focus with no input the page sees):
+    -- the page's frames between its reads ask this, not focused(). Our focused button, or nil, with one read a row of
+    -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
+    function self.focus_seen(prev)
+        local any=false
+        for _,r in ipairs(rows) do
+            if live(r) and r.w:HasFocusedDescendants() then any=true; break end
+        end
+        if not any then return nil end
+        for _,k in ipairs(kept) do
+            if k.id==prev then
+                if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return prev end
+                break
+            end
+        end
+        return self.focused()
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
     -- game check of 1f93a90: a click on our button read no hover on the user widget). info() logs each read at a click

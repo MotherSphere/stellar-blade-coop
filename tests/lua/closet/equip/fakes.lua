@@ -265,7 +265,17 @@ function F.panel(name)
     function w:SetUserFocus() call('SetUserFocus ' .. name) end
     function w:SetClipping(v) self.clip = v end
     function w:HasKeyboardFocus() return self.focus == true end
-    function w:HasFocusedDescendants() return false end
+    -- As Slate's focus path: a child with the focus or with a focused descendant (the plain fakes: no garbage of the
+    -- fakes' own in a heap test).
+    function w:HasFocusedDescendants()
+        local cs = rawget(self, 'children')
+        for i = 1, cs and #cs or 0 do
+            local c = F.real(cs[i])
+            if type(c) == 'table' and (rawget(c, 'focus') == true
+                or (rawget(c, 'HasFocusedDescendants') and c.HasFocusedDescendants(c))) then return true end
+        end
+        return false
+    end
     function w:IsHovered() return self.hover == true end
     function w:IsA(c) return c == F.IMAGE and name:find('^Image') ~= nil end
     return w
