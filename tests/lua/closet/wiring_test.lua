@@ -265,6 +265,40 @@ local tests = {
         eq(given.dress.packs(true), true, 'the catalogue stays while the check goes on')
         ok(given.packs.size, 'the loader can size a pack')
     end,
+    -- Review of 01c37afe: the stock read's env finds through core/unreal.lua's object_at (the soft path, a name-hash
+    -- find), the walk (StaticFindObject) only where object_at cannot tell; one line gives the read's time and routes.
+    the_stock_read_finds_by_the_soft_path = function()
+        local U = require('core.unreal')
+        local object_at, walk = U.object_at, StaticFindObject
+        local asks, walks = {}, 0
+        U.object_at = function(p) asks[#asks + 1] = p; return 'in memory', true end
+        StaticFindObject = function() walks = walks + 1 end
+        local was = package.loaded['closet.head.stock']
+        local find
+        package.loaded['closet.head.stock'] = {env = function(_, f) find = f; return {} end,
+            build = function() eq(find('/Game/X.X'), 'in memory'); return {} end, loc_key = function() end}
+        local good, why = pcall(function()
+            local M, _, _, given = wire({}, {['closet.head.stock'] = true})
+            given.step_done = true
+            M.closet.tick()
+            M.hud_shown = true
+            M.closet.tick()
+            same(asks, {'/Game/X.X'}, 'found by object_at') eq(walks, 0, 'no walk')
+            U.object_at = function() return nil, nil end -- No pawn for its proof yet.
+            find('/Game/Y.Y')
+            eq(walks, 1, 'object_at cannot tell: the walk')
+            local said = 0
+            for _, l in ipairs(given.printed or {}) do
+                if l:find('stock: read in %d+ ms: 1 find%(s%) through object_at, 0 by the walk %(review of 01c37afe%)') then
+                    said = said + 1
+                end
+            end
+            eq(said, 1, 'one line with the time and routes')
+        end)
+        U.object_at, StaticFindObject = object_at, walk
+        package.loaded['closet.head.stock'] = was
+        ok(good, why)
+    end,
     -- Review of 57f3c169: the hints' key icons load one a frame on the title screen only, never in a world (a load of
     -- about 55 ms there is a frame over 16 ms in play), on a loading screen or in a photo.
     the_key_icons_preload_on_the_title_screen_only = function()

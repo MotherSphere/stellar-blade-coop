@@ -658,8 +658,10 @@ local ITEM_STRINGS = '/Game/Local/Localize/ItemStringTable.ItemStringTable'
 -- build 26123051). One in memory only is asked (game_text needs it found).
 local OTHER_STRINGS = {'StringTable_UI', 'CharacterStringTable', 'StringTable_Seq', 'QuestStringTable',
     'EffectStringTable', 'SkillStringTable', 'StringTable_Records', 'StringTable_Activity'}
-function Stock.env(log)
-    local function find(path) return U.valid(StaticFindObject(path)) end
+-- find (review of 01c37afe: closet/wiring.lua gives core/unreal.lua's object_at, a name-hash find) -> the object in
+-- memory or nil, for both the find and the load; nil: UE4SS's StaticFindObject, a walk of the object array.
+function Stock.env(log,find)
+    find=find or function(path) return U.valid(StaticFindObject(path)) end
     return {find = find, log = log,
         load = function(path)
             local o = find(path)

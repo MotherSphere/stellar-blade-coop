@@ -158,6 +158,29 @@ local tests = {
         eq(wanted[1], '/Game/A/MI.MI', 'in the read order') eq(wanted[2], Stock.FACE_MESH) eq(#wanted, n + 1)
         ok(loads == 0, 'the env made nothing at its build')
     end,
+    -- Review of 01c37afe: the env's find and load go through the find given (closet/wiring.lua: core/unreal.lua's
+    -- object_at, the soft path), never UE4SS's StaticFindObject (a walk of the object array); a miss loads, then finds
+    -- again through it.
+    the_env_finds_and_loads_through_the_find_given = function()
+        local saved_find, saved_load = StaticFindObject, LoadAsset
+        local walks, loads, finds, mem = 0, {}, {}, {}
+        StaticFindObject = function() walks = walks + 1 end
+        LoadAsset = function(p) loads[#loads + 1] = p; mem[p] = {IsValid = function() return true end,
+            type = function() return 'UObject' end} end
+        local good, why = pcall(function()
+            local env = Stock.env(function() end, function(p) finds[#finds + 1] = p; return mem[p] end)
+            eq(env.find('/Game/T.T'), nil)
+            ok(env.load('/Game/M.M') == mem['/Game/M.M'], 'loaded, then found')
+            same(loads, {'/Game/M.M'}) same(finds, {'/Game/T.T', '/Game/M.M', '/Game/M.M'})
+            ok(env.load('/Game/M.M') == mem['/Game/M.M']) eq(#loads, 1, 'in memory: no load')
+            eq(walks, 0, 'no StaticFindObject')
+            -- No find given: the walk as before.
+            Stock.env(function() end).find('/Game/T.T')
+            eq(walks, 1)
+        end)
+        StaticFindObject, LoadAsset = saved_find, saved_load
+        ok(good, why)
+    end,
     -- Perf round 13: the preload runs a step a frame: the probe alone, then the asks and the polls each to the budget;
     -- it ends once every path is in, at its wait, at an ask that raises or a load that cannot be told.
     the_preload_asks_then_waits_a_step_a_frame = function()

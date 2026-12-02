@@ -420,11 +420,36 @@ local function merge()
     Fits.use(merged)
 end
 local stock_step=nil -- The async preload before the stock read (Stock.preload), or nil.
+-- Review of 01c37afe: the stock read and its preload find through core/unreal.lua's object_at (the soft path, a
+-- name-hash find), not UE4SS's StaticFindObject, a walk of the object array (25 to 35 ms a path not in memory: run32's
+-- 'stock 5079 ms' are about 28.5 ms for each of its 178 loads, 'Asset loaded' lines 25 ms apart). The object in memory
+-- or nil, and whether object_at could tell (no pawn for its proof yet: not).
+local function stock_find(p,pc)
+    local ok,x,told=pcall(require('core.unreal').object_at,p,pc)
+    if ok and told~=nil then return x,true end
+    return nil,false
+end
+-- Stock.env over stock_find, the walk where it cannot tell; n.soft and n.walk count the finds of each.
+local function stock_env(n)
+    local U=require('core.unreal')
+    local got,pc=pcall(U.controller)
+    pc=got and pc or nil
+    return Stock.env(say,function(p)
+        local x,told=stock_find(p,pc)
+        if told then n.soft=n.soft+1; return x end
+        n.walk=n.walk+1
+        return U.valid(StaticFindObject(p))
+    end)
+end
 local function build_stock()
     stock_step=nil
     timer.part('stock',function()
-        local ok,items,why=pcall(function() return Stock.build(Stock.env(say)) end)
+        local t0,n=os.clock(),{soft=0,walk=0}
+        local ok,items,why=pcall(function() return Stock.build(stock_env(n)) end)
         if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
+        -- The next game check times the read (the preload's probe has its own line).
+        say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe)')
+            :format((os.clock()-t0)*1000,n.soft,n.walk))
     end)
 end
 local PACKS_BUDGET=0.004 -- s of pack reading a frame.
@@ -444,12 +469,8 @@ local function stock_preloaded()
         local eve=pc and U.valid(pc:K2_GetPawn())
         if not eve then return true end
         local uuid=0
-        local function find(p) -- The object in memory (or nil) and whether that could be told.
-            local ok,x,proven=pcall(U.object_at,p,pc)
-            if not ok or proven==nil then return nil,false end
-            return x,true
-        end
-        local env=Stock.env(say)
+        local function find(p) return stock_find(p,pc) end
+        local env=stock_env({soft=0,walk=0})
         env.in_memory=function(p) return (find(p)) end
         stock_step=Stock.preload({wanted=function() return Stock.wanted(env) end,
             ask=function(p)
