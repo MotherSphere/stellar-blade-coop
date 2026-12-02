@@ -164,6 +164,8 @@ constexpr size_t kMaxRemote = kMatchMembers - 1;
 constexpr int kMaxMembers = 4;
 constexpr char kModeKey[] = "sbo_mode", kStateKey[] = "sbo_state", kMapKey[] = "sbo_map";
 constexpr char kRoomKey[] = "sbo_room", kHallKey[] = "sbo_hall";
+// A private match lobby whose creator pinned the hour: the minute of the game day, 0 to 1439 (minute_word).
+constexpr char kHourKey[] = "sbo_hour";
 // A mode: its name in kModeKey, the players its round needs at least, and its map until stage 4 adds arenas. The score
 // attack's and the Doro race's map word is lobby: their rounds play in the room the members wait in
 // (online/modes/scoreattack/, online/modes/race/match/).
@@ -600,6 +602,14 @@ inline bool number(std::string_view text, uint64_t &out) {
     value = value * 10 + digit;
   }
   out = value;
+  return true;
+}
+// A minute of the game day as kHourKey and match create carry it: digits with no leading zero, 0 to 1439.
+inline bool minute_word(std::string_view text, int &out) {
+  uint64_t v = 0;
+  if (!number(text, v) || v > 1439 || (text.size() > 1 && text[0] == '0'))
+    return false;
+  out = int(v);
   return true;
 }
 
@@ -1087,7 +1097,8 @@ enum class Command {
   weather
 };
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
-// one), "match create <mode> <room> <hall>" (a private match lobby joined with its code), "match cancel" (forget the
+// one), "match create <mode> <room> <hall> [minute]" (a private match lobby joined with its code; the minute pins the
+// hour of the game day for its members, kHourKey), "match cancel" (forget the
 // search) and "match end" (the host ends the round in play). The mode is one word; the link checks it against kModes.
 // The room and hall are Lua's words for the lobby map and the lobby pak's version (kRoomKey, kHallKey). mute: "mute
 // <SteamID>" and "unmute <SteamID>", in any lobby: that member's chat lines are dropped here, or heard again, for the
@@ -1232,6 +1243,7 @@ struct Request {
   BikeAsk bike = BikeAsk::load; // bike: what.
   MatchAsk match = MatchAsk::search; // match: what.
   std::string mode, room, hall; // match search, match create: the mode's word, the lobby map's, the lobby pak's.
+  int hour = -1;                // match create: the pinned minute of the game day, -1 for the clock.
   SboAsk sbo = SboAsk::on;      // sbo: what.
   uint64_t address = 0;         // sbo enter: SB's save manager, as Lua read it.
   uint32_t point_index = 0, point_number = 0; // sbo warp: the start point's FName.
@@ -1496,10 +1508,13 @@ inline Request parse_request(std::string text) {
       return r;
     }
   Request r;
-  std::string f[5];
+  std::string f[6];
+  const bool pinned = split(text, f, 6, nullptr) && f[1] == "create" && minute_word(f[5], r.hour);
+  if (!pinned)
+    r.hour = -1;
   if (text == "match cancel" || text == "match end") {
     r.command = Command::match, r.match = text[6] == 'c' ? MatchAsk::cancel : MatchAsk::end;
-  } else if (split(text, f, 5, nullptr) && f[0] == "match" && (f[1] == "search" || f[1] == "create") &&
+  } else if ((pinned || split(text, f, 5, nullptr)) && f[0] == "match" && (f[1] == "search" || f[1] == "create") &&
              std::all_of(f + 2, f + 5, [](const std::string &w) { return alias_word(w) && w.size() <= kMaxToken; })) {
     r.command = Command::match, r.match = f[1] == "search" ? MatchAsk::search : MatchAsk::create, r.mode = f[2];
     r.room = f[3], r.hall = f[4];

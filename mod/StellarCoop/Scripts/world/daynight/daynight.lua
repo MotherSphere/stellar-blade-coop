@@ -12,6 +12,7 @@
 -- load(path), exists(path), cps (the third-party plugin's file), level(package) -> the streaming level of a sublevel in
 -- EVE's world or nil, stars_ready() -> the star material can be had without a load on the game thread (the keep's),
 -- solo() -> no online session, match or realm (daynight=off and coop daynight off count only then; absent: solo),
+-- match_hour() -> a private match's pinned minute or nil (online.lobby's; absent: none),
 -- weather() -> the weather flag and region index the cycle's ask carries (world/weather's sky_bits), nothing while
 -- that module is off. A cycle or hour ask ends with <dark> <wx> <region> when one differs from 50, 0, 127 (the values
 -- the native part reads for a line without them).
@@ -629,6 +630,7 @@ function Daynight.new(o)
             s.photo=o.photo()~='0'
             s.frozen=o.frozen()
             s.night=o.night()
+            s.match_hour=o.match_hour and o.match_hour() or nil
         end
         local want,reason=Rule.decide(s)
         if want:find('^sky cycle') or want:find('^sky hour') then

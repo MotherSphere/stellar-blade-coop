@@ -84,8 +84,8 @@ function Rule.terrace_sun(el,k,original)
 end
 
 -- The request for the native part with its reason, for s={setting, test ('on'|'off'|nil), solo, pinned (minute|nil),
--- map, photo, frozen, night, lobby, story_night, zt (the native line's zone type, nil before a read)}. First match
--- wins. A Boss Challenge zone (zt 5) on a map with SB's env settings and the training room (zt 2) keep SB's light;
+-- map, photo, frozen, night, lobby, story_night, zt (the native line's zone type, nil before a read), match_hour (a
+-- private match's pinned minute, nil for none)}. First match wins. A Boss Challenge zone (zt 5) on a map with SB's env settings and the training room (zt 2) keep SB's light;
 -- SBO's halls are type-5 zones with engine rows: they keep the cycle. The setting and coop daynight off count in solo
 -- only (solo nil: no link, solo): an online session, a match and the realm keep the cycle. SB's screens, talks and cutscenes are no input: the
 -- world stays in view behind them (SB's menu studio has no sun and no fog). Photo mode holds the hour, so does frozen:
@@ -104,6 +104,7 @@ function Rule.decide(s)
     if s.frozen then return 'sky hold',"another player's pause" end
     local tail=' '..row.hz..' '..row.heading
     if s.pinned then return 'sky hour '..s.pinned..tail,'pinned' end
+    if s.match_hour then return 'sky hour '..s.match_hour..tail,'match hour' end
     if s.night then return 'sky hour 0'..tail,'Night Operation' end
     return 'sky cycle'..tail,'clock'
 end

@@ -382,6 +382,14 @@ assert(lb.o.view().room=='station' and settings_text==settings_before,'Not a coo
 lb.o.act({request='match search ffa',lobby=true})
 lb.o.act({request='match create ffa',lobby=true})
 assert(sb.created=='match create ffa station' and asked[#asked]=='match search ffa hotel 47101_5096',sb.created)
+-- private_hour_row_cycles: the hour picked on C goes with the Private match as a minute; the clock sends none.
+lb.o.act({set='hour',value='540'})
+assert(lb.o.view().hour=='540' and settings_text==settings_before,'Not a coop-settings.txt setting')
+lb.o.act({request='match create ffa',lobby=true})
+assert(sb.created=='match create ffa station 540',sb.created)
+lb.o.act({set='hour',value='clock'})
+lb.o.act({request='match create ffa',lobby=true})
+assert(sb.created=='match create ffa station',sb.created)
 sb.hall=nil
 lb.o.act({request='mute '..HER})
 assert(asked[#asked]=='mute '..HER and lb.o.view().last=='create')

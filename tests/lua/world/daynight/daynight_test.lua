@@ -596,7 +596,19 @@ do
         'The dome found again at the same address gets a star layer again')
     objects[DOME],streamed[package(DOME)]=dome_actor,nil
 end
--- 26. The native line's zone type: a Boss Challenge zone keeps SB's light, the cycle comes back once EVE leaves it.
+-- 26. A private match's pinned hour (online.lobby's match_hour): its minute asked, reason match hour; gone, the clock.
+do
+    eve=new_eve(0xC00,W)
+    local D7=Daynight.new(o)
+    o.match_hour=function() return 570 end
+    D7.slow(false)
+    assert(asked[#asked]=='sky hour 570 8 0' and D7.reason()=='match hour',asked[#asked])
+    o.match_hour=function() return nil end
+    D7.slow(false)
+    assert(asked[#asked]=='sky cycle 8 0' and D7.reason()=='clock',asked[#asked])
+    o.match_hour=nil
+end
+-- 27. The native line's zone type: a Boss Challenge zone keeps SB's light, the cycle comes back once EVE leaves it.
 do
     local text0=st.text
     eve,st.text=new_eve(0xB00,W),'engine=on\n'..NOON:gsub('\n$',' zt=5\n')

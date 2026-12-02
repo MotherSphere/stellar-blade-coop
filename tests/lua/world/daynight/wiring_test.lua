@@ -22,6 +22,11 @@ assert(o.photo()=='0' and o.night()==false and o.lobby()==false)
 photo_mode,nr.running=true,true
 assert(o.photo()=='1' and o.night()==true)
 photo_mode,nr.running=false,nil
+-- A private match's pinned minute (online.lobby's match_hour: the link line's hour=), nil without one.
+assert(o.match_hour()==nil)
+fake_link.hour=function() return 600 end
+assert(o.match_hour()==600)
+fake_link.hour=function() return nil end
 sb.target={key='xion'}; assert(o.lobby()==true)
 sb.target={key='hotel'}; assert(o.lobby()==false,'A hall lobby has its own row')
 sb.target=nil

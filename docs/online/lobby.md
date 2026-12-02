@@ -85,8 +85,8 @@ gets a Code row, which copies the join code. Under the rows, the members box lis
 `connecting…` and `lost`, and marks you and the host.
 
 Settings has two tabs; LB and RB change the tab on a controller. MATCH shows the rules of the lobby's mode, or of the mode picked (locked), whether
-the lobby is public or private with its code, the Map row of a private match (only with the hall lobby pak) and the
-mod version with its link protocol. SBO has Chat on or off, a Mute row for each other member, Menu language, Menu
+the lobby is public or private with its code, the Map row of a private match (only with the hall lobby pak), its Hour
+row and the mod version with its link protocol. SBO has Chat on or off, a Mute row for each other member, Menu language, Menu
 sounds and Write a bug report (`coop report`).
 
 ### Search
@@ -111,6 +111,13 @@ Private match hosts a match lobby that Search never returns, with a 7-character
 [join code](../players/playing-with-a-friend.md#join-codes): `Hosting a private scoreattack match. Your join code is <code>.` The other
 players choose Join with a code and type it. With the hall lobby pak, the Map row of Settings picks the hall first, or
 Random.
+
+The Hour row of Settings pins the hour of the game day for everyone in the private match: Shared clock (the default)
+or 00:00 to 21:00 every 3 hours. `coop match create <mode> <hour>` takes any hour from 0 to under 24 (`9.5` is 09:30).
+The host's game writes the minute in the lobby's `sbo_hour` key and each member's
+[day and night cycle](../world/daynight-internals.md) draws it in the waiting room, with no weather. The round's map
+shows it too when that map has a cycle. The only round map today, the NIKKE boss arena, keeps its fixed night. Public
+lobbies follow the shared clock.
 
 ### Match lobbies
 

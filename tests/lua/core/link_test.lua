@@ -1361,6 +1361,16 @@ do
     files[STATUS]=HEAD..'peer=2 name=x room=hotel hall=1_2 hello=1\n'
     link.changes()
     assert(link.room()==nil and link.hall()==nil,'Not from a name')
+    -- A private match's pinned minute (hour=) after the hall: a whole minute, nil without it.
+    files[STATUS]='mod=v proto=4 steam=ready steamid=1\nlink=host lobby=7 owner=1 room=hotel hall=x hour=600\n'
+    link.changes()
+    assert(link.hour()==600 and link.hall()=='x')
+    files[STATUS]='mod=v proto=4 steam=ready steamid=1\nlink=host lobby=7 owner=1 room=hotel hall=x\n'
+    link.changes()
+    assert(link.hour()==nil)
+    files[STATUS]=HEAD..'peer=2 name=hour=5 hello=1\n'
+    link.changes()
+    assert(link.hour()==nil,'Not from a name')
 end
 -- A ghost slot's files (slot k from 1, online/partner/ghosts.lua): her table, our display and the ghost's path, each
 -- with -<k>; her name from the member line holding slot k; her table's generation and count from the engine line's

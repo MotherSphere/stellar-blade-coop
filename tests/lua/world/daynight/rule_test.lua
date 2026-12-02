@@ -71,6 +71,14 @@ assert(select(2,Rule.decide({setting=true,map=W,pinned=810}))=='pinned')
 assert(Rule.decide({setting=true,map=W,night=true})=='sky hour 0 8 0')
 assert(select(2,Rule.decide({setting=true,map=W,night=true}))=='Night Operation')
 assert(Rule.decide({setting=true,map='/game/art/bg/worldmap/level_p/e04'})=='sky cycle 8 205')
+-- A private match's pinned hour: under photo mode and another player's pause, over Night Operation; a test pin wins.
+assert(Rule.decide({setting=true,map=W,match_hour=570})=='sky hour 570 8 0')
+assert(select(2,Rule.decide({setting=true,map=W,match_hour=570}))=='match hour')
+assert(Rule.decide({setting=true,map=W,match_hour=570,night=true})=='sky hour 570 8 0')
+assert(Rule.decide({setting=true,map=W,match_hour=570,photo=true})=='sky hold')
+assert(Rule.decide({setting=true,map=W,match_hour=570,frozen=true})=='sky hold')
+assert(Rule.decide({setting=true,map=W,match_hour=570,pinned=60})=='sky hour 60 8 0')
+assert(Rule.decide({setting=false,solo=false,map=W,match_hour=0})=='sky hour 0 8 0','A match is never solo')
 -- The client's zone type (the native sky line's zt): Boss Challenge (5) and the training room (2) keep SB's light;
 -- SBO's halls (engine rows on type-5 zones) keep the cycle; no zone read changes nothing.
 assert(Rule.decide({setting=true,map=W,zt=5})=='sky off' and select(2,Rule.decide({setting=true,map=W,zt=5}))==

@@ -166,6 +166,7 @@ How each kind of sky is dressed:
 | Photo mode | `photo_state()` | `sky hold`: the hour it opened at, a pinned one included |
 | Our game paused for another player's photo mode or the host's cutscene | `link.photo().frozen` | `sky hold`, as in photo mode |
 | `coop daynight hour <h>` | the command | `sky hour <minute> <hz> <H>` |
+| A private match whose host pinned the hour | `link.hour()`, the lobby's `sbo_hour` key (online.lobby's `match_hour`) | `sky hour <minute> <hz> <H>` |
 | Night Operation runs | `night.running()` | `sky hour 0 <hz> <H>`: midnight |
 | Anything else | | `sky cycle <hz> <H>` |
 

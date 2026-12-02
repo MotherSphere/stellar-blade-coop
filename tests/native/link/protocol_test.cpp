@@ -700,6 +700,18 @@ int main() {
   mr = parse_request("match create tdm xion xion");
   assert(mr.command == Command::match && mr.match == MatchAsk::create && mr.mode == "tdm" && mr.room == "xion" &&
          mr.hall == "xion");
+  assert(mr.hour == -1); // No minute: the clock.
+  // A private match may pin the hour: a fifth word, the minute of the game day (0 to 1439), kept in kHourKey.
+  mr = parse_request("match create ffa hotel 47101_5096 570");
+  assert(mr.command == Command::match && mr.match == MatchAsk::create && mr.hall == "47101_5096" && mr.hour == 570);
+  assert(parse_request("match create ffa hotel x 0").hour == 0);
+  assert(parse_request("match create ffa hotel x 1439").hour == 1439);
+  assert(std::string(kHourKey) == "sbo_hour");
+  for (const char *bad : {"match create ffa hotel x 1440", "match create ffa hotel x -1",
+                          "match create ffa hotel x 9.5", "match create ffa hotel x 0570",
+                          "match create ffa hotel x 5 6", "match search ffa hotel x 570",
+                          "match create ffa hotel x 99999999999"})
+    assert(parse_request(bad).command == Command::none);
   assert(parse_request("match cancel").match == MatchAsk::cancel);
   for (const char *bad : {"match", "match search", "match search ff a", "match search ffa!", "match cancel now",
                           "match search ffa extra", "match end now", "match search ffa", "match create ffa xion",
