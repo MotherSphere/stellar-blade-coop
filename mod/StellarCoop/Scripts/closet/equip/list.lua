@@ -155,6 +155,18 @@ local function items_of(lv)
     U.each(lv:GetListItems(),function(_,x) x=U.valid(x); if x then out[#out+1]=x end end)
     return out
 end
+-- WB_Equip_Inven's SortIndex (raises when it does not read: callers pcall it, no closure made a call).
+local function sort_of(inven) return tonumber(inven.SortIndex) end
+-- Row r of a split still at its engine index in lv (no row: true); a row SB freed reads as moved.
+local function at_place(lv,r)
+    if not r then return true end
+    local x=U.valid(r.o)
+    return x~=nil and tonumber(lv:GetIndexForItem(x))==r.i-1
+end
+-- Split m's rows in place in lv: the same item count, SB's first row and our first row at their engine index.
+local function same_rows(lv,m)
+    return tonumber(lv:GetNumItems())==#m.all and at_place(lv,m.sb[1]) and at_place(lv,m.mine[1])
+end
 
 -- SB row src's PROPS as a Lua table (one read of each for a chunk of copies), or nil.
 function List.props(src)
@@ -548,9 +560,32 @@ function List.new(o)
         local ok,yes=pcall(function() return x:IsA(empty) end)
         return ok and yes==true
     end
+    -- Perf round 13 (run32: l_split 15-29 KB a pass on the 237 rows of an idle Nano Suit list, 1.8 on the Earrings
+    -- list): GetListItems marshals every row at each read. A read rests it while SB's row count (GetNumItems), its
+    -- SortIndex and the engine index of SB's first row and of our first row (GetIndexForItem) stay as at the last items
+    -- read, for at most List.AGAIN s: SB's rebuild, sort or refill moves one of them. [V Ghidra 26123051: GetNumItems'
+    -- exec 0x143d4b500 answers the items' count +0x818, blanks included; GetIndexForItem's exec 0x143d4b3e0 compares
+    -- the items' pointers (+0x810) and answers -1 for one not there, with no read of the item.] Said once a Lua load.
+    local function sort_now()
+        local _,_,inven=widgets()
+        local ok,v=pcall(sort_of,inven)
+        return ok and v or nil
+    end
+    local function rests(lv,at)
+        local m=memo
+        if not (m.all and m.at==at and List.clock()<m.till) then return false end
+        local ok,same=pcall(same_rows,lv,m)
+        if not (ok and same and sort_now()==m.si) then return false end
+        if not List.rest_said then
+            List.rest_said=true
+            log("equip: SB's list items read once a List.AGAIN s while its count, sort and first rows stay (perf round 13)")
+        end
+        return true
+    end
     local function split(lv)
         local p,at=pass(),id_of(lv)
         if p~=nil and memo.p==p and memo.at==at then return memo.sb,memo.mine end
+        if rests(lv,at) then memo.p,memo.worn=p,nil; return memo.sb,memo.mine end
         local xs=items_of(lv)
         local all=memo.at==at and memo.all
         if all and #all==#xs then
@@ -559,7 +594,7 @@ function List.new(o)
                 if all[i].at~=id_of(x) then same=false; break end
             end
             if same then
-                memo.p,memo.worn=p,nil
+                memo.p,memo.worn,memo.si,memo.till=p,nil,sort_now(),List.clock()+List.AGAIN
                 if not List.split_said then
                     List.split_said=true
                     log('equip: list rows unchanged since the last read: their tables kept (perf round 12)')
@@ -575,7 +610,7 @@ function List.new(o)
             elseif blank(x) then blanks=blanks+1
             else sb[#sb+1]=r end
         end
-        memo={p=p,at=at,sb=sb,mine=mine,all=rows,blanks=blanks}
+        memo={p=p,at=at,sb=sb,mine=mine,all=rows,blanks=blanks,si=sort_now(),till=List.clock()+List.AGAIN}
         return sb,mine
     end
     -- SB's texts back. sb_row: SB's own row is hovered, SB set the panel's visibility for it: left alone. Else
@@ -850,12 +885,7 @@ function List.new(o)
         return #sb
     end
     -- SB's sort mode now (WB_Equip_Inven's SortIndex), or nil off a list or when it does not read.
-    function self.sort_index()
-        local _,_,inven=widgets()
-        if not inven then return nil end
-        local ok,v=pcall(function() return tonumber(inven.SortIndex) end)
-        return ok and v or nil
-    end
+    function self.sort_index() return sort_now() end
     -- SB's worn row's ItemAlias and its engine index (0-based), or nil.
     function self.worn_alias()
         local lv=live_list()
@@ -968,7 +998,15 @@ function List.new(o)
         local k=sb[1] and List.BY_SLOT[tonumber(sb[1].o.SlotType)]
         if not sb[1] then k=List.BUTTONS[button] end
         lap('l_split')
-        name_rows(lv,sb,k)
+        -- Perf round 13 (run32: l_names 2.8 KB a pass on the Earrings Custom page): under a closet page SB's list is
+        -- hidden (closet/equip/page.lua): its drawn entries are read for neither names nor the hover. The first read
+        -- after the page closes reads them.
+        local hide=hiding()
+        if hide and not List.hide_said then
+            List.hide_said=true
+            log("equip: SB's hidden list under a closet page: its drawn entries not read (perf round 13)")
+        end
+        if not hide then name_rows(lv,sb,k) end
         lap('l_names')
         if not k then
             if not said_kind then -- What the read saw, once a Lua load (the refused camera of fix round 3).
@@ -995,9 +1033,9 @@ function List.new(o)
             refilled(sb,mine)
             fill(lv,sb,mine)
         elseif pend then step_fill(lv) end
-        local row=self.hovered()
+        local row=not hide and self.hovered() or nil
         lap('l_hover')
-        local d=child(set,'WB_DetailSelect')
+        local d=not hide and child(set,'WB_DetailSelect') or nil
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
         if row and d and not hiding() then
             -- Perf round 11 (run31: l_detail 8-9 KB a pass idle on our row, up to 15 ms a read): our row's panel is

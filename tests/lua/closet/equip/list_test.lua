@@ -100,7 +100,8 @@ return run('list', {
         if not good then error(why, 0) end
     end,
     -- Perf round: SB's items are read once a closet pass (o.pass), shared by the tick, hovered, native and worn_alias;
-    -- a new pass reads them again, a fill too.
+    -- a new pass over a changed list (here SB's sort) reads them again, a fill too. Perf round 13: a new pass over an
+    -- unchanged list does not (an_idle_list_reads_its_items_once_an_again).
     items_read_once_a_pass = function()
         F.reset()
         local p = F.page({items = sb(6), focused = 1})
@@ -112,9 +113,11 @@ return run('list', {
         local filled = reads
         at = 2
         reads = 0
+        p.inven.SortIndex = 1
         l.tick() l.hovered() l.native() l.worn_alias()
         eq(reads, 1, 'one read in a pass')
         at = 3
+        p.inven.SortIndex = 2
         l.native()
         eq(reads, 2, 'a new pass reads again')
         ok(filled >= 2, 'the fill read the new items: ' .. filled)
@@ -417,6 +420,72 @@ return run('list', {
         List.clock = clock
         collectgarbage('restart')
         if not good then error(why, 0) end
+    end,
+    -- Perf round 13 (run32: l_split 15-29 KB a pass on the 237 rows of an idle Nano Suit list, 1.8 on the Earrings
+    -- list): GetListItems runs once a List.AGAIN s while SB's row count, its SortIndex and the engine index of SB's
+    -- first row and of our first row stay. SB's rebuild that keeps the count (a blank row in place of ours), a sort
+    -- and a count change are each read at the next list read.
+    an_idle_list_reads_its_items_once_an_again = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            List.rest_said = nil -- Said once a Lua load: another check may have said it.
+            local p = F.page({items = sb(48), focused = 1})
+            local master = F.engine(p.master)
+            local spy = {logs = {}}
+            local l = List.new({master = function() return master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+                pass = function() return pass end, rows = function() return F.rows(2) end})
+            local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick(); l.worn_alias() end end
+            read(5)
+            eq(ours(p.lv), 2)
+            local get, calls = p.lv.GetListItems, 0
+            p.lv.GetListItems = function(...) calls = calls + 1; return get(...) end
+            read(100) -- 10 s idle.
+            ok(calls <= math.ceil(10 / List.AGAIN) + 1, calls .. ' item reads in 10 s idle')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('(perf round 13)', 1, true) then said = said + 1 end end
+            eq(said, 1, 'said once')
+            -- SB rebuilt its list: a blank row where ours was, the count kept.
+            p.lv.items[49] = F.blank()
+            read(1)
+            eq(ours(p.lv), 2, 'ours put in again at the next read')
+            -- SB's sort: its SortIndex moved, the rows swapped.
+            calls = 0
+            p.inven.SortIndex = 1
+            read(1)
+            eq(calls, 1, 'a sort reads the items')
+            -- SB dropped a row: another count.
+            calls = 0
+            table.remove(p.lv.items, 3)
+            read(1)
+            ok(calls >= 1, 'a new count reads the items')
+            -- SB's first row swapped with its second, nothing else changed.
+            read(3)
+            calls = 0
+            p.lv.items[1], p.lv.items[2] = p.lv.items[2], p.lv.items[1]
+            read(1)
+            eq(calls, 1, "SB's first row moved: read")
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
+    -- Perf round 13 (run32: l_names 2.8 KB a pass on the Earrings Custom page): under a closet page (SB's list hidden)
+    -- the list read reads no drawn entry; the first read after the page closed reads them again.
+    a_hidden_list_reads_no_drawn_entry = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local hide = false
+        local l = make(p, {hiding = function() return hide end})
+        l.tick()
+        local shown, calls = p.lv.GetDisplayedEntryWidgets, 0
+        p.lv.GetDisplayedEntryWidgets = function(...) calls = calls + 1; return shown(...) end
+        hide = true
+        for _ = 1, 20 do l.tick() end
+        eq(calls, 0, 'no drawn entry read under a closet page')
+        hide = false
+        l.tick()
+        ok(calls >= 1, 'read again once the page closed')
     end,
     -- Perf round 11 (run31: l_detail 8-9 KB a pass idle on our row): our row's panel is written at each read for
     -- List.QUIET s after the row changed, then once a List.QUIET s; SB's text written over ours comes back as ours by
