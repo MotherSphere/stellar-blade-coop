@@ -54,6 +54,8 @@ local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItem
 
 local function full(x) return U.text(x:GetFullName()) end
 local function ours(t) return (tonumber(t.Index) or -1)>=Salon.BASE end
+-- An object's address, else the value itself (the tests' fakes).
+function Salon.id_of(x) local ok,a=pcall(U.address,x); return ok and a or x end
 local HIDDEN,SHOWN=1,4 -- ESlateVisibility Collapsed, SelfHitTestInvisible.
 Salon.COLOR_GROUP='OL_ColorSlot_Group' -- The swatch row under the description [V Ghidra FUN_141e2b3d0].
 Salon.DETAIL='WB_HairSalon_SelectDetail' -- The name, desc and swatch panel [V P5 log 15:37:58].
@@ -210,14 +212,27 @@ function Salon.new(o)
         grid=g and {w=g,full=full(g)} or nil
         return g and U.valid(g.TileView_ItemList)
     end
+    -- Perf round 12 (salon passes 17-27 ms in the game check of 43ebf5e7): a read that finds the same tiles at the same
+    -- places as the last one (by address: the view holds them) keeps its tables, no tile table made.
+    local last={} -- {tv, xs (the addresses in order), sb, mine}
     local function split(tv)
-        local sb,mine={},{}
-        local i=0
-        U.each(tv:GetListItems(),function(_,x)
-            i=i+1
-            x=U.valid(x)
+        local xs={}
+        U.each(tv:GetListItems(),function(_,x) xs[#xs+1]=U.valid(x) or false end)
+        local tv_at=Salon.id_of(tv)
+        if last.tv==tv_at and #last.xs==#xs then
+            local same=true
+            for i,x in ipairs(xs) do if (x and Salon.id_of(x) or false)~=last.xs[i] then same=false; break end end
+            if same then
+                if #xs>0 then once('salon: tiles unchanged since the last read: their tables kept (perf round 12)') end
+                return last.sb,last.mine
+            end
+        end
+        local sb,mine,ats={},{},{}
+        for i,x in ipairs(xs) do
+            ats[i]=x and Salon.id_of(x) or false
             if x then if ours(x) then mine[#mine+1]={o=x,i=i} else sb[#sb+1]={o=x,i=i} end end
-        end)
+        end
+        last={tv=tv_at,xs=ats,sb=sb,mine=mine}
         return sb,mine
     end
     -- The view still the one read (vname): its address each call, its full name once a Salon.NAMED s (perf round 5).
@@ -892,6 +907,7 @@ function Salon.new(o)
     function self.forget()
         kept,filled,vname,current,up,grid,entries_sig,pend=({}),false,nil,nil,false,nil,nil,nil
         thumbs_key,sb_seen,m_kept,v_at=nil,{},{},nil
+        last={}
         nk={till=-math.huge,said=nk.said}
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil

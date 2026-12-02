@@ -35,6 +35,33 @@ local function make(g, o)
 end
 
 return run('salon', {
+    -- Perf round 12: a tick over the same tiles at the same places keeps the last split's tables (15.9 KB a tick over
+    -- these fakes before, 11.5 after); SB's rebuild (other tiles) splits and fills again.
+    an_unchanged_grid_keeps_its_split = function()
+        local clock, t = Salon.clock, 0
+        Salon.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local g = grid(sb(22))
+            local tv = g.TileView_ItemList
+            local s, spy = make({now = g}, {n = 20})
+            for _ = 1, 30 do t = t + 0.1; s.tick() end
+            collectgarbage('collect') collectgarbage('stop')
+            local before = collectgarbage('count')
+            for _ = 1, 20 do t = t + 0.1; s.tick() end
+            local kb = (collectgarbage('count') - before) / 20
+            collectgarbage('restart')
+            ok(kb < 13.5, ('%.3f KB a tick'):format(kb))
+            ok(table.concat(spy.logs, ' | '):find('salon: tiles unchanged since the last read', 1, true),
+                table.concat(spy.logs, ' | '))
+            tv.items = sb(22) -- SB rebuilt its grid: our tiles gone.
+            t = t + 0.1; s.tick()
+            eq(#tv.items, 42, 'filled again') eq(#spy.rows, 2)
+        end)
+        Salon.clock = clock
+        collectgarbage('restart')
+        if not good then error(why, 0) end
+    end,
     -- Perf round 12 (salon passes 17-27 ms in the game check of 43ebf5e7): an idle tick reads SB's tile names once a
     -- Salon.NAMES s (a new set of tiles at once) and checks our tiles by address, no full name a tile.
     an_idle_salon_tick_rests_names_and_full_names = function()
