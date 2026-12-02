@@ -788,18 +788,21 @@ function Studio.new(o)
         if Debug.on and not scanned then scanned=true; pcall(scan_actor,a,'studio') end
         local ok,why=true,nil
         local first=not dress.plan()
+        local ran_again=false
         -- wore only when the wear held: a failed one does not keep the comrades' wears waiting.
         if first then lap('wear'); what='eve wear'; ok,why=dress.wear(choices); wore=wore or ok
         else
             lap('differs')
-            if differs(a) then lap('again'); what='eve again'; ok,why=dress.again() end
+            if differs(a) then lap('again'); what='eve again'; ran_again=true; ok,why=dress.again() end
         end
         if not ok then
             if not again_said then again_said=true; log('studio: not dressed again: '..tostring(why)) end
             return false
         end
         again_said=false
-        if first and Studio.SPLIT then return false end -- Its first paint at the next tick.
+        -- Its first paint at the next tick. Perf round 8 (run22: again 84 and options 4 ms in one tick): a dress made
+        -- again too, and the slow line keeps naming the again.
+        if (first or ran_again) and Studio.SPLIT then return false end
         what='eve paint'
         lap('parts')
         local parts=dress.parts()

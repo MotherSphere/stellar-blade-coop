@@ -60,29 +60,46 @@ function Tints.slot_count(c)
 end
 -- A material's parameter names ('vec:BaseTint', ...) from its own arrays and its Parent chain's (an instance lists
 -- only the values it sets: the "params (none read)" lines of batch 7), and the chain's paths.
-function Tints.params(mat)
+-- Perf round 8 (run22: 'eve steps: tinted 21.0', one slot's read on a new material instance): the names, order and
+-- parent chain of an asset parent (a /Game/ path, not a subobject) are kept for the Lua load. An asset's parameter
+-- arrays do not change in game; a dynamic instance (/Engine/Transient) is read each time.
+local params_kept,params_n={},0
+local function asset_path(p) return type(p)=='string' and p:find('^/Game/') and not p:find(':',1,true) end
+function Tints.params(mat,depth)
+    depth=depth or 1
     local names,order,parents={},{},{}
     local m=U.valid(mat)
-    for _=1,8 do
-        if not m then break end
-        local function collect(arr,kind)
-            pcall(function()
-                U.each(arr or {},function(_,e)
-                    e=U.value_of(e)
-                    local info=e and U.value_of(e.ParameterInfo)
-                    local nm=info and (U.text(info.Name) or U.text(info.ParameterName))
-                    local key=nm and nm~='' and kind..':'..nm
-                    if key and not names[key] then names[key]=true; order[#order+1]=key end
-                end)
+    if not m then return names,order,parents end
+    local function collect(arr,kind)
+        pcall(function()
+            U.each(arr or {},function(_,e)
+                e=U.value_of(e)
+                local info=e and U.value_of(e.ParameterInfo)
+                local nm=info and (U.text(info.Name) or U.text(info.ParameterName))
+                local key=nm and nm~='' and kind..':'..nm
+                if key and not names[key] then names[key]=true; order[#order+1]=key end
             end)
+        end)
+    end
+    collect(m.VectorParameterValues,'vec')
+    collect(m.ScalarParameterValues,'sca')
+    collect(m.TextureParameterValues,'tex')
+    local p
+    pcall(function() p=U.valid(m.Parent) end)
+    if p and depth<8 then -- At most 8 materials down the chain.
+        local pp=Made.path_of(p)
+        parents[1]=pp or Tints.full_name(p)
+        local kept=asset_path(pp) and params_kept[pp]
+        if not kept then
+            local _,o2,p2=Tints.params(p,depth+1)
+            kept={o2,p2}
+            if asset_path(pp) then
+                if params_n>=256 then params_kept,params_n={},0 end
+                params_kept[pp],params_n=kept,params_n+1
+            end
         end
-        collect(m.VectorParameterValues,'vec')
-        collect(m.ScalarParameterValues,'sca')
-        collect(m.TextureParameterValues,'tex')
-        local p
-        pcall(function() p=U.valid(m.Parent) end)
-        if p then parents[#parents+1]=Made.path_of(p) or Tints.full_name(p) end
-        m=p
+        for _,k in ipairs(kept[1]) do if not names[k] then names[k]=true; order[#order+1]=k end end
+        for _,x in ipairs(kept[2]) do parents[#parents+1]=x end
     end
     return names,order,parents
 end

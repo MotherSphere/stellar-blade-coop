@@ -970,6 +970,28 @@ run('studio_test', {
         eq(path(s2.Lily_Mesh_Body), LSUIT, 'tick 3: the other') eq(path(adam2), LSUIT)
         ok(p2 > 0, "EVE's painters went on meanwhile")
     end),
+    -- Perf round 8 (run22: 'eve steps (ms): again 84.0, options 4.0' named 'then eve paint 88.0'): with SPLIT, EVE's
+    -- dress made again has a tick of its own as her first wear does; its paint goes at the next tick, and a slow tick
+    -- names the again.
+    a_dress_made_again_has_a_tick_of_its_own = done(function()
+        local w = world({split = true})
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 8 do w.studio.tick() end
+        eq(path(w.s1.MeshBody), SUIT)
+        w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB dressed the studio again.
+        w.L.paints = {}
+        local find = StaticFindObject
+        StaticFindObject = function(p) w.now = w.now + 0.02; return find(p) end
+        w.studio.tick()
+        StaticFindObject = find
+        eq(path(w.s1.MeshBody), SUIT, 'our suit on again')
+        eq(#w.L.paints, 0, 'no paint in the tick of the again')
+        local said = 0
+        for _, l in ipairs(w.log) do if l:find('then eve again [%d.]+$') then said = said + 1 end end
+        eq(said, 1, 'the slow tick names the again')
+        w.studio.tick()
+        ok(#w.L.paints > 0, 'the paint at the next tick')
+    end),
     -- Review of 9c785353: EVE's wear failing on a new studio (her fit's pack gone: no fit map) keeps no comrade's tick
     -- waiting: Lily's wear still goes on.
     a_failed_eve_wear_keeps_the_comrades_going = done(function()

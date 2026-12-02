@@ -128,6 +128,37 @@ run('tints_test', {
         ok(w.log[2]:find('-> skin: /Game/Art/Character/PC/CH_P_EVE_09/MI_EVE_09_Skin', 1, true), 'skin in the name')
         ok(w.log[2]:find('-> skin or hair: /Game/Art/Character/Common/MA_Skin_EVE', 1, true), 'a skin parent')
     end,
+    -- Perf round 8 (run22: 'eve steps: tinted 21.0', one slot's read on a new material instance): an asset parent's
+    -- parameter names are read once a Lua load; a second material on the same parents reads only its own arrays. The
+    -- names, their order and the parent chain stay as a full read gives them.
+    an_asset_parents_params_are_read_once = function()
+        local w = world()
+        local Tints = require('closet.tints')
+        local reads = 0
+        local function counted(m)
+            local arr = m.VectorParameterValues
+            m.VectorParameterValues = nil
+            return setmetatable(m, {__index = function(_, k)
+                if k == 'VectorParameterValues' then reads = reads + 1; return arr end
+            end})
+        end
+        local base = counted(mat('/Game/Art/Common/MA_Suit.MA_Suit', {'BaseTint', 'Rough'}))
+        local inst = counted(mat('/Game/Art/Common/MI_Suit.MI_Suit', {'Rough', 'Sheen'}))
+        inst.Parent = base
+        local a = mat('/Engine/Transient.MaterialInstanceDynamic_1', {'Dirt'})
+        a.Parent = inst
+        local _, order, parents = Tints.params(a)
+        same(order, {'vec:Dirt', 'vec:Rough', 'vec:Sheen', 'vec:BaseTint'})
+        same(parents, {'/Game/Art/Common/MI_Suit.MI_Suit', '/Game/Art/Common/MA_Suit.MA_Suit'})
+        eq(reads, 2, 'each parent read once')
+        local b = mat('/Engine/Transient.MaterialInstanceDynamic_2', {'Wet'})
+        b.Parent = inst
+        local names2, order2, parents2 = Tints.params(b)
+        same(order2, {'vec:Wet', 'vec:Rough', 'vec:Sheen', 'vec:BaseTint'}) same(parents2, parents)
+        eq(names2['vec:BaseTint'], true)
+        eq(reads, 2, 'the same parents: not read again')
+        eq(w ~= nil, true)
+    end,
     a_new_suit_paints_from_scratch = function()
         local w = world()
         w.tints.tick()
