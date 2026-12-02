@@ -1389,6 +1389,17 @@ function EquipPage.new(o)
     -- On SB's Earring list (B22) the custom rows are the CNS earrings, in EarringL; with none installed the cycle stays
     -- SB's own (no Custom, no Stock).
     local function open_custom()
+        -- B37 (game check of ffff77e3: SB's 'Unequip' (Space) on Custom rows): on the Custom list Space is our select
+        -- (region_select: our outfit on or off, display only); SB's Confirm, its state 2 handler FUN_141db7110 that
+        -- equips or unequips the selected row of SB's hidden list (its worn suit when the list opened on it) [V Ghidra
+        -- 26123051: bound at state 2's entry +0x28 by FUN_141db0f80, LEA at 0x141db1259], is kept from SB by hold 1.
+        -- Without the native hold (an older DLL, another mod in its slot, a fault: SB gets every action) the list does
+        -- not open, so no press of ours can reach SB's worn suit.
+        if not pace.held then
+            why('custom no hold',"the Custom sort needs the native hold (SB's Confirm on its hidden worn row): "..
+                "SB's own sorts stay (B37)")
+            return false
+        end
         local rows={}
         local slot=(Rows.SLOTS[sort_kind] or EMPTY)[1] or 'FullOutfit'
         for _,r in ipairs(o.custom_rows and o.custom_rows(sort_kind) or {}) do r.slot=r.slot or slot; rows[#rows+1]=r end
@@ -2160,6 +2171,7 @@ function EquipPage.new(o)
         if n==sent then return end
         sent=n
         local got=o.pause_hold and o.pause_hold(n)
+        pace.held=got=='set' -- B37: the Custom list opens only while SB's actions can be kept (open_custom).
         if got~='set' and n~=0 and not said_off then
             said_off=true
             log('equip: the native hold is off: SB gets every action')

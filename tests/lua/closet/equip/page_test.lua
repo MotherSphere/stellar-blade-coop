@@ -1685,6 +1685,16 @@ return run('page', {
         for _, l in ipairs(s.logs) do if l:find('salon gone', 1, true) then n = n + 1 end end
         eq(n, 1, 'one line')
     end,
+    -- B37: without the native hold SB's Confirm (Space) would reach SB's hidden list on the Custom list (its worn
+    -- suit's Unequip): the Custom sort does not open, one line; SB's own sorts stay.
+    no_custom_sort_without_the_native_hold = function()
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        s.hold_answer = 'off'
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), nil, 'no Custom sort') eq(R.up, false, 'no Custom list')
+        eq(count(s.logs, "equip: the Custom sort needs the native hold (SB's Confirm on its hidden worn row): SB's own "..
+            'sorts stay (B37)'), 1)
+    end,
     an_off_answer_is_logged_once = function()
         local p, s, L, S = make({})
         s.hold_answer = 'off'
