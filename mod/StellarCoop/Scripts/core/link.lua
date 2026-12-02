@@ -986,7 +986,9 @@ function Link.new(folder,fs)
                 -- Its sent= and received= move with each position of a shared scene; the native log has its events.
                 and not line:find('^story=')
                 -- Its hour and sun move each second; the native log has each change of its state.
-                and not line:find('^sky=') then
+                and not line:find('^sky=')
+                -- The weather's amount and bolt move each 250 ms; the native log has each change of its state.
+                and not line:find('^wx=') and not line:find('^wxf=') then
                 new[#new+1]=line
             end
             if line:find('^mate=') then

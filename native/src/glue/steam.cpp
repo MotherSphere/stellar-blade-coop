@@ -642,7 +642,7 @@ std::string status_text() {
   const std::string camp_text = coop::pose::camp_text_status();
   const std::string uidev = coop::pose::uidev_status();
   return head + cns_line + "shared=" + std::to_string(shared_version) + " " + std::to_string(shared_count) + "\n" +
-         coop::pose::status() + "\n" + coop::pose::sky_status() + (camps.empty() ? camps : camps + "\n") +
+         coop::pose::status() + "\n" + coop::pose::sky_status() + coop::pose::weather_status() + (camps.empty() ? camps : camps + "\n") +
          coop::slot::line(slot_index, coop_marker, coop::pose::lua_state().world, saves_state) + "\n" +
          coop_saves.status() + "\n" + coop::pose::fight_status() + "\n" + coop::pose::pilot_status() + "\n" +
          coop::pose::sbo_status() + "\n" + (uidev.empty() ? uidev : uidev + "\n") + coop::pose::rows_status() + "\n" +
@@ -890,6 +890,10 @@ bool step() {
       coop::pose::ask_sky(coop::parse_request(request));
       request.clear();
       break;
+    case coop::Command::weather: // The weather: the worker's own; each change of state is logged.
+      coop::pose::ask_weather(coop::parse_request(request));
+      request.clear();
+      break;
     case coop::Command::loading: // The SBO lobby arrival's black lifted: the game thread's; its answer is logged.
       event(coop::pose::ask_loading());
       request.clear();
@@ -1116,6 +1120,7 @@ bool step() {
     coop::pose::photohunt_pass();
     coop::pose::loading_pass();
     coop::pose::sky_pass();
+    coop::pose::weather_pass();
     if (const std::string kept = coop::pose::keep_pass(); !kept.empty())
       event(kept);
     if (const std::string theater = coop::pose::theater_pass(); !theater.empty())

@@ -333,6 +333,7 @@
 #include "online/group/region_tabs.h"
 #include "game/sbo.h"
 #include "world/daynight/sky.h"
+#include "world/weather/weather.h"
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -386,6 +387,7 @@
 #include "online/lobby/hud_game.inc" // After freeze_game_shared.inc: its MakeName.
 // After pose_game_shared.inc (clock_us): the shared clock the sky and weather parts read.
 #include "glue/tick/clock_shared.inc"
+#include "glue/tick/weather_worker_shared.inc" // The weather's overrides, which the sky part reads.
 #include "world/daynight/sky_game.inc" // After freeze_game_shared.inc: its controller reach.
 #include "online/lobby/loading_game.inc"
 #include "glue/tick/quests_game_shared.inc"
@@ -474,6 +476,7 @@
 #include "online/lobby/hud_worker.inc" // After fight_worker_shared.inc: its fault_where.
 #include "online/lobby/loading_worker.inc" // Likewise.
 #include "world/daynight/sky_worker.inc" // Likewise.
+#include "world/weather/weather_worker.inc" // After worker.inc and the shared clock: its say and now_ms.
 #include "online/session/options_worker.inc" // After options_game.inc and world_worker_shared.inc: its flags and hex.
 #include "glue/tick/status.inc"
 #include "ui/pad_game.inc"

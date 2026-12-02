@@ -29,6 +29,8 @@ std::atomic<uint64_t> sky_fault_code{0}, sky_fault_rva{0}, sky_fault_address{0};
 // The game thread's.
 sky::Sky sky_writer; // Two caches of 256 elements: a global, never on the stack.
 uint64_t sky_next_ms = 0;
+worldclock::Overrides sky_overrides; // The game thread's copy of glue/tick/weather_worker_shared.inc's table.
+uint32_t sky_overrides_seen = 0;
 uintptr_t sky_last_world = 0;
 
 
@@ -45,7 +47,9 @@ void sky_reach(uintptr_t &world, uintptr_t &settings) {
 __declspec(noinline) void sky_body(const sky::Want &want) {
   uintptr_t world = 0, settings = 0;
   sky_reach(world, settings);
-  const sky::State s = sky_writer.pass(world, settings, want, now_ms()); // The shared clock (glue/tick/clock_shared.inc).
+  weather_overrides_copy(sky_overrides, sky_overrides_seen); // Only when the worker changed it.
+  // The shared clock (glue/tick/clock_shared.inc) and the weather's overrides.
+  const sky::State s = sky_writer.pass(world, settings, want, now_ms(), &sky_overrides);
   sky_elements = sky_writer.elements();
   sky_sunlit = sky_writer.sunlit();
   sky_overlay = sky_writer.overlay();

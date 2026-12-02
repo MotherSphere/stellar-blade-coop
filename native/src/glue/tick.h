@@ -414,6 +414,15 @@ std::string keep_pass();
 // SB's theater read (glue/tick/theater_game.inc, game/theater.h), worker thread. Every pass: a line for the log with
 // its fault, once, else empty.
 std::string theater_pass();
+// The weather (world/weather/weather_worker.inc, world/weather/weather.h), worker thread. Lua's weather request
+// (Command::weather): its state with the map's region (want), a test spell for that region (set), the test spells
+// cleared (clear), the frame time bench (bench).
+void ask_weather(const coop::Request &request);
+// Every pass: logs each new state or region Lua asks.
+void weather_pass();
+// coop-status.txt's wx= and wxf= lines, each with its newline: the weather of the asked region at the shared clock
+// and every region's next two spells inside 120 real minutes.
+std::string weather_status();
 // coop-status.txt's sky line (world/daynight/sky.h's line) and its newline: the state, the light of the hour asked, the
 // elements written and whether EVE stands in env sunlight; refused off the pinned build.
 std::string sky_status();
