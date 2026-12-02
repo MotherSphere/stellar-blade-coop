@@ -443,14 +443,15 @@ function Buttons.new(o)
     -- SB's rule in direction dir on h before ours: kept once per widget and direction. One that is not Escape (or
     -- not read) goes into said for the log.
     local function keep_sb(h,dir,said)
-        local key=full(h)..' '..dir
+        local name=full(h) -- Perf round 6: one full name for the key and the record.
+        local key=name..' '..dir
         if sb_rules[key] then return end
         local ok,rule=pcall(function()
             local nav=U.valid(h.Navigation)
             if not nav then return ESCAPE end -- No UWidgetNavigation: Slate's own (Escape) rules.
             return tonumber(nav[dir].Rule)
         end)
-        sb_rules[key]={w=h,full=full(h),dir=dir,rule=ok and rule or nil}
+        sb_rules[key]={w=h,full=name,dir=dir,rule=ok and rule or nil}
         if not (ok and rule==ESCAPE) then
             said[#said+1]=('%s %s %s'):format(U.text(h:GetFName()),dir,ok and tostring(rule) or 'not read')
         end
@@ -554,27 +555,36 @@ function Buttons.new(o)
             pcall(function() h:SetNavigationRuleExplicit(Buttons.DIR[dir],into) end)
         end
     end
-    local function comrades_nav(vb)
+    -- The Comrades moves as a list of {tile, dir, to}: Left and Right on a row, Up and Down between rows.
+    local function comrades_links(vb)
         pcall(function() nav_n=tonumber(vb:GetChildrenCount()) end)
         local title=find_kept(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
-        if at<0 then return end
+        if at<0 then return {} end
         local rows,n={},0
         pcall(function() n=tonumber(vb:GetChildrenCount()) or 0 end)
         for i=at+1,n-1 do
             local row=sb_row(vb:GetChildAt(i))
             if #row>0 then rows[#rows+1]=row end
         end
-        local said={}
+        local out={}
         for r,row in ipairs(rows) do
             for c,w in ipairs(row) do
-                if c>1 then set_link(w,'Left',row[c-1],said) end
-                if c<#row then set_link(w,'Right',row[c+1],said) end
-                if r>1 then set_link(w,'Up',rows[r-1][math.min(c,#rows[r-1])],said) end
-                if r<#rows then set_link(w,'Down',rows[r+1][math.min(c,#rows[r+1])],said) end
+                if c>1 then out[#out+1]={w,'Left',row[c-1]} end
+                if c<#row then out[#out+1]={w,'Right',row[c+1]} end
+                if r>1 then out[#out+1]={w,'Up',rows[r-1][math.min(c,#rows[r-1])]} end
+                if r<#rows then out[#out+1]={w,'Down',rows[r+1][math.min(c,#rows[r+1])]} end
             end
         end
+        return out
+    end
+    local function said_rules(said)
         if #said>0 then log('equip buttons: SB rules before ours (not Escape): '..table.concat(said,', ')) end
+    end
+    local function comrades_nav(vb)
+        local said={}
+        for _,l in ipairs(comrades_links(vb)) do set_link(l[1],l[2],l[3],said) end
+        said_rules(said)
     end
 
     local self={}
@@ -652,7 +662,14 @@ function Buttons.new(o)
         end
         if i==#b.ids+1 then navigate(b.vb,b.lb3,b.per,'sb'); return end
         if i==#b.ids+2 then navigate(b.vb,b.lb3,b.per,'ours'); return end
-        comrades_nav(b.vb)
+        -- Perf round 6 (run20: the Comrades moves step took 135 ms after the Hair Salon, each
+        -- SetNavigationRuleExplicit rebuilds the widget's Slate navigation): one Comrades move a step.
+        if not b.links then b.links,b.link_i,b.said=comrades_links(b.vb),0,{} end
+        b.link_i=b.link_i+1
+        local l=b.links[b.link_i]
+        if l then set_link(l[1],l[2],l[3],b.said) end
+        if b.link_i<#b.links then return end
+        said_rules(b.said)
         build,b.done=nil,true
     end
     -- Review of c0d66a87 (each step's cost not measured): a step timed; at the build's end one line names its slowest
@@ -670,7 +687,7 @@ function Buttons.new(o)
         local n,tiles=b.slow_n,#b.ids
         local what=n==1 and 'unlock' or n==2 and 'finds' or n==3 and 'rows' or n==4 and 'icon name'
             or n<=4+tiles and 'tile '..(n-4) or n==5+tiles and "SB's moves" or n==6+tiles and 'our moves'
-            or 'Comrades moves'
+            or 'Comrades move '..(n-6-tiles)
         -- Review of 0dacf10f: the first tick (the unlock, the finds and our rows) is the first show's frame 1.
         log(('equip buttons: build of %d tiles in %d steps, %.1f ms, first tick %.1f ms, slowest step %s %.1f ms')
             :format(tiles,b.step,b.spent*1000,(b.first or 0)*1000,what,b.slow*1000))

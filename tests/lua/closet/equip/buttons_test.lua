@@ -144,12 +144,19 @@ return run('buttons', {
             F.reset()
             local p = F.page({})
             local b, spy = make(p, ids)
-            local ticks, most = 0, 0
+            local ticks, most, moves = 0, 0, 0
             repeat
-                local before = F.count('Create')
+                local before, calls = F.count('Create'), #F.calls
                 b.tick()
                 ticks = ticks + 1
                 most = math.max(most, F.count('Create') - before)
+                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 10), one
+                -- Comrades move a tick: its tile and the tile's inner Buttons.
+                if ticks > 10 then
+                    local n = 0
+                    for i = calls + 1, #F.calls do if F.calls[i]:find('explicit$') then n = n + 1 end end
+                    moves = math.max(moves, n)
+                end
                 -- B15: the first tick takes SB's Comrades rows out and puts them back after ours (the unlock, the
                 -- finds and our rows), as the build in one tick did; no tile yet.
                 if ticks == 1 then
@@ -160,15 +167,16 @@ return run('buttons', {
                 end
             until not b.building() or ticks > 50
             eq(most, 1, 'no tick creates more than one tile')
+            eq(moves, 1, "one Comrades move a tick (the fakes' Comrades tiles have no inner Button)")
             -- Review of c0d66a87: one line at the build's end names its slowest step.
             local said = 0
             for _, m in ipairs(spy.logs) do
-                if m:find('^equip buttons: build of 6 tiles in 13 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
+                if m:find('^equip buttons: build of 6 tiles in 17 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
                     said = said + 1
                 end
             end
             eq(said, 1, 'one build line')
-            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 11, "unlock, finds and rows, then icon, six tiles, SB's moves, our moves, Comrades")
+            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 15, "unlock, finds and rows, then icon, six tiles, SB's moves, our moves, five Comrades moves")
             local got = {}
             for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end
             same(got, whole, 'the same rows and moves as a build in one tick')
