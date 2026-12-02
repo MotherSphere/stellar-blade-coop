@@ -51,15 +51,15 @@ from 05:00 to 06:00.
 
 ## Sandstorms and toxic storms
 
-In a sandstorm the fog turns the yellow of SB's desert fog and gets 5 times denser. The view shortens to tens of
-metres. Thick dust and sand wind blow around the camera with the Great Desert's sandstorm sound. While SB's own story
-sandstorm blows in the Great Desert (before the sand tower starts), SBO's sandstorm stands down and the log says
-`SB sandstorm`.
+In a sandstorm the fog turns the yellow of SB's desert fog and gets 5 times denser. Thick dust and sand wind blow
+around the camera with the Great Desert's sandstorm sound. Matrix XIII has no SB light array: there only the dust and
+the sound show. While SB's own story sandstorm blows in the Great Desert (before the sand tower starts), SBO's
+sandstorm stands down and the log says `SB sandstorm`.
 
 A toxic storm turns the light green like Matrix 11. The fog gets 3 times denser and the picture takes the colour gain
-of the Altess lab. The lab's gas sound plays. SB's poison zone step sounds once when EVE walks out from cover into the
-storm. While she is out in it the screen gets grain and a dark border, if the map's post process uses SB's screen
-noise values. The damage comes in a later build.
+of the Altess lab. The lab's gas sound plays. While EVE is out in it the screen gets grain and a dark border, if the
+map's post process uses SB's screen noise values. Once the roof test is in, SB's poison zone step sounds when she walks
+out from cover into the storm. Until then she counts as out everywhere. The damage comes in a later build.
 
 On maps with a SkyCreator sky, rain, storms, snow and sandstorms thicken the low clouds. Clear weather and `coop off`
 put SB's clouds back.

@@ -5,7 +5,7 @@
 -- 250 ms pass with s={sand (0 to 1), covered, stopped, world (EVE's address), region (the region's name or nil)},
 -- off() at coop off and sb() before it decides the state.
 -- It spawns SB's thick dust and Matrix XI's sand wind once, attached to the player camera manager's root as the rain
--- part does, with their spawn rates times the amount (written on a change of 0.02 or more), and plays the Great
+-- part does, with their spawn rates times the amount (written on a change of 0.02 or more). It plays the Great
 -- Desert's sandstorm sound as a 2D sound, spawned again when its component is gone. Stopped, covered or at 0, both
 -- systems and the sound go. In the Great Desert it looks SB's story sandstorm volume up once per world and reads its
 -- bActiveVolume every 8 passes (2 s): sb() is true while it is on, so weather.lua stands our sandstorm down.
