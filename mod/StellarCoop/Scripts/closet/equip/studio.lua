@@ -37,6 +37,33 @@ Studio.NAMED=0.25
 -- Perf round 6 (run20: studio 111 ms in the pass after the Hair Salon closed, the cause not in the log): a tick that
 -- took Studio.SLOW s or more says its parts (the studio read, the values read, what it ran).
 Studio.SLOW=0.016
+-- Perf round 6 (run20: warm 69-70 ms, one synchronous LoadAsset of a whole package in a frame): the rested row's
+-- assets are asked through SB's async UKismetSystemLibrary::LoadAsset (Ghidra 26123051: exec 0x14482ba40
+-- SBO_Kismet_execLoadAsset; its action's base ctor 0x1442bfcb0 SBO_LoadAssetActionBase_Ctor calls RequestAsyncLoad
+-- FUN_1445c5440 and keeps the handle at +0x108/+0x110, so the load starts inside the call), then polled each frame
+-- until each path is in with no AsyncLoading or RF_NeedLoad flag (StaticFindObject passes internal flags 0, fact
+-- 0x142b95a87: a bare find can give an object still loading). The action is added with the studio as its callback
+-- target; a paused world skips ProcessLatentActions(nullptr) (SBO_World_Tick 0x1442d9fb8), so the action and its
+-- handle may stay until the game runs again (the load itself was asked in the ctor). Not read: whether package streaming
+-- runs while the game is paused. A call that raises (UE4SS cannot pass the delegate or the latent info), a load not in
+-- after ASYNC_WAIT s or no flag table: the one-load-a-frame warm below. false: that warm only.
+Studio.ASYNC=true
+Studio.ASYNC_WAIT=1.0
+local KISMET='/Script/Engine.Default__KismetSystemLibrary'
+-- One async load of path asked with the studio actor as world context and callback target (UFunction params
+-- WorldContextObject, Asset, OnLoaded, LatentInfo). Raises when UE4SS cannot make the call.
+function Studio.load_async(path,actor,uuid)
+    local k=U.find(KISMET)
+    local soft=k:Conv_SoftObjPathToSoftObjRef(k:MakeSoftObjectPath(path))
+    k:LoadAsset(actor,soft,{},{Linkage=-1,UUID=uuid,ExecutionFunction=FName('None'),CallbackTarget=actor})
+end
+-- Whether obj is loaded through: no AsyncLoading internal flag, no RF_NeedLoad (UE4SS's EInternalObjectFlags and
+-- EObjectFlags tables). nil when UE4SS has no such table.
+function Studio.done_loading(obj)
+    local i,f=rawget(_G,'EInternalObjectFlags'),rawget(_G,'EObjectFlags')
+    if not (i and f and i.AsyncLoading and f.RF_NeedLoad) then return nil end
+    return not obj:HasAnyInternalFlags(i.AsyncLoading) and not obj:HasAnyFlags(f.RF_NeedLoad)
+end
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
 -- EVE's head component names -> the studio's (closet/head/wear.lua's o.names) [V P3 log:104-125].
@@ -474,10 +501,10 @@ function Studio.new(o)
     -- the whole outfit. A path is looked up by its soft object path (core/unreal.lua U.object_at: a name-hash find,
     -- never a load or a walk) once that is proven, else by StaticFindObject; a missing one is loaded with no second
     -- find (Dress.resolve's cold).
-    -- Each load is still one synchronous LoadAsset in its frame (review of 989101e8). No async route is taken yet:
-    -- UE4SS 4.0's Lua has only LoadAsset (Mods/shared/Types.lua: "Must only be called from within the game thread").
-    -- SB's async UKismetSystemLibrary::LoadAsset (Ghidra 26123051: name table 0x1465b5ca0, exec 0x14482ba40) takes an
-    -- FOnAssetLoaded delegate and an FLatentActionInfo, whose Lua marshalling is not checked in game. StaticFindObject
+    -- Each load here is one synchronous LoadAsset in its frame (review of 989101e8). Perf round 6: the async route
+    -- (Studio.ASYNC above) goes first; this is its fallback. SB's async UKismetSystemLibrary::LoadAsset (Ghidra
+    -- 26123051: name table 0x1465b5ca0, exec 0x14482ba40) takes an FOnAssetLoaded delegate and an FLatentActionInfo,
+    -- whose Lua marshalling is not checked in game yet. StaticFindObject
     -- 0x142b957b0 passes internal flags 0 to 0x142b956b0 (0x142b95a87): no AsyncLoading exclusion there, so a find
     -- during the load could give SetSkeletalMesh a mesh still loading. The keep (core/keep.lua, game/keep.h) holds
     -- at most 128 paths for the whole game run: no room for preview assets without a change to that shared piece.
@@ -492,9 +519,42 @@ function Studio.new(o)
         return U.valid(StaticFindObject(p))~=nil
     end
     Studio.in_memory=in_memory
+    -- The object at p, or nil (no load).
+    local function object(p)
+        local ok,obj,proven=pcall(U.object_at,p,ctx())
+        if ok and proven~=nil then return obj end
+        return U.valid(StaticFindObject(p))
+    end
+    Studio.object=object
+    -- Whether p is in memory and loaded through; nil when that cannot be told.
+    local function loaded(p)
+        local obj=Studio.object(p)
+        if not obj then return false end
+        local ok,done=pcall(Studio.done_loading,obj)
+        if not ok then return nil end
+        return done
+    end
+    local async=nil -- The async warm going on: {t0, n}, or nil.
+    local async_off=nil -- Why async loads do not go this Lua load (a call raised, no flag table), or nil.
+    local uuid=0
+    -- Each path of warm_paths not loaded through asked once; the count asked, or nil and why.
+    local function ask(a)
+        local n=0
+        for _,p in ipairs(warm_paths) do
+            local l=loaded(p)
+            if l==nil then return nil,'no flag table to tell a loaded object' end
+            if not l then
+                uuid=uuid+1
+                local ok,e=pcall(Studio.load_async,p,a,uuid)
+                if not ok then return nil,'LoadAsset raised: '..tostring(e) end
+                n=n+1
+            end
+        end
+        return n
+    end
     function self.warm(fit)
         if fit~=warm_fit then
-            warm_fit,warm_paths,warm_i=fit,{},1
+            warm_fit,warm_paths,warm_i,async=fit,{},1,nil
             local f=(o.fits or Fits).get(fit)
             local function add(p) if type(p)=='string' and p~='' then warm_paths[#warm_paths+1]=p end end
             if f then
@@ -503,6 +563,32 @@ function Studio.new(o)
                 if type(f.AnimationBP)=='string' then add((f.AnimationBP:gsub('_C$',''))) end -- Its Blueprint's package.
                 add(f.Mesh)
             end
+            local a=Studio.ASYNC and not async_off and #warm_paths>0 and live()
+            if Studio.ASYNC and not async_off and #warm_paths>0 and not a then
+                log('studio: warm fallback: no studio for an async load')
+            elseif a then
+                local n,why=ask(a)
+                if n==nil then
+                    async_off=why
+                    log('studio: warm fallback: '..why..' (async loads off this Lua load)')
+                elseif n>0 then
+                    async={t0=clock(),n=n}
+                    log(('studio: warm async: %d of %d paths asked for %s'):format(n,#warm_paths,tostring(fit)))
+                end
+            end
+        end
+        if async then
+            local all=true
+            for _,p in ipairs(warm_paths) do if not loaded(p) then all=false; break end end
+            local took=clock()-async.t0
+            if all then
+                log(('studio: warm async done in %.0f ms (%d paths)'):format(took*1000,async.n))
+                async,warm_i=nil,#warm_paths+1
+                return true
+            end
+            if took<Studio.ASYNC_WAIT then return false end
+            log(('studio: warm fallback: %d paths not in after %.1f s: one load a frame'):format(async.n,took))
+            async=nil
         end
         while warm_i<=#warm_paths do
             local p=warm_paths[warm_i]

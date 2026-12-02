@@ -251,6 +251,68 @@ run('studio_test', {
         eq(w.studio.warm('p.suit'), true) eq(#loads, 4, 'a fit already in memory: true at once')
         StaticFindObject = find
     end),
+    -- Perf round 6 (run20: warm 69-70 ms, one synchronous LoadAsset): with a studio the rested fit's missing assets
+    -- are asked through the async LoadAsset in one call, no synchronous load; the fit is warmed once each path is in
+    -- with its AsyncLoading flag gone. A call that raises, or paths not in after ASYNC_WAIT s, fall back to one load a
+    -- frame; each route is logged.
+    warm_asks_async_loads_and_waits_for_them = done(function()
+        local w = world()
+        local Studio = require('closet.equip.studio')
+        local f = require('closet.fits').get('h.hair')
+        f.Materials = {'/Game/P/Hair_M0.Hair_M0'}
+        local kept = w.assets[HAIR]
+        w.assets[HAIR] = nil
+        local sync, asked, loading = {}, {}, {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.load_async = function(p, a, uuid)
+            asked[#asked + 1] = {p = p, a = a, uuid = uuid}
+            w.assets[p] = p == HAIR and kept or mesh(p, 1) -- In memory at once, still loading.
+            loading[p] = true
+        end
+        Studio.done_loading = function(obj) return not loading[obj.path] end
+        w.studio.actor()
+        eq(w.studio.warm('h.hair'), false)
+        eq(#sync, 0, 'no synchronous load') eq(#asked, 2, 'the material and the mesh asked')
+        eq(asked[1].a, w.s1, 'the studio as world context and target') ok(asked[2].uuid ~= asked[1].uuid, 'unique UUIDs')
+        eq(count(w, 'studio: warm async: 2 of 2 paths asked for h.hair'), 1)
+        eq(w.studio.warm('h.hair'), false, 'still loading: no wear') eq(w.studio.warmed('h.hair'), false)
+        loading['/Game/P/Hair_M0.Hair_M0'] = nil
+        eq(w.studio.warm('h.hair'), false, 'the mesh still loading')
+        loading[HAIR] = nil
+        eq(w.studio.warm('h.hair'), true, 'all in') eq(w.studio.warmed('h.hair'), true)
+        eq(count(w, 'studio: warm async done in'), 1) eq(#sync, 0, 'never a synchronous load')
+        f.Materials = nil
+    end),
+    warm_falls_back_when_the_async_load_raises_or_times_out = done(function()
+        local w = world()
+        local Studio = require('closet.equip.studio')
+        local f = require('closet.fits').get('h.hair')
+        w.assets[HAIR] = nil
+        local sync = {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function() error('unsupported param type', 0) end
+        w.studio.actor()
+        eq(w.studio.warm('h.hair'), false)
+        eq(#sync, 1, 'the one-load-a-frame warm at once')
+        eq(count(w, 'studio: warm fallback: LoadAsset raised: unsupported param type (async loads off this Lua load)'), 1)
+        -- A timeout: a new studio part (async on again), paths that never come in.
+        local w2 = world()
+        Studio = require('closet.equip.studio')
+        w2.assets[HAIR] = nil
+        sync = {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function() end
+        w2.studio.actor()
+        eq(w2.studio.warm('h.hair'), false) eq(#sync, 0, 'asked async')
+        w2.now = w2.now + Studio.ASYNC_WAIT / 2
+        eq(w2.studio.warm('h.hair'), false) eq(#sync, 0, 'waiting')
+        w2.now = w2.now + Studio.ASYNC_WAIT
+        eq(w2.studio.warm('h.hair'), false) eq(#sync, 1, 'after ASYNC_WAIT s: one load a frame')
+        eq(count(w2, 'studio: warm fallback: 1 paths not in after'), 1)
+        ok(f, 'the hair fit')
+    end),
     actor_gives_the_studio = done(function()
         local w = world()
         eq(w.studio.actor(), w.s1, 'the studio found')
