@@ -117,6 +117,7 @@ local function child(w,name)
     local ok,y=pcall(function() return w.GetWidgetFromName and w:GetWidgetFromName(FName(name)) end)
     return ok and U.valid(y) or nil
 end
+local function children_count(w) return tonumber(w:GetChildrenCount()) end
 local WALK_CAP=2000 -- Widgets read at most by one walk.
 -- child(w, name), else a walk of w's WidgetTree (user widgets into their own tree, panels into their children) for a
 -- widget of that name.
@@ -286,6 +287,9 @@ function Buttons.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
     local m_named={} -- The master's address, full name and its time (self.tick).
+    -- Perf round 10 (run30: buttons 0.3 KB a pass idle): WB_Equip_MainTab kept by the master's address (at) for a
+    -- Buttons.NAMED s (t).
+    local m_tab={}
     local menu=nil -- The pause menu at the last tick (the controller's last fallback).
     local function controller() if o.controller then return o.controller() end return default_controller(menu) end
     local miss_at=-math.huge -- No look for a missing piece before this clock.
@@ -734,9 +738,12 @@ function Buttons.new(o)
         local now=clock()
         at=got and at or nil
         if not (at~=nil and at==m_named.at and now<m_named.t+Buttons.NAMED) then m_named.at,m_named.full,m_named.t=at,full(m),now end
-        if m_named.full~=mname then mname,rows,kept,icon,sb_rules,found,nav_n,build=m_named.full,{},{},false,{},{},nil,nil end
+        if m_named.full~=mname then
+            mname,rows,kept,icon,sb_rules,found,nav_n,build=m_named.full,{},{},false,{},{},nil,nil
+            m_tab.at=nil
+        end
         for _,r in ipairs(rows) do if not live(r) then rows,kept,build={},{},nil; break end end
-        local ids=o.shown() or {}
+        local ids=o.shown() or EMPTY
         if build and same_ids(build.ids,ids) then
             repeat step() until not build or Buttons.SPREAD
             return
@@ -744,12 +751,19 @@ function Buttons.new(o)
         build=nil
         local same=#ids==#kept
         for i,id in ipairs(ids) do same=same and kept[i].id==id and live(kept[i]) end
-        local main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
+        local main=m_tab.at~=nil and m_tab.at==at and now<m_tab.t+Buttons.NAMED and U.valid(m_tab.w) or nil
+        if not main then
+            main=child(child(m,'WB_Equip_Set'),'WB_Equip_MainTab')
+            m_tab.at,m_tab.w,m_tab.t=at,main,now
+        end
         if same then
             if clock()>=unlock_at then unlock_look(main) end
             local vb=main and find_kept(main,'VerticalBox_0')
             local n=nil
-            if vb then pcall(function() n=tonumber(vb:GetChildrenCount()) end) end
+            if vb then
+                local ok,c=pcall(children_count,vb)
+                n=ok and c or nil
+            end
             if vb and n~=nav_n then comrades_nav(vb) end
             return
         end

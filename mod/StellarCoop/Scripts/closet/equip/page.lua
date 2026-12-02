@@ -2436,6 +2436,7 @@ function EquipPage.new(o)
                 or (o.nav_held and o.nav_held() or 0)~=0
             if inp or bits~=sense.bits or h~=sense.h then sense.at=t end
             sense.bits,sense.h=bits,h
+            lap('f_rd_in') -- Perf round 10: the native reads apart from SB's list read (f_reads) for the game check.
             -- Perf round 8 (run22: f_focus 0.9 -> 5.8 and f_tile 0.4 -> 4.4 KB a pass after the click that opened the
             -- Hair Salon): a click older than CLICK_FOCUS opens nothing (each use checks that age), so it no longer
             -- keeps every frame a read frame.

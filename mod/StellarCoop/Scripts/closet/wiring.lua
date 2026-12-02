@@ -300,7 +300,8 @@ local Buttons=require('closet.equip.buttons')
 local shown_packs,shown_by,shown_n,shown_ids=nil,nil,nil,{}
 local buttons=Buttons.new({log=log,master=menu_up,glyph=icons.glyph,
     pass=function() return in_pass and pass_n or nil end,shown=function()
-    local n=#(shape.rows() or {})
+    local r=shape.rows()
+    local n=r and #r or 0
     if equip_fits.PACKS~=shown_packs or equip_fits.BY_ID~=shown_by or n~=shown_n then
         shown_packs,shown_by,shown_n=equip_fits.PACKS,equip_fits.BY_ID,n
         shown_ids=Buttons.shown(model,require('closet.slots'),shape)

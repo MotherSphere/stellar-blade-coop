@@ -775,6 +775,36 @@ return run('buttons', {
         b.tick() eq(n, 1, 'once after it')
         eq(F.count('Create'), 1, 'no tile made again')
     end,
+    -- Perf round 10 (run30: buttons 0.3 KB a pass idle): the main tab is kept by the master's address for a
+    -- Buttons.NAMED s; a quiet tick reads no WB_Equip_Set and allocates next to nothing.
+    a_quiet_tick_keeps_the_main_tab = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local ids = {'presets'}
+        local b = Buttons.new({master = function() return p.master end, shown = function() return ids end,
+            glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
+            clock = function() return now end})
+        b.tick() now = now + 0.01 b.tick()
+        local set, reads = rawget(p.master, 'WB_Equip_Set'), 0
+        p.master.WB_Equip_Set = nil
+        local mt = getmetatable(p.master) or {}
+        local index = mt.__index
+        mt.__index = function(t, k)
+            if k == 'WB_Equip_Set' then reads = reads + 1; return set end
+            if type(index) == 'function' then return index(t, k) elseif index then return index[k] end
+        end
+        setmetatable(p.master, mt)
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 10 do now = now + 0.01; b.tick() end
+        local kb = (collectgarbage('count') - before) / 10
+        collectgarbage('restart')
+        eq(reads, 0, 'no WB_Equip_Set read inside the span')
+        ok(kb < 0.2, ('%.3f KB a tick'):format(kb))
+        now = now + Buttons.NAMED
+        b.tick() eq(reads, 1, 'read again after it')
+    end,
     -- Perf round: a tick with the same tiles walks no widget tree and sets no move again; a new Comrades row does.
     a_quiet_tick_walks_nothing = function()
         F.reset()

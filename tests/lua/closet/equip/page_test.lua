@@ -4356,7 +4356,7 @@ return run('page', {
         for k, v in pairs(laps) do if k:find('^f_') then kb = kb + v end end
         kb = kb / n
         -- Perf round 7: each sub-lap of the frame is timed on its own (the next game check names the allocator).
-        for _, k in ipairs({'f_sb', 'f_reads', 'f_cam', 'f_focus', 'f_tile', 'f_top', 'f_line', 'f_label', 'f_input',
+        for _, k in ipairs({'f_sb', 'f_rd_in', 'f_reads', 'f_cam', 'f_focus', 'f_tile', 'f_top', 'f_line', 'f_label', 'f_input',
             'f_send'}) do ok(laps[k], 'the ' .. k .. ' lap') end
         eq(laps.frame, nil, 'no frame lap left')
         collectgarbage('restart')
