@@ -27,7 +27,8 @@
 -- reload left.
 -- o: {log=, folder=M.folder, installed=function(fit id) (dress.installed), store=link.store(Thumbs.FILE),
 -- world=function() M.hud_shown, paused=function() the game paused or showing a screen, menu_open=function(),
--- status=function() the link's status text or nil}; tests give fits=, fs=, her=, find=, usable=, clock=, controller=.
+-- status=function() the link's status text or nil, room=function() true while the closet pass so far left room for
+-- the canvas warm-up}; tests give fits=, fs=, her=, find=, usable=, clock=, controller=.
 --
 -- The game's parts, read in Ghidra (SB-Win64-Shipping.exe, build 26123051) on 26 Nov 2026:
 --   ASceneCapture2D (class registered by FUN_140ddbe00) .CaptureComponent2D: object at 0x2d8 (params 0x14664d258).
@@ -167,6 +168,9 @@ end
 -- (bAlwaysPersistRenderingState). The picture is that capture's next one. One capture more than the least: a readback
 -- whose fence had not passed is read at the next render.
 Thumbs.WARM_N=5
+-- Perf round 15 (run34: the canvas warm-up's 30 ms in the pass of the stock probe's 43 ms, a 74 ms pass): the warm-up
+-- waits for a pass whose parts before it left room (o.room), ROOM_WAIT passes at most (B35 wants it once a world).
+Thumbs.ROOM_WAIT=300
 Thumbs.WARM_GAP=3 -- Ticks between two warm-up captures.
 Thumbs.WARM_W,Thumbs.WARM_H=128,72
 -- B31, game check of ffff77e3 (warm-up, camera cut, no exposure curve: still dark; make-view\last.png, the capture
@@ -974,12 +978,15 @@ function Thumbs.new(o)
     -- B35, review of e62c7514: the world's first canvas draw (Thumbs.frame_warm) in the first ticks after our HUD
     -- shows again (a save load, a map change), where run33b's frames took 100 to 600 ms anyway, never on a press. Each
     -- tick with our HUD shown tries until EVE is there; a world that has its canvas draws nothing.
-    local shown,canvas_due=false,false
+    local shown,canvas_due,canvas_waits=false,false,0
     local function warm_canvas()
         local eve=her()
         if not eve then return end
         canvas_due=false
-        Thumbs.frame_warm(eve:GetWorld())
+        if Thumbs.frame_warm(eve:GetWorld())==true and canvas_waits>0 then
+            log(('closet thumbs: canvas warm-up in a pass of its own after %d busy pass(es) (perf round 15)'):format(
+                canvas_waits))
+        end
     end
     -- Each frame on the game thread: an earlier load's rig swept once; the canvas warmed after a load; a Make
     -- preview's export once it waited; while running, one step unless it waits.
@@ -989,9 +996,11 @@ function Thumbs.new(o)
             if not ran then log('closet thumbs: the sweep failed: '..tostring(why)) end
         end
         local up=(not o.world or o.world()) and true or false
-        if up and not shown then canvas_due=true end
+        if up and not shown then canvas_due,canvas_waits=true,0 end
         shown=up
-        if canvas_due and up then
+        if canvas_due and up and o.room and not o.room() and canvas_waits<Thumbs.ROOM_WAIT then
+            canvas_waits=canvas_waits+1
+        elseif canvas_due and up then
             local ran,why=pcall(warm_canvas)
             if not ran then
                 canvas_due=false

@@ -381,6 +381,8 @@ local thumbs=Thumbs.new({log=function(m) print('[StellarCoop][CL] '..tostring(m)
     installed=M.closet.installed,store=M.link and M.link.store(Thumbs.FILE),world=function() return M.hud_shown end,
     paused=paused,
     menu_open=function() return M.menu~=nil and M.menu.is_open() end,
+    -- Perf round 15: thumbs ticks last; its canvas warm-up waits for a pass whose parts before it took under ICON_ROOM s.
+    room=function() return timer.spent()<ICON_ROOM end,
     status=function() return M.link and M.link.status() end})
 M.closet_thumbs=thumbs -- The Equipment page's Make preview pictures row starts it.
 -- The pack catalogue (closet/packs.lua): every installed *.dekcns.json pack from the DLL's list coop-cns-packs.txt.

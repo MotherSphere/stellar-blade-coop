@@ -133,6 +133,7 @@ local function game(opt)
             return m
         end,
         clock = function() return r.t end, world = function() return r.world end,
+        room = function() return r.room ~= false end,
         paused = function() return r.paused == true end, menu_open = function() return r.menu == true end,
         status = function() return r.status end})
     return r
@@ -794,6 +795,28 @@ local tests = {
         local said = 0
         for _, m in ipairs(r.log) do if m:find('canvas warm-up failed: boom', 1, true) then said = said + 1 end end
         eq(said, 1, 'one line')
+    end,
+    -- Perf round 15 (run34: the warm-up's 30 ms in the pass of the stock probe's 43 ms): the canvas warm-up waits for
+    -- a pass whose parts before it left room, Thumbs.ROOM_WAIT passes at most; one line says the passes it waited.
+    the_canvas_warm_up_waits_for_a_pass_with_room = function()
+        local r = game()
+        r.room = false
+        for _ = 1, 3 do r.thumbs.tick() end
+        eq(#r.warmed, 0, 'a busy pass: no warm-up')
+        r.room = true
+        r.thumbs.tick()
+        same(r.warmed, {r.world}, 'the first pass with room')
+        ok(logged(r, 'closet thumbs: canvas warm-up in a pass of its own after 3 busy pass(es) (perf round 15)'),
+            r.log[#r.log])
+        -- Busy for good: the warm-up after ROOM_WAIT passes all the same (once a world, B35).
+        local world = r.world
+        r.world, r.room = false, false
+        r.thumbs.tick()
+        r.world = world
+        for _ = 1, Thumbs.ROOM_WAIT do r.thumbs.tick() end
+        eq(#r.warmed, 1, 'waits ROOM_WAIT passes')
+        r.thumbs.tick()
+        eq(#r.warmed, 2, 'then warms')
     end,
     -- B31, review of b4b0ceb5: the exposure curve counts only from a view state's 5th render (header). warm(shot)
     -- captures a small view at once (no camera cut), then each WARM_GAP ticks until WARM_N; make takes that capture
