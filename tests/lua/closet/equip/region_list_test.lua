@@ -712,8 +712,9 @@ return run('region_list', {
         r.tick()
         eq(#spy.icons, 40, 'once each')
     end,
-    -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms): the open puts in RegionList.CHUNK rows, and
-    -- the open's row when it is further down; fill_step puts in a chunk a frame, the selection kept.
+    -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms): the open puts in RegionList.CHUNK rows;
+    -- fill_step puts in a chunk a frame, the selection kept. Review of 45e465d3: the open's row further down is put in
+    -- by the ticks, a chunk each and no draw, and selected once in; no other row is selected meanwhile.
     a_long_list_fills_a_chunk_a_frame = function()
         F.reset()
         local p = F.page({})
@@ -722,7 +723,22 @@ return run('region_list', {
         for i = 1, 100 do many[i] = {id = 'custom:c' .. i, text = 'C ' .. i, fit = 'c' .. i} end
         r.open('custom', many, nil, p.lv, 'custom:c70')
         local lv = p.overlay.children[2]
-        eq(#lv.items, 70, 'the chunk runs on to the open row') eq(spy.made, 70)
+        eq(#lv.items, RegionList.CHUNK, 'one chunk at the open') eq(spy.made, RegionList.CHUNK)
+        eq(lv.sel, nil, 'no row selected before the open row is in')
+        local late = 0
+        while #lv.items < 70 do
+            local calls = #F.calls
+            r.tick()
+            late = late + 1
+            local adds = 0
+            for i = calls + 1, #F.calls do
+                if F.calls[i] == 'AddItem' then adds = adds + 1 end
+                ok(F.calls[i] ~= 'RegenerateAllEntries', 'no draw before the open row is in')
+            end
+            ok(adds <= RegionList.CHUNK, 'at most a chunk a tick')
+            if #lv.items < 70 then eq(lv.sel, nil, 'still none selected') end
+            ok(late < 20, 'the open row put in')
+        end
         eq(lv.sel, lv.items[70], 'the open row selected') eq(lv.scrolled, lv.items[70])
         eq(r.filling(), true)
         while r.filling() do r.fill_step() end
@@ -755,4 +771,24 @@ return run('region_list', {
         local iconed = 0
         for i = 1, 24 do if lv.items[i].IconAssetPath == "Texture2D'/G/custom:c" .. i .. "'" then iconed = iconed + 1 end end
         eq(iconed, 24, 'two pages of icons')    end,
+    -- Review of 45e465d3: an open row further down that is left out (no row made) never keeps the list unselected or
+    -- undrawn: once every row is in, the first tile is selected and the list draws.
+    a_late_open_row_left_out_selects_the_first_tile = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        local many = {}
+        for i = 1, 40 do many[i] = {id = 'custom:c' .. i, text = 'C ' .. i, fit = 'c' .. i} end
+        local made, n = List.make_row, 0
+        List.make_row = function(...) n = n + 1; if n == 30 then return nil end return made(...) end
+        local fine, e = pcall(function()
+            r.open('custom', many, nil, p.lv, 'custom:c30')
+            local lv = p.overlay.children[2]
+            for _ = 1, 10 do r.tick() end
+            eq(#lv.items, 39, 'every other row in') eq(r.filling(), false)
+            eq(lv.sel, lv.items[1], 'the first tile') ok(F.count('RegenerateAllEntries') > 0, 'drawn')
+        end)
+        List.make_row = made
+        ok(fine, e)
+    end,
 })

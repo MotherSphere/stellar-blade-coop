@@ -307,19 +307,21 @@ function RegionList.new(o)
         cur.lv,cur.lfull=lv,full(lv)
         cur.next,cur.first,cur.picked,cur.picked_at=1,nil,nil,nil
         -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms, one row made and added at a time): the
-        -- open puts in RegionList.CHUNK rows and the open's row (at) when it is further down; fill_step the rest, a
-        -- chunk a frame. false: every row at the open.
+        -- open puts in RegionList.CHUNK rows; fill_step the rest, a chunk a frame. false: every row at the open.
+        -- The open's row (at) further down (cur.late): no row selected until a fill_step puts it in (review of
+        -- 45e465d3: putting every row down to it in at the open was about 0.5 ms a row, over 16 ms past 30 rows).
         local upto=#cur.rows
+        cur.late=nil
         if RegionList.CHUNK then
             upto=math.min(upto,RegionList.CHUNK)
-            for i=upto+1,cur.at and #cur.rows or 0 do if cur.rows[i].id==cur.at then upto=i; break end end
+            for i=upto+1,cur.at and #cur.rows or 0 do if cur.rows[i].id==cur.at then cur.late=true; break end end
         end
         add_rows(lv,cls,upto)
         local picked=cur.picked and cur.picked.o
         local first=cur.first
         -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
         if cur.region=='presets' then log('region list: presets: '..#cur.rows..' rows, '..#cur.kept..' in the list') end
-        first=picked or first
+        first=picked or not cur.late and first or nil -- No other row hovered while the open's row is not in.
         -- Perf round 5 (run19: a sort step's open 64 ms, its icons about 15 ms): the open draws the glyphs only; the
         -- icons around the first drawn row are read at the next tick (its first draw: cur.top nil).
         cur.top=nil
@@ -446,8 +448,20 @@ function RegionList.new(o)
         if not cls then return false end
         local had_first=cur.first
         add_rows(lv,cls,math.min(#cur.rows,cur.next+(RegionList.CHUNK or #cur.rows)-1))
+        if cur.late then
+            -- The open's row in: selected and scrolled to as the open does, its AT_HOLD from now, drawn at a later tick.
+            -- Every row in with no open row (its row left out): the first tile, as an open without one.
+            local p=cur.picked and cur.picked.o
+            if p or not self.filling() then
+                cur.late,cur.hold,cur.top=nil,AT_HOLD,nil
+                p=p or cur.first
+                if p then
+                    pcall(function() lv:BP_SetSelectedItem(p) end)
+                    pcall(function() lv:BP_ScrollItemIntoView(p) end)
+                end
+            end
         -- No row but headers in the open's chunk: the first other row selected once put in.
-        if not had_first and cur.first then pcall(function() lv:BP_SetSelectedItem(cur.first) end) end
+        elseif not had_first and cur.first then pcall(function() lv:BP_SetSelectedItem(cur.first) end) end
         return true
     end
     -- Our row under the cursor: the mouse's hovered entry while it moved last, else the selection; nil off a row.
@@ -687,7 +701,9 @@ function RegionList.new(o)
                     k and tostring(k.row.id) or 'none'))
             end
         end
-        if lv and not busy then
+        -- The open's row not in yet: a chunk a tick and no draw of rows about to scroll away.
+        if lv and not busy and cur.late then self.fill_step()
+        elseif lv and not busy then
             local t=top(lv)
             -- Lazy icons: the rows from the first drawn one to two pages on, at the first draw, at each scroll and
             -- for rows a fill_step put in there.
