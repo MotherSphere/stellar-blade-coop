@@ -95,8 +95,24 @@ setting is now on by default, the experimental ones included; most of them have 
   screen F7 takes you back to a living friend. See [Playing with a friend](docs/players/playing-with-a-friend.md).
 - In Doro races you record a track with F9 checkpoints, then race it alone or against your friend, each racer drawn
   as a Doro. See [Doro races](docs/online/modes/race.md).
+- The fishing tournament: in an online session the host types `coop fish start` (10 minutes, or 1 to 60). Every player
+  then fishes where she wants with the game's own fishing. Each catch scores the Fishing Points SB pays for it. Not
+  tested in game yet. See [Fishing tournament](docs/online/modes/fishing.md).
+- The photo hunt: in an online session on Xion, the Wasteland or the Great Desert, the host types
+  `coop photohunt start` (15 minutes, or 1 to 60). The host's game draws three photo targets of its map from SB's
+  photo challenges. The first valid photo of a target that reaches the host takes its point. Not tested in game yet.
+  See [Photo hunt](docs/online/modes/photohunt.md).
 - The bike (not tested in game yet): F3, D-pad Right held 1 s or `coop bike` puts EVE on a motorbike from the game's
   files, on any save. Your friend's ghost of you rides it too. See [The bike](docs/vehicles/bike.md).
+- Gun mode (experimental): F4 (`gun_key`) or a tap of D-pad Right gives EVE the NIKKE DLC's rifle outside its
+  missions, on any save, as a third-person shooter. It brings the rifle out only with the optional pak `zNGMSpike_P`,
+  which SBO does not ship. Without it the key shows the notice `Gun mode: rebuilding`. It has been played on one PC
+  only, not yet between two players. See [Gun mode](docs/fight/gunmode.md).
+- The emote wheel: hold F2, or D-pad Left for 0.3 s on a controller, point at an emote and let go. EVE plays it, as
+  `coop emote <name>` does. Not tested in game yet. See [Emote wheel](docs/players/interface.md#emote-wheel).
+- The Stellar Closet: F1, a tap of D-pad Left or `coop closet menu` opens an outfit menu where EVE wears pieces of
+  different outfits together, slot by slot. Its page records one check in game: the read of the stock hairs for its
+  Head tab passed on 2026-11-27. See [Stellar Closet](docs/closet/closet.md).
 - Night Operation is a multiplayer wave-survival mode that Shift Up cut before release. `coop nightop` runs five timed
   waves alone or for both players, and the points buy items in a reward shop. `coop challenge` runs five short fights
   on the same code. See [Night Operation](docs/online/modes/nightop.md).
@@ -109,6 +125,16 @@ setting is now on by default, the experimental ones included; most of them have 
   test pak, which does not come with the mod. See [Matrix XIII](docs/world/matrix13.md).
 - Lily's signal adds two quests of the mod's own near the end of the story. The second leads through Matrix XIII and
   needs the same test pak. See [Lily's signal](docs/world/lily-signal.md).
+- Day and night: the sun moves across the sky by one clock that every SBO player shares through UTC. One real hour is
+  one game day. `daynight=off` gives each map Stellar Blade's own fixed light. The cycle ran in game on 2026-11-18. The
+  light kept through talks, cutscenes and menus came after that build, as did the 2-second glides. Neither has run in
+  game yet. See [Day and night](docs/world/daynight-internals.md).
+- The team shop: `coop teamshop` on a co-op save opens Stellar Blade's own shop screen with outfits made by SBO team
+  members, sold for gold. For now it sells the Gothic Rose suit for 5000 gold. Not tested in game yet. See
+  [Team shop](docs/world/teamshop.md).
+- The Xion lift (experimental test tool): `coop lift place` sets each end of a lift between Stellar Blade's Xion and
+  SBO Xion where EVE stands, with Stellar Blade's own lift cabin. It needs a co-op save and the zSBO_Xion test pak. Its
+  page records no game test. See [Xion lift](docs/world/xionlift.md).
 - Solo test tools run the whole ghost pipeline on one PC: a network loopback, and a recording with its replay. See
   [Keys and commands](docs/usage.md#solo-testing-loopback-record-replay).
 
