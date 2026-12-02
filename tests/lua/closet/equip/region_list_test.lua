@@ -647,7 +647,7 @@ return run('region_list', {
     end,
     -- Perf round 9 (run23: region 11-22 ms a read and 15.6 KB a pass on the Custom list of 238 rows): a steady read
     -- walks none of the rows (GetListItems), reads a full name once a NAMED s, walks the selected entry's tree again
-    -- only after RENAME s, and seen() between two reads reads nothing.
+    -- only after RENAME s. seen() between two reads reads nothing.
     a_steady_read_of_238_rows_walks_nothing = function()
         F.reset()
         local p = F.page({})
