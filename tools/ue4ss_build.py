@@ -48,7 +48,7 @@ PATCHED = 'e4d3f53c8c27d4f1ac736ea9d4a01dbfba027a0c'
 PATCHES = sorted((ROOT / 'ue4ss/patches').glob('*.patch'))  # 0001, 0002, ...: git am order.
 WORK = Path.home() / '.cache/sbo-ue4ss/ue4ss-build'
 DLL = 'build-rel/Game__Shipping__Win64/bin/UE4SS.dll'  # Under the work folder.
-JOBS = '6'
+JOBS = '5'  # Leaves the other cores to the desktop during a build.
 TOOLS = ('git', 'cmake', 'ninja', 'clang-cl', 'lld-link', 'llvm-ml', 'cargo')
 
 

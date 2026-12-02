@@ -81,7 +81,7 @@ assert tool.configure(work, '/usr/bin/llvm-ml') == [
     '-DCMAKE_TOOLCHAIN_FILE=/w/src/cmake/toolchains/xwin-clang-cl-toolchain.cmake',
     '-DCMAKE_ASM_MASM_COMPILER:FILEPATH=/usr/bin/llvm-ml', '-DCMAKE_ASM_MASM_FLAGS:STRING=-m64']
 # Only the UE4SS target: the proxy target would run proxy_generator.exe, a Windows program.
-assert tool.build(work) == ['cmake', '--build', '/w/build-rel', '--target', 'UE4SS', '-j6']
+assert tool.build(work) == ['cmake', '--build', '/w/build-rel', '--target', 'UE4SS', '-j5']
 
 # The flags go through the environment, never -DCMAKE_CXX_FLAGS: the toolchain file adds its include flags to them.
 # Each local folder is mapped to a short name, the PDB path is only its name, the link gets /Brepro.
@@ -89,7 +89,7 @@ env = tool.environment(work, {'PATH': '/bin', 'XWIN_DIR': '/x', 'RUSTUP_HOME': '
 flags = ('/clang:-ffile-prefix-map=/w/src=src /clang:-ffile-prefix-map=/w/build-rel=build '
          '/clang:-ffile-prefix-map=/x=xwin')
 assert env == {'PATH': '/bin', 'XWIN_DIR': '/x', 'RUSTUP_HOME': '/r', 'CARGO_HOME': '/w/cargo-home',
-               'CMAKE_BUILD_PARALLEL_LEVEL': '6', 'CARGO_BUILD_JOBS': '6',
+               'CMAKE_BUILD_PARALLEL_LEVEL': '5', 'CARGO_BUILD_JOBS': '5',
                'RUSTFLAGS': '--remap-path-prefix=/w/src=src --remap-path-prefix=/w/cargo-home=cargo '
                             '--remap-path-prefix=/r=rustup',
                'CFLAGS': flags, 'CXXFLAGS': flags, 'LDFLAGS': '/PDBALTPATH:UE4SS.pdb /Brepro'}, env
