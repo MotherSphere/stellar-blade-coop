@@ -579,6 +579,58 @@ return run('page', {
         eq(count(s.logs, 'equip: Presets hints: letter select back'), 1, 'one line a change')
         eq(count(s.logs, 'equip: Presets hint letter clicked (right)'), 1)
     end,
+    -- B21 (sweep of 519a5db9): the Colour & options page (EVE's, a comrade's), the Shape page and a Yes/No page over
+    -- them showed no hints. The outfit page shows Change value, Select and Back; the Shape page Change value and Back;
+    -- the Yes/No page Select and Back. Each hint's click does its word; the hints are built once while a page stays.
+    customize_pages_show_value_select_and_back = function()
+        local h = T.en.closet.equip.hints
+        local function hint(s, id) for _, x in ipairs(s.hint_line or {}) do if x.id == id then return x end end end
+        local function ids(s)
+            local out = {}
+            for _, x in ipairs(s.hint_line or {}) do if x.id then out[#out + 1] = x.id end end
+            return table.concat(out, ' ')
+        end
+        local function click(s, p, id, button)
+            s.hint_hover = id
+            local r = p.click(button or 'left')
+            s.hint_hover = nil
+            return r
+        end
+        local p, s, L = make({FullOutfit = 'x'})
+        L.on('custom:x'); p.tick()
+        eq(hint(s, 'value'), nil, 'no page: no Change value')
+        eq(p.key('right'), true) eq(opened(s)[1], 'open_outfit')
+        p.tick()
+        -- The hint line is drawn right to left: Back, Select, Change value in reading order.
+        eq(ids(s), 'back select value', 'the Colour & options page')
+        same(hint(s, 'value'), {'Left Right  ' .. h.value, 'None', id = 'value'})
+        same(hint(s, 'select'), {h.select, 'None', key = 'Enter', id = 'select'})
+        same(hint(s, 'back'), {h.back, 'None', key = 'Escape', text = 'Esc', id = 'back'})
+        local first = s.hint_line[1]
+        p.tick() eq(s.hint_line[1], first, 'the same hint tables a frame later')
+        s.pad_dev = true; p.tick()
+        same(hint(s, 'value'), {h.value, 'UI_DPad_Left', 'UI_DPad_Right', id = 'value'})
+        same(hint(s, 'back'), {h.back, 'Negative', id = 'back'}); s.pad_dev = false; p.tick()
+        s.K.at = 'rgb:primary:r'
+        local n = #s.K.navs
+        click(s, p, 'value') eq(s.K.navs[n + 1], 'right', 'a left click: the next value')
+        click(s, p, 'value', 'right') eq(s.K.navs[n + 2], 'left', 'a right click: the one before')
+        click(s, p, 'select') eq(s.K.navs[n + 3], 'select', 'a click on Select: the row pressed')
+        eq(count(s.logs, 'equip: page hints: value select back'), 1, 'one line a change')
+        eq(count(s.logs, 'equip: page hint value clicked (right)'), 1)
+        eq(click(s, p, 'back'), true) eq(p.showing(), false, 'a click on Back closes the page')
+        p.tick() eq(hint(s, 'value'), nil, 'off the page')
+        -- A comrade's Global colours: the same hints.
+        s.now = s.now + EquipPage.DROP
+        L.kind = 'lily'; L.sb(); p.tick()
+        p.key('right') eq(opened(s)[4], 'lily') p.tick()
+        eq(ids(s), 'back select value', "Lily's page")
+        eq(click(s, p, 'back', 'right'), true) eq(p.showing(), false, 'a right click on a hint: Back')
+        -- The Shape page: Change value and Back (its rows are sliders only).
+        local q, t = on_button({FullOutfit = 'x'}, 'body')
+        q.pad('select') q.key('right') eq(opened(t)[1], 'open_shape')
+        q.tick() eq(ids(t), 'back value', 'the Shape page')
+    end,
     -- A left click on a page that finds no row under the mouse runs nothing on any page: a stray click never Loads,
     -- Deletes or Overwrites. A click the page took (its row under the mouse) runs that row once.
     a_missed_click_runs_no_row = function()

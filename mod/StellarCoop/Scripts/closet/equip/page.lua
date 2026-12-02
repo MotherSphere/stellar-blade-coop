@@ -95,7 +95,9 @@
 --     the presses made before the first page opened are dropped. Its close fills our rows again, the selection back on
 --     the row that opened it; the Colour and options page changes no row, so its close keeps SB's list as it was. The
 --     hover rules then show the look again. An online page that turned itself off closes the stack the same way (one
---     line). forget and stop close it; stop also takes its canvas (the master root's child its build added) out of the
+--     line). Each page shows Back (B, Esc), Select (A, Enter) but on the Shape page, and Change value (D-pad Left
+--     and Right, the arrows) on the Colour and options and Shape pages; a click on each does its word (B21,
+--     presets_hints, page_hint). forget and stop close it; stop also takes its canvas (the master root's child its build added) out of the
 --     master.
 --   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 3 (pick:
 --     SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from SB's own buttons). Select on it
@@ -2047,40 +2049,63 @@ function EquipPage.new(o)
     -- no Select or Back with SB's hint bar hidden. Their hints in reading order, or nil off them: the name page's
     -- Change letter (D-pad Left and Right, the Left and Right arrows; a left click on it the next letter, a right click
     -- the one before), Select (A, Enter) and Back (B, Esc), each clickable.
-    local function presets_on() return stack[1]~=nil and stack[1].region=='presets' end
-    local presets_said=nil -- The ids of the Presets hints logged last.
+    -- B21 (sweep of 519a5db9): the Colour & options page (EVE's, a comrade's, the Hair Salon's), the Shape page and a
+    -- Yes/No page over them showed no hints either: every page of page_model on top gets them. Its kind picks them:
+    -- Change value (D-pad Left and Right, the arrows; clicks as Change letter) on the outfit and Shape pages, Select
+    -- on every page but Shape (its rows are sliders only), Back on all.
+    local function presets_on()
+        return stack[1]~=nil and (stack[1].region=='presets' or stack[#stack].region==nil)
+    end
+    local presets_said=nil -- The ids of the page hints logged last.
     local function presets_hints()
         if not presets_on() or cam_on or framing then return nil end
         local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
         if not (h and h.select and h.back) then return nil end
-        local pad=o.pad_device and o.pad_device()
+        local pad=(o.pad_device and o.pad_device()) and true or false
+        local kind=stack[#stack].region==nil and pm.kind and pm.kind() or nil
+        -- Built once a change of words, device or page kind: no garbage a frame while a page stays open.
+        local c=pace.ph
+        if c and c.h==h and c.pad==pad and c.kind==kind then return c.items end
         local out={}
-        if #stack>1 and pm.kind and pm.kind()=='name' and h.letter then
+        c={h=h,pad=pad,kind=kind,items=out}
+        pace.ph=c
+        if (kind=='outfit' or kind=='shape') and h.value then
+            out[#out+1]=pad and {h.value,'UI_DPad_Left','UI_DPad_Right',id='value'}
+                or {'Left Right  '..h.value,'None',id='value'}
+        end
+        if kind=='name' and h.letter then
             out[#out+1]=pad and {h.letter,'UI_DPad_Left','UI_DPad_Right',id='letter'}
                 or {'Left Right  '..h.letter,'None',id='letter'}
         end
-        out[#out+1]=pad and {h.select,'Positive',id='select'} or {h.select,'None',key='Enter',id='select'}
+        if kind~='shape' then
+            out[#out+1]=pad and {h.select,'Positive',id='select'} or {h.select,'None',key='Enter',id='select'}
+        end
         -- Round 2 of B6: Back gets SB's square Escape key icon (ui/kit/kit.lua key_escape). Change letter keeps the
         -- text form of the camera's 'Left Right PgUp PgDn' hint: hints.lua draws one key icon a hint.
         out[#out+1]=pad and {h.back,'Negative',id='back'} or {h.back,'None',key='Escape',text='Esc',id='back'}
+        local ids={}
+        for i,x in ipairs(out) do ids[i]=x.id end
+        c.said=table.concat(ids,' ')
         return out
     end
     -- A click on a Presets hint: its word, true when taken, nil when h is none of them. counted: the click came from
     -- left_clicks (on a page the bind's own click is then left to it).
     local function page_hint(h,button,counted_click)
-        if not presets_on() or not (h=='select' or h=='back' or h=='letter') then return nil end
-        if #stack>1 and button=='left' and clicks_counted and not counted_click then return true end
-        log('equip: Presets hint '..h..' clicked ('..button..')')
-        if h=='letter' then
-            if #stack>1 then nav(button=='right' and 'left' or 'right') end
+        if not presets_on() or not (h=='select' or h=='back' or h=='letter' or h=='value') then return nil end
+        local on_page=stack[#stack].region==nil -- A page of page_model on top (else the Presets list).
+        if on_page and button=='left' and clicks_counted and not counted_click then return true end
+        local what=stack[1].region=='presets' and 'Presets' or 'page'
+        log('equip: '..what..' hint '..h..' clicked ('..button..')')
+        if h=='letter' or h=='value' then
+            if on_page then nav(button=='right' and 'left' or 'right') end
             return true
         end
         if button~='left' then -- A right click is Back here, as everywhere on these pages (round 2 of B6).
-            log('equip: Presets hint '..h..' right click: Back')
+            log('equip: '..what..' hint '..h..' right click: Back')
             return back()
         end
         if h=='back' then return back() end
-        if #stack>1 then return nav('select') end
+        if on_page then return nav('select') end
         return region_select()
     end
     -- A click on our hint id (closet/equip/hints.lua): its word, or nil when it does nothing there. Framing: Take
@@ -2592,14 +2617,17 @@ function EquipPage.new(o)
             end
             local ph=presets_hints()
             if ph then
-                line=line or {}
+                if not line then -- A table kept across frames (pace.pline), emptied: no garbage a frame.
+                    line=pace.pline or {}
+                    pace.pline=line
+                    for i=#line,1,-1 do line[i]=nil end
+                end
                 for _,x in ipairs(ph) do line[#line+1]=x end
             end
-            local said=nil
-            if ph then said={} for _,x in ipairs(ph) do said[#said+1]=x.id end said=table.concat(said,' ') end
+            local said=ph and pace.ph.said or nil
             if said~=presets_said then
                 presets_said=said
-                if said then log('equip: Presets hints: '..said) end
+                if said then log('equip: '..(stack[1].region=='presets' and 'Presets' or 'page')..' hints: '..said) end
             end
             if framing then -- The framing mode's own line: Take picture and Cancel (clickable).
                 local h=(((o.words and o.words() or {}).closet or {}).equip or {}).hints
@@ -2653,7 +2681,7 @@ function EquipPage.new(o)
                     if #stack==0 or on_region() or custom_only() then break end
                     clicks_at=clock()
                     local hh=hints.hovered and hints.hovered()
-                    -- Only a click on no Presets hint presses the row (a refused Back or Select presses nothing).
+                    -- Only a click on no page hint presses the row (a refused Back or Select presses nothing).
                     if not hh or page_hint(hh,'left',true)==nil then page_click() end
                     if stack[#stack]~=top0 then break end -- The rest would press the new page (Yes on Delete).
                 end

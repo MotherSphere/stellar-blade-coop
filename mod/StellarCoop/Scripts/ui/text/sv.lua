@@ -489,7 +489,7 @@ return {
                 move_hold='Håll: Flytta ljus',
                 save_preset='Spara förval',preset_saved='%s sparat',
                 fav='Favorit',preview='Skapa förhandsvisning',snap='Ta bild',cancel='Avbryt',select='Välj',back='Tillbaka',
-                letter='Byt bokstav'}},
+                letter='Byt bokstav',value='Byt värde'}},
         tabs={presets='Förval',head='Huvud',torso='Bål',arms='Armar',hips='Höfter',intimate='Intimt',legs='Ben',body='Kropp',
             colour='Färg',weapon='Vapen',full='Hel dräkt'},
         slots={Face='Ansikte',Hair='Hår',Ponytail='Hästsvans',Ears='Öron',Eyes='Ögon',Makeup='Smink',

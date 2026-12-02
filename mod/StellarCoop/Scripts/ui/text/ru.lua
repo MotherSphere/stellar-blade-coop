@@ -493,7 +493,7 @@ return {
                 move_hold='Удерживать: Сдвинуть свет',
                 save_preset='Сохранить пресет',preset_saved='Сохранено: %s',
                 fav='В избранное',preview='Создать превью',snap='Снимок',cancel='Отмена',select='Выбрать',back='Назад',
-                letter='Сменить букву'}},
+                letter='Сменить букву',value='Изменить значение'}},
         tabs={presets='Пресеты',head='Голова',torso='Торс',arms='Руки',hips='Таз',intimate='Интимное',legs='Ноги',body='Тело',
             colour='Цвет',weapon='Оружие',full='Весь костюм'},
         slots={Face='Лицо',Hair='Волосы',Ponytail='Хвост',Ears='Уши',Eyes='Глаза',Makeup='Макияж',

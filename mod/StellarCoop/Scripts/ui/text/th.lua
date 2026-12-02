@@ -460,7 +460,7 @@ return {
                 move_hold='กดค้าง: ย้ายแสง',
                 save_preset='บันทึกพรีเซ็ต',preset_saved='บันทึก %s แล้ว',
                 fav='รายการโปรด',preview='สร้างภาพตัวอย่าง',snap='ถ่ายภาพ',cancel='ยกเลิก',select='เลือก',back='ย้อนกลับ',
-                letter='เปลี่ยนตัวอักษร'}},
+                letter='เปลี่ยนตัวอักษร',value='เปลี่ยนค่า'}},
         tabs={presets='พรีเซ็ต',head='ศีรษะ',torso='ลำตัว',arms='แขน',hips='สะโพก',intimate='จุดซ่อนเร้น',legs='ขา',body='ร่างกาย',
             colour='สี',weapon='อาวุธ',full='ชุดทั้งชุด'},
         slots={Face='ใบหน้า',Hair='ผม',Ponytail='หางม้า',Ears='หู',Eyes='ดวงตา',Makeup='เมคอัพ',

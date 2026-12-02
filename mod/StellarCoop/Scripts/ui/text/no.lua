@@ -492,7 +492,7 @@ return {
                 move_hold='Hold: Flytt lys',
                 save_preset='Lagre forhåndsvalg',preset_saved='%s lagret',
                 fav='Favoritt',preview='Lag forhåndsvisning',snap='Ta bilde',cancel='Avbryt',select='Velg',back='Tilbake',
-                letter='Endre bokstav'}},
+                letter='Endre bokstav',value='Endre verdi'}},
         tabs={presets='Forhåndsvalg',head='Hode',torso='Overkropp',arms='Armer',hips='Hofter',intimate='Intimt',legs='Bein',body='Kropp',
             colour='Farge',weapon='Våpen',full='Helt antrekk'},
         slots={Face='Ansikt',Hair='Hår',Ponytail='Hestehale',Ears='Ører',Eyes='Øyne',Makeup='Sminke',
