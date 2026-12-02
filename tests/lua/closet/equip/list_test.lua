@@ -1336,6 +1336,48 @@ return run('list', {
         eq(l.native(), 5, "SB's own rows")
         eq(wrapped, 0, 'IsA called by pcall itself, not through a closure')
     end,
+    -- Perf round 14 (run33: l_names 0.5, l_hover 0.3 and read 0.3 KB a pass on the idle Drone list): the hover is
+    -- read once a pass (the tick and the page's read share it); still reads over the same rows read no drawn entry,
+    -- no hover and no selection; a read after input reads them again.
+    still_reads_keep_the_hover_and_the_selection = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            List.still_said = nil -- Said once a Lua load: another check may have said it.
+            local p = F.page({items = sb(5, 8), focused = 4})
+            local spy = {logs = {}}
+            local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+                pass = function() return pass end, rows = function() return F.rows(2) end})
+            local function read(n, still)
+                for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick(still); l.hovered(); l.selected(still) end
+            end
+            read(5, false)
+            p.lv.select(5)
+            read(1, false)
+            eq(l.selected(false).id, 'custom:c1', 'our first row selected')
+            local shown, reads = p.lv.GetDisplayedEntryWidgets, 0
+            p.lv.GetDisplayedEntryWidgets = function(...) reads = reads + 1; return shown(...) end
+            local sel, sels = p.lv.BP_GetSelectedItem, 0
+            p.lv.BP_GetSelectedItem = function(...) sels = sels + 1; return sel(...) end
+            read(1, false)
+            eq(reads, 1, 'one read of the drawn entries a pass') eq(sels, 2, 'hovered and selected once each a pass')
+            reads, sels = 0, 0
+            read(30, true) -- 3 s still.
+            eq(reads, 0, 'no drawn entry read on still reads') eq(sels, 0, 'no selection read on still reads')
+            local row, at = l.hovered()
+            eq(row.id, 'custom:c1', 'the hover kept') eq(at, 5)
+            p.lv.select(6) -- The user's Down.
+            read(1, false)
+            ok(reads >= 1 and sels >= 1, 'a read after input reads them')
+            eq(l.selected(false).id, 'custom:c2') eq((l.hovered()).id, 'custom:c2')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('(perf round 14)', 1, true) then said = said + 1 end end
+            eq(said, 1, 'said once')
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- Perf round 11 (run31: l_names 22-27 ms in the pass of a sort change): on a list kind that read a raw key, new
     -- drawn entries are walked List.BUDGET s a pass (at least one entry), the rest at the next passes; every entry is
     -- walked in the end.

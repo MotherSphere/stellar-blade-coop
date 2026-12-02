@@ -2191,7 +2191,8 @@ return run('page', {
         W.inven.SortIndex = 0
         p.tick()
         eq(#W.lv.items, 9, "our row after SB's 8")
-        W.lv.select(8); p.tick()
+        -- Perf round 14: the user's Down moves SB's selection (a still read keeps its last).
+        W.lv.select(8); p.pad('down'); p.tick()
         same(map(ST.showing()), {FullOutfit = 'y'}, 'our row on the studio')
         -- SB sorts: new row objects, one whose alias reads as a TrivialObject, the selection on an SB row.
         local function sb_sort(mode)
@@ -4980,6 +4981,36 @@ return run('page', {
         ok(good, why)
         ok(laps.f_focus and laps.list, 'the focus and list parts ran')
         ok(worst < 0.016, ('%s: a pass took %.1f ms'):format(tostring(at), worst * 1000))
+    end,
+    -- Perf round 14 (run33: f_send 0.5 KB, l_hover and read 0.3 KB a pass on the idle Drone list): on SB's list with
+    -- our row selected and no input, the hold's level keeps the list's last read of the selection, the reads keep the
+    -- hover; a Down reads them again.
+    an_idle_list_reads_no_selection_each_frame = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s = make({}, nil, {engine = true,
+            real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        local function step(n) for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end end
+        W.inven.SortIndex = 0
+        step(12)
+        eq(#W.lv.items, 9, "our row after SB's 8")
+        W.lv.select(8); p.pad('down')
+        step(math.ceil(EquipPage.SENSE / 0.009) + 12)
+        eq(held(s), 3, "our row: SB's Confirm held")
+        local get, sels = W.lv.BP_GetSelectedItem, 0
+        W.lv.BP_GetSelectedItem = function(...) sels = sels + 1; return get(...) end
+        local good, why = pcall(function()
+            step(math.floor(3 / 0.009))
+            ok(sels <= 2, sels .. ' selection reads in 3 s idle')
+            eq(held(s), 3, 'still held')
+            W.lv.select(7); p.pad('up') -- SB's row.
+            step(12)
+            eq(held(s), 0, "SB's row: SB's Confirm is SB's")
+        end)
+        W.lv.BP_GetSelectedItem = get
+        EquipPage.TICK = tick
+        if not good then error(why, 0) end
     end,
     -- Perf round 8 (run22: f_line 0.5 KB a pass idle while a closet sort is on): the sort hint's text is formatted
     -- once a change, not each frame.

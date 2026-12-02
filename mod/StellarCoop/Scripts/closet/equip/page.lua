@@ -2109,9 +2109,11 @@ function EquipPage.new(o)
         return (cur.kind=='suit' or Comrades.is(cur.kind)) and (cur.row==nil or cur.row.display or has_options(cur.row))
     end
     -- Our row or tile under the pad's and keys' cursor: the selection only (a cheap read, every frame).
+    -- Perf round 14 (run33: f_send 0.5 KB a pass on the idle Drone list): with no input for EquipPage.SENSE s the
+    -- list keeps its last read of the selection (closet/equip/list.lua selected).
     local function ours()
         if salon.shown() then return salon.selected()~=nil end
-        return cur~=nil and cur.kind~=nil and list.selected()~=nil
+        return cur~=nil and cur.kind~=nil and list.selected(clock()-pace.sense.at>=EquipPage.SENSE)~=nil
     end
     local function level()
         if asked~=0 then return asked end

@@ -390,6 +390,13 @@ function List.new(o)
     local said_kind=false -- The visible list that read no kind logged.
     local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
+    -- Perf round 14: hovered's and selected's last reads ({p, lv, memo, row, at}), nm_memo the split's memo at the
+    -- last read of the drawn entries.
+    local hv,sl,nm_memo={},{},nil
+    -- The split's memo (split below), here for the reads above it. Review of round 13: still_read, whether the tick's
+    -- read is still (closet/equip/page.lua's: no input for its SENSE s, the pointer still); only a still read rests
+    -- SB's items (rests below), a read after input reads them.
+    local memo,still_read={},false
     -- B27 (game check of 43ebf5e7: the Drone's list with its pack row Bayonetta Weapons clicked was filled again each
     -- pass, the highlight went between SB's Pod 042 Pack and our row and our row could not be kept): the id of our row
     -- under the selection at the last read, put back on its row by a refill (SB's rebuild or ours took it off).
@@ -485,6 +492,17 @@ function List.new(o)
             if to>=#sb then swept=true end
         end
         if changed then keyed[k or false]=true; pcall(function() lv:RegenerateAllEntries() end) end
+        -- Perf round 14 (run33: l_names 0.5 KB a pass on the idle Drone list, its drawn entries read at each list
+        -- read): a still read over the same rows (the split's memo kept) reads no drawn entry. A scroll is input; SB's
+        -- rebuild or our fill makes a new memo. A walk or icon read a budget stopped still reads them.
+        if still_read and not changed and nm_memo==memo and walk_i>#walk_q and not (filled and icons_left) then
+            if not List.still_said then
+                List.still_said=true
+                log('equip: still list reads read no drawn entry and keep the hover over the same rows (perf round 14)')
+            end
+            return
+        end
+        nm_memo=memo
         local shown=displayed(lv)
         local same=#shown==#entries_at
         for i=1,#shown do
@@ -567,7 +585,6 @@ function List.new(o)
     end
     -- Perf round: the items are read once a closet pass (o.pass: its number, nil outside one) and shared by the tick,
     -- hovered, native and worn_alias (GetListItems marshals every row; five reads a pass in run16). A fill reads again.
-    local memo={}
     -- Perf round 12 (run31: l_split 0.6-0.7 KB a pass on an idle open list, 39-78 ms with the collector at a list
     -- open): a read that finds the same objects at the same places as the last split (by address: the list holds
     -- them) keeps its tables, no row table made; the worn row is read again (SB's equip changes a flag, not a row).
@@ -596,9 +613,8 @@ function List.new(o)
         local ok,v=pcall(sort_of,inven)
         return ok and v or nil
     end
-    -- Review of round 13: a rest only on a still read (closet/equip/page.lua's: no input for its SENSE s, the pointer
-    -- still); a read after input reads the items. One line a Lua load.
-    local still_read=false
+    -- Review of round 13: a rest only on a still read (still_read above); a read after input reads the items. One line
+    -- a Lua load.
     local function rests(lv,at)
         local m=memo
         if not (m.all and m.at==at and List.clock()<m.till) then return false end
@@ -768,7 +784,7 @@ function List.new(o)
                 for prop,fn in pairs(p.marks) do x[prop]=fn(row)==true end
                 lv:AddItem(x)
                 kept[#kept+1]={o=x,full=full(x),at=id_of(x),row=row}
-                if p.want==row.id then lv:BP_SetSelectedItem(x); p.want=nil end
+                if p.want==row.id then lv:BP_SetSelectedItem(x); p.want=nil; hv,sl={},{} end
             end
         end
         if p.i<=#p.rows then return end
@@ -878,17 +894,34 @@ function List.new(o)
     -- moved last, else the selection.
     -- Our row at the selection (the pad's and keys' cursor), or nil. No walk of the list's items (only our kept rows),
     -- so page.lua reads it every frame.
-    function self.selected()
+    -- Perf round 14 (run33: f_send 0.5 KB a pass on the idle Drone list: the hold's level read the selection each
+    -- frame): read once a pass; still (the page: no input for its SENSE s) it keeps the last read while the list and
+    -- its rows stay (the split's memo) and no selection write of ours came since.
+    function self.selected(still)
         local lv=live_list()
-        local sel=lv and U.valid(lv:BP_GetSelectedItem())
-        if not (sel and ours(sel)) then return nil end
-        local at=id_of(sel) -- The list holds it: an address names it.
-        for _,k in ipairs(kept) do if k.at==at then return k.row end end
-        return nil
+        if not lv then return nil end
+        local p=pass()
+        if sl.lv==l_at and sl.memo==memo and (p~=nil and sl.p==p or still) then sl.p=p; return sl.row end
+        local sel=U.valid(lv:BP_GetSelectedItem())
+        local row=nil
+        if sel and ours(sel) then
+            local at=id_of(sel) -- The list holds it: an address names it.
+            for _,k in ipairs(kept) do if k.at==at then row=k.row; break end end
+        end
+        sl.p,sl.lv,sl.memo,sl.row=p,l_at,memo,row
+        return row
     end
     function self.hovered()
         local lv=live_list()
         if not lv then return nil,-1 end
+        -- Perf round 14 (run33: l_hover and read 0.3 KB a pass each on the idle Drone list: the page's read and the
+        -- tick each walked the drawn entries' hover): one read a pass; a still read over the same rows keeps the last
+        -- (the pointer and the list still, no input). Our own selection writes drop it.
+        local p=pass()
+        if hv.lv==l_at and hv.memo==memo and (p~=nil and hv.p==p or still_read) then
+            hv.p=p
+            return hv.row,hv.at
+        end
         local h
         local found,lib=pcall(U.find,ENTRY_LIB) -- U.find keeps it while it lives.
         lib=found and lib or nil
@@ -909,8 +942,8 @@ function List.new(o)
         local ks=s>=n and kept[s-n+1]
         sel_id=ks and ks.row.id or nil
         local k=at>=n and kept[at-n+1]
-        if k then return k.row,at end
-        return nil,at
+        hv.p,hv.lv,hv.memo,hv.row,hv.at=p,l_at,memo,k and k.row or nil,at
+        return hv.row,at
     end
     -- SB's own row count (items without our mark), 0 off a list.
     function self.native()
@@ -1008,6 +1041,7 @@ function List.new(o)
         if aimed then return took end
         aimed=true
         lv:BP_SetSelectedItem(mine)
+        hv,sl={},{}
         pcall(function() lv:BP_ScrollItemIntoView(mine) end)
         log(('equip: %s list opens on the worn %s row%s'):format(tostring(kind),fit,
             gone and (", SB's "..gone..' badge off') or ''))
@@ -1142,6 +1176,7 @@ function List.new(o)
             local x=k.row.id==id and U.valid(k.o)
             if x and full(x)==k.full then
                 live_list():BP_SetSelectedItem(x)
+                hv,sl={},{}
                 return
             end
         end
@@ -1156,6 +1191,7 @@ function List.new(o)
         dk={next=-math.huge,hot=-math.huge}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
+        hv,sl,nm_memo={},{},nil
         aimed,marked,gone=false,false,nil
         sel_id,rf=nil,{n=0,at=-math.huge}
     end
