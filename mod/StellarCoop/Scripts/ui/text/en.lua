@@ -145,9 +145,10 @@ return {
             ..'crate. Set it to 0 (the Stellar Blade UE4SS 1.3 value).',
         cache='In UE4SS-settings.ini, bUseUObjectArrayCache is on: it can cause stutter and crashes at startup. Set it '
             ..'to false (the Stellar Blade UE4SS 1.3 value).'},
+    -- The notice when a session starts with weather=off or daynight=off (world/weather/weather.lua): both stay on.
+    weather={lock='Weather and day/night stay on in an online session.'},
     -- The notice for a module that failed to load (main/loader.lua), said once by main/pass.lua: %s is its name in
     -- modules, which holds one for each module of main.lua's list.
-    weather={lock='Weather and day/night stay on in an online session.'},
     module_off='%s is off until the mod reloads: it failed to load. UE4SS.log says why.',
     modules={['online.partner']='The ghost',['online.modes.nightop']='Night Operation',['fight.bosses']='Cut enemies',
         ['online.group']='Group play',['online.modes.race']='Doro races',['eve']="EVE's cut moves",
