@@ -603,5 +603,7 @@ do
     assert(said('rooms: X2 closed: '..SHELL..': not found') and hidden[COPY] and size(hidden)==1)
     r.close('coop off')
     assert(hidden[COPY] and #logs==2,'A close with no row hidden says nothing and the copy stays hidden')
+    assert(stored==COPY..'=1,3','A close keeps the copy hidden before it, so a Lua load can show it again: '
+        ..tostring(stored))
 end
 print('sboxion_rooms_test ok')

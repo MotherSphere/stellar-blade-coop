@@ -1508,7 +1508,7 @@ underground and 47 of the 50 level-design sublevels.
   open with 62 rows, the level line reads `171 listed, 137 of 137`, the five newer doors are waypoints and `coop off`
   puts the 62 rows back. With the seventh build's 173 levels the level line reads `173 listed, 139 of 139` and the
   fifteen open with G18 shut. With the eighth build's 174 levels the level line reads `174 listed, 140 of 140`, the
-  sixteen open with 68 rows, G18 is a waypoint and `coop off` puts the 68 rows back. With the eleventh build's 178
+  sixteen open with 68 rows, G18 is a waypoint and `coop off` puts the 68 rows back. With the fourteenth build's 178
   levels the level line reads `178 listed, 140 of 140`, the seventeen open with 70 rows, E2's shell copy is found,
   E2 is a waypoint and `coop off` puts the 70 rows back and hides the copy.
 - `recover_test.lua`: the ground point, the fall with its black and the move two passes later, a black that is not

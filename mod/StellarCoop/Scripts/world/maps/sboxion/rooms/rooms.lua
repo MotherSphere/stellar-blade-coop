@@ -264,7 +264,7 @@ function Rooms.new(o)
         pcall(store.clear)
         local copies=0
         for _,room in ipairs(held) do copies=copies+veil(room) end
-        if copies>0 then keep() end
+        if next(veiled) then keep() end -- Every copy hidden, the ones hidden before this close included.
         if back+gone+raised==0 then return end
         log(string.format('rooms: closed (%s): %d rows put back%s%s%s',reason,back,
             gone>0 and ', '..gone..' gone already' or '',raised>0 and ', '..raised..' raised ('..why..')' or '',
