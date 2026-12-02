@@ -1,0 +1,344 @@
+// Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+// SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+// SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+// The SBO shared world's Windows side, for glue/steam.cpp's worker (online/mmo/ holds its logic): the join's HTTPS POST
+// on a thread of its own through glue/auth.h's WinHTTP path, to online/auth/login.h's kEndpoint only, with the API
+// token of the SBO sign-in; the relay's address resolved on that thread too; one non-blocking Winsock UDP socket
+// connected to the relay; AES-128-GCM through glue/realm_crypt.h. It never touches game memory: EVE's place comes from
+// Lua's realm at line. The key and the token stay in memory and never reach a file or a log line. Every Windows fact
+// is from xwin's SDK 10.0.26100 headers: sdk/include/um/winsock2.h and sdk/include/um/ws2tcpip.h.
+#pragma once
+
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#pragma comment(lib, "ws2_32.lib")
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "glue/auth.h"        // Http, auth_detail::request, wide
+#include "glue/realm_crypt.h" // RealmCipher
+#include "online/mmo/join.h"
+#include "online/mmo/session.h"
+
+namespace coop::net {
+
+// One join's POST, then the relay's IPv4 address from its 200 answer. phase 0 idle, 1 running (the thread owns it),
+// 2 done.
+struct RealmJob {
+  std::string body, token;
+  Http answer;
+  sockaddr_in to{};
+  bool resolved = false;
+  std::atomic<int> phase{0};
+};
+
+namespace realm_detail {
+
+inline void work(RealmJob &job) {
+  using coop::auth::kEndpoint;
+  const uint64_t end_ms = GetTickCount64() + coop::auth::kJobMs;
+  HINTERNET session = WinHttpOpen(L"StellarCoop/" STELLARCOOP_VERSION,
+                                  kEndpoint.system_proxy ? WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+                                                         : WINHTTP_ACCESS_TYPE_NO_PROXY,
+                                  WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+  if (!session)
+    return;
+  // As auth_detail::work: never a redirect; resolve, connect, send and receive timeouts in ms.
+  DWORD redirects = coop::auth::kRedirectPolicy;
+  HINTERNET connection =
+      WinHttpSetOption(session, WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof redirects) &&
+              WinHttpSetTimeouts(session, 10000, 10000, 10000, 10000)
+          ? WinHttpConnect(session, auth_detail::wide(kEndpoint.host).c_str(), kEndpoint.port, 0)
+          : nullptr;
+  if (connection) {
+    job.answer = auth_detail::request(connection, L"POST", coop::mmo::kJoinPath, job.body, end_ms,
+                                      "Authorization: Bearer " + job.token + "\r\n");
+    WinHttpCloseHandle(connection);
+  }
+  WinHttpCloseHandle(session);
+  job.token.clear();
+  const coop::mmo::Read r = coop::mmo::read_answer(job.answer.status, job.answer.body);
+  if (r.answer != coop::mmo::Answer::seat)
+    return;
+  // The relay's host is a name or an IPv4 address from the api's settings: IPv4 only, as relay.md's example.
+  addrinfo hints{}, *found = nullptr;
+  hints.ai_family = AF_INET, hints.ai_socktype = SOCK_DGRAM, hints.ai_protocol = IPPROTO_UDP;
+  if (getaddrinfo(r.seat.host.c_str(), std::to_string(r.seat.port).c_str(), &hints, &found) == 0 && found) {
+    if (found->ai_addrlen == sizeof job.to) {
+      std::memcpy(&job.to, found->ai_addr, sizeof job.to);
+      job.resolved = true;
+    }
+    freeaddrinfo(found);
+  }
+}
+
+// As auth_detail::guarded_work: a fault inside WinHTTP or the resolver ends the job with no answer.
+inline void guarded_work(RealmJob *job) {
+  __try {
+    work(*job);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    job->answer.status = 0;
+    job->resolved = false;
+  }
+}
+
+inline DWORD WINAPI thread(void *param) {
+  RealmJob *job = static_cast<RealmJob *>(param);
+  guarded_work(job);
+  job->phase.store(2, std::memory_order_release);
+  return 0;
+}
+
+} // namespace realm_detail
+
+// Runs job on a new thread: phase 1 now, 2 once it ended. False when no thread could start.
+inline bool start(RealmJob &job) {
+  job.answer = Http{};
+  job.resolved = false;
+  job.phase.store(1, std::memory_order_relaxed);
+  HANDLE t = CreateThread(nullptr, 0, realm_detail::thread, &job, 0, nullptr);
+  if (!t) {
+    job.phase.store(0, std::memory_order_relaxed);
+    return false;
+  }
+  CloseHandle(t);
+  return true;
+}
+
+// One non-blocking UDP socket connected to the relay. Winsock starts once a run.
+class RealmSocket {
+public:
+  RealmSocket() = default;
+  RealmSocket(const RealmSocket &) = delete;
+  RealmSocket &operator=(const RealmSocket &) = delete;
+  ~RealmSocket() { close(); }
+
+  bool open(const sockaddr_in &to) {
+    close();
+    static const bool started = [] {
+      WSADATA data;
+      return WSAStartup(MAKEWORD(2, 2), &data) == 0;
+    }();
+    if (!started)
+      return false;
+    s_ = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    u_long on = 1; // FIONBIO: non-blocking.
+    if (s_ == INVALID_SOCKET || ioctlsocket(s_, FIONBIO, &on) != 0 ||
+        connect(s_, reinterpret_cast<const sockaddr *>(&to), sizeof to) != 0) {
+      close();
+      return false;
+    }
+    return true;
+  }
+  bool is_open() const { return s_ != INVALID_SOCKET; }
+  bool send(const std::string &datagram) {
+    return is_open() && ::send(s_, datagram.data(), int(datagram.size()), 0) == int(datagram.size());
+  }
+  // The next datagram waiting, false when none (or an error: WSAECONNRESET after an ICMP port unreachable included).
+  bool receive(std::string &out) {
+    if (!is_open())
+      return false;
+    char buf[2048];
+    const int n = recv(s_, buf, sizeof buf, 0);
+    if (n <= 0)
+      return false;
+    out.assign(buf, size_t(n));
+    return true;
+  }
+  void close() {
+    if (s_ != INVALID_SOCKET)
+      closesocket(s_);
+    s_ = INVALID_SOCKET;
+  }
+
+private:
+  SOCKET s_ = INVALID_SOCKET;
+};
+
+// The realm on the worker: Lua's realm requests, the join, the session, the status line and the notices.
+class RealmLink {
+public:
+  // What the worker's sign-in does for the realm at this pass.
+  struct Ask {
+    bool sign_in = false; // A sign-in is wanted (none holds a token).
+    bool renew = false;   // A 401 came: drop the held token, sign in again.
+  };
+
+  // Lua's realm request; the log line, "" for none.
+  std::string request(const coop::Request &r, uint64_t now_ms) {
+    switch (r.realm) {
+    case coop::RealmAsk::on:
+      if (!coop::kSignIn)
+        return "realm on refused: the shared world needs the SBO sign-in of the local test build";
+      realm_.want(true, now_ms);
+      return "realm on";
+    case coop::RealmAsk::off:
+      realm_.want(false, now_ms);
+      leave();
+      return "realm off";
+    case coop::RealmAsk::map:
+      if (r.map_hash != realm_.map() && session_.welcomed())
+        leave();
+      realm_.map(r.map_hash, now_ms);
+      has_place_ = false;
+      return std::string();
+    case coop::RealmAsk::at: {
+      coop::mmo::Presence p = place_;
+      p.map = realm_.map();
+      p.x = r.at[0], p.y = r.at[1], p.z = r.at[2];
+      p.yaw = static_cast<uint16_t>((uint32_t(r.at[3] % 360) * 65536u) / 360u);
+      if (has_place_ && now_ms > place_ms_ && now_ms - place_ms_ <= 2000) {
+        const double dt = double(now_ms - place_ms_) / 1000.0;
+        const auto v = [dt](int32_t a, int32_t b) {
+          return static_cast<int16_t>(std::clamp<double>(std::lround(double(a - b) / dt), -32767, 32767));
+        };
+        p.vx = v(p.x, place_.x), p.vy = v(p.y, place_.y), p.vz = v(p.z, place_.z);
+      } else {
+        p.vx = p.vy = p.vz = 0;
+      }
+      place_ = p, place_ms_ = now_ms, has_place_ = true;
+      return std::string();
+    }
+    }
+    return std::string();
+  }
+
+  // Each worker pass. token: the sign-in's API token, "" when none holds; signing: a sign-in runs.
+  Ask pass(uint64_t now_ms, int64_t utc_ms, const std::string &token, bool signing, uint64_t me, const std::string &name,
+           int protocol, uint32_t build, const char *version, const std::function<void(const std::string &)> &event) {
+    Ask ask;
+    if (job_.phase.load(std::memory_order_acquire) == 2) {
+      job_.phase.store(0, std::memory_order_relaxed);
+      const coop::mmo::Read r = coop::mmo::read_answer(job_.answer.status, job_.answer.body);
+      job_.answer.body.clear();
+      event("realm join: " + r.code);
+      if (realm_.answer(r, now_ms))
+        open(r.seat, now_ms, name, event);
+    }
+    switch (realm_.pass(now_ms, !token.empty(), signing)) {
+    case coop::mmo::Do::sign_in:
+      ask.sign_in = true;
+      break;
+    case coop::mmo::Do::post:
+      job_.body = coop::mmo::join_body(protocol, realm_.map(), me, version, build);
+      job_.token = token;
+      if (!start(job_)) {
+        job_.token.clear();
+        realm_.answer(coop::mmo::read_answer(0, ""), now_ms);
+      }
+      break;
+    default:
+      break;
+    }
+    ask.renew = realm_.take_renew();
+    if (socket_.is_open())
+      udp(now_ms, utc_ms, event);
+    realm_.tick(now_ms);
+    if (std::string n = realm_.take_notice(); !n.empty()) {
+      ++note_, note_word_ = n;
+      event("realm notice: " + n);
+    }
+    return ask;
+  }
+
+  // A new realm clock sample (Session::clock()), ms of server time minus the PC's UTC clock.
+  bool clock(int64_t &measured_ms) { return socket_.is_open() && session_.welcomed() && session_.clock(measured_ms); }
+  bool joined(uint64_t now_ms) const { return realm_.joined(now_ms); }
+  uint32_t map() const { return realm_.map(); }
+  // Whether the realm wants the sign-in to run: on, with a map, waiting to post.
+  bool wants_sign_in() const {
+    return realm_.wanted() && realm_.map() && realm_.phase() == coop::mmo::Phase::signing;
+  }
+
+  // realm=... note=<n>:<word> until=<unix s>: the status line, with the newest notice and its count (Lua shows each new
+  // count once) and a ban's end (0: none).
+  std::string status(uint64_t now_ms) const {
+    const bool live = socket_.is_open();
+    return coop::mmo::status_line(realm_.phase(), realm_.joined(now_ms), realm_.map(), live ? session_.region() : 0,
+                                  live ? session_.channel() : 0, live ? session_.roster() : 0,
+                                  live ? session_.rtt() : 0, live ? session_.mids() : 0, live ? session_.fars() : 0,
+                                  realm_.err()) +
+           " note=" + std::to_string(note_) + ":" + (note_word_.empty() ? "-" : note_word_) +
+           " until=" + std::to_string(realm_.until());
+  }
+
+  // coop off, a quit or realm off: bye three times now when a session lives.
+  void leave() {
+    if (!socket_.is_open())
+      return;
+    session_.leave();
+    for (const std::string &plain : session_.due(0, nullptr))
+      send(plain);
+    socket_.close();
+  }
+
+private:
+  void open(const coop::mmo::Seat &seat, uint64_t now_ms, const std::string &name,
+            const std::function<void(const std::string &)> &event) {
+    if (!job_.resolved || !cipher_.key(seat.key) || !socket_.open(job_.to)) {
+      event("realm: the relay's address or socket failed");
+      socket_.close();
+      realm_.ended(coop::mmo::End::no_welcome, coop::mmo::Bye::leave, now_ms);
+      return;
+    }
+    sid_ = seat.session, seq_ = 0, replay_ = coop::mmo::Replay();
+    session_.open(0, 0, name);
+    event("realm session open: channel " + std::to_string(seat.channel));
+  }
+  void send(const std::string &plain) {
+    const std::string d = cipher_.seal(sid_, ++seq_, coop::mmo::kGameDir, plain);
+    if (!d.empty())
+      socket_.send(d);
+  }
+  void udp(uint64_t now_ms, int64_t utc_ms, const std::function<void(const std::string &)> &event) {
+    const bool was = session_.welcomed();
+    std::string d, plain;
+    for (int i = 0; i < 64 && socket_.receive(d); ++i) { // At most 64 a pass: a flood never holds the worker.
+      uint64_t seq = 0;
+      std::vector<coop::mmo::In> in;
+      if (!cipher_.open(reinterpret_cast<const uint8_t *>(d.data()), d.size(), sid_, coop::mmo::kRelayDir, seq,
+                        plain) ||
+          !replay_.accept(seq) || !coop::mmo::read(reinterpret_cast<const uint8_t *>(plain.data()), plain.size(), in)) {
+        ++dropped_;
+        continue;
+      }
+      session_.take(in, now_ms, utc_ms);
+    }
+    if (!was && session_.welcomed())
+      realm_.welcomed();
+    for (const std::string &plain_out : session_.due(now_ms, has_place_ ? &place_ : nullptr))
+      send(plain_out);
+    for (const std::string &line : session_.take_lines())
+      event("realm " + line);
+    if (session_.end() != coop::mmo::End::none) {
+      event(std::string("realm session ended: ") +
+            (session_.end() == coop::mmo::End::bye ? std::string("bye ") + coop::mmo::word(session_.bye())
+             : session_.end() == coop::mmo::End::silent ? "silent"
+                                                       : "no welcome") +
+            (dropped_ ? ", " + std::to_string(dropped_) + " datagrams dropped" : std::string()));
+      realm_.ended(session_.end(), session_.bye(), now_ms);
+      socket_.close();
+      dropped_ = 0;
+    }
+  }
+
+  coop::mmo::Realm realm_;
+  coop::mmo::Session session_;
+  coop::mmo::Replay replay_;
+  coop::mmo::Presence place_;
+  RealmJob job_;
+  RealmCipher cipher_;
+  RealmSocket socket_;
+  uint32_t sid_ = 0;
+  uint64_t seq_ = 0, place_ms_ = 0, dropped_ = 0, note_ = 0;
+  bool has_place_ = false;
+  std::string note_word_;
+};
+
+} // namespace coop::net

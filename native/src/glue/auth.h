@@ -80,9 +80,10 @@ inline std::wstring wide(const char *ascii) {
 }
 
 // One request on connection: GET without a body, POST with a JSON body. Its body is read until end_ms (GetTickCount64
-// time) at most: a read that starts later ends it with no answer.
+// time) at most: a read that starts later ends it with no answer. more: further header lines, each ending in CRLF (the
+// realm join's Authorization, glue/realm.h).
 inline Http request(HINTERNET connection, const wchar_t *verb, const char *path, const std::string &body,
-                    uint64_t end_ms) {
+                    uint64_t end_ms, const std::string &more = std::string()) {
   Http out;
   // WINHTTP_FLAG_SECURE 0x00800000: TLS, 0 plain HTTP; WINHTTP_NO_REFERER and WINHTTP_DEFAULT_ACCEPT_TYPES are NULL.
   HINTERNET r = WinHttpOpenRequest(connection, verb, wide(path).c_str(), nullptr, WINHTTP_NO_REFERER,
@@ -90,7 +91,7 @@ inline Http request(HINTERNET connection, const wchar_t *verb, const char *path,
   if (!r)
     return out;
   // A headers length of -1: the text ends at its NUL.
-  const std::string extra = coop::auth::request_headers(coop::auth::kEndpoint, !body.empty());
+  const std::string extra = coop::auth::request_headers(coop::auth::kEndpoint, !body.empty()) + more;
   const std::wstring headers = wide(extra.c_str());
   DWORD status = 0, size = sizeof status;
   bool ok = WinHttpSendRequest(r, extra.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str(),
