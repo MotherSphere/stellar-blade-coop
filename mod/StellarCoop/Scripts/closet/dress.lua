@@ -896,6 +896,9 @@ function Dress.new(o)
         log('revert: the confirmed look is gone: her own look')
         return ok,line
     end
+    -- Perf round 16: the worn choices' own table (a new one with each new look, never changed in place), false with
+    -- none: a key the Equipment page compares, no copy made (closet/equip/page.lua's same_look).
+    function self.choices_key() return state and state.choices or false end
     function self.choices()
         if not state then return nil end
         local out={}

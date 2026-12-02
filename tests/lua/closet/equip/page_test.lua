@@ -392,7 +392,7 @@ local function make(w, real, opts)
             return n
         end,
         nav_drop = function() s.drops = (s.drops or 0) + 1; s.up, s.down, s.clicks = 0, 0, 0 end})
-    s.W, s.K, s.pm, s.R, s.L, s.S = W, K, pm, R, L, S
+    s.W, s.K, s.pm, s.R, s.L, s.S, s.D = W, K, pm, R, L, S, D
     return p, s, L, S, ST, B, R
 end
 -- The last sub-page opened: {'open_outfit', fit, look}, ...
@@ -2869,6 +2869,60 @@ return run('page', {
         step(n)
         collectgarbage('restart')
         ok((laps.f_line or 0) / n < 0.05, ('f_line %.3f KB a frame'):format((laps.f_line or 0) / n))
+    end,
+    -- Perf round 16 (run34: hover 0.1 KB a pass idle on the top screen and the Drone list, region 0.2 on the Custom
+    -- list): a rested read shows its look once; the closet's choices are not copied again while the read, the choices
+    -- (D.choices_key) and the shown look stay. New choices show again; a look the studio refused is asked again.
+    a_rested_read_shows_its_look_once = function()
+        for _, where in ipairs({'grid', 'list', 'custom'}) do
+            local laps, last = {}, 0
+            local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+            local p, s, L, _, ST, _, R = make({}, nil, {lap = lap})
+            local D = s.D
+            D.choices_key = function() return s.worn end
+            local choices, get = 0, D.choices
+            D.choices = function() choices = choices + 1; return get() end
+            if where == 'grid' then L.kind = nil
+            elseif where == 'list' then L.on('custom:x')
+            else
+                L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+                eq(p.sort(), 'custom', where)
+                R.sel = R.rows[2]
+            end
+            local function step(n) for _ = 1, n do s.now = s.now + 0.11; p.tick() end end
+            step(10)
+            local shows = ST.shows
+            choices = 0
+            collectgarbage('collect') collectgarbage('stop')
+            for k in pairs(laps) do laps[k] = 0 end
+            last = collectgarbage('count')
+            step(30)
+            collectgarbage('restart')
+            ok(choices <= 1, where .. ': ' .. choices .. ' copies of the choices in 30 idle reads')
+            -- The look's sig (a table and a string a read before: 0.228 KB a read on the grid) made no more: the hover
+            -- lap stays under 0.05 KB a read. The Custom page's region lap also holds B37's layout send over these fakes.
+            local kb = (laps.hover or 0) / 30
+            if where ~= 'custom' then ok(kb < 0.05, ('%s: %.3f KB a read'):format(where, kb)) end
+            eq(ST.shows, shows, where .. ': nothing shown again')
+            ok(count(s.logs, 'equip: a rested read with the same row and choices shows nothing again (perf round 16)') == 1,
+                where .. ': said once')
+            choices = 0
+            s.worn = {{fit = 'w', slots = {'Hair'}}} -- New choices (a new table): their look made again.
+            step(2)
+            ok(choices >= 1, where .. ': new choices read')
+            if where == 'grid' then
+                eq(ST.shows, shows + 1, where .. ': new choices shown')
+                local show = ST.show
+                ST.show = function() ST.shows = ST.shows + 1; return false, 'refused' end
+                s.worn = {{fit = 'v', slots = {'Gloves'}}}
+                step(2)
+                local asked = ST.shows
+                s.now = s.now + EquipPage.RETRY
+                step(2)
+                ST.show = show
+                ok(ST.shows > asked, where .. ': a refused look asked again')
+            end
+        end
     end,
     -- B28 (game check of 43ebf5e7): Lily's Clothes opened on our worn Cindy row showed SB's 'G Favorite' beside ours.
     -- SB's bar had no list type yet at the open: it is read again while our row stays and switched once it has one;

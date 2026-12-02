@@ -445,6 +445,29 @@ function EquipPage.new(o)
         pace.warm=fit
         return false
     end
+    -- Perf round 16 (run34: hover 0.1 KB a pass idle on the top screen and the Drone list, region 0.2 on the Custom
+    -- list): each list read past the rest showed the look again (the closet's choices copied, the look's sig made). A
+    -- rested read whose kind, row, index, the closet's choices (o.closet.choices_key) and shown look are the same as
+    -- at its last show, which showed it, shows nothing: same_look is true. A preset row is shown each time (a save may
+    -- change it under the same row). looked() keeps what the show answered.
+    function pace.same_look(kind,row,i)
+        local key=o.closet.choices_key and o.closet.choices_key()
+        local h=pace.hv
+        if key~=nil and h and h.ok and h.key==key and h.kind==kind and h.row==row and h.i==i and h.sig==shown_sig
+            and not (row and row.preset) then
+            if not pace.look_said then
+                pace.look_said=true
+                log('equip: a rested read with the same row and choices shows nothing again (perf round 16)')
+            end
+            return true
+        end
+        pace.hv={key=key,kind=kind,row=row,i=i}
+        return false
+    end
+    function pace.looked()
+        local h=pace.hv
+        if h then h.ok,h.sig=pace.show_ok,shown_sig end
+    end
     -- The row just selected counts as rested: its look goes on the studio at the next read.
     function pace.rested(kind,id,i)
         local p=pace.pend
@@ -453,12 +476,13 @@ function EquipPage.new(o)
     end
     local function show(c)
         local s=sig(c)
-        if s==shown_sig then return end
+        pace.show_ok=false -- Perf round 16: whether this look is the one shown (pace.same_look).
+        if s==shown_sig then pace.show_ok=true; return end
         if pace.refused[s] and clock()<pace.refused[s] then return end
         -- Nothing worn: SB's own look (the studio's dress refuses an empty list).
         local ok,why
         if #c==0 then ok,why=studio.show(nil) else ok,why=studio.show(c) end
-        if ok then shown_sig,pace.refused=s,{}; return end
+        if ok then shown_sig,pace.refused,pace.show_ok=s,{},true; return end
         if not pace.refused[s] then log('equip: the studio did not show the look ('..tostring(why)..'): asked again'
             ..' every '..EquipPage.RETRY..' s') end
         pace.refused[s]=clock()+EquipPage.RETRY
@@ -2534,8 +2558,10 @@ function EquipPage.new(o)
                 local id=on_region()=='head' and row and row.id or nil
                 if id and id~=probed and cam.probe then probed=id; pcall(cam.probe,'head row '..tostring(id)) end
                 -- Framing: the look kept. The row's look once the cursor rested on it (EquipPage.HOVER_WEAR).
-                if not framing and pace.rest(on_region(),row and row.id,nil,t) and pace.ready(row) then
+                if not framing and pace.rest(on_region(),row and row.id,nil,t) and pace.ready(row)
+                    and not pace.same_look(on_region(),row,nil) then
                     show(region_look(row))
+                    pace.looked()
                 end
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
                 -- The hover part's sub-laps (sort, rules, read, then hover: the wear) name a slow hover pass.
@@ -2558,7 +2584,11 @@ function EquipPage.new(o)
                     local now=read(kind,still)
                     lap('read')
                     cur=now -- The hints and select read the row under the cursor at once; the studio waits the rest.
-                    if pace.rest(now.kind,now.row and now.row.id,now.i,t) and pace.ready(now.row) then hover(now) end
+                    if pace.rest(now.kind,now.row and now.row.id,now.i,t) and pace.ready(now.row)
+                        and not pace.same_look(now.kind,now.row,now.i) then
+                        hover(now)
+                        pace.looked()
+                    end
                 end
             end
             lap(on_region() and 'region' or 'hover')
@@ -3129,7 +3159,7 @@ function EquipPage.new(o)
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
         reselect,asked,release_at=nil,0,-math.huge
-        pace.pend,pace.warm=nil,nil
+        pace.pend,pace.warm,pace.hv=nil,nil,nil
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.

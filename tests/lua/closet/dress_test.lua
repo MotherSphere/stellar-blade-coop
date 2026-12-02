@@ -715,6 +715,20 @@ local tests = {
         ok(w.d.preview(B)) -- A second preview keeps the first confirmed look.
         eq(fields(w.file)[5], 'AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes')
     end,
+    -- Perf round 16: choices_key is the worn choices' own table (no copy): the same while the look stays, another with
+    -- each new look, false with none.
+    choices_key_follows_the_worn_look = function()
+        local w = world()
+        eq(w.d.choices_key(), false, 'nothing worn')
+        assert(w.d.wear(A))
+        local k = w.d.choices_key()
+        ok(type(k) == 'table' and k == w.d.choices_key(), 'the same table while the look stays')
+        ok(w.d.choices() ~= w.d.choices(), 'choices() still copies')
+        assert(w.d.preview(B))
+        ok(w.d.choices_key() ~= k, 'another look: another key')
+        assert(w.d.off())
+        eq(w.d.choices_key(), false, 'off: none')
+    end,
     revert_wears_the_confirmed_look_again = function()
         local w = world()
         assert(w.d.wear(A))
