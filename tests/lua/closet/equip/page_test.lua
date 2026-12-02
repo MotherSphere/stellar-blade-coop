@@ -176,6 +176,7 @@ local function make(w, real, opts)
     function R.filling() return R.up and (R.left or 0) > 0 end
     function R.fill_step() R.left = R.left - 1; R.steps = (R.steps or 0) + 1 end
     function R.mark(slot, fit) R.marked = {slot, fit} end
+    function R.reicon(fit) R.reicons = R.reicons or {}; R.reicons[#R.reicons + 1] = fit; return 1 end
     function R.forget() R.forgets = R.forgets + 1; R.up = false end
     function R.stop() R.stops = R.stops + 1; R.up = false end
     local TH = {run = function(redo, only, menu)
@@ -2583,14 +2584,16 @@ return run('page', {
             L.sb(); p.tick()
             eq(p.key('picture'), false, 'SB row: P') eq(p.pad('menu'), false, 'SB row: View held')
         end
-        -- A region piece: its region page filled again on its row afterwards.
+        -- A region piece: its rows of the fit take the new icon in place (B34, game check of f629afd4: the page opened
+        -- again on its row drew the row's name blank 1 to 3 s): no reopen, the selection stays.
         local p, s, _, _, _, _, R = on_button({}, 'head')
         p.pad('select')
         R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}
         p.tick() eq(p.pad('menu'), true) eq(s.guide, true, 'a region piece')
         local opens = #R.opens
-        p.pad('select') eq(#R.opens, opens + 1, 'the Head page again') eq(R.at, 'Glasses:g')
-        eq(p.showing(), true) eq(held(s), 1)
+        p.pad('select') eq(#R.opens, opens, 'not opened again') same(R.reicons, {'g'}, 'its icon read again in place')
+        eq(R.sel.id, 'Glasses:g') eq(p.showing(), true) eq(held(s), 1)
+        eq(count(s.logs, 'equip: Make preview of g: icon read again on 1 row(s) of the region page, no reopen (B34)'), 1)
     end,
     -- B19: Make preview's guide opens centred on her: her head (thumbs.spot 'head') on the Head page, her body
     -- ('full') on SB's lists, from the studio's Mesh_Body (cam.body), placed by FrameGuide.place and logged once; the

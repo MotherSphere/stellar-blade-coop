@@ -625,6 +625,43 @@ return run('region_list', {
         e2.sel.t = 'B'
         r.tick() eq(F.count('SetText Text_Name_Selected'), 0)
     end,
+    -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3 s):
+    -- a reicon makes the entries again. The read right after it may still see the old entry with the name; the entry
+    -- drawn next is blank and gets the name at the read after, with no RENAME rest. One line.
+    the_name_comes_back_on_the_entry_drawn_after_a_reicon = function()
+        F.reset()
+        local p = F.page({})
+        local now, pic = 0, 'old'
+        local r, spy = make(p, {clock = function() return now end,
+            icon = function(row) return "Texture2D'/G/" .. row.id .. '_' .. pic .. "'" end})
+        r.open('custom', {{id = 'custom:e', text = 'Bayonetta Earrings', fit = 'e'}, {id = 'custom:b', text = 'B', fit = 'b'}})
+        local lv = ours(p).ListView_Inven
+        local function entry(item)
+            local root = F.panel('Overlay')
+            local sel = F.text('Text_Name_Selected', '')
+            function sel:IsVisible() return true end
+            root:AddChild(sel)
+            return F.obj('Entry', {item = item, IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root}), sel = sel})
+        end
+        local shown = {entry(lv.items[1])}
+        function lv:GetDisplayedEntryWidgets() return shown end
+        for _ = 1, 4 do r.tick() end
+        eq(shown[1].sel.t, 'Bayonetta Earrings', 'named')
+        pic = 'new' -- Take picture: a new icon of e.
+        eq(r.reicon('e'), 1, 'its row in place')
+        r.tick() -- The old entry still reads, named.
+        shown = {entry(lv.items[1])} -- The entry drawn after the regen: blank.
+        r.tick()
+        eq(shown[1].sel.t, 'Bayonetta Earrings', 'the new entry named at the next read')
+        local said = 0
+        for _, l in ipairs(spy.logs) do
+            if l == 'region list: the selected entry named again after its entries were made again (B34)' then
+                said = said + 1
+            end
+        end
+        eq(said, 1, table.concat(spy.logs, ' | '))
+    end,
     -- Perf round 9 (run23: region 11-22 ms a fill step): a fill step ends once its rows took BUDGET s (each clock
     -- read here 0.5 ms later, about a row's cost in game), at least one row a step; the open's row further down is
     -- still selected when it comes.

@@ -1923,10 +1923,13 @@ function EquipPage.new(o)
             return true
         end
         if o.made then o.made(fit) end
-        local e=region_view() and stack[1] or custom_only() and stack[1]
-        if e then -- A region page or the Custom list filled again on its row: its icon read again.
-            local r=region.selected()
-            region.open(e.region,e.rows or region_rows(e.region,e.sort),menu(),sb_view(),r and r.id,region_label(e))
+        -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3
+        -- s): a region page or the Custom list was opened again on its row, a new list whose first draws show the
+        -- selected row without its name. Its rows of fit take the new icon in place (region.reicon, as list.reicon
+        -- for B29): the list, its selection and the name on the selected entry stay.
+        if region_view() or custom_only() then
+            log(('equip: Make preview of %s: icon read again on %d row(s) of the region page, no reopen (B34)')
+                :format(fit,region.reicon(fit)))
         end
         snapped={at=clock(),name=Fits.get(fit) and Fits.get(fit).Outfit or fit}
         return true

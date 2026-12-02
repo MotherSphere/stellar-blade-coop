@@ -138,8 +138,12 @@ function RegionList.new(o)
         return true
     end
     -- The entries made again: a name written on a selected entry is looked at again (name_selected).
+    -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3 s):
+    -- the entries drawn before RegenerateAllEntries may still read at the next walk (shortcut: when UMG releases them
+    -- is not read in Ghidra, upgrade if a game log shows the name walked once only). The selected entry is walked at
+    -- the next two reads (cur.fresh) with no rest, so the one drawn after the regen gets the name too.
     local function regen(lv)
-        if cur then cur.gen=(cur.gen or 0)+1 end
+        if cur then cur.gen,cur.fresh=(cur.gen or 0)+1,2 end
         pcall(function() lv:RegenerateAllEntries() end)
     end
     local function alive() return cur~=nil and live(cur.w,cur.full) end
@@ -687,7 +691,9 @@ function RegionList.new(o)
         -- Perf round 9 (run23: a walk of up to WALK_CAP widgets each read): once the selected row's name shows or was
         -- written, nothing is walked again until the selection, the first drawn row or the drawn entries change, or
         -- RENAME s went by.
-        if cur.named_ok==k and cur.named_top==cur.top and cur.named_gen==cur.gen and clock()<cur.named_till then
+        local after=(cur.fresh or 0)>0 -- B34: a walk right after the entries were made again.
+        if after then cur.fresh=cur.fresh-1
+        elseif cur.named_ok==k and cur.named_top==cur.top and cur.named_gen==cur.gen and clock()<cur.named_till then
             return
         end
         local found,lib=pcall(U.find,ENTRY_LIB)
@@ -720,6 +726,7 @@ function RegionList.new(o)
         if not t then return end
         cur.named={{w=t,full=full(t),was=t:GetText()}}
         t:SetText(FText(text))
+        if after then once('region list: the selected entry named again after its entries were made again (B34)') end
         done()
     end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry
