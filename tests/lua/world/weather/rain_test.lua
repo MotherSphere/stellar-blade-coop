@@ -109,4 +109,12 @@ for _=1,3 do R.pass({amount=0,snow=0.8}) end; assert(last('Rain Spawn Rate')==0)
 -- Covered, the snow fades as the rain does.
 R.pass({amount=0,snow=0.8,covered=true}); assert(near(last('Snow Spawn Rate'),Rain.SNOW*0.6))
 R.off(); assert(not sys.alive)
+-- Wind on the falling rain and snow: Wind Speed 4 + 8w, written on a change of 0.05 or more.
+root,world={id=5},5
+R.pass({amount=0.5,wind=0.5}); assert(near(last('Wind Speed'),8))
+local ws=count('Wind Speed')
+R.pass({amount=0.5,wind=0.54}); assert(count('Wind Speed')==ws)
+R.pass({amount=0.5,wind=1}); assert(count('Wind Speed')==ws+1 and near(last('Wind Speed'),12))
+R.pass({amount=0.5}); assert(near(last('Wind Speed'),4))
+R.off()
 print('world.weather rain_test ok')

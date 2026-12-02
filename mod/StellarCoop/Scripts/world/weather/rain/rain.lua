@@ -2,15 +2,16 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Rain and snow around the camera (tests/lua/world/weather/rain_test.lua). world/weather/weather.lua calls pass(s) each
--- 250 ms pass with s={amount (rain, 0 to 1), snow (0 to 1), covered, photo, stopped (the state draws no weather)} and
--- off() at coop off. It
+-- 250 ms pass with s={amount (rain, 0 to 1), snow (0 to 1), wind (0 to 1), covered, photo, stopped (the state draws
+-- no weather)} and off() at coop off. It
 -- spawns SkyCreator's SC_WeatherFX_System and the prologue's screen drops once, attached to the player camera
 -- manager's root: SB's own camera-particle removal walks only the camera component's children (weather/ghidra/
 -- rain-eve.md #29). The Niagara user values are set by their bare names, which the component's parameter store
 -- turns into User.<name> (weather/ghidra/skycreator.md, build read of stage 3). Rates are written on a change of
 -- 0.02 or more only. Covered, stopped or back on, the rain fades over 1 s (4 passes); a new world or a Lua load
 -- starts at the current amount. A spell has one kind: when the kind changes, the old kind's rates fade out over 1 s
--- while the new kind's come. The screen drops show in rain only. o: log, asset(path) (the kept object or nil), root() (the camera manager's root or
+-- while the new kind's come. The screen drops show in rain only. The wind w sets Wind Speed 4 + 8w (4 is SB's own) on
+-- a change of 0.05 or more. o: log, asset(path) (the kept object or nil), root() (the camera manager's root or
 -- nil), address(object) (UE4SS hands a new wrapper at each read: the root is told by its address), spawn(asset,
 -- root), valid(component), set(component, name, value), show(component, on), destroy(component).
 local Rain={STEP=0.25,MIN=0.02}
@@ -40,6 +41,7 @@ function Rain.new(o)
     local root,system,drops=nil,nil,nil -- The address of the root they hang on, the two components.
     local fade,wrote,seen=nil,{},nil -- 0 to 1; the amount written last by kind; the drops shown last.
     local kind,gone=nil,nil -- The kind drawn; the old kind fading out {kind, step}.
+    local blew=nil -- The wind written last.
     local told=false
 
     local function rates(k,x)
@@ -50,7 +52,7 @@ function Rain.new(o)
     local function drop()
         if system and o.valid(system) then o.destroy(system) end -- Each on its own: either may be missing.
         if drops and o.valid(drops) then o.destroy(drops) end
-        system,drops,wrote,seen,gone=nil,nil,{},nil,nil
+        system,drops,wrote,seen,gone,blew=nil,nil,{},nil,nil,nil
     end
 
     function self.pass(s)
@@ -76,7 +78,7 @@ function Rain.new(o)
                 told=true
                 o.log('weather: '..Rain.SYSTEM..' not kept: no falling rain')
             end
-            wrote,gone={},nil
+            wrote,gone,blew={},nil,nil
         end
         if not (drops and o.valid(drops)) then
             local fx=o.asset(Rain.DROPS)
@@ -91,6 +93,11 @@ function Rain.new(o)
             local left=math.max(0,wrote[gone.kind]-gone.step)
             rates(gone.kind,left<1e-9 and 0 or left)
             if wrote[gone.kind]==0 then gone=nil end
+        end
+        local wind=s.wind or 0
+        if system and (blew==nil or math.abs(wind-blew)>=0.05-1e-9 or wind==0 and blew~=0) then
+            o.set(system,'Wind Speed',4+8*wind)
+            blew=wind
         end
         local on=k=='rain' and x>0 and not s.photo and not s.covered
         if drops and on~=seen then seen=on; o.show(drops,on) end

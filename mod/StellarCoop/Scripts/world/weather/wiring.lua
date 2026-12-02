@@ -10,7 +10,8 @@
 -- UNiagaraFunctionLibrary.SpawnSystemAtLocation, UGameplayStatics.SpawnSound2D as story/scenes/lines.lua does) and
 -- the wet part's (UWorld.SpawnActor and AActor.K2_AttachToActor for SB's rain volume, EVE's IsInsideRainVol read by
 -- reflection, SpawnSystemAttached on her Mesh, UKismetMaterialLibrary.Set/GetScalarParameterValue on the kept
--- GlobalMaterialParameterCollection).
+-- GlobalMaterialParameterCollection) and the wind part's (SetScalarParameterValue on the kept MPC_WindParam and
+-- MPC_MW_Wind, SpawnSound2D for the howl).
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -21,9 +22,11 @@ local Keep=require('core.keep')
 local Rain=require('world.weather.rain.rain')
 local Storm=require('world.weather.storm.storm')
 local Wet=require('world.weather.rain.wet')
+local Wind=require('world.weather.air.wind')
 Keep.want({Rain.SYSTEM,Rain.DROPS})
 Keep.want(Storm.PATHS)
 Keep.want(Wet.PATHS)
+Keep.want(Wind.PATHS)
 local names={} -- FNames made once.
 local function name(text) names[text]=names[text] or FName(text); return names[text] end
 local function try(f,...) local ok,v=pcall(f,...); return ok and v or nil end
@@ -102,6 +105,13 @@ local wet=Wet.new({log=M.log,asset=kept,
         local c=kept(Wet.MPC)
         return c and U.find(KML):GetScalarParameterValue(eve(),c,name('WaterSurfaceRainOffset'))
     end) end})
+local wind=Wind.new({log=M.log,asset=kept,
+    set=function(c,text,v) pcall(function() U.find(KML):SetScalarParameterValue(eve(),c,name(text),v) end) end,
+    play=function(cue) return try(function()
+        return U.valid(U.find('/Script/Engine.Default__GameplayStatics'):SpawnSound2D(eve(),cue,1,1,0,nil,false,true))
+    end) end,
+    valid=function(c) return try(U.valid,c)~=nil end,
+    destroy=function(c) pcall(function() c:Stop(); c:K2_DestroyComponent(c) end) end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -114,7 +124,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    tell=M.tell,parts={rain,fog,storm,wet}})
+    tell=M.tell,parts={rain,fog,storm,wet,wind}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }

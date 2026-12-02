@@ -90,7 +90,7 @@ do
     local Q=Weather.new(setmetatable({status=function() return line end,
         parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
     why='clock'; eve={at=0x430,map='/game/art/bg/worldmap/level_p/b07'}; Q.slow(false)
-    assert(got[1].snow==0.6 and got[1].amount==0)
+    assert(got[1].snow==0.6 and got[1].amount==0 and got[1].wind==0.24)
     line='wx=on r=xion k=rain a=0.500 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
     eve={at=0x440,map='/game/sbo_world/xion_p'}; Q.slow(false)
     assert(got[2].snow==0 and got[2].amount==0.5)
