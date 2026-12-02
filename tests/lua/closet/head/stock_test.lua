@@ -137,6 +137,66 @@ local function live()
 end
 
 local tests = {
+    -- Perf round 13 (run32: 'stock 5079 ms' at the first world, 178 synchronous loads): Stock.wanted names the paths
+    -- Stock.build would load that are not in memory, in its order, loads none and says nothing; the real read after it
+    -- still says its lines.
+    wanted_names_the_paths_to_load_and_loads_none = function()
+        local env, log = live()
+        local loads = #env.loaded
+        local mi = env.load('/Game/A/MI.MI')
+        env.loaded = {}
+        env.in_memory = function(path) return path == '/Game/A/MI.MI' and mi or nil end
+        local wanted = assert(Stock.wanted(env))
+        same(env.loaded, {}, 'nothing loaded')
+        eq(wanted[1], Stock.FACE_MESH, 'the face mesh first: the hair material is in memory')
+        for _, p in ipairs(wanted) do ok(p ~= '/Game/A/MI.MI', 'no path in memory') end
+        ok(#wanted > 1, "the cut hairs' materials too")
+        eq(#log, 0, 'nothing said')
+        local n = #wanted
+        env.in_memory = function() return nil end
+        wanted = assert(Stock.wanted(env))
+        eq(wanted[1], '/Game/A/MI.MI', 'in the read order') eq(wanted[2], Stock.FACE_MESH) eq(#wanted, n + 1)
+        ok(loads == 0, 'the env made nothing at its build')
+    end,
+    -- Perf round 13: the preload runs a step a frame: the probe alone, then the asks and the polls each to the budget;
+    -- it ends once every path is in, at its wait, at an ask that raises or a load that cannot be told.
+    the_preload_asks_then_waits_a_step_a_frame = function()
+        local now, asked, lines = 0, {}, {}
+        local in_mem = {}
+        local function make(o)
+            o = o or {}
+            return Stock.preload({wanted = o.wanted or function() return {'/a', '/b', '/c'} end,
+                ask = o.ask or function(p) asked[#asked + 1] = p; now = now + 0.003 end,
+                loaded = o.loaded or function(p) now = now + 0.001; return in_mem[p] == true end,
+                clock = function() return now end, budget = 0.004, wait = 10, log = function(m) lines[#lines + 1] = m end})
+        end
+        local step = make()
+        eq(step(), false, 'the probe') same(asked, {}, 'no ask with the probe')
+        eq(step(), false) same(asked, {'/a', '/b'}, 'asks to the budget')
+        eq(step(), false) same(asked, {'/a', '/b', '/c'})
+        eq(step(), false, 'none in yet')
+        in_mem['/a'], in_mem['/b'] = true, true
+        eq(step(), false, 'one still out')
+        in_mem['/c'] = true
+        eq(step(), true, 'all in') eq(step(), true, 'done stays done')
+        ok(lines[#lines]:find('3 path(s) in after', 1, true), lines[#lines])
+        -- The wait out.
+        step = make({loaded = function() return false end})
+        for _ = 1, 4 do step() end
+        now = now + 10
+        eq(step(), true, 'the wait out') ok(lines[#lines]:find('not in after 10 s', 1, true), lines[#lines])
+        -- No async route: an ask that raises, a load that cannot be told, tables that do not read.
+        eq(make({ask = function() error('no LoadAsset') end})(), false)
+        step = make({ask = function() error('no LoadAsset') end})
+        step()
+        eq(step(), true, 'an ask that raises ends it')
+        step = make({loaded = function() return nil end})
+        for _ = 1, 3 do step() end
+        eq(step(), true, 'a load that cannot be told ends it')
+        eq(make({wanted = function() return nil, 'no table' end})(), true, 'no tables: the read as before')
+        ok(lines[#lines]:find('no table', 1, true), lines[#lines])
+        eq(make({wanted = function() return {} end})(), true, 'nothing to load')
+    end,
     a_row_text_that_is_its_key_is_looked_up = function()
         -- In game the live row's FText gave back its ItemStringTable key (Item_Hair_003_Name on the tiles, Schizo's
         -- screenshot of 27 Nov 2026): such words are looked up as a key; a key the table lacks keeps the key.

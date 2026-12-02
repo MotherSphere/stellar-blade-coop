@@ -419,13 +419,54 @@ local function merge()
     for id,item in pairs(stock) do merged[id]=item end
     Fits.use(merged)
 end
+local stock_step=nil -- The async preload before the stock read (Stock.preload), or nil.
 local function build_stock()
+    stock_step=nil
     timer.part('stock',function()
         local ok,items,why=pcall(function() return Stock.build(Stock.env(say)) end)
         if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
     end)
 end
 local PACKS_BUDGET=0.004 -- s of pack reading a frame.
+-- Perf round 13 (run32: 'stock 5079 ms' in one closet pass 0.3 s after the first world's ClientRestart, 178
+-- synchronous LoadAsset calls, a 5.8 s gap of the game: the step waits for EVE in a world, never for SB's loading
+-- screen, so it can freeze play): the paths the stock read would load (Stock.wanted, a find that walks nothing:
+-- core/unreal.lua's object_at) are asked async first through closet/equip/studio.lua's Studio.load_async with EVE as
+-- world context and callback target, then polled (Studio.done_loading), STOCK_BUDGET s a frame, for at most
+-- STOCK_WAIT s (Stock.preload). The read then finds them in memory. No EVE, no proof of the soft path, no flag table
+-- or a call that raises: the read as before. The probe and the read still read the tables in their frames.
+local STOCK_BUDGET,STOCK_WAIT=0.004,10
+local function stock_preloaded()
+    if not (Stock.preload and Stock.wanted and Studio.load_async and Studio.done_loading) then return true end
+    if not stock_step then
+        local U=require('core.unreal')
+        local pc=U.controller()
+        local eve=pc and U.valid(pc:K2_GetPawn())
+        if not eve then return true end
+        local uuid=0
+        local function find(p) -- The object in memory or nil, and whether that could be told.
+            local ok,x,proven=pcall(U.object_at,p,pc)
+            if not ok or proven==nil then return nil,false end
+            return x,true
+        end
+        local env=Stock.env(say)
+        env.in_memory=function(p) return (find(p)) end
+        stock_step=Stock.preload({wanted=function() return Stock.wanted(env) end,
+            ask=function(p)
+                assert(U.valid(eve),'EVE is gone')
+                uuid=uuid+1
+                Studio.load_async(p,eve,uuid)
+            end,
+            loaded=function(p)
+                local x,told=find(p)
+                if not told then return nil end
+                if not x then return false end
+                return Studio.done_loading(x)
+            end,
+            clock=os.clock,budget=STOCK_BUDGET,wait=STOCK_WAIT,log=say})
+    end
+    return stock_step()
+end
 local ready=false -- The catalogue was merged into Fits at least once this Lua load.
 local phase=nil -- The read in steps: 'read' (packs), 'stock' (waits for a world), or nil.
 local hud_was,loads=false,0 -- Our HUD at the last tick; its rises (the first is the boot's own world).
@@ -448,6 +489,7 @@ local function packs_tick()
         if loads>1 and ready and not phase then M.closet_packs.begin(true); phase='read' end
     end
     hud_was=hud
+    if not hud then stock_step=nil end -- A load: the preload starts again in the next world.
     if not ready and not phase then M.closet_packs.begin(); phase='read' end
     if phase=='read' then
         local done,catalogue,report=M.closet_packs.step(PACKS_BUDGET)
@@ -457,6 +499,7 @@ local function packs_tick()
         phase=(not ready or not stock_ok) and 'stock' or nil
         if not phase and changed then merge() end -- A load check that changed the catalogue.
     elseif phase=='stock' and hud then -- Stock.read finds the game's tables in a world only.
+        if not stock_ok and not stock_preloaded() then return end
         if not stock_ok then build_stock() end
         merge()
         ready,phase=true,nil

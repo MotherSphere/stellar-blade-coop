@@ -541,6 +541,7 @@ end
 
 local said = {}
 local function say(env, line)
+    if env.quiet then return end -- Stock.wanted's read: its lines stay for the real read.
     if said[line] then return end
     said[line] = true
     pcall(env.log, line)
@@ -725,6 +726,78 @@ function Stock.build(env)
     for _, line in ipairs(missing) do say(env, 'stock: ' .. line) end
     for id, it in pairs(cut_items(env)) do items[id] = it end
     return items
+end
+
+-- Perf round 13 (run32: 'stock 5079 ms' in one closet pass at the first world, 178 synchronous LoadAsset calls of the
+-- hair, ponytail, accessory and eye materials and meshes with the game frozen): the paths Stock.build would load that
+-- are not in memory now, in its order, with nothing loaded and no line said. env.in_memory(path) -> the object while it
+-- is in memory (a find that walks nothing), else nil. closet/wiring.lua asks them async before Stock.build. nil and why
+-- when the tables do not read.
+function Stock.wanted(env)
+    local missing, seen = {}, {}
+    local probe = setmetatable({quiet = true, log = function() end, load = function(path)
+        local o = env.in_memory(path)
+        if o ~= nil then return o end
+        if not seen[path] then seen[path] = true; missing[#missing + 1] = path end
+        return nil
+    end}, {__index = env})
+    local rows, why = Stock.read(probe)
+    if not rows then return nil, why end
+    pcall(cut_items, probe)
+    return missing
+end
+
+-- The async preload before Stock.build (closet/wiring.lua), one step a frame. o = {wanted = fn -> paths | nil, why
+-- (Stock.wanted), ask = fn(path) (raises: no async route), loaded = fn(path) -> true | false | nil (nil: cannot be told),
+-- clock, budget = s of asks or polls a step, wait = s at most, log}. The probe is a step of its own, then the asks, then
+-- the polls in order. step() answers true once Stock.build may run: every path in, the wait out, or no async route
+-- (the build then loads what is missing as before). One line at each end.
+function Stock.preload(o)
+    local stage, paths, i, t0 = 'probe', nil, 1, nil
+    local function done(line)
+        if line then o.log(line) end
+        stage = 'done'
+        return true
+    end
+    return function()
+        if stage == 'done' then return true end
+        local began = o.clock()
+        if stage == 'probe' then
+            local ok, p, why = pcall(o.wanted)
+            if not (ok and p) then return done('closet stock: no async preload: ' .. tostring(ok and why or p)) end
+            paths = p
+            o.log(('closet stock: %d path(s) to load asked async before the read (perf round 13; probe %.0f ms)')
+                :format(#paths, (o.clock() - began) * 1000))
+            if #paths == 0 then return done() end
+            stage = 'ask'
+            return false
+        end
+        if stage == 'ask' then
+            while i <= #paths do
+                local ok, e = pcall(o.ask, paths[i])
+                if not ok then return done('closet stock: no async preload: ' .. tostring(e)) end
+                i = i + 1
+                if o.clock() - began >= o.budget then break end
+            end
+            if i > #paths then stage, i, t0 = 'wait', 1, o.clock() end
+            return false
+        end
+        while i <= #paths do
+            local l = o.loaded(paths[i])
+            if l == nil then return done('closet stock: a load cannot be told: the read loads what is missing') end
+            if not l then break end
+            i = i + 1
+            if o.clock() - began >= o.budget then break end
+        end
+        if i > #paths then
+            return done(('closet stock: %d path(s) in after %.0f ms'):format(#paths, (o.clock() - t0) * 1000))
+        end
+        if o.clock() - t0 >= o.wait then
+            return done(('closet stock: %d of %d path(s) not in after %.0f s: the read loads them'):format(#paths - i + 1,
+                #paths, o.wait))
+        end
+        return false
+    end
 end
 
 return Stock
