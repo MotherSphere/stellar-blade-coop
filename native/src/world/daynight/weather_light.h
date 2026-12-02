@@ -26,6 +26,7 @@ inline void weather_light(Values &v, const worldclock::Weather &w) {
   const double m = !(w.mist > 0) ? 0.0 : w.mist > 1 ? 1.0 : w.mist;
   const bool storm = w.kind == Kind::storm;
   const bool wet = (w.kind == Kind::rain || storm) && a > 0, snow = w.kind == Kind::snow && a > 0;
+  const bool sand = w.kind == Kind::sand && a > 0, toxic = w.kind == Kind::toxic && a > 0;
   // DESIGN-A 4.1, values to tune in game. Each kind and the mist add their part to one density factor.
   double density = 1;
   if (wet) {
@@ -53,11 +54,32 @@ inline void weather_light(Values &v, const worldclock::Weather &w) {
     }
     density += a;
   }
+  if (sand) {
+    // The fog colour goes all the way to SB's desert fog, the density gets 5 times, the max opacity goes to 1, the
+    // aerial perspective distance scale doubles.
+    static const float desert[3] = {0.458f, 0.609f, 0.124f};
+    for (int i = 0; i < 3; ++i)
+      v.fog[i] = wx_clean(v.fog[i] + (desert[i] - v.fog[i]) * a);
+    density += 4 * a;
+    const float opacity = wx_clean(v.max_opacity + (1 - v.max_opacity) * a);
+    v.max_opacity = opacity > 1 ? 1.0f : opacity;
+    v.aerial = wx_clean(v.aerial * (1 + a));
+  }
+  if (toxic) {
+    // Matrix 11's green: the directional inscattering and the sky light colour go all the way to its values, the
+    // density gets 3 times.
+    static const float glow[3] = {0.542f, 0.833f, 0.704f}, sky[3] = {0.483f, 0.552f, 0.348f};
+    for (int i = 0; i < 3; ++i) {
+      v.glow[i] = wx_clean(v.glow[i] + (glow[i] - v.glow[i]) * a);
+      v.sky_color[i] = wx_clean(v.sky_color[i] + (sky[i] - v.sky_color[i]) * a);
+    }
+    density += 2 * a;
+  }
   if (m > 0) { // The dawn mist: density times 4, falloff times 3, the colour kept.
     density += 3 * m;
     v.falloff = wx_clean(v.falloff * (1 + 2 * m));
   }
-  if (wet || snow || m > 0)
+  if (wet || snow || sand || toxic || m > 0)
     v.density = wx_clean(v.density * density);
   // A storm is rain at its amount (its peak is 1.0) plus the flash of its last bolt on sun and sky light.
   const double f = storm && a > 0 && w.bolt.n ? flash_at(w.bolt.age_ms) : 0;

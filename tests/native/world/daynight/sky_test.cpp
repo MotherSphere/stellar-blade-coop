@@ -542,5 +542,40 @@ int main() {
     weather_light(none, w);
     assert(std::memcmp(&none, &v, sizeof v) == 0);
   }
+  // 32. Sand and toxic (DESIGN-A 4.5, 4.6, stage 6). Sand a = 1: fog colour fully at SB's desert fog (0.458, 0.609,
+  //     0.124), density times 5, max opacity 1, aerial perspective distance scale times 2. Toxic a = 1: directional
+  //     inscattering fully at (0.542, 0.833, 0.704), sky light colour fully at (0.483, 0.552, 0.348), density times 3.
+  //     Half the amount goes half way. Neither changes the sun or the sky light's intensity.
+  {
+    Values v{};
+    v.sun = 10, v.sky = 2, v.density = 0.02f, v.falloff = 0.2f, v.max_opacity = 0.6f, v.aerial = 1;
+    for (int i = 0; i < 3; ++i)
+      v.color[i] = 1, v.fog[i] = 0.2f, v.glow[i] = 1, v.sky_color[i] = 1;
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::sand, w.amount = 1;
+    Values s = v;
+    weather_light(s, w);
+    assert(near(s.fog[0], 0.458) && near(s.fog[1], 0.609) && near(s.fog[2], 0.124) && near(s.density, 0.10));
+    assert(near(s.max_opacity, 1) && near(s.aerial, 2) && near(s.sun, 10) && near(s.sky, 2) && near(s.glow[0], 1));
+    assert(near(s.sky_color[0], 1) && near(s.falloff, 0.2));
+    w.amount = 0.5f;
+    s = v;
+    weather_light(s, w);
+    assert(near(s.fog[0], 0.329) && near(s.density, 0.06) && near(s.max_opacity, 0.8) && near(s.aerial, 1.5));
+    w.kind = coop::worldclock::Kind::toxic, w.amount = 1;
+    Values t = v;
+    weather_light(t, w);
+    assert(near(t.glow[0], 0.542) && near(t.glow[1], 0.833) && near(t.glow[2], 0.704) && near(t.density, 0.06));
+    assert(near(t.sky_color[0], 0.483) && near(t.sky_color[1], 0.552) && near(t.sky_color[2], 0.348));
+    assert(near(t.fog[0], 0.2) && near(t.sun, 10) && near(t.sky, 2) && near(t.max_opacity, 0.6) && near(t.aerial, 1));
+    w.amount = 0.5f;
+    t = v;
+    weather_light(t, w);
+    assert(near(t.glow[0], 0.771) && near(t.sky_color[2], 0.674) && near(t.density, 0.04));
+    w.amount = 0;
+    t = v;
+    weather_light(t, w);
+    assert(std::memcmp(&t, &v, sizeof v) == 0);
+  }
   return 0;
 }

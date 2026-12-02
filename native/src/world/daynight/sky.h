@@ -157,6 +157,9 @@ constexpr uint8_t kBiasBit = 0x02;
 // build read of stage 3). No clamp of FogMaxOpacity was found there: ours stays in [0, 1].
 constexpr size_t kFogDensity = 0x234, kFogFalloff = 0x23C, kFogMaxOpacity = 0x284, kFogStart = 0x28C;
 constexpr size_t kAerialScale = 0x3D8, kHazeFog = 0x3E0;
+// Color_SkyLight +0x158 (property record 0x146647A48, name 0x14663AAD8), an FLinearColor summed by FUN_1444F60D0 with
+// no bUse test, its A set to 1 (weather/ghidra/env.md, build read of stage 6). Drawn by the toxic storm only.
+constexpr size_t kSkyColor = 0x158;
 constexpr int kMaxElements = 256; // The largest array in the map dump holds 114.
 constexpr uint64_t kPassMs = 100; // The sun moves 0.01 degree in that time.
 constexpr uint64_t kGlideMs = 2000; // A change of draw (a hold released, a pinned hour) moves the light over this time.
@@ -223,6 +226,7 @@ inline std::string line(State s, const Light &l, int n, int lit, bool seen, uint
 struct Values {
   float sun, color[3], sky, eve, eve_sub, fog[3], glow[3], bias, dir[3];
   float density, falloff, max_opacity, start, aerial, haze_fog; // The fog fields, drawn by the weather only.
+  float sky_color[3];                                           // Drawn by the weather only.
 };
 
 } // namespace coop::sky
@@ -448,6 +452,7 @@ private:
     v.start = rd<float>(e + kFogStart);
     v.aerial = rd<float>(e + kAerialScale);
     v.haze_fog = rd<float>(e + kHazeFog);
+    rd3(e + kSkyColor, v.sky_color);
     return v;
   }
 
@@ -503,6 +508,7 @@ private:
     wr(e + kFogStart, v.start);
     wr(e + kAerialScale, v.aerial);
     wr(e + kHazeFog, v.haze_fog);
+    wr3(e + kSkyColor, v.sky_color);
   }
 
   // The hour's values, or during a glide each field's blend at s from what the element held when it started.
@@ -515,7 +521,8 @@ private:
       mix(v.density, f.density), mix(v.falloff, f.falloff), mix(v.max_opacity, f.max_opacity), mix(v.start, f.start);
       mix(v.aerial, f.aerial), mix(v.haze_fog, f.haze_fog);
       for (int i = 0; i < 3; ++i)
-        mix(v.color[i], f.color[i]), mix(v.fog[i], f.fog[i]), mix(v.glow[i], f.glow[i]);
+        mix(v.color[i], f.color[i]), mix(v.fog[i], f.fog[i]), mix(v.glow[i], f.glow[i]),
+            mix(v.sky_color[i], f.sky_color[i]);
       glide_dir(f.dir, v.dir, s, v.dir);
     }
     put(e, v, c);
