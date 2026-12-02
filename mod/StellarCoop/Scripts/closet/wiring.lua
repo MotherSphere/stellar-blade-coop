@@ -160,6 +160,7 @@ local world_parts={} -- {timer part, guard name, comrade world} in Comrades.KIND
 for _,k in ipairs(Comrades.KINDS) do
     comrade_worlds[k]=ComradeWorld.new({kind=k,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
         fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,
+        preload=function(paths) if look_preload then return look_preload(paths) end end, -- Perf round 14.
         options=options,colour=comrade_colours[k],worn=function() return studio.comrade_worn(k) end,
         store=k~='lily' and M.link and M.link.store(Comrades[k].world) or nil,characters=world_characters})
     world_parts[#world_parts+1]={k..' world','closet '..k..' world',comrade_worlds[k]}

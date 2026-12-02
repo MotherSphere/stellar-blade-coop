@@ -114,7 +114,7 @@ local function world(o)
         toggles = function() end, packs = function() end, worn = function() return w.worn end,
         clock = function() return w.now end, player = function() return w.eve end,
         path = not o.kind and function() return w.path end or nil, kind = o.kind, store = o.store,
-        characters = function() return w.chars end})
+        characters = function() return w.chars end, preload = o.preload})
     return w
 end
 local function path(c) return c.SkeletalMesh and c.SkeletalMesh.path end
@@ -137,6 +137,23 @@ local function done(f)
 end
 
 run('comrade_world_test', {
+    -- Perf round 14 (run33: 'lily world 117 ms', its wear's loads 106 ms): with a preload route her outfit's mesh is
+    -- asked async first, a step a pass; she wears it at the pass after the preload ended.
+    her_choice_is_asked_async_before_it_is_worn = done(function()
+        local asked, steps = nil, 0
+        local w = world({worn = 'l.suit', preload = function(paths)
+            asked = paths
+            return function() steps = steps + 1; return steps >= 2 end
+        end})
+        w.L.tick()
+        same(asked, {LSUIT}, "her outfit's mesh asked") eq(steps, 1)
+        eq(path(w.lily.body), LILY_OWN, 'not worn while it loads')
+        w.now = w.now + 0.1; w.L.tick()
+        eq(steps, 2) eq(path(w.lily.body), LILY_OWN, 'the preload ended: worn at the next pass')
+        w.now = w.now + 0.1; w.L.tick()
+        eq(path(w.lily.body), LSUIT, 'worn after the preload')
+        eq(count(w, 'lily: world l.suit asked async before it is worn (perf round 14)'), 1)
+    end),
     her_choice_goes_on_the_world_lily_only = done(function()
         local w = world({worn = 'l.suit'})
         w.L.tick()

@@ -98,6 +98,10 @@ function ComradeWorld.new(o)
     local tries=0 -- Walks left for this seek.
     local timed=false -- The cost of a walk was logged.
     local on=nil -- The fit its dress wears now (nil: SB's own look).
+    -- Perf round 14 (run33: 'lily world 117 ms' at the first world pass after a load, its wear's loads 106 ms): the
+    -- fit's meshes asked async first (o.preload, closet/wiring.lua's restore route); pre: {fit, step}, step true once
+    -- it ended or no route ran.
+    local pre=nil
     local painted=nil -- {key, mesh}: what its painter last covered.
     local said,listed=nil,nil -- The last 'no world comrade' why; the player's address whose map's candidates were listed.
     local dress
@@ -256,6 +260,22 @@ function ComradeWorld.new(o)
             else
                 if not m then return end -- No costume on it yet.
                 if o.packs and o.packs(true)==false then return end -- The catalogue's read at boot goes on.
+                if o.preload and not (pre and pre.fit==want and pre.step==true) then
+                    if not (pre and pre.fit==want) then
+                        local f=o.fits and o.fits.get(want)
+                        local fine,step=pcall(o.preload,{f and f.Mesh})
+                        pre={fit=want,step=fine and step or true}
+                        if type(pre.step)=='function' then
+                            log(kind..': world '..want..' asked async before it is worn (perf round 14)')
+                        end
+                    end
+                    if type(pre.step)=='function' then
+                        local fine,ended=pcall(pre.step)
+                        if fine and not ended then return end
+                        pre.step=true
+                        return -- Worn at the next pass: the preload's last step and the wear in a pass each.
+                    end
+                end
                 local ok,why=dress.wear({{fit=want}})
                 if not ok then
                     find_at=clock()+ComradeWorld.FIND
