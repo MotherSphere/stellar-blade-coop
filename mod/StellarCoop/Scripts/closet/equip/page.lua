@@ -2529,6 +2529,16 @@ function EquipPage.new(o)
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
+            -- Perf round 13 (run32: every grid read frame of each minute came 'from input or a wait'): coop_held's 2
+            -- means no D-pad read (no window of SB's in front, or a change of focus with no fresh D-pad press since
+            -- [R native/src/glue/tick.cpp coop_held]), never a hold: no input. It stayed 2 after an alt-tab.
+            if h==2 then
+                h=0
+                if not sense.no_dpad then
+                    sense.no_dpad=true
+                    log('equip: coop_held 2 (no D-pad read since a change of focus) counts as no input (perf round 13)')
+                end
+            end
             -- Perf round 5: whether this frame reads our tiles' focus and hover and SB's list (EquipPage.SENSE).
             local inp=bits~=0 or h~=0 or (o.held_keys and o.held_keys() or 0)~=0
                 or (o.nav_held and o.nav_held() or 0)~=0

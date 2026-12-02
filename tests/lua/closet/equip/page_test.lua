@@ -4496,6 +4496,32 @@ return run('page', {
         eq(count(s.logs, 'equip: grid hover read after a pointer move or once a 1 s (perf round 11)'), 1)
         EquipPage.TICK = tick
     end,
+    -- Perf round 13 (run32: every grid read frame of each minute came 'from input or a wait', f_focus 0.9 KB a pass
+    -- idle): coop_held answers 2 from a change of focus (an alt-tab, a click on another window) until a fresh D-pad
+    -- press [R native/src/glue/tick.cpp coop_held]. That 2 is no hold: an idle grid with it reads our tiles' focus
+    -- once an EquipPage.IDLE s, as with 0. A real hold (3) still reads at once.
+    the_d_pad_not_read_answer_is_no_input = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s, L, _, _, B = make({})
+        L.kind = nil
+        s.W.inven.vis = 1
+        s.held = 2
+        s.now = 1; p.tick()
+        s.now = 1 + EquipPage.SENSE + 0.01; p.tick()
+        local focused, reads = B.focused, 0
+        B.focused = function() reads = reads + 1; return focused() end
+        local function step(secs) for _ = 1, math.floor(secs / 0.009) do s.now = s.now + 0.009; p.tick() end end
+        step(3)
+        ok(reads <= math.ceil(3 / EquipPage.IDLE) + 1, reads .. ' focus reads in 3 s with coop_held 2')
+        eq(count(s.logs, 'equip: coop_held 2 (no D-pad read since a change of focus) counts as no input (perf round 13)'),
+            1)
+        reads = 0
+        s.held = 3
+        step(0.05)
+        ok(reads >= 4, reads .. ' focus reads while D-pad Right is held')
+        EquipPage.TICK = tick
+    end,
     -- Perf round 5 (run19: equip/frame made 16 KB of garbage a pass idle on SB's Exterior grid, the top allocator,
     -- while the plain-table fakes made none): idle on the grid over engine-like objects (fakes.lua F.engine), with six
     -- tiles of ours with their inner buttons, SB's list closed and SB's sort label learned, the frame part of a pass
