@@ -63,6 +63,16 @@ A live session that ends:
 The joined flag stays on for 60 s after a lost session. Past that the notice says: Lost the SBO server. Your game
 goes on alone.
 
+## The clock and the shared features
+
+Each `pong` gives a sample of the relay's clock: `server_ms + rtt / 2` minus the PC's UTC clock at receipt. The
+sample with the lowest rtt of the last 8 pongs goes to the world clock (`game/worldclock.h`). From the first one the
+clock's source is `realm`, which the `wx=` status line shows as `src=realm`. Steam's 60 s measure stays unused until
+10 minutes after the last realm sample.
+
+While the joined flag is on, the weather and the day/night cycle count as not solo. Their Options toggles lock on with
+the reason shown. `coop weather set` is refused. The flag holds 60 s past a lost session.
+
 ## How it works
 
 | File | What it holds |

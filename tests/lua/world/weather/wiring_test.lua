@@ -10,7 +10,7 @@ package.loaded['core.unreal']={her=function(x) return x end,valid=function(x) re
     map_of=function() end}
 package.loaded['UEHelpers']={GetPlayer=function() return nil end}
 local wiring=require('world.weather.wiring')
-assert(#wiring.uses==1 and wiring.uses[1]=='world.daynight')
+assert(#wiring.uses==2 and wiring.uses[1]=='world.daynight' and wiring.uses[2]=='online.mmo')
 assert(#wiring.exports==1 and wiring.exports[1]=='weather')
 local reason='clock'
 local M={log=function() end,print=function() end,settings={weather=true},off_modules={},
@@ -25,4 +25,13 @@ M.off_modules['world.daynight']=true
 assert(got.why()==nil,'Day/night off: no reason')
 M.link.members=function() return {{id='1',linked=true}} end
 assert(got.solo()==false)
+-- The SBO shared world (online/mmo): joined is not solo; online.mmo off reads as not joined.
+M.link.members=function() return {} end
+M.realm={state=function() return {joined=true} end}
+assert(got.solo()==false)
+M.realm.state=function() return {joined=false} end
+assert(got.solo()==true)
+M.realm.state=function() return {joined=true} end
+M.off_modules['online.mmo']=true
+assert(got.solo()==true)
 print('weather wiring_test ok')

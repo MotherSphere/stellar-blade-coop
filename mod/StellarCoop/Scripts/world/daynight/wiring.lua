@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The day/night cycle's wiring (world/daynight/): the request for the native part's env writer.
 return {
-uses={'online.lobby','online.modes.nightop','world.weather'},
+uses={'online.lobby','online.modes.nightop','world.weather','online.mmo'},
 exports={'daynight'},
 new=function(M)
 local print,log=M.print,M.log
@@ -19,6 +19,8 @@ local Rule=require('world.daynight.rule')
 -- The star material is the keep's (core/keep.lua): the layer waits for it, never loads it on the game thread.
 Keep.want({Rule.STARS})
 local weather=require('main.loader').get(M,'world.weather','weather')
+-- The SBO shared world's joined flag (online/mmo/mmo.lua's state()): the realm counts as not solo.
+local realm=require('main.loader').get(M,'online.mmo','realm')
 M.daynight=require('world.daynight.daynight').new({log=log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
     store=M.link and M.link.store('coop-sky.txt'),
@@ -27,7 +29,9 @@ M.daynight=require('world.daynight.daynight').new({log=log,ask=function(line) re
     photo=M.photo_state,
     solo=function()
         local L=M.link
-        return Rule.solo({mode=L and L.mode(),members=L and L.members() or {},match=L and L.match()})
+        local r=realm()
+        return Rule.solo({mode=L and L.mode(),members=L and L.members() or {},match=L and L.match(),
+            realm=r~=nil and r.state~=nil and r.state().joined})
     end,
     weather=function()
         local w=weather()
