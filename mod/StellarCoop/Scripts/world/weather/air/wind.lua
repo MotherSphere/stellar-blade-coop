@@ -2,12 +2,14 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Wind on foliage and grass (tests/lua/world/weather/wind_test.lua). world/weather/weather.lua calls pass(s) each
--- 250 ms pass with s={wind (0 to 1), stopped, world (EVE's address: a new one is a new world)} and off() at coop off.
+-- 250 ms pass with s={wind (0 to 1), stopped, world (EVE's address: new in a new world or after a respawn)} and off()
+-- at coop off.
 -- It writes MPC_WindParam's WindStrength = w and MPC_MW_Wind's WindIntensity = 1 + w on a change of 0.05 or more, one
 -- write each a pass (4 a second at most). SB's code holds no name of these collections or their parameters
 -- (weather/ghidra/env.md, build read of stage 5), so no native code writes them. A new world's collections start at
 -- the asset defaults, so the wind is written again there. Above 0.6 SB's howling wind plays as a 2D sound, spawned
--- again when its component is gone. Stopped or off(), the asset defaults go back (WindStrength 0, WindIntensity 1).
+-- again when its component is gone. A new EVE address stops the howl that still plays (a respawn in the same world).
+-- Stopped or off(), the asset defaults go back (WindStrength 0, WindIntensity 1).
 -- o: log, asset(path) (the kept object or nil), set(collection, name, value), play(cue) (a 2D sound's component),
 -- valid(component), destroy(component).
 local Wind={MIN=0.05-1e-9,HOWL_AT=0.6} -- MIN: a step of 0.05 counts, whatever the float rounding.
@@ -42,7 +44,8 @@ function Wind.new(o)
 
     function self.pass(s)
         local w=s.stopped and 0 or s.wind or 0
-        if s.world~=world then world,wrote,howl=s.world,nil,nil end -- The old world took its sound with it.
+        -- A new world took its sound with it; a respawn in the same world (EVE's new address) did not.
+        if s.world~=world then quiet(); world,wrote=s.world,nil end
         if wrote==nil and w>0 or wrote~=nil and (math.abs(w-wrote)>=Wind.MIN or w==0 and wrote~=0) then write(w) end
         if w>Wind.HOWL_AT then
             if not (howl and o.valid(howl)) then

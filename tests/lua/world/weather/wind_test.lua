@@ -42,6 +42,10 @@ assert(last('WindStrength')==0 and last('WindIntensity')==1 and not spawned[3].a
 -- A new world: its collections start at SB's defaults, so the wind is written again.
 W.pass({wind=0.5,world=1}); n=count()
 W.pass({wind=0.5,world=2}); assert(count()==n+2 and near(last('WindStrength'),0.5))
+-- EVE respawns in the same world (her address changes, the world does not): the old howl stops, one plays.
+W.pass({wind=0.8,world=2}); local before=spawned[#spawned]; assert(before.alive)
+W.pass({wind=0.8,world='respawn'})
+assert(not before.alive and spawned[#spawned]~=before and spawned[#spawned].alive,'One howl after a respawn')
 -- off() writes SB's defaults (WindStrength 0, WindIntensity 1) once and stops the howl.
 W.pass({wind=0.8,world=2}); assert(spawned[#spawned].alive)
 W.off(); assert(last('WindStrength')==0 and last('WindIntensity')==1 and not spawned[#spawned].alive)
