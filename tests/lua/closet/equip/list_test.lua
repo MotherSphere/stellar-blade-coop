@@ -376,6 +376,38 @@ return run('list', {
         eq(F.count('RegenerateAllEntries'), 1, 'drawn again')
         ok(spy.logs[#spy.logs]:find('cindy icon read again on 1 row', 1, true), spy.logs[#spy.logs])
     end,
+    -- Perf round 11 (run31: l_detail 8-9 KB a pass idle on our row): our row's panel is written at each read for
+    -- List.QUIET s after the row changed, then once a List.QUIET s; SB's text written over ours comes back as ours by
+    -- then; another row writes at once.
+    our_rows_detail_rests_between_writes = function()
+        local clock, t = List.clock, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(48), focused = 1})
+            local l, spy = make(p, {rows = function()
+                return {{id = 'custom:c1', text = 'Ours 1'}, {id = 'custom:c2', text = 'Ours 2'}}
+            end})
+            l.tick()
+            local detail, writes = List.detail, 0
+            List.detail = function(...) writes = writes + 1; return detail(...) end
+            p.lv.select(49)
+            for _ = 1, 30 do t = t + 0.1; l.tick() end -- 3 s on our row.
+            List.detail = detail
+            ok(writes <= math.ceil(List.QUIET / 0.1) + math.ceil(3 / List.QUIET) + 1, writes .. ' writes in 3 s')
+            eq(p.title.t, 'Ours 2')
+            p.title.t = 'Name 2' -- SB's refill wrote its text over ours.
+            for _ = 1, math.ceil(List.QUIET / 0.1) + 1 do t = t + 0.1; l.tick() end
+            eq(p.title.t, 'Ours 2', 'ours again within List.QUIET s')
+            p.lv.select(48) t = t + 0.1; l.tick()
+            eq(p.title.t, 'Ours 1', 'another row: written at once')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('detail panel rests between writes', 1, true) then said = said + 1 end end
+            eq(said, 1)
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- SB's detail panel is blank on our rows [V P4 log DETAIL]: our row's name and its pack go into it; SB's texts
     -- come back on an SB row unless SB wrote its own first; a panel SB hid is shown and its visibility put back off
     -- the list.

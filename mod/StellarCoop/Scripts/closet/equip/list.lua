@@ -446,6 +446,8 @@ function List.new(o)
     -- Perf round 10: the title and description blocks are read at each read for List.QUIET s after the panel, SB's
     -- selection or the hovered row changed (hot), then once a List.QUIET s (next).
     local tk={next=-math.huge,hot=-math.huge}
+    -- Perf round 11: our row's detail writes (the panel's address, the row's id, hot and next as tk's; said).
+    local dk={next=-math.huge,hot=-math.huge}
     local function name_title(d)
         if not d then return end
         local now,at=List.clock(),id_of(d)
@@ -925,8 +927,20 @@ function List.new(o)
         local d=child(set,'WB_DetailSelect')
         -- No write under a closet page: it hid the panel (page.lua) and our selected row would show it again.
         if row and d and not hiding() then
-            List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end,'custom',log)
-        elseif not row then
+            -- Perf round 11 (run31: l_detail 8-9 KB a pass idle on our row, up to 15 ms a read): our row's panel is
+            -- written at each read for List.QUIET s after the row or the panel changed (SB's refill writes over it
+            -- then), then once a List.QUIET s.
+            local now,at=List.clock(),id_of(d)
+            if at~=dk.at or row.id~=dk.id then dk.at,dk.id,dk.hot=at,row.id,now+List.QUIET end
+            if now<dk.hot or now>=dk.next then
+                dk.next=now+List.QUIET
+                List.detail(d,detail,row,function(vis) hid=hid or {full=full(d),vis=vis} end,'custom',log)
+            elseif not dk.said then
+                dk.said=true
+                log("equip: our row's detail panel rests between writes once a List.QUIET s (perf round 11)")
+            end
+        else dk.id=nil end -- Off our row or under a closet page: the next write on our row at once.
+        if not row then
             show_detail(set,true); name_title(not hiding() and d)
             List.learn(not hiding() and d) -- B5: SB's row: what SB does not draw on a real item.
         end
@@ -978,6 +992,7 @@ function List.new(o)
         de,entries_at,slice_at,walk_q,walk_i={e={}},{},-math.huge,{},1
         wk,bk,named_at,listed,marks_since,keyed={},{},{},nil,{},{}
         tk={next=-math.huge,hot=-math.huge}
+        dk={next=-math.huge,hot=-math.huge}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
         aimed,marked,gone=false,false,nil
