@@ -2275,12 +2275,15 @@ return run('page', {
             p.tick() p.tick()
             eq(#F.calls, calls, tag .. ': nothing written once found')
             -- Game check of f477f5c4: SB showed the hint again right after; the next tick Collapses it again.
-            box.children[2].vis = 4; p.tick()
-            eq(box.children[2].vis, 1, tag .. ': Collapsed again after SB showed it')
+            local root = box.children[2].WidgetTree.RootWidget
+            eq(root.vis, 1, tag .. ": the hint's content Collapsed (SB's Refresh leaves it)")
+            box.children[2].vis = 4; root.vis = 4; p.tick()
+            eq(root.vis, 1, tag .. ': content Collapsed again after SB showed it')
             eq(count(s.logs, "equip hints: SB's Favorite hint shown again on our custom:x row: Collapsed again"), 1, tag)
             at_once = true
             L.on('stock:y'); p.tick()
             eq(bar.IndicatorType, 'Equip_FavoritesOff', tag .. ': type back') eq(box.children[2].vis, 4, tag .. ': shown again')
+            ok(root.vis ~= 1, tag .. ": the hint's content back")
         end
     end,
     -- Without a changed label SB's hint stays, said once after FAV_TRIES frames.

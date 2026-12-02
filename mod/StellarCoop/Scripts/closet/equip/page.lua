@@ -834,8 +834,9 @@ function EquipPage.new(o)
     end
     -- f (pace.fav_bar) with its labels before the switch: the one hint whose label changed since, Collapsed.
     function pace.sb_fav_hide(f)
-        -- Game check of f477f5c4: SB shows the hint again right after it was Collapsed (a later Refresh). While our
-        -- row stays, the hint found is read each frame and Collapsed again; one rebuilt by SB is found by its labels.
+        -- Game check of f477f5c4/ca2cf81a: SB shows the hint again each frame (its Refresh sets each hint's own
+        -- visibility). Its content (the hint's root widget, which Refresh leaves alone) is Collapsed: the hint draws
+        -- nothing and takes no room. Read each frame while our row stays; one rebuilt by SB is found by its labels.
         if f.hb then
             local b=U.valid(f.hb)
             if not b then
@@ -847,8 +848,10 @@ function EquipPage.new(o)
                     if t and (t==f.labels[1] or t==f.labels[2]) then f.hb,b=c,c; break end
                 end
             end
-            if b and b:IsVisible() then
-                b:SetVisibility(1)
+            local r=b and pace.fav_root(b)
+            if r and r:IsVisible() then
+                if not rawequal(r,f.root) then f.root,f.root_vis=r,r:GetVisibility() end
+                r:SetVisibility(1)
                 if not f.again then f.again=true; log("equip hints: SB's Favorite hint shown again on our "..f.id..' row: Collapsed again') end
             end
             return
@@ -863,6 +866,8 @@ function EquipPage.new(o)
         if n==1 then
             local b=U.valid(U.valid(f.w.ButtonHorizontalBox):GetChildAt(at-1))
             b:SetVisibility(1) -- Collapsed.
+            local r=pace.fav_root(b)
+            if r then f.root,f.root_vis=r,r:GetVisibility(); r:SetVisibility(1) end
             log(("equip hints: SB's Favorite hint hidden on our %s row (hint %d of %d: '%s' -> '%s')")
                 :format(f.id,at,#now,tostring(f.before[at] or ''),now[at]))
             f.hb,f.labels=b,{f.before[at],now[at]}
@@ -873,10 +878,16 @@ function EquipPage.new(o)
             f.before=nil
         end
     end
+    -- The root widget of SB's hint b, or nil.
+    function pace.fav_root(b)
+        local ok,r=pcall(function() return U.valid(U.valid(b.WidgetTree).RootWidget) end)
+        return ok and r or nil
+    end
     function pace.sb_fav(id,sb_row)
         if pace.fav_bar and pace.fav_bar.id==id then return pace.sb_fav_hide(pace.fav_bar) end
         local f=pace.fav_bar
         pace.fav_bar=nil
+        if f and f.root and U.valid(f.root) then pcall(f.root.SetVisibility,f.root,f.root_vis or 3) end -- Its content back.
         if f and f.w and not sb_row and U.valid(f.w) and full(f.w)==f.full and U.text(f.w.IndicatorType)==f.set then
             f.w.IndicatorType=FName(f.was)
             f.w:EventNotification('Refresh')
