@@ -162,6 +162,14 @@ light times `1 - 0.25a`, fog colour toward (0.50, 0.55, 0.60) by `0.5a`, density
 by `0.3a`. Every value it writes stays finite and at 0 or more. Max opacity stays at 1 or under: SB's fog copy does not
 clamp it. In photo mode the writer holds the weather of the hold's start along with the hour.
 
+A storm draws rain's light at its amount (a storm's peak is 1.0) plus the flash of its last bolt: sun and sky light times
+`1 + 3f`, where `f` is 1 during two 40 ms pulses, at the bolt's moment and 80 ms after it (`flash_at` in
+`weather_light.h`). One bolt gives 2 flashes. The calendar allows one bolt per 10 s window, so flashes stay under 3 a
+second. The writer looks up the region's next bolt at each pass (`worldclock::window_bolt` in this window and the next,
+a storm of 0.6 or more at that moment). `Sky::flashing(now)` is true from that moment for 120 ms and until a pass has
+drawn the unlit values back; `sky_tick` runs a pass each frame while it is true, as during a glide. A held sky (photo
+mode) draws no flash, even when the hold starts inside a pulse.
+
 ## The falling rain
 
 `rain/rain.lua` spawns `/SkyCreatorPlugin/Effects/SC_WeatherFX_System` and the prologue's screen drops
@@ -179,6 +187,33 @@ current amount. Photo mode hides the screen drops. `coop off` destroys both syst
 The asset keep (`core/keep.lua`, `game/keep.h`) takes only `/Game/` and `/Engine/` paths. The SkyCreator system lives
 under `/SkyCreatorPlugin/`, so this build logs one line and draws no falling rain. A keep that takes that mount point
 is a change to a shared piece.
+
+## Lightning and thunder
+
+`storm/storm.lua` reads the `bolt=<n>,<age ms>,<metres>` field of the `wx=` line. A counter it has not seen spawns
+`NS_A_LightingStrike_1` (even counters) or `_2` (odd ones) with `SpawnSystemAtLocation` at the bolt's distance from the
+camera, at the camera's height, in the heading `(n * 2654435761) mod 360` degrees. No strike in a held sky or for a bolt
+older than 1 s (a Lua load during a storm). The strike is destroyed after 8 passes (2 s). Thunder plays once, as a 2D
+sound, when the age passes `thunder_ms` (metres / 343 s, held between 1 and 5 s, the same rule as `worldclock.h`):
+`AMB_Thunder_Close_Cue` under 800 m, `AMB_Thunder_Mid_Cue` under 1800 m, `AMB_Thunder_Far_Cue` beyond, all under
+`/Game/Sound/World/Ambient/Thunder/`. A counter first seen past its delay plays nothing. `weather.lua` passes a storm's
+amount to the rain parts as rain, except on a `dry` map of `core/regions.lua` (Spire 4). The heavy rain loop with
+thunder (`F02_Amb_Rain_Heavy_Thunder_01_Cue`) comes with the rain sounds of the roof rule's build.
+
+## EVE in the rain
+
+`rain/wet.lua` spawns SB's `BP_RainAreaVol` (a box with begin and end overlap events) on EVE and attaches it to her
+while she is exposed to rain of 0.2 or more. Its overlap sets her Blueprint's `IsInsideRainVol`, which goes with her
+`BodyRainSplashFX` and her `RainHaptic` component. No native code reads that flag (`IsInsideRainVol` is not a string of
+the exe), so its effect is only known in game. Her loop `EVE_SE_Rain01_Loop_Cue` plays with the volume. Under cover,
+in a stopped state or under 0.1 both go. If the flag, read by reflection, stays false for 8 passes (2 s) after the
+volume came, the volume goes for the rest of the run and `NS_A_BodyRainSplash_1` is attached to her `Mesh` in its
+place, with one log line. SB has no wet-skin value on EVE.
+
+Rain rings: `GlobalMaterialParameterCollection.WaterSurfaceRainOffset` (default 0) follows the amount and falls back by
+1/1200 a pass (5 real minutes from 1 to 0). It is written on a change of 0.01 or more. The collection's own value is
+read before the first write of a world and put back at `coop off`. The exe holds no literal of that name, so no
+native code writes it by name; a Blueprint or a name from config data cannot be ruled out in Ghidra.
 
 ## The roof rule
 

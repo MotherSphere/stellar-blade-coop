@@ -6,8 +6,8 @@ same spell with no network message. The calendar holds clear days, rain, storms,
 plus a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits; it lasts 3 to 8
 game hours (7.5 to 20 real minutes). Snow comes on about 1 game day in 24, 1 in 12 on Spire 4.
 
-This build draws rain. The other kinds run in the calendar only: nothing of them shows on screen yet. `coop weather`
-and the status lines show what the calendar gives.
+This build draws rain and storms. The other kinds run in the calendar only: nothing of them shows on screen yet.
+`coop weather` and the status lines show what the calendar gives.
 
 ## Rain
 
@@ -19,9 +19,21 @@ The rain has no roof test yet: it falls the same under a bridge or in a room. Wh
 stop it, write down the map and the place (a screenshot helps) and send it in. Those reports become the covered boxes
 of the next build.
 
+In the rain EVE gets wet: SB's own rain volume follows her, so her body splash and the rain haptics come on as they do
+in Eidos 7's flooded quarter. Her rain sound plays with it. Rain rings show on water, then fade over 5 real minutes
+after the rain stops. If her splash does not come on, `UE4SS.log` says so once and SBO puts SB's splash effect on her
+instead.
+
 The falling rain needs a change to the asset keep that is not in this build: until then `UE4SS.log` says
 `weather: /SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System not kept: no falling rain` and only the
 light, the fog and the drops on the screen show.
+
+## Storms
+
+A storm is heavy rain with lightning. About once every 40 s a bolt strikes 300 m to 3 km away. The sky flashes twice
+in 120 ms, at the same moment on every PC, then thunder follows 1 to 5 s later: a close, middle or far thunder sound by
+the bolt's distance. Each player sees the bolt in another place around their own camera. In photo mode the sky does not
+flash and no bolt shows. On Spire 4 a storm brings lightning and thunder with no rain.
 
 The regions:
 

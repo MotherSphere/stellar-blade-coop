@@ -7,7 +7,10 @@
 -- UNiagaraComponent.SetVariableFloat, USceneComponent.SetVisibility, UActorComponent.K2_DestroyComponent) and the
 -- engine maps' fog (UExponentialHeightFogComponent.SetFogDensity, its FogDensity read by reflection) are called by
 -- name, each in a pcall. So are the storm part's (APlayerCameraManager.GetCameraLocation,
--- UNiagaraFunctionLibrary.SpawnSystemAtLocation, UGameplayStatics.SpawnSound2D as story/scenes/lines.lua does).
+-- UNiagaraFunctionLibrary.SpawnSystemAtLocation, UGameplayStatics.SpawnSound2D as story/scenes/lines.lua does) and
+-- the wet part's (UWorld.SpawnActor and AActor.K2_AttachToActor for SB's rain volume, EVE's IsInsideRainVol read by
+-- reflection, SpawnSystemAttached on her Mesh, UKismetMaterialLibrary.Set/GetScalarParameterValue on the kept
+-- GlobalMaterialParameterCollection).
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -17,8 +20,10 @@ local Rule=require('world.weather.rule')
 local Keep=require('core.keep')
 local Rain=require('world.weather.rain.rain')
 local Storm=require('world.weather.storm.storm')
+local Wet=require('world.weather.rain.wet')
 Keep.want({Rain.SYSTEM,Rain.DROPS})
 Keep.want(Storm.PATHS)
+Keep.want(Wet.PATHS)
 local names={} -- FNames made once.
 local function name(text) names[text]=names[text] or FName(text); return names[text] end
 local function try(f,...) local ok,v=pcall(f,...); return ok and v or nil end
@@ -65,6 +70,38 @@ local storm=Storm.new({log=M.log,
     end) end,
     valid=function(c) return try(U.valid,c)~=nil end,
     destroy=function(c) pcall(function() c:K2_DestroyComponent(c) end) end})
+local function kept(p) return Keep.serves(p) and try(Keep.get,p) or nil end
+local KML='/Script/Engine.Default__KismetMaterialLibrary'
+local wet=Wet.new({log=M.log,asset=kept,
+    eve=function() return try(function() return U.her(eve()) end) end,
+    address=function(e) return try(U.address,e) end,
+    volume=function(cls,e) return try(function()
+        local a=U.valid(e:GetWorld():SpawnActor(cls,e:K2_GetActorLocation(),{Pitch=0,Yaw=0,Roll=0}))
+        if a then a:K2_AttachToActor(e,name('None'),2,2,2,false) end -- SnapToTarget: it follows her.
+        return a
+    end) end,
+    flag=function(e) return try(function() return e.IsInsideRainVol end) end,
+    loop=function(cue) return try(function()
+        return U.valid(U.find('/Script/Engine.Default__GameplayStatics'):SpawnSound2D(eve(),cue,1,1,0,nil,false,true))
+    end) end,
+    splash=function(fx,e) return try(function()
+        return U.valid(U.find('/Script/Niagara.Default__NiagaraFunctionLibrary'):SpawnSystemAttached(fx,e.Mesh,
+            name('None'),{X=0,Y=0,Z=0},{Pitch=0,Yaw=0,Roll=0},2,false,true,0,false))
+    end) end,
+    valid=function(c) return try(U.valid,c)~=nil end,
+    destroy=function(x) pcall(function()
+        if x:IsA(U.find('/Script/Engine.Actor')) then x:K2_DestroyActor(); return end
+        if x:IsA(U.find('/Script/Engine.AudioComponent')) then x:Stop() end
+        x:K2_DestroyComponent(x)
+    end) end,
+    rings=function(v) pcall(function()
+        local c=kept(Wet.MPC)
+        if c then U.find(KML):SetScalarParameterValue(eve(),c,name('WaterSurfaceRainOffset'),v) end
+    end) end,
+    rings_was=function() return try(function()
+        local c=kept(Wet.MPC)
+        return c and U.find(KML):GetScalarParameterValue(eve(),c,name('WaterSurfaceRainOffset'))
+    end) end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -77,7 +114,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    tell=M.tell,parts={rain,fog,storm}})
+    tell=M.tell,parts={rain,fog,storm,wet}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }
