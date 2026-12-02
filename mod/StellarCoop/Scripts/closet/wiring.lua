@@ -444,18 +444,63 @@ local function stock_env(n)
         return U.valid(StaticFindObject(p))
     end)
 end
+local function read_stock(env)
+    local ok,items,why=pcall(function() return Stock.build(env) end)
+    if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
+end
+local stock_co=nil -- The stock read in steps (stock_steps below), or nil.
 local function build_stock()
-    stock_step=nil
+    stock_step,stock_co=nil,nil
     timer.part('stock',function()
         local t0,n=os.clock(),{soft=0,walk=0}
-        local ok,items,why=pcall(function() return Stock.build(stock_env(n)) end)
-        if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
+        read_stock(stock_env(n))
         -- The next game check times the read (the preload's probe has its own line).
         say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe)')
             :format((os.clock()-t0)*1000,n.soft,n.walk))
     end)
 end
 local PACKS_BUDGET=0.004 -- s of pack reading a frame.
+local STOCK_BUDGET=0.004 -- s of the stock's preload or read a frame (below).
+-- Perf round 14 (run33: the stock read 99 ms and the merge 11 ms in the load's pass; review of c36bb66e): the read in
+-- steps of STOCK_BUDGET s, a coroutine over Stock.build whose loads (env.load) pause it once a step took its budget.
+-- A pause comes before a load's find, so no game object is kept across passes (the tables are read before the first
+-- load). true once the read ended. A step that raises: the read at once, as before.
+local stock_at,stock_passes,stock_worst=0,0,0
+local function stock_steps()
+    local ended=false
+    timer.part('stock',function()
+        if not stock_co then
+            local n={soft=0,walk=0}
+            local t0=os.clock()
+            stock_passes,stock_worst=0,0
+            stock_co=coroutine.create(function()
+                local env=stock_env(n)
+                local load=env and env.load
+                if load then
+                    env.load=function(path)
+                        if os.clock()-stock_at>=STOCK_BUDGET then coroutine.yield() end
+                        return load(path)
+                    end
+                end
+                read_stock(env)
+                say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe), '..
+                    'in %d pass(es), the longest %.0f ms (perf round 14)'):format((os.clock()-t0)*1000,n.soft,n.walk,
+                    stock_passes+1,math.max(stock_worst,(os.clock()-stock_at)*1000)))
+            end)
+        end
+        stock_at=os.clock()
+        local fine,e=coroutine.resume(stock_co)
+        stock_passes,stock_worst=stock_passes+1,math.max(stock_worst,(os.clock()-stock_at)*1000)
+        if not fine then
+            say('stock: the read in steps stopped ('..tostring(e)..'): read at once')
+            stock_co=nil
+            return
+        end
+        if coroutine.status(stock_co)=='dead' then stock_co,ended=nil,true end
+    end)
+    if stock_co==nil and not ended then build_stock(); ended=true end
+    return ended
+end
 -- Perf round 13 (run32: 'stock 5079 ms' in one closet pass 0.3 s after the first world's ClientRestart, 178
 -- synchronous LoadAsset calls, a 5.8 s gap of the game: the step waits for EVE in a world, never for SB's loading
 -- screen, so it can freeze play): the paths the stock read would load (Stock.wanted, a find that walks nothing:
@@ -463,7 +508,7 @@ local PACKS_BUDGET=0.004 -- s of pack reading a frame.
 -- world context and callback target, then polled (Studio.done_loading), STOCK_BUDGET s a frame, for at most
 -- STOCK_WAIT s (Stock.preload). The read then finds them in memory. No EVE, no proof of the soft path, no flag table
 -- or a call that raises: the read as before. The probe and the read still read the tables in their frames.
-local STOCK_BUDGET,STOCK_WAIT=0.004,10
+local STOCK_WAIT=10
 local function stock_preloaded()
     if not (Stock.preload and Stock.wanted and Studio.load_async and Studio.done_loading) then return true end
     if not stock_step then
@@ -549,7 +594,7 @@ local function packs_tick()
         if loads>1 and ready and not phase then M.closet_packs.begin(true); phase='read' end
     end
     hud_was=hud
-    if not hud then stock_step=nil end -- A load: the preload starts again in the next world.
+    if not hud then stock_step,stock_co=nil,nil end -- A load: the preload and the read start again in the next world.
     if not ready and not phase then M.closet_packs.begin(); phase='read' end
     if phase=='read' then
         local done,catalogue,report=M.closet_packs.step(PACKS_BUDGET)
@@ -560,7 +605,10 @@ local function packs_tick()
         if not phase and changed then merge() end -- A load check that changed the catalogue.
     elseif phase=='stock' and hud then -- Stock.read finds the game's tables in a world only.
         if not stock_ok and not stock_preloaded() then return end
-        if not stock_ok then build_stock() end
+        if not stock_ok and not stock_steps() then return end
+        -- Perf round 14 (review of c36bb66e): the merge in a pass of its own, the restore (it waits for ready) after.
+        phase='merge'
+    elseif phase=='merge' then
         merge()
         ready,phase=true,nil
     -- The hints' key icons, one a frame, on the title screen (review of 57f3c169: a LoadAsset of about 55 ms in a world

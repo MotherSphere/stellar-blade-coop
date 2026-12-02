@@ -256,6 +256,8 @@ local tests = {
         eq(given.dress.packs(true), false, 'the packs done, the stock waits for a world')
         M.hud_shown = true
         M.closet.tick()
+        eq(given.dress.packs(true), false, 'the stock read in a world, the merge at the next pass (perf round 14)')
+        M.closet.tick()
         eq(given.dress.packs(true), true, 'merged in a world') eq(given.scans, nil, 'never read at once')
         M.hud_shown = false
         M.closet.tick()
@@ -266,6 +268,39 @@ local tests = {
         ok(given.packs.size, 'the loader can size a pack')
         -- Perf round 14: the restore's async preload route; with no EVE (no controller here) none, worn at once.
         eq(given.dress.preload({'/Game/X.X'}), nil, 'no EVE: no preload')
+    end,
+    -- Perf round 14 (run33: the stock read 99 ms and the merge 11 ms in the load's pass; review of c36bb66e): in a
+    -- world the stock read pauses before a load once its pass took STOCK_BUDGET s (4 ms), the merge has a pass of its
+    -- own, then the restore gets true.
+    the_stock_read_and_the_merge_take_passes_of_their_own = function()
+        local was = package.loaded['closet.head.stock']
+        local loads, passes = 0, {}
+        package.loaded['closet.head.stock'] = {loc_key = function() end,
+            env = function() return {load = function()
+                local t = os.clock()
+                while os.clock() - t < 0.005 do end -- A load of 5 ms.
+                loads = loads + 1
+            end} end,
+            build = function(env) for _ = 1, 3 do env.load('/Game/X.X') end; return {} end}
+        local good, why = pcall(function()
+            local M, _, _, given = wire({}, {['closet.head.stock'] = true})
+            given.step_done = true
+            M.closet.tick()
+            M.hud_shown = true
+            for i = 1, 3 do M.closet.tick(); passes[i] = loads end
+            same(passes, {1, 2, 3}, 'one load a pass')
+            eq(given.dress.packs(true), false, 'read: the merge at the next pass')
+            M.closet.tick()
+            eq(given.dress.packs(true), true, 'merged')
+            local said = 0
+            for _, l in ipairs(given.printed or {}) do
+                if l:find('stock: read in %d+ ms: 0 find%(s%) through object_at, 0 by the walk %(review of 01c37afe%), '..
+                    'in 3 pass%(es%), the longest %d+ ms %(perf round 14%)') then said = said + 1 end
+            end
+            eq(said, 1, 'one line with the passes')
+        end)
+        package.loaded['closet.head.stock'] = was
+        ok(good, why)
     end,
     -- Review of 01c37afe: the stock read's env finds through core/unreal.lua's object_at (the soft path, a name-hash
     -- find), the walk (StaticFindObject) only where object_at cannot tell; one line gives the read's time and routes.
