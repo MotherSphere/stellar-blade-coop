@@ -158,5 +158,11 @@ int main() {
   assert(status_line(State::banned, 2, 1, 0, "cheating\nnow") == "auth=banned 2 1 0 cheating?now");
   assert(status_line(State::banned, 0, 0, 0, std::string(80, 'r')).size() ==
          std::string("auth=banned 0 0 0 ").size() + 60);
+  // lapse (the realm join's 401): the proof counts as lapsed, so a sign-in is due at once.
+  Login lp;
+  lp.end_ok(kGood, kApiToken, 1795046400, 1795089600, u0);
+  assert(!lp.proof(u0).empty() && !lp.due(true, 0, u0));
+  lp.lapse();
+  assert(lp.proof(u0).empty() && lp.due(true, 0, u0));
   std::puts("login_test ok");
 }
