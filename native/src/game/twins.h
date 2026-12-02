@@ -234,9 +234,9 @@ inline std::pair<size_t, size_t> snapshot(const std::string &b) { return struct_
 // alias, and nothing takes a record out.
 // A team shop item (kTeamItems) counts where the mod's items do, by any alias with the prefix, except in SBShopHistory,
 // the game's record of limited buys (SBSaveGameData_ShopLimitedItemHistory: Purchase, a map from the shop to its
-// items' ItemAlias and PurchaseCount). A buy adds to it when the ShopItemTable row's LimitedCount (+0x28) is above 0
-// and its ShopType (+0x14) is not Sell (3) (FUN_141f4be40, FUN_141e28ff0, both calling FUN_141cc48a0); nothing calls
-// it to take an item out, so a sell leaves the name there. Its reader FUN_141cc49d0 gives a shop's count for a name.
+// items' ItemAlias and PurchaseCount). A buy adds to it through FUN_141cc48a0 when the ShopItemTable row's
+// LimitedCount (+0x28) is above 0: FUN_141f4be40, which also skips a row whose ShopType (+0x14) is Sell (3), and
+// FUN_141e28ff0. FUN_141cc48a0 only adds, so a sell leaves the name there. Its reader FUN_141cc49d0 gives a shop's count for a name.
 // A team item counts while EVE holds it, as the refusal says.
 inline std::string mod_only(const std::string &b) {
   const std::pair<size_t, size_t> kept = snapshot(b);
