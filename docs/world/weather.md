@@ -6,8 +6,22 @@ same spell with no network message. The calendar holds clear days, rain, storms,
 plus a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits; it lasts 3 to 8
 game hours (7.5 to 20 real minutes). Snow comes on about 1 game day in 24, 1 in 12 on Spire 4.
 
-This build runs the calendar and the switches only. Nothing of the weather shows on screen yet: no rain, fog or light
-change. `coop weather` and the status lines show what the calendar gives.
+This build draws rain. The other kinds run in the calendar only: nothing of them shows on screen yet. `coop weather`
+and the status lines show what the calendar gives.
+
+## Rain
+
+When rain comes the sun and the sky light get dimmer and the fog thickens and turns grey. Rain falls around the camera
+with splashes. Drops run on the screen. On the halls and in Matrix XIII the map's own fog thickens instead. Photo
+mode keeps the rain in the picture and hides the drops on the screen. Rooms, caves and labs keep their own light.
+
+The rain has no roof test yet: it falls the same under a bridge or in a room. When you see rain where a roof should
+stop it, write down the map and the place (a screenshot helps) and send it in. Those reports become the covered boxes
+of the next build.
+
+The falling rain needs a change to the asset keep that is not in this build: until then `UE4SS.log` says
+`weather: /SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System not kept: no falling rain` and only the
+light, the fog and the drops on the screen show.
 
 The regions:
 
@@ -40,5 +54,6 @@ session, a match or the realm the weather stays on, as does day and night. When 
 | `coop weather forecast` | Every region's spells in the next 120 real minutes, in local time. |
 | `coop weather set <kind> [hours]` | A test spell on this map's region: `clear`, `rain`, `storm`, `snow`, `sand`, `toxic` or `wind`, for 1 to 24 game hours (4 by default). Solo only. |
 | `coop weather clear` | The test spells taken away. Solo only. Leaving solo clears them too. |
+| `coop weather bench` | A frame time test of 12 minutes: clear, rain, storm, snow, sand and toxic, 2 minutes each (1 to ramp in, 1 measured). Stand still. Each kind writes one line in `UE4SS.log`: `weather bench: rain frame p50 16667 us p95 17012 us p99 33340 us, 3598 frames`. Solo only; it stops when solo ends. |
 
 How it works: [Weather: how it works](weather-internals.md).
