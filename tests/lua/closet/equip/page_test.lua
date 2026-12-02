@@ -4061,7 +4061,12 @@ return run('page', {
     -- stick paused there); on a page over it not, said once a page open.
     camera_works_on_a_region_page = function()
         local c = fake_cam()
-        function c.tick(_, top, view) c.ticks = c.ticks + 1; c.top, c.view = top, view end
+        -- Perf round 14: top may be a function (asked by the camera for a left press or a wheel notch): asked here.
+        function c.tick(_, top, view)
+            c.ticks = c.ticks + 1
+            if type(top) == 'function' then top = top() == true end
+            c.top, c.view = top, view
+        end
         local p, s, _, _, _, _, R = on_button({}, 'head', {cam = c})
         eq(p.pad('select'), true)
         local before = c.ticks
@@ -4078,6 +4083,35 @@ return run('page', {
         eq(p.key('cam_left'), true) eq(#c.words, 1, 'no camera word under a closet page')
         eq(count(s.logs, 'camera: not on a closet page'), 1, 'said once')
         p.tick() eq(s.sticks[#s.sticks], false, "SB's right stick back under the page")
+    end,
+    -- Perf round 14 (run33: f_cam 0.5-0.6 KB a pass idle on a region page, the pointer read each frame for the camera's
+    -- top): with the pointer and the pad still, the camera gets top unread; the pointer is read once a list tick
+    -- (pace.still), not each frame.
+    an_idle_region_page_reads_the_pointer_once_a_tick = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            local c = fake_cam()
+            function c.tick(_, top, view) c.ticks = c.ticks + 1; c.top, c.view = top, view end
+            local p, s = on_button({}, 'head', {cam = c})
+            eq(p.pad('select'), true)
+            s.mouse = {2400, 1000}
+            for _ = 1, 50 do s.now = s.now + 0.009; p.tick() end
+            eq(c.view, true, 'a region page')
+            eq(type(c.top), 'function', 'top handed unread')
+            local m, reads = s.mouse, 0
+            s.mouse = setmetatable({}, {__index = function(_, i) if i == 1 then reads = reads + 1 end return m[i] end})
+            for _ = 1, 110 do s.now = s.now + 0.009; p.tick() end
+            ok(reads <= 12, reads .. ' pointer reads in 110 idle frames')
+            s.mouse = m
+            eq(c.top(), true, 'asked: the mouse over EVE')
+            s.mouse = {500, 1000}
+            eq(c.top(), false, 'asked: over our list')
+            eq(count(s.logs, 'equip: a region page reads the pointer for the camera at a left press or a wheel notch '..
+                'only (perf round 14)'), 1, 'said once')
+        end)
+        EquipPage.TICK = tick
+        if not good then error(why, 0) end
     end,
     -- The mouse on a region page: a right click on our list is back, over EVE it is the camera's turn (no back);
     -- a left click over EVE wears nothing.

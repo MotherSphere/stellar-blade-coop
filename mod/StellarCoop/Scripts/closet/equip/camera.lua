@@ -638,8 +638,11 @@ function Cam.new(o)
     end
 
     -- top: SB's top Equipment screen (no list, no closet page): there a left drag pans and the wheel zooms outside the
-    -- camera mode too (on a list they are SB's: a click, its scroll).
+    -- camera mode too (on a list they are SB's: a click, its scroll). Perf round 14 (run33: f_cam 0.5-0.6 KB a pass
+    -- idle on a region page, its pointer read each frame): top may be a function answering it, asked only when the
+    -- left mouse button is held or the wheel turned.
     -- view: a region page: outside the camera mode the right stick's x turns (TURN) and LT and RT zoom (ZRATE).
+    local function truth(v) if type(v)=='function' then return v()==true end return v and true or false end
     function self.tick(dt,top,view)
         dt=clamp(tonumber(dt) or 0,0,0.1)
         nudge_t=nudge_t-dt
@@ -677,7 +680,8 @@ function Cam.new(o)
             local ky=(held(keys,8) and 1 or 0)-(held(keys,32) and 1 or 0) -- I up, K down.
             move(kx*Cam.SLIDE*dt,ky*Cam.SLIDE*dt)
         end
-        local rmb,mmb,lmb=held(keys,1),held(keys,2),top and held(keys,512) -- 512 left mouse [R main/boot.lua]
+        local rmb,mmb,lmb=held(keys,1),held(keys,2),held(keys,512) -- 512 left mouse [R main/boot.lua]
+        if lmb then top=truth(top); lmb=top end
         local x,y
         if (rmb or mmb or lmb) and o.pointer then x,y=o.pointer() end
         if not (lmb and x) then down,dragging=nil,false elseif not down then down={x,y} end
@@ -696,6 +700,7 @@ function Cam.new(o)
         px,py=x,y
         local n=o.mouse_wheel and o.mouse_wheel() or 0
         wheel_n=n
+        if n~=0 and not on then top=truth(top) end
         if (on or top) and n~=0 then turn(0,n*Cam.ZOOM) end
         if unsaved and not aiming then write() end
         apply()

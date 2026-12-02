@@ -2748,8 +2748,15 @@ function EquipPage.new(o)
                 -- SB's top Equipment screen (no list, no page): a left drag pans and the wheel zooms there; on a region
                 -- page too with the mouse off our list (over it the wheel scrolls and a click picks), and the pad turns.
                 local view=region_view() or framing~=nil
-                cam.tick(cam_at and t-cam_at or 0,framing~=nil or #stack==0 and not sb_list_shown() or view and off_list(),
+                -- Perf round 14 (run33: f_cam 0.5-0.6 KB a pass idle on a region page): off_list is handed, not read: the
+                -- camera reads the pointer only for a left press or a wheel notch (closet/equip/camera.lua's tick).
+                cam.tick(cam_at and t-cam_at or 0,framing~=nil or #stack==0 and not sb_list_shown() or view and off_list,
                     view)
+                if view and not pace.top_said then
+                    pace.top_said=true
+                    log('equip: a region page reads the pointer for the camera at a left press or a wheel notch only '..
+                        '(perf round 14)')
+                end
                 -- Perf round 13: a wheel notch the camera read is input (it scrolls a list under a still pointer).
                 if cam.wheel and (cam.wheel() or 0)~=0 then sense.at=t end
                 cam_at=t

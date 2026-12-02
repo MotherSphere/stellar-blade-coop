@@ -437,6 +437,29 @@ return run('camera', {
         eq(names, 0, 'no full name read on the same studio')
         ok(kb < 20, ('1000 idle ticks allocated %.2f KB'):format(kb))
     end,
+    -- Perf round 14 (run33: f_cam 0.5-0.6 KB a pass idle on a region page): top may be a function, asked only for a
+    -- left press or a wheel notch; its answer decides as a boolean top does.
+    a_top_function_is_asked_only_for_a_left_press_or_the_wheel = function()
+        local cam, s = make()
+        local asks, answer = 0, true
+        local function top() asks = asks + 1; return answer end
+        for _ = 1, 10 do cam.tick(0.016, top) end
+        eq(asks, 0, 'idle: not asked')
+        s.wheel = 1; cam.tick(0.016, top)
+        eq(asks, 1, 'a wheel notch asks it') near(zoom(s), Cam.ZOOM, 'top: the wheel zooms')
+        answer = false
+        s.wheel = 1; cam.tick(0.016, top)
+        eq(asks, 2) near(zoom(s), Cam.ZOOM, 'not top: no zoom')
+        s.keys = 512; s.at = {100, 100}; cam.tick(0.016, top)
+        eq(asks, 3, 'the left button held asks it')
+        s.at = {300, 100}; cam.tick(0.016, top)
+        eq(pan(s), 0, 'not top: no drag')
+        answer = true
+        s.keys = 0; cam.tick(0.016, top)
+        s.keys = 512; s.at = {100, 100}; cam.tick(0.016, top)
+        s.at = {100 + Cam.DRAG + 50, 100}; cam.tick(0.016, top)
+        ok(pan(s) ~= 0, 'top: a left drag pans')
+    end,
     -- SB moved the studio itself (its Rotate and Zoom, its list): our steps go from the live values.
     steps_go_from_the_live_values = function()
         local cam, s = make()
