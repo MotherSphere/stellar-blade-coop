@@ -198,6 +198,7 @@ Thumbs.fs={
         return line
     end,
     write=function(p,s)
+        Thumbs.REV=Thumbs.REV+1
         local f=io.open(p,'wb')
         if not f then return false end
         f:write(s,'\n')
@@ -205,8 +206,11 @@ Thumbs.fs={
         return true
     end,
     mkdir=function(d) os.execute('mkdir "'..d..'" 2>nul') end,
-    rmdir=function(d) os.execute('rmdir /s /q "'..d..'" 2>nul') end,
+    rmdir=function(d) Thumbs.REV=Thumbs.REV+1; os.execute('rmdir /s /q "'..d..'" 2>nul') end,
 }
+-- Perf round 5: bumped by each write and folder removal of Thumbs.fs (a Make preview mark, a run's stamp, a .none
+-- mark, Clear): closet/equip/icons.lua's kept file checks are made again after it changes.
+Thumbs.REV=0
 
 -- A fit id's folder name: the id, or with every character outside [A-Za-z0-9_-] turned into _ and 8 hex digits of
 -- its FNV-1a hash added.

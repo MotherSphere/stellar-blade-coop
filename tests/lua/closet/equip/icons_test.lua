@@ -31,6 +31,23 @@ local function make(o)
 end
 
 return run('icons', {
+    -- Perf round 5 (run19: a sort step's fill opened 2 or 3 files a row): each file's answer is kept; a write or
+    -- removal through closet/thumbs.lua (Thumbs.REV) and a dropped file check again.
+    a_file_is_checked_once_until_the_thumbs_change = function()
+        local Thumbs = require('closet.thumbs')
+        local checks = {}
+        local icons = make({folder = 'M', exists = function(f) checks[f] = (checks[f] or 0) + 1; return false end})
+        for _ = 1, 3 do icons.row({fit = 'c.suit'}) end
+        local n = 0
+        for f, c in pairs(checks) do n = n + 1; eq(c, 1, f .. ': checked once') end
+        ok(n >= 1, 'files checked')
+        Thumbs.REV = Thumbs.REV + 1
+        icons.row({fit = 'c.suit'})
+        for f, c in pairs(checks) do eq(c, 2, f .. ': checked again after a thumbs write') end
+        icons.drop(Thumbs.framed_file('M', 'c.suit'))
+        icons.row({fit = 'c.suit'})
+        for f, c in pairs(checks) do eq(c, 3, f .. ': checked again after a drop') end
+    end,
     -- A pack hair tile takes its preview picture (Hair.png) where it exists, then its pack's image, then its glyph.
     a_hair_tile_takes_its_picture_then_its_pack_image = function()
         local pic = tex('/Engine/Transient.HairPic')

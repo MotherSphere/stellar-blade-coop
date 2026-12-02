@@ -292,7 +292,9 @@ function RegionList.new(o)
         -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
         if cur.region=='presets' then log('region list: presets: '..#cur.rows..' rows, '..#cur.kept..' in the list') end
         first=picked or first
-        ahead(math.max(0,(cur.picked_at or 1)-1-12)) -- The icons around the row the list opens on.
+        -- Perf round 5 (run19: a sort step's open 64 ms, its icons about 15 ms): the open draws the glyphs only; the
+        -- icons around the first drawn row are read at the next tick (its first draw: cur.top nil).
+        cur.top=nil
         if first then lv:BP_SetSelectedItem(first) end
         if picked then pcall(function() lv:BP_ScrollItemIntoView(picked) end) end
         local pc=controller()

@@ -1909,6 +1909,39 @@ return run('page', {
         FindAllOf = nil
         if not good then error(why, 0) end
     end,
+    -- Perf round 5 (run19: two walks of every object at each Custom open): after the first open's walk (its line
+    -- said), o.master's menu drawn in the viewport with its WB_Equip_Set shown is taken with no walk.
+    a_later_custom_open_walks_no_object = function()
+        local walks = 0
+        local good, why = pcall(function()
+            local p, s = make({}, nil, {real_region = true, real_list = function()
+                return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+            end})
+            local W = s.W
+            local function shown() return true end
+            W.master.IsVisible, W.set.IsVisible, W.master.IsInViewport = shown, shown, shown
+            FindAllOf = function(cls)
+                if cls == 'WB_GameMenu_Master_C' then walks = walks + 1; return {W.master} end
+                if cls == 'WB_Equip_Set_C' then return {W.set} end
+            end
+            local function custom()
+                W.inven.SortIndex = 0; p.tick()
+                W.inven.SortIndex = 1; p.tick()
+                W.inven.SortIndex = 0; p.tick()
+                eq(p.sort(), 'custom')
+            end
+            custom()
+            eq(walks, 1, 'the first open walks once')
+            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+            s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+            eq(p.sort(), nil)
+            custom()
+            eq(walks, 1, 'a later open: no walk')
+            eq(W.lv.vis, HIDDEN, "SB's list hidden in the kept menu")
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
     -- In game a read raised on every list read (each TICK s): the frames between them ran clean, so the hold went back
     -- to the camera mode's 1 there and the line was logged 536 times. Until a list read runs clean: hold 0 on every
     -- frame, the top hold off, one line with where it raised.

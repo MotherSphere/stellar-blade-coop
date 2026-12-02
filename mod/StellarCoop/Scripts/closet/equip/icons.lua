@@ -67,7 +67,17 @@ end
 function Icons.new(o)
     local log=o.log
     local import=o.import or default_import
-    local exists=o.exists or default_exists
+    -- Perf round 5 (run19: a sort step's fill opened 2 or 3 files a row, about 15 ms): each file's answer kept for the
+    -- Lua load while Thumbs.REV stays (closet/thumbs.lua bumps it at each file write or removal); a dropped file, a new
+    -- framed icon and a new REV check again.
+    local file_exists=o.exists or default_exists
+    local known,known_rev={},Thumbs.REV
+    local function exists(file)
+        if known_rev~=Thumbs.REV then known,known_rev={},Thumbs.REV end
+        local v=known[file]
+        if v==nil then v=file_exists(file)==true; known[file]=v end
+        return v
+    end
     local clock=o.clock or os.clock
     local spent,done=0,{import=0,frame=0} -- This frame's icon work: its time and what it did.
     local files={} -- Fits whose framed or preview file waits for its import (B12).
@@ -217,6 +227,7 @@ function Icons.new(o)
             stages[fit]=nil
             if made then
                 framed=framed+1
+                known[made]=nil -- Written by this framing.
                 local p=exists(made) and timed('import',self.path,made)
                 local c=cache[made]
                 log(('closet thumbs: framed %d of %d (%s%s)'):format(framed,total,fit,
@@ -245,9 +256,9 @@ function Icons.new(o)
         spent,done.import,done.frame=0,0,0
     end
     -- One file's texture dropped (a new preview picture of it): the next path imports it again. Its holder stays.
-    function self.drop(file) cache[file]=nil end
+    function self.drop(file) cache[file]=nil; known={} end
     -- The cache dropped, no engine call (the holders stay in the root set).
-    function self.forget() cache={} end
+    function self.forget() cache,known={},{} end
     return self
 end
 

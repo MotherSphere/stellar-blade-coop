@@ -69,6 +69,9 @@ return run('region_list', {
         local p = F.page({})
         local r, spy = make(p)
         r.open('head', rows())
+        -- Perf round 5: the open draws glyphs; the icons come at the next tick (its first draw).
+        eq(#spy.icons, 0, 'no icon read at the open')
+        r.tick()
         eq(#spy.icons, 8) eq(ours(p).ListView_Inven.items[1].IconAssetPath, "Texture2D'/G/slot:Face'")
     end,
     the_row_under_the_cursor_goes_into_sbs_detail = function()
@@ -132,16 +135,19 @@ return run('region_list', {
         r.open('head', rows())
         local lv = ours(p).ListView_Inven
         lv.shown = 4
-        r.tick() r.tick()
-        eq(F.count('RegenerateAllEntries'), 0, 'no scroll')
+        r.tick()
+        -- Perf round 5: the first tick reads the drawn rows' icons (the open drew glyphs): made again once.
+        eq(F.count('RegenerateAllEntries'), 1, 'the first draw takes its icons')
+        r.tick()
+        eq(F.count('RegenerateAllEntries'), 1, 'no scroll')
         lv.select(3) r.tick()
-        eq(F.count('RegenerateAllEntries'), 0, 'a move inside the window')
+        eq(F.count('RegenerateAllEntries'), 1, 'a move inside the window')
         lv.first = 2 r.tick()
-        eq(F.count('RegenerateAllEntries'), 1, 'scrolled down')
+        eq(F.count('RegenerateAllEntries'), 2, 'scrolled down')
         r.tick() r.tick()
-        eq(F.count('RegenerateAllEntries'), 1, 'once a scroll')
+        eq(F.count('RegenerateAllEntries'), 2, 'once a scroll')
         lv.first = 0 r.tick()
-        eq(F.count('RegenerateAllEntries'), 2, 'scrolled back up')
+        eq(F.count('RegenerateAllEntries'), 3, 'scrolled back up')
     end,
     a_mouse_hover_counts_until_the_pad_moves = function()
         F.reset()
@@ -242,6 +248,7 @@ return run('region_list', {
         end})
         r.open('presets', {{id = 'save', text = 'Save'}, {id = 'preset:1', text = 'Preset 1'},
             {id = 'preset:2', text = 'Preset 2'}})
+        r.tick()
         local lv = ours(p).ListView_Inven
         eq(#lv.items, 3, 'every row') eq(lv.items[3].ItemName, 'Preset 2')
         eq(lv.items[3].IconAssetPath, "Texture2D'/G/x'", 'the next row has its icon')
@@ -322,6 +329,7 @@ return run('region_list', {
         local framed = {}
         local r = make(p, {icon = function(row) return framed[row.fit] or ("Texture2D'/G/" .. row.id .. "'") end})
         r.open('custom', rows(), nil, p.lv)
+        r.tick()
         local lv = p.overlay.children[2]
         eq(r.reicon('f2'), 0, 'nothing new')
         framed.f2 = "Texture2D'/M/f2'"
