@@ -376,6 +376,43 @@ return run('list', {
         eq(F.count('RegenerateAllEntries'), 1, 'drawn again')
         ok(spy.logs[#spy.logs]:find('cindy icon read again on 1 row', 1, true), spy.logs[#spy.logs])
     end,
+    -- Perf round 12 (run31: l_split 0.6-0.7 KB a pass on an idle open list): a read over the same objects at the same
+    -- places keeps the last split's tables (13.4 KB a read over these fakes before, 6.1 after); SB's equip (a flag on
+    -- the same row) is still read; another order splits again.
+    an_unchanged_list_keeps_its_split = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(48), focused = 1})
+            local master = F.engine(p.master)
+            local l = List.new({master = function() return master end, log = function() end,
+                pass = function() return pass end, rows = function() return F.rows(10) end})
+            for _ = 1, 60 do pass = pass + 1; t = t + 0.1; l.tick() end
+            local n = 20
+            collectgarbage('collect') collectgarbage('stop')
+            local before = collectgarbage('count')
+            for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick() end
+            local kb = (collectgarbage('count') - before) / n
+            collectgarbage('restart')
+            ok(kb < 9, ('%.3f KB a read'):format(kb))
+            for _, x in ipairs(p.lv.items) do x.Equiped = false end
+            p.lv.items[7].Equiped = true
+            pass = pass + 1; t = t + 0.1
+            local _, i = l.worn_alias()
+            eq(i, 6, "SB's equip on the same rows read")
+            p.lv.items[1], p.lv.items[2] = p.lv.items[2], p.lv.items[1]
+            pass = pass + 1
+            eq(l.native(), 48)
+            p.lv.items[7].Equiped, p.lv.items[1].Equiped = false, true
+            pass = pass + 1
+            _, i = l.worn_alias()
+            eq(i, 0, 'another order: split again')
+        end)
+        List.clock = clock
+        collectgarbage('restart')
+        if not good then error(why, 0) end
+    end,
     -- Perf round 11 (run31: l_detail 8-9 KB a pass idle on our row): our row's panel is written at each read for
     -- List.QUIET s after the row changed, then once a List.QUIET s; SB's text written over ours comes back as ours by
     -- then; another row writes at once.

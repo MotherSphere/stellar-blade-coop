@@ -500,14 +500,36 @@ function List.new(o)
     -- Perf round: the items are read once a closet pass (o.pass: its number, nil outside one) and shared by the tick,
     -- hovered, native and worn_alias (GetListItems marshals every row; five reads a pass in run16). A fill reads again.
     local memo={}
+    -- Perf round 12 (run31: l_split 0.6-0.7 KB a pass on an idle open list, 39-78 ms with the collector at a list
+    -- open): a read that finds the same objects at the same places as the last split (by address: the list holds
+    -- them) keeps its tables, no row table made; the worn row is read again (SB's equip changes a flag, not a row).
+    -- Said once a Lua load (List.split_said).
     local function split(lv)
         local p,at=pass(),id_of(lv)
         if p~=nil and memo.p==p and memo.at==at then return memo.sb,memo.mine end
-        local sb,mine={},{}
-        for i,x in ipairs(items_of(lv)) do
-            if ours(x) then mine[#mine+1]={o=x,i=i} else sb[#sb+1]={o=x,i=i} end
+        local xs=items_of(lv)
+        local all=memo.at==at and memo.all
+        if all and #all==#xs then
+            local same=true
+            for i,x in ipairs(xs) do
+                if all[i].at~=id_of(x) then same=false; break end
+            end
+            if same then
+                memo.p,memo.worn=p,nil
+                if not List.split_said then
+                    List.split_said=true
+                    log('equip: list rows unchanged since the last read: their tables kept (perf round 12)')
+                end
+                return memo.sb,memo.mine
+            end
         end
-        memo={p=p,at=at,sb=sb,mine=mine}
+        local sb,mine,rows={},{},{}
+        for i,x in ipairs(xs) do
+            local r={o=x,i=i,at=id_of(x)}
+            rows[i]=r
+            if ours(x) then mine[#mine+1]=r else sb[#sb+1]=r end
+        end
+        memo={p=p,at=at,sb=sb,mine=mine,all=rows}
         return sb,mine
     end
     -- SB's texts back. sb_row: SB's own row is hovered, SB set the panel's visibility for it: left alone. Else
