@@ -21,7 +21,7 @@ local M={log=function() end,print=function() end,settings={weather=true},off_mod
 local words=wiring.new(M)
 assert(M.weather and type(words.weather)=='function','The export and the coop weather word')
 assert(got.why()=='clock' and got.solo()==true)
-assert(#got.parts==1 and got.parts[1].pass and got.parts[1].off,'The rain part')
+assert(#got.parts==2 and got.parts[1].pass and got.parts[2].off,'The rain and engine fog parts')
 M.off_modules['world.daynight']=true
 assert(got.why()==nil,'Day/night off: no reason')
 M.link.members=function() return {{id='1',linked=true}} end

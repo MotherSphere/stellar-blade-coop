@@ -64,6 +64,7 @@ local part={pass=function(s) passes[#passes+1]=s end,off=function() offs=offs+1 
 local P=Weather.new(setmetatable({parts={part}},{__index=o}))
 why='clock'; solo=true; settings.weather=true; eve={at=0x400,map='/game/sbo_world/xion_p'}
 P.slow(false); assert(#passes==1 and passes[1].amount==0.5 and not passes[1].stopped and not passes[1].photo)
+assert(passes[1].engine==false and passes[1].world==0x400,'Xion is no engine map; the world key is the address of EVE')
 why='photo mode'; P.slow(false); assert(passes[2].photo and not passes[2].stopped,'Held still draws')
 why='training room'; P.slow(false); assert(passes[3].stopped)
 P.slow(true); P.slow(true); assert(offs==1 and #passes==3)

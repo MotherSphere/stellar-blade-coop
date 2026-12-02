@@ -4,8 +4,9 @@
 -- The weather's wiring (world/weather/): the state for the native part's weather and the region and weather flag
 -- day/night's sky ask carries. Day/night's reason is read late through M (its export's reason()). The rain part's
 -- assets go through the keep; its engine calls (UNiagaraFunctionLibrary.SpawnSystemAttached as fight/gunmode does,
--- UNiagaraComponent.SetVariableFloat, USceneComponent.SetVisibility, UActorComponent.K2_DestroyComponent) are called
--- by name, each in a pcall.
+-- UNiagaraComponent.SetVariableFloat, USceneComponent.SetVisibility, UActorComponent.K2_DestroyComponent) and the
+-- engine maps' fog (UExponentialHeightFogComponent.SetFogDensity, its FogDensity read by reflection) are called by
+-- name, each in a pcall.
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -33,6 +34,15 @@ local rain=Rain.new({log=M.log,
     set=function(c,text,v) pcall(function() c:SetVariableFloat(name(text),v) end) end,
     show=function(c,on) pcall(function() c:SetVisibility(on,false) end) end,
     destroy=function(c) pcall(function() c:K2_DestroyComponent(c) end) end})
+local fog=require('world.weather.air.engine_fog').new({
+    find=function() return try(function()
+        local eve=U.valid(require('UEHelpers').GetPlayer())
+        local a=(U.actors_of(U.find('/Script/Engine.ExponentialHeightFog'),'ExponentialHeightFog',eve))[1]
+        return a and U.valid(a.Component)
+    end) end,
+    valid=function(c) return U.valid(c)~=nil end,
+    get=function(c) return try(function() return c.FogDensity end) end,
+    set=function(c,v) pcall(function() c:SetFogDensity(v) end) end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -45,7 +55,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    tell=M.tell,parts={rain}})
+    tell=M.tell,parts={rain,fog}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }
