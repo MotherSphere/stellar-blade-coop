@@ -483,4 +483,25 @@ assert(size(hidden)==69 and said('rooms: E2 open: 1 rows hidden, 0 ms') and r.st
 assert(hidden['E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_139'],'The sign of E2')
 r.close('coop off')
 assert(said('rooms: closed (coop off): 69 rows put back') and size(hidden)==0)
+
+-- whole_by_name: a row may name a whole component by its full name (StaticMeshComponent0 of a StaticMeshActor) in
+-- place of a number. The numbered rows read as before.
+do
+    local LISTED='world.maps.sboxion.rooms.list'
+    local real=package.loaded[LISTED]
+    package.loaded[LISTED]={{name='X1',level='Xion_Rooms_X1',rows={
+        {'E04_Area02_Floor_A_01','001_A_SM184_8','StaticMeshComponent0',-1,'Architecture/Xion/001_A_SM',1,2,3},
+        {'E04_Area02_Object_A_01','Actor_0',96,-1,'Architecture/Door/031_C_SM',4,5,6},
+    }}}
+    package.loaded['world.maps.sboxion.rooms.rooms']=nil
+    local named=require('world.maps.sboxion.rooms.rooms').LIST[1]
+    package.loaded[LISTED],package.loaded['world.maps.sboxion.rooms.rooms']=real,Rooms
+    local shell,unit=named.rows[1],named.rows[2]
+    assert(shell.component=='StaticMeshComponent0' and shell.actor=='001_A_SM184_8' and shell.index==-1
+        and shell.name=='E04_Area02_Floor_A_01.001_A_SM184_8.StaticMeshComponent0','A whole component by its name: '
+        ..shell.name)
+    assert(unit.component=='StaticMeshComponent_96'
+        and unit.name=='E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_96','A whole component by its number')
+    assert(table.concat(named.needs,' ')=='Xion_Rooms_X1 E04_Area02_Floor_A_01 E04_Area02_Object_A_01')
+end
 print('sboxion_rooms_test ok')

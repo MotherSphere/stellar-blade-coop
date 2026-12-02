@@ -43,7 +43,8 @@
 -- under /Game/Art/BG/Actor/, then the place the piece stores (cm): a whole component's RelativeLocation, an
 -- instance's translation inside its component. An instance row ends with the number of instances its component
 -- holds. With index -1 the component is StaticMeshComponent_<number>, else
--- HierarchicalInstancedStaticMeshComponent_<number>.
+-- HierarchicalInstancedStaticMeshComponent_<number>. A whole component may be named by its full name in place of the
+-- number, as StaticMeshComponent0, the component of a StaticMeshActor.
 return {
 -- D011, the repair shop: 4 rows, 1 whole component and 3 instances.
 {name='D011',level='Xion_Rooms_D011',rows={

@@ -43,7 +43,10 @@ for i,r in ipairs(require('world.maps.sboxion.rooms.list')) do
     local room,needed={name=r.name,level=r.level,umap='/Game/SBO_World/Rooms/'..r.level,needs={r.level},rows={}},{}
     room.beside=r.beside and '/Game/SBO_World/Rooms/'..r.beside
     for k,v in ipairs(r.rows) do
-        local component=(v[4]<0 and 'StaticMeshComponent_' or 'HierarchicalInstancedStaticMeshComponent_')..v[3]
+        -- A number names StaticMeshComponent_<n> or HierarchicalInstancedStaticMeshComponent_<n>. A word is the whole
+        -- component's full name, as StaticMeshComponent0 of a StaticMeshActor.
+        local component=type(v[3])=='string' and v[3]
+            or (v[4]<0 and 'StaticMeshComponent_' or 'HierarchicalInstancedStaticMeshComponent_')..v[3]
         local row={name=v[1]..'.'..v[2]..'.'..component..(v[4]<0 and '' or '['..v[4]..']'),level=v[1],actor=v[2],
             component=component,index=v[4],mesh=v[5],at={X=v[6],Y=v[7],Z=v[8]},count=v[9]}
         room.rows[k],ROW[row.name]=row,row
