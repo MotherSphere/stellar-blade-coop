@@ -1,0 +1,114 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- The weather's engine side (tests/lua/world/weather/weather_test.lua). main/pass.lua's 250 ms loop calls slow(off): it
+-- reads the map when EVE's address changes, decides the state with world/weather/rule.lua and asks the native part
+-- "weather want <state> <region> <exposed>" only when it changes. One log line per change. coop off asks none once,
+-- then nothing. When solo ends it asks weather clear once. weather=off and daynight=off count in solo only: when an
+-- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
+-- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
+-- tell(build) (a notice in the menu's language).
+local Rule=require('world.weather.rule')
+local Regions=require('core.regions')
+local Weather={}
+local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear]'
+local REFUSED='refused outside solo: the weather stays on in an online session, a match and the realm'
+
+function Weather.new(o)
+    local self={}
+    local asked,told=nil,nil -- The last want the native part took; the last log line.
+    local eve_at,region=false,nil -- EVE's address (false before the first pass) and her map's region.
+    local state,stopped=nil,false
+    local was_solo,locked=nil,false -- Solo at the last pass; the lock on a setting that is off, outside solo.
+
+    local function send(want,text)
+        if want~=asked then
+            local ok,said=o.ask(want)
+            if ok then asked=want else text=text..': not asked: '..tostring(said) end
+        end
+        if text~=told then told=text; o.log(text) end
+    end
+
+    function self.slow(off)
+        if off then
+            if not stopped then
+                stopped,state,region=true,nil,nil
+                asked=nil -- Asked once more whatever came before.
+                send('weather want none 127 0','weather: none (coop off)')
+            end
+            return
+        end
+        local her=o.her()
+        local at=her and o.address(her)
+        if at~=eve_at then
+            eve_at=at
+            region=her and Regions.of(o.map_of(her)) or nil
+        end
+        local solo=o.solo()
+        if was_solo and not solo then o.ask('weather clear') end -- A test spell never outlives solo.
+        was_solo=solo
+        local off=o.settings~=nil and (o.settings.weather==false or o.settings.daynight==false)
+        if (off and not solo)~=locked then
+            locked=not locked
+            if locked then
+                o.log('weather: weather=off or daynight=off stays on outside solo (online session, match or realm)')
+                o.tell(function(w) return w.weather.lock end)
+            else
+                o.log('weather: the settings count again')
+            end
+        end
+        local why
+        state,why=Rule.state({region=region,setting_on=o.settings==nil or o.settings.weather~=false,solo=solo,
+            why=o.why()})
+        local _,index=Rule.sky_bits(state,region)
+        send('weather want '..state..' '..index..' 0',
+            'weather: '..state..(region and ' in '..region.name or '')..' ('..why..')')
+    end
+
+    -- The native part's wx= line as a table, or nil.
+    function self.now() return Rule.native(o.status()) end
+    -- What day/night's ask carries: wx and the region's index.
+    function self.sky_bits() return Rule.sky_bits(state,region) end
+
+    -- coop weather status: the state, the region, the native line.
+    function self.status()
+        local n=self.now()
+        if not n then return 'weather: '..tostring(state or 'no pass yet')..'; the native part gives no wx line' end
+        return string.format('weather: %s in %s, %s %.2f, wind %.2f, mist %.2f, aurora %s, clock %s',
+            tostring(n.state),tostring(n.r),tostring(n.k),n.a or 0,n.w or 0,n.m or 0,n.au and 'yes' or 'no',
+            tostring(n.src))
+    end
+
+    -- coop weather forecast: every coming spell inside 120 real minutes, local time.
+    function self.forecast()
+        local list=Rule.forecast(o.status())
+        if not list then return 'weather: the native part gives no forecast line' end
+        if #list==0 then return 'weather: no spell in the next 120 minutes' end
+        local parts={}
+        for _,c in ipairs(list) do
+            parts[#parts+1]=string.format('%s %s %s to %s',c.r,c.k,os.date('%H:%M',c.from),os.date('%H:%M',c.to))
+        end
+        return 'weather: '..table.concat(parts,'; ')
+    end
+
+    -- coop weather set <kind> [hours] and clear: a test tool, solo only, never saved. ok and the line to show.
+    function self.command(word,kind,hours)
+        if word=='set' then
+            local h=hours==nil and 4 or (type(hours)=='string' and hours:match('^%d+$') and tonumber(hours))
+            if not Rule.KINDS[kind] or not h or h<1 or h>24 then return false,USE end
+            if not o.solo() then return false,'coop weather set: '..REFUSED end
+            local ok,why=o.ask('weather set '..kind..' '..h)
+            if not ok then return false,'coop weather set: not asked: '..tostring(why) end
+            return true,string.format('weather: %s for %d game hours, a test until coop weather clear',kind,h)
+        elseif word=='clear' then
+            if not o.solo() then return false,'coop weather clear: '..REFUSED end
+            local ok,why=o.ask('weather clear')
+            if not ok then return false,'coop weather clear: not asked: '..tostring(why) end
+            return true,'weather: back to the calendar'
+        end
+        return false,USE
+    end
+    return self
+end
+Weather.USE=USE
+return Weather

@@ -321,5 +321,30 @@ int main() {
   put<uint64_t>(ws, kArray, e0);
   sky.pass(0xF300, ws, noon_pin, t0 + 70000);
   assert(sky.gliding() && near(get<float>(e0, kSun), 9));
+  // 26. The ask's packed word: every field comes back, each at its largest too.
+  const Want wants[] = {Want{},
+                        Want{Mode::cycle, 0, 8, 205, 50, false, 127},
+                        Want{Mode::pinned, 1439, 30, 359, 100, true, 4},
+                        Want{Mode::held, 720, 0, 0, 0, true, 0},
+                        Want{Mode::cycle, 1, 2, 3, 80, true, 9},
+                        Want{Mode::held, 65535, 255, 65535, 255, true, 127}};
+  for (const Want &w : wants)
+    assert(unpack(pack(w)) == w);
+  assert(!(unpack(pack(wants[1])) == wants[2]));
+  // 27. A pass with the weather asked under a clear sky writes what a pass without it writes.
+  {
+    std::vector<uint8_t> set_a(0x2100), set_b(0x2100), arr_a(kStride), arr_b(kStride);
+    const uintptr_t wa = reinterpret_cast<uintptr_t>(set_a.data()), wb = reinterpret_cast<uintptr_t>(set_b.data());
+    const uintptr_t ea = reinterpret_cast<uintptr_t>(arr_a.data()), eb = reinterpret_cast<uintptr_t>(arr_b.data());
+    for (uintptr_t e : {ea, eb}) {
+      put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 18);
+      put<float>(e, kSky, 4), put<float>(e, kEve, 2), put<float>(e, kFog, 0.5f), put<float>(e, kGlow, 1);
+    }
+    put<uint64_t>(wa, kArray, ea), put<int32_t>(wa, kNum, 1), put<uint64_t>(wb, kArray, eb), put<int32_t>(wb, kNum, 1);
+    static Sky plain, wet;
+    assert(plain.pass(0xA000, wa, Want{Mode::cycle, 0, 8, 0, 50, false, 127}, kBase + 1920000) == State::cycle);
+    assert(wet.pass(0xB000, wb, Want{Mode::cycle, 0, 8, 0, 50, true, 127}, kBase + 1920000) == State::cycle);
+    assert(std::memcmp(arr_a.data(), arr_b.data(), kStride) == 0);
+  }
   return 0;
 }

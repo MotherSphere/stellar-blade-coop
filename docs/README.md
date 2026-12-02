@@ -51,6 +51,7 @@ start with `coop`.
 | [Lily's signal](world/lily-signal.md) | The mod's two quests that lead through Matrix XIII, their talks, lines and status lines |
 | [Team shop](world/teamshop.md) | `coop teamshop`: outfits made by the SBO team for gold in the game's own shop screen on a co-op save; when it refuses |
 | [SBO Xion](world/maps/sboxion.md) | An empty Xion in a world of SBO's own (experimental): `coop xion`, its test pak, its rows, the warp, the light, the log lines of its first test |
+| [Weather](world/weather.md) | Each region's weather from the shared clock (experimental, nothing drawn yet): the regions, `weather=off` in solo only, `coop weather` |
 | [Xion lift](world/xionlift.md) | A lift between SB's Xion and SBO Xion built from SB's own cabin (experimental): `coop lift`, placing its ends, the rides |
 
 ## Story
@@ -109,6 +110,7 @@ left. The pages still name build 24463856 where a fact was read on that build, s
 | [Shared enemies: how they work](fight/enemies-internals.md) | Same-place enemies, same spawns and the spawn filter, extra enemies, shared bosses |
 | [Cut enemies: how they are added](fight/bosses-internals.md) | The cut Lion with the row batches, the cut Gardener, the cut Tendril |
 | [Shared world: how it works](world/objects-internals.md) | The four roots and their hooks, the generated filter, the SBW lines, how her changes are made, the status line, the addresses |
+| [Weather: how it works](world/weather-internals.md) | The world clock and Steam's offset, the weather regions, the calendar's spells, overlays and bolts, the overrides, the requests, the status lines, the state, the solo rule |
 | [Day and night: how it works](world/daynight-internals.md) | The shared UTC clock, the sun and moon, the dawn and dusk ramps, the map table, the rules, the env fields the native part writes, the request and status line, the cost |
 | [Matrix XIII: how it works](world/matrix13-internals.md) | The cut area's rows, event spawns, arrival, camps, save, title and world rows |
 | [Lily's signal: how it works](world/lily-signal-internals.md) | The rows, quests and talks of Lily's signal |
@@ -148,6 +150,7 @@ body reads its state and how the game reuses Lion bodies, which is in
 | [world/objects-internals.md](world/objects-internals.md) | The shared world's roots and hooks, its filter, its lines, how the partner's changes are made, its status line and addresses |
 | [story/together-internals.md](story/together-internals.md) | Story together's theater reads and hooks, its tables, its lines, the guest's gate, leash and results, the guest's quest steps, its status line and addresses |
 | [online/modes/race-internals.md](online/modes/race-internals.md) | The display Doro, the Doro look, the ghost's Doro mode, driving, the native hold, race lines, races in a match and their dr lines |
+| [world/weather-internals.md](world/weather-internals.md) | The weather: the world clock, the regions, the calendar, the overrides, the requests and status lines, the solo rule |
 | [world/daynight-internals.md](world/daynight-internals.md) | The day and night cycle: the shared clock, the sun and moon, the map table, the rules, the env fields written, the request and status line, the cost |
 | [vehicles/bike-internals.md](vehicles/bike-internals.md) | The bike: the preload, the part on EVE, mount and dismount, the gate, the riding pose, the riding model, the lean |
 | [fight/bosses-internals.md](fight/bosses-internals.md) | The cut Lion with the row batches, the cut Gardener, the cut Tendril |

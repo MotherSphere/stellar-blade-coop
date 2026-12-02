@@ -189,14 +189,38 @@ local function count_logged(pattern)
 end
 local function logged(pattern) return count_logged(pattern)>0 end
 local D=Daynight.new(o)
+assert(D.reason()==nil,'No reason before the first pass')
 
 -- 1. First pass on the Wasteland at noon: one ask; nothing more while nothing changes; the map read once per EVE.
 D.slow(false); D.slow(false)
 assert(#asked==1 and asked[1]=='sky cycle 8 0' and calls.map_of==1)
 assert(logged('^daynight: cycle 8 0 %(clock%)$') and count_logged('^daynight: cycle')==1)
+assert(D.reason()=='clock')
+-- The weather's flag and region, the darkness setting: the tail <dark> <wx> <region> once one differs from 50 0 127.
+local wx,region=nil,nil
+o.weather=function() return wx,region end
+wx,region=true,0; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 50 1 0',asked[#asked])
+wx,region=false,0; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 50 0 0',asked[#asked])
+settings.daynight_dark=80; wx,region=nil,nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0 80 0 127')
+settings.daynight_dark=nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0')
+world.photo='1'; wx,region=true,0; D.slow(false); assert(asked[#asked]=='sky hold','A hold carries no tail')
+assert(D.reason()=='photo mode')
+world.photo='0'; o.weather=nil; D.slow(false); assert(asked[#asked]=='sky cycle 8 0')
+asked={asked[1]}
 -- 2. daynight=off from the menu: one off; back on: one cycle.
 settings.daynight=false; D.slow(false); assert(asked[2]=='sky off' and logged('daynight: off %(daynight=off%)'))
 settings.daynight=true; D.slow(false); assert(asked[3]=='sky cycle 8 0')
+-- Outside solo daynight=off and coop daynight off count for nothing: the cycle stays; back in solo they count again.
+local solo=false
+o.solo=function() return solo end
+settings.daynight=false; D.slow(false); assert(asked[3]=='sky cycle 8 0' and #asked==3 and D.reason()=='clock')
+-- The engine reads still run there: photo mode holds the hour with daynight=off outside solo.
+world.photo='1'; D.slow(false); assert(asked[4]=='sky hold' and D.reason()=='photo mode',asked[4])
+world.photo='0'; D.slow(false); assert(asked[5]=='sky cycle 8 0')
+local ok_off,why_off=D.command('off'); assert(not ok_off and why_off:find('outside solo',1,true),why_off)
+assert(D.command('hour','12'),'Pinned outside solo with the setting off'); assert(D.command('on'))
+solo=true; D.slow(false); assert(asked[6]=='sky off'); settings.daynight=true; D.slow(false)
+assert(asked[7]=='sky cycle 8 0'); o.solo=nil; asked={asked[1],asked[2],asked[3]}
 -- 3. Photo mode, Night Operation, the SBO lobby. SB's screens, talks and cutscenes are no input
 --    (world/daynight/daynight.lua would raise on a call to o.cutscene or o.screen, which this o no longer has). A pass
 --    with nothing new asks nothing.

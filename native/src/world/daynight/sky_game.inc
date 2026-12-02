@@ -12,8 +12,9 @@ namespace {
 // sky::Sky writes the hour's light into SB's env array there; SB's own blend does the per-frame work. Between two
 // passes, while the array holds our values, each frame the same reach and the array's pointer and count read with plain
 // reads.
-// The worker's ask, packed: the mode, the pinned minute, the map's horizon and noon heading.
-std::atomic<uint64_t> sky_want_word{0};
+// The worker's ask, packed by sky::pack: the mode, the pinned minute, the map's horizon and noon heading, the night's
+// darkness, the weather flag and the weather region.
+std::atomic<uint64_t> sky_want_word{sky::pack(sky::Want{})};
 // What the game thread did, for the worker's line and log: world/daynight/sky.h's State, the worlds seen, the elements
 // and the sunlit ones, whether EVE stands in env sunlight and the latch. The light the last pass drew sits under a
 // mutex the game thread only try-locks, so the worker never prints a light torn between two passes.
@@ -28,26 +29,10 @@ std::atomic<uint64_t> sky_fault_code{0}, sky_fault_rva{0}, sky_fault_address{0};
 // The game thread's.
 sky::Sky sky_writer; // Two caches of 256 elements: a global, never on the stack.
 uint64_t sky_next_ms = 0;
+worldclock::Overrides sky_overrides; // The game thread's copy of glue/tick/weather_worker_shared.inc's table.
+uint32_t sky_overrides_seen = 0;
 uintptr_t sky_last_world = 0;
 
-uint64_t sky_pack(const sky::Want &w) {
-  return uint64_t(w.mode) | uint64_t(w.minute) << 8 | uint64_t(w.hz) << 24 | uint64_t(w.heading) << 32;
-}
-sky::Want sky_unpack(uint64_t v) {
-  sky::Want w;
-  w.mode = sky::Mode(v & 0xff);
-  w.minute = uint16_t(v >> 8);
-  w.hz = uint8_t(v >> 24);
-  w.heading = uint16_t(v >> 32);
-  return w;
-}
-// The PC's UTC clock in ms since 1970: every SBO player's sky follows it.
-uint64_t utc_ms() {
-  FILETIME ft;
-  GetSystemTimePreciseAsFileTime(&ft);
-  const uint64_t t = uint64_t(ft.dwHighDateTime) << 32 | ft.dwLowDateTime; // 100 ns since 1601.
-  return (t - 116444736000000000ULL) / 10000;
-}
 
 // SB's player controller, its world and that world's WorldSettings, each pointer checked: 0 for a missing link.
 void sky_reach(uintptr_t &world, uintptr_t &settings) {
@@ -62,7 +47,9 @@ void sky_reach(uintptr_t &world, uintptr_t &settings) {
 __declspec(noinline) void sky_body(const sky::Want &want) {
   uintptr_t world = 0, settings = 0;
   sky_reach(world, settings);
-  const sky::State s = sky_writer.pass(world, settings, want, utc_ms());
+  weather_overrides_copy(sky_overrides, sky_overrides_seen); // Only when the worker changed it.
+  // The shared clock (glue/tick/clock_shared.inc) and the weather's overrides.
+  const sky::State s = sky_writer.pass(world, settings, want, now_ms(), &sky_overrides);
   sky_elements = sky_writer.elements();
   sky_sunlit = sky_writer.sunlit();
   sky_overlay = sky_writer.overlay();
@@ -96,7 +83,7 @@ void sky_tick() {
     return;
   if (due)
     sky_next_ms = sky_next_ms + sky::kPassMs > now ? sky_next_ms + sky::kPassMs : now + sky::kPassMs;
-  sky::Want want = sky_unpack(sky_want_word);
+  sky::Want want = sky::unpack(sky_want_word);
   if (blocked)
     want.mode = sky::Mode::off;
   if (want.mode == sky::Mode::off && !sky_writer.holding()) { // Nothing of ours in SB's array: no engine access.

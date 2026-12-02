@@ -582,6 +582,7 @@ bool names_linked = false;
 coop::pose::SlotWatch names_slots;
 // Link::solo_pair() at the last pass: story together and the shared fight send nothing to the pair while it holds.
 bool pair_paused = false;
+uint64_t next_clock = 0;  // The next read of Steam's server time for the world clock: every 60 s.
 uint64_t next_vitals = 0; // Our vitals are read every 100 ms in a chat session (500 after a read over 1 ms).
 bool switched_off = false; // coop off: until the game restarts, only coop status and coop report get an answer.
 std::wstring command_line;
@@ -641,7 +642,7 @@ std::string status_text() {
   const std::string camp_text = coop::pose::camp_text_status();
   const std::string uidev = coop::pose::uidev_status();
   return head + cns_line + "shared=" + std::to_string(shared_version) + " " + std::to_string(shared_count) + "\n" +
-         coop::pose::status() + "\n" + coop::pose::sky_status() + (camps.empty() ? camps : camps + "\n") +
+         coop::pose::status() + "\n" + coop::pose::sky_status() + coop::pose::weather_status() + (camps.empty() ? camps : camps + "\n") +
          coop::slot::line(slot_index, coop_marker, coop::pose::lua_state().world, saves_state) + "\n" +
          coop_saves.status() + "\n" + coop::pose::fight_status() + "\n" + coop::pose::pilot_status() + "\n" +
          coop::pose::sbo_status() + "\n" + (uidev.empty() ? uidev : uidev + "\n") + coop::pose::rows_status() + "\n" +
@@ -889,6 +890,10 @@ bool step() {
       coop::pose::ask_sky(coop::parse_request(request));
       request.clear();
       break;
+    case coop::Command::weather: // The weather: the worker's own; each change of state is logged.
+      coop::pose::ask_weather(coop::parse_request(request));
+      request.clear();
+      break;
     case coop::Command::loading: // The SBO lobby arrival's black lifted: the game thread's; its answer is logged.
       event(coop::pose::ask_loading());
       request.clear();
@@ -1026,6 +1031,14 @@ bool step() {
         if (uint64_t user = chat_user.exchange(0))
           link->member_update({chat_lobby.load(), user, 0, chat_state.load()});
         link->tick(GetTickCount64(), request, join, session);
+        // Steam's server time for the world clock (glue/tick/clock_shared.inc), every 60 s; none without the export.
+        if (const uint64_t now = GetTickCount64(); api.server_time && now >= next_clock) {
+          next_clock = now + 60000;
+          void *utils = api.utils();
+          if (const uint32_t server_s = utils ? api.server_time(utils) : 0)
+            if (const std::string said = coop::pose::clock_measure(server_s); !said.empty())
+              event(said);
+        }
         if (link->take_report())
           write_report();
         if (const std::string blocks = link->take_blocks(); !blocks.empty()) {
@@ -1107,6 +1120,7 @@ bool step() {
     coop::pose::photohunt_pass();
     coop::pose::loading_pass();
     coop::pose::sky_pass();
+    coop::pose::weather_pass();
     if (const std::string kept = coop::pose::keep_pass(); !kept.empty())
       event(kept);
     if (const std::string theater = coop::pose::theater_pass(); !theater.empty())

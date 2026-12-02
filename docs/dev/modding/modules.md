@@ -370,7 +370,8 @@ In this order, with the example's lines:
 1. Append its name to `MODULES` in `main.lua`. Each `new` runs in this order. No module depends on it.
 
    ```lua
-       'story.together','online.lobby','vehicles.bike','world.daynight','cutmenus','online.saves','world.teamshop',
+       'story.together','online.lobby','vehicles.bike','world.daynight','world.weather','cutmenus','online.saves',
+       'world.teamshop',
        'world.example'}
    ```
 

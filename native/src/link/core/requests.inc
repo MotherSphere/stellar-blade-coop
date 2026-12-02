@@ -263,6 +263,7 @@ private:
     case Command::closet:
     case Command::loading:
     case Command::sky:
+    case Command::weather:
     case Command::spectate:
     case Command::race:
       break;

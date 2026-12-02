@@ -125,7 +125,7 @@ int main() {
   m = parse_text(p + " say  two spaces ");
   assert(m.kind == Kind::say && m.text == "two spaces");
 
-  // The race line, reliable: Lua's text after "SBC29 race ", printable ASCII only, the whole line within kMaxMessage.
+  // The race line, reliable: Lua's text after "SBC30 race ", printable ASCII only, the whole line within kMaxMessage.
   // Anything else is invalid, never cleaned into another line.
   assert(race_line("cp 7 1 2 34567") == p + " race cp 7 1 2 34567");
   m = parse_text(race_line("cp 7 1 2 34567"));
@@ -141,7 +141,8 @@ int main() {
     assert(parse_text(bad).kind == Kind::invalid);
   assert(parse(race.data(), race.size() + 1).kind == Kind::invalid); // A NUL after the prefix.
   for (const char *other : {"SBC24 race cp 7 1 2 3", "SBC25 race cp 7 1 2 3", "SBC26 race cp 7 1 2 3",
-                            "SBC27 race cp 7 1 2 3", "SBC28 race cp 7 1 2 3", "SBC30 race cp 7 1 2 3",
+                            "SBC27 race cp 7 1 2 3", "SBC28 race cp 7 1 2 3", "SBC29 race cp 7 1 2 3",
+                            "SBC31 race cp 7 1 2 3",
                             "SBC race end 7"})
     assert(parse_text(other).kind == Kind::invalid);
   for (int c = 0x20; c < 0x7f; ++c) { // Every printable byte passes as it is.
@@ -149,7 +150,7 @@ int main() {
     assert(m.kind == Kind::race && m.text == std::string("x") + static_cast<char>(c) + "x");
   }
 
-  // The score attack line, reliable: Lua's text after "SBC29 score ", read as the race line is and never as one.
+  // The score attack line, reliable: Lua's text after "SBC30 score ", read as the race line is and never as one.
   assert(score_line("rank 7 1001:1620:10:win,2002:0:900:dead") == p + " score rank 7 1001:1620:10:win,2002:0:900:dead");
   m = parse_text(score_line("go 4294967295 targets"));
   assert(m.kind == Kind::score && m.text == "go 4294967295 targets");
@@ -160,7 +161,7 @@ int main() {
                                  score, p + " Score go 7 targets", std::string("SBC24 score go 7 targets"),
                                  std::string("SBC25 score go 7 targets"), std::string("SBC26 score go 7 targets"),
                                  std::string("SBC27 score go 7 targets"), std::string("SBC28 score go 7 targets"),
-                                 std::string("SBC30 score go 7 targets")})
+                                 std::string("SBC29 score go 7 targets"), std::string("SBC31 score go 7 targets")})
     assert(parse_text(bad).kind == Kind::invalid);
   assert(parse_text(race_line("go 7 targets")).kind == Kind::race);
 
@@ -194,7 +195,7 @@ int main() {
         p + " mode Fish go", p + " mode fi5h go", p + " mode fish_x go", p + " mode abcdefghijklmnopq go",
         p + " mode  fish go", p + " Mode fish go", std::string("SBC23 mode fish go"),
         std::string("SBC25 mode fish go"), std::string("SBC26 mode fish go"), std::string("SBC27 mode fish go"),
-        std::string("SBC28 mode fish go"), std::string("SBC30 mode fish go")})
+        std::string("SBC28 mode fish go"), std::string("SBC29 mode fish go"), std::string("SBC31 mode fish go")})
     assert(parse_text(bad).kind == Kind::invalid);
   assert(parse_text(score_line("fish go 7")).kind == Kind::score);
 
@@ -222,7 +223,8 @@ int main() {
     assert(parse_text(p + " gift " + bad).kind == Kind::invalid);
   }
   for (const char *other :
-       {"SBC24 gift a 1", "SBC25 gift a 1", "SBC26 gift a 1", "SBC27 gift a 1", "SBC28 gift a 1", "SBC30 gift a 1",
+       {"SBC24 gift a 1", "SBC25 gift a 1", "SBC26 gift a 1", "SBC27 gift a 1", "SBC28 gift a 1", "SBC29 gift a 1",
+        "SBC31 gift a 1",
         "SBC gift a 1"})
     assert(parse_text(other).kind == Kind::invalid);
 
@@ -383,7 +385,7 @@ int main() {
                                  p + " mark x", p + " mark 3 ", p + " mark  3", p + " mark 3x boss", p + " marks 3",
                                  std::string("SBC24 mark 3 x"), std::string("SBC mark 3"), std::string("SBC25 mark 3"),
                                  std::string("SBC26 mark 3"), std::string("SBC27 mark 3"), std::string("SBC28 mark 3"),
-                                 std::string("SBC30 mark 3")})
+                                 std::string("SBC29 mark 3"), std::string("SBC31 mark 3")})
     assert(parse_text(bad).kind == Kind::invalid);
 
   // A v0.1.1 peer runs protocol 6, and her lobby tag says so. Her hello still parses, so the link answers it with a
@@ -434,7 +436,10 @@ int main() {
   // Protocol 28 (the ghost's fidelity) was never released either: its builds would count the fin, qte-own and spec
   // lines invalid, as they would the host's bosses line of four words, so they would play with shared bosses off.
   // Protocol 29 refuses the link.
-  static_assert(kProtocol == 29, "29 adds the shared boss fight's fin, qte-own and spec lines, the bosses line's "
+  // Protocol 29 (the shared boss fight's lines) draws no weather: its builds have no calendar, so their sky would
+  // differ from ours on the same map. Protocol 30 refuses the link.
+  static_assert(kProtocol == 30, "30 adds weather calendar 1 (game/worldclock.h); "
+                                 "29 adds the shared boss fight's fin, qte-own and spec lines, the bosses line's "
                                  "finisher word and a summon's owner in its key; "
                                  "28 her drone, six effect slots, event slots with the SBA lines and morph weights "
                                  "to the pose and the table; "
@@ -460,7 +465,8 @@ int main() {
          lobby_tag(24463856) != "21:24463856" && lobby_tag(24463856) != "22:24463856" &&
          lobby_tag(24463856) != "23:24463856" && lobby_tag(24463856) != "24:24463856" &&
          lobby_tag(24463856) != "25:24463856" && lobby_tag(24463856) != "26:24463856" &&
-         lobby_tag(24463856) != "27:24463856" && lobby_tag(24463856) != "28:24463856");
+         lobby_tag(24463856) != "27:24463856" && lobby_tag(24463856) != "28:24463856" &&
+         lobby_tag(24463856) != "29:24463856");
   assert(parse_text("SBC23 ping 1 2").kind == Kind::invalid &&
          parse_text("SBC24 score go 7 targets").kind == Kind::invalid);
   // A well-formed let line under another protocol's tag: refused by its tag alone (the same line with ours is read).
@@ -470,18 +476,19 @@ int main() {
          parse_text("SBC26 let 0 2002 4").kind == Kind::invalid &&
          parse_text("SBC27 let 0 2002 4").kind == Kind::invalid &&
          parse_text("SBC28 let 0 2002 4").kind == Kind::invalid &&
-         parse_text("SBC30 let 0 2002 4").kind == Kind::invalid &&
+         parse_text("SBC29 let 0 2002 4").kind == Kind::invalid &&
+         parse_text("SBC31 let 0 2002 4").kind == Kind::invalid &&
          parse_text(let_line(0, {2002}, 4)).kind == Kind::let);
   // The spot?, spot, rest and 13-number vit lines (protocol 25), the mode line (protocol 26) and the dr line
-  // (protocol 27) under protocol 24's to 28's tags: refused by the tag alone.
+  // (protocol 27) under protocol 24's to 29's tags: refused by the tag alone.
   {
     Vitals alive{};
     alive[vital::max_hp] = 1600, alive[vital::life] = 1;
     for (std::string line : {spot_ask_line(5), spot_line(5, Spot{100, -200, 300, 90}), rest_line("Zone_Xion_10", 1001),
                              vit_line(alive), mode_line("fish go 7 10 1001,2002"), dr_line("go 7 4242 xion_eight"),
-                             std::string("SBC29 ping 1 2")}) {
-      assert(parse_text(line).kind != Kind::invalid && line.rfind("SBC29 ", 0) == 0);
-      for (const char *old : {"24", "25", "26", "27", "28"}) {
+                             std::string("SBC30 ping 1 2")}) {
+      assert(parse_text(line).kind != Kind::invalid && line.rfind("SBC30 ", 0) == 0);
+      for (const char *old : {"24", "25", "26", "27", "28", "29"}) {
         std::string under = line;
         under.replace(3, 2, old);
         assert(parse_text(under).kind == Kind::invalid);
@@ -1144,6 +1151,44 @@ int main() {
                           "sky cycle -1 0", "sky hour 1440 8 0", "sky hour 12 8", "sky cycle 8 0 1", "sky cycle 8.5 0",
                           "Sky off", "sky  off", "sky hold now", "sky cycle 8 x", "sky hour 1 2 3 4", "sky off 1"})
     assert(parse_request(bad).command == Command::none);
+  // The sky ask's darkness, weather and region: old lines read as 50, 0, 127.
+  k = parse_request("sky cycle 8 205");
+  assert(k.dark == 50 && !k.wx && k.region == 127);
+  k = parse_request("sky cycle 8 205 80 1 4");
+  assert(k.command == Command::sky && k.sky == SkyAsk::cycle && k.dark == 80 && k.wx && k.region == 4);
+  k = parse_request("sky hour 600 8 205 0 0 127\n");
+  assert(k.command == Command::sky && k.sky == SkyAsk::hour && k.minute == 600 && k.dark == 0 && !k.wx &&
+         k.region == 127);
+  for (const char *bad : {"sky cycle 8 205 101 1 4", "sky cycle 8 205 80 1 128", "sky cycle 8 205 80 2 4",
+                          "sky cycle 8 205 80 1", "sky cycle 8 205 80", "sky hour 600 8 205 80 1",
+                          "sky cycle 8 205 80 1 4 0", "sky hour 600 8 205 80 1 4 1", "sky cycle 8 205 -1 1 4"})
+    assert(parse_request(bad).command == Command::none);
+  // The weather's asks: want <state> <region> <exposed>, set <kind> <game hours>, clear, bench.
+  {
+    const char *states[] = {"on", "off", "held", "still", "none", "down"};
+    for (int i = 0; i < 6; ++i) {
+      const Request w = parse_request(std::string("weather want ") + states[i] + " 4 1\n");
+      assert(w.command == Command::weather && w.weather == WeatherAsk::want && w.wx_state == i && w.region == 4 &&
+             w.exposed);
+    }
+    Request w = parse_request("weather want none 127 0");
+    assert(w.command == Command::weather && w.region == 127 && !w.exposed);
+    const char *kinds[] = {"clear", "rain", "storm", "snow", "sand", "toxic", "wind"};
+    for (int i = 0; i < 7; ++i) {
+      w = parse_request(std::string("weather set ") + kinds[i] + " 3");
+      assert(w.command == Command::weather && w.weather == WeatherAsk::set && int(w.kind) == i && w.hours == 3);
+    }
+    assert(parse_request("weather set rain 24").hours == 24 && parse_request("weather set rain 1").hours == 1);
+    assert(parse_request("weather clear").weather == WeatherAsk::clear &&
+           parse_request("weather clear").command == Command::weather);
+    assert(parse_request("weather bench\r\n").weather == WeatherAsk::bench);
+    for (const char *bad : {"weather", "weather want", "weather want on 4", "weather want rainy 4 1",
+                            "weather want on 128 1", "weather want on 4 2", "weather want on 4 1 1",
+                            "weather set hail 3", "weather set rain 25", "weather set rain 0", "weather set rain",
+                            "weather set rain 3 1", "weather clear now", "Weather clear", "weather  clear",
+                            "weather bench 1"})
+      assert(parse_request(bad).command == Command::none);
+  }
   // The SBO lobby arrival's black lifted (online/lobby/arrival.lua): loading lift, nothing else.
   assert(parse_request("loading lift\n").command == Command::loading &&
          parse_request("loading lift\r\n").command == Command::loading);

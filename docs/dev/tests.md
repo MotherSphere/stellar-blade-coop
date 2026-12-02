@@ -26,8 +26,8 @@ clone made before that file keeps its CRLF files. With no uncommitted changes, `
 
 The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`, `others`, `paint`, `park`, `ride`,
 `rig`, `stand`; `core/`: `actors`, `actors_of`, `class_at`, `effect`, `enemy`, `items`, `keep`, `keybind`, `line`,
-`link`, `mask`, `pak_gate`, `picks`, `player`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`, `where`,
-`worlds`; `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`,
+`link`, `mask`, `pak_gate`, `picks`, `player`, `regions`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`,
+`where`, `worlds`; `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`,
 `flight`, `glide`, `off`, `wear`, `wiring`; `eve/ui/`: `tools`, `wheel`; `fight/bosses/ui/`: `viewer`;
 `closet/`: `camera`, `closet`, `cns_import`, `colour`, `dress`, `fits`, `hud`, `json`, `lights`, `menu`, `model`,
 `off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:
@@ -54,7 +54,8 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/modes/photohunt/`: `board`, `game`, `model`, `off`, `photohunt`, `records`, `round`, `targets`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
-`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
+`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `commands`, `off`, `rule`, `weather`,
+`wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
 `ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
 `wheel`; `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
@@ -1167,7 +1168,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
 
 ### Link
 
-- `link_protocol_test`: the text protocol, with a fuzz loop, the requests from Lua (`coop fight` with its `place`,
+- `link_protocol_test`: the sky request's tail (`<dark> <wx> <region>`) with its bounds, the weather requests (`want`,
+  `set`, `clear`, `bench`) and those it refuses; the text protocol, with a fuzz loop, the requests from Lua (`coop fight` with its `place`,
   `aggro-host`, `bosses <boss %>`, `finish-host` (only right after the bosses percent), `reactions`, `resist`,
   `spawns`, `extra <n>` and `filter` words,
   `fight stagger <0|1> <0|1>` and its `pilot` requests, `test target` and the boss tests included; `coop fight pvp` and
@@ -1205,7 +1207,7 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   lines (places within 10,000,000 cm, a yaw within 360, the six reasons) and the `rest` line (a zone alias, a SteamID
   other than 0) with a fuzz seed each, Lua's `spot?`, `spot`, `rest` and `travel spot` requests,
   `spectate on|off|status|test` and nothing else, a player's life from her vitals (life state 2 read as Coma before
-  the 0 HP rule), then protocol 29 refusing a protocol-28 lobby and line;
+  the 0 HP rule), then protocol 30 refusing a protocol-29 lobby and line;
 - `link_core_test`: the link against the shared fake Steam, and two links through it with the handshake both ways,
   channel 1 and channel 2 with their checks, the photo line, the chat and vitals lines, Night Operation's night line, a
   mode line before the handshake that never reaches Lua, an
@@ -1800,7 +1802,16 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   originals back; the direction a unit vector through the moon's swap; the light the status line prints during a
   glide; a new world, a clock that steps back and an element that comes during a glide; a glide with no element; a
   change under SB's forced settings gliding once they end, a forced pass stopping a running glide; a change drawn at
-  once in a world no pass drew in yet; a waiting array stopping a running glide;
+  once in a world no pass drew in yet; a waiting array stopping a running glide; the ask's packed word with every
+  field at its largest; a pass with the weather asked under a clear sky writing what one without it writes;
+- `game_worldclock_test`: the world clock and the weather calendar (`game/worldclock.h`): the hour and the day at :02,
+  the region table's rows of 48 in index order, the same weather twice for 1000 hashed times, the rain, storm and snow
+  rates over 100,000 game days (no rain in the Great Desert, on Spire 4 or in Matrix XIII, no toxic storm in Xion or
+  the halls), the spell lengths, the ramp over the first and last game hour, a spell across midnight, the mist on its
+  regions only, the aurora on about one night in 8, a bolt in a quarter of the windows and none under a storm of 0.5,
+  thunder's delay, the overrides' glide in and out, the newest winning, the oldest dropped, the forecast in time order,
+  the offset rules and their slew, 20 spells pinned;
+- `world_weather_weather_test`: the weather's state words and its `wx=` and `wxf=` lines (`world/weather/weather.h`);
 - `cutmenus_items_test`: `coop gift`'s inventory read against a fake image laid out like the pinned build: the FName and
   CityHash64 hashes checked against the game's, a count over two instances and along chains of collisions, an item
   EVE does not carry, no manager, bucket or owner, an instance the manager no longer holds, and hostile memory (a
@@ -2205,7 +2216,7 @@ outside the gate: `tools/install.py` does not run it.
 
 ## Grouped game test: travel, camp rests and solo areas
 
-These rows need the game on two or more PCs. Every PC runs this build (protocol 29). A PC on a protocol-28 build is
+These rows need the game on two or more PCs. Every PC runs this build (protocol 30). A PC on a protocol-29 build is
 refused at the hello. Read `UE4SS.log` and `coop-link.log` on every PC after each row. None of these rows has run yet.
 
 1. Same map, over 150 m apart: the offer shows. F7 puts the guest on the host's last ground point after the game's

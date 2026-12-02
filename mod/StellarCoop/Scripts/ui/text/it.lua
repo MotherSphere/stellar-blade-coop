@@ -42,7 +42,7 @@ return {
         photo_pause='Pausa foto (sperimentale)',menu='Menu co-op',hangup='Riaggancia',status_overlay='Riga di stato',
         race_key='Piazza un checkpoint',
         bike='Moto',bike_key='Sali o scendi dalla moto',bike_pose='Posa in moto (test)',
-        gun_mode='Modalità fucile',gun_key='Estrai o riponi il fucile',daynight='Giorno e notte',
+        gun_mode='Modalità fucile',gun_key='Estrai o riponi il fucile',daynight='Giorno e notte',weather='Meteo',
         pause_tab='Scheda Online nel menu di pausa',
         hide_popups='Nascondi i popup online',
         spectate='Guarda un amico quando cado',
@@ -138,6 +138,7 @@ return {
             ..'una cassa mobile. Impostalo su 0 (il valore di Stellar Blade UE4SS 1.3).',
         cache="In UE4SS-settings.ini, bUseUObjectArrayCache è attivo: può causare scatti e crash all'avvio. Impostalo "
             .."su false (il valore di Stellar Blade UE4SS 1.3)."},
+    weather={lock='Meteo e ciclo giorno/notte restano attivi in una sessione online.'},
     module_off='%s: caricamento non riuscito, fuori servizio fino al prossimo caricamento della mod. Il motivo è in '
         ..'UE4SS.log.',
     modules={['online.partner']='Il fantasma',['online.modes.nightop']='Operazione notturna',
@@ -146,7 +147,7 @@ return {
         ['online.session']='Sessioni online',['online.photo']='Modalità foto sincronizzata',
         ['fight.enemies']='Nemici condivisi',['story.quests']='Missioni condivise',['world.objects']='Mondo condiviso',
         ['story.together']='Storia condivisa',['online.lobby']='La lobby SBO',['vehicles.bike']='La moto',
-        ['world.daynight']='Giorno e notte',['cutmenus']='Menu tagliati',['online.saves']='Salvataggi co-op',
+        ['world.daynight']='Giorno e notte',['world.weather']='Meteo',['cutmenus']='Menu tagliati',['online.saves']='Salvataggi co-op',
         ['world.teamshop']='Negozio della squadra',['fight.gunmode']='Modalità fucile',
         ['online.modes.scoreattack']='Caccia ai punti',['online.modes.fishing']='Torneo di pesca',
         ['online.modes.photohunt']='Caccia alle foto',['world.maps.sboxion']='SBO Xion',

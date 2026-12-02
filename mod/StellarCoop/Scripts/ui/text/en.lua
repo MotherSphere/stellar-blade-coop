@@ -39,7 +39,7 @@ return {
         follow_host='Follow the host',follow_key='Travel to the host',menu='Co-op menu',hangup='Hang up',
         status_overlay='Status line',race_key='Set a race checkpoint',
         bike='Bike',bike_key='Get on or off the bike',bike_pose='Riding pose (test)',
-        gun_mode='Gun mode',gun_key='Bring out or put away the rifle',daynight='Day and night',
+        gun_mode='Gun mode',gun_key='Bring out or put away the rifle',daynight='Day and night',weather='Weather',
         pause_tab='Online tab in the pause menu',
         hide_popups='Hide popups online',
         spectate='Watch a friend when I fall',
@@ -145,6 +145,8 @@ return {
             ..'crate. Set it to 0 (the Stellar Blade UE4SS 1.3 value).',
         cache='In UE4SS-settings.ini, bUseUObjectArrayCache is on: it can cause stutter and crashes at startup. Set it '
             ..'to false (the Stellar Blade UE4SS 1.3 value).'},
+    -- The notice when a session starts with weather=off or daynight=off (world/weather/weather.lua): both stay on.
+    weather={lock='Weather and day/night stay on in an online session.'},
     -- The notice for a module that failed to load (main/loader.lua), said once by main/pass.lua: %s is its name in
     -- modules, which holds one for each module of main.lua's list.
     module_off='%s is off until the mod reloads: it failed to load. UE4SS.log says why.',
@@ -153,7 +155,7 @@ return {
         ['story.scenes']='Cut scenes',['world.maps.matrix13']='Matrix XIII',['online.session']='Online sessions',
         ['online.photo']='Synced photo mode',['fight.enemies']='Shared enemies',['story.quests']='Shared quests',
         ['world.objects']='Shared world',['story.together']='Story together',['online.lobby']='The SBO lobby',
-        ['vehicles.bike']='The bike',['world.daynight']='Day and night',['cutmenus']='Cut menus',
+        ['vehicles.bike']='The bike',['world.daynight']='Day and night',['world.weather']='Weather',['cutmenus']='Cut menus',
         ['online.saves']='Co-op saves',
         ['world.teamshop']='Team shop',['fight.gunmode']='Gun mode',['online.modes.scoreattack']='Score attack',
         ['online.modes.fishing']='Fishing tournament',['online.modes.photohunt']='Photo hunt',
