@@ -171,6 +171,7 @@ local function make(w, real, opts)
     function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
     function R.shown() return R.up end
     function R.selected() return R.sel end
+    function R.seen() return R.selected() end -- The last read: the fake reads at once.
     function R.tick() R.ticks = R.ticks + 1 end
     function R.filling() return R.up and (R.left or 0) > 0 end
     function R.fill_step() R.left = R.left - 1; R.steps = (R.steps or 0) + 1 end
@@ -1747,6 +1748,33 @@ return run('page', {
     -- list and the real region list: Custom shows our ListView with the custom outfits in SB's ListView's place, SB's
     -- ListView kept Hidden; Stock shows SB's list with our unowned stock rows; SB's own sort again takes our list out,
     -- SB's list shown.
+    -- Perf round 9 (run23: f_line 12.2 KB a pass with the Custom list up): the hint line takes the row the region
+    -- list's last read saw (region.seen); only the reads read our list's entries.
+    the_custom_list_hint_line_reads_no_entry_between_reads = function()
+        local tick = EquipPage.TICK
+        local p, s = make({}, nil, {real_region = true, real_list = function()
+            return {{id = 'custom:y', fit = 'y', text = 'Y'}}
+        end})
+        local W = s.W
+        local function step(n) for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end end
+        W.inven.SortIndex = 0; p.tick()
+        W.inven.SortIndex = 1; p.tick()
+        W.inven.SortIndex = 0; p.tick()
+        eq(p.sort(), 'custom')
+        EquipPage.TICK = 0.1
+        step(30)
+        local w = W.overlay.children[2]
+        local lv = w.ListView_Inven or w
+        local drawn, reads = 0, 0
+        local d, n = lv.GetDisplayedEntryWidgets, lv.GetNumItems
+        lv.GetDisplayedEntryWidgets = function(...) drawn = drawn + 1; return d(...) end
+        lv.GetNumItems = function(...) reads = reads + 1; return n(...) end
+        step(110)
+        EquipPage.TICK = tick
+        ok(reads > 0, 'the list read')
+        -- A read: its first drawn row, its selection, the selected entry's name (no entry tree in the fake).
+        ok(drawn <= 3 * reads, drawn .. ' entry reads in ' .. reads .. ' list reads (110 frames, 247 before)')
+    end,
     custom_list_stays_over_sbs_list_after_sbs_refill = function()
         local pg
         local p, s = make({}, nil, {real_region = true, real_list = function()

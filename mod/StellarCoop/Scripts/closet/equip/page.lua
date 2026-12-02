@@ -1609,10 +1609,12 @@ function EquipPage.new(o)
     -- Make preview (Schizo 1 Dec 2026): the row of ours under the cursor that can take a picture: a custom or pack row
     -- of SB's lists (the Nano Suit list, Lily's), our pack tile in the Hair Salon, a piece of a region page or a row of
     -- the Custom list; nil elsewhere (a closet page, the camera mode, SB's rows, stock rows).
-    local function preview_row()
+    -- Perf round 9 (run23: f_line 12.2 KB a pass on the Custom list): seen, the hint line's ask, takes the region
+    -- list's row as its last read saw it (region.seen) instead of reading the list again each frame.
+    local function preview_row(seen)
         if cam_on or framing then return nil end
-        if region_view() then local r=region.selected(); return region_options(r) and r or nil end
-        if custom_only() then local r=region.selected(); return has_options(r) and r or nil end
+        if region_view() then local r=(seen and region.seen or region.selected)(); return region_options(r) and r or nil end
+        if custom_only() then local r=(seen and region.seen or region.selected)(); return has_options(r) and r or nil end
         if #stack>0 or not cur then return nil end
         if (cur.target==list or cur.target==salon) and has_options(cur.row) then return cur.row end
         return nil
@@ -1738,10 +1740,10 @@ function EquipPage.new(o)
     end
     -- The Colour & options hint shows: no closet page, our Nano Suit row or hair tile with options under the cursor
     -- (colour() opens its page).
-    local function can_colour()
+    local function can_colour(seen)
         if cam_on then return false end
-        if region_view() then return region_options(region.selected()) end
-        if custom_only() then return has_options(region.selected()) end
+        if region_view() then return region_options((seen and region.seen or region.selected)()) end
+        if custom_only() then return has_options((seen and region.seen or region.selected)()) end
         if #stack>0 or not cur then return false end
         if cur.target==salon then return salon_row()~=nil end
         if cur.target~=list then return false end
@@ -1796,7 +1798,9 @@ function EquipPage.new(o)
     end
     -- The Body page off a pack piece: its Right arrow, D-pad Right and Shape hint open the Shape page (a pack piece's
     -- open its Colour & options).
-    local function on_shape() return region_view() and on_region()=='body' and not region_options(region.selected()) end
+    local function on_shape(seen)
+        return region_view() and on_region()=='body' and not region_options((seen and region.seen or region.selected)())
+    end
     -- A word on a region page: back closes it, select wears; Body's Colour key (the Right arrow; the pad's D-pad Right
     -- is read in the tick) opens the Shape page off a pack piece (on_shape); the moves are the list's own.
     local function region_word(word,pad)
@@ -2370,7 +2374,7 @@ function EquipPage.new(o)
             local line=camera_hints()
             local sh=save_hint()
             if sh then line=line or {}; line[#line+1]=sh end
-            if can_colour() then
+            if can_colour(true) then
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 local c=eq and eq.hints and eq.hints.colour
                 -- Schizo 1 Dec 2026: 'Customize' when the line does not fit two rows (closet/equip/hints.lua).
@@ -2407,7 +2411,7 @@ function EquipPage.new(o)
                     line=line or {}
                     table.insert(line,1,pace.hint('region_sort',pace.fmt('region_sort',eq.hints.sort,region_label(e) or ''),
                         'UI_FaceButton_Top','region_sort'))
-                    local row=region.selected()
+                    local row=region.seen()
                     if row and row.fit and row.slot then
                         line[#line+1]=o.pad_device and o.pad_device() and pace.hint('fav',eq.hints.fav,'UI_RightThumbstick','fav')
                             or pace.hint('fav',eq.hints.fav,'None','fav','G')
@@ -2425,7 +2429,7 @@ function EquipPage.new(o)
                 end
             end
             -- The Body page off a pack piece: the Shape page (D-pad Right, the Right arrow, a click on this hint).
-            if on_shape() and not cam_on then
+            if on_shape(true) and not cam_on then
                 local w=((o.words and o.words() or {}).closet or {}).options
                 if w and w.shape then
                     line=line or {}
@@ -2451,7 +2455,7 @@ function EquipPage.new(o)
                     line=o.pad_device and o.pad_device() and {{h.snap,'Positive',id='snap'},{h.cancel,'Negative',id='cancel'}}
                         or {{h.snap,'None',key='Enter',id='snap'},{h.cancel,'None',key='Escape',text='Esc',id='cancel'}}
                 end
-            elseif preview_row() then -- Make preview on a row of ours: View (pad), P (keys), clickable.
+            elseif preview_row(true) then -- Make preview on a row of ours: View (pad), P (keys), clickable.
                 local t=(o.words and o.words() or {}).closet or {}
                 local h=(t.equip or {}).hints
                 if h and h.preview then
