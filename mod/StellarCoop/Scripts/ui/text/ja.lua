@@ -138,7 +138,7 @@ return {
         ['online.saves']='協力プレイ用セーブ',
         ['world.teamshop']='チームショップ',['fight.gunmode']='ライフルモード',['online.modes.scoreattack']='スコアアタック',
         ['online.modes.fishing']='釣り大会',['online.modes.photohunt']='フォトハント',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='ザイオンのリフト',['online.auth']='SBOサインイン'},
+        ['closet']='Stellar Closet',['world.xionlift']='ザイオンのリフト',['online.auth']='SBOサインイン',['online.mmo']='共有ワールド'},
     fight={on='敵の共有：オン。%d体の敵をリンク中。',one='敵の共有：オン。1体の敵をリンク中。',
         scale='敵のHP%d%%、バランス%d%%（ホストの設定）。',
         off='敵の共有：オフ。理由はcoop-link.logにあります。',
@@ -561,4 +561,18 @@ return {
         expired='SBOのサインインが期限切れです：サーバーの応答まで公開プレイは使えません。「フレンドのみ」と「招待」のセッションは使えます。',
         host_bad='参加できません：その公開セッションのホストには有効なSBOサインインがありません。',
         player_refused='有効なSBOサインインのないプレイヤーを拒否しました。'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='共有ワールドに参加しました。チャンネル%d。',
+        refused='SBOサーバーが参加を拒否しました。',
+        banned='SBOはこのアカウントを共有ワールドから追放しました。終了日：%s。',
+        no_end='なし',
+        update='共有ワールドに参加するにはSBOを更新してください。',
+        no_region='このマップには共有ワールドがありません。',
+        host_absent='ホストが共有ワールドにいません。',
+        full='共有ワールドは満員です。',
+        unreachable='SBOサーバーに接続できません。「フレンドのみ」と「招待」のセッションは使えます。',
+        replaced='別のゲームから共有ワールドに参加しました。',
+        lost='SBOサーバーとの接続が切れました。ゲームは一人で続きます。'},
 }

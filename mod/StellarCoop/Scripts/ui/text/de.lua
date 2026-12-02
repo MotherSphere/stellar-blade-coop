@@ -154,7 +154,7 @@ return {
         ['world.teamshop']='Team-Shop',['fight.gunmode']='Gewehrmodus',['online.modes.scoreattack']='Punktejagd',
         ['online.modes.fishing']='Angelturnier',['online.modes.photohunt']='Fotojagd',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-Aufzug',
-        ['online.auth']='SBO-Anmeldung'},
+        ['online.auth']='SBO-Anmeldung',['online.mmo']='Geteilte Welt'},
     fight={on='Gemeinsame Gegner aktiv: %d Gegner verbunden.',one='Gemeinsame Gegner aktiv: 1 Gegner verbunden.',
         scale='LP der Gegner %d %%, Gleichgewicht %d %% (Einstellung des Hosts).',
         off='Gemeinsame Gegner aus. Der Grund steht in coop-link.log.',
@@ -661,4 +661,18 @@ return {
             ..'antwortet. Sitzungen mit Nur Freunde und Einladung laufen weiter.',
         host_bad='Beitritt nicht möglich: Der Host dieser öffentlichen Sitzung hat keine gültige SBO-Anmeldung.',
         player_refused='Ein Spieler ohne gültige SBO-Anmeldung wurde abgelehnt.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Der geteilten Welt beigetreten, Kanal %d.',
+        refused='Der SBO-Server hat den Beitritt abgelehnt.',
+        banned='SBO hat dieses Konto aus der geteilten Welt verbannt. Ende der Sperre: %s.',
+        no_end='keins',
+        update='Aktualisiere SBO, um der geteilten Welt beizutreten.',
+        no_region='Auf dieser Karte gibt es keine geteilte Welt.',
+        host_absent='Dein Host ist nicht in der geteilten Welt.',
+        full='Die geteilte Welt ist voll.',
+        unreachable='Der SBO-Server ist nicht erreichbar. Sitzungen mit Nur Freunde und Einladung laufen weiter.',
+        replaced='Du bist der geteilten Welt aus einem anderen Spiel beigetreten.',
+        lost='Verbindung zum SBO-Server verloren. Dein Spiel läuft allein weiter.'},
 }

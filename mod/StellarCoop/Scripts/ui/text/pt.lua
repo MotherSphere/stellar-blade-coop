@@ -150,7 +150,8 @@ return {
         ['world.teamshop']='Loja da equipa',['fight.gunmode']='Modo espingarda',
         ['online.modes.scoreattack']='Corrida aos pontos',['online.modes.fishing']='Torneio de pesca',
         ['online.modes.photohunt']='Caça fotográfica',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='Elevador de Xion',['online.auth']='Início de sessão no SBO'},
+        ['closet']='Stellar Closet',['world.xionlift']='Elevador de Xion',['online.auth']='Início de sessão no SBO',
+        ['online.mmo']='Mundo partilhado'},
     fight={on='Inimigos partilhados ativados: %d inimigos ligados.',
         one='Inimigos partilhados ativados: 1 inimigo ligado.',
         scale='PV dos inimigos %d %%, equilíbrio %d %% (definição do anfitrião).',
@@ -644,4 +645,18 @@ return {
             ..'sessões Só amigos e Convite continuam a funcionar.',
         host_bad='Não foi possível entrar: o anfitrião dessa sessão pública não tem um início de sessão válido no SBO.',
         player_refused='Um jogador sem um início de sessão válido no SBO foi recusado.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Entraste no mundo partilhado, canal %d.',
+        refused='O servidor do SBO recusou a entrada.',
+        banned='O SBO baniu esta conta do mundo partilhado. Fim do banimento: %s.',
+        no_end='nenhum',
+        update='Atualiza o SBO para entrar no mundo partilhado.',
+        no_region='Não há mundo partilhado neste mapa.',
+        host_absent='A tua anfitriã não está no mundo partilhado.',
+        full='O mundo partilhado está cheio.',
+        unreachable='Não é possível contactar o servidor do SBO. As sessões Só amigos e Convite continuam a funcionar.',
+        replaced='Entraste no mundo partilhado a partir de outro jogo.',
+        lost='Servidor do SBO perdido. O teu jogo continua sozinho.'},
 }

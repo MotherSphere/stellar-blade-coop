@@ -147,7 +147,8 @@ return {
         ['world.teamshop']='Sklep zespołu',['fight.gunmode']='Tryb karabinu',
         ['online.modes.scoreattack']='Pogoń za punktami',['online.modes.fishing']='Turniej wędkarski',
         ['online.modes.photohunt']='Polowanie na zdjęcia',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='Winda Xionu',['online.auth']='Logowanie do SBO'},
+        ['closet']='Stellar Closet',['world.xionlift']='Winda Xionu',['online.auth']='Logowanie do SBO',
+        ['online.mmo']='Wspólny świat'},
     fight={on='Wspólni wrogowie: włączono, połączono %d wrogów.',one='Wspólni wrogowie: włączono, połączono 1 wroga.',
         scale='PŻ wrogów %d%%, równowaga %d%% (ustawienie hosta).',
         off='Wspólni wrogowie: wyłączono. coop-link.log podaje powód.',
@@ -635,4 +636,18 @@ return {
             ..'Tylko znajomi i Zaproszenie nadal działają.',
         host_bad='Nie można dołączyć: host tej sesji publicznej nie ma ważnego logowania do SBO.',
         player_refused='Odrzucono gracza bez ważnego logowania do SBO.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Dołączono do wspólnego świata, kanał %d.',
+        refused='Serwer SBO odrzucił dołączenie.',
+        banned='SBO zbanowało to konto we wspólnym świecie. Koniec bana: %s.',
+        no_end='brak',
+        update='Zaktualizuj SBO, aby dołączyć do wspólnego świata.',
+        no_region='Na tej mapie nie ma wspólnego świata.',
+        host_absent='Twojej gospodyni nie ma we wspólnym świecie.',
+        full='Wspólny świat jest pełny.',
+        unreachable='Nie można połączyć się z serwerem SBO. Sesje Tylko znajomi i Zaproszenie nadal działają.',
+        replaced='Dołączono do wspólnego świata z innej gry.',
+        lost='Utracono serwer SBO. Twoja gra toczy się dalej sama.'},
 }

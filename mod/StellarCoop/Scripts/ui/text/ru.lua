@@ -148,7 +148,7 @@ return {
         ['world.teamshop']='Магазин команды',['fight.gunmode']='Режим винтовки',
         ['online.modes.scoreattack']='Погоня за очками',['online.modes.fishing']='Рыболовный турнир',
         ['online.modes.photohunt']='Фотоохота',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
-        ['world.xionlift']='Лифт Ксиона',['online.auth']='Вход в SBO'},
+        ['world.xionlift']='Лифт Ксиона',['online.auth']='Вход в SBO',['online.mmo']='Общий мир'},
     fight={on='Общие враги включены. Связано врагов: %d.',one='Общие враги включены. Связан 1 враг.',
         scale='ОЗ врагов %d%%, устойчивость %d%% (настройка хоста).',
         off='Общие враги выключены. Причина в coop-link.log.',
@@ -632,4 +632,18 @@ return {
             ..'работают.',
         host_bad='Не удалось присоединиться: у хоста этой открытой сессии нет действующего входа в SBO.',
         player_refused='Игрок без действующего входа в SBO отклонён.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Вы вошли в общий мир, канал %d.',
+        refused='Сервер SBO отказал во входе.',
+        banned='SBO заблокировал этот аккаунт в общем мире. Конец блокировки: %s.',
+        no_end='нет',
+        update='Обновите SBO, чтобы войти в общий мир.',
+        no_region='На этой карте нет общего мира.',
+        host_absent='Вашей хозяйки нет в общем мире.',
+        full='Общий мир заполнен.',
+        unreachable='Сервер SBO недоступен. «Только друзья» и «По приглашению» работают.',
+        replaced='Вы вошли в общий мир из другой игры.',
+        lost='Связь с сервером SBO потеряна. Ваша игра идёт дальше одна.'},
 }

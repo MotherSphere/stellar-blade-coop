@@ -149,7 +149,7 @@ return {
         ['world.teamshop']='Teamwinkel',['fight.gunmode']='Geweermodus',['online.modes.scoreattack']='Scorejacht',
         ['online.modes.fishing']='Viswedstrijd',['online.modes.photohunt']='Fotojacht',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-lift',
-        ['online.auth']='SBO-aanmelding'},
+        ['online.auth']='SBO-aanmelding',['online.mmo']='Gedeelde wereld'},
     fight={on='Gedeelde vijanden aan: %d vijanden gekoppeld.',one='Gedeelde vijanden aan: 1 vijand gekoppeld.',
         scale='HP vijanden %d %%, balans %d %% (instelling van de host).',
         off='Gedeelde vijanden uit. coop-link.log zegt waarom.',
@@ -638,4 +638,18 @@ return {
             ..'Alleen vrienden en Uitnodiging werken nog.',
         host_bad='Deelnemen mislukt: de host van die openbare sessie heeft geen geldige SBO-aanmelding.',
         player_refused='Een speler zonder geldige SBO-aanmelding is geweigerd.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Je bent in de gedeelde wereld, kanaal %d.',
+        refused='De SBO-server heeft de toegang geweigerd.',
+        banned='SBO heeft dit account uit de gedeelde wereld verbannen. Einde van de ban: %s.',
+        no_end='geen',
+        update='Werk SBO bij om de gedeelde wereld in te gaan.',
+        no_region='Geen gedeelde wereld op deze kaart.',
+        host_absent='Je host is niet in de gedeelde wereld.',
+        full='De gedeelde wereld is vol.',
+        unreachable='De SBO-server is niet bereikbaar. Sessies met Alleen vrienden en Uitnodiging werken nog.',
+        replaced='Je bent de gedeelde wereld ingegaan vanuit een ander spel.',
+        lost='SBO-server kwijt. Je spel gaat alleen verder.'},
 }

@@ -398,6 +398,9 @@ void loading_pass();
 // time in Unix seconds sets the offset the game thread slews toward. Returns a log line when its source changed (pc or
 // steam), else empty.
 std::string clock_measure(uint32_t server_s);
+// Worker thread, at each realm map request: the map's hash (online/mmo/hash.lua), which every pose header sent from
+// then on carries in its map field; 0 for none. No peer reads the field yet.
+void set_map_hash(uint32_t hash);
 // The day/night cycle (world/daynight/sky_game.inc, world/daynight/sky.h), worker thread. Lua's sky request
 // (Command::sky): SB's light back (off), the shared clock (cycle), a pinned minute (hour) or the hour shown kept
 // (hold), with the map's horizon and noon heading, from the game thread's next 100 ms pass; coop off puts SB's light

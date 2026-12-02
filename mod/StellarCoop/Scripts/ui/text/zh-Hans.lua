@@ -130,7 +130,7 @@ return {
         ['online.saves']='合作存档',
         ['world.teamshop']='团队商店',['fight.gunmode']='步枪模式',['online.modes.scoreattack']='得分挑战',
         ['online.modes.fishing']='钓鱼大赛',['online.modes.photohunt']='拍照寻宝',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='希雍升降梯',['online.auth']='SBO登录'},
+        ['closet']='Stellar Closet',['world.xionlift']='希雍升降梯',['online.auth']='SBO登录',['online.mmo']='共享世界'},
     fight={on='共享敌人已启用：已关联%d个敌人。',one='共享敌人已启用：已关联1个敌人。',
         scale='敌人生命%d%%，平衡%d%%（房主的设置）。',
         off='共享敌人已关闭。原因见coop-link.log。',
@@ -509,4 +509,18 @@ return {
         expired='你的SBO登录已过期：在服务器响应前公开游戏保持关闭。“仅好友”和“邀请”房间仍可使用。',
         host_bad='无法加入：该公开房间的房主没有有效的SBO登录。',
         player_refused='已拒绝一名没有有效SBO登录的玩家。'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='已进入共享世界，频道%d。',
+        refused='SBO服务器拒绝了加入。',
+        banned='SBO已将此账号封禁于共享世界之外。封禁结束：%s。',
+        no_end='无',
+        update='请更新SBO以进入共享世界。',
+        no_region='此地图没有共享世界。',
+        host_absent='你的房主不在共享世界中。',
+        full='共享世界已满。',
+        unreachable='无法连接SBO服务器。“仅好友”和“邀请”房间仍可使用。',
+        replaced='你已从另一个游戏进入共享世界。',
+        lost='与SBO服务器的连接已断开。你的游戏独自继续。'},
 }

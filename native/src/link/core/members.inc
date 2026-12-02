@@ -74,6 +74,7 @@ public:
 
   // This account's SteamID: 0 until Steam is ready.
   uint64_t me() const { return me_; }
+  uint32_t build() const { return build_; } // The game's Steam build, from Steam's ready pass on.
 
   uint64_t lobby() const { return lobby_; }
   bool host() const { return host_; }

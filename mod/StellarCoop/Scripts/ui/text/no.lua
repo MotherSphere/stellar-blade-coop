@@ -149,7 +149,7 @@ return {
         ['world.teamshop']='Lagets butikk',['fight.gunmode']='Geværmodus',['online.modes.scoreattack']='Poengjakt',
         ['online.modes.fishing']='Fiskekonkurranse',['online.modes.photohunt']='Fotojakt',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-heisen',
-        ['online.auth']='SBO-innlogging'},
+        ['online.auth']='SBO-innlogging',['online.mmo']='Delt verden'},
     fight={on='Delte fiender slått på: %d fiender koblet sammen.',one='Delte fiender slått på: 1 fiende koblet sammen.',
         scale='Fiende-HP %d %%, balanse %d %% (vertens innstilling).',
         off='Delte fiender slått av. coop-link.log sier hvorfor.',
@@ -630,4 +630,18 @@ return {
             ..'venner og Invitasjon virker fortsatt.',
         host_bad='Kunne ikke bli med: verten for den offentlige økten har ingen gyldig SBO-innlogging.',
         player_refused='En spiller uten gyldig SBO-innlogging ble avvist.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Du er i den delte verdenen, kanal %d.',
+        refused='SBO-serveren avviste tilgangen.',
+        banned='SBO har utestengt denne kontoen fra den delte verdenen. Utestengingen slutter: %s.',
+        no_end='aldri',
+        update='Oppdater SBO for å komme inn i den delte verdenen.',
+        no_region='Ingen delt verden på dette kartet.',
+        host_absent='Verten din er ikke i den delte verdenen.',
+        full='Den delte verdenen er full.',
+        unreachable='SBO-serveren kan ikke nås. Økter med Bare venner og Invitasjon virker fortsatt.',
+        replaced='Du gikk inn i den delte verdenen fra et annet spill.',
+        lost='Mistet SBO-serveren. Spillet ditt fortsetter alene.'},
 }

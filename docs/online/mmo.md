@@ -1,0 +1,92 @@
+# SBO shared world
+
+The shared world puts players of one map in channels on the SBO server's relay, `sbo-world`. In this build it runs in
+the owner's local test build only (`tools/install.py --auth-local`, see [SBO sign-in](auth.md)). It talks to her own
+`sbo-api` on 127.0.0.1:8787. Other players are counted, not drawn: drawing strangers comes later.
+
+The server side is SBO-Server's `docs/relay.md`, realm wire revision 1. The mod's code is written from that page.
+
+## Commands
+
+- `coop realm on` joins the shared world on the current map. The game signs in to SBO first when it holds no valid
+  sign-in. A build without the sign-in answers `realm on refused` in `coop-link.log`.
+- `coop realm off` leaves it. The game sends `bye` three times, so the relay frees the seat at once.
+- `coop realm` or `coop realm status` shows the native part's `realm=` line.
+
+While realm is on, a map change leaves the session and joins the new map's region.
+
+## What the game sends
+
+- The join over HTTPS, `POST /v1/realm/join` with the API token of the sign-in. Its body names the map's hash as
+  `region`, the link protocol, the mod's x.y.z version and the game build. A solo player names herself as host with no
+  members.
+- Over UDP, sealed with AES-128-GCM and the join's key: `hello` with the Steam name, then `presence` 10 times a second,
+  `ping` every 2 s and `ack` for each reliable message. `presence` carries the map's hash, EVE's place in centimetres,
+  her yaw and a velocity from two places. The state flags and the animation class stay 0 until a read of the game in
+  Ghidra backs each one.
+
+EVE's place comes from Lua every 250 ms (`K2_GetActorLocation` and `K2_GetActorRotation`). The native part reads no game
+memory for the shared world.
+
+## The map hash
+
+A region is one map. Its number is FNV-1a 32 of the map's world package path in lower case
+(`online/mmo/hash.lua`). SBO Xion is 2009219326 (`77c240fe`). Xion is 3786820721 (`e1b64c71`). Lua sends the hash at
+each map change with `realm map <hash>`. It also fills the map field of every pose the link sends to a friend. No peer
+reads that field yet.
+
+## When the server says no
+
+| Answer | Notice | What the game does |
+| --- | --- | --- |
+| 200 | Joined the shared world, channel n. | Opens the UDP session |
+| 400, 500 | The SBO server refused the join. | Nothing until `coop realm on` again |
+| 401 | none the first time | Signs in again and joins once more. A second 401 is refused |
+| 403 banned | SBO has banned this account from the shared world. End of the ban: date. | Realm off for this run |
+| 403 update, 426 | Update SBO to join the shared world. | Realm off for this run |
+| 404 | No shared world on this map. | Waits for a map change |
+| 409 | Your host is not in the shared world. (after 8 tries) | Tries again every 7 s |
+| 429 | none | Waits `retry_after`, then tries once more |
+| 503 full | The shared world is full. | Tries again after 60 s, 120 s, 240 s, then every 300 s |
+| No answer, 503 | The SBO server cannot be reached. Friends only and Invitation sessions still work. | The same backoff |
+
+The game never posts more than 8 joins in 60 s. The server allows 10.
+
+A live session that ends:
+
+- 15 s with no datagram, `bye timeout` or `bye lost`: a new join after the backoff.
+- `bye server_stop`: a new join at once.
+- `bye replaced`: another game of hers took the seat. Notice: You joined the shared world from another game.
+- `bye wire`, `bye caps`, `bye flood`: the realm closes. The log names the reason.
+- No `welcome` after 10 hellos: a new join after the backoff.
+
+The joined flag stays on for 60 s after a lost session. Past that the notice says: Lost the SBO server. Your game
+goes on alone.
+
+## How it works
+
+| File | What it holds |
+| --- | --- |
+| `mod/StellarCoop/Scripts/online/mmo/hash.lua` | FNV-1a 32 of a map path |
+| `mod/StellarCoop/Scripts/online/mmo/rule.lua` | The `realm=` line read, a map's hash, its weather region |
+| `mod/StellarCoop/Scripts/online/mmo/mmo.lua` | The 250 ms tick: `realm map`, `realm at`, the notices; `state()` for other modules |
+| `native/src/online/mmo/wire.h` | Realm wire 1: header, nonce, the game's messages, the strict reader, the replay window |
+| `native/src/online/mmo/session.h` | One session's timers, the reliable receive, the roster, the mid and far counts, the clock sample |
+| `native/src/online/mmo/join.h` | The join body, every answer, the backoff, the 60 s grace, the status line |
+| `native/src/online/mmo/json.h` | online.mmo's copy of `online/auth/json.h` |
+| `native/src/glue/realm.h` | The join's HTTPS thread, the UDP socket, the worker's pass |
+| `native/src/glue/realm_crypt.h` | AES-128-GCM on CNG |
+
+The status line, written at each change:
+
+```
+realm=<off|signing|joining|hello|on|lost|closed> joined=<0|1> map=<hex8> r=<hex8> ch=<n> n=<roster> rtt=<ms>
+      mid=<n> far=<n> err=<word or -> note=<count>:<notice> until=<unix s>
+```
+
+`coop-link.log` gets a line for each join answer (`realm join: ok`, `realm join: region_closed`), the session's
+start and end, each roster change, each chat line, each relay notice and each notice Lua shows. It never holds the
+key, the token or a full SteamID.
+
+`tools/wine_realm.py` checks the CNG sealing under wine against `docs/relay.md`'s two test vectors. With `--live` it
+also plays one session against a running `sbo-world`.

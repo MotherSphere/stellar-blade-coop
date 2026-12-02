@@ -138,7 +138,7 @@ return {
         ['world.teamshop']='ร้านค้าทีม',['fight.gunmode']='โหมดปืนไรเฟิล',['online.modes.scoreattack']='ล่าคะแนน',
         ['online.modes.fishing']='การแข่งขันตกปลา',['online.modes.photohunt']='ล่าภาพถ่าย',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='ลิฟต์ไซโยน',
-        ['online.auth']='ล็อกอิน SBO'},
+        ['online.auth']='ล็อกอิน SBO',['online.mmo']='โลกร่วม'},
     fight={on='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู %d ตัว',one='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู 1 ตัว',
         scale='HP ศัตรู %d%% บาลานซ์ %d%% (ค่าของโฮสต์)',
         off='ปิดศัตรูร่วมแล้ว ดูสาเหตุใน coop-link.log',
@@ -585,4 +585,18 @@ return {
         expired='ล็อกอิน SBO หมดอายุ: ปิดเล่นสาธารณะ เพื่อนเท่านั้นและคำเชิญยังเล่นได้',
         host_bad='เข้าร่วมไม่ได้: โฮสต์ของเซสชันสาธารณะนี้ไม่มีล็อกอิน SBO ที่ใช้ได้',
         player_refused='ปฏิเสธผู้เล่นที่ไม่มีล็อกอิน SBO ที่ใช้ได้'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='เข้าโลกร่วมแล้ว ช่อง %d',
+        refused='เซิร์ฟเวอร์ SBO ปฏิเสธการเข้า',
+        banned='SBO แบนบัญชีนี้จากโลกร่วม สิ้นสุดการแบน: %s',
+        no_end='ไม่มี',
+        update='อัปเดต SBO เพื่อเข้าโลกร่วม',
+        no_region='แผนที่นี้ไม่มีโลกร่วม',
+        host_absent='โฮสต์ของคุณไม่อยู่ในโลกร่วม',
+        full='โลกร่วมเต็มแล้ว',
+        unreachable='ติดต่อเซิร์ฟเวอร์ SBO ไม่ได้ เพื่อนเท่านั้นและคำเชิญยังเล่นได้',
+        replaced='คุณเข้าโลกร่วมจากเกมอื่น',
+        lost='ขาดการเชื่อมต่อกับ SBO เกมของคุณเล่นต่อคนเดียว'},
 }

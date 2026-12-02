@@ -150,7 +150,8 @@ return {
         ['world.teamshop']='Tienda del equipo',['fight.gunmode']='Modo fusil',
         ['online.modes.scoreattack']='Ataque de puntos',['online.modes.fishing']='Torneo de pesca',
         ['online.modes.photohunt']='Caza de fotos',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
-        ['world.xionlift']='Ascensor de Xion',['online.auth']='Inicio de sesión en SBO'},
+        ['world.xionlift']='Ascensor de Xion',['online.auth']='Inicio de sesión en SBO',
+        ['online.mmo']='Mundo compartido'},
     fight={on='Enemigos compartidos activados: %d enemigos vinculados.',
         one='Enemigos compartidos activados: 1 enemigo vinculado.',
         scale='PS de enemigos %d %%, equilibrio %d %% (ajuste del anfitrión).',
@@ -647,4 +648,19 @@ return {
             ..'responda. Las sesiones Solo amigos e Invitación siguen funcionando.',
         host_bad='No se pudo entrar: el anfitrión de esa sesión pública no tiene un inicio de sesión válido en SBO.',
         player_refused='Se rechazó a un jugador sin un inicio de sesión válido en SBO.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Has entrado en el mundo compartido, canal %d.',
+        refused='El servidor de SBO ha rechazado la entrada.',
+        banned='SBO ha vetado esta cuenta del mundo compartido. Fin del veto: %s.',
+        no_end='ninguno',
+        update='Actualiza SBO para entrar en el mundo compartido.',
+        no_region='No hay mundo compartido en este mapa.',
+        host_absent='Tu anfitriona no está en el mundo compartido.',
+        full='El mundo compartido está lleno.',
+        unreachable='No se puede contactar con el servidor de SBO. Las sesiones Solo amigos e Invitación siguen '
+            ..'funcionando.',
+        replaced='Has entrado en el mundo compartido desde otro juego.',
+        lost='Se perdió el servidor de SBO. Tu partida sigue sola.'},
 }

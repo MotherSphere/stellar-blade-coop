@@ -33,7 +33,7 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:
 `made`, `stock`, `wear`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
 `lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
-`online/auth/`: `auth`, `off`;
+`online/auth/`: `auth`, `off`; `online/mmo/`: `hash`, `mmo`, `off`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
@@ -1360,6 +1360,27 @@ stays in memory, never the server's. Run it again only to change a vector.
   [Local sign-in test build](building.md#local-sign-in-test-build)). Each checks `kEndpoint` (host, port, TLS, the
   `X-Forwarded-Proto` header, the proxy choice), the headers a request adds, the line `coop-link.log` gets at load and
   the status line's `local` word for its own build (`login.h`);
+
+### SBO shared world
+
+The headers of `native/src/online/mmo/` ([SBO shared world](../online/mmo.md)), written from SBO-Server's
+`docs/relay.md`, realm wire revision 1.
+
+- `online_mmo_wire_test`: the header and nonce of `docs/relay.md`'s two test vectors, the size of each message the
+  game sends, every relay message read back, each rule that drops a whole datagram, the replay window and the wrap of
+  u16 numbers (`wire.h`);
+- `online_mmo_session_test`: hellos every 500 ms and the end after 10, presence 10 a second and never before a place,
+  ping every 2 s, the ack of a rel, rel numbers in order only, the roster, mid and far sets by tick, chat and notice
+  lines with no full SteamID, the clock sample of the lowest rtt, 15 s of silence, the relay's bye and our leave
+  (`session.h`);
+- `online_mmo_join_test`: the join body, every answer of `docs/relay.md`, a 200 whose seat breaks a rule, the action
+  and notice of each answer, the backoff, at most 8 joins in 60 s, each end of a session, the 60 s grace, a map change
+  and the status line (`join.h`);
+- `online_mmo_json_test`: online.mmo's copy of `online_auth_json_test` (`json.h`).
+
+`tools/wine_realm.py` builds `tests/wine/realm.cpp` and runs it under Proton's wine: `glue/realm_crypt.h` against the two
+vectors, a flipped tag bit, another session and the other direction refused, then two UDP sockets on 127.0.0.1. With
+`--live <port> <session> <key>` it plays one session against a running `sbo-world`.
 
 ### Poses
 

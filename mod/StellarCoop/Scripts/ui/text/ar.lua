@@ -141,7 +141,7 @@ return {
         ['world.teamshop']='متجر الفريق',['fight.gunmode']='وضع البندقية',['online.modes.scoreattack']='سباق النقاط',
         ['online.modes.fishing']='بطولة صيد السمك',['online.modes.photohunt']='صيد الصور',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='مصعد زيون',
-        ['online.auth']='تسجيل الدخول إلى SBO'},
+        ['online.auth']='تسجيل الدخول إلى SBO',['online.mmo']='العالم المشترك'},
     fight={on='مشاركة الأعداء مفعّلة: تم ربط %d من الأعداء.',one='مشاركة الأعداء مفعّلة: تم ربط عدو واحد.',
         scale='نقاط صحة الأعداء %d%%، والتوازن %d%% (إعداد المضيف).',
         off='توقفت مشاركة الأعداء. يذكر coop-link.log السبب.',
@@ -609,4 +609,18 @@ return {
             ..'تعمل.',
         host_bad='تعذر الانضمام: مضيف هذه الجلسة العامة ليس لديه تسجيل دخول صالح إلى SBO.',
         player_refused='تم رفض لاعب ليس لديه تسجيل دخول صالح إلى SBO.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='دخلت العالم المشترك، القناة %d.',
+        refused='رفض خادم SBO الدخول.',
+        banned='حظر SBO هذا الحساب من العالم المشترك. نهاية الحظر: %s.',
+        no_end='بلا نهاية',
+        update='حدّث SBO لدخول العالم المشترك.',
+        no_region='لا يوجد عالم مشترك في هذه الخريطة.',
+        host_absent='مضيفتك ليست في العالم المشترك.',
+        full='العالم المشترك ممتلئ.',
+        unreachable='لا يمكن الوصول إلى خادم SBO. جلسات الأصدقاء فقط وبدعوة ما زالت تعمل.',
+        replaced='دخلت العالم المشترك من لعبة أخرى.',
+        lost='فُقد خادم SBO. لعبتك تستمر وحدها.'},
 }

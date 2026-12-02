@@ -109,6 +109,9 @@ if M.link then
         M.guarded('dlcs',M.dlcs_notice)
         M.guarded('cycle',M.cycle_notice)
         M.guarded('auth',M.auth_notice)
+        -- The SBO shared world: the map's hash, EVE's place while realm is on, its notices. Nothing after coop off: the
+        -- native part leaves the session then.
+        if not M.off then M.guarded('realm',M.realm.tick) end
         if not cns_said and M.link.cns() then
             cns_said=true
             log(M.link.cns())

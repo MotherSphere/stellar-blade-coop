@@ -135,6 +135,9 @@ public:
     wait_ms_ = wait_ms_ ? std::min(wait_ms_ * 2, kMaxRetryMs) : kFirstRetryMs;
     retry_at_ms_ = now_ms + wait_ms_;
   }
+  // The server refused our token (the realm join's 401): the proof and the token count as lapsed, so the next pass
+  // signs in again.
+  void lapse() { exp_ = 0; }
   // Our proof, or "" when we hold none or it reached its exp.
   std::string proof(int64_t unix_s) const {
     return proof_.empty() || server_time(unix_s) >= exp_ ? std::string() : proof_;

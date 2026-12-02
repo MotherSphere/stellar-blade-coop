@@ -148,7 +148,7 @@ return {
         ['world.teamshop']='Tiimin kauppa',['fight.gunmode']='Kivääritila',['online.modes.scoreattack']='Pistejahti',
         ['online.modes.fishing']='Kalastuskilpailu',['online.modes.photohunt']='Valokuvajahti',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xionin hissi',
-        ['online.auth']='SBO-kirjautuminen'},
+        ['online.auth']='SBO-kirjautuminen',['online.mmo']='Jaettu maailma'},
     fight={on='Jaetut viholliset päällä: %d vihollista yhdistetty.',
         one='Jaetut viholliset päällä: 1 vihollinen yhdistetty.',
         scale='Vihollisten HP %d %%, tasapaino %d %% (isännän asetus).',
@@ -645,4 +645,18 @@ return {
             ..'Kutsu-istunnot toimivat yhä.',
         host_bad='Liittyminen ei onnistunut: sen julkisen istunnon isännällä ei ole voimassa olevaa SBO-kirjautumista.',
         player_refused='Pelaaja ilman voimassa olevaa SBO-kirjautumista hylättiin.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Liityit jaettuun maailmaan, kanava %d.',
+        refused='SBO-palvelin hylkäsi liittymisen.',
+        banned='SBO on estänyt tämän tilin jaetusta maailmasta. Esto päättyy: %s.',
+        no_end='ei koskaan',
+        update='Päivitä SBO liittyäksesi jaettuun maailmaan.',
+        no_region='Tällä kartalla ei ole jaettua maailmaa.',
+        host_absent='Isäntäsi ei ole jaetussa maailmassa.',
+        full='Jaettu maailma on täynnä.',
+        unreachable='SBO-palvelimeen ei saada yhteyttä. Vain kaverit- ja Kutsu-istunnot toimivat yhä.',
+        replaced='Liityit jaettuun maailmaan toisesta pelistä.',
+        lost='Yhteys SBO-palvelimeen katkesi. Pelisi jatkuu yksin.'},
 }

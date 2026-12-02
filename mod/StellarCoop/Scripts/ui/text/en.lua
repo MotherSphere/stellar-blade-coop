@@ -160,7 +160,7 @@ return {
         ['world.teamshop']='Team shop',['fight.gunmode']='Gun mode',['online.modes.scoreattack']='Score attack',
         ['online.modes.fishing']='Fishing tournament',['online.modes.photohunt']='Photo hunt',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion lift',
-        ['online.auth']='SBO sign-in'},
+        ['online.auth']='SBO sign-in',['online.mmo']='Shared world'},
     -- The shared enemies' notices (main.lua): on, off, stopped, and what keeps coop fight on from sharing (%s: her
     -- name). The title question's buttons are saves.convert and saves.play.
     fight={on='Shared enemies on: %d enemies linked.',one='Shared enemies on: 1 enemy linked.',
@@ -758,4 +758,18 @@ return {
             ..'Invitation sessions still work.',
         host_bad="Could not join: that public session's host has no valid SBO sign-in.",
         player_refused='A player without a valid SBO sign-in was refused.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Joined the shared world, channel %d.',
+        refused='The SBO server refused the join.',
+        banned='SBO has banned this account from the shared world. End of the ban: %s.',
+        no_end='none',
+        update='Update SBO to join the shared world.',
+        no_region='No shared world on this map.',
+        host_absent='Your host is not in the shared world.',
+        full='The shared world is full.',
+        unreachable='The SBO server cannot be reached. Friends only and Invitation sessions still work.',
+        replaced='You joined the shared world from another game.',
+        lost='Lost the SBO server. Your game goes on alone.'},
 }

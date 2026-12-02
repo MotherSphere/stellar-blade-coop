@@ -48,6 +48,7 @@ category folders (`online/`, `online/modes/`, `fight/`, `world/`, `world/maps/`,
 | `closet` | Stellar Closet | `closet/` | `closet/` (`keys.h`, `packs.h` and the mouse wheel's part `wheel_game.inc`; and the shared `ui/pad.h`'s D-pad Left tap, which `closet on` turns on) | [Stellar Closet](../closet/closet.md) | `closet/dress.lua` (the ghost's resolve and skeleton guard), `closet/colour.lua`, `closet/shape.lua`, `closet/thumbs.lua`, `closet/ui/camera.lua` and `closet/ui/hud.lua` (gun mode's HUD entry and its helpers), its copies |
 | `world.xionlift` | Xion lift | `world/xionlift/` | none | [Xion lift](../world/xionlift.md) | `world/xionlift/spot.lua`, its copy of the bike's record key and read; `world/xionlift/engine.lua`, its copy of SBO Xion's put and black calls |
 | `online.auth` | SBO sign-in | `online/auth/` | `online/auth/` (headers only; its Windows part is in the shared `glue/auth.h` and `glue/steam.cpp`) | [SBO sign-in](../online/auth.md) | |
+| `online.mmo` | Shared world | `online/mmo/` | `online/mmo/` (headers only; its Windows part is in the shared `glue/realm.h`, `glue/realm_crypt.h` and `glue/steam.cpp`) | [SBO shared world](../online/mmo.md) | `online/mmo/json.h`, its copy of online.auth's JSON reader |
 
 ## Shared pieces
 

@@ -36,6 +36,7 @@
 #include "closet/packs.h" // pack_list: coop-cns-packs.txt
 #include "glue/auth.h"
 #include "glue/clipboard.h"
+#include "glue/realm.h" // The SBO shared world (online/mmo/): the join, the UDP session, the status line.
 #include "glue/tick.h"
 #include "link/core.h"
 #include "game/events.h" // NameBook, send_from, SlotWatch: our asset names to every member
@@ -627,6 +628,9 @@ coop::net::Job job, keys_job;
 std::string keys_kid;
 uint64_t keys_at = 0;
 std::string auth_status = coop::auth::status_line(coop::auth::State::off, 0, 0, 0, "");
+// The SBO shared world (online/mmo/, glue/realm.h), on the worker only: Lua's realm requests, the join with the API
+// token above, the UDP session and its status line.
+coop::net::RealmLink realm_link;
 
 // The co-op saves (game/twins.h): this account's file functions once the SteamID is known, and the requests and
 // passes, against the game as glue/tick.cpp reads it.
@@ -677,7 +681,7 @@ std::string status_text() {
   std::string head = link ? link->status(coop::Counters{cb333.load(), cb505.load(), cb506.load(), cb1251.load()})
                           : "mod=" + coop::token(STELLARCOOP_VERSION) + " proto=" +
                                 std::to_string(coop::kProtocol) + " steam=waiting\n";
-  head += auth_status + "\n";
+  head += auth_status + "\n" + realm_link.status(GetTickCount64()) + "\n";
   const std::string camps = coop::pose::camps_status();
   const std::string camp_text = coop::pose::camp_text_status();
   const std::string uidev = coop::pose::uidev_status();
@@ -909,7 +913,7 @@ void auth_pass(std::string &request, uint64_t now_ms) {
     }
     if (held && held_ask.empty())
       event("held public request dropped");
-    wanted = !held_ask.empty() || link->public_play();
+    wanted = !held_ask.empty() || link->public_play() || realm_link.wants_sign_in();
     if (!login.running() && login.due(wanted, now_ms, now))
       start_login(now_ms, now);
     ticket_pass(now_ms, now);
@@ -927,6 +931,31 @@ void auth_pass(std::string &request, uint64_t now_ms) {
   const coop::ProofCounts counts = link->proof_counts();
   auth_status =
       coop::auth::status_line(login.state(now, wanted), asks_refused, counts.hosts, counts.players, login.reason());
+}
+
+// The PC's UTC clock in ms since 1970, for the realm's clock sample.
+int64_t utc_now_ms() {
+  FILETIME ft;
+  GetSystemTimePreciseAsFileTime(&ft);
+  const uint64_t t = uint64_t(ft.dwHighDateTime) << 32 | ft.dwLowDateTime; // 100 ns since 1601.
+  return int64_t((t - 116444736000000000ULL) / 10000);
+}
+
+// The shared world's pass, right after auth_pass() with the same now_ms: the join, the session, a sign-in asked for
+// the realm, a renewal after a 401. coop off leaves the session.
+void realm_pass(uint64_t now_ms) {
+  if (switched_off) {
+    realm_link.leave();
+    return;
+  }
+  const int64_t now = time(nullptr);
+  const std::string token = login.proof(now).empty() ? std::string() : login.token();
+  const char *name = api.persona && api.friends ? api.persona(api.friends()) : nullptr;
+  const coop::net::RealmLink::Ask ask =
+      realm_link.pass(now_ms, utc_now_ms(), token, login.running(), link->me(), name ? name : "", coop::kProtocol,
+                      link->build(), STELLARCOOP_VERSION, [](const std::string &line) { event(line); });
+  if (ask.renew)
+    login.lapse(); // A 401: the next auth_pass signs in again.
 }
 
 // One pass of the worker; false stops it for good.
@@ -1097,6 +1126,16 @@ bool step() {
       coop::pose::ask_sky(coop::parse_request(request));
       request.clear();
       break;
+    case coop::Command::realm: { // The SBO shared world: the worker's own (glue/realm.h). The map hash also fills
+                                 // the pose header's map field.
+      const coop::Request ask = coop::parse_request(request);
+      if (ask.realm == coop::RealmAsk::map)
+        coop::pose::set_map_hash(ask.map_hash);
+      if (const std::string line = realm_link.request(ask, GetTickCount64()); !line.empty())
+        event(line);
+      request.clear();
+      break;
+    }
     case coop::Command::weather: // The weather: the worker's own; each change of state is logged.
       coop::pose::ask_weather(coop::parse_request(request));
       request.clear();
@@ -1240,6 +1279,7 @@ bool step() {
           link->member_update({chat_lobby.load(), user, 0, chat_state.load()});
         const uint64_t now_ms = GetTickCount64();
         auth_pass(request, now_ms); // Holds, passes or refuses Lua's public requests.
+        realm_pass(now_ms);
         link->tick(now_ms, request, join, session);
         // Steam's server time for the world clock (glue/tick/clock_shared.inc), every 60 s; none without the export.
         if (const uint64_t now = now_ms; api.server_time && now >= next_clock) {
@@ -1463,8 +1503,10 @@ DWORD WINAPI worker(void *) {
   for (;;) {
     DWORD code = 0;
     int result = guarded(&code);
-    if (result == 0)
+    if (result == 0) {
+      realm_link.leave(); // The game quits: bye leave three times.
       break;
+    }
     if (result < 0) {
       faulted = true;
       coop::pose::block(); // The pose path never outlives its control channel (table withdrawals, coop off).
