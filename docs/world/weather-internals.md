@@ -162,8 +162,8 @@ light times `1 - 0.25a`, fog colour toward (0.50, 0.55, 0.60) by `0.5a`, density
 by `0.3a`. Every value it writes stays finite and at 0 or more. Max opacity stays at 1 or under: SB's fog copy does not
 clamp it. In photo mode the writer holds the weather of the hold's start along with the hour.
 
-A storm draws rain's light at its amount (a storm's peak is 1.0) plus the flash of its last bolt: sun and sky light times
-`1 + 3f`, where `f` is 1 during two 40 ms pulses, at the bolt's moment and 80 ms after it (`flash_at` in
+A storm draws rain's light at its amount (a storm's peak is 1.0) plus the flash of its last bolt: sun and sky light
+times `1 + 3f`, where `f` is 1 during two 40 ms pulses, at the bolt's moment and 80 ms after it (`flash_at` in
 `weather_light.h`). One bolt gives 2 flashes. The calendar allows one bolt per 10 s window, so flashes stay under 3 a
 second. The writer looks up the region's next bolt at each pass (`worldclock::window_bolt` in this window and the next,
 a storm of 0.6 or more at that moment). `Sky::flashing(now)` is true from that moment for 120 ms and until a pass has

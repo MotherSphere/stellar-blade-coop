@@ -19,10 +19,10 @@ The rain has no roof test yet: it falls the same under a bridge or in a room. Wh
 stop it, write down the map and the place (a screenshot helps) and send it in. Those reports become the covered boxes
 of the next build.
 
-In the rain EVE gets wet: SB's own rain volume follows her, so her body splash and the rain haptics come on as they do
-in Eidos 7's flooded quarter. Her rain sound plays with it. Rain rings show on water, then fade over 5 real minutes
-after the rain stops. If her splash does not come on, `UE4SS.log` says so once and SBO puts SB's splash effect on her
-instead.
+In the rain EVE gets wet: SB's own rain volume follows her, which should turn on her body splash and the rain haptics
+as in Eidos 7's flooded quarter. Her rain sound plays with it. Rain rings show on water, then fade over 5 real minutes
+after the rain stops. If the volume does not set her rain flag within 2 s, `UE4SS.log` says so once. SBO then puts SB's
+splash effect on her instead.
 
 The falling rain needs a change to the asset keep that is not in this build: until then `UE4SS.log` says
 `weather: /SkyCreatorPlugin/Effects/SC_WeatherFX_System.SC_WeatherFX_System not kept: no falling rain` and only the
