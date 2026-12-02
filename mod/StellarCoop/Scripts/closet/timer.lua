@@ -15,6 +15,7 @@
 --   lap(name)           -> the time since the part began or the last lap goes to that lap of the running part
 --   finish()            -> this pass's total in s; a pass over budget said once per cause
 --   spent()             -> this pass's time so far in its ended top-level parts
+--   so_far()            -> spent() and the running top-level part's time so far
 local Timer = {}
 
 Timer.BUDGET = 0.008 -- s: about 8 ms of ours a frame is the target, nothing over 16 ms.
@@ -33,6 +34,7 @@ function Timer.new(o)
     -- (o.heap's KB; a collector step inside one counts as 0, never below), summed per pass like the times.
     local p_kb, l_kb = {}, {}
     local current, last, total = nil, 0, 0 -- the running part, its last lap's time, this pass's top-level time
+    local top_began = nil -- the clock at which the running top-level part began (so_far)
     local last_kb = 0 -- the heap at the running part's start or its last lap
     -- Perf round 5 (run19: the salon open went from 30 to 85 ms with no code change, the heap at 97-99 MB): a lap or a
     -- part with no laps whose heap went down ran a collector step. This pass's first such one (gc_in) and how many
@@ -74,6 +76,7 @@ function Timer.new(o)
         local kb0 = heap()
         local began = clock()
         current, last, last_kb = name, began, kb0
+        if not was then top_began = began end
         return done(name, was, was_last, began, kb0, was_kb, fn(...))
     end
 
@@ -108,6 +111,9 @@ function Timer.new(o)
 
     -- Perf round 5: this pass's time so far in its ended top-level parts (the icons wait on a busy pass).
     function self.spent() return total end
+    -- Perf round 17 (run34: list opens of 17-23 ms, an icon import or a studio wear on top of the open's reads): this
+    -- pass's time so far, the running top-level part's included, for a step that cannot be split inside a part.
+    function self.so_far() return total + (current and top_began and clock() - top_began or 0) end
 
     local function ms(s) return ('%.1f'):format(s * 1000) end
 

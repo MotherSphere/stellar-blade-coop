@@ -12,7 +12,8 @@
 --
 -- o: {master=fn -> widget|nil, rows=fn(kind, owned) -> Rows.list result, icon=fn(row) -> IconAssetPath string|nil
 --     (nil keeps the icon copied from SB's row), placeholder=fn(row) -> IconAssetPath|nil (the row's icon until its
---     turn: its slot's glyph), hiding=fn -> bool (our sub-page hides SB's list), log}
+--     turn: its slot's glyph), hiding=fn -> bool (our sub-page hides SB's list), room=fn -> bool (the closet pass so far
+--     leaves room for an icon read; none: always), log}
 -- Lazy icons (perf round, feature 3): a row's icon (closet/equip/icons.lua's row: file checks, PNG imports, a pack
 -- image's framing) is read only for the rows drawn and AHEAD rows past the last drawn one, at the fill and at each
 -- change of the drawn entries (a scroll). A drawn row that got its icon late has its entries made again.
@@ -83,6 +84,10 @@ List.NAME_SLICE=25 -- SB rows whose names a pass over the same rows reads (about
 -- rows not read before in this list, at most NAME_NEW a pass; the slices read the rest in turn.
 List.NAME_NEW=30
 List.AHEAD=12 -- Rows past the last drawn entry whose icons load: one page ahead (SB's list draws about 9).
+-- Perf round 17 (run34: 17-21 ms passes as a list opened, an icon read on top of the open's reads; one preview picture
+-- import is 10-13 ms and cannot be split): the first icon read of a call waits for a pass with room (o.room: the closet
+-- pass so far under closet/wiring.lua's ROOM), List.ROOM_WAIT calls in a row at most, so a busy list still gets them.
+List.ROOM_WAIT=30
 -- Rows a fill adds a step (perf round 3, run17: the first Nano Suit open's fill took 106 ms in one pass). The page
 -- steps a running fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
 List.CHUNK=6
@@ -463,6 +468,7 @@ function List.new(o)
     local icons_ahead -- Below: our rows' icons up to AHEAD past the last drawn entry.
     local m_named,l_named={},{} -- The master's and SB's ListView's address, full name and its time (named).
     local icons_left,redraw_due=false,false -- Icons still to read after a budget stop; drawn entries to make again.
+    local room_waits=0 -- Perf round 17: icon calls in a row that waited for a pass with room.
     -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
     local rows_n,rows_first,rows_last=nil,nil,nil -- SB's rows at the last names pass: their count, first and last object.
@@ -913,6 +919,15 @@ function List.new(o)
                 if at>last+List.AHEAD then break end
                 if not kk.iconed then
                     if read and Pace.over() then icons_left=true; return end
+                    if not read and o.room and not o.room() and room_waits<List.ROOM_WAIT then
+                        room_waits,icons_left=room_waits+1,true
+                        if not List.room_said then
+                            List.room_said=true
+                            log("equip: our rows' icon reads wait for a pass with room (perf round 17)")
+                        end
+                        return
+                    end
+                    room_waits=0
                     read,kk.iconed=true,true
                     local x=U.valid(kk.o)
                     local p=x and icon(kk.row)

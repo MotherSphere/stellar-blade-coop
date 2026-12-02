@@ -30,7 +30,8 @@ local function make(p, o)
         make_row = function(cls, lv, src) spy.made = spy.made + 1; return List.make_row(cls, lv, src) end,
         row_class = function() return F.CLASS end, controller = function() return PC end,
         icon = o.icon or function(row) spy.icons[#spy.icons + 1] = row.id; return "Texture2D'/G/" .. row.id .. "'" end,
-        title = o.title, message = o.message, clock = o.clock, log = function(m) spy.logs[#spy.logs + 1] = m end})
+        title = o.title, message = o.message, clock = o.clock, room = o.room,
+        log = function(m) spy.logs[#spy.logs + 1] = m end})
     return r, spy
 end
 local function ours(p) return p.root.children[#p.root.children] end
@@ -73,6 +74,29 @@ return run('region_list', {
         eq(#spy.icons, 0, 'no icon read at the open')
         r.tick()
         eq(#spy.icons, 8) eq(ours(p).ListView_Inven.items[1].IconAssetPath, "Texture2D'/G/slot:Face'")
+    end,
+    -- Perf round 17 (run34: region 13-21 ms passes as the Custom sort opened, a preview picture import on top of the
+    -- open's reads): the icon reads wait for a pass with room, RegionList.ROOM_WAIT ticks in a row at most.
+    icon_reads_wait_for_a_pass_with_room = function()
+        F.reset()
+        local p = F.page({})
+        local room = false
+        local r, spy = make(p, {room = function() return room end})
+        r.open('head', rows())
+        r.tick() r.tick()
+        eq(#spy.icons, 0, 'busy passes: no icon read')
+        room = true
+        r.tick()
+        eq(#spy.icons, 8, 'a pass with room: the icons read')
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('wait for a pass with room', 1, true) then said = said + 1 end end
+        eq(said, 1, 'one line a Lua load')
+        F.reset()
+        local q = F.page({})
+        local r2, spy2 = make(q, {room = function() return false end})
+        r2.open('head', rows())
+        for _ = 1, RegionList.ROOM_WAIT + 2 do r2.tick() end
+        ok(#spy2.icons >= 1, 'read after RegionList.ROOM_WAIT busy ticks')
     end,
     the_row_under_the_cursor_goes_into_sbs_detail = function()
         F.reset()

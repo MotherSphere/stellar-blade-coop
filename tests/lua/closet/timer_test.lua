@@ -15,6 +15,21 @@ local function fake()
 end
 
 local tests={
+    -- Perf round 17: so_far counts the running top-level part's time too (spent counts the ended parts only).
+    so_far_counts_the_running_part=function()
+        local e=fake()
+        e.t.part('dress',function() e.spend(0.002) end)
+        local inside,spent
+        e.t.part('equip',function()
+            e.spend(0.003)
+            e.t.part('inner',function() e.spend(0.001); inside=e.t.so_far() end)
+            spent=e.t.spent()
+        end)
+        ok(math.abs(inside-0.006)<1e-9,'the running part counted: '..inside)
+        ok(math.abs(spent-0.002)<1e-9,'spent: the ended parts only')
+        ok(math.abs(e.t.so_far()-0.006)<1e-9,'no part running: the ended parts')
+        e.t.finish()
+    end,
     quick_pass_says_nothing=function()
         local e=fake()
         e.t.part('dress',function() e.spend(0.002) end)

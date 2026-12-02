@@ -22,7 +22,7 @@ local function make(p, o)
     o = o or {}
     local spy = {rows = {}, logs = {}}
     local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
-        hiding = o.hiding, icon = o.icon, pass = o.pass, text = o.text,
+        hiding = o.hiding, icon = o.icon, pass = o.pass, text = o.text, room = o.room,
         rows = o.rows or function(kind, owned)
             spy.rows[#spy.rows + 1] = {kind, owned}
             return F.rows(o.n or 10)
@@ -1784,6 +1784,35 @@ return run('list', {
         eq(#asked, 30, 'no row read twice') eq(F.count('RegenerateAllEntries'), 1, 'the drawn entries made again')
         l.tick()
         eq(F.count('RegenerateAllEntries'), 1, 'once')
+    end,
+    -- Perf round 17 (run34: 17-21 ms passes as a list opened: an icon import on top of the open's reads): the icon
+    -- reads wait for a pass with room, List.ROOM_WAIT reads in a row at most.
+    icon_reads_wait_for_a_pass_with_room = function()
+        F.reset()
+        List.room_said = nil
+        local p = F.page({items = sb(3), focused = 1})
+        local asked, room = {}, false
+        local l, spy = make(p, {n = 3, room = function() return room end,
+            icon = function(row) asked[#asked + 1] = row.id; return "Texture2D'/I.I'" end})
+        l.tick()
+        eq(ours(p.lv), 3, 'the fill ran') eq(#asked, 0, 'a busy pass: no icon read')
+        l.tick()
+        eq(#asked, 0, 'still busy')
+        room = true
+        l.tick()
+        eq(#asked, 3, 'a pass with room: the icons read')
+        eq(#(function()
+            local out = {}
+            for _, m in ipairs(spy.logs) do if m:find('wait for a pass with room', 1, true) then out[#out + 1] = m end end
+            return out
+        end)(), 1, 'one line a Lua load')
+        -- Busy for good: the icons all the same after List.ROOM_WAIT reads.
+        F.reset()
+        local q = F.page({items = sb(3), focused = 1})
+        local n = 0
+        local m = make(q, {n = 3, room = function() return false end, icon = function() n = n + 1; return "Texture2D'/I.I'" end})
+        for _ = 1, List.ROOM_WAIT + 2 do m.tick() end
+        ok(n >= 1, 'read after List.ROOM_WAIT busy reads')
     end,
     -- Perf round 8 (run22: list 47 ms, the fill's icon reads and a redraw in one pass): the icon reads stop at
     -- closet/pace.lua's budget and go on at the next read; no read makes the entries again in its own call.

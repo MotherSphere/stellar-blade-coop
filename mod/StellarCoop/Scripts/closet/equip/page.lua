@@ -28,7 +28,8 @@
 --     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
 --     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
 --     nil, pause_sticks=fn(on) -> 'set'|'off'|nil (main/boot.lua's M.pause_sticks),
---     list_close=fn -> 'asked'|'off'|nil, why (closet/wiring.lua's coop_equip_list_close: SB's own list close) or nil}
+--     list_close=fn -> 'asked'|'off'|nil, why (closet/wiring.lua's coop_equip_list_close: SB's own list close) or nil,
+--     room=fn -> true while the closet pass so far leaves room for the rested row's studio wear (none: always)}
 -- EquipPage.new(o) -> {shown, showing, sorting, pad, key, click, tick, forget, stop, filter, sort, hold}
 --
 -- Rules, each list read at most every TICK s:
@@ -199,6 +200,7 @@ EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons
 -- B40: s after SB's window came to the front (left_clicks read again after a read not in front) in which a click on a
 -- row of ours acts on nothing: it is the click that brought the window to the front.
 EquipPage.FRONT=0.3
+EquipPage.ROOM_WAIT=10 -- Perf round 17: list reads in a row a rested row's studio wear waits for a pass with room.
 -- Times one region page puts our list in again after SB showed its own list under it (S5): SB's open of its list for
 -- the same click comes once; a cap keeps a list SB shows each frame from making ours again each frame.
 EquipPage.REMOUNT=3
@@ -461,6 +463,20 @@ function EquipPage.new(o)
         local fit=row and row.fit
         if not (fit and studio.warmed) or pace.pend.at==-math.huge or studio.warmed(fit) then pace.warm=nil; return true end
         pace.warm=fit
+        return false
+    end
+    -- Perf round 17 (run34: 'hover 13.0' on top of a list open's reads, 66 ms; region 11 and studio 5 as the Custom
+    -- list's rows went by): the rested row's studio wear is one step that cannot be split. It waits for a pass with
+    -- room (o.room: the closet pass so far under closet/wiring.lua's ROOM), the next read pulled to the next frame,
+    -- EquipPage.ROOM_WAIT reads in a row at most. True: wear now. One line a Lua load.
+    function pace.room()
+        local w=pace.room_waits or 0
+        if not o.room or o.room() or w>=EquipPage.ROOM_WAIT then pace.room_waits=0; return true end
+        pace.room_waits,at=w+1,clock()
+        if not pace.room_said then
+            pace.room_said=true
+            log("equip: the rested row's studio wear waits for a pass with room (perf round 17)")
+        end
         return false
     end
     -- Perf round 16 (run34: hover 0.1 KB a pass idle on the top screen and the Drone list, region 0.2 on the Custom
@@ -2636,7 +2652,7 @@ function EquipPage.new(o)
                 if id and id~=probed and cam.probe then probed=id; pcall(cam.probe,'head row '..tostring(id)) end
                 -- Framing: the look kept. The row's look once the cursor rested on it (EquipPage.HOVER_WEAR).
                 if not framing and pace.rest(on_region(),row and row.id,nil,t) and pace.ready(row)
-                    and not pace.same_look(on_region(),row,nil) then
+                    and not pace.same_look(on_region(),row,nil) and pace.room() then
                     show(region_look(row))
                     pace.looked()
                 end
@@ -2663,7 +2679,7 @@ function EquipPage.new(o)
                     cur=now -- The hints and select read the row under the cursor at once; the studio waits the rest.
                     pace.list_layout(now)
                     if pace.rest(now.kind,now.row and now.row.id,now.i,t) and pace.ready(now.row)
-                        and not pace.same_look(now.kind,now.row,now.i) then
+                        and not pace.same_look(now.kind,now.row,now.i) and pace.room() then
                         hover(now)
                         pace.looked()
                     end

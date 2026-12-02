@@ -24,7 +24,8 @@
 -- o: {master=fn -> the pause menu|nil, class=fn -> the class of SB's live WB_Equip_Inven, make_row=List.make_row,
 --     row_class=fn -> SB's row class (list.row_class), icon=fn(row) -> IconAssetPath|nil, controller=fn (default
 --     core/unreal.lua's), title=fn(region) -> the page's name (TITLE; none: SB's texts are left as they are),
---     message=fn(region, rows) -> Text_Message or nil (nil: blank, as before), log}
+--     message=fn(region, rows) -> Text_Message or nil (nil: blank, as before), room=fn -> bool (the closet pass so far
+--     leaves room for an icon read; none: always), log}
 --   EMPTY PAGE: a page with no row (the Favorites sort with no favourite, game check of 8ed5d184: SB's Exospine
 --     detail showed) puts our panel in SB's detail: the page's name and o.message's line.
 --   REFILL: under the Custom sort (opened right after SB's own sort, SB's list on screen) the game showed SB's Nano
@@ -104,6 +105,10 @@ RegionList.RENAME=0.5
 -- drawn entries and the detail panel written each read): s after our entries were made again (B34: SB drew a row's
 -- name blank 1 to 3 s after a regen) in which a still tick still reads them.
 RegionList.SETTLE=5
+-- Perf round 17 (run34: region 13-21 ms passes as the Custom sort opened, one preview picture import of 10-13 ms on top
+-- of the open's reads): the first icon read of a tick waits for a pass with room (o.room), RegionList.ROOM_WAIT ticks
+-- in a row at most, so a busy page still gets its icons.
+RegionList.ROOM_WAIT=30
 
 local function full(x) return U.text(x:GetFullName()) end
 local function address_of(x) local ok,a=pcall(U.address,x); return ok and a or nil end
@@ -695,7 +700,13 @@ function RegionList.new(o)
         for i=from+1,math.min(#cur.kept,from+2*AHEAD) do
             local k=cur.kept[i]
             if not k.iconed and read and Pace.over() then return late,read,i<=from+AHEAD end
+            if not k.iconed and not read and o.room and not o.room() and (cur.room_waits or 0)<RegionList.ROOM_WAIT then
+                cur.room_waits=(cur.room_waits or 0)+1
+                once('region list: icon reads wait for a pass with room (perf round 17)')
+                return late,read,i<=from+AHEAD
+            end
             if not k.iconed then
+                cur.room_waits=0
                 k.iconed,read=true,true
                 local x=U.valid(k.o)
                 -- An icon that raises leaves the row its glyph, logged once; the next rows still read theirs.

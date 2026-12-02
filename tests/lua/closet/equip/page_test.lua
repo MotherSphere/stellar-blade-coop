@@ -350,6 +350,7 @@ local function make(w, real, opts)
         pad_levels = function() if s.levels then return table.unpack(s.levels) end end, log = function(m) s.logs[#s.logs + 1] = m end,
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
+        room = function() return s.room ~= false end, -- Perf round 17: the closet pass so far left room (s.room false: none).
         buttons = B, region_list = region, controller = function() return PC end, cam = opts and opts.cam,
         lap = opts and opts.lap,
         hints = opts and opts.hints or {show = function(l) s.hint_line = l end, stop = NOOP,
@@ -3523,6 +3524,33 @@ return run('page', {
         end)
         EquipPage.HOVER_WEAR = 0
         if not good then error(why, 0) end
+    end,
+    -- Perf round 17 (run34: 'hover 13.0' on top of a list open's reads; region 11 and studio 5 as the Custom list's
+    -- rows went by): the rested row's studio wear waits for a pass with room, EquipPage.ROOM_WAIT reads at most.
+    the_rested_row_wear_waits_for_a_pass_with_room = function()
+        local p, s, L, _, ST, _, R = make({FullOutfit = 'x'})
+        L.on('custom:y')
+        s.room = false
+        local shows = ST.shows
+        s.now = 1; p.tick()
+        eq(ST.shows, shows, 'a busy pass: no studio wear')
+        eq(count(s.logs, "equip: the rested row's studio wear waits for a pass with room (perf round 17)"), 1)
+        s.room = nil; s.now = 1.01; p.tick()
+        eq(ST.shows, shows + 1, 'a pass with room: worn') same(map(ST.showing()), {FullOutfit = 'y'})
+        -- Busy for good: worn after EquipPage.ROOM_WAIT reads all the same.
+        L.on('custom:x'); s.room = false
+        for i = 1, EquipPage.ROOM_WAIT do s.now = 2 + i / 100; p.tick() end
+        eq(ST.shows, shows + 1, 'waits EquipPage.ROOM_WAIT reads')
+        s.now = 3; p.tick()
+        eq(ST.shows, shows + 2, 'then worn')
+        -- The Custom list's rows wait the same way.
+        L.sort = 0; L.sb(); s.room = nil; p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        local n = ST.shows
+        R.sel = R.rows[2]; s.room = false; s.now = 4; p.tick()
+        eq(ST.shows, n, 'a busy pass on the Custom list: no wear')
+        s.room = nil; s.now = 4.01; p.tick()
+        eq(ST.shows, n + 1, 'a pass with room: worn')
     end,
     -- Perf round 4 (review of 2dbaa8da): a rested row's pack assets load one a frame (studio.warm) before the wear, so
     -- the wear's frame loads nothing; a row left while warming stops its loads; select wears at once.

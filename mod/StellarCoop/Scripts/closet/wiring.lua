@@ -230,9 +230,14 @@ local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local salon -- closet/equip/salon.lua's, made below.
 local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil or (salon~=nil and salon.shown()) end})
 local icons=require('closet.equip.icons').new({log=log,folder=M.folder})
+-- Perf round 17 (run34: list opens of 17-23 ms, an icon import or a studio wear on top of the open's reads): a step
+-- that cannot be split inside the Equipment page's part (an icon read, the rested row's studio wear) waits for a pass
+-- whose time so far (closet/timer.lua's so_far, the running part's included) is under ROOM s.
+local ROOM=0.004
+local function room() return timer.so_far()<ROOM end
 local list=require('closet.equip.list').new({log=log,master=menu_up,rows=rows_of,icon=icons.row,
     pass=function() return in_pass and pass_n or nil end, -- One read of SB's items a closet pass.
-    lap=timer.lap,
+    lap=timer.lap,room=room,
     placeholder=icons.placeholder,
     hiding=function() return M.closet_equip.showing()==true end})
 local Salon=require('closet.equip.salon')
@@ -324,7 +329,7 @@ end})
 -- list frame its header reads the page's name (ui/text's closet.tabs).
 local function sb_list() return menu_up().WB_Equip_Set.WB_Equip_Inven end
 local region_list=require('closet.equip.region_list').new({log=log,master=menu_up,icon=icons.row,
-    placeholder=icons.placeholder,
+    placeholder=icons.placeholder,room=room,
     title=function(id) return words().tabs[id] end,
     -- A coming soon page's line; a built page with no row (its Favorites sort with no favourite) says so.
     message=function(id,rows)
@@ -374,6 +379,7 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
         return menu_up()
     end,log=log}),
     lap=timer.lap, -- The page's parts of a closet pass (closet/timer.lua): list, salon, buttons and the rest.
+    room=room, -- Perf round 17: the rested row's studio wear waits for a pass with room.
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
     pause_page=function() if menu_up() and M.pause_page then return (M.pause_page()) end end}
 -- coop closet probe (closet/ui/probe.lua): its tick runs each frame after the dress watchdog's, under main/frame.lua's
@@ -803,7 +809,8 @@ equip=function(M,Ui)
             equip.list.reicon(fit,tex)
             return tex -- B39: the region page's rows take it too (closet/equip/page.lua).
         end,
-        pause_page=equip.pause_page,lap=equip.lap,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
+        pause_page=equip.pause_page,lap=equip.lap,room=equip.room,log=equip.log,page_model=pm,master=equip.master,
+        words=equip.words,
         guide_words=equip.guide_words,
         theme=Ui and Ui.THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
