@@ -433,7 +433,8 @@ int main() {
     rain.pass(0xE000, ws2, held, o.to_ms + 120000, &ov);
     assert(near(get<float>(sl, kFogDensity), 0.05));
     assert(rain.pass(0xE000, ws2, Want{}, noon, &ov) == State::off);
-    assert(get<float>(sl, kSun) == 10 && get<float>(sl, kFogDensity) == 0.02f && get<float>(sl, kFogMaxOpacity) == 0.6f);
+    assert(get<float>(sl, kSun) == 10 && get<float>(sl, kFogDensity) == 0.02f);
+    assert(get<float>(sl, kFogMaxOpacity) == 0.6f);
   }
   return 0;
 }
