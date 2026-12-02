@@ -12,6 +12,7 @@ FName = function(s) return s end
 local Player = require('core.player')
 local Fits = require('closet.fits')
 local Thumbs = require('closet.thumbs')
+local frame_warm = Thumbs.frame_warm -- The real one: game() puts a fake in its place.
 
 local MAID, KUNOICHI = 'AiK_CH27_14595', 'AiK_CH46_xSH_14462'
 local CAPTURE, SKINNED = '/Script/Engine.SceneCapture2D', '/Script/Engine.SkeletalMeshComponent'
@@ -113,6 +114,8 @@ local function game(opt)
     r.objects = {}
     StaticFindObject = function(p) return r.objects[p] end
     r.mesh, r.capture, r.actor, r.world = mesh, capture, actor, world
+    -- The canvas warm-up draw (B35) as a call: the real one is tested on frame_fake.
+    Thumbs.frame_warm = function(w, tex) call('warm draw', w, tex); return true end
     r.thumbs = Thumbs.new({log = function(m) r.log[#r.log + 1] = m end, folder = 'M', fits = Fits,
         installed = function(id) return r.installed[id] ~= false end,
         store = {save = function(p) r.saved = p end, load = function() return r.saved end,
@@ -767,11 +770,16 @@ local tests = {
         same(named(r, 'capture'), {{'capture', false}}, 'captured at once, no camera cut')
         eq(r.capture.bAlwaysPersistRenderingState, true, 'its view state kept')
         ok(logged(r, 'preview warm-up: capture 1 of 5 took 0 ms on the game thread'), r.log[#r.log])
-        for _ = 1, Thumbs.WARM_GAP - 1 do r.thumbs.tick() end
+        eq(#named(r, 'warm draw'), 0, 'B35: no canvas draw on the capture\'s tick')
+        r.thumbs.tick()
+        same(named(r, 'warm draw'), {{'warm draw', r.world, small}}, 'B35: the canvas warmed on the next tick')
+        eq(#named(r, 'capture'), 1, 'B35: no capture on that tick')
+        for _ = 2, Thumbs.WARM_GAP - 1 do r.thumbs.tick() end
         eq(#named(r, 'capture'), 1, 'not before WARM_GAP ticks')
         r.thumbs.tick() eq(#named(r, 'capture'), 2, 'the second after WARM_GAP ticks')
         for _ = 1, Thumbs.WARM_GAP * Thumbs.WARM_N do r.thumbs.tick() end
         eq(#named(r, 'capture'), Thumbs.WARM_N, 'WARM_N in all')
+        eq(#named(r, 'warm draw'), 1, 'B35: one canvas draw a framing')
         ok(logged(r, 'preview warm-up: 5 captures, the slowest 0 ms'))
         r.t = 0.25
         local moved = {at = {X = 310, Y = 0, Z = 100}, look = shot.look, tanv = 0.15, fov = 20,
@@ -1061,6 +1069,32 @@ local tests = {
         eq(f.said('framing off'), 0)
         eq(f.said('warm-up'), 1, 'the first frame is said as the warm-up')
         eq(f.said('render target'), 1, 'its line names the parts')
+    end,
+    -- B35 (game check of ffff77e3: the first Take picture of a Lua load drew 33 ms then wrote 11 ms in one tick):
+    -- frame_warm draws into the kept target once a Lua load, before any frame, writing nothing; the next frame reuses
+    -- the target. After a frame, or a warm draw, it does nothing. A failed warm draw turns framing off.
+    the_canvas_warms_up_once_before_the_first_frame = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        ok(frame_warm(f.world, f.tex), 'warmed')
+        eq(f.count('begin'), 1) eq(f.count('draw'), 1) eq(f.count('export'), 0, 'nothing written')
+        eq(f.count('pixel'), 0, 'no pixel read') eq(f.said('canvas warm-up draw took 0 ms on a tick of its own'), 1)
+        local again, why = frame_warm(f.world, f.tex)
+        eq(again, nil) eq(why, 'warm') eq(f.count('begin'), 1, 'once a Lua load')
+        ok(Thumbs.ensure_framed('M', 'a', f.tex, f.world), 'the frame after it')
+        eq(f.count('rt'), 1, 'the same kept target') eq(f.count('export'), 1)
+        f.done()
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        ok(Thumbs.ensure_framed('M', 'a', f.tex, f.world))
+        again, why = frame_warm(f.world, f.tex)
+        eq(why, 'warm', 'a frame already drew') eq(f.count('begin'), 1)
+        f.done()
+        f = frame_fake(function() end)
+        again, why = frame_warm(f.world, f.tex)
+        local off = Thumbs.framing_off()
+        f.done()
+        eq(again, nil) ok(tostring(why):find('no canvas', 1, true), tostring(why))
+        ok(off, 'a failed warm draw turns framing off')
     end,
     a_slow_second_frame_turns_framing_off = function()
         local f

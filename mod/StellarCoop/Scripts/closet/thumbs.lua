@@ -376,6 +376,68 @@ function Thumbs.prepare(root)
     if f then f:close(); return end
     Thumbs.fs.mkdir(Thumbs.framed_folder(root))
 end
+-- The kept square target cleared, then tex (crop: {x, y, w, h} its part as UV, nil the whole) drawn into it with the
+-- pad; a failure raises. The target and the clock after its clear.
+local function square(lib, world, tex, crop)
+    -- The render target kept for every icon while it lives; cleared to transparent for each one.
+    local rt=U.valid(frame.rt)
+    if not rt then
+        rt=lib:CreateRenderTarget2D(world,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=0},false)
+        if not rt then error('no render target',0) end
+        frame.rt=rt
+    end
+    -- ClearRenderTarget2D(WorldContextObject, TextureRenderTarget, ClearColor) [V Ghidra, build 26123051:
+    -- param array 0x1465a2f20, records 0x1465a2ef0 object +0x0, 0x1465a2f68 object +0x8, 0x1465a2f38 struct +0x10].
+    lib:ClearRenderTarget2D(world,rt,{R=0,G=0,B=0,A=0})
+    local t_rt=Thumbs.clock()
+    local src_w=tex.SizeX or tex.Blueprint_GetSizeX and tex:Blueprint_GetSizeX() or Thumbs.SIZE
+    local src_h=tex.SizeY or tex.Blueprint_GetSizeY and tex:Blueprint_GetSizeY() or Thumbs.SIZE
+    src_w,src_h=tonumber(src_w) or Thumbs.SIZE, tonumber(src_h) or Thumbs.SIZE
+    local uv=crop or {x=0,y=0,w=1,h=1}
+    src_w,src_h=src_w*uv.w,src_h*uv.h
+    local scale=math.min(Thumbs.SIZE/src_w,Thumbs.SIZE/src_h)*Thumbs.INSET
+    local w,h=math.floor(src_w*scale+0.5),math.floor(src_h*scale+0.5)
+    local x,y=math.floor((Thumbs.SIZE-w)/2),math.floor((Thumbs.SIZE-h)/2)
+    local out_canvas,out_size,ctx={},{},{}
+    local r1,r2,r3=lib:BeginDrawCanvasToRenderTarget(world,rt,out_canvas,out_size,ctx)
+    local canvas=first_canvas(r1,out_canvas,r2,r3)
+    if not frame.told then
+        frame.told=true
+        print('[StellarCoop][CL] closet thumbs: begin draw gave '..shape(r1)..', canvas '..shape(out_canvas)
+            ..', context '..shape(ctx)..'\n')
+    end
+    local drew,err=pcall(function()
+        if not canvas then error('no canvas from BeginDrawCanvasToRenderTarget',0) end
+        -- CoordinatePosition and CoordinateSize (FVector2D, record 0x146511d30 offset 0x18): the UV part drawn.
+        canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=uv.x,Y=uv.y},{X=uv.w,Y=uv.h},{R=1,G=1,B=1,A=1},
+            BLEND_ALPHA_COMPOSITE,0,
+            {X=0.5,Y=0.5})
+    end)
+    lib:EndDrawCanvasToRenderTarget(world,ctx)
+    if not drew then error(err,0) end
+    return rt,t_rt
+end
+-- B35 (game check of ffff77e3: the first Take picture of a Lua load took 45 ms in one tick, draw 33 ms with the begin
+-- draw line 31 ms in, export 11 ms): the first canvas draw of a Lua load pays the engine's warm-up. Make preview's
+-- framing mode draws once ahead (closet/thumbs.lua's warm_step, a tick of its own): tex into the kept target, nothing
+-- written. true, or nil and why ('warm': a draw already ran in this Lua load). A failure turns framing off, as a
+-- frame's does.
+function Thumbs.frame_warm(world, tex)
+    if frame.off then return nil,frame.off end
+    if frame.n>0 or frame.warm then return nil,'warm' end
+    if not (world and tex) then return nil,'no world or texture' end
+    frame.warm=true
+    local t0=Thumbs.clock()
+    local ran,why=pcall(function() square(U.find(RENDER),world,tex) end)
+    if not ran then
+        frame.off=tostring(why)
+        print('[StellarCoop][CL] closet thumbs: canvas warm-up failed: '..frame.off..' (framing off for this Lua load)\n')
+        return nil,why
+    end
+    print(('[StellarCoop][CL] closet thumbs: canvas warm-up draw took %.0f ms on a tick of its own, before the first '
+        ..'frame of this Lua load (B35)\n'):format((Thumbs.clock()-t0)*1000))
+    return true
+end
 -- crop (Make preview, B30): {x, y, w, h} the part of tex drawn, as UV (Thumbs.crop); nil the whole texture.
 function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
     if frame.off then return nil,frame.off end
@@ -387,42 +449,8 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
     local t0=clock()
     local t_rt,t_draw=t0,t0
     local ran,why=pcall(function()
-        -- The render target kept for every icon while it lives; cleared to transparent for each one.
-        local rt=U.valid(frame.rt)
-        if not rt then
-            rt=lib:CreateRenderTarget2D(world,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=0},false)
-            if not rt then error('no render target',0) end
-            frame.rt=rt
-        end
-        -- ClearRenderTarget2D(WorldContextObject, TextureRenderTarget, ClearColor) [V Ghidra, build 26123051:
-        -- param array 0x1465a2f20, records 0x1465a2ef0 object +0x0, 0x1465a2f68 object +0x8, 0x1465a2f38 struct +0x10].
-        lib:ClearRenderTarget2D(world,rt,{R=0,G=0,B=0,A=0})
-        t_rt=clock()
-        local src_w=tex.SizeX or tex.Blueprint_GetSizeX and tex:Blueprint_GetSizeX() or Thumbs.SIZE
-        local src_h=tex.SizeY or tex.Blueprint_GetSizeY and tex:Blueprint_GetSizeY() or Thumbs.SIZE
-        src_w,src_h=tonumber(src_w) or Thumbs.SIZE, tonumber(src_h) or Thumbs.SIZE
-        local uv=crop or {x=0,y=0,w=1,h=1}
-        src_w,src_h=src_w*uv.w,src_h*uv.h
-        local scale=math.min(Thumbs.SIZE/src_w,Thumbs.SIZE/src_h)*Thumbs.INSET
-        local w,h=math.floor(src_w*scale+0.5),math.floor(src_h*scale+0.5)
-        local x,y=math.floor((Thumbs.SIZE-w)/2),math.floor((Thumbs.SIZE-h)/2)
-        local out_canvas,out_size,ctx={},{},{}
-        local r1,r2,r3=lib:BeginDrawCanvasToRenderTarget(world,rt,out_canvas,out_size,ctx)
-        local canvas=first_canvas(r1,out_canvas,r2,r3)
-        if not frame.told then
-            frame.told=true
-            print('[StellarCoop][CL] closet thumbs: begin draw gave '..shape(r1)..', canvas '..shape(out_canvas)
-                ..', context '..shape(ctx)..'\n')
-        end
-        local drew,err=pcall(function()
-            if not canvas then error('no canvas from BeginDrawCanvasToRenderTarget',0) end
-            -- CoordinatePosition and CoordinateSize (FVector2D, record 0x146511d30 offset 0x18): the UV part drawn.
-            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=uv.x,Y=uv.y},{X=uv.w,Y=uv.h},{R=1,G=1,B=1,A=1},
-                BLEND_ALPHA_COMPOSITE,0,
-                {X=0.5,Y=0.5})
-        end)
-        lib:EndDrawCanvasToRenderTarget(world,ctx)
-        if not drew then error(err,0) end
+        local rt
+        rt,t_rt=square(lib,world,tex,crop)
         -- One read a Lua load of the centre pixel (ReadRenderTargetPixel(WorldContextObject, TextureRenderTarget, X, Y)
         -- -> FColor, name in Ghidra at 0x14659e530): its alpha proves the blend mode at the next game check.
         if not frame.alpha_told then
@@ -863,9 +891,15 @@ function Thumbs.new(o)
             Thumbs.WARM_N,p.ms,p.look,p.volumes))
         return true
     end
-    -- One warm-up capture WARM_GAP ticks after the last, until WARM_N; a capture gone (a map change) ends it.
+    -- One warm-up capture WARM_GAP ticks after the last, until WARM_N; a capture gone (a map change) ends it. The tick
+    -- after the first capture draws the canvas's first draw of this Lua load (Thumbs.frame_warm, B35), off the press.
     local function warm_step()
         warm.ticks=warm.ticks+1
+        if not warm.drew then
+            warm.drew=true
+            if U.valid(warm.rt) then Thumbs.frame_warm(warm.world,warm.rt) end
+            return
+        end
         if warm.n>=Thumbs.WARM_N or warm.ticks<Thumbs.WARM_GAP then return end
         local t0=clock()
         local ran,why=pcall(function()
