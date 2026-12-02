@@ -371,8 +371,8 @@ public:
   const Light &light() const { return light_; } // A glide's target: the hold logic reads its hour.
   // From the pass that starts a glide until the one that reaches kGlideMs, or the first that stops before the elements.
   bool gliding() const { return gliding_; }
-  // While a bolt's kFlashMs run at now (the last pass's bolt, or the one it saw coming next), and until a pass has
-  // drawn the unlit values back over a pulse: the game thread runs a pass each frame then, as during a glide.
+  // While a bolt's kFlashMs run at now (the last pass's bolt, or the one it saw coming next). Also until a pass has
+  // drawn the unlit values back over a pulse. The game thread runs a pass each frame then, as during a glide.
   bool flashing(uint64_t now_ms) const {
     const auto in = [now_ms](uint64_t at) { return at && now_ms >= at && now_ms - at < kFlashMs; };
     return wx_ && !held_ && (flash_lit_ || in(last_bolt_ms_) || in(next_bolt_ms_));
