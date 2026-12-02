@@ -201,30 +201,30 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   mount refusal with its reason and nothing written, the mount's order and the dismount backward, the lean (the math
   library looked up once a ride), `bike_pose`'s two ways (on the rig way: the rig made in her body or the spare body,
   fields 8 and 9 written, a gone rig, an outfit change, a lost hook hooked again once and ending the ride the second
-  time within 1 s, the rig released after Ctrl+R, the rig kept through photo mode, `pose_source`; on the hold way: the
-  riding clip played again or ending the ride, read in the 250 ms pass only, as no frame reads the status), the 250 ms
-  checks (EVE down read from the status line's `bike_life=` with no session, or from
-  the session's life state without that word), `coop-bike.txt` and its restore after its own drive's
-  (`vehicles/bike/drive.lua`), `coop bike status` and `tune`, a mount refused while the races' drive runs, `idle_part`
-  (the part the capture leaves out) before the part, on and off the bike, after a ride ended on a fault, after a reload
-  and at `bike=off`, the part's `SBO_Bike` tag (a tag that does not hold makes no part), the earlier load's part found
-  at a reload's first tick with the preload at `fault` and removed by the first pass at `bike=off`, another mod's
-  component on the bike's mesh never hidden, used or removed. With a fake `vehicles/bike/stand.lua` it covers the parked
-  bike: made after the part, parked where a dismount by the key leaves her, at the last ground pose after a forced one
-  (none kept on a `Movable` base) or where it stood before the mount, hidden while she rides or a cutscene holds her,
-  removed for a new EVE; a mount refused far from it (a bike 300 cm straight below her is `3 m away, ahead of you`), on
-  another map or before it is back, else made onto it by a teleport, or where she stands when the teleport is refused;
-  the prompt once each time she comes within reach; the record per account and save (a Load Game during a ride writes
-  the old save's record, a park made before the first key is written at that key, an unreadable file, nothing read or
-  written in an SBO lobby); the stand's path swept after a reload, a reload while she rode parking at her feet, `coop
-  off` and `bike=off` removing it with its place kept; its bike line at each change, sent again after a failed write;
-  the paid fetch at a Xion camp (offered after a far or another-map refusal, paid by a press within 5 s, one start for
-  every press during the payment, too little money and a failure said, never within reach, in an SBO lobby or away from
-  a camp; the money's name from `game_text` on the screen's words, `betacrystal` in the English copy of another
-  language, for a name over 32 bytes and in an offer past 200 bytes); the paint of the part and the parked bike for
-  EVE's outfit within a second, put back for another outfit and on the part at `coop off`; a parked bike made after
-  `coop off` at the freed address and path of the removed one painted again; the `paint on for <mesh>` or `paint off
-  for <mesh>` end of `coop bike status`;
+  time within 1 s, the rig released after Ctrl+R, the rig kept through photo mode, photo mode opened while she rides the
+  rig with no unhook, hook or remove, `pose_source`; on the hold way: the riding clip played again or ending the ride,
+  read in the 250 ms pass only, as no frame reads the status), the 250 ms checks (EVE down read from the status line's
+  `bike_life=` with no session, or from the session's life state without that word), `coop-bike.txt` and its restore
+  after its own drive's (`vehicles/bike/drive.lua`), `coop bike status` and `tune`, a mount refused while the races'
+  drive runs, `idle_part` (the part the capture leaves out) before the part, on and off the bike, after a ride ended on
+  a fault, after a reload and at `bike=off`, the part's `SBO_Bike` tag (a tag that does not hold makes no part), the
+  earlier load's part found at a reload's first tick with the preload at `fault` and removed by the first pass at
+  `bike=off`, another mod's component on the bike's mesh never hidden, used or removed. With a fake
+  `vehicles/bike/stand.lua` it covers the parked bike: made after the part, parked where a dismount by the key leaves
+  her, at the last ground pose after a forced one (none kept on a `Movable` base) or where it stood before the mount,
+  hidden while she rides or a cutscene holds her, removed for a new EVE; a mount refused far from it (a bike 300 cm
+  straight below her is `3 m away, ahead of you`), on another map or before it is back, else made onto it by a teleport,
+  or where she stands when the teleport is refused; the prompt once each time she comes within reach; the record per
+  account and save (a Load Game during a ride writes the old save's record, a park made before the first key is written
+  at that key, an unreadable file, nothing read or written in an SBO lobby); the stand's path swept after a reload, a
+  reload while she rode parking at her feet, `coop off` and `bike=off` removing it with its place kept; its bike line at
+  each change, sent again after a failed write; the paid fetch at a Xion camp (offered after a far or another-map
+  refusal, paid by a press within 5 s, one start for every press during the payment, too little money and a failure
+  said, never within reach, in an SBO lobby or away from a camp; the money's name from `game_text` on the screen's
+  words, `betacrystal` in the English copy of another language, for a name over 32 bytes and in an offer past 200
+  bytes); the paint of the part and the parked bike for EVE's outfit within a second, put back for another outfit and on
+  the part at `coop off`; a parked bike made after `coop off` at the freed address and path of the removed one painted
+  again; the `paint on for <mesh>` or `paint off for <mesh>` end of `coop bike status`;
 - `vehicles/bike/rig_test` covers `vehicles/bike/rig.lua` with fake UE4SS objects: the follower rule (hung on her main
   mesh with no socket, no anim instance of its own and a mesh; the bike part left out by its address; address order),
   the rig made hidden, posing while hidden, its cloth off, snapped to her main mesh with the clip looped, a rig that
@@ -256,9 +256,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `vehicles/bike/fetch_test` covers `vehicles/bike/fetch.lua` over a fake EVE, player controller and native part: the
   price and its timings, the count asked first, one payment at a time, too little money refused with the count and
   nothing removed, an answer to an earlier ask never counted, the remove's five arguments (`1`, her GUID, `BetaCrystal`,
-  `500`, `-1`), paid once the count fell by 500, paused time not counted toward the 10 s, a failure when it does not
-  fall or when no answer comes, a read whose answer was lost (`coop gift`'s answered after it) asked again with its
-  number after 1 s, the numbers from 32768;
+  `500`, `-1`), paid once the count fell by 500, paused time not counted, a late fall (after 10 s of play) still paid
+  and logged, a failure after 60 s of play without the fall that names the last count read, a read after the remove with
+  no answer or a failed read asked again, a failure when no answer comes before the remove, a read whose answer was lost
+  (`coop gift`'s answered after it) asked again with its number after 1 s, the numbers from 32768;
 - `cutmenus/mailbox_test` builds each `coop gift` notice through `tell` from a words table with a mark before and after
   every gift word and another mark around `friend`. It fails when a notice has text in front of or behind the word it
   was built from (an English literal, or English added to a word). With no name from the link, it checks that the
@@ -368,6 +369,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   each other at every `ui_scale` from 75 to 150 and moved for it; her name, HP and state as on the card, greyed, the
   alert once on DOWN and once on a lost link; hidden with `partner_card` off, while paused, out of a session and in a
   match lobby) and the card following the first member past the handshake on a host whose pair left;
+  `online/group/group_test` the end of SB's death screen after each respawn (told once that its revival ended, by
+  the event name SB's dead HUD compares, before the result line when the result reads alive; never while the life
+  stays down nor in SBO Xion; one log line with no widget and one for a call that raises, the result kept);
   `online/group/group_test` the revive with three players (the nearest member alive within 2 m named in the wait, the
   call and the revived notice; the wait naming the member alive on our map when she is far; no member alive), each
   member's down notice with our revive of her, no down notice nor revived notice for a guest outside the pair on the
@@ -489,7 +493,11 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   cm up, aimed 130 cm above them, its direction kept), one respawn per reason with the revival once 2 s later while
   the life did not move, the 2 s stopped while the line reads `fight=waiting`, each refused respawn with its log
   line, the view back at `spec=0`, the native fault's fallback, the camera over our EVE with no ghost anchor, the
-  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line;
+  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line. The
+  death screen is told once that its revival ended, by the event name SB's dead HUD compares, when our life reads
+  alive 2 s after the respawn, after its fallback or at the probe's line; never while it stays down or was up in
+  between only. No widget and a call that raises each give one log line. Lua hides no widget: any other touch of the
+  fake death screen raises;
 - `online/session/wiring_dlc_test` covers the DLC notice: once a session when the two lists of installed DLCs differ, in
   the menu's language with its English beside. The same DLCs, or no list yet, give none;
 - `online/session/wiring_cycle_test` covers the New Game+ notice: the guest compares with the host, the host with each
@@ -746,7 +754,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `online/modes/scoreattack/run_test`, `challenges_test` and `waves_test` hold their Night Operation originals' cases
   for the copies, with what the copy changes: each start refusal with no spawn, a whole Target Practice run from a
   lobby spot, `best_match_targets` kept in `coop-records.txt` beside the solo bests, every abort and, after a death,
-  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again).
+  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again). The death
+  screen is told once that its revival ended, by the event name SB's dead HUD compares, before the result line and
+  before the hide when EVE lives, never while she stays down. No widget and a call that raises each change one log
+  line and not the result.
   `online/modes/scoreattack/board_test` covers the card, the in-round board and the result panel on a fake kit, their
   words in the game's language, the notices with the kit off and the HUD's STOP line. `main/scoreattack_test` covers
   the pass line and the `coop off` stop through `main.lua`, then the wiring on a fake run, SB's chair sit-out with
@@ -1404,7 +1415,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
 - `game_twins_test`: the co-op save copies on a temporary folder: the game's save check, the name check on every
   write (the SBO session record `StellarCoopSBO0N.bin` included), the manifest, the backup before the first copy,
   torn reads and failed writes, the requests and the switch against a fake game (refused during SB's own reload too),
-  the plant of a built save as one co-op copy with its mark, and the export's refusal of a planted copy;
+  the plant of a built save as one co-op copy with its mark, the export's refusal of a planted copy, and the team items
+  named only in the record of limited buys (`SBShopHistory`) left out of that refusal;
 - `game_rotation_test`: the per-save copies' folder: the names it accepts (`<UTC>.sav`, `-pre.sav`, `-session.sav`,
   `-replaced.sav`, a `-<n>` after a clash) and every other name refused, a free name on a clash, the drop that keeps
   the 10 newest, spares the open session's two copies, never lists a `-replaced.sav` copy and never lists another
@@ -1858,8 +1870,10 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   save slots, the registry lookup over a fake map (on the heap and inline buckets, a key further along its chain, an
   empty map, no bucket, an index out of range, a chain that loops, a read that fails) ending in 0, never in a hang;
 - `game_dev_panels_test`: `coop devinfo`'s guard (each read failing alone, refused with its own reason; a close needs
-  neither the flow nor the phase), the plan over every mix of open panels and every ask (the other panel closes, the
-  one asked opens unless it is open), and the two panels' logic types and names;
+  neither the flow nor the phase), the client tick's other open tests (`+0xa21`, `+0xb60` with `+0xb61`, the zone
+  row's type `+0x25`, `FUN_141cf29a0`) each failing alone in the tick's order, the plan over every mix of open panels
+  and every ask (the other panel closes, the one asked opens unless it is open), and the two panels' logic types and
+  names;
 - `game_travel_test`: the follow's fast travel request, its bytes at each offset, each guard refusing with its own
   reason (a respawn in flight included), the call count (three calls in 10 s, a 10 s wait after an accepted call, none
   after a refused one) and the watch over the warp block (pending, warping, arrived, a block cleared before it ran, and

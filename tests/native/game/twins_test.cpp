@@ -223,6 +223,13 @@ std::string snapshot_field(const std::string &body) {
          std::string(reinterpret_cast<const char *>(&size), 8) + fstring("SBSaveGameData_NewGamePlusBaseInfo") +
          std::string(17, '\0') + body;
 }
+// The game's record of limited buys around a body, as snapshot_field lays it out: SBShopHistory, StructProperty, the
+// body's int64 size, its struct's name (SBSaveGameData_ShopLimitedItemHistory), a zero GUID and its flag, the body.
+std::string history_field(const std::string &body) {
+  const int64_t size = int64_t(body.size());
+  return fstring("SBShopHistory") + fstring("StructProperty") + std::string(reinterpret_cast<const char *>(&size), 8) +
+         fstring("SBSaveGameData_ShopLimitedItemHistory") + std::string(17, '\0') + body;
+}
 // A body as a co-op save made with the mod lays out what the scan reads, holding nothing of the mod's: every item the
 // mod adds and a team shop item in the obtained set, the cut world and its zones in the world lists, a shipped
 // consumable whose name starts with a mod item's, a shop row named after one, the first ammo selected, the save's map
@@ -329,6 +336,17 @@ int main() {
   for (const char *other : {"SBOTeamless", "BS_Attacker", "SBOTeam_", "XSBOTeam_GothicRose"})
     assert(mod_only(clean_body() + name_field("ItemAlias", other)).empty());
   assert(mod_only(clean_body() + names_field("ItemQuickSlotArray", "ArrayProperty", {"XSBOTeam_GothicRose"})).empty());
+  // The record of limited buys keeps a bought item's alias for good (SB's FUN_141cc48a0 only adds to its count): a
+  // team item named there alone does not count, one EVE still holds does, as do the fields after the record.
+  const std::string bought =
+      history_field(name_field("ItemAlias", "SBOTeam_GothicRose") + int_field("PurchaseCount", 1));
+  assert(mod_only(clean_body() + bought).empty());
+  assert(mod_only(clean_body() + bought + name_field("ItemAlias", "SBOTeam_GothicRose")) == team);
+  assert(mod_only(name_field("ItemAlias", "SBOTeam_GothicRose") + bought + clean_body()) == team);
+  std::string bought_long = bought; // A size past the end is no record: its names count.
+  const int64_t bought_past = int64_t(bought.size());
+  std::memcpy(&bought_long[fstring("SBShopHistory").size() + fstring("StructProperty").size()], &bought_past, 8);
+  assert(mod_only(clean_body() + bought_long) == team);
   std::string team_odd = name_field("ItemAlias", "SBOTeam_GothicRose");
   team_odd.back() = 'x'; // A length that does not end on its NUL is no FString.
   assert(mod_only(team_odd).empty() && mod_only(team_odd.substr(0, team_odd.size() - 2)).empty());

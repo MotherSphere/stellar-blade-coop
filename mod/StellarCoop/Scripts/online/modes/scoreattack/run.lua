@@ -54,6 +54,22 @@ local SLOW=5 -- ms: a live-list refresh this slow gets its own line.
 -- The respawn after a death: seconds it is tried for, then seconds after the call before its result line.
 local TRY,AFTER=10,2
 local HIDDEN=2 -- ESlateVisibility Hidden.
+-- Copy of world/maps/sboxion/engine.lua's Engine.revived, made for the score attack's respawn (scoreattack owns it).
+-- revived(s): tells SB's death screen widget s that its revival animation ended, the event SB's own revival closes
+-- it with. The in-place respawn plays no such animation, so the dead HUD keeps its hold on the mouse cursor.
+-- SBUserWidget::NotifyBlueprint (exec 0x1427e3920) reads one FString and hands it to 0x142537100. That first offers
+-- it to the widget's blueprint (ConsumeNotifyBlueprint, FName at 0x146f825b8). If the blueprint does not consume it,
+-- the event is queued for the widget's logic. The dead HUD's handler 0x141e46350 compares it with six names. For
+-- FinishComaRevivalAnimation (FString at 0x146f4d628) it calls the widget's release 0x142538e50, then sets its own
+-- state (+0xb0) to 0 through 0x141e46b70. The release acts only while the widget holds the cursor (flags +0x5a1 and
+-- +0x5bc set) and clears +0x5bc. true when the call was made, nil with no widget. Read on build 26123051. It has not
+-- run in game: what the blueprint does with the event is not readable in Ghidra.
+local REVIVED='FinishComaRevivalAnimation'
+local function revived(s)
+    if not s then return nil end
+    s:NotifyBlueprint(REVIVED)
+    return true
+end
 -- The heal: its ZoneEventTable row (ID 2476, kind 2, FACTS 4) and the probe rule's table (a coop no rule set in this
 -- game run spends a life at each respawn and may refuse it: no run then).
 local HEAL='SE_10_E_ActorEff_011'
@@ -605,8 +621,8 @@ function Run.new(o)
             screen=s and (s:IsAnyAnimationPlaying()==true and 'up' or 'off') or 'gone',pawn=eve and U.address(eve)}
     end
     -- After a death: SB's in-place respawn of our EVE, once, as soon as every check holds, tried for TRY s (each
-    -- reason logged once). AFTER s after the call, one result line, and the death screen hidden while it still plays
-    -- over a living EVE.
+    -- reason logged once). AFTER s after the call, one result line. Over a living EVE the death screen is first told
+    -- its revival ended (revived above, one line), then hidden while it still plays.
     local function respawn()
         dead.ticks=dead.ticks+1
         if not dead.call then
@@ -633,6 +649,11 @@ function Run.new(o)
         if (dead.ticks-dead.call)*TICK<AFTER then return end
         local a,b=snapshot(),dead.before
         local screen_now=a.screen
+        if a.life==1 or a.life==6 then -- SB's death screen still holds the mouse cursor: told its revival ended.
+            local ok,told=pcall(revived,death_screen()) -- A raise keeps the result line.
+            log('respawn: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
+                ..(ok and 'no widget' or why(told))))
+        end
         if (a.life==1 or a.life==6) and a.screen=='up' then
             local s=death_screen()
             hidden={widget=s,was=s:GetVisibility()}

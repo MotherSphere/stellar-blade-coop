@@ -20,7 +20,8 @@ select cache swap of Roxanne's choices, `coop scene`'s borrowed theater rows and
    - The two quest rows last of them (copies of Quest_Sub_WLB_001, a Sub quest with no reward, event or fail condition):
      "On Time" (163) with its six groups and the prologue `Quest_Sub_MX13_00` (164) with one.
    - New aliases and IDs only (163 and 164, 335 to 341, 483 to 489, 280004001 to 280004008), all free in the build
-     24463856 dumps.
+     24463856 dumps. No dump was made for build 26123051 (its tables are in the paks, not in Ghidra): the batch's own
+     check refuses an ID the live table's ID map already names (`FUN_141a2cf40`, read on build 26123051).
    - Then it patches `TS_GoToTest_2` (TheaterSelectDataTable 86, in the test list `TS_GoToTest` that no story graph
      shows) in place: `Conditions` `[Xion_10_Condition_051]` (QuestState Quest_Epic_11 M04 in progress),
      `TextVisibleType` IsVisibility, `SelectDataPriority` 3, `NextTaskTagName` None, `InteractionGraphExec` `Success5`

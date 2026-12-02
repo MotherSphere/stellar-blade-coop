@@ -11,8 +11,9 @@
 -- result, best_match_targets kept in coop-records.txt, the end heard once); the same seed giving the same spots; a
 -- heal after a wave; time up; every abort (stop, map change, EVE gone, 80 m, slot) heard once; a Lua error in a tick;
 -- no body read while paused. A death ends the run as failed and asks SB's in-place respawn of our EVE once every
--- check holds: each reason logged once, given up after 10 s; the call's result line 2 s later, the death screen hidden
--- while it still plays over a living EVE (left as it is over an EVE still down) and shown again at the next death and
+-- check holds: each reason logged once, given up after 10 s; the call's result line 2 s later, the death screen told
+-- once that its revival ended over a living EVE (one line with no widget or a call that raises), hidden while it
+-- still plays over a living EVE (left as it is over an EVE still down) and shown again at the next death and
 -- at coop off; no run while it is under way; coop off drops a respawn not asked yet. No run while our life state reads
 -- down. A death with no run on in a score attack match's lobby room gets the same respawn; out of it, only a screen
 -- we hid comes back.
@@ -128,9 +129,12 @@ local player,controller=eve,pc
 package.loaded.UEHelpers={GetPlayer=function() return player end,GetPlayerController=function() return controller end}
 local dying=false
 local visibility=0 -- The death screen's: 0 Visible.
+local dead_gone,note_error=false,nil -- The death screen's widget no longer valid; its NotifyBlueprint raises with it.
 local dead_w=uobject('Dead','WB_MainHUD_Dead_C /Engine/Transient.GameEngine_1:WB_MainHUD_Master_C_1.WB_MainHUD_Dead',
     {IsAnyAnimationPlaying=function() return dying end,GetVisibility=function() return visibility end,
-        SetVisibility=function(_,v) visibility=v end})
+        SetVisibility=function(_,v) visibility=v end,IsValid=function() return not dead_gone end,
+        NotifyBlueprint=function() if note_error then error(note_error,0) end end})
+local FINISH='FinishComaRevivalAnimation' -- The event SB's revival animation ends with, as SB's dead HUD compares it.
 local huds={uobject('HUD','WB_MainHUD_Master_C /Engine/Transient.GameEngine_1:WB_MainHUD_Master_C_1',
     {},{WB_MainHUD_Dead=dead_w})}
 local rule_row=false -- The probe rule's row in MultiPlayRuleTable.
@@ -428,6 +432,15 @@ life={state=1,hp=100} -- Up; the death screen still plays.
 tick(5)
 assert(last()=='respawn result: life 3/1, hp 0/100, death screen up/hidden, EVE pawn same',last())
 assert(visibility==2 and count('PC:ServerRequest_ActorRespawn')==1)
+-- Told once that its revival ended, before the result line and before the screen is hidden.
+assert(count('Dead:NotifyBlueprint')==1 and lines[#lines-1]=='respawn: death screen told its revival ended',
+    lines[#lines-1])
+local told,hid=nil,nil
+for i,c in ipairs(calls) do
+    if c.what=='Dead:NotifyBlueprint' then told=i; assert(c.args[1]==FINISH and c.args.n==1,tostring(c.args[1])) end
+    if c.what=='Dead:SetVisibility' then hid=i end
+end
+assert(told and hid and told<hid,'Told before it is hidden')
 dying=false
 tick(41)
 -- The next run: a new death shows the screen again first; then no life read for 10 s: no call, given up.
@@ -460,6 +473,28 @@ assert(visibility==2)
 assert(not run.stop('coop off') and visibility==0 and last()=='respawn: death screen shown again (coop off)')
 dying=false
 tick(41)
+-- No widget at the result, then a call that raises: one line each, the result line as it would be.
+for _,case in ipairs({{false,'NotifyBlueprint: bad parameter','NotifyBlueprint: bad parameter','hidden'},
+        {true,nil,'no widget','gone'}}) do
+    reset()
+    life={state=1,hp=100}
+    ok=run.start(targets,33,SPOT,FACE)
+    assert(ok)
+    tick(24)
+    dying=true
+    for _=1,4 do if #ended==0 then tick() end end
+    life={state=3,hp=0}
+    tick()
+    life,dead_gone,note_error={state=1,hp=100},case[1],case[2]
+    tick(8)
+    assert(lines[#lines-1]=='respawn: death screen not told its revival ended: '..case[3],lines[#lines-1])
+    assert(last()=='respawn result: life 3/1, hp 0/100, death screen up/'..case[4]..', EVE pawn same',last())
+    dead_gone,note_error=false,nil
+    run.stop('coop off')
+    assert(visibility==0)
+    dying=false
+    tick(41)
+end
 -- Still down 2 s after the call: the result line leaves the death screen as it is.
 reset()
 life={state=1,hp=100}
@@ -473,6 +508,7 @@ tick()
 assert(count('PC:ServerRequest_ActorRespawn')==1,last())
 tick(8)
 assert(last()=='respawn result: life 3/3, hp 0/0, death screen up/up, EVE pawn same' and visibility==0,last())
+assert(count('Dead:NotifyBlueprint')==0,'Never told while our life stays down')
 dying=false
 tick(41)
 -- coop off before the call drops the respawn: no call after it.
@@ -509,7 +545,7 @@ tick()
 assert(logged('death with no run on: in the lobby room') and count('PC:ServerRequest_ActorRespawn')==1,last())
 life={state=1,hp=100}
 tick(8)
-assert(visibility==2,last())
+assert(visibility==2 and count('Dead:NotifyBlueprint')==1,last())
 tick(41) -- The result's 10 s end.
 assert(run.state()==nil)
 life={state=3,hp=0}

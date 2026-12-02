@@ -201,10 +201,9 @@ copies, and switches neither. As with a refresh, the first time it only says wha
   of the released game uses);
 - refuses it, before it writes anything, while it names an item of the team shop (`coop teamshop`, see
   [world/teamshop.md](../world/teamshop.md)): an item name (`ItemAlias`) anywhere in the save or a quick slot name
-  that starts with `SBOTeam_`. The inventory and a pickup left in the world hold such names. So does the game's record
-  of limited buys (`SBShopHistory`). The team shop sells each item once, so that record may keep the item's name after
-  the buy. Nobody has checked yet. The save may then stay a co-op save after EVE no longer holds the item. The refusal
-  names each one;
+  that starts with `SBOTeam_`. The inventory and a pickup left in the world hold such names. The game's record of
+  limited buys (`SBShopHistory`) keeps a bought item's name for good: a sell does not take it out. That record is left
+  out, so the save stops being a co-op save once EVE no longer holds the item. The refusal names each one;
 - refuses it, before it writes anything, when any other name in the save starts with `DLC02_` (names that start with
   `Zone_DLC02_` excepted): the rows of the area's zones the save keeps once it has played there, such as an enemy's
   saved death, an opened box, a door's state or a pickup. None of the user's 15 released-game saves holds such a name.
