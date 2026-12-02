@@ -992,6 +992,30 @@ return run('page', {
         step(0.05)
         eq(stills[#stills], false, 'a wheel notch')
     end,
+    -- Review of fb992dc3: the reads where the Equipment page comes up again (another tab, then Equipment) with the
+    -- pointer still are no still reads for EquipPage.SENSE s: the list notes the focused LookButton and our buttons
+    -- unlock SB's tiles (SB runs its tiles' lock check in its own calls, not only after input).
+    reads_after_the_page_comes_up_again_are_not_still = function()
+        local p, s, L, _, _, B = make({})
+        s.mouse = {500, 700}
+        local stills, bstills = {}, {}
+        L.tick = function(still) stills[#stills + 1] = still; return L.kind end
+        B.tick = function(still) bstills[#bstills + 1] = still end
+        local function step(secs) for _ = 1, math.floor(secs / 0.05) do s.now = s.now + 0.05; p.tick() end end
+        step(EquipPage.SENSE + 0.2)
+        eq(stills[#stills], true, 'still on the page') eq(bstills[#bstills], true)
+        s.page = 2
+        step(1)
+        s.page = 1
+        stills, bstills = {}, {}
+        step(EquipPage.SENSE - 0.1)
+        ok(#stills >= 3 and #bstills >= 3, #stills .. ' list reads')
+        for i = 1, #stills do eq(stills[i], false, 'list read ' .. i .. ' after the page came up') end
+        for i = 1, #bstills do eq(bstills[i], false, 'buttons read ' .. i .. ' after the page came up') end
+        step(EquipPage.SENSE)
+        eq(stills[#stills], true, 'still again after SENSE s') eq(bstills[#bstills], true)
+        eq(count(s.logs, 'equip: the reads as the page comes up count as input (review of fb992dc3)'), 1)
+    end,
     -- forget on a tab change (or the menu closing) closes the region list and puts SB's widgets back.
     a_tab_change_closes_the_region_page = function()
         local p, s, _, _, _, _, R = on_button({}, 'legs')

@@ -731,8 +731,10 @@ function Buttons.new(o)
     function self.building() return build~=nil end
     -- The buttons for o.shown() on the live pause menu, made again when the menu or the regions changed.
     -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): perf round 13 (run32:
-    -- buttons 0.3 KB a pass idle on the top screen) SB's tiles are not unlocked again (SB locks one at its own refresh,
-    -- after input).
+    -- buttons 0.3 KB a pass idle on the top screen) SB's tiles are not unlocked again. SB's lock check FUN_141dd0d00
+    -- (FUN_141dd0f00 on its 14 tiles) runs in its list open FUN_141dc0110, in FUN_141db5590, in its logic's vtable
+    -- entry FUN_141db38a0 and at the end of an unlock presentation FUN_141dbd430 [V Ghidra 26123051]; the page counts
+    -- the reads as it comes up as input (review of fb992dc3).
     function self.tick(still)
         local m=o.master and U.valid(o.master())
         if not m then return end

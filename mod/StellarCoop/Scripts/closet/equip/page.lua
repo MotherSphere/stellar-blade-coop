@@ -2424,6 +2424,15 @@ function EquipPage.new(o)
             local was=up
             local equip=o.pause_page()==1
             up=equip or salon.shown()
+            -- Review of fb992dc3: off the page each read counts as input, so the reads for EquipPage.SENSE s after the
+            -- page comes up (another tab or the game, then Equipment) are no still reads. SB runs its tiles' lock check
+            -- FUN_141dd0d00 in its own calls (its list open, its logic's vtable entry FUN_141db38a0, the unlock end
+            -- FUN_141dbd430 of its logic tick) [V Ghidra 26123051]: those reads unlock its tiles and note the focus.
+            if not up then sense.at=t
+            elseif not was and not pace.up_said then
+                pace.up_said=true
+                log('equip: the reads as the page comes up count as input (review of fb992dc3)')
+            end
             -- B15: our buttons from the first read (their rows before SB fills its Comrades tiles); the build spreads
             -- its tiles. Our buttons never stop the page's reads: one line a Lua load when they raise.
             if equip then

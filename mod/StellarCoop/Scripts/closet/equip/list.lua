@@ -994,7 +994,8 @@ function List.new(o)
     -- Face Decorations), the detail panel written on ours; the kind.
     -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): perf round 13 (run32:
     -- list 0.3 KB a pass idle on the top screen, the seven LookButtons asked at each read while a tile of ours held the
-    -- focus) off a list the focused LookButton is not asked (the focus moves with input only).
+    -- focus) off a list the focused LookButton is not asked (the focus moves with input; the reads as the page comes
+    -- up count as input: review of fb992dc3).
     function self.tick(still)
         local m=o.master and U.valid(o.master())
         if m and named(m,m_named)~=mname then self.forget(); mname,missing=m_named.full,{} end
