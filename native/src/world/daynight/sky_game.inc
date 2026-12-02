@@ -103,7 +103,7 @@ __declspec(noinline) bool sky_moved() {
          sky_writer.moved(at<uintptr_t>(settings + sky::kArray), at<int32_t>(settings + sky::kNum));
 }
 // Each frame one clock read; while the array holds our values, the watch too (two SB calls, six reads). A pass each
-// kPassMs, in the frame the array changed, or each frame while a glide runs on our array. A map with no element glides
+// kPassMs, in the frame the array changed, or each frame while a glide or a lightning flash runs on our array. A map with no element glides
 // its printed light at the kPassMs passes. coop off asks for SB's light back: tick.cpp calls this after it only
 // while the array still holds our values. The first fault latches the cycle off for the run, after one try to put
 // SB's values back.
@@ -129,7 +129,7 @@ void sky_tick() {
   __try {
     if (idle)
       sky_zone_off();
-    else if (due || sky_writer.gliding() || sky_moved())
+    else if (due || sky_writer.gliding() || sky_writer.flashing(now_ms()) || sky_moved())
       sky_body(want);
   } __except (fault_filter(GetExceptionInformation(), sky_fault_code, sky_fault_rva, sky_fault_address)) {
     sky_faulted = true;

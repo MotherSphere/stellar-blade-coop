@@ -1805,7 +1805,9 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   once in a world no pass drew in yet; a waiting array stopping a running glide; the ask's packed word with every
   field at its largest; a pass with the weather asked under a clear sky writing what one without it writes; rain's
   light and fog on a sunlit element, nothing on a covered one or on the gated path, finite values, max opacity at 1 or
-  under, photo mode holding the rain past its end, an off putting the fog fields back;
+  under, photo mode holding the rain past its end, an off putting the fog fields back; a storm's lightning flash as two
+  40 ms pulses (2 flashes a bolt), the pass each frame from a bolt seen coming until the unlit values are back, no
+  flash without a bolt, in rain, in a held sky or without the weather in the ask;
 - `game_worldclock_test`: the world clock and the weather calendar (`game/worldclock.h`): the hour and the day at :02,
   the region table's rows of 48 in index order, the same weather twice for 1000 hashed times, the rain, storm and snow
   rates over 100,000 game days (no rain in the Great Desert, on Spire 4 or in Matrix XIII, no toxic storm in Xion or

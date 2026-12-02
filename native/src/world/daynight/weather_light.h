@@ -15,8 +15,14 @@ namespace coop::sky {
 // A written value stays finite and non-negative.
 inline float wx_clean(double x) { return std::isfinite(x) && x > 0 ? static_cast<float>(x) : 0.0f; }
 
+// A bolt's flash at age ms after it (DESIGN-A 4.2, to tune in game): two 40 ms pulses, at 0 and at 80 ms, so one bolt
+// gives 2 flashes and the calendar's one bolt per 10 s window at most keeps them under 3 a second (WCAG 2.3.1).
+constexpr uint32_t kFlashMs = 120;
+inline double flash_at(uint32_t age_ms) { return age_ms < 40 || (age_ms >= 80 && age_ms < kFlashMs) ? 1 : 0; }
+
 inline void weather_light(Values &v, const worldclock::Weather &w) {
-  if (w.kind != worldclock::Kind::rain || !(w.amount > 0))
+  const bool storm = w.kind == worldclock::Kind::storm;
+  if ((w.kind != worldclock::Kind::rain && !storm) || !(w.amount > 0))
     return;
   // DESIGN-A 4.1, values to tune in game: the sun and directional inscattering lose 60 %, the sky light 25 %, the fog
   // colour goes half way to grey, the density gets 2.5 times, the max opacity goes 30 % of the way to 1.
@@ -31,6 +37,10 @@ inline void weather_light(Values &v, const worldclock::Weather &w) {
   v.density = wx_clean(v.density * (1 + 1.5 * a));
   const float opacity = wx_clean(v.max_opacity + (1 - v.max_opacity) * 0.3 * a);
   v.max_opacity = opacity > 1 ? 1.0f : opacity; // No clamp in SB's fog copy (env.md, stage 3 build read).
+  // A storm is rain at its amount (its peak is 1.0) plus the flash of its last bolt on sun and sky light.
+  const double f = storm && w.bolt.n ? flash_at(w.bolt.age_ms) : 0;
+  v.sun = wx_clean(v.sun * (1 + 3 * f));
+  v.sky = wx_clean(v.sky * (1 + 3 * f));
 }
 
 } // namespace coop::sky
