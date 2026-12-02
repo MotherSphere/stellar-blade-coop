@@ -9,7 +9,7 @@ The server side is SBO-Server's `docs/relay.md`, realm wire revision 1. The mod'
 ## Commands
 
 - `coop realm on` joins the shared world on the current map. The game signs in to SBO first when it holds no valid
-  sign-in. A build without the sign-in answers `realm on refused` in `coop-link.log`.
+  sign-in. A build without the sign-in refuses it on screen and with `realm on refused` in `coop-link.log`.
 - `coop realm off` leaves it. The game sends `bye` three times, so the relay frees the seat at once.
 - `coop realm` or `coop realm status` shows the native part's `realm=` line.
 
@@ -58,6 +58,9 @@ A live session that ends:
 - `bye server_stop`: a new join at once.
 - `bye replaced`: another game of hers took the seat. Notice: You joined the shared world from another game.
 - `bye wire`, `bye caps`, `bye flood`: the realm closes. The log names the reason.
+
+A refusal, a ban, an update, the host's absence, a replaced seat or a closed session waits for `coop realm on`: a map
+change does not join again. A join answer that comes after a map change is dropped. The game joins on the new map.
 - No `welcome` after 10 hellos: a new join after the backoff.
 
 The joined flag stays on for 60 s after a lost session. Past that the notice says: Lost the SBO server. Your game
@@ -91,7 +94,7 @@ The status line, written at each change:
 
 ```
 realm=<off|signing|joining|hello|on|lost|closed> joined=<0|1> map=<hex8> r=<hex8> ch=<n> n=<roster> rtt=<ms>
-      mid=<n> far=<n> err=<word or -> note=<count>:<notice> until=<unix s>
+      mid=<n> far=<n> err=<word or -> note=<count>:<notice> until=<unix s> signin=<0|1>
 ```
 
 `coop-link.log` gets a line for each join answer (`realm join: ok`, `realm join: region_closed`), the session's
