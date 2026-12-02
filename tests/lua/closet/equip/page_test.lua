@@ -4872,6 +4872,34 @@ return run('page', {
         ok(reads >= 4, reads .. ' focus reads while D-pad Right is held')
         EquipPage.TICK = tick
     end,
+    -- Perf round 14 (run33: f_sb 0.7 KB a pass idle on the Nano Suit Custom page): under a region page with no input
+    -- SB's list is read once an EquipPage.TICK s; shown again by SB it is Hidden within that.
+    a_quiet_region_page_reads_sbs_list_once_a_tick = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s, L, _, _, B, R = make({})
+        L.kind = nil
+        s.W.inven.vis = 1
+        s.now = 1; p.tick()
+        B.focus_id = 'head'; p.tick(); p.pad('select'); p.tick()
+        eq(R.opens[#R.opens], 'head', 'the Head page')
+        local function step(secs) for _ = 1, math.floor(secs / 0.009) do s.now = s.now + 0.009; p.tick() end end
+        local lv = s.W.lv
+        local vis, reads = lv.IsVisible, 0
+        local good, why = pcall(function()
+            step(EquipPage.SENSE + 0.05)
+            lv.IsVisible = function(...) reads = reads + 1; return vis(...) end
+            step(3)
+            ok(reads <= math.ceil(3 / EquipPage.TICK) + 2, reads .. " reads of SB's list in 3 s with no input")
+            lv.vis = 0 -- SB showed its list again.
+            step(EquipPage.TICK + 0.02)
+            eq(lv.vis, 2, 'Hidden again within a TICK')
+            eq(count(s.logs, "equip: SB's list under a closet page read once a TICK with no input (perf round 14)"), 1)
+        end)
+        lv.IsVisible = vis
+        EquipPage.TICK = tick
+        if not good then error(why, 0) end
+    end,
     -- Perf round 14 (run33: f_focus 0.5 KB a pass on the idle Drone list): while SB's list shows, the frames between
     -- the list reads do not ask our tiles' focus; on the grid they do.
     no_tile_focus_read_between_reads_while_sbs_list_shows = function()

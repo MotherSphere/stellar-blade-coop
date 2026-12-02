@@ -2591,7 +2591,18 @@ function EquipPage.new(o)
                 end
             end
             local inven_r,sb=nil,nil
-            if r then inven_r,sb=pace.sb_widgets() end
+            -- Perf round 14 (run33: f_sb 0.7 KB a pass idle on the Nano Suit Custom page): with no input for
+            -- EquipPage.SENSE s SB's list and frame are read once an EquipPage.TICK s, not each frame (SB shows them
+            -- again after its tile's focus change, which follows input).
+            local quiet=t-sense.at>=EquipPage.SENSE
+            if r and (not quiet or t>=(sense.sbv_at or -math.huge)) then
+                sense.sbv_at=t+EquipPage.TICK
+                inven_r,sb=pace.sb_widgets()
+                if quiet and not sense.sbv_said then
+                    sense.sbv_said=true
+                    log("equip: SB's list under a closet page read once a TICK with no input (perf round 14)")
+                end
+            end
             if sb and sb:IsVisible() then
                 local e=stack[#stack]
                 if e.sb_vis==nil then pcall(function() e.sb_vis=sb:GetVisibility() end) end -- SB's own, for put_back.
