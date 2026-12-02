@@ -1392,7 +1392,9 @@ function EquipPage.new(o)
         -- B37 (game check of ffff77e3: SB's 'Unequip' (Space) on Custom rows): on the Custom list Space is our select
         -- (region_select: our outfit on or off, display only); SB's Confirm, its state 2 handler FUN_141db7110 that
         -- equips or unequips the selected row of SB's hidden list (its worn suit when the list opened on it) [V Ghidra
-        -- 26123051: bound at state 2's entry +0x28 by FUN_141db0f80, LEA at 0x141db1259], is kept from SB by hold 1.
+        -- 26123051: bound at state 2's entry +0x28 by FUN_141db0f80, LEA at 0x141db1259; it calls FUN_141dcbd40 with
+        -- the list's selected index (0x141db7164), the function that reads 'BodySuitUnEquip' (0x145c2b610)], is kept
+        -- from SB by hold 1.
         -- Without the native hold (an older DLL, another mod in its slot, a fault: SB gets every action) the list does
         -- not open, so no press of ours can reach SB's worn suit.
         if not pace.held then
