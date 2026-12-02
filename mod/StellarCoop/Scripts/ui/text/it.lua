@@ -42,7 +42,7 @@ return {
         photo_pause='Pausa foto (sperimentale)',menu='Menu co-op',hangup='Riaggancia',status_overlay='Riga di stato',
         race_key='Piazza un checkpoint',
         bike='Moto',bike_key='Sali o scendi dalla moto',bike_pose='Posa in moto (test)',
-        gun_mode='Modalità fucile',gun_key='Estrai o riponi il fucile',daynight='Giorno e notte',
+        gun_mode='Modalità fucile',gun_key='Estrai o riponi il fucile',daynight='Giorno e notte',weather='Meteo',
         pause_tab='Scheda Online nel menu di pausa',
         hide_popups='Nascondi i popup online',
         spectate='Guarda un amico quando cado',
@@ -138,6 +138,7 @@ return {
             ..'una cassa mobile. Impostalo su 0 (il valore di Stellar Blade UE4SS 1.3).',
         cache="In UE4SS-settings.ini, bUseUObjectArrayCache è attivo: può causare scatti e crash all'avvio. Impostalo "
             .."su false (il valore di Stellar Blade UE4SS 1.3)."},
+    weather={lock='Meteo e ciclo giorno/notte restano attivi in una sessione online.'},
     module_off='%s: caricamento non riuscito, fuori servizio fino al prossimo caricamento della mod. Il motivo è in '
         ..'UE4SS.log.',
     modules={['online.partner']='Il fantasma',['online.modes.nightop']='Operazione notturna',

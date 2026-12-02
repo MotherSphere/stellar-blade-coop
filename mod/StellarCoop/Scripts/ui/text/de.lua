@@ -42,7 +42,7 @@ return {
         photo_pause='Fotomodus-Pause (experimentell)',menu='Koop-Menü',hangup='Auflegen',status_overlay='Statuszeile',
         race_key='Renn-Checkpoint setzen',
         bike='Motorrad',bike_key='Motorrad besteigen oder verlassen',bike_pose='Fahrpose (Test)',
-        gun_mode='Gewehrmodus',gun_key='Gewehr ziehen oder wegstecken',daynight='Tag und Nacht',
+        gun_mode='Gewehrmodus',gun_key='Gewehr ziehen oder wegstecken',daynight='Tag und Nacht',weather='Wetter',
         pause_tab='Online-Tab im Pausenmenü',
         hide_popups='Popups online ausblenden',
         spectate='Freund zuschauen, wenn ich falle',
@@ -142,6 +142,7 @@ return {
             ..'Kiste loslässt. Setz es auf 0 (der Wert von Stellar Blade UE4SS 1.3).',
         cache='In UE4SS-settings.ini ist bUseUObjectArrayCache an: Das kann Ruckler und Abstürze beim Start '
             ..'verursachen. Setz es auf false (der Wert von Stellar Blade UE4SS 1.3).'},
+    weather={lock='Wetter und Tag/Nacht bleiben in einer Online-Sitzung an.'},
     module_off='%s: Laden fehlgeschlagen, aus bis zum Neuladen des Mods. UE4SS.log nennt den Grund.',
     modules={['online.partner']='Der Geist',['online.modes.nightop']='Nächtlicher Einsatz',
         ['fight.bosses']='Entfernte Gegner',['online.group']='Gruppenspiel',['online.modes.race']='Doro-Rennen',

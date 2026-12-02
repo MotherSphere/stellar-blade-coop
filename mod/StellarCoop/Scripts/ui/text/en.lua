@@ -39,7 +39,7 @@ return {
         follow_host='Follow the host',follow_key='Travel to the host',menu='Co-op menu',hangup='Hang up',
         status_overlay='Status line',race_key='Set a race checkpoint',
         bike='Bike',bike_key='Get on or off the bike',bike_pose='Riding pose (test)',
-        gun_mode='Gun mode',gun_key='Bring out or put away the rifle',daynight='Day and night',
+        gun_mode='Gun mode',gun_key='Bring out or put away the rifle',daynight='Day and night',weather='Weather',
         pause_tab='Online tab in the pause menu',
         hide_popups='Hide popups online',
         spectate='Watch a friend when I fall',
@@ -147,6 +147,7 @@ return {
             ..'to false (the Stellar Blade UE4SS 1.3 value).'},
     -- The notice for a module that failed to load (main/loader.lua), said once by main/pass.lua: %s is its name in
     -- modules, which holds one for each module of main.lua's list.
+    weather={lock='Weather and day/night stay on in an online session.'},
     module_off='%s is off until the mod reloads: it failed to load. UE4SS.log says why.',
     modules={['online.partner']='The ghost',['online.modes.nightop']='Night Operation',['fight.bosses']='Cut enemies',
         ['online.group']='Group play',['online.modes.race']='Doro races',['eve']="EVE's cut moves",

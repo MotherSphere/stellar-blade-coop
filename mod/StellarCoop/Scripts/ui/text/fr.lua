@@ -40,7 +40,7 @@ return {
         follow_host="Suivre l'hôte",follow_key="Rejoindre l'hôte",menu='Menu co-op',hangup='Raccrocher',
         status_overlay="Ligne d'état",race_key='Poser un point de contrôle',
         bike='Moto',bike_key='Monter ou descendre de la moto',bike_pose='Pose sur la moto (test)',
-        gun_mode='Mode fusil',gun_key='Sortir ou ranger le fusil',daynight='Jour et nuit',
+        gun_mode='Mode fusil',gun_key='Sortir ou ranger le fusil',daynight='Jour et nuit',weather='Météo',
         pause_tab='Onglet En ligne du menu pause',
         hide_popups='Masquer les popups en ligne',
         spectate='Regarder un ami quand je tombe',
@@ -138,6 +138,7 @@ return {
             ..'caisse mobile. Réglez-le sur 0 (valeur de Stellar Blade UE4SS 1.3).',
         cache='Dans UE4SS-settings.ini, bUseUObjectArrayCache est activé : saccades et plantages possibles au '
             ..'démarrage. Réglez-le sur false (valeur de Stellar Blade UE4SS 1.3).'},
+    weather={lock='La météo et le cycle jour/nuit restent actifs en session en ligne.'},
     module_off="%s : échec du chargement, hors service jusqu'au rechargement du mod. UE4SS.log dit pourquoi.",
     modules={['online.partner']='Le fantôme',['online.modes.nightop']='Opération nocturne',
         ['fight.bosses']='Ennemis coupés',['online.group']='Jeu en groupe',['online.modes.race']='Courses de Doro',

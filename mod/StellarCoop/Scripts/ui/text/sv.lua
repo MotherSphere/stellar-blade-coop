@@ -41,7 +41,7 @@ return {
         photo_pause='Paus i fotoläget (experimentell)',menu='Co-op-meny',hangup='Lägg på',status_overlay='Statusrad',
         race_key='Sätt en checkpoint',
         bike='Motorcykel',bike_key='Kliv på eller av motorcykeln',bike_pose='Körställning (test)',
-        gun_mode='Gevärsläge',gun_key='Ta fram eller lägg undan geväret',daynight='Dag och natt',
+        gun_mode='Gevärsläge',gun_key='Ta fram eller lägg undan geväret',daynight='Dag och natt',weather='Väder',
         pause_tab='Online-flik i pausmenyn',
         hide_popups='Dölj popup-fönster online',
         spectate='Titta på en vän när jag faller',
@@ -133,6 +133,7 @@ return {
             ..'Sätt den till 0 (värdet i Stellar Blade UE4SS 1.3).',
         cache='I UE4SS-settings.ini är bUseUObjectArrayCache på: det kan ge hack och krascher vid start. Sätt den till '
             ..'false (värdet i Stellar Blade UE4SS 1.3).'},
+    weather={lock='Väder och dag/natt förblir på i en onlinesession.'},
     module_off='%s: laddningen misslyckades, av tills modden laddas om. UE4SS.log säger varför.',
     modules={['online.partner']='Spöket',['online.modes.nightop']='Nattinsats',['fight.bosses']='Borttagna fiender',
         ['online.group']='Gruppspel',['online.modes.race']='Dorolopp',['eve']='EVEs borttagna rörelser',

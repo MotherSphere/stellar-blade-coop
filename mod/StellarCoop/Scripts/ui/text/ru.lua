@@ -41,7 +41,7 @@ return {
         photo_pause='Пауза фоторежима (эксперимент)',menu='Меню кооператива',hangup='Повесить трубку',
         status_overlay='Строка статуса',race_key='Поставить контрольную точку',
         bike='Мотоцикл',bike_key='Сесть на мотоцикл или слезть',bike_pose='Поза на мотоцикле (тест)',
-        gun_mode='Режим винтовки',gun_key='Достать или убрать винтовку',daynight='День и ночь',
+        gun_mode='Режим винтовки',gun_key='Достать или убрать винтовку',daynight='День и ночь',weather='Погода',
         pause_tab='Вкладка «Онлайн» в меню паузы',
         hide_popups='Скрывать всплывающие окна онлайн',
         spectate='Смотреть за другом после падения',
@@ -136,6 +136,7 @@ return {
             ..'0, как в Stellar Blade UE4SS 1.3.',
         cache='В UE4SS-settings.ini включен bUseUObjectArrayCache: возможны фризы и вылеты при запуске. Поставьте '
             ..'false, как в Stellar Blade UE4SS 1.3.'},
+    weather={lock='В онлайн-сессии погода и смена дня и ночи остаются включены.'},
     module_off='%s: ошибка загрузки, отключено до перезагрузки мода. Причина в UE4SS.log.',
     modules={['online.partner']='Призрак',['online.modes.nightop']='Ночная операция',
         ['fight.bosses']='Вырезанные враги',['online.group']='Групповая игра',['online.modes.race']='Гонки Доро',

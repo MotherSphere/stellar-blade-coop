@@ -154,7 +154,8 @@ Every command starts with `coop`. Each answer goes to `UE4SS.log` as a `[Stellar
 | `coop quests probe\|record\|replay` | Shared quests' solo test tools (experimental, co-op save only) |
 | `coop quests force <number>` | As the guest, make the step that quest holds for your own kill, or for a place the game's tables cannot give, where you stand; type it twice within 10 s |
 | `coop world on\|off\|status` | The [shared world](world/objects.md) (experimental, on by default): `on` and `off` until the mod reloads, whatever `shared_world` says; `status` prints the `world=` line |
-| `coop daynight [on\|off\|status\|hour <h>]` | The [day and night cycle](world/daynight-internals.md) (on by default, untested in game; a test tool, never written to `coop-settings.txt`): alone or `status`, one line with the request and its reason, the map's row, the native part's hour and sun and the real minutes until the next night; `off` gives Stellar Blade's own light and `on` the clock again, until another word or a Lua reload; `hour <h>` pins the hour, 0 to under 24 with decimals (`13.5` is 13:30), until `on`, `off` or a Lua reload, refused while `daynight=off`; any save |
+| `coop daynight [on\|off\|status\|hour <h>]` | The [day and night cycle](world/daynight-internals.md) (on by default, untested in game; a test tool, never written to `coop-settings.txt`): alone or `status`, one line with the request and its reason, the map's row, the native part's hour and sun and the real minutes until the next night; `off` gives Stellar Blade's own light and `on` the clock again, until another word or a Lua reload; `hour <h>` pins the hour, 0 to under 24 with decimals (`13.5` is 13:30), until `on`, `off` or a Lua reload, refused while `daynight=off` in solo; `off` refused outside solo; any save |
+| `coop weather [status\|forecast\|set <kind> [hours]\|clear]` | The [weather](world/weather.md) (on by default, untested in game): alone or `status`, the weather here as the native part prints it; `forecast`, every region's spells in the next 120 real minutes in local time; `set <kind> [hours]` (a test tool: `clear`, `rain`, `storm`, `snow`, `sand`, `toxic` or `wind`, for 1 to 24 game hours, 4 by default) puts a test spell on this map's region; `clear` takes the test spells away. `set` and `clear` work in solo only. Never written to `coop-settings.txt`; any save |
 | `coop teamshop` | The [team shop](world/teamshop.md): the game's own shop screen with the outfits the SBO team sells for gold (untested in game, co-op save only) |
 | `coop scenes on\|off\|status` | [Story together](story/together.md) (experimental, on by default): `on` and `off` until the mod reloads, whatever `shared_story` says; `status` prints the `story=` line |
 | `coop freeze <seconds>` / `coop freeze off` | Hold the [synced photo mode](players/playing-with-a-friend.md#synced-photo-mode)'s pause alone, 1 to 3600 s |
@@ -557,6 +558,9 @@ line the mod writes to its logs. `coop-status.txt` in the mod folder holds the s
 - Day and night: `sky=<state> h=<hour> el=<sun's elevation> ...`, the [day and night cycle](world/daynight-internals.md#the-request-and-the-status-line)'s
   state, hour, sun and moon, light factors and env volumes. Its changes are not logged as `link:` lines: its hour moves
   each second.
+- Weather: `wx=<state> r=<region> k=<kind> a=<amount> ...` and `wxf=<region>:<kind>:<from>:<to>;...`, the
+  [weather](world/weather-internals.md#the-status-lines) here and the coming spells. Their changes are not logged as
+  `link:` lines: the amount moves every 250 ms.
 - Photo mode: `photo=<0|1|s|c> peer_photo=<0|1|s|c> frozen=<0|1> sync=<both|notice|off>`: yours and your friend's (`s`
   for selfie mode, `c` on the host while a cutscene plays: the [cutscene wait](players/playing-with-a-friend.md#cutscene-wait)), whether your game holds
   the photo pause (`coop freeze` holds it too), and the `photo_sync` your friend gets (`notice` when your game cannot

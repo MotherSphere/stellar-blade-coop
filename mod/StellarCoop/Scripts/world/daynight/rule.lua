@@ -68,14 +68,17 @@ Rule.NIGHT_DOME_AT=-4 -- Where the moon takes over from the sun (world/daynight/
 
 function Rule.row(map) return map and Rule.MAPS[map] or nil end
 
--- The request for the native part with its reason, for s={setting, test ('on'|'off'|nil), pinned (minute|nil), map,
--- photo, frozen, night, lobby, story_night}. First match wins. SB's screens, talks and cutscenes are no input: the
+-- The request for the native part with its reason, for s={setting, test ('on'|'off'|nil), solo, pinned (minute|nil),
+-- map, photo, frozen, night, lobby, story_night}. First match wins. The setting and coop daynight off count in solo
+-- only (solo nil: no link, solo): an online session, a match and the realm keep the cycle. SB's screens, talks and cutscenes are no input: the
 -- world stays in view behind them (SB's menu studio has no sun and no fog). Photo mode holds the hour, so does frozen:
 -- our pause tag held for another player's photo mode, the host's cutscene or coop freeze (the status's photo line,
 -- frozen=1).
 function Rule.decide(s)
     local row=Rule.row(s.map)
-    local off=not s.setting and 'daynight=off' or s.test=='off' and 'coop daynight off' or not s.map and 'no map'
+    local solo=s.solo~=false
+    local off=not s.setting and solo and 'daynight=off' or s.test=='off' and solo and 'coop daynight off'
+        or not s.map and 'no map'
         or (not row or row.cycle~='on') and 'fixed map' or s.lobby and 'SBO lobby'
         or s.story_night and 'Xion story night'
     if off then return 'sky off',off end
@@ -85,6 +88,14 @@ function Rule.decide(s)
     if s.pinned then return 'sky hour '..s.pinned..tail,'pinned' end
     if s.night then return 'sky hour 0'..tail,'Night Operation' end
     return 'sky cycle'..tail,'clock'
+end
+
+-- Copy of world/weather/rule.lua's solo, for world.daynight.
+-- Solo, for s={mode, members (link.members()), match (link.match()), realm}: no member linked (hosting with nobody
+-- linked counts), no match, no realm join (false until a realm module exists).
+function Rule.solo(s)
+    for _,m in ipairs(s.members or {}) do if m.linked then return false end end
+    return s.match==nil and not s.realm
 end
 
 -- The sky= line of the native status as a table (numbers, tint a list of 3, moon and seen booleans), or nil when the

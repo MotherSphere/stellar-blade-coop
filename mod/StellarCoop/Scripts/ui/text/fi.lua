@@ -40,7 +40,7 @@ return {
         photo_pause='Kuvaustilan tauko (kokeellinen)',menu='Co-op-valikko',hangup='Lopeta puhelu',
         status_overlay='Tilarivi',race_key='Aseta kilvan rastipiste',
         bike='Moottoripyörä',bike_key='Nouse pyörän kyytiin tai pois',bike_pose='Ajoasento (testi)',
-        gun_mode='Kivääritila',gun_key='Ota kivääri esiin tai pane pois',daynight='Päivä ja yö',
+        gun_mode='Kivääritila',gun_key='Ota kivääri esiin tai pane pois',daynight='Päivä ja yö',weather='Sää',
         pause_tab='Online-välilehti taukovalikossa',
         hide_popups='Piilota ponnahdusikkunat verkossa',
         spectate='Katso ystävää, kun kaadun',
@@ -136,6 +136,7 @@ return {
             ..'siirrettävästä laatikosta. Aseta arvoksi 0 (Stellar Blade UE4SS 1.3:n arvo).',
         cache='UE4SS-settings.ini: bUseUObjectArrayCache on päällä. Se voi aiheuttaa nykimistä ja kaatumisia '
             ..'käynnistyksessä. Aseta arvoksi false (Stellar Blade UE4SS 1.3:n arvo).'},
+    weather={lock='Sää ja vuorokausirytmi pysyvät päällä verkkoistunnossa.'},
     module_off='%s: lataus epäonnistui, pois päältä, kunnes modi latautuu uudelleen. UE4SS.log kertoo syyn.',
     modules={['online.partner']='Haamu',['online.modes.nightop']='Yöoperaatio',['fight.bosses']='Poistetut viholliset',
         ['online.group']='Ryhmäpeli',['online.modes.race']='Doro-kilvat',['eve']='EVEn poistetut liikkeet',

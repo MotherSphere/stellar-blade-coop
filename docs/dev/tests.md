@@ -54,7 +54,8 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/modes/photohunt/`: `board`, `game`, `model`, `off`, `photohunt`, `records`, `round`, `targets`;
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
-`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
+`world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `commands`, `off`, `rule`, `weather`,
+`wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
 `ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
 `wheel`; `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
@@ -1156,7 +1157,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
 
 ### Link
 
-- `link_protocol_test`: the text protocol, with a fuzz loop, the requests from Lua (`coop fight` with its `place`,
+- `link_protocol_test`: the sky request's tail (`<dark> <wx> <region>`) with its bounds, the weather requests (`want`,
+  `set`, `clear`, `bench`) and those it refuses; the text protocol, with a fuzz loop, the requests from Lua (`coop fight` with its `place`,
   `aggro-host`, `bosses <boss %>`, `finish-host` (only right after the bosses percent), `reactions`, `resist`,
   `spawns`, `extra <n>` and `filter` words,
   `fight stagger <0|1> <0|1>` and its `pilot` requests, `test target` and the boss tests included; `coop fight pvp` and
@@ -1788,7 +1790,16 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   originals back; the direction a unit vector through the moon's swap; the light the status line prints during a
   glide; a new world, a clock that steps back and an element that comes during a glide; a glide with no element; a
   change under SB's forced settings gliding once they end, a forced pass stopping a running glide; a change drawn at
-  once in a world no pass drew in yet; a waiting array stopping a running glide;
+  once in a world no pass drew in yet; a waiting array stopping a running glide; the ask's packed word with every
+  field at its largest; a pass with the weather asked under a clear sky writing what one without it writes;
+- `game_worldclock_test`: the world clock and the weather calendar (`game/worldclock.h`): the hour and the day at :02,
+  the region table's rows of 48 in index order, the same weather twice for 1000 hashed times, the rain, storm and snow
+  rates over 100,000 game days (no rain in the Great Desert, on Spire 4 or in Matrix XIII, no toxic storm in Xion or
+  the halls), the spell lengths, the ramp over the first and last game hour, a spell across midnight, the mist on its
+  regions only, the aurora on about one night in 8, a bolt in a quarter of the windows and none under a storm of 0.5,
+  thunder's delay, the overrides' glide in and out, the newest winning, the oldest dropped, the forecast in time order,
+  the offset rules and their slew, 20 spells pinned;
+- `world_weather_weather_test`: the weather's state words and its `wx=` and `wxf=` lines (`world/weather/weather.h`);
 - `cutmenus_items_test`: `coop gift`'s inventory read against a fake image laid out like the pinned build: the FName and
   CityHash64 hashes checked against the game's, a count over two instances and along chains of collisions, an item
   EVE does not carry, no manager, bucket or owner, an instance the manager no longer holds, and hostile memory (a

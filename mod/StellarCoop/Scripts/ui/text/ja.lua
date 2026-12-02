@@ -39,7 +39,7 @@ return {
         photo_pause='フォトモードの一時停止（実験的）',menu='協力プレイメニュー',hangup='電話を切る',status_overlay='ステータス表示',
         race_key='レースのチェックポイント設置',
         bike='バイク',bike_key='バイクに乗る・降りる',bike_pose='乗車ポーズ（テスト）',
-        gun_mode='ライフルモード',gun_key='ライフルを構える・しまう',daynight='昼と夜',
+        gun_mode='ライフルモード',gun_key='ライフルを構える・しまう',daynight='昼と夜',weather='天候',
         pause_tab='ポーズメニューのオンラインタブ',
         hide_popups='オンライン中はポップアップを非表示',
         spectate='倒れたら仲間を観戦',
@@ -128,6 +128,7 @@ return {
             ..'1.3の値）。',
         cache='UE4SS-settings.iniのbUseUObjectArrayCacheがオンです。カクつきや起動時のクラッシュの原因になります。falseにしてください（Stellar Blade UE4SS '
             ..'1.3の値）。'},
+    weather={lock='オンラインセッション中は天候と昼夜がオンのままです。'},
     module_off='%sは読み込みに失敗したため、MODの再読み込みまでオフです。理由はUE4SS.logにあります。',
     modules={['online.partner']='ゴースト',['online.modes.nightop']='夜間オペレーション',['fight.bosses']='カットされた敵',
         ['online.group']='グループプレイ',['online.modes.race']='ドロレース',['eve']='EVEのカットされた動き',['story.scenes']='カットされたシーン',

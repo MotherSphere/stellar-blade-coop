@@ -22,13 +22,20 @@ code or values.
 
 ## The clock
 
-One real hour is one game day, the same for every player. The native part reads the PC's UTC clock
-(`GetSystemTimePreciseAsFileTime`) at each pass:
+One real hour is one game day, the same for every player. The clock is the shared header
+`native/src/game/worldclock.h`, which the [weather](weather-internals.md) reads too. The native part reads the PC's UTC
+clock (`GetSystemTimePreciseAsFileTime`) at each pass and adds the clock offset
+(`native/src/glue/tick/clock_shared.inc`):
 
 ```
-t    = UTC time in seconds since 1970, with its fraction
+t    = UTC time in seconds since 1970, with its fraction, plus the offset
 hour = 24 * (((t - 120) mod 3600) / 3600)          0 <= hour < 24
 ```
+
+The offset comes from Steam's server time (`SteamAPI_ISteamUtils_GetServerRealTime`), read every 60 s on the link
+worker. It is used once the PC clock is more than 3 s off, kept while it stays 1.5 s off or more, dropped under that. The
+game thread moves the offset in use toward a new value by at most 250 ms a real second, so the sun never jumps. Without
+Steam or without that export the offset stays 0.
 
 Midnight falls at :02 past each real hour, sunrise (04:00) at :12, noon at :32 and sunset (20:00) at :52. Lua never
 computes the hour: it reads it from the native status line, so the formula lives in one place. A PC clock one second
@@ -124,8 +131,8 @@ How each kind of sky is dressed:
 
 | Case | Read through | Request |
 | --- | --- | --- |
-| `daynight=off` | the setting | `sky off` |
-| `coop daynight off` | the command | `sky off` |
+| `daynight=off`, in solo | the setting, `link.members()` and `link.match()` | `sky off` |
+| `coop daynight off`, in solo | the command | `sky off` |
 | No EVE (the title screen) | the map read | `sky off` |
 | A map with no row or a fixed one | the table | `sky off` |
 | The SBO lobby in Xion's training room | `sbo.in_lobby()` with no hall | `sky off` |
@@ -135,6 +142,11 @@ How each kind of sky is dressed:
 | `coop daynight hour <h>` | the command | `sky hour <minute> <hz> <H>` |
 | Night Operation runs | `night.running()` | `sky hour 0 <hz> <H>`: midnight |
 | Anything else | | `sky cycle <hz> <H>` |
+
+Solo means no member linked (hosting with nobody linked counts), no match and no realm join (`Rule.solo`, a copy of
+`world/weather/rule.lua`'s). In an online session, a match or the realm, `daynight=off` and `coop daynight off` count for
+nothing. `coop daynight off` is refused there. The weather module says it once with a notice (see
+[Weather: how it works](weather-internals.md#the-solo-rule)).
 
 SB's menus and screens (the pause menu, choice boxes, shops, the map) change nothing: the world stays in view behind
 them, so the cycle's light stays. The menu studio's preset (`UIStudio_NEW_ENV`) has no sun and no fog, so it looks as in
@@ -221,10 +233,17 @@ Lua asks through `coop-request.txt`, a local file that never goes on the wire:
 
 ```
 sky off
-sky cycle <hz> <H>              hz 0 to 30, H 0 to 359, whole degrees
-sky hour <minute> <hz> <H>      minute 0 to 1439 of the game day
+sky cycle <hz> <H> [<dark> <wx> <region>]           hz 0 to 30, H 0 to 359, whole degrees
+sky hour <minute> <hz> <H> [<dark> <wx> <region>]   minute 0 to 1439 of the game day
 sky hold                        the hour the pass before it drew (a pinned one included), kept
 ```
+
+The tail carries the `daynight_dark` setting (0 to 100), `wx` (1 while the weather draws its light, from the weather
+module's `sky_bits()`) and the map's weather region (0 to 9, 127 for none). Lua adds it only when one value differs from
+50, 0, 127, which is what the native part reads for a line without it. The native part packs the ask in one 64-bit word
+(`sky::pack`: mode, minute, horizon, heading, darkness, wx, region). With `wx` set the pass draws the region's weather
+from `worldclock::weather_at` with the weather's overrides and hands each element's values to `sky::weather_light`
+(`native/src/world/daynight/weather_light.h`). In this build that function changes nothing.
 
 `coop-status.txt` gets one line at each worker pass:
 
@@ -330,7 +349,8 @@ uses. Only with the keep off does the material load synchronously on the game th
 
 ## Online
 
-The clock is common, so the cycle sends nothing: no line on the wire, no lobby key, no protocol change. Light is world
+The clock is common, so the cycle sends nothing: no line on the wire, no lobby key. The weather calendar that shares its
+clock is a wire fact (protocol 30). `daynight=off` counts in solo only. Light is world
 state, so it never enters the capture and starts no new generation of the ghost. The hall lobbies follow the clock for
 every member. The free-for-all arena keeps its night. Night Operation pins midnight on every game that runs it. An hour
 pinned by a private match's creator would need a lobby key and a protocol change, so it is left for later.

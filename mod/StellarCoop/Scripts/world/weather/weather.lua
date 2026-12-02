@@ -4,7 +4,8 @@
 -- The weather's engine side (tests/lua/world/weather/weather_test.lua). main/pass.lua's 250 ms loop calls slow(off): it
 -- reads the map when EVE's address changes, decides the state with world/weather/rule.lua and asks the native part
 -- "weather want <state> <region> <exposed>" only when it changes. One log line per change. coop off asks none once,
--- then nothing. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
+-- then nothing. When solo ends it asks weather clear once. weather=off and daynight=off count in solo only: when an
+-- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
 -- tell(build) (a notice in the menu's language).
 local Rule=require('world.weather.rule')
@@ -18,6 +19,7 @@ function Weather.new(o)
     local asked,told=nil,nil -- The last want the native part took; the last log line.
     local eve_at,region=false,nil -- EVE's address (false before the first pass) and her map's region.
     local state,stopped=nil,false
+    local was_solo,locked=nil,false -- Solo at the last pass; the lock on a setting that is off, outside solo.
 
     local function send(want,text)
         if want~=asked then
@@ -42,8 +44,21 @@ function Weather.new(o)
             eve_at=at
             region=her and Regions.of(o.map_of(her)) or nil
         end
+        local solo=o.solo()
+        if was_solo and not solo then o.ask('weather clear') end -- A test spell never outlives solo.
+        was_solo=solo
+        local off=o.settings~=nil and (o.settings.weather==false or o.settings.daynight==false)
+        if (off and not solo)~=locked then
+            locked=not locked
+            if locked then
+                o.log('weather: weather=off or daynight=off stays on outside solo (online session, match or realm)')
+                o.tell(function(w) return w.weather.lock end)
+            else
+                o.log('weather: the settings count again')
+            end
+        end
         local why
-        state,why=Rule.state({region=region,setting_on=o.settings==nil or o.settings.weather~=false,solo=o.solo(),
+        state,why=Rule.state({region=region,setting_on=o.settings==nil or o.settings.weather~=false,solo=solo,
             why=o.why()})
         local _,index=Rule.sky_bits(state,region)
         send('weather want '..state..' '..index..' 0',

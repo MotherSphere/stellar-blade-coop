@@ -40,7 +40,7 @@ return {
         photo_pause='الإيقاف في وضع الصور (تجريبي)',menu='قائمة اللعب التعاوني',hangup='إنهاء المكالمة',
         status_overlay='سطر الحالة',race_key='وضع نقطة تفتيش للسباق',
         bike='الدراجة النارية',bike_key='ركوب الدراجة أو النزول عنها',bike_pose='وضعية القيادة (تجربة)',
-        gun_mode='وضع البندقية',gun_key='إخراج البندقية أو إعادتها',daynight='النهار والليل',
+        gun_mode='وضع البندقية',gun_key='إخراج البندقية أو إعادتها',daynight='النهار والليل',weather='الطقس',
         pause_tab='تبويب «أونلاين» في قائمة الإيقاف',
         hide_popups='إخفاء النوافذ المنبثقة أونلاين',
         spectate='مشاهدة صديق عند سقوطي',
@@ -129,6 +129,7 @@ return {
             ..'0 (قيمة Stellar Blade UE4SS 1.3).',
         cache='bUseUObjectArrayCache مفعّل في UE4SS-settings.ini: قد يسبب تقطعًا وأعطالًا عند البدء. اضبطه على false '
             ..'(قيمة Stellar Blade UE4SS 1.3).'},
+    weather={lock='يبقى الطقس ودورة النهار والليل مفعّلين في الجلسة عبر الإنترنت.'},
     module_off='تعذر تحميل وحدة %s، فهي متوقفة حتى إعادة تحميل التعديل. يذكر UE4SS.log السبب.',
     modules={['online.partner']='الشبح',['online.modes.nightop']='التشغيل الليلي',['fight.bosses']='الأعداء المحذوفين',
         ['online.group']='اللعب الجماعي',['online.modes.race']='سباقات دورو',['eve']='حركات EVE المحذوفة',

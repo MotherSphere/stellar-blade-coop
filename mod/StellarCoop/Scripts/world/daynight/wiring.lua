@@ -25,6 +25,10 @@ M.daynight=require('world.daynight.daynight').new({log=log,ask=function(line) re
     her=function() return U.her(U.valid(require('UEHelpers').GetPlayer())) end,address=U.address,map_of=U.map_of,
     world=function(eve) return U.address(eve:GetWorld()) end,
     photo=M.photo_state,
+    solo=function()
+        local L=M.link
+        return Rule.solo({mode=L and L.mode(),members=L and L.members() or {},match=L and L.match()})
+    end,
     weather=function()
         local w=weather()
         if w and w.sky_bits then return w.sky_bits() end

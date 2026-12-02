@@ -669,6 +669,18 @@ assert(Link.parse_settings('daynight=off').daynight==false and Link.parse_settin
 s,notes=Link.parse_settings('daynight=maybe')
 assert(#notes==1 and notes[1]=="settings: line 1: 'maybe' is not allowed for daynight (use on or off); "
     .."daynight stays on" and s.daynight==true,notes[1])
+-- weather (world/weather/weather.lua) and daynight_dark (world/daynight/daynight.lua): on and 50 by default, right
+-- after daynight in a new file; the darkness a whole number from 0 to 100, a bad value keeps 50 with a line.
+assert(Link.parse_settings('').weather==true and Link.parse_settings(Link.DEFAULT).weather==true)
+assert(Link.parse_settings('').daynight_dark==50 and Link.parse_settings(Link.DEFAULT).daynight_dark==50)
+assert(Link.DEFAULT:find('\ndaynight=on\n# Night darkness[^\n]*\ndaynight_dark=50\n# Weather: on or off, on by '
+    ..'default.[^\n]*\n[^\n]*\nweather=on\n'))
+assert(Link.parse_settings('weather=OFF').weather==false and Link.parse_settings('daynight_dark=0').daynight_dark==0)
+assert(Link.parse_settings('daynight_dark=100').daynight_dark==100)
+for _,bad in ipairs({'101','-1','5.5','dark',''}) do
+    s,notes=Link.parse_settings('daynight_dark='..bad)
+    assert(s.daynight_dark==50 and #notes==1,bad)
+end
 -- The pause menu's Online tab: on by default, last in a new file, its comment right after sbo_lobby.
 assert(Link.parse_settings('').pause_tab==true and Link.parse_settings('pause_tab=OFF').pause_tab==false
     and Link.DEFAULT:find('\nsbo_lobby=on\n# Online tab: on or off, on by default.',1,true)
@@ -709,7 +721,7 @@ assert(Link.parse_settings('').photohunt==true and Link.parse_settings('photohun
 s,notes=Link.parse_settings('photohunt=maybe')
 assert(#notes==1 and notes[1]=="settings: line 1: 'maybe' is not allowed for photohunt (use on or off); "
     .."photohunt stays on" and s.photohunt==true,notes[1])
-assert(Link.DEFAULT:find('\ndaynight=on\n# Shortcut saves, a test tool: on or off, on by default.',1,true)
+assert(Link.DEFAULT:find('\nweather=on\n# Shortcut saves, a test tool: on or off, on by default.',1,true)
     and Link.DEFAULT:find('cannot be taken back',1,true) and Link.DEFAULT:find('\nshortcut_load=on\n'))
 assert(Link.parse_settings('shortcut_load=OFF').shortcut_load==false)
 s,notes=Link.parse_settings('shortcut_load=yes')

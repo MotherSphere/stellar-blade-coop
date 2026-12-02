@@ -42,7 +42,7 @@ return {
         photo_pause='Pausa de fotos (experimental)',menu='Menú co-op',hangup='Colgar',status_overlay='Línea de estado',
         race_key='Poner un punto de control',
         bike='Moto',bike_key='Subir o bajar de la moto',bike_pose='Postura en moto (prueba)',
-        gun_mode='Modo rifle',gun_key='Sacar o guardar el rifle',daynight='Día y noche',
+        gun_mode='Modo rifle',gun_key='Sacar o guardar el rifle',daynight='Día y noche',weather='Clima',
         pause_tab='Pestaña En línea del menú de pausa',
         hide_popups='Ocultar pop-ups en línea',
         spectate='Ver a un amigo al caer',
@@ -137,6 +137,7 @@ return {
             ..'una caja móvil. Cámbialo a 0 (el valor de Stellar Blade UE4SS 1.3).',
         cache='En UE4SS-settings.ini, bUseUObjectArrayCache está activado: puede causar tirones y cierres al iniciar. '
             ..'Cámbialo a false (el valor de Stellar Blade UE4SS 1.3).'},
+    weather={lock='El clima y el ciclo de día y noche siguen activos en una sesión en línea.'},
     module_off='%s: no se pudo cargar. Fuera de servicio hasta que el mod se recargue. UE4SS.log dice por qué.',
     modules={['online.partner']='El fantasma',['online.modes.nightop']='Operación nocturna',
         ['fight.bosses']='Enemigos cortados',['online.group']='Juego en grupo',['online.modes.race']='Carreras de Doro',

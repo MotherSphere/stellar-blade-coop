@@ -137,12 +137,18 @@ achievements, which cannot be taken back.
   moon light takes over and stars come out. Xion swaps to the game's own night dome. Rooms, caves and labs keep their
   own light. Talks, cutscenes and the game's menus show the hour of the world around them, with no change of light when
   they open or close. The NIKKE boss arena, the story places and the Terrace hall keep their fixed light: the Terrace
-  stays a night hall. `daynight=off` (Options, Display) gives each map Stellar Blade's own fixed light, as before.
+  stays a night hall. `daynight=off` (Options, Display) gives each map Stellar Blade's own fixed light in solo play.
   `coop daynight hour <h>` pins an hour for tests. The light moves to a new hour over 2 seconds when photo mode closes,
   when Night Operation starts or ends and when `coop daynight hour` changes the hour. It ran in game on 2026-11-18 on
   v0.11.0-277-gd9bb23bf. Keeping the cycle's light through talks, cutscenes, menus and choice boxes came after that
   build. So did the 2-second glides. Neither has run in game yet (see
   [the day and night cycle](world/daynight-internals.md)).
+- Weather (stage 1, nothing drawn yet): each region gets its own weather from the day and night clock, the same on
+  every PC with no network message. The calendar holds clear days, rain, storms, snow, sandstorms, toxic storms and
+  wind, with a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits, for 7.5 to
+  20 real minutes. `coop weather forecast` lists the next spells. `weather=off` and `daynight=off` count in solo only:
+  online sessions, matches and the realm keep both on. Steam's server time corrects a PC clock more than 3 s off. It has
+  not run in game yet (see [Weather](world/weather.md)).
 - The team shop: `coop teamshop` on a co-op save opens Stellar Blade's own shop screen, the one the vending machines
   open, with outfits made by SBO team members for gold. For now it sells one item: the Gothic Rose suit, the game's cut
   `BS_1000` outfit, for 5000 gold. The game does the buy and puts the suit in EVE's inventory. Each player buys in

@@ -131,6 +131,7 @@ M.OPTIONS={
     range('ui_scale',75,150,5,100),toggle('ui_sounds','on'),
     {key='ui_language',values={'game','english'},default='game'},
     toggle('daynight','on'), -- At once: world/daynight/daynight.lua reads it every 250 ms.
+    toggle('weather','on'), -- At once: world/weather/weather.lua reads it every 250 ms (in solo only).
     {head='chat'},
     toggle('chat','on'),
 }

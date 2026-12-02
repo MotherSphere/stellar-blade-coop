@@ -41,7 +41,7 @@ return {
         photo_pause='Pauza w trybie foto (eksperyment)',menu='Menu co-op',hangup='Rozłącz się',
         status_overlay='Pasek stanu',race_key='Ustaw punkt kontrolny',
         bike='Motocykl',bike_key='Wsiądź na motocykl lub zsiądź',bike_pose='Poza na motocyklu (test)',
-        gun_mode='Tryb karabinu',gun_key='Wyjmij lub schowaj karabin',daynight='Dzień i noc',
+        gun_mode='Tryb karabinu',gun_key='Wyjmij lub schowaj karabin',daynight='Dzień i noc',weather='Pogoda',
         pause_tab='Karta Online w menu pauzy',
         hide_popups='Ukryj wyskakujące okna online',
         spectate='Oglądaj przyjaciela po upadku',
@@ -135,6 +135,7 @@ return {
             ..'ruchomą skrzynię. Ustaw 0 (wartość z Stellar Blade UE4SS 1.3).',
         cache='W UE4SS-settings.ini bUseUObjectArrayCache jest włączone: może powodować przycięcia i awarie przy '
             ..'starcie. Ustaw false (wartość z Stellar Blade UE4SS 1.3).'},
+    weather={lock='Pogoda oraz dzień i noc pozostają włączone w sesji online.'},
     module_off='%s: nie udało się załadować, wyłączono do przeładowania moda. Powód podaje UE4SS.log.',
     modules={['online.partner']='Duch',['online.modes.nightop']='Nocna operacja',['fight.bosses']='Wycięci wrogowie',
         ['online.group']='Gra w grupie',['online.modes.race']='Wyścigi Doro',['eve']='Wycięte ruchy EVE',

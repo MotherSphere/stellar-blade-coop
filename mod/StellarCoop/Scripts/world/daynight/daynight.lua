@@ -11,6 +11,7 @@
 -- (EVE stands in the SBO lobby in Xion's training room), find(path) -> object or nil, actors_of(class path) -> list,
 -- load(path), exists(path), cps (the third-party plugin's file), level(package) -> the streaming level of a sublevel in
 -- EVE's world or nil, stars_ready() -> the star material can be had without a load on the game thread (the keep's),
+-- solo() -> no online session, match or realm (daynight=off and coop daynight off count only then; absent: solo),
 -- weather() -> the weather flag and region index the cycle's ask carries (world/weather's sky_bits), nothing while
 -- that module is off. A cycle or hour ask ends with <dark> <wx> <region> when one differs from 50, 0, 127 (the values
 -- the native part reads for a line without them).
@@ -543,9 +544,10 @@ function Daynight.new(o)
             flag,flag_wait,story,w=nil,0,false,nil -- Looked up again: the old world's parts died with it.
         end
         local row=Rule.row(map)
-        local s={setting=o.settings~=nil and o.settings.daynight==true,test=test,pinned=pinned,map=map}
+        local s={setting=o.settings~=nil and o.settings.daynight==true,test=test,pinned=pinned,map=map,
+            solo=o.solo==nil or o.solo()==true}
         -- The engine reads only where a cycle may run.
-        if s.setting and test~='off' and row and row.cycle=='on' then
+        if (s.setting or not s.solo) and (test~='off' or not s.solo) and row and row.cycle=='on' then
             s.lobby=o.lobby()
             s.story_night=story_night(row)
             s.photo=o.photo()~='0'
@@ -607,10 +609,16 @@ function Daynight.new(o)
             if not setting then return true,"daynight: daynight=off in coop-settings.txt still keeps SB's light" end
             return true,'daynight: on, the sky follows the clock'
         elseif word=='off' then
+            if o.solo and not o.solo() then
+                return false,'coop daynight off: refused outside solo: day and night stay on in an online session, '
+                    ..'a match and the realm'
+            end
             test,pinned='off',nil
             return true,"daynight: off until coop daynight on or a Lua reload: Stellar Blade's own light"
         elseif word=='hour' then
-            if not setting then return false,'coop daynight hour: refused while daynight=off in coop-settings.txt' end
+            if not setting and (o.solo==nil or o.solo()) then
+                return false,'coop daynight hour: refused while daynight=off in coop-settings.txt'
+            end
             local m,refused=Rule.minute(arg)
             if not m then return false,'coop daynight '..refused end
             test,pinned=nil,m

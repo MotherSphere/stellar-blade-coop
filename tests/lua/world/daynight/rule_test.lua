@@ -69,6 +69,23 @@ assert(select(2,Rule.decide({setting=true,map=W,pinned=810}))=='pinned')
 assert(Rule.decide({setting=true,map=W,night=true})=='sky hour 0 8 0')
 assert(select(2,Rule.decide({setting=true,map=W,night=true}))=='Night Operation')
 assert(Rule.decide({setting=true,map='/game/art/bg/worldmap/level_p/e04'})=='sky cycle 8 205')
+-- daynight=off and coop daynight off count in solo only (nil: no link, solo): online sessions, matches and the realm
+-- keep the cycle.
+assert(Rule.decide({setting=false,solo=false,map=W})=='sky cycle 8 0')
+assert(select(2,Rule.decide({setting=false,solo=false,map=W}))=='clock')
+assert(Rule.decide({setting=false,solo=true,map=W})=='sky off')
+assert(Rule.decide({setting=true,test='off',solo=false,map=W})=='sky cycle 8 0')
+assert(Rule.decide({setting=true,test='off',solo=true,map=W})=='sky off')
+assert(Rule.decide({setting=false,solo=false,map=W,photo=true})=='sky hold')
+assert(select(2,Rule.decide({setting=false,solo=false}))=='no map')
+-- Solo (a copy of world/weather/rule.lua's cases): no linked member, no match, no realm.
+assert(Rule.solo({mode='none',members={}}))
+assert(not Rule.solo({mode='host',members={{id='1',linked=true}}}))
+assert(not Rule.solo({mode='guest',members={{id='1',linked=true},{id='2',linked=false}}}))
+assert(Rule.solo({mode='host',members={{id='1',linked=false}}}),'Hosting with nobody linked')
+assert(not Rule.solo({mode='none',members={},match={state='searching'}}),'A match')
+assert(not Rule.solo({mode='none',members={},realm=true}),'The realm')
+assert(Rule.solo({}),'Nothing known: no link')
 -- 3. The status line; an older DLL (Review Focus 2).
 local n=Rule.native('engine=on\nsky=cycle h=0.0000 el=-30.0 le=30.000 ly=0.000 k=0.150 moon=1 amb=0.200 eve=0.500 '
     ..'ev=-1.00 tint=0.70,0.80,1.00 n=114 lit=20 seen=0\nslot=none\n')

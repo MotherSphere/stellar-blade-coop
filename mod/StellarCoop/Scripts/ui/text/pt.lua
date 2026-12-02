@@ -42,7 +42,7 @@ return {
         photo_pause='Pausa da fotografia (experimental)',menu='Menu co-op',hangup='Desligar',
         status_overlay='Linha de estado',race_key='Colocar ponto de controlo',
         bike='Mota',bike_key='Subir ou descer da mota',bike_pose='Pose na mota (teste)',
-        gun_mode='Modo espingarda',gun_key='Sacar ou guardar a espingarda',daynight='Dia e noite',
+        gun_mode='Modo espingarda',gun_key='Sacar ou guardar a espingarda',daynight='Dia e noite',weather='Meteorologia',
         pause_tab='Separador Online no menu de pausa',
         hide_popups='Ocultar pop-ups online',
         spectate='Ver um amigo quando caio',
@@ -137,6 +137,7 @@ return {
             ..'caixa móvel. Define-o como 0 (o valor do Stellar Blade UE4SS 1.3).',
         cache='No UE4SS-settings.ini, bUseUObjectArrayCache está ativo: pode causar engasgos e bloqueios no arranque. '
             ..'Define-o como false (o valor do Stellar Blade UE4SS 1.3).'},
+    weather={lock='A meteorologia e o ciclo dia/noite ficam ativos numa sessão online.'},
     module_off='%s: não foi possível carregar. Fora de serviço até o mod recarregar. O UE4SS.log diz porquê.',
     modules={['online.partner']='O fantasma',['online.modes.nightop']='Operação noturna',
         ['fight.bosses']='Inimigos cortados',['online.group']='Jogo em grupo',['online.modes.race']='Corridas de Doro',

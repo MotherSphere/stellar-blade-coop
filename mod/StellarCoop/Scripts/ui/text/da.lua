@@ -41,7 +41,7 @@ return {
         photo_pause='Fotopause (eksperimentel)',menu='Co-op-menu',hangup='Læg på',status_overlay='Statuslinje',
         race_key='Sæt et checkpoint',
         bike='Motorcykel',bike_key='Stig på eller af motorcyklen',bike_pose='Kørestilling (test)',
-        gun_mode='Geværtilstand',gun_key='Tag geværet frem eller læg det væk',daynight='Dag og nat',
+        gun_mode='Geværtilstand',gun_key='Tag geværet frem eller læg det væk',daynight='Dag og nat',weather='Vejr',
         pause_tab='Online-fane i pausemenuen',
         hide_popups='Skjul popups online',
         spectate='Se en ven, når jeg falder',
@@ -135,6 +135,7 @@ return {
             ..'kasse. Sæt den til 0 (værdien i Stellar Blade UE4SS 1.3).',
         cache='I UE4SS-settings.ini er bUseUObjectArrayCache slået til: det kan give hak og nedbrud ved start. Sæt den '
             ..'til false (værdien i Stellar Blade UE4SS 1.3).'},
+    weather={lock='Vejr og dag/nat forbliver slået til i en onlinesession.'},
     module_off='%s: indlæsningen fejlede, slået fra, indtil modden genindlæses. UE4SS.log forklarer hvorfor.',
     modules={['online.partner']='Spøgelset',['online.modes.nightop']='Natmission',['fight.bosses']='Fjernede fjender',
         ['online.group']='Gruppespil',['online.modes.race']='Doro-løb',['eve']='EVEs fjernede bevægelser',

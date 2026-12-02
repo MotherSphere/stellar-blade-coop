@@ -40,7 +40,7 @@ return {
         photo_pause='Pauze fotomodus (experimenteel)',menu='Co-opmenu',hangup='Ophangen',status_overlay='Statusregel',
         race_key='Racecheckpoint plaatsen',
         bike='Motor',bike_key='Op of van de motor stappen',bike_pose='Rijhouding (test)',
-        gun_mode='Geweermodus',gun_key='Geweer trekken of wegbergen',daynight='Dag en nacht',
+        gun_mode='Geweermodus',gun_key='Geweer trekken of wegbergen',daynight='Dag en nacht',weather='Weer',
         pause_tab='Online-tab in het pauzemenu',
         hide_popups='Pop-ups online verbergen',
         spectate='Naar vriend kijken als ik val',
@@ -137,6 +137,7 @@ return {
             ..'krat loslaat. Zet het op 0 (de waarde van Stellar Blade UE4SS 1.3).',
         cache='In UE4SS-settings.ini staat bUseUObjectArrayCache aan: dat kan haperingen en crashes bij het starten '
             ..'geven. Zet het op false (de waarde van Stellar Blade UE4SS 1.3).'},
+    weather={lock='Weer en dag/nacht blijven aan in een onlinesessie.'},
     module_off='%s: laden mislukt, uit tot de mod opnieuw wordt geladen. UE4SS.log zegt waarom.',
     modules={['online.partner']='De geest',['online.modes.nightop']='Nachtelijke missie',
         ['fight.bosses']='Geschrapte vijanden',['online.group']='Groepsspel',['online.modes.race']='Dororaces',

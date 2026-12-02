@@ -38,7 +38,7 @@ return {
         follow_host='호스트 따라가기',follow_key='호스트에게 이동',
         photo_pause='포토 모드 일시 정지 (실험)',menu='코옵 메뉴',hangup='전화 끊기',status_overlay='상태 표시줄',race_key='레이스 체크포인트 설치',
         bike='바이크',bike_key='바이크 타기/내리기',bike_pose='탑승 포즈(테스트)',
-        gun_mode='소총 모드',gun_key='소총 꺼내기/넣기',daynight='낮과 밤',
+        gun_mode='소총 모드',gun_key='소총 꺼내기/넣기',daynight='낮과 밤',weather='날씨',
         pause_tab='일시 정지 메뉴의 온라인 탭',
         hide_popups='온라인 중 팝업 숨기기',
         spectate='쓰러지면 친구 관전',
@@ -125,6 +125,7 @@ return {
             ..'UE4SS 1.3 값).',
         cache='UE4SS-settings.ini의 bUseUObjectArrayCache가 켜져 있습니다. 끊김이나 시작 시 튕김이 생길 수 있습니다. false로 바꾸세요(Stellar Blade '
             ..'UE4SS 1.3 값).'},
+    weather={lock='온라인 세션에서는 날씨와 낮/밤이 켜진 상태로 유지됩니다.'},
     module_off='%s: 불러오기에 실패해 모드를 다시 불러올 때까지 꺼짐. 이유는 UE4SS.log 참고.',
     modules={['online.partner']='고스트',['online.modes.nightop']='야간 작전',['fight.bosses']='삭제된 적',
         ['online.group']='그룹 플레이',['online.modes.race']='도로 레이스',['eve']='EVE의 삭제된 동작',['story.scenes']='삭제된 장면',
