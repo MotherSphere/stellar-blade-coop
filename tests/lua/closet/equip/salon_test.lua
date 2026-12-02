@@ -35,6 +35,40 @@ local function make(g, o)
 end
 
 return run('salon', {
+    -- Perf round 12 (salon passes 17-27 ms in the game check of 43ebf5e7): an idle tick reads SB's tile names once a
+    -- Salon.NAMES s (a new set of tiles at once) and checks our tiles by address, no full name a tile.
+    an_idle_salon_tick_rests_names_and_full_names = function()
+        local clock, t = Salon.clock, 0
+        Salon.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local g = grid(sb(22))
+            local tv = g.TileView_ItemList
+            local s, spy = make({now = g}, {n = 20})
+            s.tick()
+            local names, fulls = 0, 0
+            for _, x in ipairs(tv.items) do
+                local name = x.ItemName
+                x.ItemName = nil
+                setmetatable(x, {__index = function(_, k) if k == 'ItemName' then names = names + 1; return name end end})
+                local gf = x.GetFullName
+                x.GetFullName = function(...) fulls = fulls + 1; return gf(...) end
+            end
+            local ticks = 20
+            for _ = 1, ticks do t = t + 0.1; s.tick() end
+            eq(#tv.items, 42, 'intact: no refill')
+            ok(names <= 22 * math.ceil(ticks * 0.1 / Salon.NAMES), names .. ' names in ' .. ticks .. ' ticks')
+            eq(fulls, 0, 'no full name of a tile')
+            ok(table.concat(spy.logs, ' | '):find("SB's tile names read on a new set of tiles", 1, true),
+                table.concat(spy.logs, ' | '))
+            names = 0
+            table.remove(tv.items, 1) -- SB's new set: read at once.
+            t = t + 0.01; s.tick()
+            ok(names >= 21, names .. ' names on a new set')
+        end)
+        Salon.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- Perf round 3 (run17: salon 73 ms at its open): a fill adds at most CHUNK tiles a step, in order, read intact
     -- meanwhile; one line at its end; aim waits for the whole fill.
     a_fill_adds_chunk_tiles_a_step = function()

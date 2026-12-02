@@ -74,6 +74,9 @@ Salon.SAY_ENTRIES=15
 -- and the view's full name): s between two full-name checks of the kept view and master inside the salon (their
 -- addresses each read), as closet/equip/buttons.lua's Buttons.NAMED.
 Salon.NAMED=0.25 -- Drawn entries the one-shot entry lines name: the first three rows of five.
+-- Perf round 12 (salon passes 17-27 ms in the game check of 43ebf5e7): SB's tiles' ItemName read for a raw key on a new
+-- set of SB's tiles (their count, first or last object), else once a Salon.NAMES s, not at each tick.
+Salon.NAMES=0.5
 -- Our pack icons sit inside SB's 256x256 tile frame by the transparent pad of their framed PNG (closet/thumbs.lua
 -- INSET), never by a render scale: SetRenderScale on the tile's Image (0904b09c) left every custom tile blank (game
 -- check of 8498f988).
@@ -220,6 +223,8 @@ function Salon.new(o)
     -- The view still the one read (vname): its address each call, its full name once a Salon.NAMED s (perf round 5).
     local v_at,v_named=nil,-math.huge
     local function address(x) local ok,a=pcall(U.address,x); return ok and a or nil end
+    -- An object's address, else the value itself (the tests' fakes).
+    local function id_of(x) return address(x) or x end
     local function live_view(tv)
         tv=U.valid(tv)
         if not tv then return nil end
@@ -232,11 +237,13 @@ function Salon.new(o)
     -- 61 tiles a frame (perf round 5).
     local sb_seen={}
     local current=nil -- The view read at the last tick.
+    local nk={till=-math.huge} -- Perf round 12: SB's tiles at the last names read {n, first, last (addresses), till}.
     local function intact(sb,mine)
         if not (filled or pend) or #mine~=#kept then return false end
         local last_sb=sb[#sb] and sb[#sb].i or 0
         for k,m in ipairs(mine) do
-            if m.i<last_sb or full(m.o)~=kept[k].full then return false end
+            -- Perf round 12: by address (the view holds our tiles: never freed), no full name a tile a tick.
+            if m.i<last_sb or id_of(m.o)~=kept[k].at then return false end
         end
         return true
     end
@@ -257,7 +264,7 @@ function Salon.new(o)
                 t.IconAssetPath=icon(row) or t.IconAssetPath
                 for prop,fn in pairs(p.marks) do t[prop]=fn(row)==true end
                 tv:AddItem(t)
-                kept[#kept+1]={o=t,full=full(t),row=row}
+                kept[#kept+1]={o=t,full=full(t),at=id_of(t),row=row}
             else once('salon: a tile was not made') end
         end
         if p.i<=#p.rows then return end
@@ -443,7 +450,15 @@ function Salon.new(o)
         -- SB's tiles whose ItemName reads a raw key get its words (the drawn entries again); a drawn entry that kept
         -- a key gets them on its own text block, once a set of drawn entries.
         local renamed=false
-        for _,x in ipairs(sb) do if names.item(x.o) then renamed=true end end
+        local now=Salon.clock()
+        local first,last=sb[1] and id_of(sb[1].o),sb[#sb] and id_of(sb[#sb].o)
+        if #sb~=nk.n or first~=nk.first or last~=nk.last or now>=nk.till then
+            nk.n,nk.first,nk.last,nk.till=#sb,first,last,now+Salon.NAMES
+            for _,x in ipairs(sb) do if names.item(x.o) then renamed=true end end
+        elseif #sb>0 and not nk.said then -- One line once a read of SB's tiles rested.
+            nk.said=true
+            log("salon: SB's tile names read on a new set of tiles or once a Salon.NAMES s (perf round 12)")
+        end
         if renamed then pcall(function() tv:RegenerateAllEntries() end) end
         -- Perf round 5: one read of the drawn entries a tick, each with its item, by address (no full name): the words
         -- pass when the entries changed, the thumb fit below when an entry, its item or the selection changed.
@@ -877,6 +892,7 @@ function Salon.new(o)
     function self.forget()
         kept,filled,vname,current,up,grid,entries_sig,pend=({}),false,nil,nil,false,nil,nil,nil
         thumbs_key,sb_seen,m_kept,v_at=nil,{},{},nil
+        nk={till=-math.huge,said=nk.said}
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
         aimed,marked,gone=false,false,nil
