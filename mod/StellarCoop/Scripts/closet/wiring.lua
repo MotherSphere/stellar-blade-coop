@@ -73,11 +73,12 @@ local paused=per_pass(function() return game_paused() and not equip_page() end)
 local function read_parts(fit)
     return require('closet.head.parts').read(fit,{log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 end
+local look_preload -- Below: the restore's async preload of the kept look (perf round 14).
 local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
+    preload=function(paths,what) if look_preload then return look_preload(paths,what) end end, -- Perf round 15.
     fits=require('closet.fits'),paused=paused,read_parts=read_parts,
     toggles=function() return M.closet_options.toggles() end,
     tell=function(build) if M.tell then M.tell(build) end end})
-local look_preload -- Below: the restore's async preload of the kept look (perf round 14).
 -- Perf round 15: main/frame.lua calls M.closet.restore once a frame outside the closet pass, then the dress tick calls
 -- it again inside the pass: frames counts the first, so both calls of a frame read one number (the dress's o.frame).
 local frames=0

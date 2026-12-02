@@ -344,7 +344,8 @@ local function foreign(body,mesh) return body_skeleton(body,mesh)==false end
 -- base.lua's M.tell: an on-screen text built from ui/text), her (the actor dressed, default EVE), body(actor) (its
 -- body component, default actor.Mesh), names ({[known name]=component name}, default EVE's own). The Equipment page's
 -- studio (BP_Studio_GameMenu_C) names them {SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face=
--- 'Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'} and has no SBPonytailShort [V P3 log:104-125].
+-- 'Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'} and has no SBPonytailShort [V P3 log:104-125]. preload(paths, what) (or nil):
+-- closet/wiring.lua's async route (closet/dress.lua's o.preload), its step or nil.
 function Head.new(o)
     local log=o.log
     local her=o.her or her
@@ -366,6 +367,8 @@ function Head.new(o)
     -- it.
     local hide_pony=false
     local due,wrong,fights,stopped,applied=0,0,{},false,0
+    -- Perf round 15: waiting: the step of the re-wear's preload (o.preload) going on; preloaded: that preload ended.
+    local waiting,preloaded=nil,false
     local said={} -- Variant materials that did not load, said once.
     -- Hair parts: o.toggles (closet/options.lua's toggles()), o.read_parts(fit) (closet/head/parts.lua's read), and
     -- own_cut {c=, path=, sig=}: SB's own hair's parts this hid (parts_tick: EVE's head only).
@@ -939,9 +942,26 @@ function Head.new(o)
             local p=parts[n]
             if p and p.worn and (new_eve or not holds(n,p)) then changed[n]=true; which[#which+1]=n end
         end
-        if not next(changed) then wrong=0; return end
+        if not next(changed) then wrong,preloaded=0,false; return end
         wrong=wrong+1
         if wrong<2 then return end
+        -- Perf round 15 (run34 12:44:10.6: about 90 ms of this re-wear before its first line after a save load, the
+        -- pieces' meshes no longer in memory): their meshes asked async first (o.preload); the re-wear goes on at the
+        -- frame after they are in. No route: at once, as before.
+        if o.preload and not preloaded then
+            local paths={}
+            for _,choice in ipairs(list) do
+                local f=changed[COMPONENT[choice.slot]] and fits.get(choice.fit)
+                if f and (f.Mesh or '')~='' then paths[#paths+1]=f.Mesh end
+            end
+            local asked,step=pcall(o.preload,paths,'closet head again')
+            if asked and type(step)=='function' then
+                waiting=step
+                log("head: the pieces' meshes asked async first, worn again at a frame after they are in (perf round 15)")
+                return
+            end
+        end
+        preloaded=false
         wrong=0
         fights[#fights+1]=now
         while now-fights[1]>Head.FIGHT.within do table.remove(fights,1) end
@@ -1027,7 +1047,13 @@ function Head.new(o)
         if not ran and not said['own parts'] then said['own parts']=true; log('head: hair parts failed: '..tostring(e)) end
     end
     function self.tick()
-        if stopped or #list==0 then return end
+        if stopped or #list==0 then waiting=nil; return end
+        if waiting then -- Polled each frame; the check at the next frame once it ended.
+            local fine,ended=pcall(waiting)
+            if fine and not ended then return end
+            waiting,preloaded,due=nil,true,0
+            return
+        end
         local now=clock()
         if now<due then return end
         due=now+1

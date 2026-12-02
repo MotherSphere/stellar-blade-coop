@@ -878,6 +878,31 @@ local tests = {
         ok(w.head.line():find('|SBHair;;' .. nier.at_path, 1, true), w.head.line())
     end,
 
+    -- Perf round 15 (run34 12:44:10.6: about 90 ms of the head's re-wear after a save load): with a preload route the
+    -- watchdog asks the changed pieces' meshes async first, polled each frame, then wears them again at the frame after
+    -- it ended. No route: at once (the_game_hair_comes_back_after_two_seconds).
+    the_game_hair_comes_back_after_an_async_preload = function()
+        local w = world()
+        local asked, steps = nil, 0
+        w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            paused = function() return w.paused end, clock = function() return w.now end,
+            preload = function(paths, what)
+                asked, steps = {paths = paths, what = what}, 0
+                return function() steps = steps + 1; return steps >= 2 end
+            end})
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier -- The game's own after a load.
+        w.tick(1) w.tick(1)
+        same(asked, {paths = {fits.get('SB.Hair_001').Mesh}, what = 'closet head again'}, "the hair's mesh asked")
+        eq(w.eve.hair.SkeletalMesh, nier, 'not worn while it loads')
+        ok(w.last():find("head: the pieces' meshes asked async first, worn again at a frame after they are in (perf "
+            .. 'round 15)', 1, true), w.last())
+        w.head.tick() w.head.tick()
+        eq(steps, 2, 'a step a frame') eq(w.eve.hair.SkeletalMesh, nier, 'ended: worn at the next frame')
+        w.head.tick()
+        eq(w.eve.hair.SkeletalMesh, h07, 'worn again')
+        ok(w.last():find('the game changed her head', 1, true), w.last())
+    end,
     the_game_hair_comes_back_after_two_seconds = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
