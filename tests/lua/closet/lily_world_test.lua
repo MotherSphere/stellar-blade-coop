@@ -173,8 +173,11 @@ run('lily_world_test', {
         local w = world({worn = 'l.suit'})
         w.L.tick()
         w.lily.body.SkeletalMesh = w.assets[NEW_COSTUME] -- SB's equip of another costume.
-        w.L.tick() w.L.tick()
-        eq(path(w.lily.body), LSUIT, 'worn again')
+        local READ = require('closet.lily_world').READ
+        w.L.tick()
+        eq(path(w.lily.body), NEW_COSTUME, 'not read again inside READ s')
+        w.now = w.now + READ w.L.tick() w.L.tick()
+        eq(path(w.lily.body), LSUIT, 'worn again within READ s')
         w.worn = nil
         w.L.tick()
         eq(path(w.lily.body), NEW_COSTUME, "SB's newest costume back, not the older one")
@@ -214,6 +217,31 @@ run('lily_world_test', {
         w.worn = 'l.other'
         for t = 10901, 14500, 0.5 do walk_at(t) end
         eq(walks, 4 * LilyWorld.TRIES, 'a new choice: TRIES walks again')
+    end),
+    -- Perf round 9 (run23: lily world 0.3 KB a pass idle): with her look, palette and options unchanged, the frames
+    -- inside READ s read nothing (no full name, no mesh, no material count) and allocate next to nothing; a palette
+    -- change still paints at the next frame.
+    an_unchanged_world_lily_reads_nothing_between_reads = done(function()
+        local w = world({worn = 'l.suit', palette = 'primary=on:1,0,0'})
+        w.L.tick() w.L.tick()
+        local reads = 0
+        for _, k in ipairs({'GetFullName', 'GetNumMaterials'}) do
+            local f = w.lily.body[k] or w.lily[k]
+            w.lily.body[k] = function(...) reads = reads + 1; return f(...) end
+            local g = w.lily[k]
+            if g then w.lily[k] = function(...) reads = reads + 1; return g(...) end end
+        end
+        local paints = #w.paints
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 5 do w.now = w.now + 0.01; w.L.tick() end
+        local kb = (collectgarbage('count') - before) / 5
+        collectgarbage('restart')
+        eq(reads, 0, 'no engine read inside READ s') eq(#w.paints, paints, 'no paint call')
+        ok(kb < 0.05, ('%.3f KB a tick'):format(kb))
+        w.palette = 'primary=on:0,1,0'
+        w.now = w.now + 0.01 w.L.tick()
+        ok(#w.paints > paints, 'a palette change paints at once')
     end),
     stop_gives_sbs_lily_back = done(function()
         local w = world({worn = 'l.suit'})

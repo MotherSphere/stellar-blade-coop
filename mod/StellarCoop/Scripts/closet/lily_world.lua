@@ -28,6 +28,9 @@ local LilyWorld={FIND=2,TRIES=4} -- s: the first wait between two walks; the wal
 LilyWorld.LIB='/Script/SB.Default__SBBlueprintLibrary' -- GetEquipLilyMeshAssetPath's class default object.
 LilyWorld.CLASS='/Script/SB.SBCharacter'
 LilyWorld.CANDIDATES=16 -- Candidates logged at most per map.
+-- Perf round 9 (run23: lily world 0.3 KB a pass idle): s between two reads of her name, body mesh and parts while her
+-- choice, look, palette and options stay the same. SB dressing her again is seen within it.
+LilyWorld.READ=0.1
 
 -- A path's package ('/Game/X/Y.Y' and "SkeletalMesh'/Game/X/Y.Y'" -> '/Game/X/Y'), nil for none.
 local function package_of(p)
@@ -66,6 +69,18 @@ function LilyWorld.new(o)
     local painted=nil -- {key, mesh}: what her painter last covered.
     local said,listed=nil,nil -- The last 'no world Lily' why; the player's address whose map's candidates were listed.
     local dress
+    local read_at=-math.huge -- Until then a tick with nothing changed (held) reads nothing.
+    local held={} -- The look, palette, options and catalogue the last complete paint covered.
+    local function wanted()
+        local c=o.lily_colour
+        return (c.wanted or c.words)()
+    end
+    local function rev() return o.options.revision and o.options.revision() end
+    local function changes() return o.options.changes and o.options.changes() end
+    local function quiet(want)
+        return actor~=nil and want==on and held.applied==dress.applied() and held.words==wanted()
+            and held.rev==rev() and held.changes==changes() and held.packs==o.fits.PACKS
+    end
     local function live()
         local a=U.valid(actor)
         if a and U.text(a:GetFullName())==named and U.valid(comp) then return a end
@@ -138,12 +153,14 @@ function LilyWorld.new(o)
     -- Each frame: her choice on her body (or SB's own Lily), then her palette.
     function self.tick()
         local want=o.worn()
+        local now=clock()
+        if now<read_at and quiet(want) then return end
+        read_at=-math.huge
         local a=live()
         if not a then
             if actor then actor,named,comp,painted,seek=nil,nil,nil,nil,nil; new_dress() end -- Gone with the map.
             local words=o.lily_colour.words() or ''
             if not want and words=='' then return end
-            local now=clock()
             if now<check_at then return end
             check_at=now+LilyWorld.FIND
             local eve=player()
@@ -191,20 +208,25 @@ function LilyWorld.new(o)
             -- SB dressed her again: ours dropped with no engine call, worn again over SB's new costume next tick.
             if m and plan and plan.body and m~=plan.body.mesh then new_dress(); return end
         end
-        local parts,key
+        local parts,key,b1,b2
         if on then
             parts=dress.parts()
             if not parts then return end
             key='look '..tostring(dress.applied())
             local again=not painted or painted.key~=key
-            paint_options(parts,again)
-            paint(tints.tinted(parts,false,dress.applied(),'lily'),again)
+            _,b1=paint_options(parts,again)
+            _,b2=paint(tints.tinted(parts,false,dress.applied(),'lily'),again)
         else
             parts=tints.stock_parts(comp,'lily')
             key='stock '..Tints.parts_key(parts)
-            paint(parts,not painted or painted.key~=key)
+            _,b2=paint(parts,not painted or painted.key~=key)
         end
-        painted={key=key,mesh=Tints.mesh_of(comp)}
+        painted=painted or {}
+        painted.key,painted.mesh=key,Tints.mesh_of(comp)
+        -- A paint cut by its budget (or waiting) goes on at the next tick; a complete one rests READ s.
+        if b1 or b2 then return end
+        held.applied,held.words,held.rev,held.changes,held.packs=dress.applied(),wanted(),rev(),changes(),o.fits.PACKS
+        read_at=now+LilyWorld.READ
     end
     -- SB equipped a Lily costume (closet/equip/page.lua): the walks start again at the next tick.
     function self.seek() seek=nil end
