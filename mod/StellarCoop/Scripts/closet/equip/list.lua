@@ -89,6 +89,7 @@ List.CHUNK=6
 -- Review of 94dc11b5 (6 rows at about 1.8 ms each is about 11 ms, over the 8 ms budget): a step also ends once its rows
 -- took BUDGET s by List.clock; at least one row a step.
 List.BUDGET=0.004
+List.SAY=1 -- B27: one line about refills of a list found not intact at most each SAY s.
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -312,6 +313,14 @@ function List.new(o)
     local said_kind=false -- The visible list that read no kind logged.
     local missing={} -- The widget names said not found in this master.
     local last_hover,last_sel,by_mouse=nil,nil,false
+    -- B27 (game check of 43ebf5e7: the Drone's list with its pack row Bayonetta Weapons clicked was filled again each
+    -- pass, the highlight went between SB's Pod 042 Pack and our row and our row could not be kept): the id of our row
+    -- under the selection at the last read, put back on its row by a refill (SB's rebuild or ours took it off).
+    local sel_id=nil
+    local fill_si=nil -- B27: SB's SortIndex at the last fill.
+    -- B27: the refills of this list open that found it not intact (rf: {n, at, said}): the first one and then one
+    -- line a List.SAY s while they go on name their cause, so a game log tells SB's rebuild from ours.
+    local rf={n=0,at=-math.huge}
     local aimed,marked=false,false -- aim moved the selection in this list open; aim marked the rows of this fill.
     local gone=nil -- The ItemAlias of SB's row whose Equiped badge a comrade's closet outfit took off.
     -- Raw name keys -> words (closet/equip/names.lua; o.text: the string table, for tests).
@@ -332,6 +341,7 @@ function List.new(o)
         if not got then de.p=nil end
         return de.e
     end
+    local refilled -- Below: a refill of a list found not intact counted and said (B27).
     local icons_ahead -- Below: our rows' icons up to AHEAD past the last drawn entry.
     local m_named,l_named={},{} -- The master's and SB's ListView's address, full name and its time (named).
     local icons_left,redraw_due=false,false -- Icons still to read after a budget stop; drawn entries to make again.
@@ -579,7 +589,13 @@ function List.new(o)
             kept,filled=now,false
         end
         dirty,memo=false,{}
-        local want=pend and pend.want
+        -- B27: our row selected at the last read gets the selection back, unless SB sorted its list since the last
+        -- fill (SB's sort selects its own row: the preview follows it).
+        local _,_,inven=widgets()
+        local got,si=pcall(function() return inven and tonumber(inven.SortIndex) end)
+        si=got and si or nil
+        local want=pend and pend.want or (si==fill_si and sel_id) or nil
+        fill_si=si
         pend=nil
         local src=sb[1] and sb[1].o
         cls=src and U.valid(src:GetClass()) or U.valid(cls)
@@ -640,6 +656,20 @@ function List.new(o)
         elseif redraw_due then redraw_due=false; pcall(function() lv:RegenerateAllEntries() end) end
     end
 
+    -- B27: a refill of a list found not intact counted and its cause said (the first one of a list open, then one line
+    -- a List.SAY s while they go on): SB rebuilt its list (none of our rows in it) or our rows moved.
+    function refilled(sb,mine)
+        if not (filled or #kept>0) then return end -- The list's first fill.
+        local now=List.clock()
+        rf.n=rf.n+1
+        if rf.said and now<rf.at+List.SAY then return end
+        local cause=#mine==0 and "SB rebuilt its list (none of our rows in it)"
+            or ('our rows moved (%d in the list, %d kept)'):format(#mine,#kept)
+        log(('equip: %s list filled again %d time(s)%s: %s, %d SB row(s); the selection on %s at the last read')
+            :format(tostring(kind),rf.n,rf.said and (' in %.1f s'):format(now-rf.at) or '',cause,#sb,
+            tostring(sel_id or "SB's row")))
+        rf.n,rf.at,rf.said=0,now,true
+    end
     local self={}
     function self.row_class() return U.valid(cls) end
     -- Our row under the cursor and its index, or nil and SB's index (-1: none). The mouse's hovered entry while it
@@ -674,6 +704,8 @@ function List.new(o)
         if s~=last_sel then last_sel=s; by_mouse=false end
         local at=(by_mouse and h) or s
         local n=self.native()
+        local ks=s>=n and kept[s-n+1]
+        sel_id=ks and ks.row.id or nil
         local k=at>=n and kept[at-n+1]
         if k then return k.row,at end
         return nil,at
@@ -815,9 +847,13 @@ function List.new(o)
         end
         -- B19: another list (LB/RB) opens on its own worn row.
         -- Review of 8e457337: the badge taken off on the last kind's list is not this list's.
-        if k~=kind then kind,filled,pend,aimed,gone=k,false,nil,false,nil end
+        if k~=kind then kind,filled,pend,aimed,gone,sel_id,rf=k,false,nil,false,nil,nil,{n=0,at=-math.huge} end
         -- A running fill goes on (its stages keep the list as it found it); a list not intact after it is filled again.
-        if dirty or (not pend and not intact(sb,mine)) then fill(lv,sb,mine) elseif pend then step_fill(lv) end
+        if dirty then fill(lv,sb,mine)
+        elseif not pend and not intact(sb,mine) then
+            refilled(sb,mine)
+            fill(lv,sb,mine)
+        elseif pend then step_fill(lv) end
         local row=self.hovered()
         lap('l_hover')
         local d=child(set,'WB_DetailSelect')
@@ -879,6 +915,7 @@ function List.new(o)
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
         aimed,marked,gone=false,false,nil
+        sel_id,rf=nil,{n=0,at=-math.huge}
     end
     -- Our rows out of SB's live list, its detail panel's visibility back, then forget.
     function self.stop()

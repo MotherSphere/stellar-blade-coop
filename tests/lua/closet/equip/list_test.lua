@@ -940,6 +940,50 @@ return run('list', {
             eq(List.BUTTONS[c[2]], c[3], c[3] .. ': an empty list answers by its button') eq(List.SLOT[c[3]], c[1])
         end
     end,
+    -- B27 (game check of 43ebf5e7): the Drone's list with its pack row Bayonetta Weapons clicked was filled again each
+    -- pass and the highlight went to SB's Pod 042 Pack. A refill (SB rebuilt its list: our rows gone, its own row
+    -- selected) puts the selection back on our row; a list left intact is not filled again; the refills' cause is said
+    -- once, then once a List.SAY s while they go on.
+    a_refill_keeps_the_selection_on_our_row = function()
+        local clock, t = List.clock, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(1, 8), focused = 4})
+            local rows = {{id = 'custom:bw', text = 'Bayonetta Weapons', fit = 'bw'}}
+            local l, spy = make(p, {rows = function() return rows end})
+            eq(l.tick(), 'drone') eq(ours(p.lv), 1)
+            local mine = p.lv.items[2]
+            p.lv.sel = mine
+            eq(l.tick(), 'drone') eq(p.lv.items[2], mine, 'intact: not filled again')
+            local function said(s) local n = 0 for _, m in ipairs(spy.logs) do if m == s then n = n + 1 end end return n end
+            for i = 1, 3 do -- SB rebuilds: a fresh row of its own, selected; ours gone.
+                t = t + 0.1
+                local fresh = F.row(0, 'Pod042', 8)
+                p.lv.items, p.lv.sel = {fresh}, fresh
+                eq(l.tick(), 'drone')
+                eq(ours(p.lv), 1, 'our row back')
+                eq(p.lv.sel, p.lv.items[2], 'the selection back on our row ' .. i)
+                eq(p.lv.sel.ItemName, 'Bayonetta Weapons')
+            end
+            eq(said("equip: drone list filled again 1 time(s): SB rebuilt its list (none of our rows in it), 1 SB "
+                .. "row(s); the selection on custom:bw at the last read"), 1, table.concat(spy.logs, ' | '))
+            t = t + List.SAY
+            p.lv.items, p.lv.sel = {F.row(0, 'Pod042', 8)}, nil
+            l.tick()
+            eq(said("equip: drone list filled again 3 time(s) in 1.2 s: SB rebuilt its list (none of our rows in it), "
+                .. "1 SB row(s); the selection on custom:bw at the last read"), 1, table.concat(spy.logs, ' | '))
+            -- The user on SB's row: a rebuild leaves SB's selection.
+            p.lv.sel = p.lv.items[1]
+            l.tick()
+            local fresh = F.row(0, 'Pod042', 8)
+            p.lv.items, p.lv.sel = {fresh}, fresh
+            l.tick()
+            eq(p.lv.sel, fresh, "SB's row stays selected")
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B19 (world comrades check of 111755e4): Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
     -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
     -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark
