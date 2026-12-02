@@ -131,8 +131,9 @@ Stellar Blade build.
 
 ### UE4SS.dll
 
-`tools/ue4ss_build.py` builds SBO's `UE4SS.dll` on Linux: UE4SS tag `v4.0.0` with the patch in `ue4ss/patches/`, for
-Windows x64 in the `Game__Shipping__Win64` configuration ([SBO UE4SS](ue4ss.md#ue4ssdll) says what the patch fixes).
+`tools/ue4ss_build.py` builds SBO's `UE4SS.dll` on Linux: UE4SS tag `v4.0.0` with the patches in `ue4ss/patches/`,
+for Windows x64 in the `Game__Shipping__Win64` configuration ([SBO UE4SS](ue4ss.md#ue4ssdll) says what each patch
+fixes).
 Git does not hold the DLL. The build needs:
 
 - a GitHub login that can read UE4SS-RE's private UEPseudo repository, the `deps/first/Unreal` submodule. The clone
@@ -143,18 +144,18 @@ Git does not hold the DLL. The build needs:
 - no space in the work folder's path.
 
 The work folder (default `~/.cache/sbo-ue4ss/ue4ss-build`) must be missing or empty. The tool clones the tag with its
-submodules into `src/`, stops unless the tag is commit `30afe5ff`, applies the patch with `git am`, stops unless that
-gives commit `4c8e4f4d`, then configures and builds the `UE4SS` target into `build-rel/` with the repository's
+submodules into `src/`, stops unless the tag is commit `30afe5ff`, applies the patches in file name order with `git am`,
+stops unless that gives commit `20d323ee`, then configures and builds the `UE4SS` target into `build-rel/` with the repository's
 `cmake/toolchains/xwin-clang-cl-toolchain.cmake`. UE4SS's `CMakeLists.txt` compiles the short hash of that commit into
 the DLL: its version information, the first line of its log and the titles of its debugging windows hold it. `git am`
-runs without the user's and the system's Git config, with the patch's author as committer and the author's date as
+runs without the user's and the system's Git config, with the first patch's author as committer and the author's date as
 commit date. A signing key (`commit.gpgsign`) or `am.messageid` would give another commit. Cargo keeps its downloads in
 `cargo-home/`. The compiler and Rust flags map the local folders to `src`, `build`, `cargo`, `rustup` and `xwin`.
 `/PDBALTPATH:UE4SS.pdb` keeps the PDB's local path out of the DLL. `/Brepro` puts a hash of the DLL in its PE header in
 place of the link time. The tool passes these flags through `CFLAGS`, `CXXFLAGS`, `RUSTFLAGS` and `LDFLAGS`: the
-toolchain file adds its include flags to them, which `-DCMAKE_CXX_FLAGS` would replace. The build takes about 8.5
-minutes with 6 jobs. It ends with the DLL's path and SHA-256 and says whether that is the pin of `tools/ue4ss.py`. Today
-it is not: [SBO UE4SS](ue4ss.md#ue4ssdll) says why.
+toolchain file adds its include flags to them, which `-DCMAKE_CXX_FLAGS` would replace. The build takes about 14
+minutes with 5 jobs, the clone included. It ends with the DLL's path and SHA-256 and says whether that is the pin of
+`tools/ue4ss.py`. Today it is not: [SBO UE4SS](ue4ss.md#ue4ssdll) says why.
 
 Only the `UE4SS` target is built. The `proxy` target (`dwmapi.dll`) would run `proxy_generator.exe` on the build
 machine. No Windows program runs: the package keeps the release's `dwmapi.dll`.
@@ -360,12 +361,12 @@ tools/
                             data/teamshop/
   ue4ss.py                  fetches the pinned UE4SS v4.0.0 release zip and assembles SBO's UE4SS package for one
                             Stellar Blade build (see UE4SS)
-  ue4ss_build.py            builds SBO's UE4SS.dll: tag v4.0.0 with the patch in ue4ss/patches/ (see UE4SS.dll)
+  ue4ss_build.py            builds SBO's UE4SS.dll: tag v4.0.0 with the patches in ue4ss/patches/ (see UE4SS.dll)
   wine_smoke.py             loads the DLL under Wine
 ue4ss/
   UE4SS-settings.ini        SBO's UE4SS settings, the v4.0.0 release file with SBO's values
   builds/<stamp>-<size>/    the UE4SS files of one Stellar Blade build, named after its executable's PE header
-  patches/                  the patch that tools/ue4ss_build.py applies to UE4SS v4.0.0 for SBO's UE4SS.dll
+  patches/                  the patches that tools/ue4ss_build.py applies to UE4SS v4.0.0 for SBO's UE4SS.dll
 .github/workflows/
   release-please.yml        the release pull request, the tag and the draft release (see Releases)
   nexus-upload.yml          sends a published release's zip to Nexus Mods
