@@ -921,7 +921,7 @@ return run('page', {
             local function back() B.focus_id = 'presets'; settle() end
             order(sb, back, to_other)
             if B.focus_id ~= 'presets' then back() end
-            settle()
+            for _ = 1, 10 do s.now = s.now + 0.1; p.tick() end -- Within a second (a touch alone: Layout.AGAIN).
             eq(W.detail.layout, 'InfoDetail', name .. ': the item layout at the end')
             eq(W.title.t, 'Presets', name .. ': our title') eq(W.desc.t, T.en.closet.equip.tiles.presets, name)
         end
@@ -1030,7 +1030,11 @@ return run('page', {
         local n = #sent
         hook('Refresh'); badge.vis = 1 -- SB redraws its own row's layout.
         s.now = s.now + 0.1; p.tick()
+        eq(#sent, n, 'a touch alone: not within Layout.AGAIN s of our send')
+        s.now = s.now + require('closet.equip.layout').AGAIN; p.tick()
         eq(#sent, n + 1, 'ours again after SB touched the panel') eq(badge.vis, 4)
+        for _ = 1, 3 do hook('Refresh'); s.now = s.now + 0.1; p.tick() end
+        eq(#sent, n + 1, 'SB touching it each frame: at most one send a Layout.AGAIN s')
         eq(count(s.logs, 'equip: our custom row: EquipedDetail sent (B32)'), 1)
         eq(count(s.logs, 'equip: our custom row: InfoDetail sent (B32)'), 1)
     end,

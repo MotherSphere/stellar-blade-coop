@@ -20,8 +20,9 @@
 -- layout name alone, from any WB_DetailSelect, and our tile sent its layout only while that name was
 -- 'UnEquipedDetail'. Our own give-back at the focus loss left the panel in SB's empty layout with no record of it, so
 -- an SB 'EquipedDetail' or 'InfoDetail' in between (on this panel or another) or a redraw by a 'Refresh' kept it there.
--- Now want(d, name) sends name whenever the panel's last layout is not name or SB touched the panel since our send:
--- every order of SB's events ends in ours. back(d) sends SB's own last layout when ours differs from it.
+-- Now want(d, name) sends name whenever the panel's last layout is not name or SB touched the panel since our send
+-- (a touch alone at most once a Layout.AGAIN s, so an event SB sent each frame costs no send a frame): every order of
+-- SB's events ends in ours. back(d) sends SB's own last layout when ours differs from it.
 -- Each send logs once a name and cause (say); with coop closet debug on each hooked event and each send logs (name,
 -- whose panel, the place o.where() names, the state) and each send the widgets the panel draws then (each TextBlock
 -- with its text).
@@ -35,6 +36,7 @@ local Layout={}
 Layout.NAMES={UnEquipedDetail=true,EquipedDetail=true,InfoDetail=true}
 Layout.ROOT='Overlay_Root' -- WB_DetailSelect's root, bound by name [V Ghidra FUN_141dc24b0, logic +0xb8].
 Layout.CAP=80 -- Widgets a walk of the panel names at most.
+Layout.AGAIN=0.5 -- s after our send before a touch of SB's alone (no layout name) sends ours again.
 Layout.LEARN=0.1 -- s after our send at which the panel's drawn widgets are read for the toggle (B37).
 Layout.TOGGLE={EquipedDetail=true,InfoDetail=true} -- The two layouts whose drawn widgets are compared (B37).
 local TEXT='/Script/UMG.TextBlock'
@@ -118,7 +120,7 @@ function Layout.new(o)
         sending=true
         local fine,err=pcall(function() d:EventNotification(name) end)
         sending=false
-        if fine then s.now,s.touched=name,false end
+        if fine then s.now,s.touched,s.sent_at=name,false,clock() end
         say('layout '..name..' '..cause,cause..': '..name..' '..(fine and 'sent' or tostring(err)))
         if debug() then
             log(('equip layout: sent %s (%s, at %s; %s); the panel draws %s'):format(name,cause,where(),self.state(),
@@ -143,7 +145,9 @@ function Layout.new(o)
         end
     end
     -- true when the panel needs name sent (no engine call).
-    function self.stale(name) return s.now~=name or s.touched end
+    function self.stale(name)
+        return s.now~=name or s.touched and clock()>=(s.sent_at or -math.huge)+Layout.AGAIN
+    end
     function self.want(d,name,cause)
         self.hook(d)
         if not self.stale(name) then return false end
