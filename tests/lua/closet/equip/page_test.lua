@@ -202,7 +202,10 @@ local function make(w, real, opts)
     local items = {}
     for i = 0, 7 do items[#items + 1] = F.row(i) end
     local W = F.page({items = items})
+    local tab = W.main
     W.main = F.widget('WB_Equip_MainTab', 4)
+    -- The real buttons find SB's tiles and VerticalBox_0 under it.
+    if opts and opts.real_buttons then for k, v in pairs(tab) do if W.main[k] == nil then W.main[k] = v end end end
     W.main.WB_Equip_LookButton7 = W.buttons[7]
     W.set.WB_Equip_MainTab = W.main
     function W.lv:SetSelectedIndex(i) F.call('SetSelectedIndex ' .. i); self.sel = self.items[i + 1] end
@@ -284,12 +287,23 @@ local function make(w, real, opts)
             hold = function(word) K.holds = K.holds or {}; K.holds[#K.holds + 1] = tostring(word) end}
     end}
     if real then online_page = require('ui.kit.online_page') end
+    -- opts.engine: W's master as UE4SS gives it (fakes.lua F.engine: a new proxy a property read, a new function an
+    -- engine method read, a new string a full name), for the list, the buttons and the page.
+    local master = opts and opts.engine and F.engine(W.master) or W.master
+    s.master = master
+    -- opts.real_buttons: the real closet/equip/buttons.lua over the master with the ids opts.real_buttons in place of B.
+    if opts and opts.real_buttons then
+        B = require('closet.equip.buttons').new({master = function() return master end,
+            shown = function() return opts.real_buttons end, glyph = function() return nil end,
+            controller = function() return PC end, clock = function() return s.now end,
+            pass = function() return s.pass end, log = function(m) s.logs[#s.logs + 1] = m end})
+    end
     -- opts.real_list: the real closet/equip/list.lua over W (its rows from opts.real_list(kind, owned)) in place of L.
     local p
     local list = L
     if opts and opts.real_list then
         list = require('closet.equip.list').new({log = function(m) s.logs[#s.logs + 1] = m end,
-            master = function() return W.master end, rows = opts.real_list,
+            master = function() return master end, rows = opts.real_list, pass = function() return s.pass end,
             hiding = function() return p.showing() end})
     end
     -- opts.real_region: the real closet/equip/region_list.lua over W in place of R.
@@ -308,6 +322,7 @@ local function make(w, real, opts)
         pause_hold = function(n) s.holds[#s.holds + 1] = n; return s.hold_answer or 'set' end,
         clock = function() return s.now end, page_model = pm, online_page = online_page,
         buttons = B, region_list = region, controller = function() return PC end, cam = opts and opts.cam,
+        lap = opts and opts.lap,
         hints = opts and opts.hints or {show = function(l) s.hint_line = l end, stop = NOOP,
             hovered = function() return s.hint_hover end}, pad_device = function() return s.pad_dev end,
         custom_rows = function() return {row('custom:x'), row('custom:y')} end,
@@ -317,7 +332,7 @@ local function make(w, real, opts)
         list_close = function() s.list_closes = (s.list_closes or 0) + 1; return s.close_answer end,
         top_presses = function() local n = s.top_n or 0; s.top_n = 0; return n end,
         tell = function(f) s.tells[#s.tells + 1] = f(T.en) end,
-        master = function() if not s.no_menu then return W.master end end, words = function() return T.en end,
+        master = function() if not s.no_menu then return master end end, words = function() return T.en end,
         sound = function(n) s.sounds[#s.sounds + 1] = n end,
         made = function(fit) s.made = s.made or {}; s.made[#s.made + 1] = fit end,
         read_parts = function(fit) s.reads = s.reads or {}; s.reads[#s.reads + 1] = fit; return true end,
@@ -3881,5 +3896,75 @@ return run('page', {
         L.sort = 1; s.now = s.now + 0.1; p.tick()
         grid_then(p, s, L, 'suit')
         eq(p.sort(), nil, "SB's By Name chosen last: no Custom")
+    end,
+    -- Perf round 5: between two list reads our tiles' focus is read only on a frame input may have moved it (a pad
+    -- word, a key, a held key or pad bit, EquipPage.SENSE s after); with none, at the next list read (TICK).
+    focus_is_read_after_input_or_at_the_list_read = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s, L, _, _, B = make({})
+        L.kind = nil
+        s.W.inven.vis = 1
+        s.now = 1; p.tick()
+        s.now = 1 + EquipPage.SENSE + 0.01; p.tick() -- Quiet since: no read.
+        local reads, focused = 0, B.focused
+        B.focused = function() reads = reads + 1; return focused() end
+        B.focus_id = 'head'
+        s.now = s.now + 0.01; p.tick()
+        eq(reads, 0, 'no input: not read') eq(held(s), 0)
+        p.pad('down') reads = 0 -- Its own read (on_button) aside.
+        s.now = s.now + 0.01; p.tick()
+        eq(reads, 1, 'read after a pad word') eq(held(s), 3, "our tile: SB's Confirm held")
+        B.focus_id = nil
+        s.now = s.now + 0.01; p.tick()
+        eq(reads, 2, 'read again while input is recent') eq(held(s), 0)
+        s.now = s.now + EquipPage.SENSE; p.tick() reads = 0
+        B.focus_id = 'head'
+        s.keys = 4; s.now = s.now + 0.01; p.tick() s.keys = 0
+        eq(reads, 1, 'a held key reads it') eq(held(s), 3)
+        B.focus_id = nil
+        s.now = s.now + EquipPage.SENSE + 0.01; p.tick() -- The list read (TICK) reads it.
+        eq(held(s), 0, 'the list read sees it')
+        EquipPage.TICK = tick
+    end,
+    -- Perf round 5 (run19: equip/frame made 16 KB of garbage a pass idle on SB's Exterior grid, the top allocator,
+    -- while the plain-table fakes made none): idle on the grid over engine-like objects (fakes.lua F.engine), with six
+    -- tiles of ours with their inner buttons, SB's list closed and SB's sort label learned, the frame part of a pass
+    -- (its 'frame' laps) allocates under 0.5 KB.
+    an_idle_grid_frame_allocates_under_half_a_kb = function()
+        local Buttons = require('closet.equip.buttons')
+        local tick, spread = EquipPage.TICK, Buttons.SPREAD
+        EquipPage.TICK, Buttons.SPREAD = 0.1, false
+        local laps, last = {frame = 0}, 0
+        local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+        local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs'}
+        local p, s = make({}, nil, {engine = true, real_buttons = ids, lap = lap,
+            real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        local function step(n)
+            for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end
+        end
+        -- SB's sort label learned on the Nano Suit list, then SB's own sort again.
+        W.inven.SortIndex = 0; step(12)
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; step(12)
+        W.inven.SortIndex = 0; W.label.t = 'Default'; step(24)
+        eq(p.sort(), 'custom') eq(W.label.t, 'Custom')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; step(12)
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; step(12)
+        eq(p.sort(), nil) eq(W.label.t, 'Default')
+        -- SB's grid: its list closed (WB_Equip_Inven Collapsed), our six tiles built.
+        W.inven.vis = 1
+        step(50)
+        local made = 0
+        for _, c in ipairs(W.main.VerticalBox_0.children) do made = made + #(rawget(c, 'children') or {}) end
+        ok(made >= 6, 'our tiles built: ' .. made)
+        local n = 220
+        collectgarbage('collect') collectgarbage('stop')
+        laps.frame, last = 0, collectgarbage('count')
+        step(n)
+        local kb = laps.frame / n
+        collectgarbage('restart')
+        EquipPage.TICK, Buttons.SPREAD = tick, spread
+        ok(kb < 0.5, ('%.3f KB a frame'):format(kb))
     end,
 })

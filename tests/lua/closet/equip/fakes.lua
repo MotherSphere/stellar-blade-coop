@@ -314,6 +314,42 @@ F.LIST_CLASS = F.class('WB_Equip_InvenList_C', function(w)
     function w.ListView_Inven:HasFocusedDescendants() return false end
 end)
 
+-- Perf round 5 (run19: equip/frame 16 KB of garbage a pass while a plain-table fake made none): o seen as UE4SS
+-- gives it. Each property read that is an object answers a new proxy (UE4SS pushes a new userdata), each engine method
+-- read a new function, GetFullName a new string longer than 40 bytes (Lua does not intern it). UE4SS's own methods
+-- (type, IsValid, GetAddress, GetFName, GetClass, IsA, GetOuter) are kept functions, as UE4SS's metatable holds them.
+-- Arguments and self reach the plain fake unwrapped. F.real(p) is the plain fake behind proxy p.
+local REAL, OWN = {}, {type = true, IsValid = true, GetAddress = true, GetFName = true, GetClass = true, IsA = true,
+    GetOuter = true}
+local ENGINE, kept_fns = {}, setmetatable({}, {__mode = 'k'})
+function F.real(x) return type(x) == 'table' and rawget(x, REAL) or x end
+local real = F.real
+local function wrap(v)
+    if type(v) == 'table' and rawget(v, REAL) == nil and rawget(v, 'IsValid') ~= nil then
+        return setmetatable({[REAL] = v}, ENGINE)
+    end
+    return v
+end
+F.engine = wrap
+ENGINE.__index = function(p, k)
+    local o = rawget(p, REAL)
+    local v = o[k]
+    if type(v) ~= 'function' then return wrap(v) end
+    if k == 'GetFullName' then
+        return function() return 'Engine ' .. o:GetFullName() .. ' /Engine/Transient.GameEngine_2147482610' end
+    end
+    local by = OWN[k] and kept_fns[o]
+    if by and by[k] then return by[k] end
+    local fn = function(_, a, b, c, d) local x, y, z = v(o, real(a), real(b), real(c), real(d)) return wrap(x), wrap(y), z end
+    if OWN[k] then
+        by = by or {}
+        kept_fns[o], by[k] = by, fn
+    end
+    return fn
+end
+ENGINE.__newindex = function(p, k, v) rawget(p, REAL)[k] = real(v) end
+ENGINE.__eq = function(a, b) return real(a) == real(b) end
+
 function F.rows(n, prefix)
     local out = {}
     for i = 1, n do out[i] = {id = (prefix or 'custom:c') .. i, text = 'Ours ' .. i} end

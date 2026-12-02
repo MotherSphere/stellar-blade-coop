@@ -348,8 +348,10 @@ local tests = {
         package.loaded['closet.equip.hints'] = nil
         -- The pause menu as UE4SS gives it (a fake that answers type and IsValid; a plain table made every U.valid
         -- raise, an error string a call).
+        -- Its full name a new string each read, as UE4SS gives it (perf round 5: a long string is not interned).
+        local name = 'GameEngine_2147482610:BP_SBGameInstance_C_2147482557.WB_GameMenu_Master_C_2147470000'
         local master = {type = function() return 'UObject' end, IsValid = function() return true end,
-            GetFullName = function() return 'WB_PauseMenu_C /Engine/Transient.Menu' end,
+            GetFullName = function() return 'WB_GameMenu_Master_C /Engine/Transient.' .. name end,
             GetAddress = function() return 1 end}
         arm(M, master)
         for _ = 1, 50 do M.closet.tick() end
@@ -697,9 +699,22 @@ local tests = {
         eq(masters, 1, 'one master read a pass') eq(pauses, 1, 'one pause read a pass')
         ok(langs <= 1, 'at most one language read a pass: ' .. langs)
         M.closet.tick()
-        eq(masters, 2, 'a new pass reads again') eq(pauses, 2)
-        given.list.master()
-        eq(masters, 3, 'outside a pass: read at each call')
+        eq(pauses, 2, 'a new pass reads the pause again')
+        -- Perf round 5: the menu is kept by its address while the game stays paused (its full name checked again a
+        -- MASTER_NAMED s later); a pause again reads it again at once.
+        eq(masters, 1, 'the kept menu') eq(given.list.master(), p.master)
+        local paused = true
+        M.kit.paused = function() pauses = pauses + 1; return paused end
+        paused = false; M.closet.tick()
+        eq(given.list.master(), nil, 'not paused: no menu')
+        paused = true; M.closet.tick()
+        eq(masters, 2, 'paused again: read again') eq(given.list.master(), p.master)
+        -- Another object at the kept address's place (another address): read again.
+        local addr = p.master.GetAddress
+        p.master.GetAddress = function() return -1 end
+        M.closet.tick()
+        eq(masters, 3, 'another address: read again')
+        p.master.GetAddress = addr
         same(logged, {}, 'nothing raised')
     end,
     -- Until main/ui.lua's step equip builds the page, M.closet_equip answers nothing; the rows read the page's filter.

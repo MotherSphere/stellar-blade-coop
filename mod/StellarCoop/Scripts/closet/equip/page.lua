@@ -211,6 +211,11 @@ EquipPage.RETRY=1
 -- Frames a first show of the page is spread over (perf round: 869 ms in one frame in run16): frame 1 SB's list, the
 -- salon and our buttons' first build step (B15), frame 3 on the hints, from frame WARM on the studio and the hover's look.
 EquipPage.WARM=3
+-- Perf round 5 (run19: equip/frame 16 KB of garbage a pass idle on SB's grid, about 50 UE4SS reads a frame): our tiles'
+-- focus and hover and SB's list shown are read on a frame of the list read (TICK), and on each frame while input may
+-- move them: SENSE s after a pad word, a key, a click or a held key, D-pad or pad bit, after a page opened or closed,
+-- and while a click waits for its focus or hover. Between, the frame keeps their last read.
+EquipPage.SENSE=0.3
 local HIDDEN=2 -- ESlateVisibility.
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
@@ -358,6 +363,11 @@ function EquipPage.new(o)
     -- Perf round (one local: the page's function is at Lua's 200 locals): n page ticks since the page went up
     -- (EquipPage.WARM), refused[look sig] = when a look the studio refused is asked again.
     local pace={n=0,refused={},hints={}}
+    -- Perf round 5: input seen (EquipPage.SENSE): at, the clock of the last; bits, h, the pad bits and D-pad held at the
+    -- last frame; depth, top, the stack at the last read; f, tile, our focused button and the tile panel's id then.
+    -- listed: sb_list_shown's read kept for the frame part (on) while the stack stays (depth, top).
+    pace.sense={at=-math.huge,bits=0,h=0,depth=0,top=nil,f=nil,tile=false,
+        listed={on=false,v=false,depth=0,top=nil}}
     -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): a hint table kept per slot while its
     -- fields stay; a new one a frame was garbage (closet/equip/hints.lua compares the fields, not the tables).
     function pace.hint(slot,a,b,id,key,text,short)
@@ -611,7 +621,10 @@ function EquipPage.new(o)
         local inven=set and U.valid(set.WB_Equip_Inven)
         return inven~=nil and inven:IsVisible()
     end
+    -- The frame part of a pass keeps its read (sense.listed) while no page opened or closed since (Perf round 5).
     local function sb_list_shown()
+        local m=pace.sense.listed
+        if m.on and m.depth==#stack and m.top==stack[#stack] then return m.v end
         local ok,shown=pcall(inven_visible)
         return ok and shown==true
     end
@@ -1217,7 +1230,8 @@ function EquipPage.new(o)
     local function label_show(text)
         for _,l in ipairs(label or EMPTY) do
             local w=l.w
-            if U.valid(w) and full(w)==l.full then
+            -- Perf round 5: SB's own text with none of ours to give back reads nothing (a full name a label a frame).
+            if (text~=nil or l.sb~=nil) and U.valid(w) and full(w)==l.full then
                 if text then
                     if not l.sb then l.sb=w:GetText() end
                     -- Again after SB's UpdateSort wrote it.
@@ -1720,7 +1734,7 @@ function EquipPage.new(o)
         if clock()<release_at then return 1 end
         -- Our Exterior button: pick (SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from
         -- SB's own buttons).
-        if #stack==0 and buttons.focused and buttons.focused() then return 3 end
+        if #stack==0 and focus.id then return 3 end -- The frame's read (pass).
         return ours() and 3 or 0
     end
     -- On our Exterior button with no page: select opens its region; back is SB's (its Cancel passes the pick hold and
@@ -1793,6 +1807,7 @@ function EquipPage.new(o)
     -- 0 off, 1 every SB action but the pause key, 2 the triggers and Cancel, 3 Confirm and the triggers
     -- (closet/equip_hold.h's Hold).
     function self.hold(n)
+        pace.sense.at=clock()
         asked=n
         send(level())
     end
@@ -1805,6 +1820,7 @@ function EquipPage.new(o)
     end
     function self.pad(word)
         if not up then return false end
+        pace.sense.at=clock()
         if framing then return frame_word(word) end
         if cam_on and word=='back' then return leave() end
         if on_region() then return region_word(word,true) end
@@ -1824,6 +1840,7 @@ function EquipPage.new(o)
     end
     function self.key(word)
         if not up then return false end
+        pace.sense.at=clock()
         if framing then -- The camera's keys move the view; C (its mode) does nothing there.
             if CAM_WORDS[word] and word~='cam_mode' then cam.word(word); return true end
             return frame_word(word)
@@ -1925,6 +1942,7 @@ function EquipPage.new(o)
     -- counted: the click came from left_clicks (the pass); the bind's left click on SB's grid is then left to it.
     function self.click(button,counted)
         if not up then return false end
+        pace.sense.at=clock()
         if button=='left' and not counted and #stack==0 and not framing and clicks_counted and clicks_read then
             return true
         end
@@ -2006,6 +2024,7 @@ function EquipPage.new(o)
         return now.row~=nil
     end
     local function pass()
+        local sense=pace.sense
         if top_on==nil then top(false) end -- A Lua reload under a closet sort leaves no native top hold on.
         if sticks_on==nil then sticks(false) end -- Nor a stick hold of the camera mode.
         local t=clock()
@@ -2178,6 +2197,19 @@ function EquipPage.new(o)
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
+            -- Perf round 5: whether this frame reads our tiles' focus and hover and SB's list (EquipPage.SENSE).
+            if bits~=0 or bits~=sense.bits or h~=sense.h or (o.held_keys and o.held_keys() or 0)~=0
+                or (o.nav_held and o.nav_held() or 0)~=0 then sense.at=t end
+            sense.bits,sense.h=bits,h
+            local live=clean or t-sense.at<EquipPage.SENSE or sense.depth~=#stack or sense.top~=stack[#stack]
+                or refocus or clicked~=nil or click_at~=nil or sb_click~=nil or hint_wait~=nil
+            local listed=sense.listed
+            if live then
+                sense.depth,sense.top=#stack,stack[#stack]
+                listed.on=false
+                listed.v,listed.depth,listed.top=sb_list_shown(),#stack,stack[#stack]
+            end
+            listed.on=true
             local l=(bits//2)%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
             local v=(bits//8)%2 -- Back (View) [R main/boot.lua M.pad_bits: 8 Back]
             if v==1 and view_bit==0 then save_preset("the pad's View") end
@@ -2202,7 +2234,8 @@ function EquipPage.new(o)
                 if l==1 and l3==0 then refused() end
             end
             l3=l
-            local f=#stack==0 and buttons.focused and buttons.focused() or nil
+            local f=sense.f
+            if live then f=#stack==0 and buttons.focused and buttons.focused() or nil end
             -- B4 round 2: our tile focused at the pass after sb_took (the button's focus came after the click's read):
             -- SB's list takes it back once more.
             if refocus then
@@ -2214,6 +2247,7 @@ function EquipPage.new(o)
                     f=nil
                 end
             end
+            sense.f=f
             if f~=focus.id then
                 focus={id=f}
                 -- Focused after a left click that found no button (Slate's focus came after the click's read).
@@ -2223,7 +2257,7 @@ function EquipPage.new(o)
                     else log('equip: '..f..' focused by the click a frame later: opened'); open_region(f) end
                 end
             end
-            hov=#stack==0 and buttons.hovered and buttons.hovered() or nil
+            if live then hov=#stack==0 and buttons.hovered and buttons.hovered() or nil end
             -- S5: our tile hovered a frame after the click opens it; a pointer that moved a drag's length since is no
             -- click on it. SB's list opened by that click: no page over it, logged (the next game check's evidence).
             if click_at then
@@ -2252,8 +2286,12 @@ function EquipPage.new(o)
                 elseif sb_click.n>0 or clock()-sb_click.at>EquipPage.CLICK_FOCUS then sb_click=nil end
             end
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
-            local fine_tile,e_tile=pcall(tile_panel,tile)
-            if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
+            -- Perf round 5: the panel again on a read frame or a tile change only.
+            if live or tile~=sense.tile then
+                sense.tile=tile
+                local fine_tile,e_tile=pcall(tile_panel,tile)
+                if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
+            end
             if sort and top_ok and o.top_presses then
                 local n=o.top_presses() or 0
                 if clock()-top_at<EquipPage.TOP_SETTLE then n=0 end -- Read and dropped: no press of the user yet.
@@ -2449,6 +2487,7 @@ function EquipPage.new(o)
             clicks_read=reading
             r3,dpad=r,h
         end
+        pace.sense.listed.on=false -- Outside the frame part (binds, the next list read) SB's list is read again.
         local n=up and level() or 0
         if clean then failed=false end
         send(failed and 0 or n)

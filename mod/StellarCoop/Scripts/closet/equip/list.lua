@@ -345,19 +345,20 @@ function List.new(o)
 
     -- The live list of the live master, or nil. No walk.
     -- note: say once per master each of WB_Equip_Set and WB_Equip_Inven that does not resolve (the tick's reads).
+    -- Perf round 5: made once (a function made at each call was garbage each frame through selected()).
+    local function need(note,w,name)
+        local x=w and child(w,name)
+        if note and w and not x and not missing[name] then
+            missing[name]=true
+            log('equip: '..name..' not found in this pause menu')
+        end
+        return x
+    end
     local function widgets(note)
         local m=o.master and U.valid(o.master())
         if not m then return nil end
-        local function need(w,name)
-            local x=w and child(w,name)
-            if note and w and not x and not missing[name] then
-                missing[name]=true
-                log('equip: '..name..' not found in this pause menu')
-            end
-            return x
-        end
-        local set=need(m,'WB_Equip_Set')
-        local inven=need(set,'WB_Equip_Inven')
+        local set=need(note,m,'WB_Equip_Set')
+        local inven=need(note,set,'WB_Equip_Inven')
         return m,set,inven,child(inven,'ListView_Inven')
     end
     -- The list the tick read (its full name checked once a pass there), by address in the reads between.

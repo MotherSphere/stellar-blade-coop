@@ -172,7 +172,21 @@ local function rows_of(kind,owned,filter)
         choices=choices,words=w.equip})
 end
 local game_paused=per_pass(function() return M.kit~=nil and M.kit.paused(true) end)
-local menu_up=per_pass(function() return M.pause_tab~=nil and game_paused() and M.pause_tab.master() or nil end)
+-- Perf round 5 (run19: a full name of the pause menu each closet pass, about 130 B): the menu the pause tab gave is kept
+-- by its address while the game stays paused; the pause tab's own check (IsValid and full name) runs again at most once
+-- a MASTER_NAMED s and at each pause (a menu opened again is read again at once).
+local MASTER_NAMED=0.25
+local kept_menu={m=nil,at=nil,till=-math.huge}
+local function address_of(x) local ok,a=pcall(function() return x:GetAddress() end); return ok and a or nil end
+local menu_up=per_pass(function()
+    local k=kept_menu
+    if not (M.pause_tab~=nil and game_paused()) then k.m=nil; return nil end
+    local now=os.clock()
+    if k.m and now<k.till and k.at~=nil and k.m:IsValid() and address_of(k.m)==k.at then return k.m end
+    local m=M.pause_tab.master() or nil
+    k.m,k.at,k.till=m,m and address_of(m),now+MASTER_NAMED
+    return m
+end)
 local log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 -- The closet pass's timer (M.closet.tick below): its 10 s summary while the pause menu shows.
 local timer=require('closet.timer').new({log=log,up=function() return menu_up()~=nil end})
