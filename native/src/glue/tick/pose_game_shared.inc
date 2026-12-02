@@ -61,6 +61,7 @@ struct Drawn {
   bool morphs_reserved = false;
   uint16_t mesh_morphs[kMaxParts] = {};
   uint32_t morphs_dirty = 0;
+  static_assert(kMaxParts <= 32, "morphs_dirty holds one bit per remote part");
   Drawn(Table r, Display d) : remote(std::move(r)), display(std::move(d)) {
     decoder.reset(pose_size(remote));
     playback.reset(leader_bytes(remote), morph_count(remote));

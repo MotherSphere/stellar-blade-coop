@@ -109,7 +109,7 @@ gives no notice.
 A part on a mod's mesh sends its overridden materials even with `dyes=off`: CNS sets an outfit's materials when it puts
 the outfit on, so the mesh's own are not the outfit's. The CNS colours and option textures set on those materials go
 with them, and the ghost applies them on a dynamic instance of the material (not tested in game yet). A change to a
-colour reaches the ghost within 21 s, without a new ghost. A texture option shows only if your packs declare the same
+colour reaches the ghost within 37 s, without a new ghost. A texture option shows only if your packs declare the same
 texture or it is one of the game's own. A slot whose material your PC lacks keeps the mesh's own, with no values and no
 error. The slots an outfit hides (`HiddenMats`, and `MaterialToggles` turned off) are hidden on the ghost too, and the
 same change delay applies (not tested in game yet). Shape keys (`ShapeKeys`) reach the ghost with `faces=on` as the
@@ -179,7 +179,7 @@ texture not set. The build line shows `<path> set aside after a crash (coop cns 
 cns reset` and when you install another version of the mod. A crash at any other moment leaves the file empty and sets
 nothing aside. Neither part has been tested in game yet.
 
-Not carried: accessories that are static meshes, actors attached to EVE, and parts past 16.
+Not carried: accessories that are static meshes, actors attached to EVE, and parts past 32.
 A pose holds about 900 leader bones in all. When her parts have more, the capture leaves out the last leader parts and
 their followers until the pose fits. Its log line then ends with `<n> leaders left out, over the pose size`. Her drone's
 parts come after hers, so they go first.
