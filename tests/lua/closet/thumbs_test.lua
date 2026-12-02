@@ -166,6 +166,23 @@ local function cache(r, id)
     r.stamps[Thumbs.folder('M', id) .. '\\stamp.txt'] = Thumbs.stamp(Fits.get(id))
 end
 
+-- Make preview's two frame halves (task A) faked: fn(world, tex, dir, name, crop) answers the export; draws lists
+-- each draw {world, tex, crop}. Returns the function that puts the real ones back.
+local function fake_frame(fn, draws)
+    local draw, export = Thumbs.frame_draw, Thumbs.frame_export
+    local held
+    Thumbs.frame_draw = function(world, tex, crop)
+        held = {world, tex, crop}
+        if draws then draws[#draws + 1] = held end
+        return true
+    end
+    Thumbs.frame_export = function(dir, name)
+        local h = held
+        held = nil
+        return fn(h[1], h[2], dir, name, h[3])
+    end
+    return function() Thumbs.frame_draw, Thumbs.frame_export = draw, export end
+end
 local frame_fake -- Defined after the checks.
 local tests = {
     -- A pack suit of the catalogue (closet/fits.lua's Fits.use) gets its full picture, worn whole: every section but
@@ -651,16 +668,16 @@ local tests = {
     -- camera's whole view captured (its place, its own rotation set on the capture component after the spawn, its
     -- FieldOfView), then the box cropped from it by UV into the fit's square icon; the capture and its target go; the
     -- read back logged. B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms): one capture into
-    -- a view only as big as the square needs; the square is drawn and written MAKE_WAIT ticks later, then done(true,
-    -- file); no pixel read and no last.png (coop closet debug off); the press's time logged.
+    -- a view only as big as the square needs; the square is drawn MAKE_WAIT ticks later and written at the tick after
+    -- (task A, run34: draw and export in one tick of 18-23 ms), then done(true, file); no pixel read and no last.png
+    -- (coop closet debug off); the press's time logged with its draw and its export apart.
     make_crops_the_box_from_the_full_view = function()
         local r = game({no_dirs = true})
-        local framed = {}
-        local frame = Thumbs.frame_texture
-        Thumbs.frame_texture = function(world, tex, dir, name, crop)
+        local framed, draws = {}, {}
+        local restore = fake_frame(function(world, tex, dir, name, crop)
             framed[#framed + 1] = {tex, dir, name, crop}
             return dir .. '\\' .. name
-        end
+        end, draws)
         local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9,
             rot = {Pitch = -3, Yaw = 180, Roll = 0}}
         local box = {x = 1520, y = 0, s = 2160}
@@ -674,8 +691,12 @@ local tests = {
         same(named(r, 'capture'), {{'capture', true}}, 'one capture, a camera cut (B31)')
         eq(#framed, 0, 'not framed on the press') eq(#answers, 0, 'no answer yet')
         for i = 1, Thumbs.MAKE_WAIT - 1 do r.thumbs.tick() end
-        eq(#framed, 0, 'not framed before MAKE_WAIT ticks') eq(#named(r, 'release'), 0, 'the target kept meanwhile')
+        eq(#draws, 0, 'not drawn before MAKE_WAIT ticks') eq(#named(r, 'release'), 0, 'the target kept meanwhile')
         r.thumbs.tick()
+        eq(#draws, 1, 'drawn at MAKE_WAIT ticks') eq(#framed, 0, 'task A: not written in the tick of its draw')
+        eq(#answers, 0, 'no answer yet') eq(#named(r, 'release'), 0, 'the capture kept until its export')
+        r.thumbs.tick()
+        eq(#draws, 1, 'task A: no draw in the tick of its export')
         eq(#named(r, 'export'), 0, 'no last.png') eq(#named(r, 'mkdir'), 0) eq(#named(r, 'pixel'), 0, 'no pixel read')
         eq(#framed, 1, 'framed once') eq(framed[1][1], r.rt, 'from the full view')
         same(framed[1][4], Thumbs.crop(box), 'the guide square cropped by UV')
@@ -687,7 +708,7 @@ local tests = {
             .. '29.9; asked 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, fov 29.9; controller camera ? fov ?', 1,
             true), r.log[#r.log - 1])
         ok(r.log[#r.log - 2]:find('uv 0.396 0.000 0.562 1.000 of a 736x414 view; took 0 ms on the game thread (press '
-            .. '0, export 0, 3 ticks apart); make-view\\last.png off (coop closet debug on writes it)', 1, true),
+            .. '0, draw 0, export 0, 4 ticks apart); make-view\\last.png off (coop closet debug on writes it)', 1, true),
             r.log[#r.log - 2])
         ok(r.log[#r.log]:find('preview look: 1 capture, camera cut true, warm-up none; no camera; capture weight nil',
             1, true), r.log[#r.log])
@@ -696,14 +717,15 @@ local tests = {
         r.thumbs.tick() eq(#answers, 1, 'answered once')
         -- No rotation in the shot: the camera's front (Thumbs.aim); no fov: the tanv view's width.
         r.actor.valid = true
-        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
+        restore()
+        restore = fake_frame(function(world, tex, dir, name) return dir .. '/' .. name end)
         local manager = {}
         function manager:GetCameraLocation() return {X = 301, Y = 0, Z = 100} end
         function manager:GetFOVAngle() return 50 end
         r.pc = {PlayerCameraManager = manager}
         good = r.thumbs.make(MAID, {at = shot.at, look = shot.look, tanv = 0.15}, box)
-        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
-        Thumbs.frame_texture = frame
+        for _ = 1, Thumbs.MAKE_WAIT + 1 do r.thumbs.tick() end
+        restore()
         ok(good, 'made')
         same(named(r, 'place capture')[2][3], Thumbs.aim(shot.at, shot.look, 1, 1), 'its front')
         ok(math.abs(r.capture.FOVAngle - 2 * math.deg(math.atan(0.15 * 16 / 9))) < 1e-9, 'tanv wide')
@@ -723,18 +745,54 @@ local tests = {
     -- B35: last.png only while coop closet debug is on (closet/debug.lua), its folder made when the export did not
     -- make it; a second Make preview waits for the first's export; coop off drops a capture not yet written; a
     -- capture gone before its export (a map change) answers false.
+    -- Task A: coop off between the square's draw and its export lets the held square go (Thumbs.frame_drop); a canvas
+    -- warm-up due while a square is held waits for the tick after its export.
+    make_lets_a_held_square_go_at_coop_off = function()
+        local r = game()
+        local drop, held = Thumbs.frame_drop, Thumbs.framing_held
+        local dropped, holding = 0, false
+        Thumbs.frame_drop = function() dropped = dropped + 1; holding = false end
+        Thumbs.framing_held = function() return holding end
+        local restore = fake_frame(function(world, tex, dir, name) return dir .. '\\' .. name end)
+        local good, why = pcall(function()
+            local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9}
+            r.thumbs.tick()
+            eq(#r.warmed, 1, 'warmed at the first tick')
+            ok(r.thumbs.make(MAID, shot, {x = 1520, y = 0, s = 2160}))
+            r.thumbs.stop()
+            eq(dropped, 0, 'nothing drawn: nothing to drop')
+            r.actor.valid = true
+            ok(r.thumbs.make(MAID, shot, {x = 1520, y = 0, s = 2160}))
+            for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+            holding = true
+            r.thumbs.stop()
+            eq(dropped, 1, 'the drawn square dropped')
+            -- A new load (our HUD hidden then shown) while a square is held: no warm-up until it is free.
+            holding = true
+            r.world = false
+            r.thumbs.tick()
+            r.world = true
+            r.thumbs.tick()
+            eq(#r.warmed, 1, 'no warm-up while held')
+            holding = false
+            r.thumbs.tick()
+            eq(#r.warmed, 2, 'the warm-up once free')
+        end)
+        restore()
+        Thumbs.frame_drop, Thumbs.framing_held = drop, held
+        if not good then error(why, 0) end
+    end,
     make_keeps_last_png_behind_the_debug_switch = function()
         local Debug = require('closet.debug')
         local r = game({no_dirs = true})
-        local frame = Thumbs.frame_texture
-        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '\\' .. name end
+        local restore = fake_frame(function(world, tex, dir, name) return dir .. '\\' .. name end)
         local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9}
         local box = {x = 1520, y = 0, s = 2160}
         Debug.on = true
         ok(r.thumbs.make(MAID, shot, box))
         local busy, why = r.thumbs.make(MAID, shot, box)
         ok(not busy and why:find('being made', 1, true), tostring(why))
-        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+        for _ = 1, Thumbs.MAKE_WAIT + 1 do r.thumbs.tick() end
         Debug.on = false
         local view = 'M\\closet-thumbs\\make-view'
         same(named(r, 'mkdir')[1], {'mkdir', view}, 'the view folder made when the export did not make it')
@@ -745,14 +803,14 @@ local tests = {
         r.thumbs.stop()
         eq(#named(r, 'destroy'), 2, 'coop off: the capture gone') eq(#named(r, 'release'), 2, 'its target released')
         ok(logged(r, 'preview stopped before its export'))
-        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+        for _ = 1, Thumbs.MAKE_WAIT + 1 do r.thumbs.tick() end
         eq(#named(r, 'export'), 2, 'nothing written after coop off')
         r.actor.valid = true
         local answers = {}
         ok(r.thumbs.make(MAID, shot, box, function(...) answers[#answers + 1] = {...} end))
         r.actor.valid = false
         for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
-        Thumbs.frame_texture = frame
+        restore()
         eq(answers[1][1], false) ok(answers[1][2]:find('went before its export', 1, true), tostring(answers[1][2]))
     end,
     -- B35, review of e62c7514 (the framing's warm draw made a 33 ms tick): the canvas warms in the first tick after our
@@ -823,9 +881,8 @@ local tests = {
     -- (no new spawn) into a target the square needs, placed at the camera as it is then, its small target released.
     make_takes_the_warm_capture = function()
         local r = game()
-        local frame = Thumbs.frame_texture
         local framed = {}
-        Thumbs.frame_texture = function(world, tex, dir, name) framed[#framed + 1] = tex; return dir .. '\\' .. name end
+        local restore = fake_frame(function(world, tex, dir, name) framed[#framed + 1] = tex; return dir .. '\\' .. name end)
         local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9,
             rot = {Pitch = -3, Yaw = 180, Roll = 0}}
         r.thumbs.tick()
@@ -856,8 +913,8 @@ local tests = {
         same(named(r, 'place capture')[2], {'place capture', moved.at, moved.rot, false, true}, 'the camera now')
         eq(r.capture.FOVAngle, 20, 'its FOV now')
         same(named(r, 'capture')[Thumbs.WARM_N + 1], {'capture', true}, 'the picture: the next capture, a camera cut')
-        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
-        Thumbs.frame_texture = frame
+        for _ = 1, Thumbs.MAKE_WAIT + 1 do r.thumbs.tick() end
+        restore()
         eq(framed[1], r.rt, 'framed from the big target') eq(#named(r, 'destroy'), 1, 'the capture gone after')
         eq(#named(r, 'capture'), Thumbs.WARM_N + 1, 'no warm-up capture after the picture')
         ok(logged(r, 'preview look: 1 capture, camera cut true, warm-up 5 of 5 captures, the last 250 ms before'),
@@ -922,12 +979,11 @@ local tests = {
         local cam = {PostProcessBlendWeight = 1, PostProcessSettings = struct({bOverride_AutoExposureBias = true,
             AutoExposureBias = 1.5, AutoExposureMethod = 1, Film = struct({Slope = 0.88}, {'Slope'})},
             {'bOverride_AutoExposureBias', 'AutoExposureBias', 'AutoExposureMethod', 'Film'})}
-        local frame = Thumbs.frame_texture
-        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
+        local restore = fake_frame(function(world, tex, dir, name) return dir .. '/' .. name end)
         local good, why = r.thumbs.make(MAID, {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15,
             fov = 29.9, cam = cam}, {x = 1520, y = 0, s = 2160})
-        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
-        Thumbs.frame_texture = frame
+        for _ = 1, Thumbs.MAKE_WAIT + 1 do r.thumbs.tick() end
+        restore()
         ok(good, tostring(why))
         eq(store.AutoExposureBias, 1.5) eq(store.bOverride_AutoExposureBias, true) eq(store.AutoExposureMethod, 1)
         eq(store.Film.Slope, 0.88, 'a struct field copied one level down')
@@ -946,14 +1002,13 @@ local tests = {
         local r = game()
         r.gamma = 2.4
         local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9}
-        local frame = Thumbs.frame_texture
-        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '\\' .. name end
+        local restore = fake_frame(function(world, tex, dir, name) return dir .. '\\' .. name end)
         ok(r.thumbs.warm(shot))
         eq(r.rt.TargetGamma, 2.4, 'the warm-up target')
         ok(r.thumbs.make(MAID, shot, {x = 1520, y = 0, s = 2160}))
         eq(r.rt.TargetGamma, 2.4, 'make\'s target')
-        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
-        Thumbs.frame_texture = frame
+        for _ = 1, Thumbs.MAKE_WAIT + 1 do r.thumbs.tick() end
+        restore()
         r.actor.valid = true
         ok(r.thumbs.snap(MAID, shot)) eq(r.rt.TargetGamma, 2.4, 'snap\'s target')
         local said = 0
@@ -1167,6 +1222,38 @@ local tests = {
         f.done()
         eq(again, nil) ok(tostring(why):find('5 parameters', 1, true), tostring(why))
         ok(off, 'a failed warm-up turns framing off')
+    end,
+    -- Task A (run34: Take picture's tick 18-23 ms, 'draw 9 ms, export 11 ms' in one tick): frame_draw draws the
+    -- square into the kept target and writes nothing; it holds the target: a pack icon's frame waits ('later', no
+    -- engine call) and the canvas warm-up says 'held'. frame_export reads the centre pixel (once a Lua load) and
+    -- writes it, its time apart. frame_drop lets a held square go.
+    a_frame_draws_in_one_call_and_writes_in_the_next = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        ok(Thumbs.frame_draw(f.world, f.tex, {x = 0, y = 0, w = 1, h = 1}), 'drawn')
+        eq(f.count('draw'), 1) eq(f.count('export'), 0, 'nothing written by the draw')
+        eq(f.count('pixel'), 0, 'its pixel read goes with the export')
+        ok(Thumbs.framing_held(), 'held')
+        local calls = #f.calls
+        local got, why = Thumbs.ensure_framed('M', 'other', f.tex, f.world, {})
+        eq(got, nil) eq(why, 'later', 'a pack icon waits for the export')
+        local warmed
+        warmed, why = frame_warm(obj({}))
+        eq(warmed, nil) eq(why, 'held', 'no canvas warm-up into the held target')
+        eq(#f.calls, calls, 'no engine call while held')
+        f.step = 0.011
+        local file, err, took, parts, export = Thumbs.frame_export('M', 'mai.png')
+        eq(err, nil) eq(file, 'M\\mai.png')
+        eq(f.count('pixel'), 1) eq(f.count('export'), 1)
+        ok(math.abs(export - 0.011) < 1e-9, 'the export timed alone: ' .. tostring(export))
+        ok(parts:find('export 11 ms', 1, true), parts) ok(took >= export)
+        ok(not Thumbs.framing_held(), 'free after the export')
+        got, why = Thumbs.frame_export('M', 'mai.png')
+        eq(got, nil) eq(why, 'no square drawn')
+        ok(Thumbs.ensure_framed('M', 'other', f.tex, f.world), 'a pack icon frames again')
+        ok(Thumbs.frame_draw(f.world, f.tex)) Thumbs.frame_drop()
+        ok(not Thumbs.framing_held(), 'dropped')
+        f.done()
     end,
     a_slow_second_frame_turns_framing_off = function()
         local f

@@ -113,10 +113,10 @@ Thumbs.MAKE_VIEW='make-view'
 Thumbs.MAKE_LAST='last.png'
 -- B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms: 3 captures at 1920x1080, last.png
 -- written as a 1080p PNG, a pixel read on the 1080p target): make captures once into a view only as big as the square
--- needs (view_size). The square is drawn and written MAKE_WAIT ticks later (tick), when the capture has rendered, so
--- the export's flush does not wait for it on the press's frame.
+-- needs (view_size). The square is drawn MAKE_WAIT ticks later (tick), when the capture has rendered, so the export's
+-- flush does not wait for it on the press's frame; it is written at the tick after its draw (task A).
 Thumbs.VIEW_SS=2 -- Capture pixels per pixel of the drawn square, each way: the draw filters 2x2 into 1.
-Thumbs.MAKE_WAIT=3 -- Ticks from the capture to the square's draw and export.
+Thumbs.MAKE_WAIT=3 -- Ticks from the capture to the square's draw (its export: the tick after).
 -- The full view's size, 16:9 in steps of 16 by 9 and at most VIEW_W x VIEW_H, whose crop (Thumbs.crop) holds VIEW_SS
 -- capture pixels per pixel of the square frame_texture draws (SIZE x INSET).
 function Thumbs.view_size(crop)
@@ -433,9 +433,11 @@ end
 -- and make it (FUN_144078ec0) while that is null; UWorld.CanvasForRenderingToTarget is that field (UObject record
 -- 0x146693e90, offset 0x240)].
 -- frame_warm begins and ends one draw into the kept target with nothing drawn, nothing written. true, or nil and why
--- ('warm': the world has its canvas). A failure turns framing off, as a frame's does.
+-- ('warm': the world has its canvas; 'held': a drawn square waits for its export). A failure turns framing off, as a
+-- frame's does.
 function Thumbs.frame_warm(world)
     if frame.off then return nil,frame.off end
+    if frame.held then return nil,'held' end
     if not world then return nil,'no world' end
     if U.valid(world.CanvasForRenderingToTarget) then return nil,'warm' end
     local lib=U.find(RENDER)
@@ -455,21 +457,50 @@ function Thumbs.frame_warm(world)
         ..'first ticks after a load (B35)\n'):format((Thumbs.clock()-t0)*1000))
     return true
 end
--- crop (Make preview, B30): {x, y, w, h} the part of tex drawn, as UV (Thumbs.crop); nil the whole texture.
-function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
+-- A frame that raised: framing off for this Lua load, one line.
+local function frame_failed(why)
+    frame.off=tostring(why)
+    print('[StellarCoop][CL] closet thumbs: frame failed: '..frame.off..' (framing off for this Lua load, '
+        ..frame.n..' framed before)\n')
+    return nil,why
+end
+-- Task A (run34: Take picture's tick 18-23 ms, the square's draw and its PNG export in one tick): a frame in two
+-- halves a caller may run in two ticks. frame_draw draws tex into the kept square target and holds it (frame.held):
+-- ensure_framed and frame_warm wait until frame_export wrote it. crop (Make preview, B30): {x, y, w, h} the part of
+-- tex drawn, as UV (Thumbs.crop); nil the whole texture. true, or nil and why.
+function Thumbs.frame_draw(world, tex, crop)
     if frame.off then return nil,frame.off end
-    if not (world and tex and dest_dir and dest_name) then return nil,'no world, texture or path' end
+    if not (world and tex) then return nil,'no world or texture' end
     local lib=U.find(RENDER)
     if not lib then return nil,'no KismetRenderingLibrary' end
+    local t0=Thumbs.clock()
+    local ran,rt,t_rt=pcall(square,lib,world,tex,crop)
+    if not ran then return frame_failed(rt) end
+    frame.held={lib=lib,world=world,rt=rt,rt_s=t_rt-t0,draw_s=Thumbs.clock()-t_rt}
+    return true
+end
+-- The held square written to dest_dir\dest_name (ExportRenderTarget). Read in Ghidra (build 26123051): its impl
+-- FUN_1442b04f0 writes PNG through FUN_144267590 (CALL at 0x1442b152e), which reads the pixels with FUN_144265e30
+-- (CALL at 0x144267605) then compresses them (ImageWrapper, GetCompressed(100) at 0x1442676f1). FUN_144265e30 calls
+-- ReadPixels FUN_14461d020 (CALL at 0x144265fc2): its command FUN_14461d230 (CALL at 0x14461d1a7) runs a scope named
+-- 'FlushRHIThreadTotal' (0x14592a638, LEA at 0x14461d27b), then reads the surface through GDynamicRHI's vtable +0x310
+-- (CALL at 0x14461d2f8); then FUN_143a042c0 (CALL at 0x14461d1ae) begins a render fence (FUN_143a038f0). The game
+-- thread waits in that one call: it cannot be split in Lua. The file, nil, the frame's s (draw and export), its parts,
+-- the export's s; or nil and why.
+function Thumbs.frame_export(dest_dir, dest_name)
+    local h=frame.held
+    frame.held=nil
+    if frame.off then return nil,frame.off end
+    if not h then return nil,'no square drawn' end
+    if not (dest_dir and dest_name) then return nil,'no path' end
+    local lib,world,rt=h.lib,h.world,h.rt
     local file=dest_dir..'\\'..dest_name
     local clock=Thumbs.clock
     local t0=clock()
-    local t_rt,t_draw=t0,t0
     local ran,why=pcall(function()
-        local rt
-        rt,t_rt=square(lib,world,tex,crop)
         -- One read a Lua load of the centre pixel (ReadRenderTargetPixel(WorldContextObject, TextureRenderTarget, X, Y)
-        -- -> FColor, name in Ghidra at 0x14659e530): its alpha proves the blend mode at the next game check.
+        -- -> FColor, name in Ghidra at 0x14659e530): its alpha proves the blend mode at the next game check. Here, not
+        -- in the draw: its flush is the export's own.
         if not frame.alpha_told then
             frame.alpha_told=true
             local ok,c=pcall(function() return lib:ReadRenderTargetPixel(world,rt,Thumbs.SIZE//2,Thumbs.SIZE//2) end)
@@ -477,20 +508,14 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
                 and ('R %s G %s B %s A %s'):format(tostring(c.R),tostring(c.G),tostring(c.B),tostring(c.A))
                 or 'not read: '..tostring(c))..'\n')
         end
-        t_draw=clock()
         lib:ExportRenderTarget(world,rt,dest_dir,dest_name)
         if not Thumbs.fs.exists(file) then error(file..' not written',0) end
     end)
-    local t1=clock()
-    local took=t1-t0
-    local parts=('render target %.0f ms, draw %.0f ms, export %.0f ms'):format((t_rt-t0)*1000,
-        (math.max(t_draw,t_rt)-t_rt)*1000,(t1-math.max(t_draw,t_rt))*1000)
-    if not ran then
-        frame.off=tostring(why)
-        print('[StellarCoop][CL] closet thumbs: frame failed: '..frame.off..' (framing off for this Lua load, '
-            ..frame.n..' framed before)\n')
-        return nil,why
-    end
+    local export=clock()-t0
+    local took=h.rt_s+h.draw_s+export
+    local parts=('render target %.0f ms, draw %.0f ms, export %.0f ms'):format(h.rt_s*1000,h.draw_s*1000,
+        export*1000)
+    if not ran then return frame_failed(why) end
     frame.n=frame.n+1
     if frame.n==1 then
         -- The first frame of a Lua load pays the engine's warm-up: said with its parts, framing stays on.
@@ -501,9 +526,19 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
         print(('[StellarCoop][CL] closet thumbs: %s took %.0f ms (%s): framing off for this Lua load\n'):format(
             dest_name,took*1000,parts))
     end
-    return file,nil,took,parts
+    return file,nil,took,parts,export
+end
+-- Both halves in one call (a pack image's frame: closet/equip/icons.lua's frame_next).
+function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
+    if not (world and tex and dest_dir and dest_name) then return nil,'no world, texture or path' end
+    local drew,why=Thumbs.frame_draw(world,tex,crop)
+    if not drew then return nil,why end
+    return Thumbs.frame_export(dest_dir,dest_name)
 end
 function Thumbs.framing_off() return frame.off end
+-- A square drawn by frame_draw waits for its export (task A); frame_drop lets it go unwritten (coop off).
+function Thumbs.framing_held() return frame.held~=nil end
+function Thumbs.frame_drop() frame.held=nil end
 
 -- A texture by object path while it is in memory, never a load: core/unreal.lua's object_at, the engine's name-hash
 -- find once proven (execConv_SoftObjectReferenceToObject 0x14482c540 calls FSoftObjectPath::ResolveObject
@@ -570,6 +605,7 @@ function Thumbs.ensure_framed(root, id, source, world, stage)
         world = ok and got or nil
     end
     if not world then return nil,'no world' end
+    if frame.held then return nil,'later' end -- Make preview's square waits for its export in the kept target.
     return Thumbs.frame_texture(world, tex, Thumbs.framed_folder(root), Thumbs.key(id) .. '.png')
 end
 -- What a fit's pictures show: v1, its mesh, its skin slots, each piece's slot, materials and off mark.
@@ -653,7 +689,8 @@ function Thumbs.new(o)
     local run
     local swept=false
     -- Make preview between its capture and its export (B35): {fit, done, world, a=the capture, c=its component,
-    -- rt=its target, crop, line=its 'preview made' words, view, look, ticks, press=the press's s}.
+    -- rt=its target, crop, line=its 'preview made' words, view, look, ticks, press=the press's s, drawn=its square
+    -- drawn, draw=the draw's s}.
     local pending
     -- Make preview's capture warming up while the framing mode is open (B31, warm): {world, a, c, rt, look, volumes,
     -- n=its captures, ticks since the last, at=the last's s, ms=the slowest's ms}.
@@ -929,17 +966,43 @@ function Thumbs.new(o)
             log(('closet thumbs: preview warm-up: %d captures, the slowest %.0f ms'):format(warm.n,warm.ms))
         end
     end
-    -- Make preview's second half, MAKE_WAIT ticks after its capture: last.png while coop closet debug is on, the guide
-    -- square drawn and written (frame_texture), the capture gone, the mark, three log lines, then done(true, file) or
-    -- done(false, why).
+    -- Make preview's end: the capture gone, its answer done(false, why) and one line.
+    local function make_failed(p,why)
+        drop(p)
+        log('closet thumbs: '..p.fit..' preview not made: '..tostring(why))
+        if p.done then
+            local ok,err=pcall(p.done,false,'closet thumbs: '..tostring(why))
+            if not ok then log('closet thumbs: the preview picture\'s answer failed: '..tostring(err)) end
+        end
+    end
+    -- Make preview's second part, MAKE_WAIT ticks after its capture: the guide square drawn from it into the kept
+    -- target (Thumbs.frame_draw). Task A (run34: draw 9 ms and export 11-21 ms in one tick of 18-23 ms): the export
+    -- waits for the next tick (finish_make).
+    local function draw_make()
+        local p=pending
+        local t0=clock()
+        local ran,why=pcall(function()
+            if not (U.valid(p.a) and U.valid(p.rt)) then error('the capture went before its export',0) end
+            local drew,err=Thumbs.frame_draw(p.world,p.rt,p.crop)
+            if not drew then error(tostring(err),0) end
+        end)
+        p.draw=clock()-t0
+        if ran then p.drawn=true; return end
+        pending=nil
+        make_failed(p,why)
+    end
+    -- Make preview's last part, the tick after its draw: the square written (Thumbs.frame_export), last.png while
+    -- coop closet debug is on (the export's wait already paid), the capture gone, the mark, three log lines, then
+    -- done(true, file) or done(false, why).
     local function finish_make()
         local p=pending
         pending=nil
         local t0=clock()
         local file
         local ran,why=pcall(function()
-            if not (U.valid(p.a) and U.valid(p.rt)) then error('the capture went before its export',0) end
-            if Debug.on then
+            local made,err=Thumbs.frame_export(Thumbs.framed_folder(o.folder),Thumbs.key(p.fit)..'.png')
+            file=made or error(tostring(err),0)
+            if Debug.on and U.valid(p.rt) then
                 local dir=o.folder..'\\'..Thumbs.DIR..'\\'..Thumbs.MAKE_VIEW
                 local last=dir..'\\'..Thumbs.MAKE_LAST
                 find(RENDER):ExportRenderTarget(p.world,p.rt,dir,Thumbs.MAKE_LAST)
@@ -949,29 +1012,22 @@ function Thumbs.new(o)
                 end
                 if not fs.exists(last) then log('closet thumbs: '..last..' not written') end
             end
-            local made,err=Thumbs.frame_texture(p.world,p.rt,Thumbs.framed_folder(o.folder),Thumbs.key(p.fit)..'.png',
-                p.crop)
-            file=made or error(tostring(err),0)
         end)
+        if not ran then return make_failed(p,why) end
         drop(p)
-        local good,answer=ran,file
-        if ran then
-            if not fs.write(Thumbs.made_file(o.folder,p.fit),'make') then
-                log('closet thumbs: '..p.fit..' mark not written')
-            end
-            local export=clock()-t0
-            -- B35's check: the press's game-thread time, both halves.
-            log(('%s; took %.0f ms on the game thread (press %.0f, export %.0f, %d ticks apart); %s\\%s %s'):format(
-                p.line,(p.press+export)*1000,p.press*1000,export*1000,p.ticks,Thumbs.MAKE_VIEW,Thumbs.MAKE_LAST,
-                Debug.on and 'written (coop closet debug on)' or 'off (coop closet debug on writes it)'))
-            log(p.view)
-            log(p.look)
-        else
-            answer='closet thumbs: '..tostring(why)
-            log('closet thumbs: '..p.fit..' preview not made: '..tostring(why))
+        if not fs.write(Thumbs.made_file(o.folder,p.fit),'make') then
+            log('closet thumbs: '..p.fit..' mark not written')
         end
+        local export=clock()-t0
+        -- B35's check: the press's game-thread time in its three ticks; task A: the export alone.
+        log(('%s; took %.0f ms on the game thread (press %.0f, draw %.0f, export %.0f, %d ticks apart); %s\\%s %s')
+            :format(p.line,(p.press+p.draw+export)*1000,p.press*1000,p.draw*1000,export*1000,p.ticks,
+            Thumbs.MAKE_VIEW,Thumbs.MAKE_LAST,
+            Debug.on and 'written (coop closet debug on)' or 'off (coop closet debug on writes it)'))
+        log(p.view)
+        log(p.look)
         if p.done then
-            local ok,err=pcall(p.done,good,answer)
+            local ok,err=pcall(p.done,true,file)
             if not ok then log('closet thumbs: the preview picture\'s answer failed: '..tostring(err)) end
         end
     end
@@ -982,6 +1038,7 @@ function Thumbs.new(o)
     local function warm_canvas()
         local eve=her()
         if not eve then return end
+        if Thumbs.framing_held() then return end -- Make preview's square in the kept target: the next tick.
         canvas_due=false
         if Thumbs.frame_warm(eve:GetWorld())==true and canvas_waits>0 then
             log(('closet thumbs: canvas warm-up in a pass of its own after %d busy pass(es) (perf round 15)'):format(
@@ -989,7 +1046,7 @@ function Thumbs.new(o)
         end
     end
     -- Each frame on the game thread: an earlier load's rig swept once; the canvas warmed after a load; a Make
-    -- preview's export once it waited; while running, one step unless it waits.
+    -- preview's draw once it waited, its export at the next tick; while running, one step unless it waits.
     function self.tick()
         if not swept then
             local ran,why=pcall(sweep)
@@ -1009,7 +1066,8 @@ function Thumbs.new(o)
         end
         if pending then
             pending.ticks=pending.ticks+1
-            if pending.ticks>=Thumbs.MAKE_WAIT then finish_make() end
+            if pending.drawn then finish_make()
+            elseif pending.ticks>=Thumbs.MAKE_WAIT then draw_make() end
         end
         if warm then warm_step() end
         if not run then return end
@@ -1028,6 +1086,7 @@ function Thumbs.new(o)
         if run then finish('stopped') end
         self.cool()
         if pending then
+            if pending.drawn then Thumbs.frame_drop() end
             drop(pending)
             log('closet thumbs: '..pending.fit..' preview stopped before its export')
             pending=nil
