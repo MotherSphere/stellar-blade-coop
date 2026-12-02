@@ -1008,9 +1008,15 @@ local tests = {
             clock = function() return w.now end, paused = function() asked = asked + 1; return false end})
         d.tick() -- the restore and the first second
         asked = 0
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
         for _ = 1, 60 do w.now = w.now + 1 / 60; d.tick() end
+        local kb = (collectgarbage('count') - before) / 60
+        collectgarbage('restart')
         ok(asked <= 2, asked .. ' paused() asks in 60 frames of one second')
         ok(d.worn(), 'still worn')
+        -- Perf round 10: an idle dress tick allocates next to nothing (run23: dress 0.4 KB a pass).
+        ok(kb < 0.05, ('%.3f KB a tick'):format(kb))
     end,
     the_worn_choices_are_kept = function()
         local w = world()

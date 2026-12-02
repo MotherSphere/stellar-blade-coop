@@ -4046,7 +4046,22 @@ return run('page', {
         local laps, last = {}, 0
         local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
         local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs'}
-        local p, s = make({}, nil, {engine = true, real_buttons = ids, lap = lap,
+        -- Perf round 10: the real hint line (closet/equip/hints.lua) over SB's indicator class, on the page's clock.
+        local Parts, Hints = require('ui.kit.parts'), require('closet.equip.hints')
+        F.paths[Parts.CLASS.hint] = F.class('WB_Common_IndicatorBtnDefault', function(w)
+            function w:SetText(t) self.text = t end
+            function w:SetResourceAction(a) self.icon = a end
+            function w:SetResourceAction2(a) self.icon2 = a end
+            function w:SetButtonClickable(b) self.clickable = b end
+            function w:IsHovered() return false end
+            function w:GetDesiredSize() return {X = 200, Y = 60} end
+        end)
+        local s
+        local hints = Hints.new({master = function() return s.master end, controller = function() return PC end,
+            sb_bar = function() return 0 end, clock = function() return s.now end,
+            key_texture = function() return nil end})
+        local p
+        p, s = make({}, nil, {engine = true, real_buttons = ids, lap = lap, hints = hints,
             real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
         local W = s.W
         local function step(n)
@@ -4088,6 +4103,14 @@ return run('page', {
         for k, most in pairs({f_focus = 0.2, list = 0.05, f_tile = 0.02, f_reads = 0.02}) do
             ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
         end
+        -- Perf round 10 (run23: hints 0.2 KB a pass idle, equip 3.8 in all): the real hint line rests, and the whole
+        -- equip pass (every lap) stays under 0.5 KB. The studio, the dress and the world Lily have their own bounds
+        -- (studio_test, dress_test, lily_world_test); wiring_test bounds the closet pass's other parts.
+        ok(hints.shown(), 'a hint line shown')
+        ok((laps.hints or 0) / n < 0.02, ('hints %.3f KB a frame'):format((laps.hints or 0) / n))
+        local all = 0
+        for _, v in pairs(laps) do all = all + v end
+        ok(all / n < 0.5, ('the equip pass %.3f KB a frame'):format(all / n))
     end,
     -- Perf round 10 (run23: list 55 ms on the sort step, f_focus 23 ms): over a clock that charges each logged engine
     -- call (Create 7 ms as closet/equip/buttons_test.lua guesses, any other 0.1 ms), with the real list and buttons
