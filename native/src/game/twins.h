@@ -199,9 +199,11 @@ constexpr int32_t kShippedBullets = 5;
 // save as played, which playing on does not change (three saves of one account, months of play apart, hold it byte for
 // byte). Its first byte and the end of its value, or the file's size twice when the save has none or its header reads
 // out of range.
-inline std::pair<size_t, size_t> snapshot(const std::string &b) {
-  const std::string head = fstring("NewGamePlusBaseData") + fstring("StructProperty");
-  const size_t at = b.find(head);
+// struct_at: the first StructProperty named field at or after from, the same way: its first byte and the end of its
+// value, or the file's size twice.
+inline std::pair<size_t, size_t> struct_at(const std::string &b, const std::string &field, size_t from = 0) {
+  const std::string head = fstring(field) + fstring("StructProperty");
+  const size_t at = b.find(head, from);
   int64_t size = -1;
   int32_t name = -1;
   if (at != std::string::npos && at + head.size() + 12 <= b.size()) {
@@ -214,6 +216,7 @@ inline std::pair<size_t, size_t> snapshot(const std::string &b) {
     return {b.size(), b.size()};
   return {at, size_t(end)};
 }
+inline std::pair<size_t, size_t> snapshot(const std::string &b) { return struct_at(b, "NewGamePlusBaseData"); }
 // What a save holds that the game without the mod does not know, for the export's refusal, or empty. Read from a
 // released-game save, where every name is an FString: an item held, in the inventory or a pickup left in the world,
 // is an ItemAlias field; a quick slot is a name in ItemQuickSlotArray; the selected ammo is BulletItemSlotIndex, an
@@ -229,7 +232,12 @@ inline std::pair<size_t, size_t> snapshot(const std::string &b) {
 // tracked one included, and keeps a finished one's in CompleteQuestList, so no play takes them out.
 // Matrix XIII's records (the mxrecords batch) count as well: the save keeps their unlock achievements and red dots by
 // alias, and nothing takes a record out.
-// A team shop item (kTeamItems) counts where the mod's items do, by any alias with the prefix.
+// A team shop item (kTeamItems) counts where the mod's items do, by any alias with the prefix, except in SBShopHistory,
+// the game's record of limited buys (SBSaveGameData_ShopLimitedItemHistory: Purchase, a map from the shop to its
+// items' ItemAlias and PurchaseCount). A buy adds to it when the ShopItemTable row's LimitedCount (+0x28) is above 0
+// and its ShopType (+0x14) is not Sell (3) (FUN_141f4be40, FUN_141e28ff0, both calling FUN_141cc48a0); nothing calls
+// it to take an item out, so a sell leaves the name there. Its reader FUN_141cc49d0 gives a shop's count for a name.
+// A team item counts while EVE holds it, as the refusal says.
 inline std::string mod_only(const std::string &b) {
   const std::pair<size_t, size_t> kept = snapshot(b);
   // Where bytes at an offset are: 1 the save as played, 2 its New Game+ snapshot; where(bytes) ors them, 0 nowhere.
@@ -290,10 +298,18 @@ inline std::string mod_only(const std::string &b) {
       if ((w & i) && std::find(team[i].begin(), team[i].end(), alias) == team[i].end())
         team[i].push_back(alias);
   };
+  // The records of limited buys, whose names the team items leave out.
+  std::vector<std::pair<size_t, size_t>> bought;
+  for (auto h = struct_at(b, "SBShopHistory"); h.first < b.size(); h = struct_at(b, "SBShopHistory", h.first + 1))
+    bought.push_back(h);
+  auto in_bought = [&bought](size_t at) {
+    return std::any_of(bought.begin(), bought.end(), [at](const auto &h) { return at >= h.first && at < h.second; });
+  };
   // An ItemAlias NameProperty's value: its int64 size and the GUID's flag, then the FString's length.
   const std::string field = fstring("ItemAlias") + fstring("NameProperty");
   for (size_t at = b.find(field); at != std::string::npos; at = b.find(field, at + 1))
-    team_item(b, at + field.size() + 13, in(at));
+    if (!in_bought(at))
+      team_item(b, at + field.size() + 13, in(at));
   for (const auto &slot : slots)
     for (size_t at = slot.first.find(kTeamItems); at != std::string::npos; at = slot.first.find(kTeamItems, at + 1))
       team_item(slot.first, at, slot.second);

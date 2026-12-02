@@ -156,10 +156,11 @@ Nothing of the shop has been tested in game yet.
   refuses on your own saves.
 - `coop saves export` refuses a save that names a team item anywhere: an `ItemAlias` name or a quick slot name that
   starts with `SBOTeam_` (`kTeamItems` in `native/src/game/twins.h`), in the save as played or in its New Game+ copy.
-  The inventory and a pickup left in the world hold such names. So does SB's save record of limited buys,
-  `SBShopHistory`, whose entries are `SBSaveGameData_ShopLimitedItemHistoryObject` {`ItemAlias`, `PurchaseCount`}.
-  Each `_Buy` row keeps its donor's limit of 1, so that record may keep the item's name after the buy. The code that
-  writes it has not been traced. A save may then stay refused after EVE no longer holds the item. See
+  The inventory and a pickup left in the world hold such names. SB's save record of limited buys, `SBShopHistory`
+  (`SBSaveGameData_ShopLimitedItemHistory`: `Purchase`, a map from the shop to
+  `SBSaveGameData_ShopLimitedItemHistoryObject` {`ItemAlias`, `PurchaseCount`}), is left out. Each `_Buy` row keeps
+  its donor's `LimitedCount` of 1, so a buy writes the item's name there (`FUN_141f4be40` calls `FUN_141cc48a0` when
+  the row's `LimitedCount` is above 0 and its `ShopType` is not Sell). Nothing takes it out, a sell included. See
   [Saves](../../players/saves.md).
 - ASCII text only. The row engine writes each byte of a text as one UTF-16 character, so the two bytes of a UTF-8
   `é` would show as two wrong characters.

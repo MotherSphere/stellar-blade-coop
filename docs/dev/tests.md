@@ -1404,7 +1404,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
 - `game_twins_test`: the co-op save copies on a temporary folder: the game's save check, the name check on every
   write (the SBO session record `StellarCoopSBO0N.bin` included), the manifest, the backup before the first copy,
   torn reads and failed writes, the requests and the switch against a fake game (refused during SB's own reload too),
-  the plant of a built save as one co-op copy with its mark, and the export's refusal of a planted copy;
+  the plant of a built save as one co-op copy with its mark, the export's refusal of a planted copy, and the team items
+  named only in the record of limited buys (`SBShopHistory`) left out of that refusal;
 - `game_rotation_test`: the per-save copies' folder: the names it accepts (`<UTC>.sav`, `-pre.sav`, `-session.sav`,
   `-replaced.sav`, a `-<n>` after a clash) and every other name refused, a free name on a clash, the drop that keeps
   the 10 newest, spares the open session's two copies, never lists a `-replaced.sav` copy and never lists another

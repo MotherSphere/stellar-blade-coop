@@ -25,9 +25,9 @@ ShopTable). They go in at the title screen, once a game run, when the co-op save
 never get them. The mod then reads every row back. Rows refused, stopped on a fault or read back other than written
 keep the shop shut for the game run. The log says why once.
 
-`coop saves export` refuses a save that names a team item anywhere: in the inventory, in a pickup left in the world,
-on a quick slot or in the game's record of limited buys (`SBShopHistory`). That record may keep the item's name after
-the buy. Nobody has checked yet. A save with a team item bought may then stay a co-op save for good.
+`coop saves export` refuses a save that names a team item in the inventory, in a pickup left in the world or on a
+quick slot. The game's record of limited buys (`SBShopHistory`) keeps the item's name after the buy, even after a sell.
+The export leaves that record out. Once EVE no longer holds the item, the save can be exported.
 
 ## When `coop teamshop` refuses
 
