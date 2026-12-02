@@ -111,7 +111,7 @@ private:
         list_.size() < kMaxRows &&
         std::none_of(list_.begin(), list_.end(), [lobby](const Row &r) { return r.lobby == lobby; }) &&
         !blocked_.count(block_hash(owner)) &&
-        (list_tab_ != "public" || check_proof(owner, data(kProofKey)) == ProofCheck::pass);
+        (!kSignIn || list_tab_ != "public" || check_proof(owner, data(kProofKey)) == ProofCheck::pass);
     const int rel = shown ? api_.relationship(friends_, owner) : 0;
     if (!shown || rel == kBlocked || rel == kIgnored || rel == kIgnoredFriend) {
       ++list_hidden_;

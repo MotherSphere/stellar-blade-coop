@@ -333,9 +333,11 @@ int main() {
     m.round();
     const uint64_t L = m[0].lobby();
     assert(has_op("create 1001 2 8") && has_op("limit " + std::to_string(L) + " 8"));
-    assert((F.data[L] == std::map<std::string, std::string>{{kLobbyKey, lobby_tag(kBuild)}, {kModeKey, "ffa"},
-                                                             {kStateKey, "open"}, {kRoomKey, "xion"},
-                                                             {kHallKey, "xion"}, {kProofKey, fake_proof(kPlayer[0])}}));
+    std::map<std::string, std::string> written{{kLobbyKey, lobby_tag(kBuild)}, {kModeKey, "ffa"}, {kStateKey, "open"},
+                                               {kRoomKey, "xion"}, {kHallKey, "xion"}};
+    if (kSignIn) // The host's SBO peer proof, in a build with the sign-in only.
+      written[kProofKey] = fake_proof(kPlayer[0]);
+    assert(F.data[L] == written);
     assert(noticed(m.status(0), "No ffa match found (SBO protocol " + std::to_string(kProtocol) +
                                     ", build 24463856): hosting one.") &&
            noticed(m.status(0), "Hosting a ffa match: waiting for players."));

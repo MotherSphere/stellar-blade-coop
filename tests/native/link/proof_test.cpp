@@ -78,6 +78,24 @@ const std::string kNeedsSignIn = "SBC reject this public session needs a valid S
 } // namespace
 
 int main() {
+  // no_sign_in: a build without the sign-in (link/protocol.h's kSignIn) keeps public play as before it. The host of a
+  // Public online session writes no sbo_proof and asks none: a joiner with no proof links with 5-field hellos.
+  // tools/install.py builds this test a second time with SBO_AUTH_LOCAL for the checks below.
+  if (!kSignIn) {
+    reset();
+    Mesh m(2);
+    m[0].set_proof("ok.x.sig");
+    m[1].set_proof("");
+    const uint64_t L = host(m, 0, "public");
+    m.tick(1, "join " + id(L));
+    assert(L && m.settle(2) && !F.data[L].count(kProofKey) && !m[0].public_play() && !m[1].public_play());
+    assert(!m[1].waits_proof() && linked_to(m, 0, kPlayer[1]) && linked_to(m, 1, kPlayer[0]));
+    for (auto &h : all_hellos())
+      assert(fields(h) == 5);
+    std::puts("link_proof_test: ok (no sign-in)");
+    return 0;
+  }
+
   // public_host_writes_proof: the host of a Public online session writes her proof in sbo_proof at create, and again
   // when it changes.
   reset();

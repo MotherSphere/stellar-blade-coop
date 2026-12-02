@@ -894,6 +894,8 @@ void keys_pass(uint64_t now_ms) {
 // (online/auth/login.h's take()), a login started when due, its ticket and its job taken, the JWKS fetch for an
 // unknown kid, our proof given to the link, the held ask let go, a guest who waits for a proof let go, the status line.
 void auth_pass(std::string &request, uint64_t now_ms) {
+  if (!coop::kSignIn) // A build without the sign-in: public requests pass, the status stays auth=off.
+    return;
   const int64_t now = time(nullptr);
   bool wanted = false;
   if (switched_off) { // coop off: nothing starts again until the game restarts.

@@ -47,7 +47,8 @@ UE4SS_OLD = ('ue4ss/Changelog.md',)  # The 1.3 package's UE4SS 3.0.1 changelog: 
 JOBS = int(os.environ.get('STELLAR_JOBS') or 0) or max(1, len(getattr(os, 'sched_getaffinity', lambda _: range(
     os.cpu_count() or 1))(0)) // 2)
 # Native tests built and run a second time with these defines: each checks a compile-time option of the DLL both ways.
-TWICE = {'online/auth/endpoint_test.cpp': ('-DSBO_AUTH_LOCAL',)}
+TWICE = {'online/auth/endpoint_test.cpp': ('-DSBO_AUTH_LOCAL',), 'link/proof_test.cpp': ('-DSBO_AUTH_LOCAL',),
+         'link/match_test.cpp': ('-DSBO_AUTH_LOCAL',)}
 # Bytes only the DLL of the local sign-in test build holds: its load line and its host (online/auth/login.h).
 LOCAL_MARKS = (b'LOCAL TEST BUILD', b'127.0.0.1')
 

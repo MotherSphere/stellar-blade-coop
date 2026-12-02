@@ -76,6 +76,14 @@
 #include "link/pak_list.h"
 
 namespace coop {
+// The SBO sign-in for public play (online/auth/) runs in the owner's test build only (CMake option SBO_AUTH_LOCAL,
+// tools/install.py --auth-local). Any other build keeps public play as it was before the sign-in: no login, and no SBO
+// peer proof asked, sent or checked. Lobbies, hellos and lines read the same in both.
+#ifdef SBO_AUTH_LOCAL
+constexpr bool kSignIn = true;
+#else
+constexpr bool kSignIn = false;
+#endif
 constexpr int kProtocol = 31; // Bump on any wire change. 1 was the first link (hello with a name, no accept/reject);
                               // 3 added the component table (SBT) beside the pose (SBP); 4 carries them on channel 1;
                               // 5 adds the table's material lines (dyes); 6 adds four effect slots to the pose; 7 adds

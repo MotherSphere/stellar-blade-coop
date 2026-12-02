@@ -8,6 +8,11 @@ opens).
 
 No game has signed in yet: the in-game test waits for the server to go online.
 
+Only the owner's local test build signs in (`tools/install.py --auth-local`, see
+[Building](../dev/building.md)). Every other build, releases included, keeps public play as it was before the sign-in:
+it never contacts the server, sends no SBO peer proof and asks none. The status then reads `auth=off 0 0 0`. The
+switch is `kSignIn` in `native/src/link/protocol.h`, set by the CMake option `SBO_AUTH_LOCAL`.
+
 ## When the mod signs in
 
 The mod signs in when you do one of these without a valid sign-in:

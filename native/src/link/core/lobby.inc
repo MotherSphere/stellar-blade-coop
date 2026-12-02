@@ -246,7 +246,8 @@ private:
           // whose host asks friends too; a Private one shut to joins.
           listed_ = session && hosting_ == Who::everyone;
           rows_ = listed_ || (session && hosting_ == Who::friends);
-          proofs_ = listed_ || public_; // A Public online session or a Public match lobby asks SBO peer proofs.
+          // A Public online session or a Public match lobby asks SBO peer proofs, in a build with the sign-in only.
+          proofs_ = kSignIn && (listed_ || public_);
           if (proofs_)
             put(kProofKey, proof_);
           if (session && ask_)
@@ -360,7 +361,8 @@ private:
       const char *state = api_.lobby_data(mm_, lobby, kStateKey);
       public_ = match() && state && *state;
       const char *listed = api_.lobby_data(mm_, lobby, kListKey);
-      proofs_ = match() ? public_ : listed && std::string(listed) == "1"; // check_host() reads the host's proof.
+      // check_host() reads the host's proof, in a build with the sign-in only.
+      proofs_ = kSignIn && (match() ? public_ : listed && std::string(listed) == "1");
       // Not her Steam friend, or her lobby says she asks friends too (sbo_ask): her game holds the handshake until she
       // lets us in (an answer she keeps for a rejoin). A match lobby lets everyone in.
       const char *ask = api_.lobby_data(mm_, lobby, kAskKey);
