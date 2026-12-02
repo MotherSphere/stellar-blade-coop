@@ -489,10 +489,11 @@ function Dress.new(o)
                 -- values>, added={c,count,show}, count=, paused=, wrong=}
     local restored,due=false,0
     local pre=nil -- Perf round 14: the kept look's async preload (o.preload's step), true once it ended or none ran.
-    -- Perf round 15: the frame (o.frame) the restore's last stage ran in; its leftovers taken off and its head pieces
-    -- worn for the try going on.
+    -- Perf round 15: the frame (o.frame) the restore's or the mix again's last stage ran in (self.held); its leftovers
+    -- taken off and its head pieces worn for the try going on.
     local stage_at,undone,head_on=nil,false,false
-    -- Perf round 15: the watchdog's mix again waiting for its preload ({plan, choices, kept, of=state, step}), or nil.
+    -- Perf round 15: the watchdog's mix again waiting for its preload ({plan, choices, kept, of=state, step,
+    -- headed}), or nil.
     local again=nil
     local head_kept,restoring=false,false -- head.restore called this Lua load; restore's apply going on.
     local pending,tries,retry_at=nil,0,0 -- The kept line's fields once read; restore's failed wears; its next try.
@@ -1164,6 +1165,7 @@ function Dress.new(o)
         restoring=true
         local ran,worn,e=pcall(apply,plan,choices)
         restoring=false
+        stage_at=o.frame and o.frame() -- Perf round 16: the paint layers wait for the next frame (self.held).
         if ran and worn then return done(false,'worn again: '..kept..body_notes(plan)) end
         undone=false -- The next try takes her leftovers off again.
         if head_on and not state then pcall(head.give_back) end -- No look on her: none of its head pieces either.
@@ -1192,9 +1194,24 @@ function Dress.new(o)
                 return
             elseif not paused() then
                 local a=again
+                -- Perf round 16 (review of 26889b36: set 11 with head 6, options 3 and colour 6 in one frame): with
+                -- o.frame its head pieces go on a frame before the body (apply's head.wear of the same list then
+                -- changes nothing). The paint layers wait for the frame after each stage (self.held).
+                if o.frame and not a.headed and #(a.plan.head or {})>0 then
+                    a.headed=true
+                    local suit=a.plan.body and fits.get(a.plan.body.fit)
+                    pcall(head.wear,a.plan.head,{hide_ponytail=suit~=nil and suit.HidePonytail==true})
+                    stage_at=o.frame()
+                    return
+                end
                 again=nil
                 local ok,why=apply(a.plan,a.choices,a.kept)
-                if not ok then log('mix again failed: '..tostring(why)) end
+                if not ok then log('mix again failed: '..tostring(why))
+                elseif o.frame then
+                    stage_at=o.frame()
+                    log('mix again: worn'..(a.headed and ' a frame after its head pieces' or '')
+                        ..'. The paint layers at the next frame (perf round 16)')
+                end
                 return
             end
         end
@@ -1320,6 +1337,10 @@ function Dress.new(o)
     -- How many times her look was put on or given back (each apply, her own look previewed, off): closet/colour.lua
     -- puts its palette on again when it grows, closet/shape.lua its shape.
     function self.applied() return applied end
+    -- Perf round 16 (review of 451064ef: set 10 and pin 1 with options 4 and colour 6, about 21 ms): true in the frame
+    -- (o.frame) of a restore or mix again stage. closet/wiring.lua then ticks the options, colour and shape layers at
+    -- the next frame: the look shows one frame unpainted. Always false with no o.frame (the studio dress).
+    function self.held() return o.frame~=nil and stage_at~=nil and stage_at==o.frame() end
     -- How many times reshow showed new sections on the same meshes: closet/colour.lua paints the slots shown since,
     -- keeping its instances.
     function self.shown() return shown end

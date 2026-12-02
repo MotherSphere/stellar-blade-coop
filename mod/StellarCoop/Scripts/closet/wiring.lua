@@ -102,9 +102,10 @@ local options=Options.new({dress=M.closet,store=M.link and M.link.store(Options.
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_options=options
 -- The colour layer (closet/colour.lua): its palette in coop-closet-colour.txt; its tick runs each frame right after the
--- dress's, page open or not, so a look the dress puts on gets the palette in the same frame. The Colour and options
--- page and coop closet colour set it. A slot whose pack colour control is set away from the pack's colour is the
--- options layer's (options.owns): options ticks before colour, so on a slot on the pack's colour the palette writes
+-- dress's, page open or not, so a look the dress puts on gets the palette in the same frame. A restore or mix again
+-- stage (M.closet.held) holds the options, colour and shape layers to the next frame (perf round 16). The Colour and
+-- options page and coop closet colour set it. A slot whose pack colour control is set away from the pack's colour is
+-- the options layer's (options.owns): options ticks before colour, so on a slot on the pack's colour the palette writes
 -- last. The palette paints again in the frame of each options paint (options.revision).
 local Colour=require('closet.colour')
 local colour=Colour.new({dress=M.closet,store=M.link and M.link.store(Colour.FILE),options=options,
@@ -705,15 +706,18 @@ M.closet.tick=function()
     run('dress','closet',dress_tick)
     run('head','closet head',head.tick) -- Its own watchdog, also with no body mixed; before the options layer.
     run('head parts','closet head parts',head.parts_tick) -- SB's own hair's parts, with or without a closet look.
-    run('options','closet options',options.tick)
+    -- Perf round 16: in a frame a restore or mix again stage wore, the paint layers wait for the next. A dress with no
+    -- held (tests/lua/main/fixture.lua's stub) never holds them.
+    local held=M.closet.held and M.closet.held()
+    if not held then run('options','closet options',options.tick) end
     -- The salon's permission dropped at an unpaused frame (no engine call while it is not set).
     if armed and not game_paused() then armed=false end
     run('equip','closet equip',M.closet_equip.tick) -- The page: list, salon, then the studio.
     run('icons','closet icons',frame_icons)
-    run('colour','closet colour',colour.tick)
+    if not held then run('colour','closet colour',colour.tick) end
     run('world tint','closet world tint',world_tint.tick)
     for i=1,#world_parts do local p=world_parts[i]; run(p[1],p[2],p[3].tick) end
-    run('shape','closet shape',shape.tick)
+    if not held then run('shape','closet shape',shape.tick) end
     run('probe','closet probe',probe.tick)
     run('thumbs','closet thumbs',thumbs.tick)
     timer.finish()

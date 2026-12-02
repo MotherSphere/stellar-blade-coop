@@ -32,7 +32,9 @@ local function wire(raising, real)
     local stubs = {
         ['closet.dress'] = {new = function(o)
             given.dress = o
-            local d = part('dress'); d.installed = function() end; d.choices = function() return {} end; return d
+            local d = part('dress'); d.installed = function() end; d.choices = function() return {} end
+            d.held = function() return given.held == true end
+            return d
         end},
         ['closet.head.wear'] = {new = function(o)
             given.head = o
@@ -576,6 +578,23 @@ local tests = {
         same(given.ticked, {'dress', 'head', 'head parts', 'options', 'list', 'salon', 'studio', 'colour', 'world tint', 'lily world',
             'adam world', 'drone world', 'shape', 'probe',
             'thumbs'})
+        same(logged, {}, 'nothing raised')
+    end,
+    -- Perf round 16 (review of 451064ef and 26889b36: a restore or mix again frame of set 10-11 with options 3-4 and
+    -- colour 6): in a frame the dress holds (a stage wore), the options, colour and shape layers wait for the next.
+    the_paint_layers_wait_for_the_frame_after_a_held_one = function()
+        local M, _, logged, given = wire({})
+        M.pause_page = function() return 2 end
+        M.kit.paused = function() return false end
+        given.held, given.ticked = true, {}
+        M.closet.tick()
+        ok(contains(given.ticked, 'dress'), 'the dress ticks')
+        for _, p in ipairs({'options', 'colour', 'shape'}) do ok(not contains(given.ticked, p), p .. ' waits') end
+        given.held, given.ticked = false, {}
+        M.closet.tick()
+        for _, p in ipairs({'options', 'colour', 'shape'}) do
+            ok(contains(given.ticked, p), p .. ' at the next frame')
+        end
         same(logged, {}, 'nothing raised')
     end,
     -- P5 Make preview: a made icon (o.made) is read again from its framed file, goes on its salon tile with its

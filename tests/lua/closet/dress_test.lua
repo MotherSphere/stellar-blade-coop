@@ -1421,10 +1421,45 @@ local tests = {
             eq(#h.worn, heads + 1, 'the head pieces') ok(not logged(w, worn), 'the body not yet')
             ok(logged(w, 'restore: her leftovers, the head pieces and the body each in a frame of its own (perf round '
                 .. '15)'))
+            ok(d2.held(), 'perf round 16: the paint layers wait in the head frame')
             a_frame()
             ok(logged(w, worn), 'the body') eq(#h.worn, heads + 2, "apply's head.wear of the same list")
             same(h.worn[#h.worn], h.worn[#h.worn - 1])
             eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the suit on her body')
+            ok(d2.held(), 'perf round 16: the paint layers wait in the body frame')
+            frame = frame + 1
+            ok(not d2.held(), 'the paint layers at the frame after')
+        end)
+    end,
+    -- Perf round 16 (review of 26889b36: set 11 with head 6, options 3 and colour 6 in one frame): with o.frame a mix
+    -- again wears its head pieces a frame before the body. The paint layers wait in each of those frames (held).
+    a_mix_again_wears_its_head_pieces_a_frame_before_the_body = function()
+        with_head(function(w, h)
+            local frame = 0
+            local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+                clock = function() return w.now end, head = h, frame = function() return frame end,
+                preload = function() return function() return true end end})
+            w.d = d
+            assert(d.wear({{fit = 'p.suit'}, {fit = 'h.hair'}}))
+            local heads = #h.worn
+            w.eve.Mesh:SetSkeletalMesh(w.assets[OWN])
+            second(w) second(w)
+            ok(logged(w, "mix again: the look's meshes asked async first"), 'asked async')
+            local function a_frame() frame = frame + 1; d.tick() end
+            a_frame()
+            eq(#h.worn, heads, 'the preload ended: nothing worn in its frame')
+            a_frame()
+            eq(#h.worn, heads + 1, 'the head pieces') eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'the body not yet')
+            ok(d.held(), 'the paint layers wait in the head frame')
+            a_frame()
+            eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the body')
+            eq(#h.worn, heads + 2, "apply's head.wear of the same list")
+            same(h.worn[#h.worn], h.worn[#h.worn - 1])
+            ok(d.held(), 'the paint layers wait in the body frame')
+            ok(logged(w, 'mix again: worn a frame after its head pieces. The paint layers at the next frame (perf '
+                .. 'round 16)'))
+            frame = frame + 1
+            ok(not d.held(), 'the paint layers at the frame after')
         end)
     end,
     a_restart_wears_the_look_again = function()
