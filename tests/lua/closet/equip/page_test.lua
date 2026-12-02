@@ -973,6 +973,10 @@ return run('page', {
         local sent = {}
         local function hook(n) s.hooks[PATH](W.detail, {get = function() return {ToString = function() return n end} end}) end
         function W.detail:EventNotification(n) sent[#sent + 1] = n; hook(n) end
+        -- SB's filler wrote its Blueprint variables and Text_Grade for its worn suit (B37 stars: named, open).
+        W.detail.EnumRarity, W.detail.Equip = 3, true
+        W.detail.Text_Grade = F.text('Text_Grade', 'Rare')
+        function W.detail.Text_Grade:IsVisible() return true end
         p.tick()
         hook('EquipedDetail') -- SB's Nano Suit tile: the worn suit.
         s.now = s.now + 0.1; p.tick()
@@ -982,6 +986,10 @@ return run('page', {
         eq(count(s.logs, 'equip: our tile legs: InfoDetail sent (B32, B37)'), 1)
         B.focus_id = nil; s.now = s.now + 0.1; p.tick()
         same(sent, {'InfoDetail', 'EquipedDetail'}, "SB's tile again: SB's own layout")
+        B.focus_id = 'legs'; s.now = s.now + 0.1; p.tick()
+        eq(sent[#sent], 'InfoDetail')
+        eq(count(s.logs, "equip layout: our tile legs: the panel keeps SB's last item's EnumRarity 3, Equip true, "..
+            "Text_Grade 'Rare' drawn (B37 stars, open)"), 1, 'one line a cause')
     end,
     -- B37: a Custom row's badge follows whether its fit is worn, as SB draws its own rows: 'EquipedDetail' on the worn
     -- row, 'InfoDetail' on the others; a wear moves it; SB's touch of the panel gets it again. The badge's widget is
@@ -1037,6 +1045,8 @@ return run('page', {
         eq(#sent, n + 1, 'SB touching it each frame: at most one send a Layout.AGAIN s')
         eq(count(s.logs, 'equip: our custom row: EquipedDetail sent (B37)'), 1)
         eq(count(s.logs, 'equip: our custom row: InfoDetail sent (B37)'), 1)
+        eq(count(s.logs, "equip layout: our custom row: the panel keeps SB's last item's EnumRarity nil, Equip nil, "..
+            'Text_Grade none (B37 stars, open)'), 1)
     end,
     -- The pause menu leaving the equip tab with our tile in the panel gives SB's name and lines back.
     forget_gives_sbs_detail_panel_back = function()

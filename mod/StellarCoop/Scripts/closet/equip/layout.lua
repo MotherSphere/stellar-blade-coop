@@ -71,6 +71,25 @@ local function labels(set,but)
     return #out>0 and table.concat(out,', ') or 'none'
 end
 Layout.seen={} -- [layout] = drawn(d) a LEARN s after our first send of it this Lua load (B37); found: the line said.
+-- B37 stars (game check of ffff77e3: the three stars of SB's last item on our tiles and Custom rows; open): SB's panel
+-- filler writes two Blueprint variables of the panel by name, EnumRarity (the item's rarity byte) and the bool Equip
+-- (the item worn), Text_Grade's text from the rarity's ESBItemRarityType name, then sends the panel 'Refresh' [V Ghidra
+-- 26123051: FUN_141dc6b70 finds 'EnumRarity' (0x145c2b940, LEA at 0x141dc6d76) and 'Equip' (0x145c2b718, LEA at
+-- 0x141dc6fb2) on the panel, writes Text_Grade (logic +0x198, bound by name in FUN_141dc24b0 at 0x141dc27db) through
+-- FUN_1426339f0 at 0x141dc70bc, then 'Refresh' (DAT_146f52fb0) at once at 0x141dc713d]. Our layouts write none of
+-- them, so the panel keeps SB's last item's. The stars' widget is Blueprint data: no exe value names one that draws
+-- none. One line a cause (our tile or row kind) a Lua load names what the panel keeps, for the next game check.
+local function kept(d)
+    local function read(f)
+        local ok,v=pcall(f)
+        return ok and tostring(v) or 'not read'
+    end
+    local ok,g=pcall(function() return U.valid(d.Text_Grade) end)
+    g=ok and g or nil
+    return ('EnumRarity %s, Equip %s, Text_Grade %s'):format(read(function() return d.EnumRarity end),
+        read(function() return d.Equip end),g and ("'%s' %s"):format(read(function() return U.text(g:GetText()) end),
+            read(function() return g:IsVisible() and 'drawn' or 'not drawn' end)) or 'none')
+end
 
 function Layout.new(o)
     local log=o.log or function() end
@@ -81,6 +100,7 @@ function Layout.new(o)
     local s={at=nil,now=nil,sb=nil,ours=false,touched=false}
     local watch=nil -- nil: not tried this Lua load; true: hooked; else why not.
     local sending=false -- Our own EventNotification runs: the hook counts it as ours.
+    local kept_said={} -- The causes whose B37 stars line was said.
     local self={}
     function self.state()
         return ('now %s, sb %s, ours %s, touched %s'):format(tostring(s.now),tostring(s.sb),tostring(s.ours),
@@ -127,6 +147,10 @@ function Layout.new(o)
         if debug() then
             log(('equip layout: sent %s (%s, at %s; %s); the panel draws %s'):format(name,cause,where(),self.state(),
                 labels(drawn(d))))
+        end
+        if fine and Layout.TOGGLE[name] and not kept_said[cause] then
+            kept_said[cause]=true
+            log(("equip layout: %s: the panel keeps SB's last item's %s (B37 stars, open)"):format(cause,kept(d)))
         end
         if fine and Layout.TOGGLE[name] and not Layout.seen[name] then
             s.learn={name=name,d=d,at=clock()+Layout.LEARN}
