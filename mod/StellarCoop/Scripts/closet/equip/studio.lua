@@ -31,6 +31,9 @@ Studio.RECHECK=1
 -- Perf round 3 (run17: studio 30-60 ms on a new look): a new look's painters run one a tick (options, then colour,
 -- then shape), each later tick going on with the ones before; false: all three in one tick (tests of the result).
 Studio.SPLIT=true
+-- Perf round 5 (run19: studio 2.4 KB of garbage a pass idle): s between two full-name checks of the kept studio inside
+-- closet passes (its address and IsValid each pass), as closet/equip/buttons.lua's Buttons.NAMED.
+Studio.NAMED=0.25
 Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
 Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
 -- EVE's head component names -> the studio's (closet/head/wear.lua's o.names) [V P3 log:104-125].
@@ -90,11 +93,22 @@ function Studio.new(o)
     -- dress, the head and the camera ask it many times a frame.
     local pass=o.pass or function() return nil end
     local live_at,live_a=nil,nil
+    local live_addr,named_at=nil,-math.huge -- The kept studio's address and the clock of its last full-name check.
     local function live()
         local p=pass()
         if p~=nil and p==live_at then return live_a end
         local a=U.valid(actor)
-        live_a=(a and U.text(a:GetFullName())==named) and a or nil
+        if a then
+            local ok,at=pcall(U.address,a)
+            if not ok then at=nil end
+            local now=clock()
+            -- Perf round 5: inside passes the address says it; the full name at most once a Studio.NAMED s.
+            if not (p~=nil and live_a and at~=nil and at==live_addr and now<named_at+Studio.NAMED) then
+                if U.text(a:GetFullName())~=named then a=nil end
+                live_addr,named_at=at,now
+            end
+        end
+        live_a=a
         live_at=p
         return live_a
     end
@@ -219,6 +233,21 @@ function Studio.new(o)
         for _,c in ipairs(components(a)) do dump_materials(c, tag) end
     end
     local tinted,stock_parts,parts_key=tints.tinted,tints.stock_parts,Tints.parts_key
+    -- Perf round 5 (run19: each RECHECK built the stock parts, their key and strings again): a side's stock parts and
+    -- key ('stock <parts_key>') kept while its body component and that component's mesh keep their addresses, as the
+    -- world tint does (closet/tints.lua Tints.world).
+    local stock_kept={}
+    local function stock_of(body,side)
+        body=U.valid(body)
+        local mesh=body and U.valid(body.SkeletalMesh)
+        local b,m=body and Tints.address(body),mesh and Tints.address(mesh)
+        local k=stock_kept[side]
+        if k and body and k.b==b and k.m==m then return k.parts,k.key end
+        local parts=stock_parts(body,side)
+        k={b=b,m=m,parts=parts,key='stock '..parts_key(parts)}
+        stock_kept[side]=k
+        return parts,k.key
+    end
     -- A comrade's preview and closet choice on its body component. want: the hovered row's fit, SB's own (nil) for
     -- SB's row, else its worn choice. Logged as '<kind>: ...'.
     local function want_of(c)
@@ -266,8 +295,7 @@ function Studio.new(o)
             c.options(parts,again)
             c.colour(tinted(parts,false,c.dress.applied(),c.kind),again)
         else
-            parts=stock_parts(body,c.kind)
-            key='stock '..parts_key(parts)
+            parts,key=stock_of(body,c.kind)
             local again=key~=c.painted
             c.painted=key
             c.colour(parts,again)
@@ -344,23 +372,38 @@ function Studio.new(o)
         return addr(m)
     end
     local function words_of(layer) return layer and layer.wanted and layer.wanted() or '' end
+    -- Perf round 5 (run19: studio 2.4 KB a pass idle, its nine SkeletalMesh reads a tick): the watched components'
+    -- meshes (seen, by field) are read one a tick in turn, Mesh_Body each tick while a look of ours shows (choices),
+    -- a comrade's body each tick while our outfit is on it (c.on), and all of them on the tick after a show, a comrade's preview or a new studio (seen_all). SB's own re-dress of
+    -- a head or comrade component is seen within one turn (FIELDS ticks).
+    local fields={'MeshBody'}
+    for _,f in pairs(Studio.NAMES) do fields[#fields+1]=f end
+    for _,f in ipairs(Comrades.SEEN) do fields[#fields+1]=f end
+    for _,c in ipairs(comrades) do fields[#fields+1]=c.comp end
+    local seen,seen_of,seen_all,turn={},nil,true,0
+    local function mesh_seen(a,field,i,hot)
+        if seen_all or hot or i==turn or seen[field]==nil then seen[field]=mesh_at(a,field) end
+        return seen[field]
+    end
     -- buf filled with what a tick reads (its count in buf.n); buf handed back.
     local function quiet(a,buf)
+        if not rawequal(a,seen_of) then seen_of,seen_all=a,true end
+        turn=turn%#fields+1
         local n=9
-        buf[1],buf[2],buf[3],buf[4]=addr(a),mesh_at(a,'MeshBody'),choices or false,dress.applied() or false
+        buf[1],buf[2],buf[3],buf[4]=addr(a),mesh_seen(a,'MeshBody',1,choices~=nil),choices or false,dress.applied() or false
         buf[5]=head.applied and head.applied() or false
         buf[6]=o.fits and o.fits.PACKS or false
         buf[7]=o.options.changes and o.options.changes() or false
         buf[8],buf[9]=words_of(o.colour),words_of(o.shape)
-        for _,f in pairs(Studio.NAMES) do n=n+1; buf[n]=mesh_at(a,f) end
-        for _,f in ipairs(Comrades.SEEN) do n=n+1; buf[n]=mesh_at(a,f) end
-        for _,c in ipairs(comrades) do
-            buf[n+1],buf[n+2],buf[n+3],buf[n+4]=mesh_at(a,c.comp),c.hover,c.worn,c.on
+        for i=2,#fields-#comrades do n=n+1; buf[n]=mesh_seen(a,fields[i],i) end
+        for k,c in ipairs(comrades) do
+            buf[n+1],buf[n+2],buf[n+3],buf[n+4]=mesh_seen(a,c.comp,#fields-#comrades+k,c.on~=nil),c.hover,c.worn,c.on
             buf[n+5]=c.dress.applied() or false
             buf[n+6]=words_of(o.colours and o.colours[c.kind] or (c.kind=='lily' and o.lily_colour))
             n=n+6
         end
         buf.n=n
+        seen_all=false
         return buf
     end
     local function same(x,y)
@@ -386,6 +429,7 @@ function Studio.new(o)
         end
         said=false
         pcall(sb_body,actor,true) -- SB's suit read before ours goes on.
+        seen_all=true -- Perf round 5: every watched mesh read at the next tick.
         local ok,why=dress.wear(c)
         if not ok then return false,why end
         choices=c
@@ -485,8 +529,7 @@ function Studio.new(o)
         local fine,e=pcall(sb_body,a,plan and plan.body or (choices~=nil and plan==nil))
         if not fine and not sb_said.err then sb_said.err=true; log("studio: SB's suit not read: "..tostring(e)) end
         if not choices then
-            local parts=stock_parts(body_of(a),'eve')
-            local key='stock '..parts_key(parts)
+            local parts,key=stock_of(body_of(a),'eve')
             local again=key~=stock_painted
             stock_painted,painted=key,nil
             paint_colour(parts,again)
@@ -528,7 +571,10 @@ function Studio.new(o)
     -- dressed on EVE or on another comrade. An unknown kind: nothing.
     function self.comrade(kind,fit)
         local c=comrade_of(kind)
-        if c then c.hover=fit end
+        if c then
+            if c.hover~=fit then seen_all=true end -- Perf round 5: every watched mesh read at the next tick.
+            c.hover=fit
+        end
     end
     -- A comrade's closet choice (display only, kept in its own file): a fit worn, nil gives SB's own back.
     function self.comrade_wear(kind,fit)

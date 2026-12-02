@@ -8,6 +8,9 @@
 local run = dofile('tests/lua/closet/run.lua')
 package.loaded.UEHelpers = {GetPlayer = function() return nil end}
 
+-- The watched components read in turn, one a tick (perf round 5): Mesh_Body, the four head ones, Comrades.SEEN and the
+-- comrades' bodies.
+local TURN = 12
 local function obj(path, fields)
     local o = fields or {}
     o.path = path
@@ -354,6 +357,62 @@ run('studio_test', {
         eq(#w.L.paints, 0, 'quiet: no paint')
         ok(kb < 20, ('100 quiet ticks allocated %.1f KB'):format(kb))
     end),
+    -- Perf round 5 (run19: studio 2.4 KB of garbage a pass idle, nine SkeletalMesh reads a tick): over an engine-like
+    -- studio (tests/lua/closet/equip/fakes.lua F.engine: a new proxy each property read, a new string each full name),
+    -- 100 quiet passes of a look of ours read Mesh_Body and one watched component a tick: under 30 KB.
+    a_quiet_engine_tick_reads_two_meshes = done(function()
+        local saved = {StaticFindObject, StaticConstructObject, FName, FText}
+        local F = dofile('tests/lua/closet/equip/fakes.lua')
+        StaticFindObject, StaticConstructObject, FName, FText = table.unpack(saved)
+        local pass = 1
+        local w = world({pass = function() return pass end})
+        w.found = F.engine(w.s1)
+        local n = 5000
+        for _, m in pairs(w.assets) do n = n + 1; local at = n; m.GetAddress = function() return at end end
+        w.s1.GetAddress = function() return 4242 end
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 20 do pass = pass + 1; w.studio.tick() end
+        w.L.paints = {}
+        local names, full = 0, w.s1.GetFullName
+        w.s1.GetFullName = function(...) names = names + 1; return full(...) end
+        w.now = w.now + 0.3 -- Past Studio.NAMED, before the RECHECK.
+        collectgarbage('collect')
+        collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 100 do pass = pass + 1; w.studio.tick() end
+        local kb = collectgarbage('count') - before
+        collectgarbage('restart')
+        eq(#w.L.paints, 0, 'quiet: no paint')
+        ok(kb < 30, ('100 quiet passes allocated %.1f KB'):format(kb))
+        eq(names, 1, 'the studio by its address: one full name in Studio.NAMED s')
+        w.now = w.now + require('closet.equip.studio').NAMED
+        pass = pass + 1; w.studio.tick()
+        eq(names, 2, 'checked again after Studio.NAMED s')
+    end),
+    -- Perf round 5: the RECHECK of SB's own look on a body whose component and mesh stayed reads no slot again (its
+    -- stock parts and key kept by address); a new mesh reads them again.
+    a_recheck_of_a_stock_look_keeps_its_parts = done(function()
+        local w = world()
+        ok(w.studio.show(SUIT_LOOK)) -- The studio found, then SB's own look on it.
+        ok(w.studio.show(nil))
+        w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT]
+        for _ = 1, TURN do w.studio.tick() end
+        local body = w.s1.MeshBody
+        local reads, count = 0, body.GetNumMaterials
+        body.GetNumMaterials = function(...) reads = reads + 1; return count(...) end
+        local n = 7000
+        for _, m in pairs(w.assets) do n = n + 1; local at = n; m.GetAddress = function() return at end end
+        local R = require('closet.equip.studio').RECHECK
+        for _ = 1, 2 do w.now = w.now + R; for _ = 1, 4 do w.studio.tick() end end
+        reads = 0
+        for _ = 1, 3 do w.now = w.now + R; for _ = 1, 4 do w.studio.tick() end end
+        eq(reads, 0, 'the same body and mesh: no slot read')
+        ok(#w.L.paints > 0, "the RECHECK still paints SB's look")
+        body.SkeletalMesh = w.assets[OWN]
+        for _ = 1, TURN do w.studio.tick() end
+        w.now = w.now + R; for _ = 1, 4 do w.studio.tick() end
+        ok(reads > 0, 'a new mesh: read again')
+    end),
     -- Perf round 4 (run18: studio 19-22 ms once a second): the RECHECK of a quiet studio takes one target a tick (each
     -- comrade, then EVE); the fits' meshes are walked again only when the catalogue changed; the studio's full name is
     -- read once a closet pass.
@@ -420,7 +479,8 @@ run('studio_test', {
         eq(path(w.s1.Mesh_Frindge), HAIR)
         w.studio.tick()
         w.s1.Mesh_Frindge.SkeletalMesh = w.assets[SB_HAIR]
-        w.studio.tick()
+        -- Perf round 5: a head component's mesh is read one field a tick in turn: back within one turn.
+        for _ = 1, TURN do w.studio.tick() end
         eq(path(w.s1.Mesh_Frindge), HAIR, 'our hair back')
     end),
     an_earring_redress_is_undone = done(function()
@@ -428,7 +488,7 @@ run('studio_test', {
         ok(w.studio.show(EAR_LOOK))
         w.studio.tick()
         w.s1.Mesh_Acc1.SkeletalMesh = nil -- SB's own: none [V P3 log:34].
-        w.studio.tick()
+        for _ = 1, TURN do w.studio.tick() end
         eq(path(w.s1.Mesh_Acc1), EAR, 'our earring back')
     end),
     nil_shows_sbs_look = done(function()
