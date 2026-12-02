@@ -30,7 +30,7 @@ local function make(p, o)
         make_row = function(cls, lv, src) spy.made = spy.made + 1; return List.make_row(cls, lv, src) end,
         row_class = function() return F.CLASS end, controller = function() return PC end,
         icon = o.icon or function(row) spy.icons[#spy.icons + 1] = row.id; return "Texture2D'/G/" .. row.id .. "'" end,
-        title = o.title, message = o.message, log = function(m) spy.logs[#spy.logs + 1] = m end})
+        title = o.title, message = o.message, clock = o.clock, log = function(m) spy.logs[#spy.logs + 1] = m end})
     return r, spy
 end
 local function ours(p) return p.root.children[#p.root.children] end
@@ -135,6 +135,9 @@ return run('region_list', {
         r.open('head', rows())
         local lv = ours(p).ListView_Inven
         lv.shown = 4
+        r.tick()
+        -- Perf round 8: the icons in a tick of their own, the entries made again at the next.
+        eq(F.count('RegenerateAllEntries'), 0, 'the icons read first')
         r.tick()
         -- Perf round 5: the first tick reads the drawn rows' icons (the open drew glyphs): made again once.
         eq(F.count('RegenerateAllEntries'), 1, 'the first draw takes its icons')
@@ -712,6 +715,32 @@ return run('region_list', {
         r.tick()
         eq(#spy.icons, 40, 'once each')
     end,
+    -- Perf round 8 (run22: region 59 ms, 24 icon reads and RegenerateAllEntries in one tick): the icon reads stop at
+    -- closet/pace.lua's budget and go on at the next tick; the entries are made again in a tick with no read, once
+    -- the drawn rows have their icons.
+    icon_reads_stop_at_the_budget = function()
+        F.reset()
+        local p = F.page({})
+        local now, calls = 0, 0
+        local Pace = require('closet.pace')
+        local r = make(p, {clock = function() return now end,
+            icon = function(row) calls = calls + 1; now = now + Pace.BUDGET / 4; return "Texture2D'/G/" .. row.id .. "'" end})
+        local many = {}
+        for i = 1, 40 do many[i] = {id = 'r' .. i, text = 'R' .. i, fit = 'f' .. i} end
+        r.open('head', many)
+        local reads, ticks, drawn = 0, 0, false
+        repeat
+            local c0, regen = calls, F.count('RegenerateAllEntries')
+            r.tick()
+            ticks = ticks + 1
+            local n, d = calls - c0, F.count('RegenerateAllEntries') - regen
+            ok(n <= 4, 'at most the budget of icons a tick: ' .. n)
+            ok(not (n > 0 and d > 0), 'no tick reads icons and draws')
+            if d > 0 then drawn = true; ok(reads >= 12, 'drawn once the first page has its icons: ' .. reads) end
+            reads = reads + n
+        until drawn or ticks > 30
+        ok(drawn, 'drawn')
+    end,
     -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms): the open puts in RegionList.CHUNK rows;
     -- fill_step puts in a chunk a frame, the selection kept. Review of 45e465d3: the open's row further down is put in
     -- by the ticks, a chunk each and no draw, and selected once in; no other row is selected meanwhile.
@@ -759,7 +788,9 @@ return run('region_list', {
                 if F.calls[i] == 'AddItem' then adds = adds + 1 end
                 if F.calls[i] == 'RegenerateAllEntries' then regen = regen + 1 end
             end
-            if ticks == 1 then eq(adds, 0, 'tick 1: the first draw, no row') eq(regen, 1, 'tick 1: drawn') end
+            -- Perf round 8: the icons are read in a tick of their own, the entries made again at the next.
+            if ticks == 1 then eq(adds, 0, 'tick 1: the icons, no row') eq(regen, 0, 'tick 1: not drawn yet') end
+            if ticks == 2 then eq(adds, 0, 'tick 2: the first draw, no row') eq(regen, 1, 'tick 2: drawn') end
             if adds > 0 and regen > 0 then both = both + 1 end
             most = math.max(most, adds)
         until not r.filling() or ticks > 50

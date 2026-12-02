@@ -63,6 +63,7 @@
 local U=require('core.unreal')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
+local Pace=require('closet.pace')
 local RegionList={}
 
 -- In the pause menu's root canvas units (3840 by 2160): left of the studio EVE, where SB's list draws, from below the
@@ -569,12 +570,15 @@ function RegionList.new(o)
         return n
     end
     -- Lazy icons (perf round, feature 3): rows from (0-based) from to 2 * AHEAD on read their icon (o.icon) once;
-    -- true when one of the first AHEAD (drawn now) got one, then true when any row read its icon.
+    -- true when one of the first AHEAD (drawn now) got one, then true when any row read its icon, then true when one
+    -- of the first AHEAD is still to read. Perf round 8 (run22: region 59 ms, 24 icon reads and a redraw in one tick):
+    -- inside a closet/pace.lua span the reads stop at the budget after one row and go on at the next tick.
     local AHEAD=12
     function ahead(from)
         local late,read=false,false
         for i=from+1,math.min(#cur.kept,from+2*AHEAD) do
             local k=cur.kept[i]
+            if not k.iconed and read and Pace.over() then return late,read,i<=from+AHEAD end
             if not k.iconed then
                 k.iconed,read=true,true
                 local x=U.valid(k.o)
@@ -586,7 +590,7 @@ function RegionList.new(o)
                 elseif p then x.IconAssetPath=p; late=late or i<=from+AHEAD end
             end
         end
-        return late,read
+        return late,read,false
     end
     -- The index of the first row our ListView draws, or nil.
     local function top(lv)
@@ -706,11 +710,24 @@ function RegionList.new(o)
         elseif lv and not busy then
             local t=top(lv)
             -- Lazy icons: the rows from the first drawn one to two pages on, at the first draw, at each scroll and
-            -- for rows a fill_step put in there.
-            local late,read=false,false
-            if t then late,read=ahead(t) end
-            busy=read
-            if t and (cur.top and t~=cur.top or late) then busy=true; pcall(function() lv:RegenerateAllEntries() end) end
+            -- for rows a fill_step put in there. Perf round 8 (run22: region 59 ms): icons read or the entries made
+            -- again in a tick, never both. A draw waits for the drawn rows' icons, the rows two pages on after it.
+            if cur.regen and not cur.vis_left then
+                cur.regen,busy=false,true
+                pcall(function() lv:RegenerateAllEntries() end)
+            elseif t then
+                Pace.start(o.clock)
+                local fine,late,read,left=pcall(ahead,t)
+                Pace.stop()
+                if not fine then error(late,0) end
+                cur.vis_left=left
+                if cur.top and t~=cur.top or late then cur.regen=true end
+                busy=read
+                if not read and cur.regen then
+                    cur.regen,busy=false,true
+                    pcall(function() lv:RegenerateAllEntries() end)
+                end
+            end
             cur.top=t or cur.top
             if not busy then self.fill_step() end
         end
