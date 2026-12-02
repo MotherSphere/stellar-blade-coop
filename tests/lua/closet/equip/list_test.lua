@@ -851,8 +851,40 @@ return run('list', {
         eq(p.lv.items[21].IconAssetPath, "Texture2D'/I.I'", 'the first of ours has its icon')
         p.lv.first = 45 -- a jump to the end: rows 45..49 drawn, their icons late
         l.tick()
-        eq(#asked, 30, 'every row read once') eq(F.count('RegenerateAllEntries'), 1, 'the drawn entries made again')
+        eq(#asked, 30, 'every row read once')
+        -- Perf round 8: the entries are made again at the next read, with no icon read in it.
+        eq(F.count('RegenerateAllEntries'), 0, 'not in the tick of the reads')
         l.tick()
-        eq(#asked, 30, 'no row read twice')
+        eq(#asked, 30, 'no row read twice') eq(F.count('RegenerateAllEntries'), 1, 'the drawn entries made again')
+        l.tick()
+        eq(F.count('RegenerateAllEntries'), 1, 'once')
+    end,
+    -- Perf round 8 (run22: list 47 ms, the fill's icon reads and a redraw in one pass): the icon reads stop at
+    -- closet/pace.lua's budget and go on at the next read; no read makes the entries again in its own call.
+    icon_reads_stop_at_the_budget = function()
+        F.reset()
+        local Pace = require('closet.pace')
+        local now, clock = 0, List.clock
+        List.clock = function() return now end
+        local good, why = pcall(function()
+            local p = F.page({items = sb(2), focused = 1})
+            p.lv.shown = 10
+            local asked = 0
+            local l = make(p, {n = 12, icon = function()
+                asked = asked + 1; now = now + Pace.BUDGET / 3; return "Texture2D'/I.I'" end})
+            local ticks, drawn = 0, false
+            repeat
+                local a0, r0 = asked, F.count('RegenerateAllEntries')
+                l.tick()
+                ticks = ticks + 1
+                local n, d = asked - a0, F.count('RegenerateAllEntries') - r0
+                ok(n <= 3, 'at most the budget of icons a read: ' .. n)
+                ok(not (n > 0 and d > 0), 'no read takes icons and draws')
+                if d > 0 then drawn = true end
+            until drawn or ticks > 20
+            ok(drawn, 'the drawn entries made again') eq(asked, 12, 'every row read once')
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
     end,
 })

@@ -57,6 +57,7 @@ local Detail=require('closet.equip.detail')
 local Names=require('closet.equip.names')
 local Comrades=require('closet.equip.comrades')
 local Debug=require('closet.debug')
+local Pace=require('closet.pace')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
@@ -297,6 +298,7 @@ function List.new(o)
     local names=Names.new({log=log,text=o.text})
     local entries_sig=nil -- The drawn entries' full names at the last words pass.
     local icons_ahead -- Below: our rows' icons up to AHEAD past the last drawn entry.
+    local icons_left,redraw_due=false,false -- Icons still to read after a budget stop; drawn entries to make again.
     -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
     local rows_key=nil -- SB's rows at the last names pass: their count, first and last object.
@@ -324,7 +326,10 @@ function List.new(o)
             end)
         end)
         local sig=table.concat(bits,';')
-        if sig==entries_sig and not changed then return end
+        if sig==entries_sig and not changed then
+            if filled and icons_left then icons_ahead(lv,shown) end -- The reads a budget stopped go on.
+            return
+        end
         entries_sig=sig
         for _,e in ipairs(shown) do names.tree(e) end
         if filled then icons_ahead(lv,shown) end
@@ -522,23 +527,33 @@ function List.new(o)
         end)
         return ok and last or nil
     end
+    -- Perf round 8 (run22: list 47 ms, the fill's icon reads and a redraw): the reads stop at closet/pace.lua's budget
+    -- after one row and go on at the next read; the entries are made again in a call with no read.
     function icons_ahead(lv,shown)
         local last=last_drawn(lv,shown) or math.huge
-        local redraw=false
-        for k,kk in ipairs(kept) do
-            local at=base+k-1
-            if at>last+List.AHEAD then break end
-            if not kk.iconed then
-                kk.iconed=true
-                local x=U.valid(kk.o)
-                local p=x and icon(kk.row)
-                if p then
-                    x.IconAssetPath=p
-                    redraw=redraw or at<=last
+        local read=false
+        icons_left=false
+        Pace.start(List.clock)
+        local fine,e=pcall(function()
+            for k,kk in ipairs(kept) do
+                local at=base+k-1
+                if at>last+List.AHEAD then break end
+                if not kk.iconed then
+                    if read and Pace.over() then icons_left=true; return end
+                    read,kk.iconed=true,true
+                    local x=U.valid(kk.o)
+                    local p=x and icon(kk.row)
+                    if p then
+                        x.IconAssetPath=p
+                        redraw_due=redraw_due or at<=last
+                    end
                 end
             end
-        end
-        if redraw then pcall(function() lv:RegenerateAllEntries() end) end
+        end)
+        Pace.stop()
+        if not fine then error(e,0) end
+        if redraw_due and read then icons_left=true -- Drawn at the next read.
+        elseif redraw_due then redraw_due=false; pcall(function() lv:RegenerateAllEntries() end) end
     end
 
     local self={}
