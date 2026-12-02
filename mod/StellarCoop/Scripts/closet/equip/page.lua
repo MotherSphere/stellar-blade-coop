@@ -1386,7 +1386,7 @@ function EquipPage.new(o)
             for i=#out,1,-1 do out[i]=nil end
             for i=#list,1,-1 do out[#out+1]=list[i] end
         end
-        lap('frame')
+        lap('f_line')
         if out and not pace.ok(2) then return end -- A first show: the hints wait their frame.
         local ok,e=pcall(hints.show,out)
         lap('hints')
@@ -2212,6 +2212,12 @@ function EquipPage.new(o)
                     if vis~=SHOWN and vis~=0 then pcall(function() inven:SetVisibility(SHOWN) end) end
                 end
             end
+            -- Perf round 7 (run21: equip/frame 11.2 KB a pass idle on SB's grid, under 0.5 KB over fakes): the frame
+            -- lap split into sub-laps (f_*), each with its KB a pass in the timer's summary, so a game check names the
+            -- allocator: f_sb SB's list frame, f_reads the native reads, f_cam the camera, f_focus our tiles' focus
+            -- and hover, f_tile the detail panel, f_top the top hold and hint waits, f_line the hint line, f_label
+            -- SB's sort label, f_input the page's input, f_send the hold sent.
+            lap('f_sb')
             local bits=o.pad_bits and o.pad_bits() or 0
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
@@ -2228,6 +2234,10 @@ function EquipPage.new(o)
                 listed.v,listed.depth,listed.top=sb_list_shown(),#stack,stack[#stack]
             end
             listed.on=true
+            -- The camera's pad levels (kept for the pass, closet/reads.lua) read here: f_cam keeps the camera's own
+            -- reads.
+            if o.pad_levels and not cam_where() then o.pad_levels() end
+            lap('f_reads')
             local l=(bits//2)%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
             local v=(bits//8)%2 -- Back (View) [R main/boot.lua M.pad_bits: 8 Back]
             if v==1 and view_bit==0 then save_preset("the pad's View") end
@@ -2252,6 +2262,7 @@ function EquipPage.new(o)
                 if l==1 and l3==0 then refused() end
             end
             l3=l
+            lap('f_cam')
             local f=sense.f
             if live then f=#stack==0 and buttons.focused and buttons.focused() or nil
             elseif #stack==0 and buttons.focus_seen then
@@ -2309,6 +2320,7 @@ function EquipPage.new(o)
                     if sb_click.n>=2 then sb_click=nil end
                 elseif sb_click.n>0 or clock()-sb_click.at>EquipPage.CLICK_FOCUS then sb_click=nil end
             end
+            lap('f_focus')
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
             -- Perf round 5: the panel again on a read frame or a tile change only.
             if live or tile~=sense.tile then
@@ -2316,6 +2328,7 @@ function EquipPage.new(o)
                 local fine_tile,e_tile=pcall(tile_panel,tile)
                 if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
             end
+            lap('f_tile')
             if sort and top_ok and o.top_presses then
                 local n=o.top_presses() or 0
                 if clock()-top_at<EquipPage.TOP_SETTLE then n=0 end -- Read and dropped: no press of the user yet.
@@ -2338,6 +2351,7 @@ function EquipPage.new(o)
                     hint_act(id,hw.button)
                 end
             end
+            lap('f_top')
             local fine_bar,e_bar=pcall(cam_bar,cam_on)
             if not fine_bar then why('bar',"SB's hint bar in the camera mode: "..tostring(e_bar)) end
             local line=camera_hints()
@@ -2442,6 +2456,7 @@ function EquipPage.new(o)
             local names=(((o.words and o.words() or {}).closet or {}).equip or {}).sorts
             local ok_label,e_label=pcall(label_show,sort and names and names[sort] or nil)
             if not ok_label then why('label',"SB's sort label: "..tostring(e_label)) end
+            lap('f_label')
             local reading=false -- left_clicks read in this pass (clicks_read).
             if framing then -- Its words only (pad words and keys): no R3, D-pad or count here.
             elseif on_region() and not custom_only() then
@@ -2508,6 +2523,7 @@ function EquipPage.new(o)
                     end
                 end
             end
+            lap('f_input')
             clicks_read=reading
             r3,dpad=r,h
         end
@@ -2515,7 +2531,7 @@ function EquipPage.new(o)
         local n=up and level() or 0
         if clean then failed=false end
         send(failed and 0 or n)
-        lap('frame')
+        lap('f_send')
     end
     -- An error in the reads never leaves an SB action held: hold 0, the top hold off and SB's arrow presses its own on
     -- every frame until a list read runs clean (the frames between two list reads too); one line with its traceback.

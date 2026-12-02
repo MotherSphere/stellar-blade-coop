@@ -4008,12 +4008,12 @@ return run('page', {
     -- Perf round 5 (run19: equip/frame made 16 KB of garbage a pass idle on SB's Exterior grid, the top allocator,
     -- while the plain-table fakes made none): idle on the grid over engine-like objects (fakes.lua F.engine), with six
     -- tiles of ours with their inner buttons, SB's list closed and SB's sort label learned, the frame part of a pass
-    -- (its 'frame' laps) allocates under 0.5 KB.
+    -- (its f_* sub-laps, perf round 7) allocates under 0.5 KB.
     an_idle_grid_frame_allocates_under_half_a_kb = function()
         local Buttons = require('closet.equip.buttons')
         local tick, spread = EquipPage.TICK, Buttons.SPREAD
         EquipPage.TICK, Buttons.SPREAD = 0.1, false
-        local laps, last = {frame = 0}, 0
+        local laps, last = {}, 0
         local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
         local ids = {'presets', 'head', 'torso', 'arms', 'hips', 'legs'}
         local p, s = make({}, nil, {engine = true, real_buttons = ids, lap = lap,
@@ -4038,9 +4038,16 @@ return run('page', {
         ok(made >= 6, 'our tiles built: ' .. made)
         local n = 220
         collectgarbage('collect') collectgarbage('stop')
-        laps.frame, last = 0, collectgarbage('count')
+        for k in pairs(laps) do laps[k] = 0 end
+        last = collectgarbage('count')
         step(n)
-        local kb = laps.frame / n
+        local kb = 0
+        for k, v in pairs(laps) do if k:find('^f_') then kb = kb + v end end
+        kb = kb / n
+        -- Perf round 7: each sub-lap of the frame is timed on its own (the next game check names the allocator).
+        for _, k in ipairs({'f_sb', 'f_reads', 'f_cam', 'f_focus', 'f_tile', 'f_top', 'f_line', 'f_label', 'f_input',
+            'f_send'}) do ok(laps[k], 'the ' .. k .. ' lap') end
+        eq(laps.frame, nil, 'no frame lap left')
         collectgarbage('restart')
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         ok(kb < 0.5, ('%.3f KB a frame'):format(kb))

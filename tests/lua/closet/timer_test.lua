@@ -105,12 +105,13 @@ local tests={
         ok(line:find('; collector in 2 passes$'),line)
     end,
     -- Perf round 3 (run17: heap +10 to +30 MB per 10 s): a steady pass (no line, no summary) builds no table and no
-    -- string: 15 parts and 11 laps, 1000 passes with the collector stopped.
+    -- string: 15 parts and 20 laps (the frame's f_* sub-laps, perf round 7), 1000 passes with the collector stopped.
     a_steady_pass_allocates_nothing=function()
         local e=fake()
         e.up=true
         local function body() end
-        local laps={'list','salon','buttons','sort','rules','read','hover','frame','hints','studio','packs'}
+        local laps={'list','salon','buttons','sort','rules','read','hover','f_sb','f_reads','f_cam','f_focus','f_tile',
+            'f_top','f_line','hints','f_label','f_input','f_send','studio','packs'}
         local function equip() for _,l in ipairs(laps) do e.t.lap(l) end end
         local names={'restore','open','packs','dress','head','head parts','options','equip','icons','colour',
             'world tint','lily world','shape','probe','thumbs'}
