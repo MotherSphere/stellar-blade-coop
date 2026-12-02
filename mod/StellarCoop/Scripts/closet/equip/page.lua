@@ -1942,10 +1942,11 @@ function EquipPage.new(o)
             box.y,box.s))
         return box
     end
-    -- The framing mode's end (a picture taken or Back): the guide goes, the hold back to the page's.
+    -- The framing mode's end (a picture taken or Back): the guide goes, the hold back to the page's. why logged (Back:
+    -- cancelled); Take picture logs its answer instead (B35).
     local function frame_end(why)
         if not framing then return end
-        log('equip: Make preview of '..tostring(framing.fit)..' '..why)
+        if why then log('equip: Make preview of '..tostring(framing.fit)..' '..why) end
         framing=nil
         pcall(guide.hide)
         if o.thumbs and o.thumbs.cool then pcall(o.thumbs.cool) end -- B31: the warm capture make did not take.
@@ -1976,13 +1977,15 @@ function EquipPage.new(o)
         local fit=framing.fit
         -- Its answer, once thumbs.make wrote the square (B35: a few ticks after the capture) or failed: every row of
         -- its fit shows it (o.made), told in the Make preview hint for SAVED s, as Save preset (game check of
-        -- 8ed5d184: a chat line over the list).
+        -- 8ed5d184: a chat line over the list). Taken or failed logged once, here (B35, game check of ffff77e3: taken
+        -- was logged on the press, before the picture was written).
         local function answer(good,why)
             if not good then
-                log('equip: preview picture not taken: '..tostring(why))
+                log('equip: Make preview of '..fit..' failed: '..tostring(why))
                 snapped={at=clock()}
                 return
             end
+            log('equip: Make preview of '..fit..' taken')
             if o.made then o.made(fit) end
             -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1
             -- to 3 s): a region page or the Custom list was opened again on its row, a new list whose first draws show
@@ -1996,7 +1999,7 @@ function EquipPage.new(o)
         end
         pcall(guide.hide) -- The guide out of the picture.
         local ran,good,why=pcall(o.thumbs.make,fit,cam.shot(),framing.box,answer)
-        frame_end(ran and good and 'taken' or 'failed')
+        frame_end()
         if not (ran and good) then answer(false,ran and why or good) end
         return true
     end

@@ -2688,14 +2688,24 @@ return run('page', {
         p.key('picture'); p.key('select')
         eq(s.guide, false, 'the framing mode ends on the press') eq(s.made, nil, 'no icon before the answer')
         eq(preview_label(), T.en.closet.equip.hints.preview, 'nothing told yet')
+        -- B35 (game check of ffff77e3): taken or failed logged once, on the answer, never on the press.
+        eq(count(s.logs, 'equip: Make preview of x taken'), 0, 'not logged before the answer')
         s.snap_done(true, 'framed.png')
         same(s.made, {'x'}, 'the icon read again on the answer')
+        eq(count(s.logs, 'equip: Make preview of x taken'), 1, 'logged on the answer')
         eq(preview_label(), T.en.closet.picture.saved:format('X'), 'told saved')
         s.now = (s.now or 0) + EquipPage.SAVED + 1
         p.key('picture'); p.key('select')
         s.snap_done(false, 'closet thumbs: the capture went before its export')
         eq(#s.made, 1, 'never on a failure') eq(preview_label(), T.en.closet.picture.failed, 'told failed')
-        eq(count(s.logs, 'equip: preview picture not taken: closet thumbs: the capture went before its export'), 1)
+        eq(count(s.logs, 'equip: Make preview of x failed: closet thumbs: the capture went before its export'), 1)
+        eq(count(s.logs, 'equip: Make preview of x taken'), 1, 'a failure is not logged as taken')
+        -- A press thumbs refuses: failed once, at once.
+        s.snap_later, s.snap_fails = false, true
+        p.key('picture'); p.key('select')
+        s.snap_fails = false
+        eq(count(s.logs, 'equip: Make preview of x failed: closet thumbs: no closet camera'), 1)
+        eq(count(s.logs, 'equip: Make preview of x taken'), 1)
     end,
     -- B31, review of b4b0ceb5: the framing mode warms the picture's capture up (thumbs.warm with the studio camera's
     -- shot) as its guide shows; Cancel drops it (thumbs.cool), as the page's close does; Take picture hands it to
