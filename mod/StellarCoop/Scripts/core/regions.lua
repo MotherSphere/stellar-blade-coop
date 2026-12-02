@@ -37,7 +37,7 @@ region('matrix13',{'/game/art/bg/worldmap_dlc_01/level_p/mxiii_p'},{engine=true}
 region('halls',{LOBBY..'lobby_hotel',LOBBY..'lobby_station',LOBBY..'lobby_cloister',LOBBY..'lobby_foyer',
     LOBBY..'lobby_terrace'},{[LOBBY..'lobby_hotel']={engine=true},
     [LOBBY..'lobby_station']={engine=true,precip=false},[LOBBY..'lobby_cloister']={engine=true},
-    [LOBBY..'lobby_foyer']={engine=true,precip=false},[LOBBY..'lobby_terrace']={}})
+    [LOBBY..'lobby_foyer']={engine=true,precip=false},[LOBBY..'lobby_terrace']={engine=true}})
 
 -- The region of a map: {name=, index=, precip=, engine=, dry=}, or nil.
 function Regions.of(map) return map and Regions.MAPS[map] or nil end

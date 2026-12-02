@@ -56,7 +56,8 @@ Rule.MAPS={
     ['/game/art/bg/worldmap/dungeon_p/abysslab_p']={cycle='fixed'},
     ['/game/art/bg/worldmap/dungeon_p/ending_p']={cycle='fixed'},
     ['/game/art/bg/worldmap/dungeon_p/epilogue_p']={cycle='fixed'},
-    ['/game/sbo_lobby/lobby_terrace']={cycle='fixed'}, -- The night hall.
+    -- The Terrace hall: its cooked light is a moon (Rule.TERRACE gives its day).
+    ['/game/sbo_lobby/lobby_terrace']={cycle='on',hz=8,heading=65,sky='engine',engine=HALL,terrace=true},
     ['/game/sbo_world/xion_p']={cycle='fixed'}, -- SBO Xion: the day its module sets (world/maps/sboxion).
     ['/game/lobby/lobby']={cycle='fixed'}, -- The title world.
 }
@@ -67,6 +68,20 @@ Rule.STARS_AT=-8 -- The sun's elevation under which the stars show: the sky is d
 Rule.NIGHT_DOME_AT=-4 -- Where the moon takes over from the sun (world/daynight/sky.h).
 
 function Rule.row(map) return map and Rule.MAPS[map] or nil end
+
+-- The Terrace hall's day (DESIGN-A 6.4, from SBO's zSBO_Lobby container read on 2026-11-20): its Sun 7.5 lux at
+-- 5000 K by day; its height fog's star cube swapped for SB's day HDRI with a white tint; its lamps, the lights whose
+-- actor name starts with night (24 in Lobby_Terrace_Lounge), hidden while the sun is above Rule.NIGHT_DOME_AT.
+Rule.TERRACE={sun=7.5,kelvin=5000,cube='/Game/Art/BG/Common/HDRI/01_HDR_12288x6144.01_HDR_12288x6144',lamps='^night'}
+
+-- The Terrace's Sun at the sun's elevation el with the native line's light factor k: its intensity, its temperature
+-- (nil: the cooked one) and whether it is the day side. By day 7.5 lux times k at 5000 K. From -4 degrees down the
+-- cooked moon (original, its own temperature), faded in to -12 degrees as SB's moon is on the other maps.
+function Rule.terrace_sun(el,k,original)
+    if el>Rule.NIGHT_DOME_AT then return Rule.TERRACE.sun*k,Rule.TERRACE.kelvin,true end
+    local t=math.max(0,math.min(1,(Rule.NIGHT_DOME_AT-el)/8))
+    return original*t*t*(3-2*t),nil,false
+end
 
 -- The request for the native part with its reason, for s={setting, test ('on'|'off'|nil), solo, pinned (minute|nil),
 -- map, photo, frozen, night, lobby, story_night, zt (the native line's zone type, nil before a read)}. First match

@@ -110,10 +110,20 @@ row is never touched.
 | NIKKE minigame, City | real, SBO's star layer | 8 | 76 |
 | Matrix XIII (SBO) | engine | 2 | 85 |
 | Hotel, Station, Cloister and Foyer halls | engine | 8 | 308, 61, 230, 61 |
+| Terrace hall | engine, a day of its own | 8 | 65 |
 
 These maps keep their fixed light: the NIKKE boss arena (a night map, SBO's free-for-all arena), the prologue's beach
-(G03), the Nest (C05, covered, with story skies), Altess Levoire, Abyss Levoire, the ending and the epilogue, the
-Terrace hall (the night hall) and the title world.
+(G03), the Nest (C05, covered, with story skies), Altess Levoire, Abyss Levoire, the ending and the epilogue and the
+title world.
+
+The Terrace hall was built as a night hall: its cooked light is a moon (1.4 lux, 8500 K), its height fog holds a star
+cube with a strong blue tint and 24 lamps of `Lobby_Terrace_Lounge` have a name that starts with `night`. While the sun
+is above -4 degrees its Sun gets 7.5 lux times the sun's factor at 5000 K (`SetTemperature`), the fog takes SB's day
+HDRI `01_HDR_12288x6144` with a white tint (`SetInscatteringColorCubemap`, `SetInscatteringTextureTint`) and the 24
+lamps hide (`SetVisibility(false)`). From -4 degrees down the cooked moon fades in to -12 degrees with its own
+temperature and colour, the star cube and its tint come back and the lamps show. The day cube comes through the keep.
+Each write is made on change only and put back at an off. A Lua reload by day finds the day cube in the fog: it then
+leaves the cube alone at night until the next entry into the hall.
 
 How each kind of sky is dressed:
 

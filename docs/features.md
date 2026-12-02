@@ -136,8 +136,8 @@ achievements, which cannot be taken back.
   night the sun light goes off (no light through the ground), the sky, the fog and EVE's lights get darker, a cold
   moon light takes over and stars come out. Xion swaps to the game's own night dome. Rooms, caves and labs keep their
   own light. Talks, cutscenes and the game's menus show the hour of the world around them, with no change of light when
-  they open or close. The NIKKE boss arena, the story places and the Terrace hall keep their fixed light: the Terrace
-  stays a night hall. `daynight=off` (Options, Display) gives each map Stellar Blade's own fixed light in solo play.
+  they open or close. The NIKKE boss arena and the story places keep their fixed light. The Terrace hall gets a day: its
+  night lamps go out and its fog takes a day sky. `daynight=off` (Options, Display) gives each map Stellar Blade's own fixed light in solo play.
   `coop daynight hour <h>` pins an hour for tests. The light moves to a new hour over 2 seconds when photo mode closes,
   when Night Operation starts or ends and when `coop daynight hour` changes the hour. It ran in game on 2026-11-18 on
   v0.11.0-277-gd9bb23bf. Keeping the cycle's light through talks, cutscenes, menus and choice boxes came after that

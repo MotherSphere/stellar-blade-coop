@@ -13,7 +13,9 @@ assert(Rule.row(W).cycle=='on' and Rule.row(W).hz==8 and Rule.row(W).heading==0 
 assert(Rule.row('/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p').hz==2)
 local E04='/game/art/bg/worldmap/level_p/e04'
 assert(Rule.row(E04).heading==205 and Rule.row(E04).sky=='painted')
-assert(Rule.row('/game/sbo_lobby/lobby_terrace').cycle=='fixed')
+local T=Rule.row('/game/sbo_lobby/lobby_terrace')
+assert(T.cycle=='on' and T.hz==8 and T.heading==65 and T.sky=='engine' and T.terrace==true and T.engine.sun=='Sun')
+assert(T.engine.sky=='SkyLight')
 assert(Rule.row('/game/sbo_world/xion_p').cycle=='fixed','SBO Xion keeps the day its module sets')
 assert(Rule.row('/game/dlc_2/art/bg/worldmap_nk/nk_p').cycle=='fixed')
 assert(Rule.row('/game/sbo_lobby/lobby_hotel').heading==308 and Rule.row('/game/sbo_lobby/lobby_hotel').sky=='engine')
@@ -128,6 +130,15 @@ assert(Rule.creator_time(4,5,21)==5 and Rule.creator_time(12,5,21)==13 and Rule.
 assert(Rule.creator_time(0,5,21)==1)
 assert(Rule.until_night(12)==20 and Rule.until_night(21)==0 and Rule.until_night(19.6)==1)
 assert(Rule.until_night(2)==0)
+-- The Terrace's Sun: by day 7.5 lux times the sun's factor at 5000 K; from -4 degrees down its cooked moon (its own
+-- intensity and temperature), faded in to -12 degrees.
+local v,k,day=Rule.terrace_sun(65,1,1.4)
+assert(v==7.5 and k==5000 and day==true)
+v,k,day=Rule.terrace_sun(-3,0,1.4); assert(v==0 and k==5000 and day==true)
+v,k,day=Rule.terrace_sun(-4,0.0,1.4); assert(v==0 and k==nil and day==false)
+v=Rule.terrace_sun(-8,0.075,1.4); assert(math.abs(v-0.7)<1e-9)
+v=Rule.terrace_sun(-30,0.15,1.4); assert(v==1.4)
+assert(Rule.TERRACE.cube=='/Game/Art/BG/Common/HDRI/01_HDR_12288x6144.01_HDR_12288x6144')
 -- 6. The third-party plugin's file, three folders up from the mod's.
 assert(Rule.cps('C:\\SB\\Binaries\\Win64\\ue4ss\\Mods\\StellarCoop\\')==
     'C:\\SB\\Binaries\\Win64\\ue4ss\\Mods\\StellarCoop\\..\\..\\..\\CPS\\Plugins\\activate_day_night_cycle.cps')

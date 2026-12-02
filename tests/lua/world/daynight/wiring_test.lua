@@ -30,6 +30,7 @@ sb.target=nil
 do
     local Keep,Rule=require('core.keep'),require('world.daynight.rule')
     assert(Keep.wanted(Rule.STARS) and o.stars_ready()==false)
+    assert(Keep.wanted(Rule.TERRACE.cube),"The Terrace's day cube is the keep's too")
     local star={type=function() return 'UObject' end,IsValid=function() return true end,
         GetFullName=function() return 'Material '..Rule.STARS end}
     local kf=dofile('tests/lua/core/keep_fake.lua')(function() return star,true end)
