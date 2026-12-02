@@ -769,9 +769,11 @@ function List.new(o)
     end
     -- Up to List.CHUNK rows (and List.BUDGET s) of the running fill into lv (SB's row's props read once a step); the fill ends with the
     -- icons of the drawn rows and a selection asked meanwhile.
-    local function step_fill(lv)
+    -- t0: the clock its budget counts from (default now). Perf round 17 (run34: l_hover 9-12 ms at list opens, the fill
+    -- step's budget on top of the tick's reads before it): the list's tick hands its own start.
+    local function step_fill(lv,t0)
         local p=pend
-        local t0=List.clock()
+        t0=t0 or List.clock()
         -- Perf round 5 (run18: list 120-155 ms on a sort step): a fill runs in stages, each frame to List.BUDGET s:
         -- SB's rows' aliases read, our rows listed (o.rows), our old rows taken out (from the end, so kept and the
         -- list stay alike), then the new ones added. Our old rows stay drawn until the new ones are listed.
@@ -852,7 +854,7 @@ function List.new(o)
         pend,filled=nil,true
         icons_ahead(lv,nil)
     end
-    local function fill(lv,sb,mine)
+    local function fill(lv,sb,mine,t0)
         -- Our rows as the list holds them now (SB's refill moved them, a fill stopped before): kept names them, the
         -- entries known by address keep their rows, so the removal stage takes each out.
         if not intact(sb,mine) then
@@ -885,7 +887,7 @@ function List.new(o)
         base=#sb
         marked=false
         pend={stage='owned',sb=sb,j=1,owned={},i=1,src=src,marks={},want=want}
-        step_fill(lv)
+        step_fill(lv,t0)
     end
     -- The engine index of the last drawn entry of lv (shown: its drawn entries, else read now), -1 with none drawn,
     -- nil when it does not read (every row then gets its icon, as before the lazy icons).
@@ -1162,6 +1164,7 @@ function List.new(o)
     -- focus) off a list the focused LookButton is not asked (the focus moves with input; the reads as the page comes
     -- up count as input: review of fb992dc3).
     function self.tick(still)
+        local t_tick=List.clock() -- Perf round 17: a fill step's budget counts the tick's reads before it.
         still_read=still==true
         local m=o.master and U.valid(o.master())
         if m and named(m,m_named)~=mname then self.forget(); mname,missing=m_named.full,{} end
@@ -1217,11 +1220,15 @@ function List.new(o)
         -- Review of 8e457337: the badge taken off on the last kind's list is not this list's.
         if k~=kind then kind,filled,pend,aimed,gone,sel_id,rf=k,false,nil,false,nil,nil,{n=0,at=-math.huge} end
         -- A running fill goes on (its stages keep the list as it found it); a list not intact after it is filled again.
-        if dirty then fill(lv,sb,mine)
+        if dirty then fill(lv,sb,mine,t_tick)
         elseif not pend and not intact(sb,mine) then
             refilled(sb,mine)
-            fill(lv,sb,mine)
-        elseif pend then step_fill(lv) end
+            fill(lv,sb,mine,t_tick)
+        elseif pend then step_fill(lv,t_tick) end
+        if pend and not List.tick_budget_said then
+            List.tick_budget_said=true
+            log("equip: a fill step's budget counts the list tick's reads before it (perf round 17)")
+        end
         local row=not hide and self.hovered(still_read) or nil
         lap('l_hover')
         local d=not hide and child(set,'WB_DetailSelect') or nil

@@ -70,6 +70,30 @@ return run('list', {
         List.clock, List.BUDGET = clock, math.huge
         if not good then error(why, 0) end
     end,
+    -- Perf round 17 (run34: l_hover 9-12 ms at list opens): a fill step in the list's tick counts the tick's reads
+    -- before it against its budget: a tick whose reads took the budget adds no row of ours; the frame steps add them.
+    a_fill_step_in_a_tick_counts_the_reads_before_it = function()
+        local clock, now = List.clock, 0
+        List.BUDGET, List.tick_budget_said = BUDGET, nil
+        List.clock = function() return now end
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(4), focused = 1, list = true})
+            local get = p.lv.GetListItems
+            p.lv.GetListItems = function(...) now = now + BUDGET + 0.001; return get(...) end -- A slow items read.
+            local l, spy = make(p, {n = 10})
+            eq(l.tick(), 'suit')
+            eq(ours(p.lv), 0, 'the reads took the budget: no row in this tick') eq(l.filling(), true)
+            local steps = 0
+            while l.filling() and steps < 20 do l.fill_step(); steps = steps + 1 end
+            eq(ours(p.lv), 10, 'the frame steps add them')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('counts the list tick', 1, true) then said = said + 1 end end
+            eq(said, 1)
+        end)
+        List.clock, List.BUDGET = clock, math.huge
+        if not good then error(why, 0) end
+    end,
     a_fill_adds_chunk_rows_a_step = function()
         List.CHUNK = CHUNK
         local good, why = pcall(function()

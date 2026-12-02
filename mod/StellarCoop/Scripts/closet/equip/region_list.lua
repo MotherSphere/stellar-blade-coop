@@ -317,8 +317,11 @@ function RegionList.new(o)
     end
     -- Rows cur.next to upto of cur.rows put in lv (cls: SB's row class); cur.first, the first row that is no header,
     -- and cur.picked (the row with id cur.at) noted when put in.
+    -- Perf round 17 (run34: 'sort 9.0' in the pass that opened the Custom sort): the open's rows count the open's own
+    -- reads (its list made and mounted) against their budget (cur.t0, used once).
     local function add_rows(lv,cls,upto)
-        local t0=clock()
+        local t0=cur.t0 or clock()
+        cur.t0=nil
         for i=cur.next,upto do
             local row=cur.rows[i]
             local x=o.make_row(cls,lv,nil)
@@ -455,6 +458,7 @@ function RegionList.new(o)
     -- pause menu to use (default o.master's). into: SB's ListView_Inven our ListView stands in for (INTO), or nil. at:
     -- the id of the row to select (a page closed over this list goes back to the row that opened it), or nil.
     function self.open(region,rows,menu,into,at,label)
+        local t_open=clock()
         self.close()
         local m=menu and U.valid(menu) or o.master and U.valid(o.master())
         local root=m and U.valid(m.WidgetTree) and U.valid(m.WidgetTree.RootWidget)
@@ -501,7 +505,11 @@ function RegionList.new(o)
         end
         -- false: the hover not read since the open (the first entries drawn under a pointer at rest are no mouse move).
         last_hover,last_sel,by_mouse=false,nil,false
+        cur.t0=t_open
         fill()
+        if cur and cur.next and cur.next<=#cur.rows then
+            once("region list: the open's rows count its own reads (perf round 17)")
+        end
         return true
     end
     function self.shown() return cur~=nil end

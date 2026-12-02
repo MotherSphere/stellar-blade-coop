@@ -822,6 +822,22 @@ return run('region_list', {
     -- Perf round 9 (run23: region 11-22 ms a fill step): a fill step ends once its rows took BUDGET s (each clock
     -- read here 0.5 ms later, about a row's cost in game), at least one row a step; the open's row further down is
     -- still selected when it comes.
+    -- Perf round 17 (run34: 'sort 9.0' in the pass that opened the Custom sort): the open's rows count the open's own
+    -- reads against their budget: a slow open puts its first row in, fill_step the rest.
+    the_open_rows_count_the_open_reads = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local r = RegionList.new({master = function() return p.master end,
+            class = function() now = now + RegionList.BUDGET + 0.001; return F.LIST_CLASS end, -- A slow list made.
+            make_row = List.make_row, row_class = function() return F.CLASS end, controller = function() return PC end,
+            icon = function() return nil end, clock = function() return now end, log = function() end})
+        r.open('head', rows())
+        local lv = ours(p).ListView_Inven
+        eq(#lv.items, 1, 'the open took the budget: its first row only')
+        while r.filling() do r.fill_step() end
+        eq(#lv.items, 8, 'fill_step the rest')
+    end,
     a_fill_step_ends_at_its_budget = function()
         F.reset()
         local p = F.page({})
