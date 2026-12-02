@@ -90,6 +90,12 @@ local function make(w, real, opts)
         return nil, L.at
     end
     function L.selected() return (L.hovered()) end -- The pad's selection: the fake's cursor.
+    -- B40: the row under the pointer at a click: L.pointer (false: none, an index: that engine index), else the cursor.
+    function L.under()
+        if L.pointer == false then return nil, -1 end
+        if L.pointer then return L.pointer >= L.n and L.rows[L.pointer - L.n + 1] or nil, L.pointer end
+        return L.hovered()
+    end
     function L.worn_alias() return L.alias, L.wi end
     function L.refresh() L.refreshes = L.refreshes + 1 end
     function L.select_id(id) s.selects[#s.selects + 1] = id end
@@ -171,6 +177,8 @@ local function make(w, real, opts)
     function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
     function R.shown() return R.up end
     function R.selected() return R.sel end
+    -- B40: the row under the pointer at a click: R.pointer (false: none, a row: that row), else the selected row.
+    function R.under() if R.pointer == false then return nil end return R.pointer or R.sel end
     function R.seen() return R.selected() end -- The last read: the fake reads at once.
     function R.tick() R.ticks = R.ticks + 1 end
     function R.filling() return R.up and (R.left or 0) > 0 end
@@ -2721,6 +2729,56 @@ return run('page', {
         custom()
         p.forget('menu')
         eq(bar.IndicatorType, 'UnEquip', "a forget (Esc): SB's type back")
+    end,
+    -- B40 (run34: with SB's window behind another one a click on the VIP Guard row of the Nano Suit Custom list wore
+    -- Mai, the selected row; the pointer had jumped onto the row with no move the list saw). A click acts on the row
+    -- under the pointer only: none under it, nothing (no select, no wear). The click that brought SB's window to the
+    -- front (left_clicks read nil, then a count) acts on nothing for EquipPage.FRONT s.
+    a_click_acts_only_on_the_row_under_the_pointer = function()
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        local mai, vip = R.rows[2], R.rows[1]
+        R.sel, R.pointer = mai, false -- Mai selected; the pointer over no row the list reads.
+        s.now = 0.1; p.tick()
+        local wears = #s.wears
+        eq(p.click('left'), true) eq(#s.wears, wears, 'no row under the pointer: nothing worn')
+        eq(count(s.logs, 'equip: a click on the custom page acts on nothing: no row under the pointer (B40)'), 1)
+        R.pointer = vip
+        p.click('left')
+        eq(#s.wears, wears, 'the worn VIP Guard row clicked: taken off, Mai never worn')
+        eq(s.offs, 1, 'the row under the pointer acted (VIP Guard off)')
+        -- SB's window behind another one, then a click brings it to the front.
+        s.clicking = true; s.now = 1; p.tick()
+        s.clicking = nil; s.now = 2; p.tick()
+        R.pointer = mai
+        p.click('left')
+        eq(#s.wears, wears, 'away: nothing') eq(s.offs, 1)
+        s.clicking = true; s.now = 3; p.tick()
+        p.click('left')
+        eq(#s.wears, wears, 'the click that brought the window to the front: nothing')
+        eq(count(s.logs, "equip: a click on the custom page acts on nothing: it brought SB's window to the front (B40)"), 1)
+        s.now = 3 + EquipPage.FRONT + 0.1; p.tick()
+        p.click('left')
+        eq(#s.wears, wears + 1, 'a click after it: the row under the pointer worn')
+        same(map(s.wears[#s.wears]), {FullOutfit = 'y'}, 'Mai, the row under the pointer')
+    end,
+    -- B40 on SB's list: a click on our selected row wears it only while the pointer is over it.
+    a_click_on_sbs_list_acts_only_on_the_row_under_the_pointer = function()
+        local p, s, L = make({})
+        L.on('custom:x'); p.tick()
+        L.pointer = false
+        local wears = #s.wears
+        eq(p.click('left'), true) eq(#s.wears, wears, 'the pointer over no row: our selected row not worn')
+        eq(count(s.logs, 'equip: a click on the suit list acts on nothing: no row under the pointer (B40)'), 1)
+        L.pointer = L.n
+        p.click('left')
+        eq(#s.wears, wears + 1, 'the pointer over our row: worn') same(map(s.wears[#s.wears]), {FullOutfit = 'x'})
+        s.clicking = true; s.now = 1; p.tick()
+        s.clicking = nil; s.now = 2; p.tick()
+        s.clicking = true; s.now = 3; p.tick()
+        p.click('left')
+        eq(#s.wears, wears + 1, 'the click that brought the window to the front: nothing')
     end,
     -- B37b (run34: on Lily's list our row 'Lily - FFXV Cindy' was worn and drew SB's E marker, yet the panel showed no
     -- Equipped badge and SB's bar said Equip): SB draws a row past its own as one not worn [V Ghidra 26123051:

@@ -58,6 +58,7 @@
 --     each one whose text differs from ours; close gives back SB's text from the open.
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
+--     under() -> the row under the pointer now|nil,
 --     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
@@ -557,6 +558,23 @@ function RegionList.new(o)
         local k=at and at>=0 and cur.kept[at+1]
         cur.seen_ok,cur.seen_row=true,k and k.row or nil
         return cur.seen_row
+    end
+    -- B40 (run34: with SB's window behind another one a click on the VIP Guard row wore Mai, the selected row; the
+    -- pointer had jumped onto the row with no move the list saw): a click's row is the one whose drawn entry the
+    -- pointer hovers now (IsHovered read at the click), nil over none. The selection never stands in for it.
+    function self.under()
+        local lv=list_live()
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if not (lv and found and lib) then return nil end
+        for _,e in ipairs(displayed(lv)) do
+            if e:IsHovered() then
+                local it=U.valid(lib:GetListItemObject(e))
+                local i=it and tonumber(lv:GetIndexForItem(it))
+                local k=i and i>=0 and cur.kept[i+1]
+                if k then return k.row end
+            end
+        end
+        return nil
     end
     -- Perf round 9 (run23: the page's hint line read the list 2 to 4 times a frame, f_line 12.2 KB a pass): the row
     -- selected() answered last since the last tick (each tick reads it again), else a read now.

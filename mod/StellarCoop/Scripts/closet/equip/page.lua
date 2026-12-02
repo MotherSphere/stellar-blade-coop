@@ -196,6 +196,9 @@ EquipPage.AT={rows={x=100,y=300,w=1640,h=130,head=100,band=40,bottom=1900,shift=
 EquipPage.TOP_SETTLE=2.0 -- s after the top hold turns on in which its counted presses are dropped (game log 06:11: SB sends one more press 1.5 s after its sort step).
 EquipPage.CLICK_SAME=0.5 -- s after a left click counted on a page in which the bind's left click is dropped.
 EquipPage.CLICK_FOCUS=0.5 -- s after a left click that found none of our buttons in which a focus it gives opens it.
+-- B40: s after SB's window came to the front (left_clicks read again after a read not in front) in which a click on a
+-- row of ours acts on nothing: it is the click that brought the window to the front.
+EquipPage.FRONT=0.3
 -- Times one region page puts our list in again after SB showed its own list under it (S5): SB's open of its list for
 -- the same click comes once; a cap keeps a list SB shows each frame from making ours again each frame.
 EquipPage.REMOUNT=3
@@ -392,6 +395,21 @@ function EquipPage.new(o)
         if not pace.inpass then return o.pointer() end
         if not pace.read then pace.read=true; pace.kx,pace.ky=o.pointer() end
         return pace.kx,pace.ky
+    end
+    -- B40 (run34: with SB's window behind another one a click on the VIP Guard row of the Custom list wore Mai, the
+    -- selected row; 'the game is in front' came after the click): left_clicks reads nil while no window of SB's is in
+    -- front [R native/src/closet/wheel_game.inc click_read]. Each read c goes through pace.front: away, the last read
+    -- was nil; front_at, the clock of a read in front after one not in front. A click on a row of ours EquipPage.FRONT
+    -- s after front_at, or while away once a read was in front, brought SB's window to the front: pace.came_front. A
+    -- count that never reads in front (an older DLL, no subclass) drops nothing.
+    function pace.front(c)
+        if c~=nil then
+            if pace.away then pace.front_at=clock() end
+            pace.away,pace.seen_front=false,true
+        else pace.away=true end
+    end
+    function pace.came_front()
+        return pace.away==true and pace.seen_front==true or clock()-(pace.front_at or -math.huge)<EquipPage.FRONT
     end
     -- Perf round 13 (run32: region 6.0 KB a pass idle): a region page's tick is still when no input came for
     -- EquipPage.SENSE s (pad, keys, held keys, clicks, the mouse wheel: sense.at), the stack is the one the frame part
@@ -1850,9 +1868,10 @@ function EquipPage.new(o)
         if row and row.slot and (row.fit or row.none) then return model.choose(w,row.slot,row.fit) end
         return w
     end
-    -- Select on the region page's row under the cursor: a piece or None worn, the Shape row opens its page.
-    local function region_select()
-        local row=region.selected()
+    -- Select on the region page's row under the cursor (at: a click's row, B40): a piece or None worn, the Shape row
+    -- opens its page.
+    local function region_select(at)
+        local row=at or region.selected()
         if not row or row.header then return true end
         if row.action=='shape' then return open(function() pm.open_shape() end) end
         if row.action=='save' then -- Save current look: saved, then its name page over the Presets list.
@@ -1927,8 +1946,9 @@ function EquipPage.new(o)
         return true
     end
 
-    local function select()
-        local now=read(cur and cur.kind)
+    -- now: a click's read (B40), else the cursor's read now.
+    local function select(now)
+        now=now or read(cur and cur.kind)
         local row=now.row
         if not row then return false end
         if row.action=='make_thumbs' then
@@ -2456,7 +2476,18 @@ function EquipPage.new(o)
                 return back()
             end
             if button=='left' and region_view() and off_list() then return true end -- Over EVE: the left drag pans.
-            return button=='left' and region_select()
+            if button~='left' then return false end
+            -- B40 (run34: a click on the VIP Guard row with SB's window behind another one wore Mai, the selected row):
+            -- a click acts on the row under the pointer now only, never on the selection. The click that brought SB's
+            -- window to the front acts on nothing.
+            local front=pace.came_front()
+            local row=not front and region.under and region.under() or nil
+            if not row then
+                why('b40 '..(front and 'front' or 'none'),('a click on the %s page acts on nothing: %s (B40)'):format(
+                    tostring(on_region()),front and "it brought SB's window to the front" or 'no row under the pointer'))
+                return true
+            end
+            return region_select(row)
         end
         -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;
         -- a hover read that misses the click must not leave it focused only).
@@ -2514,7 +2545,20 @@ function EquipPage.new(o)
         if button~='left' then return false end
         local before=cur and cur.row
         local now=read(cur and cur.kind)
-        if now.row and before and now.row.id==before.id then return select() end
+        -- B40: on SB's list a click acts on the row under the pointer now (list.under), never on the selection; the
+        -- click that brought SB's window to the front acts on nothing.
+        if now.target==list and list.under then
+            local front=pace.came_front()
+            local r,i=nil,-1
+            if not front then r,i=list.under() end
+            if front or i<0 then
+                why('b40 list '..(front and 'front' or 'none'),('a click on the %s list acts on nothing: %s (B40)')
+                    :format(tostring(now.kind),front and "it brought SB's window to the front" or 'no row under the pointer'))
+                return true
+            end
+            now.row,now.i=r,i
+        end
+        if now.row and before and now.row.id==before.id then return select(now) end
         hover(now)
         return now.row~=nil
     end
@@ -3090,6 +3134,7 @@ function EquipPage.new(o)
             local reading=false -- left_clicks read in this pass (clicks_read).
             if framing then -- Its words only (pad words and keys): no R3, D-pad or count here.
             elseif on_region() and not custom_only() then
+                if o.left_clicks then pace.front(o.left_clicks()) end -- B40: SB's window in front (the bind clicks here).
                 -- 3 D-pad Right alone [R main/boot.lua coop_held]: in the camera mode the light preset, on Body the
                 -- Shape page, on a pack piece its Colour and options page. R3 in the camera mode: its reset.
                 local edge=h==3 and dpad~=nil and dpad~=3
@@ -3107,6 +3152,7 @@ function EquipPage.new(o)
                 for _=1,d or 0 do if #stack>0 then nav('down') end end
                 local c=o.left_clicks and o.left_clicks()
                 clicks_counted=c~=nil
+                if o.left_clicks then pace.front(c) end -- B40.
                 reading=true
                 local top0=stack[#stack]
                 for _=1,c or 0 do -- A click that closed the pages, opened a region page or another page ends the clicks.
@@ -3134,6 +3180,8 @@ function EquipPage.new(o)
                 end
                 gone()
             else
+                -- B40: SB's window in front on the Custom list too (the bind clicks there; the count is not pressed).
+                if custom_only() and o.left_clicks then pace.front(o.left_clicks()) end
                 -- The Custom list has no favourite (its rows are not SB's list's rows under cur).
                 if r==1 and r3==0 then if cam_on then cam.reset() elseif not custom_only() then fav() end end
                 -- 3 D-pad Right alone, 1 D-pad Left alone [R main/boot.lua coop_held]
@@ -3147,6 +3195,7 @@ function EquipPage.new(o)
                 if #stack==0 and o.left_clicks then
                     local c=o.left_clicks()
                     clicks_counted=c~=nil
+                    pace.front(c) -- B40.
                     if c and not clicks_read then c=0 end
                     reading=c~=nil
                     for i=1,c or 0 do

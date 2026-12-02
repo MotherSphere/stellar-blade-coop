@@ -222,6 +222,21 @@ return run('region_list', {
         lv.hover(6) eq(r.selected().id, 'Eyes:f2', 'the mouse')
         lv.select(2) eq(r.selected().id, 'Face:f2', 'the pad moved last')
     end,
+    -- B40 (run34: a click on the VIP Guard row with the pointer jumped onto it wore Mai, the selected row): a click's
+    -- row is the entry the pointer hovers now; the selection never stands in for it.
+    under_reads_the_row_under_the_pointer_only = function()
+        F.reset()
+        local p = F.page({})
+        local r = make(p)
+        r.open('head', rows())
+        local lv = ours(p).ListView_Inven
+        lv.select(2)
+        eq(r.under(), nil, 'no hover: no row, the selection not used')
+        lv.hover(6)
+        eq(r.under().id, 'Eyes:f2', 'the row under the pointer')
+        lv.hover(nil)
+        eq(r.under(), nil)
+    end,
     mark_sets_equiped_on_the_slot_rows = function()
         F.reset()
         local p = F.page({})

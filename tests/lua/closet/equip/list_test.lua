@@ -368,6 +368,23 @@ return run('list', {
         p.lv.hover(nil)
         eq(l.hovered().id, 'custom:c1')
     end,
+    -- B40 (run34: a click with the pointer jumped onto a row wore the selected one): a click's row is the entry the
+    -- pointer hovers now; the selection never stands in for it.
+    under_reads_the_row_under_the_pointer_only = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local l = make(p)
+        l.tick()
+        p.lv.select(49)
+        local r, i = l.under()
+        eq(r, nil, 'no hover: no row, the selection not used') eq(i, -1)
+        p.lv.hover(50)
+        r, i = l.under()
+        eq(r.id, 'custom:c3', 'our row under the pointer') eq(i, 50)
+        p.lv.hover(3)
+        r, i = l.under()
+        eq(r, nil, "SB's row") eq(i, 3)
+    end,
     -- After a refill (the filter, a favourite) the page puts the selection back on the row with the same id.
     select_id_selects_our_row_after_a_refill = function()
         F.reset()

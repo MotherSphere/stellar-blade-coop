@@ -17,8 +17,8 @@
 -- image's framing) is read only for the rows drawn and AHEAD rows past the last drawn one, at the fill and at each
 -- change of the drawn entries (a scroll). A drawn row that got its icon late has its entries made again.
 -- owned: the set of ItemAlias names of SB's own rows read this tick.
--- List.new(o) -> {row_class, tick, hovered, native, worn_alias, sort_index, mark, aim, refresh, select_id, forget,
--- stop}: see each function.
+-- List.new(o) -> {row_class, tick, hovered, under, native, worn_alias, sort_index, mark, aim, refresh, select_id,
+-- forget, stop}: see each function.
 -- B19 (world comrades check of 111755e4): on a comrade's Clothes list the comrade's closet outfit is the worn one, as
 -- the Hair Salon's closet hair (closet/equip/salon.lua aim and mark): our row of it carries the Equiped badge, SB's
 -- badge goes off (given back when the closet outfit comes off), the list opens on our row. EVE's Nano Suit list keeps
@@ -1008,6 +1008,27 @@ function List.new(o)
         local k=at>=n and kept[at-n+1]
         hv.p,hv.lv,hv.memo,hv.row,hv.at=p,l_at,memo,k and k.row or nil,at
         return hv.row,at
+    end
+    -- B40 (run34: a click with the pointer jumped onto a row, no move the list saw, wore the selected row): the row
+    -- whose drawn entry the pointer hovers now, read at the click. Ours and its engine index, nil and SB's index, or
+    -- nil and -1 over no row. The selection never stands in for it.
+    function self.under()
+        local lv=live_list()
+        local found,lib=pcall(U.find,ENTRY_LIB)
+        if not (lv and found and lib) then return nil,-1 end
+        for _,e in ipairs(displayed(lv)) do
+            if U.valid(e) and e:IsHovered() then
+                local it=U.valid(lib:GetListItemObject(e))
+                local i=it and tonumber(lv:GetIndexForItem(it))
+                if i and i>=0 then
+                    local n=self.native()
+                    local k=i>=n and kept[i-n+1]
+                    if i>=n and not k then return nil,-1 end -- SB's blank entry after our rows: no row.
+                    return k and k.row or nil,i
+                end
+            end
+        end
+        return nil,-1
     end
     -- SB's own row count (items without our mark), 0 off a list.
     function self.native()
