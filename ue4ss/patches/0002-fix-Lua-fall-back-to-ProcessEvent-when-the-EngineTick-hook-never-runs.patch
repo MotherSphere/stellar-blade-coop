@@ -1,0 +1,263 @@
+From 20d323ee72e42e34fe8cbc702b1da597cd7472c8 Mon Sep 17 00:00:00 2001
+From: MotherSphere <mothersphere.colony@gmail.com>
+Date: Wed, 2 Dec 2026 18:00:00 +0100
+Subject: [PATCH] fix(Lua): fall back to ProcessEvent when the EngineTick hook
+ never runs
+
+ExecuteInGameThread queues on EngineTick by default. It checks only
+that UGameEngine::Tick was found. When another module hooks the same
+function, the game can stop passing through UE4SS's detour while the
+detour stays installed. A report with the DNA loader of DekCNS 3.0
+shows this. "Added prehook" is logged, then the first tick never
+comes. Every queued action waits for ever.
+
+ensure_engine_tick_hooked now also registers a ProcessEvent
+pre-callback, engine_tick_watchdog, when both functions were found. It
+starts a clock at the first ProcessEvent it sees. If engine_tick_hook
+has still not run 20 s later, the watchdog switches once:
+
+- ExecuteInGameThread and the three time-delay functions use
+  ProcessEvent for an EngineTick request from then on;
+- it logs one warning with the 16 bytes at GameEngine::Tick.
+
+After the switch, each watchdog call moves the queued EngineTick
+actions to the ProcessEvent queue and the delayed actions that wait on
+time to ProcessEvent. It does this on every call because a thread that
+read the flag just before the switch can still queue on EngineTick.
+Then it drains the queues with process_event_hook. It takes the same
+try-lock as process_event_hook first. Frame delays
+(ExecuteInGameThreadAfterFrames, LoopInGameThreadAfterFrames) stay on
+EngineTick. The game thread id, the FName constructor unhook and the
+hash table self test also still need the EngineTick hook.
+
+The watchdog watches engine_tick_hook itself, not the game thread id.
+With HookEngineTick = 0 the game thread id is never set, while
+engine_tick_hook still runs through the detour that
+ensure_engine_tick_hooked installs.
+
+UE4SSProgram logs the same 16 bytes once after
+UnrealInitializer::Initialize. The two lines show whether a jump of
+another module replaced UE4SS's patch between the two times.
+
+When the EngineTick hook runs, engine_tick_hook sets a flag on the
+first tick and the watchdog returns at once on every later call.
+Nothing else changes.
+---
+Stellar Blade Online: tools/ue4ss_build.py applies this patch with git am
+after 0001 on UE4SS-RE/RE-UE4SS tag v4.0.0 (commit 30afe5ff) to build the
+UE4SS.dll of SBO's UE4SS package. It answers a Nexus report where the
+EngineTick callbacks of UE4SS 4.0 never ran next to DekCNS 3.0.
+
+ UE4SS/include/Mod/LuaMod.hpp |   4 ++
+ UE4SS/src/Mod/LuaMod.cpp     | 109 ++++++++++++++++++++++++++++++++++-
+ UE4SS/src/UE4SSProgram.cpp   |   5 ++
+ 3 files changed, 115 insertions(+), 3 deletions(-)
+
+diff --git a/UE4SS/include/Mod/LuaMod.hpp b/UE4SS/include/Mod/LuaMod.hpp
+index e9cc1d24..a3cd738b 100644
+--- a/UE4SS/include/Mod/LuaMod.hpp
++++ b/UE4SS/include/Mod/LuaMod.hpp
+@@ -226,6 +226,10 @@ namespace RC
+         auto fire_on_lua_stop_for_cpp_mods() -> void;
+         auto fire_on_lua_stop_for_self() -> void;
+ 
++      public:
++        // "0x<address>: <16 bytes>" at GameEngine::Tick. Call only when UE4SSRuntime::IsEngineTickAvailable().
++        static auto engine_tick_entry_bytes() -> StringType;
++
+       public:
+         auto start_mod() -> void override;
+         auto uninstall() -> void override;
+diff --git a/UE4SS/src/Mod/LuaMod.cpp b/UE4SS/src/Mod/LuaMod.cpp
+index 75a5e1ce..c0054cef 100644
+--- a/UE4SS/src/Mod/LuaMod.cpp
++++ b/UE4SS/src/Mod/LuaMod.cpp
+@@ -62,6 +62,7 @@
+ #include <UnrealCustom/CustomProperty.hpp>
+ #include <UE4SSRuntime.hpp>
+ #include <Unreal/UnrealInitializer.hpp>
++#include <Unreal/UEngine.hpp>
+ 
+ #if PLATFORM_WINDOWS
+ #include <Unreal/Core/Windows/AllowWindowsPlatformTypes.hpp>
+@@ -4141,11 +4142,14 @@ Overloads:
+         }
+     }
+ 
++    static std::atomic<bool> s_engine_tick_hook_ran{}; // For engine_tick_watchdog below.
++
+     auto static engine_tick_hook([[maybe_unused]] Unreal::Hook::TCallbackIterationData<void>& CallbackIterationData,
+                                  [[maybe_unused]] Unreal::UEngine* Context,
+                                  [[maybe_unused]] float DeltaSeconds,
+                                  [[maybe_unused]] bool bIdle) -> void
+     {
++        s_engine_tick_hook_ran.store(true, std::memory_order_relaxed);
+         std::lock_guard<std::recursive_mutex> execution_guard{LuaMod::m_game_thread_execution_mutex};
+         {
+             std::lock_guard<std::recursive_mutex> guard{LuaMod::m_thread_actions_mutex};
+@@ -4179,6 +4183,100 @@ Overloads:
+         }
+     }
+ 
++    // EngineTick fallback. Another module's hook on UGameEngine::Tick can leave UE4SS's EngineTick hook in place but never reached, so
++    // EngineTick actions would wait for ever. When engine_tick_hook has not run 20 s after the first ProcessEvent seen by
++    // engine_tick_watchdog, EngineTick actions that wait on time switch to ProcessEvent, as in UE4SS 3.x. Frame delays stay on EngineTick.
++    static std::atomic<bool> s_engine_tick_fallback{};
++    static std::atomic<int64_t> s_first_process_event_ns{}; // steady_clock; 0 until the watchdog's first call.
++
++    static auto engine_tick_fallback_due(bool tick_ran, int64_t first_process_event_ns, int64_t now_ns) -> bool
++    {
++        constexpr int64_t wait_ns = 20'000'000'000;
++        return !tick_ran && first_process_event_ns != 0 && now_ns - first_process_event_ns >= wait_ns;
++    }
++
++    static auto game_thread_method(GameThreadExecutionMethod method) -> GameThreadExecutionMethod
++    {
++        return method == GameThreadExecutionMethod::EngineTick && s_engine_tick_fallback.load(std::memory_order_acquire)
++                       ? GameThreadExecutionMethod::ProcessEvent
++                       : method;
++    }
++
++    auto LuaMod::engine_tick_entry_bytes() -> StringType
++    {
++        const auto entry = static_cast<const uint8_t*>(Unreal::UEngine::TickInternal.get_function_address());
++        auto bytes = fmt::format(STR("{}:"), static_cast<const void*>(entry));
++        for (int i = 0; i < 16; ++i)
++        {
++            bytes += fmt::format(STR(" {:02X}"), entry[i]);
++        }
++        return bytes;
++    }
++
++    // Moves the queued EngineTick actions to ProcessEvent. Runs on every watchdog call after the switch: a thread that read the
++    // flag just before the switch can still queue on EngineTick.
++    static auto move_engine_tick_actions_to_process_event() -> void
++    {
++        std::lock_guard<std::recursive_mutex> guard{LuaMod::m_thread_actions_mutex};
++        // The pending queue is safe even while process_event_hook iterates; it merges it at its end.
++        for (auto* from : {&LuaMod::m_engine_tick_actions, &LuaMod::m_pending_engine_tick_actions})
++        {
++            LuaMod::m_pending_game_thread_actions.insert(LuaMod::m_pending_game_thread_actions.end(),
++                                                         std::make_move_iterator(from->begin()),
++                                                         std::make_move_iterator(from->end()));
++            from->clear();
++        }
++        for (auto* actions : {&LuaMod::m_delayed_game_thread_actions, &LuaMod::m_pending_delayed_game_thread_actions})
++        {
++            for (auto& action : *actions)
++            {
++                if (action.method == GameThreadExecutionMethod::EngineTick && action.delay_frames == 0)
++                {
++                    action.method = GameThreadExecutionMethod::ProcessEvent;
++                }
++            }
++        }
++    }
++
++    auto static engine_tick_watchdog(Unreal::Hook::TCallbackIterationData<void>& CallbackIterationData,
++                                     Unreal::UObject* Context,
++                                     Unreal::UFunction* Function,
++                                     void* Parms) -> void
++    {
++        if (!s_engine_tick_fallback.load(std::memory_order_acquire))
++        {
++            const bool tick_ran = s_engine_tick_hook_ran.load(std::memory_order_relaxed);
++            if (tick_ran)
++            {
++                return;
++            }
++            const int64_t now_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++            int64_t first_ns = 0;
++            if (s_first_process_event_ns.compare_exchange_strong(first_ns, now_ns))
++            {
++                first_ns = now_ns;
++            }
++            if (!engine_tick_fallback_due(tick_ran, first_ns, now_ns))
++            {
++                return;
++            }
++            if (!s_engine_tick_fallback.exchange(true, std::memory_order_acq_rel))
++            {
++                Output::send<LogLevel::Warning>(STR("[EngineTick] EngineTick hook never ran; ExecuteInGameThread falls back to ProcessEvent. "
++                                                    "GameEngine::Tick {}\n"),
++                                                LuaMod::engine_tick_entry_bytes());
++            }
++        }
++        // Same try as process_event_hook: never wait on the game thread's locks here.
++        std::unique_lock<std::recursive_mutex> execution_guard{LuaMod::m_game_thread_execution_mutex, std::try_to_lock};
++        if (!execution_guard.owns_lock())
++        {
++            return;
++        }
++        move_engine_tick_actions_to_process_event();
++        process_event_hook(CallbackIterationData, Context, Function, Parms);
++    }
++
+     // Local convenience wrappers for Capabilities functions
+     static auto is_engine_tick_hook_available() -> bool
+     {
+@@ -4197,6 +4295,10 @@ Overloads:
+         {
+             Unreal::Hook::RegisterEngineTickPreCallback(engine_tick_hook, {false, false, STR("UE4SS"), STR("LuaModImpl")});
+             m_is_engine_tick_hooked = true;
++            if (is_engine_tick_hook_available() && is_process_event_hook_available())
++            {
++                Unreal::Hook::RegisterProcessEventPreCallback(engine_tick_watchdog, {false, false, STR("UE4SS"), STR("EngineTickWatchdog")});
++            }
+         }
+     }
+ 
+@@ -4358,6 +4460,7 @@ Overloads:
+             {
+                 lua.throw_error(error_overload_not_found);
+             }
++            method = game_thread_method(method);
+ 
+             const auto mod = get_mod_ref(lua);
+ 
+@@ -4442,7 +4545,7 @@ Overloads:
+             const auto mod = get_mod_ref(lua);
+ 
+             // Use default method from config, fall back to the other if unavailable
+-            GameThreadExecutionMethod method = LuaMod::m_default_game_thread_method;
++            GameThreadExecutionMethod method = game_thread_method(LuaMod::m_default_game_thread_method);
+             if (method == GameThreadExecutionMethod::EngineTick)
+             {
+                 LuaMod::ensure_engine_tick_hooked();
+@@ -4581,7 +4684,7 @@ Overloads:
+             const auto mod = get_mod_ref(lua);
+ 
+             // Use default method from config, fall back to the other if unavailable
+-            GameThreadExecutionMethod method = LuaMod::m_default_game_thread_method;
++            GameThreadExecutionMethod method = game_thread_method(LuaMod::m_default_game_thread_method);
+             if (method == GameThreadExecutionMethod::EngineTick)
+             {
+                 LuaMod::ensure_engine_tick_hooked();
+@@ -4743,7 +4846,7 @@ Overloads:
+             const auto mod = get_mod_ref(lua);
+ 
+             // Use default method from config, fall back to the other if unavailable
+-            GameThreadExecutionMethod method = LuaMod::m_default_game_thread_method;
++            GameThreadExecutionMethod method = game_thread_method(LuaMod::m_default_game_thread_method);
+             if (method == GameThreadExecutionMethod::EngineTick)
+             {
+                 LuaMod::ensure_engine_tick_hooked();
+diff --git a/UE4SS/src/UE4SSProgram.cpp b/UE4SS/src/UE4SSProgram.cpp
+index 8ec81652..558a2c2f 100644
+--- a/UE4SS/src/UE4SSProgram.cpp
++++ b/UE4SS/src/UE4SSProgram.cpp
+@@ -888,6 +888,11 @@ namespace RC
+         cpp_mods_done_loading.notify_one();
+         // Continuous scanning, and finish initializing after the game thread is unlocked.
+         Unreal::UnrealInitializer::Initialize(config);
++        if (UE4SSRuntime::IsEngineTickAvailable())
++        {
++            // What another module's hook on GameEngine::Tick finds there; compare with the EngineTick fallback warning.
++            Output::send(STR("[EngineTick] GameEngine::Tick {} after UE4SS init\n"), LuaMod::engine_tick_entry_bytes());
++        }
+ 
+         output_all_member_offsets(IsCoalesced::Yes);
+ 
+-- 
+2.56.1
+

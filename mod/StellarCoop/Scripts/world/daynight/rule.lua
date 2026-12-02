@@ -56,8 +56,13 @@ Rule.MAPS={
     ['/game/art/bg/worldmap/dungeon_p/abysslab_p']={cycle='fixed'},
     ['/game/art/bg/worldmap/dungeon_p/ending_p']={cycle='fixed'},
     ['/game/art/bg/worldmap/dungeon_p/epilogue_p']={cycle='fixed'},
-    ['/game/sbo_lobby/lobby_terrace']={cycle='fixed'}, -- The night hall.
-    ['/game/sbo_world/xion_p']={cycle='fixed'}, -- SBO Xion: the day its module sets (world/maps/sboxion).
+    -- The Terrace hall: its cooked light is a moon (Rule.TERRACE gives its day).
+    ['/game/sbo_lobby/lobby_terrace']={cycle='on',hz=8,heading=65,sky='engine',engine=HALL,terrace=true},
+    -- SBO Xion: its module's day table picks the live volumes first, then the cycle draws the hour on them. Its pak
+    -- streams SB's E04_SkySphere_01, so Xion's domes. No story-night flag: the day table keeps that volume off.
+    ['/game/sbo_world/xion_p']={cycle='on',hz=8,heading=205,sky='painted',stars='night_dome',
+        day_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere2',
+        night_dome=BG..'E04/E04_SkySphere_01.E04_SkySphere_01:PersistentLevel.SM_SkySphere_NIGHT'},
     ['/game/lobby/lobby']={cycle='fixed'}, -- The title world.
 }
 -- SB's star sky of the Nest's night ending, the material of SBO's star layer.
@@ -68,8 +73,25 @@ Rule.NIGHT_DOME_AT=-4 -- Where the moon takes over from the sun (world/daynight/
 
 function Rule.row(map) return map and Rule.MAPS[map] or nil end
 
+-- The Terrace hall's day (DESIGN-A 6.4, from SBO's zSBO_Lobby container read on 2026-11-20): its Sun 7.5 lux at
+-- 5000 K by day; its height fog's star cube swapped for SB's day HDRI with a white tint; its lamps, the lights whose
+-- actor name starts with night (24 in Lobby_Terrace_Lounge), hidden while the sun is above Rule.NIGHT_DOME_AT.
+Rule.TERRACE={sun=7.5,kelvin=5000,cube='/Game/Art/BG/Common/HDRI/01_HDR_12288x6144.01_HDR_12288x6144',lamps='^night'}
+
+-- The Terrace's Sun at the sun's elevation el with the native line's light factor k: its intensity, its temperature
+-- (nil: the cooked one) and whether it is the day side. By day 7.5 lux times k at 5000 K. From -4 degrees down the
+-- cooked moon (original, its own temperature), faded in to -12 degrees as SB's moon is on the other maps.
+function Rule.terrace_sun(el,k,original)
+    if el>Rule.NIGHT_DOME_AT then return Rule.TERRACE.sun*k,Rule.TERRACE.kelvin,true end
+    local t=math.max(0,math.min(1,(Rule.NIGHT_DOME_AT-el)/8))
+    return original*t*t*(3-2*t),nil,false
+end
+
 -- The request for the native part with its reason, for s={setting, test ('on'|'off'|nil), solo, pinned (minute|nil),
--- map, photo, frozen, night, lobby, story_night}. First match wins. The setting and coop daynight off count in solo
+-- map, photo, frozen, night, lobby, story_night, zt (the native line's zone type, nil before a read), match_hour (a
+-- private match's pinned minute, nil for none)}. First match wins. A Boss Challenge zone (zt 5) on a map with SB's env
+-- settings and the training room (zt 2) keep SB's light. SBO's own maps (the halls, SBO Xion) are type-5 zones too:
+-- they keep the cycle. The setting and coop daynight off count in solo
 -- only (solo nil: no link, solo): an online session, a match and the realm keep the cycle. SB's screens, talks and cutscenes are no input: the
 -- world stays in view behind them (SB's menu studio has no sun and no fog). Photo mode holds the hour, so does frozen:
 -- our pause tag held for another player's photo mode, the host's cutscene or coop freeze (the status's photo line,
@@ -81,11 +103,14 @@ function Rule.decide(s)
         or not s.map and 'no map'
         or (not row or row.cycle~='on') and 'fixed map' or s.lobby and 'SBO lobby'
         or s.story_night and 'Xion story night'
+        or s.zt==5 and row.sky~='engine' and not s.map:find('^/game/sbo_') and 'Boss Challenge'
+        or s.zt==2 and 'training room'
     if off then return 'sky off',off end
     if s.photo then return 'sky hold','photo mode' end
     if s.frozen then return 'sky hold',"another player's pause" end
     local tail=' '..row.hz..' '..row.heading
     if s.pinned then return 'sky hour '..s.pinned..tail,'pinned' end
+    if s.match_hour then return 'sky hour '..s.match_hour..tail,'match hour' end
     if s.night then return 'sky hour 0'..tail,'Night Operation' end
     return 'sky cycle'..tail,'clock'
 end

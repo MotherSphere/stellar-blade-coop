@@ -245,6 +245,7 @@ fake_link.match=function() return link_match end
 fake_link.round=function() return link_round end
 fake_link.me=function() return link_me end
 fake_link.owner=function() return link_owner end
+fake_link.hour=function() return nil end -- link.hour(): a private match's pinned minute; a test sets it.
 fake_link.uidev=function() return link_uidev end
 -- link.take_score(), the score attack's lines waiting (none in these tests), and link.score(text), each sent in
 -- fake_link.scores.
@@ -844,7 +845,10 @@ package.loaded['online.lobby.sbo']={OFF='the SBO lobby is off in coop-settings.t
         active=function() return sb.active end,gate=function() return nil,'no zSBO_Lobby (fixture)' end,
         lobby_words=function() return 'hotel 47101_5096' end,hall=function() return sb.hall or 'xion' end,
         target=function() return sb.target end,
-        create=function(request,room) sb.created=request..' '..tostring(room); return true,'sb create' end,
+        create=function(request,room,minute)
+            sb.created=request..' '..tostring(room)..(minute and ' '..minute or '')
+            return true,'sb create'
+        end,
         near_seat=function() if sb.seat_error then error(sb.seat_error,0) end return sb.seat end,
         seated=function() return sb.sitting end,busy=function() return sb.busy end,
         sit=function(seat) sb.sat=seat; return true,'sb sit' end,
@@ -1094,7 +1098,7 @@ USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | lis
     ..'join [lobby id|code|row] | copy | '
     ..'allow|deny|remove|block <SteamID> | '
     ..'unblock <SteamID>|all | blocked | leave | '
-    ..'match search|create <mode>|cancel|end|join <code>|leave | mute|unmute <SteamID> | '
+    ..'match search <mode>|create <mode> [hour]|cancel|end|join <code>|leave | mute|unmute <SteamID> | '
     ..'status | report | mark [text] | where | near [metres] | travel host | loopback '
     ..'<delay ms> <jitter ms> <loss %>|off | record [off] | replay [off] | basesuit | look '
     ..'[cloth|dyes|effects|drone|sounds|faces on|off] | cns [reset] | wear [<name>|off [hair|suit]] | '

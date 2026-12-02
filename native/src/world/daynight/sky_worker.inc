@@ -101,13 +101,16 @@ std::string sky_status() {
                  : blocked      ? sky::State::off
                                 : sky::State(sky_state.load());
   const bool live = s == sky::State::cycle || s == sky::State::pinned || s == sky::State::held;
-  sky::Light l = sky::light_at(w.mode == sky::Mode::pinned ? w.minute / 60.0 : sky::hour_at(now_ms()), w.hz, w.heading);
+  sky::Light l = sky::light_at(w.mode == sky::Mode::pinned ? w.minute / 60.0 : sky::hour_at(now_ms()), w.hz, w.heading,
+                               w.dark);
   if (live) {
     std::lock_guard<std::mutex> lock(sky_drawn_m);
     if (sky_drawn_set)
       l = sky_drawn_light;
   }
-  return sky::line(s, l, live ? sky_elements.load() : 0, live ? sky_sunlit.load() : 0, live && sky_seen) + "\n";
+  return sky::line(s, l, live ? sky_elements.load() : 0, live ? sky_sunlit.load() : 0, live && sky_seen,
+                   sky_zone_type) +
+         "\n";
 }
 
 } // namespace coop::pose

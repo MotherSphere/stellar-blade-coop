@@ -590,6 +590,50 @@ int main() {
     assert(m.status(0).find("\nlink=host lobby=" + std::to_string(kCodeLobby) + " owner=" + std::to_string(kMe) +
                             " room=station hall=47101_5096\n") != std::string::npos);
   }
+  // create_pins_hour: a private match created with a minute writes it under kHourKey; the link= line gives hour= after
+  // the hall. A member reads it each pass and keeps only a whole minute under 1440; she forgets it when she leaves.
+  reset();
+  {
+    Mesh m(1);
+    F.next_lobby = kCodeLobby;
+    m.tick(0, "match create ffa station 47101_5096 570");
+    m.round();
+    m.round();
+    assert(F.data[kCodeLobby][kHourKey] == "570");
+    const std::string head = "\nlink=host lobby=" + std::to_string(kCodeLobby) + " owner=" + std::to_string(kMe) +
+                             " room=station hall=47101_5096";
+    assert(m.status(0).find(head + " hour=570\n") != std::string::npos);
+    m.tick(0, "leave");
+    assert(m.status(0).find("\nlink=none lobby=0\n") != std::string::npos);
+  }
+  reset();
+  {
+    Mesh m(1);
+    F.next_lobby = kCodeLobby;
+    m.tick(0, "match create ffa station 47101_5096");
+    m.round();
+    m.round();
+    assert(F.data[kCodeLobby].count(kHourKey) == 0 && m.status(0).find(" hour=") == std::string::npos);
+  }
+  reset();
+  {
+    Mesh m(1);
+    auto ours = open_ffa;
+    ours[kRoomKey] = "cloister", ours[kHallKey] = "47101_5096", ours[kHourKey] = "1439";
+    lobby_of(7001, kPlayer[7], kPublic, ours);
+    m.tick(0, "match search ffa hotel 47101_5096");
+    m.round();
+    m.round();
+    m.round();
+    const std::string head = "\nlink=guest lobby=7001 owner=" + std::to_string(kPlayer[7]) +
+                             " room=cloister hall=47101_5096";
+    assert(m.status(0).find(head + " hour=1439\n") != std::string::npos);
+    for (const char *bad : {"1440", "9.5", "-1", "x", ""}) {
+      F.data[7001][kHourKey] = bad;
+      m.round();
+      assert(m.status(0).find(head + "\n") != std::string::npos);
+    }
+  }
   // search_filters_hall and member_reads_room: a search finds only lobbies of its own hall, whatever their room. A
   // member reads both words each pass and keeps none that alias_word refuses (the owner may be a stranger); she
   // forgets them when she leaves.

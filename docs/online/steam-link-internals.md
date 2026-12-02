@@ -207,7 +207,7 @@ host answers with native requests, which Lua writes to `coop-request.txt` like t
   without a new question for as long as the lobby lasts.
 - `deny <SteamID>`, or 60 s with no answer, refuses the player. So does leaving before the answer. The host's
   questions come one at a time, in the order the players joined: a player's minute starts when her question is the
-  first one waiting. The host's game sends each waiting player `SBC31 wait <seconds>`, reliable, at the start and after
+  first one waiting. The host's game sends each waiting player `SBC32 wait <seconds>`, reliable, at the start and after
   each change: what is left of the minute of the player asked now, plus a minute for each player after that one, hers
   included.
   `remove <SteamID>` refuses any player already in (friends included) and puts them on the block list.
@@ -243,7 +243,7 @@ Apart from the wait line, this uses the hello's timing, the ping and the reject.
 
 An online session holds up to 4 players (`max_players`). The host leads every guest:
 
-- The host's game sends each guest past its handshake `SBC31 let <pair> <id>,<id>,... <max>`, reliable, again after
+- The host's game sends each guest past its handshake `SBC32 let <pair> <id>,<id>,... <max>`, reliable, again after
   each change and after each hello of hers. It names the pair, then the guests past the host's handshake in the order
   they came, then the host's `max_players` (2 to 4). A guest greets, reads and accepts a session from the host and the members this line names only. A joiner who
   waits for the host's answer gets nothing from the guests and sends them nothing. A member the line no longer names
@@ -269,7 +269,7 @@ An online session holds up to 4 players (`max_players`). The host leads every gu
   Same-place enemies' `SBE` on channel 1 goes to the pair only. The shared quests run with every member: the host's game
   runs one quest side per guest past the handshake, all fed by one read of its quests each pass. Each guest gets her own
   lines (see [Group play: how it works](group-internals.md#shared-quests)). A guest sends her `SBQ` lines to the host
-  only and reads the host's only. Lines from any other member are dropped. A quest step a guest makes first (`SBQ31
+  only and reads the host's only. Lines from any other member are dropped. A quest step a guest makes first (`SBQ32
   step`) is story together's: the host's game takes it from the pair only and logs any other guest's as `a step line
   from guest <SteamID> not taken: her game is not the pair`. A guest out of the pair sends none.
 - In a shared boss fight the pair's `SBF` lines go both ways: the game that runs a boss sends its `bstart`, `phase`
@@ -377,40 +377,40 @@ Channel 0 carries short text messages over Steam's relayed P2P messages (SteamNe
 handshake, every message carries the protocol number, and a peer that runs another protocol drops it:
 
 ```
-SBC31 ping <seq> <ms>
-SBC31 pong <seq> <ms>
-SBC31 photo <0|1|s|c> <both|notice>
-SBC31 say <text>
-SBC31 vit <hp> <max hp> <shield> <max shield> <shield blocks> <beta> <max beta> <burst> <max burst> <tachy> <max tachy> <life> <zone type>
-SBC31 pak <hash> <name>
-SBC31 paks <count> <hash>
-SBC31 dlc <app id> <name>
-SBC31 dlcs
-SBC31 cycle <count> <difficulty>
-SBC31 camps? <id>
-SBC31 camps <id> <world> <camp>:<m> ...
-SBC31 camps <id> none <title|loading|nocamp|busy>
-SBC31 spot? <id>
-SBC31 spot <id> <x> <y> <z> <yaw>
-SBC31 spot <id> none <title|loading|air|busy|solo|boss>
-SBC31 rest <zone> <SteamID>
-SBC31 night h <n> <run> <seed> <phase> <wave> <run time ms> <score> <kills> <clears> <found> <x> <y> <z> <yaw> <map> <end> <level> <down> <help>
-SBC31 night g <n> <run> <state> <up> <killed> <done> <why> <down> <help>
-SBC31 mark <n> [<text>]
-SBC31 race <text>
-SBC31 score <text>
-SBC31 mode <word> <text>
-SBC31 dr <text>
-SBC31 gift s <id> <item> <count>
-SBC31 gift a <id>
-SBC31 gift n <id> <why>
-SBC31 bike park <map> <x> <y> <z> <pitch> <yaw> <roll>
-SBC31 bike none
-SBC31 start <mode> <map> <seed> <id>,<id>,...
-SBC31 count <1-10|stop>
-SBC31 end
-SBC31 let <pair> <id>,<id>,... <max>
-SBC31 wait <seconds>
+SBC32 ping <seq> <ms>
+SBC32 pong <seq> <ms>
+SBC32 photo <0|1|s|c> <both|notice>
+SBC32 say <text>
+SBC32 vit <hp> <max hp> <shield> <max shield> <shield blocks> <beta> <max beta> <burst> <max burst> <tachy> <max tachy> <life> <zone type>
+SBC32 pak <hash> <name>
+SBC32 paks <count> <hash>
+SBC32 dlc <app id> <name>
+SBC32 dlcs
+SBC32 cycle <count> <difficulty>
+SBC32 camps? <id>
+SBC32 camps <id> <world> <camp>:<m> ...
+SBC32 camps <id> none <title|loading|nocamp|busy>
+SBC32 spot? <id>
+SBC32 spot <id> <x> <y> <z> <yaw>
+SBC32 spot <id> none <title|loading|air|busy|solo|boss>
+SBC32 rest <zone> <SteamID>
+SBC32 night h <n> <run> <seed> <phase> <wave> <run time ms> <score> <kills> <clears> <found> <x> <y> <z> <yaw> <map> <end> <level> <down> <help>
+SBC32 night g <n> <run> <state> <up> <killed> <done> <why> <down> <help>
+SBC32 mark <n> [<text>]
+SBC32 race <text>
+SBC32 score <text>
+SBC32 mode <word> <text>
+SBC32 dr <text>
+SBC32 gift s <id> <item> <count>
+SBC32 gift a <id>
+SBC32 gift n <id> <why>
+SBC32 bike park <map> <x> <y> <z> <pitch> <yaw> <roll>
+SBC32 bike none
+SBC32 start <mode> <map> <seed> <id>,<id>,...
+SBC32 count <1-10|stop>
+SBC32 end
+SBC32 let <pair> <id>,<id>,... <max>
+SBC32 wait <seconds>
 ```
 
 ### The photo line
@@ -519,7 +519,7 @@ pass 200 bytes, the notice cuts that name. Nothing is refused.
 
 ### The cycle line
 
-The cycle line gives your game's New Game+ count and difficulty: `SBC31 cycle 1 2` is New Game+ 1 on Hard. The count
+The cycle line gives your game's New Game+ count and difficulty: `SBC32 cycle 1 2` is New Game+ 1 on Hard. The count
 is 0 on a first playthrough and goes up to 99; the difficulty is 0 for Normal, 1 for Story and 2 for Hard. Any other
 value makes the line invalid. The game thread reads both once a second while you are in game: the count is the int32 at
 `+0xe4` of the game object at 0x1470373c8 (the value SB's IsPlayNewGamePlus tests); the difficulty is the one SB gives
@@ -783,7 +783,7 @@ A ghost's events name what her game played by an asset key, 1 to 4096 in a link 
 member:
 
 ```
-SBA31 <k> <kind> <asset> <a> <b>[ <params>]
+SBA32 <k> <kind> <asset> <a> <b>[ <params>]
 ```
 
 - `kind` is `sound`, `niagara`, `cascade`, `decal` or `trail`. A sound's `a` and `b` are its sound class and

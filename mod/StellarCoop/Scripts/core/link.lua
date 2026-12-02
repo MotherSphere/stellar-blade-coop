@@ -687,6 +687,7 @@ function Link.new(folder,fs)
     local match,round=nil,nil -- The match line and our last round's line (match(), round()).
     local uidev,my_name,owner=nil,nil,nil -- uidev(), me(), owner(): SB's input device, our name, the lobby's owner.
     local room,hall=nil,nil -- room(), hall(): the match lobby's map and lobby pak version words.
+    local hour=nil -- hour(): a private match's pinned minute of the game day.
     -- list(): the session list's list= line and its session= rows; wait(): a joiner's wait= line.
     local search,found,wait=nil,{},nil
     -- As of the last changes() too: lobby, the link line's; code, our join code while we host with one; refused, the
@@ -967,7 +968,7 @@ function Link.new(folder,fs)
         quests,noted,sbo,world,story=nil,nil,nil,nil,nil
         camps_asked,camps_answer,match,round=nil,nil,nil,nil
         spot_asked,spot_answer=nil,nil
-        uidev,my_name,owner,room,hall=nil,nil,nil,nil,nil
+        uidev,my_name,owner,room,hall,hour=nil,nil,nil,nil,nil,nil
         local waited=wait~=nil
         search,found,wait=nil,{},nil
         -- The engine off on another game build (check_build's reasons): a game update, said at the title
@@ -1021,6 +1022,7 @@ function Link.new(folder,fs)
                 mode,held,rejoin=line:match('^link=(%a+)'),line:match(' held=(%d+)'),line:match(' rejoin=(%d)/3')
                 lobby,owner=line:match(' lobby=(%d+)'),line:match(' owner=(%d+)')
                 room,hall=line:match(' room=([%w_]+)'),line:match(' hall=([%w_]+)')
+                hour=tonumber(line:match(' hour=(%d+)'))
             end
             uidev=tonumber(line:match('^uidev=(%d+)$')) or uidev
             local named=line:match('^me=(.*)$')
@@ -1324,6 +1326,8 @@ function Link.new(folder,fs)
     -- pak), as its owner's lobby data names them; nil outside a match lobby or when it names none.
     function self.room() return room end
     function self.hall() return hall end
+    -- A private match's pinned minute of the game day (0 to 1439) as its owner's lobby data names it, nil for none.
+    function self.hour() return hour end
     -- Ghost slot k's files (1 to 6, online/partner/ghosts.lua), shaped as online/partner/puppet.lua reads this link:
     -- coop-remote-<k>.txt, coop-display-<k>.txt, coop-puppet-<k>.txt, coop-names-<k>.txt and coop-loaded-<k>.txt;
     -- the name of the member holding slot k.

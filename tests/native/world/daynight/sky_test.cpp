@@ -155,7 +155,12 @@ int main() {
   //     angles keep a 250 ms pass's step (about 0.02 degree): 3 real seconds after 13:00, h 13.02 and ly 11.475.
   assert(line(State::cycle, light_at(12, 8, 0), 114, 20, true) ==
          "sky=cycle h=12.0000 el=65.0 le=65.000 ly=0.000 k=1.000 moon=0 amb=1.000 eve=1.000 ev=0.00 "
-         "tint=1.00,1.00,1.00 n=114 lit=20 seen=1");
+         "tint=1.00,1.00,1.00 n=114 lit=20 seen=1 zt=-");
+  // The zone type SB gives the client's zone (ESBZoneType 0 to 6), - before any read.
+  const std::string boss = line(State::cycle, light_at(12, 8, 0), 0, 0, false, kZoneBoss);
+  assert(boss.size() > 5 && boss.compare(boss.size() - 5, 5, " zt=5") == 0 && kZoneBoss == 5 && kZoneTraining == 2);
+  const std::string none = line(State::off, light_at(12, 8, 0), 0, 0, false, kNoZone);
+  assert(none.compare(none.size() - 5, 5, " zt=-") == 0);
   const std::string later = line(State::cycle, light_at(13 + 3.0 / 150, 8, 0), 0, 0, false);
   assert(later.find(" h=13.0200 el=63.7 le=63.701 ly=11.475 ") != std::string::npos);
   assert(!sky.seen());
@@ -345,6 +350,28 @@ int main() {
     assert(plain.pass(0xA000, wa, Want{Mode::cycle, 0, 8, 0, 50, false, 127}, kBase + 1920000) == State::cycle);
     assert(wet.pass(0xB000, wb, Want{Mode::cycle, 0, 8, 0, 50, true, 127}, kBase + 1920000) == State::cycle);
     assert(std::memcmp(arr_a.data(), arr_b.data(), kStride) == 0);
+  }
+  // 28. The night darkness (daynight_dark): 50 is the night above; 0 and 100 the ends of DESIGN-A 6.3's table; linear
+  //     between. The day is the same at every darkness. The pass draws the ask's darkness.
+  {
+    const Light d50 = light_at(0, 8, 0, 50), d0 = light_at(0, 8, 0, 0), d100 = light_at(0, 8, 0, 100);
+    const Light d25 = light_at(0, 8, 0, 25), dflt = light_at(0, 8, 0);
+    assert(near(d50.k, 0.15) && near(d50.amb, 0.2) && near(d50.eve, 0.5) && near(d50.fog, 0.15) && near(d50.ev, -1));
+    assert(near(dflt.k, d50.k) && near(dflt.ev, d50.ev));
+    assert(near(d0.k, 0.30) && near(d0.amb, 0.45) && near(d0.eve, 0.75) && near(d0.fog, 0.35) && near(d0.ev, -0.4));
+    assert(near(d100.k, 0.06) && near(d100.amb, 0.06) && near(d100.eve, 0.30) && near(d100.fog, 0.05));
+    assert(near(d100.ev, -1.8));
+    assert(near(d25.k, 0.225) && near(d25.amb, 0.325) && near(d25.eve, 0.625) && near(d25.fog, 0.25));
+    assert(near(d25.ev, -0.7));
+    const Light noon0 = light_at(12, 8, 0, 0), noon100 = light_at(12, 8, 0, 100);
+    assert(noon0.k == 1 && noon100.k == 1 && noon0.amb == 1 && noon100.ev == 0);
+    std::vector<uint8_t> set(0x2100), arr(kStride);
+    const uintptr_t w = reinterpret_cast<uintptr_t>(set.data()), e = reinterpret_cast<uintptr_t>(arr.data());
+    put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 10), put<float>(e, kSky, 4);
+    put<uint64_t>(w, kArray, e), put<int32_t>(w, kNum, 1);
+    static Sky dark;
+    assert(dark.pass(0xD000, w, Want{Mode::pinned, 0, 8, 0, 100, false, 127}, kBase) == State::pinned);
+    assert(near(get<float>(e, kSun), 0.6) && near(get<float>(e, kSky), 0.24) && near(dark.light().k, 0.06));
   }
   return 0;
 }

@@ -13,8 +13,13 @@ assert(Rule.row(W).cycle=='on' and Rule.row(W).hz==8 and Rule.row(W).heading==0 
 assert(Rule.row('/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p').hz==2)
 local E04='/game/art/bg/worldmap/level_p/e04'
 assert(Rule.row(E04).heading==205 and Rule.row(E04).sky=='painted')
-assert(Rule.row('/game/sbo_lobby/lobby_terrace').cycle=='fixed')
-assert(Rule.row('/game/sbo_world/xion_p').cycle=='fixed','SBO Xion keeps the day its module sets')
+local T=Rule.row('/game/sbo_lobby/lobby_terrace')
+assert(T.cycle=='on' and T.hz==8 and T.heading==65 and T.sky=='engine' and T.terrace==true and T.engine.sun=='Sun')
+assert(T.engine.sky=='SkyLight')
+-- SBO Xion follows the clock like Xion: its pak streams SB's E04_SkySphere_01, so the same painted domes.
+local SX=Rule.row('/game/sbo_world/xion_p')
+assert(SX.cycle=='on' and SX.hz==8 and SX.heading==205 and SX.sky=='painted' and SX.stars=='night_dome')
+assert(SX.day_dome==Rule.row(E04).day_dome and SX.night_dome==Rule.row(E04).night_dome and SX.flag==nil)
 assert(Rule.row('/game/dlc_2/art/bg/worldmap_nk/nk_p').cycle=='fixed')
 assert(Rule.row('/game/sbo_lobby/lobby_hotel').heading==308 and Rule.row('/game/sbo_lobby/lobby_hotel').sky=='engine')
 assert(Rule.row('/game/somewhere/else')==nil and Rule.row(nil)==nil)
@@ -69,6 +74,26 @@ assert(select(2,Rule.decide({setting=true,map=W,pinned=810}))=='pinned')
 assert(Rule.decide({setting=true,map=W,night=true})=='sky hour 0 8 0')
 assert(select(2,Rule.decide({setting=true,map=W,night=true}))=='Night Operation')
 assert(Rule.decide({setting=true,map='/game/art/bg/worldmap/level_p/e04'})=='sky cycle 8 205')
+-- A private match's pinned hour: under photo mode and another player's pause, over Night Operation; a test pin wins.
+assert(Rule.decide({setting=true,map=W,match_hour=570})=='sky hour 570 8 0')
+assert(select(2,Rule.decide({setting=true,map=W,match_hour=570}))=='match hour')
+assert(Rule.decide({setting=true,map=W,match_hour=570,night=true})=='sky hour 570 8 0')
+assert(Rule.decide({setting=true,map=W,match_hour=570,photo=true})=='sky hold')
+assert(Rule.decide({setting=true,map=W,match_hour=570,frozen=true})=='sky hold')
+assert(Rule.decide({setting=true,map=W,match_hour=570,pinned=60})=='sky hour 60 8 0')
+assert(Rule.decide({setting=false,solo=false,map=W,match_hour=0})=='sky hour 0 8 0','A match is never solo')
+-- The client's zone type (the native sky line's zt): Boss Challenge (5) and the training room (2) keep SB's light;
+-- SBO's halls (engine rows on type-5 zones) keep the cycle; no zone read changes nothing.
+assert(Rule.decide({setting=true,map=W,zt=5})=='sky off' and select(2,Rule.decide({setting=true,map=W,zt=5}))==
+    'Boss Challenge')
+assert(Rule.decide({setting=true,solo=false,map=W,zt=5})=='sky off','In an online session too')
+assert(Rule.decide({setting=true,map='/game/sbo_lobby/lobby_hotel',zt=5})=='sky cycle 8 308','A hall stays on')
+-- SBO Xion's Zone_SBO_Xion is a type-5 zone too (world/maps/sboxion/data.lua's ZoneTable row): it keeps the cycle.
+assert(Rule.decide({setting=true,map='/game/sbo_world/xion_p',zt=5})=='sky cycle 8 205','SBO Xion stays on')
+assert(Rule.decide({setting=true,map=W,zt=2})=='sky off' and select(2,Rule.decide({setting=true,map=W,zt=2}))==
+    'training room')
+assert(Rule.decide({setting=true,map=W,zt=nil})=='sky cycle 8 0' and Rule.decide({setting=true,map=W,zt=1})==
+    'sky cycle 8 0')
 -- daynight=off and coop daynight off count in solo only (nil: no link, solo): online sessions, matches and the realm
 -- keep the cycle.
 assert(Rule.decide({setting=false,solo=false,map=W})=='sky cycle 8 0')
@@ -91,6 +116,9 @@ local n=Rule.native('engine=on\nsky=cycle h=0.0000 el=-30.0 le=30.000 ly=0.000 k
     ..'ev=-1.00 tint=0.70,0.80,1.00 n=114 lit=20 seen=0\nslot=none\n')
 assert(n.state=='cycle' and n.el==-30 and n.le==30 and n.k==0.15 and n.moon==true and n.seen==false and n.lit==20)
 assert(n.tint[1]==0.7 and n.tint[3]==1 and n.h==0 and n.n==114 and n.ev==-1 and n.amb==0.2)
+assert(n.zt==nil,'A line with no zone type')
+assert(Rule.native('sky=off h=12.0000 el=65.0 n=0 lit=0 seen=0 zt=5').zt==5)
+assert(Rule.native('sky=off h=12.0000 el=65.0 n=0 lit=0 seen=0 zt=-').zt==nil,'- before any read')
 assert(Rule.native('engine=on\nslot=none\n')==nil and Rule.native(nil)==nil)
 n=Rule.native('sky=cycle h=13.4200 el=62.5 le=62.490 ly=215.975 k=1.000 moon=0 amb=1.000 eve=1.000 ev=0.00 '
     ..'tint=1.00,1.00,1.00 n=114 lit=20 seen=1')
@@ -115,6 +143,15 @@ assert(Rule.creator_time(4,5,21)==5 and Rule.creator_time(12,5,21)==13 and Rule.
 assert(Rule.creator_time(0,5,21)==1)
 assert(Rule.until_night(12)==20 and Rule.until_night(21)==0 and Rule.until_night(19.6)==1)
 assert(Rule.until_night(2)==0)
+-- The Terrace's Sun: by day 7.5 lux times the sun's factor at 5000 K; from -4 degrees down its cooked moon (its own
+-- intensity and temperature), faded in to -12 degrees.
+local v,k,day=Rule.terrace_sun(65,1,1.4)
+assert(v==7.5 and k==5000 and day==true)
+v,k,day=Rule.terrace_sun(-3,0,1.4); assert(v==0 and k==5000 and day==true)
+v,k,day=Rule.terrace_sun(-4,0.0,1.4); assert(v==0 and k==nil and day==false)
+v=Rule.terrace_sun(-8,0.075,1.4); assert(math.abs(v-0.7)<1e-9)
+v=Rule.terrace_sun(-30,0.15,1.4); assert(v==1.4)
+assert(Rule.TERRACE.cube=='/Game/Art/BG/Common/HDRI/01_HDR_12288x6144.01_HDR_12288x6144')
 -- 6. The third-party plugin's file, three folders up from the mod's.
 assert(Rule.cps('C:\\SB\\Binaries\\Win64\\ue4ss\\Mods\\StellarCoop\\')==
     'C:\\SB\\Binaries\\Win64\\ue4ss\\Mods\\StellarCoop\\..\\..\\..\\CPS\\Plugins\\activate_day_night_cycle.cps')

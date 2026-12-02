@@ -225,6 +225,7 @@ private:
   uint64_t pair_ = 0;
   std::string mode_; // The lobby's match mode (kModeKey) as of the last pass; empty in a co-op lobby or none.
   std::string room_, hall_; // Its room and hall words (kRoomKey, kHallKey) as of the last pass, or empty.
+  int hour_ = -1;           // Its pinned minute (kHourKey) as of the last pass, -1 for none.
   // In a match lobby: when the countdown reaches 0 on our clock (0: none runs), and our last round this run.
   uint64_t count_end_ = 0;
   Round round_;
@@ -233,6 +234,7 @@ private:
   // joined; whether that search is a lone host's (ruling R1) and when her next one is due; whether we set relay only;
   // whether the lobby is a Public match lobby.
   std::string seeking_, want_room_, want_hall_;
+  int want_hour_ = -1; // The minute a match create pins, -1 for none.
   uint64_t search_call_ = 0, regroup_at_ = 0;
   std::vector<uint64_t> found_;
   std::set<uint64_t> shut_; // Public match lobbies our searches skip for the game run (requeue()).
