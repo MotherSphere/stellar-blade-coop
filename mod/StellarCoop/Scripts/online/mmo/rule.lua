@@ -18,7 +18,8 @@ local WX={}
 for path,row in pairs(Regions.MAPS) do WX[Hash.of(path)]=row.index end
 function Rule.wx(hash) return WX[hash] end
 -- The realm= line of a status text: {phase=, joined=, map=, region=, channel=, roster=, rtt=, mid=, far=, err=,
--- note=, word=, ['until']=}, or nil when the text holds none.
+-- note=, word=, ['until']=, signin=}, or nil when the text holds none. signin is false only for signin=0: a build
+-- without the SBO sign-in.
 function Rule.read(text)
     local line=('\n'..(text or '')):match('\n(realm=[^\r\n]*)')
     if not line then return nil end
@@ -28,7 +29,7 @@ function Rule.read(text)
     return {phase=f.realm,joined=f.joined=='1',map=tonumber(f.map or '',16) or 0,region=tonumber(f.r or '',16) or 0,
         channel=tonumber(f.ch) or 0,roster=tonumber(f.n) or 0,rtt=tonumber(f.rtt) or 0,mid=tonumber(f.mid) or 0,
         far=tonumber(f.far) or 0,err=f.err or '-',note=tonumber(note) or 0,word=word,
-        ['until']=tonumber(f['until']) or 0}
+        ['until']=tonumber(f['until']) or 0,signin=f.signin~='0'}
 end
 -- The yaw of a rotator in whole degrees 0 to 359.
 function Rule.yaw(deg) return math.floor((deg or 0)+0.5)%360 end

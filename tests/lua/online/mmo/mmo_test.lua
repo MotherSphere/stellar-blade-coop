@@ -12,7 +12,8 @@ local T=require('ui.text')
 local r=Rule.read('auth=off 0 0 0\nrealm=on joined=1 map=77c240fe r=77c240fe ch=3 n=20 rtt=4 mid=16 far=4 err=- '
     ..'note=2:joined until=0\nlast=x\n')
 assert(r.phase=='on' and r.joined and r.map==2009219326 and r.channel==3 and r.roster==20 and r.rtt==4 and r.mid==16 and
-    r.far==4 and r.err=='-' and r.note==2 and r.word=='joined' and r['until']==0)
+    r.far==4 and r.err=='-' and r.note==2 and r.word=='joined' and r['until']==0 and r.signin)
+assert(not Rule.read('realm=off note=0:- until=0 signin=0').signin and Rule.read('realm=off signin=1').signin)
 assert(Rule.read('mod=x\n')==nil and Rule.read(nil)==nil)
 assert(Rule.map(nil)==0 and Rule.map('/game/lobby/lobby')==0 and Rule.map('/game/sbo_world/xion_p')==2009219326)
 assert(Rule.wx(2009219326)==4 and Rule.wx(3786820721)==4 and Rule.wx(1)==nil) -- Both Xions: weather region xion.
@@ -57,12 +58,12 @@ m.tick()
 assert(asks[#asks]=='realm map 0')
 
 asks={}
--- A build without the local sign-in (auth= with no local) refuses realm on here, as its native part does.
+-- A build without the SBO sign-in (signin=0) refuses realm on here, as its native part does.
 local kept=status
-status='auth=off 0 0 0\n'..kept
+status=kept..' signin=0'
 local refused,why=m.command('on')
 assert(not refused and why==Mmo.REFUSED and #asks==0)
-status='auth=local ok 0 0 0\n'..kept
+status=kept..' signin=1'
 assert(select(2,m.command('on'))=='realm on' and asks[1]=='realm on')
 status=kept
 asks={}

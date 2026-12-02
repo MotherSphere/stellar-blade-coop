@@ -258,8 +258,9 @@ public:
     return realm_.wanted() && realm_.map() && realm_.phase() == coop::mmo::Phase::signing;
   }
 
-  // realm=... note=<n>:<word> until=<unix s>: the status line, with the newest notice and its count (Lua shows each new
-  // count once) and a ban's end (0: none).
+  // realm=... note=<n>:<word> until=<unix s> signin=<0|1>: the status line, with the newest notice and its count (Lua
+  // shows each new count once), a ban's end (0: none) and whether this build has the sign-in (link/protocol.h's
+  // kSignIn), so Lua refuses realm on where request() would.
   std::string status(uint64_t now_ms) const {
     const bool live = socket_.is_open();
     return coop::mmo::status_line(realm_.phase(), realm_.joined(now_ms), realm_.map(), live ? session_.region() : 0,
@@ -267,7 +268,7 @@ public:
                                   live ? session_.rtt() : 0, live ? session_.mids() : 0, live ? session_.fars() : 0,
                                   realm_.err()) +
            " note=" + std::to_string(note_) + ":" + (note_word_.empty() ? "-" : note_word_) +
-           " until=" + std::to_string(realm_.until());
+           " until=" + std::to_string(realm_.until()) + " signin=" + (coop::kSignIn ? "1" : "0");
   }
 
   // coop off, a quit or realm off: bye three times now when a session lives.

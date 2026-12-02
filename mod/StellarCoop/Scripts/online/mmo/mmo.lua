@@ -53,9 +53,9 @@ function Mmo.new(o)
     end
     function self.command(sub)
         if sub=='on' or sub=='off' then
-            -- A build without the local sign-in writes auth= with no local: its native part refuses realm on too.
-            local auth=('\n'..(o.status() or '')):match('\nauth=(%S+)')
-            if sub=='on' and auth and auth~='local' then return false,Mmo.REFUSED end
+            -- A build without the SBO sign-in says signin=0: its native part refuses realm on too.
+            local r=Rule.read(o.status())
+            if sub=='on' and r and not r.signin then return false,Mmo.REFUSED end
             local ok,why=o.ask('realm '..sub)
             return ok,ok and ('realm '..sub) or why
         end
