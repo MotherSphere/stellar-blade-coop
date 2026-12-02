@@ -17,10 +17,10 @@
 // the entry's own type, read through the virtual at +0x38 of the entry's +0x10), as FUN_141abf5d0 closes type 242. The
 // guard is part of what the client tick checks before its open: the client in game (flow 2) and playing (phase 0xe),
 // the reads of game/travel.h. An open then makes the tick's other tests, in its order (refuse_tick): the client's
-// +0xa21 not 1, not both +0xb60 and +0xb61 at 1, the local player's row (FUN_141d01910 on the client's +0x68, null when
-// there is none) with its +0x25 at 3, then FUN_141cf29a0 on the client returning 1. Their meaning is unknown. The game
-// thread calls the two functions only once the earlier tests pass, as the tick does: FUN_141cf29a0 starts loads it keeps
-// at the client's +0x35d0 and +0x35e0 when the player's +0x25 is 3. A close needs only the client and its manager. The
+// +0xa21 not 1, not both +0xb60 and +0xb61 at 1, the row of the client's zone (FUN_141d01910 on the zone's FName at the
+// client's +0x68, null for None or no row) with its type (+0x25) at 3, then FUN_141cf29a0 on the client returning 1.
+// The bytes' meaning is unknown. The game thread calls the two functions only once the earlier tests pass, as the tick
+// does: FUN_141cf29a0 starts loads it keeps at the client's +0x35d0 and +0x35e0 when the zone's type is 3. A close needs only the client and its manager. The
 // client is read from its global, never through FUN_141a987d0, which allocates it when it is null.
 // Pure, so tests/native/game/dev_panels_test.cpp checks the guard and the plan; eve/debug_game.inc makes the
 // calls on the game thread under its own SEH latch, on the pinned build only.
@@ -38,11 +38,11 @@ constexpr uint64_t kManager = 0x48, kFlow = 0xa00, kPhase = 0xb9c;
 constexpr int32_t kInGame = 2, kPlaying = 0xe;
 constexpr uint64_t kFindUi = 0x141fc93f0, kOpenUi = 0x141fc8cc0, kCloseUi = 0x141fc9340;
 constexpr uint64_t kEntryWidget = 0x10, kTypeSlot = 0x38;
-// The client tick's (FUN_141cd5270) other open tests: client bytes +0xa21, +0xb60, +0xb61; the local player's row
-// (FUN_141d01910, given the address of the client's 8-byte id at +0x68) and its byte +0x25; FUN_141cf29a0(client).
-constexpr uint64_t kA21 = 0xa21, kB60 = 0xb60, kB61 = 0xb61, kPlayerId = 0x68, kPlayerState = 0x25;
-constexpr uint64_t kPlayerRow = 0x141d01910, kClientReady = 0x141cf29a0;
-constexpr int16_t kPlayerWanted = 3;
+// The client tick's (FUN_141cd5270) other open tests: client bytes +0xa21, +0xb60, +0xb61; the zone row
+// (FUN_141d01910, given the address of the client's zone FName at +0x68) and its type byte +0x25; FUN_141cf29a0(client).
+constexpr uint64_t kA21 = 0xa21, kB60 = 0xb60, kB61 = 0xb61, kZone = 0x68, kZoneType = 0x25;
+constexpr uint64_t kCurrentZoneRow = 0x141d01910, kClientReady = 0x141cf29a0;
+constexpr int16_t kZoneWanted = 3;
 
 enum Panel : uint8_t { kOff, kQuest, kPlayer, kPanels };
 constexpr int32_t kTypes[kPanels] = {0, 51, 232};
@@ -51,7 +51,7 @@ constexpr const char *kNames[kPanels] = {"off", "quest", "player"};
 // Why an ask did nothing: no client, no UI manager, the client not in game or not playing (an open only), the
 // game's open returned null, or one of the client tick's other open tests failed (an open only). The shops cast
 // refuse's whys up to phase into their own, so new whys go at the end.
-enum class Why : uint8_t { none, client, manager, flow, phase, game, a21, b60, player, ready };
+enum class Why : uint8_t { none, client, manager, flow, phase, game, a21, b60, zone, ready };
 inline const char *why_name(Why w) {
   static const char *const kWhy[] = {"none",
                                      "no client",
@@ -61,7 +61,7 @@ inline const char *why_name(Why w) {
                                      "the game opened nothing",
                                      "the client's +0xa21 is 1",
                                      "the client's +0xb60 and +0xb61 are 1",
-                                     "the local player's +0x25 is not 3",
+                                     "the zone's type is not 3",
                                      "the client's FUN_141cf29a0 said no"};
   return size_t(w) < sizeof kWhy / sizeof *kWhy ? kWhy[size_t(w)] : "?";
 }
@@ -80,18 +80,18 @@ inline Why refuse(const Reads &r, bool opening) {
                                                : Why::none;
 }
 
-// The client tick's other open tests, read only for an open. player: the local player's +0x25, -1 when there is no
-// row or before it is read; ready: FUN_141cf29a0's answer. A fresh Tick refuses at the player, so the game thread
-// reads the player once the bytes pass and calls FUN_141cf29a0 once the player passes.
+// The client tick's other open tests, read only for an open. zone: the zone row's type, -1 when there is no row or
+// before it is read; ready: FUN_141cf29a0's answer. A fresh Tick refuses at the zone, so the game thread reads the
+// zone once the bytes pass and calls FUN_141cf29a0 once the zone passes.
 struct Tick {
   uint8_t a21 = 0, b60 = 0, b61 = 0;
-  int16_t player = -1;
+  int16_t zone = -1;
   bool ready = false;
 };
 inline Why refuse_tick(const Tick &t) {
   return t.a21 == 1                  ? Why::a21
          : t.b60 == 1 && t.b61 == 1  ? Why::b60
-         : t.player != kPlayerWanted ? Why::player
+         : t.zone != kZoneWanted     ? Why::zone
          : !t.ready                  ? Why::ready
                                      : Why::none;
 }

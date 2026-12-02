@@ -43,26 +43,26 @@ int main() {
   assert(!std::strcmp(why_name(Why::game), "the game opened nothing") && !std::strcmp(why_name(Why(99)), "?"));
 
   // The client tick's own open conditions (FUN_141cd5270), in its order: +0xa21 not 1, not both +0xb60 and +0xb61,
-  // the local player's +0x25 at 3, FUN_141cf29a0 true. Each fails alone with its own reason.
+  // the client's zone row's type (+0x25) at 3, FUN_141cf29a0 true. Each fails alone with its own reason.
   Tick t;
-  t.player = 3, t.ready = true;
+  t.zone = 3, t.ready = true;
   assert(refuse_tick(t) == Why::none);
   t.a21 = 1;
   assert(refuse_tick(t) == Why::a21);
   t.a21 = 2; // Only 1 refuses, as the tick tests it.
   assert(refuse_tick(t) == Why::none);
-  t = Tick{}, t.player = 3, t.ready = true, t.b60 = 1;
+  t = Tick{}, t.zone = 3, t.ready = true, t.b60 = 1;
   assert(refuse_tick(t) == Why::none); // One of the two alone does not refuse.
   t.b61 = 1;
   assert(refuse_tick(t) == Why::b60);
   t = Tick{}, t.ready = true;
-  assert(refuse_tick(t) == Why::player); // No local player row reads -1.
-  t.player = 2;
-  assert(refuse_tick(t) == Why::player);
-  t.player = 3, t.ready = false;
+  assert(refuse_tick(t) == Why::zone); // No zone row reads -1.
+  t.zone = 2;
+  assert(refuse_tick(t) == Why::zone);
+  t.zone = 3, t.ready = false;
   assert(refuse_tick(t) == Why::ready);
-  // A fresh Tick refuses at the player: the game thread reads the player and calls FUN_141cf29a0 only then.
-  assert(refuse_tick(Tick{}) == Why::player);
+  // A fresh Tick refuses at the zone: the game thread reads the zone and calls FUN_141cf29a0 only then.
+  assert(refuse_tick(Tick{}) == Why::zone);
   assert(!std::strcmp(why_name(Why::ready), "the client's FUN_141cf29a0 said no"));
 
   // The plan, for each ask over the four mixes of open panels: the other panel closes, the one asked opens unless open.

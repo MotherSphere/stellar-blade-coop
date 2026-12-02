@@ -170,7 +170,7 @@ closes the other, and `coop devinfo off` closes both. The native part opens and 
 manager, as the game opens its menus. Both panels only read, so they run on any save. They open only when the game
 would open one of its own panels: the mod makes the same tests as the game's client tick (`FUN_141cd5270`) before its
 open. On the title screen or during a load the line says `not in game` or `not playing`. The tick's other tests read
-client fields whose meaning is not known; their lines name the field, such as `the local player's +0x25 is not 3`.
+client fields and the zone's type; their lines name each one, such as `the zone's type is not 3`.
 `coop off`
 closes them. The boss challenge debug panel cannot open: like the menu's, its code is not
 in the build. The native part's lines go to `coop-link.log`: `coop devinfo quest asked: at the game thread's next
