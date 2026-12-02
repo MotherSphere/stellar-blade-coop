@@ -819,8 +819,12 @@ function Buttons.new(o)
             for _,k in ipairs(kept) do
                 if k.id==prev then
                     if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then
-                        once('equip buttons: our focused tile asked first, no row read while it keeps the focus '..
-                            '(perf round 14)')
+                        -- Review of f8cdcb06: a flag, not once() (its line made by '..' each call: 123 bytes a frame).
+                        if not told.first then
+                            told.first=true
+                            log('equip buttons: our focused tile asked first, no row read while it keeps the focus '..
+                                '(perf round 14)')
+                        end
                         return prev
                     end
                     break

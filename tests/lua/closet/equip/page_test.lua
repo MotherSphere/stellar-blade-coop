@@ -4931,6 +4931,46 @@ return run('page', {
     -- while the plain-table fakes made none): idle on the grid over engine-like objects (fakes.lua F.engine), with six
     -- tiles of ours with their inner buttons, SB's list closed and SB's sort label learned, the frame part of a pass
     -- (its f_* sub-laps, perf round 7) allocates under 0.5 KB.
+    -- Perf round 14 (review of f8cdcb06: f_focus 0.275 KB a frame with our tile focused, 0.157 before; run33: 1.2 KB a
+    -- pass idle on the top screen with our Presets tile focused): an idle grid frame with our tile focused. Each lap
+    -- named is bounded (the next game check sees the same names).
+    an_idle_grid_frame_with_our_tile_focused_allocates_little = function()
+        local Buttons = require('closet.equip.buttons')
+        local tick, spread = EquipPage.TICK, Buttons.SPREAD
+        EquipPage.TICK, Buttons.SPREAD = 0.1, false
+        local laps, last = {}, 0
+        local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+        local good, why = pcall(function()
+            local p, s = make({}, nil, {engine = true, real_buttons = {'presets', 'head', 'torso', 'arms', 'hips', 'legs'},
+                lap = lap, real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+            local W = s.W
+            local function step(n) for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end end
+            W.inven.vis = 1 -- SB's grid: its list closed.
+            step(50)
+            local tile = nil
+            for _, r in ipairs(W.main.VerticalBox_0.children) do
+                if not tile and r:GetFName() == 'HorizontalBox' then tile = r.children[1] end
+            end
+            ok(tile, 'our first tile built')
+            W.focused, tile.focus = nil, true
+            step(math.ceil(EquipPage.SENSE / 0.009) + 50)
+            local n = 220
+            collectgarbage('collect') collectgarbage('stop')
+            for k in pairs(laps) do laps[k] = 0 end
+            last = collectgarbage('count')
+            step(n)
+            collectgarbage('restart')
+            -- f_focus: one engine call a frame stays (focus_seen asks our focused tile: a focus move no input showed
+            -- is seen at once, review of 807ecca5), about 0.14 KB in these fakes; the reads once an EquipPage.IDLE s.
+            -- f_tile: SB's detail panel on our tile written again once a List.QUIET s (SB's refill writes over it).
+            for k, most in pairs({f_focus = 0.2, f_tile = 0.07, f_reads = 0.02, f_sb = 0.02, f_cam = 0.02}) do
+                ok(laps[k], 'the ' .. k .. ' lap')
+                ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
+            end
+        end)
+        EquipPage.TICK, Buttons.SPREAD = tick, spread
+        if not good then error(why, 0) end
+    end,
     an_idle_grid_frame_allocates_under_half_a_kb = function()
         local Buttons = require('closet.equip.buttons')
         local tick, spread = EquipPage.TICK, Buttons.SPREAD
