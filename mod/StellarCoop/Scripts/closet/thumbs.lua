@@ -692,6 +692,8 @@ function Thumbs.new(o)
     -- rt=its target, crop, line=its 'preview made' words, view, look, ticks, press=the press's s, drawn=its square
     -- drawn, draw=the draw's s}.
     local pending
+    -- Make preview's written square waiting for its answer at the next tick (review of 7b2611da): {fit, done, file}.
+    local answering
     -- Make preview's capture warming up while the framing mode is open (B31, warm): {world, a, c, rt, look, volumes,
     -- n=its captures, ticks since the last, at=the last's s, ms=the slowest's ms}.
     local warm
@@ -991,9 +993,20 @@ function Thumbs.new(o)
         pending=nil
         make_failed(p,why)
     end
-    -- Make preview's last part, the tick after its draw: the square written (Thumbs.frame_export), last.png while
+    -- Make preview's answer, the tick after its export (review of 7b2611da: run34's thumbs lap was 2 ms over the
+    -- export with the answer's icon import and reicons in the same tick): done(true, file) and its time in one line.
+    local function answer_make()
+        local a=answering
+        answering=nil
+        local t0=clock()
+        local ok,err=pcall(a.done,true,a.file)
+        if not ok then log('closet thumbs: the preview picture\'s answer failed: '..tostring(err)) end
+        log(('closet thumbs: %s preview answered at the tick after its export in %.0f ms (review of 7b2611da)')
+            :format(a.fit,(clock()-t0)*1000))
+    end
+    -- Make preview's third part, the tick after its draw: the square written (Thumbs.frame_export), last.png while
     -- coop closet debug is on (the export's wait already paid), the capture gone, the mark, three log lines, then
-    -- done(true, file) or done(false, why).
+    -- done(true, file) at the next tick (answer_make) or done(false, why) at once.
     local function finish_make()
         local p=pending
         pending=nil
@@ -1026,10 +1039,7 @@ function Thumbs.new(o)
             Debug.on and 'written (coop closet debug on)' or 'off (coop closet debug on writes it)'))
         log(p.view)
         log(p.look)
-        if p.done then
-            local ok,err=pcall(p.done,true,file)
-            if not ok then log('closet thumbs: the preview picture\'s answer failed: '..tostring(err)) end
-        end
+        if p.done then answering={fit=p.fit,done=p.done,file=file} end
     end
     -- B35, review of e62c7514: the world's first canvas draw (Thumbs.frame_warm) in the first ticks after our HUD
     -- shows again (a save load, a map change), where run33b's frames took 100 to 600 ms anyway, never on a press. Each
@@ -1046,7 +1056,8 @@ function Thumbs.new(o)
         end
     end
     -- Each frame on the game thread: an earlier load's rig swept once; the canvas warmed after a load; a Make
-    -- preview's draw once it waited, its export at the next tick; while running, one step unless it waits.
+    -- preview's draw once it waited, its export at the next tick, its answer at the tick after; while running, one
+    -- step unless it waits.
     function self.tick()
         if not swept then
             local ran,why=pcall(sweep)
@@ -1064,6 +1075,7 @@ function Thumbs.new(o)
                 log('closet thumbs: the canvas warm-up failed: '..tostring(why))
             end
         end
+        if answering then answer_make() end
         if pending then
             pending.ticks=pending.ticks+1
             if pending.drawn then finish_make()
@@ -1081,10 +1093,15 @@ function Thumbs.new(o)
         end)
         if not ran then finish('stopped: '..tostring(why)) end
     end
-    -- coop off: the run ends, its rig removed; a Make preview not yet written goes with its capture, a warm-up too.
+    -- coop off: the run ends, its rig removed; a Make preview not yet written goes with its capture, a warm-up too; a
+    -- written square's answer not yet given is dropped (its file stays for the next list).
     function self.stop()
         if run then finish('stopped') end
         self.cool()
+        if answering then
+            log('closet thumbs: '..answering.fit..' preview written, its answer dropped at coop off')
+            answering=nil
+        end
         if pending then
             if pending.drawn then Thumbs.frame_drop() end
             drop(pending)
