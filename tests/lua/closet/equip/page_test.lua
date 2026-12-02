@@ -3552,6 +3552,23 @@ return run('page', {
         s.room = nil; s.now = 4.01; p.tick()
         eq(ST.shows, n + 1, 'a pass with room: worn')
     end,
+    -- Perf round 17 (run34: 'sort 9.0, region 5.0' in the 21 ms pass that opened the Custom sort; the 'region' lap was
+    -- the rest of SB's list's read after the open): a sort step that opened a page reads no more of SB's list in that
+    -- pass (no rules, hover or wear); the next pass reads the page.
+    a_sort_step_that_opens_a_page_ends_its_pass_list_read = function()
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick()
+        local wa, before = 0, R.ticks
+        local worn_alias = L.worn_alias
+        function L.worn_alias() wa = wa + 1; return worn_alias() end
+        L.sort = 0; p.tick()
+        eq(p.sort(), 'custom', 'this pass opened it')
+        eq(wa, 0, "no SB list read after the open: no rules")
+        eq(R.ticks, before, 'nor the page')
+        p.tick()
+        eq(R.ticks, before + 1, 'the page read at the next pass')
+        eq(count(s.logs, "equip: a sort step that opened a page ends its pass's list read there (perf round 17)"), 1)
+    end,
     -- Perf round 4 (review of 2dbaa8da): a rested row's pack assets load one a frame (studio.warm) before the wear, so
     -- the wear's frame loads nothing; a row left while warming stops its loads; select wears at once.
     a_rested_row_wears_once_its_assets_are_in = function()

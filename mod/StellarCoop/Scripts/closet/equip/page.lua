@@ -1759,6 +1759,19 @@ function EquipPage.new(o)
         elseif sort_seen[v] then sort_step('SortIndex '..was..' to '..v..', seen in this cycle')
         else sort_seen[v]=true end
     end
+    -- Perf round 17 (run34: 'sort 9.0, region 5.0' in the 21 ms pass that opened the Custom sort; the 'region' lap was
+    -- the rest of SB's list's read after the open): SB's list's sort read (lap 'sort'); true when it opened a page, whose
+    -- pass then reads no more of SB's list (rules, hover, wear). One line a Lua load.
+    function pace.sort_opened(kind)
+        sort_read(kind)
+        lap('sort')
+        if #stack==0 then return false end
+        if not pace.opened_said then
+            pace.opened_said=true
+            log("equip: a sort step that opened a page ends its pass's list read there (perf round 17)")
+        end
+        return true
+    end
     -- Why the camera does nothing here, or nil on SB's list with no closet page.
     -- A region page alone (Head, Presets, ...): the camera works there too (Schizo 1 Dec 2026); a page over it not.
     local function region_view() return #stack==1 and stack[1].region~=nil and not custom_only() end
@@ -2656,10 +2669,10 @@ function EquipPage.new(o)
                     show(region_look(row))
                     pace.looked()
                 end
+            elseif #stack==0 and pace.sort_opened(kind) then -- Perf round 17: the rest at the next pass.
             elseif #stack==0 then -- A closet page shows: no hover or SB-equip rule under it.
-                -- The hover part's sub-laps (sort, rules, read, then hover: the wear) name a slow hover pass.
-                sort_read(kind)
-                lap('sort')
+                -- The hover part's sub-laps (sort, rules, read, then hover: the wear) name a slow hover pass; the sort's
+                -- read ran in pace.sort_opened.
                 -- A comrade's Clothes (not a region page): one preview-mesh walk each, even with no name hit (notes 23,
                 -- 35): the log names the component SB dresses with Adam's or the Drone's costume.
                 if Debug.on and Comrades.is(kind) and not scanned[kind] and o.studio and o.studio.scan then
