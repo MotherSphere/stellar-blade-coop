@@ -1038,6 +1038,58 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Perf round 11 (run31: l_names 22-27 ms in the pass of a sort change): on a list kind that read a raw key, new
+    -- drawn entries are walked List.BUDGET s a pass (at least one entry), the rest at the next passes; every entry is
+    -- walked in the end.
+    new_drawn_entries_are_walked_a_budget_a_pass = function()
+        local clock, t = List.clock, 0
+        List.clock, List.BUDGET = function() return t end, BUDGET
+        local good, why = pcall(function()
+            F.reset()
+            local items = sb(6, 8)
+            items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
+            local p = F.page({items = items, focused = 1})
+            local walked = {}
+            local entries = p.lv.GetDisplayedEntryWidgets
+            function p.lv:GetDisplayedEntryWidgets()
+                local out = entries(self)
+                for i, e in ipairs(out) do
+                    e.GetChildrenCount = function() walked[i] = (walked[i] or 0) + 1; t = t + 0.003; return 0 end
+                end
+                return out
+            end
+            local l, spy = make(p, {rows = function() return {{id = 'custom:a', text = 'A', fit = 'a'}} end})
+            l.tick()
+            local n = #p.lv:GetDisplayedEntryWidgets()
+            ok(n >= 4, n .. ' drawn entries')
+            for k in pairs(walked) do walked[k] = nil end
+            -- SB's sort: its rows in another order, the drawn entries made again.
+            local back = {}
+            for i = #p.lv.items, 1, -1 do back[#back + 1] = p.lv.items[i] end
+            p.lv.items = back
+            pcall(function() p.lv:RegenerateAllEntries() end)
+            local per = {}
+            for pass = 1, n + 2 do
+                local before = 0
+                for _, v in pairs(walked) do before = before + v end
+                t = t + 0.1; l.tick()
+                local after = 0
+                for _, v in pairs(walked) do after = after + v end
+                per[pass] = after - before
+            end
+            local most = 0
+            for _, v in ipairs(per) do most = math.max(most, v) end
+            ok(most <= math.ceil(List.BUDGET / 0.003) + 1, most .. ' entries walked in one pass')
+            local all = 0
+            for _ in pairs(walked) do all = all + 1 end
+            ok(all >= n - 1, all .. ' of ' .. n .. ' entries walked in the end')
+            local said = 0
+            for _, m in ipairs(spy.logs) do if m:find('drawn entries walked', 1, true) then said = said + 1 end end
+            eq(said, 1, 'said once')
+        end)
+        List.clock, List.BUDGET = clock, math.huge
+        if not good then error(why, 0) end
+    end,
     -- B19 (world comrades check of 111755e4): Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
     -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
     -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark

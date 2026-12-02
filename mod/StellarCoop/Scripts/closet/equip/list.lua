@@ -366,6 +366,25 @@ function List.new(o)
     -- drawn entries' trees (about 9 entries of up to Names.MAX widgets) are walked for a kept key only on a list kind
     -- that read a raw key in this list (keyed[kind]: a row's ItemName got words). Said once a kind.
     local keyed,said_words={},{}
+    -- Perf round 11 (run31: l_names 22-27 ms in the pass of a sort change, the drawn entries made again): the drawn
+    -- entries' walks run as a queue (walk_q, from walk_i) of List.BUDGET s a pass, at least one entry a pass.
+    local walk_q,walk_i,walk_said={},1,false
+    local function walk_step()
+        local t0=List.clock()
+        local n=0
+        while walk_i<=#walk_q do
+            names.tree(walk_q[walk_i])
+            walk_i,n=walk_i+1,n+1
+            if walk_i<=#walk_q and List.clock()-t0>=List.BUDGET then
+                if not walk_said then
+                    walk_said=true
+                    log(('equip: drawn entries walked %d a pass over List.BUDGET %.1f ms, the rest next pass '..
+                        '(perf round 11)'):format(n,List.BUDGET*1000))
+                end
+                return
+            end
+        end
+    end
     local function name_rows(lv,sb,k)
         local changed=false
         -- Perf round: new rows (count, first or last object) are read; a pass over the same rows reads a slice of
@@ -406,11 +425,14 @@ function List.new(o)
         end
         for i=#shown+1,#entries_at do entries_at[i]=nil end
         if same and not changed then
+            if walk_i<=#walk_q then walk_step() end -- The walks a budget stopped go on.
             if filled and icons_left then icons_ahead(lv,shown) end -- The reads a budget stopped go on.
             return
         end
         if keyed[k or false] then
-            for _,e in ipairs(shown) do names.tree(e) end
+            walk_q,walk_i={},1
+            for i,e in ipairs(shown) do walk_q[i]=e end
+            walk_step()
         elseif k and not said_words[k] then
             said_words[k]=true
             log(('equip: %s list reads no raw key: its drawn entries are not walked for one'):format(k))
@@ -869,6 +891,7 @@ function List.new(o)
         if not up then note_button(set,m); return off(set) end
         if named(lv,l_named)~=lname then
             kept,filled,lname,pend,named_at,listed,keyed=({}),false,l_named.full,nil,{},nil,{}
+            walk_q,walk_i={},1
         end
         l_at=id_of(lv)
         local sb,mine=split(lv)
@@ -952,7 +975,7 @@ function List.new(o)
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
         kept,kind,filled,dirty,lname,hid,up,rows_n,l_at,memo,pend=({}),nil,false,false,nil,nil,false,nil,nil,{},nil
-        de,entries_at,slice_at={e={}},{},-math.huge
+        de,entries_at,slice_at,walk_q,walk_i={e={}},{},-math.huge,{},1
         wk,bk,named_at,listed,marks_since,keyed={},{},{},nil,{},{}
         tk={next=-math.huge,hot=-math.huge}
         detail.forget()
