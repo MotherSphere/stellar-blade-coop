@@ -1362,6 +1362,33 @@ local tests = {
         eq(loads, 3, 'a class path asked again')
         StaticFindObject = find
     end,
+    -- Perf round 15 (run34 12:44:08: the preload's last poll in main/frame.lua's restore call, the wear in the dress
+    -- tick's call of the same frame, 87 ms): with o.frame each restore stage takes a frame of its own: the preload's
+    -- end, her leftovers with the head part's restore, the head pieces, the body. Each frame calls restore twice, as in
+    -- game. apply's head.wear of the same list follows the head pieces' own.
+    a_restore_takes_a_frame_a_stage = function()
+        with_head(function(w, h, d)
+            assert(d.wear({{fit = 'p.suit'}, {fit = 'h.hair'}}))
+            local frame, steps, heads = 0, 0, #h.worn
+            local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+                clock = function() return w.now end, head = h, frame = function() return frame end,
+                preload = function() return function() steps = steps + 1; return steps >= 2 end end})
+            local function a_frame() frame = frame + 1; d2.restore(); d2.tick() end
+            local worn = 'restore from coop-closet.txt: worn again'
+            a_frame()
+            eq(steps, 2, 'the preload ended') eq(#h.restored, 0, 'nothing else in its frame')
+            a_frame()
+            eq(#h.restored, 1, "her leftovers and the head part's restore") eq(#h.worn, heads, 'no head piece yet')
+            a_frame()
+            eq(#h.worn, heads + 1, 'the head pieces') ok(not logged(w, worn), 'the body not yet')
+            ok(logged(w, 'restore: her leftovers, the head pieces and the body each in a frame of its own (perf round '
+                .. '15)'))
+            a_frame()
+            ok(logged(w, worn), 'the body') eq(#h.worn, heads + 2, "apply's head.wear of the same list")
+            same(h.worn[#h.worn], h.worn[#h.worn - 1])
+            eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the suit on her body')
+        end)
+    end,
     a_restart_wears_the_look_again = function()
         local w = world()
         assert(w.d.wear({{fit = 'AiK_CH46_xSH_14462'}}))

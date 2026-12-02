@@ -78,7 +78,11 @@ local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop]
     toggles=function() return M.closet_options.toggles() end,
     tell=function(build) if M.tell then M.tell(build) end end})
 local look_preload -- Below: the restore's async preload of the kept look (perf round 14).
+-- Perf round 15: main/frame.lua calls M.closet.restore once a frame outside the closet pass, then the dress tick calls
+-- it again inside the pass: frames counts the first, so both calls of a frame read one number (the dress's o.frame).
+local frames=0
 M.closet=require('closet.dress').new({preload=function(paths) if look_preload then return look_preload(paths) end end,
+    frame=function() return frames end,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
     packs=function(wait) return M.closet_packs.once(wait) end,toggles=function() return M.closet_options.toggles() end,head=head,
@@ -686,7 +690,10 @@ local dress_tick,dress_stop,dress_restore=M.closet.tick,M.closet.stop,M.closet.r
 -- Each part of a closet pass under a guard of its own, timed (closet/timer.lua): main/frame.lua calls the restore,
 -- then the tick, each frame; the tick ends the pass, said when it took over closet/timer.lua's BUDGET.
 local function run(part,name,f,...) return timer.part(part,M.guarded,name,f,...) end
-M.closet.restore=function() run('restore','closet',dress_restore) end
+M.closet.restore=function()
+    if not in_pass then frames=frames+1 end
+    run('restore','closet',dress_restore)
+end
 M.closet.tick=function()
     in_pass,pass_n=true,pass_n+1
     if open_asked then run('open','closet open',open_equip) end

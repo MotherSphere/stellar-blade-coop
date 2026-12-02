@@ -460,7 +460,8 @@ end
 -- o.her: the actor dressed (default EVE, the player pawn); o.body(actor): its body component (default actor.Mesh). The
 -- Equipment page's studio dress passes the studio actor and its Mesh_Body, with watch=false (no watchdog in tick) and
 -- parts=false (no added meshes: a plan's added outfits are left out, said once). o.unpaint (or nil): called before her
--- own look is read for a wear (closet/tints.lua's world stock paint gives SB's materials back).
+-- own look is read for a wear (closet/tints.lua's world stock paint gives SB's materials back). o.frame (or nil): a
+-- number that changes once a frame (closet/wiring.lua's): the restore's stages then take a frame each.
 function Dress.new(o)
     local log=o.log
     local her=o.her or her
@@ -488,6 +489,9 @@ function Dress.new(o)
                 -- values>, added={c,count,show}, count=, paused=, wrong=}
     local restored,due=false,0
     local pre=nil -- Perf round 14: the kept look's async preload (o.preload's step), true once it ended or none ran.
+    -- Perf round 15: the frame (o.frame) the restore's last stage ran in; its leftovers taken off and its head pieces
+    -- worn for the try going on.
+    local stage_at,undone,head_on=nil,false,false
     local head_kept,restoring=false,false -- head.restore called this Lua load; restore's apply going on.
     local pending,tries,retry_at=nil,0,0 -- The kept line's fields once read; restore's failed wears; its next try.
     local bare,left_out=false,{} -- Restore wears without head pieces (after RETRIES head refusals); the ones said.
@@ -1096,14 +1100,22 @@ function Dress.new(o)
                 local fine,ended=pcall(pre)
                 if fine and not ended then return end
                 pre=true
+                stage_at=o.frame and o.frame()
                 return -- Worn at the next pass: the preload's last step and the wear in a pass each.
             end
         end
-        local ok,removed=pcall(undo_kept,eve,f)
-        restore_head(f)
+        -- Perf round 15 (run34 12:44:08: the preload's last poll in main/frame.lua's restore call, the wear in the dress
+        -- tick's of the same frame, 87 ms): with o.frame each stage waits for a frame after the last one's.
+        if o.frame and stage_at~=nil and o.frame()==stage_at then return end
         local kept=f[5] or ''
-        if kept=='' then
-            return done(true,ok and (removed..' added mesh(es) removed, her own look back') or tostring(removed))
+        if not undone then
+            undone=true
+            local ok,removed=pcall(undo_kept,eve,f)
+            restore_head(f)
+            if kept=='' then
+                return done(true,ok and (removed..' added mesh(es) removed, her own look back') or tostring(removed))
+            end
+            if o.frame then stage_at=o.frame(); return end
         end
         local words={}
         for x in kept:gmatch('%S+') do words[#words+1]=x end
@@ -1133,10 +1145,23 @@ function Dress.new(o)
             plan,why=Dress.plan(choices,fits,mode,toggles())
         end
         if not plan then return done(true,'could not wear '..kept..' again: '..tostring(why)) end
+        -- Perf round 15 (run34: the restore's wear 19 ms, head 8 of it, with options 4 and colour 6 after it): the head
+        -- pieces a frame before the body. apply's head.wear of the same list then changes nothing.
+        if o.frame and not head_on and plan.head and #plan.head>0 then
+            head_on=true
+            local suit=plan.body and fits.get(plan.body.fit)
+            pcall(head.wear,plan.head,{hide_ponytail=suit~=nil and suit.HidePonytail==true})
+            log('restore: her leftovers, the head pieces and the body each in a frame of its own (perf round 15)')
+            stage_at=o.frame()
+            return
+        end
         restoring=true
         local ran,worn,e=pcall(apply,plan,choices)
         restoring=false
         if ran and worn then return done(false,'worn again: '..kept..body_notes(plan)) end
+        undone=false -- The next try takes her leftovers off again.
+        if head_on and not state then pcall(head.give_back) end -- No look on her: none of its head pieces either.
+        head_on=false
         tries=tries+1
         if tries<Dress.RETRIES then retry_at=now+1; return end
         if not bare then
