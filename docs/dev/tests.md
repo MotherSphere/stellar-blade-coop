@@ -1859,8 +1859,10 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   save slots, the registry lookup over a fake map (on the heap and inline buckets, a key further along its chain, an
   empty map, no bucket, an index out of range, a chain that loops, a read that fails) ending in 0, never in a hang;
 - `game_dev_panels_test`: `coop devinfo`'s guard (each read failing alone, refused with its own reason; a close needs
-  neither the flow nor the phase), the plan over every mix of open panels and every ask (the other panel closes, the
-  one asked opens unless it is open), and the two panels' logic types and names;
+  neither the flow nor the phase), the client tick's other open tests (`+0xa21`, `+0xb60` with `+0xb61`, the local
+  player's `+0x25`, `FUN_141cf29a0`) each failing alone in the tick's order, the plan over every mix of open panels
+  and every ask (the other panel closes, the one asked opens unless it is open), and the two panels' logic types and
+  names;
 - `game_travel_test`: the follow's fast travel request, its bytes at each offset, each guard refusing with its own
   reason (a respawn in flight included), the call count (three calls in 10 s, a 10 s wait after an accepted call, none
   after a refused one) and the watch over the warp block (pending, warping, arrived, a block cleared before it ran, and
