@@ -30,7 +30,7 @@ mod does not ship it and the repository cannot build it: the map tools stay outs
 The module looks for the pak once a Lua load, in `SB/Content/Paks/~mods`, then in `SB/Content/Paks/LogicMods`. The
 `.utoc` must name `SBO_World` and `Xion_P.umap`, with its `.pak` and `.ucas` beside it.
 
-There are sixteen builds of the pak, under the same three file names. Only one of them is installed at a time.
+There are seventeen builds of the pak, under the same three file names. Only one of them is installed at a time.
 
 | Pak | Packages | Levels listed | `.utoc` | `.ucas` | Version in `coop xion status` |
 | --- | --- | --- | --- | --- | --- |
@@ -50,8 +50,9 @@ There are sixteen builds of the pak, under the same three file names. Only one o
 | 1 December 2026, full test, eleventh build | `Xion_P`, the fifteen room levels, the three plate levels and the four levels of districts 2 to 5 | 178 | 3915 bytes | 7,551,985 bytes | `3915_7551985` |
 | 1 December 2026, full test, twelfth build | The eleventh build's levels with the plate joined to districts 2 and 3 | 178 | 3915 bytes | 7,543,095 bytes | `3915_7543095` |
 | 2 December 2026, full test, thirteenth build | The twelfth build's levels with the underground's floors, rails and loose pieces tidied | 178 | 4131 bytes | 8,546,324 bytes | `4131_8546324` |
+| 2 December 2026, full test, fourteenth build | The thirteenth build's levels with E2 through SB's ENTRANCE door, `Under_P2`'s built lighting and the shell's copy | 178 | 4621 bytes | 9,347,889 bytes | `4621_9347889` |
 
-All sixteen pass the check above. The module looks for package paths, never for a version: `self.gate()` in
+All seventeen pass the check above. The module looks for package paths, never for a version: `self.gate()` in
 `sboxion.lua` hands the version to `coop xion status`, which prints it. Nothing else reads it. Two rebuilds of the
 third full test build, made on 25 November 2026 with pieces turned inside the rooms, read the same version: it is
 made of two sizes. At the first arrival
@@ -104,6 +105,13 @@ The thirteenth build holds the same 22 levels on the same slots. Its `Xion_P` is
 byte. The fifteen rooms are the same in every export. The seven underground levels changed: their street floors,
 rails and loose pieces were tidied ([Districts 2 to 5](#districts-2-to-5)). The module does the same with it as with
 the eleventh.
+
+The fourteenth build holds the same 22 levels on the same slots. Its `Xion_P` and 21 of the levels are the thirteenth
+build's: their chunks in the container have the same hashes. Only `Under_P2` changed: the gate E2 now goes in through
+SB's own door in the yard of the `MainStreet_00` underpass ([Districts 2 to 5](#districts-2-to-5)). Two packages are
+new beside it: `/Game/SBO_World/Rooms/Under_P2_BuiltData`, the level's built lighting, and
+`/Game/SBO_World/E2Bake/001_A_SM_E2`, the copy of SB's wall shell with the door opening cut. The module opens E2 only
+when it finds that copy, so the eleventh to thirteenth builds keep E2 shut.
 
 ## Commands
 
@@ -448,7 +456,7 @@ the module opens them only when the pak holds that level too, which only the fif
 
 ### What is hidden
 
-`rooms/list.lua` holds 62 rows for fifteen rooms, the six rows of the gate G18 and the one row of the gate E2 ([The
+`rooms/list.lua` holds 62 rows for fifteen rooms, the six rows of the gate G18 and the two rows of the gate E2 ([The
 underground district](#the-underground-district)). A room's row is one piece of SB in a doorway: the closed door unit, shutter
 or boards (a mesh of `Architecture/Door`, the door leaf `Architecture/Bar/005_A_SM` in `D036`), the wall panel behind
 it (`Architecture/Building_003`) or street debris that reaches into the doorway (`Deco/Rubble`, `Deco/Trash`,
@@ -474,6 +482,14 @@ Before it hides a row the module compares the live object with the row: its clas
 (within 1 cm on each axis) and, for an instance, the number of instances of its component. A game update that
 reorders a level then hides no other piece. It reads the values it is about to change and keeps them: the visible
 flag and the collision value of a component, the rotation, place and scale of an instance.
+
+A row names a whole component by its number (`StaticMeshComponent_<n>`) or by its full name. E2's wall shell is a
+`StaticMeshActor` of SB, so its row names `StaticMeshComponent0`. A room may also list copies of ours: a piece of the
+pak that stands where a piece of SB that the room hides stands, as an edited copy of it. Only E2 has one. SB's piece
+and its copy must never draw at once. So the copy is hidden, with its collision, while its room waits, once the room
+is closed, at `coop xion rooms off` and at every close. It is shown again when the room opens, in the same look that
+hides the rows. A room opens only when its copy is found: a pak without it keeps the room shut with nothing hidden.
+`coop-xion-rooms.txt` keeps a hidden copy as it keeps a hidden row.
 
 A room opens as a whole or stays closed. Every row of the room is found and compared first. Then all are hidden. If
 one row is not found or cannot be hidden, the rows hidden before it are put back and the room's door stays as SB
@@ -534,7 +550,7 @@ that cannot be read is logged and nothing is put back.
 | `sboxion: rooms: <room> closed: <row>: <why>` | One row failed. Nothing of the room is hidden. `<row>` reads `<sublevel>.<actor>.<component>`, with `[<index>]` for an instance |
 | `sboxion: rooms: <room> waits for <levels>` | A level the room needs is not loaded and visible yet. Said once |
 | `sboxion: rooms: <room> closed: <levels> not loaded and visible after 30 s` | The wait ended |
-| `sboxion: rooms: closed (<reason>): n rows put back` | A map change, `coop off`, `coop xion rooms off` or an arrival. It adds `m gone already` for rows their world took and `k raised (<why>)` for a put-back that failed |
+| `sboxion: rooms: closed (<reason>): n rows put back` | A map change, `coop off`, `coop xion rooms off` or an arrival. It adds `m gone already` for rows their world took, `k raised (<why>)` for a put-back that failed and `c copies of ours hidden` for the copies it hid (E2's shell copy) |
 | `sboxion: rooms: an earlier Lua load left n rows hidden: m put back` | After a Lua reload |
 | `sboxion: rooms: an earlier Lua load's rows unread (<why>): none put back` | `coop-xion-rooms.txt` could not be read after a Lua reload |
 | `sboxion: rooms: rows not kept (<why>): a Lua reload could not put them back` | `coop-xion-rooms.txt` could not be written |
@@ -876,10 +892,10 @@ Send the `npcs:` lines of `UE4SS.log`.
 
 ## The underground district
 
-The eighth to thirteenth full test builds (28 November to 2 December 2026) hold a district of SBO's own under the lower
-street: a plate hung under the city, made of Stellar Blade's own pieces. The eleventh adds four more districts beside
-it ([Districts 2 to 5](#districts-2-to-5)). The twelfth joins them to the plate on foot. The thirteenth tidies the
-floors of all five. The eighth build ran in game once. The ninth holds the plate as fixed after that test. The tenth holds it as fixed after a look at the editor's
+The eighth to fourteenth full test builds (28 November to 2 December 2026) hold a district of SBO's own under the
+lower street: a plate hung under the city, made of Stellar Blade's own pieces. The eleventh adds four more districts
+beside it ([Districts 2 to 5](#districts-2-to-5)). The twelfth joins them to the plate on foot. The thirteenth tidies
+the floors of all five. The fourteenth takes the gate E2 through SB's own door in the underpass yard. The eighth build ran in game once. The ninth holds the plate as fixed after that test. The tenth holds it as fixed after a look at the editor's
 shots. The sixth and seventh builds held an earlier district on the same spot (`Under_D1_Arch` and
 `Under_D1_ArchHomes`). The module no longer asks for those two levels.
 
@@ -1086,11 +1102,39 @@ loaded. The module counts the four levels among the always-loaded ones. Two drop
 free: `E04_DistantView_A_02` and `E04_Theater_Stuido_00`. No slot of these four has been seen loading in game.
 
 The way in from the upper city is the gate E2, the last entry of `rooms/list.lua`. Its level is `Under_P2`, so only
-a pak that holds that level opens it. The module opens it once `Under_P2` and `E04_Area02_Object_A_01` read loaded
-and visible. It hides one piece of SB, the sign `Deco/Sign/030_A_SM` of `E04_Area02_Object_A_01`'s `Actor_0`
-(`StaticMeshComponent_139`, a whole component with collision). The sign stands on the walk from the rim of the upper
-street (`MainStreet_00`) to the first step of district 2's stair tower, about 0.5 m from the rim's walked point at
-(-7812, 5712, -167), which is the waypoint `E2`. The stair goes down from -167 to the E2 Court at -1075.
+a pak that holds that level opens it.
+
+From the fourteenth build E2 goes in through SB's own door in the yard of the `MainStreet_00` underpass, the door SB
+names ENTRANCE. SB ships it closed: the shutter unit `Architecture/Door/031_C_SM` (`E04_Area02_Object_A_01`,
+`Actor_0`, `StaticMeshComponent_96`, Static with baked light, BlockAll) in the wall shell
+`Architecture/Xion/001_A_SM` (the `StaticMeshActor` `001_A_SM184_8` of `E04_Area02_Floor_A_01`). These are E2's two
+rows. `Under_P2` holds SB's open door `Architecture/Door/031_G_SM` at the unit's place, mirrored. SB's two crates in
+the yard stay where SB put them. The door opens on the side free of them.
+
+Behind the door about 21 m of new walk lead to lane A of the stair tower: a landing at -307 behind the wall, a walk
+along it, a short flight and a corridor under the underpass at -442, then the tower's opened face into lane A. The
+walls and ceilings are SB's `Building_003` pieces with the tower walls' materials, with SB's ceiling plane
+`Ceiling/003_B_SM` under each ceiling, as SB covers its own walks. Four of SB's covered lamps `Lamp/021_B` light
+it. The way has one floor per walk. Nothing in it is a teleport or a black passage. The way of the thirteenth build
+from the rim of the upper street, past SB's sign `Deco/Sign/030_A_SM`, is gone. The sign stands again as SB placed it.
+
+The wall shell needs a doorway. `Under_P2` holds a copy of SB's `001_A_SM` with only the door's opening cut
+(`/Game/SBO_World/E2Bake/001_A_SM_E2`, the actor `P2S00001_A_SM_E2`) at the shell's place. Its light is a lightmap
+of its own, baked from SB's lights round the shell (`Under_P2_BuiltData`, 512 by 512). In the build the baked light
+reached 0.82 of SB's on the mean. Only the game shows how it looks. Its three sections collide, as SB's do. The
+module hides SB's shell and shows the copy only while E2 is open ([What is hidden](#what-is-hidden)). With E2 shut
+or the rooms off SB's shell is back and the copy is hidden.
+
+The module opens E2 once `Under_P2`, `E04_Area02_Object_A_01` and `E04_Area02_Floor_A_01` read loaded and visible
+and the copy is found. The waypoint `E2` is SB's yard floor at (-7095.9, 5866.5, -307.3), 1.5 m in front of the door on
+its middle line. EVE reaches the yard from the upper street down SB's east stair. The join check of the layout
+reaches all 116 walk targets and all 28 NPC places from G18 and from this E2. `Under_P2` holds 1,202 pieces, 47
+lights and the copy in the fourteenth build.
+
+Known open points: SB stores the blocking volume `BlockingVolume_FirstGuideAction4` of `E04_Area01_A_LD_Visible`
+over most of the landing with its collision off. What turns it on in SB was not read. Two of SB's road pieces on the
+tower face stand 2 cm off the cut wall. SB's floor debris `Rubble/008_B` runs 1.2 m onto the landing. Nothing of the
+fourteenth build ran in game.
 
 The districts' NPC places hold editor markers only. The module puts no NPC there yet. The recovery's box under the
 plate (`D.UNDER` in `data.lua`) does not cover districts 2 to 5: there a fall is caught at the city's floor, Z -3275.
@@ -1199,11 +1243,11 @@ What the 47 level-design levels hold, read in the paks of build 26123051:
 
 The same as with the rooms pak. The rooms open as before. The recovery catches EVE under Z -3275 while the zone is
 `Zone_SBO_Xion` and waits while it is another. The levels line counts the 34 volume levels apart (38 with the tenth
-to thirteenth builds). The look lines say what wakes up ([What the log shows](#what-the-log-shows)). Nothing pins the pak's version:
+to fourteenth builds). The look lines say what wakes up ([What the log shows](#what-the-log-shows)). Nothing pins the pak's version:
 `coop xion status` prints `pak 1203_1501548`, `pak 1203_1546008` for the second build, `pak 1863_1918741` for the
 third, `pak 2719_2331195` for the fourth, `pak 2303_2267202` for the fifth, `pak 2560_2610974` for the sixth, `pak
 2560_2612399` for the seventh, `pak 2999_4509629` for the eighth, `pak 2987_4387443` for the ninth and `pak
-2987_4433912` for the tenth, `pak 3915_7551985` for the eleventh, `pak 3915_7543095` for the twelfth and `pak 4131_8546324` for the thirteenth.
+2987_4433912` for the tenth, `pak 3915_7551985` for the eleventh, `pak 3915_7543095` for the twelfth, `pak 4131_8546324` for the thirteenth and `pak 4621_9347889` for the fourteenth.
 
 ### What is not known
 
@@ -1464,9 +1508,9 @@ underground and 47 of the 50 level-design sublevels.
   open with 62 rows, the level line reads `171 listed, 137 of 137`, the five newer doors are waypoints and `coop off`
   puts the 62 rows back. With the seventh build's 173 levels the level line reads `173 listed, 139 of 139` and the
   fifteen open with G18 shut. With the eighth build's 174 levels the level line reads `174 listed, 140 of 140`, the
-  sixteen open with 68 rows, G18 is a waypoint and `coop off` puts the 68 rows back. With the eleventh build's 178
-  levels the level line reads `178 listed, 140 of 140`, the seventeen open with 69 rows, E2 is a waypoint and
-  `coop off` puts the 69 rows back.
+  sixteen open with 68 rows, G18 is a waypoint and `coop off` puts the 68 rows back. With the fourteenth build's 178
+  levels the level line reads `178 listed, 140 of 140`, the seventeen open with 70 rows, E2's shell copy is found,
+  E2 is a waypoint and `coop off` puts the 70 rows back and hides the copy.
 - `recover_test.lua`: the ground point, the fall with its black and the move two passes later, a black that is not
   shown, the move dropped or held back like a check, each guard, the check on the world's time, the two failures
   that stop the recovery, then the death with score attack's respawn cases and this module's own (no death screen
@@ -1477,20 +1521,22 @@ underground and 47 of the 50 level-design sublevels.
 - `engine_test.lua`: the UE4SS calls over fake objects, the recovery's included: one read of EVE a pass, no stop call
   after a refused teleport, the black's call and its three answers, the respawn's request, the death screen hidden
   and shown again. No wall call is left. For a piece of a doorway: found by its names and refused for another
-  class, mesh, place or instance count, a whole component hidden with its two values read first, an instance
+  class, mesh, place or instance count, a copy found in a level of the rooms' folder by its full mesh path, a whole component hidden with its two values read first, an instance
   scaled to nothing where it stands, a piece that reads hidden already refused, the put-back and no call on an
   object that is gone.
-- `rooms/list_test.lua`: the fifteen rooms, G18 and E2, their 69 rows as the level dumps gave them, 29 whole
-  components and 40 instances of 31 components in 14 sublevels, no piece twice, each twin of
-  `E04_Area02_Object_D_04` listed, `beside` at the three rooms that need it, G18's six pieces in order, E2's sign,
-  each door, G18 and E2 a waypoint.
+- `rooms/list_test.lua`: the fifteen rooms, G18 and E2, their 70 rows as the level dumps gave them, 30 whole
+  components and 40 instances of 31 components in 15 sublevels, no piece twice, each twin of
+  `E04_Area02_Object_D_04` listed, `beside` at the three rooms that need it, G18's six pieces in order, E2's door
+  unit, its shell named by component and its copy, each door, G18 and E2 a waypoint.
 - `rooms/rooms_test.lua`: one line and no read with a pak that has no room, the five rooms opened in one pass, a
   room that waits for a level and closes after 30 looks, a row not found, a row that cannot be hidden with the rows
   before it put back, the put-back with a world that still stands and with one that is gone, `coop xion rooms`,
   the store's line and the sweep, a store that raises, a level read that raises, a pak of the fourth build that
   opens eleven rooms and names none of the other three, all fifteen with the fifth, G18 shut with the seventh, then
   G18 with the eighth: it waits for `Under_P1_Streets`, then opens its six rows. E2 stays shut with the eighth and
-  opens with the eleventh: it waits for `Under_P2`, then hides its sign.
+  without its copy. With the fourteenth it waits with the copy hidden, then hides SB's door unit and shell and shows
+  the copy. A row named by its component's full name. A room's copy hidden while the room waits, is closed, at
+  `coop xion rooms off` and at a close, shown when it opens, kept in the store and put back by a Lua load.
 - `tests/native/world/maps/sboxion/sboxion_test.cpp`: one case for each guard of the two requests, the answer word,
   the status line and the log lines, the inside flag and the `life=` word on each form of the line.
 - `tests/native/rows/rows_test.cpp` runs the batch on the row engine. `tests/native/link/protocol_test.cpp` parses
