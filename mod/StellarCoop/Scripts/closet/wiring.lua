@@ -524,16 +524,27 @@ end
 -- screen, so it can freeze play): the paths the stock read would load (Stock.wanted, a find that walks nothing:
 -- core/unreal.lua's object_at) are asked async first through closet/equip/studio.lua's Studio.load_async with EVE as
 -- world context and callback target, then polled (Studio.done_loading), STOCK_BUDGET s a frame, for at most
--- STOCK_WAIT s (Stock.preload). The read then finds them in memory. No EVE, no proof of the soft path, no flag table
--- or a call that raises: the read as before. The probe and the read still read the tables in their frames.
+-- STOCK_WAIT s (Stock.preload). The read then finds them in memory. No proof of the soft path, no flag table or a
+-- call that raises: the read as before. The probe and the read still read the tables in their frames.
+-- tests/lua/main/idle_test.lua (26 StaticFindObject calls in an idle world with no pawn: 8 walks of the read's finds,
+-- 18 of the cut hairs' string tables): with no EVE the read ran at once. object_at cannot tell a path in memory
+-- without her pawn, so each of its finds walked the object array (25 to 35 ms a path not in memory). Now the read
+-- waits for EVE in a world; a page that opens first reads at once (M.closet_packs.once). One line says how long it
+-- waited once she comes.
 local STOCK_WAIT=10
+local eve_wait=nil -- os.clock() when the stock began to wait for EVE in this world, or nil.
 local function stock_preloaded()
     if not (Stock.preload and Stock.steps and Studio.load_async and Studio.done_loading) then return true end
     if not stock_step then
         local U=require('core.unreal')
         local pc=U.controller()
         local eve=pc and U.valid(pc:K2_GetPawn())
-        if not eve then return true end
+        if not eve then eve_wait=eve_wait or os.clock(); return false end
+        if eve_wait then
+            say(('closet stock: the read waited %.1f s for EVE in this world (no walk without her pawn)')
+                :format(os.clock()-eve_wait))
+            eve_wait=nil
+        end
         local uuid=0
         local function find(p) return stock_find(p,step_pc) end
         local env=stock_env({soft=0,walk=0})
@@ -625,7 +636,7 @@ local function packs_tick()
     end
     hud_was=hud
     if not hud then -- A load: the preload and the read start again in the next world.
-        stock_step,stock_work=nil,nil
+        stock_step,stock_work,eve_wait=nil,nil,nil
         if phase=='stock read' then phase='stock' end
     end
     if not ready and not phase then M.closet_packs.begin(); phase='read' end

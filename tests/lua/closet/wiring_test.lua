@@ -423,6 +423,55 @@ local tests = {
         package.loaded['closet.head.stock'] = was
         ok(good, why)
     end,
+    -- tests/lua/main/idle_test.lua (26 StaticFindObject calls in an idle world with no pawn): with no EVE the stock read
+    -- waits. No probe, no read, no walk and no line until she comes; then the preload begins with one line on the wait.
+    the_stock_read_waits_for_eve_in_a_world = function()
+        local U = require('core.unreal')
+        local controller, walk = U.controller, StaticFindObject
+        local stock, studio = package.loaded['closet.head.stock'], package.loaded['closet.equip.studio']
+        local pawn, walks, probes, preloads, reads = nil, 0, 0, 0, 0
+        local pc = {K2_GetPawn = function() return pawn end}
+        U.controller = function() return pc end
+        StaticFindObject = function() walks = walks + 1 end
+        package.loaded['closet.head.stock'] = {loc_key = function() end, env = function() return {} end,
+            steps = function(_, o)
+                if o and o.mode == 'wanted' then probes = probes + 1; return function() return true, {} end end
+                return function() reads = reads + 1; return true, {} end, {steps = 1, units = 1, slowest = 0}
+            end,
+            preload = function() preloads = preloads + 1; return function() return true end end}
+        package.loaded['closet.equip.studio'] = {load_async = function() end, done_loading = function() return true end,
+            new = function()
+                local function none() end
+                return {tick = none, stop = none, show = function() return true end, forget = none, lily_worn = none,
+                    comrade_worn = function(k) return k .. '.fit' end}
+            end}
+        local good, why = pcall(function()
+            local M, _, logged, given = wire({}, {['closet.head.stock'] = true, ['closet.equip.studio'] = true})
+            given.step_done = true
+            M.closet.tick()
+            M.hud_shown = true
+            for _ = 1, 4 do M.closet.tick() end
+            eq(probes, 0, 'no probe') eq(preloads, 0, 'no preload') eq(reads, 0, 'no read') eq(walks, 0, 'no walk')
+            for _, l in ipairs(given.printed or {}) do ok(not l:find('closet stock', 1, true), l) end
+            eq(given.dress.packs(true), false, 'the restore waits with the read')
+            pawn = {type = function() return 'UObject' end, IsValid = function() return true end}
+            M.closet.tick()
+            eq(probes, 1, 'EVE: the probe') eq(preloads, 1, 'EVE: the preload')
+            local said = 0
+            for _, l in ipairs(given.printed or {}) do
+                if l:find('closet stock: the read waited %d+%.%d s for EVE in this world %(no walk without her pawn%)')
+                then said = said + 1 end
+            end
+            eq(said, 1, 'one line on the wait')
+            M.closet.tick()
+            M.closet.tick()
+            eq(reads, 1, 'then the read')
+            same(logged, {}, 'no part raised')
+        end)
+        U.controller, StaticFindObject = controller, walk
+        package.loaded['closet.head.stock'], package.loaded['closet.equip.studio'] = stock, studio
+        ok(good, why)
+    end,
     -- Review of 57f3c169: the hints' key icons load one a frame on the title screen only, never in a world (a load of
     -- about 55 ms there is a frame over 16 ms in play), on a loading screen or in a photo.
     the_key_icons_preload_on_the_title_screen_only = function()
