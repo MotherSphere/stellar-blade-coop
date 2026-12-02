@@ -74,6 +74,9 @@ end
 List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks that read a raw key [game logs 1 Dec].
 List.DESCS={'Text_Desc'} -- SB's detail description block (B13: it read <Item_FaceAccessory_Bayonetta_002_Content>).
 List.NAME_SLICE=25 -- SB rows whose names a pass over the same rows reads (about 100 rows: all in 4 passes).
+-- Perf round 9 (run23: list 20-55 ms at an open and at SB's sort, every row's ItemName read): on new rows, only the
+-- rows not read before in this list, at most NAME_NEW a pass; the slices read the rest in turn.
+List.NAME_NEW=30
 List.AHEAD=12 -- Rows past the last drawn entry whose icons load: one page ahead (SB's list draws about 9).
 -- Rows a fill adds a step (perf round 3, run17: the first Nano Suit open's fill took 106 ms in one pass). The page
 -- steps a running fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
@@ -314,20 +317,31 @@ function List.new(o)
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
     local rows_key=nil -- SB's rows at the last names pass: their count, first and last object.
     local rows_at=0 -- The next row of the slice read on a pass over the same rows.
+    local named_at={} -- [address]: SB's rows of this list whose name was read (perf round 9).
     local function name_rows(lv,sb)
         local changed=false
-        -- Perf round: new rows (count, first or last object) are all read; a pass over the same rows reads a slice of
+        -- Perf round: new rows (count, first or last object) are read; a pass over the same rows reads a slice of
         -- List.NAME_SLICE in turn, so a key SB writes again on a kept row (no Ghidra read rules that out) gets its
-        -- words within a few passes.
+        -- words within a few passes. Perf round 9: on new rows only the ones not read before, NAME_NEW a pass.
         -- Addresses: the list holds its rows and drawn entries, so none is freed while it is read.
         local key=#sb..'|'..tostring(sb[1] and id_of(sb[1].o))..'|'..tostring(sb[#sb] and id_of(sb[#sb].o))
-        local from,to=1,#sb
-        if key==rows_key then
+        local from,to,new=1,#sb,key~=rows_key
+        if not new then
             from=rows_at<=#sb and rows_at or 1
             to=math.min(#sb,from+List.NAME_SLICE-1)
         end
+        local read=0
+        for i=from,to do
+            local x=sb[i].o
+            local at=id_of(x)
+            if not (new and named_at[at]) then
+                if names.item(x) then changed=true end
+                named_at[at]=true
+                read=read+1
+                if new and read>=List.NAME_NEW then to=i; break end
+            end
+        end
         rows_key,rows_at=key,to+1
-        for i=from,to do if names.item(sb[i].o) then changed=true end end
         if changed then pcall(function() lv:RegenerateAllEntries() end) end
         local shown,bits={},{}
         pcall(function()
@@ -673,7 +687,7 @@ function List.new(o)
         -- Under a closet page the state stays as before it: a region page shows SB's list frame over the grid itself.
         if not hiding() then up=inven:IsVisible() end
         if not up then note_button(set,m); return off(set) end
-        if named(lv,l_named)~=lname then kept,filled,lname,pend=({}),false,l_named.full,nil end
+        if named(lv,l_named)~=lname then kept,filled,lname,pend,named_at=({}),false,l_named.full,nil,{} end
         l_at=id_of(lv)
         local sb,mine=split(lv)
         name_rows(lv,sb)
@@ -726,7 +740,7 @@ function List.new(o)
     -- Every kept object dropped with no engine call (the master may be freed); the row class stays.
     function self.forget()
         kept,kind,filled,dirty,lname,hid,up,rows_key,l_at,memo,pend=({}),nil,false,false,nil,nil,false,nil,nil,{},nil
-        wk,bk={},{}
+        wk,bk,named_at={},{},{}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
     end

@@ -167,10 +167,35 @@ return run('list', {
         for _ = 1, 3 do l.tick() end
         List.NAME_SLICE = slice
         eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'a key put back on a kept row: words within 3 passes of 1')
-        p.lv.items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
-        table.insert(p.lv.items, 3, F.row(9))
+        -- Perf round 9: a rebuild reads its new rows at once (a kept row in its turn, as above).
+        local new = F.row(9)
+        new.ItemName = '<Item_BS_Bayonetta_01_Name>'
+        table.insert(p.lv.items, 3, new)
         l.tick()
-        eq(p.lv.items[2].ItemName, 'Bayonetta Suit 01', 'rows rebuilt: read again')
+        eq(new.ItemName, 'Bayonetta Suit 01', 'rows rebuilt: the new row read at once')
+    end,
+    -- Perf round 9 (run23: list 20-55 ms at an open and at SB's sort): SB's sort of the same rows reads no name; new
+    -- rows are read NAME_NEW a pass, the rest in the slices that follow.
+    sbs_sort_of_named_rows_reads_no_name = function()
+        F.reset()
+        local p = F.page({items = sb(100), focused = 1})
+        local reads = 0
+        for _, x in ipairs(p.lv.items) do
+            local name = x.ItemName
+            x.ItemName = nil
+            setmetatable(x, {__index = function(_, k) if k == 'ItemName' then reads = reads + 1; return name end end,
+                __newindex = function(t, k, v) if k == 'ItemName' then name = v else rawset(t, k, v) end end})
+        end
+        local l = make(p)
+        l.tick()
+        ok(reads <= List.NAME_NEW + 2, reads .. ' names read at the open (the rows, then the selected one)')
+        for _ = 1, 6 do l.tick() end
+        reads = 0
+        local items = p.lv.items
+        local n = #items
+        for i = 1, n // 2 do items[i], items[n + 1 - i] = items[n + 1 - i], items[i] end -- SB's sort: the same rows.
+        l.tick()
+        ok(reads <= 1, reads .. " names read after SB's sort (100 before; one: the refill's template row, List.PROPS)")
     end,
     -- Schizo, 1 Dec 2026: the face accessory list still showed <Item_FaceAccessory_Bayonetta_001_Name>. A drawn entry
     -- that kept the key it drew gets the words on its own text block, once a set of drawn entries.
