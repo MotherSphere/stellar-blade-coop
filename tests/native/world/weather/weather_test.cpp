@@ -41,5 +41,55 @@ int main() {
   // 4. The bench's wxt= line: frame p50, p95, p99 in us and the frame count of the window.
   assert(weather::bench_line(16667, 17012, 33340, 3598) == "wxt=p50=16667 p95=17012 p99=33340 n=3598");
   assert(weather::bench_line(0, 0, 0, 0) == "wxt=p50=0 p95=0 p99=0 n=0");
+
+  // 5. The toxic tick: armed at amount 0.5, kept down to 0.4, one tick every 2 s while EVE is exposed.
+  using weather::toxic::due;
+  weather::toxic::Tick t{};
+  weather::toxic::Input in{};
+  in.amount = 0.49f, in.exposed = true, in.eve_present = true;
+  assert(!due(t, in) && !t.armed); // Below the arm level.
+  in.amount = 0.5f;
+  assert(due(t, in) && t.armed); // Arms and ticks at 0 ms.
+  in.now_ms = in.exposed_at_ms = 1999;
+  assert(!due(t, in));
+  in.now_ms = in.exposed_at_ms = 2000;
+  assert(due(t, in));
+  in.amount = 0.45f, in.now_ms = in.exposed_at_ms = 4000;
+  assert(due(t, in) && t.armed); // Still armed between 0.4 and 0.5.
+  in.amount = 0.39f, in.now_ms = in.exposed_at_ms = 6000;
+  assert(!due(t, in) && !t.armed); // Disarmed under 0.4.
+  in.amount = 0.45f, in.now_ms = in.exposed_at_ms = 8000;
+  assert(!due(t, in) && !t.armed); // Not armed again under 0.5.
+
+  // Each pause, a stale exposure, no EVE and a pending death give no tick; low HP is not a condition.
+  auto fresh = [](uint64_t now) {
+    weather::toxic::Input i{};
+    i.amount = 1.0f, i.exposed = true, i.eve_present = true, i.now_ms = now, i.exposed_at_ms = now;
+    return i;
+  };
+  bool weather::toxic::Input::*pauses[] = {&weather::toxic::Input::theater, &weather::toxic::Input::dialogue,
+                                           &weather::toxic::Input::photo, &weather::toxic::Input::frozen,
+                                           &weather::toxic::Input::pending_death};
+  for (auto pause : pauses) {
+    weather::toxic::Tick p{};
+    auto i = fresh(10000);
+    i.*pause = true;
+    assert(!due(p, i));
+    i.*pause = false;
+    assert(due(p, i)); // Ticks once the pause ends.
+  }
+  {
+    weather::toxic::Tick p{};
+    auto i = fresh(10000);
+    i.exposed = false;
+    assert(!due(p, i)); // Under cover.
+    i.eve_present = false, i.exposed = true;
+    assert(!due(p, i)); // No EVE.
+    i = fresh(10000);
+    i.exposed_at_ms = 8999; // Exposure 1001 ms old.
+    assert(!due(p, i));
+    i.exposed_at_ms = 9000; // 1000 ms old: still fresh.
+    assert(due(p, i));
+  }
   return 0;
 }
