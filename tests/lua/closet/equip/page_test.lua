@@ -520,8 +520,8 @@ return run('page', {
             if how == 'click' then p.click('left') else press() end
             same(s.preset_wears, {1}, how) eq(p.showing(), false, how .. ': every page closed')
             same(B.focuses, {'presets'}, how) eq(s.W.inven.vis, 1, how .. ": SB's grid as it was")
-            -- Back on the list goes to the grid too.
-            s.now = 1
+            -- Back on the list goes to the grid too (after the grid's B25 settle, which focuses our tile again).
+            s.now = 1 + EquipPage.SETTLE
             B.focus_id = 'presets'; p.tick()
             if how == 'click' then B.focus_id, B.hover_id = nil, 'presets'; p.tick() end
             press()
@@ -755,6 +755,43 @@ return run('page', {
         eq(W.title.t, 'Presets')
         p.stop()
         eq(W.title.t, 'SB name', 'coop off') eq(skill.vis, 0)
+    end,
+    -- B25 (game check of 9c3b2088): Delete -> Yes closed the Presets page back to the grid on the Presets tile; SB's
+    -- list close then wrote 'No equipped Earrings.' over the tile's texts and they never came back. The tile's texts
+    -- are written again while the grid settles after the stack closes.
+    our_tile_texts_come_back_after_sb_writes_over_them_at_a_page_close = function()
+        local p, s, _, _, _, B, R = on_button({FullOutfit = 'x'}, 'presets')
+        local W = s.W
+        B.focus_id = 'presets'; s.now = s.now + require('closet.equip.list').QUIET; p.tick()
+        p.pad('select')
+        R.sel = R.rows[2]
+        p.pad('select')
+        s.K.at = 'delete'; p.pad('select')
+        same(opened(s), {'open_confirm', {delete = 1}})
+        s.K.at = 'yes'; p.pad('select')
+        eq(s.deletes, 1) eq(p.showing(), false, 'every page closed')
+        eq(B.focuses[#B.focuses], 'presets', 'the focus back on the Presets tile')
+        s.now = s.now + 0.05; p.tick()
+        eq(W.title.t, 'Presets', 'the tile at the close')
+        -- SB's InvenClose writes its last tile into the panel frames later: the tile's texts again within a TICK.
+        W.title.t, W.desc.t = 'Earrings', 'No equipped Earrings.'
+        for _ = 1, 2 do s.now = s.now + 0.1; p.tick() end
+        eq(W.title.t, 'Presets', 'the tile again') eq(W.desc.t, T.en.closet.equip.tiles.presets)
+        -- SB's close takes the keys' focus onto its last tile: ours again, its texts again.
+        local n = #B.focuses
+        B.focus_id = nil; W.title.t = 'Earrings'
+        s.now = s.now + 0.1; p.tick()
+        eq(#B.focuses, n + 1) eq(B.focuses[#B.focuses], 'presets', 'our tile focused again')
+        B.focus_id = 'presets'
+        for _ = 1, 2 do s.now = s.now + 0.1; p.tick() end
+        eq(W.title.t, 'Presets', 'the tile again after the focus came back')
+        eq(count(s.logs, "equip: the grid after the presets page closed: SB's tile took the focus, ours again"), 1)
+        -- Past SETTLE s (or after an input) SB's tile keeps the focus it takes.
+        s.now = s.now + EquipPage.SETTLE; p.tick()
+        n = #B.focuses
+        B.focus_id = nil
+        for _ = 1, 3 do s.now = s.now + 0.1; p.tick() end
+        eq(#B.focuses, n, 'no focus taken back after the settle')
     end,
     -- B5 (game check of 30fbada4): the grid on the Presets tile kept SB's 'No equipped Earrings.' (SB's empty-slot
     -- message over its collapsed item box): the tile's texts drawn, the message Hidden, one line a tile.
@@ -1735,8 +1772,7 @@ return run('page', {
         L.sort = 0; p.tick() -- SB's cycle wrapped.
         eq(p.sort(), 'custom') same(s.tops, {false, true}, 'the first tick off, then the top hold on')
         eq(s.W.lv.vis, HIDDEN, "SB's ListView hidden under ours") same(s.R.opens, {'custom'})
-        same(ids_of(s.R.rows), {'custom:x', 'custom:y', 'sort'}, 'only the custom outfits, then Sort: Stock')
-        eq(s.R.rows[3].text, 'Sort: Stock')
+        same(ids_of(s.R.rows), {'custom:x', 'custom:y'}, 'only the custom outfits (B23: no Sort: Stock row)')
         eq(held(s), 1, "every SB action held: no Confirm reaches SB's equip")
         local items = #s.W.lv.items
         -- Triangle (kept by the top hold, counted): Stock.
@@ -1777,7 +1813,7 @@ return run('page', {
         eq(p.sort(), nil, "SB's own modes")
         L.sort = 0; p.tick()
         eq(p.sort(), 'custom', 'the Earring cycle wrapped: Custom')
-        same(ids_of(R.rows), {'custom:e', 'sort'}) eq(R.rows[1].slot, 'EarringL')
+        same(ids_of(R.rows), {'custom:e'}, 'B23: no Sort: Stock row') eq(R.rows[1].slot, 'EarringL')
         R.sel = R.rows[1]; p.tick()
         eq(p.key('select'), true)
         same(map(s.wears[#s.wears]), {FullOutfit = 'x', EarringL = 'e'}, 'worn with the look') same(R.marked, {'EarringL', 'e'})
@@ -1925,11 +1961,11 @@ return run('page', {
         eq(p.sort(), 'custom', "SB's cycle wrapped: Custom")
         local w = ours()
         ok(w, "our ListView in SB's list") eq(w:IsVisible(), true)
-        same(names(w), {'', '', 'Sort: Stock'}, 'the two custom outfits (no text in the fake), Sort: Stock')
+        same(names(w), {'', ''}, 'the two custom outfits (no text in the fake)')
         eq(W.lv.vis, HIDDEN, "SB's ListView hidden") eq(W.inven.vis, 4, "SB's list frame shown")
         local seen = 0
         for _, l in ipairs(s.logs) do
-            if l:find("^equip: Custom sort open: 3 rows, our list shown, SB's list hidden") then seen = seen + 1 end
+            if l:find("^equip: Custom sort open: 2 rows, our list shown, SB's list hidden") then seen = seen + 1 end
         end
         eq(seen, 1, 'one line at the Custom open')
         -- SB's refill shows its ListView again: hidden again, our list kept.
@@ -1994,7 +2030,7 @@ return run('page', {
             eq(#W.root.children, 0, 'nothing of ours in the root canvas')
             eq(#W.overlay.children, 2, "SB's ListView and ours in SB's list's panel")
             local lv = W.overlay.children[2]
-            ok(lv ~= W.lv and #lv.items == 3, 'our ListView with our rows (2 outfits, Sort: Stock)')
+            ok(lv ~= W.lv and #lv.items == 2, 'our ListView with our rows (2 outfits)')
             same(lv.Slot.SetHorizontalAlignment_v, 3) same(lv.Slot.SetVerticalAlignment_v, 3)
             same(lv.Slot.SetPadding_v, W.lv.Slot.Padding, "SB's ListView's place")
             local shown = 0
@@ -2214,18 +2250,26 @@ return run('page', {
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick() eq(p.sort(), 'stock')
         eq(#lines('page entry custom closed: sort step to Stock'), 1, 'one line a cause')
     end,
-    -- The Custom list's Sort: Stock row steps by pad, key and click; a SortIndex change under a closet sort (SB's sort
-    -- clicked past the top hold) steps too.
-    sort_row_and_sbs_click_step = function()
-        for _, how in ipairs({'pad', 'key', 'click'}) do
-            local p, s, L, _, _, _, R = make({})
-            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
-            R.sel = R.rows[3]; p.tick()
-            if how == 'pad' then p.pad('select') elseif how == 'key' then p.key('select') else p.click('left') end
-            eq(p.sort(), 'stock', how) eq(#s.wears, 0, how .. ': nothing worn')
-            L.sort = 1; p.tick()
-            eq(p.sort(), nil, how .. ': a SortIndex change steps')
-        end
+    -- B23 (game check of 9c3b2088): no Sort: Stock row on the Custom list (it drew as an outfit row with a hanger
+    -- glyph). A left click on the 'Sort: <name>' hint steps Custom to Stock, then to SB's own sort; a SortIndex
+    -- change under a closet sort (SB's sort clicked past the top hold) steps too.
+    sort_hint_click_and_sbs_click_step = function()
+        local p, s, L, _, _, _, R = make({})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        for _, r in ipairs(R.rows) do ok(r.action ~= 'sort', 'no Sort row on the Custom list') end
+        s.hint_hover = 'sort'
+        eq(p.click('left'), true)
+        eq(p.sort(), 'stock', 'a click on the Sort hint') eq(#s.wears, 0, 'nothing worn')
+        eq(count(s.logs, 'equip: closet sort step from custom: a click on the Sort hint'), 1)
+        s.now = s.now + EquipPage.CLICK_SAME + 0.01
+        eq(p.click('left'), true)
+        eq(p.sort(), nil, "a click again: SB's own sort")
+        s.hint_hover = nil
+        L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        L.sort = 1; p.tick()
+        eq(p.sort(), 'stock', 'a SortIndex change steps')
     end,
     -- No Sort row on SB's list (game check of aae42b6a: it sat between Lily's stock outfits and her CNS rows).
     -- The Triangle hint and SortIndex still step Custom, then Stock, then SB's own sort.
@@ -2262,10 +2306,10 @@ return run('page', {
         local p, s, L = make({}, nil, {hints = H})
         L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick(); p.tick()
         local line = shows[#shows]
-        same(line[#line], {'Sort: Custom', 'UI_FaceButton_Top'}, 'first in reading order')
+        same(line[#line], {'Sort: Custom', 'UI_FaceButton_Top', id = 'sort'}, 'first in reading order')
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick(); p.tick()
         line = shows[#shows]
-        same(line[#line], {'Sort: Stock', 'UI_FaceButton_Top'})
+        same(line[#line], {'Sort: Stock', 'UI_FaceButton_Top', id = 'sort'})
         -- Leaving the Nano Suit list ends the closet's sort.
         L.kind = nil; p.tick()
         eq(p.sort(), nil)
@@ -3948,17 +3992,12 @@ return run('page', {
             eq(s.W.main.vis, HIDDEN, how .. ": SB's tab strip hidden under the page") eq(R.up, false)
             eq(p.pad('back'), true)
             eq(p.sort(), 'custom', how .. ': still Custom') eq(R.up, true, how .. ': the Custom list again')
-            same(ids_of(R.rows), {'custom:x', 'custom:y', 'sort'}, how .. ': its rows')
+            same(ids_of(R.rows), {'custom:x', 'custom:y'}, how .. ': its rows')
             eq(s.W.inven.vis, 4, how) eq(s.W.main.vis, 4, how) eq(s.W.lv.vis, HIDDEN, how .. ": SB's ListView hidden")
             -- The camera: C (cam_mode) turns it on and off; its keys take right in camera mode.
             eq(p.key('cam_mode'), true) eq(c.on, true, how .. ': the camera works in Custom') eq(held(s), 1)
             eq(p.key('right'), true) same(c.words, {'light_right'}, how .. ': right moves the light, no preset step')
             eq(p.key('back'), true) eq(c.on, false, how .. ': back leaves the camera') eq(p.sort(), 'custom')
-            -- The Sort: Stock row: no Colour page.
-            R.sel = R.rows[3]; p.tick()
-            ok(not hint(s, 'colour'), how .. ': no Colour hint on the Sort row')
-            local n = #s.opens
-            p.key('right') eq(#s.opens, n, how .. ': no page')
         end
     end,
     -- Game check of 28aab25a: on the Colour page opened from a Custom row SB's detail panel (its title and text) drew

@@ -57,11 +57,10 @@
 --     (o.pause_top) is on while a closet sort is: SB's sort presses (Triangle, SB's keyboard key) are kept from SB
 --     and counted (o.top_presses): one goes to Stock (SB's rows and our unowned stock rows only:
 --     filter 'stock'), the next back to SB's own sort, at the mode SB had. Without the top hold each SortIndex change
---     is the step, as is a SortIndex change under a closet sort (SB sorted past the hold: a click). The Custom list
---     ends with a 'Sort: Stock' row (select, a click) that steps too. Select, hover and back on it work as on a
---     region page (back: SB's own sort again). SB's list carries a Sort row too (rows.lua's sort_row, before our
---     outfits): 'Sort: Custom' in SB's modes, 'Sort: <SB's default>' in Stock; select or a click on it steps (the mouse's
---     way in and out). A SortIndex that does not read on an open Nano Suit list is said once.
+--     is the step, as is a SortIndex change under a closet sort (SB sorted past the hold: a click). No Sort row on
+--     the Custom list or SB's list (B23): a click on the 'Sort: <name>' hint steps (the mouse's way out of Custom and
+--     Stock). Select, hover and back on the Custom list work as on a region page (back: SB's own sort again). A
+--     SortIndex that does not read on an open Nano Suit list is said once.
 --     Leaving the Nano Suit list ends the closet's sort. The hint line shows 'Sort: <name>' with SB's Triangle glyph.
 --     The Custom list stands in for SB's ListView alone (closet/equip/region_list.lua INTO): SB's list frame with its
 --     header, SB's tab strip and hint bar stay; SB's sort label (the one text of WB_Equip_Inven SB's own sort step
@@ -218,6 +217,10 @@ EquipPage.WARM=3
 -- move them: SENSE s after a pad word, a key, a click or a held key, D-pad or pad bit, after a page opened or closed,
 -- and while a click waits for its focus or hover. Between, the frame keeps their last read.
 EquipPage.SENSE=0.3
+-- B25 (game check of 9c3b2088): s after the page stack closes onto our tile in which SB's list close (our InvenClose)
+-- may still write its last tile into the detail panel or take the keys' focus: every frame reads, the tile's texts
+-- are written again each TICK, the focus goes back to our tile while no input came since the close.
+EquipPage.SETTLE=1
 local HIDDEN=2 -- ESlateVisibility.
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
@@ -1011,6 +1014,7 @@ function EquipPage.new(o)
     -- The first entry hides SB's list (e.hid, e.index); false (with what it hid back) when it does not.
     local function first(e)
         pcall(tile_panel,nil) -- SB's texts back before a page or region list keeps them as SB's.
+        pace.sense.tile=nil -- B25: the panel's tile is nil now, so the tile under the closed stack is written again.
         local hidden,err=pcall(hide,e)
         if hidden then
             shown_sig=nil -- The hover rules show the look again once the stack empties.
@@ -1144,7 +1148,10 @@ function EquipPage.new(o)
                 sort_off()
                 if got~='asked' then focus_sb(e) end
             elseif e.sb=='InvenOpen' then focus_sb(nil) -- SB opened its own list under it: that list keeps the keys.
-            elseif e.region then buttons.focus(e.region) end -- The focus back on the button that opened it.
+            elseif e.region then -- The focus back on the button that opened it; the grid settles (B25).
+                buttons.focus(e.region)
+                pace.sense.settle={id=e.region,at=clock()}
+            end
         elseif e.over then -- The region page under it again.
             if kit then pcall(kit.show,false) end
             local top=stack[#stack]
@@ -1244,12 +1251,8 @@ function EquipPage.new(o)
             why('no custom earrings',"no CNS earring installed: the Earring list keeps SB's own sorts")
             return false
         end
-        -- Its last row steps to Stock: the way that needs no SB key (a click, Space, A).
-        local t=(o.words and o.words() or {}).closet
-        local eq=t and t.equip
-        if eq and eq.hints and eq.sorts then
-            rows[#rows+1]={id='sort',action='sort',text=eq.hints.sort:format(eq.sorts.stock)}
-        end
+        -- B23 (game check of 9c3b2088): no 'Sort: Stock' row (it drew as an outfit row with a hanger glyph); the
+        -- 'Sort: Custom' hint steps to Stock (Triangle, F, a click on it).
         local m=drawn_menu()
         pinned=m and {m=m,full=full(m)} or nil
         if not open_region('custom',rows) then pinned=nil; return false end
@@ -1588,7 +1591,6 @@ function EquipPage.new(o)
     local function region_select()
         local row=region.selected()
         if not row or row.header then return true end
-        if row.action=='sort' then sort_step("the Custom list's Sort row"); return true end
         if row.action=='shape' then return open(function() pm.open_shape() end) end
         if row.action=='save' then -- Save current look: saved, then its name page over the Presets list.
             local n,why=o.presets.save(nil)
@@ -2003,7 +2005,7 @@ function EquipPage.new(o)
     end
     function self.pad(word)
         if not up then return false end
-        pace.sense.at=clock()
+        pace.sense.at,pace.sense.settle=clock(),nil -- B25: an input ends the grid's settle.
         if framing then return frame_word(word) end
         if cam_on and word=='back' then return leave() end
         if on_region() then return region_word(word,true) end
@@ -2023,7 +2025,7 @@ function EquipPage.new(o)
     end
     function self.key(word)
         if not up then return false end
-        pace.sense.at=clock()
+        pace.sense.at,pace.sense.settle=clock(),nil -- B25: an input ends the grid's settle.
         if framing then -- The camera's keys move the view; C (its mode) does nothing there.
             if CAM_WORDS[word] and word~='cam_mode' then cam.word(word); return true end
             return frame_word(word)
@@ -2140,6 +2142,7 @@ function EquipPage.new(o)
         if h=='colour' and can_colour() then return colour() end
         if h=='save_preset' then return save_preset('a click') end
         if h=='region_sort' and region_sort() then return true end
+        if h=='sort' and sort and (#stack==0 or custom_only()) then sort_step('a click on the Sort hint'); return true end
         if h=='fav' and (region_fav() or fav()) then return true end
         if h=='shape' and on_shape() then return open(function() pm.open_shape() end) end
         return nil
@@ -2148,7 +2151,7 @@ function EquipPage.new(o)
     -- counted: the click came from left_clicks (the pass); the bind's left click on SB's grid is then left to it.
     function self.click(button,counted)
         if not up then return false end
-        pace.sense.at=clock()
+        pace.sense.at,pace.sense.settle=clock(),nil -- B25: an input ends the grid's settle.
         if button=='left' and not counted and #stack==0 and not framing and clicks_counted and clicks_read then
             return true
         end
@@ -2417,15 +2420,23 @@ function EquipPage.new(o)
             local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
             -- Perf round 5: whether this frame reads our tiles' focus and hover and SB's list (EquipPage.SENSE).
-            if bits~=0 or bits~=sense.bits or h~=sense.h or (o.held_keys and o.held_keys() or 0)~=0
-                or (o.nav_held and o.nav_held() or 0)~=0 then sense.at=t end
+            local inp=bits~=0 or h~=0 or (o.held_keys and o.held_keys() or 0)~=0
+                or (o.nav_held and o.nav_held() or 0)~=0
+            if inp or bits~=sense.bits or h~=sense.h then sense.at=t end
             sense.bits,sense.h=bits,h
             -- Perf round 8 (run22: f_focus 0.9 -> 5.8 and f_tile 0.4 -> 4.4 KB a pass after the click that opened the
             -- Hair Salon): a click older than CLICK_FOCUS opens nothing (each use checks that age), so it no longer
             -- keeps every frame a read frame.
             if clicked and clock()-clicked>EquipPage.CLICK_FOCUS then clicked=nil end
+            local st=sense.settle
+            -- B25: a page opened, a press after the close's own was let go or SETTLE s end the grid's settle (a pad
+            -- word, key or click ends it too: self.pad, self.key, self.click).
+            if st and not inp then st.free=true end
+            if st and (#stack>0 or inp and st.free or t-st.at>EquipPage.SETTLE) then
+                sense.settle,st=nil,nil
+            end
             local live=clean or t-sense.at<EquipPage.SENSE or sense.depth~=#stack or sense.top~=stack[#stack]
-                or refocus or clicked~=nil or click_at~=nil or sb_click~=nil or hint_wait~=nil
+                or refocus or clicked~=nil or click_at~=nil or sb_click~=nil or hint_wait~=nil or st~=nil
             local listed=sense.listed
             if live then
                 sense.depth,sense.top=#stack,stack[#stack]
@@ -2481,6 +2492,12 @@ function EquipPage.new(o)
                     f=nil
                 end
             end
+            -- B25: SB's list close took the keys' focus onto its last tile after ours went back: ours again, one line.
+            if st and f~=st.id and not sb_list_shown() then
+                buttons.focus(st.id)
+                why('settle focus '..st.id,("the grid after the %s page closed: SB's tile took the focus, ours again")
+                    :format(st.id))
+            end
             sense.f=f
             if f~=focus.id then
                 focus={id=f}
@@ -2523,8 +2540,9 @@ function EquipPage.new(o)
             local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
             -- Perf round 5: the panel again on a read frame or a tile change only. Perf round 9 (run23: f_tile 0.4 KB a
             -- pass idle): on the same tile again once a List.QUIET s (SB's refill writing over ours), not each read.
+            -- B25: while the grid settles after a page closed, each TICK (SB's list close writes its last tile late).
             if tile~=sense.tile or live and t>=(sense.tile_at or -math.huge) then
-                sense.tile,sense.tile_at=tile,t+List.QUIET
+                sense.tile,sense.tile_at=tile,t+(st and EquipPage.TICK or List.QUIET)
                 local fine_tile,e_tile=pcall(tile_panel,tile)
                 if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
             end
@@ -2581,7 +2599,8 @@ function EquipPage.new(o)
                 local t=(o.words and o.words() or {}).closet
                 local eq=t and t.equip
                 if eq and eq.hints and eq.sorts then
-                    local h=pace.hint('sort',pace.fmt('sort',eq.hints.sort,eq.sorts[sort]),'UI_FaceButton_Top')
+                    -- B23: clickable (the mouse's step out of Custom and Stock, no Sort row).
+                    local h=pace.hint('sort',pace.fmt('sort',eq.hints.sort,eq.sorts[sort]),'UI_FaceButton_Top','sort')
                     line=line or {}
                     table.insert(line,1,h)
                 end
