@@ -34,7 +34,8 @@ public:
       if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_AES_ALGORITHM, nullptr, 0) != 0) // L"AES"
         return BCRYPT_ALG_HANDLE(nullptr);
       // BCRYPT_CHAINING_MODE L"ChainingMode" set to BCRYPT_CHAIN_MODE_GCM L"ChainingModeGCM" (with its NUL).
-      if (BCryptSetProperty(alg, BCRYPT_CHAINING_MODE, reinterpret_cast<PUCHAR>(const_cast<wchar_t *>(BCRYPT_CHAIN_MODE_GCM)),
+      if (BCryptSetProperty(alg, BCRYPT_CHAINING_MODE,
+                            reinterpret_cast<PUCHAR>(const_cast<wchar_t *>(BCRYPT_CHAIN_MODE_GCM)),
                             sizeof(BCRYPT_CHAIN_MODE_GCM), 0) != 0) {
         BCryptCloseAlgorithmProvider(alg, 0);
         return BCRYPT_ALG_HANDLE(nullptr);

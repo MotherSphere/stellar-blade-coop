@@ -27,7 +27,8 @@ function Rule.read(text)
     local note,word=(f.note or ''):match('^(%d+):(%S+)$')
     return {phase=f.realm,joined=f.joined=='1',map=tonumber(f.map or '',16) or 0,region=tonumber(f.r or '',16) or 0,
         channel=tonumber(f.ch) or 0,roster=tonumber(f.n) or 0,rtt=tonumber(f.rtt) or 0,mid=tonumber(f.mid) or 0,
-        far=tonumber(f.far) or 0,err=f.err or '-',note=tonumber(note) or 0,word=word,['until']=tonumber(f['until']) or 0}
+        far=tonumber(f.far) or 0,err=f.err or '-',note=tonumber(note) or 0,word=word,
+        ['until']=tonumber(f['until']) or 0}
 end
 -- The yaw of a rotator in whole degrees 0 to 359.
 function Rule.yaw(deg) return math.floor((deg or 0)+0.5)%360 end

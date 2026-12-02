@@ -190,7 +190,8 @@ private:
       for (auto &e : roster_)
         if (e.second.id == m.id)
           who = e.second.name;
-      lines_.push_back(std::string("chat ") + (m.scope ? "channel" : "say") + " " + who + ": " + clean(m.text, kMaxChat));
+      lines_.push_back(std::string("chat ") + (m.scope ? "channel" : "say") + " " + who + ": " +
+                       clean(m.text, kMaxChat));
       break;
     }
     case kNotice:

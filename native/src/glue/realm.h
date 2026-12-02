@@ -191,7 +191,7 @@ public:
       coop::mmo::Presence p = place_;
       p.map = realm_.map();
       p.x = r.at[0], p.y = r.at[1], p.z = r.at[2];
-      p.yaw = static_cast<uint16_t>((uint32_t(r.at[3] % 360) * 65536u) / 360u);
+      p.yaw = static_cast<uint16_t>((uint32_t((r.at[3] % 360 + 360) % 360) * 65536u) / 360u); // -360 to 360 read.
       if (has_place_ && now_ms > place_ms_ && now_ms - place_ms_ <= 2000) {
         const double dt = double(now_ms - place_ms_) / 1000.0;
         const auto v = [dt](int32_t a, int32_t b) {
