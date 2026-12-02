@@ -449,10 +449,21 @@ function Salon.new(o)
     end
     local self={}
     -- Salon up: our tiles added when missing, our tile's text in the detail panel. Salon down: forget.
+    -- Perf round 16 (run34: salon 0.1 KB a pass idle on the top screen): forget made six tables at each list read
+    -- with no salon. It runs once a salon goes; forgot says it ran and no view came since.
+    local forgot,said_forgot=false,false
     function self.tick()
         -- While the closet's page hides the grid, find sees no visible grid: the live view stays.
         local tv=up and o.hiding and o.hiding() and live_view(current) or view()
-        if not tv then self.forget(); return end
+        if not tv then
+            if not forgot then self.forget()
+            elseif not said_forgot then
+                said_forgot=true
+                log('salon: its state forgotten once when it goes, no tables made at reads with none (perf round 16)')
+            end
+            return
+        end
+        forgot=false
         up,current=true,tv
         local master=self.master()
         if master then
@@ -922,6 +933,7 @@ function Salon.new(o)
         aimed,marked,gone=false,false,nil
         -- said_thumb and said_cols stay: one line a Lua load.
         detail.forget()
+        forgot=true
     end
     -- Our tiles out of the live view, SB's detail text back, then forget.
     function self.stop()

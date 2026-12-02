@@ -594,6 +594,31 @@ return run('salon', {
         for _, l in ipairs(spy.logs) do if l:find('salon: tile brush after', 1, true) then said = said + 1 end end
         eq(said, 1, 'once a Lua load')
     end,
+    -- Perf round 16 (run34: salon 0.1 KB a pass idle on the top screen): with no salon a list read made the forget's six
+    -- tables each time. Forget runs once a salon goes; reads with no salon make nothing.
+    no_salon_reads_make_no_tables = function()
+        F.reset()
+        local g = grid(sb(2))
+        local s, spy = make(g)
+        g.now = g
+        s.tick()
+        eq(s.shown(), true)
+        g.now = nil
+        s.tick()
+        eq(s.shown(), false, 'forgotten when it went')
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 100 do s.tick() end
+        local kb = (collectgarbage('count') - before) / 100
+        collectgarbage('restart')
+        ok(kb < 0.01, ('%.3f KB a read with no salon'):format(kb))
+        local said = 0
+        for _, l in ipairs(spy.logs) do if l:find('no tables made at reads with none (perf round 16)', 1, true) then said = said + 1 end end
+        eq(said, 1, 'said once')
+        g.now = g
+        s.tick()
+        eq(s.shown(), true, 'back when it shows again')
+    end,
     -- B39 (run34: after Take picture the list rows kept the old picture; the salon tile's thumb took it): any other
     -- Image of the shown tile that still drew the tile's old icon takes the new picture too; one line a Lua load.
     a_new_picture_goes_on_every_image_of_its_tile = function()
