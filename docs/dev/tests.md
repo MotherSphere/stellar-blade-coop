@@ -368,6 +368,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   each other at every `ui_scale` from 75 to 150 and moved for it; her name, HP and state as on the card, greyed, the
   alert once on DOWN and once on a lost link; hidden with `partner_card` off, while paused, out of a session and in a
   match lobby) and the card following the first member past the handshake on a host whose pair left;
+  `online/group/group_test` the end of SB's death screen after each respawn (told once that its revival ended, by
+  the event name SB's dead HUD compares, before the result line when the result reads alive; never while the life
+  stays down nor in SBO Xion; one log line with no widget and one for a call that raises, the result kept);
   `online/group/group_test` the revive with three players (the nearest member alive within 2 m named in the wait, the
   call and the revived notice; the wait naming the member alive on our map when she is far; no member alive), each
   member's down notice with our revive of her, no down notice nor revived notice for a guest outside the pair on the

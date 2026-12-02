@@ -15,12 +15,15 @@
 -- in-place respawn (no camp warp, no zone reset, full health and the recovery items refilled as at a camp), once per
 -- death; pc:ServerRequest_ActorRevival(me, false) only if our life state did not move 2 s later (no read of 1 or 6 in
 -- between either) and every condition but the 3 s holds again. me is our EVE's GUID from the engine line. 2 s after the
--- last call, one line: life, HP and the death screen before and after, and whether the EVE pawn is the same. A death
--- screen that still plays once our life state reads 1 or 6 is hidden (visibility Hidden, as Survival Protocol hides its
--- parts) and shown again as it was at the next death, once our life is no longer read (no session), once the revive is
--- off for the run, or at coop off (stop()). Its visibility before and its address stay in coop-death-screen.txt while
--- it is hidden. The first tick of the next Lua load (Ctrl+R) takes the screen over from it while SB's death screen has
--- that address and reads Hidden, then shows it at the same moments. A Lua error turns the revive off for the run.
+-- last call, one line: life, HP and the death screen before and after, and whether the EVE pawn is the same. Just
+-- before it, once our life state reads 1 or 6 outside SBO Xion, the death screen is told its revival ended
+-- (NotifyBlueprint FinishComaRevivalAnimation, revived() below) with one log line, so SB gives back the mouse cursor
+-- it holds. A death screen that still plays once our life state reads 1 or 6 is hidden (visibility Hidden, as
+-- Survival Protocol hides its parts) and shown again as it was at the next death, once our life is no longer read
+-- (no session), once the revive is off for the run, or at coop off (stop()). Its visibility before and its address
+-- stay in coop-death-screen.txt while it is hidden. The first tick of the next Lua load (Ctrl+R) takes the screen
+-- over from it while SB's death screen has that address and reads Hidden, then shows it at the same moments. A Lua
+-- error turns the revive off for the run.
 -- Notices: the wait (the friend can revive us) once per death, once everything but the distance holds; the revived line
 -- after a revive. A link that drops starts the 3 s again.
 -- The friend's side, for each member past the handshake whose game can make the call: her down notice once per death
@@ -97,6 +100,22 @@ local HIDDEN=2 -- ESlateVisibility Hidden.
 -- Camp rests, s: alive before a type-2 start of ours counts, also the guard after our own ResetZone call; the retry
 -- step; the wait for a busy game; starts after one call that stop the calls; their window; a zone just reset.
 local CALM,RETRY,GIVE_UP,STOP_N,STOP_S,SAME=10,1,60,3,30,30
+-- Copy of world/maps/sboxion/engine.lua's Engine.revived, made for the revive's result (online/group owns it).
+-- revived(s): tells SB's death screen widget s that its revival animation ended, the event SB's own revival closes
+-- it with. The in-place respawn plays no such animation, so the dead HUD keeps its hold on the mouse cursor.
+-- SBUserWidget::NotifyBlueprint (exec 0x1427e3920) reads one FString and hands it to 0x142537100. That first offers
+-- it to the widget's blueprint (ConsumeNotifyBlueprint, FName at 0x146f825b8). If the blueprint does not consume it,
+-- the event is queued for the widget's logic. The dead HUD's handler 0x141e46350 compares it with six names. For
+-- FinishComaRevivalAnimation (FString at 0x146f4d628) it calls the widget's release 0x142538e50, then sets its own
+-- state (+0xb0) to 0 through 0x141e46b70. The release acts only while the widget holds the cursor (flags +0x5a1 and
+-- +0x5bc set) and clears +0x5bc. true when the call was made, nil with no widget. Read on build 26123051. It has not
+-- run in game: what the blueprint does with the event is not readable in Ghidra.
+local REVIVED='FinishComaRevivalAnimation'
+local function revived(s)
+    if not s then return nil end
+    s:NotifyBlueprint(REVIVED)
+    return true
+end
 local function alive(m) return m~=nil and (m.life==1 or m.life==6) and m.hp>0 end
 local function down(m) return m~=nil and (m.life>=3 and m.life<=5 or m.hp==0 and m.max_hp>0) end
 local why=U.why
@@ -318,6 +337,13 @@ function G.new(o)
         local a,b=snapshot(),d.before
         local up=a.life==1 or a.life==6
         local screen_now=a.screen
+        -- SB's death screen still holds the mouse cursor: told its revival ended. A raise keeps the result. In SBO Xion
+        -- world/maps/sboxion tells it (its recovery sees the death end before its own call).
+        if up and not xion() then
+            local ok,told=pcall(revived,death_screen())
+            log('revive: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
+                ..(ok and 'no widget' or why(told))))
+        end
         if up and a.screen=='up' then
             local s=death_screen()
             hidden={widget=s,was=s:GetVisibility()}
