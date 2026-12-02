@@ -95,6 +95,25 @@ local tests={
         eq(none.pad_levels(),nil,'no native levels: nil')
         eq(none.nav_presses(),nil,'no arrow presses: nil')
     end,
+    -- Perf round 11 (run31: f_reads 0.4 KB a pass idle): levels all at rest stay kept REST s across passes (boot's
+    -- read makes a table each time); a level off rest reads each pass.
+    levels_at_rest_are_kept_rest_s_across_passes=function()
+        local calls,n,now,said={},1,0,{}
+        local B=boot(calls)
+        local r=Reads.new({M=B,pass=function() return n end,clock=function() return now end,
+            log=function(m) said[#said+1]=m end})
+        r.pad_levels()
+        for p=2,4 do n=p; now=now+0.009; r.pad_levels() end
+        eq(calls.pad_levels,1,'at rest: kept inside REST s')
+        eq(said[1],'closet reads: pad levels at rest kept 0.03 s (perf round 11)')
+        n=5; now=now+Reads.REST; r.pad_levels()
+        eq(calls.pad_levels,2,'read again after REST s')
+        local lv=B.pad_levels
+        B.pad_levels=function() local a=lv(); return a,0.5,0,0,0,0 end
+        n=6; now=now+Reads.REST; r.pad_levels()
+        n=7; now=now+0.009; local _,y=r.pad_levels()
+        eq(calls.pad_levels,4,'off rest: each pass reads') eq(y,0.5)
+    end,
     a_read_that_raises_gives_its_error_and_the_next_call_works=function()
         local bad=true
         local B={held_keys=function() if bad then error('dll gone') end return 7 end}

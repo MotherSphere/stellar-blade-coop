@@ -10,6 +10,9 @@
 -- are also kept for the closet pass (pass() answers its number, nil outside a pass), so the page and the camera read
 -- each once a pass. The mouse wheel, arrow presses and left clicks consume: never kept, each call reads.
 local M={}
+-- Perf round 11 (run31: f_reads 0.4 KB a pass idle): s the six pad levels stay kept while all of them read at rest
+-- (main/boot.lua's M.pad_levels makes a table each read). A push is seen within it.
+M.REST=0.03
 
 -- One kept coroutine that runs f() and hands its results back. A read that raises ends the coroutine: the error goes
 -- to the caller and the next call makes a new one.
@@ -27,9 +30,9 @@ function M.runner()
 end
 
 -- o.M: the table main/boot.lua's reads hang on (each read at call time: nil while the native part has none).
--- o.pass: the closet pass's number, or nil outside a pass.
+-- o.pass: the closet pass's number, or nil outside a pass. o.clock: s (os.clock).
 function M.new(o)
-    local B,pass=o.M,o.pass or function() return nil end
+    local B,pass,clock=o.M,o.pass or function() return nil end,o.clock or os.clock
     local run=M.runner()
     local self={}
     -- A one-value read kept for the pass.
@@ -49,11 +52,22 @@ function M.new(o)
     kept('dpad_held',function() return B.wheel_reads and B.wheel_reads.held() end)
     -- The six levels kept in six upvalues: no table a call.
     local lv_at,a1,a2,a3,a4,a5,a6=nil,nil,nil,nil,nil,nil,nil
+    local rest_till,said=-math.huge,false -- Until then levels read at rest stay kept between passes.
     local function levels() if B.pad_levels then return B.pad_levels() end end
     function self.pad_levels()
         local n=pass()
         if n==nil or n~=lv_at then
-            a1,a2,a3,a4,a5,a6=run(levels)
+            local now=clock()
+            if n==nil or now>=rest_till then
+                a1,a2,a3,a4,a5,a6=run(levels)
+                if a1==0 and a2==0 and a3==0 and a4==0 and a5==0 and a6==0 then
+                    rest_till=now+M.REST
+                    if not said then
+                        said=true
+                        if o.log then o.log(('closet reads: pad levels at rest kept %.2f s (perf round 11)'):format(M.REST)) end
+                    end
+                else rest_till=-math.huge end
+            end
             lv_at=n
         end
         return a1,a2,a3,a4,a5,a6
