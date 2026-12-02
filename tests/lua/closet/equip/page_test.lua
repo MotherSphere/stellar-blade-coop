@@ -2924,6 +2924,24 @@ return run('page', {
             end
         end
     end,
+    -- Perf round 16 (run34: the top screen idle): a list read off a list makes no table in its sort and read laps (a
+    -- new empty sort set and a new read each time before).
+    a_read_off_a_list_makes_no_table = function()
+        local laps, last = {}, 0
+        local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+        local p, s, L = make({}, nil, {lap = lap})
+        L.kind = nil
+        local function step(n) for _ = 1, n do s.now = s.now + 0.11; p.tick() end end
+        step(10)
+        collectgarbage('collect') collectgarbage('stop')
+        for k in pairs(laps) do laps[k] = 0 end
+        last = collectgarbage('count')
+        step(30)
+        collectgarbage('restart')
+        local kb = ((laps.sort or 0) + (laps.read or 0)) / 30
+        ok(kb < 0.01, ('sort and read %.3f KB a read'):format(kb))
+        eq(count(s.logs, 'equip: a read off a list keeps its empty sort set and read, no table made (perf round 16)'), 1)
+    end,
     -- B28 (game check of 43ebf5e7): Lily's Clothes opened on our worn Cindy row showed SB's 'G Favorite' beside ours.
     -- SB's bar had no list type yet at the open: it is read again while our row stays and switched once it has one;
     -- after FAV_WAIT s it is read no more.

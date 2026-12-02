@@ -518,12 +518,15 @@ function EquipPage.new(o)
 
     -- The row under the cursor now: {row, kind, target} (in the salon tile: SB's tile object under it). still: the
     -- tick's still read (pace.still), when the list may keep its last hover; a press reads the list now.
+    -- Perf round 16 (run34: the top screen's reads): off a list the read is one kept empty table (no caller writes
+    -- into a read). A field of pace: the page's function is at Lua's 200 locals.
+    pace.no_kind={}
     local function read(kind,still)
         if salon.shown() then
             local row,tile,i=salon.hovered()
             return {row=row,tile=tile,kind='hair',target=salon,i=i}
         end
-        if not kind then return {kind=nil} end
+        if not kind then return pace.no_kind end
         local row,i=list.hovered(still)
         local _,worn_at=list.worn_alias()
         return {row=row,kind=kind,target=list,sb_worn=row==nil and i==worn_at,i=i}
@@ -1657,7 +1660,13 @@ function EquipPage.new(o)
             if sort then kept={kind=sort_kind,sort=sort}; sort_off() end
             if kept and kind~=nil then kept=nil end -- Another kind's list: SB's refill drops a mode it has not.
             if kept then kept.away=true end -- SB's grid: the closet sort waits for its list.
-            sort_last,sort_seen,sort_kind=nil,{},nil
+            -- Perf round 16: an empty set kept (a new one each read off a list was garbage).
+            if next(sort_seen)~=nil then sort_seen={}
+            elseif not pace.off_said then
+                pace.off_said=true
+                log('equip: a read off a list keeps its empty sort set and read, no table made (perf round 16)')
+            end
+            sort_last,sort_kind=nil,nil
             return
         end
         if kept and kept.kind~=kind then kept=nil end
