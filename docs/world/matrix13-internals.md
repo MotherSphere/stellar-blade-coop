@@ -4,7 +4,7 @@ The player's side of the area is in [Matrix XIII](matrix13.md), and the quests t
 [Lily's signal: how it works](lily-signal-internals.md).
 
 WorldTable row `DLCMatrix13` (ID 2800) points to `/Game/Art/BG/WorldMap_DLC_01/Level_P/MXIII_P`, a map that no pak of
-build 24463856 holds. ZoneTable keeps its four zones (`Zone_DLC02_10` to `Zone_DLC02_40`, IDs 2800 to 2815) and
+build 24463856 holds (the paks of build 26123051 were not listed again; Ghidra holds the code, not the paks). ZoneTable keeps its four zones (`Zone_DLC02_10` to `Zone_DLC02_40`, IDs 2800 to 2815) and
 EventSpawnTable 92 spawn rows for them, but no camp, zone warp, world transition or cheat row leads there. `coop mxiii`
 tests one way in. The zMXIII_P test pak, built outside the repository from shipped Matrix 11 levels and never in the
 mod's zip, puts a map at that path. Its first four builds add these spawn points:
@@ -269,7 +269,10 @@ to `coop mxiii`. `coop off` drops the wait without an end, and the next call at 
 says `before any save loads` only when the last call, at most 250 ms earlier, still saw the title with no save loaded;
 otherwise it says the title closed and that a save may have loaded first.
 
-What the title holds, read in Ghidra on build 24463856 (the addresses are build 26123051's):
+What the title holds, read in Ghidra on build 24463856 and read again on build 26123051 on 2026-12-02 (the table holder
+`FUN_141a98e30` with its 153 tables, `FUN_14262edd0`, `FUN_14262ef00`, the reset `FUN_14262f9e0`, `FUN_141c46400`, the
+two globals' getters, the dispatch `FUN_141ace800`, `FUN_14b9ae970` and its two callers; the addresses are build
+26123051's):
 
 - The tables. `FSBLocalClient::StartLobby` (`FUN_141cca410`, named by its own log string) calls the table holder's
   getter (`FUN_141a98e30`, the global at `0x1470373b0`). The first time, that getter loads every table of its list by
@@ -310,6 +313,12 @@ generator knows each field's offset in its row struct from the SDK (stellar-sdk-
 two fields on the same bytes, a batch of 256 rows or more, a name given twice, a string list of one empty item (its
 `|`-joined text would read as no item) and a row whose strings and lists overflow the native part's 4 KB pool. The data
 file is built outside the repository from the cook's manifest, the mechanism design and the build 24463856 table dumps.
+The dumps were not made again for build 26123051: its tables are in the paks, which Ghidra does not hold. The native
+batch checks each new ID in the live table instead: `rows/rows.h` refuses a row whose ID the table's ID map already
+names (`FUN_141a2cf40`, read on build 26123051: the table's ID map, hashed by ID, gives the row name or nothing). A
+clash with one of SB's rows shows as `ID <n> taken` on the batch's line at the title, never as a row written over. The
+ranges that check covers: EventEnvControlTable 2915 to 3064, AlbumTable 10700 to 10724, PuzzleStringArrayTable 1368 to
+1392, AchievementTable 280900 to 280924, CharacterTable 50071 and WorldTransitionTable 1008.
 
 ### The nine batches
 
@@ -650,7 +659,9 @@ existing display string only under the culture `ko`, so on a language change the
 the source directly, under the manager's lock. Saves hold the camp's alias and are not touched: only rows in memory
 and the live table change.
 
-All of this comes from reading build 24463856's code. One part ran in game: on 2026-11-03 (build
+All of this comes from reading build 24463856's code. On build 26123051 the `<key>` display (`FUN_14287ebf0`, the
+`<%s>` format), the culture test of `FUN_142882dd0` (the wide string `ko` at `0x145c941bc`) and the start of the
+`ImportStrings` call range (`14285fff2`) were read again on 2026-12-02. One part ran in game: on 2026-11-03 (build
 v0.7.5-110-g5e18200, French) the region teleport screen showed the Tetrapod under a tab named "Matrice 13", the text of
 `MX13_Region` ([above](#its-rows)). The rest has no recorded run. A run has to show `camptext=ready` at the title in
 a French and an English boot, `mxnames=rows`, the names on the TeleportCamp title, `WB_TeleportSlot`,
