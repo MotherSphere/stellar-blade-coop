@@ -14,6 +14,7 @@
 --   part(name, fn, ...) -> fn's results (no guard here: the caller passes M.guarded's call)
 --   lap(name)           -> the time since the part began or the last lap goes to that lap of the running part
 --   finish()            -> this pass's total in s; a pass over budget said once per cause
+--   spent()             -> this pass's time so far in its ended top-level parts
 local Timer = {}
 
 Timer.BUDGET = 0.008 -- s: about 8 ms of ours a frame is the target, nothing over 16 ms.
@@ -104,6 +105,9 @@ function Timer.new(o)
         if kb < last_kb and not gc_in then gc_in = part .. '/' .. name end
         last, last_kb = now, kb
     end
+
+    -- Perf round 5: this pass's time so far in its ended top-level parts (the icons wait on a busy pass).
+    function self.spent() return total end
 
     local function ms(s) return ('%.1f'):format(s * 1000) end
 

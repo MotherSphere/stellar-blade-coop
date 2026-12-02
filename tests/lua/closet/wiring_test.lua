@@ -435,6 +435,23 @@ local tests = {
         eq(given.framed, 2, 'opened again: that frame frames nothing')
         same(logged, {}, 'nothing raised')
     end,
+    -- Perf round 5 (run19: icons 15-16 ms a frame): a waiting icon is framed only on a pass whose parts before it
+    -- took under ICON_ROOM (2 ms), never on top of a busy frame.
+    icons_wait_for_a_quiet_pass = function()
+        local M, _, logged, given = wire({})
+        given.waiting, given.salon_up = 1, true
+        M.closet.tick()
+        local busy = true
+        M.closet_equip.tick = function()
+            if busy then local t = os.clock(); while os.clock() - t < 0.004 do end end
+        end
+        M.closet.tick()
+        eq(given.framed, nil, 'a busy pass: no frame')
+        busy = false
+        M.closet.tick()
+        eq(given.framed, 1, 'a quiet pass frames it')
+        same(logged, {}, 'nothing raised')
+    end,
     -- Our rows (closet/equip/list.lua) read the pause menu only while the game is paused and a pause menu lives. The
     -- salon's walk (closet/equip/salon.lua) runs only while the game is paused.
     the_list_and_salon_read_the_menu_only_while_paused = function()

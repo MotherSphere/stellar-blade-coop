@@ -237,6 +237,9 @@ salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,i
 -- list shows, never on the frame it opens (game check of 77d1e14c: 4520 ms on the salon's open frame). A framed
 -- icon goes on its salon tile at once; SB's list fills its rows again once the last waiting icon is framed.
 local framing_up,relist=false,false
+-- Perf round 5 (run19: icons 15-16 ms a frame, one import or framing step that cannot be split): the next waiting icon
+-- waits for a pass whose parts before it took under ICON_ROOM s, never on top of an open, a wear or a warm load.
+local ICON_ROOM=0.002
 -- A region page shows (its list made below): its pieces' pack images are framed there too (Schizo 1 Dec 2026: every
 -- Head row showed the face glyph). A framed icon goes on its shown region rows at once; once the last waiting icon is
 -- done the page's rows read their icons again, so an image that did not load shows its slot's glyph (B15).
@@ -246,6 +249,7 @@ local function frame_one()
     if not (salon.shown() or listed or region_up()) then framing_up=false; return end
     if not framing_up then framing_up=true; return end
     if icons.waiting()==0 then return end
+    if timer.spent()>=ICON_ROOM then return end
     local fit,path,tex=icons.frame_next()
     if fit then salon.reicon(fit,path,tex); region_reicon(fit); relist=relist or listed end
     if icons.waiting()==0 then region_reicon(nil) end
