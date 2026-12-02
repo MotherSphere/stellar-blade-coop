@@ -2114,6 +2114,8 @@ function EquipPage.new(o)
         if up and not clean then -- A read frame stepped them in its ticks.
             if list.filling and list.filling() then pcall(list.fill_step); lap('list') end
             if salon.filling and salon.filling() then pcall(salon.fill_step); lap('salon') end
+            -- Perf round 6: a region page's or the Custom sort's rows after the open's chunk (RegionList.CHUNK).
+            if region.filling and region.filling() then pcall(region.fill_step); lap('region') end
             -- The rested row's assets, one load a frame; all in: a read at the next frame wears it (pace.ready).
             if pace.warm then
                 local fine,done=pcall(studio.warm,pace.warm)

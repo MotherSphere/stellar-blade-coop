@@ -172,6 +172,8 @@ local function make(w, real, opts)
     function R.shown() return R.up end
     function R.selected() return R.sel end
     function R.tick() R.ticks = R.ticks + 1 end
+    function R.filling() return R.up and (R.left or 0) > 0 end
+    function R.fill_step() R.left = R.left - 1; R.steps = (R.steps or 0) + 1 end
     function R.mark(slot, fit) R.marked = {slot, fit} end
     function R.forget() R.forgets = R.forgets + 1; R.up = false end
     function R.stop() R.stops = R.stops + 1; R.up = false end
@@ -410,6 +412,21 @@ local function on_button(w, id, opts)
 end
 
 return run('page', {
+    -- Perf round 6: a region page's rows after the open's chunk go in a chunk a frame (closet/equip/region_list.lua
+    -- fill_step), not only at the list read.
+    a_region_page_fills_its_rows_each_frame = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'head')
+        eq(p.pad('select'), true) eq(R.up, true)
+        R.left = 3
+        s.now = s.now + 0.2; p.tick() -- The list read.
+        local steps = R.steps or 0
+        for _ = 1, 3 do s.now = s.now + 0.01; p.tick() end
+        eq((R.steps or 0) - steps, 3, 'one step a frame')
+        eq(R.left, 0, 'all in') eq(R.filling(), false)
+        EquipPage.TICK = tick
+    end,
     a_button_opens_its_region_by_pad_key_and_click = function()
         local p, s, _, _, ST, B, R = on_button({FullOutfit = 'x'}, 'head')
         eq(held(s), 3, "our button: pick holds SB's Confirm, its Cancel passes")

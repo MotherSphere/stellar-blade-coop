@@ -711,4 +711,30 @@ return run('region_list', {
         r.tick()
         eq(#spy.icons, 40, 'once each')
     end,
+    -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms): the open puts in RegionList.CHUNK rows, and
+    -- the open's row when it is further down; fill_step puts in a chunk a frame, the selection kept.
+    a_long_list_fills_a_chunk_a_frame = function()
+        F.reset()
+        local p = F.page({})
+        local r, spy = make(p)
+        local many = {}
+        for i = 1, 100 do many[i] = {id = 'custom:c' .. i, text = 'C ' .. i, fit = 'c' .. i} end
+        r.open('custom', many, nil, p.lv, 'custom:c70')
+        local lv = p.overlay.children[2]
+        eq(#lv.items, 70, 'the chunk runs on to the open row') eq(spy.made, 70)
+        eq(lv.sel, lv.items[70], 'the open row selected') eq(lv.scrolled, lv.items[70])
+        eq(r.filling(), true)
+        r.fill_step()
+        eq(#lv.items, 100, 'the rest in one step') eq(r.filling(), false)
+        eq(lv.sel, lv.items[70], 'the selection kept') eq(r.selected().id, 'custom:c70')
+        r.open('custom', many, nil, p.lv, nil)
+        lv = p.overlay.children[2]
+        eq(#lv.items, RegionList.CHUNK, 'no open row: one chunk') eq(lv.sel, lv.items[1])
+        r.tick()
+        eq(#lv.items, 2 * RegionList.CHUNK, 'the tick steps it too')
+        r.fill_step() r.fill_step()
+        eq(#lv.items, 100) eq(r.filling(), false)
+        r.fill_step()
+        eq(#lv.items, 100, 'done: no row twice')
+    end,
 })

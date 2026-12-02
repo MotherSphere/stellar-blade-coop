@@ -58,7 +58,7 @@
 --     each one whose text differs from ours; close gives back SB's text from the open.
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
---     mark(slot, fit), reicon(fit) -> rows changed, tick(),
+--     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
@@ -72,6 +72,7 @@ local RegionList={}
 -- title drew over the list's right edge (game check of 1f93a90): 1240 ends left of it.
 -- shortcut: SB's Nano Suit list box has no readable geometry while paused [V P4 log P11], tune at the game check.
 RegionList.AT={x=100,y=452,w=1240,h=1448}
+RegionList.CHUNK=40 -- Rows put in at an open and at each fill_step (perf round 6); false: all at the open.
 local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
@@ -248,17 +249,11 @@ function RegionList.new(o)
         if hid and live(hid.d,hid.full) and hid.d:GetVisibility()==SHOWN then hid.d:SetVisibility(hid.vis) end
         hid=nil
     end
-    -- Our rows in our ListView once it exists, the row with id cur.at (else the first tile) selected and scrolled into
-    -- view (UListView's BP_ScrollItemIntoView, an engine UFunction [V Ghidra string 0x1461e7050]), the keys' and pad's
-    -- focus on it.
-    local function fill()
-        local lv=child(cur.w,'ListView_Inven')
-        if not lv then return end
-        local cls=o.row_class()
-        if not cls then once('region list: no row class yet (open an SB list first)'); return end
-        cur.lv,cur.lfull=lv,full(lv)
-        local first,picked=nil,nil
-        for _,row in ipairs(cur.rows) do
+    -- Rows cur.next to upto of cur.rows put in lv (cls: SB's row class); cur.first, the first row that is no header,
+    -- and cur.picked (the row with id cur.at) noted when put in.
+    local function add_rows(lv,cls,upto)
+        for i=cur.next,upto do
+            local row=cur.rows[i]
             local x=o.make_row(cls,lv,nil)
             if not x then
                 once('region list: '..tostring(cur.region)..': row '..tostring(row.id)..' left out: no row made')
@@ -285,10 +280,33 @@ function RegionList.new(o)
                 tostring(e)) end
             if x and fine then
                 cur.kept[#cur.kept+1]={o=x,full=full(x),row=row}
-                if not first and not row.header then first=x end
-                if cur.at and row.id==cur.at then picked=x; cur.picked={o=x,full=full(x)}; cur.picked_at=#cur.kept end
+                if not cur.first and not row.header then cur.first=x end
+                if cur.at and row.id==cur.at then cur.picked={o=x,full=full(x)}; cur.picked_at=#cur.kept end
             end
         end
+        cur.next=upto+1
+    end
+    -- Our rows in our ListView once it exists, the row with id cur.at (else the first tile) selected and scrolled into
+    -- view (UListView's BP_ScrollItemIntoView, an engine UFunction [V Ghidra string 0x1461e7050]), the keys' and pad's
+    -- focus on it.
+    local function fill()
+        local lv=child(cur.w,'ListView_Inven')
+        if not lv then return end
+        local cls=o.row_class()
+        if not cls then once('region list: no row class yet (open an SB list first)'); return end
+        cur.lv,cur.lfull=lv,full(lv)
+        cur.next,cur.first,cur.picked,cur.picked_at=1,nil,nil,nil
+        -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms, one row made and added at a time): the
+        -- open puts in RegionList.CHUNK rows and the open's row (at) when it is further down; fill_step the rest, a
+        -- chunk a frame. false: every row at the open.
+        local upto=#cur.rows
+        if RegionList.CHUNK then
+            upto=math.min(upto,RegionList.CHUNK)
+            for i=upto+1,cur.at and #cur.rows or 0 do if cur.rows[i].id==cur.at then upto=i; break end end
+        end
+        add_rows(lv,cls,upto)
+        local picked=cur.picked and cur.picked.o
+        local first=cur.first
         -- The Presets page's rows at each fill (game check of b2183eca: only Save current look showed), for the log.
         if cur.region=='presets' then log('region list: presets: '..#cur.rows..' rows, '..#cur.kept..' in the list') end
         first=picked or first
@@ -408,6 +426,18 @@ function RegionList.new(o)
         return true
     end
     function self.shown() return cur~=nil end
+    -- Perf round 6: true while the open's rows are still being put in (fill_step, a chunk a frame).
+    function self.filling() return cur~=nil and cur.lv~=nil and cur.next~=nil and cur.next<=#cur.rows end
+    function self.fill_step()
+        if not self.filling() then return end
+        local lv=list_live()
+        local cls=lv and o.row_class()
+        if not cls then return end
+        local had_first=cur.first
+        add_rows(lv,cls,math.min(#cur.rows,cur.next+(RegionList.CHUNK or #cur.rows)-1))
+        -- No row but headers in the open's chunk: the first other row selected once put in.
+        if not had_first and cur.first then pcall(function() lv:BP_SetSelectedItem(cur.first) end) end
+    end
     -- Our row under the cursor: the mouse's hovered entry while it moved last, else the selection; nil off a row.
     function self.selected()
         local lv=list_live()
@@ -625,7 +655,7 @@ function RegionList.new(o)
             return
         end
         if not cur then return end
-        if not cur.lv then fill() end
+        if not cur.lv then fill() else self.fill_step() end
         pcall(texts_keep)
         local lv=list_live()
         if lv then keep(lv); lv=list_live() end
