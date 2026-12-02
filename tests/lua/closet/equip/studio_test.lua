@@ -429,8 +429,9 @@ run('studio_test', {
         ok(#w.L.paints > 0, 'a palette change paints')
         w.studio.tick() w.L.paints = {}
         w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB's re-dress.
+        w.now = w.now + require('closet.equip.studio').HOT
         w.studio.tick()
-        eq(path(w.s1.MeshBody), SUIT, 'the re-dress undone at once')
+        eq(path(w.s1.MeshBody), SUIT, 'the re-dress undone at the next mesh read (Studio.HOT)')
         w.studio.tick() w.L.paints = {}
         w.studio.tick()
         eq(#w.L.paints, 0, 'quiet after the re-dress')
@@ -617,6 +618,42 @@ run('studio_test', {
         w.now = w.now + require('closet.equip.studio').NAMED
         pass = pass + 1; w.studio.tick()
         eq(names, 2, 'checked again after Studio.NAMED s')
+    end),
+    -- Perf round 9 (run23: studio 0.6 KB a pass idle): over the engine-like studio at about 110 passes a second, the
+    -- watched meshes are read once a Studio.HOT s, not each pass; SB's re-dress is still seen within it.
+    a_quiet_engine_pass_reads_the_meshes_once_a_hot_span = done(function()
+        local saved = {StaticFindObject, StaticConstructObject, FName, FText}
+        local F = dofile('tests/lua/closet/equip/fakes.lua')
+        StaticFindObject, StaticConstructObject, FName, FText = table.unpack(saved)
+        local pass = 1
+        local w = world({pass = function() return pass end})
+        w.found = F.engine(w.s1)
+        local n = 5000
+        for _, m in pairs(w.assets) do n = n + 1; local at = n; m.GetAddress = function() return at end end
+        w.s1.GetAddress = function() return 4242 end
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 20 do pass = pass + 1; w.now = w.now + 0.009; w.studio.tick() end
+        w.L.paints = {}
+        local reads = 0
+        local body = w.s1.MeshBody
+        setmetatable(body, {__index = function(t, k) if k == 'SkeletalMesh' then reads = reads + 1 end end})
+        local mesh = rawget(body, 'SkeletalMesh')
+        body.SkeletalMesh = nil
+        local get = getmetatable(body).__index
+        getmetatable(body).__index = function(t, k) get(t, k); if k == 'SkeletalMesh' then return mesh end end
+        getmetatable(body).__newindex = function(t, k, v) if k == 'SkeletalMesh' then mesh = v else rawset(t, k, v) end end
+        local Studio = require('closet.equip.studio')
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 60 do pass = pass + 1; w.now = w.now + 0.009; w.studio.tick() end -- Inside the RECHECK s.
+        local kb = collectgarbage('count') - before
+        collectgarbage('restart')
+        eq(#w.L.paints, 0, 'quiet: no paint')
+        ok(reads <= math.ceil(0.54 / Studio.HOT) + 1, reads .. ' Mesh_Body reads in 60 passes of 9 ms')
+        ok(kb < 7, ('60 quiet passes allocated %.1f KB'):format(kb))
+        body.SkeletalMesh = w.assets[SB_SUIT] -- SB's re-dress.
+        w.now = w.now + Studio.HOT; pass = pass + 1; w.studio.tick()
+        eq(path(body), SUIT, 'undone within Studio.HOT s')
     end),
     -- Perf round 5: the RECHECK of SB's own look on a body whose component and mesh stayed reads no slot again (its
     -- stock parts and key kept by address); a new mesh reads them again.
@@ -856,6 +893,7 @@ run('studio_test', {
         w.studio.tick()
         eq(count(w, 'lily: preview l.suit on Lily_Mesh_Body'), 1, 'put on once')
         lily.SkeletalMesh = w.assets[LILY_OWN]
+        w.now = w.now + require('closet.equip.studio').HOT
         w.studio.tick()
         eq(path(lily), LSUIT, "SB's re-dress undone")
         w.studio.lily(false)
@@ -984,6 +1022,7 @@ run('studio_test', {
         eq(path(w.s1.MeshBody), SUIT)
         w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB dressed the studio again.
         w.L.paints = {}
+        w.now = w.now + require('closet.equip.studio').HOT -- Perf round 9: the meshes read once a HOT s.
         local find = StaticFindObject
         StaticFindObject = function(p) w.now = w.now + 0.02; return find(p) end
         w.studio.tick()

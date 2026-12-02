@@ -35,6 +35,9 @@ Studio.SPLIT=true
 -- Perf round 5 (run19: studio 2.4 KB of garbage a pass idle): s between two full-name checks of the kept studio inside
 -- closet passes (its address and IsValid each pass), as closet/equip/buttons.lua's Buttons.NAMED.
 Studio.NAMED=0.25
+-- Perf round 9: s between two reads of the watched meshes (SB's re-dress of Mesh_Body seen within it while a look of
+-- ours shows; another component within one turn of FIELDS reads).
+Studio.HOT=0.05
 -- Perf round 6 (run20: studio 111 ms in the pass after the Hair Salon closed, the cause not in the log): a tick that
 -- took Studio.SLOW s or more says its parts (the studio read, the values read, what it ran).
 Studio.SLOW=0.016
@@ -441,21 +444,27 @@ function Studio.new(o)
     local function words_of(layer) return layer and layer.wanted and layer.wanted() or '' end
     -- Perf round 5 (run19: studio 2.4 KB a pass idle, its nine SkeletalMesh reads a tick): the watched components'
     -- meshes (seen, by field) are read one a tick in turn, Mesh_Body each tick while a look of ours shows (choices),
-    -- a comrade's body each tick while our outfit is on it (c.on), and all of them on the tick after a show, a comrade's preview or a new studio (seen_all). SB's own re-dress of
+    -- a comrade's body each tick while our outfit is on it (c.on) or previewed (c.hover), and all of them on the tick after a show, a comrade's preview or a new studio (seen_all). SB's own re-dress of
     -- a head or comrade component is seen within one turn (FIELDS ticks).
     local fields={'MeshBody'}
     for _,f in pairs(Studio.NAMES) do fields[#fields+1]=f end
     for _,f in ipairs(Comrades.SEEN) do fields[#fields+1]=f end
     for _,c in ipairs(comrades) do fields[#fields+1]=c.comp end
     local seen,seen_of,seen_all,turn={},nil,true,0
+    -- Perf round 9 (run23: studio 0.6 KB a pass idle, two SkeletalMesh reads a frame): the meshes are read at most
+    -- once a Studio.HOT s (fresh); the frames between compare the meshes read last.
+    local fresh,read_at=true,-math.huge
     local function mesh_seen(a,field,i,hot)
-        if seen_all or hot or i==turn or seen[field]==nil then seen[field]=mesh_at(a,field) end
+        if seen_all or fresh and (hot or i==turn) or seen[field]==nil then seen[field]=mesh_at(a,field) end
         return seen[field]
     end
-    -- buf filled with what a tick reads (its count in buf.n); buf handed back.
-    local function quiet(a,buf)
+    -- buf filled with what a tick reads (its count in buf.n); buf handed back. force: the meshes read now (the values
+    -- kept after a full tick, which may have dressed them).
+    local function quiet(a,buf,force)
         if not rawequal(a,seen_of) then seen_of,seen_all=a,true end
-        turn=turn%#fields+1
+        local now=clock()
+        fresh=force or now>=read_at
+        if now>=read_at then read_at,turn=now+Studio.HOT,turn%#fields+1 end
         local n=9
         buf[1],buf[2],buf[3],buf[4]=addr(a),mesh_seen(a,'MeshBody',1,choices~=nil),choices or false,dress.applied() or false
         buf[5]=head.applied and head.applied() or false
@@ -464,7 +473,8 @@ function Studio.new(o)
         buf[8],buf[9]=words_of(o.colour),words_of(o.shape)
         for i=2,#fields-#comrades do n=n+1; buf[n]=mesh_seen(a,fields[i],i) end
         for k,c in ipairs(comrades) do
-            buf[n+1],buf[n+2],buf[n+3],buf[n+4]=mesh_seen(a,c.comp,#fields-#comrades+k,c.on~=nil),c.hover,c.worn,c.on
+            buf[n+1],buf[n+2],buf[n+3],buf[n+4]=mesh_seen(a,c.comp,#fields-#comrades+k,c.on~=nil or c.hover and true),c.hover,
+                c.worn,c.on
             buf[n+5]=c.dress.applied() or false
             buf[n+6]=words_of(o.colours and o.colours[c.kind] or (c.kind=='lily' and o.lily_colour))
             n=n+6
@@ -700,7 +710,7 @@ function Studio.new(o)
         quiet_ok,recheck_i=false,0
         if full_tick(a) then
             for _,c in ipairs(comrades) do if want_of(c)~=c.on then return end end -- A comrade's wear waits.
-            quiet(a,read_kept)
+            quiet(a,read_kept,true)
             quiet_ok,recheck_at=true,now+Studio.RECHECK
         end
     end
