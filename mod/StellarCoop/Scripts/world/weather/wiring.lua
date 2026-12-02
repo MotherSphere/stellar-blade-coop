@@ -30,7 +30,7 @@ local rain=Rain.new({log=M.log,
         return U.valid(U.find('/Script/Niagara.Default__NiagaraFunctionLibrary'):SpawnSystemAttached(fx,root,
             name('None'),{X=0,Y=0,Z=0},{Pitch=0,Yaw=0,Roll=0},2,false,true,0,false)) -- SnapToTarget, kept, active.
     end) end,
-    valid=function(c) return U.valid(c)~=nil end,
+    valid=function(c) return try(U.valid,c)~=nil end,
     set=function(c,text,v) pcall(function() c:SetVariableFloat(name(text),v) end) end,
     show=function(c,on) pcall(function() c:SetVisibility(on,false) end) end,
     destroy=function(c) pcall(function() c:K2_DestroyComponent(c) end) end})
@@ -40,7 +40,7 @@ local fog=require('world.weather.air.engine_fog').new({
         local a=(U.actors_of(U.find('/Script/Engine.ExponentialHeightFog'),'ExponentialHeightFog',eve))[1]
         return a and U.valid(a.Component)
     end) end,
-    valid=function(c) return U.valid(c)~=nil end,
+    valid=function(c) return try(U.valid,c)~=nil end,
     get=function(c) return try(function() return c.FogDensity end) end,
     set=function(c,v) pcall(function() c:SetFogDensity(v) end) end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
