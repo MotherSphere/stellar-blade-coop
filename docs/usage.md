@@ -372,8 +372,9 @@ The ghost, the link and every other command except `coop fight` (see [Shared ene
 `coop leviathan cam` when it turns the camera on (and the same two in the six other
 [viewer commands](fight/bosses.md#cut-enemy-preview-coop-leviathan-coop-gardener-and-coop-tendril)), `coop lion`, `coop lion intro`,
 `coop lion control`, `coop gardener fight` with no word, `intro`, `half` or `skulling`, `coop tendril fight` with no
-word, `coop chainspin`, a scene of `coop scene`, `coop fly on`, `coop slowmo on`, `coop glide on`, a row of
-`coop devmenu` and `coop gift` (see [cutmenus/menus.md](cutmenus/menus.md#cut-mailbox-coop-gift)) run on any save.
+word, `coop chainspin`, `coop revive test`, `coop mxiii`, `coop lily signal` (not `status`), `coop lily talk`,
+`coop lift place`, `coop lift remove`, `coop lift ride`, a scene of `coop scene`, `coop fly on`, `coop slowmo on`,
+`coop glide on`, a row of `coop devmenu` and `coop gift` (see [cutmenus/menus.md](cutmenus/menus.md#cut-mailbox-coop-gift)) run on any save.
 `coop fight pilot` runs on any save too, since same place only moves enemies while shared enemies run.
 
 ### `coop off`
@@ -429,8 +430,8 @@ the items left your inventory and before the gift reached your mailbox file stop
 mailbox file. They come back the next time the game starts on that co-op save. There are two limits. A `coop off`
 while the game is paused, then a quit before it plays again, can give them back twice. A Lua reload (Ctrl+R) in that
 wait loses them. [cutmenus/menus.md](cutmenus/menus.md#cut-mailbox-coop-gift) lists the cases that can lose or double
-a gift. Gift lines from your friend that arrive after `coop off` are dropped without an answer. Afterwards only `coop status` and
-`coop report` answer. Every other command answers `STOP: coop off is active until the game restarts`, and so do the
+a gift. Gift lines from your friend that arrive after `coop off` are dropped without an answer. Afterwards only
+`coop status` and `coop report` answer. Every other command answers `STOP: coop off is active until the game restarts`, and so do the
 menu, host, leave and bike keys. The race key does nothing.
 
 ## Status lines

@@ -115,7 +115,7 @@ match), the [fishing tournament](../online/modes/fishing.md), the [photo hunt](.
 `coop lily talk` (`coop lily signal status` works on any save), `coop lift place`, `coop lift remove`,
 `coop lift ride`, `coop chainspin`, `coop glide on`, `coop fly on`, `coop slowmo on` and a row of `coop devmenu`. The
 cut boss fights (`coop lion`, `coop gardener fight`, `coop tendril fight`) spawn only on a co-op save, as do the cut
-enemy viewers' `show` and `cam`. See [usage.md](../usage.md#commands-that-need-a-co-op-save) for the exact words.
+enemy viewers' `show` and the `cam` that turns their camera on. See [usage.md](../usage.md#commands-that-need-a-co-op-save) for the exact words.
 The ghost, the keys and the Steam link work on any save. Nothing is copied back from a co-op
 save to your own saves unless you export it (below).
 
