@@ -110,7 +110,13 @@ experimental shared enemies (`coop fight`), shared quests (`coop quests`), share
 together (`coop scenes`). So do [Doro races](../online/modes/race.md) (`coop race start` and the race rounds of a
 match), the [fishing tournament](../online/modes/fishing.md), the [photo hunt](../online/modes/photohunt.md), gifts
 ([`coop gift`](../cutmenus/menus.md#cut-mailbox-coop-gift)) and the [PvP test](../online/lobby.md#the-pvp-test)
-(`coop pvp`). The ghost, the keys and the Steam link work on any save. Nothing is copied back from a co-op
+(`coop pvp`). So do these commands: `coop revive test`, `coop spectate test`, `coop race look on`,
+`coop race probe doro`, `coop race drive probe`, a scene of `coop scene`, `coop mxiii`, `coop lily signal` and
+`coop lily talk` (`coop lily signal status` works on any save), `coop lift place`, `coop lift remove`,
+`coop lift ride`, `coop chainspin`, `coop glide on`, `coop fly on`, `coop slowmo on` and a row of `coop devmenu`. The
+cut boss fights (`coop lion`, `coop gardener fight`, `coop tendril fight`) spawn only on a co-op save, as do the cut
+enemy viewers' `show` and `cam`. See [usage.md](../usage.md#commands-that-need-a-co-op-save) for the exact words.
+The ghost, the keys and the Steam link work on any save. Nothing is copied back from a co-op
 save to your own saves unless you export it (below).
 
 A co-op save is either a co-op copy, which the mod makes, or the manual co-op slot of `StellarCoopSlot.txt` (below).

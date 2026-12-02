@@ -245,11 +245,17 @@ cloud. Then restore your backup.
 `coop fight`, `coop nightop`, `coop challenge`, `coop no`, `coop recruiter`, `coop gift`, `coop pvp`, Doro races
 (`coop race start` and the race rounds of a match), the fishing tournament, the photo hunt and the recruiter's Join to
 the SBO lobby run only on a co-op save, a copy of your save, and never on your own saves (`coop nightop stop` and
-`coop challenge stop` work on any save). The recruiter himself appears near Roxanne at each Xion load on any save,
-your own saves included; there his Join changes nothing and a notice says why. The ghost, the keys and the Steam link
-work on any save. Nothing is copied back to your own saves unless you export a co-op save (below). Items bought in Night
-Operation's shop (`coop nightop shop` or `coop nightop buy`) and gifts (`coop gift`) go into or leave the co-op save you
-play, never your own saves.
+`coop challenge stop` work on any save). So do these commands: `coop revive test`, `coop spectate test`,
+`coop race look on`, `coop race probe doro`, `coop race drive probe`, a scene of `coop scene`, `coop mxiii`,
+`coop lily signal` and `coop lily talk` (`coop lily signal status` works on any save), `coop lift place`,
+`coop lift remove`, `coop lift ride`, `coop chainspin`, `coop glide on`, `coop fly on`, `coop slowmo on` and a row of
+`coop devmenu`. The cut boss fights (`coop lion`, `coop gardener fight`, `coop tendril fight`) spawn only on a co-op
+save, as do the cut enemy viewers' `show` and `cam`. See
+[docs/usage.md](docs/usage.md#commands-that-need-a-co-op-save) for the exact words. The recruiter himself appears near
+Roxanne at each Xion load on any save, your own saves included; there his Join changes nothing and a notice says why.
+The ghost, the keys and the Steam link work on any save. Nothing is copied back to your own saves unless you export a
+co-op save (below). Items bought in Night Operation's shop (`coop nightop shop` or `coop nightop buy`) and gifts
+(`coop gift`) go into or leave the co-op save you play, never your own saves.
 
 The mod makes the copies itself, in the save folder above: `StellarBladeCoop00.sav` to `StellarBladeCoop04.sav`, one
 for each of your saves `StellarBladeSave00.sav` to `StellarBladeSave04.sav`. Once the game uses the copies, Continue,
