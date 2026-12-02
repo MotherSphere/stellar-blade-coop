@@ -965,6 +965,11 @@ void realm_pass(uint64_t now_ms) {
   if (int64_t measured = 0; realm_link.clock(measured)) // The relay's clock replaces Steam's (game/worldclock.h).
     if (const std::string said = coop::pose::clock_measure_realm(measured); !said.empty())
       event(said);
+  // The relay's weather lines into the overrides, after the old session's are dropped (online/mmo/world.h).
+  std::vector<std::string> lines;
+  if (const bool fresh = realm_link.take_world(lines); fresh || !lines.empty())
+    for (const std::string &said : coop::pose::weather_world(fresh, lines))
+      event(said);
 }
 
 // One pass of the worker; false stops it for good.

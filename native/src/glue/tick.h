@@ -401,6 +401,9 @@ std::string clock_measure(uint32_t server_s);
 // The world clock from the SBO relay's pongs (glue/realm.h), worker thread: their best measure in ms. It holds
 // game/worldclock.h's kRealmHoldMs over Steam's. Returns a log line when the source changed, else empty.
 std::string clock_measure_realm(int64_t measured_ms);
+// The SBO relay's weather lines (glue/realm.h, online/mmo/world.h), worker thread: fresh (a new session) drops every
+// override with src=server first, then each world line is written into the weather's override table. Its log lines.
+std::vector<std::string> weather_world(bool fresh, const std::vector<std::string> &lines);
 // Worker thread, at each realm map request: the map's hash (online/mmo/hash.lua), which every pose header sent from
 // then on carries in its map field; 0 for none. No peer reads the field yet.
 void set_map_hash(uint32_t hash);

@@ -334,6 +334,7 @@
 #include "game/sbo.h"
 #include "world/daynight/sky.h"
 #include "world/weather/weather.h"
+#include "online/mmo/world.h" // The SBO relay's weather lines (glue/tick/weather_worker_shared.inc).
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
