@@ -138,12 +138,12 @@ function RegionList.new(o)
         return true
     end
     -- The entries made again: a name written on a selected entry is looked at again (name_selected).
-    -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3 s):
-    -- the entries drawn before RegenerateAllEntries may still read at the next walk (shortcut: when UMG releases them
-    -- is not read in Ghidra, upgrade if a game log shows the name walked once only). The selected entry is walked at
-    -- the next two reads (cur.fresh) with no rest, so the one drawn after the regen gets the name too.
+    -- Read in Ghidra (build 26123051): RegenerateAllEntries (exec 0x143d4cab0) jumps to FUN_143caffe0. It moves the
+    -- list's drawn entries (array +0x140, count +0x148) to its free pool (+0x150) and sets the count to 0 before it
+    -- calls +0x208's vtable slot +0x250. GetDisplayedEntryWidgets (exec 0x143d4cad0) copies the array +0x140. So the
+    -- walk after a regen finds no old entry: it returns before done() until the new entries are drawn.
     local function regen(lv)
-        if cur then cur.gen,cur.fresh=(cur.gen or 0)+1,2 end
+        if cur then cur.gen=(cur.gen or 0)+1 end
         pcall(function() lv:RegenerateAllEntries() end)
     end
     local function alive() return cur~=nil and live(cur.w,cur.full) end
@@ -691,9 +691,7 @@ function RegionList.new(o)
         -- Perf round 9 (run23: a walk of up to WALK_CAP widgets each read): once the selected row's name shows or was
         -- written, nothing is walked again until the selection, the first drawn row or the drawn entries change, or
         -- RENAME s went by.
-        local after=(cur.fresh or 0)>0 -- B34: a walk right after the entries were made again.
-        if after then cur.fresh=cur.fresh-1
-        elseif cur.named_ok==k and cur.named_top==cur.top and cur.named_gen==cur.gen and clock()<cur.named_till then
+        if cur.named_ok==k and cur.named_top==cur.top and cur.named_gen==cur.gen and clock()<cur.named_till then
             return
         end
         local found,lib=pcall(U.find,ENTRY_LIB)
@@ -726,7 +724,9 @@ function RegionList.new(o)
         if not t then return end
         cur.named={{w=t,full=full(t),was=t:GetText()}}
         t:SetText(FText(text))
-        if after then once('region list: the selected entry named again after its entries were made again (B34)') end
+        if cur.named_gen~=cur.gen then
+            once('region list: the selected entry named again after its entries were made again (B34)')
+        end
         done()
     end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry

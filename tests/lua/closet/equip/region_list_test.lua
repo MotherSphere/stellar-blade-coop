@@ -626,8 +626,9 @@ return run('region_list', {
         r.tick() eq(F.count('SetText Text_Name_Selected'), 0)
     end,
     -- B34 (game check of f629afd4: after Take picture on the Earrings Custom list the row's name was blank 1 to 3 s):
-    -- a reicon makes the entries again. The read right after it may still see the old entry with the name; the entry
-    -- drawn next is blank and gets the name at the read after, with no RENAME rest. One line.
+    -- a reicon makes the entries again. RegenerateAllEntries empties the drawn entries (Ghidra: FUN_143caffe0 sets
+    -- the count +0x148 to 0), so the read right after it finds none. The entry drawn next is blank and gets the name at
+    -- the read after, with no RENAME rest. One line.
     the_name_comes_back_on_the_entry_drawn_after_a_reicon = function()
         F.reset()
         local p = F.page({})
@@ -650,7 +651,8 @@ return run('region_list', {
         eq(shown[1].sel.t, 'Bayonetta Earrings', 'named')
         pic = 'new' -- Take picture: a new icon of e.
         eq(r.reicon('e'), 1, 'its row in place')
-        r.tick() -- The old entry still reads, named.
+        shown = {} -- No entry drawn right after the regen.
+        r.tick()
         shown = {entry(lv.items[1])} -- The entry drawn after the regen: blank.
         r.tick()
         eq(shown[1].sel.t, 'Bayonetta Earrings', 'the new entry named at the next read')
