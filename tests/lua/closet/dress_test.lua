@@ -997,6 +997,21 @@ local tests = {
             ok(logged(w, 'worn again'), 'restored')
         end)
     end,
+    -- Perf round 9 (run23: dress 0.4 KB a pass idle): the watchdog asks paused() (kit.paused, garbage each call) only
+    -- at its second, never on the frames between.
+    the_watchdog_asks_paused_only_at_its_second = function()
+        local w = world()
+        assert(w.d.wear({{fit = 'AiK_CH27_14595', slots = {'Chest'}}, {fit = 'AiK_CH46_xSH_14462',
+            slots = {'Shoes'}}}))
+        local asked = 0
+        local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+            clock = function() return w.now end, paused = function() asked = asked + 1; return false end})
+        d.tick() -- the restore and the first second
+        asked = 0
+        for _ = 1, 60 do w.now = w.now + 1 / 60; d.tick() end
+        ok(asked <= 2, asked .. ' paused() asks in 60 frames of one second')
+        ok(d.worn(), 'still worn')
+    end,
     the_worn_choices_are_kept = function()
         local w = world()
         assert(w.d.wear({{fit = 'AiK_CH27_14595', slots = {'Chest'}}, {fit = 'AiK_CH46_xSH_14462',

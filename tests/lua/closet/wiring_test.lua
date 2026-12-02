@@ -364,6 +364,28 @@ local tests = {
         ok(kb < 0.25, ('%.3f KB a pass'):format(kb))
         same(logged, {}, 'nothing raised')
     end,
+    -- Perf round 9 (run23: dress 0.4 KB a pass idle): inside a closet pass the dress, head and thumbs gates and the
+    -- salon's arm check read kit.paused once; outside a pass each call reads again.
+    kit_paused_is_read_once_a_pass = function()
+        local M, _, logged, given = wire({})
+        arm(M)
+        local reads = 0
+        M.kit.paused = function() reads = reads + 1; return true end
+        M.pause_page = function() return 2 end
+        -- Each part's tick asks the three gates, as the dress, its head part and thumbs do in one pass.
+        given.ticked = setmetatable({}, {__newindex = function()
+            given.dress.paused() given.head.paused() given.thumbs.paused()
+        end})
+        for _ = 1, 10 do
+            reads = 0
+            M.closet.tick()
+            ok(reads <= 1, reads .. ' kit.paused reads in one pass')
+        end
+        given.ticked, reads = nil, 0
+        eq(given.dress.paused(), true) eq(given.head.paused(), true)
+        eq(reads, 2, 'outside a pass each call reads')
+        same(logged, {}, 'nothing raised')
+    end,
     the_studio_ticks_after_the_options_layer = function()
         local M, _, logged, given = wire({})
         eq(given.studio.parts, true, 'added parts')

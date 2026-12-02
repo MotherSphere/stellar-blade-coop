@@ -38,7 +38,22 @@ local world_tint -- closet/tints.lua's world stock paint, made after the colour 
 -- The pause menu shows its Equipment page (tab 1; M.pause_page answers nil and why without the DLL export): the dress,
 -- head and thumbs gates stay open there, so the closet's look and preview pictures go on while that page is up.
 local function equip_page() return M.pause_page~=nil and M.pause_page()==1 end
-local function paused() return M.kit~=nil and M.kit.paused(true) and not equip_page() end
+-- Inside M.closet.tick (in_pass), pass_n numbers the closet pass: the parts' once-a-pass memos (per_pass below).
+local in_pass,pass_n=false,0
+-- Perf round: reads every part makes many times a pass (the pause menu, the language), kept for the pass. Inside
+-- M.closet.tick (in_pass) a memo answers its first value of the pass; outside a pass each call reads again.
+local function per_pass(read)
+    local at,v=-1,nil
+    return function()
+        if not in_pass then return read() end
+        if at~=pass_n then at,v=pass_n,read() end
+        return v
+    end
+end
+local game_paused=per_pass(function() return M.kit~=nil and M.kit.paused(true) end)
+-- Perf round 9 (run23: dress 0.4 KB a pass idle): the dress, its head part and thumbs ask paused several times a pass;
+-- kit.paused (a pcall closure and the controller) runs once a pass.
+local paused=per_pass(function() return game_paused() and not equip_page() end)
 -- closet/dress.lua, logging [CL] lines: coop-closet.txt lets the next Lua load give EVE her own look back. No look
 -- goes on again while the game is paused or shows one of its screens (its wardrobe among them). The pack catalogue is
 -- read before a kept look is worn again (it may be a pack's suit). Its head part (closet/head/wear.lua) wears the Hair
@@ -116,8 +131,6 @@ for _,k in ipairs(Comrades.KINDS) do
     comrade_stores[k]=M.link and M.link.store(Comrades[k].file)
 end
 local lily_colour=comrade_colours.lily
--- Inside M.closet.tick (in_pass), pass_n numbers the closet pass: the parts' once-a-pass memos (per_pass below).
-local in_pass,pass_n=false,0
 local function closet_pass() return in_pass and pass_n or nil end
 local studio=Studio.new({pass=closet_pass,stores=comrade_stores,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     fits=require('closet.fits'),packs=function() M.closet_packs.once() end,toggles=options.toggles,options=options,
@@ -139,16 +152,6 @@ local equip_fits=require('closet.fits')
 local model=require('closet.ui.model').new({slots=require('closet.slots'),fits=equip_fits,
     installed=M.closet.installed,presets=M.closet_presets})
 local T=require('ui.text')
--- Perf round: reads every part makes many times a pass (the pause menu, the language), kept for the pass. Inside
--- M.closet.tick (in_pass) a memo answers its first value of the pass; outside a pass each call reads again.
-local function per_pass(read)
-    local at,v=-1,nil
-    return function()
-        if not in_pass then return read() end
-        if at~=pass_n then at,v=pass_n,read() end
-        return v
-    end
-end
 local all_words=per_pass(function() return M.words and M.words() or T.en end)
 local function words() return all_words().closet end
 -- The worn choices as Rows takes them: {[slot]=fit}; a whole fit by its own Slot.
@@ -171,7 +174,6 @@ local function rows_of(kind,owned,filter)
         is_fav=function(fit) return M.closet_presets.is_fav(fit) end,
         choices=choices,words=w.equip})
 end
-local game_paused=per_pass(function() return M.kit~=nil and M.kit.paused(true) end)
 -- Perf round 5 (run19: a full name of the pause menu each closet pass, about 130 B): the menu the pause tab gave is kept
 -- by its address while the game stays paused; the pause tab's own check (IsValid and full name) runs again at most once
 -- a MASTER_NAMED s and at each pause (a menu opened again is read again at once).

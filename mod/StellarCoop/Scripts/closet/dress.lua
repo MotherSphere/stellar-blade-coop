@@ -1077,9 +1077,10 @@ function Dress.new(o)
     function self.tick()
         if not restored then self.restore() end
         -- No plan: her own look previewed, nothing mixed. Stopped: an outside fight over the body (below).
-        if not state or not state.plan or state.stopped or paused() then return end
+        if not state or not state.plan or state.stopped then return end
         local now=clock()
-        if now<due then return end
+        -- Perf round 9: the second's due first, so paused() (kit.paused, garbage each call) is asked once a second.
+        if now<due or paused() then return end
         due=now+1
         head.tick()
         if o.watch==false then return end -- The studio: nothing outside changes its body.
