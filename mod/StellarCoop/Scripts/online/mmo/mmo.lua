@@ -9,6 +9,7 @@
 local Rule=require('online.mmo.rule')
 local Mmo={}
 Mmo.USE='Use: coop realm [on|off|status]'
+Mmo.REFUSED='realm on: the shared world needs the SBO sign-in of the local test build'
 function Mmo.new(o)
     local self={}
     local sent_map,seen_note=nil,nil
@@ -52,6 +53,9 @@ function Mmo.new(o)
     end
     function self.command(sub)
         if sub=='on' or sub=='off' then
+            -- A build without the local sign-in writes auth= with no local: its native part refuses realm on too.
+            local auth=('\n'..(o.status() or '')):match('\nauth=(%S+)')
+            if sub=='on' and auth and auth~='local' then return false,Mmo.REFUSED end
             local ok,why=o.ask('realm '..sub)
             return ok,ok and ('realm '..sub) or why
         end

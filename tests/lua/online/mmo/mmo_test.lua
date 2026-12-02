@@ -57,6 +57,15 @@ m.tick()
 assert(asks[#asks]=='realm map 0')
 
 asks={}
+-- A build without the local sign-in (auth= with no local) refuses realm on here, as its native part does.
+local kept=status
+status='auth=off 0 0 0\n'..kept
+local refused,why=m.command('on')
+assert(not refused and why==Mmo.REFUSED and #asks==0)
+status='auth=local ok 0 0 0\n'..kept
+assert(select(2,m.command('on'))=='realm on' and asks[1]=='realm on')
+status=kept
+asks={}
 assert(select(2,m.command('on'))=='realm on' and asks[1]=='realm on')
 assert(m.command('off') and asks[2]=='realm off')
 local ok,text=m.command('status')
