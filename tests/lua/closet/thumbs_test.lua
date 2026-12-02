@@ -93,6 +93,11 @@ local function game(opt)
     function render:ReleaseRenderTarget2D(rt) call('release', rt) end
     function render:ReadRenderTargetPixel(w, rt, x, y) call('pixel', x, y); return {R = 9, G = 8, B = 7, A = 255} end
     local classes = {[CAPTURE] = obj({path = CAPTURE}), [SKINNED] = obj({path = SKINNED}), [RENDER] = render}
+    -- SB's GetDisplayGamma (B31): r.gamma, or a raise when r.gamma is 'fail'.
+    classes['/Script/SB.Default__SBBlueprintLibrary'] = obj({GetDisplayGamma = function()
+        if r.gamma == 'fail' then error('no viewport', 0) end
+        return r.gamma
+    end})
     -- The viewport 1920 by 1080 pixels (half the SCREEN units) for spot.
     classes['/Script/UMG.Default__WidgetLayoutLibrary'] =
         obj({GetViewportSize = function() return {X = 1920, Y = 1080} end})
@@ -861,6 +866,45 @@ local tests = {
         same(named(r, 'capture'), {{'capture', true}}, 'one capture, a camera cut')
         ok(r.log[#r.log]:find('4 fields copied, 0 not; capture weight 1, method 1, bias 1.5', 1, true), r.log[#r.log])
         ok(r.log[#r.log]:find('camera weight 1, method 1, bias 1.5', 1, true), r.log[#r.log])
+    end,
+    -- B31 (game check of ffff77e3: last.png, the capture as written, as dark as the square): a target's resource gives
+    -- the tonemapper its owner's TargetGamma, else 1.0 under bForceLinearGamma (header). Each capture target (the
+    -- warm-up's, make's, snap's, the bulk rig's) takes the screen's display gamma from SB's GetDisplayGamma, 2.2 when
+    -- it does not answer; the gamma logged when it changes.
+    capture_targets_take_the_screens_display_gamma = function()
+        local r = game()
+        r.gamma = 2.4
+        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9}
+        local frame = Thumbs.frame_texture
+        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '\\' .. name end
+        ok(r.thumbs.warm(shot))
+        eq(r.rt.TargetGamma, 2.4, 'the warm-up target')
+        ok(r.thumbs.make(MAID, shot, {x = 1520, y = 0, s = 2160}))
+        eq(r.rt.TargetGamma, 2.4, 'make\'s target')
+        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+        Thumbs.frame_texture = frame
+        r.actor.valid = true
+        ok(r.thumbs.snap(MAID, shot)) eq(r.rt.TargetGamma, 2.4, 'snap\'s target')
+        local said = 0
+        for _, line in ipairs(r.log) do
+            if line:find('capture targets at display gamma', 1, true) then said = said + 1 end
+        end
+        eq(said, 1, 'said once while it holds')
+        ok(logged(r, 'closet thumbs: capture targets at display gamma 2.40, the screen\'s (B31: SB\'s GetDisplayGamma)'))
+        -- The bulk rig: its target at the gamma of its spawn; a failed call: 2.2, said with why.
+        r.actor.valid = true
+        r.gamma = 'fail'
+        ok(r.thumbs.run(false, MAID))
+        r.thumbs.tick()
+        eq(#named(r, 'spawn'), 3, 'the rig spawned') eq(r.rt.TargetGamma, Thumbs.GAMMA, 'the rig: 2.2')
+        ok(logged(r, 'capture targets at display gamma 2.20, the screen\'s (B31: SB\'s GetDisplayGamma failed: no '
+            .. 'viewport)'))
+        r.thumbs.stop()
+        -- No answer, or one at or under GetDisplayGamma's floor: 2.2 and why.
+        local g, why = Thumbs.screen_gamma(function() return {GetDisplayGamma = function() return 0 end} end)
+        eq(g, Thumbs.GAMMA) eq(why, 'SB\'s GetDisplayGamma gave 0')
+        g, why = Thumbs.screen_gamma(function() return {GetDisplayGamma = function() return 1.8 end} end)
+        eq(g, 1.8) eq(why, nil)
     end,
     -- clear() deletes the pictures' folder (<mod folder>\closet-thumbs) with everything in it; refused while a run
     -- goes (its files would come back half made) or with no mod folder.

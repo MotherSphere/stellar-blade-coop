@@ -169,6 +169,37 @@ end
 Thumbs.WARM_N=5
 Thumbs.WARM_GAP=3 -- Ticks between two warm-up captures.
 Thumbs.WARM_W,Thumbs.WARM_H=128,72
+-- B31, game check of ffff77e3 (warm-up, camera cut, no exposure curve: still dark; make-view\last.png, the capture
+-- written as it is, as dark as the square: shadows black, highlights kept, as the screen raised to 2.2). Read in
+-- Ghidra (build 26123051): the tonemapper's output parameters FUN_1432413b0 ask the family's render target (+0x18)
+-- at vtable +0x20 (CALLs at 0x143241481, 0x14324149a) for its display gamma g: InverseGamma {1/g, 2.2/g,
+-- 1/max(r.TonemapperGamma,1)}. A capture's family renders into its target's resource (SBO_SceneCapture_CreateRenderer
+-- FUN_14331a9b0). That resource's vtable +0x20 (0x1464b51c8) is FUN_144604640: its owner's TargetGamma
+-- (UTextureRenderTarget float +0xe0, record 0x14668bf68) when above 0.001 (0x14674f270); else 1.0 for the pixel
+-- formats 9 and 10 or bForceLinearGamma (UTextureRenderTarget2D bit 0 of +0x102, SetBit 0x144967bf0); else 2.2. The
+-- UTextureRenderTarget2D ctor FUN_144603560 sets bForceLinearGamma (OR AL,0x1 at 0x1446035ae); CreateRenderTarget2D
+-- (exec 0x1447feae0) writes only the format, size, ClearColor and bAutoGenerateMips (0x1447fee77 to 0x1447feea1).
+-- So every capture of ours had g 1.0 where the screen has 2.2: 2.2/g was 2.2. Each capture target now takes the
+-- screen's display gamma as its TargetGamma (target): SB's USBBlueprintLibrary.GetDisplayGamma (native entry
+-- 0x145d687f0, exec 0x14265e260, no parameter) returns the game viewport's own vtable +0x20 answer (CALL at
+-- 0x14265e314), 2.2 (0x146d32488) without a viewport. SB sets GEngine.DisplayGamma (+0x904, record 0x146538180) from
+-- its own settings (FUN_14224d7e0), so the screen's g is not always 2.2. TargetGamma does not change how a target is
+-- sampled (the resource's init FUN_144603f70 reads the format, OverrideFormat +0x108 and bForceLinearGamma):
+-- frame_texture's square target (g 1.0) copies the capture's bytes as they are (ffff77e3: last.png and the square
+-- equally dark), then ExportRenderTarget writes them. RTF_RGBA8_SRGB (3, enumerators 0x14668bd10) is not taken: the
+-- resource makes format 3 an sRGB texture (FUN_144603f70), which changes that copy. shortcut: what the tonemapper's
+-- shader does with 2.2/g is in the shader cache, not in the exe; the next game check compares the picture with the
+-- screen.
+Thumbs.GAMMA=2.2 -- The screen's display gamma when SB's GetDisplayGamma does not answer (its own fallback, 0x146d32488).
+local SB_LIB='/Script/SB.Default__SBBlueprintLibrary'
+-- The screen's display gamma (SB's GetDisplayGamma through find, U.find when nil), and why GAMMA when it did not
+-- answer above GetDisplayGamma's own floor (0.001).
+function Thumbs.screen_gamma(find)
+    local ok,g=pcall(function() return U.value_of((find or U.find)(SB_LIB):GetDisplayGamma()) end)
+    local n=ok and tonumber(g) or nil
+    if n and n>0.001 then return n end
+    return Thumbs.GAMMA,'SB\'s GetDisplayGamma '..(ok and 'gave '..tostring(g) or 'failed: '..tostring(g))
+end
 -- An FPostProcessSettings' exposure curve for the log: its object's name (none without one) with its bOverride
 -- (record 0x146642218).
 local function curve_of(q)
@@ -622,6 +653,20 @@ function Thumbs.new(o)
         end
         store.clear()
     end
+    -- A capture's w x h RTF_RGBA8 target at the screen's display gamma (B31, Thumbs.screen_gamma); the gamma logged
+    -- when it changes.
+    local gamma
+    local function target(world,w,h)
+        local rt=find(RENDER):CreateRenderTarget2D(world,w,h,RGBA8,{R=0,G=0,B=0,A=1},false)
+        local g,why=Thumbs.screen_gamma(find)
+        rt.TargetGamma=g
+        if g~=gamma then
+            gamma=g
+            log(('closet thumbs: capture targets at display gamma %.2f, the screen\'s (B31: %s)'):format(g,
+                why or 'SB\'s GetDisplayGamma'))
+        end
+        return rt
+    end
     -- The rig, 50 m above EVE; its path kept before anything else can fail.
     local function spawn()
         local eve=her()
@@ -635,7 +680,7 @@ function Thumbs.new(o)
         run.rig=rig
         store.save(rig.path)
         local c=a.CaptureComponent2D
-        rig.rt=find(RENDER):CreateRenderTarget2D(world,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=1},false)
+        rig.rt=target(world,Thumbs.SIZE,Thumbs.SIZE)
         c.TextureTarget=rig.rt
         c.bCaptureEveryFrame=false
         c.bCaptureOnMovement=false
@@ -774,7 +819,7 @@ function Thumbs.new(o)
                 or error('no SceneCapture2D could be spawned',0)
             p.c=p.a.CaptureComponent2D
             p.rot,p.fov=aim(p.c,shot)
-            p.rt=find(RENDER):CreateRenderTarget2D(world,w,h,RGBA8,{R=0,G=0,B=0,A=1},false)
+            p.rt=target(world,w,h)
             p.c.TextureTarget=p.rt
             p.c.bCaptureEveryFrame=false
             p.c.bCaptureOnMovement=false
@@ -972,7 +1017,7 @@ function Thumbs.new(o)
             local small=p.rt
             p.rt=nil
             local ran,err=pcall(function()
-                p.rt=find(RENDER):CreateRenderTarget2D(world,w,h,RGBA8,{R=0,G=0,B=0,A=1},false)
+                p.rt=target(world,w,h)
                 p.c.TextureTarget=p.rt
                 p.rot,p.fov=aim(p.c,shot) -- The camera as it is now.
             end)
@@ -1055,7 +1100,7 @@ function Thumbs.new(o)
         local ran,why=pcall(function()
             a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,rot)) or error('no SceneCapture2D could be spawned',0)
             local c=a.CaptureComponent2D
-            rt=find(RENDER):CreateRenderTarget2D(world,Thumbs.SNAP_W,Thumbs.SNAP_H,RGBA8,{R=0,G=0,B=0,A=1},false)
+            rt=target(world,Thumbs.SNAP_W,Thumbs.SNAP_H)
             c.TextureTarget=rt
             c.bCaptureEveryFrame=false
             c.bCaptureOnMovement=false
