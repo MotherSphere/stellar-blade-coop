@@ -192,6 +192,14 @@ local function make(w, real, opts)
             if s.snap_later then s.snap_done = done else done(true, 'framed.png') end
             return true
         end,
+        -- B31: the warm-up of the picture's capture (s.warms: its shots; s.warm_fails: refused) and its drop (s.cools).
+        warm = function(shot)
+            s.warms = s.warms or {}
+            s.warms[#s.warms + 1] = shot
+            if s.warm_fails then return false, 'closet thumbs: a preview picture is being made' end
+            return true
+        end,
+        cool = function() s.cools = (s.cools or 0) + 1 end,
         -- B19: her place on the screen for Make preview's guide: s.spots[region], asks kept in s.spot_asks.
         spot = function(mesh, region)
             s.spot_asks = s.spot_asks or {}
@@ -2621,6 +2629,29 @@ return run('page', {
         s.snap_done(false, 'closet thumbs: the capture went before its export')
         eq(#s.made, 1, 'never on a failure') eq(preview_label(), T.en.closet.picture.failed, 'told failed')
         eq(count(s.logs, 'equip: preview picture not taken: closet thumbs: the capture went before its export'), 1)
+    end,
+    -- B31, review of b4b0ceb5: the framing mode warms the picture's capture up (thumbs.warm with the studio camera's
+    -- shot) as its guide shows; Cancel drops it (thumbs.cool), as the page's close does; Take picture hands it to
+    -- thumbs.make. A refused warm-up is logged and the framing goes on.
+    make_preview_warms_the_capture_up = function()
+        local SHOT = {at = {X = 1, Y = 2, Z = 3}, look = {X = 101, Y = 2, Z = 3}, tanv = 0.2666}
+        local c = fake_cam()
+        function c.shot() return SHOT end
+        local p, s, L = make({FullOutfit = 'y'}, nil, {cam = c})
+        L.on('custom:x'); p.tick()
+        p.key('picture')
+        same(s.warms, {SHOT}, 'warmed up at the camera as the guide shows') eq(s.cools, nil)
+        p.key('back')
+        eq(s.cools, 1, 'Cancel: dropped') eq(#s.thumbs, 0, 'no picture')
+        p.key('picture'); p.key('select')
+        eq(#s.warms, 2) eq(s.thumbs[1][1], 'make', 'Take picture: make takes it')
+        s.warm_fails = true
+        p.key('picture')
+        eq(s.guide, true, 'a refused warm-up: the framing goes on')
+        eq(count(s.logs, 'equip: Make preview warm-up not started: closet thumbs: a preview picture is being made'), 1)
+        local cools = s.cools
+        p.forget()
+        eq(s.cools, cools + 1, 'the pause menu closed in the framing mode: dropped')
     end,
     -- B19: Make preview's guide opens centred on her: her head (thumbs.spot 'head') on the Head page, her body
     -- ('full') on SB's lists, from the studio's Mesh_Body (cam.body), placed by FrameGuide.place and logged once; the

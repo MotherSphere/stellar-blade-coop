@@ -679,7 +679,9 @@ local tests = {
         ok(r.log[#r.log - 2]:find('uv 0.396 0.000 0.562 1.000 of a 736x414 view; took 0 ms on the game thread (press '
             .. '0, export 0, 3 ticks apart); make-view\\last.png off (coop closet debug on writes it)', 1, true),
             r.log[#r.log - 2])
-        ok(r.log[#r.log]:find('preview look: 1 capture, camera cut true; no camera; capture weight nil', 1, true),
+        ok(r.log[#r.log]:find('preview look: 1 capture, camera cut true, warm-up none; no camera; capture weight nil',
+            1, true), r.log[#r.log])
+        ok(r.log[#r.log]:find('curve none (override nil); volumes not read (coop closet debug on reads them)', 1, true),
             r.log[#r.log])
         r.thumbs.tick() eq(#answers, 1, 'answered once')
         -- No rotation in the shot: the camera's front (Thumbs.aim); no fov: the tanv view's width.
@@ -742,6 +744,90 @@ local tests = {
         for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
         Thumbs.frame_texture = frame
         eq(answers[1][1], false) ok(answers[1][2]:find('went before its export', 1, true), tostring(answers[1][2]))
+    end,
+    -- B31, review of b4b0ceb5: the exposure curve counts only from a view state's 5th render (header). warm(shot)
+    -- captures a small view at once (no camera cut), then each WARM_GAP ticks until WARM_N; make takes that capture
+    -- (no new spawn) into a target the square needs, placed at the camera as it is then, its small target released.
+    make_takes_the_warm_capture = function()
+        local r = game()
+        local frame = Thumbs.frame_texture
+        local framed = {}
+        Thumbs.frame_texture = function(world, tex, dir, name) framed[#framed + 1] = tex; return dir .. '\\' .. name end
+        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9,
+            rot = {Pitch = -3, Yaw = 180, Roll = 0}}
+        local good, why = r.thumbs.warm(shot)
+        ok(good, tostring(why))
+        local small = r.rt
+        same(named(r, 'rt')[1], {'rt', Thumbs.WARM_W, Thumbs.WARM_H, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'small')
+        same(named(r, 'capture'), {{'capture', false}}, 'captured at once, no camera cut')
+        eq(r.capture.bAlwaysPersistRenderingState, true, 'its view state kept')
+        ok(logged(r, 'preview warm-up: capture 1 of 5 took 0 ms on the game thread'), r.log[#r.log])
+        for _ = 1, Thumbs.WARM_GAP - 1 do r.thumbs.tick() end
+        eq(#named(r, 'capture'), 1, 'not before WARM_GAP ticks')
+        r.thumbs.tick() eq(#named(r, 'capture'), 2, 'the second after WARM_GAP ticks')
+        for _ = 1, Thumbs.WARM_GAP * Thumbs.WARM_N do r.thumbs.tick() end
+        eq(#named(r, 'capture'), Thumbs.WARM_N, 'WARM_N in all')
+        ok(logged(r, 'preview warm-up: 5 captures, the slowest 0 ms'))
+        r.t = 0.25
+        local moved = {at = {X = 310, Y = 0, Z = 100}, look = shot.look, tanv = 0.15, fov = 20,
+            rot = {Pitch = -5, Yaw = 180, Roll = 0}}
+        local box = {x = 1520, y = 0, s = 2160}
+        good, why = r.thumbs.make(MAID, moved, box)
+        ok(good, tostring(why))
+        eq(#named(r, 'spawn'), 1, 'no new capture')
+        same(named(r, 'rt')[2], {'rt', 736, 414, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'the view the square needs')
+        same(named(r, 'release'), {{'release', small}}, 'the small target released')
+        same(named(r, 'place capture')[2], {'place capture', moved.at, moved.rot, false, true}, 'the camera now')
+        eq(r.capture.FOVAngle, 20, 'its FOV now')
+        same(named(r, 'capture')[Thumbs.WARM_N + 1], {'capture', true}, 'the picture: the next capture, a camera cut')
+        for _ = 1, Thumbs.MAKE_WAIT do r.thumbs.tick() end
+        Thumbs.frame_texture = frame
+        eq(framed[1], r.rt, 'framed from the big target') eq(#named(r, 'destroy'), 1, 'the capture gone after')
+        eq(#named(r, 'capture'), Thumbs.WARM_N + 1, 'no warm-up capture after the picture')
+        ok(logged(r, 'preview look: 1 capture, camera cut true, warm-up 5 of 5 captures, the last 250 ms before'),
+            r.log[#r.log])
+        -- The framing left without a picture (cool), coop off (stop): the warm capture and its target gone.
+        r.actor.valid = true
+        ok(r.thumbs.warm(shot)) r.thumbs.cool()
+        eq(#named(r, 'destroy'), 2, 'cool: gone') eq(named(r, 'release')[#named(r, 'release')][2], r.rt)
+        ok(logged(r, 'preview warm-up dropped after 1 capture(s)'))
+        r.actor.valid = true
+        ok(r.thumbs.warm(shot)) r.thumbs.stop() eq(#named(r, 'destroy'), 3, 'stop: gone')
+        -- Its capture gone with its world: the warm-up stops; make spawns a new capture.
+        r.actor.valid = true
+        ok(r.thumbs.warm(shot))
+        r.actor.valid = false
+        for _ = 1, Thumbs.WARM_GAP do r.thumbs.tick() end
+        ok(logged(r, 'preview warm-up stopped after 1 capture(s): its capture went'))
+        r.actor.valid = true
+        local spawns = #named(r, 'spawn')
+        ok(r.thumbs.make(MAID, shot, box)) eq(#named(r, 'spawn'), spawns + 1, 'a new capture')
+        local busy
+        busy, why = r.thumbs.warm(shot)
+        ok(not busy and why:find('being made', 1, true), tostring(why))
+    end,
+    -- B31, review of b4b0ceb5: the look line names each exposure curve (the capture's, the camera's); while coop closet
+    -- debug is on, the world's PostProcessVolumes with a curve too.
+    the_look_line_names_the_exposure_curves = function()
+        local Debug = require('closet.debug')
+        local curve = obj({GetFullName = function() return 'CurveFloat /Game/Curves/Bias.Bias' end})
+        local q = {bOverride_AutoExposureBiasCurve = true, AutoExposureBiasCurve = curve}
+        local line = Thumbs.look_like(obj({PostProcessSettings = q}), nil)
+        ok(line:find('curve CurveFloat /Game/Curves/Bias.Bias (override true)', 1, true), line)
+        eq(Thumbs.volumes(), 'volumes not read (coop closet debug on reads them)', 'off: no object walk')
+        local asked
+        FindAllOf = function(name)
+            asked = name
+            return {obj({Settings = q, bEnabled = true, bUnbound = true, BlendWeight = 1, Priority = 0}),
+                obj({Settings = {bOverride_AutoExposureBiasCurve = false}, bEnabled = true, bUnbound = false})}
+        end
+        Debug.on = true
+        line = Thumbs.volumes()
+        Debug.on = false
+        FindAllOf = nil
+        eq(asked, 'PostProcessVolume')
+        eq(line, '2 volume(s), 1 with a curve: CurveFloat /Game/Curves/Bias.Bias (override true), enabled true, '
+            .. 'unbound true, weight 1, priority 0')
     end,
     -- B31 (game check of 43ebf5e7: full-body pictures much darker than the screen): the capture takes the studio
     -- camera's PostProcessSettings, field by field (a struct field that does not take its value whole: its fields one

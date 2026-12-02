@@ -149,6 +149,53 @@ end
 -- ForceTarget to 1 when view +0xd90 is set (cmp at 0x1431d2ec1, the store at +0x48 at 0x1431d2fda; FEyeAdaptation-
 -- Parameters member 'ForceTarget' at offset 0x48, FUN_1431c7dc0). shortcut: what the shader does with ForceTarget
 -- is in the shader cache, not in the exe; the next game check compares the picture with the screen.
+-- B31, review of b4b0ceb5 (read in Ghidra, build 26123051): a second exposure term needs the view state's history.
+-- GetEyeAdaptationParameters FUN_1431d2770 adds FPostProcessSettings.AutoExposureBiasCurve (record 0x1466416e8,
+-- +0x350; the view's at +0x1160, cmp at 0x1431d2a3d) only when the float at [view +0x2208]+0x430 is above 0 (0x1431d2a57,
+-- 0x1431d2a63, jbe at 0x1431d2a76; the curve read by the call at 0x1431d2b36). The FSceneView ctor FUN_1444fef70 sets
+-- +0x2208 to the view's own state when the family's bResolveScene (+0x63, FUN_144509520 at 0x1445095a9) and its
+-- PostProcessing flag are on (0x1444ffd23); a FinalColorLDR capture resolves its scene (FUN_14331a9b0 at 0x14331ab49).
+-- That float (LastAverageSceneLuminance) comes back from the GPU in the eye adaptation pass FUN_1431d6150, through
+-- FUN_1431d6d20 (called at 0x1431d61ad): it reads the readback of ring slot (cur+1)%3 (0x1431d6db0) into +0x42c and
+-- +0x430 (0x1431d6e93) once its fence passed. Then it copies this render's slot. It copies only when the state holds
+-- an earlier pass (bit 0 of +0x8, set after the call at 0x1431d6219; tested at 0x1431d618c) and FUN_1431d7930 found
+-- pre-exposure relevant: EyeAdaptation, Lighting and PostProcessing on, bResolveScene (0x1431d794e). So a new view
+-- state reads its first luminance at its 4th render at the earliest: the curve counts from its 5th. The capture's ShowFlags keep EyeAdaptation (bit 5) on: the
+-- USceneCaptureComponent ctor FUN_1441010d0 sets them all (0x144101167) then clears 0xfffb7bff's other bits
+-- (0x144101269); the 2D ctor clears 0xffff7ff7's (0x144101e82).
+-- So the framing mode warms one capture up (warm): WARM_N small captures WARM_GAP ticks apart in its kept view state
+-- (bAlwaysPersistRenderingState). The picture is that capture's next one. One capture more than the least: a readback
+-- whose fence had not passed is read at the next render.
+Thumbs.WARM_N=5
+Thumbs.WARM_GAP=3 -- Ticks between two warm-up captures.
+Thumbs.WARM_W,Thumbs.WARM_H=128,72
+-- An FPostProcessSettings' exposure curve for the log: its object's name (none without one) with its bOverride
+-- (record 0x146642218).
+local function curve_of(q)
+    local c=U.valid(q.AutoExposureBiasCurve)
+    return ('%s (override %s)'):format(c and U.text(c:GetFullName()) or 'none',
+        tostring(U.value_of(q.bOverride_AutoExposureBiasCurve)))
+end
+-- The world's PostProcessVolumes that carry an exposure curve, for the log. FindAllOf walks every object: only while
+-- coop closet debug is on (closet/debug.lua). APostProcessVolume (ClassParams 0x146620060): Settings +0x320
+-- (0x146620d38), Priority (0x146620d68), BlendWeight (0x146620d10), bEnabled (0x146620dd0), bUnbound (0x146620e08).
+function Thumbs.volumes()
+    if not Debug.on then return 'volumes not read (coop closet debug on reads them)' end
+    local ok,got=pcall(function()
+        local n,out=0,{}
+        U.each(FindAllOf('PostProcessVolume') or {},function(_,v)
+            n=n+1
+            local s=v.Settings
+            if U.valid(s.AutoExposureBiasCurve) or U.value_of(s.bOverride_AutoExposureBiasCurve)==true then
+                out[#out+1]=('%s, enabled %s, unbound %s, weight %s, priority %s'):format(curve_of(s),
+                    tostring(U.value_of(v.bEnabled)),tostring(U.value_of(v.bUnbound)),
+                    tostring(U.value_of(v.BlendWeight)),tostring(U.value_of(v.Priority)))
+            end
+        end)
+        return ('%d volume(s), %d with a curve%s'):format(n,#out,#out>0 and ': '..table.concat(out,'; ') or '')
+    end)
+    return ok and got or 'volumes not read: '..tostring(got)
+end
 -- Every field of struct src set on dst (the same struct type); a field that does not take its value whole is copied
 -- field by field one level down (deep). The fields copied and the ones that failed.
 function Thumbs.copy_struct(dst,src,deep)
@@ -176,9 +223,11 @@ function Thumbs.look_like(c,cam)
     local function exposure(x)
         local ok,got=pcall(function()
             local q=x.PostProcessSettings
-            return ('weight %s, method %s, bias %s, min %s, max %s'):format(tostring(U.value_of(x.PostProcessBlendWeight)),
+            return ('weight %s, method %s, bias %s, min %s, max %s, curve %s'):format(
+                tostring(U.value_of(x.PostProcessBlendWeight)),
                 tostring(U.value_of(q.AutoExposureMethod)),tostring(U.value_of(q.AutoExposureBias)),
-                tostring(U.value_of(q.AutoExposureMinBrightness)),tostring(U.value_of(q.AutoExposureMaxBrightness)))
+                tostring(U.value_of(q.AutoExposureMinBrightness)),tostring(U.value_of(q.AutoExposureMaxBrightness)),
+                curve_of(q))
         end)
         return ok and got or 'not read'
     end
@@ -527,9 +576,12 @@ function Thumbs.new(o)
     -- material slots, wait=no capture before, made, failed, fit_made, fit_failed, check_at, busy, dirs={made folders}}.
     local run
     local swept=false
-    -- Make preview between its capture and its export (B35): {fit, done, world, a=the capture, rt=its target, crop,
-    -- line=its 'preview made' words, view, look, ticks, press=the press's s}.
+    -- Make preview between its capture and its export (B35): {fit, done, world, a=the capture, c=its component,
+    -- rt=its target, crop, line=its 'preview made' words, view, look, ticks, press=the press's s}.
     local pending
+    -- Make preview's capture warming up while the framing mode is open (B31, warm): {world, a, c, rt, look, volumes,
+    -- n=its captures, ticks since the last, at=the last's s, ms=the slowest's ms}.
+    local warm
 
     -- The key of the first wait (WHY), or nil; the menu left out with skip_menu.
     local function busy(skip_menu)
@@ -699,6 +751,94 @@ function Thumbs.new(o)
         if p.rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(p.rt) end) end
         if p.a then pcall(function() p.a:K2_DestroyActor() end) end
     end
+    -- The capture c at the studio camera (shot): its place, its own rotation (B30; its front when the shot has none),
+    -- its FieldOfView (the tanv view's width when absent). The rotation and the FOV.
+    local function aim(c,shot)
+        local rot=shot.rot or Thumbs.aim(shot.at,shot.look,1,1)
+        local fov=tonumber(shot.fov) or 2*math.deg(math.atan(shot.tanv*Thumbs.VIEW_W/Thumbs.VIEW_H))
+        -- B30: placed by USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep,
+        -- SweepHitResult, bTeleport) (native pair 0x14664bbc0: name 0x1466487d8, exec 0x14490a790), a reflected
+        -- FRotator by field names, not SpawnActor's rotator (the picture came out turned up as far as the camera
+        -- looked down).
+        c:K2_SetWorldLocationAndRotation(shot.at,rot,false,{},true)
+        c.FOVAngle=fov
+        return rot,fov
+    end
+    -- Make preview's capture: a SceneCapture2D at the studio camera (aim), the whole scene in final LDR colour into a
+    -- new w x h target, the camera's look (look_like, its rendering state kept). {world, a, c, rt, look, rot, fov}, or
+    -- nil and why.
+    local function preview_rig(world,shot,w,h)
+        local p={world=world}
+        local ran,why=pcall(function()
+            p.a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,{Pitch=0,Yaw=0,Roll=0}))
+                or error('no SceneCapture2D could be spawned',0)
+            p.c=p.a.CaptureComponent2D
+            p.rot,p.fov=aim(p.c,shot)
+            p.rt=find(RENDER):CreateRenderTarget2D(world,w,h,RGBA8,{R=0,G=0,B=0,A=1},false)
+            p.c.TextureTarget=p.rt
+            p.c.bCaptureEveryFrame=false
+            p.c.bCaptureOnMovement=false
+            p.c.CaptureSource=FINAL_LDR
+            p.look=Thumbs.look_like(p.c,shot.cam)
+        end)
+        if not ran then drop(p); return nil,why end
+        return p
+    end
+    -- The framing mode's end without a picture (closet/equip/page.lua), coop off: the warm capture gone.
+    function self.cool()
+        if not warm then return end
+        drop(warm)
+        log(('closet thumbs: preview warm-up dropped after %d capture(s)'):format(warm.n or 0))
+        warm=nil
+    end
+    -- Make preview's framing mode opened (closet/equip/page.lua): a WARM_W x WARM_H capture at the studio camera
+    -- (shot), captured now, then each WARM_GAP ticks until WARM_N (tick); make takes it (header, B31). The world's
+    -- volumes read while coop closet debug is on. true, or false and why.
+    -- shortcut: the warm-up looks where the camera was when the framing opened; the curve reads that luminance. Warm
+    -- up again on a camera move if a game check finds pictures off after a long zoom.
+    function self.warm(shot)
+        self.cool()
+        if run then return false,'closet thumbs: running' end
+        if pending then return false,'closet thumbs: a preview picture is being made' end
+        if not o.folder then return false,'closet thumbs: the mod folder is not known' end
+        if not (shot and shot.at and shot.look and shot.tanv) then return false,'closet thumbs: no closet camera' end
+        local eve=her()
+        if not eve then return false,'closet thumbs: '..WHY.loading end
+        local t0=clock()
+        local p,why=preview_rig(eve:GetWorld(),shot,Thumbs.WARM_W,Thumbs.WARM_H)
+        if not p then return false,'closet thumbs: '..tostring(why) end
+        local ran,err=pcall(function() p.c:CaptureScene() end)
+        if not ran then drop(p); return false,'closet thumbs: '..tostring(err) end
+        p.volumes=Thumbs.volumes()
+        p.n,p.ticks,p.at=1,0,clock()
+        p.ms=(p.at-t0)*1000
+        warm=p
+        -- B31's check: the warm-up's cost and the curves the picture may need.
+        log(('closet thumbs: preview warm-up: capture 1 of %d took %.0f ms on the game thread; %s; %s'):format(
+            Thumbs.WARM_N,p.ms,p.look,p.volumes))
+        return true
+    end
+    -- One warm-up capture WARM_GAP ticks after the last, until WARM_N; a capture gone (a map change) ends it.
+    local function warm_step()
+        warm.ticks=warm.ticks+1
+        if warm.n>=Thumbs.WARM_N or warm.ticks<Thumbs.WARM_GAP then return end
+        local t0=clock()
+        local ran,why=pcall(function()
+            if not U.valid(warm.a) then error('its capture went',0) end
+            warm.c:CaptureScene()
+        end)
+        if not ran then
+            log('closet thumbs: preview warm-up stopped after '..warm.n..' capture(s): '..tostring(why))
+            drop(warm)
+            warm=nil
+            return
+        end
+        warm.n,warm.ticks,warm.at=warm.n+1,0,clock()
+        warm.ms=math.max(warm.ms,(warm.at-t0)*1000)
+        if warm.n==Thumbs.WARM_N then
+            log(('closet thumbs: preview warm-up: %d captures, the slowest %.0f ms'):format(warm.n,warm.ms))
+        end
+    end
     -- Make preview's second half, MAKE_WAIT ticks after its capture: last.png while coop closet debug is on, the guide
     -- square drawn and written (frame_texture), the capture gone, the mark, three log lines, then done(true, file) or
     -- done(false, why).
@@ -756,6 +896,7 @@ function Thumbs.new(o)
             pending.ticks=pending.ticks+1
             if pending.ticks>=Thumbs.MAKE_WAIT then finish_make() end
         end
+        if warm then warm_step() end
         if not run then return end
         local rig=run.rig
         if rig and not same(rig.actor,rig.path) then return finish('stopped, the map changed') end
@@ -767,9 +908,10 @@ function Thumbs.new(o)
         end)
         if not ran then finish('stopped: '..tostring(why)) end
     end
-    -- coop off: the run ends, its rig removed; a Make preview not yet written goes with its capture.
+    -- coop off: the run ends, its rig removed; a Make preview not yet written goes with its capture, a warm-up too.
     function self.stop()
         if run then finish('stopped') end
+        self.cool()
         if pending then
             drop(pending)
             log('closet thumbs: '..pending.fit..' preview stopped before its export')
@@ -794,7 +936,8 @@ function Thumbs.new(o)
     -- not.
     -- Make preview (closet/equip/page.lua's framing mode): box ({x, y, s}, the guide in SCREEN units) as the studio
     -- camera shows it now (shot: {at, look, tanv, fov, rot}): its whole view captured once (B30: the camera's place,
-    -- rotation and FieldOfView; B35: view_size), a camera cut (B31). MAKE_WAIT ticks later (tick) the box is cropped
+    -- rotation and FieldOfView; B35: view_size), a camera cut (B31), by the warm capture when there is one (B31:
+    -- warm), else by a new one. MAKE_WAIT ticks later (tick) the box is cropped
     -- from it (Thumbs.crop) into fit's square icon (framed_file, INSET: the picture every row of fit shows), then
     -- done(true, file) or done(false, why). true when the capture is made, or false and why.
     function self.make(fit,shot,box,done)
@@ -807,6 +950,7 @@ function Thumbs.new(o)
         if not eve then return false,'closet thumbs: '..WHY.loading end
         local t0=clock()
         local world=eve:GetWorld()
+        if warm and not U.valid(warm.a) then self.cool() end -- Gone with its world.
         -- The controller's camera (APlayerCameraManager GetCameraLocation, GetFOVAngle [R fight/gunmode/g0.lua;
         -- closet/ui/probe.lua: GetFOVAngle native table 0x14661c960]), logged next to the studio camera.
         local seen,sfov='?','?'
@@ -817,29 +961,34 @@ function Thumbs.new(o)
             if okl and type(cl)=='table' and tonumber(cl.X) then seen=('%.1f %.1f %.1f'):format(cl.X,cl.Y,cl.Z) end
             if okf and tonumber(cf) then sfov=('%.1f'):format(cf) end
         end
-        -- The camera's own rotation (K2_GetComponentRotation, closet/equip/camera.lua's shot); its front when absent.
-        local rot=shot.rot or Thumbs.aim(shot.at,shot.look,1,1)
-        local fov=tonumber(shot.fov) or 2*math.deg(math.atan(shot.tanv*Thumbs.VIEW_W/Thumbs.VIEW_H))
         local crop=Thumbs.crop(box)
         local w,h=Thumbs.view_size(crop)
-        local p={fit=fit,done=done,world=world,crop=crop,ticks=0}
-        local back,look,cut
-        local ran,why=pcall(function()
-            p.a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,{Pitch=0,Yaw=0,Roll=0}))
-                or error('no SceneCapture2D could be spawned',0)
-            local c=p.a.CaptureComponent2D
-            -- B30: placed by USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep,
-            -- SweepHitResult, bTeleport) (native pair 0x14664bbc0: name 0x1466487d8, exec 0x14490a790), a reflected
-            -- FRotator by field names, not SpawnActor's rotator (the picture came out turned up as far as the camera
-            -- looked down).
-            c:K2_SetWorldLocationAndRotation(shot.at,rot,false,{},true)
-            p.rt=find(RENDER):CreateRenderTarget2D(world,w,h,RGBA8,{R=0,G=0,B=0,A=1},false)
-            c.TextureTarget=p.rt
-            c.bCaptureEveryFrame=false
-            c.bCaptureOnMovement=false
-            c.CaptureSource=FINAL_LDR
-            c.FOVAngle=fov
-            look=Thumbs.look_like(c,shot.cam)
+        local p,why,rot,fov
+        -- B31's check: how far the warm-up came (its captures and the time since its last).
+        local warmed='none'
+        if warm then
+            p,warm=warm,nil
+            warmed=('%d of %d captures, the last %.0f ms before'):format(p.n,Thumbs.WARM_N,(t0-p.at)*1000)
+            local small=p.rt
+            p.rt=nil
+            local ran,err=pcall(function()
+                p.rt=find(RENDER):CreateRenderTarget2D(world,w,h,RGBA8,{R=0,G=0,B=0,A=1},false)
+                p.c.TextureTarget=p.rt
+                p.rot,p.fov=aim(p.c,shot) -- The camera as it is now.
+            end)
+            pcall(function() find(RENDER):ReleaseRenderTarget2D(small) end)
+            if not ran then drop(p); return false,'closet thumbs: '..tostring(err) end
+        else
+            p,why=preview_rig(world,shot,w,h)
+            if not p then return false,'closet thumbs: '..tostring(why) end
+            p.volumes=Thumbs.volumes()
+        end
+        rot,fov=p.rot,p.fov
+        p.fit,p.done,p.crop,p.ticks=fit,done,crop,0
+        local back,cut
+        local ran
+        ran,why=pcall(function()
+            local c=p.c
             c.bCameraCutThisFrame=true -- B31: its exposure straight to its target (header).
             cut=tostring(U.value_of(c.bCameraCutThisFrame))
             c:CaptureScene()
@@ -860,7 +1009,9 @@ function Thumbs.new(o)
         p.view=('closet thumbs: preview view: capture at %s; asked %.1f %.1f %.1f, pitch %.1f yaw %.1f roll %.1f, fov '
             ..'%.1f; controller camera %s fov %s'):format(back,shot.at.X,shot.at.Y,shot.at.Z,rot.Pitch,rot.Yaw,
             rot.Roll or 0,fov,seen,sfov)
-        p.look=('closet thumbs: preview look: 1 capture, camera cut %s; %s'):format(cut,tostring(look))
+        -- B31's check: the warm-up, the look copied with each exposure curve, the volumes' curves.
+        p.look=('closet thumbs: preview look: 1 capture, camera cut %s, warm-up %s; %s; %s'):format(cut,warmed,
+            tostring(p.look),tostring(p.volumes))
         p.press=clock()-t0
         pending=p
         return true

@@ -1893,6 +1893,7 @@ function EquipPage.new(o)
         log('equip: Make preview of '..tostring(framing.fit)..' '..why)
         framing=nil
         pcall(guide.hide)
+        if o.thumbs and o.thumbs.cool then pcall(o.thumbs.cool) end -- B31: the warm capture make did not take.
         self.hold(#stack>0 and 1 or 0)
     end
     -- Make preview (P, the pad's View held, a click on its hint): the framing mode on the row under the cursor, its
@@ -1907,6 +1908,11 @@ function EquipPage.new(o)
         framing={fit=row.fit,box=box}
         self.hold(1)
         log('equip: Make preview of '..row.fit..': framing')
+        -- B31: the capture of the picture warms up while the guide shows (closet/thumbs.lua's warm).
+        if o.thumbs and o.thumbs.warm then
+            local ran,good,why=pcall(o.thumbs.warm,cam.shot())
+            if not (ran and good) then log('equip: Make preview warm-up not started: '..tostring(ran and why or good)) end
+        end
         return true
     end
     -- Take picture (Enter, Space, the pad's A, a click on its hint): the guide's square from the studio camera into the
@@ -2928,7 +2934,7 @@ function EquipPage.new(o)
         if up then pace.n=pace.n+1 else pace.n=0 end
     end
     local function reset(cause)
-        if framing then framing=nil; pcall(guide.hide) end
+        if framing then framing=nil; pcall(guide.hide); if o.thumbs and o.thumbs.cool then pcall(o.thumbs.cool) end end
         drop(cause)
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
