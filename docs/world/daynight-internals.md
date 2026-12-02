@@ -137,6 +137,8 @@ How each kind of sky is dressed:
 | A map with no row or a fixed one | the table | `sky off` |
 | The SBO lobby in Xion's training room | `sbo.in_lobby()` with no hall | `sky off` |
 | Xion's story night (Burning Xion) | `bActiveVolume` of `E04_Area_02_Global_ENV_01_NIGHT`, read every 2 s on Xion | `sky off`, Xion's domes left to SB |
+| A Boss Challenge zone on a map with SB's env settings | `zt=5` on the native sky line | `sky off`: SB's light |
+| The training room | `zt=2` on the native sky line | `sky off`: SB's light |
 | Photo mode | `photo_state()` | `sky hold`: the hour it opened at, a pinned one included |
 | Our game paused for another player's photo mode or the host's cutscene | `link.photo().frozen` | `sky hold`, as in photo mode |
 | `coop daynight hour <h>` | the command | `sky hour <minute> <hz> <H>` |
@@ -248,14 +250,19 @@ from `worldclock::weather_at` with the weather's overrides and hands each elemen
 `coop-status.txt` gets one line at each worker pass:
 
 ```
-sky=cycle h=13.4200 el=62.5 le=62.490 ly=215.975 k=1.000 moon=0 amb=1.000 eve=1.000 ev=0.00 tint=1.00,1.00,1.00 n=114 lit=20 seen=1
+sky=cycle h=13.4200 el=62.5 le=62.490 ly=215.975 k=1.000 moon=0 amb=1.000 eve=1.000 ev=0.00 tint=1.00,1.00,1.00 n=114 lit=20 seen=1 zt=1
 ```
 
 The state is `off`, `cycle`, `pinned`, `held`, `waiting` (no world or no array), `forced`, `gated`, `full`, `fault` or
 `refused` (off the pinned game build: the values are computed, nothing is written). `h` is the hour, `el` the sun's
 signed elevation, `le` and `ly` the light's elevation and heading (sun or moon), `k` the light's factor, `moon` 1 when
 the moon is the light, `amb` the sky light's factor, `eve` that of EVE's lights, `ev` the exposure offset, `tint` the
-light's colour, `n` the elements, `lit` the sunlit ones and `seen` 1 when EVE stands in env sunlight. `h`, `le` and `ly`
+light's colour, `n` the elements, `lit` the sunlit ones and `seen` 1 when EVE stands in env sunlight. `zt` is the type
+SB's ZoneTable gives the client's zone (2 the training room, 5 a Boss Challenge), `-` before a read. The game thread
+looks the row up only when the zone's FName changes, with a world loaded and SB's tables already made. While the cycle
+is off and nothing of ours is in SB's array it reads the zone only while that type is 2 or 5, so the cycle comes back
+when EVE leaves. SBO's halls use Boss Challenge zones: their rows draw the sky with SBO's own lights, so they keep the
+cycle. `h`, `le` and `ly`
 keep four and three decimals: Lua turns the SBO maps' Sun and SB's SkyCreators from them each 250 ms, about 0.02 degree
 a pass. Rounded to one decimal, they moved in steps of 0.1 to 0.15 degree every second or so. The line moves each
 second, so it stays out of the `link:` lines of `UE4SS.log`.

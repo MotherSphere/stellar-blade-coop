@@ -544,8 +544,9 @@ function Daynight.new(o)
             flag,flag_wait,story,w=nil,0,false,nil -- Looked up again: the old world's parts died with it.
         end
         local row=Rule.row(map)
+        local n=row and row.cycle=='on' and Rule.native(o.status()) or nil -- Its zone type before the decision.
         local s={setting=o.settings~=nil and o.settings.daynight==true,test=test,pinned=pinned,map=map,
-            solo=o.solo==nil or o.solo()==true}
+            solo=o.solo==nil or o.solo()==true,zt=n and n.zt}
         -- The engine reads only where a cycle may run.
         if (s.setting or not s.solo) and (test~='off' or not s.solo) and row and row.cycle=='on' then
             s.lobby=o.lobby()
@@ -566,7 +567,6 @@ function Daynight.new(o)
         end
         send(want,reason)
         if row and row.cycle=='on' then
-            local n=Rule.native(o.status())
             dress(row,line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil,n,
                 why=='Xion story night')
         else leftover=false end

@@ -107,7 +107,9 @@ std::string sky_status() {
     if (sky_drawn_set)
       l = sky_drawn_light;
   }
-  return sky::line(s, l, live ? sky_elements.load() : 0, live ? sky_sunlit.load() : 0, live && sky_seen) + "\n";
+  return sky::line(s, l, live ? sky_elements.load() : 0, live ? sky_sunlit.load() : 0, live && sky_seen,
+                   sky_zone_type) +
+         "\n";
 }
 
 } // namespace coop::pose

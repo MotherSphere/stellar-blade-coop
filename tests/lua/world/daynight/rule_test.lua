@@ -69,6 +69,16 @@ assert(select(2,Rule.decide({setting=true,map=W,pinned=810}))=='pinned')
 assert(Rule.decide({setting=true,map=W,night=true})=='sky hour 0 8 0')
 assert(select(2,Rule.decide({setting=true,map=W,night=true}))=='Night Operation')
 assert(Rule.decide({setting=true,map='/game/art/bg/worldmap/level_p/e04'})=='sky cycle 8 205')
+-- The client's zone type (the native sky line's zt): Boss Challenge (5) and the training room (2) keep SB's light;
+-- SBO's halls (engine rows on type-5 zones) keep the cycle; no zone read changes nothing.
+assert(Rule.decide({setting=true,map=W,zt=5})=='sky off' and select(2,Rule.decide({setting=true,map=W,zt=5}))==
+    'Boss Challenge')
+assert(Rule.decide({setting=true,solo=false,map=W,zt=5})=='sky off','In an online session too')
+assert(Rule.decide({setting=true,map='/game/sbo_lobby/lobby_hotel',zt=5})=='sky cycle 8 308','A hall stays on')
+assert(Rule.decide({setting=true,map=W,zt=2})=='sky off' and select(2,Rule.decide({setting=true,map=W,zt=2}))==
+    'training room')
+assert(Rule.decide({setting=true,map=W,zt=nil})=='sky cycle 8 0' and Rule.decide({setting=true,map=W,zt=1})==
+    'sky cycle 8 0')
 -- daynight=off and coop daynight off count in solo only (nil: no link, solo): online sessions, matches and the realm
 -- keep the cycle.
 assert(Rule.decide({setting=false,solo=false,map=W})=='sky cycle 8 0')
@@ -91,6 +101,9 @@ local n=Rule.native('engine=on\nsky=cycle h=0.0000 el=-30.0 le=30.000 ly=0.000 k
     ..'ev=-1.00 tint=0.70,0.80,1.00 n=114 lit=20 seen=0\nslot=none\n')
 assert(n.state=='cycle' and n.el==-30 and n.le==30 and n.k==0.15 and n.moon==true and n.seen==false and n.lit==20)
 assert(n.tint[1]==0.7 and n.tint[3]==1 and n.h==0 and n.n==114 and n.ev==-1 and n.amb==0.2)
+assert(n.zt==nil,'A line with no zone type')
+assert(Rule.native('sky=off h=12.0000 el=65.0 n=0 lit=0 seen=0 zt=5').zt==5)
+assert(Rule.native('sky=off h=12.0000 el=65.0 n=0 lit=0 seen=0 zt=-').zt==nil,'- before any read')
 assert(Rule.native('engine=on\nslot=none\n')==nil and Rule.native(nil)==nil)
 n=Rule.native('sky=cycle h=13.4200 el=62.5 le=62.490 ly=215.975 k=1.000 moon=0 amb=1.000 eve=1.000 ev=0.00 '
     ..'tint=1.00,1.00,1.00 n=114 lit=20 seen=1')

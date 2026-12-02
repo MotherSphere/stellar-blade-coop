@@ -179,16 +179,22 @@ inline const char *word(State s) {
   return words[static_cast<int>(s)];
 }
 
+// ESBZoneType of the client's zone (enumerator table 0x145e29730: 2 Zone_TrainningRoom, 5 Zone_BossChallenge; build
+// 26123051, weather/ghidra/zone.md #6), read by sky_game.inc; kNoZone before a read or for a zone with no row.
+constexpr uint8_t kZoneTraining = 2, kZoneBoss = 5, kNoZone = 255;
+
 // The status line's sky= row, no newline. Adding 0.0 prints a negative zero as 0. h, le and ly carry what Lua turns
 // with each 250 ms (the light moves about 0.02 degree, a SkyCreator's sky 0.025): coarser, they would move in visible
-// steps (0.1 degree every 1.2 s, 0.15 every 1.5 s).
-inline std::string line(State s, const Light &l, int n, int lit, bool seen) {
-  char b[256];
+// steps (0.1 degree every 1.2 s, 0.15 every 1.5 s). zt: the client's zone type, - for kNoZone.
+inline std::string line(State s, const Light &l, int n, int lit, bool seen, uint8_t zt = kNoZone) {
+  char b[256], z[4] = "-";
+  if (zt != kNoZone)
+    std::snprintf(z, sizeof z, "%u", unsigned(zt));
   std::snprintf(b, sizeof b,
                 "sky=%s h=%.4f el=%.1f le=%.3f ly=%.3f k=%.3f moon=%d amb=%.3f eve=%.3f ev=%.2f tint=%.2f,%.2f,%.2f "
-                "n=%d lit=%d seen=%d",
+                "n=%d lit=%d seen=%d zt=%s",
                 word(s), l.hour + 0.0, l.el + 0.0, l.le + 0.0, l.ly + 0.0, l.k + 0.0, l.moon ? 1 : 0, l.amb + 0.0,
-                l.eve + 0.0, l.ev + 0.0, l.tint[0] + 0.0, l.tint[1] + 0.0, l.tint[2] + 0.0, n, lit, seen ? 1 : 0);
+                l.eve + 0.0, l.ev + 0.0, l.tint[0] + 0.0, l.tint[1] + 0.0, l.tint[2] + 0.0, n, lit, seen ? 1 : 0, z);
   return b;
 }
 

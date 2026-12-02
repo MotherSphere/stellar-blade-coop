@@ -155,7 +155,12 @@ int main() {
   //     angles keep a 250 ms pass's step (about 0.02 degree): 3 real seconds after 13:00, h 13.02 and ly 11.475.
   assert(line(State::cycle, light_at(12, 8, 0), 114, 20, true) ==
          "sky=cycle h=12.0000 el=65.0 le=65.000 ly=0.000 k=1.000 moon=0 amb=1.000 eve=1.000 ev=0.00 "
-         "tint=1.00,1.00,1.00 n=114 lit=20 seen=1");
+         "tint=1.00,1.00,1.00 n=114 lit=20 seen=1 zt=-");
+  // The zone type SB gives the client's zone (ESBZoneType 0 to 6), - before any read.
+  const std::string boss = line(State::cycle, light_at(12, 8, 0), 0, 0, false, kZoneBoss);
+  assert(boss.size() > 5 && boss.compare(boss.size() - 5, 5, " zt=5") == 0 && kZoneBoss == 5 && kZoneTraining == 2);
+  const std::string none = line(State::off, light_at(12, 8, 0), 0, 0, false, kNoZone);
+  assert(none.compare(none.size() - 5, 5, " zt=-") == 0);
   const std::string later = line(State::cycle, light_at(13 + 3.0 / 150, 8, 0), 0, 0, false);
   assert(later.find(" h=13.0200 el=63.7 le=63.701 ly=11.475 ") != std::string::npos);
   assert(!sky.seen());

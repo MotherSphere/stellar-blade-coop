@@ -544,4 +544,15 @@ do
         'The dome found again at the same address gets a star layer again')
     objects[DOME],streamed[package(DOME)]=dome_actor,nil
 end
+-- 26. The native line's zone type: a Boss Challenge zone keeps SB's light, the cycle comes back once EVE leaves it.
+do
+    eve,st.text=new_eve(0xB00,W),'engine=on\n'..NOON:gsub('\n$',' zt=5\n')
+    local D6=Daynight.new(o)
+    D6.slow(false)
+    assert(asked[#asked]=='sky off' and D6.reason()=='Boss Challenge',asked[#asked])
+    st.text='engine=on\n'..NOON:gsub('\n$',' zt=1\n')
+    D6.slow(false)
+    assert(asked[#asked]=='sky cycle 8 0' and D6.reason()=='clock',asked[#asked])
+    st.text='engine=on\n'..NOON
+end
 print('daynight_test ok')
