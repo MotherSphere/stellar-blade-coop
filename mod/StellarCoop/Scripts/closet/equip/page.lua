@@ -171,6 +171,7 @@
 local Fits=require('closet.fits')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
+local Layout=require('closet.equip.layout')
 local RegionList=require('closet.equip.region_list')
 local Comrades=require('closet.equip.comrades')
 local Debug=require('closet.debug')
@@ -233,7 +234,6 @@ EquipPage.LABEL_NAMED=1
 EquipPage.IDLE=1
 local HIDDEN=2 -- ESlateVisibility.
 local EMPTY={} -- Never written: an empty list to walk with no table made.
-local LAYOUT={UnEquipedDetail=true,EquipedDetail=true,InfoDetail=true} -- SB's detail layouts (B32, tile_panel).
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
 local SHOWN=4
@@ -1053,41 +1053,27 @@ function EquipPage.new(o)
     local tile_on,tile_hid=false,nil -- Our texts in the panel; {d, full, vis}: the panel shown for them.
     -- B32 (game check of f629afd4: the Presets tile reached by Down from the empty Earrings tile kept SB's 'No
     -- equipped Earrings.' 3 s and more): SB draws its panel's empty-slot layout by EventNotification 'UnEquipedDetail'
-    -- on WB_DetailSelect and an equipped item's by 'EquipedDetail' [V Ghidra 26123051: FUN_141db7710 loads
-    -- 'UnEquipedDetail' (0x145c2a528 at 0x141db7d56) when its second argument is 0, else 'EquipedDetail' or
-    -- 'InfoDetail', for the equip logic's WB_DetailSelect (logic +0xc8, found by name in FUN_141db15b0), queued to
-    -- FUN_1422b88b0, which calls EventNotification through FUN_1427e4c60; SB's tile focus delegate FUN_141dd1d00 runs
-    -- it through FUN_141dd2b30 (call at 0x141dd1e92) on a focus and on a defocus, for SB's last focused tile]. Down
-    -- from SB's empty tile onto ours draws SB's empty-slot layout after our texts went in, over them. A hook on
-    -- WB_DetailSelect's EventNotification keeps SB's last layout (lay.ev): on our tile SB's 'UnEquipedDetail' gets
-    -- SB's own 'EquipedDetail' and our texts are written at the next read. Back on SB's grid tile with no SB layout
-    -- since (the mouse leaving our tile moves no focus: SB sends none), SB's 'UnEquipedDetail' again. A page opened
-    -- over our tile keeps ours. One line each.
-    -- watch as frame_watch; ev: SB's last layout; ours: our 'EquipedDetail' over SB's empty one, not given back;
-    -- said: the tiles whose B5 switch was logged.
-    local lay={watch=nil,ev=nil,ours=false,said={}}
-    function lay.hook(d)
-        if lay.watch~=nil or not d then return end
-        local ok,err=pcall(function()
-            local reg=assert(o.register_hook or RegisterHook,'no RegisterHook')
-            local cls=assert(U.valid(d:GetClass()),'WB_DetailSelect has no class')
-            local path=assert(U.text(cls:GetFullName()):match('^%S+%s+(.+)$'),'no class path')
-            reg(path..':EventNotification',function(_,text)
-                if sending or off then return end
-                local fine,name=pcall(function() return text:get():ToString() end)
-                if fine and LAYOUT[name] then lay.ev,lay.ours,pace.sense.tile_at=name,false,nil end
-            end)
-        end)
-        lay.watch=ok or tostring(err)
-        log(ok and "equip: SB's detail layouts watched (EventNotification on WB_DetailSelect) (B32)"
-            or "equip: SB's detail layouts not watched: "..tostring(err))
-    end
-    function lay.send(d,name,line)
-        sending=true
-        local fine,err=pcall(function() d:EventNotification(name) end)
-        sending=false
-        why('layout '..name,line..': '..name..' '..(fine and 'sent' or tostring(err))..' (B32)')
-    end
+    -- on WB_DetailSelect [V Ghidra 26123051: FUN_141db7710 loads 'UnEquipedDetail' (0x145c2a528 at 0x141db7d56) when
+    -- its second argument is 0, for the equip logic's WB_DetailSelect (logic +0xc8, found by name in FUN_141db15b0);
+    -- SB's tile focus delegate FUN_141dd1d00 runs it through FUN_141dd2b30 (call at 0x141dd1e92) on a focus and on a
+    -- defocus, for SB's last focused tile]. Down from SB's empty tile onto ours draws SB's empty-slot layout after our
+    -- texts went in, over them. closet/equip/layout.lua keeps the panel's layout from a hook on its EventNotification:
+    -- our tile takes SB's item layout 'EquipedDetail' whenever the panel's last layout is another or SB touched the
+    -- panel since, and our texts are written at the next read (each order of SB's events, a focus lost to the console
+    -- or another window and back included). Back on SB's grid tile with no page of ours (the mouse leaving our tile
+    -- moves no focus: SB sends none), SB's own last layout again. A page opened over our tile keeps ours. One line
+    -- each; coop closet debug on logs every event and send.
+    -- lay.said: the tiles whose B5 switch was logged.
+    local lay=Layout.new({log=log,say=function(k,line) why(k,line..' (B32)') end,register_hook=o.register_hook,
+        debug=function() return Debug.on end,off=function() return off end,
+        changed=function() pace.sense.tile_at=nil end,
+        where=function()
+            local top=stack[#stack]
+            local r=top and top.region and region.seen and region.seen()
+            return top and top.region and ('row '..tostring(r and r.id)..' of the '..top.region..' page')
+                or 'tile '..tostring(pace.sense.tile)
+        end})
+    lay.said={}
     local function tile_back()
         tile_on=false
         tile_detail.give_back()
@@ -1103,11 +1089,7 @@ function EquipPage.new(o)
         if title then
             local d=U.valid(menu() and U.valid(menu().WB_Equip_Set) and menu().WB_Equip_Set.WB_DetailSelect)
             if not d then return end
-            lay.hook(d)
-            if lay.ev=='UnEquipedDetail' and not lay.ours then
-                lay.ours=true
-                lay.send(d,'EquipedDetail',"SB's empty-slot layout under our tile "..id)
-            end
+            lay.want(d,'EquipedDetail','our tile '..id)
             local lines=t.closet.equip and t.closet.equip.tiles or {}
             local kind=id=='presets' and 'presets' or EquipPage.COMING[id] and 'coming' or 'region'
             local n=List.detail(d,tile_detail,{text=title,line=lines[kind] or ''},
@@ -1123,11 +1105,8 @@ function EquipPage.new(o)
             -- B5: SB's own tile in the panel: what SB does not draw on a real item (List.learn).
             local m=menu()
             local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
-            lay.hook(d)
-            if lay.ours and not keep then
-                lay.ours=false
-                if d and lay.ev=='UnEquipedDetail' then lay.send(d,'UnEquipedDetail',"SB's tile again") end
-            end
+            -- A page of ours over the panel keeps its layout.
+            if d and not keep and #stack==0 then lay.back(d,"SB's tile again") end
             List.learn(d)
         end
     end
@@ -3043,7 +3022,8 @@ function EquipPage.new(o)
         reset('forget'..(cause and ' ('..cause..')' or ''))
         pcall(tile_back) -- SB's panel back while it lives (give_back checks the widget and its name).
         tile_detail.forget()
-        tile_on,tile_hid,lay.ev,lay.ours=false,nil,nil,false
+        tile_on,tile_hid=false,nil
+        lay.forget()
         pcall(hints.stop)
         region.forget()
         buttons.forget()
