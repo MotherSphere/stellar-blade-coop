@@ -4083,8 +4083,9 @@ return run('page', {
         ok(kb < 0.5, ('%.3f KB a frame'):format(kb))
         -- Perf round 9 (run23: f_focus 0.9 and list 0.5 KB a pass idle): our tiles' focus is read through our rows
         -- while SB's tile holds it (0.28 KB a frame here before), SB's list widgets are kept (0.13 before), the
-        -- detail panel is read again once a List.QUIET s (0.04 before).
-        for k, most in pairs({f_focus = 0.2, list = 0.05, f_tile = 0.02}) do
+        -- detail panel is read again once a List.QUIET s (0.04 before), SB's list frame is kept by the menu's address
+        -- (f_reads 0.024 before).
+        for k, most in pairs({f_focus = 0.2, list = 0.05, f_tile = 0.02, f_reads = 0.02}) do
             ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
         end
     end,

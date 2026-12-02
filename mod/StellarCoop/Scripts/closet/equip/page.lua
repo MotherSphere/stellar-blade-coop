@@ -630,11 +630,20 @@ function EquipPage.new(o)
     -- SB's own list shows (WB_Equip_Inven visible): SB opened its Nano Suit list itself.
     -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): the read made once, not a function
     -- made at each of its two or three calls a frame.
+    -- Perf round 9 (run23: f_reads 0.2 KB a pass idle, two field reads a read): WB_Equip_Inven kept by the menu's
+    -- address (pace.inven), read again through the fields once a List.QUIET s.
     local function inven_visible()
         local m=menu()
-        local set=m and U.valid(m.WB_Equip_Set)
-        local inven=set and U.valid(set.WB_Equip_Inven)
-        return inven~=nil and inven:IsVisible()
+        if not m then return false end
+        local k,now=pace.inven,clock()
+        local ok,at=pcall(U.address,m)
+        local inven=k and ok and k.at==at and now<k.till and U.valid(k.w)
+        if not inven then
+            local set=U.valid(m.WB_Equip_Set)
+            inven=set and U.valid(set.WB_Equip_Inven)
+            pace.inven=inven and ok and {at=at,w=inven,till=now+List.QUIET} or nil
+        end
+        return inven~=nil and inven~=false and inven:IsVisible()
     end
     -- The frame part of a pass keeps its read (sense.listed) while no page opened or closed since (Perf round 5).
     local function sb_list_shown()
