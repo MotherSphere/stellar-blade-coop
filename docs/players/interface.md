@@ -382,8 +382,10 @@ A key that another action already holds is refused: the menu names that action. 
 puts back that key's default; while the row waits, the Enter key hint reads Default. The default is refused the same
 way when another action holds it. Reset all keys, the last row of Controls, puts every key back to its default on a
 second Select within 3 s: `F5` for the menu, `F6` for the status, `F8` to leave, `F7` to travel, `F9` for race
-checkpoints, `F3` for the bike and `none` for `host_key`, which has no row. The new keys work at once. The console command
-`coop keys reset` does the same.
+checkpoints, `F3` for the bike, `F4` for the rifle, `F2` for the emote wheel, `F1` for the Stellar Closet and `none`
+for `host_key`, which has no row. The new keys work at once, except `F4` for the rifle: gun mode reads its key when the
+mod loads, so that one works from the next game start or Ctrl+R. The menu does not say so after a reset. The console
+command `coop keys reset` does the same.
 
 The menu, the Sessions and Create a session screens, the guide, the chat, the partner HUD, the code box, the join
 popups, the co-op saves' question and notices, the shared enemies', same place, same spawns and shared quests notices,
