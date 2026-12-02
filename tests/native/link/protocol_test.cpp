@@ -1222,6 +1222,20 @@ int main() {
                             "weather bench 1"})
       assert(parse_request(bad).command == Command::none);
   }
+  // The SBO shared world (online/mmo/): realm on, off, map <hash> and at <x> <y> <z> <yaw>, nothing else.
+  {
+    assert(parse_request("realm on\n").command == Command::realm && parse_request("realm on").realm == RealmAsk::on);
+    assert(parse_request("realm off").realm == RealmAsk::off);
+    Request r = parse_request("realm map 2009219326");
+    assert(r.command == Command::realm && r.realm == RealmAsk::map && r.map_hash == 2009219326u);
+    assert(parse_request("realm map 0").map_hash == 0 && parse_request("realm map 4294967295").map_hash == 4294967295u);
+    r = parse_request("realm at -1200 350 10000000 359");
+    assert(r.command == Command::realm && r.realm == RealmAsk::at && r.at == (Spot{-1200, 350, 10000000, 359}));
+    for (const char *bad : {"realm", "realm status", "realm on now", "realm map", "realm map 4294967296",
+                            "realm map -1", "realm map x", "realm at 1 2 3", "realm at 1 2 3 4 5",
+                            "realm at 10000001 0 0 0", "realm at 0 0 0 361", "Realm on", "realm  on"})
+      assert(parse_request(bad).command == Command::none);
+  }
   // The SBO lobby arrival's black lifted (online/lobby/arrival.lua): loading lift, nothing else.
   assert(parse_request("loading lift\n").command == Command::loading &&
          parse_request("loading lift\r\n").command == Command::loading);

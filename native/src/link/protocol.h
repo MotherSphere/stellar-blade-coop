@@ -1115,7 +1115,7 @@ enum class Command {
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
   pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
-  weather
+  weather, realm
 };
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall>" (a private match lobby joined with its code), "match cancel" (forget the
@@ -1185,6 +1185,11 @@ enum class SkyAsk : uint8_t { off, cycle, hour, hold };
 // weather (world/weather/weather.lua, world/weather/weather_worker.inc): the module's state with the map's region and
 // whether EVE stands exposed, a test spell for the current region, the test spells cleared, the frame time bench.
 enum class WeatherAsk : uint8_t { want, set, clear, bench };
+// realm (online/mmo/): "realm on" and "realm off" (join or leave the SBO shared world), "realm map <hash>" (the map's
+// hash, online/mmo/hash.lua's FNV-1a 32 of its package path, 0 for none; Lua sends it at each map change) and "realm at
+// <x> <y> <z> <yaw>" (EVE's place in whole centimetres within kMaxSpotAt and her yaw in whole degrees within
+// kMaxSpotYaw, as Lua reads it while realm is on).
+enum class RealmAsk : uint8_t { on, off, map, at };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1250,6 +1255,8 @@ struct Request {
   Spot at{};                    // travel spot, sboxion enter: the place in whole centimetres and the yaw in whole
                                 // degrees.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
+  RealmAsk realm = RealmAsk::off; // realm: what.
+  uint32_t map_hash = 0;          // realm map: the hash. realm at uses at.
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
   std::string text;             // mark: its text, or empty. gift: the payload. guardtext: what follows the word.
@@ -1779,6 +1786,18 @@ inline Request parse_request(std::string text) {
           r.command = Command::weather, r.weather = WeatherAsk::set, r.kind = worldclock::Kind(i),
           r.hours = uint8_t(hours);
     }
+  } else if (text == "realm on" || text == "realm off") {
+    r.command = Command::realm, r.realm = text[7] == 'n' ? RealmAsk::on : RealmAsk::off;
+  } else if (uint64_t hash = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "map" && number(f[2], hash) &&
+                                hash <= UINT32_MAX) {
+    r.command = Command::realm, r.realm = RealmAsk::map, r.map_hash = static_cast<uint32_t>(hash);
+  } else if (text.rfind("realm at ", 0) == 0) {
+    std::string w[6];
+    bool ok = split(text, w, 6, nullptr);
+    for (size_t i = 0; ok && i < r.at.size(); ++i)
+      ok = signed_number(w[2 + i], i < 3 ? kMaxSpotAt : kMaxSpotYaw, r.at[i]);
+    if (ok)
+      r.command = Command::realm, r.realm = RealmAsk::at;
   } else if (text == "loading lift") {
     r.command = Command::loading;
   } else if (text == "world on" || text == "world off" || text == "world status") {
