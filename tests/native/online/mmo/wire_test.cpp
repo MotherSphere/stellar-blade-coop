@@ -111,7 +111,7 @@ int main() {
   assert(in[11].kind == kPullAsk && in[11].id == 76561198100000003ull);
   assert(in[12].kind == kBye && in[12].bye == Bye::server_stop && std::strcmp(word(in[12].bye), "server_stop") == 0);
 
-  // Each rule drops the whole datagram, and out keeps what it held.
+  // Each rule drops the whole datagram. out keeps what it held.
   for (const std::string &bad : {
            std::string(),                                        // Empty.
            all + "\x13",                                         // A short read at the end.

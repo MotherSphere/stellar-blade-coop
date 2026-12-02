@@ -182,8 +182,9 @@ enum class Do : uint8_t { nothing, sign_in, post, renew };
 // session does, the notice Lua shows (a word of ui/text's mmo table), the joined flag with its grace.
 class Realm {
 public:
+  // On again while closed (a refusal, a ban, the host's absence): one more try, or the ban's notice again.
   void want(bool on, uint64_t now_ms) {
-    if (on == wanted_)
+    if (on == wanted_ && !(on && phase_ == Phase::closed))
       return;
     wanted_ = on;
     if (on) {
@@ -192,17 +193,19 @@ public:
         return;
       }
       phase_ = Phase::signing, next_ms_ = now_ms, tries_ = 0, step_ = 0, token_retry_ = false, told_ = "";
+      held_ = false;
     } else {
       phase_ = Phase::off;
       lost_ms_ = 0;
     }
   }
-  // Lua's map hash; 0 for a map with no region. A new map while on starts a new join.
+  // Lua's map hash; 0 for a map with no region. A new map while on starts a new join, unless a close waits for realm
+  // on (held_).
   void map(uint32_t hash, uint64_t now_ms) {
     if (hash == map_)
       return;
     map_ = hash, told_closed_ = false;
-    if (wanted_ && !banned_ && !stopped_ && phase_ != Phase::off)
+    if (wanted_ && !banned_ && !stopped_ && !held_ && phase_ != Phase::off)
       phase_ = Phase::signing, next_ms_ = now_ms, tries_ = 0, step_ = 0;
   }
   uint32_t map() const { return map_; }
@@ -227,14 +230,15 @@ public:
       return Do::nothing;
     }
     joins_.push_back(now_ms);
-    phase_ = Phase::joining, posting_ = true;
+    phase_ = Phase::joining, posting_ = true, posted_map_ = map_;
     return Do::post;
   }
 
-  // The answer to the posted join. True: open the UDP session on r.seat.
+  // The answer to the posted join. True: open the UDP session on r.seat. The answer for a map she left since is
+  // dropped: map() already asked a join on the new one.
   bool answer(const Read &r, uint64_t now_ms) {
     posting_ = false;
-    if (!wanted_)
+    if (!wanted_ || posted_map_ != map_)
       return false;
     err_ = r.code;
     switch (r.answer) {
@@ -345,8 +349,9 @@ public:
   std::string take_notice() { return std::move(notice_); }
 
 private:
+  // Closed until realm on again: a map change does not join.
   bool close(const char *notice) {
-    phase_ = Phase::closed, notice_ = notice;
+    phase_ = Phase::closed, notice_ = notice, held_ = true;
     return false;
   }
   void tell(const char *notice) {
@@ -365,9 +370,9 @@ private:
   }
 
   bool wanted_ = false, posting_ = false, banned_ = false, stopped_ = false, token_retry_ = false, renew_ = false;
-  bool told_closed_ = false, lost_told_ = false;
+  bool told_closed_ = false, lost_told_ = false, held_ = false;
   Phase phase_ = Phase::off;
-  uint32_t map_ = 0;
+  uint32_t map_ = 0, posted_map_ = 0;
   uint64_t next_ms_ = 0, lost_ms_ = 0;
   size_t step_ = 0;
   int tries_ = 0;

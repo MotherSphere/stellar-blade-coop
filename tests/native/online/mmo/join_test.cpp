@@ -102,6 +102,29 @@ int main() {
     a.want(true, 1000000);
     assert(a.pass(1000000, true, false) == Do::post);
   }
+  // coop realm on again after a refusal joins once more with no realm off first. A refusal, a ban, an update, the
+  // host's absence, another game's seat or a refused session waits for realm on: a map change never joins again.
+  {
+    Realm a = posted(0);
+    a.answer(answer_of(400, "x"), 10);
+    a.map(0xe1b64c71, 20);
+    assert(a.phase() == Phase::closed && a.pass(20, true, false) == Do::nothing);
+    a.want(true, 30);
+    assert(a.pass(30, true, false) == Do::post);
+    a.answer(read_answer(200, kSeat), 40);
+    a.welcomed();
+    a.ended(End::bye, Bye::replaced, 50);
+    a.map(0x77c240fe, 60);
+    assert(a.phase() == Phase::closed && a.pass(60, true, false) == Do::nothing);
+  }
+  // An answer to the join of a map she left is dropped: the next pass joins on the new map. A 404 there leaves the
+  // new map open with no notice.
+  for (Read old : {read_answer(200, kSeat), answer_of(404, "region_closed")}) {
+    Realm a = posted(0);
+    a.map(0xe1b64c71, 5);
+    assert(!a.answer(old, 10) && a.take_notice().empty() && a.phase() == Phase::signing);
+    assert(a.pass(10, true, false) == Do::post && a.phase() == Phase::joining);
+  }
   // 401: sign in again, join once more; a second 401 is refused.
   {
     Realm a = posted(0);
