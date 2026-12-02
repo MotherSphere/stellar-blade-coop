@@ -17,7 +17,7 @@
 -- panel's last layout (SB's or ours); sb, SB's own last layout; touched, an event of SB's of any name after our last
 -- send (its 'Refresh' or 'ShowDetail' may draw SB's layout again from SB's own data). B32 (game check of ffff77e3: the
 -- console opened and closed over our Presets tile left SB's 'No equipped Earrings.'): the old state kept SB's last
--- layout name alone, from any WB_DetailSelect, and our tile sent its layout only while that name was
+-- layout name alone, from any WB_DetailSelect. Our tile sent its layout only while that name was
 -- 'UnEquipedDetail'. Our own give-back at the focus loss left the panel in SB's empty layout with no record of it, so
 -- an SB 'EquipedDetail' or 'InfoDetail' in between (on this panel or another) or a redraw by a 'Refresh' kept it there.
 -- Now want(d, name) sends name whenever the panel's last layout is not name or SB touched the panel since our send

@@ -192,8 +192,8 @@ Thumbs.WARM_W,Thumbs.WARM_H=128,72
 -- screen.
 Thumbs.GAMMA=2.2 -- The screen's display gamma when SB's GetDisplayGamma does not answer (its own fallback, 0x146d32488).
 local SB_LIB='/Script/SB.Default__SBBlueprintLibrary'
--- The screen's display gamma (SB's GetDisplayGamma through find, U.find when nil), and why GAMMA when it did not
--- answer above GetDisplayGamma's own floor (0.001).
+-- Returns the screen's display gamma (SB's GetDisplayGamma through find, U.find when nil). The second value says
+-- why it is GAMMA when SB did not answer above GetDisplayGamma's own floor (0.001).
 function Thumbs.screen_gamma(find)
     local ok,g=pcall(function() return U.value_of((find or U.find)(SB_LIB):GetDisplayGamma()) end)
     local n=ok and tonumber(g) or nil

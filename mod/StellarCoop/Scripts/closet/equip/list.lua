@@ -921,8 +921,8 @@ function List.new(o)
         -- caller says whether its read is still, not the last list tick: a press after a move reads the row now.
         if still~=true and still_read then -- A read after input: SB's items read too (rests) until the next tick.
             still_read=false
-            if not List.input_said then
-                List.input_said=true
+            if not List.hover_said then
+                List.hover_said=true
                 log("equip: a press after a move reads the list's hover now, not the last still tick's (perf round 14)")
             end
         end

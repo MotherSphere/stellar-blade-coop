@@ -1372,8 +1372,42 @@ return run('list', {
             ok(reads >= 1 and sels >= 1, 'a read after input reads them')
             eq(l.selected(false).id, 'custom:c2') eq((l.hovered()).id, 'custom:c2')
             local said = 0
-            for _, m in ipairs(spy.logs) do if m:find('(perf round 14)', 1, true) then said = said + 1 end end
+            for _, m in ipairs(spy.logs) do if m:find('still list reads read no drawn entry', 1, true) then said = said + 1 end end
             eq(said, 1, 'said once')
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
+    -- Final check of round 15: the rest line (review of round 13) and the hover line (review of 240e9ec5) each have a
+    -- flag of their own, so the first one said does not keep the other from the log.
+    the_rest_line_and_the_hover_line_are_both_said = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            List.input_said, List.hover_said = nil, nil -- Said once a Lua load: another check may have said them.
+            local p = F.page({items = sb(5, 8), focused = 4})
+            local spy = {logs = {}}
+            local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
+                pass = function() return pass end, rows = function() return F.rows(2) end})
+            local function read(n, still)
+                for _ = 1, n do pass = pass + 1; t = t + 0.1; l.tick(still); l.hovered(still); l.selected(still) end
+            end
+            read(5, false)
+            read(30, true)
+            l.hovered() -- A press right after a move: the hover read now.
+            read(1, false)
+            local function said(part)
+                local n = 0
+                for _, m in ipairs(spy.logs) do if m:find(part, 1, true) then n = n + 1 end end
+                return n
+            end
+            eq(said("reads the list's hover now"), 1, 'the hover line said once')
+            read(30, true)
+            l.hovered()
+            read(1, false)
+            eq(said("reads the list's hover now"), 1, 'the hover line said once a Lua load')
+            eq(said('rested on still reads only'), 1, 'the rest line said too')
         end)
         List.clock = clock
         if not good then error(why, 0) end
