@@ -4322,6 +4322,8 @@ return run('page', {
         eq(reads, 1, 'the frame after the move reads all') eq(held(s), 3)
         B.focus_id = nil
         s.now = s.now + EquipPage.SENSE + 0.01; p.tick()
+        -- Perf round 11: the cheap read saw the move; the frame after it reads all, then quiet.
+        s.now = s.now + EquipPage.SENSE + 0.01; p.tick()
         reads = 0
         s.now = s.now + 0.01; p.tick()
         eq(reads, 0, 'quiet: focused() not read') eq(held(s), 0)
@@ -4339,6 +4341,36 @@ return run('page', {
         B.focus_id = nil
         s.now = s.now + EquipPage.SENSE + 0.01; p.tick() -- The list read (TICK) reads it.
         eq(held(s), 0, 'the list read sees it')
+        EquipPage.TICK = tick
+    end,
+    -- Perf round 11 (run31: f_focus 3.4 KB a pass idle on the grid): with no input and the pointer still, the list
+    -- reads (TICK) read our tiles' focus and hover once an EquipPage.IDLE s, not at each read; a pointer move reads
+    -- the hover at the next list read. SB's list shown is still read at each list read.
+    idle_list_reads_read_the_focus_and_hover_once_an_idle_window = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s, L, _, _, B = make({})
+        L.kind = nil
+        s.W.inven.vis = 1
+        s.mouse = {500, 700}
+        s.now = 1; p.tick()
+        s.now = 1 + EquipPage.SENSE + 0.01; p.tick()
+        local focused, hovered, hovers, reads = B.focused, B.hovered, 0, 0
+        B.focused = function() reads = reads + 1; return focused() end
+        B.hovered = function() hovers = hovers + 1; return hovered() end
+        local function step(secs) for _ = 1, math.floor(secs / 0.009) do s.now = s.now + 0.009; p.tick() end end
+        step(3)
+        ok(reads <= math.ceil(3 / EquipPage.IDLE) + 1, reads .. ' focus reads in 3 s idle')
+        ok(hovers <= math.ceil(3 / EquipPage.IDLE) + 1, hovers .. ' hover reads in 3 s idle')
+        hovers = 0
+        B.hover_id = 'head'
+        s.mouse = {520, 700}
+        step(EquipPage.TICK + 0.01)
+        eq(hovers, 1, 'a pointer move: the hover read at the next list read')
+        s.W.inven.vis = 4
+        step(EquipPage.TICK + 0.01)
+        eq(B.hover_id, 'head')
+        eq(count(s.logs, 'equip: grid hover read after a pointer move or once a 1 s (perf round 11)'), 1)
         EquipPage.TICK = tick
     end,
     -- Perf round 5 (run19: equip/frame made 16 KB of garbage a pass idle on SB's Exterior grid, the top allocator,

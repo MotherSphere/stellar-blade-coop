@@ -226,6 +226,9 @@ EquipPage.SETTLE=1
 -- own presses draw at once.
 EquipPage.STILL=1
 EquipPage.LABEL_NAMED=0.25 -- s between two full-name checks of SB's kept sort label (perf round 10).
+-- Perf round 11 (run31: f_focus 3.4 KB a pass idle): s between two reads of our tiles' focus and hover that only a
+-- list read makes (input, a page change, a click, a settle or a pointer move read them at once).
+EquipPage.IDLE=1
 local HIDDEN=2 -- ESlateVisibility.
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
@@ -2473,10 +2476,35 @@ function EquipPage.new(o)
             if st and (#stack>0 or inp and st.free or t-st.at>EquipPage.SETTLE) then
                 sense.settle,st=nil,nil
             end
-            local live=clean or t-sense.at<EquipPage.SENSE or sense.depth~=#stack or sense.top~=stack[#stack]
+            -- Perf round 11 (run31: f_focus 3.4 KB a pass idle): a list read alone reads our tiles' focus and hover
+            -- once an EquipPage.IDLE s, or at once after a pointer move (read at the list read); input, a page change,
+            -- a click or a settle at once, as before. SB's list shown and the detail panel keep each list read.
+            local busy=t-sense.at<EquipPage.SENSE or sense.depth~=#stack or sense.top~=stack[#stack]
                 or refocus or clicked~=nil or click_at~=nil or sb_click~=nil or hint_wait~=nil or st~=nil
+            local live=busy
+            if clean and not busy then
+                local px,py=nil,nil
+                if #stack==0 then px,py=pace.pointer() end
+                live=t>=(sense.idle or -math.huge) or px~=sense.hx or py~=sense.hy
+            end
             local listed=sense.listed
+            if clean and not live then
+                listed.on=false
+                listed.v,listed.depth,listed.top=sb_list_shown(),#stack,stack[#stack]
+            end
             if live then
+                sense.idle=t+EquipPage.IDLE
+                -- One line a minute: the share of read frames that came from input or a wait (the next game check
+                -- sees whether one keeps every frame a read frame).
+                sense.n_live=(sense.n_live or 0)+1
+                if busy then sense.n_busy=(sense.n_busy or 0)+1 end
+                if t>=(sense.said_at or -math.huge) then
+                    if sense.said_at then
+                        log(('equip: grid read frames in the last minute: %d, %d of them from input or a wait '..
+                            '(perf round 11)'):format(sense.n_live,sense.n_busy or 0))
+                    end
+                    sense.said_at,sense.n_live,sense.n_busy=t+60,0,0
+                end
                 sense.depth,sense.top=#stack,stack[#stack]
                 listed.on=false
                 listed.v,listed.depth,listed.top=sb_list_shown(),#stack,stack[#stack]
@@ -2546,7 +2574,20 @@ function EquipPage.new(o)
                     else log('equip: '..f..' focused by the click a frame later: opened'); open_region(f) end
                 end
             end
-            if live then hov=#stack==0 and buttons.hovered and buttons.hovered() or nil end
+            -- Perf round 11 (run31: f_focus 3.4 KB a pass idle on the grid): the hover is read again on a read frame
+            -- after a pointer move, while a click waits or once an EquipPage.STILL s (our tiles built under a still
+            -- pointer). No pointer read: each read frame, as before. The pointer is read once a pass (pace.pointer).
+            if live and #stack==0 then
+                local px,py=pace.pointer()
+                if px==nil or px~=sense.hx or py~=sense.hy or clicked or click_at or t>=(sense.hdue or -math.huge) then
+                    sense.hx,sense.hy,sense.hdue=px,py,t+EquipPage.STILL
+                    hov=buttons.hovered and buttons.hovered() or nil
+                    if not sense.hsaid then
+                        sense.hsaid=true
+                        log('equip: grid hover read after a pointer move or once a '..EquipPage.STILL..' s (perf round 11)')
+                    end
+                end
+            elseif live then hov=nil end
             -- S5: our tile hovered a frame after the click opens it; a pointer that moved a drag's length since is no
             -- click on it. SB's list opened by that click: no page over it, logged (the next game check's evidence).
             if click_at then
@@ -2578,7 +2619,7 @@ function EquipPage.new(o)
             -- Perf round 5: the panel again on a read frame or a tile change only. Perf round 9 (run23: f_tile 0.4 KB a
             -- pass idle): on the same tile again once a List.QUIET s (SB's refill writing over ours), not each read.
             -- B25: while the grid settles after a page closed, each TICK (SB's list close writes its last tile late).
-            if tile~=sense.tile or live and t>=(sense.tile_at or -math.huge) then
+            if tile~=sense.tile or (live or clean) and t>=(sense.tile_at or -math.huge) then
                 sense.tile,sense.tile_at=tile,t+(st and EquipPage.TICK or List.QUIET)
                 local fine_tile,e_tile=pcall(tile_panel,tile)
                 if not fine_tile then why('tile',"SB's detail panel on our tile: "..tostring(e_tile)) end
