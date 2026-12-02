@@ -46,6 +46,9 @@ for page in ('docs/world/matrix13.md', 'docs/world/matrix13-internals.md'):
         patched = sum(r['donor'] == r['name'] for r in got)
         want = (len(got), len(got), len(got) - patched, patched)
         assert tuple(map(int, counts)) == want, (page, word, counts, want)
+    # Their coop-status.txt lines too (rows.h's status_line): <word>=rows added=<N>/<N>.
+    for word, *counts in re.findall(r'(\w+)=rows added=(\d+)/(\d+)', (ROOT / page).read_text()):
+        assert tuple(map(int, counts)) == (len(batch[word]),) * 2, (page, word, counts)
 
 
 def refused(change):
