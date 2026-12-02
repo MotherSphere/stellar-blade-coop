@@ -5,7 +5,7 @@
 // highest enabled tab and LB only on its lowest, while SB's tab lock is off; a list SB never builds passes on; one open
 // a press and release of the same shoulder; the close is SB's own, its result counts the ones Lua reads. On the Online
 // page (tab 9) SB's Back is held while the shoulders and the pause key reach SB. page_of finds a tab's page in a fake
-// of SB's tab -> page TMap.
+// of SB's tab -> page TMap. The slot's swap chains after SB's input or another mod's hook, never over our own.
 #include "ui/pause_tab.h"
 
 #include <cassert>
@@ -133,6 +133,11 @@ int main() {
   }
   assert(tab_answer(0) == 10 && tab_answer(1) == 1 && tab_answer(8) == 8 && tab_answer(9) == 9);
   assert(tab_answer(10) == 10 && tab_answer(12) == 10 && tab_answer(-1) == 10);
+  // The swap of 0x145c26768 chains after what the slot holds now: SB's input or another mod's hook. A slot that holds
+  // our hook already, or 0, is left as it is.
+  const uint64_t hook = 0x7ff800001000, foreign = 0x7ff900002000;
+  assert(may_swap(kInput, hook) && may_swap(foreign, hook));
+  assert(!may_swap(hook, hook) && !may_swap(0, hook));
   std::puts("pause_tab_test ok");
   return 0;
 }

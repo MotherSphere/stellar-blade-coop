@@ -8,9 +8,11 @@
 namespace coop::pose {
 namespace {
 // One aligned 8-byte store into the GameMenu logic's vtable, as region_tabs_worker.inc makes: no instruction byte of
-// the game changes. Made once a run by a compare-and-swap from SB's input only, undone at coop off and after a fault by
-// a compare-and-swap from our hook only, so another mod's value is never overwritten. The DLL is pinned, so a thread
-// still inside the hook after the undo is safe.
+// the game changes. Made once a run by a compare-and-swap from the value the slot holds then (SB's input or another
+// mod's hook, ui/pause_tab.h's may_swap), which our hook calls for every action it does not take. Undone at coop off
+// and after a fault by a compare-and-swap from our hook only, so a mod that swapped in after us is never overwritten:
+// our hook then stays in the chain and passes every action on. The DLL is pinned, so a thread still inside the hook
+// after the undo is safe.
 Filter pause_tab_state = Filter::untried; // The worker's.
 bool pause_tab_fault_logged = false;
 uint32_t pause_tab_opens_logged = 0, pause_tab_held_logged = 0;
@@ -18,41 +20,49 @@ uint64_t pause_tab_passed_logged = 0;
 
 uint64_t pause_tab_original() { return base + (coop::pause_tab::kInput - game::kImageBase); }
 uint64_t pause_tab_hook() { return reinterpret_cast<uintptr_t>(&pause_tab_input); }
-// Once a run, on the pinned build before coop off. A slot that holds anything else is refused and never written: RB on
-// Settings wraps to Equipment as in the game.
+// Once a run, on the pinned build before coop off. Never again in that run, even when the slot changes later.
 void pause_tab_install() {
-  const uint64_t input = pause_tab_original();
   uint64_t held = *reinterpret_cast<const volatile uint64_t *>(base + (coop::pause_tab::kSlot - game::kImageBase));
-  const bool slot_ok = held == input;
-  const bool page_ok = slot_ok && swap_slot(coop::pause_tab::kSlot, input, pause_tab_hook(), held);
-  const bool on = page_ok && held == input;
+  const uint64_t next = held;
+  if (!coop::pause_tab::may_swap(next, pause_tab_hook())) {
+    pause_tab_state = Filter::refused;
+    say("pause tab refused: 0x145c26768 holds " + slot_value(next) +
+        "; left as it is, RB on Settings wraps to Equipment as in the game");
+    return;
+  }
+  pause_tab_next = next; // Before the swap: the hook calls it from its first call.
+  const bool page_ok = swap_slot(coop::pause_tab::kSlot, next, pause_tab_hook(), held);
+  const bool on = page_ok && held == next;
   pause_tab_state = on ? Filter::on : Filter::refused;
   pause_tab_live = on;
-  if (on)
+  if (on && next == pause_tab_original())
     say("pause tab on: 0x145c26768 swapped from the GameMenu logic's input to our hook");
-  else if (slot_ok && !page_ok)
+  else if (on)
+    say("pause tab on: 0x145c26768 swapped from " + slot_value(next) +
+        " (another mod's hook) to our hook, which calls it for every action it does not take");
+  else if (!page_ok)
     say("pause tab refused: the page of 0x145c26768 would not become writable (error " +
         std::to_string(GetLastError()) + "); RB on Settings wraps to Equipment as in the game");
   else
-    say("pause tab refused: 0x145c26768 holds " + slot_value(held) +
-        ", not the GameMenu logic's input (another mod's hook?); left as it is, RB on Settings wraps to Equipment as "
-        "in the game");
+    say("pause tab refused: 0x145c26768 changed to " + slot_value(held) +
+        " during the swap; left as it is, RB on Settings wraps to Equipment as in the game");
 }
-// The hook off first, then the slot back by a compare-and-swap from our hook only. If the swap cannot be made the hook
-// stays and sends every call straight on.
+// The hook off first, then the slot back to what it held before ours by a compare-and-swap from our hook only. If
+// another mod swapped in after us, or the swap cannot be made, the hook stays and sends every call straight on.
 void pause_tab_undo(const char *why) {
   if (pause_tab_state != Filter::on)
     return;
   pause_tab_state = Filter::off;
   pause_tab_live = false;
   uint64_t held = 0;
-  if (!swap_slot(coop::pause_tab::kSlot, pause_tab_hook(), pause_tab_original(), held))
+  if (!swap_slot(coop::pause_tab::kSlot, pause_tab_hook(), pause_tab_next, held))
     say(std::string("pause tab off (") + why +
         "): the page of 0x145c26768 would not become writable; our hook stays in it and passes every action on");
   else if (held == pause_tab_hook())
-    say(std::string("pause tab off (") + why + "): 0x145c26768 holds the GameMenu logic's input again");
+    say(std::string("pause tab off (") + why + "): 0x145c26768 holds " + slot_value(pause_tab_next) + " again");
   else
-    say(std::string("pause tab off (") + why + "): 0x145c26768 holds " + slot_value(held) + ", left as it is");
+    say(std::string("pause tab off (") + why + "): 0x145c26768 holds " + slot_value(held) +
+        ", left as it is; our hook passes every action on");
 }
 // Each worker pass (from lion_pass): the swap once a run, a line for each new open and each new held action, the
 // hook's fault once.
