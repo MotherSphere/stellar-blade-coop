@@ -7,7 +7,7 @@
 -- watchdog and the menu's slow pass. Then each other export the loops call raises in turn: quests_asks, world_asks,
 -- scenes_asks, puppet.active, ghost_start, race.armed (in the pass and in the frame), sbo.active (before and after
 -- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause and puppet.rebuild. Then chat.fail after a
--- refused line, the four is_open reads of the menu's slow pass (box, code_box, approval, saves_ui), and the frame's
+-- refused line and the four is_open reads of the menu's slow pass (box, code_box, approval, saves_ui). Last the frame's
 -- reads when Enter asked for the chat's box: approval.is_open, lobby.is_open and box.open.
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')

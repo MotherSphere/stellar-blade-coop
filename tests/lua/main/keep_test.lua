@@ -4,8 +4,8 @@
 -- The keep (core/keep.lua; core/keep_test tests it) through main.lua: set up once the link exists, coop-keep.txt
 -- written through link.write_file by the 250 ms pass, which runs it after coop off too, so the status line's
 -- reason=coop_off turns it off and a talk asked then never waits for good.
--- The path budget: Keep.MAX is game/keep.h's kMaxPaths, and the paths the modules want while main.lua builds them fit
--- in it, with no "paths kept already" line. Modules want their paths when they are made (core/keep.lua). Most of them
+-- The path budget: Keep.MAX is game/keep.h's kMaxPaths. The paths the modules want while main.lua builds them fit in
+-- it, with no "paths kept already" line. Modules want their paths when they are made (core/keep.lua). Most of them
 -- are fakes in fixture.lua, so this counts only the real ones the fixture loads (core/actors.lua, the Online page, day
 -- and night, the Xion lift, SBO Xion's people): the kit's assets and parts, the scenes, gun mode, Matrix 13's moves and
 -- breakables and the other faked modules' paths are not counted.
