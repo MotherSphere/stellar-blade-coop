@@ -318,6 +318,22 @@ assert(Engine.piece(DOOR_ROW).c==door)
 rubble.unread=true
 refused(RUBBLE_ROW,'its instance did not read')
 rubble.unread=nil
+-- piece_copy: a copy of ours in a level of the rooms' folder (row.package), its mesh named by a full game path. A mesh
+-- under /Game/Art/BG/Actor/ is another mesh.
+local COPY='/Game/SBO_World/Rooms/Under_P2.Under_P2:PersistentLevel.P2S00001_A_SM_E2.StaticMeshComponent0'
+local copy=object({StaticMesh=mesh_at('/Game/SBO_World/E2Bake/001_A_SM_E2.001_A_SM_E2'),
+    GetFullName=function() return 'StaticMeshComponent '..COPY end,
+    IsA=function(_,x) return x.path=='/Script/Engine.StaticMeshComponent' end})
+copy.RelativeLocation=value({X=-5270.9224,Y=4159.7236,Z=94.003174})
+statics[COPY]=copy
+local COPY_ROW={level='Under_P2',actor='P2S00001_A_SM_E2',component='StaticMeshComponent0',index=-1,
+    mesh='/Game/SBO_World/E2Bake/001_A_SM_E2',at={X=-5270.922,Y=4159.724,Z=94.003},
+    package='/Game/SBO_World/Rooms/Under_P2'}
+local cp=Engine.piece(COPY_ROW)
+assert(cp.c==copy and cp.path==COPY,'A copy in a level of the rooms\' folder')
+COPY_ROW.mesh='Architecture/Xion/001_A_SM'
+refused(COPY_ROW,'another mesh')
+COPY_ROW.mesh='/Game/SBO_World/E2Bake/001_A_SM_E2'
 assert(#door.calls==0 and #rubble.calls==0,'A look changes nothing')
 -- hide_whole: both values read first, then SetVisibility(false, false) and SetCollisionEnabled(0).
 Engine.piece_out(dp)

@@ -82,6 +82,7 @@ local world={
     end,
     piece_out=function(p)
         order[#order+1]='out '..p.row.name
+        if hidden[p.row.name] then error('it is hidden already') end
         p.was=was_of(p.row)
         if stuck[p.row.name] then error(stuck[p.row.name]) end
         hidden[p.row.name]=true
@@ -484,18 +485,23 @@ assert(hidden['E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_139'],'The sig
 r.close('coop off')
 assert(said('rooms: closed (coop off): 69 rows put back') and size(hidden)==0)
 
+-- The module over a list of the test's own.
+local function with_list(list)
+    local LISTED='world.maps.sboxion.rooms.list'
+    local real=package.loaded[LISTED]
+    package.loaded[LISTED]=list
+    package.loaded['world.maps.sboxion.rooms.rooms']=nil
+    local module=require('world.maps.sboxion.rooms.rooms')
+    package.loaded[LISTED],package.loaded['world.maps.sboxion.rooms.rooms']=real,Rooms
+    return module
+end
 -- whole_by_name: a row may name a whole component by its full name (StaticMeshComponent0 of a StaticMeshActor) in
 -- place of a number. The numbered rows read as before.
 do
-    local LISTED='world.maps.sboxion.rooms.list'
-    local real=package.loaded[LISTED]
-    package.loaded[LISTED]={{name='X1',level='Xion_Rooms_X1',rows={
+    local named=with_list({{name='X1',level='Xion_Rooms_X1',rows={
         {'E04_Area02_Floor_A_01','001_A_SM184_8','StaticMeshComponent0',-1,'Architecture/Xion/001_A_SM',1,2,3},
         {'E04_Area02_Object_A_01','Actor_0',96,-1,'Architecture/Door/031_C_SM',4,5,6},
-    }}}
-    package.loaded['world.maps.sboxion.rooms.rooms']=nil
-    local named=require('world.maps.sboxion.rooms.rooms').LIST[1]
-    package.loaded[LISTED],package.loaded['world.maps.sboxion.rooms.rooms']=real,Rooms
+    }}}).LIST[1]
     local shell,unit=named.rows[1],named.rows[2]
     assert(shell.component=='StaticMeshComponent0' and shell.actor=='001_A_SM184_8' and shell.index==-1
         and shell.name=='E04_Area02_Floor_A_01.001_A_SM184_8.StaticMeshComponent0','A whole component by its name: '
@@ -503,5 +509,83 @@ do
     assert(unit.component=='StaticMeshComponent_96'
         and unit.name=='E04_Area02_Object_A_01.Actor_0.StaticMeshComponent_96','A whole component by its number')
     assert(table.concat(named.needs,' ')=='Xion_Rooms_X1 E04_Area02_Floor_A_01 E04_Area02_Object_A_01')
+end
+-- copies: a room may list copies of ours, rows in a level of the rooms' folder that stand in for a piece of SB the
+-- room hides. A copy draws only while its room is open: hidden while the room waits, when it is closed, at rooms off
+-- and at a close, shown again when it opens. A pak without the copy keeps the room shut with nothing hidden. The
+-- store keeps a hidden copy as it keeps a hidden row, so a Lua load puts it back.
+do
+    local CR=with_list({{name='X2',level='Under_X2',rows={
+        {'E04_Area02_Object_A_01','Actor_0',96,-1,'Architecture/Door/031_C_SM',4,5,6},
+        {'E04_Area02_Floor_A_01','001_A_SM184_8','StaticMeshComponent0',-1,'Architecture/Xion/001_A_SM',1,2,3},
+    },copies={
+        {'Under_X2','P2S00001_A_SM_E2','StaticMeshComponent0',-1,'/Game/SBO_World/E2Bake/001_A_SM_E2',1,2,3},
+    }}})
+    local room=CR.LIST[1]
+    local COPY,UNIT,SHELL=room.copies[1].name,room.rows[1].name,room.rows[2].name
+    assert(COPY=='Under_X2.P2S00001_A_SM_E2.StaticMeshComponent0'
+        and room.copies[1].package=='/Game/SBO_World/Rooms/Under_X2' and room.rows[1].package==nil and room.copies[1].mesh=='/Game/SBO_World/E2Bake/001_A_SM_E2',COPY)
+    assert(table.concat(room.needs,' ')=='Under_X2 E04_Area02_Object_A_01 E04_Area02_Floor_A_01',
+        table.concat(room.needs,' '))
+    for _,other in ipairs(LIST) do assert(#other.copies==0 or other.name=='E2',other.name..' holds no copy') end
+    local function make()
+        fresh()
+        levels={{name='Under_X2',loaded=true,visible=true},{name='E04_Area02_Object_A_01',loaded=true,visible=true},
+            {name='E04_Area02_Floor_A_01',loaded=true,visible=false}}
+        return CR.new({log=function(m) logs[#logs+1]=m end,world=world,gate=function() return true end,store=store})
+    end
+    -- copy_waits: the copy's level is there, a row's sublevel is not: the copy is hidden, no row is.
+    r=make()
+    r.arrive()
+    r.tick()
+    assert(hidden[COPY] and not hidden[UNIT] and not hidden[SHELL]
+        and said('rooms: X2 waits for E04_Area02_Floor_A_01'))
+    assert(stored==COPY..'=1,3','The store keeps the hidden copy: '..tostring(stored))
+    ticks(r,4)
+    assert(count('out '..COPY)==2 and hidden[COPY],'Hidden once: the second look finds it hidden already')
+    -- copy_open: the levels show. The rows are hidden and the copy is shown, in the same look.
+    levels[3].visible=true
+    ticks(r,4)
+    assert(hidden[UNIT] and hidden[SHELL] and not hidden[COPY] and said('rooms: X2 open: 2 rows hidden, 0 ms'))
+    assert(stored==UNIT..'=1,3\t'..SHELL..'=1,3','The store keeps the rows, not the shown copy: '..tostring(stored))
+    -- copy_off: rooms off puts the rows back and hides the copy. on shows it again.
+    r.switch('off')
+    assert(hidden[COPY] and not hidden[UNIT] and not hidden[SHELL] and stored==COPY..'=1,3')
+    assert(said('rooms: closed (coop xion rooms off): 2 rows put back, 1 copies of ours hidden'))
+    ticks(r,8)
+    assert(hidden[COPY],'Off stays off')
+    r.switch('on')
+    r.tick()
+    assert(hidden[UNIT] and hidden[SHELL] and not hidden[COPY] and r.status()=='rooms 1 of 1 open')
+    -- copy_sweep: a Lua load puts back a copy an earlier load kept hidden, then shows it with its room.
+    r.switch('off')
+    local kept=stored
+    logs,order={},{}
+    r=CR.new({log=function(m) logs[#logs+1]=m end,world=world,gate=function() return true end,store=store})
+    r.arrive()
+    r.tick()
+    assert(kept==COPY..'=1,3' and logs[2]=='rooms: an earlier Lua load left 1 rows hidden: 1 put back',logs[2])
+    assert(order[1]=='piece '..COPY and order[2]=='back '..COPY,order[2])
+    assert(hidden[UNIT] and hidden[SHELL] and not hidden[COPY] and r.status()=='rooms 1 of 1 open')
+    -- copy_gone: at a map change the world took the copy with it. Nothing is hidden, nothing is kept.
+    missing[COPY],alive='not found',false
+    r.close('a map change')
+    assert(said('rooms: closed (a map change): 0 rows put back, 2 gone already') and stored==nil)
+    -- copy_missing: a pak without the copy keeps the room shut with nothing hidden.
+    r=make()
+    levels[3].visible=true
+    missing[COPY]='not found'
+    r.arrive()
+    r.tick()
+    assert(said('rooms: X2 closed: '..COPY..': not found') and size(hidden)==0 and count('out ')==0)
+    -- copy_closed: a row that is not found closes the room. The copy is hidden.
+    r=make()
+    levels[3].visible=true
+    missing[SHELL]='not found'
+    r.arrive()
+    r.tick()
+    assert(said('rooms: X2 closed: '..SHELL..': not found') and hidden[COPY] and size(hidden)==1)
+    r.close('coop off')
+    assert(hidden[COPY] and #logs==2,'A close with no row hidden says nothing and the copy stays hidden')
 end
 print('sboxion_rooms_test ok')

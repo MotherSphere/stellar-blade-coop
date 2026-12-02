@@ -27,6 +27,11 @@
 -- found, so after a map change, which destroyed the world with its levels, nothing is called.
 -- coop xion rooms [on|off]: off puts every row back until on or the next arrival, for a look at SB's closed doors.
 -- on opens the rooms again.
+-- Copies: a room may list copies of ours (copies= in rooms/list.lua), pieces in a level of the pak that stand where a
+-- piece of SB that the room hides stands, as an edited copy of it. Both must never draw at once. So a copy is hidden
+-- (with its collision) while its room waits, once it is closed, at coop xion rooms off and at every close, and shown
+-- again when the room opens, in the same look that hides the rows. A copy must be found for its room to open: a pak
+-- without it keeps the room shut with nothing hidden. The store keeps a hidden copy as it keeps a hidden row.
 -- A Lua reload (Ctrl+R) forgets what it hid. The values read before each hide are kept in the store, one line. The
 -- first pass of a Lua load puts those rows back, until the first one that is not found, so the pass that follows
 -- reads SB's own values again. A store that raises stops nothing.
@@ -35,24 +40,31 @@ local U=require('core.unreal')
 local Rooms={}
 Rooms.PACE,Rooms.WAIT=4,30 -- Passes between two looks at the levels (one look a second) and the looks a room waits.
 -- The rooms: {name=, level=, umap=<its level's game path, for the pak gate>, beside=<the game path of the level the pak
--- must hold too, or nil>, needs=<its level, then each sublevel of its rows>, rows=}. A row: {name=, level=, actor=,
--- component=, index=, mesh=, at=, count=}, named <sublevel>.<actor>.<component> with [<index>] for an instance.
+-- must hold too, or nil>, needs=<its level, then each sublevel of its rows and copies>, rows=, copies=}. A row: {name=,
+-- level=, actor=, component=, index=, mesh=, at=, count=}, named <sublevel>.<actor>.<component> with [<index>] for an
+-- instance. A copy is a row of ours in a level of the rooms' folder (package=<that level's game path>, mesh=<a full
+-- game path>): it stands in for a piece of SB the room hides, so it draws only while its room is open.
 Rooms.LIST={}
-local ROW={} -- A row by its name.
+local ROW={} -- A row or a copy by its name.
+local FOLDER='/Game/SBO_World/Rooms/'
 for i,r in ipairs(require('world.maps.sboxion.rooms.list')) do
-    local room,needed={name=r.name,level=r.level,umap='/Game/SBO_World/Rooms/'..r.level,needs={r.level},rows={}},{}
-    room.beside=r.beside and '/Game/SBO_World/Rooms/'..r.beside
-    for k,v in ipairs(r.rows) do
-        -- A number names StaticMeshComponent_<n> or HierarchicalInstancedStaticMeshComponent_<n>. A word is the whole
-        -- component's full name, as StaticMeshComponent0 of a StaticMeshActor.
-        local component=type(v[3])=='string' and v[3]
-            or (v[4]<0 and 'StaticMeshComponent_' or 'HierarchicalInstancedStaticMeshComponent_')..v[3]
-        local row={name=v[1]..'.'..v[2]..'.'..component..(v[4]<0 and '' or '['..v[4]..']'),level=v[1],actor=v[2],
-            component=component,index=v[4],mesh=v[5],at={X=v[6],Y=v[7],Z=v[8]},count=v[9]}
-        room.rows[k],ROW[row.name]=row,row
-        if not needed[row.level] then
-            needed[row.level]=true
-            room.needs[#room.needs+1]=row.level
+    local room,needed={name=r.name,level=r.level,umap=FOLDER..r.level,needs={r.level},rows={},copies={}},
+        {[r.level]=true}
+    room.beside=r.beside and FOLDER..r.beside
+    for _,part in ipairs({'rows','copies'}) do
+        for k,v in ipairs(r[part] or {}) do
+            -- A number names StaticMeshComponent_<n> or HierarchicalInstancedStaticMeshComponent_<n>. A word is the
+            -- whole component's full name, as StaticMeshComponent0 of a StaticMeshActor.
+            local component=type(v[3])=='string' and v[3]
+                or (v[4]<0 and 'StaticMeshComponent_' or 'HierarchicalInstancedStaticMeshComponent_')..v[3]
+            local row={name=v[1]..'.'..v[2]..'.'..component..(v[4]<0 and '' or '['..v[4]..']'),level=v[1],actor=v[2],
+                component=component,index=v[4],mesh=v[5],at={X=v[6],Y=v[7],Z=v[8]},count=v[9],
+                package=part=='copies' and FOLDER..v[1] or nil}
+            room[part][k],ROW[row.name]=row,row
+            if not needed[row.level] then
+                needed[row.level]=true
+                room.needs[#room.needs+1]=row.level
+            end
         end
     end
     Rooms.LIST[i]=room
@@ -70,6 +82,7 @@ function Rooms.new(o)
     -- nil while it waits. nil as a whole: off, or a pak with no room.
     local state=nil
     local held={} -- The rooms the pak holds, in the list's order.
+    local veiled={} -- By copy name: the piece of a copy this load hid, with what it read before.
     local passes,looks,waited,unread,unkept=0,0,{},false,false -- Of the arrival.
     local self={}
     local function start()
@@ -91,7 +104,21 @@ function Rooms.new(o)
         for i,room in ipairs(held) do names[i]=room.name end
         log(string.format('rooms: this pak holds %d of %d rooms: %s',#held,#LIST,table.concat(names,', ')))
     end
-    -- A room's rows all found, then all hidden: its pieces. Else nil and why, with nothing of it left hidden.
+    -- Hides each copy of a room that reads shown: the number hidden now. A copy that is not found (its level is not
+    -- there, an older pak has no such copy) or reads hidden already is left as it is.
+    local function veil(room)
+        local now=0
+        for _,copy in ipairs(room.copies) do
+            local ok,p=pcall(world.piece,copy)
+            if ok then
+                pcall(world.piece_out,p)
+                if p.was then veiled[copy.name],now=p,now+1 end -- Set before the first write: kept if it raised.
+            end
+        end
+        return now
+    end
+    -- A room's rows and copies all found, then the rows all hidden and the copies this load hid shown: its pieces.
+    -- Else nil and why, with nothing of it left hidden. A pak without a room's copy keeps that room shut.
     local function open(room)
         local pieces={}
         for k,row in ipairs(room.rows) do
@@ -99,25 +126,44 @@ function Rooms.new(o)
             if not ok then return nil,row.name..': '..U.why(p) end
             pieces[k]=p
         end
+        for _,copy in ipairs(room.copies) do
+            local ok,p=pcall(world.piece,copy)
+            if not ok then return nil,copy.name..': '..U.why(p) end
+        end
+        local function back(k) for j=k,1,-1 do pcall(world.piece_back,pieces[j]) end end
         for k,p in ipairs(pieces) do
             local ok,why=pcall(world.piece_out,p)
             if not ok then
-                for j=k,1,-1 do pcall(world.piece_back,pieces[j]) end -- From k: a hide can raise halfway.
+                back(k) -- From k: a hide can raise halfway.
                 return nil,p.row.name..': '..U.why(why)
             end
         end
+        for _,copy in ipairs(room.copies) do
+            local p=veiled[copy.name]
+            local ok,why=true,nil
+            if p then ok,why=pcall(world.piece_back,p) end
+            if not ok then
+                back(#pieces)
+                return nil,copy.name..': '..U.why(why)
+            end
+            veiled[copy.name]=nil
+        end
         return pieces
     end
-    -- The store's line: <row name>=<the numbers read before the hide> for every hidden row, tab-separated. Nine
-    -- digits give a float back as it was.
+    -- The store's line: <row name>=<the numbers read before the hide> for every hidden row and copy, tab-separated.
+    -- Nine digits give a float back as it was.
     local function keep()
         local entries={}
+        local function add(p)
+            local words={}
+            for i,n in ipairs(p.was) do words[i]=string.format('%.9g',n) end
+            entries[#entries+1]=p.row.name..'='..table.concat(words,',')
+        end
         for _,room in ipairs(LIST) do
-            local pieces=state[room.name]
-            for _,p in ipairs(type(pieces)=='table' and pieces or {}) do
-                local words={}
-                for i,n in ipairs(p.was) do words[i]=string.format('%.9g',n) end
-                entries[#entries+1]=p.row.name..'='..table.concat(words,',')
+            local pieces=state and state[room.name]
+            for _,p in ipairs(type(pieces)=='table' and pieces or {}) do add(p) end
+            for _,copy in ipairs(room.copies) do
+                if veiled[copy.name] then add(veiled[copy.name]) end
             end
         end
         local ok,why=pcall(store.save,table.concat(entries,'\t'))
@@ -159,7 +205,7 @@ function Rooms.new(o)
         looks=looks+1
         local seen={}
         for _,l in ipairs(world.levels()) do seen[l.name]=l.loaded and l.visible end
-        local opened=false
+        local opened,hid=false,false
         for _,room in ipairs(held) do
             local missing={}
             for _,name in ipairs(room.needs) do
@@ -170,17 +216,21 @@ function Rooms.new(o)
                 local started=os.clock()
                 local pieces,why=open(room)
                 state[room.name],opened=pieces or why,opened or pieces~=nil
+                hid=not pieces and veil(room)>0 or hid
                 log(pieces and string.format('rooms: %s open: %d rows hidden, %.0f ms',room.name,#pieces,
                     (os.clock()-started)*1000) or 'rooms: '..room.name..' closed: '..why)
-            elseif looks>=Rooms.WAIT then
-                state[room.name]=table.concat(missing,', ')..' not loaded and visible after '..Rooms.WAIT..' s'
-                log('rooms: '..room.name..' closed: '..state[room.name])
-            elseif not waited[room.name] then
-                waited[room.name]=true
-                log('rooms: '..room.name..' waits for '..table.concat(missing,', '))
+            else
+                hid=veil(room)>0 or hid -- A copy draws only while its room is open.
+                if looks>=Rooms.WAIT then
+                    state[room.name]=table.concat(missing,', ')..' not loaded and visible after '..Rooms.WAIT..' s'
+                    log('rooms: '..room.name..' closed: '..state[room.name])
+                elseif not waited[room.name] then
+                    waited[room.name]=true
+                    log('rooms: '..room.name..' waits for '..table.concat(missing,', '))
+                end
             end
         end
-        if opened then keep() end
+        if opened or hid then keep() end
     end
     local function pass()
         if not swept then sweep() end
@@ -197,7 +247,7 @@ function Rooms.new(o)
         unread=true
         log('rooms: levels unread ('..U.why(e)..'): the rooms wait')
     end
-    -- Every hidden row put back (reason: for the log). With no room open it says nothing.
+    -- Every hidden row put back, then every copy hidden (reason: for the log). With no room open it says nothing.
     function self.close(reason)
         if not state then return end
         local back,gone,raised,why=0,0,0,nil
@@ -212,9 +262,13 @@ function Rooms.new(o)
         end
         state=nil
         pcall(store.clear)
+        local copies=0
+        for _,room in ipairs(held) do copies=copies+veil(room) end
+        if copies>0 then keep() end
         if back+gone+raised==0 then return end
-        log(string.format('rooms: closed (%s): %d rows put back%s%s',reason,back,
-            gone>0 and ', '..gone..' gone already' or '',raised>0 and ', '..raised..' raised ('..why..')' or ''))
+        log(string.format('rooms: closed (%s): %d rows put back%s%s%s',reason,back,
+            gone>0 and ', '..gone..' gone already' or '',raised>0 and ', '..raised..' raised ('..why..')' or '',
+            copies>0 and ', '..copies..' copies of ours hidden' or ''))
     end
     -- Each arrival in SBO Xion: on, with the pak asked and every room waiting. Rows still hidden are put back first.
     function self.arrive()
