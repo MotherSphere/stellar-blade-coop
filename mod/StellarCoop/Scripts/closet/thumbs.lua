@@ -119,6 +119,56 @@ function Thumbs.project(pc,px,p,screen)
     if not (ok and on and tonumber(out.X) and tonumber(out.Y)) then return nil end
     return out.X*screen.w/px.X,out.Y*screen.h/px.Y
 end
+-- B31 (game check of 43ebf5e7: full-body pictures much darker than the screen, A2's centre pixel R39 G23 B12; the
+-- salon's head picture close): the capture gets the screen's look. The studio camera's PostProcessSettings
+-- (UCameraComponent +0x320, record 0x14650cfc0) and PostProcessBlendWeight (+0x2f0, record 0x14650cf98) are copied
+-- onto the capture's (USceneCaptureComponent2D +0x340, record 0x14664cad8; +0x8e0, record 0x14664cbc0; both
+-- FPostProcessSettings, StaticStruct 0x144907270). Its rendering state is kept (USceneCaptureComponent
+-- bAlwaysPersistRenderingState, record 0x14664d6a8) and its auto exposure made fast (FPostProcessSettings
+-- bOverride_AutoExposureSpeedUp/Down, records 0x146642170 and 0x146642288; AutoExposureSpeedUp +0x370 and
+-- AutoExposureSpeedDown +0x374, records 0x146641740 and 0x146641808), so ADAPT captures of the same view reach the
+-- exposure the screen adapted to. shortcut: how SB's renderer adapts a scene capture is not read in Ghidra; the
+-- make-view picture and the logged pixel at the next game check say whether ADAPT and SPEED reach the screen.
+Thumbs.ADAPT=3
+Thumbs.SPEED=1000
+-- Every field of struct src set on dst (the same struct type); a field that does not take its value whole is copied
+-- field by field one level down (deep). The fields copied and the ones that failed.
+function Thumbs.copy_struct(dst,src,deep)
+    local n,bad=0,0
+    src:ForEachProperty(function(p)
+        local k=U.text(p:GetFName())
+        if pcall(function() dst[k]=src[k] end) then n=n+1; return end
+        local ok,_,b=false,nil,nil
+        if deep then ok,_,b=pcall(function() return Thumbs.copy_struct(dst[k],src[k],false) end) end
+        if ok and b==0 then n=n+1 else bad=bad+1 end
+    end)
+    return n,bad
+end
+-- The capture component c given the look of cam (the studio's CineCamera; nil: only the fast exposure). A line for
+-- the log: the fields copied and the exposure both read back.
+function Thumbs.look_like(c,cam)
+    local line='no camera'
+    if cam then
+        local ok,n,bad=pcall(Thumbs.copy_struct,c.PostProcessSettings,cam.PostProcessSettings,true)
+        local okw=pcall(function() c.PostProcessBlendWeight=cam.PostProcessBlendWeight end)
+        line=ok and ('%d fields copied, %d not'):format(n,bad) or 'not copied: '..tostring(n)
+        if not okw then line=line..', weight not copied' end
+    end
+    c.bAlwaysPersistRenderingState=true
+    local s=c.PostProcessSettings
+    s.bOverride_AutoExposureSpeedUp,s.AutoExposureSpeedUp=true,Thumbs.SPEED
+    s.bOverride_AutoExposureSpeedDown,s.AutoExposureSpeedDown=true,Thumbs.SPEED
+    local function exposure(x)
+        local ok,got=pcall(function()
+            local q=x.PostProcessSettings
+            return ('weight %s, method %s, bias %s, min %s, max %s'):format(tostring(U.value_of(x.PostProcessBlendWeight)),
+                tostring(U.value_of(q.AutoExposureMethod)),tostring(U.value_of(q.AutoExposureBias)),
+                tostring(U.value_of(q.AutoExposureMinBrightness)),tostring(U.value_of(q.AutoExposureMaxBrightness)))
+        end)
+        return ok and got or 'not read'
+    end
+    return line..'; capture '..exposure(c)..(cam and '; camera '..exposure(cam) or '')
+end
 -- The guide square box ({x, y, s}, SCREEN units) as UV of the full view: {x, y, w, h}.
 function Thumbs.crop(box,screen)
     screen=screen or Thumbs.SCREEN
@@ -689,7 +739,7 @@ function Thumbs.new(o)
         local fov=tonumber(shot.fov) or 2*math.deg(math.atan(shot.tanv*Thumbs.VIEW_W/Thumbs.VIEW_H))
         local crop=Thumbs.crop(box)
         local view=Thumbs.DIR..'\\'..Thumbs.MAKE_VIEW
-        local a,rt,file,back
+        local a,rt,file,back,look
         local ran,why=pcall(function()
             a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,{Pitch=0,Yaw=0,Roll=0}))
                 or error('no SceneCapture2D could be spawned',0)
@@ -705,7 +755,16 @@ function Thumbs.new(o)
             c.bCaptureOnMovement=false
             c.CaptureSource=FINAL_LDR
             c.FOVAngle=fov
-            c:CaptureScene()
+            look=Thumbs.look_like(c,shot.cam) -- B31.
+            for _=1,Thumbs.ADAPT do c:CaptureScene() end
+            -- B31's check: the pixel at the guide square's middle (ReadRenderTargetPixel, as frame_texture), to set
+            -- against a screenshot's.
+            local okp,px=pcall(function()
+                return find(RENDER):ReadRenderTargetPixel(world,rt,math.floor((crop.x+crop.w/2)*Thumbs.VIEW_W+0.5),
+                    math.floor((crop.y+crop.h/2)*Thumbs.VIEW_H+0.5))
+            end)
+            look=look..'; guide middle pixel '..(okp and type(px)=='table' and ('R %s G %s B %s'):format(tostring(px.R),
+                tostring(px.G),tostring(px.B)) or 'not read')
             -- Read back: K2_GetComponentLocation, K2_GetComponentRotation (native entries 0x14664bb30, 0x14664bb40),
             -- FOVAngle (+0x324).
             local okb,got=pcall(function()
@@ -735,6 +794,7 @@ function Thumbs.new(o)
         log(('closet thumbs: preview view: capture at %s; asked %.1f %.1f %.1f, pitch %.1f yaw %.1f roll %.1f, fov %.1f'
             ..'; controller camera %s fov %s'):format(back,shot.at.X,shot.at.Y,shot.at.Z,rot.Pitch,rot.Yaw,rot.Roll or 0,
             fov,seen,sfov))
+        log(('closet thumbs: preview look: %d captures, %s'):format(Thumbs.ADAPT,tostring(look)))
         return true,file
     end
     -- Make preview's guide place (B19): region's (REGIONS: head, full) two bones on mesh (the studio's Mesh_Body,
