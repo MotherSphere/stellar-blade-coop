@@ -214,8 +214,26 @@ kept then stays hidden and unhooked until the map changes.
 A part that still follows a destroyed leader in a paused world stays broken until the world runs again (kwisatz's
 note). kwisatz's notes also say photo mode crashed his build once, on 2026-11-13, when it opened with her body on his
 copy. They give that crash two causes: a copy already destroyed, or a body with no bones of its own. A dismount never
-destroys the rig while photo mode is open. A Ctrl+R does ([After Ctrl+R](#after-ctrlr)), after it unhooks her. What
-photo mode reads of her own bones while she follows the rig was not read in Ghidra.
+destroys the rig while photo mode is open. A Ctrl+R does ([After Ctrl+R](#after-ctrlr)), after it unhooks her.
+
+What SB's photo mode reads of her when it opens, read in Ghidra on build 26123051:
+
+- `0x1423a3f10` adds a character to photo mode (one `0x2b0`-byte entry each). It calls `0x1420f0db0` on her part
+  slots 0 and 2, then `0x1420f57f0`, which sets the `Default` pose through `0x1420f5920`.
+- `0x1420f0db0` takes the part's mesh (the character's part array at `+0x1fa8`, `0x2f0` bytes a slot, the mesh at
+  `+0x28`). It reads that mesh's anim instance (`+0x890`) and post-process anim instance (`+0x898`), each only when
+  not null. It waits for the instance's evaluation task (`0x14411d230`), then sets bytes of its KawaiiPhysics nodes.
+- `0x1420f5920` sets byte `+0x5c9` on each part mesh and marks its render state dirty (`0x14408e490`). With the
+  character's byte `+0x2a38` or `+0x1690` set, it also changes the visibility bit (`+0x171`) of part slots 5 and 6 and
+  their children (`0x14410e1a0`). On her main mesh (slot 0, else the character's `+0x328`) it reads the anim instance
+  (`+0x890`, only when not null) and stores the pose snapshot there under `PhotoMode` (`0x143f9f070`).
+- `0x143f9f070` reads the instance's component (`+0x20`), waits for its evaluation task, then checks the snapshot's
+  bone indices against that component's `SkeletalMesh` (`+0x568`): its bone count (`+0x1a0`) and names (`+0x198`).
+
+None of these reads the leader (`+0x570`) or her bones' transforms. The bone names come from her own `SkeletalMesh`,
+which the rig way never changes. So the open does not read a destroyed leader or a body with no bones of its own. The
+ride keeps her on the rig in photo mode (`tests/lua/vehicles/bike/ride_test.lua`, case 27). What the engine's frame
+reads after the open (animation, physics, the renderer) was not read. kwisatz's crash has no cause found here.
 
 `self.pose_source(at)` on the bike table is the rig's component while the EVE at address `at` rides the rig way, else
 nil. It makes no engine call. The capture in `online/partner` asks it at each look ([Ghosts](#ghosts)).
