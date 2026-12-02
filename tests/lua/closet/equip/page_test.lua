@@ -2181,6 +2181,32 @@ return run('page', {
         eq(fav_hint(), nil, 'an SB row: no hint')
         eq(p.key('fav'), false) eq(#s.fav_calls, 3, 'an SB row: no call')
     end,
+    -- B17 (world comrades check of 111755e4): on a CNS row SB's bar kept its own 'G Favorite' beside ours. On our
+    -- custom row SB's WB_Common_Indicator takes its FavoritesOff type (one Refresh), our clickable hint stays; on our
+    -- other rows its type comes back; on an SB row SB's own type is left alone; Lily's list as the Nano Suit list.
+    sbs_favorite_hint_shows_once_on_a_custom_row = function()
+        for _, kind in ipairs({'suit', 'lily'}) do
+            local p, s, L = make({})
+            local bar = F.widget('WB_Common_Indicator', 4)
+            bar.IndicatorType = 'UnEquip'
+            local refreshes = 0
+            function bar:EventNotification(name) if name == 'Refresh' then refreshes = refreshes + 1 end end
+            s.master.WB_Common_Indicator = bar
+            L.kind = kind
+            L.on('custom:x'); p.tick()
+            eq(bar.IndicatorType, 'UnEquip_FavoritesOff', kind .. ": SB's Favorite off") eq(refreshes, 1, kind)
+            local function fav() for _, h in ipairs(s.hint_line or {}) do if h.id == 'fav' then return h end end end
+            ok(fav(), kind .. ': our Favorite hint stays (the mouse)')
+            local said = "SB's Favorite hint off on our custom:x row (UnEquip -> UnEquip_FavoritesOff)"
+            ok(table.concat(s.logs, ' | '):find(said, 1, true), kind)
+            p.tick() eq(refreshes, 1, kind .. ': once a row')
+            L.on('stock:y'); p.tick()
+            eq(bar.IndicatorType, 'UnEquip', kind .. ": SB's type back on our other row") eq(refreshes, 2, kind)
+            L.on('custom:x'); p.tick() eq(bar.IndicatorType, 'UnEquip_FavoritesOff', kind)
+            L.sb(); bar.IndicatorType = 'Equip'; p.tick()
+            eq(bar.IndicatorType, 'Equip', kind .. ": SB's row: SB's own type left alone") eq(refreshes, 3, kind)
+        end
+    end,
     a_favourite_needs_a_custom_outfit = function()
         local p, s, L = make({})
         L.on('stock:y'); p.tick()

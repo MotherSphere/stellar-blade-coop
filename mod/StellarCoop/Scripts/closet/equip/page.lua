@@ -774,6 +774,37 @@ function EquipPage.new(o)
             cam_bars={}
         end
     end
+    -- B17 (world comrades check of 111755e4): on a custom outfit row SB's bar kept its own 'G Favorite' beside ours. SB
+    -- switches its bar's hints by the IndicatorType FName of the menu's WB_Common_Indicator, then sends it
+    -- EventNotification('Refresh'), at each of its own rows: 'Equip' or 'UnEquip', or 'Equip_FavoritesOff' and
+    -- 'UnEquip_FavoritesOff' for an item with no favourite [V Ghidra 26123051: FUN_141dce9a0, strings 0x145c2bef8 and
+    -- 0x145c2bf20; its 'Refresh' runs FUN_1422b88b0 -> FUN_1427e4c60, EventNotification]. It does that only for an
+    -- index in its native array (FUN_141dcd260: param_2 < inven+0x200): on our rows its bar keeps the last SB row's.
+    -- So on our custom row (where our clickable Favorite shows: the mouse's way) SB's bar takes its FavoritesOff type;
+    -- off it, onto a row of ours or off the list, SB's type comes back while the bar still reads ours. On an SB row SB
+    -- set its own: left alone. One engine read and write a row change, none idle.
+    -- pace.fav_bar: {id, w, full, was, set}, the custom row and SB's bar we switched (w nil: nothing to switch). Kept
+    -- in pace: the page's function is at Lua's 200 locals.
+    function pace.sb_fav(id,sb_row)
+        if pace.fav_bar and pace.fav_bar.id==id then return end
+        local f=pace.fav_bar
+        pace.fav_bar=nil
+        if f and f.w and not sb_row and U.valid(f.w) and full(f.w)==f.full and U.text(f.w.IndicatorType)==f.set then
+            f.w.IndicatorType=FName(f.was)
+            f.w:EventNotification('Refresh')
+        end
+        if not id then return end
+        local m=menu()
+        local w=m and U.valid(m.WB_Common_Indicator)
+        if m and not w then why('fav_bar',"no WB_Common_Indicator in the pause menu: SB's Favorite hint stays") end
+        local was=w and U.text(w.IndicatorType)
+        if was~='Equip' and was~='UnEquip' then pace.fav_bar={id=id}; return end
+        local set=was..'_FavoritesOff'
+        w.IndicatorType=FName(set)
+        w:EventNotification('Refresh')
+        pace.fav_bar={id=id,w=w,full=full(w),was=was,set=set}
+        log("equip hints: SB's Favorite hint off on our "..id..' row ('..was..' -> '..set..')')
+    end
     -- The root's child count of master m, or nil.
     local function children(m)
         local ok,n=pcall(function() return tonumber(U.valid(U.valid(m.WidgetTree).RootWidget):GetChildrenCount()) end)
@@ -2437,7 +2468,10 @@ function EquipPage.new(o)
             end
             -- A custom outfit row of SB's list: its favourite mark (G, R3, a click on this hint).
             local fr=#stack==0 and not cam_on and cur and cur.target==list and cur.row
-            if fr and fr.fit and fr.id:find('^custom:') then
+            local fav_id=fr and fr.fit and fr.id:find('^custom:') and fr.id or nil
+            local fine_fav,e_fav=pcall(pace.sb_fav,fav_id,cur and cur.target==list and cur.row==nil)
+            if not fine_fav then why('fav',"SB's Favorite hint: "..tostring(e_fav)) end
+            if fav_id then
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 if eq and eq.hints then
                     line=line or {}
@@ -2596,6 +2630,8 @@ function EquipPage.new(o)
         texts_at,hint_wait,sb_click,clicks_read,clicked,click_at=nil,nil,nil,false,nil,nil
         pcall(put_back,{hid=cam_bars}) -- SB's hint bar back from the camera mode.
         cam_bars={}
+        pcall(pace.sb_fav,nil) -- SB's Favorite hint back while its bar still reads ours.
+        pace.fav_bar=nil
         top(false)
         sticks(false)
         at=-math.huge
