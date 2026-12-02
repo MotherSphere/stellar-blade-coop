@@ -244,7 +244,7 @@ run('studio_test', {
         eq(w.studio.warm('h.hair'), false) same(loads, {'/Game/P/Hair_M0.Hair_M0'}, 'a material first, alone')
         eq(finds, 2, 'one find before the load, one after it')
         eq(w.studio.warm('h.hair'), false) eq(loads[2], '/Game/P/Hair_Phys.Hair_Phys', 'the physics asset')
-        eq(w.studio.warm('h.hair'), false) eq(loads[3], '/Game/P/Hair_AnimBP.Hair_AnimBP', "the AnimBP's Blueprint")
+        eq(w.studio.warm('h.hair'), false) eq(loads[3], '/Game/P/Hair_AnimBP.Hair_AnimBP', "the AnimBP's package")
         eq(w.studio.warm('h.hair'), false) eq(loads[4], HAIR, 'the mesh last')
         eq(w.studio.warmed('h.hair'), true, 'the last one loaded: all in')
         eq(w.studio.warm('h.hair'), true) eq(#loads, 4, 'all in: no load')
@@ -312,6 +312,51 @@ run('studio_test', {
         eq(w2.studio.warm('h.hair'), false) eq(#sync, 1, 'after ASYNC_WAIT s: one load a frame')
         eq(count(w2, 'studio: warm fallback: 1 paths not in after'), 1)
         ok(f, 'the hair fit')
+    end),
+    -- Perf round 7 (run21: every BG3Hair warm waited ASYNC_WAIT s, then a 49 ms sync load): a pack names its AnimBP
+    -- by the Blueprint's path, which a cooked package never holds; only its class '<path>_C' comes in. The warm asks
+    -- and polls the class and the hair's PonyPhysics, and ends async with no synchronous load.
+    warm_asks_a_hair_anim_class_and_its_collision = done(function()
+        local w = world()
+        local Studio = require('closet.equip.studio')
+        local f = require('closet.fits').get('h.hair')
+        local BP = '/Game/H/Hair_AnimBP.Hair_AnimBP'
+        f.AnimationBP, f.PonyPhysics = BP, '/Game/H/Hair_PhysicsAsset.Hair_PhysicsAsset'
+        local kept = w.assets[HAIR]
+        w.assets[HAIR] = nil
+        local sync, asked = {}, {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function(p)
+            asked[#asked + 1] = p
+            if p ~= BP then w.assets[p] = p == HAIR and kept or mesh(p, 1) end -- Never an object at the Blueprint's path.
+        end
+        w.studio.actor()
+        eq(w.studio.warm('h.hair'), true, 'every path in at once')
+        same(asked, {f.PonyPhysics, BP .. '_C', HAIR}, 'the collision, the anim class and the mesh asked')
+        eq(#sync, 0, 'no synchronous load') eq(count(w, 'studio: warm async done in'), 1)
+        eq(count(w, 'warm fallback'), 0, 'no fallback')
+        f.AnimationBP, f.PonyPhysics = nil, nil
+    end),
+    -- A warm that times out names the paths still not in; an anim class is loaded through its Blueprint's package.
+    warm_fallback_names_the_paths_not_in = done(function()
+        local w = world()
+        local Studio = require('closet.equip.studio')
+        local f = require('closet.fits').get('h.hair')
+        f.AnimationBP = '/Game/H/Hair_AnimBP.Hair_AnimBP_C'
+        w.assets[HAIR] = nil
+        local sync = {}
+        LoadAsset = function(p) sync[#sync + 1] = p end
+        Studio.done_loading = function() return true end
+        Studio.load_async = function() end
+        w.studio.actor()
+        eq(w.studio.warm('h.hair'), false)
+        w.now = w.now + Studio.ASYNC_WAIT * 2
+        eq(w.studio.warm('h.hair'), false)
+        eq(count(w, 'studio: warm fallback: 2 paths not in after 2.0 s: one load a frame: Hair_AnimBP.Hair_AnimBP_C, '
+            .. 'Hair.Hair'), 1)
+        same(sync, {'/Game/H/Hair_AnimBP.Hair_AnimBP'}, "the class's package first")
+        f.AnimationBP = nil
     end),
     -- Review of 26e4967e: a path asked async that is in memory but still loading at the timeout is loaded through
     -- (Dress.resolve's LoadAsset), never skipped as in memory: SetSkeletalMesh never gets a mesh still loading.

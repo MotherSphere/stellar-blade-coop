@@ -563,7 +563,13 @@ function Studio.new(o)
             if f then
                 for _,m in ipairs(type(f.Materials)=='table' and f.Materials or {}) do add(m) end
                 add(f.PhysicsAsset)
-                if type(f.AnimationBP)=='string' then add((f.AnimationBP:gsub('_C$',''))) end -- Its Blueprint's package.
+                add(f.PonyPhysics) -- A pack hair's collision (Fits.pack: the variant's), resolved by the head wear.
+                -- Perf round 7 (run21: every BG3Hair warm waited ASYNC_WAIT s, then a 49 ms sync load): a cooked
+                -- package keeps the AnimBP's generated class '<path>_C', never an object at the Blueprint's own path,
+                -- so the poll never saw that one. The class path is asked and polled (closet/head/wear.lua's class_of
+                -- resolves the same '_C').
+                local anim=f.AnimationBP
+                if type(anim)=='string' and anim~='' then add(anim:match('_C$') and anim or anim..'_C') end
                 add(f.Mesh)
             end
             local a=Studio.ASYNC and not async_off and #warm_paths>0 and live()
@@ -590,7 +596,10 @@ function Studio.new(o)
                 return true
             end
             if took<Studio.ASYNC_WAIT then return false end
-            log(('studio: warm fallback: %d paths not in after %.1f s: one load a frame'):format(async.n,took))
+            local out={} -- The paths still not in, named so a later miss says which.
+            for _,p in ipairs(warm_paths) do if not loaded(p) then out[#out+1]=p:match('([^/]+)$') or p end end
+            log(('studio: warm fallback: %d paths not in after %.1f s: one load a frame: %s'):format(#out,took,
+                table.concat(out,', ')))
             async,flush=nil,true
         end
         while warm_i<=#warm_paths do
@@ -598,7 +607,12 @@ function Studio.new(o)
             warm_i=warm_i+1
             local load
             if flush then load=loaded(p)~=true else load=not Studio.in_memory(p) end
-            if load then pcall(Dress.resolve,p,true); return false end
+            if load then
+                -- An AnimBP class: its Blueprint's package loaded, as class_of does (the class has no path of its own
+                -- to load).
+                if p:match('_C$') then pcall(LoadAsset,p:sub(1,-3)) else pcall(Dress.resolve,p,true) end
+                return false
+            end
         end
         return true
     end
