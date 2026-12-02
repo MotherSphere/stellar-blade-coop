@@ -6,7 +6,8 @@
 -- assets go through the keep; its engine calls (UNiagaraFunctionLibrary.SpawnSystemAttached as fight/gunmode does,
 -- UNiagaraComponent.SetVariableFloat, USceneComponent.SetVisibility, UActorComponent.K2_DestroyComponent) and the
 -- engine maps' fog (UExponentialHeightFogComponent.SetFogDensity, its FogDensity read by reflection) are called by
--- name, each in a pcall.
+-- name, each in a pcall. So are the storm part's (APlayerCameraManager.GetCameraLocation,
+-- UNiagaraFunctionLibrary.SpawnSystemAtLocation, UGameplayStatics.SpawnSound2D as story/scenes/lines.lua does).
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -15,7 +16,9 @@ local U=require('core.unreal')
 local Rule=require('world.weather.rule')
 local Keep=require('core.keep')
 local Rain=require('world.weather.rain.rain')
+local Storm=require('world.weather.storm.storm')
 Keep.want({Rain.SYSTEM,Rain.DROPS})
+Keep.want(Storm.PATHS)
 local names={} -- FNames made once.
 local function name(text) names[text]=names[text] or FName(text); return names[text] end
 local function try(f,...) local ok,v=pcall(f,...); return ok and v or nil end
@@ -44,6 +47,24 @@ local fog=require('world.weather.air.engine_fog').new({
     valid=function(c) return try(U.valid,c)~=nil end,
     get=function(c) return try(function() return c.FogDensity end) end,
     set=function(c,v) pcall(function() c:SetFogDensity(v) end) end})
+local function eve() return U.valid(require('UEHelpers').GetPlayer()) end
+local storm=Storm.new({log=M.log,
+    asset=function(p) return Keep.serves(p) and try(Keep.get,p) or nil end,
+    camera=function() return try(function()
+        local pc=U.controller()
+        local m=pc and U.valid(pc.PlayerCameraManager)
+        local v=m and m:GetCameraLocation()
+        return v and {X=v.X,Y=v.Y,Z=v.Z}
+    end) end,
+    spawn=function(fx,at) return try(function()
+        return U.valid(U.find('/Script/Niagara.Default__NiagaraFunctionLibrary'):SpawnSystemAtLocation(eve(),fx,at,
+            {Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1},true,true,0,false)) -- Auto destroy, active, no pool, no pre-cull.
+    end) end,
+    play=function(cue) pcall(function()
+        U.find('/Script/Engine.Default__GameplayStatics'):SpawnSound2D(eve(),cue,1,1,0,nil,false,true)
+    end) end,
+    valid=function(c) return try(U.valid,c)~=nil end,
+    destroy=function(c) pcall(function() c:K2_DestroyComponent(c) end) end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -56,7 +77,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    tell=M.tell,parts={rain,fog}})
+    tell=M.tell,parts={rain,fog,storm}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }
