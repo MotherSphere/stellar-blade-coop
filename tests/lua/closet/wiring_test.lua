@@ -423,21 +423,23 @@ local tests = {
         same(logged, {}, 'nothing raised')
     end,
     -- P5 Make preview: a made icon (o.made) is read again from its framed file, goes on its salon tile with its
-    -- texture and SB's list fills its rows again.
+    -- texture and on SB's list rows in place (B29: a refill moved the selection to SB's first row).
     a_made_preview_reaches_the_rows = function()
         local Page = require('closet.equip.page')
         local new, opts = Page.new, nil
         Page.new = function(o) opts = o; return new(o) end
         local M, _, logged, given = wire({})
         Page.new = new
-        local refreshes = 0
+        local refreshes, reicons = 0, {}
         given.list_part.refresh = function() refreshes = refreshes + 1 end
+        given.list_part.reicon = function(fit) reicons[#reicons + 1] = fit end
         package.loaded.UEHelpers = package.loaded.UEHelpers or {GetPlayer = function() return nil end}
         M.folder = 'MOD'
         opts.made('fit1')
         local Thumbs = require('closet.thumbs')
         eq(given.dropped, Thumbs.framed_file(M.folder, 'fit1')) eq(given.pathed, given.dropped)
-        same(given.reicon, {'fit1', 'path', 'tex'}, 'on its salon tile') eq(refreshes, 1, "SB's list filled again")
+        same(given.reicon, {'fit1', 'path', 'tex'}, 'on its salon tile') same(reicons, {'fit1'}, "on SB's list rows")
+        eq(refreshes, 0, "SB's list not filled again (B29)")
         eq(type(opts.read_parts), 'function', "the page reads a hair's parts before its options page")
         -- B18: SB's equip of a comrade's costume seeks that world comrade again, no other.
         opts.sb_equip('adam') opts.sb_equip('suit')

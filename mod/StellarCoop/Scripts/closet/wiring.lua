@@ -605,12 +605,12 @@ equip=function(M,Ui)
         -- SB's input device: 3 to 6 a pad, 1 or 2 a keyboard [R ui/kit/kit.lua device()].
         pad_device=function() local d=M.link and M.link.uidev and M.link.uidev(); return d~=nil and d>=3 and d<=6 end,
         tell=function(pick) if M.tell then M.tell(pick) end end,
-        made=function(fit) -- Make preview's square icon read again: on its salon tile now, SB's list filled again.
+        made=function(fit) -- Make preview's square icon read again: on its salon tile and SB's list rows now.
             local file=require('closet.thumbs').framed_file(M.folder,fit)
             equip.icons.drop(file)
             local path,tex=equip.icons.path(file)
             if path then equip.salon.reicon(fit,path,tex) end
-            equip.list.refresh()
+            equip.list.reicon(fit) -- B29: in place, the selection kept (a refill moved it to SB's first row).
         end,
         pause_page=equip.pause_page,lap=equip.lap,log=equip.log,page_model=pm,master=equip.master,words=equip.words,
         guide_words=equip.guide_words,

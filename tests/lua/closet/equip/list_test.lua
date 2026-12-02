@@ -352,6 +352,30 @@ return run('list', {
         l.select_id('custom:c1')
         eq(F.touched, 0) same(F.calls, {})
     end,
+    -- B29 (game check of 43ebf5e7: after Take picture on Lily's Cindy row the highlight went to SB's row 1): a
+    -- picture's new icon goes on our rows of its fit in place: no row removed or added, the selection kept, the drawn
+    -- entries made again.
+    reicon_keeps_the_selection = function()
+        F.reset()
+        local p = F.page({items = sb(48), focused = 1})
+        local path = "Texture2D'/Old.Old'"
+        local l, spy = make(p, {rows = function()
+            local r = F.rows(3)
+            for _, x in ipairs(r) do x.fit = x.id == 'custom:c2' and 'cindy' or 'other' end
+            return r
+        end, icon = function() return path end})
+        l.tick()
+        l.select_id('custom:c2')
+        local sel, items = p.lv.sel, #p.lv.items
+        F.reset()
+        path = "Texture2D'/New.New'"
+        eq(l.reicon('cindy'), 1, 'one row of the fit')
+        eq(p.lv.sel, sel, 'the selection stays') eq(#p.lv.items, items)
+        eq(F.count('RemoveItem'), 0, 'no refill') eq(F.count('AddItem'), 0)
+        eq(sel.IconAssetPath, path, 'its new icon') eq(p.lv.items[49].IconAssetPath, "Texture2D'/Old.Old'", 'others kept')
+        eq(F.count('RegenerateAllEntries'), 1, 'drawn again')
+        ok(spy.logs[#spy.logs]:find('cindy icon read again on 1 row', 1, true), spy.logs[#spy.logs])
+    end,
     -- SB's detail panel is blank on our rows [V P4 log DETAIL]: our row's name and its pack go into it; SB's texts
     -- come back on an SB row unless SB wrote its own first; a panel SB hid is shown and its visibility put back off
     -- the list.

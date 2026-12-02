@@ -832,6 +832,23 @@ function List.new(o)
         return kind
     end
     function self.refresh() dirty=true end
+    -- B29 (game check of 43ebf5e7: after Take picture on Lily's Cindy row the highlight went to row 1, SB's Rainy Day,
+    -- and the studio showed it): Make preview's new icon of fit goes on our rows of fit in place (o.icon), with no
+    -- refill, so the selection stays on the row pictured; the drawn entries are made again. A row whose icon is not
+    -- read yet reads it at its turn. The count of rows given it.
+    function self.reicon(fit)
+        local lv=live_list()
+        if not lv then return 0 end
+        local n=0
+        for _,k in ipairs(kept) do
+            local x=k.iconed and k.row.fit==fit and U.valid(k.o)
+            local p=x and icon(k.row)
+            if p then x.IconAssetPath=p; n=n+1 end
+        end
+        if n>0 then pcall(function() lv:RegenerateAllEntries() end) end
+        log(('equip: %s icon read again on %d row(s) of the list, no refill'):format(tostring(fit),n))
+        return n
+    end
     -- A fill runs (closet/equip/page.lua steps it each frame); fill_step adds its next chunk to the live list.
     function self.filling() return pend~=nil end
     -- Review of 8e457337: aim took SB's badge off on a comrade's list and a refill runs (SB's fresh rows carry SB's
