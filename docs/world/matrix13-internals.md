@@ -77,7 +77,7 @@ other Matrix 11 camps in its levels: two more in Area03, two in Area04 and one i
 The two zone tables are the sixteenth and seventeenth of the 40 tables every rows request names (`kLionTables`), and
 only Matrix XIII's batches write them; their struct sizes (0xa8 and 0x508) and offsets come from the SDK, as the generator reads
 them for the other tables, and neither struct has a Transient field. The batch's line is `mxiii=`, in the `lion=`
-line's forms (`mxiii=rows added=15/15 asks=<a> spawns=<s> char=0/0 skills=0/0 stance=0/0`), and `core/enemy.lua` reads
+line's forms (`mxiii=rows added=75/75 asks=<a> spawns=<s> char=0/0 skills=0/0 stance=0/0`), and `core/enemy.lua` reads
 its 41 patched fields back (the 36 of the camp rows and the 5 of the trigger rows below), `EnvBPPath` as text and
 `LinkEnvSpawnList`, `ZoneList` and `TouchEvents` as lists of names. The read-back compares an ID
 on its 32 bits, so 2800032900 matches whether UE4SS reads it as signed or not.
@@ -111,7 +111,7 @@ and only this batch reads it. A row whose template is itself is a shipped row pa
 RowMap under its name and its ID in the ID map naming it, copies it into the block, patches the block and copies the
 block back over the row with CopyScriptStruct, which reassigns `TouchEvents` through the game's allocator. The row
 keeps its address, ID and lazy-init flag, and AddRow is never called for it, so nothing that holds the row loses it.
-`describe` says `15/15 in, 10 added through SB's AddRow 0x1441815b0 and 5 shipped rows patched in place`. A missing
+`describe` says `75/75 in, 39 added through SB's AddRow 0x1441815b0 and 36 shipped rows patched in place`. A missing
 row refuses with `no shipped row of that name`, an ID that names another row with `ID <id> does not name it`. The
 trigger rows keep their shipped `SaveType`: `ResetZone` for 001, `Save` for 005 and 006, `None` for the zone 40 pair.
 When the game reads `InitActivate` and `TouchEvents` was not traced: the patches go in before the travel, so a zone that
@@ -292,7 +292,7 @@ What the title holds, read in Ghidra on build 24463856 (the addresses are build 
 - So at the title of a fresh game no logic task can be in flight, and the gate opens if both globals exist and the
   cached mode reads 0. If a global is still unmade or the mode still reads 4, the gate stays shut and no table call is
   made; the code does not show which of these holds at a fresh title. `coop-link.log` answers it in game:
-  `mxiii rows: 15/15 in, ...`, or `mxiii rows refused -: net mode 4 for 300 frames` or `no logic or net-mode global
+  `mxiii rows: 75/75 in, ...`, or `mxiii rows refused -: net mode 4 for 300 frames` or `no logic or net-mode global
   for 300 frames`. After a return to the title the dispatch keeps running, and the gate waits for a frame with no
   task, as in a world.
 

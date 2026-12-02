@@ -13,6 +13,7 @@ row."""
 import copy
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -33,6 +34,18 @@ gen.check(data)
 words = [b['word'] for b in data['batches']]
 assert words == ['mxiii', 'mxspawn', 'mxenv', 'mxupper', 'mxmiddle', 'mxlower', 'mxlily', 'mxnames', 'mxrecords'], words
 rows = {(r['table'], r['name']): r for b in data['batches'] if b['word'] != 'mxnames' for r in b['rows']}
+# The docs quote batches' describe lines (rows.h) with the data's counts: rows, added, patched in place. A line with
+# no batch word is the mxiii batch's.
+batch = {b['word']: b['rows'] for b in data['batches']}
+for page in ('docs/world/matrix13.md', 'docs/world/matrix13-internals.md'):
+    said = re.findall(r"(?:(\w+) rows: )?(\d+)/(\d+) in, (\d+) added through SB's AddRow 0x1441815b0 and (\d+) shipped",
+                      (ROOT / page).read_text())
+    assert said, page
+    for word, *counts in said:
+        got = batch[word or 'mxiii']
+        patched = sum(r['donor'] == r['name'] for r in got)
+        want = (len(got), len(got), len(got) - patched, patched)
+        assert tuple(map(int, counts)) == want, (page, word, counts, want)
 
 
 def refused(change):
