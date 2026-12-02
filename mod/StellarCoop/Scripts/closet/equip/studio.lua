@@ -48,13 +48,29 @@ Studio.COLOUR=Comrades.lily.colour
 
 local function body_of(studio) return studio.MeshBody end -- [V pass2] MeshBody +0x358, Mesh_Body.
 local mesh_of=Tints.mesh_of
--- The GameMenu studio, or nil.
-local function default_find()
+-- The GameMenu studio, or nil. Perf round 5 (run19: studio 27-36 ms on the Equipment page's first show, a FindAllOf
+-- walk of every object at each menu open): once a studio was found its class is kept, and later finds ask the engine's
+-- class hash for that class's actors (core/unreal.lua U.actors_of: GetAllActorsOfClass, a walk until proven). None
+-- found there: the walk as before.
+local studio_class=nil
+local function tagged(list)
     local found=nil
-    U.each(FindAllOf(Studio.CLASS) or {},function(_,a)
+    U.each(list or {},function(_,a)
         a=U.valid(a)
         if not found and a and U.text(a.StudioTag)==Studio.TAG then found=a end
     end)
+    return found
+end
+local function default_find()
+    local cls=studio_class and U.valid(studio_class)
+    local pc=cls and U.controller()
+    local found=nil
+    if pc then
+        local ok,list=pcall(U.actors_of,cls,Studio.CLASS,pc)
+        found=ok and tagged(list) or nil
+    end
+    found=found or tagged(FindAllOf(Studio.CLASS))
+    if found then pcall(function() studio_class=U.valid(found:GetClass()) end) end
     return found
 end
 
@@ -414,6 +430,11 @@ function Studio.new(o)
     local read_now,read_kept={n=-1},{n=-1} -- This tick's values and the ones of the last quiet full tick.
     local quiet_ok,recheck_at=false,-math.huge -- read_kept holds the values after a full tick that left nothing waiting.
     local recheck_i=0 -- The RECHECK's last target: 1..#comrades a comrade, 0 none (EVE ends it).
+    -- Perf round 5 (run19: studio 27-36 ms on the first show, every comrade's stock read in one tick): a full tick takes
+    -- EVE, each comrade whose list shows or that wears or waits for a look of ours, and one other comrade in turn (its
+    -- stock read); full_n counts those others ticked since the studio stopped being quiet, which needs each of them
+    -- once.
+    local full_i,full_n=0,0
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found).
@@ -506,6 +527,7 @@ function Studio.new(o)
             recheck_i=0
             if eve_tick(a) then recheck_at=now+Studio.RECHECK; return end
         end
+        if quiet_ok then full_n=0 end -- A change: each comrade gets its tick again.
         quiet_ok,recheck_i=false,0
         if full_tick(a) then
             for _,c in ipairs(comrades) do if want_of(c)~=c.on then return end end -- A comrade's wear waits.
@@ -519,8 +541,16 @@ function Studio.new(o)
             local sig=look_of(a)
             if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
         end
-        for _,c in ipairs(comrades) do comrade_tick(c,a) end
-        return eve_tick(a)
+        local stock=0
+        for _,c in ipairs(comrades) do
+            if c.on or c.hover~=nil or want_of(c)~=c.on then comrade_tick(c,a) else stock=stock+1 end
+        end
+        for _=1,#comrades do -- The next comrade on SB's own look.
+            full_i=full_i%#comrades+1
+            local c=comrades[full_i]
+            if not (c.on or c.hover~=nil or want_of(c)~=c.on) then comrade_tick(c,a); full_n=full_n+1; break end
+        end
+        return eve_tick(a) and full_n>=stock
     end
     -- EVE's part of a full tick: true when it ended with nothing left to do.
     function eve_tick(a)
@@ -629,6 +659,7 @@ function Studio.new(o)
     end
     function self.forget()
         actor,named,choices,live_at=nil,nil,nil,nil
+        full_n=0
         make()
     end
     -- coop off: SB's own look back on a studio that still lives, then forgotten.

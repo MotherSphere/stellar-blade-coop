@@ -285,7 +285,8 @@ run('studio_test', {
         w.L.options.changes = function() return changes end
         w.L.colour.wanted = function() return words end
         ok(w.studio.show(SUIT_LOOK))
-        w.studio.tick()
+        -- Perf round 5: a full tick takes one comrade on SB's look: quiet once each had its tick.
+        for _ = 1, 3 do w.studio.tick() end
         local reads = 0
         local get = w.s1.MeshBody.GetMaterial
         w.s1.MeshBody.GetMaterial = function(...) reads = reads + 1; return get(...) end
@@ -294,15 +295,18 @@ run('studio_test', {
         eq(#w.L.paints, 0, 'no paint while nothing changed') eq(reads, 0, 'no material read')
         changes = 1
         w.studio.tick()
-        ok(#w.L.paints > 0, 'an options value change paints') w.L.paints = {}
+        ok(#w.L.paints > 0, 'an options value change paints')
+        w.studio.tick() w.L.paints = {} -- Perf round 5: the other comrade on SB's look at the next tick.
         w.studio.tick()
         eq(#w.L.paints, 0, 'then quiet again')
         words = 'b'
         w.studio.tick()
-        ok(#w.L.paints > 0, 'a palette change paints') w.L.paints = {}
+        ok(#w.L.paints > 0, 'a palette change paints')
+        w.studio.tick() w.L.paints = {}
         w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB's re-dress.
         w.studio.tick()
-        eq(path(w.s1.MeshBody), SUIT, 'the re-dress undone at once') w.L.paints = {}
+        eq(path(w.s1.MeshBody), SUIT, 'the re-dress undone at once')
+        w.studio.tick() w.L.paints = {}
         w.studio.tick()
         eq(#w.L.paints, 0, 'quiet after the re-dress')
         w.now = w.now + require('closet.equip.studio').RECHECK
@@ -412,6 +416,50 @@ run('studio_test', {
         for _ = 1, TURN do w.studio.tick() end
         w.now = w.now + R; for _ = 1, 4 do w.studio.tick() end
         ok(reads > 0, 'a new mesh: read again')
+    end),
+    -- Perf round 5 (run19: studio 27-36 ms on the first show): a new studio's full tick reads one comrade on SB's look
+    -- a tick (its stock read), EVE each tick; quiet once each had its tick.
+    a_first_show_reads_one_stock_comrade_a_tick = done(function()
+        local w = world()
+        local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
+        adam.SkeletalMesh = w.assets[LILY_OWN]
+        w.s1.Adam_Mesh_Body = adam
+        ok(w.studio.show(SUIT_LOOK))
+        w.L.paints = {}
+        w.studio.tick()
+        ok(#by(w, 'lily1') + #by(w, 'adam1') == 1, 'one comrade on the first tick')
+        w.L.paints = {}
+        w.studio.tick()
+        local names = {} for _, p in ipairs(w.L.paints) do names[#names + 1] = p.painter end
+        ok(#by(w, 'lily1') + #by(w, 'adam1') == 1, 'the other on the next: ' .. table.concat(names, ' '))
+        w.L.paints = {}
+        w.studio.tick()
+        eq(#w.L.paints, 0, 'then quiet')
+    end),
+    -- Perf round 5: a studio found once gives its class; a later find asks the engine's class hash for that class's
+    -- actors (core/unreal.lua U.actors_of) with no FindAllOf walk.
+    a_later_find_uses_the_class_hash = done(function()
+        local w = world()
+        local cls = obj('/Game/Studio/BP_Studio_GameMenu.BP_Studio_GameMenu_C')
+        w.s1.StudioTag = 'GameMenu'
+        w.s1.GetClass = function() return cls end
+        local walks, hashed = 0, 0
+        local U = require('core.unreal')
+        local actors_of, controller = U.actors_of, U.controller
+        U.controller = function() return obj('PC') end
+        U.actors_of = function(c, name) hashed = hashed + 1; eq(c, cls); eq(name, 'BP_Studio_GameMenu_C'); return {w.s1}, 'class hash' end
+        FindAllOf = function() walks = walks + 1; return {w.s1} end
+        local good, why = pcall(function()
+            local Studio = require('closet.equip.studio')
+            local s = Studio.new({log = function() end, fits = require('closet.fits'), options = w.L.options,
+                colour = w.L.colour, shape = w.L.shape, toggles = function() end, packs = function() end,
+                clock = function() return w.now end})
+            ok(s.show(SUIT_LOOK)) eq(walks, 1, 'the first find walks')
+            s.forget()
+            ok(s.show(SUIT_LOOK)) eq(walks, 1, 'no walk again') eq(hashed, 1, 'the class hash')
+        end)
+        U.actors_of, U.controller, FindAllOf = actors_of, controller, nil
+        ok(good, why)
     end),
     -- Perf round 4 (run18: studio 19-22 ms once a second): the RECHECK of a quiet studio takes one target a tick (each
     -- comrade, then EVE); the fits' meshes are walked again only when the catalogue changed; the studio's full name is
