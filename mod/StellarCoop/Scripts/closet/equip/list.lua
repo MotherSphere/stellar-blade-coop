@@ -728,10 +728,15 @@ function List.new(o)
             if back then pcall(function() lv:RegenerateAllEntries() end) end
             return back
         end
+        -- Review of 8e457337 (perf): nothing to do once aimed and marked; no row walk on an idle pass. The walk compares
+        -- addresses (id_of), no full-name string a row.
+        if aimed and marked then return false end
         local mine,took=nil,false
         for _,k in ipairs(kept) do
-            local x=U.valid(k.o)
-            if x and full(x)==k.full and k.row.fit==fit then mine=mine or x end
+            if k.row.fit==fit and not mine then
+                local x=U.valid(k.o)
+                if x and id_of(x)==k.at then mine=x end
+            end
         end
         if not mine then return false end
         if not marked then
@@ -775,7 +780,8 @@ function List.new(o)
             return nil
         end
         -- B19: another list (LB/RB) opens on its own worn row.
-        if k~=kind then kind,filled,pend,aimed=k,false,nil,false end
+        -- Review of 8e457337: the badge taken off on the last kind's list is not this list's.
+        if k~=kind then kind,filled,pend,aimed,gone=k,false,nil,false,nil end
         -- A running fill goes on (its stages keep the list as it found it); a list not intact after it is filled again.
         if dirty or (not pend and not intact(sb,mine)) then fill(lv,sb,mine) elseif pend then step_fill(lv) end
         local row=self.hovered()
@@ -792,6 +798,9 @@ function List.new(o)
     function self.refresh() dirty=true end
     -- A fill runs (closet/equip/page.lua steps it each frame); fill_step adds its next chunk to the live list.
     function self.filling() return pend~=nil end
+    -- Review of 8e457337: aim took SB's badge off on a comrade's list and a refill runs (SB's fresh rows carry SB's
+    -- badge again until aim marks the filled list). The page reads no SB equip meanwhile, as the salon's filling.
+    function self.settling() return gone~=nil and not filled end
     function self.fill_step()
         local lv=pend and live_list()
         if lv then step_fill(lv) end

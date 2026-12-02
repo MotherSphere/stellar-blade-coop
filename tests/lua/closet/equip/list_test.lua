@@ -910,6 +910,60 @@ return run('list', {
         eq(l.tick(), 'adam')
         eq(l.aim('b'), false, 'no SB badge on his list') eq(p.lv.sel, p.lv.items[5], 'his list opens on his worn row')
     end,
+    -- Review of 8e457337 (perf): an idle aim (aimed, marked) reads no full name; a fit with no row reads none either.
+    an_idle_aim_reads_no_full_name = function()
+        F.reset()
+        local items = sb(3, 9)
+        items[2].Equiped = true
+        local p = F.page({items = items, focused = 5})
+        local l = make(p, {rows = function() return {{id = 'custom:a', text = 'A', fit = 'a'},
+            {id = 'custom:b', text = 'B', fit = 'b'}} end})
+        eq(l.tick(), 'lily')
+        eq(l.aim('b'), true)
+        local n = 0
+        for _, x in ipairs(p.lv.items) do
+            local get = x.GetFullName
+            x.GetFullName = function(...) n = n + 1; return get(...) end
+        end
+        eq(l.aim('b'), false) eq(l.aim('b'), false)
+        eq(n, 0, 'no full name on an idle aim')
+        l.forget()
+        eq(l.tick(), 'lily')
+        n = 0
+        eq(l.aim('none'), false, 'no row of that fit')
+        eq(n, 0, 'no full name a row')
+    end,
+    -- Review of 8e457337: aim took SB's badge off; SB's refill brings fresh rows with SB's badge. While that fill runs
+    -- the list settles (the page reads no SB equip); the filled list's aim takes the badge off again. Another kind's
+    -- list does not settle on the last list's badge.
+    a_comrade_list_settles_while_a_refill_runs = function()
+        List.CHUNK = 1
+        local good, why = pcall(function()
+            F.reset()
+            local items = sb(3, 9)
+            items[2].Equiped = true
+            local p = F.page({items = items, focused = 5})
+            local rows = {{id = 'custom:a', text = 'A', fit = 'a'}, {id = 'custom:b', text = 'B', fit = 'b'}}
+            local l = make(p, {rows = function() return rows end})
+            eq(l.tick(), 'lily')
+            while l.filling() do l.fill_step() end
+            eq(l.settling(), false, 'nothing taken off yet')
+            eq(l.aim('b'), true) eq(l.worn_alias(), nil)
+            local fresh = sb(3, 9)
+            fresh[2].Equiped = true
+            p.lv.items = fresh -- SB's refill: its badge back, our rows gone.
+            eq(l.tick(), 'lily') eq(l.filling(), true)
+            eq(l.worn_alias(), 'BS_1', "SB's badge back meanwhile") eq(l.settling(), true, 'settles while it fills')
+            eq(l.aim('b'), false, 'no aim before the fill ends')
+            while l.filling() do l.fill_step() end
+            eq(l.aim('b'), true, 'the filled list: badge off again') eq(fresh[2].Equiped, false)
+            eq(l.settling(), false)
+            p.lv.items = sb(3, 10)
+            eq(l.tick(), 'adam') eq(l.settling(), false, "Lily's badge is not Adam's list's")
+        end)
+        List.CHUNK = math.huge
+        if not good then error(why, 0) end
+    end,
     -- B19: EVE's Nano Suit list keeps SB's badge (SB's suit stays worn under the closet outfit); aim is for comrades.
     the_nano_suit_list_keeps_sbs_badge = function()
         F.reset()

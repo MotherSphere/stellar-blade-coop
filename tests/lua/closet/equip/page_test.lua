@@ -1557,6 +1557,27 @@ return run('page', {
         same(s.sb_equips, {'lily'})
         L.kind = 'suit'; local n = #aims; p.tick() eq(#aims, n, "EVE's Nano Suit list: no aim")
     end,
+    -- Review of 8e457337: aim took SB's badge off; a refill of Lily's list (SB's sort) brings SB's badge back on its
+    -- fresh rows while it fills (list.settling). Not an SB equip: her closet choice stays. Aim takes the badge off again
+    -- after the fill; SB's equip after that still drops it.
+    a_comrade_list_refill_keeps_her_closet_outfit = function()
+        local p, s, L, _, ST = make({FullOutfit = 'x'})
+        ST.lily_fit = 'y'
+        local settling = false
+        function L.aim() if L.alias and not settling then L.alias = nil; return true end return false end
+        function L.settling() return settling end
+        L.kind, L.alias = 'lily', 'LilyCostume_001'; p.tick()
+        eq(L.alias, nil, "SB's badge off") eq(ST.lily_fit, 'y')
+        settling, L.alias = true, 'LilyCostume_001'; p.tick(); p.tick()
+        eq(ST.lily_fit, 'y', 'a refill: her closet choice kept') eq(s.sb_equips, nil, 'no SB equip told')
+        ok(table.concat(s.logs, ' | '):find("lily list refill: SB's LilyCostume_001 badge is not an SB equip", 1,
+            true), table.concat(s.logs, ' | '))
+        settling = false; p.tick()
+        eq(L.alias, nil, 'aim took it off again') eq(ST.lily_fit, 'y')
+        function L.aim() return false end
+        L.alias = 'LilyCostume_002'; p.tick()
+        eq(ST.lily_fit, nil, "SB's equip after the refill: her closet choice off")
+    end,
     a_salon_rebuild_is_not_an_sb_equip = function()
         local p, s, L, S = make({Hair = 'h'})
         L.kind, S.up = nil, true

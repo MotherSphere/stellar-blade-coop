@@ -490,6 +490,15 @@ function EquipPage.new(o)
         if kind then
             local alias=list.worn_alias()
             if kind~=base_kind then base_kind,base_alias=kind,alias
+            -- Review of 8e457337: a refill of a comrade's list brings SB's badge back before aim takes it off again
+            -- (list.settling): not SB's equip, as the salon's filling below. The baseline follows it (aim's take-off
+            -- after the fill sets it again).
+            elseif list.settling and list.settling() then
+                if alias~=nil and alias~=base_alias then
+                    log(("equip: %s list refill: SB's %s badge is not an SB equip, the closet outfit kept"):format(kind,
+                        alias))
+                    base_alias=alias
+                end
             elseif alias~=nil and alias~=base_alias then
                 drop(kind,list)
                 base_alias=alias
