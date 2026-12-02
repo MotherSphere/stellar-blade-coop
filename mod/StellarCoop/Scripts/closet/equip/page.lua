@@ -925,6 +925,18 @@ function EquipPage.new(o)
                 f.root_said=true
                 log("equip hints: SB's Favorite hint's content kept, read through it each frame (perf round 14)")
             end
+            -- Perf round 16 (run34: f_line 0.2 KB a pass on the idle Drone list, one IsVisible a frame; no game log
+            -- had SB show the content again): the kept content is asked once a List.QUIET s with no input for
+            -- EquipPage.SENSE s, each frame after input.
+            local now=clock()
+            if r and rawequal(r,f.root) and now-pace.sense.at>=EquipPage.SENSE and now<(f.vis_at or -math.huge) then
+                if not pace.fav_rest_said then
+                    pace.fav_rest_said=true
+                    log("equip hints: SB's Favorite hint's content asked once a List.QUIET s with no input (perf round 16)")
+                end
+                return
+            end
+            f.vis_at=now+List.QUIET
             if r and r:IsVisible() then
                 if not rawequal(r,f.root) then f.root,f.root_vis,f.root_of=r,r:GetVisibility(),b end
                 r:SetVisibility(1)

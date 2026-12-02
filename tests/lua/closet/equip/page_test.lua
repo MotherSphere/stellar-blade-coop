@@ -2806,14 +2806,69 @@ return run('page', {
             -- Game check of f477f5c4: SB showed the hint again right after; the next tick Collapses it again.
             local root = box.children[2].WidgetTree.RootWidget
             eq(root.vis, 1, tag .. ": the hint's content Collapsed (SB's Refresh leaves it)")
-            box.children[2].vis = 4; root.vis = 4; p.tick()
+            local QUIET = require('closet.equip.list').QUIET
+            box.children[2].vis = 4; root.vis = 4; s.now = s.now + QUIET; p.tick() -- No input here: a List.QUIET s on.
             eq(root.vis, 1, tag .. ': content Collapsed again after SB showed it')
             eq(count(s.logs, "equip hints: SB's Favorite hint shown again on our custom:x row: Collapsed again"), 1, tag)
+            -- Perf round 16 (run34: f_line 0.2 KB a pass on the idle Drone list, one IsVisible a frame): with no input
+            -- for EquipPage.SENSE s the kept content is asked once a List.QUIET s; shown again then, Collapsed again
+            -- within it.
+            local visible, reads = root.IsVisible, 0
+            root.IsVisible = function(...) reads = reads + 1; return visible(...) end
+            s.now = s.now + EquipPage.SENSE + 0.01; p.tick()
+            reads = 0
+            for _ = 1, 20 do s.now = s.now + 0.01; p.tick() end
+            ok(reads <= 1, tag .. ': ' .. reads .. ' content reads in 0.2 s idle')
+            root.vis = 4
+            s.now = s.now + QUIET; p.tick()
+            root.IsVisible = visible
+            eq(root.vis, 1, tag .. ': Collapsed again within List.QUIET s')
+            eq(count(s.logs, "equip hints: SB's Favorite hint's content asked once a List.QUIET s with no input "
+                .. '(perf round 16)'), 1, tag)
             at_once = true
             L.on('stock:y'); p.tick()
             eq(bar.IndicatorType, 'Equip_FavoritesOff', tag .. ': type back') eq(box.children[2].vis, 4, tag .. ': shown again')
             ok(root.vis ~= 1, tag .. ": the hint's content back")
         end
+    end,
+    -- Perf round 16 (run34: f_line 0.2 KB a pass on the idle Drone list): over engine-like objects (fakes.lua
+    -- F.engine), idle on our custom row of a comrade's list with SB's Favorite hint Collapsed, the hint line's lap
+    -- allocates under 0.05 KB a frame (one IsVisible a frame before).
+    an_idle_custom_row_with_sbs_favorite_hidden_allocates_little = function()
+        local laps, last = {}, 0
+        local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
+        local p, s, L = make({}, nil, {engine = true, lap = lap})
+        local W = s.W
+        local bar = F.widget('WB_Common_Indicator', 4)
+        bar.IndicatorType = 'Equip_FavoritesOff'
+        local box = F.panel('ButtonHorizontalBox')
+        bar.ButtonHorizontalBox = box
+        local labels = {Equip = {'Equip', 'Deselect Favorite'}, Equip_FavoritesOff = {'Equip', 'Favorite'}}
+        local texts = {}
+        for i = 1, 2 do
+            local b = F.panel('Hint' .. i)
+            texts[i] = F.text('text_ps', labels.Equip_FavoritesOff[i])
+            local root = F.panel('Overlay_1')
+            root:AddChild(texts[i])
+            b.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+            box:AddChild(b)
+        end
+        function bar:EventNotification(name)
+            if name == 'Refresh' then for i = 1, 2 do texts[i].t = labels[bar.IndicatorType][i] end end
+        end
+        W.master.WB_Common_Indicator = bar
+        L.kind = 'drone'
+        L.on('custom:x')
+        local function step(n) for _ = 1, n do s.now = s.now + 0.009; p.tick() end end
+        step(math.ceil(EquipPage.SENSE / 0.009) + 20)
+        eq(box.children[2].WidgetTree.RootWidget.vis, 1, "SB's Favorite hint's content Collapsed")
+        local n = 220
+        collectgarbage('collect') collectgarbage('stop')
+        for k in pairs(laps) do laps[k] = 0 end
+        last = collectgarbage('count')
+        step(n)
+        collectgarbage('restart')
+        ok((laps.f_line or 0) / n < 0.05, ('f_line %.3f KB a frame'):format((laps.f_line or 0) / n))
     end,
     -- B28 (game check of 43ebf5e7): Lily's Clothes opened on our worn Cindy row showed SB's 'G Favorite' beside ours.
     -- SB's bar had no list type yet at the open: it is read again while our row stays and switched once it has one;
