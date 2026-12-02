@@ -125,10 +125,10 @@ setting is now on by default, the experimental ones included; most of them have 
   test pak, which does not come with the mod. See [Matrix XIII](docs/world/matrix13.md).
 - Lily's signal adds two quests of the mod's own near the end of the story. The second leads through Matrix XIII and
   needs the same test pak. See [Lily's signal](docs/world/lily-signal.md).
-- Day and night: the sun moves across the sky by one clock that every SBO player shares through UTC. One real hour is
-  one game day. `daynight=off` gives each map Stellar Blade's own fixed light. The cycle ran in game on 2026-11-18. The
-  light kept through talks, cutscenes and menus came after that build, as did the 2-second glides. Neither has run in
-  game yet. See [Day and night](docs/world/daynight-internals.md).
+- Day and night: on the maps that can show it, the sun moves across the sky by one clock that every SBO player shares
+  through UTC. One real hour is one game day. `daynight=off` gives each map Stellar Blade's own fixed light. The cycle
+  ran in game on 2026-11-18. The light kept through talks, cutscenes and menus came after that build, as did the
+  2-second glides. Neither has run in game yet. See [Day and night](docs/world/daynight-internals.md).
 - The team shop: `coop teamshop` on a co-op save opens Stellar Blade's own shop screen with outfits made by SBO team
   members, sold for gold. For now it sells the Gothic Rose suit for 5000 gold. Not tested in game yet. See
   [Team shop](docs/world/teamshop.md).

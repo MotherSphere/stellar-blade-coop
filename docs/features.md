@@ -156,7 +156,7 @@ achievements, which cannot be taken back.
   passed on 2026-11-27 with 25 hairs and 3 ponytails (see [closet/closet.md](closet/closet.md)).
 - The Xion lift (experimental test tool): `coop lift place` places each end of a lift where EVE stands, its top end in
   Stellar Blade's Xion and its bottom end in SBO Xion. The cabin is Stellar Blade's own, spawned at run time.
-  menu_key in the cabin, or View held 1 s on a pad, starts the ride. It needs the Steam link, a co-op save and the
+  `menu_key` in the cabin, or View held 1 s on a pad, starts the ride. It needs the Steam link, a co-op save and the
   zSBO_Xion test pak. Its page records no game test (see [world/xionlift.md](world/xionlift.md)).
 - `coop leviathan` shows Leviathan, a Naytiba cut from the game whose models and animations are still in its files, as
   a display-only model in front of EVE, with a free camera for filming. `coop gardener` and `coop tendril` do the same
