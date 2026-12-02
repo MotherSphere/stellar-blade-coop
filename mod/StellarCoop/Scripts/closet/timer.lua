@@ -4,7 +4,7 @@
 -- The closet's per-pass timer (Schizo 1 Dec 2026, perf round: "the best native feeling performance it can have").
 -- main/frame.lua runs M.closet.tick under M.guarded, not M.peaked, so the minute's frame line never shows closet time.
 -- This timer wraps every part of one closet pass (closet/wiring.lua: the restore, then each tick part) and says a pass
--- over BUDGET with its parts, once per cause: the slowest part, and its slowest lap when it has laps (the Equipment
+-- over BUDGET with its parts, once per cause (each time when over twice BUDGET): the slowest part, and its slowest lap when it has laps (the Equipment
 -- page's list, salon, buttons and studio: closet/equip/page.lua calls lap after each).
 -- While up() answers true (the pause menu shows) a summary line every SUMMARY s gives each part's and lap's average
 -- and maximum per pass, the pass total, the longest time between two passes (a stall outside our parts shows there)
@@ -125,7 +125,10 @@ function Timer.new(o)
                 if not worst or l_time[top][n] > l_time[top][worst] then worst = n end
             end
             if worst then cause = top .. '/' .. worst end
-            if not said[cause] then
+            -- Perf round 8 (run22: the 59 and 47 ms passes had no line, their cause said before): a pass over twice the
+            -- budget (16 ms) is said each time.
+            local first = not said[cause]
+            if first or total > 2 * budget then
                 said[cause] = true
                 local bits = {}
                 for i = 1, n_order do
@@ -140,7 +143,8 @@ function Timer.new(o)
                             .. (#sub > 0 and ' (' .. table.concat(sub, ', ') .. ')' or '')
                     end
                 end
-                o.log(('closet pass: %s ms, over %s ms; first for %s: %s%s'):format(ms(total), ms(budget), cause,
+                o.log(('closet pass: %s ms, over %s ms; %s for %s: %s%s'):format(ms(total), ms(budget),
+                    first and 'first' or 'again', cause,
                     table.concat(bits, ', '), gc_in and '; the collector ran in ' .. gc_in or ''))
             end
         end

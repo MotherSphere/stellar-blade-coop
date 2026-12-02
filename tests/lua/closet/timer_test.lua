@@ -43,6 +43,13 @@ local tests={
         e.t.finish()
         eq(#e.logs,2,'a new cause is said')
         ok(e.logs[2]:find('first for icons: icons 20.0',1,true),'a part with no laps is its own cause')
+        -- Perf round 8: a pass over twice the budget is said each time, as again for its cause.
+        e.t.part('icons',function() e.spend(0.02) end)
+        e.t.finish()
+        eq(#e.logs,3,'over 16 ms: said again')
+        ok(e.logs[3]:find('closet pass: 20.0 ms, over 8.0 ms; again for icons: icons 20.0',1,true),e.logs[3])
+        pass()
+        eq(#e.logs,3,'under 16 ms: still once')
     end,
     part_returns_results_and_nests=function()
         local e=fake()
