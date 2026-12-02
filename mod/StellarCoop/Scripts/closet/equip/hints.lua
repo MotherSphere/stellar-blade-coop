@@ -211,6 +211,9 @@ Hints.BUDGET=0.004
 -- Perf round 12 (run31: hints 0.2 KB a pass idle): our hints and SB's bars are checked by address, their full names
 -- (a new string each) once a Hints.NAMED s, the pause menu's for SB's bars too.
 Hints.NAMED=1
+-- Perf round 13 (run32: hints 0.3 KB a pass idle on the top screen, SB's bars read each Hints.QUIET s): s between two
+-- checks of a quiet line while the page reads no input (show's still).
+Hints.STILL=1
 function Hints.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
@@ -218,6 +221,7 @@ function Hints.new(o)
     -- Perf round 9 (run23: hints 0.2 KB a pass idle): SB's bar width the quiet line was laid out on; at the end of a
     -- QUIET s the same line on the same menu over the same bar with its hints alive rests again with no layout.
     local quiet_bar=nil
+    local still_said,quiet_long=false,false -- quiet_long: the quiet window is a Hints.STILL one.
     local function id_of(x)
         local ok,at=pcall(U.address,x)
         return ok and at or tostring(x)
@@ -427,16 +431,24 @@ function Hints.new(o)
         if not same then ver=ver+1 end
         return ver
     end
-    function self.show(list)
+    -- still (closet/equip/page.lua: no input for its SENSE s): a quiet line is checked once a Hints.STILL s.
+    function self.show(list,still)
         list=list and #list>0 and list or nil
         local v=version(list)
         local s=list and v or nil
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
         if s==quiet_s and m_id==quiet_m and s~=nil then
-            if clock()<quiet_until then return end
+            if clock()<quiet_until and (still or not quiet_long) then return end -- Input ends a still window.
             local okb,bar=pcall(sb_bar,m)
-            if (okb and bar or nil)==quiet_bar and live() then quiet_until=clock()+Hints.QUIET; return end
+            if (okb and bar or nil)==quiet_bar and live() then
+                quiet_until,quiet_long=clock()+(still and Hints.STILL or Hints.QUIET),still==true
+                if still and not still_said then
+                    still_said=true
+                    log('equip hints: a quiet line checked once a Hints.STILL s with no input (perf round 13)')
+                end
+                return
+            end
         end
         local menu=m and full(m)
         if s==sig and menu==mname and live() then measure() end
@@ -454,7 +466,7 @@ function Hints.new(o)
         if s==sig and menu==mname and p==placed and live() then
             local all=true
             for _,k in ipairs(kept) do all=all and measured[k.sig]~=nil end
-            if all then quiet_s,quiet_m,quiet_until,quiet_bar=s,m_id,clock()+Hints.QUIET,bar_w end
+            if all then quiet_s,quiet_m,quiet_until,quiet_bar,quiet_long=s,m_id,clock()+Hints.QUIET,bar_w,false end
             return
         end
         drop()

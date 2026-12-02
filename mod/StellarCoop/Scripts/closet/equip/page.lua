@@ -1700,7 +1700,8 @@ function EquipPage.new(o)
         end
         lap('f_line')
         if out and not pace.ok(2) then return end -- A first show: the hints wait their frame.
-        local ok,e=pcall(hints.show,out)
+        -- Perf round 13 (run32: hints 0.3 KB a pass idle on the top screen): still with no input for EquipPage.SENSE s.
+        local ok,e=pcall(hints.show,out,clock()-pace.sense.at>=EquipPage.SENSE)
         lap('hints')
         if not ok then log('equip: hints: '..tostring(e)) end
     end

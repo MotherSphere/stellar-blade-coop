@@ -457,6 +457,27 @@ return run('hints', {
         Hints.layout = layout
         ok(good, why)
     end,
+    -- Perf round 13 (run32: hints 0.3 KB a pass idle on the top screen): a still show (no input) checks a quiet line
+    -- once a Hints.STILL s; a show with input checks it within Hints.QUIET s again.
+    a_still_quiet_line_is_checked_once_a_still = function()
+        F.reset()
+        local p = F.page({})
+        local now, bars = 0, 0
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() bars = bars + 1; return 0 end, clock = function() return now end, log = function() end})
+        local line = {{'Leave', 'Negative', id = 'leave'}, {'Pan', 'UI_RightThumbstick'}}
+        h.show(line)
+        for _, w in ipairs(p.root.children) do w.desired = 120 end
+        h.show(line) h.show(line)
+        bars = 0
+        for _ = 1, 300 do now = now + 0.01; h.show(line, true) end -- 3 s still.
+        ok(bars <= math.ceil(3 / Hints.STILL) + 1, bars .. ' checks in 3 s still')
+        h.show(line, true)
+        bars = 0
+        now = now + Hints.QUIET
+        h.show(line, false)
+        eq(bars, 1, 'input: checked within Hints.QUIET s')
+    end,
     -- Perf round 12 (run31: hints 0.2 KB a pass idle): the quiet line's hints are checked by address at each QUIET s,
     -- their full names once a Hints.NAMED s; a hint freed is still seen at once.
     a_quiet_line_reads_full_names_once_a_named = function()
