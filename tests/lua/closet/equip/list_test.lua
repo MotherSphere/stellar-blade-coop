@@ -589,7 +589,7 @@ return run('list', {
             end
             eq(ours(lv), 30, 'the rows in again')
             ok(most <= BUDGET + cost + 1e-9, ('at most a budget and one unit a frame: %.1f ms'):format(most * 1000))
-            eq(#spy.logs, 0, 'o.rows within the budget: no line')
+            for _, m in ipairs(spy.logs) do ok(not m:find('rows listed', 1, true), 'o.rows within the budget: no line') end
             cost = 0.006
             l.refresh()
             l.tick()
@@ -980,6 +980,60 @@ return run('list', {
             p.lv.items, p.lv.sel = {fresh}, fresh
             l.tick()
             eq(p.lv.sel, fresh, "SB's row stays selected")
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
+    -- B27 round 2 (run31: while SB rebuilt the Drone's list, 'our drone rows listed' came again and again and l_names
+    -- took 21-28 ms a read): a refill of the same kind over the same SB rows owned takes the rows of the last listing
+    -- (with the marks set since), and a list whose rows read no raw key walks no drawn entry's tree. A refresh, other
+    -- rows owned or RELIST s list again; a raw key read starts the walks.
+    sbs_rebuilds_list_our_rows_once_and_walk_no_entry = function()
+        local clock, t = List.clock, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local function fresh(n) local out = sb(n, 8) out[1].ItemAlias = 'Pod042' return out end
+            local p = F.page({items = fresh(4), focused = 4})
+            local walks = 0
+            local entries = p.lv.GetDisplayedEntryWidgets
+            function p.lv:GetDisplayedEntryWidgets()
+                local out = entries(self)
+                for _, e in ipairs(out) do e.GetChildrenCount = function() walks = walks + 1 return 0 end end
+                return out
+            end
+            local listings = 0
+            local rows = {{id = 'custom:bw', text = 'Bayonetta Weapons', fit = 'bw'}}
+            local l, spy = make(p, {rows = function() listings = listings + 1 return rows end})
+            local function said(s) local n = 0 for _, m in ipairs(spy.logs) do if m == s then n = n + 1 end end return n end
+            eq(l.tick(), 'drone') eq(listings, 1) eq(ours(p.lv), 1)
+            l.mark('bFavorites', function(r) return r.fit == 'bw' end)
+            for i = 1, 3 do -- SB rebuilds: fresh rows of its own, ours gone.
+                t = t + 0.1
+                p.lv.items = fresh(4)
+                eq(l.tick(), 'drone')
+                eq(ours(p.lv), 1, 'our row back ' .. i)
+                eq(p.lv.items[5].bFavorites, true, 'the mark set since the listing ' .. i)
+            end
+            eq(listings, 1, 'listed once over 3 rebuilds')
+            eq(walks, 0, 'no drawn entry walked: the rows read words')
+            eq(said('equip: drone list filled again with the rows of its last listing (1 rows): not listed again'), 1)
+            eq(said('equip: drone list reads no raw key: its drawn entries are not walked for one'), 1)
+            l.refresh() l.tick()
+            eq(listings, 2, 'a refresh lists again')
+            local other = fresh(5)
+            p.lv.items = other
+            l.tick()
+            eq(listings, 3, 'other SB rows owned: listed again')
+            t = t + List.RELIST
+            p.lv.items = fresh(5)
+            l.tick()
+            eq(listings, 4, 'RELIST s later: listed again')
+            local keyed = fresh(5)
+            keyed[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
+            p.lv.items = keyed
+            l.tick()
+            ok(walks > 0, 'a raw key read: the drawn entries are walked')
         end)
         List.clock = clock
         if not good then error(why, 0) end

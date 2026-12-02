@@ -90,6 +90,12 @@ List.CHUNK=6
 -- took BUDGET s by List.clock; at least one row a step.
 List.BUDGET=0.004
 List.SAY=1 -- B27: one line about refills of a list found not intact at most each SAY s.
+-- B27 round 2 (game check of 43ebf5e7: 'our drone rows listed' again and again while SB rebuilt the Drone's list): a
+-- refill of the same kind over the same SB rows owned takes the rows listed at the last fill, for at most RELIST s
+-- after that listing; a refresh (list.refresh) lists them again at once.
+-- shortcut: a change of the closet's data that calls no list.refresh or list.mark shows at the latest RELIST s later
+-- (each change seen in round 10 calls one of them); shorten RELIST if a stale row is seen.
+List.RELIST=5
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
@@ -305,6 +311,9 @@ function List.new(o)
     -- The running fill, or nil: {rows, i (the next row), src (SB's first row), marks ({prop=fn} the page set since),
     -- want (a row id to select once it is in)}.
     local pend=nil
+    -- B27 round 2: the rows o.rows gave at the last listing {kind, owned, rows, at, said}, and the marks the page set
+    -- since (marks_since: {prop=fn}), put on the rows a refill takes from it.
+    local listed,marks_since=nil,{}
     local up=false -- State 2 at the last read (kept while a closet page shows).
     local button=nil -- The last focused WB_Equip_LookButtonN off a list.
     local hid=nil -- {full, vis}: SB's detail panel we showed and its own visibility.
@@ -353,7 +362,11 @@ function List.new(o)
     -- (slice_at), not each read.
     local slice_at,swept=-math.huge,false
     local named_at={} -- [address]: SB's rows of this list whose name was read (perf round 9).
-    local function name_rows(lv,sb)
+    -- B27 round 2 (run31: l_names 21-28 ms each read while SB rebuilt the Drone's list, whose rows read words): the
+    -- drawn entries' trees (about 9 entries of up to Names.MAX widgets) are walked for a kept key only on a list kind
+    -- that read a raw key in this list (keyed[kind]: a row's ItemName got words). Said once a kind.
+    local keyed,said_words={},{}
+    local function name_rows(lv,sb,k)
         local changed=false
         -- Perf round: new rows (count, first or last object) are read; a pass over the same rows reads a slice of
         -- List.NAME_SLICE in turn, so a key SB writes again on a kept row (no Ghidra read rules that out) gets its
@@ -384,7 +397,7 @@ function List.new(o)
             rows_n,rows_first,rows_last,rows_at=#sb,first,last,to+1
             if to>=#sb then swept=true end
         end
-        if changed then pcall(function() lv:RegenerateAllEntries() end) end
+        if changed then keyed[k or false]=true; pcall(function() lv:RegenerateAllEntries() end) end
         local shown=displayed(lv)
         local same=#shown==#entries_at
         for i=1,#shown do
@@ -396,7 +409,12 @@ function List.new(o)
             if filled and icons_left then icons_ahead(lv,shown) end -- The reads a budget stopped go on.
             return
         end
-        for _,e in ipairs(shown) do names.tree(e) end
+        if keyed[k or false] then
+            for _,e in ipairs(shown) do names.tree(e) end
+        elseif k and not said_words[k] then
+            said_words[k]=true
+            log(('equip: %s list reads no raw key: its drawn entries are not walked for one'):format(k))
+        end
         if filled then icons_ahead(lv,shown) end
     end
     -- SB's detail title on its own row: a raw key gets its words; its description: its text or an empty line (B13).
@@ -501,6 +519,11 @@ function List.new(o)
             if focused_button(U.valid(bk[n])) then button=n; return end
         end
     end
+    local function same_set(a,b)
+        for x in pairs(a) do if not b[x] then return false end end
+        for x in pairs(b) do if not a[x] then return false end end
+        return true
+    end
     local function intact(sb,mine)
         if not (filled or pend) or #mine~=#kept then return false end
         local last_sb=sb[#sb] and sb[#sb].i or 0
@@ -534,10 +557,22 @@ function List.new(o)
             -- takes about 3.5 ms for 600 fits (list_test.lua the_rows_stage_of_600_fits_fits_the_budget); a game
             -- frame where it takes more than List.BUDGET is logged with its time and row count.
             local r0=List.clock()
-            p.rows,p.stage=o.rows(kind,p.owned) or {},'remove'
-            local took=List.clock()-r0
-            if took>List.BUDGET then log(('equip: our %s rows listed in %.1f ms (%d rows)'):format(tostring(kind),
-                took*1000,#p.rows)) end
+            local l=listed
+            if l and l.kind==kind and r0<l.at+List.RELIST and same_set(l.owned,p.owned) then
+                p.rows,p.stage=l.rows,'remove' -- B27 round 2: no listing again.
+                for prop,fn in pairs(marks_since) do if p.marks[prop]==nil then p.marks[prop]=fn end end
+                if not l.said then
+                    l.said=true
+                    log(('equip: %s list filled again with the rows of its last listing (%d rows): not listed again')
+                        :format(tostring(kind),#l.rows))
+                end
+            else
+                p.rows,p.stage=o.rows(kind,p.owned) or {},'remove'
+                listed,marks_since={kind=kind,owned=p.owned,rows=p.rows,at=r0},{}
+                local took=List.clock()-r0
+                if took>List.BUDGET then log(('equip: our %s rows listed in %.1f ms (%d rows)'):format(tostring(kind),
+                    took*1000,#p.rows)) end
+            end
             if List.clock()-t0>=List.BUDGET then return end
         end
         if p.stage=='remove' then
@@ -591,6 +626,11 @@ function List.new(o)
         dirty,memo=false,{}
         -- B27: our row selected at the last read gets the selection back, unless SB sorted its list since the last
         -- fill (SB's sort selects its own row: the preview follows it).
+        -- B27 round 2: that selection starts no rebuild of SB's [V Ghidra 2 Dec 2026]: SBO_EquipInven_SelectRow
+        -- (0x141dcd260) on an index past its native count (cmp [inven+0x200] at 0x141dcd32b) only calls
+        -- SBO_EquipInven_SetIndicator (call at 0x141dcd3f6: the bar and detail notifications). SB's list refresh
+        -- FUN_141dcb0b0 has one direct caller, the equip logic's handler FUN_141db2df0 (call at 0x141db31e0), which
+        -- then selects SB's own stored row (FUN_141fd25d0 of inven+0x2b8): the highlight and studio jump to SB's row.
         local _,_,inven=widgets()
         local got,si=pcall(function() return inven and tonumber(inven.SortIndex) end)
         si=got and si or nil
@@ -767,6 +807,7 @@ function List.new(o)
         local lv=live_list()
         if not lv then return end
         if pend then pend.marks[prop]=fn end -- Rows the running fill adds later take it too.
+        marks_since[prop]=fn -- B27 round 2: a refill from the last listing takes it too.
         local changed,any=false,false
         for _,k in ipairs(kept) do
             local x=U.valid(k.o)
@@ -826,14 +867,16 @@ function List.new(o)
         -- Under a closet page the state stays as before it: a region page shows SB's list frame over the grid itself.
         if not hiding() then up=inven:IsVisible() end
         if not up then note_button(set,m); return off(set) end
-        if named(lv,l_named)~=lname then kept,filled,lname,pend,named_at=({}),false,l_named.full,nil,{} end
+        if named(lv,l_named)~=lname then
+            kept,filled,lname,pend,named_at,listed,keyed=({}),false,l_named.full,nil,{},nil,{}
+        end
         l_at=id_of(lv)
         local sb,mine=split(lv)
-        lap('l_split')
-        name_rows(lv,sb)
-        lap('l_names')
         local k=sb[1] and List.BY_SLOT[tonumber(sb[1].o.SlotType)]
         if not sb[1] then k=List.BUTTONS[button] end
+        lap('l_split')
+        name_rows(lv,sb,k)
+        lap('l_names')
         if not k then
             if not said_kind then -- What the read saw, once a Lua load (the refused camera of fix round 3).
                 said_kind=true
@@ -867,7 +910,7 @@ function List.new(o)
         lap('l_detail')
         return kind
     end
-    function self.refresh() dirty=true end
+    function self.refresh() dirty,listed=true,nil end
     -- B29 (game check of 43ebf5e7: after Take picture on Lily's Cindy row the highlight went to row 1, SB's Rainy Day,
     -- and the studio showed it): Make preview's new icon of fit goes on our rows of fit in place (o.icon), with no
     -- refill, so the selection stays on the row pictured; the drawn entries are made again. A row whose icon is not
@@ -910,7 +953,7 @@ function List.new(o)
     function self.forget()
         kept,kind,filled,dirty,lname,hid,up,rows_n,l_at,memo,pend=({}),nil,false,false,nil,nil,false,nil,nil,{},nil
         de,entries_at,slice_at={e={}},{},-math.huge
-        wk,bk,named_at={},{},{}
+        wk,bk,named_at,listed,marks_since,keyed={},{},{},nil,{},{}
         tk={next=-math.huge,hot=-math.huge}
         detail.forget()
         last_hover,last_sel,by_mouse=nil,nil,false
