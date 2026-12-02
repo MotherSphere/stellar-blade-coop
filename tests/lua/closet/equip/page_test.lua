@@ -2831,6 +2831,19 @@ return run('page', {
             eq(bar.IndicatorType, 'UnEquip', kind .. ": SB's worn row: SB's own type left alone")
         end
     end,
+    -- Review of 4e698520: on EVE's list our worn row's bar says Unequip (B37b). Select on it (pad, keys, a click) takes
+    -- it off, as on the Custom page (note 38); Select again wears it.
+    select_on_our_worn_row_of_sbs_list_takes_it_off = function()
+        local p, s, L = make({FullOutfit = 'x'})
+        L.on('custom:x'); s.now = 0.1; p.tick()
+        local wears = #s.wears
+        eq(p.pad('select'), true) eq(s.offs, 1, 'pad: taken off') eq(#s.wears, wears, 'pad: not worn again')
+        eq(count(s.logs, 'equip: took x off on the suit list (B37b)'), 1)
+        eq(p.key('select'), true) eq(#s.wears, wears + 1, 'keys on it not worn: worn')
+        same(map(s.wears[#s.wears]), {FullOutfit = 'x'})
+        s.now = 0.2; p.tick()
+        eq(p.click('left'), true) eq(s.offs, 2, 'a click: taken off') eq(#s.wears, wears + 1, 'a click: not worn again')
+    end,
     -- Review of a9b2b694: on SB's list the mouse moves only the hover; SB runs no SelectRow and writes no type. The
     -- pointer leaving our worn row for SB's row gives SB's own type back; a selection move (keys, pad) leaves SB's type.
     the_hover_leaving_our_worn_row_gives_sbs_bar_type_back = function()

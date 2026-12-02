@@ -2001,8 +2001,18 @@ function EquipPage.new(o)
         elseif row.fit then
             -- A comrade's outfit is its closet choice on the studio (studio.comrade_wear), never worn on EVE. Select
             -- on the worn one takes it off: SB's own back.
+            -- Review of 4e698520: on EVE's lists our worn row's bar says Unequip (B37b); Select on it takes it off, as
+            -- on the Custom page (region_select, note 38).
+            local on=false
+            if now.target==list and not Comrades.is(now.kind) then
+                for _,x in ipairs(worn()) do on=on or x.fit==row.fit end
+            end
             if Comrades.is(now.kind) then
                 studio.comrade_wear(now.kind,studio.comrade_worn(now.kind)~=row.fit and row.fit or nil)
+            elseif on then
+                local c=without(worn(),now.kind)
+                if #c==0 then o.closet.off() else o.closet.wear(c) end
+                log('equip: took '..tostring(row.fit)..' off on the '..tostring(now.kind)..' list (B37b)')
             else o.closet.wear(with(worn(),row,now.kind)) end
             mark_worn(now.target,now.kind)
             pace.rested(now.kind,row.id,now.i)
