@@ -444,7 +444,7 @@ local function stock_preloaded()
         local eve=pc and U.valid(pc:K2_GetPawn())
         if not eve then return true end
         local uuid=0
-        local function find(p) -- The object in memory or nil, and whether that could be told.
+        local function find(p) -- The object in memory (or nil) and whether that could be told.
             local ok,x,proven=pcall(U.object_at,p,pc)
             if not ok or proven==nil then return nil,false end
             return x,true
