@@ -288,6 +288,13 @@ none is near enough.
   same moments. Otherwise the file is removed and the widget left as it is.
 - The log gives one `revive result` line: the life state, HP and death screen before and after, and whether the EVE
   pawn is the same.
+- SB's death screen takes the mouse cursor when it opens. It gives it back on the event that ends its fade or its
+  revival animation. The in-place respawn plays neither. So once the result reads her EVE alive (life 1 or 6),
+  outside SBO Xion, her game calls `NotifyBlueprint("FinishComaRevivalAnimation")` on the death screen's widget, the
+  event SB's own revival ends with. SB's handler for it gives the cursor back and sets the screen's logic to its idle
+  state. A screen that holds no cursor loses nothing. The log says `revive: death screen told its revival ended`, or
+  why it was not told: no widget, or the error of the call. A call that raises changes that line and not the result.
+  In SBO Xion `world/maps/sboxion` sends the event. The call has not run in game.
 - The friend's game shows its notices from her vitals: `<name> is down. Stand next to them for 3 s to revive them.`
   once per death, while the friend's own EVE is alive, on her map and outside a boss fight; and `You revived <name>.`
   when her vitals turn alive while the friend's EVE stands within 3 m of her ghost. With more than 2 players, each

@@ -368,6 +368,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   each other at every `ui_scale` from 75 to 150 and moved for it; her name, HP and state as on the card, greyed, the
   alert once on DOWN and once on a lost link; hidden with `partner_card` off, while paused, out of a session and in a
   match lobby) and the card following the first member past the handshake on a host whose pair left;
+  `online/group/group_test` the end of SB's death screen after each respawn (told once that its revival ended, by
+  the event name SB's dead HUD compares, before the result line when the result reads alive; never while the life
+  stays down nor in SBO Xion; one log line with no widget and one for a call that raises, the result kept);
   `online/group/group_test` the revive with three players (the nearest member alive within 2 m named in the wait, the
   call and the revived notice; the wait naming the member alive on our map when she is far; no member alive), each
   member's down notice with our revive of her, no down notice nor revived notice for a guest outside the pair on the
@@ -489,7 +492,11 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   cm up, aimed 130 cm above them, its direction kept), one respawn per reason with the revival once 2 s later while
   the life did not move, the 2 s stopped while the line reads `fight=waiting`, each refused respawn with its log
   line, the view back at `spec=0`, the native fault's fallback, the camera over our EVE with no ghost anchor, the
-  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line;
+  switch among the members alive on our map, the watching notice once and `coop spectate test`'s probe and line. The
+  death screen is told once that its revival ended, by the event name SB's dead HUD compares, when our life reads
+  alive 2 s after the respawn, after its fallback or at the probe's line; never while it stays down or was up in
+  between only. No widget and a call that raises each give one log line. Lua hides no widget: any other touch of the
+  fake death screen raises;
 - `online/session/wiring_dlc_test` covers the DLC notice: once a session when the two lists of installed DLCs differ, in
   the menu's language with its English beside. The same DLCs, or no list yet, give none;
 - `online/session/wiring_cycle_test` covers the New Game+ notice: the guest compares with the host, the host with each
@@ -746,7 +753,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `online/modes/scoreattack/run_test`, `challenges_test` and `waves_test` hold their Night Operation originals' cases
   for the copies, with what the copy changes: each start refusal with no spawn, a whole Target Practice run from a
   lobby spot, `best_match_targets` kept in `coop-records.txt` beside the solo bests, every abort and, after a death,
-  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again).
+  the in-place respawn (its checks, its 10 s, its result line, the death screen hidden and shown again). The death
+  screen is told once that its revival ended, by the event name SB's dead HUD compares, before the result line and
+  before the hide when EVE lives, never while she stays down. No widget and a call that raises each change one log
+  line and not the result.
   `online/modes/scoreattack/board_test` covers the card, the in-round board and the result panel on a fake kit, their
   words in the game's language, the notices with the kit off and the HUD's STOP line. `main/scoreattack_test` covers
   the pass line and the `coop off` stop through `main.lua`, then the wiring on a fake run, SB's chair sit-out with
