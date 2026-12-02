@@ -1,8 +1,8 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// The day/night cycle's clock and light, free of Windows, tested by tests/native/world/daynight/sky_test.cpp. One real
-// hour is one game day, shared by every player through UTC: hour = 24 * (((t - 120 s) mod 3600 s) / 3600 s), so
+// The day/night cycle's light, free of Windows, tested by tests/native/world/daynight/sky_test.cpp. The clock is the
+// shared game/worldclock.h's: one real hour is one game day, hour = 24 * (((t - 120 s) mod 3600 s) / 3600 s), so
 // midnight falls at :02 past each real hour, sunrise (04:00) at :12, noon at :32 and sunset (20:00) at :52. The sun
 // runs two sine arcs: by day (04:00 to 20:00) p = (hour - 4) / 16, elevation 65 sin(pi p), heading H + 180 (p - 0.5);
 // by night q = ((hour - 20) mod 24) / 8, elevation -30 sin(pi q), heading H + 90 + 180 q. H is the map's noon heading.
@@ -17,19 +17,16 @@
 #include <cstring>
 #include <string>
 
+#include "game/worldclock.h"
+
 namespace coop::sky {
 
 constexpr double kPeak = 65, kDeep = 30; // The sun's noon peak and midnight depth, degrees.
 constexpr double kMoon = 0.15, kNightSky = 0.2, kNightEve = 0.5, kNightFog = 0.15, kNightEv = -1.0; // Full night.
 constexpr double kPi = 3.14159265358979323846;
 
-// The hour of the shared game day, in [0, 24).
-inline double hour_at(uint64_t utc_ms) {
-  int64_t ms = (static_cast<int64_t>(utc_ms) - 120000) % 3600000;
-  if (ms < 0)
-    ms += 3600000;
-  return 24.0 * static_cast<double>(ms) / 3600000.0;
-}
+// The hour of the shared game day, in [0, 24): the shared clock's (game/worldclock.h).
+using worldclock::hour_at;
 
 // Smoothstep: 0 at a, 1 at b, either way round.
 inline double ramp(double x, double a, double b) {
