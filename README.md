@@ -1,7 +1,7 @@
 # Stellar Blade Online
 
-**Two-player online co-op for Stellar Blade on PC, linked through Steam, with a test lobby for matches of up to 8
-players.**
+**Online play for Stellar Blade on PC over Steam: online sessions of 2 to 4 players, with a test lobby for matches of
+up to 8 players.**
 
 <img align="right" width="200" src="mod/StellarCoop/Assets/MotherSphere.png" alt="Mother Sphere, illustration by timediffer24">
 
