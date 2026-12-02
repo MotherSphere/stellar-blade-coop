@@ -618,8 +618,14 @@ local phase=nil -- The read in steps: 'read' (packs), 'stock' (the preload, in a
 local hud_was,loads=false,0 -- Our HUD at the last tick; its rises (the first is the boot's own world).
 local keys_left=true -- Key icons of the hints still to preload (closet/equip/hints.lua preload_next).
 local icons_left=true -- Framed squares still to preload (closet/equip/icons.lua preload_next).
+-- tests/lua/main/session_ui_test.lua (the boot read's 'no pack list' line in the first frame of a Lua load): the DLL
+-- lists the packs at its start, which may come after the closet's first pass ('no start yet'). The boot read is quiet:
+-- with no list it ends with an empty catalogue and no line. boot_why keeps why; the first page or wear that needs the
+-- catalogue (once, not a wait) reads it again at once, which says the line if the list is still missing.
+local boot_why=nil
 local scan=M.closet_packs.scan
 M.closet_packs.scan=function()
+    boot_why=nil
     local catalogue,report=scan()
     last=catalogue or {}
     if not stock_ok then build_stock() end
@@ -639,10 +645,11 @@ local function packs_tick()
         stock_step,stock_work,eve_wait=nil,nil,nil
         if phase=='stock read' then phase='stock' end
     end
-    if not ready and not phase then M.closet_packs.begin(); phase='read' end
+    if not ready and not phase then M.closet_packs.begin(nil,true); phase='read' end
     if phase=='read' then
         local done,catalogue,report=M.closet_packs.step(PACKS_BUDGET)
         if not done then return end
+        if not ready then boot_why=report and report.why end
         local changed=not ready or (report and (report.read+report.indexed+report.removed)>0)
         last=catalogue or {}
         phase=(not ready or not stock_ok) and 'stock' or nil
@@ -678,10 +685,15 @@ M.closet_packs.once=function(wait)
         if not stock_ok and M.hud_shown and not phase then
             M.guarded('closet stock',function() build_stock(); merge() end)
         end
+        if boot_why and not wait then
+            say(('closet packs: the boot read found %s (the DLL lists the packs at its start): read again at once')
+                :format(boot_why))
+            M.guarded('closet packs',M.closet_packs.scan)
+        end
         return true
     end
     if wait then
-        if not phase then M.closet_packs.begin(); phase='read' end
+        if not phase then M.closet_packs.begin(nil,true); phase='read' end
         return false
     end
     if phase then say('closet packs: needed before the read in steps ended: read at once') end

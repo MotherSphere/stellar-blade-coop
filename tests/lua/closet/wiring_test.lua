@@ -136,7 +136,9 @@ local function wire(raising, real)
         ['closet.packs'] = {new = function(o)
             given.packs = o
             return {scan = function() given.scans = (given.scans or 0) + 1 end,
-                begin = function(check) given.begun = (given.begun or 0) + 1; given.check = check end,
+                begin = function(check, quiet)
+                    given.begun, given.check, given.quiet = (given.begun or 0) + 1, check, quiet
+                end,
                 step = function()
                     given.steps = (given.steps or 0) + 1
                     if given.step_done then return true, {}, given.report or {read = 1, indexed = 0, removed = 0} end
@@ -422,6 +424,31 @@ local tests = {
         U.object_at, StaticFindObject = object_at, walk
         package.loaded['closet.head.stock'] = was
         ok(good, why)
+    end,
+    -- tests/lua/main/session_ui_test.lua (the boot read's 'no pack list' line in the first frame of a Lua load): the boot
+    -- read is quiet. The first page or wear that needs the catalogue reads it again at once with one line; a wait never.
+    the_boot_read_with_no_pack_list_reads_again_at_the_first_page = function()
+        local M, _, _, given = wire({})
+        M.closet.tick()
+        eq(given.begun, 1) eq(given.quiet, true, 'the boot read of the first pass is quiet')
+        M, _, _, given = wire({})
+        given.step_done, given.report = true, {read = 0, indexed = 0, removed = 0, why = 'no pack list'}
+        eq(given.dress.packs(true), false, 'the restore waits')
+        eq(given.quiet, true, "the boot read of the restore's wait is quiet")
+        M.closet.tick()
+        M.hud_shown = true
+        for _ = 1, 3 do M.closet.tick() end
+        eq(given.dress.packs(true), true, 'merged') eq(given.scans, nil, 'a wait reads nothing again')
+        M.closet_packs.once()
+        eq(given.scans, 1, 'the first page reads the packs again')
+        local said = 0
+        for _, l in ipairs(given.printed or {}) do
+            if l:find('closet packs: the boot read found no pack list (the DLL lists the packs at its start): read '
+                .. 'again at once', 1, true) then said = said + 1 end
+        end
+        eq(said, 1, 'one line')
+        M.closet_packs.once()
+        eq(given.scans, 1, 'once a Lua load')
     end,
     -- tests/lua/main/idle_test.lua (26 StaticFindObject calls in an idle world with no pawn): with no EVE the stock read
     -- waits. No probe, no read, no walk and no line until she comes; then the preload begins with one line on the wait.

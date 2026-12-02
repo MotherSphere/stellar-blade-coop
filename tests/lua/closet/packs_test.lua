@@ -184,6 +184,17 @@ local tests={
         local none=Packs.new({list=LIST,read=function() error('no read without a pack folder') end,log=function() end})
         eq(select(2,none.scan()).why,'no pack folder','no folder, no read')
     end,
+    -- tests/lua/main/session_ui_test.lua: the boot read is quiet (the DLL may list the packs after the closet's first
+    -- pass); with no list it says nothing. A later scan says why.
+    a_quiet_read_says_no_why_a_later_scan_does=function()
+        local env=fake(nil,{})
+        env.loader.begin(nil,true)
+        local done,cat,report=env.loader.step(1)
+        eq(done,true) same(cat,{}) eq(report.why,'no pack list')
+        eq(count(env.logs,'no pack list'),0,'quiet: no line')
+        env.loader.scan()
+        eq(count(env.logs,'no pack list'),1,'the scan says it')
+    end,
     rescan_picks_up_a_new_list=function()
         local env=fake(nil,{[A]=pack('a','A')})
         env.loader.scan()

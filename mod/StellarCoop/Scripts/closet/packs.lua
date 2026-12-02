@@ -12,7 +12,8 @@
 --     size = function(path) -> bytes | nil (the load check; nil: no such file), clock = function() -> s}
 --   loader.scan()        -> catalogue, report: the whole read in one call (coop closet rescan, a page that cannot
 --                           wait); a read in steps going on is ended in this call
---   loader.begin(check)  -> starts a read in steps (check: the load check first: each listed pack's size again)
+--   loader.begin(check, quiet) -> starts a read in steps (check: the load check first: each listed pack's size again;
+--                           quiet: a read that ends with a why says no line, the caller reads again later)
 --   loader.step(budget)  -> true, catalogue, report once the read ended; false while it goes on. Each call does at
 --                           least one pack, then more while its time stays under budget s. A pack over ALONE_BYTES
 --                           not kept from the last read starts no later than first in a step; the end (the index
@@ -95,8 +96,8 @@ function Packs.new(env)
     end
 
     local clock = env.clock or os.clock
-    local job = nil -- the read in steps: {entries, i, catalogue, seen, report, before, spent, checking}
-    local function begin(check)
+    local job = nil -- the read in steps: {entries, i, catalogue, seen, report, before, spent, checking, quiet}
+    local function begin(check, quiet)
         local report = {packs = 0, reused = 0, indexed = 0, read = 0, new = 0, changed = 0, removed = 0, items = 0,
             failed = {}, steps = 0, check = check or nil}
         local text
@@ -115,7 +116,7 @@ function Packs.new(env)
             for path, stamp in pairs(env.index.known()) do before[path] = stamp end
         end
         job = {entries = Packs.entries(text), i = 1, catalogue = {}, seen = {}, report = report, before = before,
-            spent = 0, checking = check and 1 or nil}
+            spent = 0, checking = check and 1 or nil, quiet = quiet or nil}
     end
     -- The load check's step: one listed pack's size; a pack gone leaves the list, one of another size is read again.
     local function check_one(e)
@@ -159,13 +160,14 @@ function Packs.new(env)
         for _ in pairs(catalogue) do report.items = report.items + 1 end
         current = catalogue
         report.ms = job.spent * 1000
+        local quiet = job.quiet
         job = nil
         local line = Packs.line(report)
-        if report.why then say(line, line) else env.log(line) end
+        if not report.why then env.log(line) elseif not quiet then say(line, line) end
         return catalogue, report
     end
 
-    function self.begin(check) begin(check) end
+    function self.begin(check, quiet) begin(check, quiet) end
     function self.busy() return job ~= nil end
     function self.step(budget)
         if not job then begin() end
