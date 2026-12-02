@@ -452,6 +452,23 @@ local tests = {
         eq(given.framed, 1, 'a quiet pass frames it')
         same(logged, {}, 'nothing raised')
     end,
+    -- Review of 0c156da8: a page whose every pass stays over ICON_ROOM still frames its icons, one after 30 busy
+    -- passes in a row (ICON_WAIT).
+    icons_frame_after_thirty_busy_passes = function()
+        local M, _, logged, given = wire({})
+        given.waiting, given.salon_up = 2, true
+        M.closet.tick()
+        M.closet_equip.tick = function() local t = os.clock(); while os.clock() - t < 0.004 do end end
+        for _ = 1, 30 do M.closet.tick() end
+        eq(given.framed, nil, '30 busy passes: no frame')
+        M.closet.tick()
+        eq(given.framed, 1, 'the 31st frames one anyway')
+        for _ = 1, 30 do M.closet.tick() end
+        eq(given.framed, 1, 'the count starts again')
+        M.closet.tick()
+        eq(given.framed, 2, 'the next one after 30 more')
+        same(logged, {}, 'nothing raised')
+    end,
     -- Our rows (closet/equip/list.lua) read the pause menu only while the game is paused and a pause menu lives. The
     -- salon's walk (closet/equip/salon.lua) runs only while the game is paused.
     the_list_and_salon_read_the_menu_only_while_paused = function()
