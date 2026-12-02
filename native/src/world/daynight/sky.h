@@ -160,6 +160,11 @@ constexpr size_t kAerialScale = 0x3D8, kHazeFog = 0x3E0;
 // Color_SkyLight +0x158 (property record 0x146647A48, name 0x14663AAD8), an FLinearColor summed by FUN_1444F60D0 with
 // no bUse test, its A set to 1 (weather/ghidra/env.md, build read of stage 6). Drawn by the toxic storm only.
 constexpr size_t kSkyColor = 0x158;
+// PostProcessData's ColorGain (record 0x1466432D0, struct offset 0x70, 4 floats, W last) at +0x430 + 0x70, counted by
+// FUN_1445031D0 only with bOverride_ColorGain, bit 0x20 of the struct's first byte (set-bit stub 0x1417C31E0) at
+// +0x430 (weather/ghidra/env.md, build read of stage 6). Drawn by the toxic storm only.
+constexpr size_t kGain = 0x4A0, kGainBits = 0x430;
+constexpr uint8_t kGainBit = 0x20;
 constexpr int kMaxElements = 256; // The largest array in the map dump holds 114.
 constexpr uint64_t kPassMs = 100; // The sun moves 0.01 degree in that time.
 constexpr uint64_t kGlideMs = 2000; // A change of draw (a hold released, a pinned hour) moves the light over this time.
@@ -227,6 +232,8 @@ struct Values {
   float sun, color[3], sky, eve, eve_sub, fog[3], glow[3], bias, dir[3];
   float density, falloff, max_opacity, start, aerial, haze_fog; // The fog fields, drawn by the weather only.
   float sky_color[3];                                           // Drawn by the weather only.
+  float gain[4];                                                // ColorGain, drawn by the weather only.
+  bool gain_set;                                                // Its override bit.
 };
 
 } // namespace coop::sky
@@ -453,6 +460,8 @@ private:
     v.aerial = rd<float>(e + kAerialScale);
     v.haze_fog = rd<float>(e + kHazeFog);
     rd3(e + kSkyColor, v.sky_color);
+    std::memcpy(v.gain, reinterpret_cast<const void *>(e + kGain), sizeof v.gain);
+    v.gain_set = (rd<uint8_t>(e + kGainBits) & kGainBit) != 0;
     return v;
   }
 
@@ -509,6 +518,11 @@ private:
     wr(e + kAerialScale, v.aerial);
     wr(e + kHazeFog, v.haze_fog);
     wr3(e + kSkyColor, v.sky_color);
+    std::memcpy(reinterpret_cast<void *>(e + kGain), v.gain, sizeof v.gain);
+    const uint8_t bits = rd<uint8_t>(e + kGainBits); // The byte's other override bits stay SB's.
+    const uint8_t want = static_cast<uint8_t>(v.gain_set ? bits | kGainBit : bits & ~kGainBit);
+    if (want != bits)
+      std::memcpy(reinterpret_cast<void *>(e + kGainBits), &want, 1); // One byte: wr() writes a float.
   }
 
   // The hour's values, or during a glide each field's blend at s from what the element held when it started.
@@ -522,7 +536,7 @@ private:
       mix(v.aerial, f.aerial), mix(v.haze_fog, f.haze_fog);
       for (int i = 0; i < 3; ++i)
         mix(v.color[i], f.color[i]), mix(v.fog[i], f.fog[i]), mix(v.glow[i], f.glow[i]),
-            mix(v.sky_color[i], f.sky_color[i]);
+            mix(v.sky_color[i], f.sky_color[i]), mix(v.gain[i], f.gain[i]);
       glide_dir(f.dir, v.dir, s, v.dir);
     }
     put(e, v, c);

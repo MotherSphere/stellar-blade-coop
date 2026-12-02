@@ -119,6 +119,7 @@ finds its region in `core/regions.lua` and decides the state with `Rule.state`. 
 | --- | --- |
 | No region on this map | `none` |
 | Day and night's reason is `Boss Challenge`, `training room` or `SBO lobby` | `down` |
+| The kind is `sand` while SB's story sandstorm blows (`air/sand.lua`'s `sb()`), reason `SB sandstorm` | `down` |
 | `weather=off` in solo | `off` |
 | Day and night's reason is `photo mode` or `another player's pause` | `held` |
 | Day and night's reason is `pinned`, `Night Operation` or `match hour` | `still` |
@@ -166,6 +167,16 @@ Snow at amount `a`: sky light times `1 + 0.1a`, sun colour times (0.90, 0.95, 1.
 0.85, 0.95) by `a`, density times `1 + a`. The dawn mist `m` (the `wx=` line's `m`): density times `1 + 3m`, falloff
 times `1 + 2m`, the colour kept. The kinds and the mist add their part to one density factor, so snow and mist at 1
 give `1 + 1 + 3` = 5 times the density. The mist works in clear weather too.
+
+Sand at amount `a`: fog colour toward SB's desert fog (0.458, 0.609, 0.124) by `a`, density times `1 + 4a`, max opacity
+toward 1 by `a`, AerialPespectiveViewDistanceScale times `1 + a`. Toxic at amount `a`: directional inscattering toward
+(0.542, 0.833, 0.704) by `a`, sky light colour toward (0.483, 0.552, 0.348) by `a`, density times `1 + 2a`, colour gain
+toward Altess Levoire's (0.73, 1.05, 0.76) by `a`. Two more element fields carry these, read on build 26123051:
+`Color_SkyLight` at +0x158 (an FLinearColor that SB's blend sums with no `bUse` test, its A set to 1) and the element's
+PostProcessData `ColorGain` at +0x4A0 (+0x430 + 0x70, four floats, W last). SB's post process blend (`FUN_1445031D0`)
+counts `ColorGain` only with `bOverride_ColorGain`, bit 0x20 of the byte at +0x430. Where the element has the bit, the
+gain moves from its own value; where it does not, from 1 with W at 1. The writer sets the bit while it draws the toxic
+gain and leaves the byte's other bits as SB has them. `coop off` and clear weather put the gain and the bit back.
 
 A storm draws rain's light at its amount (a storm's peak is 1.0) plus the flash of its last bolt: sun and sky light
 times `1 + 3f`, where `f` is 1 during two 40 ms pulses, at the bolt's moment and 80 ms after it (`flash_at` in
@@ -265,6 +276,30 @@ runs on its own from the vtable slot that is `OnConstruction` (called from `AAct
 when construction runs again), not each frame. Day/night's `SetTime` (exec 0x1414F8560) stores the hour at +0x834 and
 calls `FUN_1414F4F20`, which calls no weather or cloud setter. A SkyCreator streamed in after the list is made gets no
 clouds. A Lua reload in bad weather saves the thickened block as SB's.
+
+## Sandstorm
+
+`air/sand.lua` spawns `NS_A_AirThickDust_01` (`/Game/Art/FX/Enviroment/Common/`) and `NS_SandWind_01`
+(`/Game/Art/FX/Enviroment/Matrix_XI/`) once on the camera manager's root, as the rain part does. Their spawn rates are
+their asset defaults times the amount: `SpawnRate` 6, `Particles_SpawnRate` 40, `Mesh_SpawnRate` 2, written on a change
+of 0.02 or more. `AMB_E05_Sandstorm_Cue` (`/Game/Sound/World/Ambient/E05/`) plays as a 2D sound. Stopped, covered or at
+0, both systems and the sound go. A new camera root drops the old systems.
+
+SB's story sandstorm in the Great Desert is the env volume `Base_FogArea` of `E05_ENV_VOL`. It is active by default.
+`MV_WLB20_SandtowerOn` turns its `bActiveVolume` (+0x320) off and turns `Base_FogArea_AfterFog` on. In the `desert`
+region the part finds `Base_FogArea` once a world with `StaticFindObject` and reads its `bActiveVolume` every 2 s. While
+it reads true and the kind is `sand`, `Rule.state` gives `down` with the reason `SB sandstorm`: no weather light, no
+dust. A missing volume or a read that raises gives one log line and no stand-down in that world.
+
+## Toxic storm look
+
+`air/toxic_look.lua` plays `AMB_Lab_WavveBattle_Gas_Cue` (`/Game/Sound/World/Ambient/AltesLab/`) as a 2D sound during
+a toxic storm, spawned again when its component is gone. `EVE_SE_Stepin_PoisonZone` (`/Game/Sound/Character/FootSteps/`)
+plays once when EVE goes from covered to exposed in it. While she is exposed it writes `MPC_ScreenNoiseParam`
+(`/Game/Art/FX/MPC/`) `NoiseMult` = `a` and `VignetteBlend` = `0.5a` on a change of 0.05 or more. Covered, stopped and
+`coop off` write the asset defaults back: `NoiseMult` 1, `VignetteBlend` 0. The exe holds no name of this collection or
+its parameters, so no native code writes them; a Blueprint writer cannot be ruled out in Ghidra. The grain shows only
+where a post process material reads the collection.
 
 ## Ground snow and wet ground
 

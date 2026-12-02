@@ -15,7 +15,7 @@
 -- day/night finds them, its WeatherSettings.VolumetricCloudSettings read by reflection, SetVolumetricCloudSettings)
 -- and the sand part's (SpawnSystemAttached on the camera manager's root as the rain part does, SetVariableFloat,
 -- SpawnSound2D, SB's story sandstorm volume found once per world by StaticFindObject, its bActiveVolume read by
--- reflection).
+-- reflection) and the toxic look's (SpawnSound2D, SetScalarParameterValue on the kept MPC_ScreenNoiseParam).
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -29,11 +29,13 @@ local Wet=require('world.weather.rain.wet')
 local Wind=require('world.weather.air.wind')
 local Clouds=require('world.weather.air.clouds')
 local Sand=require('world.weather.air.sand')
+local Look=require('world.weather.air.toxic_look')
 Keep.want({Rain.SYSTEM,Rain.DROPS})
 Keep.want(Storm.PATHS)
 Keep.want(Wet.PATHS)
 Keep.want(Wind.PATHS)
 Keep.want(Sand.PATHS)
+Keep.want(Look.PATHS)
 local names={} -- FNames made once.
 local function name(text) names[text]=names[text] or FName(text); return names[text] end
 local function try(f,...) local ok,v=pcall(f,...); return ok and v or nil end
@@ -159,6 +161,13 @@ local sand=Sand.new({log=M.log,asset=kept,
     end) end,
     find=function(path) return try(function() return U.valid(StaticFindObject(path)) end) end,
     active=function(v) return assert(U.valid(v),'it is gone').bActiveVolume==true end})
+local look=Look.new({log=M.log,asset=kept,
+    set=function(c,text,v) pcall(function() U.find(KML):SetScalarParameterValue(eve(),c,name(text),v) end) end,
+    play=function(cue) return try(function()
+        return U.valid(U.find('/Script/Engine.Default__GameplayStatics'):SpawnSound2D(eve(),cue,1,1,0,nil,false,true))
+    end) end,
+    valid=function(c) return try(U.valid,c)~=nil end,
+    destroy=function(c) pcall(function() c:Stop(); c:K2_DestroyComponent(c) end) end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -171,7 +180,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand}})
+    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand,look}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }

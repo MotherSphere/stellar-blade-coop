@@ -74,6 +74,15 @@ inline void weather_light(Values &v, const worldclock::Weather &w) {
       v.sky_color[i] = wx_clean(v.sky_color[i] + (sky[i] - v.sky_color[i]) * a);
     }
     density += 2 * a;
+    // Altess Levoire's colour gain: from the element's own gain where it overrides it, else from 1; W kept.
+    static const float gain[3] = {0.73f, 1.05f, 0.76f};
+    for (int i = 0; i < 3; ++i) {
+      const double from = v.gain_set ? v.gain[i] : 1.0;
+      v.gain[i] = wx_clean(from + (gain[i] - from) * a);
+    }
+    if (!v.gain_set)
+      v.gain[3] = 1;
+    v.gain_set = true;
   }
   if (m > 0) { // The dawn mist: density times 4, falloff times 3, the colour kept.
     density += 3 * m;

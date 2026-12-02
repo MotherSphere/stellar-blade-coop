@@ -119,6 +119,7 @@ do
     line='wx=on r=desert k=toxic a=1.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
     sb=true; Q.slow(false)
     assert(ask[#ask]=='weather want on 1 0' and got[4].sand==0,'SB\'s sandstorm stands only a sandstorm down')
+    assert(got[4].toxic==1 and got[4].clouds==0 and got[1].toxic==0,'The toxic amount goes to the parts')
 end
 -- coop weather bench, solo only: each kind set for 2 game hours, 60 s of ramp, then weather bench starts the measured
 -- window; 60 s later one log line with the wxt= numbers and the next kind; weather clear and a done line after toxic.

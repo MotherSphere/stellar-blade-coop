@@ -6,8 +6,9 @@ same spell with no network message. The calendar holds clear days, rain, storms,
 plus a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits; it lasts 3 to 8
 game hours (7.5 to 20 real minutes). Snow comes on about 1 game day in 24, 1 in 12 on Spire 4.
 
-This build draws rain, storms, snow, wind and the dawn mist. Sandstorms, toxic storms and the aurora run in the calendar
-only: nothing of them shows on screen yet. `coop weather` and the status lines show what the calendar gives.
+This build draws rain, storms, snow, wind, the dawn mist, sandstorms and the look of toxic storms. A toxic storm does
+no damage yet. The aurora runs in the calendar only: nothing of it shows on screen yet. `coop weather` and the status
+lines show what the calendar gives.
 
 ## Rain
 
@@ -47,6 +48,18 @@ snow. Above a wind of 0.6 a howling wind sound plays. Storms, sandstorms and sno
 
 On the regions with a dawn mist the fog gets 4 times denser and hugs the ground between 04:00 and 07:30, strongest
 from 05:00 to 06:00.
+
+## Sandstorms and toxic storms
+
+In a sandstorm the fog turns the yellow of SB's desert fog and gets 5 times denser. The view shortens to tens of
+metres. Thick dust and sand wind blow around the camera with the Great Desert's sandstorm sound. While SB's own story
+sandstorm blows in the Great Desert (before the sand tower starts), SBO's sandstorm stands down and the log says
+`SB sandstorm`.
+
+A toxic storm turns the light green like Matrix 11. The fog gets 3 times denser and the picture takes the colour gain
+of the Altess lab. The lab's gas sound plays. SB's poison zone step sounds once when EVE walks out from cover into the
+storm. While she is out in it the screen gets grain and a dark border, if the map's post process uses SB's screen
+noise values. The damage comes in a later build.
 
 On maps with a SkyCreator sky, rain, storms, snow and sandstorms thicken the low clouds. Clear weather and `coop off`
 put SB's clouds back.

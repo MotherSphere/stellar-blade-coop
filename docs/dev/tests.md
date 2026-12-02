@@ -55,7 +55,8 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
 `world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `world/weather/`: `commands`, `engine_fog`, `off`, `rain`,
-`rule`, `sand`, `storm`, `weather`, `wet`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
+`rule`, `sand`, `storm`, `toxic_look`, `weather`, `wet`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`,
+`wiring_dump`;
 `ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
 `wheel`; `ui/text/`: `culture`;
 `world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
@@ -1807,7 +1808,10 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   light and fog on a sunlit element, nothing on a covered one or on the gated path, finite values, max opacity at 1 or
   under, photo mode holding the rain past its end, an off putting the fog fields back; a storm's lightning flash as two
   40 ms pulses (2 flashes a bolt), the pass each frame from a bolt seen coming until the unlit values are back, no
-  flash without a bolt, in rain, in a held sky or without the weather in the ask;
+  flash without a bolt, in rain, in a held sky or without the weather in the ask; mist and snow; a sandstorm's fog
+  colour, density, max opacity and view distance scale; a toxic storm's green inscattering, sky light colour and
+  density; its colour gain from 1 or from the element's own, written with its override bit while the byte's other
+  bits stay, an off putting both back;
 - `game_worldclock_test`: the world clock and the weather calendar (`game/worldclock.h`): the hour and the day at :02,
   the region table's rows of 48 in index order, the same weather twice for 1000 hashed times, the rain, storm and snow
   rates over 100,000 game days (no rain in the Great Desert, on Spire 4 or in Matrix XIII, no toxic storm in Xion or

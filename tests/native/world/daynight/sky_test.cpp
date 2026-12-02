@@ -577,5 +577,47 @@ int main() {
     weather_light(t, w);
     assert(std::memcmp(&t, &v, sizeof v) == 0);
   }
+  // 33. The toxic colour gain (DESIGN-A 4.6, Altess Levoire's (0.73, 1.05, 0.76)): from an element that does not
+  //     override ColorGain the gain goes from 1 toward it and the override bit is set; from one that does, from its
+  //     own gain. W is kept. Through the writer: the bit and the gain go in, the other bits of that byte stay, off puts
+  //     both back.
+  {
+    Values v{};
+    v.sun = 10;
+    for (int i = 0; i < 4; ++i)
+      v.gain[i] = 0.5f; // Not used while the bit is off.
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::toxic, w.amount = 1;
+    Values t = v;
+    weather_light(t, w);
+    assert(t.gain_set && near(t.gain[0], 0.73) && near(t.gain[1], 1.05) && near(t.gain[2], 0.76) && near(t.gain[3], 1));
+    w.amount = 0.5f, t = v;
+    weather_light(t, w);
+    assert(t.gain_set && near(t.gain[0], 0.865) && near(t.gain[1], 1.025) && near(t.gain[2], 0.88));
+    v.gain_set = true, v.gain[0] = 2, v.gain[3] = 0.9f, t = v;
+    weather_light(t, w);
+    assert(near(t.gain[0], 1.365) && near(t.gain[3], 0.9));
+    w.kind = coop::worldclock::Kind::sand, t = v;
+    weather_light(t, w);
+    assert(t.gain[0] == 2 && t.gain_set); // Sand keeps the gain.
+
+    std::vector<uint8_t> set(0x2100), arr(kStride);
+    const uintptr_t ws = reinterpret_cast<uintptr_t>(set.data()), e = reinterpret_cast<uintptr_t>(arr.data());
+    put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 10), put<float>(e, kSky, 2);
+    put<uint8_t>(e, kGainBits, 0x11); // Two other override bits of the same byte.
+    for (int i = 0; i < 4; ++i)
+      put<float>(e, kGain + 4 * i, 1);
+    put<uint64_t>(ws, kArray, e), put<int32_t>(ws, kNum, 1);
+    coop::worldclock::Overrides ov;
+    coop::worldclock::Override o;
+    o.region = 0, o.from_ms = 0, o.to_ms = kBase + 10 * 3600000ULL, o.kind = coop::worldclock::Kind::toxic, o.peak = 1;
+    ov.put(o);
+    static Sky gas;
+    assert(gas.pass(0xE100, ws, Want{Mode::cycle, 0, 8, 0, 50, true, 0}, kBase + 1920000, &ov) == State::cycle);
+    assert(get<uint8_t>(e, kGainBits) == 0x31 && near(get<float>(e, kGain), 0.73));
+    assert(near(get<float>(e, kGain + 4), 1.05) && get<float>(e, kGain + 12) == 1);
+    assert(gas.pass(0xE100, ws, Want{}, kBase + 1920000, &ov) == State::off);
+    assert(get<uint8_t>(e, kGainBits) == 0x11 && get<float>(e, kGain) == 1 && get<float>(e, kGain + 8) == 1);
+  }
   return 0;
 }

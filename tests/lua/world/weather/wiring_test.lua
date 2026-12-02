@@ -21,9 +21,10 @@ local M={log=function() end,print=function() end,settings={weather=true},off_mod
 local words=wiring.new(M)
 assert(M.weather and type(words.weather)=='function','The export and the coop weather word')
 assert(got.why()=='clock' and got.solo()==true)
-assert(#got.parts==7 and got.parts[1].pass and got.parts[2].off and got.parts[3].pass and got.parts[4].off and
+assert(#got.parts==8 and got.parts[1].pass and got.parts[2].off and got.parts[3].pass and got.parts[4].off and
     got.parts[5].pass and got.parts[5].off and got.parts[6].pass and got.parts[6].off and got.parts[7].pass and
-    got.parts[7].off and got.parts[7].sb,'The rain, engine fog, storm, wet, wind, cloud and sand parts')
+    got.parts[7].off and got.parts[7].sb and got.parts[8].pass and got.parts[8].off,
+    'The rain, engine fog, storm, wet, wind, cloud, sand and toxic look parts')
 assert(got.sb_sand()==false,'SB\'s story sandstorm read from the sand part')
 M.off_modules['world.daynight']=true
 assert(got.why()==nil,'Day/night off: no reason')
