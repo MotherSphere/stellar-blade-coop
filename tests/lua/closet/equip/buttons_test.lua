@@ -763,6 +763,23 @@ return run('buttons', {
         end
         eq(said, 1, 'one line a Lua load')
     end,
+    -- Perf round 13 (run32: buttons 0.3 KB a pass idle on the top screen): a still read (the page's: no input) does
+    -- not unlock SB's tiles again; the next read with input does.
+    a_still_tick_unlocks_nothing = function()
+        F.reset()
+        local p = F.page({})
+        local lily = p.buttons[5]
+        local now = 0
+        local b = Buttons.new({master = function() return p.master end, shown = function() return {'presets', 'head'} end,
+            glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
+            log = function() end, clock = function() return now end})
+        b.tick()
+        lily.bLocked = true
+        for _ = 1, 30 do now = now + 0.1; b.tick(true) end
+        eq(lily.bLocked, true, 'not unlocked on 3 s of still ticks')
+        now = now + 0.1; b.tick(false)
+        eq(lily.bLocked, false, 'unlocked at the next read with input')
+    end,
     -- Perf round 8 (run22: buttons 0.3 KB a pass idle): the master by full name at most once a Buttons.NAMED s.
     a_quiet_tick_names_the_master_once_a_span = function()
         F.reset()

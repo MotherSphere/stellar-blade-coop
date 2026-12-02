@@ -337,12 +337,12 @@ local region_list=require('closet.equip.region_list').new({log=log,master=menu_u
 region_up=function() return region_list.shown() end
 region_reicon=function(fit) region_list.reicon(fit) end
 -- The list the page ticks: read only on the Equipment page; its kind also tells the salon's walk to wait.
-local paced=setmetatable({tick=function()
+local paced=setmetatable({tick=function(still)
     if not (menu_up() and equip_page()) then listed=false; return nil end
     armed=true
     M.closet_packs.once() -- Our rows list the packs' outfits: the catalogue read at the page's first show.
     timer.lap('packs')
-    local kind=list.tick()
+    local kind=list.tick(still) -- still: closet/equip/page.lua's (perf round 13).
     listed=kind~=nil
     return kind
 end},{__index=list})

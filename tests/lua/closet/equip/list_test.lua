@@ -470,6 +470,24 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Perf round 13 (run32: list 0.3 KB a pass idle on the top screen): off a list, a still read (the page's: no
+    -- input) asks no LookButton for the focus; a read with input does.
+    a_still_read_off_a_list_asks_no_look_button = function()
+        F.reset()
+        local p = F.page({items = sb(4), list = false, focused = 2})
+        p.main.HasFocusedDescendants = function() return true end -- A tile of ours holds the focus.
+        local l = make(p)
+        l.tick()
+        local asks = 0
+        for _, bt in ipairs(p.buttons) do
+            local has = bt.HasKeyboardFocus
+            bt.HasKeyboardFocus = function(...) asks = asks + 1; return has(...) end
+        end
+        for _ = 1, 20 do l.tick(true) end
+        eq(asks, 0, 'no LookButton asked on still reads')
+        l.tick(false)
+        ok(asks >= 1, 'asked on a read with input')
+    end,
     -- Perf round 13 (run32: l_names 2.8 KB a pass on the Earrings Custom page): under a closet page (SB's list hidden)
     -- the list read reads no drawn entry; the first read after the page closed reads them again.
     a_hidden_list_reads_no_drawn_entry = function()

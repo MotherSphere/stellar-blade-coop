@@ -730,7 +730,10 @@ function Buttons.new(o)
     -- A build is running: the page ticks it each frame, not only at its list reads.
     function self.building() return build~=nil end
     -- The buttons for o.shown() on the live pause menu, made again when the menu or the regions changed.
-    function self.tick()
+    -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): perf round 13 (run32:
+    -- buttons 0.3 KB a pass idle on the top screen) SB's tiles are not unlocked again (SB locks one at its own refresh,
+    -- after input).
+    function self.tick(still)
         local m=o.master and U.valid(o.master())
         if not m then return end
         menu=m
@@ -759,7 +762,13 @@ function Buttons.new(o)
             m_tab.at,m_tab.w,m_tab.t=at,main,now
         end
         if same then
-            if clock()>=unlock_at then unlock_look(main) end
+            if clock()>=unlock_at then
+                if not still then unlock_look(main)
+                elseif not told.still then
+                    told.still=true
+                    log("equip buttons: SB's tiles not unlocked again on still reads (perf round 13)")
+                end
+            end
             local vb=main and find_kept(main,'VerticalBox_0')
             local n=nil
             if vb then

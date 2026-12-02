@@ -992,15 +992,25 @@ function List.new(o)
     end
     -- On an open Nano Suit, comrade Clothes, Earring or Face Decorations list: our rows added when missing (none on
     -- Face Decorations), the detail panel written on ours; the kind.
-    function self.tick()
+    -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): perf round 13 (run32:
+    -- list 0.3 KB a pass idle on the top screen, the seven LookButtons asked at each read while a tile of ours held the
+    -- focus) off a list the focused LookButton is not asked (the focus moves with input only).
+    function self.tick(still)
         local m=o.master and U.valid(o.master())
         if m and named(m,m_named)~=mname then self.forget(); mname,missing=m_named.full,{} end
         local _,set,inven,lv=widgets(true)
         if not m then hid=nil; return off(nil) end
-        if not lv then note_button(set,m); return off(set) end -- The Hair Salon: no WB_Equip_Inven.
+        if not lv then if not still then note_button(set,m) end; return off(set) end -- The Hair Salon: no WB_Equip_Inven.
         -- Under a closet page the state stays as before it: a region page shows SB's list frame over the grid itself.
         if not hiding() then up=inven:IsVisible() end
-        if not up then note_button(set,m); return off(set) end
+        if not up then
+            if not still then note_button(set,m)
+            elseif not List.button_said then
+                List.button_said=true
+                log('equip: the focused LookButton not asked on still reads off a list (perf round 13)')
+            end
+            return off(set)
+        end
         if named(lv,l_named)~=lname then
             kept,filled,lname,pend,named_at,listed,keyed=({}),false,l_named.full,nil,{},nil,{}
             walk_q,walk_i={},1

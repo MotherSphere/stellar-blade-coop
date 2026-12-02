@@ -399,8 +399,8 @@ function EquipPage.new(o)
     -- read then).
     function pace.still(t)
         local s=pace.sense
-        local px,py=pace.pointer()
-        local moved=px~=s.rx or py~=s.ry
+        local read,px,py=pcall(pace.pointer) -- A pointer read that raises is no still read; the pass goes on.
+        local moved=not read or px~=s.rx or py~=s.ry
         s.rx,s.ry=px,py
         return not moved and t-s.at>=EquipPage.SENSE and s.depth==#stack and s.top==stack[#stack]
     end
@@ -2399,7 +2399,9 @@ function EquipPage.new(o)
         local clean=false
         if t>=at then
             at=t+EquipPage.TICK
-            local kind=list.tick()
+            -- Perf round 13: whether this read is still (pace.still), for the list, our buttons and a region page.
+            local still=pace.still(t)
+            local kind=list.tick(still)
             if not EquipPage.named_said then -- Once a Lua load: the full-name check spans the next game check reads.
                 EquipPage.named_said=true
                 log(('equip: full names checked once a %.2f s (buttons), %.2f s (list), %.2f s (sort label) '..
@@ -2424,7 +2426,7 @@ function EquipPage.new(o)
             -- B15: our buttons from the first read (their rows before SB fills its Comrades tiles); the build spreads
             -- its tiles. Our buttons never stop the page's reads: one line a Lua load when they raise.
             if equip then
-                local fine,e=pcall(buttons.tick)
+                local fine,e=pcall(buttons.tick,still)
                 if not fine and not said_buttons then said_buttons=true; log('equip: buttons: '..tostring(e)) end
                 lap('buttons')
                 pace.bt=t
@@ -2436,7 +2438,7 @@ function EquipPage.new(o)
                 if on_region()=='custom' then sort_read(kind) end
                 -- Perf round 13 (run32: region 6.0 KB a pass idle): the row the tick read (one read of the drawn
                 -- entries, none on a still tick), not a read of its own.
-                region.tick(pace.still(t))
+                region.tick(still)
                 local row=region.seen()
                 -- B6b (game check of 0e3cff2c): the Head page's 'Face: None' row moved the framing; each row change
                 -- logs the studio (cam.probe) to show what moved.
