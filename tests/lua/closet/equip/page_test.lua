@@ -329,7 +329,13 @@ local function make(w, real, opts)
         lap = opts and opts.lap,
         hints = opts and opts.hints or {show = function(l) s.hint_line = l end, stop = NOOP,
             hovered = function() return s.hint_hover end}, pad_device = function() return s.pad_dev end,
-        custom_rows = function() return {row('custom:x'), row('custom:y')} end,
+        -- The Earring list's custom rows: s.ear_ids (the CNS earrings installed), none by default.
+        custom_rows = function(kind)
+            if kind ~= 'earring' then return {row('custom:x'), row('custom:y')} end
+            local out = {}
+            for i, id in ipairs(s.ear_ids or {}) do out[i] = row(id) end
+            return out
+        end,
         pause_top = function(on) s.tops = s.tops or {}; s.tops[#s.tops + 1] = on; return s.top_answer or 'set' end,
         pause_sticks = function(on) s.sticks = s.sticks or {}; s.sticks[#s.sticks + 1] = on; return 'set' end,
         -- SB's own list close (coop_equip_list_close): asks counted; s.close_answer ('asked', 'off') or nil (none).
@@ -1760,6 +1766,38 @@ return run('page', {
         s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
         eq(p.sort(), nil, "SB's own sort again")
     end,
+    -- B22 (run28: Default and By Name only with a CNS earring pack installed): SB's Earring list takes the same closet
+    -- cycle: Custom (the CNS earrings, in EarringL), then Stock, then SB's own. Select wears the earring with the look,
+    -- Select again takes it off; its Colour & options page opens on it. With no CNS earring the cycle stays SB's own.
+    earring_sorts_follow_sbs_own_cycle_with_cns_earrings = function()
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        s.ear_ids = {'custom:e'}
+        L.kind = 'earring'
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick()
+        eq(p.sort(), nil, "SB's own modes")
+        L.sort = 0; p.tick()
+        eq(p.sort(), 'custom', 'the Earring cycle wrapped: Custom')
+        same(ids_of(R.rows), {'custom:e', 'sort'}) eq(R.rows[1].slot, 'EarringL')
+        R.sel = R.rows[1]; p.tick()
+        eq(p.key('select'), true)
+        same(map(s.wears[#s.wears]), {FullOutfit = 'x', EarringL = 'e'}, 'worn with the look') same(R.marked, {'EarringL', 'e'})
+        s.worn = s.wears[#s.wears]
+        eq(p.key('select'), true)
+        same(map(s.wears[#s.wears]), {FullOutfit = 'x'}, 'Select again takes it off')
+        eq(p.key('right'), true, 'Colour & options')
+        eq(opened(s)[2], 'e') same(map(opened(s)[3]), {FullOutfit = 'x', EarringL = 'e'})
+        p.pad('back')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), 'stock') eq(p.filter(), 'stock')
+        s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
+        eq(p.sort(), nil, "SB's own sort again")
+        -- No CNS earring: SB's own cycle only, said once.
+        p, s, L = make({})
+        L.kind = 'earring'
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), nil, 'no Custom without CNS earrings')
+        eq(count(s.logs, "equip: no CNS earring installed: the Earring list keeps SB's own sorts"), 1)
+    end,
     -- A closet sort started on the Nano Suit list does not stay on when the cursor moves to Lily's Clothes.
     a_closet_sort_does_not_carry_to_lily = function()
         local p, s, L = make({})
@@ -2616,7 +2654,7 @@ return run('page', {
     -- Right arrow or a click on its hint (CNS Ears packs and stock accessory controls); SB's own row has none.
     earring_rows_open_colour_by_pad_key_and_click = function()
         for _, how in ipairs({'dpad', 'key', 'click'}) do
-            for _, id in ipairs({'pack:e1', 'stock:SB.e2'}) do
+            for _, id in ipairs({'custom:e1', 'stock:SB.e2'}) do
                 local p, s, L = make({FullOutfit = 'x'})
                 L.kind = 'earring'
                 local r = L.on(id); p.tick()

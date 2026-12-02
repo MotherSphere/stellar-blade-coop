@@ -1234,9 +1234,16 @@ function EquipPage.new(o)
     end
     -- The Custom sort: the custom outfits in the closet's own list over SB's hidden one (SB's list and its indices
     -- stay as SB has them, so no Confirm, click or index of SB's reaches an SB item from these rows); hold 1.
+    -- On SB's Earring list (B22) the custom rows are the CNS earrings, in EarringL; with none installed the cycle stays
+    -- SB's own (no Custom, no Stock).
     local function open_custom()
         local rows={}
-        for _,r in ipairs(o.custom_rows and o.custom_rows() or {}) do r.slot=r.slot or 'FullOutfit'; rows[#rows+1]=r end
+        local slot=(Rows.SLOTS[sort_kind] or EMPTY)[1] or 'FullOutfit'
+        for _,r in ipairs(o.custom_rows and o.custom_rows(sort_kind) or {}) do r.slot=r.slot or slot; rows[#rows+1]=r end
+        if sort_kind=='earring' and #rows==0 then
+            why('no custom earrings',"no CNS earring installed: the Earring list keeps SB's own sorts")
+            return false
+        end
         -- Its last row steps to Stock: the way that needs no SB key (a click, Space, A).
         local t=(o.words and o.words() or {}).closet
         local eq=t and t.equip
@@ -1411,7 +1418,8 @@ function EquipPage.new(o)
     -- change of list kind drops a closet sort so the Nano Suit Custom list does not stay on Lily's Clothes. SB's
     -- own step also teaches the sort label (learn_label).
     local function sort_read(kind)
-        local sorted=kind=='suit' or Comrades.is(kind) -- The Nano Suit list or a comrade's Clothes.
+        -- The Nano Suit list, a comrade's Clothes or the Earring list (B22: its CNS earrings, open_custom).
+        local sorted=kind=='suit' or Comrades.is(kind) or kind=='earring'
         if not sorted and on_region()~='custom' then
             if sort then kept={kind=sort_kind,sort=sort}; sort_off() end
             if kept and kind~=nil then kept=nil end -- Another kind's list: SB's refill drops a mode it has not.
@@ -1430,7 +1438,7 @@ function EquipPage.new(o)
             if sorted and not said_sort then
                 said_sort=true
                 log("equip: SB's SortIndex does not read on the "
-                    ..(kind=='suit' and "Nano Suit" or Comrades[kind].name.." Clothes")
+                    ..(kind=='suit' and "Nano Suit" or kind=='earring' and "Earring" or Comrades[kind].name.." Clothes")
                     .." list: the Triangle hint steps the closet's sort")
             end
             return
@@ -1571,7 +1579,7 @@ function EquipPage.new(o)
     -- preset row: what wearing it puts on.
     local function region_look(row)
         local w=worn()
-        if on_region()=='custom' then return row and row.fit and with(w,row,'suit') or w end
+        if on_region()=='custom' then return row and row.fit and with(w,row,sort_kind or 'suit') or w end
         if row and row.preset then return o.presets.choices(row.preset) or w end
         if row and row.slot and (row.fit or row.none) then return model.choose(w,row.slot,row.fit) end
         return w
@@ -1594,7 +1602,7 @@ function EquipPage.new(o)
             local worn_on=false
             for _,x in ipairs(worn()) do if x.fit==row.fit then worn_on=true; break end end
             if worn_on then
-                local c=without(worn(),'suit')
+                local c=without(worn(),sort_kind or 'suit')
                 if #c==0 then o.closet.off() else o.closet.wear(c) end
                 if region.mark then region.mark(row.slot,nil) end
                 log('equip: took custom '..tostring(row.fit)..' off')
@@ -1850,7 +1858,7 @@ function EquipPage.new(o)
         if custom_only() then -- A custom outfit row of the Custom list: its Colour and options page over it.
             local row=region.selected()
             if not (row and row.fit) then return false end
-            local fit,look=row.fit,with(worn(),row,'suit')
+            local fit,look=row.fit,with(worn(),row,sort_kind or 'suit')
             return open(function() pm.open_outfit(fit,look) end,row.id,true)
         end
         -- Any hair tile in the Hair Salon (salon_row): its options page (Global colours on top, its hair options and

@@ -336,7 +336,8 @@ end},{__index=list})
 M.closet_equip=setmetatable({},{__index=function() return function() end end})
 equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read_parts=read_parts,
     sb_equip=function(kind) local w=comrade_worlds[kind]; if w then w.seek() end end,model=model,rows=Rows,log=log,master=menu_up,buttons=buttons,icons=icons,
-    custom_rows=function() return rows_of('suit',{},'custom') end,
+    -- The Custom sort's rows by the sorted list's kind: the CNS earrings on SB's Earring list (B22), else EVE's outfits.
+    custom_rows=function(kind) return rows_of(kind=='earring' and 'earring' or 'suit',{},'custom') end,
     region_list=region_list,words=all_words,
     -- The native input reads on one kept coroutine, the ones that do not consume kept for the pass (closet/reads.lua).
     reads=require('closet.reads').new({M=M,pass=closet_pass}),

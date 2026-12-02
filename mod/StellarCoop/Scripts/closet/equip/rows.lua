@@ -16,7 +16,7 @@
 -- ours; 'stock' only the base-game suits SB does not own (SB's own rows show beside them); 'custom' only the custom
 -- outfits (shown in the closet's own list over SB's hidden one). model must be built with no filter (or 'all').
 -- A stock row SB does not own has display = true (shown for preview only). Ids: 'custom:<fit>', 'stock:<fit>',
--- 'pack:<fit>' (a hair, ponytail or earring pack fit), 'sort' (with sort_row), 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
+-- 'pack:<fit>' (a hair or ponytail pack fit; a pack earring is 'custom:<fit>'), 'sort' (with sort_row), 'make_thumbs', 'clear_thumbs', 'reset'. A row of an action carries action=<that name>.
 local Fits = require('closet.fits')
 local Comrades = require('closet.equip.comrades')
 local Rows = {}
@@ -94,7 +94,10 @@ function Rows.list(model, kind, o)
     -- Face Decorations (SlotType 6): no extra rows. The page watches SB's worn alias and drops our Glasses overlay.
     if kind == 'face' then return out end
 
-    -- Hair and earring: the pack fits of each slot, then the stock hairs SB does not own.
+    -- Hair and earring: the pack fits of each slot, then the stock hairs SB does not own. The Earring list takes the
+    -- Nano Suit list's sorts (B22): its pack earrings are custom rows with their favourite, kept by 'custom', its
+    -- stock earrings kept by 'stock'. A hair ignores the filter.
+    local ear = kind == 'earring'
     local stock = {}
     for _, slot in ipairs(Rows.SLOTS[kind]) do
         for _, t in ipairs(model.tiles(slot)) do
@@ -102,9 +105,13 @@ function Rows.list(model, kind, o)
                 if t.display then
                     -- shortcut: the empty-mesh stock fit (SB.Ponytail_None) has nothing to preview, it gets no row.
                     local fit = Fits.get(t.fit)
-                    if fit and fit.Mesh ~= '' and not has_owned(t.fit) then table.insert(stock, t) end
-                else
+                    if fit and fit.Mesh ~= '' and not has_owned(t.fit) and (all or not ear or show == 'stock') then
+                        table.insert(stock, t)
+                    end
+                elseif not ear then
                     fit_row('pack', t.fit, t.name)
+                elseif all or show == 'custom' then
+                    fit_row('custom', t.fit, t.name, {fav = is_fav(t.fit) or nil})
                 end
             end
         end

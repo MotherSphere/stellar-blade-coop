@@ -177,8 +177,21 @@ return run('rows', {
     earring_rows_are_pack_earrings = function()
         with({e = head('EarringL', 'Hoops', 'custom')}, nil, function(m)
             local rows = Rows.list(m, 'earring', opts())
-            same(ids(rows), {'pack:e'})
+            same(ids(rows), {'custom:e'})
             eq(rows[1].text, 'Hoops')
+        end)
+    end,
+    -- B22: the Earring list's sorts as the Nano Suit list's: Custom keeps the pack earrings (with their favourite),
+    -- Stock the stock earrings SB does not own. A hair list ignores the filter.
+    earring_rows_follow_the_custom_and_stock_filters = function()
+        with({e = head('EarringL', 'Hoops', 'custom'), ['SB.Earring_X'] = head('EarringL', 'Studs', 'original'),
+            b = head('Hair', 'Bee', 'custom'), ['SB.Hair_001'] = head('Hair', 'Hair 1', 'original')}, nil, function(m)
+            local fav = function(f) return f == 'e' end
+            same(ids(Rows.list(m, 'earring', opts({is_fav = fav}))), {'custom:e', 'stock:SB.Earring_X'})
+            local custom = Rows.list(m, 'earring', opts({filter = 'custom', is_fav = fav}))
+            same(ids(custom), {'custom:e'}) eq(custom[1].fav, true, 'its favourite')
+            same(ids(Rows.list(m, 'earring', opts({filter = 'stock'}))), {'stock:SB.Earring_X'})
+            same(ids(Rows.list(m, 'hair', opts({filter = 'stock'}))), {'pack:b', 'stock:SB.Hair_001'})
         end)
     end,
     no_packs_no_hair_rows = function()
