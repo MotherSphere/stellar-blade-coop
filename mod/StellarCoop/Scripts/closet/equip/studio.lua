@@ -193,7 +193,7 @@ function Studio.new(o)
         -- painted (what its painters last covered).
         function c.reset()
             c.new()
-            c.hover,c.on,c.retry,c.failed,c.painted=nil,nil,-math.huge,nil,nil
+            c.hover,c.on,c.retry,c.failed,c.painted,c.hidden=nil,nil,-math.huge,nil,nil,nil
         end
         c.reset()
         return c
@@ -318,9 +318,15 @@ function Studio.new(o)
         if want==nil then want=c.worn elseif want==false then want=nil end
         return want
     end
+    -- Perf round 10 (run25: studio 12.4 KB a pass and 0.4 ms idle): a wear that waits for SB to show the comrade (no
+    -- body or no mesh on it) sets c.hidden. Off its list (no hover) that leaves the studio quiet: its mesh is watched
+    -- (quiet), so the mesh SB gives it later starts a full tick that wears it.
+    local function hide(c)
+        if not c.hidden then c.hidden=true; log('studio: '..c.kind..' waits for a mesh on '..c.comp) end
+    end
     local function comrade_tick(c,a)
         local body=U.valid(c.body_of(a))
-        if not body then return end
+        if not body then hide(c); return end
         local want=want_of(c)
         if want~=c.on then
             if not want then
@@ -331,7 +337,8 @@ function Studio.new(o)
                 c.on=nil
                 log(c.kind..": SB's own "..c.name..' back on '..c.comp)
             else
-                if not mesh_of(body) then return end -- Not shown: nothing put on until SB gives it a mesh.
+                if not mesh_of(body) then hide(c); return end -- Not shown: nothing put on until SB gives it a mesh.
+                c.hidden=false
                 if clock()<c.retry then return end
                 if o.packs then o.packs() end
                 wore,what=true,'comrade wear '..c.kind
@@ -709,7 +716,9 @@ function Studio.new(o)
         if quiet_ok then full_n=0 end -- A change: each comrade gets its tick again.
         quiet_ok,recheck_i=false,0
         if full_tick(a) then
-            for _,c in ipairs(comrades) do if want_of(c)~=c.on then return end end -- A comrade's wear waits.
+            for _,c in ipairs(comrades) do -- A comrade's wear waits (on its list: until SB shows it).
+                if want_of(c)~=c.on and not (c.hidden and c.hover==nil) then return end
+            end
             quiet(a,read_kept,true)
             quiet_ok,recheck_at=true,now+Studio.RECHECK
         end

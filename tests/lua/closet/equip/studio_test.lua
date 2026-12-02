@@ -655,6 +655,44 @@ run('studio_test', {
         w.now = w.now + Studio.HOT; pass = pass + 1; w.studio.tick()
         eq(path(body), SUIT, 'undone within Studio.HOT s')
     end),
+    -- Perf round 10 (run25: studio 12.4 KB a pass and 0.4 ms idle on the grid): Lily's worn closet outfit waits while
+    -- SB shows no mesh on Lily_Mesh_Body (off her list). That wait kept every tick a full tick. With Lily and Adam
+    -- coloured too, idle passes over the engine-like studio now run no full tick and allocate almost nothing. A mesh
+    -- SB gives her later still puts the outfit on.
+    a_hidden_comrade_wear_lets_the_studio_rest = done(function()
+        local saved = {StaticFindObject, StaticConstructObject, FName, FText}
+        local F = dofile('tests/lua/closet/equip/fakes.lua')
+        StaticFindObject, StaticConstructObject, FName, FText = table.unpack(saved)
+        local file = {line = 'l.suit'}
+        local store = {save = function(l) file.line = l; return true end, load = function() return file.line end,
+            clear = function() file.line = nil end}
+        local pass = 1
+        local w = world({pass = function() return pass end, lily_store = store})
+        w.L.lily.wanted = function() return 'Primary 1 0 0' end
+        w.L.adam.wanted = function() return 'Primary 0 1 0' end
+        local lily = w.s1.Lily_Mesh_Body
+        lily.SkeletalMesh = nil -- Off her list: SB shows no mesh on her body.
+        local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
+        w.s1.Adam_Mesh_Body = adam
+        w.found = F.engine(w.s1)
+        local n = 5000
+        for _, m in pairs(w.assets) do n = n + 1; local at = n; m.GetAddress = function() return at end end
+        w.s1.GetAddress = function() return 4242 end
+        w.studio.actor()
+        for _ = 1, 20 do pass = pass + 1; w.now = w.now + 0.009; w.studio.tick() end
+        w.L.paints = {}
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 60 do pass = pass + 1; w.now = w.now + 0.009; w.studio.tick() end -- Inside the RECHECK s.
+        local kb = collectgarbage('count') - before
+        collectgarbage('restart')
+        eq(#w.L.paints, 0, 'idle: no full tick, no paint')
+        ok(kb < 7, ('60 idle passes allocated %.1f KB'):format(kb))
+        eq(count(w, 'studio: lily waits for a mesh on Lily_Mesh_Body'), 1, 'said once')
+        lily.SkeletalMesh = w.assets[LILY_OWN] -- Her list shows: SB gives her body a mesh.
+        for _ = 1, 2 * TURN do pass = pass + 1; w.now = w.now + require('closet.equip.studio').HOT; w.studio.tick() end
+        eq(path(lily), LSUIT, 'her worn outfit put on once she shows')
+    end),
     -- Perf round 5: the RECHECK of SB's own look on a body whose component and mesh stayed reads no slot again (its
     -- stock parts and key kept by address); a new mesh reads them again.
     a_recheck_of_a_stock_look_keeps_its_parts = done(function()
