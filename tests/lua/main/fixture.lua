@@ -423,6 +423,7 @@ package.loaded['online.modes.nightop.run']={new=function(o)
     return {command=function(sub,a,b,c) nr.runs[#nr.runs+1]={sub,a,b,c}; return true,'nightop '..tostring(sub) end,
         challenge=function(sub,extra) nr.chs[#nr.chs+1]={sub,extra}; return true,'challenge '..tostring(sub) end,
         running=function() return nr.running==true end,phase=function() return nr.phase end,
+        seeds=function() return {points=function() end,change=function() end} end,
         tick=function() nr.ticks=nr.ticks+1 end,hud=function(h) nr.hud=h end,
         stop=function(reason)
             nr.stops[#nr.stops+1]=reason

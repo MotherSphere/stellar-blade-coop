@@ -1345,6 +1345,8 @@ function Run.new(o)
     function self.running() return r~=nil and r.s.phase~='result' end
     -- The run's phase, nil when none: Roxanne's booking holds while a host's run is in 'ask'.
     function self.phase() return r and r.s.phase or nil end
+    -- The Beta Seeds wallet for other modules (wiring.lua's seeds export): points() and change(delta), the shop's.
+    function self.seeds() return {points=shop.points,change=shop.change} end
     return self
 end
 return Run
