@@ -342,6 +342,10 @@ function Studio.new(o)
                 -- Our mesh still on it: its own given back. Else SB dressed it again (a new row's costume): ours
                 -- is dropped with no engine call, so it never puts an older costume over SB's.
                 local plan=c.dress.plan()
+                -- Perf round 14 (run33 09:43:48: 'tick took 85.0 ms ... then eve paint 85.0' as the Drone's list
+                -- closed, SB's own Drone put back in that tick): a comrade's look given back counts as its wear (SPLIT:
+                -- EVE's paint waits for the next tick) and the slow line names it.
+                wore,what=true,'comrade back '..c.kind
                 if plan and plan.body and mesh_of(body)==plan.body.mesh then c.dress.off() else c.new() end
                 c.on=nil
                 log(c.kind..": SB's own "..c.name..' back on '..c.comp)
@@ -706,6 +710,7 @@ function Studio.new(o)
     -- A walk for the studio only while the page shows a look of ours or a comrade's list (choices, a hover): a saved
     -- comrade choice alone never walks (FindAllOf walks every object; the tick runs each frame, menu open or not).
     local full_tick,eve_tick
+    local split_said=false -- Perf round 14: the comrade tick's split said once.
     local function tick()
         local a=(choices or hovered()) and studio() or live()
         t_found=clock()
@@ -778,6 +783,14 @@ function Studio.new(o)
             full_i=full_i%#comrades+1
             local c=comrades[full_i]
             if not (c.on or c.hover~=nil or want_of(c)~=c.on) then comrade_tick(c,a); full_n=full_n+1; break end
+        end
+        -- Perf round 14: a comrade's wear or look given back in this tick (SPLIT): EVE's tick at the next one.
+        if eve==nil and Studio.SPLIT and wore then
+            if not split_said then
+                split_said=true
+                log("studio: a comrade's wear or its own look back has its tick, EVE's at the next (perf round 14)")
+            end
+            return false
         end
         if eve==nil then eve=eve_tick(a) end
         return eve and full_n>=stock

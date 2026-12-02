@@ -964,6 +964,33 @@ run('studio_test', {
         eq(path(lily), LILY_OWN, "SB's row: SB's own Lily back")
         eq(path(w.s1.MeshBody), OWN, 'EVE still untouched')
     end),
+    -- Perf round 14 (run33 09:43:48: 'studio: tick took 85.0 ms ... then eve paint 85.0' as the Drone's list closed):
+    -- with SPLIT a comrade's own look given back has its tick (the slow line names it); EVE's tick comes at the next.
+    a_comrade_back_has_its_own_tick = done(function()
+        local w = world({split = true})
+        local lily = w.s1.Lily_Mesh_Body
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 8 do w.studio.tick() end
+        w.studio.lily('l.suit')
+        for _ = 1, 4 do w.studio.tick() end
+        eq(path(lily), LSUIT, 'the preview on')
+        local set = lily.SetSkeletalMesh
+        lily.SetSkeletalMesh = function(self, m) w.now = w.now + 0.05; return set(self, m) end -- SB's own: 50 ms.
+        w.studio.lily(nil)
+        w.studio.tick()
+        lily.SetSkeletalMesh = set
+        eq(path(lily), LILY_OWN, "SB's own Lily back")
+        local named = 0
+        for _, l in ipairs(w.log) do
+            if l:find('^studio: tick took [%d.]+ ms: studio [%d.]+, values [%d.]+, then comrade back lily [%d.]+$') then
+                named = named + 1
+            end
+        end
+        eq(named, 1, 'the slow tick names the look given back')
+        eq(count(w, "studio: a comrade's wear or its own look back has its tick, EVE's at the next (perf round 14)"), 1)
+        w.studio.tick()
+        eq(path(w.s1.MeshBody), SUIT, "EVE's look kept")
+    end),
     -- Wear keeps the outfit as Lily's closet choice in its own file; it shows whenever Lily shows; Unequip gives SB's
     -- Lily back and clears the file; a new Lua load wears the kept choice.
     a_lily_wear_is_kept = done(function()
