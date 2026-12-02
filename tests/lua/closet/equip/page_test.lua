@@ -2776,11 +2776,19 @@ return run('page', {
         L.pointer = L.n
         p.click('left')
         eq(#s.wears, wears + 1, 'the pointer over our row: worn') same(map(s.wears[#s.wears]), {FullOutfit = 'x'})
+        -- Review of 15562bea: SB's window behind another one, then the click that brings it to the front: the bind's
+        -- click while away, then a counted click in EquipPage.FRONT s. Neither wears nor takes off.
         s.clicking = true; s.now = 1; p.tick()
         s.clicking = nil; s.now = 2; p.tick()
+        eq(p.click('left'), true)
+        eq(#s.wears, wears + 1, 'away: nothing worn') eq(s.offs, 0, 'away: nothing taken off')
+        eq(count(s.logs, "equip: a click on the suit list acts on nothing: it brought SB's window to the front (B40)"), 1)
         s.clicking = true; s.now = 3; p.tick()
-        p.click('left')
-        eq(#s.wears, wears + 1, 'the click that brought the window to the front: nothing')
+        s.clicks = 1; s.now = 3.1; p.tick()
+        eq(s.clicks, 0, 'the count read')
+        eq(#s.wears, wears + 1, 'the click that brought the window to the front: nothing') eq(s.offs, 0)
+        s.clicks = 1; s.now = 3 + EquipPage.FRONT + 0.1; p.tick()
+        eq(s.offs, 1, 'a click after it: our worn row under the pointer taken off')
     end,
     -- B37b (run34: on Lily's list our row 'Lily - FFXV Cindy' was worn and drew SB's E marker, yet the panel showed no
     -- Equipped badge and SB's bar said Equip): SB draws a row past its own as one not worn [V Ghidra 26123051:
