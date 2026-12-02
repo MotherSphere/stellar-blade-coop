@@ -6,15 +6,15 @@
 // row; donor equal to name: that row patched in place) with the fields below. docs/README.md, "Matrix XIII's world
 // rows", says what each batch holds.
 //
-// The mxiii batch (kMxiiiRecipe, with its own patches) holds the 8 rows the cut dungeon's first zone lacks for a camp
-// of its own (coop mxiii, world/maps/matrix13/level/travel.lua): ZoneCampTable DLC02_10_Camp_01 (280001, a copy of
+// The mxiii batch (kMxiiiRecipe, with its own patches) holds the 8 rows the cut area's first zone lacks for a camp of
+// its own (coop mxiii, world/maps/matrix13/level/travel.lua): ZoneCampTable DLC02_10_Camp_01 (280001, a copy of
 // ME01_Camp_03 that the camp list shows once activated) and 7 ZoneEnvSpawnTable rows in Zone_DLC02_10 whose TargetCamp
 // names that camp (2800032900 to 2800032906, copies of the DLC02_10 camp kit's rows 420 to 426): DLC02_10_EnvS_900
 // leads SB's camp travel there, and the camp's 7 rows bind by name the kit the test pak places in its MXIII_Camps_A
 // level, in the two zone tables only it writes. Then 2 rows give zone 30 a camp with no kit (coop mxiii 30):
 // ZoneCampTable DLC02_30_Camp_01 (281001, a copy of ME03_Camp_03) and DLC02_30_EnvS_900 (2810032900,
 // DLC02_10_EnvS_900's recipe in Zone_DLC02_30). After them it patches 5 shipped ZoneTriggerTable rows in place, the
-// table only it reads, so the zone 20 waves and the zone 40 chains of spawns fire without the dungeon's own props.
+// table only it reads, so the zone 20 waves and the zone 40 chains of spawns fire without the area's own props.
 //
 // Nine batches, each its own ask so a refusal in one never stops another: mxrecords (last), mxiii, mxspawn, mxenv,
 // mxupper, mxmiddle, mxlower, mxlily (Lily's menu in this world: three IsInWorld conditions and three groups of her

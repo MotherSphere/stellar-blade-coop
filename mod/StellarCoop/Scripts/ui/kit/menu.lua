@@ -17,7 +17,8 @@
 -- coop-settings.txt (core/link.lua keeps the file as it was as coop-settings.old.txt) and applies at once, except the
 -- reload rows of ui/kit/model.lua (name_tag, gun_mode and gun_key), which wait for the next load; a key row takes the
 -- next F-key pressed (capture), checked against the other keys, or with
--- Enter (Space, the pad's A) its default again; Reset all keys (a second Select) puts every key back. Each 250 ms
+-- Enter (Space, the pad's A) its default again; Reset all keys (a second Select) puts every key back, in effect at once
+-- but gun_key: gun mode reads it at its next load only (fight/gunmode/mode.lua). No note says so. Each 250 ms
 -- while open: the status line, the rows of the session's state and, unless a row said something, the newest notice (the
 -- feed hides under the menu); the world gone, the game paused or showing the mouse cursor (UI-DESIGN 7.4), or the kit
 -- off, it closes. The game's input comes back 150 ms after a close, so the key that closed it (Esc would open the pause

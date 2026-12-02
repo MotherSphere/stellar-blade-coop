@@ -13,6 +13,7 @@ row."""
 import copy
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -25,12 +26,29 @@ spec.loader.exec_module(gen)
 # 1. The tree's generated files are what the data gives.
 done = subprocess.run([sys.executable, ROOT / 'tools/mxiii_rows.py', '--check'], capture_output=True, text=True)
 assert done.returncode == 0, done.stderr
+# The owner calls Matrix XIII an area, never a dungeon: the header's text says so too.
+assert 'dungeon' not in ' '.join(gen.HEAD).lower()
 
 data = json.loads((ROOT / 'data/mxiii-world.json').read_text())
 gen.check(data)
 words = [b['word'] for b in data['batches']]
 assert words == ['mxiii', 'mxspawn', 'mxenv', 'mxupper', 'mxmiddle', 'mxlower', 'mxlily', 'mxnames', 'mxrecords'], words
 rows = {(r['table'], r['name']): r for b in data['batches'] if b['word'] != 'mxnames' for r in b['rows']}
+# The docs quote batches' describe lines (rows.h) with the data's counts: rows, added, patched in place. A line with
+# no batch word is the mxiii batch's.
+batch = {b['word']: b['rows'] for b in data['batches']}
+for page in ('docs/world/matrix13.md', 'docs/world/matrix13-internals.md'):
+    said = re.findall(r"(?:(\w+) rows: )?(\d+)/(\d+) in, (\d+) added through SB's AddRow 0x1441815b0 and (\d+) shipped",
+                      (ROOT / page).read_text())
+    assert said, page
+    for word, *counts in said:
+        got = batch[word or 'mxiii']
+        patched = sum(r['donor'] == r['name'] for r in got)
+        want = (len(got), len(got), len(got) - patched, patched)
+        assert tuple(map(int, counts)) == want, (page, word, counts, want)
+    # Their coop-status.txt lines too (rows.h's status_line): <word>=rows added=<N>/<N>.
+    for word, *counts in re.findall(r'(\w+)=rows added=(\d+)/(\d+)', (ROOT / page).read_text()):
+        assert tuple(map(int, counts)) == (len(batch[word]),) * 2, (page, word, counts)
 
 
 def refused(change):
@@ -75,7 +93,7 @@ for r in names:
 assert '{u"MX13_Region", ' in text and text.count('{u"MX13_') == 12
 assert not [f for r in rows.values() for f, _, _ in r['set'] if f in ('CampName', 'RegionName')]
 
-# 2c. Lily's menu: the three IsInWorld rows name the dungeon's world, each group of the Great Desert branch turns to OR
+# 2c. Lily's menu: the three IsInWorld rows name the area's world, each group of the Great Desert branch turns to OR
 # (one of its two conditions is that world's, the other the Great Desert actor), shipped rows on their own IDs.
 lily = {r['name']: r for b in data['batches'] if b['word'] == 'mxlily' for r in b['rows']}
 P = 'Xion01_NPC_Lily_01_'

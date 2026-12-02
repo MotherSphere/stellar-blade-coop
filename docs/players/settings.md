@@ -333,6 +333,9 @@ Rules:
   works.
 - A file with no `gun_key` line whose other keys already use `F4`: `gun_key` reads `none` the same way, for example
   `[StellarCoop] settings: F4 is leave_key: gun_key has no key`. `coop gun` and a tap of D-pad Right still work.
+- A file with no `emote_key` line whose other keys already use `F2`: `emote_key` reads `none` the same way, for
+  example `[StellarCoop] settings: F2 is status_key: emote_key has no key`. `coop emote` and D-pad Left held still
+  play the emotes.
 - A file with no `closet_key` line whose other keys already use `F1`: `closet_key` reads `none` the same way, for
   example `[StellarCoop] settings: F1 is status_key: closet_key has no key`. `coop closet menu` and a tap of D-pad Left
   still open the closet menu.

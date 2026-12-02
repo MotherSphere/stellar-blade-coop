@@ -10,9 +10,10 @@
 -- Travel, Repair and End rows. Picking it plays her goodbye, then the prologue talk
 -- (world/maps/matrix13/quest/subtitles.lua), then completes the prologue and starts the mod's long quest "On Time"
 -- (Quest_Sub_MX13_01, QuestTable 163) and sends EVE into Matrix XIII through coop mxiii's camp travel (the Tetrapod
--- camp DLC02_00_Camp_00, beside the area's Lily, on the v4 pak). On Time has six steps: reach the station (M01) and
--- zones 2 to 4 (M02 to M04, each SB's own EnterZone), the Fusion Drive room in zone 4 (M05, which this file completes),
--- and telling Lily (M06), when her row returns as "About Matrix 13" and plays the end talk. The pieces, in order:
+-- camp DLC02_00_Camp_00, beside the area's Lily; travel.lua refuses a test pak before v5). On Time has six steps:
+-- reach the station (M01) and zones 2 to 4 (M02 to M04, each SB's own EnterZone), the Fusion Drive room in zone 4 (M05,
+-- which this file completes), and telling Lily (M06), when her row returns as "About Matrix 13" and plays the end talk.
+-- The pieces, in order:
 -- - The signal rows (world/maps/matrix13/signal_rows.h's kSignalRecipe, through core/enemy.lua's rows flow and read
 --   back): both quests' rows (8 target filters, 7 tasks, 7 groups, the two quests), then Lily's borrowed choice row
 --   TS_GoToTest_2 patched in place (the game's own Phase 5 condition Xion_10_Condition_051, shown or hidden, priority

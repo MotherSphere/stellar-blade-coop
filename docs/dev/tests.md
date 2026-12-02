@@ -24,14 +24,15 @@ clone made before that file keeps its CRLF files. With no uncommitted changes, `
 
 ## Lua tests
 
-The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`, `others`, `park`, `ride`, `rig`,
-`stand`; `core/`: `actors`, `actors_of`, `class_at`, `effect`, `enemy`, `items`, `keep`, `keybind`, `line`, `link`,
-`mask`, `pak_gate`, `picks`, `player`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`, `where`, `worlds`;
-`fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`, `flight`,
-`glide`, `off`, `wear`, `wiring`;
+The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`, `others`, `paint`, `park`, `ride`,
+`rig`, `stand`; `core/`: `actors`, `actors_of`, `class_at`, `effect`, `enemy`, `items`, `keep`, `keybind`, `line`,
+`link`, `mask`, `pak_gate`, `picks`, `player`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`, `where`,
+`worlds`; `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`,
+`flight`, `glide`, `off`, `wear`, `wiring`; `eve/ui/`: `tools`, `wheel`; `fight/bosses/ui/`: `viewer`;
 `closet/`: `camera`, `closet`, `cns_import`, `colour`, `dress`, `fits`, `hud`, `json`, `lights`, `menu`, `model`,
-`off`, `options`, `packs`, `presets`, `probe`, `shape`, `slots`, `thumbs`, `wiring`; `cutmenus/`: `devmenu`,
-`mailbox`, `off`; `story/scenes/`: `lines`, `off`, `scene`; `fight/enemies/`: `off`, `wiring`, `wiring_notices`;
+`off`, `options`, `packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `wiring`; `closet/head/`:
+`made`, `stock`, `wear`; `cutmenus/`: `devmenu`, `mailbox`, `off`; `cutmenus/ui/`: `devmenu`; `story/scenes/`:
+`lines`, `off`, `scene`; `fight/enemies/`: `off`, `spectate`, `wiring`, `wiring_notices`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
 `fishing`, `guide`, `gun`, `idle`, `input`, `keep`, `loader`, `match`, `menu`, `pass`, `photohunt`, `race_match`,
@@ -54,9 +55,10 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `online/saves/`: `off`, `saves`; `online/session/`: `booth`, `chat`, `commands`, `join`, `off`,
 `wiring_cycle`, `wiring_dlc`; `online/session/ui/`: `create`, `create_model`, `sessions`, `sessions_model`;
 `world/daynight/`: `daynight`, `off`, `rule`, `wiring`; `story/together/`: `off`, `snapshot`, `wiring`, `wiring_dump`;
-`ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`;
-`ui/text/`: `culture`;
-`world/objects/`: `off`, `wiring`;
+`ui/`: `text`; `ui/kit/`: `guide`, `hud_parts`, `kit`, `model`, `notice`, `online_model`, `online_page`, `pause_tab`,
+`wheel`; `ui/text/`: `culture`;
+`world/objects/`: `off`, `wiring`; `world/teamshop/`: `off`, `shop`; `world/xionlift/`: `lift`, `off`, `spot`, `wiring`,
+`xionlift`;
 `fight/gunmode/`: `aimrot`, `cost`, `dpad`, `engine`, `g1_gates`, `helpers`, `ik_pin`, `input_memo`, `laser`, `morph`,
 `nikke`, `off`, `release`, `rifle_frame`, `state`, `stock`, `stop`, `texts`, `v4_rules`)
 run the scripts, with fake UE4SS objects for those that call the engine. In the capture test, any write to the fake EVE
@@ -414,7 +416,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `engine=off` line (another build, an engine fault, `coop_off`) with its reason alone in the log line and after 40
   passes with no progress; 128 paths at most; `LoadAsset` and `StaticFindObject` never called; `main/keep_test` the
   keep set up by `main.lua` with the link, `coop-keep.txt` written by the 250 ms pass and the pass that turns it off
-  after `coop off`;
+  after `coop off`. It also reads `kMaxPaths` in `game/keep.h` and checks that `Keep.MAX` is the same. The paths the
+  modules want while `main.lua` builds them fit in it, with no path refused. Most modules are fakes in
+  `main/fixture.lua`, so that count covers only the real ones the fixture loads (53 paths today);
 - `core/class_at_test` covers `object_at`: no walk before the proof, the soft object path once proven, the walk once the
   proof failed; `core/actors_test` a path the keep serves never loaded by `Doro.resolve` (nil when it is missing), the
   find and the load as before until the keep is ready; `story/scenes/scene_test` Lily's five assets wanted, `ready()`
@@ -649,7 +653,10 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `quests_asks`, `world_asks`, `scenes_asks`, `puppet.active`, `ghost_start`, `race.armed` (in the pass and in the
   frame), `sbo.active` (before and after `coop off`), `group.photo`, `group.cut`, `booth.near`, `hud.marking`,
   `photo_pause` and `puppet.rebuild` each raise in two runs of their loop: no error leaves the loop and one line is
-  logged under the module's name;
+  logged under the module's name. So do `chat.fail` after a line `link.say` refused, the four `is_open` reads given to
+  the menu's slow pass (`box`, `code_box`, `approval`, `saves_ui`) and, in the frame after Enter asked for the chat's
+  box, `approval.is_open`, `lobby.is_open` and `box.open`. Each run still reaches the menu's slow pass or the end of
+  the frame;
 - `main/boot_test` checks that the usage line names `coop guide`, `coop teamshop` and `coop spectate`, which
   `docs/usage.md` lists as player commands;
 - `main/loader_test` covers `main/loader.lua` alone with fake modules: every export the stub before any `new` runs (also
@@ -831,6 +838,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   loaded or EVE is too far, one spawn a load, a guard kept after a Lua reload, none after `coop recruiter off`). It
   checks the arm call right after the spawn and at a guard already there, before any check. It runs the looks every 3 s
   until +30 s with a guard who comes at +9 s, one who never comes and one 4 m off the point;
+- `online/modes/nightop/recruiter_text_test` also checks that `ui/text/culture.lua`'s `CULTURES` holds exactly the
+  culture names of the recruiter's `TEXT`, the names `ui/text_test` reads;
 - `ui/kit/wheel_test` covers the wheel (`ui/kit/wheel.lua`) on a fake kit: the slot under a direction for 3 to 6
   slots, the stick's sectors, the pages split (11 emotes as 6 and 5), the game's piece sizes and pivots at 80 %, the
   open (the input taken with no cursor, the mouse centred), pointing with the stick and the mouse (past 60 units, once
@@ -919,7 +928,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   card's title line and target rows (the longest target name with two-digit numbers, a taker's name cut to 19
   columns), its last line and the result panel's heading, line and notes stay within their columns. The pause menu's
   Online page has a word for each category and section of `ui/kit/online_model.lua` and for no other id; in every
-  language a category's word fits the page's list item (16 columns), a section's word fits 40;
+  language a category's word fits the page's list item (16 columns), a section's word fits 40. The culture names come
+  from `ui/text/culture.lua`'s `CULTURES`, a shared piece, not from a module's file;
 - `online/lobby/arrival_test` covers the hold at a lobby arrival: nothing without a lobby warp or before its new
   controller; SB's black up and the kit veiled at the next pass; held while anything is missing, then lifted once with
   one line; the 8 s cap, which lifts whatever is missing and names it, also when the missing items cannot be read; a
@@ -2164,7 +2174,20 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   text files and subprocess text in cp1252, `\n` written as CRLF and no `signal.alarm`. Symbolic links are first
   refused with WinError 1314 (Windows without Developer Mode), then allowed where this machine can make links. Without
   them, `install_test.py` and `save_guard_test.py` print a `not tested` line for each check they skip. Paths keep the
-  separators of the machine that runs it.
+  separators of the machine that runs it;
+- `closet_icons_test.py`: Stellar Closet's glyphs. Each SVG in `tools/closet_icons/svg/` has its PNG in
+  `mod/StellarCoop/Scripts/closet/ui/icons/` and each PNG has its SVG (54 of them). A PNG is 8-bit RGBA at the size
+  `render.py` gives it: 64 px for a small glyph, 256 px for a tile glyph. An SVG has the 256 viewBox, the stroke width
+  of its kind (16 small, 8 tile), round caps and joins and no text. It reads the PNG header with `struct`, so it needs
+  no Pillow;
+- `new_module_test.py`: `tools/new_module.py` on a copy of the trees it edits, in a temporary folder. Each refusal
+  exits with 2 and changes nothing. `--dry-run` changes nothing either. Then it makes a Lua module
+  (`world/nm_lanterns`) and a native one in a nested category (`online/modes/nm_duel`) and checks every file and
+  registration. The tool's own checks pass on the copy (`modules_test.py` and the module's Lua tests). Each file it
+  writes has LF ends. Part 11 of `install_test.py`, the shipped list, passes on the copy.
+
+`tests/wine/smoke.cpp` is run by hand through `tools/wine_smoke.py` ([Building](building.md#toolswine_smokepy)). It is
+outside the gate: `tools/install.py` does not run it.
 
 ## Grouped game test: travel, camp rests and solo areas
 
