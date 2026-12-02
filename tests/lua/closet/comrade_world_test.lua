@@ -191,6 +191,20 @@ run('comrade_world_test', {
         w.L.tick()
         eq(path(w.lily.body), NEW_COSTUME, "SB's newest costume back, not the older one")
     end),
+    -- Perf round 11 (run31: lily world 0.3 KB a pass): an unchanged world Lily rests a whole second between reads;
+    -- SB's equip of her costume (seek) reads at the next tick.
+    a_rested_lily_reads_once_a_second_and_at_once_after_an_sb_equip = done(function()
+        local w = world({worn = 'l.suit'})
+        w.L.tick() w.L.tick()
+        eq(require('closet.comrade_world').READ, 1)
+        eq(count(w, 'lily: world look rests 1.0 s between reads (perf round 11)'), 1)
+        w.lily.body.SkeletalMesh = w.assets[NEW_COSTUME]
+        w.now = w.now + 0.5 w.L.tick()
+        eq(path(w.lily.body), NEW_COSTUME, 'not read again inside the second')
+        w.L.seek()
+        w.L.tick() w.L.tick()
+        eq(path(w.lily.body), LSUIT, "worn again at once after SB's equip")
+    end),
     a_map_change_finds_her_again = done(function()
         local w = world({worn = 'l.suit'})
         w.L.tick()

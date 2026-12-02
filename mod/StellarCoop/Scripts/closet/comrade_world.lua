@@ -38,7 +38,9 @@ ComradeWorld.CLASS='/Script/SB.SBCharacter'
 ComradeWorld.CANDIDATES=16 -- Candidates logged at most per map.
 -- Perf round 9 (run23: lily world 0.3 KB a pass idle): s between two reads of its name, body mesh and parts while its
 -- choice, look, palette and options stay the same. SB dressing it again is seen within it.
-ComradeWorld.READ=0.1
+-- Perf round 11 (run31: lily, adam and drone world 0.3 KB a pass each, in gameplay and in the menu): 1 s, not 0.1 s.
+-- SB's equip of its costume (seek) reads at the next tick.
+ComradeWorld.READ=1
 -- Perf round 10 (run30: 0.3 KB a pass each): s its full name is trusted while its address stays the same.
 ComradeWorld.NAMED=1
 -- shortcut: costumes learnt at most per comrade (Adam has a handful); later ones are not kept. Raise it if one is missed.
@@ -100,6 +102,7 @@ function ComradeWorld.new(o)
     local said,listed=nil,nil -- The last 'no world comrade' why; the player's address whose map's candidates were listed.
     local dress
     local read_at=-math.huge -- Until then a tick with nothing changed (held) reads nothing.
+    local rested=false -- Its first rest was logged.
     local held={} -- The look, palette, options and catalogue the last complete paint covered.
     local learnt,learnt_set={},{} -- Adam's and the Drone's costume packages seen on the studio, in order.
     local function add(p)
@@ -286,9 +289,13 @@ function ComradeWorld.new(o)
         if b1 or b2 then return end
         held.applied,held.words,held.rev,held.changes,held.packs=dress.applied(),wanted(),rev(),changes(),o.fits.PACKS
         read_at=now+ComradeWorld.READ
+        if not rested then
+            rested=true
+            log(('%s: world look rests %.1f s between reads (perf round 11)'):format(kind,ComradeWorld.READ))
+        end
     end
     -- SB equipped one of its costumes (closet/equip/page.lua): the walks start again at the next tick.
-    function self.seek() seek=nil end
+    function self.seek() seek,read_at=nil,-math.huge end
     -- SB's own costume seen on its studio body (closet/equip/studio.lua; Adam and the Drone only): a new one is kept in
     -- its file and the walks start again.
     function self.learn(mesh)
