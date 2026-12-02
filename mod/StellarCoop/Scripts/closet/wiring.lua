@@ -81,7 +81,8 @@ local look_preload -- Below: the restore's async preload of the kept look (perf 
 -- Perf round 15: main/frame.lua calls M.closet.restore once a frame outside the closet pass, then the dress tick calls
 -- it again inside the pass: frames counts the first, so both calls of a frame read one number (the dress's o.frame).
 local frames=0
-M.closet=require('closet.dress').new({preload=function(paths) if look_preload then return look_preload(paths) end end,
+M.closet=require('closet.dress').new({
+    preload=function(paths,what) if look_preload then return look_preload(paths,what) end end,
     frame=function() return frames end,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
@@ -560,15 +561,17 @@ end
 -- and callback target, polled STOCK_BUDGET s a pass for at most RESTORE_WAIT s, as the stock preload above (its own
 -- LatentInfo UUIDs from RESTORE_UUID, none of the stock's). nil (worn at once): no EVE, no route.
 local RESTORE_WAIT,RESTORE_UUID=5,1000000
-function look_preload(paths)
+-- Perf round 15: the dress's mix again asks through it too (what: 'closet mix again'). Each ask of the Lua load takes
+-- a UUID of its own: an action of an earlier call may still wait in a paused world.
+local uuid=RESTORE_UUID
+function look_preload(paths,what)
     if not (Stock.preload and Studio.load_async and Studio.done_loading) then return nil end
     local U=require('core.unreal')
     local pc=U.controller()
     local eve=pc and U.valid(pc:K2_GetPawn())
     if not eve then return nil end
-    local uuid=RESTORE_UUID
     local function find(p) return stock_find(p,pc) end
-    return Stock.preload({what='closet restore',
+    return Stock.preload({what=what or 'closet restore',
         wanted=function()
             local out={}
             for _,p in ipairs(paths) do

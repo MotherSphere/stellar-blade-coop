@@ -1076,6 +1076,44 @@ local tests = {
         eq(w.eve.Mesh.SkeletalMesh.path, KS, 'mix back at once')
         ok(w.eve.Mesh.hidden['0:3'], 'jacket hidden again')
     end,
+    -- Perf round 15 (run34 12:44:10.6: 'the game changed EVE ...: mix again' wore with 'loads 94.0', a 213 ms pass):
+    -- with a preload route the mix again asks the look's meshes async first, polled each frame; the look goes on at the
+    -- frame after the preload ended. A wear meanwhile drops it. No route: at once, as before.
+    a_mix_again_asks_the_look_async_first = function()
+        local w = world()
+        local asked, steps, ends = nil, 0, 3
+        w.d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+            clock = function() return w.now end, paused = function() return false end,
+            preload = function(paths)
+                asked, steps = paths, 0
+                return function() steps = steps + 1; return steps >= ends end
+            end})
+        assert(w.d.wear({{fit = 'AiK_CH27_14595', slots = {'Chest'}}, {fit = 'AiK_CH46_xSH_14462',
+            slots = {'Shoes'}}}))
+        w.eve.comps[2]:K2_DestroyComponent()
+        w.eve.Mesh:SetSkeletalMesh(w.assets[OWN])
+        second(w) second(w)
+        ok(logged(w, "mix again: the look's meshes asked async first, worn at a frame after they are in (perf round 15)"))
+        local has = false
+        for _, p in ipairs(asked or {}) do has = has or p == KS end
+        ok(has, "the body's mesh asked")
+        eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'not worn while it loads')
+        w.d.tick() w.d.tick() w.d.tick()
+        eq(steps, 3, 'a step a frame') eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'the preload ended: worn at the next frame')
+        w.d.tick()
+        eq(w.eve.Mesh.SkeletalMesh.path, KS, 'mixed again') eq(#w.eve.comps, 2)
+        ok(w.file:find('AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes', 1, true), 'choices kept after mix again')
+        -- A wear while it loads drops it.
+        w.eve.comps[2]:K2_DestroyComponent()
+        w.eve.Mesh:SetSkeletalMesh(w.assets[OWN])
+        ends = 100
+        second(w) second(w)
+        eq(steps, 0, 'asked again')
+        assert(w.d.wear({{fit = 'AiK_CH46_xSH_14462', slots = {'Shoes'}}}))
+        local n = steps
+        w.d.tick() w.d.tick()
+        eq(steps, n, 'dropped by the wear')
+    end,
     a_map_load_gets_the_mix_again = function()
         local w = world()
         assert(w.d.wear({{fit = 'AiK_CH27_14595', slots = {'Chest'}}, {fit = 'AiK_CH46_xSH_14462',

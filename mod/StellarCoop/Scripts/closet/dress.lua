@@ -492,6 +492,8 @@ function Dress.new(o)
     -- Perf round 15: the frame (o.frame) the restore's last stage ran in; its leftovers taken off and its head pieces
     -- worn for the try going on.
     local stage_at,undone,head_on=nil,false,false
+    -- Perf round 15: the watchdog's mix again waiting for its preload ({plan, choices, kept, of=state, step}), or nil.
+    local again=nil
     local head_kept,restoring=false,false -- head.restore called this Lua load; restore's apply going on.
     local pending,tries,retry_at=nil,0,0 -- The kept line's fields once read; restore's failed wears; its next try.
     local bare,left_out=false,{} -- Restore wears without head pieces (after RETRIES head refusals); the ones said.
@@ -1057,22 +1059,26 @@ function Dress.new(o)
     -- (its pack removed) is left out the same way, logged; the rest is worn.
     -- Perf round 14: the meshes the kept words would load (each fit's, the plan's body and added meshes) and the
     -- skeleton Dress.SKELETONS puts on one, each once.
-    local function look_paths(kept)
+    -- paths_of(choices, plan): the same for choices already parsed and their plan (or nil).
+    local function paths_of(choices,plan)
         local out,seen={},{}
         local function add(p)
             if type(p)=='string' and p~='' and not seen[p] then seen[p]=true; out[#out+1]=p end
             if Dress.SKELETONS[p] and not seen[Dress.SKELETONS[p]] then add(Dress.SKELETONS[p]) end
         end
-        local words={}
-        for x in kept:gmatch('%S+') do words[#words+1]=x end
-        local choices=Dress.parse(words)
         for _,c in ipairs(choices or {}) do local fit=fits.get(c.fit); add(fit and fit.Mesh) end
-        local ok,plan=pcall(Dress.plan,choices or {},fits,mode,toggles())
-        if ok and plan then
+        if plan then
             add(plan.body and plan.body.mesh)
             for _,a in ipairs(plan.added or {}) do add(a.mesh) end
         end
         return out
+    end
+    local function look_paths(kept)
+        local words={}
+        for x in kept:gmatch('%S+') do words[#words+1]=x end
+        local choices=Dress.parse(words)
+        local ok,plan=pcall(Dress.plan,choices or {},fits,mode,toggles())
+        return paths_of(choices,ok and plan or nil)
     end
     function self.restore()
         if restored then return end
@@ -1175,10 +1181,26 @@ function Dress.new(o)
     function self.tick()
         if not restored then self.restore() end
         -- No plan: her own look previewed, nothing mixed. Stopped: an outside fight over the body (below).
-        if not state or not state.plan or state.stopped then return end
+        if not state or not state.plan or state.stopped then again=nil; return end
+        -- Perf round 15: a mix again waits each frame for its preload, then goes on at the frame after it ended (a wear
+        -- or off since drops it).
+        if again then
+            if again.of~=state or state.paused then again=nil
+            elseif again.step then
+                local fine,ended=pcall(again.step)
+                if not fine or ended then again.step=nil end
+                return
+            elseif not paused() then
+                local a=again
+                again=nil
+                local ok,why=apply(a.plan,a.choices,a.kept)
+                if not ok then log('mix again failed: '..tostring(why)) end
+                return
+            end
+        end
         local now=clock()
         -- Perf round 9: the second's due first, so paused() (kit.paused, garbage each call) is asked once a second.
-        if now<due or paused() then return end
+        if now<due or paused() or again then return end
         due=now+1
         head.tick()
         if o.watch==false then return end -- The studio: nothing outside changes its body.
@@ -1251,6 +1273,16 @@ function Dress.new(o)
                 plan=forced
                 log('something outside keeps putting '..insisted..' on her body: the look is worn on that body until '
                     ..'the next wear or preview')
+            end
+            -- Perf round 15 (run34 12:44:10.6: 'loads 94.0' in a 213 ms pass, the head part's own re-wear in it too):
+            -- the look's meshes asked async first (o.preload, the restore's route), worn at a frame after they are in.
+            -- No route: at once, as before.
+            local asked,step=false,nil
+            if o.preload then asked,step=pcall(o.preload,paths_of(choices,plan),'closet mix again') end
+            if asked and type(step)=='function' then
+                again={plan=plan,choices=choices,kept=kept,of=state,step=step}
+                log("mix again: the look's meshes asked async first, worn at a frame after they are in (perf round 15)")
+                return
             end
             -- apply keeps the state's own look and sweeps its added meshes (a forced body's plan adds other outfits). A
             -- mix that fails keeps the state: the next second tries again. coop closet off still gives her look back.
