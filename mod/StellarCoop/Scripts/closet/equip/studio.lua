@@ -641,6 +641,7 @@ function Studio.new(o)
                 -- resolves the same '_C').
                 local anim=f.AnimationBP
                 if type(anim)=='string' and anim~='' then add(anim:match('_C$') and anim or anim..'_C') end
+                add(Dress.SKELETONS[f.Mesh]) -- B24: a pack mesh's skeleton put on by Dress.usable, in before the wear.
                 add(f.Mesh)
             end
             local a=Studio.ASYNC and not async_off and #warm_paths>0 and live()

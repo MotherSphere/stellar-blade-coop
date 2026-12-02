@@ -89,8 +89,18 @@ local function resolve(path,cold)
     end)
     return ok and valid(got) or nil
 end
+-- B24: pack meshes cooked against a skeleton path the game does not have, and the game's skeleton they meant. Both
+-- SrPoolStrange meshes import /Game/Art/Character/PC/00_ACC/ACCC_EAR_01/ACC_EAR_01M_Skeleton (three C's: the name map
+-- of their .ucas, read 1 Dec 2026); the game's pakchunk0 directory index has ACC_EAR_01/ACC_EAR_01M_Skeleton and no
+-- ACCC_EAR_01. The failed import leaves the mesh's Skeleton null, so it never passed usable() below.
+-- shortcut: one entry per known broken pack mesh, read from its pack; add a pack here when its line says no skeleton.
+local EAR01='/Game/Art/Character/PC/00_ACC/ACC_EAR_01/ACC_EAR_01M_Skeleton.ACC_EAR_01M_Skeleton'
+Dress.SKELETONS={
+    ['/Game/OutfitMods/SrPoolStrange_CNS_Bayonetta/Earrings/Bayonetta_Earrings.Bayonetta_Earrings']=EAR01,
+    ['/Game/OutfitMods/SrPoolStrange_CNS_SerenaSuccubus/Horns/Serena_Horns.Serena_Horns']=EAR01,
+}
 -- A mesh safe for SetSkeletalMesh, which reads its Skeleton unchecked: a null one is an access violation no pcall
--- catches. Copy of online/partner/puppet.lua's guard.
+-- catches. Copy of online/partner/puppet.lua's guard. A third value names a skeleton put on it (Dress.SKELETONS).
 local function usable(path)
     local mesh=resolve(path)
     if not mesh then return nil,path..' not found' end
@@ -99,6 +109,17 @@ local function usable(path)
         -- Found in memory before it was loaded whole (the Succubus Horns, 27 Nov 2026): a LoadAsset loads it whole.
         pcall(LoadAsset,path)
         ok,skeleton=pcall(function() return mesh.Skeleton end)
+    end
+    local meant=Dress.SKELETONS[path]
+    if not (ok and valid(skeleton)) and meant then
+        local s=resolve(meant)
+        if s then
+            -- The UPROPERTY the failed import left null; the mesh holds the skeleton from now on (no GC).
+            ok,skeleton=pcall(function() mesh.Skeleton=s; return mesh.Skeleton end)
+            if ok and valid(skeleton) then
+                return mesh,nil,path..': its skeleton did not load (a path the game does not have): '..meant..' put on'
+            end
+        end
     end
     if not (ok and valid(skeleton)) then
         -- What loaded and how the read went: two pack pieces read this way in game on 27 Nov 2026.
@@ -876,7 +897,8 @@ function Dress.new(o)
     local skeleton_at,said,broken={},{},{} -- broken: mesh path -> its skeleton did not read at the last ask.
     local function loads(path,what)
         if installed_cache[path]==nil and (skeleton_at[path] or 0)<=os.clock() then
-            local mesh,why=usable(path)
+            local mesh,why,fixed=usable(path)
+            if fixed then log(fixed) end
             local again=not mesh and tostring(why):find('has no skeleton',1,true)~=nil
             if again then skeleton_at[path]=os.clock()+Dress.RETRY else installed_cache[path]=mesh~=nil end
             broken[path]=again or nil

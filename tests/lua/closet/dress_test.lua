@@ -929,6 +929,23 @@ local tests = {
         eq(m, nil)
         ok(why:find(path .. ' has no skeleton (a Class, Skeleton nil)', 1, true), why)
     end,
+    a_pack_mesh_cooked_on_a_missing_skeleton_gets_the_one_it_meant = function()
+        -- B24: the Bayonetta Earrings import ACCC_EAR_01/ACC_EAR_01M_Skeleton, a path the game does not have.
+        local w = world()
+        local Dress = require('closet.dress')
+        local path = '/Game/OutfitMods/SrPoolStrange_CNS_Bayonetta/Earrings/Bayonetta_Earrings.Bayonetta_Earrings'
+        local skel = obj(Dress.SKELETONS[path])
+        w.assets[path] = obj(path)
+        w.assets[Dress.SKELETONS[path]] = skel
+        ok(w.d.loads(path), 'loads')
+        eq(w.assets[path].Skeleton, skel, 'the game skeleton put on')
+        local said = 0
+        for _, line in ipairs(w.log) do if line:find(': its skeleton did not load', 1, true) then said = said + 1 end end
+        eq(said, 1, 'said once')
+        w.assets[path].Skeleton = nil
+        local m = Dress.usable('/Game/OutfitMods/P/Other.Other')
+        eq(m, nil, 'a mesh not in the list keeps the guard')
+    end,
     plan_puts_the_shoes_outfit_on_the_body = function()
         local Dress = require('closet.dress')
         local plan = assert(Dress.plan({{fit = 'AiK_CH27_14595', slots = {'Chest', 'Legs'}},
