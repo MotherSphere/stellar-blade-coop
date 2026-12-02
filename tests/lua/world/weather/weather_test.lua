@@ -91,9 +91,13 @@ do
         parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
     why='clock'; eve={at=0x430,map='/game/art/bg/worldmap/level_p/b07'}; Q.slow(false)
     assert(got[1].snow==0.6 and got[1].amount==0 and got[1].wind==0.24)
+    assert(got[1].clouds==0.6,'Snow thickens the clouds')
     line='wx=on r=xion k=rain a=0.500 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
     eve={at=0x440,map='/game/sbo_world/xion_p'}; Q.slow(false)
-    assert(got[2].snow==0 and got[2].amount==0.5)
+    assert(got[2].snow==0 and got[2].amount==0.5 and got[2].clouds==0.5)
+    line='wx=on r=xion k=wind a=0.800 w=0.800 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
+    eve={at=0x450,map='/game/sbo_world/xion_p'}; Q.slow(false)
+    assert(got[3].clouds==0 and got[3].wind==0.8,'Wind alone brings no clouds')
 end
 -- coop weather bench, solo only: each kind set for 2 game hours, 60 s of ramp, then weather bench starts the measured
 -- window; 60 s later one log line with the wxt= numbers and the next kind; weather clear and a done line after toxic.

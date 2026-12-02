@@ -11,7 +11,8 @@
 -- the wet part's (UWorld.SpawnActor and AActor.K2_AttachToActor for SB's rain volume, EVE's IsInsideRainVol read by
 -- reflection, SpawnSystemAttached on her Mesh, UKismetMaterialLibrary.Set/GetScalarParameterValue on the kept
 -- GlobalMaterialParameterCollection) and the wind part's (SetScalarParameterValue on the kept MPC_WindParam and
--- MPC_MW_Wind, SpawnSound2D for the howl).
+-- MPC_MW_Wind, SpawnSound2D for the howl) and the cloud part's (each SkyCreator found through the class hash as
+-- day/night finds them, its WeatherSettings.VolumetricCloudSettings read by reflection, SetVolumetricCloudSettings).
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -23,6 +24,7 @@ local Rain=require('world.weather.rain.rain')
 local Storm=require('world.weather.storm.storm')
 local Wet=require('world.weather.rain.wet')
 local Wind=require('world.weather.air.wind')
+local Clouds=require('world.weather.air.clouds')
 Keep.want({Rain.SYSTEM,Rain.DROPS})
 Keep.want(Storm.PATHS)
 Keep.want(Wet.PATHS)
@@ -112,6 +114,24 @@ local wind=Wind.new({log=M.log,asset=kept,
     end) end,
     valid=function(c) return try(U.valid,c)~=nil end,
     destroy=function(c) pcall(function() c:Stop(); c:K2_DestroyComponent(c) end) end})
+local COLOURS={Albedo=true,AlbedoBottom=true,NightEmissive=true}
+local clouds=Clouds.new({log=M.log,
+    list=function() return try(function()
+        local e=eve()
+        return e and (U.actors_of(U.find('/Script/SkyCreatorPlugin.SkyCreator'),'SkyCreator',e)) or {}
+    end) or {} end,
+    address=function(a) return try(U.address,a) end,
+    read=function(a) return try(function()
+        local v=a.WeatherSettings.VolumetricCloudSettings
+        local t={}
+        for _,f in ipairs(Clouds.FIELDS) do
+            local x=v[f]
+            t[f]=COLOURS[f] and {R=x.R,G=x.G,B=x.B,A=x.A} or x
+        end
+        return t
+    end) end,
+    call=function(a,block) pcall(function() a:SetVolumetricCloudSettings(block) end) end,
+    valid=function(a) return try(U.valid,a)~=nil end})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -124,7 +144,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    tell=M.tell,parts={rain,fog,storm,wet,wind}})
+    tell=M.tell,parts={rain,fog,storm,wet,wind,clouds}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }
