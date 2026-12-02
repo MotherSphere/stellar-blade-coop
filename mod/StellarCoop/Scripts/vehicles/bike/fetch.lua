@@ -14,8 +14,9 @@
 -- (0x141b0cc60, vtable slot 1) finds the bucket by type and GUID (FUN_141ad8490) and removes by alias, or does nothing
 -- without a bucket. So the count is the only answer: a remove taken after SETTLE s of play is late (logged) and pays as
 -- any other. SB's logic stops while the game is paused, so paused time does not count. After SETTLE+LATE s of play
--- with no fall the payment failed and nothing was taken. After the remove a read with no answer in READ s or a read
--- that fails goes again; before it, either is failed. The engine line holds the last items answer only, which coop
+-- with no fall the payment failed. Where SB's logic runs its queue was not read, so a remove still queued then may take
+-- the money later; betacrystal she picks up meanwhile can also hide the fall. After the remove a read with no answer in
+-- READ s or a read that fails goes again; before it, either is failed. The engine line holds the last items answer only, which coop
 -- gift's reads share, so a read with no answer in LOST s goes again with its number. One payment at a time; nothing of
 -- it is kept across Lua loads.
 -- Called here: the player controller's ItemBucketItemRemove request, on bucket type 1, EVE's GUID, BetaCrystal and
@@ -80,10 +81,11 @@ function Fetch.new(o)
             if s.played>Fetch.SETTLE then log(('remove taken late: after %.1f s of play'):format(s.played)) end
             return done('paid')
         end
-        if have then s.now=have elseif none then s.now=none end
+        -- The last count read stays for the end line; a failed read replaces only a missing count.
+        if have then s.now=have elseif none and math.type(s.now)~='integer' then s.now=none end
         if s.played>=Fetch.SETTLE+Fetch.LATE then
             return done('failed',math.type(s.now)=='integer'
-                and ('the count did not fall by %d in %d s of play (%d before, %d now): nothing was taken'):format(
+                and ('the count did not fall by %d in %d s of play (%d before, %d now)'):format(
                     Fetch.PRICE,Fetch.SETTLE+Fetch.LATE,s.before,s.now)
                 or ('your inventory was not read after the remove (%s): whether %d betacrystal went is not known')
                     :format(s.now or 'no answer',Fetch.PRICE))

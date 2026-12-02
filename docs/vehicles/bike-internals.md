@@ -230,8 +230,13 @@ What SB's photo mode reads of her when it opens, read in Ghidra on build 2612305
 - `0x143f9f070` reads the instance's component (`+0x20`), waits for its evaluation task, then checks the snapshot's
   bone indices against that component's `SkeletalMesh` (`+0x568`): its bone count (`+0x1a0`) and names (`+0x198`).
 
+- The open's other direct calls read no leader either. `0x1420f4580` reads her byte `+0x13d8` and two bytes of the
+  object her virtual at `+0x680` returns. `0x1420f4610` reads her part slots 0, 1 and 14. `0x1423a1930` reads the
+  setting `SBPhotoMode_ForceBlendPhyscisDuration`.
+
 None of these reads the leader (`+0x570`) or her bones' transforms. The bone names come from her own `SkeletalMesh`,
-which the rig way never changes. So the open does not read a destroyed leader or a body with no bones of its own. The
+which the rig way never changes. So the open's own calls do not read a destroyed leader or a body with no bones of its
+own. Their deeper callees were not all read. The
 ride keeps her on the rig in photo mode (`tests/lua/vehicles/bike/ride_test.lua`, case 27). What the engine's frame
 reads after the open (animation, physics, the renderer) was not read. kwisatz's crash has no cause found here.
 
@@ -516,9 +521,10 @@ payment. After it, the payment waits for the fall. A failed read (`unread`, `noe
 with no answer within 5 s goes again with a new number. A fall within 10 s of play pays. A later one is a late remove:
 `remove taken late: after <s> s of play`. It pays the same way. Time paused, in photo mode or in the friend's photo
 mode that pauses ours does not count, since SB's logic stops then. 60 s of play without the fall fails the payment:
-`bike fetch failed: the count did not fall by 500 in 60 s of play (<before> before, <now> now): nothing was taken`.
-When no read of the count came back after the remove, the line says that the inventory was not read and that whether
-500 betacrystal went is not known. The payment lives in the Lua load: after Ctrl+R a remove still queued would take
+`bike fetch failed: the count did not fall by 500 in 60 s of play (<before> before, <now> now)`, with the last count
+read. When no read of the count came back after the remove, the line says that the inventory was not read and that
+whether 500 betacrystal went is not known. Where SB's logic runs its queue was not read, so a remove still queued after
+60 s may take the money later. Betacrystal picked up during the wait can hide the fall: the payment then fails. The payment lives in the Lua load: after Ctrl+R a remove still queued would take
 the money with no bike. `tests/tools/matchmaking_scan_test.py` holds `vehicles/bike/fetch.lua` to that one
 `ServerRequest_` call.
 

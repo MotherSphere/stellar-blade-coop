@@ -5,9 +5,9 @@
 -- cutmenus/mailbox_test.lua fakes them; the real nightop.shop reads her GUID): the price and its timings; a start asks
 -- the native part for her betacrystal count; one payment at a time; too little money refuses with her count and removes
 -- nothing; an answer to an earlier ask never counts; the remove's five arguments; paid once the count fell by the
--- price; paused time not counted; a late remove (the fall after SETTLE s of play) still pays; failed with nothing taken
--- after SETTLE+LATE s of play without the fall; after the remove a read with no answer or a failed read goes again;
--- failed when no answer comes before the remove; a read whose answer was lost asked again with its number.
+-- price; paused time not counted; a late remove (the fall after SETTLE s of play) still pays; failed after SETTLE+LATE
+-- s of play without the fall, with the last count read; after the remove a read with no answer or a failed read goes
+-- again; failed when no answer comes before the remove; a read whose answer was lost asked again with its number.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 FName=function(text) return {ToString=function() return text end} end
 local removes={}
@@ -53,16 +53,23 @@ for k=1,130 do
     answer(800); r2,why=F.step(71+k*0.5)
     if r2 then break end
 end
-assert(r2=='failed' and why:find('did not fall by 500 in 60 s of play (800 before, 800 now): nothing was taken',1,true),
-    tostring(why))
-assert(not why:find('may be gone',1,true))
+assert(r2=='failed' and why=='the count did not fall by 500 in 60 s of play (800 before, 800 now)',tostring(why))
+-- A failed read after a count was read keeps that count for the end line.
+assert(F.start(100)); answer(800); F.step(100.5); answer(700); F.step(101)
+local r5,why5
+for k=1,130 do
+    engine='engine=on items='..asked[#asked]:match('^items (%d+) ')..' none noeve x=1'
+    r5,why5=F.step(101+k*0.5)
+    if r5 then break end
+end
+assert(r5=='failed' and why5:find('(800 before, 700 now)',1,true),tostring(why5))
 -- After the remove, a read with no answer goes again with a new number instead of failing.
 assert(F.start(200)); answer(800); F.step(200.5); answer(800); F.step(201)
 engine='engine=on reason=pinned me=81'; local before=#asked
 assert(F.step(201+Fetch.READ+0.5)==nil and F.busy() and #asked>before,'Read again, not failed')
 answer(300); assert(F.step(207)=='paid')
 -- After the remove, an inventory read that fails (nobucket) is read again; the end says the count was never read.
-assert(F.start(300)); answer(800); F.step(300.5); answer(800); F.step(301)
+assert(F.start(300)); answer(800); F.step(300.5)
 local r4,why4
 for k=1,130 do
     engine='engine=on items='..asked[#asked]:match('^items (%d+) ')..' none nobucket x=1'

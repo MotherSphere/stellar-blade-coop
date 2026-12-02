@@ -201,30 +201,30 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   mount refusal with its reason and nothing written, the mount's order and the dismount backward, the lean (the math
   library looked up once a ride), `bike_pose`'s two ways (on the rig way: the rig made in her body or the spare body,
   fields 8 and 9 written, a gone rig, an outfit change, a lost hook hooked again once and ending the ride the second
-  time within 1 s, the rig released after Ctrl+R, the rig kept through photo mode, photo mode opened while she rides
-  the rig with no unhook, hook or remove, `pose_source`; on the hold way: the riding clip played again or ending the
-  ride, read in the 250 ms pass only, as no frame reads the status), the 250 ms checks (EVE down read from the status line's `bike_life=` with no session, or from
-  the session's life state without that word), `coop-bike.txt` and its restore after its own drive's
-  (`vehicles/bike/drive.lua`), `coop bike status` and `tune`, a mount refused while the races' drive runs, `idle_part`
-  (the part the capture leaves out) before the part, on and off the bike, after a ride ended on a fault, after a reload
-  and at `bike=off`, the part's `SBO_Bike` tag (a tag that does not hold makes no part), the earlier load's part found
-  at a reload's first tick with the preload at `fault` and removed by the first pass at `bike=off`, another mod's
-  component on the bike's mesh never hidden, used or removed. With a fake `vehicles/bike/stand.lua` it covers the parked
-  bike: made after the part, parked where a dismount by the key leaves her, at the last ground pose after a forced one
-  (none kept on a `Movable` base) or where it stood before the mount, hidden while she rides or a cutscene holds her,
-  removed for a new EVE; a mount refused far from it (a bike 300 cm straight below her is `3 m away, ahead of you`), on
-  another map or before it is back, else made onto it by a teleport, or where she stands when the teleport is refused;
-  the prompt once each time she comes within reach; the record per account and save (a Load Game during a ride writes
-  the old save's record, a park made before the first key is written at that key, an unreadable file, nothing read or
-  written in an SBO lobby); the stand's path swept after a reload, a reload while she rode parking at her feet, `coop
-  off` and `bike=off` removing it with its place kept; its bike line at each change, sent again after a failed write;
-  the paid fetch at a Xion camp (offered after a far or another-map refusal, paid by a press within 5 s, one start for
-  every press during the payment, too little money and a failure said, never within reach, in an SBO lobby or away from
-  a camp; the money's name from `game_text` on the screen's words, `betacrystal` in the English copy of another
-  language, for a name over 32 bytes and in an offer past 200 bytes); the paint of the part and the parked bike for
-  EVE's outfit within a second, put back for another outfit and on the part at `coop off`; a parked bike made after
-  `coop off` at the freed address and path of the removed one painted again; the `paint on for <mesh>` or `paint off
-  for <mesh>` end of `coop bike status`;
+  time within 1 s, the rig released after Ctrl+R, the rig kept through photo mode, photo mode opened while she rides the
+  rig with no unhook, hook or remove, `pose_source`; on the hold way: the riding clip played again or ending the ride,
+  read in the 250 ms pass only, as no frame reads the status), the 250 ms checks (EVE down read from the status line's
+  `bike_life=` with no session, or from the session's life state without that word), `coop-bike.txt` and its restore
+  after its own drive's (`vehicles/bike/drive.lua`), `coop bike status` and `tune`, a mount refused while the races'
+  drive runs, `idle_part` (the part the capture leaves out) before the part, on and off the bike, after a ride ended on
+  a fault, after a reload and at `bike=off`, the part's `SBO_Bike` tag (a tag that does not hold makes no part), the
+  earlier load's part found at a reload's first tick with the preload at `fault` and removed by the first pass at
+  `bike=off`, another mod's component on the bike's mesh never hidden, used or removed. With a fake
+  `vehicles/bike/stand.lua` it covers the parked bike: made after the part, parked where a dismount by the key leaves
+  her, at the last ground pose after a forced one (none kept on a `Movable` base) or where it stood before the mount,
+  hidden while she rides or a cutscene holds her, removed for a new EVE; a mount refused far from it (a bike 300 cm
+  straight below her is `3 m away, ahead of you`), on another map or before it is back, else made onto it by a teleport,
+  or where she stands when the teleport is refused; the prompt once each time she comes within reach; the record per
+  account and save (a Load Game during a ride writes the old save's record, a park made before the first key is written
+  at that key, an unreadable file, nothing read or written in an SBO lobby); the stand's path swept after a reload, a
+  reload while she rode parking at her feet, `coop off` and `bike=off` removing it with its place kept; its bike line at
+  each change, sent again after a failed write; the paid fetch at a Xion camp (offered after a far or another-map
+  refusal, paid by a press within 5 s, one start for every press during the payment, too little money and a failure
+  said, never within reach, in an SBO lobby or away from a camp; the money's name from `game_text` on the screen's
+  words, `betacrystal` in the English copy of another language, for a name over 32 bytes and in an offer past 200
+  bytes); the paint of the part and the parked bike for EVE's outfit within a second, put back for another outfit and on
+  the part at `coop off`; a parked bike made after `coop off` at the freed address and path of the removed one painted
+  again; the `paint on for <mesh>` or `paint off for <mesh>` end of `coop bike status`;
 - `vehicles/bike/rig_test` covers `vehicles/bike/rig.lua` with fake UE4SS objects: the follower rule (hung on her main
   mesh with no socket, no anim instance of its own and a mesh; the bike part left out by its address; address order),
   the rig made hidden, posing while hidden, its cloth off, snapped to her main mesh with the clip looped, a rig that
@@ -257,9 +257,9 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   price and its timings, the count asked first, one payment at a time, too little money refused with the count and
   nothing removed, an answer to an earlier ask never counted, the remove's five arguments (`1`, her GUID, `BetaCrystal`,
   `500`, `-1`), paid once the count fell by 500, paused time not counted, a late fall (after 10 s of play) still paid
-  and logged, a failure with nothing taken after 60 s of play without the fall, a read after the remove with no answer
-  or a failed read asked again, a failure when no answer comes before the remove, a read whose answer was lost (`coop
-  gift`'s answered after it) asked again with its number after 1 s, the numbers from 32768;
+  and logged, a failure after 60 s of play without the fall that names the last count read, a read after the remove with
+  no answer or a failed read asked again, a failure when no answer comes before the remove, a read whose answer was lost
+  (`coop gift`'s answered after it) asked again with its number after 1 s, the numbers from 32768;
 - `cutmenus/mailbox_test` builds each `coop gift` notice through `tell` from a words table with a mark before and after
   every gift word and another mark around `friend`. It fails when a notice has text in front of or behind the word it
   was built from (an English literal, or English added to a word). With no name from the link, it checks that the
