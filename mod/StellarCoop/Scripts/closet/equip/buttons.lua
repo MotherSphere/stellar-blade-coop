@@ -813,12 +813,31 @@ function Buttons.new(o)
     -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
     -- Perf round 14 (run33: f_focus 0.5 KB a pass idle on the top screen with our Presets tile focused): prev's tile
     -- is asked first; while it keeps the focus no row is read (one or two engine calls a frame, not three or four).
+    -- Perf round 14 (review of f8cdcb06): prev's tile asks first the call that found its focus last (k.inside: a
+    -- widget inside the tile held it), so a kept focus is one engine call a frame.
+    local function keeps(k)
+        if k.inside then
+            if k.w:HasFocusedDescendants() then return true end
+            if k.w:HasKeyboardFocus() then k.inside=false; return true end
+        else
+            if k.w:HasKeyboardFocus() then return true end
+            if k.w:HasFocusedDescendants() then
+                k.inside=true
+                if not told.inside then
+                    told.inside=true
+                    log('equip buttons: a focus inside our tile asked first while it stays (perf round 14)')
+                end
+                return true
+            end
+        end
+        return false
+    end
     function self.focus_seen(prev)
         if #rows==0 then return nil end
         if prev~=nil then
             for _,k in ipairs(kept) do
                 if k.id==prev then
-                    if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then
+                    if live(k) and keeps(k) then
                         -- Review of f8cdcb06: a flag, not once() (its line made by '..' each call: 123 bytes a frame).
                         if not told.first then
                             told.first=true

@@ -4968,13 +4968,16 @@ return run('page', {
     -- Perf round 14 (review of f8cdcb06: f_focus 0.275 KB a frame with our tile focused, 0.157 before; run33: 1.2 KB a
     -- pass idle on the top screen with our Presets tile focused): an idle grid frame with our tile focused. Each lap
     -- named is bounded (the next game check sees the same names).
+    -- Perf round 14 (review of f8cdcb06): with the focus on a widget inside our tile (HasFocusedDescendants), the tile
+    -- asks that call first: one engine call a frame, not two (f_focus 0.297 KB a frame here before, 0.157 after).
     an_idle_grid_frame_with_our_tile_focused_allocates_little = function()
         local Buttons = require('closet.equip.buttons')
         local tick, spread = EquipPage.TICK, Buttons.SPREAD
         EquipPage.TICK, Buttons.SPREAD = 0.1, false
-        local laps, last = {}, 0
-        local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
         local good, why = pcall(function()
+          for _, inside in ipairs({false, true}) do
+            local laps, last = {}, 0
+            local function lap(name) local now = collectgarbage('count'); laps[name] = (laps[name] or 0) + now - last; last = now end
             local p, s = make({}, nil, {engine = true, real_buttons = {'presets', 'head', 'torso', 'arms', 'hips', 'legs'},
                 lap = lap, real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
             local W = s.W
@@ -4986,7 +4989,8 @@ return run('page', {
                 if not tile and r:GetFName() == 'HorizontalBox' then tile = r.children[1] end
             end
             ok(tile, 'our first tile built')
-            W.focused, tile.focus = nil, true
+            W.focused = nil
+            if inside then tile.children = {F.panel('Inner')}; tile.children[1].focus = true else tile.focus = true end
             step(math.ceil(EquipPage.SENSE / 0.009) + 50)
             local n = 220
             collectgarbage('collect') collectgarbage('stop')
@@ -4999,8 +5003,9 @@ return run('page', {
             -- f_tile: SB's detail panel on our tile written again once a List.QUIET s (SB's refill writes over it).
             for k, most in pairs({f_focus = 0.2, f_tile = 0.07, f_reads = 0.02, f_sb = 0.02, f_cam = 0.02}) do
                 ok(laps[k], 'the ' .. k .. ' lap')
-                ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
+                ok(laps[k] / n < most, ('%s%s %.3f KB a frame'):format(inside and 'inside: ' or '', k, laps[k] / n))
             end
+          end
         end)
         EquipPage.TICK, Buttons.SPREAD = tick, spread
         if not good then error(why, 0) end
