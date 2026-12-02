@@ -7,6 +7,18 @@
 local run = dofile('tests/lua/closet/run.lua')
 local Loader = require('main.loader')
 
+-- UE4SS v4.0.0 refuses each of its functions called on a coroutine thread (run34 12:44:07: print in the coroutine of
+-- perf round 14 raised '[process_lua_function] The lua state ... has no instance inside lua_instances unordered map').
+local function ue4ss(f)
+    return function(...)
+        local _, main = coroutine.running()
+        if not main then
+            error('[process_lua_function] The lua state has no instance inside lua_instances unordered map', 2)
+        end
+        return f(...)
+    end
+end
+
 -- Each part a stub whose stop is counted; raising: the parts whose stop raises; real: the closet modules not stubbed
 -- (given.rows_out: what the Rows stub gives).
 local function wire(raising, real)
@@ -92,7 +104,8 @@ local function wire(raising, real)
                 nav = function(w) given.navs = (given.navs or '') .. w .. ' ' end,
                 off = function() return false end, forget = none}
         end},
-        ['closet.head.stock'] = {build = function() return {} end, env = function() end, loc_key = function() end},
+        ['closet.head.stock'] = {build = function() return {} end, env = function() end, loc_key = function() end,
+            steps = function() return function() return true, {} end, {steps = 1, units = 0, slowest = 0} end},
         ['closet.pin'] = {new = function() return {} end},
         ['closet.options'] = {FILE = 'o', new = function() return part('options') end},
         ['closet.presets'] = {FILE = 'p', BACKUP = 'p1', new = function(o) given.presets = o; return {} end},
@@ -137,7 +150,7 @@ local function wire(raising, real)
     for name in pairs(real or {}) do stubs[name] = nil end
     for name, stub in pairs(stubs) do package.loaded[name] = stub end
     package.loaded['closet.wiring'] = nil
-    local M = {print = function(m) given.printed = given.printed or {}; given.printed[#given.printed + 1] = m end}
+    local M = {print = ue4ss(function(m) given.printed = given.printed or {}; given.printed[#given.printed + 1] = m end)}
     function M.guarded(name, f, ...)
         local good, why = pcall(f, ...)
         if not good then logged[#logged + 1] = name .. ': ' .. tostring(why) end
@@ -269,37 +282,65 @@ local tests = {
         -- Perf round 14: the restore's async preload route; with no EVE (no controller here) none, worn at once.
         eq(given.dress.preload({'/Game/X.X'}), nil, 'no EVE: no preload')
     end,
-    -- Perf round 14 (run33: the stock read 99 ms and the merge 11 ms in the load's pass; review of c36bb66e): in a
-    -- world the stock read pauses before a load once its pass took STOCK_BUDGET s (4 ms), the merge has a pass of its
-    -- own, then the restore gets true.
-    the_stock_read_and_the_merge_take_passes_of_their_own = function()
-        local was = package.loaded['closet.head.stock']
-        local loads, passes = 0, {}
-        package.loaded['closet.head.stock'] = {loc_key = function() end,
-            env = function() return {load = function()
-                local t = os.clock()
-                while os.clock() - t < 0.005 do end -- A load of 5 ms.
-                loads = loads + 1
-            end} end,
-            build = function(env) for _ = 1, 3 do env.load('/Game/X.X') end; return {} end}
+    -- Perf round 15 (run34: perf round 14's coroutine stopped: UE4SS refused print on its thread, each of its calls
+    -- there raised, the tables were never read): the stock read runs Stock.steps' units on the game thread, one 5 ms
+    -- load a pass at most, the merge in a pass of its own, then the restore gets true. The fake engine and print raise
+    -- on a coroutine thread, as UE4SS does.
+    the_stock_read_runs_in_steps_with_no_coroutine = function()
+        local Stock = require('closet.head.stock')
+        local env_of = Stock.env
+        local loads, per_pass = 0, {}
+        local function name(x) return {ToString = ue4ss(function() return x end)} end
+        local function dt(rows)
+            return {ForEachRow = ue4ss(function(_, fn) for _, k in ipairs(rows.order) do fn(name(k)) end end),
+                FindRow = ue4ss(function(_, k) return rows[k] end)}
+        end
+        local tables = {
+            [Stock.TABLES[1]] = dt({order = {'Hair_001'}, Hair_001 = {Category = 21, Name = name('Hair one'),
+                EquipmentAlias = name('Hair_001_Part1'), EquipmentAlias2 = name('None')}}),
+            [Stock.TABLES[2]] = dt({order = {'Hair_001_Part1'}, Hair_001_Part1 = {Type = 5,
+                MountingResourcePath = name('/Game/A/H.H'), AnimAssetPath = name('None'),
+                MaterialGroup = name('EM_H'), bUseHidePonytail = false}}),
+            [Stock.TABLES[3]] = dt({order = {'EM_H_V0'}, EM_H_V0 = {Group = name('EM_H'), VariationIndex = 0,
+                MaterialIndex = 0, MaterialAssetPath = name('/Game/A/MI_H.MI_H')}}),
+        }
+        Stock.env = function(log)
+            return {log = log, find = ue4ss(function(p) return tables[p] end),
+                text = ue4ss(function(v) if type(v) == 'string' then return nil end return v:ToString() end),
+                load = ue4ss(function()
+                    local t = os.clock()
+                    while os.clock() - t < 0.005 do end -- A load of 5 ms (none gives an object).
+                    loads = loads + 1
+                end)}
+        end
         local good, why = pcall(function()
-            local M, _, _, given = wire({}, {['closet.head.stock'] = true})
+            local M, _, logged, given = wire({}, {['closet.head.stock'] = true})
             given.step_done = true
             M.closet.tick()
             M.hud_shown = true
-            for i = 1, 3 do M.closet.tick(); passes[i] = loads end
-            same(passes, {1, 2, 3}, 'one load a pass')
-            eq(given.dress.packs(true), false, 'read: the merge at the next pass')
-            M.closet.tick()
-            eq(given.dress.packs(true), true, 'merged')
-            local said = 0
-            for _, l in ipairs(given.printed or {}) do
-                if l:find('stock: read in %d+ ms: 0 find%(s%) through object_at, 0 by the walk %(review of 01c37afe%), '..
-                    'in 3 pass%(es%), the longest %d+ ms %(perf round 14%)') then said = said + 1 end
+            for i = 1, 40 do
+                local before = loads
+                M.closet.tick()
+                per_pass[i] = loads - before
+                if given.dress.packs(true) then break end
             end
-            eq(said, 1, 'one line with the passes')
+            eq(given.dress.packs(true), true, 'merged')
+            for i, n in ipairs(per_pass) do ok(n <= 1, 'pass ' .. i .. ': ' .. n .. ' loads') end
+            eq(loads, 9, "the hair's material, the face mesh, the cut hairs' 7 materials")
+            eq(per_pass[#per_pass], 0, 'the merge in a pass of its own')
+            local said, items = 0, nil
+            for _, l in ipairs(given.printed or {}) do
+                ok(not l:find('stopped', 1, true), l)
+                local n = l:match('stock: read in %d+ ms: 0 find%(s%) through object_at, 0 by the walk %(review of '
+                    .. '01c37afe%), (%d+) item%(s%), in %d+ pass%(es%) of %d+ unit%(s%), the longest %d+ ms, the '
+                    .. 'slowest unit %d+ ms %(%a+%) %(perf round 15: no coroutine%)')
+                if n then said, items = said + 1, tonumber(n) end
+            end
+            eq(said, 1, 'one line with the passes and units')
+            ok(items and items > 3, 'the stock hair, the stock ponytails, the cut hairs: ' .. tostring(items))
+            same(logged, {}, 'no part raised')
         end)
-        package.loaded['closet.head.stock'] = was
+        Stock.env = env_of
         ok(good, why)
     end,
     -- Review of 01c37afe: the stock read's env finds through core/unreal.lua's object_at (the soft path, a name-hash
@@ -313,7 +354,11 @@ local tests = {
         local was = package.loaded['closet.head.stock']
         local find
         package.loaded['closet.head.stock'] = {env = function(_, f) find = f; return {} end,
-            build = function() eq(find('/Game/X.X'), 'in memory'); return {} end, loc_key = function() end}
+            build = function() eq(find('/Game/X.X'), 'in memory'); return {} end, loc_key = function() end,
+            steps = function()
+                return function() eq(find('/Game/X.X'), 'in memory'); return true, {} end, {steps = 1, units = 1,
+                    slowest = 0}
+            end}
         local good, why = pcall(function()
             local M, _, _, given = wire({}, {['closet.head.stock'] = true})
             given.step_done = true

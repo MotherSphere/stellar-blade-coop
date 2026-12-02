@@ -432,13 +432,20 @@ local function stock_find(p,pc)
     if ok and told~=nil then return x,true end
     return nil,false
 end
+-- Perf round 15: the controller object_at's proof reads, set around a step of the read or its probe (with_pc) and
+-- dropped after it: no game object is kept from one pass to the next.
+local step_pc=nil
+local function pc_dropped(...) step_pc=nil; return ... end
+local function with_pc(f,...)
+    local got,pc=pcall(require('core.unreal').controller)
+    step_pc=got and pc or nil
+    return pc_dropped(f(...))
+end
 -- Stock.env over stock_find, the walk where it cannot tell; n.soft and n.walk count the finds of each.
 local function stock_env(n)
     local U=require('core.unreal')
-    local got,pc=pcall(U.controller)
-    pc=got and pc or nil
     return Stock.env(say,function(p)
-        local x,told=stock_find(p,pc)
+        local x,told=stock_find(p,step_pc)
         if told then n.soft=n.soft+1; return x end
         n.walk=n.walk+1
         return U.valid(StaticFindObject(p))
@@ -448,12 +455,12 @@ local function read_stock(env)
     local ok,items,why=pcall(function() return Stock.build(env) end)
     if ok then stock,stock_ok=items or {},why==nil else say('stock: '..tostring(items)) end
 end
-local stock_co=nil -- The stock read in steps (stock_steps below), or nil.
+local stock_work=nil -- The stock read in steps (stock_steps below), or nil.
 local function build_stock()
-    stock_step,stock_co=nil,nil
+    stock_step,stock_work=nil,nil
     timer.part('stock',function()
         local t0,n=os.clock(),{soft=0,walk=0}
-        read_stock(stock_env(n))
+        with_pc(read_stock,stock_env(n)) -- read_stock raises nothing: its pcall says why.
         -- The next game check times the read (the preload's probe has its own line).
         say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe)')
             :format((os.clock()-t0)*1000,n.soft,n.walk))
@@ -461,44 +468,40 @@ local function build_stock()
 end
 local PACKS_BUDGET=0.004 -- s of pack reading a frame.
 local STOCK_BUDGET=0.004 -- s of the stock's preload or read a frame (below).
--- Perf round 14 (run33: the stock read 99 ms and the merge 11 ms in the load's pass; review of c36bb66e): the read in
--- steps of STOCK_BUDGET s, a coroutine over Stock.build whose loads (env.load) pause it once a step took its budget.
--- A pause comes before a load's find, so no game object is kept across passes (the tables are read before the first
--- load). true once the read ended. A step that raises: the read at once, as before.
-local stock_at,stock_passes,stock_worst=0,0,0
+-- Perf round 15 (run34: perf round 14's coroutine over Stock.build stopped at its last line: UE4SS v4.0.0 refuses each
+-- of its functions called on a coroutine thread, print among them, about 4 ms a refusal. Its steps took 90 ms, then
+-- 18 to 22 ms, with the tables never read; then the read at once took 96 ms): Stock.steps' units, STOCK_BUDGET s a
+-- pass, on the game thread with no coroutine. A unit of a kind that took the budget runs alone in its pass. Every line
+-- is said between steps. true once the read ended. A step that raises: the read at once, as before.
+local stock_stats,stock_n,stock_t0,stock_worst=nil,nil,0,0
 local function stock_steps()
     local ended=false
     timer.part('stock',function()
-        if not stock_co then
-            local n={soft=0,walk=0}
-            local t0=os.clock()
-            stock_passes,stock_worst=0,0
-            stock_co=coroutine.create(function()
-                local env=stock_env(n)
-                local load=env and env.load
-                if load then
-                    env.load=function(path)
-                        if os.clock()-stock_at>=STOCK_BUDGET then coroutine.yield() end
-                        return load(path)
-                    end
-                end
-                read_stock(env)
-                say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe), '..
-                    'in %d pass(es), the longest %.0f ms (perf round 14)'):format((os.clock()-t0)*1000,n.soft,n.walk,
-                    stock_passes+1,math.max(stock_worst,(os.clock()-stock_at)*1000)))
-            end)
+        if not stock_work then
+            stock_n,stock_t0,stock_worst={soft=0,walk=0},os.clock(),0
+            stock_work,stock_stats=Stock.steps(stock_env(stock_n))
         end
-        stock_at=os.clock()
-        local fine,e=coroutine.resume(stock_co)
-        stock_passes,stock_worst=stock_passes+1,math.max(stock_worst,(os.clock()-stock_at)*1000)
+        local t=os.clock()
+        local fine,done,items,why=pcall(with_pc,stock_work,STOCK_BUDGET)
+        step_pc=nil
+        stock_worst=math.max(stock_worst,os.clock()-t)
         if not fine then
-            say('stock: the read in steps stopped ('..tostring(e)..'): read at once')
-            stock_co=nil
+            say('stock: the read in steps stopped ('..tostring(done)..'): read at once')
+            stock_work=nil
             return
         end
-        if coroutine.status(stock_co)=='dead' then stock_co,ended=nil,true end
+        if not done then return end
+        stock_work,ended=nil,true
+        stock,stock_ok=items or {},why==nil
+        local count=0
+        for _ in pairs(stock) do count=count+1 end
+        local st=stock_stats
+        say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe), %d item(s), in '
+            ..'%d pass(es) of %d unit(s), the longest %.0f ms, the slowest unit %.0f ms (%s) (perf round 15: no '
+            ..'coroutine)'):format((os.clock()-stock_t0)*1000,stock_n.soft,stock_n.walk,count,st.steps,st.units,
+            stock_worst*1000,st.slowest*1000,tostring(st.kind)))
     end)
-    if stock_co==nil and not ended then build_stock(); ended=true end
+    if stock_work==nil and not ended then build_stock(); ended=true end
     return ended
 end
 -- Perf round 13 (run32: 'stock 5079 ms' in one closet pass 0.3 s after the first world's ClientRestart, 178
@@ -534,7 +537,10 @@ local function stock_preloaded()
             end,
             clock=os.clock,budget=STOCK_BUDGET,wait=STOCK_WAIT,log=say})
     end
-    return stock_step()
+    local ok,e=pcall(with_pc,stock_step)
+    step_pc=nil
+    if not ok then error(e,0) end
+    return e
 end
 -- Perf round 14 (run33: one 556 ms closet pass at the restore, the earrings' skeleton about 250 ms, the wear's loads
 -- 93 ms): the kept look's paths not in memory (a find through object_at, no walk) asked async with EVE as world context
@@ -594,7 +600,7 @@ local function packs_tick()
         if loads>1 and ready and not phase then M.closet_packs.begin(true); phase='read' end
     end
     hud_was=hud
-    if not hud then stock_step,stock_co=nil,nil end -- A load: the preload and the read start again in the next world.
+    if not hud then stock_step,stock_work=nil,nil end -- A load: the preload and the read start again in the next world.
     if not ready and not phase then M.closet_packs.begin(); phase='read' end
     if phase=='read' then
         local done,catalogue,report=M.closet_packs.step(PACKS_BUDGET)

@@ -158,6 +158,34 @@ local tests = {
         eq(wanted[1], '/Game/A/MI.MI', 'in the read order') eq(wanted[2], Stock.FACE_MESH) eq(#wanted, n + 1)
         ok(loads == 0, 'the env made nothing at its build')
     end,
+    -- Perf round 15 (run34: perf round 14's coroutine over Stock.build stopped in game): Stock.steps runs the read in
+    -- units on the caller's thread, to the budget a step: a load of 5 ms one a step, a new kind at the start of a step,
+    -- the tables found again in each step that reads them. Its answers are Stock.build's.
+    the_read_runs_in_units_a_slow_kind_one_a_step = function()
+        local env = live()
+        local now, finds = 0, 0
+        local find, load = env.find, env.load
+        env.find = function(p) finds = finds + 1; return find(p) end
+        env.load = function(p) now = now + 0.005; return load(p) end
+        for _, t in pairs(env.tables) do
+            local row = t.FindRow
+            t.FindRow = function(dt, k) now = now + 0.0005; return row(dt, k) end
+        end
+        local step, stats = Stock.steps(env, {clock = function() return now end})
+        local steps, done, items, why = 0, false, nil, nil
+        repeat
+            local before = #env.loaded
+            done, items, why = step(0.004)
+            steps = steps + 1
+            ok(#env.loaded - before <= 1, 'step ' .. steps .. ': ' .. (#env.loaded - before) .. ' loads')
+        until done or steps > 100
+        ok(done, 'it ends') eq(why, nil)
+        ok(steps > #env.loaded, 'each load in a step of its own: ' .. steps .. ' steps')
+        ok(finds > #Stock.TABLES, 'a table found again in a later step: ' .. finds .. ' finds')
+        eq(stats.steps, steps) eq(stats.kind, 'material', 'a load the slowest')
+        same(items, Stock.build(live()), "Stock.build's items")
+        eq(step(0.004), true, 'done stays done')
+    end,
     -- Review of 01c37afe: the env's find and load go through the find given (closet/wiring.lua: core/unreal.lua's
     -- object_at, the soft path), never UE4SS's StaticFindObject (a walk of the object array); a miss loads, then finds
     -- again through it.
