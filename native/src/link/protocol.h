@@ -76,7 +76,7 @@
 #include "link/pak_list.h"
 
 namespace coop {
-constexpr int kProtocol = 29; // Bump on any wire change. 1 was the first link (hello with a name, no accept/reject);
+constexpr int kProtocol = 30; // Bump on any wire change. 1 was the first link (hello with a name, no accept/reject);
                               // 3 added the component table (SBT) beside the pose (SBP); 4 carries them on channel 1;
                               // 5 adds the table's material lines (dyes); 6 adds four effect slots to the pose; 7 adds
                               // channel 2 (shared enemies, SBF7) and the photo line; 8 adds the say and vit lines,
@@ -137,9 +137,13 @@ constexpr int kProtocol = 29; // Bump on any wire change. 1 was the first link (
                               // boss fight's fin, qte-own and spec lines on channel 2, the host's boss_finish as the
                               // bosses line's last word and a summon's owner in its key; a guest sends the boss lines
                               // of a boss her game runs and the SBS lines of a boss QTE scene she leads. A protocol-28
-                              // peer would count the new lines invalid. An older peer (6: v0.1.1, 7: v0.2.0, 9:
-                              // v0.3.0, 10: stage 2's builds, 11: v0.4.0-beta.1, 12: v0.5.0-beta.1, 13: v0.6.0-beta.1
-                              // to beta.3, 14: v0.7.0-beta.1, 17: a v0.7.5 test build, 18: v0.7.5, 19: v0.8.0 to
+                              // peer would count the new lines invalid. 30 adds weather calendar 1 (game/worldclock.h's
+                              // kCalendar and region table): every PC draws each region's weather from it with no
+                              // line on the wire, so a protocol-29 peer, with no calendar, would see another sky on
+                              // the same map. A change of kCalendar or of a weight bumps it again. An older peer
+                              // (6: v0.1.1, 7: v0.2.0, 9: v0.3.0, 10: stage 2's builds, 11: v0.4.0-beta.1, 12:
+                              // v0.5.0-beta.1, 13: v0.6.0-beta.1 to beta.3, 14: v0.7.0-beta.1, 17: a v0.7.5 test
+                              // build, 18: v0.7.5, 19: v0.8.0 to
                               // v0.10.0, 20: v0.11.0; 15, 16, 21, 22, 23, 24, 25, 26, 27 and 28 were never released) is
                               // told why: the lobby tag, then the hello's reject, name both.
 constexpr char kLobbyKey[] = "stellarcoop";
