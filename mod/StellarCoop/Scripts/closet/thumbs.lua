@@ -95,44 +95,20 @@ function Thumbs.aim(at,look,tanv,aspect)
     local rot={Pitch=math.deg(math.atan(dz,math.sqrt(dx*dx+dy*dy))),Yaw=math.deg(math.atan(dy,dx)),Roll=0}
     return rot,2*math.deg(math.atan(tanv*aspect))
 end
--- Make preview (make): the root canvas the guide box is in (3840 by 2160 units, the pause menu's) and the square
--- capture's side in px.
+-- Make preview (make): the root canvas the guide box is in (3840 by 2160 units, the pause menu's).
 Thumbs.SCREEN={w=3840,h=2160}
-Thumbs.MAKE=512
--- A square capture from the camera (shot: {at, look, tanv}) of box ({x, y, s}: a square of the screen in SCREEN
--- units): its rotation, turned from the camera's front to the box's middle, and its horizontal FOV (degrees), the
--- box's width. The camera's right is level (roll 0: SB's studio turns its yaw only) and the screen is as wide as the
--- camera's frame (tanv * w / h). shortcut: a turned capture shows the box's corners a little unlike the screen (no
--- off-axis projection); a game check compares the picture with the guide.
--- proj (Thumbs.measure, the engine's own projection): {x, y} the screen place of the camera's front and kx, ky the
--- SCREEN units a tangent right and up. Game check of 0e3cff2c (B14): from tanv alone the picture was mostly black
--- with a tiny face low-left while the guide framed the face large: the screen is not the camera's frame drawn
--- centred at tanv. With proj the box's middle and width are read from where the engine draws the camera's rays.
-function Thumbs.aim_box(shot,box,screen,proj)
-    screen=screen or Thumbs.SCREEN
-    local W,H=screen.w,screen.h
-    local fx,fy,fz=shot.look.X-shot.at.X,shot.look.Y-shot.at.Y,shot.look.Z-shot.at.Z
-    local n=math.sqrt(fx*fx+fy*fy+fz*fz)
-    fx,fy,fz=fx/n,fy/n,fz/n
-    local h=math.max(math.sqrt(fx*fx+fy*fy),1e-9)
-    local rx,ry,rz=-fy/h,fx/h,0 -- The camera's right.
-    local ux,uy,uz=fy*rz-fz*ry,fz*rx-fx*rz,fx*ry-fy*rx -- Its up: front x right.
-    local tv=shot.tanv
-    local u=(box.x+box.s/2-W/2)/(W/2)*tv*W/H -- The box's middle, in tangents right of the front and up.
-    local v=(H/2-(box.y+box.s/2))/(H/2)*tv
-    local half=box.s/H*tv
-    if proj then u,v,half=(box.x+box.s/2-proj.x)/proj.kx,(proj.y-(box.y+box.s/2))/proj.ky,box.s/2/proj.kx end
-    local d={X=fx+rx*u+ux*v,Y=fy+ry*u+uy*v,Z=fz+rz*u+uz*v}
-    local rot=Thumbs.aim({X=0,Y=0,Z=0},d,1,1)
-    return rot,math.deg(math.atan(u+half)-math.atan(u-half))
-end
--- cm the controller's camera (PlayerCameraManager:GetCameraLocation) may sit off the studio camera (shot.at) for its
--- projection to stand for the studio camera's (make). Research Q5 (is the studio camera the view target) is not read:
--- make checks it per press. shortcut: a few cm by the reviewer's rule; tune by the crop line.
-Thumbs.NEAR=5
--- STEP: the tangent of the test rays measure projects (right and up of the camera's front); LAYOUT: GetViewportSize
--- [R ui/kit/kit.lua viewport].
-Thumbs.STEP=0.1
+-- B30 (game check of 43ebf5e7: every picture aimed higher than the guide; pitch -3.0 asked for full-body shots, the
+-- picture as from about +3, the salon's -1.6 as from +1.6): make no longer turns a square capture to the box. It
+-- captures the studio camera's whole view (its place, its own rotation set by a reflected call after the spawn, its
+-- FieldOfView) into a VIEW_W x VIEW_H target as wide as SCREEN, and crops the guide square from it by UV
+-- (frame_texture's crop). The screen is that view: the game check measured the engine's projection as the plain tanv
+-- model (front at 1920 1080, 7200 units a tangent right and up). shortcut: a viewport that is not 16:9 maps the
+-- canvas to the view another way; measure it if a player reports a crop off on such a screen.
+Thumbs.VIEW_W,Thumbs.VIEW_H=1920,1080
+-- The last full view, written at each Make preview press for the next game check (compared with a screenshot).
+Thumbs.MAKE_VIEW='make-view'
+Thumbs.MAKE_LAST='last.png'
+-- LAYOUT: GetViewportSize [R ui/kit/kit.lua viewport].
 local LAYOUT='/Script/UMG.Default__WidgetLayoutLibrary'
 -- The screen place (SCREEN units) of the world point p by pc:ProjectWorldLocationToScreen(p, out, false) [R ui/kit/
 -- kit.lua project: OUT table, viewport pixels] and the viewport's pixel size px; nil when it does not project.
@@ -143,31 +119,10 @@ function Thumbs.project(pc,px,p,screen)
     if not (ok and on and tonumber(out.X) and tonumber(out.Y)) then return nil end
     return out.X*screen.w/px.X,out.Y*screen.h/px.Y
 end
--- The screen's mapping of the camera's rays (proj for aim_box): three points along the camera's front, STEP right
--- and STEP up of it, projected by pc:ProjectWorldLocationToScreen(at, out, false) [R ui/kit/kit.lua project: OUT
--- table, viewport pixels] into SCREEN units by the viewport's pixel size (GetViewportSize). nil and why when a point
--- does not project.
-function Thumbs.measure(shot,pc,px,screen)
+-- The guide square box ({x, y, s}, SCREEN units) as UV of the full view: {x, y, w, h}.
+function Thumbs.crop(box,screen)
     screen=screen or Thumbs.SCREEN
-    if not (pc and px and tonumber(px.X) and tonumber(px.Y) and px.X>0 and px.Y>0) then return nil,'no viewport' end
-    local fx,fy,fz=shot.look.X-shot.at.X,shot.look.Y-shot.at.Y,shot.look.Z-shot.at.Z
-    local n=math.sqrt(fx*fx+fy*fy+fz*fz)
-    fx,fy,fz=fx/n,fy/n,fz/n
-    local h=math.max(math.sqrt(fx*fx+fy*fy),1e-9)
-    local rx,ry=-fy/h,fx/h
-    local ux,uy,uz=-fz*ry,fz*rx,fx*ry-fy*rx
-    local L=100 -- cm along the rays: any distance in front projects the same.
-    local function at(dx,dy,dz)
-        return Thumbs.project(pc,px,{X=shot.at.X+(fx+dx)*L,Y=shot.at.Y+(fy+dy)*L,Z=shot.at.Z+(fz+dz)*L},screen)
-    end
-    local t=Thumbs.STEP
-    local cx,cy=at(0,0,0)
-    local rx2=cx and at(rx*t,ry*t,0)
-    local _,uy2=at(ux*t,uy*t,uz*t)
-    if not (cx and rx2 and uy2) then return nil,'a ray did not project' end
-    local kx,ky=(rx2-cx)/t,(cy-uy2)/t
-    if not (kx>0 and ky>0) then return nil,('rays project backwards (%.0f %.0f)'):format(kx,ky) end
-    return {x=cx,y=cy,kx=kx,ky=ky}
+    return {x=box.x/screen.w,y=box.y/screen.h,w=box.s/screen.w,h=box.s/screen.h}
 end
 -- Each region's two bones on the rig mesh (EVE's skeleton names, online/partner/puppet.lua's COLLISION_BONES), the
 -- least span framed (cm) and how far the middle is raised (cm). Starting values, to tune in game: the rig mesh stands
@@ -276,7 +231,8 @@ function Thumbs.prepare(root)
     if f then f:close(); return end
     Thumbs.fs.mkdir(Thumbs.framed_folder(root))
 end
-function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
+-- crop (Make preview, B30): {x, y, w, h} the part of tex drawn, as UV (Thumbs.crop); nil the whole texture.
+function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
     if frame.off then return nil,frame.off end
     if not (world and tex and dest_dir and dest_name) then return nil,'no world, texture or path' end
     local lib=U.find(RENDER)
@@ -300,6 +256,8 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
         local src_w=tex.SizeX or tex.Blueprint_GetSizeX and tex:Blueprint_GetSizeX() or Thumbs.SIZE
         local src_h=tex.SizeY or tex.Blueprint_GetSizeY and tex:Blueprint_GetSizeY() or Thumbs.SIZE
         src_w,src_h=tonumber(src_w) or Thumbs.SIZE, tonumber(src_h) or Thumbs.SIZE
+        local uv=crop or {x=0,y=0,w=1,h=1}
+        src_w,src_h=src_w*uv.w,src_h*uv.h
         local scale=math.min(Thumbs.SIZE/src_w,Thumbs.SIZE/src_h)*Thumbs.INSET
         local w,h=math.floor(src_w*scale+0.5),math.floor(src_h*scale+0.5)
         local x,y=math.floor((Thumbs.SIZE-w)/2),math.floor((Thumbs.SIZE-h)/2)
@@ -313,7 +271,9 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name)
         end
         local drew,err=pcall(function()
             if not canvas then error('no canvas from BeginDrawCanvasToRenderTarget',0) end
-            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=0,Y=0},{X=1,Y=1},{R=1,G=1,B=1,A=1},BLEND_ALPHA_COMPOSITE,0,
+            -- CoordinatePosition and CoordinateSize (FVector2D, record 0x146511d30 offset 0x18): the UV part drawn.
+            canvas:K2_DrawTexture(tex,{X=x,Y=y},{X=w,Y=h},{X=uv.x,Y=uv.y},{X=uv.w,Y=uv.h},{R=1,G=1,B=1,A=1},
+                BLEND_ALPHA_COMPOSITE,0,
                 {X=0.5,Y=0.5})
         end)
         lib:EndDrawCanvasToRenderTarget(world,ctx)
@@ -702,8 +662,10 @@ function Thumbs.new(o)
     -- whole scene, a SNAP_W x SNAP_H target, exported, then the capture and the target go. The file is there, or why
     -- not.
     -- Make preview (closet/equip/page.lua's framing mode): box ({x, y, s}, the guide in SCREEN units) as the studio
-    -- camera shows it now (shot), a MAKE x MAKE capture turned to it (aim_box), framed at once into fit's square icon
-    -- (framed_file, INSET: the picture every row of fit shows). The file, or false and why.
+    -- camera shows it now (shot: {at, look, tanv, fov, rot}): its whole view captured (B30: VIEW_W x VIEW_H, the
+    -- camera's place, rotation and FieldOfView), written to <mod folder>\closet-thumbs\make-view\last.png, then the
+    -- box cropped from it (Thumbs.crop) into fit's square icon (framed_file, INSET: the picture every row of fit
+    -- shows). The file, or false and why.
     function self.make(fit,shot,box)
         if run then return false,'closet thumbs: running' end
         if not o.folder then return false,'closet thumbs: the mod folder is not known' end
@@ -712,56 +674,67 @@ function Thumbs.new(o)
         local eve=her()
         if not eve then return false,'closet thumbs: '..WHY.loading end
         local world=eve:GetWorld()
-        -- The engine's projection of the camera's rays (Thumbs.measure); the tanv model when it does not read.
-        local okc,pc=pcall(o.controller or U.controller)
-        -- Its projection is the studio camera's only when the controller's camera (APlayerCameraManager
-        -- GetCameraLocation, GetFOVAngle [R fight/gunmode/g0.lua; closet/ui/probe.lua: GetFOVAngle native table
-        -- 0x14661c960]) sits at shot.at.
-        local proj,pwhy=nil,'no player controller'
+        -- The controller's camera (APlayerCameraManager GetCameraLocation, GetFOVAngle [R fight/gunmode/g0.lua;
+        -- closet/ui/probe.lua: GetFOVAngle native table 0x14661c960]), logged next to the studio camera.
         local seen,sfov='?','?'
+        local okc,pc=pcall(o.controller or U.controller)
         if okc and pc then
             local okl,cl=pcall(function() return U.value_of(pc.PlayerCameraManager:GetCameraLocation()) end)
             local okf,cf=pcall(function() return U.value_of(pc.PlayerCameraManager:GetFOVAngle()) end)
-            cl=okl and type(cl)=='table' and tonumber(cl.X) and cl or nil
-            if cl then seen=('%.1f %.1f %.1f'):format(cl.X,cl.Y,cl.Z) end
+            if okl and type(cl)=='table' and tonumber(cl.X) then seen=('%.1f %.1f %.1f'):format(cl.X,cl.Y,cl.Z) end
             if okf and tonumber(cf) then sfov=('%.1f'):format(cf) end
-            local d=cl and math.sqrt((cl.X-shot.at.X)^2+(cl.Y-shot.at.Y)^2+(cl.Z-shot.at.Z)^2)
-            if d and d<=Thumbs.NEAR then
-                local got,px=pcall(function() return U.value_of(find(LAYOUT):GetViewportSize(pc)) end)
-                proj,pwhy=Thumbs.measure(shot,pc,got and px or nil)
-            else
-                pwhy='controller view is not the studio camera'
-            end
         end
-        local cams=('; controller camera %s fov %s, studio camera %.1f %.1f %.1f fov %s'):format(seen,sfov,shot.at.X,
-            shot.at.Y,shot.at.Z,tonumber(shot.fov) and ('%.1f'):format(shot.fov) or '?')
-        local rot,fov=Thumbs.aim_box(shot,box,nil,proj)
-        local a,rt,file
+        -- The camera's own rotation (K2_GetComponentRotation, closet/equip/camera.lua's shot); its front when absent.
+        local rot=shot.rot or Thumbs.aim(shot.at,shot.look,1,1)
+        local fov=tonumber(shot.fov) or 2*math.deg(math.atan(shot.tanv*Thumbs.VIEW_W/Thumbs.VIEW_H))
+        local crop=Thumbs.crop(box)
+        local view=Thumbs.DIR..'\\'..Thumbs.MAKE_VIEW
+        local a,rt,file,back
         local ran,why=pcall(function()
-            a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,rot)) or error('no SceneCapture2D could be spawned',0)
+            a=U.valid(world:SpawnActor(find(CAPTURE),shot.at,{Pitch=0,Yaw=0,Roll=0}))
+                or error('no SceneCapture2D could be spawned',0)
             local c=a.CaptureComponent2D
-            rt=find(RENDER):CreateRenderTarget2D(world,Thumbs.MAKE,Thumbs.MAKE,RGBA8,{R=0,G=0,B=0,A=1},false)
+            -- B30: placed by USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep,
+            -- SweepHitResult, bTeleport) (native pair 0x14664bbc0: name 0x1466487d8, exec 0x14490a790), a reflected
+            -- FRotator by field names, not SpawnActor's rotator (the picture came out turned up as far as the camera
+            -- looked down).
+            c:K2_SetWorldLocationAndRotation(shot.at,rot,false,{},true)
+            rt=find(RENDER):CreateRenderTarget2D(world,Thumbs.VIEW_W,Thumbs.VIEW_H,RGBA8,{R=0,G=0,B=0,A=1},false)
             c.TextureTarget=rt
             c.bCaptureEveryFrame=false
             c.bCaptureOnMovement=false
             c.CaptureSource=FINAL_LDR
             c.FOVAngle=fov
             c:CaptureScene()
-            local made,err=Thumbs.frame_texture(world,rt,Thumbs.framed_folder(o.folder),Thumbs.key(fit)..'.png')
+            -- Read back: K2_GetComponentLocation, K2_GetComponentRotation (native entries 0x14664bb30, 0x14664bb40),
+            -- FOVAngle (+0x324).
+            local okb,got=pcall(function()
+                local l,r=U.value_of(c:K2_GetComponentLocation()),U.value_of(c:K2_GetComponentRotation())
+                return ('%.1f %.1f %.1f, pitch %.1f yaw %.1f roll %.1f, FOVAngle %.1f'):format(l.X,l.Y,l.Z,r.Pitch,
+                    r.Yaw,r.Roll,tonumber(U.value_of(c.FOVAngle)) or -1)
+            end)
+            back=okb and got or 'not read: '..tostring(got)
+            local dir=o.folder..'\\'..view
+            local last=dir..'\\'..Thumbs.MAKE_LAST
+            find(RENDER):ExportRenderTarget(world,rt,dir,Thumbs.MAKE_LAST)
+            if not fs.exists(last) then -- The export made no folder: made, the view exported again.
+                fs.mkdir(dir)
+                find(RENDER):ExportRenderTarget(world,rt,dir,Thumbs.MAKE_LAST)
+            end
+            if not fs.exists(last) then log('closet thumbs: '..last..' not written') end
+            local made,err=Thumbs.frame_texture(world,rt,Thumbs.framed_folder(o.folder),Thumbs.key(fit)..'.png',crop)
             file=made or error(tostring(err),0)
         end)
         if rt then pcall(function() find(RENDER):ReleaseRenderTarget2D(rt) end) end
         if a then pcall(function() a:K2_DestroyActor() end) end
         if not ran then return false,'closet thumbs: '..tostring(why) end
         if not fs.write(Thumbs.made_file(o.folder,fit),'make') then log('closet thumbs: '..fit..' mark not written') end
-        log(('closet thumbs: %s preview made from box %d %d %d: yaw %.1f pitch %.1f fov %.1f, camera tanv %.3f'):format(
-            fit,box.x,box.y,box.s,rot.Yaw,rot.Pitch,fov,shot.tanv))
-        -- The crop (B14): where the engine draws the camera's front and its units a tangent, against the tanv model
-        -- (front on the screen's middle, SCREEN.h/2/tanv units a tangent).
-        log(proj and ('closet thumbs: preview crop: camera front on screen at %.0f %.0f, %.0f units a tangent right, '..
-            '%.0f up (tanv model: %.0f %.0f, %.0f)'):format(proj.x,proj.y,proj.kx,proj.ky,Thumbs.SCREEN.w/2,
-            Thumbs.SCREEN.h/2,Thumbs.SCREEN.h/2/shot.tanv)..cams
-            or 'closet thumbs: preview crop: from tanv ('..tostring(pwhy)..')'..cams)
+        log(('closet thumbs: %s preview made from box %d %d %d: uv %.3f %.3f %.3f %.3f of the full view %s'):format(
+            fit,box.x,box.y,box.s,crop.x,crop.y,crop.w,crop.h,view..'\\'..Thumbs.MAKE_LAST))
+        -- B30's check: the capture as it read back against the studio camera asked for and the controller's.
+        log(('closet thumbs: preview view: capture at %s; asked %.1f %.1f %.1f, pitch %.1f yaw %.1f roll %.1f, fov %.1f'
+            ..'; controller camera %s fov %s'):format(back,shot.at.X,shot.at.Y,shot.at.Z,rot.Pitch,rot.Yaw,rot.Roll or 0,
+            fov,seen,sfov))
         return true,file
     end
     -- Make preview's guide place (B19): region's (REGIONS: head, full) two bones on mesh (the studio's Mesh_Body,

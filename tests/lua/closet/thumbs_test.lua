@@ -82,7 +82,7 @@ local function game(opt)
     end
     function render:ReleaseRenderTarget2D(rt) call('release', rt) end
     local classes = {[CAPTURE] = obj({path = CAPTURE}), [SKINNED] = obj({path = SKINNED}), [RENDER] = render}
-    -- The viewport 1920 by 1080 pixels (half the SCREEN units) for Thumbs.measure.
+    -- The viewport 1920 by 1080 pixels (half the SCREEN units) for spot.
     classes['/Script/UMG.Default__WidgetLayoutLibrary'] =
         obj({GetViewportSize = function() return {X = 1920, Y = 1080} end})
     local body = obj({})
@@ -589,61 +589,10 @@ local tests = {
         ok(not good and line:find('camera', 1, true), 'no camera: ' .. tostring(line))
     end,
 
-    -- P5 Make preview: aim_box turns a square capture from the camera to a box of the screen (3840 by 2160 units):
-    -- the box's middle on the screen's middle looks along the camera's front; a box right of it turns right; its FOV
-    -- spans the box's width (the screen's height spans 2*atan(tanv)).
-    aim_box_turns_to_the_box_and_spans_it = function()
-        local function near(got, want, what) ok(math.abs(got - want) <= 1e-6, what .. ': ' .. got .. ' vs ' .. want) end
-        local shot = {at = {X = 0, Y = 0, Z = 0}, look = {X = 100, Y = 0, Z = 0}, tanv = 0.4}
-        local rot, fov = Thumbs.aim_box(shot, {x = 1920 - 540, y = 1080 - 540, s = 1080})
-        near(rot.Yaw, 0, 'centred: straight ahead') near(rot.Pitch, 0, 'level')
-        near(fov, 2 * math.deg(math.atan(0.2)), 'half the screen high: half its tangent')
-        local full = select(2, Thumbs.aim_box(shot, {x = 1920 - 1080, y = 0, s = 2160}))
-        near(full, 2 * math.deg(math.atan(0.4)), 'the screen high')
-        rot = Thumbs.aim_box(shot, {x = 2400, y = 1080 - 300, s = 600})
-        ok(rot.Yaw > 0, 'right of the middle: turned right (+Y): ' .. rot.Yaw) near(rot.Pitch, 0, 'level')
-        rot = Thumbs.aim_box(shot, {x = 1920 - 300, y = 100, s = 600})
-        ok(rot.Pitch > 0, 'above the middle: up: ' .. rot.Pitch) near(rot.Yaw, 0, 'straight')
-        -- A camera looking along +Y: right of the middle turns toward -X.
-        rot = Thumbs.aim_box({at = shot.at, look = {X = 0, Y = 100, Z = 0}, tanv = 0.4}, {x = 2400, y = 780, s = 600})
-        ok(rot.Yaw > 90, 'turned right of +Y: ' .. rot.Yaw)
-    end,
-    -- B14 (game check of 0e3cff2c): the picture did not match the guide. aim_box with proj (the engine's projection,
-    -- Thumbs.measure) reads the box's middle and width from where the camera's rays land: a proj like the tanv model
-    -- gives the model's view; a front drawn right of the middle (an off-centre screen) turns less; more units a tangent
-    -- narrow the FOV.
-    aim_box_follows_the_measured_projection = function()
-        local function near(got, want, what) ok(math.abs(got - want) <= 1e-6, what .. ': ' .. got .. ' vs ' .. want) end
-        local shot = {at = {X = 0, Y = 0, Z = 0}, look = {X = 100, Y = 0, Z = 0}, tanv = 0.4}
-        local box = {x = 2276, y = 380, s = 1400}
-        local r0, f0 = Thumbs.aim_box(shot, box)
-        local r1, f1 = Thumbs.aim_box(shot, box, nil, {x = 1920, y = 1080, kx = 1080 / 0.4, ky = 1080 / 0.4})
-        near(r1.Yaw, r0.Yaw, 'the model: same yaw') near(r1.Pitch, r0.Pitch, 'pitch') near(f1, f0, 'fov')
-        local r2, f2 = Thumbs.aim_box(shot, box, nil, {x = 2976, y = 1080, kx = 1080 / 0.4, ky = 1080 / 0.4})
-        near(r2.Yaw, 0, 'the front drawn on the box middle: straight ahead') near(r2.Pitch, 0, 'level')
-        near(f2, 2 * math.deg(math.atan(700 / (1080 / 0.4))), 'the box width in tangents')
-        local _, f3 = Thumbs.aim_box(shot, box, nil, {x = 2976, y = 1080, kx = 2 * 1080 / 0.4, ky = 2 * 1080 / 0.4})
-        ok(f3 < f2, 'a narrower view on screen: a narrower capture')
-    end,
-    -- measure projects rays along, right of and above the camera's front with the controller and turns the viewport's
-    -- pixels into SCREEN units; nil and why when a ray does not project.
-    measure_reads_the_engines_projection = function()
-        local function near(got, want, what) ok(math.abs(got - want) <= 1e-6, what .. ': ' .. got .. ' vs ' .. want) end
-        -- A pinhole looking along +X from the origin, its front drawn at SCREEN 2976 1000, 3000 units a tangent,
-        -- into a 1920 by 1080 pixel viewport.
-        local pc = {}
-        function pc:ProjectWorldLocationToScreen(p, out, rel)
-            assert(rel == false)
-            out.X, out.Y = (2976 + 3000 * p.Y / p.X) / 2, (1000 - 3000 * p.Z / p.X) / 2
-            return true
-        end
-        local shot = {at = {X = 0, Y = 0, Z = 0}, look = {X = 100, Y = 0, Z = 0}, tanv = 0.4}
-        local m = Thumbs.measure(shot, pc, {X = 1920, Y = 1080})
-        near(m.x, 2976, 'x') near(m.y, 1000, 'y') near(m.kx, 3000, 'kx') near(m.ky, 3000, 'ky')
-        function pc:ProjectWorldLocationToScreen() return false end
-        local none, why = Thumbs.measure(shot, pc, {X = 1920, Y = 1080})
-        eq(none, nil) ok(why:find('project', 1, true), why)
-        eq(select(2, Thumbs.measure(shot, nil, nil)), 'no viewport')
+    -- B30: the guide square as UV of the full view (SCREEN units over the screen's size).
+    crop_is_the_box_over_the_screen = function()
+        same(Thumbs.crop({x = 1520, y = 0, s = 2160}), {x = 1520 / 3840, y = 0, w = 2160 / 3840, h = 1})
+        same(Thumbs.crop({x = 100, y = 50, s = 10}, {w = 200, h = 100}), {x = 0.5, y = 0.5, w = 0.05, h = 0.1})
     end,
     -- B19: spot(mesh, region) projects the middle of region's bones on the studio's Mesh_Body (Thumbs.span) as make's
     -- crop does: the head's middle and half span from Bip001-Head and Bip001-Neck, the body's from Bip001-Head and
@@ -677,72 +626,62 @@ local tests = {
         none, why = r.thumbs.spot({}, 'head')
         eq(none, nil) ok(why ~= nil, 'a mesh with no bones: why')
     end,
-    -- make(fit, shot, box): the box captured square (Thumbs.MAKE) from the camera turned to it, then framed into the
-    -- fit's square icon (framed_file) that every row of the fit shows; the capture and its target go.
-    make_frames_the_box_into_the_icon = function()
-        local r = game()
+    -- make(fit, shot, box), B30 (game check of 43ebf5e7: every picture aimed higher than the guide): the studio
+    -- camera's whole view captured (VIEW_W x VIEW_H, its place, its own rotation set on the capture component after
+    -- the spawn, its FieldOfView), written to closet-thumbs\make-view\last.png, then the box cropped from it by UV
+    -- into the fit's square icon; the capture and its target go; the read back logged.
+    make_crops_the_box_from_the_full_view = function()
+        local r = game({no_dirs = true})
         local framed = {}
         local frame = Thumbs.frame_texture
-        Thumbs.frame_texture = function(world, tex, dir, name)
-            framed[#framed + 1] = {tex, dir, name}
+        Thumbs.frame_texture = function(world, tex, dir, name, crop)
+            framed[#framed + 1] = {tex, dir, name, crop}
             return dir .. '\\' .. name
         end
-        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.4, fov = 50}
-        local good, file = r.thumbs.make(MAID, shot, {x = 1380, y = 540, s = 1080})
+        local placed
+        function r.capture:K2_SetWorldLocationAndRotation(at, rot, sweep, _, teleport)
+            r.calls[#r.calls + 1] = {'place capture', at, rot, sweep, teleport}
+            placed = {at = at, rot = rot}
+        end
+        function r.capture:K2_GetComponentLocation() return placed.at end
+        function r.capture:K2_GetComponentRotation() return placed.rot end
+        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9,
+            rot = {Pitch = -3, Yaw = 180, Roll = 0}}
+        local box = {x = 1520, y = 0, s = 2160}
+        local good, file = r.thumbs.make(MAID, shot, box)
         Thumbs.frame_texture = frame
         ok(good, tostring(file))
-        same(named(r, 'rt')[1], {'rt', Thumbs.MAKE, Thumbs.MAKE, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'square')
-        eq(#named(r, 'capture'), 1, 'one capture') eq(#framed, 1, 'framed once')
-        eq(framed[1][2], Thumbs.framed_folder('M'), 'the icon cache') eq(framed[1][3], Thumbs.key(MAID) .. '.png')
+        same(named(r, 'spawn')[1][4], {Pitch = 0, Yaw = 0, Roll = 0}, 'spawned unturned')
+        same(named(r, 'place capture')[1], {'place capture', shot.at, shot.rot, false, true}, "the camera's rotation")
+        same(named(r, 'rt')[1], {'rt', 1920, 1080, 2, {R = 0, G = 0, B = 0, A = 1}, false}, 'the full view')
+        eq(r.capture.FOVAngle, 29.9, 'its FieldOfView') eq(#named(r, 'capture'), 1, 'one capture')
+        local view = 'M\\closet-thumbs\\make-view'
+        same(named(r, 'mkdir')[1], {'mkdir', view}, 'the view folder made when the export did not make it')
+        eq(#named(r, 'export'), 2, 'exported again') ok(r.files[view .. '\\last.png'], 'last.png')
+        eq(#framed, 1, 'framed once') eq(framed[1][1], r.rt, 'from the full view')
+        same(framed[1][4], Thumbs.crop(box), 'the guide square cropped by UV')
+        eq(framed[1][2], Thumbs.framed_folder('M')) eq(framed[1][3], Thumbs.key(MAID) .. '.png')
         eq(file, Thumbs.framed_file('M', MAID))
         eq(r.stamps[Thumbs.made_file('M', MAID)], 'make', 'marked as a Make preview picture (B17)')
         eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
-        ok(r.log[#r.log]:find('preview crop: from tanv (no player controller)', 1, true), r.log[#r.log])
-        -- With a player controller whose view is the studio camera (its manager within Thumbs.NEAR cm of shot.at): the
-        -- crop from the engine's projection, logged against the tanv model with both cameras.
-        local manager = {at = {X = 301, Y = 0, Z = 100}}
-        function manager:GetCameraLocation() return self.at end
+        ok(r.log[#r.log]:find('preview view: capture at 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, FOVAngle '
+            .. '29.9; asked 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, fov 29.9; controller camera ? fov ?', 1,
+            true), r.log[#r.log])
+        ok(r.log[#r.log - 1]:find('uv 0.396 0.000 0.562 1.000', 1, true), r.log[#r.log - 1])
+        -- No rotation in the shot: the camera's front (Thumbs.aim); no fov: the tanv view's width.
+        r.actor.valid = true
+        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
+        local manager = {}
+        function manager:GetCameraLocation() return {X = 301, Y = 0, Z = 100} end
         function manager:GetFOVAngle() return 50 end
         r.pc = {PlayerCameraManager = manager}
-        function r.pc:ProjectWorldLocationToScreen(p, out)
-            local dx, dy, dz = p.X - 300, p.Y, p.Z - 100 -- The camera at 300 0 100 looking along -X.
-            out.X, out.Y = (2976 - 3000 * dy / -dx) / 2, (1080 - 3000 * dz / -dx) / 2
-            return true
-        end
-        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
-        local why0
-        r.actor.valid = true -- A new capture actor.
-        good, why0 = r.thumbs.make(MAID, shot, {x = 2276, y = 380, s = 1400})
+        good = r.thumbs.make(MAID, {at = shot.at, look = shot.look, tanv = 0.15}, box)
         Thumbs.frame_texture = frame
-        ok(good, tostring(why0))
-        ok(r.log[#r.log]:find('preview crop: camera front on screen at 2976 1080, 3000 units a tangent right, 3000 up '
-            .. '(tanv model: 1920 1080, 2700); controller camera 301.0 0.0 100.0 fov 50.0, studio camera 300.0 0.0 '
-            .. '100.0 fov 50.0', 1, true), r.log[#r.log])
-        local measured = r.log[#r.log - 1]
-        -- B14 review: the controller's view is another camera (its manager 300 cm off shot.at): its projection says
-        -- nothing of the studio camera. The tanv model frames the box and the line says why.
-        manager.at = {X = 300, Y = 0, Z = 400}
-        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
-        r.actor.valid = true
-        good, why0 = r.thumbs.make(MAID, shot, {x = 2276, y = 380, s = 1400})
-        Thumbs.frame_texture = frame
-        ok(good, tostring(why0))
-        ok(r.log[#r.log]:find('preview crop: from tanv (controller view is not the studio camera); controller camera '
-            .. '300.0 0.0 400.0 fov 50.0, studio camera 300.0 0.0 100.0 fov 50.0', 1, true), r.log[#r.log])
-        local rot, fov = Thumbs.aim_box(shot, {x = 2276, y = 380, s = 1400})
-        ok(r.log[#r.log - 1]:find(('yaw %.1f pitch %.1f fov %.1f'):format(rot.Yaw, rot.Pitch, fov), 1, true),
-            'the tanv aim: ' .. r.log[#r.log - 1])
-        ok(r.log[#r.log - 1] ~= measured, 'not the measured aim')
-        -- A manager that does not read: the tanv model too.
-        r.pc = {}
-        r.actor.valid = true
-        Thumbs.frame_texture = function(world, tex, dir, name) return dir .. '/' .. name end
-        good = r.thumbs.make(MAID, shot, {x = 2276, y = 380, s = 1400})
-        Thumbs.frame_texture = frame
-        ok(good and r.log[#r.log]:find('from tanv (controller view is not the studio camera); controller camera ?',
-            1, true), r.log[#r.log])
-        r.pc = nil
-        local bad, why = r.thumbs.make(MAID, nil, {x = 0, y = 0, s = 10})
+        ok(good, 'made')
+        same(named(r, 'place capture')[2][3], Thumbs.aim(shot.at, shot.look, 1, 1), 'its front')
+        ok(math.abs(r.capture.FOVAngle - 2 * math.deg(math.atan(0.15 * 16 / 9))) < 1e-9, 'tanv wide')
+        ok(r.log[#r.log]:find('controller camera 301.0 0.0 100.0 fov 50.0', 1, true), r.log[#r.log])
+        local bad, why = r.thumbs.make(MAID, nil, box)
         ok(not bad and why:find('camera', 1, true), tostring(why))
     end,
     -- clear() deletes the pictures' folder (<mod folder>\closet-thumbs) with everything in it; refused while a run
@@ -861,6 +800,17 @@ local tests = {
         eq(f.size.Y, h) eq(f.size.X, w)
         eq(f.at.X, math.floor((256 - w) / 2)) eq(f.at.Y, math.floor((256 - h) / 2))
         ok(f.size.Y < 256, 'a pad above and below')
+    end,
+    -- B30: a crop draws only that UV part (CoordinatePosition, CoordinateSize), its size from that part's pixels.
+    a_crop_draws_its_uv_part = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        local view = obj({SizeX = 1920, SizeY = 1080})
+        ok(Thumbs.frame_texture(f.world, view, 'M', 'crop.png', {x = 0.25, y = 0, w = 0.5625, h = 1}), 'framed')
+        f.done()
+        same(f.uv, {X = 0.25, Y = 0}) same(f.uvs, {X = 0.5625, Y = 1})
+        local side = math.floor(256 * Thumbs.INSET + 0.5)
+        eq(f.size.X, side, 'square') eq(f.size.Y, side)
     end,
     -- Game check of 77d1e14c: the first frame took 4520 ms on the salon's open frame. The frame path spawns no
     -- mkdir (the folder is made at Lua load), keeps one render target and clears it for each icon.
@@ -998,7 +948,7 @@ frame_fake = function(begin)
     f.tex = obj({SizeX = 256, SizeY = 512})
     f.canvas = obj({})
     function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend)
-        call('draw'); f.blend, f.at, f.size = blend, at, size
+        call('draw'); f.blend, f.at, f.size, f.uv, f.uvs = blend, at, size, uv, uvs
     end
     local lib = obj({})
     function lib:CreateRenderTarget2D() call('rt'); return obj({IsValid = function() return true end}) end

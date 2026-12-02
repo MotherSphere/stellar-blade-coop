@@ -59,8 +59,9 @@
 -- pad_levels=fn -> right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the left stick is never read here),
 -- held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L, 512 left mouse), mouse_wheel=fn ->
 -- notches since the last call, pointer=fn -> x, y, log}
--- shot(): the studio's CineCamera for closet/thumbs.lua's snap: {at=its world location, look=LOOK cm along its front,
--- tanv=the tangent of its vertical half-angle}, or nil (no studio, no camera, an engine error: logged once).
+-- shot(): the studio's CineCamera for closet/thumbs.lua's snap and make: {at=its world location, look=LOOK cm along
+-- its front, tanv=the tangent of its vertical half-angle, fov=its FieldOfView, rot=its rotation, cam=the component},
+-- or nil (no studio, no camera, an engine error: logged once).
 -- FieldOfView is the horizontal angle (2*atan(SensorWidth/2/focal)), so tanv=tan(FieldOfView/2)*SensorHeight/
 -- SensorWidth from its Filmback; a Filmback that does not read gives SENSOR (13.5/24).
 -- Cam.new(o) -> {tick(dt, top, view), keep(), word(w) -> bool, mode() -> bool, toggle(), reset(), shot() -> {at, look,
@@ -726,8 +727,12 @@ function Cam.new(o)
             local at,f=U.value_of(c:K2_GetComponentLocation()),U.value_of(c:GetForwardVector())
             local read,ratio=pcall(function() local b=c.Filmback; return b.SensorHeight/b.SensorWidth end)
             if not (read and type(ratio)=='number' and ratio>0 and ratio<math.huge) then ratio=Cam.SENSOR end
+            -- B30: rot, its own rotation (K2_GetComponentRotation, native entry 0x14664bb40 [R closet/thumbs.lua]),
+            -- and cam, the component (Make preview copies its look: closet/thumbs.lua's make).
+            local r=U.value_of(c:K2_GetComponentRotation())
             return {at={X=at.X,Y=at.Y,Z=at.Z},look={X=at.X+f.X*Cam.LOOK,Y=at.Y+f.Y*Cam.LOOK,Z=at.Z+f.Z*Cam.LOOK},
-                tanv=math.tan(math.rad(c.FieldOfView/2))*ratio,fov=c.FieldOfView}
+                tanv=math.tan(math.rad(c.FieldOfView/2))*ratio,fov=c.FieldOfView,
+                rot={Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll},cam=c}
         end)
         if ran then return got end
         if not said then said=true; log('camera: '..tostring(got)) end

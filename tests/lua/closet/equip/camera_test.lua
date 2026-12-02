@@ -76,6 +76,7 @@ local function studio()
     a.camera = obj('CineCamera', {FieldOfView = 29.86, Filmback = {SensorWidth = 24, SensorHeight = 13.5}})
     function a.camera:K2_GetComponentLocation() return {X = 1, Y = 2, Z = 3} end
     function a.camera:GetForwardVector() return {X = 1, Y = 0, Z = 0} end
+    function a.camera:K2_GetComponentRotation() return {Pitch = -3, Yaw = 0, Roll = 0.5} end
     -- Our point lights in a.added, each call in .calls; our light pivots (SceneComponents) in a.pivots.
     a.added, a.destroyed, a.pivots = {}, 0, {}
     function a:AddComponentByClass(cls, manual, t, deferred)
@@ -579,6 +580,8 @@ return run('camera', {
         near(shot.look.X, 1 + Cam.LOOK, 'along its front') near(shot.look.Y, 2) near(shot.look.Z, 3)
         ok(math.abs(shot.tanv - 0.150) < 1e-3, 'tanv ' .. tostring(shot.tanv))
         near(shot.fov, 29.86, 'its FieldOfView (closet/thumbs.lua make logs it)')
+        -- B30: its own rotation and the component, for Make preview's full view and look.
+        same(shot.rot, {Pitch = -3, Yaw = 0, Roll = 0.5}, 'its rotation') eq(shot.cam, s.actor.camera, 'the camera')
         s.actor.camera.Filmback = {SensorWidth = 13.5 * 1.5, SensorHeight = 13.5} -- A 3:2 screen.
         ok(math.abs(cam.shot().tanv - math.tan(math.rad(29.86 / 2)) / 1.5) < 1e-6, 'the filmback read')
         s.actor.camera.Filmback = nil
