@@ -96,6 +96,16 @@ end
 -- is not run again for List.QUIET s; the full names of the panel's widgets are kept by address for List.QUIET s.
 List.QUIET=0.5
 List.clock=os.clock
+-- Perf round 8 (run22: list 0.5 KB a pass idle, two GetFullName strings a read): the master and SB's ListView are
+-- compared by address each read, by full name at most once a List.NAMED s (another object at a freed one's address
+-- shows then), as closet/equip/buttons.lua's Buttons.NAMED.
+List.NAMED=0.25
+local function named(x,k)
+    local at,now=id_of(x),List.clock()
+    if at~=nil and at==k.at and now<k.t+List.NAMED then return k.full end
+    k.at,k.full,k.t=at,full(x),now
+    return k.full
+end
 local quiet={} -- learn = {d, r (the panel's and Overlay_Root's addresses), n, till}
 local names,names_till={},-math.huge
 local function name_of(x)
@@ -298,6 +308,7 @@ function List.new(o)
     local names=Names.new({log=log,text=o.text})
     local entries_sig=nil -- The drawn entries' full names at the last words pass.
     local icons_ahead -- Below: our rows' icons up to AHEAD past the last drawn entry.
+    local m_named,l_named={},{} -- The master's and SB's ListView's address, full name and its time (named).
     local icons_left,redraw_due=false,false -- Icons still to read after a budget stop; drawn entries to make again.
     -- SB's rows whose ItemName reads a raw key get its words; the drawn entries again when one changed. An entry that
     -- still shows a key (it kept the text it drew) gets its words on its own text block, once a set of drawn entries.
@@ -635,14 +646,14 @@ function List.new(o)
     -- Face Decorations), the detail panel written on ours; the kind.
     function self.tick()
         local m=o.master and U.valid(o.master())
-        if m and full(m)~=mname then self.forget(); mname,missing=full(m),{} end
+        if m and named(m,m_named)~=mname then self.forget(); mname,missing=m_named.full,{} end
         local _,set,inven,lv=widgets(true)
         if not m then hid=nil; return off(nil) end
         if not lv then note_button(set); return off(set) end -- The Hair Salon: no WB_Equip_Inven.
         -- Under a closet page the state stays as before it: a region page shows SB's list frame over the grid itself.
         if not hiding() then up=inven:IsVisible() end
         if not up then note_button(set); return off(set) end
-        if full(lv)~=lname then kept,filled,lname,pend=({}),false,full(lv),nil end
+        if named(lv,l_named)~=lname then kept,filled,lname,pend=({}),false,l_named.full,nil end
         l_at=id_of(lv)
         local sb,mine=split(lv)
         name_rows(lv,sb)

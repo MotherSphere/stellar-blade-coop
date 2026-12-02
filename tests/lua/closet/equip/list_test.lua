@@ -861,6 +861,36 @@ return run('list', {
     end,
     -- Perf round 8 (run22: list 47 ms, the fill's icon reads and a redraw in one pass): the icon reads stop at
     -- closet/pace.lua's budget and go on at the next read; no read makes the entries again in its own call.
+    -- Perf round 8 (run22: list 0.5 KB a pass idle): the master and SB's ListView are read by full name at most once
+    -- a List.NAMED s; a new master (another address) is seen at the next read.
+    full_names_once_a_named_span = function()
+        F.reset()
+        local now, clock = 0, List.clock
+        List.clock = function() return now end
+        local good, why = pcall(function()
+            local p = F.page({items = sb(3), focused = 1})
+            local l = make(p, {n = 2})
+            l.tick()
+            local n = 0
+            for _, w in ipairs({p.master, p.lv}) do
+                local get = w.GetFullName
+                w.GetFullName = function(...) n = n + 1; return get(...) end
+            end
+            for _ = 1, 5 do now = now + 0.01; l.tick() end
+            eq(n, 0, 'no full name inside the span')
+            now = now + List.NAMED
+            l.tick()
+            eq(n, 2, 'each once after it')
+            local at = p.master.GetAddress() + 1000
+            p.master.GetAddress = function() return at end
+            p.master.GetFullName = function() n = n + 1; return 'Class WB_GameMenu_Master_C_2' end
+            now = now + 0.01
+            l.tick()
+            eq(n, 3, 'a new master: its name at once')
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     icon_reads_stop_at_the_budget = function()
         F.reset()
         local Pace = require('closet.pace')

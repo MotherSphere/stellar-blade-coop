@@ -285,6 +285,7 @@ end
 function Buttons.new(o)
     local log=o.log or function() end
     local clock=o.clock or os.clock
+    local m_named={} -- The master's address, full name and its time (self.tick).
     local menu=nil -- The pause menu at the last tick (the controller's last fallback).
     local function controller() if o.controller then return o.controller() end return default_controller(menu) end
     local miss_at=-math.huge -- No look for a missing piece before this clock.
@@ -710,7 +711,13 @@ function Buttons.new(o)
         local m=o.master and U.valid(o.master())
         if not m then return end
         menu=m
-        if full(m)~=mname then mname,rows,kept,icon,sb_rules,found,nav_n,build=full(m),{},{},false,{},{},nil,nil end
+        -- Perf round 8 (run22: buttons 0.3 KB a pass idle): the master by address each read, by full name at most
+        -- once a Buttons.NAMED s.
+        local got,at=pcall(U.address,m)
+        local now=clock()
+        at=got and at or nil
+        if not (at~=nil and at==m_named.at and now<m_named.t+Buttons.NAMED) then m_named.at,m_named.full,m_named.t=at,full(m),now end
+        if m_named.full~=mname then mname,rows,kept,icon,sb_rules,found,nav_n,build=m_named.full,{},{},false,{},{},nil,nil end
         for _,r in ipairs(rows) do if not live(r) then rows,kept,build={},{},nil; break end end
         local ids=o.shown() or {}
         if build and same_ids(build.ids,ids) then

@@ -703,6 +703,23 @@ return run('buttons', {
         end
         eq(said, 1, 'one line a Lua load')
     end,
+    -- Perf round 8 (run22: buttons 0.3 KB a pass idle): the master by full name at most once a Buttons.NAMED s.
+    a_quiet_tick_names_the_master_once_a_span = function()
+        F.reset()
+        local p = F.page({})
+        local now = 0
+        local b = Buttons.new({master = function() return p.master end, shown = function() return {'presets'} end,
+            glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
+            clock = function() return now end})
+        b.tick()
+        local n, get = 0, p.master.GetFullName
+        p.master.GetFullName = function(...) n = n + 1; return get(...) end
+        for _ = 1, 5 do now = now + 0.01; b.tick() end
+        eq(n, 0, 'no full name inside the span')
+        now = now + Buttons.NAMED
+        b.tick() eq(n, 1, 'once after it')
+        eq(F.count('Create'), 1, 'no tile made again')
+    end,
     -- Perf round: a tick with the same tiles walks no widget tree and sets no move again; a new Comrades row does.
     a_quiet_tick_walks_nothing = function()
         F.reset()
