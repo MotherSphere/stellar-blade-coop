@@ -25,7 +25,7 @@
 -- count word and difficulty on both sides; its English; the bike's refusals with each side word and a six-digit
 -- distance or another map's 32-byte name, the paid fetch's offer after them with the longest key name and betacrystal,
 -- the fetch's other lines with a 32-byte money name, within 200 bytes; coop gift's notices with a 32-byte name and
--- alias within 200 bytes; the 25 module names in every table; the notice
+-- alias within 200 bytes; the 27 module names in every table; the notice
 -- of a module that failed to load with the longest of them within 200 bytes; the Online page's words, one for each
 -- category and section of ui/kit/online_model.lua, each within its column; Stellar Closet's menu words: a slot name
 -- for each of closet/slots.lua's Slots.LIST ids, a tab for each Slots.MENUS id and a region for each Slots.REGIONS
@@ -35,7 +35,7 @@
 -- the presets rows' titles (closet/presets.lua) within the title column and the filter's values within the value one.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local T=require('ui.text')
-local R=require('online.modes.nightop.recruiter_text')
+local CULTURES=require('ui.text.culture').CULTURES -- The game's text cultures.
 local Chat=require('core.line')
 local C=require('online.modes.nightop.challenges')
 local P=require('online.partner.hud')
@@ -56,7 +56,7 @@ local function same(t,en,at)
 end
 for name,t in pairs(T) do
     if type(t)=='table' then
-        assert(R.TEXT[name],'T.'..name..': not a game culture name')
+        assert(CULTURES[name],'T.'..name..': not a game culture name')
         if name~='en' and next(t) then same(t,T.en,name..'.') end
     end
 end
@@ -99,11 +99,7 @@ end
 -- The pick: the game's culture as culture() names it, else English.
 assert(T.pick('fr-FR')==T.fr and T.pick('FR')==T.fr and T.pick('fr-FR','game')==T.fr)
 assert(T.pick('fr-FR','english')==T.en and T.pick(nil)==T.en and T.pick('xx-YY')==T.en and T.pick('en-US')==T.en)
-for name in pairs(R.TEXT) do assert(T.pick(name)==(T[name] or T.en),name) end
--- ui/text/culture.lua's CULTURES: exactly the guard's TEXT cultures.
-local CULTURES=require('ui.text.culture').CULTURES
-for name in pairs(R.TEXT) do assert(CULTURES[name]==true,name..': not in CULTURES') end
-for name in pairs(CULTURES) do assert(R.TEXT[name],name..': not a culture of the guard\'s TEXT') end
+for name in pairs(CULTURES) do assert(T.pick(name)==(T[name] or T.en),name) end
 assert(T.pick('zh-TW')==(T['zh-Hant'] or T.en) and T.pick('nb-NO')==(T.no or T.en) and T.pick('pt-PT')==(T.pt or T.en))
 -- A word a table lacks reads English, at every level; one it has, its own.
 local had=T.de
@@ -285,7 +281,7 @@ assert(columns('Ab')==2 and columns('日本')==4 and columns('한')==2 and colum
 local UNIT,ROW,CELL,GAP=23,1452,600,24
 local LABEL,VALUE,HINT=(ROW-CELL-36-GAP)//UNIT,CELL//UNIT,14 -- 34 and 26.
 local function fits(at,text,most) assert(columns(text)<=most,at..': '..columns(text)..' columns, at most '..most) end
-for name in pairs(R.TEXT) do
+for name in pairs(CULTURES) do
     local w=T.pick(name)
     for _,line in ipairs(notices(w)) do assert(Chat.clean(line)==line,name..': '..#line..' bytes or a control: '..line) end
     for k,text in pairs(w.row) do fits(name..'.row.'..k,text:format(('W'):rep(16)..'...'),LABEL) end
@@ -599,7 +595,7 @@ local EMOTES={'hello','salute','kungfu','toast','clap','heart','thumbsup','victo
     'reach','omg','what','worry','wish','wedidit','charm','confident','cutie','sweetie','squat','stretch','warmup','walk',
     'shutter1','shutter2','shutter3','flow','nataraja','somersault','chariotstruggle','chariotcounter','chariotfail',
     'chariottakedown','kalitakedown','kaligrab'}
-for name in pairs(R.TEXT) do
+for name in pairs(CULTURES) do
     local w=T.pick(name)
     for _,k in ipairs({'release','point','next','title'}) do fits(name..'.wheel.'..k,w.wheel[k],20) end
     for _,k in ipairs({'world','busy','native','off'}) do
@@ -633,7 +629,7 @@ for id in pairs(cats) do assert(type(page.cat[id])=='string','T.en.online_page.c
 for id in pairs(secs) do assert(type(page.sec[id])=='string','T.en.online_page.sec.'..id..': missing') end
 for id in pairs(page.cat) do assert(cats[id],'T.en.online_page.cat.'..id..': no such category') end
 for id in pairs(page.sec) do assert(secs[id],'T.en.online_page.sec.'..id..': no such section') end
-for name in pairs(R.TEXT) do
+for name in pairs(CULTURES) do
     local p=T.pick(name).online_page
     for k,text in pairs(p.cat) do fits(name..'.online_page.cat.'..k,text,16) end
     for k,text in pairs(p.sec) do fits(name..'.online_page.sec.'..k,text,40) end
