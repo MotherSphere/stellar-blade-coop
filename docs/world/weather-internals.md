@@ -162,6 +162,11 @@ light times `1 - 0.25a`, fog colour toward (0.50, 0.55, 0.60) by `0.5a`, density
 by `0.3a`. Every value it writes stays finite and at 0 or more. Max opacity stays at 1 or under: SB's fog copy does not
 clamp it. In photo mode the writer holds the weather of the hold's start along with the hour.
 
+Snow at amount `a`: sky light times `1 + 0.1a`, sun colour times (0.90, 0.95, 1.05) by `a`, fog colour toward (0.80,
+0.85, 0.95) by `a`, density times `1 + a`. The dawn mist `m` (the `wx=` line's `m`): density times `1 + 3m`, falloff
+times `1 + 2m`, the colour kept. The kinds and the mist add their part to one density factor, so snow and mist at 1
+give `1 + 1 + 3` = 5 times the density. The mist works in clear weather too.
+
 A storm draws rain's light at its amount (a storm's peak is 1.0) plus the flash of its last bolt: sun and sky light
 times `1 + 3f`, where `f` is 1 during two 40 ms pulses, at the bolt's moment and 80 ms after it (`flash_at` in
 `weather_light.h`). One bolt gives 2 flashes. The calendar allows one bolt per 10 s window, so flashes stay under 3 a
@@ -180,6 +185,13 @@ camera component's children, so it leaves them alone. At spawn it sets the value
 4000 times the amount, `Rain Distant Spawn Rate` and `Rain Splash Spawn Rate` to 2000 times it: SkyCreator's own
 `RainSpawnRateMax` defaults, which no placed actor changes. A change under 0.02 writes nothing. Niagara's user
 parameter store maps the bare name to `User.<name>`.
+
+Snow uses the same system. At spawn it also sets the snow values SB set on the Eidos 7 component (gravity -100 to
+-200, turbulence 100, size 1 to 2). In snow `Snow Spawn Rate` is 2000 times the amount and `Snow Distant Spawn Rate`
+1000 times it (SkyCreator's `SnowSpawnRateMax` +0x7B0 and `SnowDistantSpawnRateMax` +0x7B4 defaults, constructor
+`FUN_1414E9CF0` at 0x1414EA02C and 0x1414EA036); the rain rates are 0. A spell has one kind. When the kind changes, the
+old kind's rates fall by a quarter of their last value each pass (1 s) while the new kind's come at once. The screen
+drops show in rain only. The wind `w` sets `Wind Speed` to `4 + 8w` on a change of 0.05 or more.
 
 The rate fades over 1 s (4 passes) when the state stops drawing or starts again. A new world or a Lua load starts at the
 current amount. Photo mode hides the screen drops. `coop off` destroys both systems.
@@ -226,6 +238,39 @@ On a map whose `core/regions.lua` row says `engine` (the halls, Matrix XIII) the
 `air/engine_fog.lua` finds the map's `ExponentialHeightFog` once a world, keeps its `FogDensity` and sets it through
 `SetFogDensity` to the original times `1 + 1.5a`, on a change of 0.02 or more. It puts the original back at amount 0
 and at `coop off`. A new world drops the old component with its world.
+
+## Wind
+
+`air/wind.lua` writes `MPC_WindParam.WindStrength` = `w` and `MPC_MW_Wind.WindIntensity` = `1 + w` (both under
+`/Game/Art/BG/MasterMaterial/Master_MPC/`) through `UKismetMaterialLibrary.SetScalarParameterValue`, on a change of 0.05
+or more, one write each a pass (4 a second at most). A new world's collections start at the asset defaults, so the
+wind is written again there. Stopped or at `coop off` it writes the defaults back: `WindStrength` 0, `WindIntensity` 1.
+The exe holds no name of these collections or parameters, so no native code writes them; a Blueprint writer cannot be
+ruled out in Ghidra. Above 0.6 `AMB_Howling_Wind_Cue` (`/Game/Sound/World/Ambient/`) plays as a 2D sound, spawned
+again when its component is gone; at 0.6 or under it stops.
+
+## SkyCreator clouds
+
+`air/clouds.lua` lists the world's `SkyCreator` actors through the class hash once a world (again after `coop off`).
+For each it saves the cloud block: `WeatherSettings` (+0x838) holds what SB applied, its `VolumetricCloudSettings` at
++0x70 (26 fields, 0x8C bytes, `LowCloudCoverage` first, `HighCloudCoverage` at +0x20). A creator listed before and
+still valid keeps its saved block when EVE respawns in the same world. In rain, a storm, snow or a sandstorm at amount
+`a` it calls `SetVolumetricCloudSettings` (thunk 0x1414FBCF0, setter 0x1414EDFC0, which returns early when the cloud
+component +0x2E8 or its material +0xB68 is null) with the saved block and `LowCloudCoverage = orig + (1 - orig) *
+0.7a`. It calls on a change of 0.05 or more, once a second at most. Clear weather, a stopped state and `coop off` call
+it with the saved block.
+
+It never calls `UpdateSettings`: with the placed preset flag set that puts SB's preset weather back. `UpdateSettings`
+runs on its own from the vtable slot that is `OnConstruction` (called from `AActor::ExecuteConstruction` at spawn or
+when construction runs again), not each frame. Day/night's `SetTime` (exec 0x1414F8560) stores the hour at +0x834 and
+calls `FUN_1414F4F20`, which calls no weather or cloud setter. A SkyCreator streamed in after the list is made gets no
+clouds. A Lua reload in bad weather saves the thickened block as SB's.
+
+## Ground snow and wet ground
+
+Left out. A scan of the master materials and the BG material instances found `MPC_MW_Winter` read only by two
+`MTL_MW_General` masters that no scanned material uses. `MPC_Weather` (a plugin demo collection) is read only by
+`M_PalmTree`, for its wind. No ground material of the open maps reads `MW_Winter` or `WetSurface`.
 
 ## Frame time and the bench
 
