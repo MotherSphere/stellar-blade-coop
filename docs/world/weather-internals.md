@@ -58,7 +58,7 @@ Every draw is `draw(day, region, salt)`: splitmix64 of `day * 2^32 + region`, th
 - The amount ramps up over the first game hour and down over the last one. A spell may cross midnight: the value at
   `t` looks at the spells of the day and of the day before.
 - Wind rides other kinds: 0.7 in a storm, 1.0 in a sandstorm, 0.4 in snow, scaled by the ramp.
-- Mist: on a mist region, on a day with no spell over 04:00 to 07:30, when `draw(.., 5) mod 3 == 0`. It rises from
+- Mist: on a mist region, on a day with no spell over 04:00 to 07:00, when `draw(.., 5) mod 3 == 0`. It rises from
   04:00 to 05:00, holds to 06:00 and falls by 07:30.
 - Aurora: on an aurora region, on a night with no spell over 22:00 to 02:00, when `draw(.., 6) mod 8 == 0`.
 - Bolts: real time in 10 s windows. A window holds a bolt when `draw(window, region, 7) mod 4 == 0`, at

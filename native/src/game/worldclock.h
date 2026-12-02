@@ -215,18 +215,17 @@ inline Value value_at(uint8_t region, uint64_t t_ms, const Overrides *o) {
              : t_ms >= e->to_ms             ? 1 - double(t_ms - e->to_ms) / ramp
                                             : 1;
   f = f < 0 ? 0 : f > 1 ? 1 : f;
+  const double peak = e->kind == Kind::clear ? 0 : e->peak; // A clear override always means amount 0.
   Value v;
   v.src = e->src;
   if (c.kind == e->kind || c.amount == 0) {
-    v.kind = e->kind, v.amount = c.amount + (e->peak - c.amount) * f;
+    v.kind = e->kind, v.amount = c.amount + (peak - c.amount) * f;
   } else if (f < 0.5) {
     v.kind = c.kind, v.amount = c.amount * (1 - 2 * f);
   } else {
-    v.kind = e->kind, v.amount = e->peak * (2 * f - 1);
+    v.kind = e->kind, v.amount = peak * (2 * f - 1);
   }
-  if (e->kind == Kind::clear && f >= 0.5)
-    v.kind = Kind::clear, v.amount = 0;
-  v.frac = e->peak > 0 && v.kind == e->kind ? v.amount / e->peak : c.frac;
+  v.frac = peak > 0 && v.kind == e->kind ? v.amount / peak : c.frac;
   return v;
 }
 
@@ -280,11 +279,11 @@ inline bool spell_over(uint8_t region, int64_t d, double from_h, double to_h) {
 }
 
 // The dawn mist of day d at hour h (0 to 1): rises 04:00 to 05:00, holds to 06:00, falls by 07:30, on a mist region's
-// day with no spell over 04:00 to 07:30 and draw 5 mod 3 == 0.
+// day with no spell over 04:00 to 07:00 and draw 5 mod 3 == 0.
 inline double mist_at(uint8_t region, int64_t d, double h) {
   if (region >= kRegions || !kRegionTable[region].mist || h < 4 || h >= 7.5)
     return 0;
-  if (draw(d, region, 5) % 3 != 0 || spell_over(region, d, 4, 7.5))
+  if (draw(d, region, 5) % 3 != 0 || spell_over(region, d, 4, 7))
     return 0;
   return h < 5 ? h - 4 : h <= 6 ? 1 : (7.5 - h) / 1.5;
 }

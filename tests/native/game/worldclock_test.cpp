@@ -122,7 +122,7 @@ int main() {
     assert(weather_at(0, at(d + 1, 2), nullptr).amount > 0 && calendar_at(0, at(d + 1, 2)).kind == spell(d, 0).kind);
   }
 
-  // 8. The overlays: mist only on mist regions on days with no spell over 04:00 to 07:30, holding 05:00 to 06:00;
+  // 8. The overlays: mist only on mist regions on days with no spell over 04:00 to 07:00, holding 05:00 to 06:00;
   // aurora only on aurora regions, 22:00 to 02:00, about one night in 8 of those with no spell.
   {
     int misty = 0;
@@ -131,11 +131,11 @@ int main() {
       const double m = mist_at(0, d, 5.5);
       if (m > 0) {
         ++misty;
-        assert(!spell_over(0, d, 4, 7.5) && m == 1 && mist_at(0, d, 5) == 1 && mist_at(0, d, 5.75) == 1);
+        assert(!spell_over(0, d, 4, 7) && m == 1 && mist_at(0, d, 5) == 1 && mist_at(0, d, 5.75) == 1);
         assert(mist_at(0, d, 4) == 0 && near(mist_at(0, d, 4.5), 0.5) && mist_at(0, d, 7.5) == 0);
         assert(weather_at(0, at(d, 5.5), nullptr).mist == 1.0f);
       } else {
-        assert(spell_over(0, d, 4, 7.5) || draw(d, 0, 5) % 3 != 0);
+        assert(spell_over(0, d, 4, 7) || draw(d, 0, 5) % 3 != 0);
       }
     }
     assert(misty > 0);
@@ -204,6 +204,21 @@ int main() {
     assert(weather_at(4, from + 60000, &o).kind == Kind::snow && near(weather_at(4, from + 60000, &o).amount, 0.8));
     o.clear(Src::server);
     assert(o.n == 1 && weather_at(4, from + 60000, &o).kind == Kind::rain);
+    // A clear override: amount 0 all through its glide on a clear day; a rain day fades out, then clear.
+    Overrides dry;
+    dry.put(Override{4, from, to, Kind::clear, 1.0f, 60000, Src::test});
+    for (uint64_t t = from; t < to + 60000; t += 5000)
+      assert(weather_at(4, t, &dry).amount == 0 && weather_at(4, t, &dry).kind == Kind::clear);
+    {
+      const int64_t r = find_day(4, Kind::rain);
+      const Spell s = spell(r, 4);
+      const uint64_t mid = spell_from(s) + kHourMs + (spell_to(s) - spell_from(s) - 2 * kHourMs) / 2;
+      Overrides stop;
+      stop.put(Override{4, mid, mid + 600000, Kind::clear, 1.0f, 60000, Src::test});
+      assert(weather_at(4, mid, &stop).kind == Kind::rain && weather_at(4, mid, &stop).amount > 0);
+      assert(weather_at(4, mid + 15000, &stop).amount < weather_at(4, mid, &stop).amount);
+      assert(weather_at(4, mid + 30000, &stop).amount == 0 && weather_at(4, mid + 60000, &stop).kind == Kind::clear);
+    }
     Overrides full;
     for (int i = 0; i < 33; ++i)
       full.put(Override{uint8_t(i % kRegions), uint64_t(i), uint64_t(i + 1), Kind::rain, 1.0f, 0, Src::test});
