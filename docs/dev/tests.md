@@ -1415,7 +1415,8 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
 - `game_twins_test`: the co-op save copies on a temporary folder: the game's save check, the name check on every
   write (the SBO session record `StellarCoopSBO0N.bin` included), the manifest, the backup before the first copy,
   torn reads and failed writes, the requests and the switch against a fake game (refused during SB's own reload too),
-  the plant of a built save as one co-op copy with its mark, and the export's refusal of a planted copy;
+  the plant of a built save as one co-op copy with its mark, the export's refusal of a planted copy, and the team items
+  named only in the record of limited buys (`SBShopHistory`) left out of that refusal;
 - `game_rotation_test`: the per-save copies' folder: the names it accepts (`<UTC>.sav`, `-pre.sav`, `-session.sav`,
   `-replaced.sav`, a `-<n>` after a clash) and every other name refused, a free name on a clash, the drop that keeps
   the 10 newest, spares the open session's two copies, never lists a `-replaced.sav` copy and never lists another
@@ -1869,8 +1870,10 @@ and `tools/install.py` names its program after that path (`tests/native/game/cod
   save slots, the registry lookup over a fake map (on the heap and inline buckets, a key further along its chain, an
   empty map, no bucket, an index out of range, a chain that loops, a read that fails) ending in 0, never in a hang;
 - `game_dev_panels_test`: `coop devinfo`'s guard (each read failing alone, refused with its own reason; a close needs
-  neither the flow nor the phase), the plan over every mix of open panels and every ask (the other panel closes, the
-  one asked opens unless it is open), and the two panels' logic types and names;
+  neither the flow nor the phase), the client tick's other open tests (`+0xa21`, `+0xb60` with `+0xb61`, the zone
+  row's type `+0x25`, `FUN_141cf29a0`) each failing alone in the tick's order, the plan over every mix of open panels
+  and every ask (the other panel closes, the one asked opens unless it is open), and the two panels' logic types and
+  names;
 - `game_travel_test`: the follow's fast travel request, its bytes at each offset, each guard refusing with its own
   reason (a respawn in flight included), the call count (three calls in 10 s, a 10 s wait after an accepted call, none
   after a refused one) and the watch over the warp block (pending, warping, arrived, a block cleared before it ran, and
