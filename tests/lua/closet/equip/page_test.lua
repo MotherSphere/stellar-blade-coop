@@ -4265,7 +4265,8 @@ return run('page', {
     -- Default in Custom and Stock. Over SB's full cycle the label is the one text back at its text for that SortIndex
     -- when the cycle wraps: it shows Custom. The other text is left alone.
     -- Perf round 10 (run28: f_label 1.4-2.0 KB a pass under a closet sort): the label's full name is read at most once
-    -- an EquipPage.LABEL_NAMED s; SB's write over it is still undone in the next frame.
+    -- an EquipPage.LABEL_NAMED s; SB's write over it is still undone in the next frame. Perf round 13: in the next
+    -- frame while input is recent (SB writes its label after its sort key), within List.QUIET s with none.
     sbs_sort_label_is_named_once_a_span = function()
         local p, s = make({}, nil, {real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
         local W = s.W
@@ -4277,8 +4278,13 @@ return run('page', {
         W.label.GetFullName = function(...) names = names + 1; return get(...) end
         for _ = 1, 40 do s.now = s.now + 0.009; p.tick() end
         ok(names <= math.ceil(40 * 0.009 / EquipPage.LABEL_NAMED) + 1, names .. ' full names in 40 frames')
+        p.key('down') -- Input: SB's sort key, say.
         W.label.t = 'Default'; s.now = s.now + 0.009; p.tick()
         eq(W.label.t, 'Custom', "SB's write undone in the next frame")
+        for _ = 1, 40 do s.now = s.now + 0.009; p.tick() end
+        W.label.t = 'Default'
+        for _ = 1, math.ceil(require('closet.equip.list').QUIET / 0.009) + 1 do s.now = s.now + 0.009; p.tick() end
+        eq(W.label.t, 'Custom', "SB's write with no input undone within List.QUIET s")
     end,
     sbs_sort_label_is_the_text_back_when_the_cycle_wraps = function()
         local p, s = make({}, nil, {real_list = function() return {} end})
@@ -4697,6 +4703,62 @@ return run('page', {
         string.format = format
         EquipPage.TICK = tick
         eq(n, 0, 'no format in 40 idle frames')
+    end,
+    -- Perf round 13 (run32: f_sb 2.4 KB a pass idle on the Earrings Custom page): the menu the Custom sort pinned is
+    -- named at most once a List.NAMED s, SB's list frame and ListView read through its fields once a List.QUIET s.
+    an_idle_custom_sort_names_its_menu_once_a_span = function()
+        local List = require('closet.equip.list')
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s = make({}, nil, {engine = true,
+            real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        local function step(n) for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end end
+        W.inven.SortIndex = 0; step(12)
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; step(12)
+        W.inven.SortIndex = 0; W.label.t = 'Default'; step(24)
+        eq(p.sort(), 'custom') eq(p.showing(), true, 'the Custom sort page')
+        local get, names = W.master.GetFullName, 0
+        W.master.GetFullName = function(...) names = names + 1; return get(...) end
+        local set = W.master.WB_Equip_Set
+        local reads = 0
+        W.master.WB_Equip_Set = nil
+        setmetatable(W.master, {__index = function(_, k)
+            if k == 'WB_Equip_Set' then reads = reads + 1; return set end
+        end})
+        local good, why = pcall(function()
+            step(math.floor(3 / 0.009))
+            ok(names <= math.ceil(3 / List.NAMED) + 2, names .. ' full names of the menu in 3 s')
+            ok(reads <= 3 * math.ceil(3 / List.QUIET) + 6, reads .. ' WB_Equip_Set reads in 3 s')
+        end)
+        setmetatable(W.master, nil)
+        W.master.WB_Equip_Set = set
+        EquipPage.TICK = tick
+        if not good then error(why, 0) end
+    end,
+    -- Perf round 13 (run32: f_label 1.0 KB a pass idle under a closet sort): with no input SB's sort label is read once
+    -- a List.QUIET s, not each frame; SB's own text written back is ours again within List.QUIET s.
+    an_idle_closet_sort_reads_its_label_once_a_quiet = function()
+        local QUIET = require('closet.equip.list').QUIET
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local p, s = make({}, nil, {engine = true,
+            real_list = function() return {{id = 'custom:y', fit = 'y', text = 'Y'}} end})
+        local W = s.W
+        local function step(n) for _ = 1, n do s.pass = (s.pass or 0) + 1; s.now = s.now + 0.009; p.tick() end end
+        W.inven.SortIndex = 0; step(12)
+        W.inven.SortIndex = 1; W.label.t = 'By Name'; step(12)
+        W.inven.SortIndex = 0; W.label.t = 'Default'; step(24)
+        eq(p.sort(), 'custom') eq(W.label.t, 'Custom')
+        step(math.ceil(EquipPage.SENSE / 0.009) + 1) -- The sort step's input window ends.
+        local get, reads = W.label.GetText, 0
+        W.label.GetText = function(...) reads = reads + 1; return get(...) end
+        step(math.floor(3 / 0.009))
+        ok(reads <= 2 * math.ceil(3 / QUIET) + 2, reads .. ' label reads in 3 s idle')
+        W.label.t = 'Default' -- SB's UpdateSort wrote its own text back.
+        step(math.ceil(QUIET / 0.009) + 1)
+        eq(W.label.t, 'Custom', 'ours again within List.QUIET s')
+        EquipPage.TICK = tick
     end,
     -- Perf round 8 (run22: equip 3.8 KB a pass idle before the Hair Salon, 13.2 after; f_focus 0.9 -> 5.8, f_tile
     -- 0.4 -> 4.4): the left click that opens the Salon finds none of our buttons and left `clicked` set for good, so

@@ -554,8 +554,18 @@ function EquipPage.new(o)
 
     local function full(x) return U.text(x:GetFullName()) end
     -- The pause menu the pages work in: the one the Custom sort found drawn while it lives, else o.master's.
+    -- Perf round 13 (run32: f_sb 2.4 KB a pass idle on the Earrings Custom page, three full names of the pinned menu a
+    -- frame): the pinned menu is checked by its address at each call, by its full name once a List.NAMED s.
     local function menu()
-        if pinned and U.valid(pinned.m) and full(pinned.m)==pinned.full then return pinned.m end
+        if pinned and U.valid(pinned.m) then
+            local got,at=pcall(U.address,pinned.m)
+            local now=clock()
+            if got and at~=nil and at==pinned.at and now<pinned.till then return pinned.m end
+            if full(pinned.m)==pinned.full then
+                pinned.at,pinned.till=got and at or nil,now+List.NAMED
+                return pinned.m
+            end
+        end
         pinned=nil
         return o.master and U.valid(o.master())
     end
@@ -616,6 +626,26 @@ function EquipPage.new(o)
         m=m or menu()
         local ok,lv=pcall(function() return U.valid(m.WB_Equip_Set.WB_Equip_Inven.ListView_Inven) end)
         return ok and lv or nil
+    end
+    -- Perf round 13 (run32: f_sb 2.4 KB a pass idle on a region page, five field reads a frame): menu()'s WB_Equip_Inven
+    -- and SB's ListView kept by the menu's address for a List.QUIET s, as inven_visible's.
+    function pace.sb_widgets()
+        local m=menu()
+        if not m then return nil,nil end
+        local k,now=pace.sbw,clock()
+        local got,at=pcall(U.address,m)
+        if k and got and k.at==at and now<k.till and U.valid(k.inven) and (k.lv==false or U.valid(k.lv)) then
+            return k.inven,k.lv or nil
+        end
+        local set=U.valid(m.WB_Equip_Set)
+        local inven=set and U.valid(set.WB_Equip_Inven)
+        local lv=inven and U.valid(inven.ListView_Inven) or nil
+        pace.sbw=inven and got and {at=at,inven=inven,lv=lv or false,till=now+List.QUIET} or nil
+        if not pace.sbw_said then
+            pace.sbw_said=true
+            log("equip: SB's list frame and ListView kept by the menu's address a List.QUIET s (perf round 13)")
+        end
+        return inven,lv
     end
     -- The list's selected index into e.index, then SB's list, its tab strip and its shown hint bar (the list's hints)
     -- Hidden, each recorded in e.hid ({w, full, vis}) before its write, so a raise midway leaves e with what to put
@@ -1503,6 +1533,19 @@ function EquipPage.new(o)
         return good
     end
     local function label_show(text)
+        -- Perf round 13 (run32: f_label 1.0 KB a pass idle under a closet sort, two label texts read a frame): the same
+        -- text on the same labels with no input for EquipPage.SENSE s (SB writes its label after its sort key) is
+        -- checked once a List.QUIET s.
+        local now=clock()
+        if text~=nil and text==pace.lb_text and label==pace.lb_set and now-pace.sense.at>=EquipPage.SENSE
+            and now<pace.lb_due then
+            if not pace.lb_said then
+                pace.lb_said=true
+                log("equip: SB's sort label checked once a List.QUIET s with no input (perf round 13)")
+            end
+            return
+        end
+        pace.lb_text,pace.lb_set,pace.lb_due=text,label,now+List.QUIET
         for _,l in ipairs(label or EMPTY) do
             local w=l.w
             -- Perf round 5: SB's own text with none of ours to give back reads nothing (a full name a label a frame).
@@ -2470,7 +2513,8 @@ function EquipPage.new(o)
                         tostring(e.region),ev=='InvenOpen' and 'open (SB took the click)' or 'closed'))
                 end
             end
-            local sb=r and sb_view()
+            local inven_r,sb=nil,nil
+            if r then inven_r,sb=pace.sb_widgets() end
             if sb and sb:IsVisible() then
                 local e=stack[#stack]
                 if e.sb_vis==nil then pcall(function() e.sb_vis=sb:GetVisibility() end) end -- SB's own, for put_back.
@@ -2525,13 +2569,9 @@ function EquipPage.new(o)
             -- (page_test STATE vis=1). hide() shows it (SelfHitTestInvisible); SB collapses it
             -- again when the focused slot is not one of its own list slots. Keep the frame
             -- shown while a region page is open (Visible 0 or SelfHitTestInvisible 4 stay).
-            if r then
-                local set=menu() and U.valid(menu().WB_Equip_Set)
-                local inven=set and U.valid(set.WB_Equip_Inven)
-                if inven then
-                    local vis=inven:GetVisibility()
-                    if vis~=SHOWN and vis~=0 then pcall(function() inven:SetVisibility(SHOWN) end) end
-                end
+            if r and inven_r then
+                local vis=inven_r:GetVisibility()
+                if vis~=SHOWN and vis~=0 then pcall(function() inven_r:SetVisibility(SHOWN) end) end
             end
             -- Perf round 7 (run21: equip/frame 11.2 KB a pass idle on SB's grid, under 0.5 KB over fakes): the frame
             -- lap split into sub-laps (f_*), each with its KB a pass in the timer's summary, so a game check names the
