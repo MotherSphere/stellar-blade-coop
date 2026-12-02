@@ -579,7 +579,7 @@ function look_preload(paths)
         clock=os.clock,budget=STOCK_BUDGET,wait=RESTORE_WAIT,log=say})
 end
 local ready=false -- The catalogue was merged into Fits at least once this Lua load.
-local phase=nil -- The read in steps: 'read' (packs), 'stock' (waits for a world), or nil.
+local phase=nil -- The read in steps: 'read' (packs), 'stock' (the preload, in a world), 'stock read', 'merge', or nil.
 local hud_was,loads=false,0 -- Our HUD at the last tick; its rises (the first is the boot's own world).
 local keys_left=true -- Key icons of the hints still to preload (closet/equip/hints.lua preload_next).
 local icons_left=true -- Framed squares still to preload (closet/equip/icons.lua preload_next).
@@ -600,7 +600,10 @@ local function packs_tick()
         if loads>1 and ready and not phase then M.closet_packs.begin(true); phase='read' end
     end
     hud_was=hud
-    if not hud then stock_step,stock_work=nil,nil end -- A load: the preload and the read start again in the next world.
+    if not hud then -- A load: the preload and the read start again in the next world.
+        stock_step,stock_work=nil,nil
+        if phase=='stock read' then phase='stock' end
+    end
     if not ready and not phase then M.closet_packs.begin(); phase='read' end
     if phase=='read' then
         local done,catalogue,report=M.closet_packs.step(PACKS_BUDGET)
@@ -611,6 +614,11 @@ local function packs_tick()
         if not phase and changed then merge() end -- A load check that changed the catalogue.
     elseif phase=='stock' and hud then -- Stock.read finds the game's tables in a world only.
         if not stock_ok and not stock_preloaded() then return end
+        -- Perf round 15 (run34: 'stock 90.0, packs 92.0' in the pass of the preload's last poll, the read's first step
+        -- added to it): the read begins at the next pass.
+        phase='stock read'
+        if not stock_ok then say('closet stock: the read begins a pass after the preload ended (perf round 15)') end
+    elseif phase=='stock read' and hud then
         if not stock_ok and not stock_steps() then return end
         -- Perf round 14 (review of c36bb66e): the merge in a pass of its own, the restore (it waits for ready) after.
         phase='merge'

@@ -269,6 +269,8 @@ local tests = {
         eq(given.dress.packs(true), false, 'the packs done, the stock waits for a world')
         M.hud_shown = true
         M.closet.tick()
+        eq(given.dress.packs(true), false, 'the preload in a world, the read at the next pass (perf round 15)')
+        M.closet.tick()
         eq(given.dress.packs(true), false, 'the stock read in a world, the merge at the next pass (perf round 14)')
         M.closet.tick()
         eq(given.dress.packs(true), true, 'merged in a world') eq(given.scans, nil, 'never read at once')
@@ -343,6 +345,43 @@ local tests = {
         Stock.env = env_of
         ok(good, why)
     end,
+    -- Perf round 15 (run34: 'stock 90.0, packs 92.0' in the pass of the preload's last poll, the read's first step
+    -- added to it): the read's first step comes a pass after the preload ended; a load in between asks the preload
+    -- again.
+    the_stock_read_begins_a_pass_after_the_preload = function()
+        local was = package.loaded['closet.head.stock']
+        local steps = 0
+        package.loaded['closet.head.stock'] = {loc_key = function() end, env = function() return {} end,
+            steps = function()
+                return function() steps = steps + 1; return steps >= 2, {} end, {steps = steps, units = 1, slowest = 0}
+            end}
+        local good, why = pcall(function()
+            local M, _, _, given = wire({}, {['closet.head.stock'] = true})
+            given.step_done = true
+            M.closet.tick()
+            M.hud_shown = true
+            M.closet.tick()
+            eq(steps, 0, 'the preload ended (no route here): no read in its pass')
+            M.closet.tick()
+            eq(steps, 1, 'the read a pass after')
+            M.hud_shown = false
+            M.closet.tick()
+            M.hud_shown = true
+            M.closet.tick()
+            eq(steps, 1, 'a load between: the preload again first')
+            M.closet.tick()
+            eq(steps, 2, 'then the read')
+            local said = 0
+            for _, l in ipairs(given.printed or {}) do
+                if l:find('closet stock: the read begins a pass after the preload ended (perf round 15)', 1, true) then
+                    said = said + 1
+                end
+            end
+            eq(said, 2, 'said at each preload end')
+        end)
+        package.loaded['closet.head.stock'] = was
+        ok(good, why)
+    end,
     -- Review of 01c37afe: the stock read's env finds through core/unreal.lua's object_at (the soft path, a name-hash
     -- find), the walk (StaticFindObject) only where object_at cannot tell; one line gives the read's time and routes.
     the_stock_read_finds_by_the_soft_path = function()
@@ -364,6 +403,7 @@ local tests = {
             given.step_done = true
             M.closet.tick()
             M.hud_shown = true
+            M.closet.tick()
             M.closet.tick()
             same(asks, {'/Game/X.X'}, 'found by object_at') eq(walks, 0, 'no walk')
             U.object_at = function() return nil, nil end -- No pawn for its proof yet.
