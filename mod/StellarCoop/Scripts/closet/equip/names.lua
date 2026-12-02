@@ -91,6 +91,10 @@ function Names.new(o)
     -- Every text block in w's widget tree (a list entry, a detail panel): a raw key gets its words.
     local function tree(w,one)
         local n,seen=0,0
+        if not Names.walk_said then
+            Names.walk_said=true
+            log('closet names: tree walks read through named functions, no closure a widget (perf round 17)')
+        end
         local function go(v)
             v=U.valid(v)
             if not v or seen>=Names.MAX then return end

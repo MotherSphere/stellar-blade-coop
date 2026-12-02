@@ -175,7 +175,9 @@ return run('list', {
     -- drawn entry's or the detail panel's tree makes no closure a widget (it made about 0.56 KB a widget here).
     a_names_walk_makes_little_garbage_a_widget = function()
         local Names = require('closet.equip.names')
-        local n = Names.new({log = function() end, text = function() return nil end})
+        local said = {}
+        Names.walk_said = nil
+        local n = Names.new({log = function(m) said[#said + 1] = m end, text = function() return nil end})
         local root = F.panel('Root')
         for i = 1, 30 do
             local box = F.panel('Box' .. i)
@@ -192,6 +194,7 @@ return run('list', {
         local kb = (collectgarbage('count') - before) / 20 / widgets
         collectgarbage('restart')
         ok(kb < 0.35, ('%.3f KB a widget'):format(kb))
+        eq(#said, 1, 'one line a Lua load')
     end,
     -- B13 regression (run34: Bayonetta Glasses 01's description read <Item_FaceAccessory_Bayonetta_001_Content>; no
     -- game log ever named that key): SB writes the description through FText::Format of its 'DescFullFormat' entry
