@@ -566,9 +566,9 @@ Lua (`fight/enemies/spectate.lua`, log tag `[SP]`) reads those words each 250 ms
   its own copy of `world/maps/sboxion`'s call. `coop spectate test`'s result does the same. That is the event SB's own
   revival ends with. SB's handler `0x141e46350` answers it with the widget's release `0x142538e50`. The release gives
   back the mouse cursor the screen took when it opened. The handler then sets the dead HUD's state to 0 through
-  `0x141e46b70`. A screen that holds no cursor loses nothing. The log says `spectate: death screen told its revival ended`, or why it was not
-  told: no widget, or the error of the call. Lua hides no widget: this call is its one touch of the death screen. It
-  has not run in game.
+  `0x141e46b70`. A screen that holds no cursor loses nothing. The log says
+  `spectate: death screen told its revival ended`, or why it was not told: no widget, or the error of the call. Lua
+  hides no widget: this call is its one touch of the death screen. It has not run in game.
 - When the `engine=` line reads `spectate=faulted`, or loses its `spectate=` word (`coop off`), the view goes back to
   our EVE. With our camera on and our life 2 or 3, one respawn call follows, logged. The fault resets `upn` to 0 on
   the `fight=` line. That drop is no reason to get up, so it makes no call.
