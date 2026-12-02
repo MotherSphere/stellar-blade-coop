@@ -57,4 +57,43 @@ inline std::string bench_line(uint32_t p50, uint32_t p95, uint32_t p99, int n) {
   return b;
 }
 
+// The toxic storm's damage clock, on the game thread. It hurts EVE only while she is exposed and out of every pause;
+// it has no HP condition, so it can kill her (her decision).
+namespace toxic {
+
+struct Input {
+  float amount = 0;           // The toxic storm's amount in her region, 0 when another kind runs.
+  bool exposed = false;       // No roof over EVE, from Lua's last cover pass.
+  uint64_t exposed_at_ms = 0; // When Lua sent that exposure.
+  bool theater = false, dialogue = false, photo = false, frozen = false;
+  bool eve_present = false, pending_death = false;
+  uint64_t now_ms = 0;
+};
+struct Tick {
+  bool armed = false;
+  uint64_t last_ms = 0;
+};
+
+constexpr float kArm = 0.5f, kDisarm = 0.4f; // Two levels, so an amount near one of them does not flap.
+constexpr uint64_t kEveryMs = 2000;          // One tick every 2 s.
+constexpr uint64_t kStaleMs = 1000;          // Lua sends the exposure every 250 ms; older than 1 s means it stopped.
+
+// True when one damage tick is due now; it then counts from now.
+inline bool due(Tick &t, const Input &in) {
+  if (!t.armed && in.amount >= kArm) {
+    t.armed = true;
+    t.last_ms = in.now_ms - kEveryMs; // Unsigned wrap on purpose: the first tick is due at once.
+  } else if (t.armed && in.amount < kDisarm) {
+    t.armed = false;
+  }
+  if (!t.armed || !in.exposed || !in.eve_present || in.pending_death) return false;
+  if (in.theater || in.dialogue || in.photo || in.frozen) return false;
+  if (in.now_ms > in.exposed_at_ms + kStaleMs) return false;
+  if (in.now_ms - t.last_ms < kEveryMs) return false;
+  t.last_ms = in.now_ms;
+  return true;
+}
+
+} // namespace toxic
+
 } // namespace coop::weather
