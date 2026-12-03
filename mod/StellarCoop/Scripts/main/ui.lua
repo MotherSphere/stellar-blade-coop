@@ -129,9 +129,10 @@ if M.settings then
     -- The pause menu's Equipment page controller (M.closet_equip): main/input.lua's pad_event and main/keys.lua's
     -- binds hand it their words while it shows.
     require('main.loader').build(M,'closet','equip',Ui)
-    -- combat and cutscene copied from closet/ui/menu.lua (November 2026), each read in pcall: no EVE, no fight.
+    -- combat and cutscene copied from the closet's old menu (November 2026, since removed), each read in pcall: no EVE,
+    -- no fight.
     local U,UE,Player=require('core.unreal'),require('UEHelpers'),require('core.player')
-    local NEAR=3000 -- cm: an engaged enemy that near is combat (closet/ui/menu.lua's Menu.NEAR).
+    local NEAR=3000 -- cm: an engaged enemy that near is combat (the old closet menu's Menu.NEAR).
     local function cutscene()
         local ok,yes=pcall(function()
             local theater=(M.link.status() or ''):match('theater=(%S+)')

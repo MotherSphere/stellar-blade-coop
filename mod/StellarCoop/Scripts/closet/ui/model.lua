@@ -93,7 +93,7 @@ function Model.new(o)
                         end})
                 end
             end
-            -- Clear preview pictures (the camera hint row's Preview picture makes them, closet/ui/menu.lua).
+            -- Clear preview pictures (the camera hint row's Preview picture makes them, closet/equip/page.lua).
             if o.pictures then out[#out + 1] = {clear_thumbs = true} end
             out[#out + 1] = {reset = true} -- Reset Stellar Closet, last.
             return out

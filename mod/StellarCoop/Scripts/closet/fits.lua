@@ -277,7 +277,7 @@ function Fits.origin(fit_id) return (Fits.get(fit_id) or {}).Origin or 'custom' 
 
 -- Whether a stock ponytail fit takes a stock hair fit's salon colour (the hair's variant and values) instead of its
 -- own: only when the hair has colour controls. Under a cut hair (none) it keeps its own variant, colour and page.
--- One rule for closet/head/wear.lua, closet/options.lua and closet/ui/menu.lua.
+-- One rule for closet/head/wear.lua and closet/options.lua.
 function Fits.follows(hair, pony)
     local colours = hair and type(hair.Controls) == 'table' and hair.Controls.VectorControls
     return type(colours) == 'table' and #colours > 0 and hair.Origin == 'original' and pony ~= nil

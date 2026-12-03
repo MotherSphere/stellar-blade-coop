@@ -484,8 +484,8 @@ assert(#notes==1 and notes[1]=='settings: F2 is set for two actions: default key
     and s.emote_key.name=='F2',notes[1])
 s,notes=Link.parse_settings('emote_key=Shift+F2\n')
 assert(#notes==0 and s.emote_key.key=='F2' and s.emote_key.mod=='SHIFT',notes[1])
--- The closet menu (closet/ui/menu.lua): closet_key F1 unless set, or none, in the two-actions rule; a file from before
--- closet_key whose own keys hold F1: closet_key has none.
+-- The function wheel's key (main/keys.lua): closet_key F1 unless set, or none, in the two-actions rule. A file from
+-- before closet_key whose own keys hold F1: closet_key has none.
 s,notes=Link.parse_settings('')
 assert(#notes==0 and s.closet_key.key=='F1' and s.closet_key.mod==nil and s.closet_key.name=='F1')
 s,notes=Link.parse_settings('closet_key=none\n')

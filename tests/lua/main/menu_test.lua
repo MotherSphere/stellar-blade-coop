@@ -141,8 +141,8 @@ key('F5'); assert(focus()=='Host a session')
 kit_off=true
 key('RETURN'); assert(#asked==asks and not kit_shown.sbo_menu,'Closed, Host not run')
 kit_off=false
--- Combat and a cutscene (main/ui.lua's reads of EVE, closet/ui/menu.lua's copy): the menu refuses to open, and closes
--- at the next combat read (each second) once a fight starts.
+-- Combat and a cutscene (main/ui.lua's reads of EVE, first written for the old closet menu): the menu refuses to open.
+-- It closes at the next combat read (each second) once a fight starts.
 do
     local fight=false
     local eve={IsA=function() return true end,IsBattle=function() return fight end,

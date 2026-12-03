@@ -142,7 +142,7 @@ function PageModel.new(o)
         end
         return cat('global', t.closet.equip.global, global_rows(t, Colour.ROLES))
     end
-    -- The options rows of the outfit, as closet/ui/menu.lua drew and changed them.
+    -- The options rows of the outfit, as the closet's old menu (closet/ui/menu.lua, since removed) drew them.
     local function outfit(t, out)
         local fit, opt = page.fit, o.options
         local v = opt.variant(fit)

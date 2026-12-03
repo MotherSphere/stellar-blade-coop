@@ -582,7 +582,7 @@ local tests = {
     end,
 
     a_run_from_the_menu_waits_for_its_close = function()
-        -- The closet menu's row (closet/ui/menu.lua) starts a run while the menu is open: it waits for the close.
+        -- The Equipment page's row (closet/equip/page.lua) starts a run while the menu is open: it waits for the close.
         -- The console's run is still refused while the menu is open; every other refusal still holds for the row.
         local r = game()
         r.menu = true
