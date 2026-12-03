@@ -665,6 +665,9 @@ function RegionList.new(o)
     -- B39 (Make preview, tex: the new picture's texture): each drawn entry of the changed rows takes it on the Images
     -- that drew the old icon (List.rebrush, closet/equip/list.lua); the entries are made again only when a drawn entry
     -- had none. One line a call with tex.
+    -- Review of 526fbea2: a row is known by its address (row_of: a row with none is not read). The drawn entries and
+    -- their items are read under pcall, as list.reicon does: a raise leaves the page's answer whole.
+    local function item_of(lib,e) return U.valid(lib:GetListItemObject(e)) end
     function self.reicon(fit,tex)
         local lv=list_live()
         if not lv then return 0 end
@@ -684,9 +687,13 @@ function RegionList.new(o)
         if not tex then regen(lv); return n end
         local drawn,brushed,bare=0,0,0
         local found,lib=pcall(U.find,ENTRY_LIB)
-        for _,e in ipairs(found and lib and displayed(lv) or {}) do
-            local it=U.valid(lib:GetListItemObject(e))
-            local old=it and olds[address_of(it)]
+        local got,shown=false,nil
+        if found and lib then got,shown=pcall(displayed,lv) end
+        for _,e in ipairs(got and shown or {}) do
+            local ok,it=pcall(item_of,lib,e)
+            local at=ok and it and address_of(it) or nil
+            local old=nil
+            if at~=nil then old=olds[at] end
             if old~=nil then
                 local m=old and List.rebrush(e,old,tex) or 0
                 drawn,brushed=drawn+1,brushed+m

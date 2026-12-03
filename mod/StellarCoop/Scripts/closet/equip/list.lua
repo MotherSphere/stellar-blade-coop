@@ -373,8 +373,10 @@ function List.empty_off(d,detail,blocks,kind,say)
 end
 
 -- B39 (run34: after Take picture the pictured row kept its old dark icon for 12 s and more on the Drone, Earrings and
--- Lily lists; Mai's Custom row took the new one once the selection moved away): SB's list entry draws the selected
--- row's look in widgets of its own, set when the row is selected (S1: its name). A regen does not set them again.
+-- Lily lists; Mai's Custom row took the new one once the selection moved away). The working explanation (no Ghidra
+-- read or game log shows it): SB's list entry draws the selected row's look in widgets of its own, set when the row is
+-- selected (S1: its name). A regen would not set them again. A same-item check in SB's entry fits as well. The fix
+-- does not depend on it: a drawn entry with no Image of the old texture is made again.
 -- Every Image in entry e (nested user widgets too, at most REBRUSH_CAP widgets) whose brush draws the texture at
 -- was (an IconAssetPath, Texture2D'<path>') takes tex (UImage.SetBrushFromTexture, its size kept). How many took it.
 List.REBRUSH_CAP=200

@@ -823,6 +823,31 @@ return run('region_list', {
         eq(r.reicon('mai', F.obj('Texture2D_Newer')), 1)
         eq(F.count('RegenerateAllEntries'), n0 + 1, 'no Image drew the old icon: made again')
     end,
+    -- Review of 526fbea2: the drawn entries and their items are read under pcall (as list.reicon), so a raise there
+    -- leaves the page's answer whole; the rows still take the new icon.
+    reicon_reads_the_drawn_entries_under_pcall = function()
+        F.reset()
+        local p = F.page({})
+        local pic = 'old'
+        local r = make(p, {icon = function(row) return "Texture2D'/G/" .. row.id .. '_' .. pic .. "'" end})
+        r.open('custom', {{id = 'custom:mai', text = 'Mai', fit = 'mai'}})
+        local lv = ours(p).ListView_Inven
+        for _ = 1, 4 do r.tick() end
+        local e = F.obj('Entry', {item = lv.items[1], IsHovered = function() return false end})
+        function lv:GetDisplayedEntryWidgets() return {e} end
+        local lib = F.paths['/Script/UMG.Default__UserObjectListEntryLibrary']
+        local get = lib.GetListItemObject
+        lib.GetListItemObject = function() error('entry gone') end
+        pic = 'new'
+        local good, n = pcall(r.reicon, 'mai', F.obj('Texture2D_New'))
+        lib.GetListItemObject = get
+        eq(good, true, tostring(n)) eq(n, 1)
+        eq(lv.items[1].IconAssetPath, "Texture2D'/G/custom:mai_new'")
+        function lv:GetDisplayedEntryWidgets() error('list gone') end
+        pic = 'newer'
+        good, n = pcall(r.reicon, 'mai', F.obj('Texture2D_Newer'))
+        eq(good, true, tostring(n)) eq(n, 1)
+    end,
     -- Perf round 9 (run23: region 11-22 ms a fill step): a fill step ends once its rows took BUDGET s (each clock
     -- read here 0.5 ms later, about a row's cost in game), at least one row a step; the open's row further down is
     -- still selected when it comes.
