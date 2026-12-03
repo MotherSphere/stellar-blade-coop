@@ -11,7 +11,8 @@
 -- session (it moves her to the target's channel first when needed). That answer is acted on once: on the same map,
 -- within TP_FRESH s of the ask, through online.group's travel.place.
 -- o: ask(line) -> ok, why; status() -> the native status text; tell(fn(words) -> text); now() -> seconds;
--- log(text); place(x, y, z, yaw) -> ok, how or why; map() -> her realm map hash (0 when off).
+-- log(text); place(x, y, z, yaw) -> ok, how or why, 'busy' when only the moment refuses; map() -> her realm map hash
+-- (0 when off).
 local Hash=require('online.staff.hash')
 local Regions=require('core.regions')
 local Staff={}
@@ -66,7 +67,7 @@ function Staff.text(w,info)
     end
     if word=='done' or word=='refused' or word=='world' then return w[word]:format(msg) end
     if word=='slot' then return w.no_slot:format(tonumber(msg) or 0) end
-    if word=='usage' or word=='reason' then return w.bad_request end
+    if word=='usage' or word=='reason' then return w[word] end -- The native part's own refusals: nothing was sent.
     local key=({unknown=1,rate_limited=1,bad_request=1,unreachable=1,busy=1,not_staff=1})[word] and word
     return key and w[key] or nil
 end
@@ -91,9 +92,12 @@ function Staff.new(o)
                 return w.staff and w.staff.tp_elsewhere:format(Staff.region(map),tonumber(channel))
             end)
         end
-        local ok,how=o.place(tonumber(x),tonumber(y),tonumber(z),tonumber(yaw))
+        local ok,how,kind=o.place(tonumber(x),tonumber(y),tonumber(z),tonumber(yaw))
         o.log('staff: teleport to '..asked.who..': '..tostring(how))
-        o.tell(function(w) return w.staff and (ok and w.staff.tp_go:format(asked.who) or w.staff.tp_busy) end)
+        o.tell(function(w)
+            local t=w.staff
+            return t and (ok and t.tp_go:format(asked.who) or kind=='busy' and t.tp_busy or t.tp_failed)
+        end)
     end
     function self.tick()
         last=Staff.read(o.status())

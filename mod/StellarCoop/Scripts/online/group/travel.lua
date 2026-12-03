@@ -672,8 +672,8 @@ function Travel.new(o)
     -- One part's Lua error turns the follow off for the run, with one line.
     local function guard(f,...)
         if off then return false,'the follow is off for this run (see the log)' end
-        local ok,a,b=pcall(f,...)
-        if ok then return a,b end
+        local ok,a,b,c=pcall(f,...)
+        if ok then return a,b,c end
         off,req=true,nil
         log('travel off for this run: '..why(a))
         return false,why(a)
@@ -793,7 +793,8 @@ function Travel.new(o)
     -- degrees) on our map. The guards of check that are not about the link, the target, the co-op save or the camps;
     -- then in a solo area (Link.solo: SBO Xion, a Boss Challenge zone, where SB refuses its spot warp) K2_TeleportTo and
     -- StopMovementImmediately, else SB's spot warp (travel spot, quiet: the log only). true and 'spot' or 'teleport',
-    -- or false and why. A K2 error answers false: it does not turn the follow off.
+    -- or false, why and 'busy' when only the moment refuses (a load, a travel under way, moment()'s guards): online/staff
+    -- names that case apart. A K2 error answers false: it does not turn the follow off.
     function self.place(x,y,z,yaw)
         return guard(function()
             local at={}
@@ -806,14 +807,17 @@ function Travel.new(o)
             local state=native()
             local me=Where.me()
             local mine=me and me.map
-            local text=not state and 'no travel in the native part (engine off, or coop off)'
+            local text,kind=not state and 'no travel in the native part (engine off, or coop off)'
                 or state=='refused:fault' and 'the native travel stopped by a fault (coop-link.log)'
-                or not mine and 'no EVE (a load)'
                 or stuck and stuck==mine and 'the last warp never started on this map'
-                or req and 'a travel is under way' or moment()
+            if not text then
+                if not mine then text,kind='no EVE (a load)','busy'
+                elseif req then text,kind='a travel is under way','busy'
+                else text,kind=moment() end
+            end
             if text then
                 log('travel refused (staff teleport): '..text)
-                return false,text
+                return false,text,kind
             end
             if Link.solo(link.zone()) then
                 -- world/maps/sboxion/engine.lua's Engine.put, by UE reflection on build 26123051: K2_TeleportTo (exec

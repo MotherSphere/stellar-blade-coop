@@ -22,7 +22,10 @@ assert(says('me','moderator')=='Staff role: Moderator.' and says('done','kicked'
 assert(says('profile','Ana Lia\tchat #7 no end')=='Profile of Ana Lia. Sanctions in force: chat #7 no end.')
 assert(says('profile','Ana Lia\t')=='Profile of Ana Lia. Sanctions in force: none.')
 assert(says('slot','5')=='No player in slot 5 of your channel.' and says('unknown')==W.unknown and
-    says('not_staff')==W.not_staff and says('usage')==W.bad_request and says('busy')==W.busy and says('x')==nil)
+    says('not_staff')==W.not_staff and says('busy')==W.busy and says('x')==nil)
+-- The native part's own refusals: nothing reached the server, so neither says it did not accept.
+assert(says('usage')==W.usage and says('reason')==W.reason and W.usage~=W.bad_request and W.reason~=W.bad_request)
+assert(says('bad_request')==W.bad_request)
 
 local asks,told,status,now={},{},'',1000
 local s=Staff.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
@@ -111,11 +114,15 @@ end
 assert(says('tp','77c240fe 1 2 3 4 0 1')==nil) -- A place is acted on, never said.
 -- coop gm tp <slot|steamid>: confirmed as an action, named with the hidden watch; then its answer acted on once.
 local clock,places,logs,map=5000,{},{},0x77c240fe
-local placed=true
+local placed,refused,kind=true,'a cutscene plays','busy'
 local p=Staff.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
     tell=function(build) told[#told+1]=build(T.en) end,now=function() return clock end,
     log=function(m) logs[#logs+1]=m end,map=function() return map end,
-    place=function(x,y,z,yaw) places[#places+1]={x,y,z,yaw}; return placed,placed and 'spot' or 'a cutscene plays' end})
+    place=function(x,y,z,yaw)
+        places[#places+1]={x,y,z,yaw}
+        if placed then return true,'spot' end
+        return false,refused,kind
+    end})
 local P=require('online.staff.commands').new({staff=p,status=function() return status end})
 local function staff_line(note,word,msg)
     return 'realm=on watch=0 signin=1\ngm=moderator note='..note..':'..word..' msg='..(msg and msg:gsub('.',function(c) return ('%02x'):format(c:byte()) end) or '-')
@@ -156,24 +163,31 @@ placed=false
 status=staff_line(12,'tp','77c240fe 1 2 3 4 0 1')
 p.tick()
 assert(#places==2 and told[#told]==W.tp_busy)
+-- A refusal that is not the moment's (the engine, a fault): tp_failed, not the busy text.
+refused,kind='the engine refused the place (FindTeleportSpot)',nil
+P.gm('tp 3'); P.gm('tp 3')
+status=staff_line(20,'tp','77c240fe 1 2 3 4 0 1')
+p.tick()
+assert(#places==3 and told[#told]==W.tp_failed and logs[#logs]:find('engine refused'),told[#told])
+refused,kind='a cutscene plays','busy'
 -- Later than 15 s after the ask: nothing moves.
 placed=true
 P.gm('tp 3'); P.gm('tp 3')
 clock=clock+16
 status=staff_line(13,'tp','77c240fe 1 2 3 4 0 1')
 p.tick()
-assert(#places==2 and logs[#logs]:find('nothing moved'))
+assert(#places==3 and logs[#logs]:find('nothing moved'))
 -- Her realm map changed since the ask: elsewhere with the answer's map and the player's channel, nothing moves.
 P.gm('tp 3'); P.gm('tp 3')
 map=0x398d75b1
 status=staff_line(14,'tp','77c240fe 1 2 3 4 1 6')
 told={}
 p.tick()
-assert(#places==2 and told[1]=='That player is on another map (xion, channel 6). Go there first, then try again.')
+assert(#places==3 and told[1]=='That player is on another map (xion, channel 6). Go there first, then try again.')
 -- The server's refusals said as text; no place.
 status=staff_line(15,'elsewhere','398d75b1 7')
 p.tick()
-assert(told[2]=='That player is on another map (matrix13, channel 7). Go there first, then try again.' and #places==2)
+assert(told[2]=='That player is on another map (matrix13, channel 7). Go there first, then try again.' and #places==3)
 status=staff_line(16,'move','cooldown')
 p.tick()
 assert(told[3]==W.tp_move_cooldown)

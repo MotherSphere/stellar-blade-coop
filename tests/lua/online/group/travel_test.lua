@@ -1049,8 +1049,9 @@ end
 t=solo_world()
 ok,why=t.place(100,-200,300,90)
 assert(ok and why=='spot' and last(W.requests)=='travel spot 100 -200 300 90' and #W.said==0 and not W.k2,tostring(why))
-ok,why=t.place(1,2,3,0)
-assert(not ok and why=='a travel is under way' and #W.requests==1)
+local kind
+ok,why,kind=t.place(1,2,3,0)
+assert(not ok and why=='a travel is under way' and kind=='busy' and #W.requests==1)
 W.travel,W.calls='pending',1
 run(t,0.25)
 assert(#W.said==0 and logged('travel spot: SB took the travel'),last(W.logs))
@@ -1059,8 +1060,9 @@ assert(not ok and why=='the last travel was under 10 s ago' and #W.requests==1)
 -- Its warp never starts (refused:stuck): the log only, then no place on this map until she is on another.
 W.travel='refused:stuck'
 run(t,10)
-ok,why=t.place(1,2,3,0)
-assert(not ok and why=='the last warp never started on this map' and #W.said==0 and #W.requests==1,tostring(why))
+ok,why,kind=t.place(1,2,3,0)
+assert(not ok and why=='the last warp never started on this map' and kind==nil and #W.said==0 and #W.requests==1,
+    tostring(why))
 W.me={at={X=0,Y=0,Z=0},map='/game/art/bg/worldmap/level_p/f01'}
 run(t,0.25)
 W.travel='idle'
@@ -1076,8 +1078,8 @@ ok,why=t.place(1,2,3,0)
 assert(not ok and why=='the last travel was under 10 s ago')
 -- The engine refuses the place; a K2 error answers false and the follow stays on.
 t=solo_world(function(w) w.zonetype,w.k2_refused=5,true end)
-ok,why=t.place(1,2,3,0)
-assert(not ok and why:find('engine refused') and not W.stopped)
+ok,why,kind=t.place(1,2,3,0)
+assert(not ok and why:find('engine refused') and kind==nil and not W.stopped)
 t=solo_world(function(w) w.zonetype,w.k2_error=5,'boom' end)
 ok,why=t.place(1,2,3,0)
 assert(not ok and why=='boom' and not logged('travel off for this run'))
@@ -1087,18 +1089,19 @@ assert(t.place(1,2,3,0)==true and W.stopped==1)
 for _,case in ipairs({
     {function(w) w.engine='engine=on reason=pinned' end,'no travel in the native part'},
     {function(w) w.travel='refused:fault' end,'stopped by a fault'},
-    {function(w) w.me=nil end,'no EVE'},
-    {function(w) w.life={state=3,hp=0} end,'our EVE is down'},
-    {function(w) w.warp='warping' end,'a warp or respawn'},
-    {function(w) w.paused=true end,'paused'},
-    {function(w) w.night=true end,'Night Operation'},
-    {function(w) w.cutscene=true end,'a cutscene'},
-    {function(w) w.fight=FIGHT:gsub('boss=0','boss=3') end,'a boss fight'},
-    {function(w) w.fight=FIGHT:gsub('battle=0','battle=1') end,'an enemy in battle'}}) do
+    {function(w) w.me=nil end,'no EVE','busy'},
+    {function(w) w.life={state=3,hp=0} end,'our EVE is down','busy'},
+    {function(w) w.warp='warping' end,'a warp or respawn','busy'},
+    {function(w) w.paused=true end,'paused','busy'},
+    {function(w) w.night=true end,'Night Operation','busy'},
+    {function(w) w.cutscene=true end,'a cutscene','busy'},
+    {function(w) w.fight=FIGHT:gsub('boss=0','boss=3') end,'a boss fight','busy'},
+    {function(w) w.fight=FIGHT:gsub('battle=0','battle=1') end,'an enemy in battle','busy'}}) do
     for _,zone in ipairs({1,5}) do
         t=solo_world(function(w) w.zonetype=zone; case[1](w) end)
-        ok,why=t.place(1,2,3,0)
-        assert(not ok and why:find(case[2],1,true) and #W.requests==0 and not W.k2,case[2]..': '..tostring(why))
+        ok,why,kind=t.place(1,2,3,0)
+        assert(not ok and why:find(case[2],1,true) and kind==case[3] and #W.requests==0 and not W.k2,
+            case[2]..': '..tostring(why)..' '..tostring(kind))
     end
 end
 t=solo_world()
