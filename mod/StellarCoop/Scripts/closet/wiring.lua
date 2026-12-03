@@ -439,15 +439,20 @@ local Fits=require('closet.fits')
 local Stock=require('closet.head.stock')
 local stock,stock_ok,last={},false,{}
 local function say(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
-local function merge()
+local function merged_catalogue()
     local merged={}
     for id,item in pairs(last) do
         if tostring(id):sub(1,3)=='SB.' then say('pack item '..tostring(id)..' refused: SB. ids are the stock ids')
         else merged[id]=item end
     end
     for id,item in pairs(stock) do merged[id]=item end
-    Fits.use(merged)
+    return merged
 end
+local function merge() Fits.use(merged_catalogue()) end
+-- Perf round 18 (run35d 16:29:37.11: 'restore 5.0, packs 16.0, dress 5.0', the merge and the restore's preload ask in
+-- one 22 ms pass): the read's merge in steps (Fits.use_steps), and the closet pass it ended in: a wait (the restore,
+-- the world comrades) gets false in that pass.
+local merging,merged_at,merge_passes=nil,nil,0
 local stock_step=nil -- The async preload before the stock read (Stock.preload), or nil.
 -- Review of 01c37afe: the stock read and its preload find through core/unreal.lua's object_at (the soft path, a
 -- name-hash find), not UE4SS's StaticFindObject, a walk of the object array (25 to 35 ms a path not in memory: run32's
@@ -661,7 +666,7 @@ M.closet_packs.scan=function()
     last=catalogue or {}
     if not stock_ok then build_stock() end
     merge()
-    ready,phase=true,nil
+    ready,phase,merging=true,nil,nil
     return catalogue,report
 end
 -- The packs' step of a closet pass: the read at boot, the load check at each later load, then the stock and merge.
@@ -696,7 +701,11 @@ local function packs_tick()
         -- Perf round 14 (review of c36bb66e): the merge in a pass of its own, the restore (it waits for ready) after.
         phase='merge'
     elseif phase=='merge' then
-        merge()
+        merging=merging or Fits.use_steps(merged_catalogue())
+        merge_passes=merge_passes+1
+        if not merging(PACKS_BUDGET) then return end
+        say(('closet packs: merged in %d pass(es) (perf round 18)'):format(merge_passes))
+        merging,merged_at,merge_passes=nil,pass_n,0
         ready,phase=true,nil
     -- The hints' key icons in a world once the catalogue is in (keys_tick above). Review of 57f3c169: never a LoadAsset
     -- in a world (about 55 ms, a frame over 16 ms while the player is in control): the async load has none.
@@ -712,6 +721,7 @@ end
 -- steps goes on, so the caller tries again later. Else (a page, a wear) a read not ended is ended now, under a guard
 -- of its own, one line said. A stock read that failed is made again at the next call in a world (a map load).
 M.closet_packs.once=function(wait)
+    if ready and wait and in_pass and merged_at==pass_n then return false end -- Perf round 18: a pass after the merge.
     if ready then -- A load check going on keeps the catalogue it began with.
         if not stock_ok and M.hud_shown and not phase then
             M.guarded('closet stock',function() build_stock(); merge() end)

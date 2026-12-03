@@ -233,6 +233,32 @@ function Fits.use(catalogue)
     Fits.PACKS = packs_of(Fits.ITEMS)
 end
 
+-- Fits.use in steps (perf round 18, run35d 16:29:37.11: the merge's 'packs 16.0' in a 22 ms pass): each call of the
+-- answer makes pack fits while under budget s (clock, default os.clock; at least one a call). It answers true once
+-- Fits.ITEMS and Fits.PACKS are the catalogue's, both set at its last call (until then the last catalogue stays).
+function Fits.use_steps(catalogue, clock)
+    clock = clock or os.clock
+    local items, out, ids, i = catalogue or {}, {}, nil, 1
+    return function(budget)
+        if not ids then
+            ids = {}
+            for id in pairs(items) do ids[#ids + 1] = id end
+        end
+        local t0, n = clock(), 0
+        while ids[i] ~= nil do
+            if n > 0 and clock() - t0 >= budget then return false end
+            local id = ids[i]
+            local item = items[id]
+            i, n = i + 1, n + 1
+            if item.Slot == 'FullOutfit' or Slots.group(item.Slot) == 'head' then
+                out[id] = Fits.pack(item, Fits.CHOSEN[id] or 1) or Fits.pack(item, 1)
+            end
+        end
+        Fits.ITEMS, Fits.PACKS = items, out
+        return true
+    end
+end
+
 -- The material sections a Whole fit shows on a mesh of count slots: {[index] = true}.
 function Fits.shows(fit, count)
     local hide = {}

@@ -24,7 +24,10 @@ end
 local function wire(raising, real)
     local stopped, logged, given = {}, {}, {}
     local function part(name)
-        return {tick = function() if given.ticked then given.ticked[#given.ticked + 1] = name end end, stop = function()
+        return {tick = function()
+            if given.ticked then given.ticked[#given.ticked + 1] = name end
+            if given.on_tick and given.on_tick[name] then given.on_tick[name]() end
+        end, stop = function()
             stopped[#stopped + 1] = name
             if raising[name] then error(name .. ' raised') end
         end}
@@ -151,6 +154,7 @@ local function wire(raising, real)
                 end}
         end},
         ['closet.fits'] = {use = function() end,
+            use_steps = function() return function() given.merges = (given.merges or 0) + 1; return true end end,
             get = function(id) return ({['c.suit'] = {Slot = 'FullOutfit'}})[id] end},
         ['closet.commands'] = {new = function(o) given.commands = o; return {} end},
         ['core.pak_gate'] = {paks_of = function() end},
@@ -282,7 +286,14 @@ local tests = {
         eq(given.dress.packs(true), false, 'the preload in a world, the read at the next pass (perf round 15)')
         M.closet.tick()
         eq(given.dress.packs(true), false, 'the stock read in a world, the merge at the next pass (perf round 14)')
+        -- Perf round 18 (run35d: the merge and the restore's preload ask in one 22 ms pass): the merge in steps
+        -- (Fits.use_steps); the dress's wait in the pass the merge ended gets false, the next call true.
+        local in_pass = nil
+        given.on_tick = {dress = function() in_pass = given.dress.packs(true) end}
         M.closet.tick()
+        given.on_tick = nil
+        eq(given.merges, 1, 'merged in steps') eq(in_pass, false, 'no restore in the merge pass')
+        ok(given.printed[#given.printed]:find('closet packs: merged in 1 pass(es) (perf round 18)', 1, true))
         eq(given.dress.packs(true), true, 'merged in a world') eq(given.scans, nil, 'never read at once')
         M.hud_shown = false
         M.closet.tick()

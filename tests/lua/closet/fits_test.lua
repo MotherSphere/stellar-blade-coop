@@ -205,4 +205,30 @@ local tests = {
         eq(Fits.pack_line({Pack = 'AiK_CH55_9855'}, 'AiK_CH55_9855'), '', 'no readable line: not the raw id')
     end,
 }
+-- Perf round 18 (run35d 16:29:37.11: the merge's 'packs 16.0'): Fits.use_steps makes Fits.use's pack fits, at least
+-- one a call while under its budget, and sets Fits.ITEMS and Fits.PACKS at its last call only.
+tests.use_in_steps_makes_the_same_fits = function()
+    local catalogue = {}
+    for i = 1, 5 do
+        local id = 'p' .. i
+        catalogue[id] = {UniqueFitID = id, DisplayName = id, Slot = 'FullOutfit', File = '~mods\\P\\p.dekcns.json',
+            Variants = {{Mesh = '/Game/P/' .. id .. '.' .. id, HiddenMats = {}}}, UserConfigs = {MaterialToggles = {}}}
+    end
+    Fits.use(catalogue)
+    local whole = Fits.PACKS
+    Fits.use(nil)
+    local before = Fits.PACKS
+    local now = 0
+    local step = Fits.use_steps(catalogue, function() now = now + 1; return now end)
+    local calls = 0
+    repeat calls = calls + 1 until step(0) or calls > 20
+    eq(calls, 5, 'one fit a call at budget 0')
+    same(Fits.PACKS, whole, "Fits.use's fits") eq(Fits.ITEMS, catalogue)
+    local again = Fits.use_steps(catalogue)
+    Fits.use(nil)
+    eq(Fits.PACKS ~= before and Fits.PACKS ~= whole, true, 'a new table each use')
+    local packs = Fits.PACKS
+    ok(again(1) and Fits.PACKS ~= packs, 'a budget of 1 s: all in one call')
+    Fits.use(nil)
+end
 run('fits_test', tests)
