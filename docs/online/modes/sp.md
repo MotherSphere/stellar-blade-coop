@@ -116,7 +116,7 @@ The check logs `<ledger file> needs a look` once. `coop sp pay` and `coop sp buy
 
 A file of SBO's that exists but cannot be opened is never written over.
 The check logs why once and tries again at each later check.
-`coop sp pay`, `shop` and `buy` and `economy.request` answer false and why. They do not raise.
+`coop sp pay`, `shop`, `buy` and `economy.request` answer false and why. They do not raise.
 
 `economy.request(tier, role)` writes SP's run request with a new run id, `<steamid>-<index>-<time>-<counter>`.
 The tier is a whole number from 1 to 6. The role is `solo`, `host` or `guest`.
@@ -144,6 +144,7 @@ Seeds belong to a co-op save. Bought rewards belong to the SteamID.
 
 SP reads `coop-sp-player.txt` to find `coop-sp-bought-<steamid>.txt`.
 SBO writes it the first time the economy reads this player's SteamID and co-op slot in a Lua load.
+`coop sp seeds` and `coop sp shop` write it too when it is not written yet.
 A later check, buy or request writes it again only when the SteamID changed.
 
 ## Tests

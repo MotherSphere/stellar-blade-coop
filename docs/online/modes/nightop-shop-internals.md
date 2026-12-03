@@ -109,7 +109,8 @@ sells its rewards with it ([Beta Seeds and the reward shop](sp.md#beta-seeds-and
 - `points()` returns the wallet's count, or nil and why: not on a co-op save, no SteamID yet, no file store or a wallet
   file that cannot be opened.
 - `change(delta)` adds a whole number to the wallet, writes it and returns the new count. It logs
-  `seeds change +N = M (<file>)`. A delta that is not a whole number raises.
+  `seeds change +N = M (<file>)` for a gain or
+  `seeds change -N = M (<file>)` for a spend. A delta that is not a whole number raises.
 - `change` refuses with nil and why while the shop screen runs, since the screen's count is the truth then. It also
   refuses during a Night Operation run and below 0.
 - When the wallet file cannot be written, `change` returns nil, `Beta Seeds not written: <why>` and a third value,
