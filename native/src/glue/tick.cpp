@@ -272,8 +272,9 @@
 // of the game's image for a hook on the game thread. While SB's tab lock is off and Lua's pausetab is on, RB on the
 // highest enabled tab (Settings) asks tab 9 (Online), LB on the lowest one asks tab 10 (Shop), RB on 9 asks 10 and LB
 // on 10 asks 9: each becomes coop_pad's event 12 in place of SB's move, so the ring reads Settings, Online, Shop,
-// Equipment. coop_pause_asked tells Lua which tab the last event asked. Every other action runs SB's function with the
-// same arguments. Coop off and a fault of the hook give the slot back. coop_pause_close closes the pause menu for the
+// Equipment. coop_pause_asked tells Lua which tab the last event asked. Every other action runs what the slot held
+// before ours with the same arguments: SB's input or another mod's hook (ui/pause_tab.h's may_swap). Coop off and a
+// fault of the hook give the slot back. coop_pause_close closes the pause menu for the
 // tab with SB's own close, the one SB's Back runs, so its menu-close save and the shown tab's deactivate run as in the
 // game. coop_pause_enter enters tab 9 and coop_pause_enter_shop tab 10: each runs the shown page's deactivate as SB's
 // tab change does, then writes its tab as the current one. coop_pause_page reads the open menu's tab for Lua's poll.
