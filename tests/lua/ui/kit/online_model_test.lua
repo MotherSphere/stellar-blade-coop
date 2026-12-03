@@ -82,7 +82,7 @@ local BOTH={
     'controls(keyboard:menu_key status_key leave_key follow_key race_key bike_key gun_key emote_key closet_key'
         ..'|controller:emote_pad|features:bike bike_pose gun_mode|all:reset_keys)',
     'display(interface:status_overlay ui_scale ui_language ui_sounds pause_tab hide_popups|names:name_tag'
-        ..'|sky:daynight)',
+        ..'|sky:daynight weather daynight_dark)',
     'others(look:partner_bar partner_arrow partner_card card_details cloth dyes effects drone faces|sound:sounds'
         ..'|motion:collide send_rate|chat:chat)',
     'photo(photo:photo_sync photo_freeze_max photo_ghost photo_name_tag photo_pause)',

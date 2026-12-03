@@ -8,7 +8,8 @@
 // on the lowest enabled tab goes to Settings. The hook in its slot (ui/pause_tab_game.inc) asks Gate first: with SB's
 // tab lock off, RB on the highest enabled tab opens the Online page (tab 9) and LB on the lowest one opens the Shop page
 // (tab 10) in place of the wrap. RB on 9 opens 10 and LB on 10 opens 9, so the row reads as one ring: Settings, Online,
-// Shop, Equipment. Every other action reaches SB as before. To open SBO's menu, the Online tab closes
+// Shop, Equipment. Every other action goes on to what the slot held before ours (may_swap): SB's input or another
+// mod's hook. To open SBO's menu, the Online tab closes
 // the pause menu with SB's own close, FUN_141d90b80(logic, 0), as SB's Back (FUN_141d91500) and pause key
 // (FUN_141fcac70) do: it runs the menu-close save when a tab asked for one (+0x18a) and the shown tab's deactivate
 // before the UI manager hides the menu. glue/tick.cpp's coop_pause_close finds the logic as the pause key does: the UI
@@ -31,7 +32,7 @@
 namespace coop::pause_tab {
 
 constexpr uint64_t kSlot = 0x145c26768;          // .rdata: the GameMenu logic's vtable 0x145c266f8 + 14 * 8.
-constexpr uint64_t kInput = 0x141d91500;         // What the slot holds: the logic's UI action input.
+constexpr uint64_t kInput = 0x141d91500;         // What the slot holds in SB: the logic's UI action input.
 constexpr uint64_t kRightShoulder = 0x146f52ee0; // The FName global of UI_RightShoulder, filled by SB at start.
 constexpr size_t kCurrent = 0xb0;                // int32: the tab shown.
 constexpr size_t kEnabled = 0xb8, kEnabledCount = 0xc0; // TArray<int32>: the tabs SB enabled, in any order.
@@ -112,6 +113,11 @@ private:
   uint64_t opened_at_ = 0;
   int32_t target_ = 0;
 };
+
+// The worker's swap of kSlot, once a run, from the value the slot holds now: SB's input kInput, or another mod's hook
+// that swapped in first. Our hook calls that value for every action it does not take, so the load order of two mods
+// never turns the Online tab off. A slot that holds our hook already, or 0, is left as it is.
+inline bool may_swap(uint64_t held, uint64_t hook) { return held != 0 && held != hook; }
 
 template <class T> T read(uintptr_t where) {
   T value;

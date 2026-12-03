@@ -36,10 +36,12 @@ public:
     s += "blocked=" + std::to_string(blocked_.size()) + "\n"; // How many players the block list holds.
     for (const auto &[id, name] : blocked_now_) // The file keeps no SteamID: these let coop unblock take 4 digits.
       s += "block=" + std::to_string(id) + " " + name + "\n";
-    // In a match lobby, its owner's SteamID after the lobby id, then its room and hall words when it has them.
+    // In a match lobby, its owner's SteamID after the lobby id, then its room and hall words and its pinned minute
+    // when it has them.
     s += std::string("link=") + (!lobby_ ? "none" : host_ ? "host" : "guest") + " lobby=" + std::to_string(lobby_) +
          (match() ? " owner=" + std::to_string(host_id_) + (room_.empty() ? std::string() : " room=" + room_) +
-                        (hall_.empty() ? std::string() : " hall=" + hall_)
+                        (hall_.empty() ? std::string() : " hall=" + hall_) +
+                        (hour_ < 0 ? std::string() : " hour=" + std::to_string(hour_))
                   : "") +
          (create_call_ || join_call_ ? " pending=1" : "") +
          (held_ ? " held=" + std::to_string(held_) : "") +

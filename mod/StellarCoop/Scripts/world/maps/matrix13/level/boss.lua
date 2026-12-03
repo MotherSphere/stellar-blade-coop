@@ -18,8 +18,9 @@
 -- (not standing, no controller; a dying body loses its controller at once) sets Boss.dead[row] and logs one line;
 -- world/maps/matrix13/quest/zone_talks.lua reads that. A body that disappears without that read (a camp rest resets the
 -- zone) counts as no death. The fallback Lion has no spawn row, so no EventOnDead: its death read here fires the row's
--- three events that enable the fan levers (CreateSBZoneEvent kind 10, as the row's ZoneEventTable rows say [inference:
--- never run on these]).
+-- three events that enable the fan levers (CreateSBZoneEvent kind 10, as the row's ZoneEventTable rows say; read on
+-- build 26123051: exec 0x142669a50 queues it, FUN_141abdd80 runs it through RunEvent FUN_141ca5a10, whose case 10
+-- FUN_141ca3000 applies the EventEnvControlTable row of that name; never run in game).
 local U=require('core.unreal')
 local N=require('core.player')
 local Rows=require('world.maps.matrix13.level.rows')
@@ -42,7 +43,7 @@ Boss.dead={} -- By row: the bosses seen dying this Lua load (world/maps/matrix13
 -- at (a body search may walk every object, 25 to 80 ms, so only near a boss); s EVE waits in an arena before the note.
 Boss.NEAR,Boss.ARENA,Boss.LOOK,Boss.WAIT=3000,2500,8000,20
 local EVERY,LOOK=1,10 -- s between passes, s between looks for the boss bar's text blocks.
-local ENV_CONTROL=10 -- ESBZoneEventType ZoneEvent_ZoneEnvControl.
+local ENV_CONTROL=10 -- ESBZoneEventType ZoneEvent_ZoneEnvControl (enum entry 10 at 0x145e29ba0, build 26123051).
 -- The only zone events this file fires: the Lion's three lever events, kind 10.
 function Boss.allowed(kind,name)
     return kind==ENV_CONTROL and (name=='DLC02_40_E_EnvC_631' or name=='DLC02_40_E_EnvC_632'

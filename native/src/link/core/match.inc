@@ -53,7 +53,7 @@ private:
       return event(std::string("busy: ") +
                    (search_call_ ? "a search is pending, " : "a lobby call is still pending, ") + what + " ignored");
     relay_only(true, "match session");
-    seeking_ = r.mode, want_room_ = r.room, want_hall_ = r.hall;
+    seeking_ = r.mode, want_room_ = r.room, want_hall_ = r.hall, want_hour_ = r.hour;
     if (r.match == MatchAsk::search) {
       search(r.mode, r.hall);
       if (search_call_)
@@ -106,7 +106,7 @@ private:
     const std::string mode = mode_, room = room_, hall = hall_;
     shut_.insert(lobby_);
     leave(why);
-    seeking_ = mode, want_room_ = room, want_hall_ = hall;
+    seeking_ = mode, want_room_ = room, want_hall_ = hall, want_hour_ = -1; // A Public lobby pins no hour.
     search(mode, hall);
     if (search_call_)
       return event("searching for an open " + mode + " match lobby");

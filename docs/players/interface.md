@@ -425,8 +425,10 @@ A key that another action already holds is refused: the menu names that action. 
 puts back that key's default; while the row waits, the Enter key hint reads Default. The default is refused the same
 way when another action holds it. Reset all keys, the last row of Controls, puts every key back to its default on a
 second Select within 3 s: `F1` for the function wheel, `F5` for the Online menu, `F6` for the status, `F8` to leave,
-`F7` to travel, `F9` for race checkpoints, `F3` for the bike and `none` for `host_key`, which has no row. The new keys
-work at once. The console command `coop keys reset` does the same.
+`F7` to travel, `F9` for race checkpoints, `F3` for the bike, `F4` for the rifle, `F2` for the emote wheel and `none`
+for `host_key`, which has no row. The new keys work at once, except `F4` for the rifle: gun mode reads its key when
+the mod loads, so that one works from the next game start or Ctrl+R. The menu does not say so after a reset. The
+console command `coop keys reset` does the same.
 
 The menu, the Sessions and Create a session screens, the guide, the chat, the partner HUD, the code box, the join
 popups, the co-op saves' question and notices, the shared enemies', same place, same spawns and shared quests notices,
@@ -1015,13 +1017,15 @@ Most points have their own log line.
 
 ### Log lines
 
-- `coop-link.log`: `pause tab on: 0x145c26768 swapped from the GameMenu logic's input to our hook` at start, then
+- `coop-link.log`: `pause tab on: 0x145c26768 swapped from the GameMenu logic's input to our hook` at start. When
+  another mod's hook was in that pointer first, the line is `pause tab on: 0x145c26768 swapped from <address>
+  (another mod's hook) ...`: the Online tab works and every other press goes on to that mod. Then
   `pause tab: RB on Settings or LB on the first tab opened the Online tab (<n> this run)` at each of those presses.
   `pause tab: RB on tab 8 went to SB (lock <n>, <n> tabs enabled)`, or `LB on tab 1`, says the game took a press where
   the Online page could have opened, with the game's tab lock byte. It is written 8 times a run at most.
   `pause tab: an action kept from SB on the Online page, Back or one SB ignores there (<n> this run)` counts the presses
-  the native part keeps from the game while the page shows. `pause tab refused: ...` means another mod holds that
-  pointer or its page would not change: RB on Settings goes to Equipment as in the game. A click on the tab still opens
+  the native part keeps from the game while the page shows. `pause tab refused: ...` means that pointer holds 0 or
+  changed during the swap, or its page would not change: RB on Settings goes to Equipment as in the game. A click on the tab still opens
   the page. `pause tab fault ...: off for this run` means a fault in the mod's hook or in its reads of the open pause
   menu: RB on Settings goes to Equipment. A click on the tab stops the tab with the `[PT] STOP` line. `pause tab: asked
   off, ...` and `pause tab: asked on, ...` follow the setting.

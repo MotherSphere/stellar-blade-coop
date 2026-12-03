@@ -877,6 +877,15 @@ assert(#asked==1,'Not before the arrival')
 tick(IN_HOTEL); tick(IN_HOTEL)
 assert(list(asked)=='sbo warp 9101 0 9201 0,match create ffa hotel '..VERSION,list(asked))
 assert(logged('sbo: private match in hotel: asked the native part: match create ffa hotel '..VERSION),list(logs))
+-- A pinned hour (the match lobby's hour picker): its minute after the lobby's words, at once or after the warp.
+landed(STATION)
+asked={}
+assert(sb.create('match create ffa','station',570) and list(asked)=='match create ffa station '..VERSION..' 570',
+    list(asked))
+asked={}
+assert(sb.create('match create ffa','hotel',0) and list(asked)=='sbo warp 9101 0 9201 0',list(asked))
+tick(S(1,'warping','3 warp done',STATION,1)); tick(IN_HOTEL); tick(IN_HOTEL)
+assert(list(asked)=='sbo warp 9101 0 9201 0,match create ffa hotel '..VERSION..' 0',list(asked))
 -- A warp the native part refuses (busy): its notice, and no request at a later arrival.
 landed(STATION)
 asked,said={},{}

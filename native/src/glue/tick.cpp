@@ -47,6 +47,11 @@
 // coop off and the first fault put SB's values back. sky_status() gives coop-status.txt's sky line; the worker logs
 // each change of state.
 //
+// The toxic storm's damage (world/weather/weather_game.inc, world/weather/weather.h): each frame coop_tick runs the
+// damage clock over the toxic amount, Lua's exposure, SB's theater, dialogue box, photo mode and pause tags. A due
+// tick pushes one job on SB's logic list as the shared fight arms its own. In the logic turn the job starts SB's
+// LV_FireZone_Damage at 1 % of max HP on EVE, under its own SEH latch.
+//
 // The SBO lobby arrival's black (online/lobby/arrival.lua): at Lua's loading lift, coop_tick sets the lifetime of each
 // LoadingScreenFadeAuto entry of tag Load to 0 in SB's UI manager (online/lobby/loading.h), under its own SEH latch, so
 // SB's loading controller ends that black with its own end fade.
@@ -332,6 +337,7 @@
 #include "game/camps.h"
 #include "game/anim.h"
 #include "game/bike.h"
+#include "game/frametime.h"
 #include "game/keep.h"
 #include "game/theater.h"
 #include "eve/debug_keys.h"
@@ -348,6 +354,8 @@
 #include "online/group/region_tabs.h"
 #include "game/sbo.h"
 #include "world/daynight/sky.h"
+#include "world/weather/weather.h"
+#include "online/mmo/world.h" // The SBO relay's weather lines (glue/tick/weather_worker_shared.inc).
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -394,6 +402,11 @@
 #include "glue/tick/pose_game_shared.inc"
 // After pose_game_shared.inc (base, objects, fault_filter, Live) and before pose_game.inc, which drains its rings.
 #include "online/partner/sound_game.inc"
+// The map's hash Lua last sent (online/mmo/hash.lua, through the realm map request): the pose header's map field.
+namespace coop::pose {
+std::atomic<uint32_t> map_hash_now{0};
+void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_relaxed); }
+} // namespace coop::pose
 #include "online/partner/pose_game.inc"
 #include "online/partner/bench_game.inc" // After pose_game.inc: its current_part and raise_max; its game_tick calls it.
 #include "glue/tick/fight_game_shared.inc"
@@ -402,6 +415,9 @@
 #include "online/photo/freeze_game.inc"
 #include "online/session/options_game.inc"
 #include "online/lobby/hud_game.inc" // After freeze_game_shared.inc: its MakeName.
+// After pose_game_shared.inc (clock_us): the shared clock the sky and weather parts read.
+#include "glue/tick/clock_shared.inc"
+#include "glue/tick/weather_worker_shared.inc" // The weather's overrides, which the sky part reads.
 #include "world/daynight/sky_game.inc" // After freeze_game_shared.inc: its controller reach.
 #include "online/lobby/loading_game.inc"
 #include "glue/tick/quests_game_shared.inc"
@@ -493,6 +509,8 @@
 #include "online/lobby/hud_worker.inc" // After fight_worker_shared.inc: its fault_where.
 #include "online/lobby/loading_worker.inc" // Likewise.
 #include "world/daynight/sky_worker.inc" // Likewise.
+#include "world/weather/weather_worker.inc" // After worker.inc and the shared clock: its say and now_ms.
+#include "world/weather/weather_game.inc" // After weather_worker.inc and theater_game.inc: their handover fields.
 #include "online/session/options_worker.inc" // After options_game.inc and world_worker_shared.inc: its flags and hex.
 #include "glue/tick/status.inc"
 #include "ui/pad_game.inc"
@@ -739,8 +757,22 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   using namespace coop::pose;
   LARGE_INTEGER entry;
   QueryPerformanceCounter(&entry);
+  { // Frame time: the spacing of these calls, no game memory read.
+    static LARGE_INTEGER last{};
+    // shortcut: a gap under 1 ms is a second Lua loop's call in the same frame (after a hot reload), not a frame;
+    // read SB's frame counter here if a game ever runs over 1000 fps.
+    const uint64_t gap = last.QuadPart ? micros_between(last, entry) : 0;
+    last = entry;
+    if (gap >= 1000 && frame_m.try_lock()) {
+      const uint32_t us = gap > 0xFFFFFFFFull ? 0xFFFFFFFFu : uint32_t(gap);
+      frame_minute.add(us);
+      frame_bench.add(us);
+      frame_m.unlock();
+    }
+  }
   if (blocked) // The closet's subclass of the game window, given back once after coop off.
     wheel_give_back();
+  clock_step(); // The world clock's offset slewed toward Steam's (glue/tick/clock_shared.inc): no game memory.
   equip_hold_tick(); // The closet's hold: its slots back once after coop off or its fault.
   if (engine_on && !blocked)
     guarded_tick();
@@ -770,6 +802,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // that array holds our values.
   if (game_pinned && !sky_faulted && (!blocked || sky_holding()))
     sky_tick();
+  // The toxic storm's damage, its own latch: the clock each frame and a job on SB's logic list when a tick is due.
+  // After coop off it only says so. A queued job then does nothing.
+  if (game_pinned && !toxic_faulted)
+    weather_tick();
   // SB's theater for the status line, its own latch: a read each 100 ms, none after coop off or its first fault.
   if (game_pinned && !theater_faulted && !blocked)
     theater_tick(clock_us() / 1000);

@@ -70,7 +70,7 @@ Every command starts with `coop`. Each answer goes to `UE4SS.log` as a `[Stellar
 | `coop unblock <SteamID>`, `coop unblock all` | Take one player off your block list, or empty it |
 | `coop blocked` | Print how many players your block list holds (the file keeps only hashes, so it cannot name them) |
 | `coop leave` | Leave the session (F8) |
-| `coop match search\|create <mode>`, `coop match cancel`, `coop match end`, `coop match join <code>`, `coop match leave` | A [match lobby](online/lobby.md#search) of up to 8 players (experimental). The modes are `scoreattack`, `race` and `ffa`. A `scoreattack` round plays a challenge in the lobby room ([Score attack](online/modes/scoreattack.md)). A `race` round races a track in the lobby room ([Races in a match](online/modes/race.md#races-in-a-match)). An `ffa` round's start does not take anyone to an arena yet. `search` joins an open public lobby of that mode, or hosts one when none is open; `create` hosts a private one that players join with its [join code](players/playing-with-a-friend.md#join-codes); `cancel` stops a search; `end` ends the round you host; `join <code>` and `leave` work like `coop join <code>` and `coop leave`. `search` and `create` are refused while you are in a lobby. They run from the console anywhere and on any save, not only in the SBO lobby; outside it they have not been tested in game |
+| `coop match search <mode>`, `coop match create <mode> [hour]`, `coop match cancel`, `coop match end`, `coop match join <code>`, `coop match leave` | A [match lobby](online/lobby.md#search) of up to 8 players (experimental). The modes are `scoreattack`, `race` and `ffa`. A `scoreattack` round plays a challenge in the lobby room ([Score attack](online/modes/scoreattack.md)). A `race` round races a track in the lobby room ([Races in a match](online/modes/race.md#races-in-a-match)). An `ffa` round's start does not take anyone to an arena yet. `search` joins an open public lobby of that mode, or hosts one when none is open; `create` hosts a private one that players join with its [join code](players/playing-with-a-friend.md#join-codes), with the hour of the game day pinned for its members when an hour is given (0 to under 24, `9.5` is 09:30); `cancel` stops a search; `end` ends the round you host; `join <code>` and `leave` work like `coop join <code>` and `coop leave`. `search` and `create` are refused while you are in a lobby. They run from the console anywhere and on any save, not only in the SBO lobby; outside it they have not been tested in game |
 | `coop mute <SteamID>` / `coop unmute <SteamID>` | Drop that player's chat lines, or show them again, in any lobby until the game closes (experimental). The `member=` lines of `coop status` start with each member's SteamID, masked to its last 4 digits, which these commands take too |
 | `coop travel host` | As the guest, travel to where the host last stood on solid ground (F7), or cancel the travel that `follow_host=always` is about to start ([Following the host](players/playing-with-a-friend.md#following-the-host)). On the death screen it does what F7 does there |
 | `coop travel spot [<world>] <x> <y> <z>` | Solo test of the spot warp: the game's own position warp to that place in whole centimetres, yaw 0, with no camp and no session; with a world of the game's story worlds (`core/worlds.lua`), that world's name goes into the warp's record. The result is in `UE4SS.log` and `coop-link.log` ([The spot warp](online/group-internals.md#the-spot-warp)) (test command, co-op save only) |
@@ -115,13 +115,13 @@ Every command starts with `coop`. Each answer goes to `UE4SS.log` as a `[Stellar
 | `coop gardener fight [intro\|half\|skulling\|rows]` | The [cut Gardener](fight/bosses.md#cut-enemy-coop-gardener-fight) as an enemy to fight (test command, untested in game): spawn one, with its entrance first, at half size, or with the Lion's tree; add its rows only (spawns on a co-op save only) |
 | `coop tendril fight [rows]` | The [cut Tendril](fight/bosses.md#cut-enemy-coop-tendril-fight) as an enemy to fight (test command, untested in game): spawn one, with the Shows of its attacks built in memory first; add its rows and build its Shows only (spawns on a co-op save only) |
 | `coop chainspin` | EVE's [cut Tachy Mode ChainSpin](eve/eve.md#cut-tachy-skill-coop-chainspin), started once while she is in Tachy Mode (test command, untested in game, co-op save only) |
-| `coop mxiii` | A camp travel into the [cut Matrix XIII area](world/matrix13.md) and a camp there (experimental test command; in game its travel arrived with test pak v2 after a reload (2026-10-27, build v0.6.0-beta.3-250-g51dbdf1); its rows went in at the title (2026-10-28, build v0.6.0-beta.3-258-g9bb5cd5); needs the v5 zMXIII_P test pak, which the mod does not ship; solo, co-op save only) |
+| `coop mxiii` | A camp travel into the [cut Matrix XIII area](world/matrix13.md) and a camp there. It is an experimental test command, solo and on a co-op save only. It needs the v5 zMXIII_P test pak, which the mod does not ship. On 2026-10-27 its travel arrived with test pak v2 after a reload, on build v0.6.0-beta.3-250-g51dbdf1. On 2026-10-28 its rows went in at the title, on build v0.6.0-beta.3-258-g9bb5cd5. On 2026-11-18 its travel arrived at the Tetrapod camp with the v5 pak, on build v0.11.0-277-gd9bb23bf |
 | `coop mxiii 30` | The same with a travel to a second camp, in the area's third zone (experimental test command, untested in game; needs the v5 test pak; solo, co-op save only) |
 | `coop mxiii leave` | The way out of Matrix XIII: a travel back to the camp where EVE respawned before `coop mxiii`, or to another camp your save has activated (test command; ran in game on 2026-10-28, build v0.6.0-beta.3-258-g9bb5cd5, with test pak v3; solo, co-op save only) |
 | `coop xion`, `coop xion gate` | SB's warp into [SBO Xion](world/maps/sboxion.md), an empty copy of Xion in a world of SBO's own, at its city point or its gate point (experimental test command, untested in game; needs the zSBO_Xion test pak, which the mod does not ship; solo or in an online session, where each player enters with this command; co-op save only) |
 | `coop xion leave` | The way out of SBO Xion: SB's reload of the co-op save, which the native part runs only from SBO Xion (test command, untested in game; co-op save only) |
 | `coop xion status` | One status line: the pak, the rows, the native part's last answer, EVE's place, the nearest waypoint and, inside SBO Xion, the recovery's state, the rooms' state, the NPCs' state and the last look (characters, levels, zone, area, EVE's life state) |
-| `coop xion rooms on` or `off` | Inside SBO Xion, with a pak that holds its [rooms](world/maps/sboxion.md#the-rooms) (five, eleven or fifteen, then the gate G18 of the [underground district](world/maps/sboxion.md#the-underground-district) with the eighth or ninth full test build): puts Stellar Blade's closed doors back (`off`, for a look at them) or hides them again so the rooms are open (`on`). Alone, it prints the rooms' state (experimental; the first five rooms ran in game) |
+| `coop xion rooms on` or `off` | Inside SBO Xion, with a pak that holds its [rooms](world/maps/sboxion.md#the-rooms) (five, eleven or fifteen, then the gate G18 of the [underground district](world/maps/sboxion.md#the-underground-district) with the eighth to thirteenth full test builds; G18 and E2 with the fourteenth): puts Stellar Blade's closed doors back (`off`, for a look at them) or hides them again so the rooms are open (`on`). Alone, it prints the rooms' state (experimental; the first five rooms ran in game) |
 | `coop xion tetrapod in` or `out` | Inside SBO Xion, with the full test pak: puts EVE inside [the Tetrapod](world/maps/sboxion.md#the-tetrapods-door) or back in front of it. Alone, it says whether she is inside (test command, untested in game) |
 | `coop xion tetrapod probe`, `probe <n>` or `probe only <n>` | Inside SBO Xion, with the full test pak: puts EVE inside the Tetrapod with no part solid, then makes its parts solid one each pass, from part 1, from part n or part n alone, to find the one that kills her. Its lines go to `UE4SS.log` ([the probe](world/maps/sboxion.md#the-probe); test command, untested in game) |
 | `coop xion npc`, `coop xion npc <n>` or `coop xion npc turn <degrees>` | Inside SBO Xion, with the full test pak: the clip or the turn of [the NPC](world/maps/sboxion.md#the-npcs) nearest to EVE. Alone, it prints its state and its clips (test command, untested in game) |
@@ -154,7 +154,8 @@ Every command starts with `coop`. Each answer goes to `UE4SS.log` as a `[Stellar
 | `coop quests probe\|record\|replay` | Shared quests' solo test tools (experimental, co-op save only) |
 | `coop quests force <number>` | As the guest, make the step that quest holds for your own kill, or for a place the game's tables cannot give, where you stand; type it twice within 10 s |
 | `coop world on\|off\|status` | The [shared world](world/objects.md) (experimental, on by default): `on` and `off` until the mod reloads, whatever `shared_world` says; `status` prints the `world=` line |
-| `coop daynight [on\|off\|status\|hour <h>]` | The [day and night cycle](world/daynight-internals.md) (on by default, untested in game; a test tool, never written to `coop-settings.txt`): alone or `status`, one line with the request and its reason, the map's row, the native part's hour and sun and the real minutes until the next night; `off` gives Stellar Blade's own light and `on` the clock again, until another word or a Lua reload; `hour <h>` pins the hour, 0 to under 24 with decimals (`13.5` is 13:30), until `on`, `off` or a Lua reload, refused while `daynight=off`; any save |
+| `coop daynight [on\|off\|status\|hour <h>]` | The [day and night cycle](world/daynight-internals.md) (on by default, untested in game; a test tool, never written to `coop-settings.txt`): alone or `status`, one line with the request and its reason, the map's row, the native part's hour and sun and the real minutes until the next night; `off` gives Stellar Blade's own light and `on` the clock again, until another word or a Lua reload; `hour <h>` pins the hour, 0 to under 24 with decimals (`13.5` is 13:30), until `on`, `off` or a Lua reload, refused while `daynight=off` in solo; `off` refused outside solo; any save |
+| `coop weather [status\|forecast\|set <kind> [hours]\|clear\|aurora]` | The [weather](world/weather.md) (on by default, untested in game): alone or `status`, the weather here as the native part prints it; `forecast`, every region's spells in the next 120 real minutes in local time; `set <kind> [hours]` (a test tool: `clear`, `rain`, `storm`, `snow`, `sand`, `toxic` or `wind`, for 1 to 24 game hours, 4 by default) puts a test spell on this map's region; `clear` takes the test spells away; `aurora` shows a test aurora in a dark sky until the same word or `clear`. `set`, `clear` and `aurora` work in solo only. Never written to `coop-settings.txt`; any save |
 | `coop teamshop` | The [team shop](world/teamshop.md): the game's own shop screen with the outfits the SBO team sells for gold (untested in game, co-op save only) |
 | `coop scenes on\|off\|status` | [Story together](story/together.md) (experimental, on by default): `on` and `off` until the mod reloads, whatever `shared_story` says; `status` prints the `story=` line |
 | `coop freeze <seconds>` / `coop freeze off` | Hold the [synced photo mode](players/playing-with-a-friend.md#synced-photo-mode)'s pause alone, 1 to 3600 s |
@@ -283,7 +284,7 @@ These three commands run the ghost pipeline on one PC. They need the native tick
   `coop-record.bin` in the mod folder if it holds a pose. The name is fixed, so a new recording replaces the last one.
   Rename the file by hand to keep it.
 - `coop replay` checks the whole of `coop-record.bin` before anything plays and refuses a file that fails, with the
-  reason (`protocol` for a file made under another protocol, which includes every file made before protocol 29). It
+  reason (`protocol` for a file made under another protocol, which includes every file made before protocol 34). It
   then plays the file in a loop as the remote side, each pose re-stamped as if sent now, until `coop replay off`, which
   removes the ghost. The generation, map and positions stay as recorded: the ghost wears the recorded outfit and walks
   where you walked, with no offset, and the map gate applies.
@@ -372,8 +373,9 @@ The ghost, the link and every other command except `coop fight` (see [Shared ene
 `coop leviathan cam` when it turns the camera on (and the same two in the six other
 [viewer commands](fight/bosses.md#cut-enemy-preview-coop-leviathan-coop-gardener-and-coop-tendril)), `coop lion`, `coop lion intro`,
 `coop lion control`, `coop gardener fight` with no word, `intro`, `half` or `skulling`, `coop tendril fight` with no
-word, `coop chainspin`, a scene of `coop scene`, `coop fly on`, `coop slowmo on`, `coop glide on`, a row of
-`coop devmenu` and `coop gift` (see [cutmenus/menus.md](cutmenus/menus.md#cut-mailbox-coop-gift)) run on any save.
+word, `coop chainspin`, `coop revive test`, `coop mxiii`, `coop lily signal` (not `status`), `coop lily talk`,
+`coop lift place`, `coop lift remove`, `coop lift ride`, a scene of `coop scene`, `coop fly on`, `coop slowmo on`,
+`coop glide on`, a row of `coop devmenu` and `coop gift` (see [cutmenus/menus.md](cutmenus/menus.md#cut-mailbox-coop-gift)) run on any save.
 `coop fight pilot` runs on any save too, since same place only moves enemies while shared enemies run.
 
 ### `coop off`
@@ -426,9 +428,11 @@ When a `coop devmenu` row ran, `coop off` runs its `clear` and `lockswitch` rows
 only the enemies near EVE at that moment, and both are skipped while a respawn or a warp is under way (see
 [Developer menu](cutmenus/menus.md#developer-menu-coop-devmenu-and-coop-devinfo)). A `coop gift send` caught after
 the items left your inventory and before the gift reached your mailbox file stops there. Those items go into the
-mailbox file and come back the next time the game starts on that co-op save. Gift
-lines from your friend that arrive after `coop off` are dropped without an answer. Afterwards only `coop status` and
-`coop report` answer. Every other command answers `STOP: coop off is active until the game restarts`, and so do the
+mailbox file. They come back the next time the game starts on that co-op save. There are two limits. A `coop off`
+while the game is paused, then a quit before it plays again, can give them back twice. A Lua reload (Ctrl+R) in that
+wait loses them. [cutmenus/menus.md](cutmenus/menus.md#cut-mailbox-coop-gift) lists the cases that can lose or double
+a gift. Gift lines from your friend that arrive after `coop off` are dropped without an answer. Afterwards only
+`coop status` and `coop report` answer. Every other command answers `STOP: coop off is active until the game restarts`, and so do the
 menu, host, leave and bike keys. The race key does nothing.
 
 ## Status lines
@@ -455,7 +459,7 @@ F6 gives one line, in the log (`OK: ...`) and on screen as a notice:
 `***` and its last 4 digits, the join code and the lobby id as the code's first 3 characters and `****`, as in every
 line the mod writes to its logs. `coop-status.txt` in the mod folder holds the same state with them whole.
 
-- Steam: `mod=<version> proto=29 steam=<waiting|ready>`, then the Steam ID, app id, game build, overlay, relay
+- Steam: `mod=<version> proto=30 steam=<waiting|ready>`, then the Steam ID, app id, game build, overlay, relay
   availability and callback counts, your Steam name on a `me=` line, then `blocked=<n>`: the players on your
   [block list](players/playing-with-a-friend.md#block-list). A `block=<SteamID> <name>` line follows for each player you
   blocked in this game run.
@@ -554,6 +558,9 @@ line the mod writes to its logs. `coop-status.txt` in the mod folder holds the s
 - Day and night: `sky=<state> h=<hour> el=<sun's elevation> ...`, the [day and night cycle](world/daynight-internals.md#the-request-and-the-status-line)'s
   state, hour, sun and moon, light factors and env volumes. Its changes are not logged as `link:` lines: its hour moves
   each second.
+- Weather: `wx=<state> r=<region> k=<kind> a=<amount> ...` and `wxf=<region>:<kind>:<from>:<to>;...`, the
+  [weather](world/weather-internals.md#the-status-lines) here and the coming spells. Their changes are not logged as
+  `link:` lines: the amount moves every 250 ms.
 - Photo mode: `photo=<0|1|s|c> peer_photo=<0|1|s|c> frozen=<0|1> sync=<both|notice|off>`: yours and your friend's (`s`
   for selfie mode, `c` on the host while a cutscene plays: the [cutscene wait](players/playing-with-a-friend.md#cutscene-wait)), whether your game holds
   the photo pause (`coop freeze` holds it too), and the `photo_sync` your friend gets (`notice` when your game cannot

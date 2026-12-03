@@ -65,7 +65,7 @@ M.CATEGORIES={
         section('interface',opt('status_overlay'),opt('ui_scale'),opt('ui_language'),opt('ui_sounds'),
             opt('pause_tab'),opt('hide_popups')),
         section('names',opt('name_tag')),
-        section('sky',opt('daynight'))),
+        section('sky',opt('daynight'),opt('weather'),opt('daynight_dark'))),
     category('others',BOTH,
         section('look',opt('partner_bar'),opt('partner_arrow'),opt('partner_card'),opt('card_details'),
             opt('cloth'),opt('dyes'),opt('effects'),opt('drone'),opt('faces')),
@@ -78,6 +78,8 @@ M.CATEGORIES={
     category('saves',BOTH,section('saves',opt('auto_coop_save'))),
     category('help',BOTH,section('help',main('guide'),main('report'),M.VERSION)),
 }
+-- The category of the modules' blocks (ui/kit/online_page.lua's Page.with_blocks): SBO's account, the staff tools.
+M.BLOCKS='sbo'
 -- Today's rows the page leaves out, each with why.
 M.LEFT_OUT={
     [main('options')]='The page holds every option: no Options page to open.',

@@ -111,7 +111,9 @@ private:
   // listed twice or past kMaxRows, or its host is one we blocked on Steam or on our block list. Its ping is Steam's
   // estimate from the host's ping location, -1 when unknown. Its friend mark needs Steam's word, not the row's: the
   // SteamID in sbo_owner is our Steam friend and Steam puts that friend in this lobby (GetFriendGamePlayed), so a row
-  // that writes a friend's SteamID over a stranger's lobby gets no mark.
+  // that writes a friend's SteamID over a stranger's lobby gets no mark. The Public tab also hides a row whose SBO peer
+  // proof (kProofKey) does not pass for the SteamID in sbo_owner; the Friends tab checks none. A Public row shows the
+  // host's SBO name from that proof, the sbo_host text when the proof names none.
   void row(uint64_t lobby) {
     const auto data = [&](const char *key) {
       const char *v = api_.lobby_data(mm_, lobby, key);
@@ -127,7 +129,8 @@ private:
         number(std::string_view(players).substr(slash + 1), max) && n < max && max <= kMatchMembers &&
         list_.size() < kMaxRows &&
         std::none_of(list_.begin(), list_.end(), [lobby](const Row &r) { return r.lobby == lobby; }) &&
-        !blocked_.count(block_hash(owner));
+        !blocked_.count(block_hash(owner)) &&
+        (!kSignIn || list_tab_ != "public" || check_proof(owner, data(kProofKey)) == ProofCheck::pass);
     const int rel = shown ? api_.relationship(friends_, owner) : 0;
     if (!shown || rel == kBlocked || rel == kIgnored || rel == kIgnoredFriend) {
       ++list_hidden_;
@@ -136,6 +139,8 @@ private:
     Row r{lobby, owner, std::to_string(n) + "/" + std::to_string(max), row_word(data(kZoneKey), kMaxPlace),
           row_word(data(kCampKey), kMaxCamp), row_word(data(kRulesKey), kMaxRules),
           row_text(data(kHostKey), kRowName), -1, false};
+    if (const std::string n = kSignIn && list_tab_ == "public" ? sbo_name(data(kProofKey)) : std::string(); !n.empty())
+      r.name = row_text(n, kRowName);
     FriendGame g{};
     r.pal = api_.has_friend(friends_, owner, kImmediateFriends) && api_.friend_game(friends_, owner, &g) &&
             (g.game & 0xffffff) == app_ && g.lobby == lobby;
@@ -165,8 +170,9 @@ private:
     put(kRulesKey, rules_);
     rows_at_ = name_at_ = 0;
   }
-  // sbo_host and sbo_ping of the online session we host, both at create. Then our Steam name each kNameEveryMs (a
-  // local read: a persona change reaches the row within that time) and our ping location each kRowsEveryMs, or
+  // sbo_host and sbo_ping of the online session we host, both at create. Then our name each kNameEveryMs: our SBO
+  // name from our proof in a lobby that asks proofs, else our Steam name (a local read: a persona change reaches the
+  // row within that time) and our ping location each kRowsEveryMs, or
   // kRowsRetryMs later while Steam does not know it yet. put() writes a change only.
   void refresh_rows() {
     if (!rows_)
@@ -176,7 +182,8 @@ private:
       const char *persona = api_.persona(friends_);
       const std::string name = persona ? persona : "";
       my_name_ = clean(name, kMaxName);
-      put(kHostKey, row_text(name, kRowName));
+      const std::string sbo = proofs_ ? sbo_name(proof_) : std::string();
+      put(kHostKey, row_text(sbo.empty() ? name : sbo, kRowName));
     }
     if (now_ < rows_at_)
       return;

@@ -107,8 +107,11 @@ Protocol, with its author's permission (see [Credits](../../../README.md#credits
 
 1. Load a co-op save, as in step 1 of [Before you try a preview](nightop-previews.md#before-you-try-a-preview). For a solo run, leave any
    Steam session (`coop leave`).
-2. Back up your saves and keep Steam Cloud off for Stellar Blade (steps 2 and 3 there). Whether the game saves a wave
-   monster that is still alive when it saves is not known yet.
+2. Back up your saves and keep Steam Cloud off for Stellar Blade (steps 2 and 3 there). In the game's code read so
+   far, a spawned character reaches a save through a record of its zone, which the game makes only from a spawn row
+   marked for saving (`FUN_141d148b0` on build 26123051). A wave monster comes from a spawn call with no spawn row,
+   so a save made while one lives should not keep it. That call's own code was not read to its end and no game has
+   shown it yet, so keep the backup.
 3. If you used `coop no rule` in this game run, restart the game: a run does not start while the probe's rule is set.
 
 A run edits no game table, so you can quit from the menu afterwards as usual. The co-op save keeps the session's
@@ -387,8 +390,10 @@ did before the revive.
   `Asked <partner> for a resuscitation.` and her partner's shows `<name> has requested resuscitation.`
 - Her partner revives her by standing next to her EVE (its ghost within 2 m across and 1 m up or down of the partner's
   EVE) and holding the interact key, F or the pad's right trigger, for 3 s. The partner's card reads
-  `Resuscitate [F]` and her time left, then the percent of the hold. Letting go, stepping away or a pause starts the hold over. Only the game's
-  default interact keys count, not a key rebound in the game's options.
+  `Resuscitate [F]` and her time left, then the percent of the hold. Letting go, stepping away or a pause starts the hold over. The keys
+  that the engine's input settings map to the game's interact action count. When they map none, F and the right
+  trigger count. When the mod cannot read them, F and the right trigger count and the log says so once. Whether a key
+  rebound in the game's options shows in those settings is not known yet: SB's code was only seen emptying them.
 - Once the hold is full, her game calls the game's in-place respawn on her EVE, the call that `coop revive test` makes
   (see [players/playing-with-a-friend.md](../../players/playing-with-a-friend.md#revive-by-your-friend-experimental)). She gets up where she fell with full health and her
   recovery items refilled, as after a camp respawn. The zone does not reset. She reads `Revived by <partner>.`,

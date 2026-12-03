@@ -116,6 +116,21 @@ built.say('repairer')
 assert(#told==1 and told[1]:find('^Réparateur : Si ça bourdonne') ,told[1])
 ok,line=wired.xion('status')
 assert(ok and line=='wired' and M.sboxion,'The commands reach the module the wiring built')
+-- together: a member past the handshake stands in SBO Xion by her ghost's map (the respawn's wait for a friend). A
+-- member on another map makes no wait: she cannot revive us.
+local XMAP,maps,members='/game/sbo_world/xion_p',{},{{slot=0,linked=true},{slot=1,linked=true}}
+M.link.members=function() return members end
+M.puppet={her_map=function() return maps[0] end}
+M.ghost_of=function(k) return maps[k] and {her_map=function() return maps[k] end} or nil end
+assert(built.together()==false,'No ghost')
+maps[0],maps[1]='/game/e04','/game/f02'
+assert(built.together()==false,'Members on other maps')
+maps[1]=XMAP
+assert(built.together()==true,'Slot 1 in SBO Xion')
+maps[0],maps[1]=XMAP,nil
+assert(built.together()==true,'Slot 0 (the puppet) in SBO Xion')
+members[1].linked=false
+assert(built.together()==false,'Not past the handshake')
 M.link=nil
 wired=Wiring.new(M)
 assert(not M.sboxion and #names==2,'No store is asked without the Steam link')

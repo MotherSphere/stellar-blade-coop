@@ -85,8 +85,8 @@ gets a Code row, which copies the join code. Under the rows, the members box lis
 `connecting…` and `lost`, and marks you and the host.
 
 Settings has two tabs; LB and RB change the tab on a controller. MATCH shows the rules of the lobby's mode, or of the mode picked (locked), whether
-the lobby is public or private with its code, the Map row of a private match (only with the hall lobby pak) and the
-mod version with its link protocol. SBO has Chat on or off, a Mute row for each other member, Menu language, Menu
+the lobby is public or private with its code, the Map row of a private match (only with the hall lobby pak), its Hour
+row and the mod version with its link protocol. SBO has Chat on or off, a Mute row for each other member, Menu language, Menu
 sounds and Write a bug report (`coop report`).
 
 ### Search
@@ -94,9 +94,10 @@ sounds and Write a bug report (`coop report`).
 Search asks Steam for an open public lobby of the mode picked with a free place, made by a game on the same Stellar Blade
 Online protocol and game build and with the same lobby maps: players without the hall lobby pak only find lobbies made
 without it. Steam limits the search to your region and the regions near it. Search joins the first lobby found, and
-tries the next one if that join fails.
+tries the next one if that join fails. Search needs an [SBO sign-in](auth.md). It waits for one when you hold none.
+It skips a lobby whose owner has no valid one.
 
-When no lobby is open, you host a public one: `No scoreattack match found (SBO protocol 29, build 26123051): hosting
+When no lobby is open, you host a public one: `No scoreattack match found (SBO protocol 34, build 26123051): hosting
 one.` A
 host alone in a public lobby searches again every 5 s and moves to an open lobby with a lower Steam lobby id, so two
 players who searched in the same second are in one lobby within about 5 s.
@@ -111,6 +112,13 @@ Private match hosts a match lobby that Search never returns, with a 7-character
 [join code](../players/playing-with-a-friend.md#join-codes): `Hosting a private scoreattack match. Your join code is <code>.` The other
 players choose Join with a code and type it. With the hall lobby pak, the Map row of Settings picks the hall first, or
 Random.
+
+The Hour row of Settings pins the hour of the game day for everyone in the private match: Shared clock (the default)
+or 00:00 to 21:00 every 3 hours. `coop match create <mode> <hour>` takes any hour from 0 to under 24 (`9.5` is 09:30).
+The host's game writes the minute in the lobby's `sbo_hour` key and each member's
+[day and night cycle](../world/daynight-internals.md) draws it in the waiting room, with no weather. The round's map
+shows it too when that map has a cycle. The only round map today, the NIKKE boss arena, keeps its fixed night. Public
+lobbies follow the shared clock.
 
 ### Match lobbies
 
@@ -187,8 +195,8 @@ parry or dodge does not stop it. `coop pvp status` prints the test's counts and 
 
 ## Link protocol
 
-The match lobbies and the PvP test added lines to the Steam link in protocol 20 (0.11.0). This version uses protocol 29
-and does not link with 0.11.0 or older versions, with a friend or in a match lobby. Search never finds their
+The match lobbies and the PvP test added lines to the Steam link in protocol 20 (0.11.0). This version uses protocol 34
+and does not link with 0.12.1 or older versions, with a friend or in a match lobby. Search never finds their
 lobbies. Every player has to update (see [INSTALL.md: Update](../../INSTALL.md#update)).
 
 ## Test status

@@ -612,7 +612,8 @@ who fights on, in place of the death screen. It has not been tested in game yet.
 - You get up where you fell, through the game's own in-place respawn, with full health and your recovery items refilled
   as at a camp. That happens once for each of these: the boss dies, its phase effects change, or one of its HP scenes
   is due. An HP scene does not start while you watch: the change that would start it waits until you are up, 2 s at
-  most. After a death in a pit or another death zone, you get up 2 m from the friend you watched.
+  most. After a death in a pit or another death zone, you get up 2 m from the friend you watched. Once you are up the
+  mod tells the death screen that its revival ended, so the game gives the mouse cursor back.
 - Left and right (the arrow keys, the D-pad or the left stick) switch between the members alive on your map, when
   there is more than one. The A, Q and D keys do not switch. Neither do the arrows while the chat box is open.
 - The game's death screen comes back, with its camp respawn, when nobody else stands (every other member is down, or

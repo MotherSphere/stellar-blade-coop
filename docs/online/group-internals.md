@@ -15,7 +15,7 @@ player's quest unit (the quest manager at `0x147037428`, its unit from `FUN_141c
 latch. The pass walks the unit's three quest arrays (in progress, complete, failed) and its ID map, and for each shared
 quest reads its state, its active group and the state of each task the game made for it. Before each pass and each call
 it checks that it is not on the game's logic worker thread (whose ID the game keeps at `0x1470683b0`) and that the save
-is still the co-op save it started on: another save ends the side with `SBQ29 off slot` (the worker starts a new one
+is still the co-op save it started on: another save ends the side with `SBQ34 off slot` (the worker starts a new one
 on the next co-op save), while a load (the title screen, a map change) only pauses it.
 
 - In an online session of more than 2 players, the host's side runs one `quest::Host` per guest linked past the
@@ -26,10 +26,10 @@ on the next co-op save), while a load (the title screen, a map change) only paus
   next read brings it to the others. Any other guest sends none. Her quest stays ahead of the host's until his game
   makes that step. The host's ahead notice names her (`quest_note=` carries her SteamID).
 - The host reads his quests. Each quest whose state changed goes to the guest as one reliable line on channel 2 with
-  the whole state, numbered per quest, so a repeated or late line changes nothing: `SBQ29 q <gen> <seq> <id> <state>
+  the whole state, numbered per quest, so a repeated or late line changes nothing: `SBQ34 q <gen> <seq> <id> <state>
   <acquire mark> <finished groups> <tasks done> <done mark>`. A group or a task is named by its place (container and
   position), which the game builds the same on both PCs from the same tables. He also makes a step the guest made
-  first. Her `SBQ29 step <gen> <seq> <id> <state> <acquire mark> <finished groups> <tasks done> <done mark> <zone>`
+  first. Her `SBQ34 step <gen> <seq> <id> <state> <acquire mark> <finished groups> <tasks done> <done mark> <zone>`
   line holds her quest's state after the step and the zone she made it in. His pass judges it with `accept()`, then
   `apply()` makes it on his own unit (see
   [Story together: how it works](../story/together-internals.md#quest-steps-the-guest-makes-first)).
@@ -133,6 +133,12 @@ she stands on his map.
   cutscene in her game. While shared enemies run, no boss fight and no enemy in battle within 30 m on her side (the
   `fight=` line's `boss=` and `battle=`). No [solo area](#solo-areas) on her side (`zonetype=` on her engine line) or
   on the host's (his vitals' zone type). 10 s since the last accepted travel.
+- SBO Xion: the game refuses its camp travel and its spot warp in a zone of type 5, so the follow takes
+  `world/maps/sboxion`'s ways. Its zone is no solo area for the host on its map nor for us in its area. The way in
+  (the host on its map, we elsewhere): `ready()` first (a reason gives the `noxion` notice, nothing asked), then his
+  `spot?` as on his map, then `enter('host', <his point>)`, SB's URL warp next to him. The way out (we on its map, the
+  host elsewhere): `leave()`, SB's reload of the co-op save. Both on its map: no offer and no travel. With
+  `world/maps/sboxion` off, the host there stays in a solo area.
 
 ### The spot warp
 
@@ -146,7 +152,7 @@ serves the follow on the host's map, the second hop after a camp travel and the
 - The guest's Lua asks on the host's map when F7 comes more than 5 m from his ghost. A camp travel to his map asks by
   itself once it reads `arrived` there and the guards pass (the 10 s after the accepted call among them), for up to
   30 s after the arrival, with no notice. Either sends `spot? <id> <SteamID>` to its native part, which sends
-  `SBC29 spot? <id>` to that member (see [The spot lines](steam-link-internals.md#the-spot-lines)).
+  `SBC34 spot? <id>` to that member (see [The spot lines](steam-link-internals.md#the-spot-lines)).
 - The member asked answers each new number of its status's `spot?=` line once: `spot <n> <x> <y> <z> <yaw>` when its
   point is at most 10 s old and on its current map, else `spot <n> none <why>` with the first of `title`, `loading`
   (no EVE), `busy` (a cutscene in its game), `solo`, `boss` (a `boss=` other than 0 on its `fight=` line), `busy` (no
@@ -282,12 +288,26 @@ none is near enough.
   same moments. Otherwise the file is removed and the widget left as it is.
 - The log gives one `revive result` line: the life state, HP and death screen before and after, and whether the EVE
   pawn is the same.
+- SB's death screen takes the mouse cursor when it opens. It gives it back on the event that ends its fade or its
+  revival animation. The in-place respawn plays neither. So once the result reads her EVE alive (life 1 or 6),
+  outside SBO Xion, her game calls `NotifyBlueprint("FinishComaRevivalAnimation")` on the death screen's widget, the
+  event SB's own revival ends with. SB's handler for it gives the cursor back and sets the screen's logic to its idle
+  state. A screen that holds no cursor loses nothing. The log says `revive: death screen told its revival ended`, or
+  why it was not told: no widget, or the error of the call. A call that raises changes that line and not the result.
+  In SBO Xion `world/maps/sboxion` sends the event. The call has not run in game.
 - The friend's game shows its notices from her vitals: `<name> is down. Stand next to them for 3 s to revive them.`
   once per death, while the friend's own EVE is alive, on her map and outside a boss fight; and `You revived <name>.`
   when her vitals turn alive while the friend's EVE stands within 3 m of her ghost. With more than 2 players, each
   game shows them for the host and the pair only (`host=` line's `id` and `pair`): a guest outside the pair has no
   `boss=0` on her `fight=` line, as her shared fight never runs, so her game never makes the call. Her own game logs
   `revive waits: no shared fight` and shows no wait notice. It shows no down notice either, for the same reason.
+- In SBO Xion (`area=Zone_SBO_Xion` on our engine line) the native part pauses the shared fight. A co-op save
+  (`slot=coop`) takes the place of `boss=0`, so every member there can be revived and gets the down notice. The wait
+  notice gives `world/maps/sboxion`'s `friend_wait()`: the seconds left before its own respawn
+  (`Otherwise you get up here in <n> s.`). With no such respawn to come (its recovery off or stopped, its call asked)
+  the usual notice shows. That respawn waits 10 s only while a member's ghost stands on SBO Xion's map
+  (`/game/sbo_world/xion_p`). A revive that ends the death before its call makes it send the death screen
+  `FinishComaRevivalAnimation`, as after its own respawn, so the game gives the cursor back.
 - A [solo area](#solo-areas) stops the revive: on her side it waits (`revive waits: solo area`). A friend in one does
   not count as near (`friend in a solo area` when no other friend is). The friend's down notice waits while either
   side stands in one.
@@ -327,6 +347,7 @@ The way back runs on the dead player's side (`online/group/group.lua`), with the
   (`return: no warp, the respawn did not take`). So does a new death before it (`down again before it`).
 - The friend's 3 s revive marks nothing for the warp. A death has one respawn call, whichever of the friend's revive
   and `follow_key` comes first.
+- No offer in SBO Xion: the game refuses its spot warp in a zone of type 5.
 
 ## Camp rests in a shared area
 
@@ -423,8 +444,9 @@ A zone of one player is a zone whose ZoneTable type is 2 to 6. The game's ESBZon
   zone. The engine line shows `zonetype=<n>`. The log has `zone <alias>: type <n>` at each change.
 - The type is the vit line's 13th number. Each game reads the others' types from their vitals.
 - `online/group/group.lua` says each other member's stay once (`<name> is in <place>. Online play waits until they are
-  back.`), then `<name> is back.` once her type reads 1. No vitals and type 0 keep the last state. The travel, the
-  spot answer (`none solo`), the revive, the way back and the rests refuse a solo area on either side, as above. The
+  back.`), then `<name> is back.` once her type reads 1. No vitals and type 0 keep the last state. Nothing is said
+  while we stand in SBO Xion or while her ghost's map is SBO Xion's: its type 5 is for SB's arrival rules. The travel,
+  the spot answer (`none solo`), the revive, the way back and the rests refuse a solo area on either side, as above. The
   guest asks no cutscene pause while the host or she stands in one.
 - `online/partner/puppet.lua` hides the ghost of a member whose vitals read a solo type, the slot-0 puppet and the
   ghosts of `online/partner/ghosts.lua` alike. `UE4SS.log` says `Ghost hidden: she is in a solo area.` once a stay.

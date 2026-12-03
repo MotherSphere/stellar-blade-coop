@@ -52,10 +52,18 @@ FindAllOf=function(class)
 end
 package.loaded['core.where']={me=function() return W.me end,world=function() return W.me~=nil,W.title==true end}
 -- EVE while W.me is set: her movement mode (W.move, 1 Walking unless set), her place (W.eve_at, else W.me.at), her yaw
--- and her address (W.pawn).
+-- and her address (W.pawn). K2_TeleportTo keeps its place in W.k2 (W.k2_error raises, W.k2_refused answers false);
+-- StopMovementImmediately counts in W.stopped.
 package.loaded['core.player']={her=function()
     if not W.me then return nil end
-    return uobject({GetAddress=function() return W.pawn or 1 end,CharacterMovement=uobject({MovementMode=W.move or 1}),
+    return uobject({GetAddress=function() return W.pawn or 1 end,
+        CharacterMovement=uobject({MovementMode=W.move or 1,
+            StopMovementImmediately=function() W.stopped=(W.stopped or 0)+1 end}),
+        K2_TeleportTo=function(_,at,rot)
+            if W.k2_error then error(W.k2_error) end
+            W.k2={at=at,rot=rot}
+            return not W.k2_refused
+        end,
         K2_GetActorLocation=function() return W.eve_at or W.me.at end,
         K2_GetActorRotation=function() return {Yaw=W.yaw or 0} end})
 end}
@@ -118,7 +126,7 @@ local function world(change)
         name=function() return 'Kaanta' end,log=function(m) W.logs[#W.logs+1]=m end,
         paused=function() return W.paused end,night=function() return W.night end,
         cutscene=function() return W.cutscene end,follow=W.follow,
-        back=function() if W.back then return W.back() end end})
+        back=function() if W.back then return W.back() end end,xion=function() return W.xion end})
 end
 local function run(t,seconds) -- Ticks of 250 ms, as main.lua's loop gives them.
     for _=1,math.floor(seconds/0.25+0.5) do
@@ -1031,4 +1039,130 @@ assert(logged('travel off for this run') and #W.requests==1)
 assert(not t.press())
 -- The FName number lives in core/line.lua, the worlds' maps in core/worlds.lua: these names are theirs.
 assert(Travel.number==require('core.line').number and Travel.WORLDS==require('core.worlds'))
+-- SBO Xion (world/maps/sboxion through o.xion): the host there, us elsewhere: the press asks his spot (no camps?, no
+-- activated read needed), then sboxion's enter('host', his point), with the going notice; no travel spot request.
+local XMAP='/game/sbo_world/xion_p'
+local function sboxion(w)
+    w.xion={ready=function() return w.xion_why end,
+        enter=function(name,at) w.entered={name=name,at=at}; return true,'asked' end,
+        leave=function() w.left=(w.left or 0)+1; return true,'leave asked' end}
+end
+t=world(function(w) sboxion(w); w.her_map=XMAP; w.mate.zone=5; w.camps=nil end)
+assert(t.press(),last(W.logs))
+assert(last(W.requests):find('^spot%? %d+ 2$') and not table.concat(W.requests,'|'):find('camps%?'),last(W.requests))
+W.spot=spot_id()..' 10 20 30 40'
+run(t,0.25)
+assert(W.entered and W.entered.name=='host' and W.entered.at.X==10 and W.entered.at.Y==20 and W.entered.at.Z==30
+    and W.entered.at.Yaw==40,last(W.logs))
+assert(last(W.said)==GOING and not table.concat(W.requests,'|'):find('travel spot'),last(W.said))
+run(t,3)
+assert(not t.press() and logged('the last travel was under 10 s ago'),'No second ask at once')
+-- always: the way in starts by itself 5 s after the notice.
+t=world(function(w) sboxion(w); w.her_map=XMAP; w.mate.zone=5; w.settings.follow_host='always' end)
+run(t,5.25)
+assert(last(W.requests):find('^spot%? %d+ 2$'),tostring(last(W.requests)))
+-- SBO Xion not ready on this PC (no pak, rows refused): the noxion notice, nothing asked.
+t=world(function(w) sboxion(w); w.xion_why='no pak'; w.her_map=XMAP; w.mate.zone=5 end)
+ok,why=t.press()
+assert(not ok and why=='no pak' and #W.requests==0 and last(W.said)==W_.noxion:format('Kaanta'),last(W.said))
+-- sboxion off (no export): the host's type 5 is a solo area, as before.
+t=world(function(w) w.her_map=XMAP; w.mate.zone=5 end)
+assert(not t.press() and #W.requests==0 and last(W.said)==BUSY and logged('the host is in a solo area'))
+-- The host's type 5 on another map than SBO Xion's: still a solo area.
+t=world(function(w) sboxion(w); w.her_map=XION; w.mate.zone=5 end)
+assert(not t.press() and #W.requests==0 and logged('the host is in a solo area'))
+-- Us in SBO Xion, the host elsewhere: the way out is sboxion's leave (the reload of the co-op save), no camps?. Once
+-- our map is another, the offer for his map shows again.
+t=world(function(w) sboxion(w); w.her_map=DEDA; w.me={at={X=0,Y=0,Z=0},map=XMAP}; w.zonetype=5
+    w.area='Zone_SBO_Xion'; w.camps=nil end)
+run(t,0.25)
+local DOFFER=W_.offer:format('Kaanta',DEDA:match('([^/]+)$'),'F7')
+assert(last(W.said)==DOFFER,tostring(last(W.said)))
+assert(t.press() and W.left==1 and #W.requests==0 and last(W.said)==GOING,last(W.logs))
+W.me=nil; run(t,1) -- The reload.
+W.me,W.zonetype,W.area={at={X=0,Y=0,Z=0},map=XION},1,'Zone_Xion_10'
+W.camps=EVERY -- The native read of the activated camps, on her save's map.
+local before=#W.said
+run(t,0.25)
+assert(#W.said==before+1 and last(W.said)==DOFFER,'The offer again: '..tostring(last(W.said)))
+-- Both in SBO Xion, 200 m apart: no offer. A press moves nothing (no teleport inside SBO Xion).
+t=world(function(w) sboxion(w); w.her_map=XMAP; w.me={at={X=0,Y=0,Z=0},map=XMAP}; w.ghost={X=20000,Y=0,Z=0}
+    w.zonetype=5; w.area='Zone_SBO_Xion'; w.mate.zone=5 end)
+run(t,6)
+assert(#W.said==0 and #W.requests==0,tostring(last(W.said)))
+assert(not t.press() and #W.requests==0 and logged('travel refused: SBO Xion has no travel inside it'))
+-- Every member's answer in SBO Xion: its ground point. In another type-5 zone: none solo.
+assert(answer(function(w) w.zonetype=5; w.area='Zone_SBO_Xion' end)=='spot 4 0 0 0 0')
+assert(answer(function(w) w.zonetype=5; w.area='Zone_BossChallenge_X' end)=='spot 4 none solo')
+-- G7's place (online/staff's teleport): with no link, no co-op save and no camp read. Outside a solo area SB's spot
+-- warp (travel spot, quiet: no notice), its result in the log; then 10 s before the next.
+local function solo_world(change)
+    return world(function(w)
+        w.mode,w.linked,w.slot,w.camps='none',false,'slot=story index=1',nil
+        if change then change(w) end
+    end)
+end
+t=solo_world()
+ok,why=t.place(100,-200,300,90)
+assert(ok and why=='spot' and last(W.requests)=='travel spot 100 -200 300 90' and #W.said==0 and not W.k2,tostring(why))
+local kind
+ok,why,kind=t.place(1,2,3,0)
+assert(not ok and why=='a travel is under way' and kind=='busy' and #W.requests==1)
+W.travel,W.calls='pending',1
+run(t,0.25)
+assert(#W.said==0 and logged('travel spot: SB took the travel'),last(W.logs))
+ok,why=t.place(1,2,3,0)
+assert(not ok and why=='the last travel was under 10 s ago' and #W.requests==1)
+-- Its warp never starts (refused:stuck): the log only, then no place on this map until she is on another.
+W.travel='refused:stuck'
+run(t,10)
+ok,why,kind=t.place(1,2,3,0)
+assert(not ok and why=='the last warp never started on this map' and kind==nil and #W.said==0 and #W.requests==1,
+    tostring(why))
+W.me={at={X=0,Y=0,Z=0},map='/game/art/bg/worldmap/level_p/f01'}
+run(t,0.25)
+W.travel='idle'
+assert(t.place(1,2,3,0)==true and #W.requests==2)
+-- Inside a solo area (SBO Xion, a Boss Challenge zone): K2_TeleportTo then StopMovementImmediately, no request.
+for _,area in ipairs({'Zone_SBO_Xion','Zone_BossChallenge_X'}) do
+    t=solo_world(function(w) w.zonetype,w.area=5,area end)
+    ok,why=t.place(10,20,-30,359)
+    assert(ok and why=='teleport' and #W.requests==0 and W.k2.at.X==10 and W.k2.at.Y==20 and W.k2.at.Z==-30 and
+        W.k2.rot.Yaw==359 and W.stopped==1,tostring(why))
+end
+ok,why=t.place(1,2,3,0)
+assert(not ok and why=='the last travel was under 10 s ago')
+-- The engine refuses the place; a K2 error answers false and the follow stays on.
+t=solo_world(function(w) w.zonetype,w.k2_refused=5,true end)
+ok,why,kind=t.place(1,2,3,0)
+assert(not ok and why:find('engine refused') and kind==nil and not W.stopped)
+t=solo_world(function(w) w.zonetype,w.k2_error=5,'boom' end)
+ok,why=t.place(1,2,3,0)
+assert(not ok and why=='boom' and not logged('travel off for this run'))
+W.k2_error=nil
+assert(t.place(1,2,3,0)==true and W.stopped==1)
+-- Each guard refuses with no request and no move.
+for _,case in ipairs({
+    {function(w) w.engine='engine=on reason=pinned' end,'no travel in the native part'},
+    {function(w) w.travel='refused:fault' end,'stopped by a fault'},
+    {function(w) w.me=nil end,'no EVE','busy'},
+    {function(w) w.life={state=3,hp=0} end,'our EVE is down','busy'},
+    {function(w) w.warp='warping' end,'a warp or respawn','busy'},
+    {function(w) w.paused=true end,'paused','busy'},
+    {function(w) w.night=true end,'Night Operation','busy'},
+    {function(w) w.cutscene=true end,'a cutscene','busy'},
+    {function(w) w.fight=FIGHT:gsub('boss=0','boss=3') end,'a boss fight','busy'},
+    {function(w) w.fight=FIGHT:gsub('battle=0','battle=1') end,'an enemy in battle','busy'}}) do
+    for _,zone in ipairs({1,5}) do
+        t=solo_world(function(w) w.zonetype=zone; case[1](w) end)
+        ok,why,kind=t.place(1,2,3,0)
+        assert(not ok and why:find(case[2],1,true) and kind==case[3] and #W.requests==0 and not W.k2,
+            case[2]..': '..tostring(why)..' '..tostring(kind))
+    end
+end
+t=solo_world()
+for _,bad in ipairs({{1.5,0,0,0},{0,0,10000001,0},{0,0,0,360},{0,0,0,-1},{nil,0,0,0},{'1',0,0,0}}) do
+    ok,why=t.place(bad[1],bad[2],bad[3],bad[4])
+    assert(not ok and #W.requests==0,tostring(why))
+end
 print('travel_test ok')

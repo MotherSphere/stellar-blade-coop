@@ -6,8 +6,8 @@
 -- invisible format or rich-text character, no format brace, nothing outside the BMP, no edge space); no Korean and no
 -- developer marker outside ko;
 -- the French no-break space; the 12 keys, their lines and their Korean sources against a copy of the asset text kept
--- here; culture()'s mapping of the names the game can report; and that online/modes/nightop/guard_text.h holds the same
--- 12 keys, sources and lines and the same 23 cultures.
+-- here; culture()'s mapping of the names the game can report; that online/modes/nightop/guard_text.h holds the same
+-- 12 keys, sources and lines and the same 23 cultures; and that ui/text/culture.lua's CULTURES holds TEXT's names.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local R=require('online.modes.nightop.recruiter_text')
 local CULTURES={'ko','en','en-GB','fr','de','it','es','es-MX','pt','pt-BR','nl','da','no','sv','fi','pl','ru','tr','ar',
@@ -119,6 +119,10 @@ for name in names:gmatch('"(.-)"') do
     seen[name]=true
 end
 exactly(seen,CULTURES,'guard_text.h kCultures')
--- culture() lives in ui/text/culture.lua: this name is its function.
-assert(R.culture==require('ui.text.culture').culture)
+-- culture() lives in ui/text/culture.lua: this name is its function. Its CULTURES, which ui/text_test reads, holds
+-- exactly TEXT's culture names.
+local Culture=require('ui.text.culture')
+assert(R.culture==Culture.culture)
+for name in pairs(R.TEXT) do assert(Culture.CULTURES[name]==true,name..': not in CULTURES') end
+for name in pairs(Culture.CULTURES) do assert(R.TEXT[name],name..': not a culture of TEXT') end
 print('recruiter_text_test ok')

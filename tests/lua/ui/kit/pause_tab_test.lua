@@ -24,6 +24,8 @@
 -- once unpaused (o.away), or give up after 2 s; a run that raises is one line.
 -- A freed pause menu or button (the crash of 25 November 2026): no read of it from the frame's hover look, a click or
 -- LB and RB; a rebuilt row gets ours again; another widget at the kept button's address is not asked.
+-- Another mod's button after ours: ours is found by its name, never made again or moved. A new pause menu whose row
+-- ends with another mod's button gets ours once, after it, with SB's 8th button's style.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local MASTER='/Game/Art/UI/Widget/GameMenu/WB_GameMenu_Master.WB_GameMenu_Master'
 local MASTER_KEEPER=MASTER..'.StellarCoop_PauseTabKeeper'
@@ -678,4 +680,33 @@ local m41=menu(); construct(m41)
 assert(s.tab.master()==m41,'the next pause menu')
 m41.GetFullName=function() return 'WB_GameMenu_Master_C of another menu' end
 assert(s.tab.master()==nil,'another widget at the kept address is not it')
+-- Another mod's button appended after ours (30 November 2026: SB Mod Menu's "Mods button last" rule and the old "Online
+-- button last" rule here made one more Online button a round). Ours are found anywhere in the row by their full
+-- names. They are never made again or moved: twenty passes of the 250 ms loop and a second Construct leave SB's 8,
+-- our Online and Shop buttons and the other mod's button.
+do
+    reset(); s=new(); s.tab.tick(0)
+    local m,b=menu(); construct(m)
+    local online,shop=b[9],b[10]
+    assert(online.TextValue=='Online' and shop.TextValue=='Shop','Ours made: Online, then Shop')
+    b[11]=object({GetFullName=function() return 'WB_Common_Tab_Btn_C of another mod' end})
+    for _=1,20 do s.tab.slow() end
+    construct(m)
+    assert(#b==11 and b[9]==online and b[10]==shop and s.tab.armed(),
+        'Ours once with another after them: '..#b..' buttons')
+    -- A new pause menu whose row already ends with another mod's button: ours once, after it, styled as SB's 8th.
+    local m2,b2=menu()
+    b2[9]=object({GetFullName=function() return 'WB_Common_Tab_Btn_C of another mod' end})
+    construct(m2); construct(m2)
+    for _=1,20 do s.tab.slow() end
+    assert(#b2==11 and b2[10].TextValue=='Online' and b2[11].TextValue=='Shop' and #b==11,
+        'Ours once in the new pause menu: '..#b2)
+    for _,k in ipairs({'TextWidthValue','MinTextMargin','TextColor','TextFont','TextShadowColor'}) do
+        assert(b2[10][k]==b2[8][k] and b2[11][k]==b2[8][k],'Style copied from SB\'s 8th button: '..k)
+    end
+    -- The first pause menu built again after the second one: ours in each row are still found, none is made again.
+    construct(m); construct(m2); construct(m)
+    for _=1,20 do s.tab.slow() end
+    assert(#b==11 and #b2==11 and b[9]==online and b[10]==shop,'Ours once per pause menu: '..#b..' and '..#b2)
+end
 print('pause_tab_test ok')

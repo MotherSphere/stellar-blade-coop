@@ -33,7 +33,11 @@ D.ARRIVALS={
 -- the doors of the fifteen rooms (rooms/list.lua), each the centre of its doorway as the room's layout gives it. SB's
 -- nearest door piece there has its pivot 0 to 78 cm from it (the level dumps of build 26123051). G18: the middle of
 -- the gate's plane on the lower street, where the way down to the underground district starts (the gate survey of
--- 26 November 2026).
+-- 26 November 2026). E2: the point on SB's yard floor of the MainStreet_00 underpass where the way down to the
+-- underground's district 2 starts, 1.5 m in front of SB's ENTRANCE door (Door/031_C_SM) on its middle line, heading 33
+-- toward it. Measured on SB's collision of the yard with E2's rows applied (the E2 door layout of 2 December 2026):
+-- floor -307.3, the nearest piece over step height (the upper crate) 88.2 cm from it. Up to the thirteenth build E2
+-- was the walked point on the rim of the upper street, (-7812, 5712, -167).
 D.WAYPOINTS={
     {name='tie',X=-9576.632,Y=7993.2314,Z=235.47108},
     {name='kaya',X=-8176.726,Y=-1813.0625,Z=44.0},
@@ -55,6 +59,7 @@ D.WAYPOINTS={
     {name='D109',X=9249.9,Y=1493.5,Z=1353.5},
     {name='D029',X=-6118.2,Y=4972.3,Z=212.0},
     {name='G18',X=252.5,Y=4407.5,Z=-227.8},
+    {name='E2',X=-7095.9,Y=5866.5,Z=-307.3},
 }
 D.NEAR,D.STAY=300,5 -- A waypoint is logged once EVE has stood within NEAR cm of it (flat distance) for STAY s.
 -- The day table: bActiveVolume of 41 SBEnvControlVolume actors of the level E04_ENV_VOL, as SB's sequence
@@ -83,24 +88,45 @@ D.TIED='CountDown_Posing_ENV'
 -- The two probe levels of the test of 2026-11-23: the only levels the paks of 2026-11-23 and of the rooms leave volume
 -- streamed, as shipped. The watch reads them each second.
 D.PROBES={'E04_DistantView_A_01','E04_DistantView_A_03'}
--- Every level a pak leaves volume streamed, as shipped (LevelStreamingDynamic with the volumes it names in E04): the 34
--- 'dynamic' levels of the full test pak's set file (full-sets.json, private to the map tools). Its
--- build read the same 34 slots back from the pak. The two probes are among them. The paks of 2026-11-23 and of the
--- rooms list only those two of them. Every other listed level is always loaded: 93 with the first pak, 98 with the
--- rooms pak, 127 with the full test pak, 133 with the full test pak of build3 (167 listed, six more rooms), 141 with
--- its fourth build (175 listed), 137 with its fifth (171 listed, the four levels of D087, D111, D109 and D029 in
--- place of the fourth build's eight), 139 with its sixth and seventh (173 listed) and 140 with its eighth (174
--- listed). The sixth and seventh add two levels of an earlier underground district, Under_D1_Arch and
+-- Every level a pak leaves volume streamed, as shipped (LevelStreamingDynamic with the volumes it names in E04): the 38
+-- 'dynamic' levels of the full test pak's set file (full12-sets.json, private to the map tools; 34 up to the ninth
+-- build). The tenth build read the same 38 slots back from the pak. The two probes are among them. The paks of
+-- 2026-11-23 and of the rooms list only those two of them. Every other listed level is always loaded: 93 with the first
+-- pak, 98 with the rooms pak, 127 with the full test pak, 133 with the full test pak of build3 (167 listed, six more
+-- rooms), 141 with its fourth build (175 listed), 137 with its fifth (171 listed, the four levels of D087, D111, D109
+-- and D029 in place of the fourth build's eight), 139 with its sixth and seventh (173 listed) and 140 with its eighth
+-- (174 listed). The sixth and seventh add two levels of an earlier underground district, Under_D1_Arch and
 -- Under_D1_ArchHomes, which the module no longer asks for. The eighth holds the fifteen rooms and the three levels of
 -- the underground district's plate in their place: /Game/SBO_World/Rooms/Under_P1_Streets, Under_P1_Shops and
--- Under_P1_Blocks. They ride on the slots LevelStreamingDynamic_54, _56 and _58 of Xion_P, which name volumes in E04
--- as shipped and which that build makes always loaded, so none is in VOLUMED. The rooms (rooms/list.lua, G18) and the
--- NPCs (npcs/npcs.lua) ask the pak gate for the level each of them names.
+-- Under_P1_Blocks. They ride on the slots LevelStreamingDynamic_54, _56 and _58 of Xion_P, which name volumes in E04 as
+-- shipped and which that build makes always loaded, so none is in VOLUMED. The rooms (rooms/list.lua, G18) and the NPCs
+-- (npcs/npcs.lua) ask the pak gate for the level each of them names. The tenth build (174 listed) gives four of the
+-- always-loaded levels back to the volumes they name in E04: E04_Area02_Object_B_03, E04_Area02_Object_D_09,
+-- E04_Area02_Object_E_01 and E04_Area05_Architecture_A_01. SB's volumes leave them unloaded at the city arrival and the
+-- gate. E04_Area02_Object_B_03 is visible at G18 and on the plate's side of G18 (SB's market above). No room row, NPC
+-- or arrival point names one of them. E04_Area05_Architecture_A_01 loads at the Tetrapod's point inside, with the
+-- ship's own level (tetrapod.lua waits for that one). That build streams 38 levels by volume and keeps 136 always
+-- loaded. The eleventh build (1 December 2026) holds the tenth build's levels and the underground's districts 2 to
+-- 5, one level each: /Game/SBO_World/Rooms/Under_P2 to Under_P5. They ride on the slots LevelStreamingDynamic_60,
+-- _62, _66 and _42, which name volumes in E04 as shipped and which that build makes always loaded, as the plate's
+-- three. So none is in VOLUMED: that build streams the same 38 levels by volume and keeps 140 always loaded (178
+-- listed). The gate E2 (rooms/list.lua) asks the pak gate for Under_P2. The twelfth build (1 December 2026, pak word
+-- 3915_7543095) holds the same 22 room levels on the same slots with the eleventh build's Xion_P. Only the contents of
+-- Under_P1_Streets, _Shops, _Blocks and Under_P2 changed (the plate joins districts 2 and 3 on foot), so the module
+-- reads it as the eleventh. The thirteenth build (2 December 2026, pak word 4131_8546324) holds the same 22 room levels
+-- on the same slots with the same Xion_P. Only the contents of the seven underground levels changed (tidied floors,
+-- rails and loose pieces), so the module reads it as the eleventh too. The fourteenth build (2 December 2026, pak word
+-- 4621_9347889) holds the same 22 room levels on the same slots with the same Xion_P. Only Under_P2 changed: it opens
+-- E2 through SB's ENTRANCE door of the MainStreet_00 underpass yard. It adds two packages beside it: its built lighting
+-- /Game/SBO_World/Rooms/Under_P2_BuiltData and the shell's copy /Game/SBO_World/E2Bake/001_A_SM_E2 (rooms/list.lua).
+-- The module reads it as the eleventh too. E2 opens only with the copy, so the older builds keep E2 shut.
 D.VOLUMED={
-    'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area03_A_LD',
+    'E04_Area01_A_LD','E04_Area01_A_LD_UnLoad','E04_Area02_A_LD','E04_Area02_A_LD_UnLoad','E04_Area02_Object_B_03',
+    'E04_Area02_Object_D_09','E04_Area02_Object_E_01','E04_Area03_A_LD',
     'E04_Area03_A_LD_UnLoad','E04_Area04_A_LD','E04_Area04_A_LD_UnLoad','E04_Area04_B_LD','E04_Area04_B_LD_UnLoad',
     'E04_Area04_C_LD','E04_Area04_C_LD_UnLoad','E04_Area05_A_LD','E04_Area05_A_LD_UnLoad',
-    'E04_Area05_Architecture_C_01','E04_Area05_Architecture_C_02','E04_Area05_B_LD','E04_Area05_B_LD_UnLoad',
+    'E04_Area05_Architecture_A_01','E04_Area05_Architecture_C_01','E04_Area05_Architecture_C_02','E04_Area05_B_LD',
+    'E04_Area05_B_LD_UnLoad',
     'E04_Area05_C_LD','E04_Area05_C_LD_UnLoad','E04_Area06_A_LD','E04_Area06_A_LD_UnLoad',
     'E04_Area06_Architecture_A_01_Battle','E04_Area06_Foliage_A_01_Peace','E04_Area06_Light_A_00','E04_Area07_A_LD',
     'E04_Area07_A_LD_UnLoad','E04_Area07_Architecture_A_01','E04_Area07_Architecture_A_02',
@@ -136,6 +162,9 @@ D.STREAK,D.JUMP=4,1500
 -- long the respawn is tried for and how long after its call the result is read. SCREEN, of real time: after it the
 -- respawn is asked with no death screen playing.
 D.CHECK,D.TRY,D.AFTER,D.SCREEN=3,10,2,5
+-- FRIEND, s of real time: while another member stands in SBO Xion, how long the respawn waits so a friend's revive
+-- (online/group) can come first. TRY then counts from the end of it.
+D.FRIEND=10
 -- The black over a put-back (recover.lua's black, engine.lua's call). By the values its code falls back to
 -- (0x141b1b8e0 on build 26123051: ActorShowUI_FadeIn 0.3, ActorShowUI_Duration 2.0, ActorShowUI_FadeOut 0.5), SB's own
 -- fall warp fades its loading widget to black over 0.3 s, lets it stand 2.0 s and fades the picture back over 0.5 s.
@@ -170,7 +199,10 @@ D.BLACK_IN,D.BLACK,D.BLACK_OUT,D.LEAD=0.3,1,0.5,2
 -- at for that long.
 -- After the way in the ship's level may still be coming in, so its floor is not there yet. DROP, cm: EVE that far
 -- under IN is put on it again. AGAIN, passes: between two of SB's blacks while that lasts. SETTLE, passes: with no
--- floor under her by then she is put back outside.
+-- floor under her by then she is put back outside. LEVEL: the ship's level, streamed by volume (VOLUMED). The passes
+-- before it reads loaded and visible do not count to SETTLE: with the tenth build E04_Area05_Architecture_A_01 (174 MB
+-- of built data) streams in at the same point. STREAM, passes: the longest wait for LEVEL before she is put back
+-- outside.
 -- PARTS: the ship's static mesh parts, 124 in each game test (25 and 26 November 2026), the highest part number coop
 -- xion tetrapod probe takes.
 D.TETRAPOD={
@@ -180,6 +212,6 @@ D.TETRAPOD={
     IN={x=240,y=397,z=345,yaw=180},
     HATCH={lo={x=360,y=300,z=150},hi={x=600,y=494,z=650}},
     OUT={X=-13413.319,Y=18382.996,Z=82.0,Yaw=-87.18756},
-    STAY=2,HOLD=8,DROP=60,AGAIN=6,SETTLE=32,PARTS=124,
+    STAY=2,HOLD=8,DROP=60,AGAIN=6,SETTLE=32,PARTS=124,LEVEL='E04_Area05_B_LD',STREAM=120,
 }
 return D

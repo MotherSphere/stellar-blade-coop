@@ -393,6 +393,19 @@ void options_pass(bool linked);
 std::string ask_loading();
 // Every pass: logs the game thread's answer to the last lift and its fault.
 void loading_pass();
+// The world clock (glue/tick/clock_shared.inc, game/worldclock.h), worker thread, every 60 s with Steam: Steam's server
+// time in Unix seconds sets the offset the game thread slews toward. Returns a log line when its source changed (pc or
+// steam), else empty.
+std::string clock_measure(uint32_t server_s);
+// The world clock from the SBO relay's pongs (glue/realm.h), worker thread: their best measure in ms. It holds
+// game/worldclock.h's kRealmHoldMs over Steam's. Returns a log line when the source changed, else empty.
+std::string clock_measure_realm(int64_t measured_ms);
+// The SBO relay's weather lines (glue/realm.h, online/mmo/world.h), worker thread: fresh (a new session) drops every
+// override with src=server first, then each world line is written into the weather's override table. Its log lines.
+std::vector<std::string> weather_world(bool fresh, const std::vector<std::string> &lines);
+// Worker thread, at each realm map request: the map's hash (online/mmo/hash.lua), which every pose header sent from
+// then on carries in its map field; 0 for none. No peer reads the field yet.
+void set_map_hash(uint32_t hash);
 // The day/night cycle (world/daynight/sky_game.inc, world/daynight/sky.h), worker thread. Lua's sky request
 // (Command::sky): SB's light back (off), the shared clock (cycle), a pinned minute (hour) or the hour shown kept
 // (hold), with the map's horizon and noon heading, from the game thread's next 100 ms pass; coop off puts SB's light
@@ -409,6 +422,15 @@ std::string keep_pass();
 // SB's theater read (glue/tick/theater_game.inc, game/theater.h), worker thread. Every pass: a line for the log with
 // its fault, once, else empty.
 std::string theater_pass();
+// The weather (world/weather/weather_worker.inc, world/weather/weather.h), worker thread. Lua's weather request
+// (Command::weather): its state with the map's region (want), a test spell for that region (set), the test spells
+// cleared (clear), the frame time bench (bench).
+void ask_weather(const coop::Request &request);
+// Every pass: logs each new state or region Lua asks.
+void weather_pass();
+// coop-status.txt's wx= and wxf= lines, each with its newline: the weather of the asked region at the shared clock
+// and every region's next two spells inside 120 real minutes.
+std::string weather_status();
 // coop-status.txt's sky line (world/daynight/sky.h's line) and its newline: the state, the light of the hour asked, the
 // elements written and whether EVE stands in env sunlight; refused off the pinned build.
 std::string sky_status();

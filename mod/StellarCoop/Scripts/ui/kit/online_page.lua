@@ -32,6 +32,8 @@
 -- ui/kit/pause_tab.lua closes the pause menu, then runs the row as the co-op menu does. The Test tools and the
 -- developer pages stay in the co-op menu (F5), the menu for admins and debugging: the page has no row that opens it.
 -- Lobby menu answers 'away'. Version is an info row.
+-- The modules' blocks (o.blocks, main/input.lua: SBO's account, the staff tools) show in a category of their own, SBO,
+-- before Help: each block a section, its rows option or rolling rows with their own words and press (Page.blocks).
 -- Every engine call runs in pcall on the game thread. An engine error that is not a part's own turns the page off until
 -- the mod reloads with one line; the Online tab then opens the co-op menu as before. A look a part refuses is logged
 -- once a kind. Only UI: no save, no SetInputMode, no Slate focus taken. main/input.lua builds it behind its own guard.
@@ -98,9 +100,9 @@ function Page.label(w,gw,row,ctx)
     return label
 end
 -- A row's value in w's words, as the co-op menu shows it, or nil (an action row: SB's own word stays). A sub-page's
--- row: its own ('' keeps SB's word off).
+-- row and a block's row: its own ('' keeps SB's word off).
 function Page.value(w,row,ctx)
-    if row.sub then return row.shown end
+    if row.sub or row.block then return row.shown end
     if row.shown~=nil then return row.shown end -- A row of another model that carries its value (shop_model's lock).
     if row.id=='copy' then return ctx.code end
     if row.id=='version' then return ctx.version end
@@ -126,6 +128,32 @@ local function lines(cat)
 end
 local function first(list) for i,line in ipairs(list) do if not line.head then return i end end end
 Page.lines,Page.first=lines,first -- The SBO menu's Settings tab (ui/kit/hub_settings.lua) places its cursor with them.
+-- The modules' blocks as the SBO category's sections: list is o.blocks's answer, {{id=, label=, rows={{id=, text=,
+-- shown=, desc=, kind= ('option' or 'rolling'), press=function(dir) -> ok, note}}}}; cache keeps each row's table by
+-- block and row id, so the cursor follows a row from one draw to the next. A block with no row is left out.
+function Page.blocks(list,cache)
+    local sections={}
+    for _,b in ipairs(list or {}) do
+        local rows={}
+        for _,r in ipairs(b.rows or {}) do
+            local key=b.id..' '..r.id
+            local row=cache[key] or {block=true,id=key}
+            cache[key]=row
+            row.kind,row.text,row.shown,row.desc,row.press=r.kind or 'option',r.text,r.shown or '',r.desc,r.press
+            rows[#rows+1]=row
+        end
+        if #rows>0 then sections[#sections+1]={id=b.id,label=b.label,rows=rows} end
+    end
+    return sections
+end
+-- The categories with the SBO category of the blocks before Help (the last), when a block shows.
+function Page.with_blocks(cats,sections)
+    if #sections==0 then return cats end
+    local at=#cats+1
+    if cats[#cats] and cats[#cats].id=='help' then at=#cats end
+    table.insert(cats,at,{id=Online.BLOCKS,sections=sections})
+    return cats
+end
 -- The cursor (at: the layout its window scrolls in; nil is Page.AT): in the left list (list) or in the rows, its
 -- category, its line in that category and the first line shown (top).
 function Page.cursor() return {list=true,cat=1,row=2,top=0} end
@@ -206,7 +234,7 @@ end
 -- its rolling rows; else nil (left or right on an action or key row).
 function Page.press(row,word)
     if word~='select' and word~='left' and word~='right' then return nil end
-    if row.sub then -- A sub-page's row: its own press (left and right on a rolling one only).
+    if row.sub or row.block then -- A sub-page's or a block's row: its own press (left and right on a rolling one only).
         if word=='select' or row.kind=='rolling' then return 'sub',word=='left' and -1 or 1 end
         return nil
     end
@@ -691,9 +719,11 @@ function Page.new(o)
     -- online_model's categories for the ctx now, the sub-page in its opener's category (the cursor's). No sub-page any
     -- more when no category lists its opener (an online session began) or it cannot show: keep then puts the cursor on
     -- the category's first row.
+    local block_rows={}
     local function categories()
         local list=model.categories(ctx)
         if not AT.list then return Page.flat(list,o.words()) end -- No sub-pages with no list: one folded set.
+        list=Page.with_blocks(list,Page.blocks(o.blocks and o.blocks(o.words()),block_rows))
         local sub=cur.sub
         if not sub then return list end
         cur.sub=nil
@@ -823,6 +853,13 @@ function Page.new(o)
         local how,dir=Page.press(row,word)
         if not how then return nil end
         if times and how=='change' then dir=dir*times end -- A slider's jump, drag or held repeat: many steps at once.
+        if how=='sub' and row.block then -- A block's row: its module's press, its note in the pane.
+            local ok,n=false,nil
+            if row.press then ok,n=row.press(dir) end
+            cur.note=n
+            sound(ok and 'confirm' or 'refuse')
+            return nil
+        end
         if how=='sub' then
             if not cur.sub then refuse(); return nil end
             return subs[row.sub].press(cur.sub,row,dir,now)

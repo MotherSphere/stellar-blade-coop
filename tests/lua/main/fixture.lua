@@ -246,6 +246,7 @@ fake_link.match=function() return link_match end
 fake_link.round=function() return link_round end
 fake_link.me=function() return link_me end
 fake_link.owner=function() return link_owner end
+fake_link.hour=function() return nil end -- link.hour(): a private match's pinned minute; a test sets it.
 fake_link.uidev=function() return link_uidev end
 -- link.take_score(), the score attack's lines waiting (none in these tests), and link.score(text), each sent in
 -- fake_link.scores.
@@ -756,6 +757,15 @@ package.loaded['world.daynight.daynight']={new=function(o)
     return {slow=function(off) dn.slows[#dn.slows+1]=off end,status=function() return 'daynight: test' end,
         command=function(word,arg) dn.words[#dn.words+1]={word,arg}; return true,'dn '..word end}
 end}
+-- The weather (world/weather/weather.lua; world/weather/weather_test tests it): what new got (o), each 250 ms pass's
+-- off, coop weather's words.
+wx={}
+package.loaded['world.weather.weather']={new=function(o)
+    wx.o=o
+    return {slow=function(off) wx.slows[#wx.slows+1]=off end,status=function() return 'weather: test' end,
+        forecast=function() return 'weather: forecast' end,sky_bits=function() return false,127 end,
+        command=function(word,a,b) wx.words[#wx.words+1]={word,a,b}; return true,'wx '..word end}
+end}
 -- The Doro race (online/modes/race/run.lua; race_test tests it): what race.new got, coop race's words, her race lines,
 -- its ticks, slows, stops and keys, whether it is armed, what a tick or the key answers, a stop, a steer or a tick that
 -- raises, its HUD; its steers and the native ticks made before the last one.
@@ -857,7 +867,10 @@ package.loaded['online.lobby.sbo']={OFF='the SBO lobby is off in coop-settings.t
         active=function() return sb.active end,gate=function() return nil,'no zSBO_Lobby (fixture)' end,
         lobby_words=function() return 'hotel 47101_5096' end,hall=function() return sb.hall or 'xion' end,
         target=function() return sb.target end,
-        create=function(request,room) sb.created=request..' '..tostring(room); return true,'sb create' end,
+        create=function(request,room,minute)
+            sb.created=request..' '..tostring(room)..(minute and ' '..minute or '')
+            return true,'sb create'
+        end,
         near_seat=function() if sb.seat_error then error(sb.seat_error,0) end return sb.seat end,
         seated=function() return sb.sitting end,busy=function() return sb.busy end,
         sit=function(seat) sb.sat=seat; return true,'sb sit' end,
@@ -1116,7 +1129,7 @@ USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | lis
     ..'join [lobby id|code|row] | copy | '
     ..'allow|deny|remove|block <SteamID> | '
     ..'unblock <SteamID>|all | blocked | leave | '
-    ..'match search|create <mode>|cancel|end|join <code>|leave | mute|unmute <SteamID> | '
+    ..'match search <mode>|create <mode> [hour]|cancel|end|join <code>|leave | mute|unmute <SteamID> | '
     ..'status | report | mark [text] | where | near [metres] | travel host | loopback '
     ..'<delay ms> <jitter ms> <loss %>|off | record [off] | replay [off] | basesuit | look '
     ..'[cloth|dyes|effects|drone|sounds|faces on|off] | cns [reset] | wear [<name>|off [hair|suit]] | '
@@ -1362,6 +1375,7 @@ function load_main(with_native,no_folder,source)
     bo.o,bo.slows,bo.restores,bo.cleared=nil,0,0,nil
     dr.active,gl.active=nil,nil
     dn.o,dn.slows,dn.words=nil,{},{}
+    wx.o,wx.slows,wx.words=nil,{},{}
     ra.o,ra.cmds,ra.received,ra.ticks,ra.slows,ra.stops,ra.keys,ra.armed,ra.hud={},{},{},0,0,0,0,false,nil
     ra.tick_raise,ra.steer_raise=nil,nil
     ra.steers,ra.steered_at,dv.restores=0,nil,0

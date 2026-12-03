@@ -131,6 +131,10 @@ M.OPTIONS={
     range('ui_scale',75,150,5,100),toggle('ui_sounds','on'),
     {key='ui_language',values={'game','english'},default='game'},
     toggle('daynight','on'), -- At once: world/daynight/daynight.lua reads it every 250 ms.
+    toggle('weather','on'), -- At once: world/weather/weather.lua reads it every 250 ms (in solo only).
+    -- At once: world/daynight/daynight.lua sends it with each cycle ask. It never removes the night or the weather, so
+    -- it counts in an online session too.
+    range('daynight_dark',0,100,10,50),
     {head='chat'},
     toggle('chat','on'),
 }

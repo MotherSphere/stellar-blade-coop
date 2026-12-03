@@ -94,9 +94,14 @@ local ASK,QUIET,EVERY_LINE,FAR=20,20,4,50
 -- fallback's 2 s, a read).
 local ACROSS,UP,CALL=200,100,5
 local GROUND={[1]=true,[2]=true} -- EMovementMode: Walking, NavWalking (a floor under the capsule).
--- The game's default Interaction_Key (DefaultInput.ini), read through the player controller's IsInputKeyDown.
--- ponytail: the default keys only; a rebound interact key is not followed. Read the player's mappings if that matters.
-local KEYS={'F','Gamepad_RightTrigger'}
+-- SB's interact action and the engine's list of action keys (Ghidra, build 26123051): FUN_1422f7800 gives an
+-- interaction the action Interaction_Key (its text at 0x145c0b778). The engine keeps action keys in the input settings'
+-- ActionMappings (+0x80, the config property at 0x14656b408). SB's own code was only seen emptying that list
+-- (FUN_1423cf890: removes every action and axis mapping, saves the Input config, rebuilds the key maps with
+-- FUN_144664bb0). Whether SB's key options write a rebound key there is not read. The keys found there are read
+-- through the player controller's IsInputKeyDown.
+local ACTION,SETTINGS='Interaction_Key','/Script/Engine.Default__InputSettings'
+local KEYS={'F','Gamepad_RightTrigger'} -- Its default keys (DefaultInput.ini), when the settings name none.
 -- The cut mode's words for the revive in StringTable_UI, with the game's English for each (no table, or
 -- ui_language=english). {Name} is the partner's name.
 local CUT={UI_Night_Watching='Spectating',UI_Night_Revive='Resuscitate',
@@ -795,11 +800,26 @@ function Run.new(o)
         d.both=not d.called and r.peer and r.peer.down>0 and (d.both or r.ticks) or nil
         input.down=d.both~=nil and (r.ticks-d.both)*TICK>=CALL+1
     end
-    local fkeys={}
+    local fkeys,unread={},false
+    -- The keys mapped to ACTION in the input settings; KEYS when the settings name none or do not read (logged once a
+    -- Lua load).
+    local function bound()
+        local list={}
+        local ok,e=pcall(function()
+            U.each(U.find(SETTINGS).ActionMappings,function(_,m)
+                if U.text(m.ActionName)==ACTION then list[#list+1]=U.text(U.value_of(m.Key).KeyName) end
+            end)
+        end)
+        if not ok and not unread then
+            unread=true
+            log('interact keys: the input settings do not read ('..U.why(e)..'): F and the right trigger count')
+        end
+        return #list>0 and list or KEYS
+    end
     local function held()
         local pc=N.controller()
         if not pc then return false end
-        for _,name in ipairs(KEYS) do
+        for _,name in ipairs(bound()) do
             fkeys[name]=fkeys[name] or {KeyName=FName(name)}
             if pc:IsInputKeyDown(fkeys[name])==true then return true end
         end

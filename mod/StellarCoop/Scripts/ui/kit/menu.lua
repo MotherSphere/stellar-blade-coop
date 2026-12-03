@@ -7,9 +7,10 @@
 -- a value and runs a row with the same code. A setting changed rewrites its own line of coop-settings.txt
 -- (core/link.lua keeps the file as it was as coop-settings.old.txt) and applies at once, except the reload rows of
 -- ui/kit/model.lua (name_tag, gun_mode and gun_key), which wait for the next load. A key row takes a key pressed
--- (bind), checked against the other keys, or with Enter its default again; Reset all keys puts every key back. Leave
--- and Remove <name> (a player let in who is not our Steam friend) ask for a second Select in model.lua; act answers
--- the question's note. A mute row runs coop mute or coop unmute; Copy my code asks the native part to copy our join
+-- (bind), checked against the other keys, or with Enter its default again; Reset all keys puts every key back, in
+-- effect at once except gun_key: gun mode reads it at its next load only (fight/gunmode/mode.lua). Leave and Remove
+-- <name> (a player let in who is not our Steam friend) ask for a second Select in model.lua; act answers the question's
+-- note. A mute row runs coop mute or coop unmute; Copy my code asks the native part to copy our join
 -- code; Chat, Join with a code, Find a session and Guide (away) open the chat's box, the code box
 -- (online/session/join.lua), the Sessions screen (online/session/ui/sessions.lua) or the first-launch guide
 -- (ui/kit/guide.lua). No engine call here: the kit makes them.

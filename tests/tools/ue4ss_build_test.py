@@ -2,7 +2,7 @@
 # Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 # SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 # SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-"""tools/ue4ss_build.py without network, git or the toolchain: the patch file it applies, the commit checks, the
+"""tools/ue4ss_build.py without network, git or the toolchain: the patch files it applies, the commit checks, the
 variables of git am, the clone, configure and build command lines, the variables that keep local paths out of the DLL,
 the refusals that come before any clone and a whole run over a fake subprocess.run. Its default output is where
 tools/ue4ss.py looks for UE4SS.dll.
@@ -32,18 +32,25 @@ def stop(fn, *args):
     raise AssertionError(f'{fn.__name__}{args} did not stop')
 
 
-# The one patch: git format-patch output of commit 9a61a393 on tag v4.0.0. git am reads the mail header, the message
-# up to '---' and the diffs; the note below '---' stays out of the commit.
-assert sorted(p.name for p in (ROOT / 'ue4ss/patches').iterdir()) == [tool.PATCH.name]
-patch = tool.PATCH.read_text(encoding='utf-8')
-assert patch.startswith('From 9a61a393dec17696dc7d2cf4094e2ce13edcf7b4 Mon Sep 17 00:00:00 2001\n'), patch[:60]
-SUBJECT = "fix(Lua): don't block loading threads on\n m_thread_actions_mutex in the StaticConstructObject hook"
-assert f'\nSubject: [PATCH] {SUBJECT}\n' in patch, patch[:300]
-message, rest = patch.split('\n---\n', 1)
-assert 'https://github.com/UE4SS-RE/RE-UE4SS/issues/1504' in rest.split('\n UE4SS/include/', 1)[0], rest[:400]
-assert 'diff --git' not in message and '\r' not in patch
-diffs = [line.split(' b/')[1] for line in patch.splitlines() if line.startswith('diff --git ')]
-assert diffs == ['UE4SS/include/Mod/LuaMod.hpp', 'UE4SS/src/Mod/LuaMod.cpp', 'UE4SS/src/UE4SSProgram.cpp'], diffs
+# The patches in git am order, git format-patch output of commits on tag v4.0.0: 0001 is 9a61a393, 0002 is PATCHED.
+# git am reads the mail header, the message up to '---' and the diffs; the note below '---' stays out of the commit.
+assert [p.name for p in tool.PATCHES] == sorted(p.name for p in (ROOT / 'ue4ss/patches').iterdir()) == [
+    '0001-fix-Lua-don-t-block-loading-threads-on-m_thread_actions_mutex-in-the-StaticConstructObject-hook.patch',
+    '0002-fix-Lua-fall-back-to-ProcessEvent-when-the-EngineTick-hook-never-runs.patch'], tool.PATCHES
+for path, commit, subject, note in (
+        (tool.PATCHES[0], '9a61a393dec17696dc7d2cf4094e2ce13edcf7b4',
+         "fix(Lua): don't block loading threads on\n m_thread_actions_mutex in the StaticConstructObject hook",
+         'https://github.com/UE4SS-RE/RE-UE4SS/issues/1504'),
+        (tool.PATCHES[1], tool.PATCHED,
+         'fix(Lua): fall back to ProcessEvent when the EngineTick hook\n never runs', 'after 0001')):
+    patch = path.read_text(encoding='utf-8')
+    assert patch.startswith(f'From {commit} Mon Sep 17 00:00:00 2001\nFrom: MotherSphere <'), patch[:60]
+    assert f'\nSubject: [PATCH] {subject}\n' in patch, patch[:300]
+    message, rest = patch.split('\n---\n', 1)
+    assert note in rest.split('\n UE4SS/include/', 1)[0], rest[:400]
+    assert 'diff --git' not in message and '\r' not in patch
+    diffs = [line.split(' b/')[1] for line in patch.splitlines() if line.startswith('diff --git ')]
+    assert diffs == ['UE4SS/include/Mod/LuaMod.hpp', 'UE4SS/src/Mod/LuaMod.cpp', 'UE4SS/src/UE4SSProgram.cpp'], diffs
 
 # The tag must be the release's commit: another one is refused with both hashes.
 assert tool.COMMIT == '30afe5fff94a94c2313e220b2002059a080da9a0'
@@ -51,10 +58,10 @@ assert tool.check_commit(tool.COMMIT + '\n') is None
 assert stop(tool.check_commit, 'f' * 40 + '\n') == (
     f'Tag v4.0.0 is commit {"f" * 40}, not {tool.COMMIT}: refused. Nothing was built.')
 
-# git am of the patch must give commit 4c8e4f4d on every PC: UE4SS's CMakeLists.txt compiles its short hash into the
-# DLL. The committer is the patch's author. No user or system Git config is read: commit.gpgsign=true or
+# git am of the patches must give commit 20d323ee on every PC: UE4SS's CMakeLists.txt compiles its short hash into the
+# DLL. The committer is the first patch's author. No user or system Git config is read: commit.gpgsign=true or
 # am.messageid=true would give another commit.
-assert tool.PATCHED == '4c8e4f4dfe73e08a5dba821c2536f743f9d1ceaa'
+assert tool.PATCHED == '20d323ee72e42e34fe8cbc702b1da597cd7472c8'
 assert tool.check_commit(tool.PATCHED + '\n', tool.PATCHED, 'The patched source') is None
 assert stop(tool.check_commit, tool.COMMIT + '\n', tool.PATCHED, 'The patched source') == (
     f'The patched source is commit {tool.COMMIT}, not {tool.PATCHED}: refused. Nothing was built.')
@@ -62,7 +69,7 @@ assert tool.am_environment({'PATH': '/bin', 'GIT_CONFIG_GLOBAL': '/home/me/.gitc
     'PATH': '/bin', 'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1',
     'GIT_COMMITTER_NAME': 'MotherSphere', 'GIT_COMMITTER_EMAIL': 'mothersphere.colony@gmail.com'}
 work = Path('/w')
-assert tool.am(work) == ['git', '-C', '/w/src', 'am', '--committer-date-is-author-date', str(tool.PATCH)]
+assert tool.am(work) == ['git', '-C', '/w/src', 'am', '--committer-date-is-author-date', *map(str, tool.PATCHES)]
 
 # Clone, configure and build. The submodule deps/first/Unreal has an SSH URL: both insteadOf rules send it over https.
 assert tool.clone(work / 'src') == [
@@ -74,7 +81,7 @@ assert tool.configure(work, '/usr/bin/llvm-ml') == [
     '-DCMAKE_TOOLCHAIN_FILE=/w/src/cmake/toolchains/xwin-clang-cl-toolchain.cmake',
     '-DCMAKE_ASM_MASM_COMPILER:FILEPATH=/usr/bin/llvm-ml', '-DCMAKE_ASM_MASM_FLAGS:STRING=-m64']
 # Only the UE4SS target: the proxy target would run proxy_generator.exe, a Windows program.
-assert tool.build(work) == ['cmake', '--build', '/w/build-rel', '--target', 'UE4SS', '-j6']
+assert tool.build(work) == ['cmake', '--build', '/w/build-rel', '--target', 'UE4SS', '-j5']
 
 # The flags go through the environment, never -DCMAKE_CXX_FLAGS: the toolchain file adds its include flags to them.
 # Each local folder is mapped to a short name, the PDB path is only its name, the link gets /Brepro.
@@ -82,7 +89,7 @@ env = tool.environment(work, {'PATH': '/bin', 'XWIN_DIR': '/x', 'RUSTUP_HOME': '
 flags = ('/clang:-ffile-prefix-map=/w/src=src /clang:-ffile-prefix-map=/w/build-rel=build '
          '/clang:-ffile-prefix-map=/x=xwin')
 assert env == {'PATH': '/bin', 'XWIN_DIR': '/x', 'RUSTUP_HOME': '/r', 'CARGO_HOME': '/w/cargo-home',
-               'CMAKE_BUILD_PARALLEL_LEVEL': '6', 'CARGO_BUILD_JOBS': '6',
+               'CMAKE_BUILD_PARALLEL_LEVEL': '5', 'CARGO_BUILD_JOBS': '5',
                'RUSTFLAGS': '--remap-path-prefix=/w/src=src --remap-path-prefix=/w/cargo-home=cargo '
                             '--remap-path-prefix=/r=rustup',
                'CFLAGS': flags, 'CXXFLAGS': flags, 'LDFLAGS': '/PDBALTPATH:UE4SS.pdb /Brepro'}, env

@@ -16,6 +16,9 @@ std::atomic<bool> pause_tab_want{true}, pause_tab_live{false}, pause_tab_faulted
 // open coop_pad handed on, for coop_pause_asked.
 std::atomic<int32_t> pause_tab_asked{0}, pause_tab_target{0};
 std::atomic<uint32_t> pause_tab_opens{0}, pause_tab_held{0}; // This run's, for the worker's lines.
+// What the slot held before our hook (SB's input or another mod's hook), set by the worker before its swap: the hook
+// calls it for every action it does not take.
+std::atomic<uint64_t> pause_tab_next{0};
 // The last RB on SB's tab 8 or LB on its tab 1 that went to SB, where SBO's page could have opened, for the worker's
 // line: how many this run << 32 | the tab << 24 | the lock byte << 16 | the enabled count << 8 | 1 for RB.
 std::atomic<uint64_t> pause_tab_passed{0};
@@ -45,8 +48,8 @@ __declspec(noinline) coop::pause_tab::Verdict pause_tab_decide(uintptr_t logic, 
 }
 // The slot's target once swapped. An open marks its tab for coop_pad and returns, a drop returns, a held action (on
 // tab 9 or 10, anything but the shoulders and the pause key: Back, which Lua takes, or a name SB ignores there)
-// returns and is counted, anything else (every other action, pausetab off, a fault) runs SB's function with the same
-// arguments, outside the guard.
+// returns and is counted, anything else (every other action, pausetab off, a fault) runs what the slot held before
+// ours with the same arguments, outside the guard.
 void pause_tab_input(void *logic, void *event) {
   using coop::pause_tab::Verdict;
   if (pause_tab_live && pause_tab_want && !pause_tab_faulted) {
@@ -67,7 +70,7 @@ void pause_tab_input(void *logic, void *event) {
     if (verdict == Verdict::drop || verdict == Verdict::held)
       return;
   }
-  game_function<GameMenuInput>(coop::pause_tab::kInput)(logic, event);
+  reinterpret_cast<GameMenuInput>(pause_tab_next.load())(logic, event);
 }
 
 using MenuClose = void (*)(void *logic, uint8_t photo); // FUN_141d90b80; photo mode's close passes 1.

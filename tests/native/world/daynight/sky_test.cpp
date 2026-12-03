@@ -155,7 +155,12 @@ int main() {
   //     angles keep a 250 ms pass's step (about 0.02 degree): 3 real seconds after 13:00, h 13.02 and ly 11.475.
   assert(line(State::cycle, light_at(12, 8, 0), 114, 20, true) ==
          "sky=cycle h=12.0000 el=65.0 le=65.000 ly=0.000 k=1.000 moon=0 amb=1.000 eve=1.000 ev=0.00 "
-         "tint=1.00,1.00,1.00 n=114 lit=20 seen=1");
+         "tint=1.00,1.00,1.00 n=114 lit=20 seen=1 zt=-");
+  // The zone type SB gives the client's zone (ESBZoneType 0 to 6), - before any read.
+  const std::string boss = line(State::cycle, light_at(12, 8, 0), 0, 0, false, kZoneBoss);
+  assert(boss.size() > 5 && boss.compare(boss.size() - 5, 5, " zt=5") == 0 && kZoneBoss == 5 && kZoneTraining == 2);
+  const std::string none = line(State::off, light_at(12, 8, 0), 0, 0, false, kNoZone);
+  assert(none.compare(none.size() - 5, 5, " zt=-") == 0);
   const std::string later = line(State::cycle, light_at(13 + 3.0 / 150, 8, 0), 0, 0, false);
   assert(later.find(" h=13.0200 el=63.7 le=63.701 ly=11.475 ") != std::string::npos);
   assert(!sky.seen());
@@ -321,5 +326,298 @@ int main() {
   put<uint64_t>(ws, kArray, e0);
   sky.pass(0xF300, ws, noon_pin, t0 + 70000);
   assert(sky.gliding() && near(get<float>(e0, kSun), 9));
+  // 26. The ask's packed word: every field comes back, each at its largest too.
+  const Want wants[] = {Want{},
+                        Want{Mode::cycle, 0, 8, 205, 50, false, 127},
+                        Want{Mode::pinned, 1439, 30, 359, 100, true, 4},
+                        Want{Mode::held, 720, 0, 0, 0, true, 0},
+                        Want{Mode::cycle, 1, 2, 3, 80, true, 9},
+                        Want{Mode::held, 65535, 255, 65535, 255, true, 127}};
+  for (const Want &w : wants)
+    assert(unpack(pack(w)) == w);
+  assert(!(unpack(pack(wants[1])) == wants[2]));
+  // 27. A pass with the weather asked under a clear sky writes what a pass without it writes.
+  {
+    std::vector<uint8_t> set_a(0x2100), set_b(0x2100), arr_a(kStride), arr_b(kStride);
+    const uintptr_t wa = reinterpret_cast<uintptr_t>(set_a.data()), wb = reinterpret_cast<uintptr_t>(set_b.data());
+    const uintptr_t ea = reinterpret_cast<uintptr_t>(arr_a.data()), eb = reinterpret_cast<uintptr_t>(arr_b.data());
+    for (uintptr_t e : {ea, eb}) {
+      put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 18);
+      put<float>(e, kSky, 4), put<float>(e, kEve, 2), put<float>(e, kFog, 0.5f), put<float>(e, kGlow, 1);
+    }
+    put<uint64_t>(wa, kArray, ea), put<int32_t>(wa, kNum, 1), put<uint64_t>(wb, kArray, eb), put<int32_t>(wb, kNum, 1);
+    static Sky plain, wet;
+    assert(plain.pass(0xA000, wa, Want{Mode::cycle, 0, 8, 0, 50, false, 127}, kBase + 1920000) == State::cycle);
+    assert(wet.pass(0xB000, wb, Want{Mode::cycle, 0, 8, 0, 50, true, 127}, kBase + 1920000) == State::cycle);
+    assert(std::memcmp(arr_a.data(), arr_b.data(), kStride) == 0);
+  }
+  // 28. The night darkness (daynight_dark): 50 is the night above; 0 and 100 the ends of DESIGN-A 6.3's table; linear
+  //     between. The day is the same at every darkness. The pass draws the ask's darkness.
+  {
+    const Light d50 = light_at(0, 8, 0, 50), d0 = light_at(0, 8, 0, 0), d100 = light_at(0, 8, 0, 100);
+    const Light d25 = light_at(0, 8, 0, 25), dflt = light_at(0, 8, 0);
+    assert(near(d50.k, 0.15) && near(d50.amb, 0.2) && near(d50.eve, 0.5) && near(d50.fog, 0.15) && near(d50.ev, -1));
+    assert(near(dflt.k, d50.k) && near(dflt.ev, d50.ev));
+    assert(near(d0.k, 0.30) && near(d0.amb, 0.45) && near(d0.eve, 0.75) && near(d0.fog, 0.35) && near(d0.ev, -0.4));
+    assert(near(d100.k, 0.06) && near(d100.amb, 0.06) && near(d100.eve, 0.30) && near(d100.fog, 0.05));
+    assert(near(d100.ev, -1.8));
+    assert(near(d25.k, 0.225) && near(d25.amb, 0.325) && near(d25.eve, 0.625) && near(d25.fog, 0.25));
+    assert(near(d25.ev, -0.7));
+    const Light noon0 = light_at(12, 8, 0, 0), noon100 = light_at(12, 8, 0, 100);
+    assert(noon0.k == 1 && noon100.k == 1 && noon0.amb == 1 && noon100.ev == 0);
+    std::vector<uint8_t> set(0x2100), arr(kStride);
+    const uintptr_t w = reinterpret_cast<uintptr_t>(set.data()), e = reinterpret_cast<uintptr_t>(arr.data());
+    put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 10), put<float>(e, kSky, 4);
+    put<uint64_t>(w, kArray, e), put<int32_t>(w, kNum, 1);
+    static Sky dark;
+    assert(dark.pass(0xD000, w, Want{Mode::pinned, 0, 8, 0, 100, false, 127}, kBase) == State::pinned);
+    assert(near(get<float>(e, kSun), 0.6) && near(get<float>(e, kSky), 0.24) && near(dark.light().k, 0.06));
+  }
+  // 29. Rain's light and fog (DESIGN-A 4.1) at a = 1 on a sunlit element: sun 10 -> 4, sky 2 -> 1.5, glow 1 -> 0.4,
+  //     fog colour 0.2 half way to (0.50, 0.55, 0.60), density 0.02 -> 0.05, max opacity 0.6 -> 0.72. a = 0 changes
+  //     nothing. Through the writer: a covered element gets no fog write, the gated path writes nothing, every written
+  //     float is finite and >= 0, max opacity stays <= 1, off puts the fog fields back.
+  {
+    Values v{};
+    v.sun = 10, v.sky = 2, v.density = 0.02f, v.max_opacity = 0.6f, v.falloff = 0.2f, v.start = 100;
+    for (int i = 0; i < 3; ++i)
+      v.glow[i] = 1, v.fog[i] = 0.2f;
+    Values r = v;
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::rain, w.amount = 1;
+    weather_light(r, w);
+    assert(near(r.sun, 4) && near(r.sky, 1.5) && near(r.glow[0], 0.4) && near(r.glow[2], 0.4));
+    assert(near(r.fog[0], 0.35) && near(r.fog[1], 0.375) && near(r.fog[2], 0.40));
+    assert(near(r.density, 0.05) && near(r.max_opacity, 0.72) && r.falloff == v.falloff && r.start == v.start);
+    Values z = v;
+    w.amount = 0;
+    weather_light(z, w);
+    assert(std::memcmp(&z, &v, sizeof v) == 0);
+    Values big = v; // Max opacity never goes over 1, a broken original never writes a NaN or a negative.
+    big.max_opacity = 1.4f, big.density = -1, big.sky = std::nanf("");
+    w.amount = 1;
+    weather_light(big, w);
+    assert(big.max_opacity == 1 && big.density == 0 && big.sky == 0);
+
+    std::vector<uint8_t> set(0x2100), arr(2 * kStride);
+    const uintptr_t ws2 = reinterpret_cast<uintptr_t>(set.data()), sl = reinterpret_cast<uintptr_t>(arr.data());
+    const uintptr_t cv = sl + kStride;
+    put<uint64_t>(sl, kVolume, 0x1000), put<uint64_t>(sl, kData, 0x2000), put<float>(sl, kSun, 10);
+    put<float>(sl, kSky, 2), put<float>(sl, kFogDensity, 0.02f), put<float>(sl, kFogMaxOpacity, 0.6f);
+    put<float>(sl, kFogFalloff, 0.2f), put<float>(sl, kFogStart, 100), put<float>(sl, kAerialScale, 1);
+    put<float>(sl, kHazeFog, 1);
+    put<uint64_t>(cv, kVolume, 0x1001), put<uint64_t>(cv, kData, 0x2001), put<float>(cv, kSky, 1);
+    put<float>(cv, kFogDensity, 0.02f), put<float>(cv, kFogMaxOpacity, 0.6f);
+    put<uint64_t>(ws2, kArray, sl), put<int32_t>(ws2, kNum, 2);
+    coop::worldclock::Overrides ov;
+    coop::worldclock::Override o;
+    o.region = 0, o.from_ms = 0, o.to_ms = kBase + 10 * 3600000ULL, o.kind = coop::worldclock::Kind::rain, o.peak = 1;
+    ov.put(o);
+    const uint64_t noon = kBase + 1920000; // 12:00 of the game day.
+    static Sky rain;
+    const Want wet{Mode::cycle, 0, 8, 0, 50, true, 0};
+    put<uint8_t>(ws2, kGated, 1);
+    assert(rain.pass(0xE000, ws2, wet, noon, &ov) == State::gated);
+    assert(get<float>(sl, kSun) == 10 && get<float>(sl, kFogDensity) == 0.02f); // Gated: nothing written.
+    put<uint8_t>(ws2, kGated, 0);
+    assert(rain.pass(0xE000, ws2, wet, noon, &ov) == State::cycle);
+    assert(near(get<float>(sl, kSun), 4) && near(get<float>(sl, kFogDensity), 0.05));
+    assert(near(get<float>(sl, kFogMaxOpacity), 0.72));
+    assert(get<float>(cv, kFogDensity) == 0.02f && get<float>(cv, kFogMaxOpacity) == 0.6f); // Covered: no fog write.
+    for (size_t off : {kFogDensity, kFogFalloff, kFogMaxOpacity, kFogStart, kAerialScale, kHazeFog, kSun, kSky})
+      assert(std::isfinite(get<float>(sl, off)) && get<float>(sl, off) >= 0);
+    assert(get<float>(sl, kFogMaxOpacity) <= 1);
+    // Photo mode holds the weather with the hour: past the override's end the held pass still draws the rain.
+    const Want held{Mode::held, 0, 8, 0, 50, true, 0};
+    rain.pass(0xE000, ws2, held, noon + 1000, &ov);
+    rain.pass(0xE000, ws2, held, o.to_ms + 120000, &ov);
+    assert(near(get<float>(sl, kFogDensity), 0.05));
+    assert(rain.pass(0xE000, ws2, Want{}, noon, &ov) == State::off);
+    assert(get<float>(sl, kSun) == 10 && get<float>(sl, kFogDensity) == 0.02f);
+    assert(get<float>(sl, kFogMaxOpacity) == 0.6f);
+  }
+  // 30. Lightning (DESIGN-A 4.2): a storm draws rain's light at its amount; a bolt's flash is two 40 ms pulses, at 0
+  //     and at 80 ms after it, that raise sun and sky light by 1 + 3f. One bolt never gives more than 2 flashes.
+  //     flashing() is true inside the 120 ms of a bolt, including the one a pass sees coming before the next, and
+  //     until a pass has drawn the unlit values back; a held sky (photo mode) gives no flash, even from inside a pulse.
+  {
+    assert(flash_at(0) == 1 && flash_at(39) == 1 && flash_at(40) == 0 && flash_at(79) == 0 && flash_at(80) == 1);
+    assert(flash_at(119) == 1 && flash_at(120) == 0 && flash_at(5000) == 0 && kFlashMs == 120);
+    int flashes = 0;
+    for (uint32_t ms = 0; ms < 10000; ++ms)
+      flashes += flash_at(ms) > 0 && (ms == 0 || flash_at(ms - 1) == 0);
+    assert(flashes == 2);
+    Values v{};
+    v.sun = 10, v.sky = 2;
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::storm, w.amount = 1, w.bolt.n = 5, w.bolt.age_ms = 10;
+    Values f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 16) && near(f.sky, 6)); // Rain at 1: 4 and 1.5, then times 4.
+    w.bolt.age_ms = 50, f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 4) && near(f.sky, 1.5));
+    w.bolt.n = 0, w.bolt.age_ms = 10, f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 4)); // No bolt, no flash.
+    w.kind = coop::worldclock::Kind::rain, w.bolt.n = 5, f = v;
+    weather_light(f, w);
+    assert(near(f.sun, 4)); // A bolt counts only in a storm.
+
+    std::vector<uint8_t> set(0x2100), arr(kStride);
+    const uintptr_t ws = reinterpret_cast<uintptr_t>(set.data()), e = reinterpret_cast<uintptr_t>(arr.data());
+    put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 10), put<float>(e, kSky, 2);
+    put<uint64_t>(ws, kArray, e), put<int32_t>(ws, kNum, 1);
+    coop::worldclock::Overrides ov;
+    coop::worldclock::Override o;
+    o.region = 0, o.from_ms = 0, o.to_ms = kBase + 10 * 3600000ULL, o.kind = coop::worldclock::Kind::storm;
+    o.peak = 1;
+    ov.put(o);
+    const uint64_t noon = kBase + 1920000;
+    uint64_t t0 = 0; // The first bolt of region 0 after noon at least 200 ms into its window.
+    for (int64_t win = int64_t(noon / 10000) + 1; !t0; ++win) {
+      uint32_t moment = 0;
+      uint16_t metres = 0;
+      if (coop::worldclock::window_bolt(win, 0, moment, metres) && moment >= 200)
+        t0 = uint64_t(win) * 10000 + moment;
+    }
+    static Sky storm;
+    const Want wet{Mode::cycle, 0, 8, 0, 50, true, 0};
+    assert(storm.pass(0xF000, ws, wet, t0 - 50, &ov) == State::cycle);
+    assert(near(get<float>(e, kSun), 4) && near(get<float>(e, kSky), 1.5));
+    assert(!storm.flashing(t0 - 1) && storm.flashing(t0) && storm.flashing(t0 + 119) && !storm.flashing(t0 + 120));
+    storm.pass(0xF000, ws, wet, t0 + 10, &ov);
+    assert(near(get<float>(e, kSun), 16) && near(get<float>(e, kSky), 6) && storm.flashing(t0 + 10));
+    storm.pass(0xF000, ws, wet, t0 + 50, &ov);
+    assert(near(get<float>(e, kSun), 4) && storm.flashing(t0 + 50));
+    storm.pass(0xF000, ws, wet, t0 + 90, &ov);
+    assert(near(get<float>(e, kSun), 16));
+    assert(storm.flashing(t0 + 130)); // Lit values on the elements: one more pass draws them back.
+    storm.pass(0xF000, ws, wet, t0 + 130, &ov);
+    assert(near(get<float>(e, kSun), 4) && !storm.flashing(t0 + 130));
+    // Photo mode from inside a pulse: no flash, never lit.
+    const Want held{Mode::held, 0, 8, 0, 50, true, 0};
+    storm.pass(0xF000, ws, held, t0 + 10, &ov);
+    assert(near(get<float>(e, kSun), 4) && !storm.flashing(t0 + 10) && !storm.flashing(t0 + 90));
+    // Without the weather in the ask, nothing flashes.
+    static Sky dry;
+    put<float>(e, kSun, 10), put<float>(e, kSky, 2);
+    dry.pass(0xF100, ws, Want{Mode::cycle, 0, 8, 0, 50, false, 0}, t0 + 10, &ov);
+    assert(near(get<float>(e, kSun), 10) && !dry.flashing(t0 + 10));
+  }
+  // 31. Mist and snow (DESIGN-A 4.1, stage 5): mist m = 1 gives density times 4, falloff times 3, the colour kept. Snow
+  //     a = 1 gives sky light times 1.1, sun colour times (0.90, 0.95, 1.05), fog colour fully at (0.80, 0.85, 0.95),
+  //     density times 2. Mixed snow and mist add their density factors (1 + 3 + 1). Mist works in clear weather.
+  {
+    Values v{};
+    v.sun = 10, v.sky = 2, v.density = 0.02f, v.falloff = 0.2f, v.max_opacity = 0.6f;
+    for (int i = 0; i < 3; ++i)
+      v.color[i] = 1, v.fog[i] = 0.2f, v.glow[i] = 1;
+    coop::worldclock::Weather w;
+    w.mist = 1;
+    Values m = v;
+    weather_light(m, w);
+    assert(near(m.density, 0.08) && near(m.falloff, 0.6) && near(m.fog[0], 0.2) && near(m.sun, 10));
+    assert(near(m.sky, 2) && near(m.color[2], 1) && near(m.max_opacity, 0.6));
+    w.mist = 0, w.kind = coop::worldclock::Kind::snow, w.amount = 1;
+    Values s = v;
+    weather_light(s, w);
+    assert(near(s.sky, 2.2) && near(s.color[0], 0.90) && near(s.color[1], 0.95) && near(s.color[2], 1.05));
+    assert(near(s.fog[0], 0.80) && near(s.fog[1], 0.85) && near(s.fog[2], 0.95) && near(s.density, 0.04));
+    assert(near(s.falloff, 0.2) && near(s.sun, 10));
+    w.amount = 0.5f;
+    s = v;
+    weather_light(s, w);
+    assert(near(s.sky, 2.1) && near(s.color[0], 0.95) && near(s.fog[0], 0.5) && near(s.density, 0.03));
+    w.amount = 1, w.mist = 1;
+    Values both = v;
+    weather_light(both, w);
+    assert(near(both.density, 0.10) && near(both.falloff, 0.6)); // 0.02 * (1 + 3 + 1).
+    w.mist = 0.5f, w.kind = coop::worldclock::Kind::clear, w.amount = 0;
+    Values half = v;
+    weather_light(half, w);
+    assert(near(half.density, 0.05) && near(half.falloff, 0.4));
+    w.mist = 0;
+    Values none = v;
+    weather_light(none, w);
+    assert(std::memcmp(&none, &v, sizeof v) == 0);
+  }
+  // 32. Sand and toxic (DESIGN-A 4.5, 4.6, stage 6). Sand a = 1: fog colour fully at SB's desert fog (0.458, 0.609,
+  //     0.124), density times 5, max opacity 1, aerial perspective distance scale times 2. Toxic a = 1: directional
+  //     inscattering fully at (0.542, 0.833, 0.704), sky light colour fully at (0.483, 0.552, 0.348), density times 3.
+  //     Half the amount goes half way. Neither changes the sun or the sky light's intensity.
+  {
+    Values v{};
+    v.sun = 10, v.sky = 2, v.density = 0.02f, v.falloff = 0.2f, v.max_opacity = 0.6f, v.aerial = 1;
+    for (int i = 0; i < 3; ++i)
+      v.color[i] = 1, v.fog[i] = 0.2f, v.glow[i] = 1, v.sky_color[i] = 1;
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::sand, w.amount = 1;
+    Values s = v;
+    weather_light(s, w);
+    assert(near(s.fog[0], 0.458) && near(s.fog[1], 0.609) && near(s.fog[2], 0.124) && near(s.density, 0.10));
+    assert(near(s.max_opacity, 1) && near(s.aerial, 2) && near(s.sun, 10) && near(s.sky, 2) && near(s.glow[0], 1));
+    assert(near(s.sky_color[0], 1) && near(s.falloff, 0.2));
+    w.amount = 0.5f;
+    s = v;
+    weather_light(s, w);
+    assert(near(s.fog[0], 0.329) && near(s.density, 0.06) && near(s.max_opacity, 0.8) && near(s.aerial, 1.5));
+    w.kind = coop::worldclock::Kind::toxic, w.amount = 1;
+    Values t = v;
+    weather_light(t, w);
+    assert(near(t.glow[0], 0.542) && near(t.glow[1], 0.833) && near(t.glow[2], 0.704) && near(t.density, 0.06));
+    assert(near(t.sky_color[0], 0.483) && near(t.sky_color[1], 0.552) && near(t.sky_color[2], 0.348));
+    assert(near(t.fog[0], 0.2) && near(t.sun, 10) && near(t.sky, 2) && near(t.max_opacity, 0.6) && near(t.aerial, 1));
+    w.amount = 0.5f;
+    t = v;
+    weather_light(t, w);
+    assert(near(t.glow[0], 0.771) && near(t.sky_color[2], 0.674) && near(t.density, 0.04));
+    w.amount = 0;
+    t = v;
+    weather_light(t, w);
+    assert(std::memcmp(&t, &v, sizeof v) == 0);
+  }
+  // 33. The toxic colour gain (DESIGN-A 4.6, Altess Levoire's (0.73, 1.05, 0.76)): from an element that does not
+  //     override ColorGain the gain goes from 1 toward it and the override bit is set; from one that does, from its
+  //     own gain. W is kept. Through the writer: the bit and the gain go in, the other bits of that byte stay, off puts
+  //     both back.
+  {
+    Values v{};
+    v.sun = 10;
+    for (int i = 0; i < 4; ++i)
+      v.gain[i] = 0.5f; // Not used while the bit is off.
+    coop::worldclock::Weather w;
+    w.kind = coop::worldclock::Kind::toxic, w.amount = 1;
+    Values t = v;
+    weather_light(t, w);
+    assert(t.gain_set && near(t.gain[0], 0.73) && near(t.gain[1], 1.05) && near(t.gain[2], 0.76) && near(t.gain[3], 1));
+    w.amount = 0.5f, t = v;
+    weather_light(t, w);
+    assert(t.gain_set && near(t.gain[0], 0.865) && near(t.gain[1], 1.025) && near(t.gain[2], 0.88));
+    v.gain_set = true, v.gain[0] = 2, v.gain[3] = 0.9f, t = v;
+    weather_light(t, w);
+    assert(near(t.gain[0], 1.365) && near(t.gain[3], 0.9));
+    w.kind = coop::worldclock::Kind::sand, t = v;
+    weather_light(t, w);
+    assert(t.gain[0] == 2 && t.gain_set); // Sand keeps the gain.
+
+    std::vector<uint8_t> set(0x2100), arr(kStride);
+    const uintptr_t ws = reinterpret_cast<uintptr_t>(set.data()), e = reinterpret_cast<uintptr_t>(arr.data());
+    put<uint64_t>(e, kVolume, 0x1000), put<uint64_t>(e, kData, 0x2000), put<float>(e, kSun, 10), put<float>(e, kSky, 2);
+    put<uint8_t>(e, kGainBits, 0x11); // Two other override bits of the same byte.
+    for (int i = 0; i < 4; ++i)
+      put<float>(e, kGain + 4 * i, 1);
+    put<uint64_t>(ws, kArray, e), put<int32_t>(ws, kNum, 1);
+    coop::worldclock::Overrides ov;
+    coop::worldclock::Override o;
+    o.region = 0, o.from_ms = 0, o.to_ms = kBase + 10 * 3600000ULL, o.kind = coop::worldclock::Kind::toxic, o.peak = 1;
+    ov.put(o);
+    static Sky gas;
+    assert(gas.pass(0xE100, ws, Want{Mode::cycle, 0, 8, 0, 50, true, 0}, kBase + 1920000, &ov) == State::cycle);
+    assert(get<uint8_t>(e, kGainBits) == 0x31 && near(get<float>(e, kGain), 0.73));
+    assert(near(get<float>(e, kGain + 4), 1.05) && get<float>(e, kGain + 12) == 1);
+    assert(gas.pass(0xE100, ws, Want{}, kBase + 1920000, &ov) == State::off);
+    assert(get<uint8_t>(e, kGainBits) == 0x11 && get<float>(e, kGain) == 1 && get<float>(e, kGain + 8) == 1);
+  }
   return 0;
 }

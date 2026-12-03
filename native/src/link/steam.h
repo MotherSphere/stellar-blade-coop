@@ -89,6 +89,7 @@ struct Api {
   uint64_t (*steam_id)(void *);
   uint32_t (*app_id)(void *);
   bool (*overlay)(void *);
+  uint32_t (*server_time)(void *); // Steam's server time, Unix seconds; optional: null keeps the PC's clock.
   int (*build_id)(void *);
   const char *(*persona)(void *);
   const char *(*friend_persona)(void *, uint64_t);
@@ -212,6 +213,9 @@ template <class Resolve> std::string load(Api &api, Resolve resolve) {
   get(api.estimate_ping, "SteamAPI_ISteamNetworkingUtils_EstimatePingTimeFromLocalHost");
   get(api.friend_state, "SteamAPI_ISteamFriends_GetFriendPersonaState");
   get(api.invite_user, "SteamAPI_ISteamMatchmaking_InviteUserToLobby");
+  // Optional, beside SteamAPI_SteamUtils_v010: the world clock's offset (game/worldclock.h). Missing, the clock stays
+  // the PC's and the link loads.
+  api.server_time = reinterpret_cast<uint32_t (*)(void *)>(resolve("SteamAPI_ISteamUtils_GetServerRealTime"));
   return missing;
 }
 

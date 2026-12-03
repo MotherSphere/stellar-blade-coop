@@ -362,7 +362,8 @@ assert(not logged('Lua frame time'),'Not before a minute')
 clock=start+60; loops[1].f()
 assert(last()=='[StellarCoop] Lua frame time, last 60 s: ghost 0.000 ms, doro 0.000 ms, race 0.000 ms, UI 0.000 ms a '
     ..'frame (3 frames); longest frame 20.0 ms (1 over 16 ms, 0 over 50 ms): mxiii 0.0 ms, lion 20.0 ms, scene 0.0 ms; '
-    ..'longest 250 ms pass 62.5 ms (1 over 16 ms, 1 over 50 ms): booth 0.0 ms, kit.slow 62.5 ms\n',last())
+    ..'longest 250 ms pass 62.5 ms (1 over 16 ms, 1 over 50 ms): booth 0.0 ms, kit.slow 62.5 ms; slowest calls: kit '
+    ..'62.5 ms, lion 20.0 ms\n',last()) -- The guarded calls of 16 ms or more, by their names: what a slow pass spent.
 clock=start+120; loops[1].f()
 assert(last()=='[StellarCoop] Lua frame time, last 60 s: ghost 0.000 ms, doro 0.000 ms, race 0.000 ms, UI 0.000 ms a '
     ..'frame (1 frames); longest frame 0.0 ms (0 over 16 ms, 0 over 50 ms): mxiii 0.0 ms, lion 0.0 ms, scene 0.0 ms; '
@@ -737,6 +738,28 @@ end)()
     key('E'); key('ESCAPE'); assert(not kit_shown.sbo_menu,'Shop last')
     pt.o.open(); assert(strip_view.title.s=='SBO' and tabs()=='Online*|Shop|Settings|Help' and focus()=='Host a session')
     key('ESCAPE'); in_world,kit_ready=false,false
+end)()
+
+-- In the Xion lift's cabin (world/xionlift/lift.lua's near): menu_key presses the lift; a refused press opens the
+-- SBO menu as elsewhere; the pause tab's way to the SBO menu never presses it.
+;(function()
+    local presses,answer=0,{false,'coop lift: the lift has no bottom end yet'}
+    local real=package.loaded['world.xionlift.lift']
+    local function none() end
+    package.loaded['world.xionlift.lift']={new=function() return {near=function() return true end,
+        press=function() presses=presses+1; return table.unpack(answer) end,hint=none,tick=none,frame=none,stop=none}
+    end}
+    settings_text,status_text,link_mode,in_world,photo_mode='',plain,'none',true,false
+    load_main(true)
+    package.loaded['world.xionlift.lift']=real
+    kit_ready=true; quarter()
+    pt.o.open(); assert(presses==0 and kit_shown.sbo_menu,'The pause tab opens the SBO menu in the cabin')
+    key('ESCAPE')
+    key('F5'); assert(presses==1 and kit_shown.sbo_menu,'A refused press: the SBO menu opens')
+    key('ESCAPE')
+    answer={true,'coop lift: the ride down to SBO Xion starts'}
+    key('F5'); assert(presses==2 and not kit_shown.sbo_menu,'menu_key rides')
+    in_world,kit_ready=false,false
 end)()
 
 -- An F-key while a key row of the pause menu's Online page waits for a key: the pause tab's capture takes it and no

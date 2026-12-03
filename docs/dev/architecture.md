@@ -109,6 +109,7 @@ Both games run the same pipeline in both directions, so each player sees the oth
 | `ui/kit/commands.lua` | `coop guide` (it opens the guide) and `coop keys reset` |
 | `world/objects/commands.lua` | `coop world`: on and off for the [shared world](../world/objects-internals.md) until the mod reloads, and its status line |
 | `story/together/commands.lua` | `coop scenes`: on and off for [story together](../story/together-internals.md) until the mod reloads; its status line. `coop story`, handed to `story/together/snapshot.lua` |
+| `world/weather/commands.lua` | `coop weather`: its words handed to `world/weather/weather.lua` ([Weather](../world/weather.md)) |
 | `world/daynight/commands.lua` | `coop daynight`: its words handed to `world/daynight/daynight.lua` ([Day and night](../world/daynight-internals.md)) |
 | `vehicles/bike/commands.lua` | `coop bike`, `coop bike status` and `coop bike tune`, handed to `vehicles/bike/ride.lua` ([The bike](../vehicles/bike-internals.md)) |
 | `world/teamshop/commands.lua` | `coop teamshop`: handed to `world/teamshop/shop.lua` ([Team shop](../world/teamshop.md)) |
@@ -116,6 +117,8 @@ Both games run the same pipeline in both directions, so each player sees the oth
 | `vehicles/bike/model.lua` | The bike's riding model, adapted from Eve On Wheels by dCharisma1, in `vehicles/bike/drive_model.lua`'s table shape so `vehicles/bike/drive.lua` drives it ([Riding](../vehicles/bike-internals.md#riding)). Both are the bike's copies of the races' `online/modes/race/drive_model.lua` and `online/modes/race/drive.lua` |
 | `world/daynight/rule.lua` | The day and night cycle's map table and rules, the native status line's `sky=` reader, the command's hour, with no engine call ([Day and night](../world/daynight-internals.md)) |
 | `world/daynight/daynight.lua` | The day and night cycle in the 250 ms pass: the `sky` request on change, the sky dressing (domes, SkyCreator time, SBO's star layer, Xion's night dome) and the lights of SBO's own maps, all put back at an off, with their originals kept in `coop-sky.txt` for a Lua reload ([Day and night](../world/daynight-internals.md)) |
+| `world/weather/rule.lua` | The weather's rules with no engine call: the `wx=` and `wxf=` readers, solo, the state, the sky bits ([Weather: how it works](../world/weather-internals.md)) |
+| `world/weather/weather.lua` | The weather in the 250 ms pass: the `weather want` request on change, the lock notice outside solo, the test spells ([Weather: how it works](../world/weather-internals.md)) |
 | `core/link.lua` | The Lua side of the shared files, `coop-settings.txt`, the status key's summary |
 | `online/partner/capture.lua` | EVE's capture: what a ghost of her is made of (read only) |
 | `online/partner/puppet.lua` | The ghost: builds it from a table, places it, its name tag, effects, its Doro mode in a race, `coop where` |
@@ -194,7 +197,7 @@ Both games run the same pipeline in both directions, so each player sees the oth
 | `core/unreal.lua` | Small helpers over UE4SS objects |
 | `core/pak_gate.lua` | Finds a pak of ours (the Matrix XIII test pak, the hall lobby pak, the zSBO_Xion test pak of `world/maps/sboxion/sboxion.lua`) in `SB/Content/Paks` from its `.utoc`, with its `.pak` and `.ucas` beside it, without loading anything |
 | `core/keep.lua` | The keep's Lua side: the asset paths modules want, written to `coop-keep.txt`; each kept asset found once with no load or walk and held; off for the Lua load when the native part cannot keep them, so modules load as before |
-| `core/line.lua`, `core/player.lua`, `core/actors.lua`, `core/where.lua`, `core/worlds.lua`, `core/row_edit.lua`, `core/picks.lua`, `core/items.lua`, `core/effect.lua` | Helpers cut out of the modules for every module to read: text lines and names, EVE and her controller, the display actors, our EVE's world and place, the story worlds' maps, a table row edited in place and read back, the select widgets' picks, the shop's item grant, the ChainSpin's effect call ([Modules and isolation](#modules-and-isolation)) |
+| `core/line.lua`, `core/player.lua`, `core/actors.lua`, `core/where.lua`, `core/worlds.lua`, `core/regions.lua`, `core/row_edit.lua`, `core/picks.lua`, `core/items.lua`, `core/effect.lua` | Helpers cut out of the modules for every module to read: text lines and names, EVE and her controller, the display actors, our EVE's world and place, the story worlds' maps, the weather regions' maps, a table row edited in place and read back, the select widgets' picks, the shop's item grant, the ChainSpin's effect call ([Modules and isolation](#modules-and-isolation)) |
 
 The runtime runs two game-thread loops, which call each module's work. One runs every frame (`main/frame.lua`): the
 ghost's build step, `coop_tick`, placing the ghost, the Doro look, the cut model display and free camera, `coop lion`'s,
@@ -335,7 +338,7 @@ The full list is in [Settings](../players/settings.md#files-in-the-mod-folder).
 
 ## Modules and isolation
 
-The Lua side is cut into 25 modules, one folder each ([Structure](structure.md#modules) lists them). A module
+The Lua side is cut into 29 modules, one folder each ([Structure](structure.md#modules) lists them). A module
 that fails to load is off until the mod reloads; the other modules stay on.
 
 ### The manifest

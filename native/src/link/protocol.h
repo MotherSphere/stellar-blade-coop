@@ -5,7 +5,7 @@
 // it is. No Windows or Steam types here: tests/native/link/protocol_test.cpp checks this file on the build machine.
 //
 // The handshake reads the same in every protocol version, so a mismatch is always answered, never silently dropped:
-//   SBC hello <protocol> <mod version> <game build>, then SBC accept, or SBC reject <reason>.
+//   SBC hello <protocol> <mod version> <game build> [<SBO peer proof>], then SBC accept, or SBC reject <reason>.
 // Every other message carries the protocol number and is dropped by a peer that runs another one:
 //   SBC<protocol> ping <seq> <ms>, SBC<protocol> pong <seq> <ms>,
 //   SBC<protocol> photo <0|1|s|c> <both|notice> (the synced photo mode: ours, and whether she may pause our game for
@@ -72,10 +72,19 @@
 #include "game/anim.h"   // path_ok: the anim request's clip
 #include "game/bike.h"   // clip_ok: the bike preload's clip
 #include "game/memory.h" // plausible: the rows requests' addresses
+#include "game/worldclock.h" // Kind, kNoRegion: the sky and weather asks
 #include "link/pak_list.h"
 
 namespace coop {
-constexpr int kProtocol = 29; // Bump on any wire change. 1 was the first link (hello with a name, no accept/reject);
+// The SBO sign-in for public play (online/auth/) runs in the owner's test build only (CMake option SBO_AUTH_LOCAL,
+// tools/install.py --auth-local). Any other build keeps public play as it was before the sign-in: no login and no SBO
+// peer proof asked, sent or checked. Both builds read the same wire: this one sends no proof field and no sbo_proof.
+#ifdef SBO_AUTH_LOCAL
+constexpr bool kSignIn = true;
+#else
+constexpr bool kSignIn = false;
+#endif
+constexpr int kProtocol = 34; // Bump on any wire change. 1 was the first link (hello with a name, no accept/reject);
                               // 3 added the component table (SBT) beside the pose (SBP); 4 carries them on channel 1;
                               // 5 adds the table's material lines (dyes); 6 adds four effect slots to the pose; 7 adds
                               // channel 2 (shared enemies, SBF7) and the photo line; 8 adds the say and vit lines,
@@ -136,10 +145,24 @@ constexpr int kProtocol = 29; // Bump on any wire change. 1 was the first link (
                               // boss fight's fin, qte-own and spec lines on channel 2, the host's boss_finish as the
                               // bosses line's last word and a summon's owner in its key; a guest sends the boss lines
                               // of a boss her game runs and the SBS lines of a boss QTE scene she leads. A protocol-28
-                              // peer would count the new lines invalid. An older peer (6: v0.1.1, 7: v0.2.0, 9:
-                              // v0.3.0, 10: stage 2's builds, 11: v0.4.0-beta.1, 12: v0.5.0-beta.1, 13: v0.6.0-beta.1
-                              // to beta.3, 14: v0.7.0-beta.1, 17: a v0.7.5 test build, 18: v0.7.5, 19: v0.8.0 to
-                              // v0.10.0, 20: v0.11.0; 15, 16, 21, 22, 23, 24, 25, 26, 27 and 28 were never released) is
+                              // peer would count the new lines invalid. 30 adds weather calendar 1 (game/worldclock.h's
+                              // kCalendar and region table): every PC draws each region's weather from it with no
+                              // line on the wire, so a protocol-29 peer, with no calendar, would see another sky on
+                              // the same map. A change of kCalendar or of a weight bumps it again. 31 adds the
+                              // private match's sbo_hour key (kHourKey, the pinned minute), which a protocol-30 member
+                              // never reads, so she would see the clock's hour in the waiting room. 32 takes up to
+                              // 32 parts in the component table (kMaxParts, game/core.h), for outfits worn as pieces;
+                              // a protocol-31 parser refuses a table of more than 16 parts whole, so its player would
+                              // see no ghost. 33 adds the SBO peer proofs of public play: the joiner's as the hello's
+                              // sixth field and the host's in the lobby key sbo_proof, both in Public lobbies only (a
+                              // Public online session, a Public match lobby). A protocol-32 game never reads either,
+                              // since the lobby tag turns it away first. 34 raises the proof's cap to 512 characters
+                              // for the SBO name it carries (its nam claim) and lets a hello be kMaxHello bytes; a
+                              // protocol-33 game counts such a hello invalid. Public lobbies show the SBO name of a
+                              // proof that passed. An older peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0,
+                              // 10: stage 2's builds, 11: v0.4.0-beta.1, 12: v0.5.0-beta.1, 13: v0.6.0-beta.1 to beta.3,
+                              // 14: v0.7.0-beta.1, 17: a v0.7.5 test build, 18: v0.7.5, 19: v0.8.0 to v0.10.0, 20:
+                              // v0.11.0, 29: v0.12.0 and v0.12.1; 15, 16, 21 to 28 and 30 to 33 were never released) is
                               // told why: the lobby tag, then the hello's reject, name both.
 constexpr char kLobbyKey[] = "stellarcoop";
 constexpr size_t kMaxMessage = 512; // Longer messages are junk.
@@ -159,6 +182,8 @@ constexpr size_t kMaxRemote = kMatchMembers - 1;
 constexpr int kMaxMembers = 4;
 constexpr char kModeKey[] = "sbo_mode", kStateKey[] = "sbo_state", kMapKey[] = "sbo_map";
 constexpr char kRoomKey[] = "sbo_room", kHallKey[] = "sbo_hall";
+// A private match lobby whose creator pinned the hour: the minute of the game day, 0 to 1439 (minute_word).
+constexpr char kHourKey[] = "sbo_hour";
 // A mode: its name in kModeKey, the players its round needs at least, and its map until stage 4 adds arenas. The score
 // attack's and the Doro race's map word is lobby: their rounds play in the room the members wait in
 // (online/modes/scoreattack/, online/modes/race/match/).
@@ -189,6 +214,25 @@ constexpr char kPingKey[] = "sbo_ping", kRulesKey[] = "sbo_rules", kAskKey[] = "
 // A map segment takes up to 32 bytes: the Great Desert's, e05_greatdesert_p, is already 17. A camp alias takes 24: the
 // longest of online/group/travel.lua's table, ATL_Camp_Maelstrom, is 18.
 constexpr size_t kRowName = 48, kMaxPlace = 32, kMaxCamp = 24, kMaxRules = 32, kMaxPingText = 1023;
+// The host's SBO peer proof in a Public online session or a Public match lobby (online/auth/ checks it in the glue).
+// Steam takes a lobby data value of up to k_cubChatMetadataMax bytes: 8192 in SDK 1.59's isteamfriends.h, as
+// Steamworks.NET copies it in CodeGen/steam/ at commit 078ed3c7c9b767a42be555b75ea5fb014c067132.
+constexpr char kProofKey[] = "sbo_proof";
+// SBO-Server docs/api.md: a proof is at most 512 characters (433 with a 48-byte SBO name in its nam claim).
+// "SBC hello 34 " (13 bytes), a 40-byte mod token, a space, a 10-digit build, a space and 512 bytes make 577: a hello
+// may be kMaxHello bytes, every other message kMaxMessage.
+constexpr size_t kMaxProof = 512;
+constexpr size_t kMaxHello = 13 + 40 + 1 + 10 + 1 + kMaxProof;
+// A proof as the hello and kProofKey carry it: 1 to kMaxProof bytes of A-Z a-z 0-9 - _ . (a JWT's base64url parts
+// and their dots). Any SBO client can write it, so the reader checks it first.
+inline bool proof_text(std::string_view p) {
+  if (p.empty() || p.size() > kMaxProof)
+    return false;
+  for (char c : p)
+    if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_' && c != '.')
+      return false;
+  return true;
+}
 
 // Untrusted text made safe for one line of our status file: no control bytes, bounded, never cut inside a UTF-8
 // character.
@@ -375,10 +419,13 @@ struct Message {
   std::string map;           // start: the map.
   std::vector<uint64_t> ids; // start: the players' SteamIDs, 1 to kMatchMembers, distinct, none 0, host first. let:
                              // the members let in, 1 to kMaxRemote, distinct, none 0, the pair among them.
+  std::string proof;         // hello: the joiner's SBO peer proof, proof_text(), or empty.
 };
 
-inline std::string hello(int protocol, const std::string &mod, uint32_t build) {
-  return "SBC hello " + std::to_string(protocol) + " " + token(mod) + " " + std::to_string(build);
+// The proof goes as a sixth field only when proof_text() takes it.
+inline std::string hello(int protocol, const std::string &mod, uint32_t build, const std::string &proof = "") {
+  return "SBC hello " + std::to_string(protocol) + " " + token(mod) + " " + std::to_string(build) +
+         (proof_text(proof) ? " " + proof : std::string());
 }
 inline std::string accept() { return "SBC accept"; }
 inline std::string reject(const std::string &reason) {
@@ -558,8 +605,8 @@ inline std::string let_line(uint64_t pair, const std::vector<uint64_t> &ids, int
 inline std::string wait_line(uint64_t seconds) {
   return "SBC" + std::to_string(kProtocol) + " wait " + std::to_string(seconds);
 }
-// Channel 2's tags, versioned like channel 0's: "SBF29" for the shared fight, "SBQ29" for the shared quests, "SBW29"
-// for the shared world, "SBS29" for story together, "SBA29" for the asset names of a ghost's events (game/events.h).
+// Channel 2's tags, versioned like channel 0's: "SBF34" for the shared fight, "SBQ34" for the shared quests, "SBW34"
+// for the shared world, "SBS34" for story together, "SBA34" for the asset names of a ghost's events (game/events.h).
 inline std::string fight_tag() { return "SBF" + std::to_string(kProtocol); }
 inline std::string quest_tag() { return "SBQ" + std::to_string(kProtocol); }
 inline std::string world_tag() { return "SBW" + std::to_string(kProtocol); }
@@ -595,6 +642,14 @@ inline bool number(std::string_view text, uint64_t &out) {
     value = value * 10 + digit;
   }
   out = value;
+  return true;
+}
+// A minute of the game day as kHourKey and match create carry it: digits with no leading zero, 0 to 1439.
+inline bool minute_word(std::string_view text, int &out) {
+  uint64_t v = 0;
+  if (!number(text, v) || v > 1439 || (text.size() > 1 && text[0] == '0'))
+    return false;
+  out = int(v);
   return true;
 }
 
@@ -722,7 +777,8 @@ inline bool id_list(std::string_view text, size_t max, std::vector<uint64_t> &ou
 
 inline Message parse(const char *data, size_t size) {
   Message m;
-  if (!data || size == 0 || size > kMaxMessage)
+  if (!data || size == 0 || size > kMaxHello ||
+      (size > kMaxMessage && std::string_view(data, size).rfind("SBC hello ", 0) != 0))
     return m;
   std::string text(data, size);
   if (text.find('\0') != std::string::npos)
@@ -734,10 +790,12 @@ inline Message parse(const char *data, size_t size) {
   } else if (split(text, f, 2, &rest) && f[0] == "SBC" && f[1] == "reject") {
     m.kind = Kind::reject;
     m.text = clean(rest, kMaxReason);
-  } else if (split(text, f, 5, nullptr) && f[0] == "SBC" && f[1] == "hello") {
+  } else if ((split(text, f, 5, nullptr) || (split(text, f, 6, nullptr) && proof_text(f[5]))) && f[0] == "SBC" &&
+             f[1] == "hello") {
     if (number(f[2], m.a) && number(f[4], m.b)) {
       m.kind = Kind::hello;
       m.text = token(f[3]);
+      m.proof = f[5]; // Empty after a 5-field hello: no split above this one fills more than 2 fields.
     }
   } else if (split(text, f, 4, nullptr) && f[0] == versioned_tag && (f[1] == "ping" || f[1] == "pong")) {
     if (number(f[2], m.a) && number(f[3], m.b))
@@ -997,8 +1055,11 @@ inline std::string masked(std::string_view text) {
 // on|off"; for the closet's pad tap (ui/pad.h's kCloset, main/pass.lua) "closet on|off"; for Doro races' hold on
 // EVE (online/modes/race/hold.h) "race hold on|off" (drive.lua: her movement's four fields at 0) and "race tick
 // on|off" (doro.lua: her mesh's tick option); for the day/night cycle
-// (world/daynight/sky.h, world/daynight/daynight.lua) "sky off|hold", "sky cycle <hz> <heading>" and "sky hour <minute>
-// <hz> <heading>" (whole numbers: hz 0 to 30, heading 0 to 359, minute 0 to 1439); for the SBO lobby arrival's black
+// (world/daynight/sky.h, world/daynight/daynight.lua) "sky off|hold", "sky cycle <hz> <heading> [<dark> <wx> <region>]"
+// and "sky hour <minute> <hz> <heading> [<dark> <wx> <region>]" (whole numbers: hz 0 to 30, heading 0 to 359, minute 0
+// to 1439, dark 0 to 100, wx 0 or 1, region 0 to 127); for the weather (world/weather/weather.lua) "weather want
+// <on|off|held|still|none|down> <region 0 to 127> <exposed 0 or 1>", "weather set <kind> <game hours 1 to 24>",
+// "weather clear" and "weather bench"; for the SBO lobby arrival's black
 // (online/lobby/arrival.lua, online/lobby/loading_game.inc) "loading lift"; for the co-op saves (game/slot.h,
 // game/twins.h) "saves probe" (read-only lines in the log), "saves convert" (make the co-op copies),
 // "saves coop" (make them, then switch to them), "saves main" (switch back to the player's own saves) and "saves
@@ -1078,10 +1139,11 @@ enum class Command {
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
   pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet,
-  friends
+  weather, realm, gm, friends
 };
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
-// one), "match create <mode> <room> <hall>" (a private match lobby joined with its code), "match cancel" (forget the
+// one), "match create <mode> <room> <hall> [minute]" (a private match lobby joined with its code; the minute pins the
+// hour of the game day for its members, kHourKey), "match cancel" (forget the
 // search) and "match end" (the host ends the round in play). The mode is one word; the link checks it against kModes.
 // The room and hall are Lua's words for the lobby map and the lobby pak's version (kRoomKey, kHallKey). mute: "mute
 // <SteamID>" and "unmute <SteamID>", in any lobby: that member's chat lines are dropped here, or heard again, for the
@@ -1145,6 +1207,18 @@ enum class BikeAsk : uint8_t { load, free, gate_on, gate_off };
 // sky: SB's light back, the minute shown kept (photo mode), the shared clock, or a pinned minute
 // (world/daynight/sky.h's Mode).
 enum class SkyAsk : uint8_t { off, cycle, hour, hold };
+// weather (world/weather/weather.lua, world/weather/weather_worker.inc): the module's state with the map's region and
+// whether EVE stands exposed, a test spell for the current region, the test spells cleared, the frame time bench.
+enum class WeatherAsk : uint8_t { want, set, clear, bench };
+// realm (online/mmo/): "realm on" and "realm off" (join or leave the SBO shared world), "realm map <hash>" (the map's
+// hash, online/mmo/hash.lua's FNV-1a 32 of its package path, 0 for none; Lua sends it at each map change) and "realm at
+// <x> <y> <z> <yaw>" (EVE's place in whole centimetres within kMaxSpotAt and her yaw in whole degrees within
+// kMaxSpotYaw, as Lua reads it while realm is on). "realm with <steamid>" and "realm with off" add a SteamID to her
+// join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host). "realm
+// name" asks her SBO name, "realm name <hex>" sets it (its UTF-8 bytes as 2 to 96 lowercase hex digits, in text;
+// online/mmo/name.h). "realm watch on|off": a staff member's hidden watch at her next joins (realm wire 3). "gm <words>"
+// is the staff module's (online/staff/staff.h reads text): printable ASCII.
+enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;
 constexpr size_t kMaxFightChars = 16;
@@ -1212,6 +1286,9 @@ struct Request {
   Spot at{};                    // travel spot, sboxion enter: the place in whole centimetres and the yaw in whole
                                 // degrees.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
+  RealmAsk realm = RealmAsk::off; // realm: what.
+  uint32_t map_hash = 0;          // realm map: the hash. realm at uses at.
+  uint64_t realm_with = 0;        // realm with: the SteamID, 0 for off.
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
   std::string text;             // mark: its text, or empty. gift: the payload. guardtext: what follows the word.
@@ -1225,6 +1302,7 @@ struct Request {
   BikeAsk bike = BikeAsk::load; // bike: what.
   MatchAsk match = MatchAsk::search; // match: what.
   std::string mode, room, hall; // match search, match create: the mode's word, the lobby map's, the lobby pak's.
+  int hour = -1;                // match create: the pinned minute of the game day, -1 for the clock.
   SboAsk sbo = SboAsk::on;      // sbo: what.
   uint64_t address = 0;         // sbo enter: SB's save manager, as Lua read it.
   uint32_t point_index = 0, point_number = 0; // sbo warp: the start point's FName.
@@ -1234,6 +1312,14 @@ struct Request {
   uint16_t minute = 0;          // sky hour: the minute of the game day, 0 to 1439.
   uint8_t horizon = 0;          // sky cycle, sky hour: the map's horizon in degrees, 0 to 30.
   uint16_t heading = 0;         // sky cycle, sky hour: the map's noon heading in degrees, 0 to 359.
+  uint8_t dark = 50;            // sky cycle, sky hour: the night's darkness, 0 to 100 (50 when the line has none).
+  bool wx = false;              // sky cycle, sky hour: the weather's light drawn too (0 when the line has none).
+  uint8_t region = worldclock::kNoRegion; // sky cycle, sky hour, weather want: the weather region, 0 to 127.
+  WeatherAsk weather = WeatherAsk::want; // weather: what.
+  uint8_t wx_state = 0;         // weather want: world/weather/weather.h's State (on, off, held, still, none, down).
+  worldclock::Kind kind = worldclock::Kind::clear; // weather set: the kind.
+  uint8_t hours = 0;            // weather set: game hours, 1 to 24.
+  bool exposed = false;         // weather want: EVE stands under the open sky.
 };
 // What follows "fight ": its words split on single spaces. Command::none when anything is off.
 inline Request parse_fight(const std::string &text) {
@@ -1481,10 +1567,13 @@ inline Request parse_request(std::string text) {
       return r;
     }
   Request r;
-  std::string f[5];
+  std::string f[6];
+  const bool pinned = split(text, f, 6, nullptr) && f[1] == "create" && minute_word(f[5], r.hour);
+  if (!pinned)
+    r.hour = -1;
   if (text == "match cancel" || text == "match end") {
     r.command = Command::match, r.match = text[6] == 'c' ? MatchAsk::cancel : MatchAsk::end;
-  } else if (split(text, f, 5, nullptr) && f[0] == "match" && (f[1] == "search" || f[1] == "create") &&
+  } else if ((pinned || split(text, f, 5, nullptr)) && f[0] == "match" && (f[1] == "search" || f[1] == "create") &&
              std::all_of(f + 2, f + 5, [](const std::string &w) { return alias_word(w) && w.size() <= kMaxToken; })) {
     r.command = Command::match, r.match = f[1] == "search" ? MatchAsk::search : MatchAsk::create, r.mode = f[2];
     r.room = f[3], r.hall = f[4];
@@ -1702,17 +1791,75 @@ inline Request parse_request(std::string text) {
     r.command = Command::sky;
     r.sky = text[4] == 'o' ? SkyAsk::off : SkyAsk::hold;
   } else if (text.rfind("sky ", 0) == 0) {
-    const bool hour = split(text, f, 5, nullptr) && f[1] == "hour";
-    const bool cycle = !hour && split(text, f, 4, nullptr) && f[1] == "cycle";
-    uint64_t minute = 0, hz = 0, heading = 0;
-    if ((hour && number(f[2], minute) && minute <= 1439 && number(f[3], hz) && number(f[4], heading)) ||
-        (cycle && number(f[2], hz) && number(f[3], heading))) {
-      if (hz <= 30 && heading <= 359) {
-        r.command = Command::sky;
-        r.sky = hour ? SkyAsk::hour : SkyAsk::cycle;
-        r.minute = uint16_t(minute), r.horizon = uint8_t(hz), r.heading = uint16_t(heading);
-      }
+    std::string w[8];
+    // Without or with the tail <dark> <wx> <region>: 5 or 8 fields for hour, 4 or 7 for cycle.
+    const bool hour = (split(text, w, 5, nullptr) || split(text, w, 8, nullptr)) && w[1] == "hour";
+    const bool cycle = !hour && (split(text, w, 4, nullptr) || split(text, w, 7, nullptr)) && w[1] == "cycle";
+    const size_t at = hour ? 3 : 2; // The horizon's field.
+    uint64_t minute = 0, hz = 0, heading = 0, dark = 50, wx = 0, region = worldclock::kNoRegion;
+    bool ok = (hour && number(w[2], minute) && minute <= 1439) || cycle;
+    ok = ok && number(w[at], hz) && number(w[at + 1], heading);
+    if (ok && !w[at + 2].empty())
+      ok = number(w[at + 2], dark) && number(w[at + 3], wx) && number(w[at + 4], region);
+    if (ok && hz <= 30 && heading <= 359 && dark <= 100 && wx <= 1 && region <= worldclock::kNoRegion) {
+      r.command = Command::sky;
+      r.sky = hour ? SkyAsk::hour : SkyAsk::cycle;
+      r.minute = uint16_t(minute), r.horizon = uint8_t(hz), r.heading = uint16_t(heading);
+      r.dark = uint8_t(dark), r.wx = wx == 1, r.region = uint8_t(region);
     }
+  } else if (text == "weather clear" || text == "weather bench") {
+    r.command = Command::weather;
+    r.weather = text[8] == 'c' ? WeatherAsk::clear : WeatherAsk::bench;
+  } else if (text.rfind("weather ", 0) == 0) {
+    static const char *const states[] = {"on", "off", "held", "still", "none", "down"};
+    static const char *const kinds[] = {"clear", "rain", "storm", "snow", "sand", "toxic", "wind"};
+    uint64_t region = 0, exposed = 0, hours = 0;
+    if (split(text, f, 5, nullptr) && f[1] == "want" && number(f[3], region) && region <= worldclock::kNoRegion &&
+        number(f[4], exposed) && exposed <= 1) {
+      for (uint8_t i = 0; i < 6; ++i)
+        if (f[2] == states[i])
+          r.command = Command::weather, r.weather = WeatherAsk::want, r.wx_state = i,
+          r.region = uint8_t(region), r.exposed = exposed == 1;
+    } else if (split(text, f, 4, nullptr) && f[1] == "set" && number(f[3], hours) && hours >= 1 && hours <= 24) {
+      for (uint8_t i = 0; i < 7; ++i)
+        if (f[2] == kinds[i])
+          r.command = Command::weather, r.weather = WeatherAsk::set, r.kind = worldclock::Kind(i),
+          r.hours = uint8_t(hours);
+    }
+  } else if (text == "realm on" || text == "realm off") {
+    r.command = Command::realm, r.realm = text[7] == 'n' ? RealmAsk::on : RealmAsk::off;
+  } else if (uint64_t hash = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "map" && number(f[2], hash) &&
+                                hash <= UINT32_MAX) {
+    r.command = Command::realm, r.realm = RealmAsk::map, r.map_hash = static_cast<uint32_t>(hash);
+  } else if (uint64_t id = 0; split(text, f, 3, nullptr) && f[0] == "realm" && f[1] == "with" &&
+                              (f[2] == "off" || (f[2].size() == 17 && number(f[2], id) && id))) {
+    r.command = Command::realm, r.realm = RealmAsk::with, r.realm_with = id;
+  } else if (text == "realm name" || text.rfind("realm name ", 0) == 0) {
+    std::string bytes;
+    const std::string hex = text.size() > 11 ? text.substr(11) : std::string();
+    bool ok = text.size() == 10 || (hex.size() >= 2 && hex.size() <= 96 && hex.size() % 2 == 0);
+    for (size_t i = 0; ok && i < hex.size(); i += 2) {
+      const auto digit = [](char c) {
+        return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1;
+      };
+      const int hi = digit(hex[i]), lo = digit(hex[i + 1]);
+      ok = hi >= 0 && lo >= 0;
+      bytes += char(hi << 4 | lo);
+    }
+    if (ok)
+      r.command = Command::realm, r.realm = RealmAsk::name, r.text = std::move(bytes);
+  } else if (text == "realm watch on" || text == "realm watch off") {
+    r.command = Command::realm, r.realm = RealmAsk::watch, r.on = text[13] == 'n';
+  } else if (text == "gm" || text.rfind("gm ", 0) == 0) {
+    if (std::all_of(text.begin(), text.end(), [](char c) { return c >= 0x20 && c < 0x7f; }))
+      r.command = Command::gm, r.text = text.size() > 3 ? text.substr(3) : std::string();
+  } else if (text.rfind("realm at ", 0) == 0) {
+    std::string w[6];
+    bool ok = split(text, w, 6, nullptr);
+    for (size_t i = 0; ok && i < r.at.size(); ++i)
+      ok = signed_number(w[2 + i], i < 3 ? kMaxSpotAt : kMaxSpotYaw, r.at[i]);
+    if (ok)
+      r.command = Command::realm, r.realm = RealmAsk::at;
   } else if (text == "loading lift") {
     r.command = Command::loading;
   } else if (text == "world on" || text == "world off" || text == "world status") {

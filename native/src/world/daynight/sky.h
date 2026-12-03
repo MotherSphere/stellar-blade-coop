@@ -1,8 +1,8 @@
 // Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-// The day/night cycle's clock and light, free of Windows, tested by tests/native/world/daynight/sky_test.cpp. One real
-// hour is one game day, shared by every player through UTC: hour = 24 * (((t - 120 s) mod 3600 s) / 3600 s), so
+// The day/night cycle's light, free of Windows, tested by tests/native/world/daynight/sky_test.cpp. The clock is the
+// shared game/worldclock.h's: one real hour is one game day, hour = 24 * (((t - 120 s) mod 3600 s) / 3600 s), so
 // midnight falls at :02 past each real hour, sunrise (04:00) at :12, noon at :32 and sunset (20:00) at :52. The sun
 // runs two sine arcs: by day (04:00 to 20:00) p = (hour - 4) / 16, elevation 65 sin(pi p), heading H + 180 (p - 0.5);
 // by night q = ((hour - 20) mod 24) / 8, elevation -30 sin(pi q), heading H + 90 + 180 q. H is the map's noon heading.
@@ -17,19 +17,29 @@
 #include <cstring>
 #include <string>
 
+#include "game/worldclock.h"
+
 namespace coop::sky {
 
 constexpr double kPeak = 65, kDeep = 30; // The sun's noon peak and midnight depth, degrees.
-constexpr double kMoon = 0.15, kNightSky = 0.2, kNightEve = 0.5, kNightFog = 0.15, kNightEv = -1.0; // Full night.
+// Full night's factors at the night darkness 0, 50 and 100 (the daynight_dark setting, DESIGN-A 6.3), linear between:
+// the moon's light, the sky light, EVE's lights, the fog colour and the exposure offset (EV). 50 is the default.
+struct Night {
+  double moon, sky, eve, fog, ev;
+};
+constexpr Night kNight[3] = {
+    {0.30, 0.45, 0.75, 0.35, -0.4}, {0.15, 0.20, 0.50, 0.15, -1.0}, {0.06, 0.06, 0.30, 0.05, -1.8}};
+inline Night night_at(int dark) {
+  dark = dark < 0 ? 0 : dark > 100 ? 100 : dark;
+  const Night &a = kNight[dark <= 50 ? 0 : 1], &b = kNight[dark <= 50 ? 1 : 2];
+  const double t = (dark <= 50 ? dark : dark - 50) / 50.0;
+  const auto mix = [t](double x, double y) { return x + (y - x) * t; };
+  return {mix(a.moon, b.moon), mix(a.sky, b.sky), mix(a.eve, b.eve), mix(a.fog, b.fog), mix(a.ev, b.ev)};
+}
 constexpr double kPi = 3.14159265358979323846;
 
-// The hour of the shared game day, in [0, 24).
-inline double hour_at(uint64_t utc_ms) {
-  int64_t ms = (static_cast<int64_t>(utc_ms) - 120000) % 3600000;
-  if (ms < 0)
-    ms += 3600000;
-  return 24.0 * static_cast<double>(ms) / 3600000.0;
-}
+// The hour of the shared game day, in [0, 24): the shared clock's (game/worldclock.h).
+using worldclock::hour_at;
 
 // Smoothstep: 0 at a, 1 at b, either way round.
 inline double ramp(double x, double a, double b) {
@@ -53,7 +63,8 @@ struct Light {
   bool moon;    // The moon is the light: the sun is under -4 degrees.
 };
 
-inline Light light_at(double hour, int hz, int heading) {
+inline Light light_at(double hour, int hz, int heading, int dark = 50) {
+  const Night night = night_at(dark);
   Light l{};
   l.hour = hour;
   double yaw;
@@ -71,7 +82,7 @@ inline Light light_at(double hour, int hz, int heading) {
   if (l.moon) {
     l.le = -l.el;
     l.ly = std::fmod(yaw + 180 + 720, 360);
-    l.k = kMoon * ramp(l.el, -4, -12);
+    l.k = night.moon * ramp(l.el, -4, -12);
     l.tint[0] = 0.70f;
     l.tint[1] = 0.80f;
     l.tint[2] = 1.00f;
@@ -82,11 +93,11 @@ inline Light light_at(double hour, int hz, int heading) {
     sun_tint(l.el, hz, l.tint);
   }
   const double n = 1 - ramp(l.el, -12, 6);
-  l.amb = 1 - (1 - kNightSky) * n;
-  l.eve = 1 - (1 - kNightEve) * n;
-  l.fog = 1 - (1 - kNightFog) * n;
+  l.amb = 1 - (1 - night.sky) * n;
+  l.eve = 1 - (1 - night.eve) * n;
+  l.fog = 1 - (1 - night.fog) * n;
   l.glow = sun;
-  l.ev = kNightEv * n;
+  l.ev = night.ev * n;
   const double le = l.le * kPi / 180, ly = l.ly * kPi / 180;
   l.dir[0] = static_cast<float>(std::cos(le) * std::cos(ly));
   l.dir[1] = static_cast<float>(std::cos(le) * std::sin(ly));
@@ -139,6 +150,21 @@ constexpr size_t kOverlayNum = 0x308;
 constexpr size_t kStride = 0xB30, kVolume = 0x18, kData = 0x20, kDir = 0x4C, kColor = 0x5C, kSun = 0x70, kSky = 0x180;
 constexpr size_t kEve = 0x1D8, kEveSub = 0x20C, kFog = 0x254, kGlow = 0x2AC, kBiasBits = 0x43B, kBias = 0x76C;
 constexpr uint8_t kBiasBit = 0x02;
+// The element's fog fields, summed by FUN_1444F60D0 with no bUse test (weather/ghidra/env.md #20, #21, #26, #27, #39,
+// #40, #43): FogDensity +0x234, FogHeightFalloff +0x23C, FogMaxOpacity +0x284, StartDistance +0x28C, haze
+// AerialPespectiveViewDistanceScale +0x3D8 and HeightFogContribution +0x3E0. The renderer's fog constants
+// (FUN_142FC1CD0) copy the view's sum into the map's height fog through FUN_14331D2B0 when the map holds one (env.md,
+// build read of stage 3). No clamp of FogMaxOpacity was found there: ours stays in [0, 1].
+constexpr size_t kFogDensity = 0x234, kFogFalloff = 0x23C, kFogMaxOpacity = 0x284, kFogStart = 0x28C;
+constexpr size_t kAerialScale = 0x3D8, kHazeFog = 0x3E0;
+// Color_SkyLight +0x158 (property record 0x146647A48, name 0x14663AAD8), an FLinearColor summed by FUN_1444F60D0 with
+// no bUse test, its A set to 1 (weather/ghidra/env.md, build read of stage 6). Drawn by the toxic storm only.
+constexpr size_t kSkyColor = 0x158;
+// PostProcessData's ColorGain (record 0x1466432D0, struct offset 0x70, 4 floats, W last) at +0x430 + 0x70, counted by
+// FUN_1445031D0 only with bOverride_ColorGain, bit 0x20 of the struct's first byte (set-bit stub 0x1417C31E0) at
+// +0x430 (weather/ghidra/env.md, build read of stage 6). Drawn by the toxic storm only.
+constexpr size_t kGain = 0x4A0, kGainBits = 0x430;
+constexpr uint8_t kGainBit = 0x20;
 constexpr int kMaxElements = 256; // The largest array in the map dump holds 114.
 constexpr uint64_t kPassMs = 100; // The sun moves 0.01 degree in that time.
 constexpr uint64_t kGlideMs = 2000; // A change of draw (a hold released, a pinned hour) moves the light over this time.
@@ -149,7 +175,31 @@ struct Want {
   uint16_t minute = 0; // Pinned: the minute of the game day.
   uint8_t hz = 8;      // The map's horizon, degrees.
   uint16_t heading = 0; // The map's noon heading, degrees.
+  uint8_t dark = 50;    // The night's darkness, 0 to 100 (the daynight_dark setting).
+  bool wx = false;      // The weather's light and fog drawn with the hour.
+  uint8_t region = worldclock::kNoRegion; // The map's weather region (game/worldclock.h's kRegionTable index).
+  bool operator==(const Want &o) const {
+    return mode == o.mode && minute == o.minute && hz == o.hz && heading == o.heading && dark == o.dark &&
+           wx == o.wx && region == o.region;
+  }
 };
+// The ask in one word for the worker and the game thread: bits 0-7 the mode, 8-23 the minute, 24-31 the horizon,
+// 32-47 the heading, 48-55 the darkness, 56 wx, 57-63 the region.
+inline uint64_t pack(const Want &w) {
+  return uint64_t(w.mode) | uint64_t(w.minute) << 8 | uint64_t(w.hz) << 24 | uint64_t(w.heading) << 32 |
+         uint64_t(w.dark) << 48 | uint64_t(w.wx) << 56 | uint64_t(w.region & 0x7f) << 57;
+}
+inline Want unpack(uint64_t v) {
+  Want w;
+  w.mode = Mode(v & 0xff);
+  w.minute = uint16_t(v >> 8);
+  w.hz = uint8_t(v >> 24);
+  w.heading = uint16_t(v >> 32);
+  w.dark = uint8_t(v >> 48);
+  w.wx = (v >> 56) & 1;
+  w.region = uint8_t(v >> 57);
+  return w;
+}
 enum class State : uint8_t { off, cycle, pinned, held, waiting, forced, gated, full, fault, refused };
 
 inline const char *word(State s) {
@@ -158,18 +208,39 @@ inline const char *word(State s) {
   return words[static_cast<int>(s)];
 }
 
+// ESBZoneType of the client's zone (enumerator table 0x145e29730: 2 Zone_TrainningRoom, 5 Zone_BossChallenge; build
+// 26123051, weather/ghidra/zone.md #6), read by sky_game.inc; kNoZone before a read or for a zone with no row.
+constexpr uint8_t kZoneTraining = 2, kZoneBoss = 5, kNoZone = 255;
+
 // The status line's sky= row, no newline. Adding 0.0 prints a negative zero as 0. h, le and ly carry what Lua turns
 // with each 250 ms (the light moves about 0.02 degree, a SkyCreator's sky 0.025): coarser, they would move in visible
-// steps (0.1 degree every 1.2 s, 0.15 every 1.5 s).
-inline std::string line(State s, const Light &l, int n, int lit, bool seen) {
-  char b[256];
+// steps (0.1 degree every 1.2 s, 0.15 every 1.5 s). zt: the client's zone type, - for kNoZone.
+inline std::string line(State s, const Light &l, int n, int lit, bool seen, uint8_t zt = kNoZone) {
+  char b[256], z[4] = "-";
+  if (zt != kNoZone)
+    std::snprintf(z, sizeof z, "%u", unsigned(zt));
   std::snprintf(b, sizeof b,
                 "sky=%s h=%.4f el=%.1f le=%.3f ly=%.3f k=%.3f moon=%d amb=%.3f eve=%.3f ev=%.2f tint=%.2f,%.2f,%.2f "
-                "n=%d lit=%d seen=%d",
+                "n=%d lit=%d seen=%d zt=%s",
                 word(s), l.hour + 0.0, l.el + 0.0, l.le + 0.0, l.ly + 0.0, l.k + 0.0, l.moon ? 1 : 0, l.amb + 0.0,
-                l.eve + 0.0, l.ev + 0.0, l.tint[0] + 0.0, l.tint[1] + 0.0, l.tint[2] + 0.0, n, lit, seen ? 1 : 0);
+                l.eve + 0.0, l.ev + 0.0, l.tint[0] + 0.0, l.tint[1] + 0.0, l.tint[2] + 0.0, n, lit, seen ? 1 : 0, z);
   return b;
 }
+
+// The 23 floats a write puts in an element.
+struct Values {
+  float sun, color[3], sky, eve, eve_sub, fog[3], glow[3], bias, dir[3];
+  float density, falloff, max_opacity, start, aerial, haze_fog; // The fog fields, drawn by the weather only.
+  float sky_color[3];                                           // Drawn by the weather only.
+  float gain[4];                                                // ColorGain, drawn by the weather only.
+  bool gain_set;                                                // Its override bit.
+};
+
+} // namespace coop::sky
+
+#include "world/daynight/weather_light.h" // After Values: the weather's factors on an element's values.
+
+namespace coop::sky {
 
 // Writes the light of the hour into every element of SB's env array from the originals it read there, so SB's own
 // blend does the per-frame work. Memory is reached by address: the caller runs it under its own fault guard. SB's
@@ -177,10 +248,15 @@ inline std::string line(State s, const Light &l, int n, int lit, bool seen) {
 // pass in the frame moved() says it changed.
 class Sky {
 public:
-  State pass(uintptr_t world, uintptr_t settings, const Want &want, uint64_t utc_ms) {
+  // overrides: the server's and the test's weather (glue/tick/weather_worker_shared.inc's copy), or null.
+  State pass(uintptr_t world, uintptr_t settings, const Want &want, uint64_t utc_ms,
+             const worldclock::Overrides *overrides = nullptr) {
     elements_ = sunlit_ = 0;
+    wx_ = want.wx;
     if (want.mode != Mode::held)
       held_ = false;
+    else if (!held_)
+      held_ms_ = utc_ms; // Photo mode holds the weather with the hour.
     double hour = hour_at(utc_ms);
     if (want.mode == Mode::pinned)
       hour = want.minute / 60.0;
@@ -191,6 +267,20 @@ public:
       }
       hour = held_hour_;
     }
+    weather_ = want.wx ? worldclock::weather_at(want.region, want.mode == Mode::held ? held_ms_ : utc_ms, overrides)
+                       : worldclock::Weather{};
+    // A held sky draws no flash: a hold that starts inside a pulse never leaves the sky lit. Else the last bolt's and
+    // the next one's moments, so the game thread runs a pass each frame through their pulses (flashing()).
+    flash_lit_ = false;
+    last_bolt_ms_ = next_bolt_ms_ = 0;
+    if (want.mode == Mode::held)
+      weather_.bolt = {};
+    else if (want.wx) {
+      if (weather_.bolt.n)
+        last_bolt_ms_ = utc_ms - weather_.bolt.age_ms;
+      if (weather_.kind == worldclock::Kind::storm)
+        next_bolt_ms_ = next_bolt(want.region, utc_ms, overrides);
+    }
     // A change of draw between two live wants (a hold released, a pinned minute set, changed or cleared). It waits in
     // pending_ for the first pass that reaches the element loop, even with no element (a hall's empty array), so a
     // change seen under SB's forced settings glides once they end. A new world, an off or a fault drop it (drop()).
@@ -200,7 +290,7 @@ public:
       pending_ = true;
     last_ = want.mode;
     last_minute_ = want.minute;
-    light_ = light_at(hour, want.hz, want.heading);
+    light_ = light_at(hour, want.hz, want.heading, want.dark);
     if (settings == 0 || world != world_ || settings != settings_) { // The old array died with its world.
       drop();
       world_ = world;
@@ -261,6 +351,7 @@ public:
       write(c, e, s);
       sunlit_ += c.lit;
     }
+    flash_lit_ = wx_ && weather_.bolt.n && flash_at(weather_.bolt.age_ms) > 0 && n > 0;
     drawn_ = gliding_ ? mix_light(start_, light_, s) : light_; // Only a pass that gets here: start_ is a drawn light.
     drew_ = true;
     cur_ ^= 1;
@@ -291,6 +382,12 @@ public:
   const Light &light() const { return light_; } // A glide's target: the hold logic reads its hour.
   // From the pass that starts a glide until the one that reaches kGlideMs, or the first that stops before the elements.
   bool gliding() const { return gliding_; }
+  // While a bolt's kFlashMs run at now (the last pass's bolt, or the one it saw coming next). Also until a pass has
+  // drawn the unlit values back over a pulse. The game thread runs a pass each frame then, as during a glide.
+  bool flashing(uint64_t now_ms) const {
+    const auto in = [now_ms](uint64_t at) { return at && now_ms >= at && now_ms - at < kFlashMs; };
+    return wx_ && !held_ && (flash_lit_ || in(last_bolt_ms_) || in(next_bolt_ms_));
+  }
   const Light &drawn() const { return drawn_; } // The light the last live pass drew: a glide's mix, else light().
   uintptr_t settings() const { return settings_; } // The last pass's WorldSettings and world, 0 for none.
   uintptr_t world() const { return world_; }
@@ -298,9 +395,6 @@ public:
   int overlay() const { return overlay_; }
 
 private:
-  struct Values { // The 17 floats a write puts in an element.
-    float sun, color[3], sky, eve, eve_sub, fog[3], glow[3], bias, dir[3];
-  };
   struct Entry {
     uint64_t volume, data;
     Values orig, from; // The element's originals; what it held when a glide started.
@@ -331,6 +425,23 @@ private:
     return nullptr;
   }
 
+  // The moment of the region's next bolt after t in this window or the next (worldclock::bolt_at's rule: a storm of
+  // kStormBolts or more at that moment), 0 for none.
+  static uint64_t next_bolt(uint8_t region, uint64_t t, const worldclock::Overrides *o) {
+    const int64_t now = static_cast<int64_t>(t) / worldclock::kBoltWindowMs;
+    for (int64_t w = now; w <= now + 1; ++w) {
+      uint32_t moment = 0;
+      uint16_t metres = 0;
+      if (!worldclock::window_bolt(w, region, moment, metres))
+        continue;
+      const uint64_t at = static_cast<uint64_t>(w * worldclock::kBoltWindowMs + moment);
+      const worldclock::Value v = at > t ? worldclock::value_at(region, at, o) : worldclock::Value{};
+      if (v.kind == worldclock::Kind::storm && v.amount >= worldclock::kStormBolts)
+        return at;
+    }
+    return 0;
+  }
+
   static Values take(uintptr_t e) {
     Values v;
     v.sun = rd<float>(e + kSun);
@@ -342,6 +453,15 @@ private:
     rd3(e + kGlow, v.glow);
     v.bias = rd<float>(e + kBias);
     rd3(e + kDir, v.dir);
+    v.density = rd<float>(e + kFogDensity);
+    v.falloff = rd<float>(e + kFogFalloff);
+    v.max_opacity = rd<float>(e + kFogMaxOpacity);
+    v.start = rd<float>(e + kFogStart);
+    v.aerial = rd<float>(e + kAerialScale);
+    v.haze_fog = rd<float>(e + kHazeFog);
+    rd3(e + kSkyColor, v.sky_color);
+    std::memcpy(v.gain, reinterpret_cast<const void *>(e + kGain), sizeof v.gain);
+    v.gain_set = (rd<uint8_t>(e + kGainBits) & kGainBit) != 0;
     return v;
   }
 
@@ -359,7 +479,7 @@ private:
   Values target(const Entry &c) const {
     const Light &l = light_;
     const Values &o = c.orig;
-    Values v;
+    Values v = o; // The fog fields keep the originals unless the weather draws them.
     // 0 culls the light (FUN_1430FA210): no sunlight through the ground at night.
     v.sun = static_cast<float>(o.sun * l.k);
     for (int i = 0; i < 3; ++i) {
@@ -372,6 +492,8 @@ private:
     v.eve = static_cast<float>(o.eve * l.eve);
     v.eve_sub = static_cast<float>(o.eve_sub * l.eve);
     v.bias = static_cast<float>(o.bias + l.ev);
+    if (wx_)
+      weather_light(v, weather_);
     return v;
   }
 
@@ -389,6 +511,18 @@ private:
     wr3(e + kGlow, v.glow);
     if (c.bias_bits & kBiasBit)
       wr(e + kBias, v.bias);
+    wr(e + kFogDensity, v.density);
+    wr(e + kFogFalloff, v.falloff);
+    wr(e + kFogMaxOpacity, v.max_opacity);
+    wr(e + kFogStart, v.start);
+    wr(e + kAerialScale, v.aerial);
+    wr(e + kHazeFog, v.haze_fog);
+    wr3(e + kSkyColor, v.sky_color);
+    std::memcpy(reinterpret_cast<void *>(e + kGain), v.gain, sizeof v.gain);
+    const uint8_t bits = rd<uint8_t>(e + kGainBits); // The byte's other override bits stay SB's.
+    const uint8_t want = static_cast<uint8_t>(v.gain_set ? bits | kGainBit : bits & ~kGainBit);
+    if (want != bits)
+      std::memcpy(reinterpret_cast<void *>(e + kGainBits), &want, 1); // One byte: wr() writes a float.
   }
 
   // The hour's values, or during a glide each field's blend at s from what the element held when it started.
@@ -398,8 +532,11 @@ private:
       const Values &f = c.from;
       const auto mix = [s](float &to, float from) { to = static_cast<float>(from + (to - from) * s); };
       mix(v.sun, f.sun), mix(v.sky, f.sky), mix(v.eve, f.eve), mix(v.eve_sub, f.eve_sub), mix(v.bias, f.bias);
+      mix(v.density, f.density), mix(v.falloff, f.falloff), mix(v.max_opacity, f.max_opacity), mix(v.start, f.start);
+      mix(v.aerial, f.aerial), mix(v.haze_fog, f.haze_fog);
       for (int i = 0; i < 3; ++i)
-        mix(v.color[i], f.color[i]), mix(v.fog[i], f.fog[i]), mix(v.glow[i], f.glow[i]);
+        mix(v.color[i], f.color[i]), mix(v.fog[i], f.fog[i]), mix(v.glow[i], f.glow[i]),
+            mix(v.sky_color[i], f.sky_color[i]), mix(v.gain[i], f.gain[i]);
       glide_dir(f.dir, v.dir, s, v.dir);
     }
     put(e, v, c);
@@ -420,6 +557,11 @@ private:
   Mode last_ = Mode::off; // The last pass's mode and pinned minute: light_ holds the hour it drew.
   uint16_t last_minute_ = 0;
   double held_hour_ = 0;
+  uint64_t held_ms_ = 0; // The UTC ms the running hold started: the weather it draws.
+  worldclock::Weather weather_{}; // The weather of this pass's region and time, drawn when the ask has wx.
+  bool wx_ = false;
+  bool flash_lit_ = false;                     // This pass drew a pulse's lit values into the elements.
+  uint64_t last_bolt_ms_ = 0, next_bolt_ms_ = 0; // The UTC ms of the last bolt and of the next one seen, 0 for none.
   uint64_t glide_ms_ = 0; // The UTC ms the running glide started.
   bool held_ = false, holding_ = false, seen_ = false, gliding_ = false, pending_ = false;
   bool drew_ = false; // A pass of this world and WorldSettings reached the elements: drawn_ is a light of this world.

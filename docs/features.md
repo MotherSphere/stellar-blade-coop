@@ -28,18 +28,19 @@ with a local pak. No match lobby has held two players in game yet (see
 0.6.0-beta.1 to beta.3 use link protocol 13. 0.7.0-beta.1 uses protocol 14 and does not link with them. 0.7.5 uses
 protocol 18 and does not link with 0.7.0-beta.1 or with the first 0.7.5 test build (protocol 17). Builds after it, 0.8.0
 to 0.10.0, use protocol 19, for Matrix XIII's world rows, and do not link with 0.7.5. 0.11.0 uses protocol 20, for the
-PvP test and the match lobbies. It does not link with 0.10.0 or older. This version uses protocol 29, for the shared
-world, story together, sessions of up to 4 players, the score attack, the travel to the host, the fishing tournament,
-Doro races in matches, the ghost's drone, sounds, effects and faces, then spectate, the first-press finisher and the
-QTE owner in boss fights. It does not link with 0.11.0 or older: every player has to update.
+PvP test and the match lobbies. It does not link with 0.10.0 or older. 0.12.0 and 0.12.1 use protocol 29, for the
+shared world, story together, sessions of up to 4 players, the score attack, the travel to the host, the fishing
+tournament, Doro races in matches, the ghost's drone, sounds, effects and faces, then spectate, the first-press
+finisher and the QTE owner in boss fights. They do not link with 0.11.0 or older. This version uses protocol 34, for
+the weather calendar and the hour a private match pins, then ghosts of up to 32 parts and the SBO sign-in's proofs in
+Public lobbies. It does not link with 0.12.1 or older: every player has to update.
 
 In this version every on/off setting is on by default, the experimental ones and the test tools included: the ghost's
 dyes and effects, the spawn filter, the name tag in your photos, shared quests, the shared world, story together, the
 revive, the solid partner, the Load Shortcut saves, the PvP test, the SBO lobby, score attack, the fishing tournament,
-Doro races in matches, the photo hunt, the bike, gun mode and the day and night cycle.
-The status strip shows its
-compact form, and F7's travel to the host is on. A `coop-settings.txt` written by 0.5.0-beta.1 to 0.10.0 that holds the
-old off values is changed once at the next load (see [Settings](players/settings.md#coop-settingstxt)). Most of these features
+Doro races in matches, the photo hunt, the bike, gun mode, the day and night cycle and the emote wheel's D-pad Left
+hold. The status strip shows its compact form. F7's travel to the host is on. A `coop-settings.txt` written by
+0.5.0-beta.1 to 0.10.0 that holds the old off values is changed once at the next load (see [Settings](players/settings.md#coop-settingstxt)). Most of these features
 have not been tested in game. `shortcut_load=on` lets `coop shortcut load` write a developer save that can unlock Steam
 achievements, which cannot be taken back.
 
@@ -139,13 +140,33 @@ achievements, which cannot be taken back.
   night the sun light goes off (no light through the ground), the sky, the fog and EVE's lights get darker, a cold
   moon light takes over and stars come out. Xion swaps to the game's own night dome. Rooms, caves and labs keep their
   own light. Talks, cutscenes and the game's menus show the hour of the world around them, with no change of light when
-  they open or close. The NIKKE boss arena, the story places and the Terrace hall keep their fixed light: the Terrace
-  stays a night hall. `daynight=off` (Options, Display) gives each map Stellar Blade's own fixed light, as before.
+  they open or close. The NIKKE boss arena and the story places keep their fixed light. The Terrace hall gets a day: its
+  night lamps go out and its fog takes a day sky. `daynight=off` (Options, Display) gives each map Stellar Blade's own fixed light in solo play.
   `coop daynight hour <h>` pins an hour for tests. The light moves to a new hour over 2 seconds when photo mode closes,
   when Night Operation starts or ends and when `coop daynight hour` changes the hour. It ran in game on 2026-11-18 on
   v0.11.0-277-gd9bb23bf. Keeping the cycle's light through talks, cutscenes, menus and choice boxes came after that
   build. So did the 2-second glides. Neither has run in game yet (see
   [the day and night cycle](world/daynight-internals.md)).
+- Weather (stage 1, nothing drawn yet): each region gets its own weather from the day and night clock, the same on
+  every PC with no network message. The calendar holds clear days, rain, storms, snow, sandstorms, toxic storms and
+  wind, with a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits, for 7.5 to
+  20 real minutes. `coop weather forecast` lists the next spells. `weather=off` and `daynight=off` count in solo only:
+  online sessions, matches and the realm keep both on. Steam's server time corrects a PC clock more than 3 s off. It has
+  not run in game yet (see [Weather](world/weather.md)).
+- The team shop: `coop teamshop` on a co-op save opens Stellar Blade's own shop screen, the one the vending machines
+  open, with outfits made by SBO team members for gold. For now it sells one item: the Gothic Rose suit, the game's cut
+  `BS_1000` outfit, for 5000 gold. The game does the buy and puts the suit in EVE's inventory. Each player buys in
+  their own game. Nothing of the shop goes over the Steam link. Its rows go in at the title screen and never reach your
+  own saves. It has not been tested in game yet (see [world/teamshop.md](world/teamshop.md)).
+- The Stellar Closet: the game's Equipment page holds it. Open it from the pause menu, from the Closet row of the SBO
+  menu's Online tab or with `coop closet menu`. In it EVE wears pieces of different outfits together, slot by slot:
+  base body, skin suit, underwear, stockings, top, pants, shoes, gloves, belt, coat, cape, jewellery and body
+  hardware. A full-body outfit overrides the body slots. Its page records one check in game: the read of the stock hairs for the Head tab
+  passed on 2026-11-27 with 25 hairs and 3 ponytails (see [closet/closet.md](closet/closet.md)).
+- The Xion lift (experimental test tool): `coop lift place` places each end of a lift where EVE stands, its top end in
+  Stellar Blade's Xion and its bottom end in SBO Xion. The cabin is Stellar Blade's own, spawned at run time.
+  `menu_key` in the cabin, or View held 1 s on a pad, starts the ride. It needs the Steam link, a co-op save and the
+  zSBO_Xion test pak. Its page records no game test (see [world/xionlift.md](world/xionlift.md)).
 - `coop leviathan` shows Leviathan, a Naytiba cut from the game whose models and animations are still in its files, as
   a display-only model in front of EVE, with a free camera for filming. `coop gardener` and `coop tendril` do the same
   for two more cut Naytibas, the Gardener and the Tendril (see
@@ -193,6 +214,11 @@ achievements, which cannot be taken back.
   for two enemies with no character in the game files: the Chariot, which was cut (its struggle and her takedown on
   it), and Kali, possibly an early name of a shipped enemy (her takedown on Kali and Kali's grab). It has not been
   tried in game yet (see [eve/eve.md](eve/eve.md#emotes-coop-emote)).
+- The emote wheel: hold F2 (`emote_key`), or D-pad Left for 0.3 s on a controller (`emote_pad`), to open a wheel in
+  the look of the game's own item wheel. Point at an emote with the mouse or the right stick and let go: EVE plays it,
+  as `coop emote <name>` does. Its 8 pages are Greeting, Expression, Orders, Emotions, Pose 1, Pose 2, Dance and Cut.
+  The game keeps running while the wheel is open. `emote_pad=off` turns the D-pad Left hold off. It has not been
+  tested in game yet (see [players/interface.md](players/interface.md#emote-wheel)).
 - `coop shortcut` lists the 15 developer saves of the cut Load Shortcut menu, read from the game's files: the map and
   camp each one starts at. `coop shortcut load` writes one as co-op slot 5 for Load Game, without its achievement
   list. It needs `shortcut_load=on` (the default), and what is left of the developer's progress can still unlock

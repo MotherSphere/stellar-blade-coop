@@ -41,6 +41,8 @@ if M.link then
         for _,line in ipairs(M.link.changes()) do log('link: '..line) end
         M.guarded('keep',require('core.keep').slow) -- After coop off too: the status's coop_off turns it off.
         M.guarded('daynight',M.daynight.slow,M.off) -- After coop off too: it asks sky off once.
+        -- After day/night, whose reason it reads; after coop off too: it asks none once.
+        M.guarded('weather',M.weather.slow,M.off)
         M.guarded('pause tab',M.pause_tab.slow) -- Asks pausetab on or off; nothing after coop off.
         if not M.off then M.guarded('popups',switch_pass,'hide_popups','popups') end -- Asks popups on or off.
         -- Asks closet off, once a load: a tap of D-pad Left opens nothing in the world (SB binds CrossKey_Left to it).
@@ -62,6 +64,8 @@ if M.link then
         if not M.off then M.guarded('teamshop',M.teamshop.tick) end
         -- SBO Xion's rows' wait and read-back, then its watch while EVE is there: likewise.
         if not M.off then M.guarded('sboxion',M.sboxion.tick) end
+        -- The Xion lift's ends, its cabin near EVE and its arrivals after a map change: likewise.
+        if not M.off and M.lift then M.guarded('lift',M.lift.tick) end
         -- Gun mode's rounds: their rows asked once a co-op save has loaded (never at the title), their wait and
         -- read-back, then the inventory reads: likewise. None with gun_mode=off.
         if not M.off and M.gunrounds then M.guarded('gun rounds',M.gunrounds.tick) end
@@ -89,7 +93,7 @@ if M.link then
         if not alone then alone_told=false end
         if typed and alone then
             if not alone_told then alone_told=true; M.tell(function(w) return w.chat.alone end) end
-        elseif typed and not M.link.say(typed) then M.chat.fail() end
+        elseif typed and not M.link.say(typed) then M.guarded('chat',M.chat.fail) end
         -- The menu's shared_enemies and same_place rows, coop fight on once a load (fight/enemies/wiring.lua).
         M.guarded('fight',M.fight_asks)
         -- The menu's shared_quests row, coop quests on once a load (story/quests/wiring.lua).
@@ -106,6 +110,11 @@ if M.link then
         M.guarded('paks',M.paks_notice)
         M.guarded('dlcs',M.dlcs_notice)
         M.guarded('cycle',M.cycle_notice)
+        M.guarded('auth',M.auth_notice)
+        -- The SBO shared world: the map's hash, EVE's place while realm is on, its notices. Nothing after coop off: the
+        -- native part leaves the session then.
+        if not M.off then M.guarded('realm',M.realm.tick) end
+        M.guarded('staff',M.staff_tick) -- The staff tools' answers (online/staff/).
         if not cns_said and M.link.cns() then
             cns_said=true
             log(M.link.cns())
@@ -168,9 +177,11 @@ if M.link then
                 M.ui_reset('focus watchdog: '..who..' lost the focus for 1 s: co-op UI closed, the game has its input '
                     ..'back')
             end
-            M.guarded('menu',M.menu.slow,shown,not (M.box.is_open() or M.code_box.is_open() or M.approval.is_open()
-                or M.saves_ui.is_open() or M.open_screen())
-                and (M.guarded('booth',M.booth.near,require('core.where').me()) or M.guarded('sbo',M.seat_hint))
+            M.guarded('menu',M.menu.slow,shown,not (M.guarded('chat',M.box.is_open)
+                or M.guarded('join',M.code_box.is_open) or M.guarded('join',M.approval.is_open)
+                or M.guarded('saves',M.saves_ui.is_open) or M.open_screen())
+                and (M.guarded('booth',M.booth.near,require('core.where').me()) or M.guarded('sbo',M.seat_hint)
+                    or M.lift and M.guarded('lift',M.lift.hint))
                 or nil)
             M.guarded('wheel',M.wheel.slow,shown)
             M.guarded('lobby',M.lobby.slow)

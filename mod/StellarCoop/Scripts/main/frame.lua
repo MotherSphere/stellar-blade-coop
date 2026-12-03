@@ -11,8 +11,9 @@ assert(type(LoopInGameThreadWithDelay)=='function','This UE4SS lacks game-thread
 -- run in that pass.
 -- The once goes by the function, not the name: a module's other calls under the same name still log their own first
 -- error. A guarded call gives back its first two results, or nothing after an error. Measured with Lua 5.4 on the build
--- machine, the xpcall adds about 40 ns a call: under 2.5 µs a frame for the per-frame loop's 38 to 59 calls (50 with
--- the UI, plus the inbox while a race is armed and up to 8 pad events).
+-- machine, the xpcall adds about 40 ns a call: under 3 µs a frame. The per-frame loop makes 35 calls without the native
+-- part. With the Steam link it makes 41 to 65 (53 with the UI, plus the inbox while a race is armed, up to 8 pad events
+-- and up to 3 in the frame where Enter opens the chat's box).
 local escaped={} -- The guarded functions whose error was logged this Lua load.
 local running -- The guarded function under way: its traceback is built only for the error that gets logged.
 local function traced(message)
@@ -21,7 +22,14 @@ local function traced(message)
 end
 function M.guarded(name,f,...)
     running=f
+    local began=os.clock()
     local ran,ok,message=xpcall(f,traced,...)
+    -- A call of 16 ms or more is kept by its name for the minute's line (a call inside it counts in both).
+    local spent=os.clock()-began
+    if spent>=0.016 and M.timed then
+        local calls=M.timed.calls
+        if spent>(calls[name] or 0) then calls[name]=spent end
+    end
     if ran then return ok,message end
     local key=f or name -- A nil index would raise here.
     if not escaped[key] then
@@ -45,6 +53,12 @@ end
 -- closet module on or off.
 local hud_at=0
 local function hud_key() return 'Enter' end
+-- The chat's box, opened when Enter asked for it: box.open gives three results and guarded() only two, so its refusal
+-- is said in here. One function for every call, so its error is logged once a load.
+local function open_box()
+    local _,why,en=M.box.open() -- Said on screen only: Enter is the game's too.
+    if why then M.say(why,en) end
+end
 LoopInGameThreadWithDelay(1,function()
     local began=os.clock()
     if not M.off then M.gap_line(began) end -- The native part's gap lines stop at coop off too.
@@ -75,6 +89,7 @@ LoopInGameThreadWithDelay(1,function()
     -- The bike's frame, before the native tick too: her drive's yaw, her lean and pitch. Its end said on screen.
     ok,message=M.guarded('bike',M.bike.steer)
     if message then M.report(ok,message); M.say(message) end
+    if M.lift then M.guarded('lift',M.lift.frame) end -- The Xion lift's ride: its cabin, gate and steps.
     steered=os.clock()-steered -- The race column carries the bike's frame: the first ride gives its real cost.
     if M.native_tick then M.native_tick() end
     local placed=os.clock()
@@ -151,10 +166,9 @@ LoopInGameThreadWithDelay(1,function()
         if M.chat_asked and now>=M.chat_asked+0.1 then
             local asked=M.chat_asked
             M.chat_asked=nil
-            if M.typed_at<asked-0.3 and not M.menu.is_open() and not M.approval.is_open() and not M.lobby.is_open()
-                and not M.open_screen() then
-                local _,why,en=M.box.open() -- Said on screen only: Enter is the game's too.
-                if why then M.say(why,en) end
+            if M.typed_at<asked-0.3 and not M.menu.is_open() and not M.guarded('join',M.approval.is_open)
+                and not M.guarded('lobby',M.lobby.is_open) and not M.open_screen() then
+                M.guarded('chat',open_box)
             end
         end
         local t=os.clock()
@@ -172,7 +186,7 @@ LoopInGameThreadWithDelay(1,function()
                     ..'ms, kit.slow %.1f ms',ms(M.timed.ghost),ms(M.timed.doro),ms(M.timed.race),ms(M.timed.ui),
                     M.timed.frames,
                     f[1]*1000,f[2],f[3],M.timed.mxiii*1000,M.timed.lion*1000,M.timed.scene*1000,p[1]*1000,p[2],p[3],
-                    M.timed.booth*1000,M.timed.slow*1000))
+                    M.timed.booth*1000,M.timed.slow*1000)..M.slowest(M.timed.calls))
             end
             M.timed=M.new_timed(t)
         end

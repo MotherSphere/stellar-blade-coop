@@ -33,10 +33,11 @@
 -- with one line. A close the native part cannot make at all stops the tab as an error does.
 --
 -- The button copies its text style from SB's last button. A container rebuilt without it gets it again from the 250 ms
--- loop while the game is paused. The kept pause menu and button are asked whether they still live before each use from
--- the frame, a click or LB and RB: SB frees them after a close or a rebuilt row, while a cursor left shown still reads
--- as a paused game. A rooted, never-shown master keeps the class in memory, so the hook stays on it. Every
--- engine call runs in pcall on the game thread; the first error stops the tab until the next Lua load with one STOP
+-- loop while the game is paused. A button of ours still in the row, at any place, is never made again or moved. The
+-- kept pause menu and button are asked whether they still live before each use from the frame, a click or LB and RB: SB
+-- frees them after a close or a rebuilt row, while a cursor left shown still reads as a paused game. A rooted,
+-- never-shown master keeps the class in memory, so the hook stays on it. Every engine call runs in pcall on the game
+-- thread; the first error stops the tab until the next Lua load with one STOP
 -- line. The native part is then asked pausetab off, so RB on Settings wraps to Equipment as in the game. Only UI: no
 -- save, trophy or inventory call of its own (SB's close saves only as it does on Back). Its [PT] lines answer what only
 -- the game can tell: whether the Button and the button are hovered on a click (both answers each click, until a game
@@ -79,6 +80,8 @@ function Tab.new(o)
     local named=nil -- Our button's full name, read when it was made.
     local master_named=nil -- The pause menu's full name, read at its Construct (self.master).
     local shop_button,shop_named,shop_failed=nil,nil,false -- The 10th button, its full name, a make that raised.
+    -- The full names of every button of ours, one per pause menu and tab, as keys: 'online' or 'shop'.
+    local mine={}
     local asked,refused=nil,nil -- The last ask written (true: on); the last refusal logged.
     -- The tab of the page shown by us (false, 9 or 10); when to log SB's pages again; a click to report at the next
     -- tick; a refused tab look said.
@@ -90,7 +93,7 @@ function Tab.new(o)
         failed=true
         log('STOP: '..tostring(e)..'; the pause menu keeps its 8 tabs until the mod reloads')
     end
-    -- A tab button with word, styled from the button before it. No half-made button stays.
+    -- A tab button with word, styled from style (SB's 8th button). No half-made button stays.
     local function make(tabs,row,style,word)
         local made=assert(U.valid(tabs:CreateDynamicChildUserWidget(tabs.TabButtonClass,row)),'no tab button')
         local ok,e=pcall(function()
@@ -109,25 +112,35 @@ function Tab.new(o)
         end
         return made,U.text(made:GetFullName())
     end
-    -- Ours after SB's buttons, the Online tab then the Shop tab, unless they are already the last ones. A Shop button
-    -- that cannot be made: one line, no other try until the mod reloads; the Online tab stays.
+    -- Ours once per pause menu, at the end of its tab row: the Online tab, then the Shop tab. Ours are looked for in the
+    -- whole row by the full names of all the buttons we made: one found anywhere is kept where it is. Another mod's
+    -- button after ours changes nothing, nor does an older pause menu built again. On 30 November 2026 an "ours must
+    -- be last" rule here and one in SB Mod Menu made one more Online button a round. The style comes from SB's 8th
+    -- button. A Shop button that cannot be made: one line, no other try until the mod reloads; the Online tab stays.
     local function add()
         local tabs=assert(U.valid(master.WB_Tap_Set),'the pause menu has no WB_Tap_Set')
         tabs=assert(U.valid(tabs.WB_Common_Tabs),'WB_Tap_Set has no WB_Common_Tabs')
         local row=assert(U.valid(tabs.TabButtonContainer),'the tabs have no TabButtonContainer')
         local n=row:GetChildrenCount()
         assert(n>0,'the tab row is empty')
-        local last=assert(U.valid(row:GetChildAt(n-1)),'the tab row has no last button')
-        local function is(b) return b and U.address(last)==U.address(b) end
-        local shop=o.shop_word and not shop_failed
-        if is(shop_button) or is(button) and not shop then return end
-        if not is(button) then
+        local has={}
+        for i=0,n-1 do
+            local c=U.valid(row:GetChildAt(i))
+            local name=c and U.text(c:GetFullName())
+            local which=name and mine[name]
+            if which=='online' then button,named=c,name elseif which=='shop' then shop_button,shop_named=c,name end
+            if which then has[which]=true end
+        end
+        local shop=o.shop_word and not shop_failed and not has.shop
+        if has.online and not shop then return end
+        local last=assert(U.valid(row:GetChildAt(math.min(n,8)-1)),"the tab row has no SB's last button")
+        if not has.online then
             button,named=make(tabs,row,last,o.word())
-            last=button
+            mine[named]='online'
         end
         if not shop then return end
         local ok,b,name=pcall(function() return make(tabs,row,last,o.shop_word()) end)
-        if ok then shop_button,shop_named=b,name; return end
+        if ok then shop_button,shop_named=b,name; mine[name]='shop'; return end
         shop_button,shop_failed=nil,true
         log('pause tab: no Shop tab until the mod reloads: '..U.why(b))
     end

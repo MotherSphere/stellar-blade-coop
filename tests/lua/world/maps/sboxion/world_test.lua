@@ -27,7 +27,10 @@
 -- the district before the plate, Under_D1_Arch and Under_D1_ArchHomes, counted always-loaded: it opens the fifteen
 -- rooms and keeps the gate G18 shut. The eighth (174 levels, 140 always loaded) holds the fifteen rooms and the three
 -- levels of the underground district's plate, Under_P1_Streets, Under_P1_Shops and Under_P1_Blocks, counted
--- always-loaded: it opens the fifteen rooms and G18 once Under_P1_Streets reads loaded and visible.
+-- always-loaded: it opens the fifteen rooms and G18 once Under_P1_Streets reads loaded and visible. The eleventh (178
+-- levels, 140 always loaded) adds the underground's districts 2 to 5, Under_P2 to Under_P5, counted always-loaded. The
+-- fourteenth, with the same levels and the shell's copy in Under_P2, also opens the gate E2 once Under_P2 and its
+-- rows' sublevels read loaded and visible.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local clock=100
 os.clock=function() return clock end
@@ -197,13 +200,15 @@ local rooms_store={save=function(line) rooms_kept=line end,load=function() retur
     clear=function() rooms_kept=nil end}
 local function hidden_rows() local n=0; for _ in pairs(rows_hidden) do n=n+1 end; return n end
 local SB_XION='/game/art/bg/worldmap/level_p/e04'
+local together=false -- An online session holds (o.together).
 local function new()
     logs,asked,calls={},{},{}
     return Xion.new({log=function(m) logs[#logs+1]=m end,
         status=function() return 'mod=v\n'..ENGINE..'\n'..rows_line..'\n'..warp_line..'\nlast=x\n' end,
         ask=function(l) asked[#asked+1]=l; return true,'asked the native part: '..l end,paks=PAKS,read=read,
         slot=function(what) if slot_ok then return true end return false,what..' runs only on a co-op save' end,
-        mode=function() return mode end,me=function() return me end,world=world,rooms_store=rooms_store})
+        mode=function() return mode end,me=function() return me end,world=world,rooms_store=rooms_store,
+        together=function() return together end})
 end
 world.respawn=function(_,guid) respawns[#respawns+1]=guid; warp_line='sboxionwarp=entered asks=3 life=1' end
 local function logged(text) for _,l in ipairs(logs) do if l:find(text,1,true) then return l end end end
@@ -272,6 +277,22 @@ ok=x.enter('gate') -- A second command reads the rows back again and says them i
 assert(ok and asked[2]=='sboxion enter 4660 -23393 17287 1285 -8' and times('sboxion rows: 2/2 in')==1,asked[2])
 pass(x,11) -- No answer: said once after 10 s.
 assert(times('sboxion: no answer of the native part in 10 s (sboxionwarp=entered asks=1)')==1,logs[#logs])
+-- can_enter and enter_at (world/xionlift's lift): can_enter refuses as coop xion does, before the rows; enter_at asks
+-- the warp to the place given in whole centimetres and names its label.
+x=new()
+slot_ok=false
+ok,why=x.can_enter()
+assert(not ok and why=='coop xion runs only on a co-op save',why)
+slot_ok=true
+assert(x.can_enter()==true,'can_enter passes on a co-op save with the pak')
+pak(false)
+ok,why=new().can_enter()
+assert(not ok and why:find('coop xion needs the zSBO_Xion test pak',1,true),why)
+pak(true)
+local before=#asked
+ok,why=x.enter_at({X=1000.4,Y=-2000.6,Z=300.5,Yaw=45.2},'lift')
+assert(ok and asked[#asked]=='sboxion enter 4660 1000 -2001 301 45' and #asked==before+1,tostring(asked[#asked]))
+assert(why:find('the warp to the lift point is asked',1,true),why)
 -- leave: asked from any map, here SB's Xion. The native part's refusal is relayed.
 x=new()
 ok,why=x.leave()
@@ -524,7 +545,7 @@ warp_line='sboxionwarp=entered asks=7 life=1'
 me=at(D.ARRIVALS.city)
 pass(x,0.25)
 assert(not logged('none in this pak') and times('sboxion: rooms: D')==5 and pieces_asked==23 and hidden_rows()==23)
-assert(times('sboxion: rooms: this pak holds 5 of 16 rooms: D011, D031, D081, D107, D158')==1)
+assert(times('sboxion: rooms: this pak holds 5 of 17 rooms: D011, D031, D081, D107, D158')==1)
 assert(logged('sboxion: rooms: D011 open: 4 rows hidden, 0 ms') and logged('sboxion: rooms: D158 open: 8 rows hidden'))
 assert(select(2,rooms_kept:gsub('\t',''))==22,'The hidden rows go to the rooms\' own store')
 assert(select(2,x.status()):find('; recovery on, [^;]+; rooms 5 of 5 open'..NPCS..'[^;]+$'),select(2,x.status()))
@@ -584,7 +605,7 @@ rows_hidden,her_at,her_mode,pieces_asked,opens={},nil,1,0,0
 warp_line='sboxionwarp=entered asks=8 life=1'
 me=at(D.ARRIVALS.city)
 pass(x,0.25)
-assert(logged('sboxion: rooms: this pak holds 2 of 16 rooms: D011, D158') and pieces_asked==12 and hidden_rows()==12
+assert(logged('sboxion: rooms: this pak holds 2 of 17 rooms: D011, D158') and pieces_asked==12 and hidden_rows()==12
     and times('sboxion: rooms: D')==2 and not logged('waits'),logs[#logs])
 assert(select(2,x.status()):find('; rooms 2 of 2 open'..NPCS..'[^;]+$'),
     select(2,x.status()))
@@ -593,13 +614,13 @@ me,world_gone={at={X=0,Y=0,Z=0},map=SB_XION},true
 pass(x,0.25)
 me,world_gone,rows_hidden=at(D.ARRIVALS.city),false,{}
 pass(x,0.25)
-assert(opens==opened and hidden_rows()==12 and times('this pak holds 2 of 16')==2,
+assert(opens==opened and hidden_rows()==12 and times('this pak holds 2 of 17')==2,
     'The pak is asked once a room a Lua load')
 x.stop()
 pak('rooms')
 
--- full_pak: the full test pak lists 161 levels. The 34 of data.lua's VOLUMED load and show where SB's volumes say:
--- they are counted, never named as missing. Only the other 127 must read loaded and visible. 155 characters of SB's
+-- full_pak: the full test pak lists 161 levels. The 38 of data.lua's VOLUMED load and show where SB's volumes say:
+-- they are counted, never named as missing. Only the other 123 must read loaded and visible. 155 characters of SB's
 -- spawn rows beside EVE are counted by class, the most first. Only the five nearest are named, with class and
 -- distance. The pak of build3 holds eleven rooms of the list, D039 among them: the eleven open.
 pak(ROOMS3)
@@ -616,7 +637,7 @@ for _,room in ipairs(Rooms.LIST) do
 end
 for i=#levels+1,161-#D.VOLUMED do levels[i]={name='E04_Level_'..i,loaded=true,visible=true} end
 for i,name in ipairs(D.VOLUMED) do levels[#levels+1]={name=name,loaded=i<=20,visible=i<=8} end
-assert(#levels==161 and #D.VOLUMED==34)
+assert(#levels==161 and #D.VOLUMED==38)
 local city=D.ARRIVALS.city
 for i=1,155 do -- NPC_i stands i m east of the city point.
     names[#names+1]={name='NPC_'..i,class=i<=100 and 'N_CitizenMaleA_C' or i<=150 and 'N_XionGuardA_C' or 'N_Kaya_C',
@@ -627,14 +648,14 @@ rows_hidden,her_at,her_mode={},nil,1
 warp_line='sboxionwarp=entered asks=9 life=1'
 me=at(D.ARRIVALS.city)
 pass(x,0.25)
-assert(logged('sboxion: levels: 161 listed, 127 of 127 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: levels: 161 listed, 123 of 123 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
 local CROWD='sboxion: characters: 156 by class: N_CitizenMaleA_C 100, N_XionGuardA_C 50, N_Kaya_C 5, '
     ..'CH_P_EVE_01_Blueprint_C 1; nearest: NPC_1 (N_CitizenMaleA_C) 1.0 m, NPC_2 (N_CitizenMaleA_C) 2.0 m, NPC_3 '
     ..'(N_CitizenMaleA_C) 3.0 m, NPC_4 (N_CitizenMaleA_C) 4.0 m, NPC_5 (N_CitizenMaleA_C) 5.0 m'
 assert(times(CROWD)==1 and not logged('NPC_6'),'Counted by class, the five nearest named')
 assert(hidden_rows()==42 and select(2,x.status()):find('; rooms 11 of 11 open'..NPCS..'[^;]+$'),select(2,x.status()))
-assert(logged('sboxion: rooms: this pak holds 11 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
+assert(logged('sboxion: rooms: this pak holds 11 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039') and times('sboxion: rooms: D')==11 and logged('sboxion: rooms: D039 open: 1 rows hidden'),
     'Every room the pak holds opens')
 -- eyes_arrival: the zone and area of the engine line and EVE's life state, once each.
@@ -676,7 +697,7 @@ assert(times('sboxion: characters: 158 by class: N_CitizenMaleA_C 100, N_XionGua
 ok,why=x.status()
 assert(why:find('; rooms 11 of 11 open'..NPCS..'%d+ s ago: 158 characters, '
     ..'nearest Lyle_1 %(N_Lyle_C%) 0%.5 m, levels '
-    ..'126 of 127 always%-loaded, 20 of 34 by volume loaded, 9 visible, zonetype 1 area Zone_Xion_10, life 3$'),why)
+    ..'122 of 123 always%-loaded, 20 of 38 by volume loaded, 9 visible, zonetype 1 area Zone_Xion_10, life 3$'),why)
 -- eyes_quiet: nothing changes for 30 s, nothing more is said.
 said=#logs
 pass(x,30)
@@ -709,7 +730,16 @@ assert(#puts==1 and math.abs(puts[1].at.X-16637.5)<0.5 and math.abs(puts[1].at.Y
     and math.abs(puts[1].at.Z+1841.7)<0.1 and math.abs(puts[1].yaw+132.19)<0.01,'Inside, 10 cm over the point')
 assert(#ships==1 and ships[1]==true,'The way in made the ship solid')
 her_at=puts[1].at -- This file's put leaves her where she was since the fall right before the map change.
+-- The ship's level is streamed by volume: the watch waits while it is not in, then SB's volume at the point inside
+-- shows it.
+local ship_level
+for _,l in ipairs(levels) do if l.name==D.TETRAPOD.LEVEL then ship_level=l end end
+assert(ship_level and not ship_level.loaded,'The ship\'s level is not in at the arrival')
 pass(x,0.25)
+assert(not logged('sboxion: tetrapod: in: EVE stands in the ship'),'No standing counted while the ship\'s level is out')
+ship_level.loaded,ship_level.visible=true,true
+pass(x,0.25)
+assert(logged('sboxion: tetrapod: in: E04_Area05_B_LD loaded and visible after 1 passes'),logs[#logs])
 assert(logged('sboxion: tetrapod: in: EVE stands in the ship after 1 passes, 124 parts solid'),logs[#logs])
 ok,why=x.tetrapod()
 assert(ok and why=='coop xion tetrapod: EVE is inside the Tetrapod, door on',why)
@@ -752,7 +782,7 @@ x.stop()
 her_at,world.parts,world.part=nil,nil,nil
 
 -- paks_4_and_5: the room levels each build lists, the sublevels of the list's rows, SB's other levels up to the
--- build's count, then the 34 levels streamed by volume.
+-- build's count, then the 38 levels streamed by volume.
 local ELEVEN={'D011','D031','D081','D107','D158','D009','D049','D092','D036','D106','D039'}
 local CLOSED={'D111','D157','D109','D029','D030','D037','D163','D164'} -- The fourth build's eight closed rooms.
 local function build(more,total)
@@ -780,9 +810,9 @@ local function build(more,total)
     pass(x,0.25)
 end
 build(CLOSED,175)
-assert(logged('sboxion: levels: 175 listed, 141 of 141 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
-assert(logged('sboxion: rooms: this pak holds 11 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
+assert(logged('sboxion: levels: 175 listed, 137 of 137 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: rooms: this pak holds 11 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039') and pieces_asked==42 and hidden_rows()==42 and times('sboxion: rooms: D')==11,logs[#logs])
 for _,l in ipairs(logs) do
     for _,room in ipairs(CLOSED) do assert(not l:find(room,1,true),'The fourth build names '..room..': '..l) end
@@ -790,9 +820,9 @@ end
 assert(select(2,x.status()):find('; rooms 11 of 11 open'..NPCS,1,true),select(2,x.status()))
 x.stop()
 build({'D087','D111','D109','D029'},171)
-assert(logged('sboxion: levels: 171 listed, 137 of 137 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
-assert(logged('sboxion: rooms: this pak holds 15 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
+assert(logged('sboxion: levels: 171 listed, 133 of 133 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: rooms: this pak holds 15 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039, D087, D111, D109, D029') and pieces_asked==62 and hidden_rows()==62
     and times('sboxion: rooms: D')==15,logs[#logs])
 assert(logged('sboxion: rooms: D087 open: 2 rows hidden') and logged('sboxion: rooms: D111 open: 6 rows hidden')
@@ -809,17 +839,17 @@ assert(logs[#logs]=='sboxion: rooms: closed (coop off): 62 rows put back',logs[#
 -- paks_7: the seventh build lists the fifth build's levels and the two of the district before the plate. G18 stays
 -- shut.
 build({'D087','D111','D109','D029','Under_D1_Arch','Under_D1_ArchHomes'},173)
-assert(logged('sboxion: levels: 173 listed, 139 of 139 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
-assert(logged('sboxion: rooms: this pak holds 15 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
+assert(logged('sboxion: levels: 173 listed, 135 of 135 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: rooms: this pak holds 15 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039, D087, D111, D109, D029') and not logged('G18') and pieces_asked==62 and hidden_rows()==62,
     logs[#logs])
 x.stop()
 -- paks_8: the eighth build lists the fifth build's levels and the plate's three.
 build({'D087','D111','D109','D029','Under_P1_Streets','Under_P1_Shops','Under_P1_Blocks'},174)
-assert(logged('sboxion: levels: 174 listed, 140 of 140 always-loaded ones loaded and visible, missing: none; by '
-    ..'volume: 34 listed, 20 loaded, 8 visible'),logs[#logs])
-assert(logged('sboxion: rooms: this pak holds 16 of 16 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
+assert(logged('sboxion: levels: 174 listed, 136 of 136 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: rooms: this pak holds 16 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
     ..'D106, D039, D087, D111, D109, D029, G18') and logged('sboxion: rooms: G18 open: 6 rows hidden')
     and pieces_asked==68 and hidden_rows()==68,logs[#logs])
 assert(select(2,x.status()):find('; rooms 16 of 16 open',1,true),select(2,x.status()))
@@ -827,6 +857,21 @@ me=at({X=352.5,Y=4407.5,Z=-227.8})
 assert(select(2,x.status()):find('nearest waypoint G18 1.0 m; ',1,true),select(2,x.status()))
 x.stop()
 assert(logs[#logs]=='sboxion: rooms: closed (coop off): 68 rows put back',logs[#logs])
+-- paks_14: the eleventh to fourteenth builds list the eighth build's levels and the four districts' levels. E2 opens
+-- too: its two rows are hidden, the shell's copy is found and stays shown.
+build({'D087','D111','D109','D029','Under_P1_Streets','Under_P1_Shops','Under_P1_Blocks','Under_P2','Under_P3',
+    'Under_P4','Under_P5'},178)
+assert(logged('sboxion: levels: 178 listed, 140 of 140 always-loaded ones loaded and visible, missing: none; by '
+    ..'volume: 38 listed, 20 loaded, 8 visible'),logs[#logs])
+assert(logged('sboxion: rooms: this pak holds 17 of 17 rooms: D011, D031, D081, D107, D158, D009, D049, D092, D036, '
+    ..'D106, D039, D087, D111, D109, D029, G18, E2') and logged('sboxion: rooms: E2 open: 2 rows hidden')
+    and pieces_asked==71 and hidden_rows()==70,logs[#logs])
+assert(select(2,x.status()):find('; rooms 17 of 17 open',1,true),select(2,x.status()))
+me=at({X=-7095.9+100,Y=5866.5,Z=-307.3})
+assert(select(2,x.status()):find('nearest waypoint E2 1.0 m; ',1,true),select(2,x.status()))
+x.stop()
+assert(logs[#logs]=='sboxion: rooms: closed (coop off): 70 rows put back, 1 copies of ours hidden',logs[#logs])
+assert(hidden_rows()==1 and rows_hidden['Under_P2.P2S00001_A_SM_E2.StaticMeshComponent0'],'Only the copy is hidden')
 
 -- The NPCs are wired: a body when EVE is near its spot in a room whose level is there, its line when she is close,
 -- coop xion npc, the body gone at a map change and at coop off.
@@ -875,4 +920,36 @@ assert(#made==2 and made[2].clip==N1.clips[2],'Back with the pick at the next ar
 x.stop()
 assert(went==2,'The body goes at coop off')
 world.levels=levels_before
+-- The follow's way in (online/group/travel.lua): ready() gives enter's refusal or nil; enter('host', point) asks the
+-- warp to that point in whole centimetres; the arrival hands it to the recovery as the stay's arrival point and says
+-- the pak's version. friend_wait() is the s left of the respawn's wait in an online session, none with the
+-- recovery off.
+fresh()
+pak(true)
+rows_line,warp_line='sboxion=rows added=2/2 asks=1 spawns=? char=0/0 skills=0/0 stance=0/0','sboxionwarp=off'
+me={at={X=0,Y=0,Z=0},map=SB_XION}
+x=new()
+slot_ok=false
+assert(x.ready()=='coop xion runs only on a co-op save',tostring(x.ready()))
+slot_ok=true
+assert(x.ready()==nil,tostring(x.ready()))
+pak(false)
+assert(new().ready():find('coop xion needs the zSBO_Xion test pak',1,true))
+pak(true)
+x=new()
+ok,why=x.enter('host',{X=100,Y=-200,Z=300,Yaw=45})
+assert(ok and asked[1]=='sboxion enter 4660 100 -200 300 45',tostring(asked[1])..' '..tostring(why))
+assert(why:find('the warp to the host point is asked',1,true),why)
+me=at({X=100,Y=-200,Z=300})
+pass(x,0.25)
+assert(logged('sboxion: recovery on: floor Z -3275, arrival point host (100, -200, 300)'),logs[2])
+assert(logged('sboxion: pak '),'The pak line at the arrival')
+assert(x.ready()=='coop xion: EVE is in SBO Xion already; way out: coop xion leave',tostring(x.ready()))
+assert(x.friend_wait()==nil,'Out of an online session no wait')
+together=true
+assert(x.friend_wait()==D.FRIEND and D.FRIEND==10)
+assert(x.recover('off'))
+assert(x.friend_wait()==nil,'With the recovery off no respawn comes')
+together=false
+x.stop()
 print('sboxion_world_test ok')

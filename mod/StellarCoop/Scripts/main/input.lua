@@ -12,7 +12,18 @@ local T=require('ui.text')
 -- longest call of mxiii, lion and scene (each frame) and of booth and kit.slow (each 250 ms).
 function M.new_timed(since)
     return {ghost=0,doro=0,race=0,ui=0,frames=0,since=since,frame={0,0,0},pass={0,0,0},mxiii=0,lion=0,scene=0,booth=0,
-        slow=0}
+        slow=0,calls={}}
+end
+-- The minute line's tail: the three guarded calls that took longest (16 ms or more, main/frame.lua's M.guarded), by
+-- their names, longest first; '' when none did.
+function M.slowest(calls)
+    local list={}
+    for name,spent in pairs(calls) do list[#list+1]={name,spent} end
+    if not list[1] then return '' end
+    table.sort(list,function(a,b) return a[2]>b[2] or a[2]==b[2] and a[1]<b[1] end)
+    local out={}
+    for k=1,math.min(3,#list) do out[k]=string.format('%s %.1f ms',list[k][1],list[k][2]*1000) end
+    return '; slowest calls: '..table.concat(out,', ')
 end
 M.timed=M.new_timed(nil)
 -- os.clock steps by whole ms in game (the booths' slow scan lines read 31.0, 44.0, 56.0 ms): over 16 ms reads 17 or
@@ -78,7 +89,8 @@ end
 -- Decline has the focus, so a stray A declines; a held stick's or D-pad's repeats never move that focus).
 -- menu (View held 1 s, the native part's event 7):
 -- - nothing open, in a world with our HUD shown: in the lobby world near a seat SB's chairs left to menu_key, or while
---   EVE sits, it sits her down or stands her up (lobby_key, when seat_hint has a word); elsewhere it does nothing;
+--   EVE sits, it sits her down or stands her up (lobby_key, when seat_hint has a word); in the Xion lift's cabin it
+--   rides the lift (M.lift_press); elsewhere it does nothing;
 -- - the SBO menu open, on any tab: it closes the menu; while the menu waits for a key it does nothing;
 -- - the Sessions or Create a session screen open: it closes it; an open lobby screen (its question, C, B): it closes
 --   B or C to the room;
@@ -119,6 +131,14 @@ function M.bike_press(by)
     if not ran then ok,message=false,ok end
     M.report(ok,message)
     if not ok then M.say(tostring(message)) end
+end
+-- menu_key or View held in the Xion lift's cabin (world/xionlift) with the SBO menu shut: the lift's press, reported.
+-- true when the ride starts; after a refusal menu_key opens the SBO menu as elsewhere (main/keys.lua).
+function M.lift_press()
+    if M.menu.is_open() or not (M.lift and M.lift.near()) then return false end
+    local ok,why=M.lift.press()
+    M.report(ok,why)
+    return ok
 end
 -- menu_key's path with nothing open in a world: B in the lobby world, the SBO menu on its Online tab elsewhere (its
 -- Shop tab when p is 'shop'), its refusals said.
@@ -196,6 +216,7 @@ function M.pad_event(what)
     elseif what=='menu' and M.hud_shown then
         log('pad: menu') -- Logged even when the hold does nothing here: the log shows it reached Lua.
         if M.seat_hint() then return M.lobby_key() end
+        M.lift_press() -- In the Xion lift's cabin: the ride.
     elseif (what=='left' or what=='right') and M.spectate and M.spectate.watching() then
         M.spectate.switch(what)
     end
@@ -230,6 +251,15 @@ local page_built,page=pcall(function()
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
         mouse_wheel=function() return M.mouse_wheel and M.mouse_wheel() end,
         act=function(...) return M.menu.act(...) end,bind=function(...) return M.menu.bind(...) end,
+        -- The modules' blocks of the SBO category: each export a function(words) -> its block or nil.
+        blocks=function(words)
+            local list={}
+            for _,name in ipairs({'name_block','staff_block'}) do
+                local b=type(M[name])=='function' and M[name](words) or nil
+                if type(b)=='table' then list[#list+1]=b end
+            end
+            return list
+        end,
         sessions=require('main.loader').get(M,'online.session','sessions'),
         code=require('main.loader').get(M,'online.session','code_box'),
         link=function() return M.link end}) -- Invite a friend's picker (ui/kit/friend_picker.lua).
@@ -303,7 +333,8 @@ RegisterConsoleCommandHandler('coop',function(_,parameters)
     -- A seventh word too, so a command that takes six (coop leviathan show) refuses one more.
     local name,a,b,c,d,e,f=parameters[1],parameters[2],parameters[3],parameters[4],parameters[5],parameters[6],
         parameters[7]
-    if name=='mark' then a=table.concat(parameters,' ',2) end -- Its text, whatever the number of words.
+    -- Its text, whatever the number of words: a mark, an SBO name (spaces between letters), a staff command's reason.
+    if name=='mark' or name=='name' or name=='gm' then a=table.concat(parameters,' ',2) end
     ExecuteInGameThread(function() M.run(name,a,b,c,d,e,f) end)
     return true
 end)

@@ -62,6 +62,10 @@
 -- or no call in TRY s, is a failure: the next pass starts the death again unless the recovery stopped. TRY, AFTER and
 -- SCREEN count passes, so they run in real time whatever the world's time does. Without a warp= word the call is
 -- never made: it needs the GUID.
+-- While another member stands in SBO Xion (o.together), the call first waits FRIEND s, so a friend's revive
+-- (online/group, the same SB call) can come first; TRY then counts from the end of that wait. A revive within the wait
+-- reads life 1 or 6 before our call: the death ends with one line and no failure. The death screen is then told that
+-- its revival ended, as after our own call, since her revive was the same in-place respawn.
 -- tests/lua/world/maps/sboxion/recover_test.lua covers it.
 local U=require('core.unreal')
 local D=require('world.maps.sboxion.data')
@@ -81,11 +85,13 @@ local function floor_at(at)
 end
 
 -- o: log(m), status() the native status text, photo() main/base.lua's photo_state ('0' out of photo mode; optional)
--- and world, the engine calls (world/maps/sboxion/engine.lua's move, put, black, controller, standalone, respawn,
--- screen, hide and revived; a fake in the tests).
+-- world, the engine calls (world/maps/sboxion/engine.lua's move, put, black, controller, standalone, respawn,
+-- screen, hide and revived; a fake in the tests) and together() (optional): true while another member stands in SBO
+-- Xion.
 function Recover.new(o)
     local log,world=o.log,o.world
-    local mode,stopped,fails,arrival='on',false,0,'city'
+    local function together() return o.together~=nil and o.together()==true end
+    local mode,stopped,fails,arrival,spot='on',false,0,'city',D.ARRIVALS.city -- spot: the stay's arrival point.
     local ring,point,first={},nil,false -- The streak, the ground point ({at=, yaw=, time=}) and whether it was said.
     local last,prev=nil,nil -- The world's time and EVE's place at the pass before.
     local waiting,bare=nil,false -- Why the passes wait; the missing warp= word was said.
@@ -119,7 +125,7 @@ function Recover.new(o)
         if point and fails==0 then
             why=string.format('the ground point %s read %.1f s ago',place(point.at),m.time-point.time)
         else
-            local a=D.ARRIVALS[arrival]
+            local a=spot
             to={at=a,yaw=a.Yaw}
             why=string.format('the arrival point %s %s, %s',arrival,place(a),
                 fails>0 and 'after a failure' or 'no ground point')
@@ -183,9 +189,17 @@ function Recover.new(o)
         if not pc then return 'no SB player controller' end
         if not world.standalone(pc) then return 'the game is not standalone' end
         if not m then return 'no EVE' end
+        if together() and dead.ticks*TICK<D.FRIEND then return 'a friend may revive her' end
         local up=playing()
         if not up and dead.ticks*TICK<D.SCREEN then return 'no death screen' end
         return nil,tonumber(me),pc,up
+    end
+    -- After an in-place respawn SB's dead HUD still holds the cursor: it is told its revival ended. A raise of that
+    -- call must not lose what follows.
+    local function revived()
+        local ok,told=pcall(world.revived)
+        log('respawn: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
+            ..(ok and 'no widget' or tostring(told))))
     end
     -- A death being handled, each pass: SB's in-place respawn of our EVE, once, as soon as every check holds, tried
     -- for TRY s. AFTER s after the call, the result. waits: a guard waits on this pass.
@@ -195,6 +209,8 @@ function Recover.new(o)
             if life==1 or life==6 then
                 dead=nil
                 log('death: over before the respawn was asked (life '..life..')')
+                -- With another member in SBO Xion a friend's revive (online/group) made the same in-place call.
+                if together() then revived() end
                 return
             end
             local why,me,pc,up=blocker(m,line,life)
@@ -203,9 +219,10 @@ function Recover.new(o)
                     dead.said=why
                     log('respawn waits: '..why)
                 end
-                if dead.ticks*TICK>=D.TRY then
+                local try=D.TRY+(together() and D.FRIEND or 0)
+                if dead.ticks*TICK>=try then
                     dead=nil
-                    fail(string.format('respawn not asked in %d s: %s',D.TRY,why))
+                    fail(string.format('respawn not asked in %d s: %s',try,why))
                 end
                 return
             end
@@ -220,11 +237,7 @@ function Recover.new(o)
         local screen=screen_word(up)
         local alive=life==1 or life==6
         if alive then
-            -- SB's dead HUD still holds the cursor: it is told its revival ended. A raise of that call or of the hide
-            -- must not lose the result.
-            local ok,told=pcall(world.revived)
-            log('respawn: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
-                ..(ok and 'no widget' or tostring(told))))
+            revived()
             if up then
                 local hid,back=pcall(world.hide)
                 if hid then hidden=back else log('respawn: death screen not hidden: '..U.why(back)) end
@@ -320,12 +333,13 @@ function Recover.new(o)
             fail('recovery: error ('..U.why(e)..')')
         end
     end
-    -- Each arrival in SBO Xion at the point of name (data.lua's ARRIVALS): the mode on, nothing kept of the stay
-    -- before.
-    function self.arrive(name)
-        mode,stopped,fails,arrival='on',false,0,D.ARRIVALS[name] and name or 'city'
+    -- Each arrival in SBO Xion at the point of name (data.lua's ARRIVALS), or at point at ({X=,Y=,Z=,Yaw=}, the host's
+    -- ground point of the follow's way in) named name: the mode on, nothing kept of the stay before.
+    function self.arrive(name,at)
+        mode,stopped,fails,arrival='on',false,0,at and name or D.ARRIVALS[name] and name or 'city'
+        spot=at or D.ARRIVALS[arrival]
         ring,point,first,last,prev,waiting,bare,check,dead,lead={},nil,false,nil,nil,nil,false,nil,nil,nil
-        log(string.format('recovery on: floor Z %d, arrival point %s %s',D.FLOOR,arrival,place(D.ARRIVALS[arrival])))
+        log(string.format('recovery on: floor Z %d, arrival point %s %s',D.FLOOR,arrival,place(spot)))
     end
     -- A map change or coop off (reason): a put-back that waits under the black, one being checked and a respawn not
     -- asked yet are dropped and a death screen this part hid is shown again.
@@ -342,6 +356,14 @@ function Recover.new(o)
         return string.format('recovery %s, %s, failures %d',stopped and 'stopped' or mode,
             point and string.format('ground %s %.1f s old',place(point.at),(last or point.time)-point.time)
                 or 'no ground point',fails)
+    end
+    -- The s left before the death respawn is asked while it waits for a friend's revive: FRIEND counted from the
+    -- death's first read, all of it before that read. nil when no such wait comes: no other member here, the mode off,
+    -- the recovery stopped, the call asked or the wait over.
+    function self.friend_wait()
+        if not together() or mode=='off' or stopped or dead and dead.call then return nil end
+        local left=math.ceil(D.FRIEND-(dead and dead.ticks*TICK or 0))
+        return left>0 and left or nil
     end
     -- coop xion recover [on|death|off]: the mode, kept until the next arrival. on and death set the failures to 0 and
     -- end a stop. With no word: the status part.

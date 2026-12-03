@@ -294,7 +294,7 @@ for _,t in ipairs(Enemy.TABLES) do
         AddRow=function() error('never AddRow on an SB table') end})
 end
 -- Two tables this batch never writes, not loaded: they must not stop it (the title's batch keeps a save parked in the
--- dungeon loading with its camp rows).
+-- area loading with its camp rows).
 tables.LevelTargetFilter,tables.TheaterSelectDataTable=nil,nil
 local gameplay=object({GetWorldDeltaSeconds=function() return 0.02 end})
 StaticFindObject=function(path)
@@ -473,8 +473,8 @@ t40.InitActivate=1
 -- A v1 pak: the checks line says so, then the refusal; back on v5 the rows and the travel are the same.
 put(LOGIC)
 ok,why=mx.command(); assert(ok==false and why:find('^coop mxiii needs the v5 zMXIII_P test pak: ') and #probes==3,why)
-assert(logged('; test pak v1 (no DLC02_10_EnvS point in its .ucas: the camp has no objects; arrival at the dungeon '
-    ..'start, 40368 35663 -846)'))
+assert(logged('; test pak v1 (no DLC02_10_EnvS point in its .ucas: the camp has no objects; arrival at the start of '
+    ..'the area, 40368 35663 -846)'))
 put5(LOGIC)
 ok,why=mx.command(); assert(ok and #probes==4,tostring(why))
 
@@ -532,7 +532,7 @@ follow.probe=nil
 assert(#asked==asks and #looked==lookups,'No rows, no lookup')
 -- The arrival makes DLC02_00_Camp_00 her respawn camp, so coop mxiii keeps the travel camp she respawns at when it asks
 -- its travel, and leave takes that one first while the read lists it, then the one she respawns at, then the read's
--- first. A coop mxiii with no read or in the dungeon (her respawn camp in no travel table) keeps the one it has.
+-- first. A coop mxiii with no read or in Matrix XIII (her respawn camp in no travel table) keeps the one it has.
 follow.list,follow.rested={'Xion_Camp_10_01','DED10_Camp_07','ME01_Camp_03'},'DED10_Camp_07'
 ok,why=mx.command(); assert(ok and #probes==9 and probes[9][1]=='DLC02_00_Camp_00',tostring(why))
 for _,read in ipairs({false,true,'flow'}) do

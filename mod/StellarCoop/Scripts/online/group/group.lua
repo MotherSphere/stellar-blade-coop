@@ -15,12 +15,15 @@
 -- in-place respawn (no camp warp, no zone reset, full health and the recovery items refilled as at a camp), once per
 -- death; pc:ServerRequest_ActorRevival(me, false) only if our life state did not move 2 s later (no read of 1 or 6 in
 -- between either) and every condition but the 3 s holds again. me is our EVE's GUID from the engine line. 2 s after the
--- last call, one line: life, HP and the death screen before and after, and whether the EVE pawn is the same. A death
--- screen that still plays once our life state reads 1 or 6 is hidden (visibility Hidden, as Survival Protocol hides its
--- parts) and shown again as it was at the next death, once our life is no longer read (no session), once the revive is
--- off for the run, or at coop off (stop()). Its visibility before and its address stay in coop-death-screen.txt while
--- it is hidden. The first tick of the next Lua load (Ctrl+R) takes the screen over from it while SB's death screen has
--- that address and reads Hidden, then shows it at the same moments. A Lua error turns the revive off for the run.
+-- last call, one line: life, HP and the death screen before and after, and whether the EVE pawn is the same. Just
+-- before it, once our life state reads 1 or 6 outside SBO Xion, the death screen is told its revival ended
+-- (NotifyBlueprint FinishComaRevivalAnimation, revived() below) with one log line, so SB gives back the mouse cursor
+-- it holds. A death screen that still plays once our life state reads 1 or 6 is hidden (visibility Hidden, as
+-- Survival Protocol hides its parts) and shown again as it was at the next death, once our life is no longer read
+-- (no session), once the revive is off for the run, or at coop off (stop()). Its visibility before and its address
+-- stay in coop-death-screen.txt while it is hidden. The first tick of the next Lua load (Ctrl+R) takes the screen
+-- over from it while SB's death screen has that address and reads Hidden, then shows it at the same moments. A Lua
+-- error turns the revive off for the run.
 -- Notices: the wait (the friend can revive us) once per death, once everything but the distance holds; the revived line
 -- after a revive. A link that drops starts the 3 s again.
 -- The friend's side, for each member past the handshake whose game can make the call: her down notice once per death
@@ -45,6 +48,12 @@
 -- each other member in one is said once a stay, then back once her type reads public (1); no vitals and type 0 keep
 -- the last state. The revive waits while we are in one and leaves out a member in one. The guest asks no cutscene
 -- pause while the host or she is in one. Her down notice waits while either side is in one.
+-- SBO Xion (world/maps/sboxion; the engine line's area=Zone_SBO_Xion): its zone row has type 5 for SB's arrival rules
+-- only, so while we stand there it is no solo area for us nor for a member whose ghost is on our map. A member
+-- whose ghost is on its map gets no solo notice from us either. The shared fight does not run there (the native part
+-- pauses it in a solo zone), so the revive and the down notice take a co-op save in place of its boss=0. Any member
+-- can be revived there, the host and the pair or not. The wait notice then gives sboxion's own respawn wait
+-- (o.xion_wait, when it answers). No return offer: SB refuses its spot warp in a type-5 zone.
 -- coop revive test, the solo probe: refused while linked, it makes the same call at the death screen with life 3 to 5,
 -- with the same lines (online/group/commands.lua runs it on a co-op save only).
 -- During a Night Operation run (o.night()), the run owns the revive (online/modes/nightop/run.lua): the 3 s rule and
@@ -83,12 +92,30 @@ local RECENT,AUTO,PAUSE=10,5,10
 -- ESBZoneType 2 to 6 (Zone_TrainningRoom, Zone_SpiritRoom, Zone_TestZone, Zone_BossChallenge, Zone_Nikke; its value
 -- table at 0x145e29730 on 26123051) to ui/text's group.places.
 local PLACE={[2]='training',[3]='spirit',[4]='test',[5]='boss',[6]='nikke'}
+-- SBO Xion's map as core/unreal.lua's map_of gives it (world/maps/sboxion/data.lua's D.MAP).
+local XION_MAP='/game/sbo_world/xion_p'
 local ACROSS,UP,NEAR=200,100,300 -- cm: her ghost from our EVE across and up or down; our EVE from hers, for our revive.
 local LOOK=10 -- s between two lookups of the death screen while it is not found.
 local HIDDEN=2 -- ESlateVisibility Hidden.
 -- Camp rests, s: alive before a type-2 start of ours counts, also the guard after our own ResetZone call; the retry
 -- step; the wait for a busy game; starts after one call that stop the calls; their window; a zone just reset.
 local CALM,RETRY,GIVE_UP,STOP_N,STOP_S,SAME=10,1,60,3,30,30
+-- Copy of world/maps/sboxion/engine.lua's Engine.revived, made for the revive's result (online/group owns it).
+-- revived(s): tells SB's death screen widget s that its revival animation ended, the event SB's own revival closes
+-- it with. The in-place respawn plays no such animation, so the dead HUD keeps its hold on the mouse cursor.
+-- SBUserWidget::NotifyBlueprint (exec 0x1427e3920) reads one FString and hands it to 0x142537100. That first offers
+-- it to the widget's blueprint (ConsumeNotifyBlueprint, FName at 0x146f825b8). If the blueprint does not consume it,
+-- the event is queued for the widget's logic. The dead HUD's handler 0x141e46350 compares it with six names. For
+-- FinishComaRevivalAnimation (FString at 0x146f4d628) it calls the widget's release 0x142538e50, then sets its own
+-- state (+0xb0) to 0 through 0x141e46b70. The release acts only while the widget holds the cursor (flags +0x5a1 and
+-- +0x5bc set) and clears +0x5bc. true when the call was made, nil with no widget. Read on build 26123051. It has not
+-- run in game: what the blueprint does with the event is not readable in Ghidra.
+local REVIVED='FinishComaRevivalAnimation'
+local function revived(s)
+    if not s then return nil end
+    s:NotifyBlueprint(REVIVED)
+    return true
+end
 local function alive(m) return m~=nil and (m.life==1 or m.life==6) and m.hp>0 end
 local function down(m) return m~=nil and (m.life>=3 and m.life<=5 or m.hp==0 and m.max_hp>0) end
 local why=U.why
@@ -104,7 +131,8 @@ end
 -- o: {link=, puppet=, settings= (revive, cutscene_wait, follow_host, follow_key), tell(build), name(words, name) (that
 -- name cleaned, or with none the slot-0 member's, else the words' friend), log(text), night() (a Night Operation run
 -- is on; nil: never), ghost(k) (ghost slot k's puppet, 1 to 6, or nil), go(id) (online/group/travel.lua's spot warp
--- next to member id: true, or false and why), paused() (the game paused, in photo mode or in a menu)}.
+-- next to member id: true, or false and why), paused() (the game paused, in photo mode or in a menu), xion_wait() (the
+-- s world/maps/sboxion's death respawn waits for a friend's revive, or nil while it is off)}.
 function G.new(o)
     local link,puppet,settings,log=o.link,o.puppet,o.settings,o.log
     local function tell(key,name,...) -- Her name first, then the other arguments of the word.
@@ -166,8 +194,12 @@ function G.new(o)
         if h then return member(h.id) end
         for _,m in ipairs(link.members()) do if m.slot==0 then return member(m.id) end end
     end
-    -- A solo area on our side, or on member m's (her vitals' zone type; none read: not hers).
+    -- We stand in SBO Xion (world/maps/sboxion/data.lua's D.ZONE).
+    local function xion() return select(2,link.zone())=='Zone_SBO_Xion' end
+    -- A solo area on our side, or on member m's (her vitals' zone type; none read: not hers). None in SBO Xion: a
+    -- member on our map there is in SBO Xion too.
     local function away(m)
+        if xion() then return false end
         return Link.solo((link.zone())) or (m~=nil and m.vit~=nil and Link.solo(m.vit.zone))
     end
     local function same_map(ghost)
@@ -182,10 +214,13 @@ function G.new(o)
     end
     local function boss_free() return (link.fight() or ''):find(' boss=0',1,true)~=nil end
     local function coop_save() return ('\n'..(link.status() or '')):find('\nslot=coop ',1,true)~=nil end
-    -- A member whose own game can make the revive's call: outside an online session any, in one the host or the pair.
+    -- The revive may run: in SBO Xion on a co-op save, elsewhere while the shared fight reads boss=0.
+    local function free() if xion() then return coop_save() end return boss_free() end
+    -- A member whose own game can make the revive's call: outside an online session any, in one the host or the pair,
+    -- in SBO Xion any.
     local function revivable(m)
         local h=link.host()
-        return not h or m.id==h.id or m.id==h.pair
+        return xion() or not h or m.id==h.id or m.id==h.pair
     end
     -- The screen we hid comes back as it was.
     local function show(reason)
@@ -223,7 +258,7 @@ function G.new(o)
         if life.state<3 or life.state>(probe and 5 or 3) then return 'life '..life.state end
         local near={} -- The members alive on our map, outside a solo area.
         if not probe then
-            if Link.solo((link.zone())) then return 'solo area' end
+            if Link.solo((link.zone())) and not xion() then return 'solo area' end
             local list=mates()
             if not list[1] then return 'no friend linked' end
             local up,solo=false,false
@@ -237,8 +272,9 @@ function G.new(o)
             end
             if not up then return 'friend not alive' end
             if not near[1] then return solo and 'friend in a solo area' or 'friend on another map' end
-            if not boss_free() then
-                return (link.fight() or ''):find(' boss=',1,true) and 'boss fight' or 'no shared fight'
+            if not free() then
+                return xion() and 'not a co-op save'
+                    or (link.fight() or ''):find(' boss=',1,true) and 'boss fight' or 'no shared fight'
             end
         end
         local line=engine()
@@ -301,6 +337,13 @@ function G.new(o)
         local a,b=snapshot(),d.before
         local up=a.life==1 or a.life==6
         local screen_now=a.screen
+        -- SB's death screen still holds the mouse cursor: told its revival ended. A raise keeps the result. In SBO Xion
+        -- world/maps/sboxion tells it (its recovery sees the death end before its own call).
+        if up and not xion() then
+            local ok,told=pcall(revived,death_screen())
+            log('revive: death screen '..(ok and told and 'told its revival ended' or 'not told its revival ended: '
+                ..(ok and 'no widget' or why(told))))
+        end
         if up and a.screen=='up' then
             local s=death_screen()
             hidden={widget=s,was=s:GetVisibility()}
@@ -348,7 +391,8 @@ function G.new(o)
         end
         if (not reason or reason=='friend far') and not d.waited then
             d.waited=true
-            tell('wait',by)
+            local secs=xion() and o.xion_wait and o.xion_wait()
+            if secs then tell('wait_xion',by,secs) else tell('wait',by) end
         end
         if reason then d.since=nil; return end
         d.since=d.since or now
@@ -365,7 +409,7 @@ function G.new(o)
                     hers[m.id]=h
                     local life=link.life()
                     local ours_down=life and life.state>=3 and life.state<=5
-                    if not h.said and not ours_down and same_map(m.ghost) and boss_free() and not away(m) then
+                    if not h.said and not ours_down and same_map(m.ghost) and free() and not away(m) then
                         h.said=true
                         if not night() then tell('down',m.name) end -- The run gives its own: her key, not 3 s near.
                     end
@@ -384,6 +428,7 @@ function G.new(o)
     end
     -- Why the return cannot go toward member m now, or nil.
     local function why_not(m)
+        if xion() then return 'SBO Xion has no spot warp' end
         if not alive(m.vit) then return 'they are down' end
         if not same_map(m.ghost) then return 'they are on another map' end
         if away(m) then return 'a solo area on their side or ours' end
@@ -469,14 +514,15 @@ function G.new(o)
     end
     -- Each other member's stay in a solo area, from her vitals' zone type: said once on the way in, back once a public
     -- type (1) reads after it; no vitals and type 0 keep the last state. Nothing is said while we stand in SBO Xion
-    -- (world/maps/sboxion/data.lua's D.ZONE): its type 5 is for SB's arrival rules, and both players meet there.
+    -- (world/maps/sboxion/data.lua's D.ZONE) or while her ghost's map is SBO Xion's (its D.MAP): its type 5 is for SB's
+    -- arrival rules. Players meet there.
     local function stays()
         local seen={}
-        local xion=select(2,link.zone())=='Zone_SBO_Xion'
+        local here=xion()
         for _,m in ipairs(mates()) do
             seen[m.id]=true
             local t=m.vit and m.vit.zone
-            if Link.solo(t) and not solos[m.id] and not xion then
+            if Link.solo(t) and not solos[m.id] and not here and m.ghost.her_map()~=XION_MAP then
                 solos[m.id]=true
                 o.tell(function(w) return w.group.solo:format(o.name(w,m.name),w.group.places[PLACE[t]]) end)
             elseif t==1 and solos[m.id] then

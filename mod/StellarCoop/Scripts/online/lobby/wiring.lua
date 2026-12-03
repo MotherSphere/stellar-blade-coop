@@ -7,7 +7,7 @@
 return {
 uses={'online.modes.nightop','eve','online.session','online.modes.scoreattack','online.modes.race'},
 exports={'sbo','halls','lobby_room','lobby_key','seat_hint','arrival_pass','lobby_pass','hud_pass','lobby',
-    'lobby_last'},
+    'lobby_last','match_hour'},
 new=function(M)
 local print,log=M.print,M.log
 local U=require('core.unreal')
@@ -52,6 +52,9 @@ if M.link then
         ask=function(line) return M.ask(line)() end,gate=function() return M.sbo.gate() end})
     -- The lobby pak gate's inputs: SB/Content/Paks from the mod folder and the file reader; the hall rows' ok().
     -- While Night Operation is off, the recruiter's run refuses; while EVE's cut moves are off, a seat's sit does.
+    -- A private match's pinned minute of the game day (its owner's kHourKey through the link line), nil for none:
+    -- world.daynight draws that hour while we are in its lobby.
+    M.match_hour=function() return M.link.hour() end
     M.sbo=require('online.lobby.sbo').new({link=M.link,settings=M.settings,
         recruiter=setmetatable({run=function(...)
             if M.off_modules['online.modes.nightop'] then return false,
@@ -240,9 +243,10 @@ end,
 build={
 screens=function(M,Ui)
     -- The lobby's view keeps our last match request ('search', 'create', or 'join' from the code box), when its Code
-    -- row copied the code, and the map picked on C for a Private match ('random' or a hall's key, for this Lua load).
-    -- mode: the mode picked on B ('ffa', 'scoreattack' or 'race', nil: the model's default) for this Lua load.
-    local last,copied_at,room,mode=nil,nil,'random',nil
+    -- row copied the code, and the map and hour picked on C for a Private match ('random' or a hall's key; 'clock' or
+    -- a minute of the game day; for this Lua load). mode: the mode picked on B ('ffa', 'scoreattack' or 'race', nil:
+    -- the model's default) for this Lua load.
+    local last,copied_at,room,hour,mode=nil,nil,'random','clock',nil
     -- Score attack's round (online.modes.scoreattack) and the Doro race's match round (online.modes.race) while their
     -- module is on, nil while it is off or has no link.
     local score=require('main.loader').get(M,'online.modes.scoreattack','scoreattack')
@@ -260,12 +264,13 @@ screens=function(M,Ui)
             code=(M.link.code()),
             me={id=(M.link.saves() or {}).steamid,name=M.link.me()},owner=M.link.owner(),last=last,copied_at=copied_at,
             now=os.clock(),version=version,proto=tonumber(proto),settings=M.settings,halls=M.sbo.hall()~='xion',
-            room=room,pick=mode,sa=sa and {pick=sa.pick()} or nil,dr=dr and {pick=dr.pick()} or nil}
+            room=room,hour=hour,pick=mode,sa=sa and {pick=sa.pick()} or nil,dr=dr and {pick=dr.pick()} or nil}
     end
     local function act(a)
         if a.request then -- Search (with the SBO lobby's room and hall words), Private, Cancel, and C's mute rows.
             local ok,why
-            if a.lobby and a.request:find('^match create') then ok,why=M.sbo.create(a.request,room) -- On C's map.
+            if a.lobby and a.request:find('^match create') then -- On C's map, at C's hour.
+                ok,why=M.sbo.create(a.request,room,math.tointeger(tonumber(hour)))
             else ok,why=M.link.request(a.lobby and a.request..' '..M.sbo.lobby_words() or a.request) end
             M.report(ok,why)
             local word=a.request:match('^match %a+') or a.request:match('^join')
@@ -285,6 +290,7 @@ screens=function(M,Ui)
         elseif a.copy then
             if M.run('copy') then copied_at=os.clock() end
         elseif a.set=='room' then room=a.value -- Not a coop-settings.txt setting: menu.set knows no such key.
+        elseif a.set=='hour' then hour=a.value -- Nor this one.
         elseif a.mode then mode=a.mode -- Not a coop-settings.txt setting either.
         elseif a.cycle=='race' then -- The host's track pick: Random, then each track the room offers.
             local r=race()
