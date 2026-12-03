@@ -136,6 +136,22 @@ return run('layout', {
         Layout.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Round 20 review: forget (closet/equip/page.lua as the Equipment page goes) drops Layout.stars' kept panel: a panel
+    -- at the old one's address is walked again, within Layout.GAP s too.
+    forget_drops_the_kept_stars = function()
+        local clock, t = Layout.clock, 200
+        Layout.clock = function() return t end
+        local good, why = pcall(function()
+            local d, grade, _, walks = sb_panel()
+            eq(Layout.stars(d)[1], grade) eq(Layout.stars(d)[1], grade) eq(walks(), 1, 'kept')
+            make(false).forget()
+            local e, eg, _, ewalks = sb_panel()
+            e.GetAddress = d.GetAddress -- A new panel at the old one's address within Layout.GAP s.
+            eq(Layout.stars(e)[1], eg, "the new panel's star") eq(ewalks(), 1, 'walked again')
+        end)
+        Layout.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B37 stars (run34: our tiles and Custom rows drew the three stars of SB's last item; the stars' widget is
     -- Blueprint data): with coop closet debug on, a Layout.LEARN s after the first send of a Lua load, WB_DetailSelect's
     -- whole tree is dumped once: each widget's depth, name, class, visibility, a text's text and an image's brush.

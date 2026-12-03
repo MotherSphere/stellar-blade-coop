@@ -303,8 +303,12 @@ function Layout.new(o)
         if s.now==s.sb then return false end
         return send(d,s.sb,cause,bug)
     end
-    -- The pause menu went: its panel's state is no longer known (the hook stays).
-    function self.forget() s.at,s.now,s.sb,s.ours,s.touched,s.learn,s.dump=nil,nil,nil,false,false,nil,nil end
+    -- The pause menu went: its panel's state is no longer known (the hook stays). Round 20 review: Layout.stars' kept
+    -- panel and stars go with it (no engine call).
+    function self.forget()
+        s.at,s.now,s.sb,s.ours,s.touched,s.learn,s.dump=nil,nil,nil,false,false,nil,nil
+        stars={}
+    end
     return self
 end
 
