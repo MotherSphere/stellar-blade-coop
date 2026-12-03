@@ -817,8 +817,9 @@ function Travel.new(o)
             end
             if Link.solo(link.zone()) then
                 -- world/maps/sboxion/engine.lua's Engine.put, by UE reflection on build 26123051: K2_TeleportTo (exec
-                -- 0x1446b65a0, which calls AActor::TeleportTo 0x143f60390 through vtable +0x548 with no test and no
-                -- check), then StopMovementImmediately on CharacterMovement (exec 0x14488dd80, vtable +0x440).
+                -- 0x1446b65a0, which calls AActor::TeleportTo 0x143f60390 through vtable +0x548 with the last two
+                -- arguments 0: the engine's spot test 0x1442cd4e0 stays on, so the call can refuse), then
+                -- StopMovementImmediately on CharacterMovement (exec 0x14488dd80, vtable +0x440).
                 local ok,e=pcall(function()
                     local eve=U.valid(P.her())
                     if not eve then return 'no EVE (a load)' end

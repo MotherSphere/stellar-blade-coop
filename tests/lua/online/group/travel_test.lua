@@ -1056,6 +1056,15 @@ run(t,0.25)
 assert(#W.said==0 and logged('travel spot: SB took the travel'),last(W.logs))
 ok,why=t.place(1,2,3,0)
 assert(not ok and why=='the last travel was under 10 s ago' and #W.requests==1)
+-- Its warp never starts (refused:stuck): the log only, then no place on this map until she is on another.
+W.travel='refused:stuck'
+run(t,10)
+ok,why=t.place(1,2,3,0)
+assert(not ok and why=='the last warp never started on this map' and #W.said==0 and #W.requests==1,tostring(why))
+W.me={at={X=0,Y=0,Z=0},map='/game/art/bg/worldmap/level_p/f01'}
+run(t,0.25)
+W.travel='idle'
+assert(t.place(1,2,3,0)==true and #W.requests==2)
 -- Inside a solo area (SBO Xion, a Boss Challenge zone): K2_TeleportTo then StopMovementImmediately, no request.
 for _,area in ipairs({'Zone_SBO_Xion','Zone_BossChallenge_X'}) do
     t=solo_world(function(w) w.zonetype,w.area=5,area end)
