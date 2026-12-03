@@ -190,8 +190,10 @@ function Economy.new(o)
         return points()
     end
     -- world.raids' ledger lines (raid<tier>@<day>#<id> and raidback<tier>#<unix> paid, raidwarp<tier>#<unix> spent):
-    -- the new total; a key already done or pending gives the wallet total and the ledger's why (already paid or already
-    -- bought), so a retry counts as done. Else nil or false and why (Ledger.UNWRITTEN third, true on a file error).
+    -- the new total; a key whose line is done gives the wallet total and the ledger's why (already paid or already
+    -- bought), so a retry counts as done. A line not done after settle() (pending, dropped, unclear) gives nil and
+    -- try again: a dropped line no longer blocks the key. Else nil or false and why (Ledger.UNWRITTEN third, true on a
+    -- file error).
     local function raid_step(kind,least)
         return guard(function(key,amount)
             if type(key)~='string' or #key>80 or not key:match('^raid[%w@#%-]+$') then
@@ -204,9 +206,16 @@ function Economy.new(o)
             if nb then return nil,nb end
             local id,index=self.ids()
             if not id then return nil,index end
-            local total,why,mark=ledger(id,index)[kind](key,amount)
+            local L=ledger(id,index)
+            local total,why,mark=L[kind](key,amount)
             if total then return total end
             if why=='already paid' or why=='already bought' then
+                L.settle()
+                local done=false
+                for _,e in ipairs(Contract.ledger(read(ledger_name(id,index)))) do
+                    if e.kind==kind and e.key==key and e.state=='done' then done=true end
+                end
+                if not done then return nil,'a payout or purchase is still being settled: try again in a moment' end
                 local n,pw=points()
                 if n then return n,why end
                 return nil,pw

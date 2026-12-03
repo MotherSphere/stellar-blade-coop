@@ -617,6 +617,18 @@ assert(n==50 and nw=='already paid' and f.wallet==50,tostring(nw))
 assert(f.e.raid_pay('raid2@2026-12-03#7656-2-1733-1',50)==100)
 assert(f.files[L]=='spend raidwarp2#100 10 50 done\npay raidback2#100 10 40 done\n'
     ..'pay raid2@2026-12-03#7656-2-1733-1 50 50 done\n',f.files[L])
+-- a retry while the key's line is pending counts as done only once settle() makes it done; a dropped line says try
+-- again and the next retry spends anew
+local keep=f.files[L]
+f.files[L]='spend raidwarp3#1 10 110 pending\n'
+n,nw=f.e.raid_spend('raidwarp3#1',10)
+assert(n==100 and nw=='already bought' and f.files[L]=='spend raidwarp3#1 10 110 done\n',tostring(nw))
+f.files[L]='spend raidwarp3#2 10 100 pending\n'
+n,nw=f.e.raid_spend('raidwarp3#2',10)
+assert(n==nil and nw:find('still being settled',1,true) and f.wallet==100,tostring(nw))
+assert(f.files[L]=='spend raidwarp3#2 10 100 dropped\n',f.files[L])
+assert(f.e.raid_spend('raidwarp3#2',10)==90 and f.wallet==90)
+f.files[L],f.wallet=keep,100
 for _,bad in ipairs({{'wt-1',3},{'raid 1',3},{'raid1#1\n',3},{'raid1#1',-1},{'raid1#1',1.5},{nil,3},
     {'raid'..string.rep('1',80),3}}) do
     ok,said=f.e.raid_pay(bad[1],bad[2])

@@ -36,7 +36,8 @@ function Run.new(o)
     local drop=true -- coop-sp-request.txt is to go: at the Lua load (one a crash left) and after each run.
     local ended_at=nil -- The sprun line's asks when a trip of this Lua load ended: not taken up again by the tick.
     local said_drop=nil -- The last removal's why, logged once.
-    local out=false -- leave()'s way out of SBO Xion settled (left()).
+    local out=false -- leave()'s way out of SBO Xion settled, or an arena trip over (left()).
+    local out_why=nil -- The last leave()'s failure after its ask (left()'s second value).
 
     local function line() return Enemy.parse(o.status(),'sprun') end
     -- The native part's trip: 'run' (SB's entry returned 1, no way back asked yet), 'back' (SB's reload under way)
@@ -51,6 +52,8 @@ function Run.new(o)
         o.log(why and 'run over: '..why or 'run over: EVE is back on the co-op save')
         local s=line()
         ended_at=s and s.asks
+        -- world.raids waits on left(): a failed leave says why, an arena trip that ended is over.
+        if t.leave then out_why=why elseif t.kind=='raid' then out=true end
         t={phase='idle',why=why}
         drop=true
     end
@@ -146,6 +149,7 @@ function Run.new(o)
         local run,rw=o.economy.run_id()
         if not run then return false,rw end
         t={phase='idle',tier=tier,role=role,kind=kind,stage=entry.stage,run=run}
+        out,out_why=false,nil -- A new trip: an earlier leave() or arena trip says nothing about it.
         local me=o.me()
         if me and me.map==XION then
             -- SB's save does nothing in SBO Xion: the reload brings EVE to the co-op save's place first.
@@ -165,7 +169,7 @@ function Run.new(o)
     -- world.raids' way out of SBO Xion (sp_raid's leave_xion): sprun back as start's, with no run after it. Outside
     -- SBO Xion nothing is asked and left() is true at once. True and what happens, or false and why.
     function self.leave()
-        out=false
+        out,out_why=false,nil
         local s=line()
         if t.phase~='idle' or native(s) then return false,BUSY end
         if o.off() then return false,'coop is off until the game restarts' end
@@ -187,8 +191,10 @@ function Run.new(o)
         t.phase='xion'
         return true,'EVE leaves SBO Xion for the co-op save'
     end
-    -- True once the last leave() brought EVE out of SBO Xion and Run.SETTLE s passed.
-    function self.left() return out end
+    -- True once the last leave() brought EVE out of SBO Xion and Run.SETTLE s passed, or once the last arena trip
+    -- (kind raid) ended, whatever its end. False while either goes on; false and why after a leave that failed after
+    -- its ask (a refusal, no answer, the title).
+    function self.left() return out,out_why end
     -- coop sp back, and the page's "Leave the run": the way back now. True and what happens, or false and why.
     function self.back()
         if t.phase=='idle' then
