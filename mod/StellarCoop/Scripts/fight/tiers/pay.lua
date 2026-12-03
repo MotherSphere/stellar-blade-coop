@@ -88,10 +88,14 @@ function Pay.new(io)
         if not s then return nil,why end
         return parse(text_of(s))
     end
-    -- Cap lines of the last hour only. A line from the future (the clock went back) counts as expired.
+    -- Cap lines of the last hour only. A line from the future (the clock went back) is moved to now: it counts for one
+    -- hour of the current clock and stays in the file. New line tables, so the cached state is not changed.
     local function prune(s,now)
         local keep={}
-        for _,c in ipairs(s.caps) do if c.t<=now and now-c.t<Pay.HOUR then keep[#keep+1]=c end end
+        for _,c in ipairs(s.caps) do
+            local t=math.min(c.t,now)
+            if now-t<Pay.HOUR then keep[#keep+1]={t=t,amount=c.amount} end
+        end
         s.caps=keep
     end
     local function used(s)
@@ -110,10 +114,11 @@ function Pay.new(io)
     end
     -- Respawn seeds paid in the last hour (0 to CAP).
     function self.used()
-        local s=edit()
+        local s=load()
         if not s then return 0 end
-        prune(s,io.now())
-        return used(s)
+        local c={caps=s.caps}
+        prune(c,io.now())
+        return used(c)
     end
     -- Seeds of the open events, not yet paid.
     function self.open()

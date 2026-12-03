@@ -103,12 +103,24 @@ assert(f.pay.used()==50)
 f.t=f.t+1
 assert(f.pay.used()==0)
 assert(f.pay.take(1,{ev(20,2,0,5,1)})[1].amount==2 and f.pay.used()==2)
--- the clock goes back: a cap line from the future does not count
+-- the clock goes back: a cap line from the future counts as now and stays in the file
 f.t=f.t-10
-assert(f.pay.used()==0)
+assert(f.pay.used()==2)
 f.t=f.t+10
 -- old cap lines leave the file
 assert(select(2,f.file:gsub('\ncap=',''))==1,f.file)
+
+-- a write while the clock is back keeps the cap: the next respawn kill still pays 0
+f=fake(nil)
+assert(f.pay.take(1,{ev(1,3,0,5,1)})[1].amount==3)
+for s=2,18 do f.pay.take(1,{ev(s,3,0,5,1)}) end
+assert(f.pay.used()==50)
+f.t=f.t-1
+assert(f.pay.take(1,{ev(19,1,0,6,1)})[1].amount==1) -- a first kill: forces a write
+f.t=f.t+1
+assert(f.pay.used()==50)
+assert(Pay.new(f.io).used()==50)
+assert(f.pay.take(1,{ev(20,3,1,5,1)})[1].amount==0)
 
 -- the batch: one ledger line wt-<n> per batch, done events leave the file
 f=fake(nil)
