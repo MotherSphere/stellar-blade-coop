@@ -104,12 +104,14 @@ function F.view(items)
     function lv:ClearListItems() call('ClearListItems'); self.items, self.sel = {}, nil end
     -- lv.offset: the scroll offset in rows (a part of a row too), lv.first its whole part. SetScrollOffset (logged as
     -- 'SetScrollOffset <x>') sets both at once, as the engine's next tick. lv.rows: the rows the view holds (nil: no
-    -- end). An offset that leaves room under the last item back-fills to items - lv.rows, 0 when all items fit.
+    -- end). An offset that leaves room under the last item back-fills to items - lv.rows, 0 when all items fit. With
+    -- lv.bEnableFixedLineOffset an offset lands at its whole part less lv.FixedLineScrollOffset (at least 0).
     function lv:SetScrollOffset(x)
         call('SetScrollOffset ' .. x)
-        local n, h = #self.items, self.rows
-        self.offset = math.max(0, x)
-        if h and n <= h then self.offset = 0 elseif h and self.offset + h > n then self.offset = n - h end
+        local n, h, fixed = #self.items, self.rows, self.bEnableFixedLineOffset and self.FixedLineScrollOffset
+        local function target(d) return fixed and math.max(0, math.floor(d) - fixed) or math.max(0, d) end
+        self.offset = target(x)
+        if h and n <= h then self.offset = 0 elseif h and self.offset + h > n then self.offset = target(n - h) end
         self.first = math.floor(self.offset)
     end
     function lv:SetScrollAnimationEnabled(b) call('SetScrollAnimationEnabled ' .. tostring(b)) end

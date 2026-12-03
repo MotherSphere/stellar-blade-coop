@@ -669,7 +669,8 @@ function RegionList.new(o)
     -- list's table view (+0x208's +0x420, at 0x143d4ca0c) and asks a layout refresh (FUN_142e28210). The view's tick
     -- (FUN_142e24f90) puts the target (FUN_142e274a0: the desired offset unless a fixed line offset is set, +0x408) in
     -- the offset (+0x418, at 0x142e2513b) at once while its scroll animation (+0x410, tested at 0x142e250e8) is off; the
-    -- panel's first line moves by the offset's fraction (its +0x348, at 0x142e251fb): the offset counts rows.
+    -- panel's first line moves by the offset's fraction (its +0x348, at 0x142e251fb): the offset counts rows. A fixed
+    -- line offset of SB's asset moves where our offset lands (fixed_of below).
     -- SetScrollAnimationEnabled (pair 0x1461eee50, exec 0x143d4c660) writes +0x410: off at the first set of a fill.
     -- B40 at the list's end (review of de823340: with the last row selected no click acted on the bottom 8 rows): past
     -- the last item the view's tick sets the offset its regeneration answers (SetScrollOffset FUN_142e27730 at
@@ -684,10 +685,32 @@ function RegionList.new(o)
     -- shortcut: a scroll by a part of a row that moves neither the selection nor the first drawn row is not seen (none
     -- of our input does: the run37 click line read our ListView v3, HitTestInvisible, so the wheel does not reach it);
     -- check the click line if a game check shows a wrong row.
-    local function lands(x,n,h)
+    -- B40 after a scroll (review of de823340: whether the offset counts whole rows in SB's list): UListViewBase's
+    -- RebuildWidget (FUN_143cb0190, at 0x143cb06d8) gives the view its scroll animation (+0x410) from
+    -- bEnableScrollAnimation (+0x114) and its fixed line offset (+0x400, set at +0x408: FUN_142e27790, 0x142e27796)
+    -- from FixedLineScrollOffset (+0x118) while bEnableFixedLineOffset (+0x115) [V Ghidra 26123051: params
+    -- 0x1461ef2e0, 0x1461ef318 and 0x1461ef350 of UListViewBase's 8 properties, ClassParams 0x1461ef060]. Our
+    -- ListView, SB's ListView_Inven, takes them from SB's asset. With the fixed line set the view's target is
+    -- max(0, floor(desired) - fixed) (FUN_142e274a0, 0x142e27523): our whole offset x lands at x - fixed. Read once a
+    -- fill: the fixed line, else nil. The three are logged once a Lua load.
+    local function fixed_of(lv)
+        local function read(k) local ok,v=pcall(function() return lv[k] end); if ok then return v end end
+        local on,at,anim=read('bEnableFixedLineOffset'),read('FixedLineScrollOffset'),read('bEnableScrollAnimation')
+        if not told.fixed then
+            told.fixed=true
+            log(('region list: our ListView reads bEnableFixedLineOffset %s, FixedLineScrollOffset %s, '..
+                'bEnableScrollAnimation %s (B40 after a scroll)'):format(tostring(on),tostring(at),tostring(anim)))
+        end
+        return on==true and tonumber(at) or nil
+    end
+    local function target(d,fixed)
+        if fixed then return math.max(0,math.floor(d)-fixed) end
+        return math.max(0,d)
+    end
+    local function lands(x,n,h,fixed)
         if n<=h then return 0 end
-        local e=math.max(0,x)
-        if e+h>n then e=n-h end
+        local e=target(x,fixed)
+        if e+h>n then e=target(n-h,fixed) end
         return e
     end
     local function follow(lv,t)
@@ -704,16 +727,17 @@ function RegionList.new(o)
         local base,full=f and f.x or 0,R.full
         local x=s<base and s or s>base+full-1 and s-full+1 or base
         if not f then
+            cur.fixed=fixed_of(lv)
             pcall(function() lv:SetScrollAnimationEnabled(false) end)
             once(('region list: our list scrolls in whole rows set to keep the selection in its %d whole rows; a click '..
                 'by layout reads the rows from that offset (B40 after a scroll)'):format(full))
         end
         lv:SetScrollOffset(x)
-        local n=tonumber(lv:GetNumItems()) or #cur.kept
-        local lo,hi=lands(x,n,(R.bottom[2]-R.y)/R.pitch),lands(x,n,(R.bottom[1]-R.y)/R.pitch)
+        local n,fixed=tonumber(lv:GetNumItems()) or #cur.kept,cur.fixed
+        local lo,hi=lands(x,n,(R.bottom[2]-R.y)/R.pitch,fixed),lands(x,n,(R.bottom[1]-R.y)/R.pitch,fixed)
         local e=math.floor(lo)==math.floor(hi) and math.floor(lo) or nil
         cur.fol,cur.off={s=s,t=t,x=x,lo=lo,hi=hi,e=e},nil
-        if lo~=x and not told.lands then
+        if lo~=target(x,fixed) and not told.lands then
             told.lands=true
             log(('region list: our offset %d lands at the list\'s end (%d rows): %s to %s; a click by layout reads '..
                 'the rows from both (B40 at the end)'):format(x,n,rows_text(lo),rows_text(hi)))

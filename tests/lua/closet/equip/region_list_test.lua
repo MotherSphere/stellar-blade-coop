@@ -463,6 +463,49 @@ return run('region_list', {
             end
         end
     end,
+    -- B40 after a scroll (review of de823340: SB's asset may give our ListView a fixed line offset): its three scroll
+    -- properties are logged once a Lua load. With bEnableFixedLineOffset our offset x lands at x less
+    -- FixedLineScrollOffset: a click by layout reads the rows from there, at the list's end too.
+    a_fixed_line_offset_moves_the_rows_a_click_reads = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local r, spy = make(p)
+        local many = {}
+        for i = 0, 29 do many[#many + 1] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many, nil, p.lv)
+        local lv = p.overlay.children[2]
+        lv.bEnableFixedLineOffset, lv.FixedLineScrollOffset, lv.bEnableScrollAnimation, lv.rows = true, 0.25, true, 8.4
+        while r.filling() do r.tick() end
+        local R = RegionList.ROWS
+        local x = R.x + R.w / 2
+        local function mid(i)
+            local off = lv.offset or 0
+            return (math.max(R.y, R.y + (i - off) * R.pitch) + R.y + (i + 1 - off) * R.pitch - R.gap) / 2
+        end
+        local function sweep(when)
+            for y = R.y, R.bottom[2], 4 do
+                local row = r.under(x, y)
+                if row then
+                    local at = (lv.offset or 0) + (y - R.y) / R.pitch
+                    eq(row.id, 'custom:' .. math.floor(at), when .. ': the row under y ' .. y)
+                end
+            end
+        end
+        lv.select(13) r.tick() r.tick()
+        eq(F.count('SetScrollOffset 6'), 1) eq(lv.offset, 5.75, 'our offset 6 lands a quarter row higher')
+        for i = 6, 13 do eq((r.under(x, mid(i)) or {}).id, 'custom:' .. i, 'row ' .. i .. ' under the offset 5.75') end
+        sweep('the offset 5.75')
+        lv.select(29) r.tick() r.tick()
+        eq(lv.offset, 20.75, "the list's end: back-filled, then a quarter row over its whole row")
+        for i = 21, 28 do eq((r.under(x, mid(i)) or {}).id, 'custom:' .. i, 'row ' .. i .. ' at the end') end
+        sweep("the list's end")
+        local said = {}
+        for _, m in ipairs(spy.logs) do if m:find('our ListView reads', 1, true) then said[#said + 1] = m end end
+        eq(#said, 1, 'one line a Lua load')
+        eq(said[1], 'region list: our ListView reads bEnableFixedLineOffset true, FixedLineScrollOffset 0.25, '
+            .. 'bEnableScrollAnimation true (B40 after a scroll)')
+    end,
     -- B40 round 4 (run36b 18:18:17: a click on the VIP Guard row wore it while SB's selection stayed on A_TK): the row a
     -- click found (under) becomes the selection; the open's hold puts the open's row back no more after it.
     a_click_selects_its_row = function()
