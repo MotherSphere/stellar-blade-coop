@@ -897,13 +897,14 @@ return run('region_list', {
         Debug.on = false
     end,
     -- Stars: an entry's first walk costs (2 to 4 ms in game, 3 ms a walk here): a tick stops at RegionList.BUDGET after
-    -- one entry; the next ticks read on (no rest) until every drawn entry hid its stars.
+    -- one entry; the next ticks read on (no rest) until every drawn entry hid its stars. No icon here: no regen, the
+    -- first set of drawn entries still hides its stars.
     the_star_walks_spread_over_ticks = function()
         F.reset()
         require('closet.debug').on = false
         local p = F.page({})
         local now = 0
-        local r = make(p, {clock = function() return now end})
+        local r = make(p, {clock = function() return now end, icon = function() return nil end})
         local many = {}
         for i = 1, 5 do many[i] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
         r.open('custom', many)

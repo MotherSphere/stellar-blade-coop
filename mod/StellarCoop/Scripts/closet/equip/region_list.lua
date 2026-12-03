@@ -910,15 +910,16 @@ function RegionList.new(o)
     -- entries (cur.gen); one line a Lua load says how many star Images an entry had. true while entries are left.
     local function unstar(lv)
         cur.starred=cur.starred or {}
+        local gen=cur.gen or 0 -- No regen yet: 0.
         local t0,last=clock(),nil
         for _,e in ipairs(displayed(lv)) do
             local at=address_of(e)
-            if at~=nil and cur.starred[at]~=cur.gen then
+            if at~=nil and cur.starred[at]~=gen then
                 -- An entry's first walk is about 2 to 4 ms: the next entry waits for the next tick once the time so far
                 -- and the last entry's reach RegionList.BUDGET.
                 local t1=clock()
                 if last and t1-t0+last>=RegionList.BUDGET then return true end
-                cur.starred[at]=cur.gen
+                cur.starred[at]=gen
                 local _,found=List.stars(e,true)
                 last=clock()-t1
                 once(found>0 and ("region list: SB's grade stars hidden on our entries (%d Image(s) an entry)"):format(
