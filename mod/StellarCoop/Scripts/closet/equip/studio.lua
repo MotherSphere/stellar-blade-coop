@@ -185,6 +185,15 @@ function Studio.new(o)
     -- its head pieces in one tick, its body in the next, as closet/dress.lua's restore does. headed: the choices whose
     -- head pieces went on this dress. wear_at: no first wear before this clock (a failed one waits Studio.FIND s).
     local headed,wait_pass,wear_at=nil,nil,-math.huge
+    -- Review of b7c0530e: the head pieces of a first look with no dress state given back (said once a Lua load).
+    local loose_said=false
+    local function loose_back()
+        pcall(head.give_back)
+        if not loose_said then
+            loose_said=true
+            log('studio: the head pieces of a first look with no body on given back (review of b7c0530e)')
+        end
+    end
     local function never() return false end
     -- A comrade on the studio (kind: closet/equip/comrades.lua's): its own dress (its pack outfit on its body component,
     -- the body only: no added parts, no head), its own options and colour painters (its parts never mix with EVE's or
@@ -553,8 +562,14 @@ function Studio.new(o)
     -- true at once: it goes on in the ticks (headed above), a failed wear tried again there.
     function self.show(c)
         if c==nil then
+            -- Review of b7c0530e: the head pieces of a first look whose body is not on yet have no dress state, so
+            -- dress.off() gives nothing back. They come off here (closet/dress.lua's restore guards the same case).
+            local loose=headed~=nil and not dress.plan()
             choices,headed=nil,nil
-            if live() then dress.off() end
+            if live() then
+                if loose then loose_back() end
+                dress.off()
+            end
             return true,'studio: SB look'
         end
         if not studio() then
@@ -906,7 +921,12 @@ function Studio.new(o)
                 end
             end
             lap('wear'); what='eve wear'; ok,why=dress.wear(choices); wore=wore or ok
-            if not ok then wear_at=clock()+Studio.FIND end
+            if not ok then
+                wear_at=clock()+Studio.FIND
+                -- Review of b7c0530e: a failed wear leaves no state to give the head tick's pieces back from. They
+                -- come off now. headed stays: the retry wears the head pieces and the body in one apply.
+                if headed~=nil then loose_back() end
+            end
         else
             lap('differs')
             if differs(a) then lap('again'); what='eve again'; ran_again=true; ok,why=dress.again() end

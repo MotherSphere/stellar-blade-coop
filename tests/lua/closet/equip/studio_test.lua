@@ -561,6 +561,40 @@ run('studio_test', {
         Fits.get = plan
         eq(path(w.s1.MeshBody), SUIT, 'tried again after it: worn')
     end),
+    -- Review of b7c0530e: show(nil) between the head tick and the body tick gives the head pieces back. The studio
+    -- dress has no state then, so its off gives nothing back.
+    show_nil_after_the_head_tick_gives_the_head_back = done(function()
+        local pass = 1
+        local w = world({split = true, pass = function() return pass end})
+        ok(w.studio.show({{fit = 'p.suit'}, {fit = 'h.hair', slots = {'Hair'}}}))
+        w.studio.tick()
+        pass = pass + 1; w.studio.tick()
+        eq(#w.head.list, 1, 'the head tick: the hair on') eq(path(w.s1.MeshBody), OWN, 'no body yet')
+        ok(w.studio.show(nil))
+        eq(#w.head.list, 0, 'show(nil): the hair given back')
+        eq(count(w, 'studio: the head pieces of a first look with no body on given back'), 1)
+    end),
+    -- Review of b7c0530e: a body wear that fails after the head tick gives the head pieces back. The retry after
+    -- Studio.FIND s wears the head pieces and the body in one tick.
+    a_failed_body_after_the_head_tick_gives_the_head_back = done(function()
+        local pass = 1
+        local w = world({split = true, pass = function() return pass end})
+        local Studio = require('closet.equip.studio')
+        local kept = w.assets[SUIT].Skeleton
+        ok(w.studio.show({{fit = 'p.suit'}, {fit = 'h.hair', slots = {'Hair'}}}))
+        w.studio.tick()
+        w.assets[SUIT].Skeleton = nil -- The suit's mesh has no skeleton yet: the body wear fails.
+        pass = pass + 1; w.studio.tick()
+        eq(#w.head.list, 1, 'the head tick: the hair on')
+        pass = pass + 1; w.studio.tick()
+        eq(path(w.s1.MeshBody), OWN, 'the body wear failed')
+        eq(#w.head.list, 0, 'its head pieces given back')
+        w.assets[SUIT].Skeleton = kept
+        w.now = w.now + Studio.FIND
+        pass = pass + 1; w.studio.tick()
+        eq(path(w.s1.MeshBody), SUIT, 'the retry: the body') eq(#w.head.list, 1, 'the hair in the same tick')
+        eq(path(w.s1.Mesh_Frindge), HAIR)
+    end),
     -- A slow step names itself: an EVE tick of Studio.SLOW s or more logs the time of each step it ran.
     a_slow_eve_tick_names_its_steps = done(function()
         local slow = {}
