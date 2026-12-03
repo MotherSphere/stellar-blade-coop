@@ -935,6 +935,54 @@ return run('region_list', {
         eq(hidden(), 5, 'every entry in the end (' .. ticks .. ' ticks)')
         ok(most <= 1, most .. ' entries walked in one tick')
     end,
+    -- Perf round 19 (review of round 18: the selected entry's name walk, our picture's walk and the stars' walks each
+    -- had their own budget in one tick): a tick's entry walks share one RegionList.BUDGET from the tick's start, so with
+    -- 3 ms walks one walk a tick. Our picture is still drawn white and every entry hides its stars in the end.
+    a_ticks_entry_walks_share_one_budget = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local now = 0
+        local r, spy = make(p, {clock = function() return now end,
+            icon = function(row) return "Texture2D'/G/" .. row.id .. "'" end})
+        local many = {}
+        for i = 1, 4 do many[i] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many)
+        local lv = ours(p).ListView_Inven
+        for _ = 1, 4 do now = now + 0.05; r.tick() end
+        local grades, shown, img = {}, {}, nil
+        for i = 1, 4 do
+            local grade, icon = F.panel('Image_Grade'), F.panel('Image_Icon')
+            grade.Brush = {ResourceObject = F.obj('grade_3')}
+            icon.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /G/custom:' .. i end})}
+            icon.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+            function icon:SetColorAndOpacity(c) self.ColorAndOpacity = c end
+            if i == 1 then img = icon end
+            local root = F.panel('Overlay')
+            root:AddChild(icon) root:AddChild(grade)
+            local count = root.GetChildrenCount
+            function root:GetChildrenCount() now = now + 0.003; return count(self) end -- A walk's cost.
+            grades[i] = grade
+            shown[i] = F.obj('Entry', {item = lv.items[i], IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+        end
+        function lv:GetDisplayedEntryWidgets() return shown end
+        lv.select(0)
+        local most = 0
+        for _ = 1, 30 do
+            local t0 = now
+            now = now + 0.05; r.tick()
+            most = math.max(most, now - t0 - 0.05)
+        end
+        ok(most <= RegionList.BUDGET + 1e-9, ('%.1f ms of entry walks in one tick'):format(most * 1000))
+        eq(img.ColorAndOpacity.R, 1, 'our selected picture drawn white')
+        local hidden = 0
+        for _, g in ipairs(grades) do if g.vis == 2 then hidden = hidden + 1 end end
+        eq(hidden, 4, 'every entry hid its stars')
+        local log = table.concat(spy.logs, ' | ')
+        ok(log:find("region list: a tick's entry walks (name, our picture, stars) share one RegionList.BUDGET", 1, true),
+            log)
+    end,
     -- Perf round 18 (run35: region 0.1 KB a pass idle on the Custom list): our list's and ListView's full names are
     -- checked once a RegionList.NAMED s (1 s), not each tick.
     still_ticks_read_full_names_once_a_second = function()
@@ -1036,7 +1084,8 @@ return run('region_list', {
         local e = F.obj('Entry', {item = lv.items[1], IsHovered = function() return false end,
             WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
         function lv:GetDisplayedEntryWidgets() return {e} end
-        now = now + 0.1; r.tick()
+        -- Perf round 19: the walk of the fake entries before (no TextBlock) rests RENAME s as one that named the row.
+        now = now + RegionList.RENAME; r.tick()
         local n = {}
         local function count(x, k)
             local f = x[k]

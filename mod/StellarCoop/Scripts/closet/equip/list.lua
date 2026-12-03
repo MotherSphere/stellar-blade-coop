@@ -420,6 +420,27 @@ local function each_widget(e,fn)
     local okr,r=pcall(root_in,e)
     if okr then go(r,0) end
 end
+-- Perf round 19 (review of round 18: List.lit walked the selected entry again at each selection, up to
+-- List.REBRUSH_CAP widgets): an entry's Images, found by one each_widget walk, kept by the entry's address while they
+-- live. List.stars and List.lit read them, so an entry is walked once for both.
+List.IMAGES={}
+local NONE={} -- Never written: an empty list to walk with no table made.
+local function cached(e)
+    local at=id_of(e)
+    local g=at~=nil and List.IMAGES[at] or nil
+    for _,w in ipairs(g or NONE) do if not U.valid(w) then return nil,at end end
+    return g,at
+end
+local function images_of(e)
+    local g,at=cached(e)
+    if g then return g end
+    g={}
+    each_widget(e,function(v,_,img) if img then g[#g+1]=v end end)
+    if at~=nil then List.IMAGES[at]=g end
+    return g
+end
+-- true when entry e's Images are known (no walk to read them).
+function List.known(e) return cached(e)~=nil end
 -- The object path of the texture Image v draws ('Texture2D /G/x' -> '/G/x'), or nil.
 local function res_full(v) return full(U.valid(v.Brush.ResourceObject)) end
 local function path_of(v)
@@ -465,7 +486,7 @@ function List.lit(e,icon,st,say)
     if not st.imgs then
         local path=type(icon)=='string' and (icon:match("^%w+'(.*)'$") or icon) or nil
         st.imgs={}
-        if path then each_widget(e,function(v,_,img) if img and path_of(v)==path then st.imgs[#st.imgs+1]=v end end) end
+        for _,v in ipairs(path and images_of(e) or {}) do if path_of(v)==path then st.imgs[#st.imgs+1]=v end end
     end
     local n=0
     for _,v in ipairs(st.imgs) do
@@ -502,11 +523,10 @@ function List.stars(e,hide,hid)
     if not (g or hide) then return 0,0 end -- Never hidden here: nothing to give back.
     if not g then
         g={}
-        each_widget(e,function(v,_,img)
-            if not img then return end
+        for _,v in ipairs(images_of(e)) do
             local ok,name=pcall(res_name,v)
             if ok and type(name)=='string' and name:find(List.GRADE) then g[#g+1]=v end
-        end)
+        end
         if at~=nil then List.GRADES[at]=g end
     end
     local n=0
@@ -637,37 +657,51 @@ function List.new(o)
     -- entries' walks run as a queue (walk_q, from walk_i) of List.BUDGET s a pass, at least one entry a pass.
     -- Perf round 18 (run35b 16:11:17: 'l_names 6.0', two entries of about 3 ms walked in one pass): the next entry
     -- waits for the next pass once the time so far and the last entry's walk reach List.BUDGET.
+    -- Perf round 19 (review of round 18: the stars' and the names' walks each had their own budget, so a new set of
+    -- drawn entries walked two entries in one l_names lap, about 6 ms): the entry walks of a tick (the stars', the
+    -- names', our lit picture's first one) share one List.BUDGET from the tick's start (wb.t0). One walk a tick at
+    -- least; the next waits once the time since the tick began and the last walk's reach the budget.
+    local wb={t0=-math.huge,n=0,last=0}
+    local function walk_room()
+        if wb.n==0 or List.clock()-wb.t0+wb.last<List.BUDGET then return true end
+        if not List.room_said then
+            List.room_said=true
+            log("equip: a tick's entry walks (stars, names, our picture) share one List.BUDGET, the rest next tick "..
+                '(perf round 19)')
+        end
+        return false
+    end
+    local function walked(t1) wb.n,wb.last=wb.n+1,List.clock()-t1 end
     local walk_q,walk_i,walk_said={},1,false
     local function walk_step()
-        local t0=List.clock()
         local n=0
         while walk_i<=#walk_q do
-            local t1=List.clock()
-            names.tree(walk_q[walk_i])
-            local now=List.clock()
-            walk_i,n=walk_i+1,n+1
-            if walk_i<=#walk_q and now-t0+(now-t1)>=List.BUDGET then
+            if not walk_room() then
                 if not walk_said then
                     walk_said=true
                     log(('equip: drawn entries walked %d a pass over List.BUDGET %.1f ms with the last walk counted, '..
-                        'the rest next pass (perf rounds 11, 18)'):format(n,List.BUDGET*1000))
+                        'the rest next pass (perf rounds 11, 18, 19: one budget for every walk of a tick)'):format(n,
+                        List.BUDGET*1000))
                 end
                 return
             end
+            local t1=List.clock()
+            names.tree(walk_q[walk_i])
+            walk_i,n=walk_i+1,n+1
+            walked(t1)
         end
     end
     -- Stars (List.stars): on a new set of drawn entries (star_q) each entry of our row hides SB's grade stars and each
     -- entry of SB's row gets back what was Hidden there. An entry's first walk is about 2 to 4 ms: the next entry
-    -- waits for the next read once the time so far and the last entry's reach List.BUDGET (star_i). One line a Lua load says how many star Images our
-    -- entry had.
+    -- waits for the next read once the tick's walks reach List.BUDGET (walk_room, star_i). One line a Lua load says
+    -- how many star Images our entry had.
     local star_q,star_i={},1
     local function star_step()
         local found,lib=pcall(U.find,ENTRY_LIB)
         if not (found and lib) then star_i=#star_q+1; return end
-        local t0,last=List.clock(),nil
         while star_i<=#star_q do
+            if not walk_room() then return end
             local t1=List.clock()
-            if last and t1-t0+last>=List.BUDGET then return end
             local e=star_q[star_i]
             star_i=star_i+1
             local ok,it=pcall(item_of,lib,e)
@@ -681,7 +715,7 @@ function List.new(o)
                         or "equip: no grade_<n> Image in our row's entry: SB's stars stay (coop closet debug on dumps it)")
                 end
             end
-            last=List.clock()-t1
+            walked(t1)
         end
     end
     local function stars_go() -- A raise ends this set's step, said once a Lua load.
@@ -1373,11 +1407,12 @@ function List.new(o)
     end
     -- B42 (List.lit): the selected entry of our row whose icon is a picture draws it white, at each change of the
     -- selection or of the drawn entries (name_rows), then at each read for List.LIT_FOR s (SB's selected style may come
-    -- over a few frames). The entry left behind keeps SB's style (List.lit). A still list reads nothing. With coop
-    -- closet debug on the first selected entry of ours is dumped once a Lua load (List.dump).
+    -- over a few frames). The entry left behind keeps SB's style (List.lit). A still list reads nothing but a walk the
+    -- budget made wait. With coop closet debug on the first selected entry of ours is dumped once a Lua load
+    -- (List.dump).
     local function light(lv)
         local now=List.clock()
-        if still_read or lk.s==last_sel and not lit_due and now>=lk.till then return end
+        if not lit_due and (still_read or lk.s==last_sel and now>=lk.till) then return end
         lit_due=false
         local s=last_sel or -1
         local n=self.native()
@@ -1402,7 +1437,14 @@ function List.new(o)
         if not entry then return end
         if Debug.on and not List.dumped then List.dumped=true; List.dump(entry,tostring(kind)..' list',log) end
         local ok,icon=pcall(icon_of,x)
-        if ok and List.picture(icon,placeholder(k.row)) then List.lit(entry,icon,lk,log) end
+        if not (ok and List.picture(icon,placeholder(k.row))) then return end
+        -- Perf round 19: the entry's first walk shares the tick's budget (walk_room); one that waits is due at the
+        -- next read, a still one too.
+        local walk=not lk.imgs and not List.known(entry)
+        if walk and not walk_room() then lit_due=true; return end
+        local t1=List.clock()
+        List.lit(entry,icon,lk,log)
+        if walk then walked(t1) end
     end
     -- On an open Nano Suit, comrade Clothes, Earring or Face Decorations list: our rows added when missing (none on
     -- Face Decorations), the detail panel written on ours; the kind.
@@ -1412,6 +1454,7 @@ function List.new(o)
     -- up count as input: review of fb992dc3).
     function self.tick(still)
         local t_tick=List.clock() -- Perf round 17: a fill step's budget counts the tick's reads before it.
+        wb.t0,wb.n,wb.last=t_tick,0,0 -- Perf round 19: the tick's entry walks share one budget from here.
         still_read=still==true
         local m=o.master and U.valid(o.master())
         if m and named(m,m_named)~=mname then self.forget(); mname,missing=m_named.full,{} end

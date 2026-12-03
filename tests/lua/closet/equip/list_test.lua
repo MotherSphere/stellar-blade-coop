@@ -1700,6 +1700,103 @@ return run('list', {
         List.clock, List.BUDGET = clock, math.huge
         if not good then error(why, 0) end
     end,
+    -- Perf round 19 (review of round 18: 'l_names 6.0' came back, the stars' and the names' walks each with its own
+    -- budget): on a new set of drawn entries of a keyed list the tick's entry walks share one List.BUDGET from the
+    -- tick's start, so with 3 ms walks one walk a tick; every entry is still walked in the end.
+    a_ticks_entry_walks_share_one_budget = function()
+        local clock, t = List.clock, 0
+        List.clock, List.BUDGET = function() return t end, BUDGET
+        local good, why = pcall(function()
+            F.reset()
+            local items = sb(6, 8)
+            items[2].ItemName = '<Item_BS_Bayonetta_01_Name>'
+            local p = F.page({items = items, focused = 1})
+            List.room_said = nil
+            local l, spy = make(p, {rows = function() return {{id = 'custom:a', text = 'A', fit = 'a'}} end})
+            l.tick()
+            local roots = {}
+            local entries = p.lv.GetDisplayedEntryWidgets
+            function p.lv:GetDisplayedEntryWidgets()
+                local out = entries(self)
+                for _, e in ipairs(out) do
+                    if not roots[e] then
+                        local root, grade = F.panel('Overlay'), F.panel('Image_Grade')
+                        grade.Brush = {ResourceObject = F.obj('grade_3')}
+                        root:AddChild(grade)
+                        local count = root.GetChildrenCount
+                        function root:GetChildrenCount() t = t + 0.003; return count(self) end -- A walk's cost.
+                        roots[e] = root
+                        e.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+                    end
+                end
+                return out
+            end
+            -- SB's sort: its rows in another order, the drawn entries made again.
+            local back = {}
+            for i = #p.lv.items, 1, -1 do back[#back + 1] = p.lv.items[i] end
+            p.lv.items = back
+            local most = 0
+            for _ = 1, 40 do
+                local t0 = t
+                t = t + 0.1; l.tick()
+                most = math.max(most, t - t0 - 0.1)
+            end
+            ok(most <= List.BUDGET + 1e-9, ('%.1f ms of entry walks in one tick'):format(most * 1000))
+            local hidden = 0
+            for _, root in pairs(roots) do if root.children[1].vis == 2 then hidden = hidden + 1 end end
+            ok(hidden >= 1, hidden .. " entries of our row hid their stars")
+            local log = table.concat(spy.logs, ' | ')
+            ok(log:find("equip: a tick's entry walks (stars, names, our picture) share one List.BUDGET", 1, true), log)
+        end)
+        List.clock, List.BUDGET = clock, math.huge
+        if not good then error(why, 0) end
+    end,
+    -- Perf round 19 (review of round 18: List.lit walked the selected entry again at each selection): an entry's
+    -- Images are read once while they live (List.IMAGES by the entry's address), for its stars and our picture alike.
+    an_entrys_images_are_walked_once = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(2, 9), focused = 5})
+            local l = List.new({master = function() return p.master end, log = function() end,
+                pass = function() return pass end, rows = function()
+                    return {{id = 'custom:a', text = 'A'}, {id = 'custom:b', text = 'B'}} end,
+                icon = function(row) return "Texture2D'/G/" .. row.id .. "'" end,
+                placeholder = function() return "Texture2D'/G/glyph'" end})
+            local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.05; l.tick() end end
+            read(3)
+            eq(ours(p.lv), 2)
+            local walks = {}
+            local function entry(item, path)
+                local img = F.panel('Image_Icon')
+                img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D ' .. path end})}
+                img.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+                function img:SetColorAndOpacity(c) self.ColorAndOpacity = c end
+                local root = F.panel('Overlay')
+                root:AddChild(img)
+                local e = F.obj('Entry', {item = item, IsHovered = function() return false end})
+                local tree = F.obj('WidgetTree', {RootWidget = root})
+                e.WidgetTree = setmetatable({}, {__index = function(_, k)
+                    if k == 'RootWidget' then walks[e] = (walks[e] or 0) + 1 end
+                    return tree[k] end})
+                return e, img
+            end
+            local ea, ia = entry(p.lv.items[3], '/G/custom:a')
+            local eb, ib = entry(p.lv.items[4], '/G/custom:b')
+            function p.lv:GetDisplayedEntryWidgets() return {ea, eb} end
+            read(3)
+            for _, i in ipairs({2, 3, 2, 3, 2}) do
+                p.lv.select(i)
+                if i == 2 then ia.ColorAndOpacity.R = 0.1 else ib.ColorAndOpacity.R = 0.1 end -- SB's selected style.
+                read(2)
+                eq((i == 2 and ia or ib).ColorAndOpacity.R, 1, 'our selected picture drawn white')
+            end
+            eq(walks[ea], 1, "our first row's entry walked once") eq(walks[eb], 1, "our second row's entry walked once")
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B42 (run35: Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
     -- draws our picture white (List.lit); no read on still reads. Review of round 18: the row left behind keeps SB's
     -- unselected style (no dark colour given back), at stop too. Stars: our row's entry hides its grade_<n> Image, SB's

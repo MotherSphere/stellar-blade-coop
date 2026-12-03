@@ -162,6 +162,17 @@ function RegionList.new(o)
         if cur then cur.gen,cur.regen_at,cur.de=(cur.gen or 0)+1,clock(),nil end
         pcall(function() lv:RegenerateAllEntries() end)
     end
+    -- Perf round 19 (review of round 18: name_selected's walk, light's and unstar's each ran with their own budget in
+    -- one tick): the entry walks of a tick share one RegionList.BUDGET from the tick's start (wb.t0). One walk a tick
+    -- at least; the next waits once the time since the tick began and the last walk's reach the budget.
+    local wb={t0=-math.huge,n=0,last=0}
+    local function room()
+        if wb.n==0 or clock()-wb.t0+wb.last<RegionList.BUDGET then return true end
+        once("region list: a tick's entry walks (name, our picture, stars) share one RegionList.BUDGET, the rest next "..
+            'tick (perf round 19)')
+        return false
+    end
+    local function walked(t1) wb.n,wb.last=wb.n+1,clock()-t1 end
     -- Perf round 13: the drawn entries read once a tick (top, the selected entry's name and the hover share them); a
     -- read outside a tick reads them now.
     local shown_buf=nil
@@ -851,12 +862,19 @@ function RegionList.new(o)
         local function done()
             cur.named_ok,cur.named_top,cur.named_gen,cur.named_till=k,cur.top,cur.gen,clock()+RegionList.RENAME
         end
-        for _,b in ipairs(texts_of(entry)) do
+        local t1=clock()
+        local texts=texts_of(entry)
+        walked(t1)
+        -- Perf round 19: a walk that names nothing rests as one that did (RENAME s or a change), not each tick: with
+        -- no blank TextBlock or several the walk ran at each tick (up to WALK_CAP widgets).
+        local gen=cur.named_gen
+        done()
+        for _,b in ipairs(texts) do
             local t=b.w
             local s=U.text(t:GetText()) or ''
             said[#said+1]=("%s='%s' %s"):format(U.text(t:GetFName()) or '?',s,b.shown and 'shown' or 'hidden')
             if b.shown then
-                if s==text then done(); return end -- The name shows.
+                if s==text then return end -- The name shows.
                 if s=='' then blank[#blank+1]=t end
             end
         end
@@ -869,10 +887,9 @@ function RegionList.new(o)
         if not t then return end
         cur.named={{w=t,full=full(t),was=t:GetText()}}
         t:SetText(FText(text))
-        if cur.named_gen~=cur.gen then
+        if gen~=cur.gen then
             once('region list: the selected entry named again after its entries were made again (B34)')
         end
-        done()
     end
     -- B42 (closet/equip/list.lua List.lit): the selected entry of ours whose row's icon is a picture draws it white, at
     -- each change of the selected row, its entry or the drawn entries (cur.gen), then at each tick for
@@ -885,7 +902,8 @@ function RegionList.new(o)
         local now=clock()
         local sel=U.valid(lv:BP_GetSelectedItem())
         local at=sel and address_of(sel)
-        if lk.at==at and lk.gen==cur.gen and now>=lk.till then return end
+        if lk.at==at and lk.gen==cur.gen and now>=lk.till and not lk.due then return end
+        lk.due=nil
         local entry=nil
         local found,lib=pcall(U.find,ENTRY_LIB)
         if at~=nil and found and lib then
@@ -907,24 +925,30 @@ function RegionList.new(o)
         local i=tonumber(lv:GetIndexForItem(sel)) or -1
         local k=i>=0 and cur.kept[i+1]
         local ok,icon=pcall(icon_of,sel)
-        if k and ok and List.picture(icon,placeholder(k.row)) then List.lit(entry,icon,lk,log) end
+        if not (k and ok and List.picture(icon,placeholder(k.row))) then return end
+        -- Perf round 19: the entry's first walk shares the tick's budget (room); one that waits is due at the next
+        -- tick (true: no rest).
+        local walk=not lk.imgs and not List.known(entry)
+        if walk and not room() then lk.due=true; return true end
+        local t1=clock()
+        List.lit(entry,icon,lk,log)
+        if walk then walked(t1) end
     end
     -- Stars (closet/equip/list.lua List.stars): each drawn entry of our list hides SB's grade stars once a set of drawn
     -- entries (cur.gen); one line a Lua load says how many star Images an entry had. true while entries are left.
     local function unstar(lv)
         cur.starred=cur.starred or {}
         local gen=cur.gen or 0 -- No regen yet: 0.
-        local t0,last=clock(),nil
         for _,e in ipairs(displayed(lv)) do
             local at=address_of(e)
             if at~=nil and cur.starred[at]~=gen then
-                -- An entry's first walk is about 2 to 4 ms: the next entry waits for the next tick once the time so far
-                -- and the last entry's reach RegionList.BUDGET.
+                -- An entry's first walk is about 2 to 4 ms: the next entry waits for the next tick once the tick's walks
+                -- reach RegionList.BUDGET (room, perf round 19).
+                if not room() then return true end
                 local t1=clock()
-                if last and t1-t0+last>=RegionList.BUDGET then return true end
                 cur.starred[at]=gen
                 local _,found=List.stars(e,true)
-                last=clock()-t1
+                walked(t1)
                 once(found>0 and ("region list: SB's grade stars hidden on our entries (%d Image(s) an entry)"):format(
                     found) or "region list: no grade_<n> Image in our entry: SB's stars stay (coop closet debug on "..
                     'dumps it)')
@@ -1051,6 +1075,7 @@ function RegionList.new(o)
             if not fine then once('region list: the selected entry not named: '..tostring(e)) end
             fine,e=pcall(light,lv)
             if not fine then once('region list: our picture not lit on the selected entry: '..tostring(e)) end
+            if fine and e then cur.calm=false end -- Its walk waits for the next tick.
             -- A tick that put rows in, read icons or made the entries again hides no stars; entries left keep the
             -- next ticks reading (no rest).
             if not busy then
@@ -1064,6 +1089,7 @@ function RegionList.new(o)
         panel_write(row or #cur.kept==0 and cur.empty or nil)
     end
     function self.tick(still)
+        wb.t0,wb.n,wb.last=clock(),0,0 -- Perf round 19: the tick's entry walks share one budget from here.
         if cur then cur.in_tick,cur.de=true,nil end
         local fine,e=pcall(tick,still)
         if cur then cur.in_tick,cur.de=false,nil end
