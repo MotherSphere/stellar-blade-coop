@@ -729,8 +729,11 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   each pass, hidden on the title screen), a valid photo in the engine line making the host's claim and board, the photo
   words after the selfie mode, a fault answer's notice, the `coop off` stop with no line and the ask taken back, the
   guard on the pass line, `photohunt=off` and a save that is not a co-op one refusing the start;
-- `online/modes/sp/coop_test` covers the host line and the guest line (version `016`), a version that differs,
-  a host and guest run on two fake links (ask, bosses, follow, refuse, the link dropping) and a listed join target.
+- `online/modes/sp/coop_test` covers the relay of SP's lines on a fake link and in-memory files (the seq rules, the
+  lines not sent, the per-pass cap, the `link=` line, the host's `spstart` and the guest's start). `run/run_test`
+  covers a run from the co-op save (each refusal with no file written, the way out of SBO Xion, the request right
+  before `sprun start`, the result and the way back, a Lua reload mid-run). `ui/page_test` covers SP's page and
+  `xion/spots_test` the SBO Xion spots.
   `online/modes/sp/sp_test` covers `coop sp` including a public host with `friends_ask=on`. It also covers the four
   Beta Seeds words, `buy` by number or by id included;
 - `online/modes/sp/economy/` covers Survival Protocol's Beta Seeds. `rules_test` checks the seeds a run earns per tier
