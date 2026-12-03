@@ -1,11 +1,11 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- coop sp: status, host, join, leave, invite, seeds, shop, buy <n>, pay. online/modes/sp/wiring.lua builds it with
--- new(o) at each Lua load.
+-- coop sp: status, host, join, leave, invite, seeds, shop, buy <n|id>, pay. online/modes/sp/wiring.lua builds it
+-- with new(o) at each Lua load.
 -- o: sp (online/modes/sp/coop.lua's), economy (online/modes/sp/economy/economy.lua's).
 local Commands={}
-local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|seeds|shop|buy <n>|pay]'
+local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|seeds|shop|buy <n|id>|pay]'
 local WHO={public=true,friends=true,invitation=true,closed=true}
 function Commands.new(o)
     local self={}
@@ -36,8 +36,10 @@ function Commands.new(o)
         end
         if sub=='buy' then
             local n=math.tointeger(tonumber(extra))
-            if not n or n<1 then return false,USE end
-            return o.economy.buy(n)
+            if n and n>=1 then return o.economy.buy(n) end
+            -- An id is a word with an underscore, as SP's catalogue writes them (d1_c2).
+            if extra and extra:find('_') and not extra:find('[^%w_-]') then return o.economy.buy(extra) end
+            return false,USE
         end
         return false,USE
     end

@@ -165,7 +165,8 @@ function Economy.new(o)
         if not c then return nil,'sbo-catalogue.txt ignored: '..why end
         return Shop.offers(c,Contract.bought(read(bought_name(id))))
     end
-    -- coop sp shop: one offer a line, <n> <name> (tier <t>) <price> and owned, locked or needs <names>.
+    -- coop sp shop: one offer a line, <n> <name> (tier <t>) <price> and owned, locked or needs <names>. An offer with
+    -- no price says not for sale in place of the price.
     self.shop=guard(function()
         local id,why=self.ids()
         if not id then return false,why end
@@ -174,20 +175,22 @@ function Economy.new(o)
         if #list==0 then return true,'Survival Protocol: the reward list is empty' end
         local rows={}
         for _,of in ipairs(list) do
-            local state=of.owned and ' owned' or of.locked and ' locked'
+            local state=of.owned and ' owned' or not of.price and ' not for sale' or of.locked and ' locked'
                 or #of.missing>0 and ' needs '..table.concat(of.missing_names,', ') or ''
-            rows[#rows+1]=string.format('%d %s (tier %d) %s%s',of.n,of.name,of.tier,of.price or '-',state)
+            rows[#rows+1]=string.format('%d %s (tier %d)%s%s',of.n,of.name,of.tier,of.price and ' '..of.price or '',
+                state)
         end
         return true,table.concat(rows,'\n')
     end)
-    -- coop sp buy <n>: offer n of coop sp shop, for its price in Beta Seeds.
+    -- coop sp buy <n|id>: offer n of coop sp shop, or the offer of that id, for its price in Beta Seeds.
     self.buy=guard(function(n)
         local id,index=self.ids()
         if not id then return false,index end
         local list,why=offers(id)
         if not list then return false,why end
         local of=list[n]
-        if not of then return false,'coop sp shop lists '..#list..' rewards' end
+        for _,x in ipairs(list) do if x.id==n then of=x end end
+        if not of then return false,'no reward '..tostring(n)..' in coop sp shop ('..#list..' listed)' end
         local have,pw=points()
         if not have then return false,pw end
         local ok,cw=Shop.check(of,have)

@@ -153,6 +153,24 @@ assert(not ok and f.wallet==35 and said=='clear tier 2 first' and f.files[B]=='c
 ok,said=f.e.buy(4)
 assert(not ok and f.wallet==35,said)
 
+-- shop: a reward with no price says not for sale; buy takes an id (a word with an underscore) and names the reward
+f=fake()
+f.files['S\\sbo-catalogue.txt']=CATALOGUE..'item=d1_c2|1|colour|0|-|Colour 2\nitem=d1_h1|1|hat|0|-|Hat 1\n'
+ok,said=f.e.shop()
+assert(ok and said:find('\n3 Colour 2 (tier 1) 15\n4 Hat 1 (tier 1) not for sale\n',1,true),said)
+ok,said=f.e.buy('d1_h1')
+assert(not ok and said=='not for sale' and f.wallet==50,said)
+ok,said=f.e.buy('d9_x1')
+assert(not ok and said:find('d9_x1',1,true) and f.wallet==50,said)
+-- a pending line that cannot be settled yet: buy says to try again in a moment
+f.files[L]='pay r0 40 50 pending\n'
+f.refuse='screen is open'
+ok,said=f.e.buy('d1_c2')
+assert(not ok and said=='a payout or purchase is still being settled: try again in a moment' and f.wallet==50,said)
+f.refuse=nil
+ok,said=f.e.buy('d1_c2')
+assert(ok and f.wallet==75 and f.files[B]=='d1_c2\n' and said:find('Colour 2 bought',1,true),said)
+
 -- request: a run id of this save; a second one waits until SP's result of the first is paid
 f=fake()
 local run

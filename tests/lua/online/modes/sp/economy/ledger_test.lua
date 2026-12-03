@@ -111,7 +111,8 @@ assert(f.ledger.settle()==1 and f.wallet==50 and f.files.L=='pay r1 40 10 done\n
 f=fake(10,'pay r1 40 10 pending\n')
 f.refuse='screen is open'
 v,why=f.ledger.buy('x',15)
-assert(v==nil and why=='ledger busy' and f.wallet==10 and f.files.B==nil)
+assert(v==nil and why=='a payout or purchase is still being settled: try again in a moment' and f.wallet==10
+    and f.files.B==nil,why)
 assert(f.files.L=='pay r1 40 10 pending\n',f.files.L)
 f.refuse=nil
 assert(f.ledger.buy('x',15)==35 and f.wallet==35 and C.bought(f.files.B).x)

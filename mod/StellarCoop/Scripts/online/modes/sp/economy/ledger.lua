@@ -76,7 +76,9 @@ function Ledger.new(io)
         list,why=load()
         if not list then return nil,why end
         for _,e in ipairs(list) do
-            if e.state=='pending' then return nil,'ledger busy' end
+            if e.state=='pending' then
+                return nil,'a payout or purchase is still being settled: try again in a moment'
+            end
         end
         local before
         before,why=io.points()
