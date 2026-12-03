@@ -73,6 +73,31 @@ local function any(name)
     end, __newindex = function() end, __call = function() return any(name .. '()') end})
 end
 
+-- Schizo 3 Dec 2026 (one button scheme, PlayStation's): every line a check shows while the pad is SB's device is read
+-- here. Each pad action of a hint has a PlayStation name (closet/equip/hints.lua Hints.PS); no label starts with an
+-- Xbox letter (A, B, X, Y). The last check (zz_, the checks run in name order) names the hints that fail.
+local PS_BAD, PS_SEEN = {}, 0
+local function ps_read(s, hints)
+    local PS = require('closet.equip.hints').PS or {} -- None before the one scheme: every pad glyph unnamed.
+    local show = hints.show
+    hints.show = function(l, ...)
+        if s.pad_dev and l then
+            PS_SEEN = PS_SEEN + 1
+            for _, h in ipairs(l) do
+                local named = h[2] == 'None' or (PS[h[2]] and (h[3] == nil or PS[h[3]]))
+                for _, t in ipairs({h[1], h.short, h.base}) do
+                    if tostring(t):find('^[ABXY]  ') then named = false end
+                end
+                if not named then
+                    PS_BAD[#PS_BAD + 1] = tostring(h[1]) .. ' ' .. tostring(h[2]) .. ' ' .. tostring(h[3])
+                end
+            end
+        end
+        return show(l, ...)
+    end
+    return hints
+end
+
 -- A page over fakes. w: the worn look {[slot]=fit}. real: the real ui/kit/online_page.lua (engine calls on any()).
 -- opts: {options=, colour=} the page model's options and colour layers (default: off and variant only; every role
 -- off).
@@ -366,8 +391,8 @@ local function make(w, real, opts)
         room = function() return s.room ~= false end, -- Perf round 17: the closet pass so far left room (s.room false: none).
         buttons = B, region_list = region, controller = function() return PC end, cam = opts and opts.cam,
         lap = opts and opts.lap,
-        hints = opts and opts.hints or {show = function(l) s.hint_line = l end, stop = NOOP,
-            hovered = function() return s.hint_hover end}, pad_device = function() return s.pad_dev end,
+        hints = ps_read(s, opts and opts.hints or {show = function(l) s.hint_line = l end, stop = NOOP,
+            hovered = function() return s.hint_hover end}), pad_device = function() return s.pad_dev end,
         -- The Earring list's custom rows: s.ear_ids (the CNS earrings installed), none by default.
         custom_rows = function(kind)
             if kind ~= 'earring' then return {row('custom:x'), row('custom:y')} end
@@ -5055,12 +5080,15 @@ return run('page', {
         local line = shows[#shows]
         -- Schizo's pad map (3 Dec 2026: 'LT + right stick pans'): right stick Rotate/Zoom, LT held + right stick pan
         -- and height, Square held + LT/RT brightness, Square held + right stick the light around her, D-pad Right
-        -- light, R3 reset, B leave (the left stick stays SB's list). Clickable as before: Brightness, Light, Reset,
-        -- Leave.
+        -- light, R3 reset, Circle leave (the left stick stays SB's list). Clickable as before: Brightness, Light,
+        -- Reset, Leave. Game check of 31ad7ca8: Leave shows L3 beside Circle (L3 leaves too). ps: a moved stick's
+        -- names.
         -- B20: ordered to fill two rows (closet/equip/hints_test.lua the_camera_lines_take_two_rows).
-        same(line, {{h.leave, 'Negative', id = 'leave'}, {h.reset, 'UI_RightThumbstick', id = 'reset'},
-            {h.light, 'UI_DPad_Right', id = 'light'}, {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
-            {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick'}, {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick'},
+        same(line, {{h.leave, 'Negative', 'UI_LeftThumbstick', id = 'leave'},
+            {h.reset, 'UI_RightThumbstick', id = 'reset'},
+            {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick', ps = 'L2 + R stick'},
+            {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick', ps = 'Square + R stick'},
+            {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick', ps = 'R stick'}, {h.light, 'UI_DPad_Right', id = 'light'},
             {h.bright_hold, 'UI_FaceButton_Left', id = 'bright', short = h.bright}}, 'right to left: Leave first')
         eq(h.rotate .. '/' .. h.zoom, 'Rotate/Zoom') eq(h.pan, 'Pan/Height')
         eq(h.bright_hold, 'Hold + triggers: Brightness', 'no Zoom hint on the triggers any more')
@@ -5223,7 +5251,8 @@ return run('page', {
                 ok(apply_hint(s), how .. ': the Apply hint')
                 local word = T.en.closet.equip.hints.apply
                 s.pad_dev = true; p.tick()
-                same(apply_hint(s), {'Y  ' .. word, 'None', id = 'apply'}, how .. ": the salon's pad hint is text")
+                same(apply_hint(s), {'Triangle  ' .. word, 'None', id = 'apply'},
+                    how .. ": the salon's pad hint is text with PlayStation's name")
                 s.pad_dev = false; p.tick()
                 same(apply_hint(s), {word, 'None', key = 'F', id = 'apply'}, how .. ": F's square key icon")
                 eq(p.sorting(), true, how .. ": F reaches the page (main/keys.lua's F)")
@@ -5342,7 +5371,7 @@ return run('page', {
         end
         ok(has('Colour & options', 'None', 'F'), 'the keyboard salon hint: the F key icon')
         s.pad_dev = true; p.tick()
-        ok(has('Y  Colour & options', 'None'), 'the pad salon hint (Y, no crowded glyph)')
+        ok(has('Triangle  Colour & options', 'None'), "the pad salon hint (Triangle's name, no crowded glyph)")
         eq(p.key('right'), true) same(S.steps, {'right'}) eq(p.showing(), false, 'Right does not open options')
         eq(p.key('left'), true) eq(p.pad('left'), false, 'the pad\'s Left is SB\'s') eq(p.pad('right'), false)
         eq(p.key('refresh'), true) eq(p.showing(), true)
@@ -6289,5 +6318,10 @@ return run('page', {
         end)
         StaticFindObject, StaticConstructObject, Page.under = find, construct, under
         if not good then error(why, 0) end
+    end,
+    -- Named to run last: every pad line the checks above showed (ps_read).
+    zz_every_pad_hint_says_playstation = function()
+        ok(PS_SEEN > 20, 'pad lines read: ' .. PS_SEEN)
+        eq(#PS_BAD, 0, 'hints with no PlayStation name or an Xbox letter: ' .. table.concat(PS_BAD, '; '))
     end,
 })

@@ -7,7 +7,8 @@
 -- WidgetBlueprintLibrary's Create in the pause menu's root canvas at fixed numbers: no geometry reads while paused
 -- [V P4 log P11]. The line is made again when the hints, their places or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
 --
--- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log, and for tests key_texture=fn(key)
+-- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log, ps=fn -> false while SB reads a
+--     pad whose glyphs are not PlayStation's (nil: no such read), and for tests key_texture=fn(key)
 --     -> Texture2D|nil, sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets, sb_bar=fn(menu) -> the width of
 --     SB's shown hint bar (0: none shown, nil: shown and not measured)}
 -- Hints.new(o) -> {show(list), shown() -> list|nil, hovered() -> id|nil, stop()}: list {{label, icon, icon2, id=,
@@ -46,6 +47,23 @@ Hints.BAR_Y=1990
 -- two. The old 78 a glyph and 17 a column [R tests/lua/ui/text_test.lua] ran 'Leave' past the right edge of 3840 and
 -- overlapped the words (game check of 6b1fa8d): about twice that each. shortcut: estimated, no geometry while paused.
 Hints.PAD,Hints.GLYPH,Hints.COLUMN,Hints.GAP=24,96,32,48
+-- One button scheme, PlayStation's (Schizo 3 Dec 2026: 'circle, triangle, X and square'). SB draws a pad action's
+-- glyph for the pad it reads: PlayStation glyphs for a DualSense (closet/wiring.lua's ps). For any other pad our pad
+-- hints say the PlayStation name of each action as text, the way the keyboard's hints say their keys, never an Xbox
+-- letter. ps: a hint's own names where its action's do not say it (a stick moved, not pressed). The PlayStation glyph
+-- textures for those other pads are not drawn: their asset names are not in the game's code (Ghidra 3 Dec 2026: no
+-- KeyIcon_DualSense or btn_ps string) and are not guessed.
+Hints.PS={Positive='Cross',Negative='Circle',UI_FaceButton_Top='Triangle',UI_FaceButton_Left='Square',
+    UI_LeftThumbstick='L3',UI_RightThumbstick='R3',UI_LeftTrigger='L2',UI_SpecialLeft='Touchpad',UI_DPad_Left='Left',
+    UI_DPad_Right='Right'}
+-- h as a text hint with the PlayStation names (h itself when it is no pad hint).
+function Hints.spoken(h)
+    local a=h.ps or Hints.PS[h[2]]
+    if not a then return h end
+    if not h.ps and h[3] then a=a..' '..(Hints.PS[h[3]] or h[3]) end
+    local function say(x) return x and a..'  '..x end
+    return {say(h[1]),'None',id=h.id,short=say(h.short),base=say(h.base)}
+end
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 -- SB's keyboard key icons [R ui/kit/kit.lua KEY; game logs: KeyIcon_KeyBoard_F8, _Enter, _G].
 Hints.KEY='/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_'
@@ -447,11 +465,26 @@ function Hints.new(o)
         if not same then ver=ver+1 end
         return ver
     end
+    -- The line with the PlayStation names as text (Hints.spoken), made again only when the line or the pad changes.
+    local spoken_s,spoken_list,spoken_said=nil,nil,false
     -- still (closet/equip/page.lua: no input for its SENSE s): a quiet line is checked once a Hints.STILL s.
     function self.show(list,still)
         list=list and #list>0 and list or nil
         local v=version(list)
-        local s=list and v or nil
+        local say=list and o.ps and o.ps()==false or false
+        local s=list and v*2+(say and 1 or 0) or nil
+        if say then
+            if spoken_s~=s then
+                spoken_s,spoken_list=s,{}
+                for i,h in ipairs(list) do spoken_list[i]=Hints.spoken(h) end
+                if not spoken_said then
+                    spoken_said=true
+                    log("equip hints: SB reads a pad with no PlayStation glyphs: our pad hints say the PlayStation "..
+                        'names as text (one scheme, Schizo 3 Dec 2026)')
+                end
+            end
+            list=spoken_list
+        end
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
         if s==quiet_s and m_id==quiet_m and s~=nil then

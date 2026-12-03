@@ -55,6 +55,40 @@ local function check(at, ws, bar, what)
 end
 
 return run('hints', {
+    -- Schizo 3 Dec 2026 ('all buttons need one scheme ... playstation'): while SB reads a pad with no PlayStation
+    -- glyphs (o.ps false) each pad hint says the PlayStation names as text, its action 'None', its id kept; one line
+    -- a Lua load. A keyboard hint stays. With PlayStation glyphs (o.ps true) SB's glyph is drawn.
+    pad_hints_say_playstation_names = function()
+        F.reset()
+        local p = F.page({})
+        local ps, logs = false, {}
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return 0 end, ps = function() return ps end,
+            log = function(m) logs[#logs + 1] = m end, key_texture = function() return nil end})
+        local line = {{'Leave', 'Negative', 'UI_LeftThumbstick', id = 'leave'}, {'Apply', 'UI_FaceButton_Top'},
+            {'Rotate/Zoom', 'UI_RightThumbstick', ps = 'R stick'}, {'Select', 'Positive'},
+            {'Customize all', 'UI_FaceButton_Left'}, {'Camera', 'None', key = 'C'}}
+        h.show(line)
+        local texts = {}
+        for i, w in ipairs(p.root.children) do
+            texts[i] = w.text
+            eq(w.icon, 'None', 'no device glyph: ' .. tostring(w.text)) eq(w.icon2, 'None')
+            ok(not tostring(w.text):find('^[ABXY]  '), 'no Xbox letter: ' .. tostring(w.text))
+        end
+        same(texts, {'Circle L3  Leave', 'Triangle  Apply', 'R stick  Rotate/Zoom', 'Cross  Select',
+            'Square  Customize all', 'C  Camera'})
+        eq(p.root.children[1].clickable, true, 'Leave still clicks')
+        same(Hints.spoken({'Customize all', 'UI_FaceButton_Left', short = 'All', base = 'Customize'}),
+            {'Square  Customize all', 'None', short = 'Square  All', base = 'Square  Customize'}, 'short and base too')
+        local n = 0
+        for _, l in ipairs(logs) do if l:find('PlayStation names as text', 1, true) then n = n + 1 end end
+        eq(n, 1, 'one line')
+        ps = true; h.show(line)
+        eq(p.root.children[#p.root.children - 5].icon, 'Negative', "a DualSense: SB's PlayStation glyph")
+        for _, x in ipairs(line) do
+            if x[2] ~= 'None' then ok(Hints.PS[x[2]], 'a PlayStation name: ' .. x[2]) end
+        end
+    end,
     a_line_shows_once_and_goes = function()
         local h, p = make()
         h.show({{'Leave', 'Negative'}, {'Brightness', 'UI_LeftTrigger', 'UI_RightTrigger'}})
@@ -131,9 +165,10 @@ return run('hints', {
                 salon_keys = {bar, {h.colour, 'None', key = 'F', short = h.colour_short},
                     {h.preview, 'None', key = 'P'}},
                 camera_pad = {0, {custom, 'UI_FaceButton_Top'}, {h.bright_hold, 'UI_FaceButton_Left', short = h.bright},
-                    {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick'}, {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick'},
-                    {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
-                    {h.reset, 'UI_RightThumbstick'}, {h.leave, 'Negative'}},
+                    {h.light, 'UI_DPad_Right'}, {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick'},
+                    {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
+                    {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick'},
+                    {h.reset, 'UI_RightThumbstick'}, {h.leave, 'Negative', 'UI_LeftThumbstick'}},
                 camera_keys = {0, {custom, 'UI_FaceButton_Top'}, {'Shift+I J K L  ' .. h.pan, 'None'},
                     {'Shift+U O  ' .. h.bright, 'None'}, {'Left Right PgUp PgDn  ' .. h.move, 'None'},
                     {h.light, 'None', key = 'V'}, {h.reset, 'None', key = 'BackSpace', text = 'Backspace'},

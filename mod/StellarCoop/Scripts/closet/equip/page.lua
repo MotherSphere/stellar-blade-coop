@@ -1917,10 +1917,16 @@ function EquipPage.new(o)
             -- B20: in an order that fills two rows (closet/equip/hints_test.lua the_busiest_lines_take_the_fewest_rows).
             -- Schizo 3 Dec 2026: the right stick turns and zooms, LT held + the right stick pans and raises.
             -- Review of 3e1797be: Brightness is the short label (Hints.layout S2). Without it fi, pl and ru took three rows.
-            return {{h.bright_hold,'UI_FaceButton_Left',id='bright',short=h.bright},{h.rotate..'/'..h.zoom,'UI_RightThumbstick'},
-                {h.pan,'UI_LeftTrigger','UI_RightThumbstick'},
-                {h.move,'UI_FaceButton_Left','UI_RightThumbstick'},{h.light,'UI_DPad_Right',id='light'},
-                {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative',id='leave'}}
+            -- Game check of 31ad7ca8 (Schizo: 'there should still be an onscreen indicator ... that L3 leaves'): Leave
+            -- shows L3 beside Circle. ps: the PlayStation names of a stick moved (closet/equip/hints.lua Hints.spoken).
+            -- With L3 on Leave it, no and sv took three rows: Light moves second (the only order of the old one with
+            -- three hints moved that keeps two rows in every language).
+            return {{h.bright_hold,'UI_FaceButton_Left',id='bright',short=h.bright},
+                {h.light,'UI_DPad_Right',id='light'},
+                {h.rotate..'/'..h.zoom,'UI_RightThumbstick',ps='R stick'},
+                {h.move,'UI_FaceButton_Left','UI_RightThumbstick',ps='Square + R stick'},
+                {h.pan,'UI_LeftTrigger','UI_RightThumbstick',ps='L2 + R stick'},
+                {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative','UI_LeftThumbstick',id='leave'}}
         end
         -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); a hint of several keys is their
         -- words with no glyph (B20: one Move light hint; Shift + right drag moves the light too, not hinted).
@@ -2610,7 +2616,8 @@ function EquipPage.new(o)
                 or {'Left Right  '..h.letter,'None',id='letter'}
         end
         if ap then
-            out[#out+1]=sal and {'Y  '..h.apply,'None',id='apply'} or pad and {h.apply,'UI_FaceButton_Top',id='apply'}
+            out[#out+1]=sal and {'Triangle  '..h.apply,'None',id='apply'}
+                or pad and {h.apply,'UI_FaceButton_Top',id='apply'}
                 or {h.apply,'None',key='F',id='apply'}
         end
         if kind~='shape' then
@@ -3291,9 +3298,9 @@ function EquipPage.new(o)
                     if salon.shown() then
                         -- UI_FaceButton_Top also paints the keyboard F next to its glyph (game check of
                         -- aae42b6a: a white circle and F crowded together). A text-only hint matches SB's
-                        -- own salon prompts (ESC Back).
+                        -- own salon prompts (ESC Back). Schizo 3 Dec 2026: PlayStation's name, never Xbox's Y.
                         line[#line+1]=o.pad_device and o.pad_device()
-                            and pace.hint('colour','Y  '..c,'None','colour',nil,nil,cs and 'Y  '..cs)
+                            and pace.hint('colour','Triangle  '..c,'None','colour',nil,nil,cs and 'Triangle  '..cs)
                             or pace.hint('colour',c,'None','colour','F',nil,cs)
                     else
                         line[#line+1]=o.pad_device and o.pad_device() and pace.hint('colour',c,'UI_DPad_Right','colour',nil,nil,cs)
