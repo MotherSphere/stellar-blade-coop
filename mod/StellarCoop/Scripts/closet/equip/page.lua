@@ -1064,6 +1064,18 @@ function EquipPage.new(o)
         end
         return true
     end
+    -- Run35 (Lily's list: our 'G Favorite' beside SB's 'G Favorite'): SB's bar shows its own Favorite hint on our
+    -- custom row until pace.sb_fav_hide Collapsed it (f.hb): while it shows, ours goes, so Favorite shows once. With
+    -- no bar of SB's (no w, no wait) ours stays.
+    function pace.sb_fav_shown()
+        local f=pace.fav_bar
+        if not (f and (f.w or f.wait) and f.hb==nil) then return false end
+        if not pace.fav_once_said then
+            pace.fav_once_said=true
+            log("equip hints: our Favorite hint left out while SB's bar shows its own (run35: Favorite once)")
+        end
+        return true
+    end
     function pace.sb_fav(id,sb_row)
         local f=pace.fav_bar
         if f and f.id==id and (f.w or not f.wait or clock()>=f.wait) then return pace.sb_fav_hide(f) end
@@ -3154,7 +3166,7 @@ function EquipPage.new(o)
             local fav_id=fr and fr.fit and fr.id:find('^custom:') and fr.id or nil
             local fine_fav,e_fav=pcall(pace.sb_fav,fav_id,cur and cur.target==list and cur.row==nil)
             if not fine_fav then why('fav',"SB's Favorite hint: "..tostring(e_fav)) end
-            if fav_id then
+            if fav_id and not pace.sb_fav_shown() then -- Run35: Favorite once (SB's own while it shows).
                 local eq=((o.words and o.words() or {}).closet or {}).equip
                 if eq and eq.hints then
                     line=line or {}
