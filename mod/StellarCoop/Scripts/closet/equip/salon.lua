@@ -119,8 +119,24 @@ local function thumb(e)
 end
 
 -- The visible salon grid while the hint bar says the salon is up, else nil and why. Two FindAllOf walks; the hint bar
--- is read only while a grid shows.
+-- is read only while a grid shows. The grid and bar found last are kept: while both live, the grid shows with its
+-- TileView_ItemList and the bar shows HairSalon or HairSalon_Back, find answers the grid with no walk.
+local kept=nil -- {g, g_full, bar, bar_full}
+local function up_of(w)
+    local ok,t=pcall(U.text,w.IndicatorType)
+    return ok and t or '?'
+end
+local function still(k)
+    local g,b=U.valid(k.g),U.valid(k.bar)
+    return g and b and full(g)==k.g_full and full(b)==k.bar_full and g:IsVisible() and U.valid(g.TileView_ItemList)
+        and b:IsVisible() and Salon.UP[up_of(b):lower()] and g or nil
+end
 function Salon.find()
+    if kept then
+        local ok,g=pcall(still,kept)
+        if ok and g then return g end
+        kept=nil
+    end
     local found,seen=nil,0
     U.each(FindAllOf(Salon.GRID) or {},function(_,g)
         g=U.valid(g)
@@ -128,19 +144,19 @@ function Salon.find()
         if not found and g and g:IsVisible() and U.valid(g.TileView_ItemList) then found=g end
     end)
     if not found then return nil,seen..' '..Salon.GRID..' found, none visible with a TileView_ItemList' end
-    local up,read=false,{}
+    local up,read=nil,{}
     U.each(FindAllOf(Salon.INDICATOR) or {},function(_,w)
         w=U.valid(w)
         if w and w:IsVisible() then
-            local ok,t=pcall(U.text,w.IndicatorType)
-            t=ok and t or '?'
+            local t=up_of(w)
             read[#read+1]=t
-            if Salon.UP[t:lower()] then up=true end
+            if not up and Salon.UP[t:lower()] then up=w end
         end
     end)
     if not up then
         return nil,'a salon grid shows but the hint bar reads '..(#read>0 and table.concat(read,',') or 'nothing')
     end
+    pcall(function() kept={g=found,g_full=full(found),bar=up,bar_full=full(up)} end)
     return found
 end
 

@@ -782,6 +782,24 @@ return run('salon', {
         all = {}
         eq(Salon.find(), nil, 'nothing found')
     end,
+    -- While the grid it found shows and the bar it read still says the salon is up, find walks nothing (two
+    -- FindAllOf walks of 25 to 80 ms each were made every 0.5 s while the salon was open).
+    find_keeps_the_grid_while_the_salon_stays_up = function()
+        local all, walks = {}, 0
+        FindAllOf = function(cls) walks = walks + 1; return all[cls] end
+        local bar = F.widget('WB_Common_Indicator', 0)
+        local g = grid(sb(2))
+        all.WB_Common_Indicator_C, all.WB_HairSalonGridList_C = {bar}, {g}
+        bar.IndicatorType = 'HairSalon'
+        eq(Salon.find(), g) eq(walks, 2)
+        eq(Salon.find(), g, 'kept') eq(walks, 2, 'no walk')
+        bar.IndicatorType = 'Equip'
+        eq(Salon.find(), nil, 'the bar changed: walked again') eq(walks, 4)
+        bar.IndicatorType = 'HairSalon'
+        eq(Salon.find(), g) g.vis = 2
+        eq(Salon.find(), nil, 'the grid hidden: walked again')
+        FindAllOf = nil
+    end,
     -- Each nil says why, so the log shows where the salon stops: no shown grid, or a grid under another hint bar.
     find_says_why_it_gives_nil = function()
         local all = {}
