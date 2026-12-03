@@ -11,7 +11,9 @@
 //   returns for stat 1 while it is non-zero), +0x61c EventSpawnId, +0x620 SpawnIndex, +0x638 the last player's GUID
 //   (0 or our EVE: one player per world; logic death 0x141baf820 takes it as the killer). FSBActor +0x49a player flag,
 //   +0x368 ActorType (3 Monster, 4 BossMonster, from game/types.h), +0x2600 life state (1 Spawn, 6 Spawning, 3 Dead,
-//   4 Despawn, 5 Destroy).
+//   4 Despawn, 5 Destroy). +0x638 is set when the actor targeted EVE or her hit landed (game/types.h's kLastPlayer):
+//   a kill is a death of an actor EVE engaged, not only of one she hit last. The job casts each effect with the actor
+//   as its own caster, so no cast of ours sets it.
 // - Spawn row (EventSpawnTable, from SpawnRow 0x141a9eba0): +0x34 Zone, an 8-byte FName (actor storage 0x141d13a30
 //   compares it whole). TArray<FName> EventOnDead +0x70, EventOnBattle +0x80, EventFirstTimeOnBattle +0x90 and
 //   ConditionsTrigger +0x138, each with its int32 count at data +8: +0x78, +0x88, +0x98 and +0x140. The offsets are
@@ -144,6 +146,50 @@ struct Kill {
   uint32_t spawn_id = 0, spawn_index = 0;
 };
 
+// Why new rolls are held (status line why=): a map load, a net mode other than 0, a zone that is not Public (an SP
+// arena, SBO Xion), a cutscene or photo mode. The kill watch goes on while held.
+enum class Hold : uint8_t { none, load, net, zone, theater, photo };
+inline const char *hold_word(Hold h) {
+  static const char *const w[] = {"none", "load", "net", "zone", "theater", "photo"};
+  return w[size_t(h)];
+}
+
+// The counts and the ring, copied on the logic thread for coop-status.txt.
+struct View {
+  size_t seen = 0, kept = 0;
+  uint32_t raised = 0, full = 0, kills = 0;
+  std::array<Kill, kRingSize> ring{};
+};
+
+// The newest kills, oldest first: " tk=<seq>.<tier>.<boss>.<id>.<index>;..." (" tk=-" with none).
+inline std::string ring_words(const View &v) {
+  std::string s = " tk=";
+  const uint32_t first = v.kills > kRingSize ? v.kills - uint32_t(kRingSize) : 0;
+  for (uint32_t q = first; q < v.kills; ++q) {
+    const Kill &k = v.ring[q % kRingSize];
+    if (q != first)
+      s += ';';
+    s += std::to_string(k.seq) + '.' + std::to_string(k.tier) + '.' + (k.boss ? '1' : '0') + '.' +
+         std::to_string(k.spawn_id) + '.' + std::to_string(k.spawn_index);
+  }
+  return v.kills ? s : s + '-';
+}
+
+// coop-status.txt's tiers line (fight/tiers/tiers.lua reads it): tiers=<on|off|held|faulted> why=<word> run=<this
+// DLL's run> seen=<n> raised=<n> kept=<n> full=<n> tk=<ring>.
+inline std::string status_line(const char *state, const char *why, uint64_t run, const View &v) {
+  return std::string("tiers=") + state + " why=" + why + " run=" + std::to_string(run) +
+         " seen=" + std::to_string(v.seen) + " raised=" + std::to_string(v.raised) + " kept=" + std::to_string(v.kept) +
+         " full=" + std::to_string(v.full) + ring_words(v);
+}
+
+// A `tiers set` line as link/protocol.h parsed it: rates in millionths, effect ids.
+inline Line line_of(const std::array<uint32_t, 2> &rate, const std::array<int32_t, 3> &effects) {
+  Line l;
+  l.hp = float(rate[0]) / 1e6f, l.atk = float(rate[1]) / 1e6f, l.effects = effects;
+  return l;
+}
+
 // What watch() needs of a kept actor this turn.
 struct Seen {
   bool present = false; // still in the logic actor map
@@ -245,25 +291,21 @@ public:
     }
   }
 
+  // Whether census() needs this actor's spawn row: a boss each time (its zone holds adds back), else one not seen yet
+  // or seen dead (a pooled body back alive rolls again). Rows of the others are never read.
+  bool needs_row(uint32_t guid, uint8_t type) const {
+    const auto s = seen_.find(guid);
+    return type == kTypeBoss || s == seen_.end() || s->second;
+  }
+  View view() const { return {seen_.size(), kept_.size(), raised_, full_, seq_, ring_}; }
+
   size_t seen() const { return seen_.size(); }
   uint32_t raised() const { return raised_; }
   size_t kept() const { return kept_.size(); }
   uint32_t full() const { return full_; }
   uint32_t kills() const { return seq_; }
 
-  // The newest kills, oldest first: " tk=<seq>.<tier>.<boss>.<id>.<index>;..." (" tk=-" with none).
-  std::string ring_words() const {
-    std::string s = " tk=";
-    const uint32_t first = seq_ > kRingSize ? seq_ - uint32_t(kRingSize) : 0;
-    for (uint32_t q = first; q < seq_; ++q) {
-      const Kill &k = ring_[q % kRingSize];
-      if (q != first)
-        s += ';';
-      s += std::to_string(k.seq) + '.' + std::to_string(k.tier) + '.' + (k.boss ? '1' : '0') + '.' +
-           std::to_string(k.spawn_id) + '.' + std::to_string(k.spawn_index);
-    }
-    return seq_ ? s : s + '-';
-  }
+  std::string ring_words() const { return tiers::ring_words(view()); }
 
 private:
   struct Kept {

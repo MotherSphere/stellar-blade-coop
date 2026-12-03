@@ -254,6 +254,8 @@ private:
     case Command::teamshop:
     case Command::sboxion:
     case Command::sprun:
+    case Command::tiers:
+    case Command::raid:
     case Command::roxanne:
     case Command::signal:
     case Command::sbo:

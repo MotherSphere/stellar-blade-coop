@@ -13,7 +13,8 @@
 //   5 Destroy, 6 Spawning. 0x141a6f32c writes 3 at death. 4 and 5 come only from the despawn path (the actor
 //   manager's list 0x141ab0810, then the actor tick 0x141a590e0), with or without a death before. Only 3 is a death.
 // - Logic actor +0x638 is the logic death's fallback killer GUID (0x141bafd31). EVE's own GUID is client +0x58.
-//   Equal and not 0 is a kill by EVE. A kill whose cause argument was set may read 0 here: killer=0, no pay.
+//   Equal and not 0 is a kill by EVE. A kill whose cause argument was set may read 0 here: killer=0, no pay. It is
+//   set when the boss targeted EVE or her hit landed (game/types.h's kLastPlayer): EVE engaged it, not only hit last.
 // - World +0x1c4 is the camp process type (ESBInteractCamp at 0x145e2b1a0: 0 Interact, 1 InteractWithResetZone,
 //   2 OnlyResetZone). 0x141ca7040 sets it to 1 at rest. 2 is a respawn request (read in game, game/travel.h).
 #pragma once

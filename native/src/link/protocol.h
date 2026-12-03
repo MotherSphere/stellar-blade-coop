@@ -608,6 +608,24 @@ inline bool signed_number(std::string_view text, int64_t max, int32_t &out) {
   return true;
 }
 
+// A decimal as fight/tiers/tiers.lua writes a rate: digits, then optionally a dot and 1 to 6 digits. No sign, exponent
+// or locale. In millionths, at most max.
+inline bool millionths(std::string_view text, uint32_t max, uint32_t &out) {
+  const size_t dot = text.find('.');
+  const std::string_view whole = text.substr(0, dot);
+  const std::string_view part = dot == std::string_view::npos ? std::string_view() : text.substr(dot + 1);
+  uint64_t w = 0, f = 0;
+  if (whole.size() > 8 || !number(whole, w) || (dot != std::string_view::npos && (part.size() > 6 || !number(part, f))))
+    return false;
+  for (size_t i = part.size(); i < 6; ++i)
+    f *= 10;
+  const uint64_t v = w * 1'000'000 + f;
+  if (v > max)
+    return false;
+  out = static_cast<uint32_t>(v);
+  return true;
+}
+
 // Exactly 16 lower-case hex digits.
 inline bool hex64(std::string_view text, uint64_t &out) {
   if (text.size() != 16)
@@ -1073,14 +1091,20 @@ inline std::string masked(std::string_view text) {
 // and so are each word's quest ID and group. For SP's run (online/modes/sp/run.h) "sprun list" (the stages SB knows,
 // in the log), "sprun start <tier 1-6> <stage word>" (SB's save, then SB's stage entry for the stage whose key text is
 // that word: 1 to kMaxStage letters, digits or underscores, read by Lua from SP's catalogue) and "sprun back" (SB's
-// reload of the co-op slot from a run or from a type-5 zone, SBO Xion).
+// reload of the co-op slot from a run or from a type-5 zone, SBO Xion). For world tiers (fight/tiers/tiers.h) "tiers
+// on", "tiers off", "tiers set <1-6> <hp> <atk> <e1> <e2> <e3>" (rates 0 to 10 as millionths() reads them, EffectTable
+// ids 0 to 2^31-1) and the test word "tiers force <0-4>". For raid bosses (world/raids/raid.h) "raid spawn" with its
+// ten fields and "raid drop".
 enum class Command {
   none, host, invite, join, leave, report, off, loopback, record, replay, nightop, fight, freeze, saves, allow, deny,
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
-  pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet, sprun
+  pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet, sprun,
+  tiers, raid
 };
 constexpr size_t kMaxStage = 40; // sprun start: the stage word's bytes at most (online/modes/sp/run.h's kStageChars).
+constexpr uint32_t kMaxTierRate = 10'000'000; // tiers set: a rate of 10 in millionths.
+constexpr size_t kRaidWord = 24;              // raid spawn: a field's bytes at most.
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall>" (a private match lobby joined with its code), "match cancel" (forget the
 // search) and "match end" (the host ends the round in play). The mode is one word; the link checks it against kModes.
@@ -1212,6 +1236,10 @@ struct Request {
                                 // degrees.
   uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back.
   std::string stage;            // sprun start: the stage word.
+  uint8_t tiers = 0;            // tiers: 1 on, 2 off, 3 set (number: the line), 4 force (number: 0-4).
+  std::array<uint32_t, 2> rate{}; // tiers set: hp and atk in millionths.
+  std::array<int32_t, 3> effects{}; // tiers set: the EffectTable ids, 0 for none.
+  uint8_t raid = 0;             // raid: 1 spawn (text: its ten fields), 2 drop.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
@@ -1673,6 +1701,34 @@ inline Request parse_request(std::string text) {
     if (split(text, w, 4, nullptr) && number(w[2], tier) && tier >= 1 && tier <= 6 && alias_word(w[3]) &&
         w[3].size() <= kMaxStage)
       r.command = Command::sprun, r.sprun = 2, r.number = static_cast<uint32_t>(tier), r.stage = w[3];
+  } else if (text == "tiers on" || text == "tiers off") {
+    r.command = Command::tiers, r.tiers = text.size() == 8 ? 1 : 2;
+  } else if (text.rfind("tiers set ", 0) == 0) {
+    std::string w[8];
+    uint64_t n = 0, id[3] = {};
+    bool ok = split(text, w, 8, nullptr) && number(w[2], n) && n >= 1 && n <= 6 &&
+              millionths(w[3], kMaxTierRate, r.rate[0]) && millionths(w[4], kMaxTierRate, r.rate[1]);
+    for (int i = 0; ok && i < 3; ++i)
+      ok = number(w[5 + i], id[i]) && id[i] <= uint64_t(INT32_MAX);
+    if (ok) {
+      r.command = Command::tiers, r.tiers = 3, r.number = static_cast<uint32_t>(n);
+      for (int i = 0; i < 3; ++i)
+        r.effects[size_t(i)] = static_cast<int32_t>(id[i]);
+    }
+  } else if (text.rfind("tiers force ", 0) == 0) {
+    uint64_t n = 0;
+    if (number(text.substr(12), n) && n <= 4)
+      r.command = Command::tiers, r.tiers = 4, r.number = static_cast<uint32_t>(n);
+  } else if (text == "raid drop") {
+    r.command = Command::raid, r.raid = 2;
+  } else if (text.rfind("raid spawn ", 0) == 0) {
+    std::string w[10];
+    bool ok = split(text.substr(11), w, 10, nullptr);
+    for (int i = 0; ok && i < 10; ++i)
+      ok = w[i].size() <= kRaidWord &&
+           std::all_of(w[i].begin(), w[i].end(), [](char c) { return (c >= '0' && c <= '9') || c == '.' || c == '-'; });
+    if (ok) // split refused an empty field: each has 1 to kRaidWord bytes.
+      r.command = Command::raid, r.raid = 1, r.text = text.substr(11);
   } else if (text == "roxanne on" || text == "roxanne off") {
     r.command = Command::roxanne;
     r.on = text.size() == 10;
