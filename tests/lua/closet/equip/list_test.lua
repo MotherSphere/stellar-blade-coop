@@ -1978,6 +1978,89 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Review of 3c50eee8 (closet/thumbs.lua's run35c note: IsValid passes on a reused pointer): an entry's kept Images
+    -- (List.IMAGES) and grade stars (List.GRADES) are used only while the entry and each Image keep the full names read
+    -- when they were kept. A new entry at a freed entry's address, other widgets at its Images' addresses (their
+    -- names changed): the new entry's own stars are Hidden, nothing is written at the old Images' addresses.
+    a_widget_at_a_freed_entrys_address_takes_none_of_its_images = function()
+        List.reused_said = nil
+        local said = {}
+        local function say(m) said[#said + 1] = m end
+        local function entry(at)
+            local img, grade = F.panel('Image_Icon'), F.panel('Image_Grade')
+            img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /G/a' end})}
+            img.ColorAndOpacity = {R = 1, G = 1, B = 1, A = 1}
+            grade.Brush = {ResourceObject = F.obj('grade_3')}
+            local root = F.panel('Overlay')
+            root:AddChild(img) root:AddChild(grade)
+            local e = F.obj('Entry', {WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+            if at then e.GetAddress = at.GetAddress end -- At a freed entry's address.
+            return e, grade
+        end
+        local function other(w) w.GetFullName = function() return 'TextBlock /Engine/Transient.Other' end; w.vis = 0 end
+        -- List.IMAGES: the first entry's Images kept by our picture's light (List.lit), then it is freed.
+        local e1, g1 = entry()
+        List.lit(e1, "Texture2D'/G/a'", {}, say)
+        eq(List.known(e1), true, 'kept')
+        local e2, g2 = entry(e1)
+        other(g1)
+        eq(List.known(e2, say), false, "a new entry at the old one's address: not known")
+        local n, found = List.stars(e2, true, nil, say)
+        eq(n, 1) eq(found, 1) eq(g2.vis, 2, "the new entry's stars Hidden") eq(g1.vis, 0, 'none at the old address')
+        -- List.GRADES: the second entry's stars kept, then it is freed too.
+        local e3, g3 = entry(e1)
+        other(g2)
+        List.stars(e3, true, nil, say)
+        eq(g3.vis, 2, "the third entry's stars Hidden") eq(g2.vis, 0, "none at the second entry's star address")
+        same(said, {"equip: an entry's kept Images dropped: the entry or an Image is no longer the widget walked "
+            .. '(review of 3c50eee8)'}, 'one line a Lua load')
+    end,
+    -- Review of 3c50eee8: the entries' kept Images, grade stars and Hidden stars end with the list (stop: coop off; a
+    -- new pause menu runs the same forget). A new entry at the address of one freed with the old menu then hides its
+    -- own stars, never the widget now at the old star's address. One line a Lua load.
+    a_stop_drops_the_entries_kept_images_and_stars = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            List.dropped_said = nil
+            local p = F.page({items = sb(2, 9), focused = 5})
+            local l, spy = make(p, {pass = function() return pass end,
+                rows = function() return {{id = 'custom:cindy', text = 'Cindy'}} end})
+            local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.05; l.tick() end end
+            read(3)
+            eq(ours(p.lv), 1)
+            local function entry(item, at)
+                local grade = F.panel('Image_Grade')
+                grade.Brush = {ResourceObject = F.obj('grade_3')}
+                local root = F.panel('Overlay')
+                root:AddChild(grade)
+                local e = F.obj('Entry', {item = item, IsHovered = function() return false end,
+                    WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+                if at then e.GetAddress = at.GetAddress end
+                return e, grade
+            end
+            local e3, g3 = entry(p.lv.items[3])
+            function p.lv:GetDisplayedEntryWidgets() return {e3} end
+            read(2)
+            eq(g3.vis, 2, "our row's stars Hidden")
+            ok(next(List.IMAGES) and next(List.GRADES) and next(List.STARS), 'kept')
+            l.stop()
+            eq(next(List.IMAGES), nil, 'Images dropped') eq(next(List.GRADES), nil, 'grade stars dropped')
+            eq(next(List.STARS), nil, 'Hidden stars dropped')
+            local log = table.concat(spy.logs, ' | ')
+            ok(log:find("equip: the entries' kept Images and Hidden stars dropped with the list (review of 3c50eee8)",
+                1, true), log)
+            -- The next menu: another widget at the old star's address, a new entry at the old entry's.
+            g3.GetFullName = function() return 'TextBlock /Engine/Transient.Other' end
+            g3.vis = 0
+            local en, gn = entry(nil, e3)
+            List.stars(en, true)
+            eq(gn.vis, 2, "the new entry's stars Hidden") eq(g3.vis, 0, 'none at the old address')
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B19 (world comrades check of 111755e4): Lily's Clothes opened on SB's Rainy Day (its Equipped badge, the studio
     -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
     -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark

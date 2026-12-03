@@ -425,24 +425,43 @@ end
 -- Perf round 19 (review of round 18: List.lit walked the selected entry again at each selection, up to
 -- List.REBRUSH_CAP widgets): an entry's Images, found by one each_widget walk, kept by the entry's address while they
 -- live. List.stars and List.lit read them, so an entry is walked once for both.
+-- Review of 3c50eee8 (closet/thumbs.lua's run35c note: IsValid passes on a reused pointer): a record {full, imgs,
+-- names} keeps the full names of its entry and of each Image read when it was made. It is used only while each still
+-- has that name (closet/thumbs.lua's same), so a widget the engine put at a freed entry's address never takes its
+-- Images. A lookup reads the names: one for a new selection or a new set of drawn entries, none on the reads after it.
+-- say(line): one line a Lua load when a record is dropped that way.
 List.IMAGES={}
 local NONE={} -- Never written: an empty list to walk with no table made.
-local function cached(e)
-    local at=id_of(e)
-    local g=at~=nil and List.IMAGES[at] or nil
-    for _,w in ipairs(g or NONE) do if not U.valid(w) then return nil,at end end
-    return g,at
+local function still(r,e,say)
+    local live=U.valid(e) and full(e)==r.full
+    for i=1,live and #r.imgs or 0 do
+        local w=U.valid(r.imgs[i])
+        if not (w and full(w)==r.names[i]) then live=false; break end
+    end
+    if not live and say and not List.reused_said then
+        List.reused_said=true
+        say("equip: an entry's kept Images dropped: the entry or an Image is no longer the widget walked (review of "..
+            '3c50eee8)')
+    end
+    return live
 end
-local function images_of(e)
-    local g,at=cached(e)
-    if g then return g end
-    g={}
-    each_widget(e,function(v,_,img) if img then g[#g+1]=v end end)
-    if at~=nil then List.IMAGES[at]=g end
-    return g
+local function cached(e,say)
+    local at=id_of(e)
+    local r=at~=nil and List.IMAGES[at] or nil
+    if r and not still(r,e,say) then List.IMAGES[at],r=nil,nil end
+    return r,at
+end
+local function images_of(e,say)
+    local r,at=cached(e,say)
+    if r then return r end
+    local g,names={},{}
+    each_widget(e,function(v,_,img) if img then g[#g+1]=v; names[#names+1]=full(v) end end)
+    r={full=full(e),imgs=g,names=names}
+    if at~=nil then List.IMAGES[at]=r end
+    return r
 end
 -- true when entry e's Images are known (no walk to read them).
-function List.known(e) return cached(e)~=nil end
+function List.known(e,say) return cached(e,say)~=nil end
 -- The object path of the texture Image v draws ('Texture2D /G/x' -> '/G/x'), or nil.
 local function res_full(v) return full(U.valid(v.Brush.ResourceObject)) end
 local function path_of(v)
@@ -493,7 +512,9 @@ function List.lit(e,icon,st,say)
     if not st.imgs then
         local path=type(icon)=='string' and (icon:match("^%w+'(.*)'$") or icon) or nil
         st.imgs={}
-        for _,v in ipairs(path and images_of(e) or {}) do if path_of(v)==path then st.imgs[#st.imgs+1]=v end end
+        for _,v in ipairs(path and images_of(e,say).imgs or NONE) do
+            if path_of(v)==path then st.imgs[#st.imgs+1]=v end
+        end
     end
     local n=0
     for _,v in ipairs(st.imgs) do
@@ -514,28 +535,35 @@ end
 -- grade texture, grade_<n> (the detail panel's 'grade' Image draws grade_3 [V run35 log 16:31:03, WB_DetailSelect
 -- tree]; the entry's own star widget is Blueprint data, its name not read: List.dump names it), Hidden on an entry of
 -- ours (hide) and given back on SB's row. An entry's tree is walked on its first row of ours, once while its Images
--- live (List.GRADES by its address); hid ([Image address] = its visibility, List.STARS by default) keeps what was
--- Hidden. How many changed and how many grade Images the entry has.
+-- live (List.GRADES by its address, a record as List.IMAGES's); hid ([Image address] = its visibility, List.STARS by
+-- default) keeps what was Hidden: a record made again drops what hid kept at its Images' addresses (review of
+-- 3c50eee8: a value kept for a freed Image is never given to the one at its address). How many changed and how many
+-- grade Images the entry has. say(line): as List.IMAGES's.
 List.GRADE='^grade_%d+$'
 List.GRADES={}
 List.STARS={} -- The Images Hidden by List.stars for every list: an entry moves between rows.
 local function res_name(v) return U.text(U.valid(v.Brush.ResourceObject):GetFName()) end
 local function vis(v) return v:GetVisibility() end
 local function set_vis(v,x) v:SetVisibility(x) end
-function List.stars(e,hide,hid)
+function List.stars(e,hide,hid,say)
     hid=hid or List.STARS
     local at=id_of(e)
-    local g=at~=nil and List.GRADES[at] or nil
-    for _,w in ipairs(g or {}) do if not U.valid(w) then g=nil; break end end
-    if not (g or hide) then return 0,0 end -- Never hidden here: nothing to give back.
-    if not g then
-        g={}
-        for _,v in ipairs(images_of(e)) do
+    local r=at~=nil and List.GRADES[at] or nil
+    if r and not still(r,e,say) then List.GRADES[at],r=nil,nil end
+    if not (r or hide) then return 0,0 end -- Never hidden here: nothing to give back.
+    if not r then
+        local all=images_of(e,say)
+        r={full=all.full,imgs={},names={}}
+        for i,v in ipairs(all.imgs) do
             local ok,name=pcall(res_name,v)
-            if ok and type(name)=='string' and name:find(List.GRADE) then g[#g+1]=v end
+            if ok and type(name)=='string' and name:find(List.GRADE) then
+                r.imgs[#r.imgs+1],r.names[#r.names+1]=v,all.names[i]
+                hid[id_of(v)]=nil
+            end
         end
-        if at~=nil then List.GRADES[at]=g end
+        if at~=nil then List.GRADES[at]=r end
     end
+    local g=r.imgs
     local n=0
     for _,w in ipairs(g) do
         local wa=id_of(w)
@@ -714,7 +742,7 @@ function List.new(o)
             local ok,it=pcall(item_of,lib,e)
             if ok and it then
                 local mine=ours(it)
-                local _,g=List.stars(e,mine)
+                local _,g=List.stars(e,mine,nil,log)
                 local said=g>0 and 'stars_said' or 'stars_none_said'
                 if mine and not List[said] then
                     List[said]=true
@@ -1466,7 +1494,7 @@ function List.new(o)
         if not (ok and List.picture(icon,placeholder(k.row))) then return end
         -- Perf round 19: the entry's first walk shares the tick's budget (walk_room); one that waits is due at the
         -- next read, a still one too.
-        local walk=not lk.imgs and not List.known(entry)
+        local walk=not lk.imgs and not List.known(entry,log)
         if walk and not walk_room() then lit_due=true; return end
         local t1=List.clock()
         List.lit(entry,icon,lk,log)
@@ -1671,6 +1699,16 @@ function List.new(o)
         sel_id,rf=nil,{n=0,at=-math.huge}
         lk,lit_due={till=-math.huge},false -- No engine call: the master and its entries may be freed.
         star_q,star_i={},1
+        -- Review of 3c50eee8: the entries' records and the stars Hidden (List.IMAGES, GRADES, STARS) end with the list:
+        -- a new pause menu (the tick's master change; the engine frees the old one's entries) or coop off (stop). A
+        -- region page's forget keeps them: SB's list and the stars it gives back may live on.
+        if next(List.IMAGES) or next(List.GRADES) or next(List.STARS) then
+            List.IMAGES,List.GRADES,List.STARS={},{},{}
+            if not List.dropped_said then
+                List.dropped_said=true
+                log("equip: the entries' kept Images and Hidden stars dropped with the list (review of 3c50eee8)")
+            end
+        end
     end
     -- Our rows out of SB's live list, its detail panel's visibility back, then forget.
     function self.stop()

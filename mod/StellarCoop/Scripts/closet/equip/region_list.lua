@@ -1048,7 +1048,7 @@ function RegionList.new(o)
         if not (k and ok and List.picture(icon,placeholder(k.row))) then return end
         -- Perf round 19: the entry's first walk shares the tick's budget (room); one that waits is due at the next
         -- tick (true: no rest).
-        local walk=not lk.imgs and not List.known(entry)
+        local walk=not lk.imgs and not List.known(entry,log)
         if walk and not room() then lk.due=true; return true end
         local t1=clock()
         List.lit(entry,icon,lk,log)
@@ -1067,7 +1067,7 @@ function RegionList.new(o)
                 if not room() then return true end
                 local t1=clock()
                 cur.starred[at]=gen
-                local _,found=List.stars(e,true)
+                local _,found=List.stars(e,true,nil,log)
                 walked(t1)
                 once(found>0 and ("region list: SB's grade stars hidden on our entries (%d Image(s) an entry)"):format(
                     found) or "region list: no grade_<n> Image in our entry: SB's stars stay (coop closet debug on "..
