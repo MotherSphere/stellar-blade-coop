@@ -29,20 +29,20 @@
 --   WB_Equip_LookButton_C: the class of SB's WB_Equip_LookButton1, made by WidgetBlueprintLibrary's Create(pc, class,
 --     pc) in a HorizontalBox added to WB_Equip_Set > WB_Equip_MainTab > Overlay_MainTab > VerticalBox_0 (inside
 --     WB_Equip_MainTab's own WidgetTree: found by property, else a walk of that tree, as the probe
---     found it) [V P4 log P6]: it draws in SB's style, the pad
+--     found it): it draws in SB's style, the pad
 --     and the arrows reach it from SB's buttons both ways, SetUserFocus answers nil, IsHovered reads the mouse, SB's
---     Confirm on it opens SB's Nano Suit list (held by the native hold) [V P4 log P6, BUTTON pick].
+--     Confirm on it opens SB's Nano Suit list (held by the native hold).
 --   VerticalBox_0's children: HB_Exospine_Title, HorizontalBox_0, HB_Gear_Title, HorizontalBox_1, HorizontalBox_2,
 --     HB_Look_Title, HorizontalBox_3 (LookButton1, 2), HorizontalBox_4 (LookButton3, 7), HB_Patrner_Title (Comrades),
---     HorizontalBox_6 (LookButton4, 5), HorizontalBox_7 (LookButton6) [V P3 log tree of WB_Equip_MainTab].
+--     HorizontalBox_6 (LookButton4, 5), HorizontalBox_7 (LookButton6).
 --   Its glyph: SB sets each button's icon on one Image of the button's tree. Its name is read in game, not guessed:
 --     the Image name that LookButton1 and LookButton3 both have with another brush resource (the worn suit's icon and
 --     the earring's). Our button's Image of that name takes our texture (SetBrushFromTexture). No such single name:
 --     no glyph, the Image names and resources logged once.
 --   USizeBox SetWidthOverride, SetHeightOverride, its bOverride_WidthOverride, bOverride_HeightOverride, WidthOverride,
 --     HeightOverride [V Ghidra 26123051: names at 0x1461f3250, 0x1461f32e0, 0x1461f35c0, 0x1461f35a0, 0x1461f3648,
---     0x1461f3638]. SB's SizeBox_0 inside each WB_Equip_LookButton_C [V P3 log:348
---     .../WB_Equip_LookButton1/SizeBox_0/Overlay_37]. Its overrides read 140x140, padding 0 [V game logs 2026-11-30].
+--     0x1461f3638]. SB's SizeBox_0 inside each WB_Equip_LookButton_C (measured in game:
+--     .../WB_Equip_LookButton1/SizeBox_0/Overlay_37). Its overrides read 140x140, padding 0 [V game logs 2026-11-30].
 --   Why the wrap lost navigation and hover is not proven.
 --
 -- o: {master=fn -> the pause menu|nil, shown=fn -> ids ('presets' and region ids), glyph=fn(id) -> IconAssetPath (closet/equip/icons.lua's
@@ -69,7 +69,7 @@ Buttons.FIRST=2 -- Steps of a spread build's first tick: the finds and our rows.
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
-local HBOX='/Script/UMG.HorizontalBox' -- [V P4 log P6]
+local HBOX='/Script/UMG.HorizontalBox'
 -- GetLocalSize(Geometry), LocalToViewport(WorldContext, Geometry, Local, out Pixel, out Viewport): UMG engine API.
 local SLATE='/Script/UMG.Default__SlateBlueprintLibrary'
 -- GetViewportWidgetGeometry(WorldContext): the geometry whose local units GetMousePositionOnViewport gives [V Ghidra
@@ -77,9 +77,8 @@ local SLATE='/Script/UMG.Default__SlateBlueprintLibrary'
 -- 0x143d2a380 for the viewport widget's geometry, at 0x143d8660d and 0x143d862b5, the mouse through its inverse].
 local LAYOUT='/Script/UMG.Default__WidgetLayoutLibrary'
 local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C: Slate's hover lives on it.
-local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
--- SB's seven tiles under WB_Equip_MainTab: LookButton1 and 2, 3 and 7 the Exterior rows, 4 and 5, 6 the Comrades rows
--- [V P3 log tree].
+local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling.
+-- SB's seven tiles under WB_Equip_MainTab: LookButton1 and 2, 3 and 7 the Exterior rows, 4 and 5, 6 the Comrades rows.
 local LOOK={
     'WB_Equip_LookButton1','WB_Equip_LookButton2','WB_Equip_LookButton3','WB_Equip_LookButton4',
     'WB_Equip_LookButton5','WB_Equip_LookButton6','WB_Equip_LookButton7',
@@ -91,7 +90,7 @@ local LOOK={
 local WANT={VerticalBox_0=true,[TITLE]=true}
 for _,name in ipairs(LOOK) do WANT[name]=true end
 local COLLECTED=' collected' -- The key in found once the walk ran (no widget name starts with a space).
-local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
+local PER_ROW=2 -- Buttons in one of SB's Exterior rows (measured in game: HorizontalBox_3, HorizontalBox_4).
 local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two.
 -- Our tiles' cells on screen in the kit pointer's units (GetMousePositionOnViewport, the units of EquipPage.AT), for a
 -- click hit test with no geometry read (P11: GetCachedGeometry reads 0 while paused). x, y: the top left of our first
@@ -545,8 +544,8 @@ function Buttons.new(o)
     end
 
 
-    -- SB's Comrades tiles (LookButton4 and 5 on HorizontalBox_6, LookButton6 on HorizontalBox_7
-    -- [V P3 log tree]). FUN_141dd0f00 writes bLocked on a LookButton through FUN_141dafb90 when
+    -- SB's Comrades tiles (LookButton4 and 5 on HorizontalBox_6, LookButton6 on HorizontalBox_7).
+    -- FUN_141dd0f00 writes bLocked on a LookButton through FUN_141dafb90 when
     -- that slot's unlock check fails [V Ghidra 26123051]. A locked tile is not a valid Slate nav
     -- target: FUN_143d036b0 returns false unless flags at the Slate widget +0x1c0 & 0x19 are set,
     -- so Right from Drone (LookButton4) stays on Drone when Lily (LookButton5) is locked (game
@@ -783,7 +782,7 @@ function Buttons.new(o)
     -- buttons 0.3 KB a pass idle on the top screen) SB's tiles are not unlocked again. SB's lock check FUN_141dd0d00
     -- (FUN_141dd0f00 on its 14 tiles) runs in its list open FUN_141dc0110, in FUN_141db5590, in its logic's vtable
     -- entry FUN_141db38a0 and at the end of an unlock presentation FUN_141dbd430 [V Ghidra 26123051]; the page counts
-    -- the reads as it comes up as input (review of fb992dc3).
+    -- the reads as it comes up as input.
     function self.tick(still)
         local m=o.master and U.valid(o.master())
         if not m then return end
@@ -907,7 +906,7 @@ function Buttons.new(o)
     -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
     -- Measured in game (f_focus 0.5 KB a pass idle on the top screen with our Presets tile focused): prev's tile
     -- is asked first; while it keeps the focus no row is read (one or two engine calls a frame, not three or four).
-    -- (review of f8cdcb06): prev's tile asks first the call that found its focus last (k.inside: a
+    -- Prev's tile asks first the call that found its focus last (k.inside: a
     -- widget inside the tile held it), so a kept focus is one engine call a frame.
     function self.focus_seen(prev)
         if #rows==0 then return nil end
@@ -984,7 +983,7 @@ function Buttons.new(o)
     -- GetMousePositionOnViewport's units; the rectangle is the copy's cached geometry's corners (0, 0) and its local
     -- size through SlateBlueprintLibrary's LocalToViewport, whose ViewportPosition is in the same units (DPI and
     -- viewport scale applied by the engine). A tile whose rectangle reads nothing (P11 read the geometry 0 while
-    -- paused, review of 2414ec2c) takes its cell by layout instead: its place in our rows on Buttons.AT.
+    -- paused) takes its cell by layout instead: its place in our rows on Buttons.AT.
     -- The viewport's size in the pointer's units, said when it changes; Buttons.VIEW when it reads nothing.
     local view_said=nil
     local function view(pc)

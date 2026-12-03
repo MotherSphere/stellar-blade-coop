@@ -3,8 +3,8 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The icons of our rows in SB's lists and our tiles in its Hair Salon: an IconAssetPath string per row. A PNG (a
 -- preview picture or a closet glyph) is imported once into a Texture2D and given by its object path in SB's form
--- Texture2D'<path>' [V P3 log:602]. The ICON pick [V P4 log ICON]: both an imported glyph and a preview picture draw as
--- IconAssetPath. A texture only a Lua table holds was collected and drew an empty tile [V P4 log P16], so the default
+-- Texture2D'<path>'. The ICON pick: both an imported glyph and a preview picture draw as
+-- IconAssetPath. A texture only a Lua table holds was collected and drew an empty tile, so the default
 -- import keeps each texture in the brush of a UImage in the root set. A texture that reads invalid is imported
 -- again.
 --
@@ -34,7 +34,7 @@ Icons.SLOW=0.05 -- s of icon work in one frame that is said.
 Icons.PRELOAD=96 -- Framed squares imported at most by preload_next (256x256 each).
 Icons.PRELOAD_CHECKS=16 -- File checks at most a preload_next call.
 
--- SB's own Nano Suit icon, the last fallback of a suit or earring row [V P3 log:602].
+-- SB's own Nano Suit icon, the last fallback of a suit or earring row.
 Icons.DEFAULT="Texture2D'/Game/Art/UI/Texture/Item/NanoSuit/NanoSuit_Icon_BS_01.NanoSuit_Icon_BS_01'"
 -- A fit's Slot -> its closet glyph (closet/ui/icons/<glyph>.png), else closet/slots.lua's glyph of the slot; every
 -- other row takes the outfit glyph.

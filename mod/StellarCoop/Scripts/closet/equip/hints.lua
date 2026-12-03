@@ -4,8 +4,9 @@
 -- Stellar Closet inside SB's Equipment page: key hints beside and above SB's own hint bar (the studio camera's keys,
 -- the Custom or Stock sort, Colour & options). Each hint is SB's WB_Common_IndicatorBtnDefault (ui/kit/parts.lua's
 -- hint part: its label, its glyph by SB's resource action, not clickable unless it has an id) made by
--- WidgetBlueprintLibrary's Create in the pause menu's root canvas at fixed numbers: no geometry reads while paused
--- [V P4 log P11]. The line is made again when the hints, their places or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
+-- WidgetBlueprintLibrary's Create in the pause menu's root canvas at fixed numbers: no geometry reads while paused.
+-- The line is made again when the hints, their places or the pause menu change; a freed widget is never read
+-- (U.valid then the full name). Never a notice.
 --
 -- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log, ps=fn -> false while SB reads a
 --     pad whose glyphs are not PlayStation's (nil: no such read). For tests: key_texture=fn(key) -> Texture2D|nil,
@@ -137,7 +138,7 @@ local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class,
 -- SB's keyboard key icons [R ui/kit/kit.lua KEY; game logs: KeyIcon_KeyBoard_F8, _Enter, _G].
 Hints.KEY='/Game/Art/UI/Texture/Interaction/PC/KeyIcon_KeyBoard_'
 Hints.SB_HINT='WB_Common_IndicatorBtnDefault_C' -- SB's own hints, the class of Parts.CLASS.hint.
-Hints.SB_BAR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
+Hints.SB_BAR='WB_Common_Indicator_C' -- SB's hint bar.
 local IMAGE='/Script/UMG.Image'
 function Hints.key_path(k) return Hints.KEY..k..'.KeyIcon_KeyBoard_'..k end
 -- The keys our lines draw (closet/equip/page.lua's key= hints), preloaded one a frame (preload_next):'s first
@@ -246,7 +247,7 @@ local function plan(list,o,short,fit)
             local real=width(setmetatable({[1]=a.label},{__index=h}))
             if real>a.w then
                 a.x,a.w=math.max(Hints.LEFT,a.x+a.w-real),real
-                -- Placed at LEFT it also runs right over the hints before it in the list (review of 5f901693).
+                -- Placed at LEFT it also runs right over the hints before it in the list.
                 for j,b in ipairs(out) do
                     if j~=i and b.k==a.k and b.x+b.w+Hints.GAP>a.x and b.x<a.x+a.w+Hints.GAP then b.hide=true end
                 end
@@ -542,7 +543,7 @@ function Hints.new(o)
     local build -- The line's next part (below).
     -- One key icon of Hints.KEYS looked up (LoadAsset when not in memory) and held a call. find(path) -> the object in
     -- memory or nil: the lookup goes through it alone (closet/wiring.lua: core/unreal.lua's object_at after an async
-    -- load in a world, review of 083f44eb). true while keys remain; one line at the end.
+    -- load in a world). true while keys remain; one line at the end.
     local next_key,pre_ms,pre_n=1,0,0
     function self.preload_next(find)
         local k=Hints.KEYS[next_key]
@@ -553,7 +554,7 @@ function Hints.new(o)
         pre_ms=pre_ms+(clock()-t0)*1000
         if Hints.KEYS[next_key] then return true end
         log(('equip hints: key icons preloaded: %d of %d in %.0f ms, one a frame%s'):format(pre_n,#Hints.KEYS,pre_ms,
-            find and ', found by their soft path after an async load in a world (review of 083f44eb)' or ''))
+            find and ', found by their soft path after an async load in a world' or ''))
         return false
     end
     -- The paths of Hints.KEYS, for closet/wiring.lua's async load.

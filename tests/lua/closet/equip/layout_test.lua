@@ -129,7 +129,7 @@ return run('layout', {
             local n = 0
             for _, m in ipairs(said) do
                 if m == "equip layout: SB's stars found again: the kept panel or a star is no longer the widget found "
-                    .. 'there (review of 3c50eee8)' then n = n + 1 end
+                    .. 'there' then n = n + 1 end
             end
             eq(n, 1, 'one line a Lua load')
         end)

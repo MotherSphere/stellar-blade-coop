@@ -27,26 +27,26 @@
 -- (RegenerateAllEntries) when a mark changed a row, so the badge moves at once.
 --
 -- Facts:
---   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven [V P3 log:641 path of the copy row],
+--   The list: WB_GameMenu_Master > WB_Equip_Set > WB_Equip_Inven > ListView_Inven,
 --     read only by those names: our own WB_Equip_InvenList_C copies (Task 8) are never read.
---   BP_EquipInvenData_C's 15 props [V P3 log:597-611]; a copy made by StaticConstructObject(class, list), its props
---     copied, DataIndex -1, then AddItem drew it after SB's rows [V P3 log:641, 649].
---   STATE: WB_Equip_Inven Collapsed on the grid, SelfHitTestInvisible on a list; gone on the Hair Salon [V P4 log].
+--   BP_EquipInvenData_C's 15 props; a copy made by StaticConstructObject(class, list), its props
+--     copied, DataIndex -1, then AddItem drew it after SB's rows.
+--   STATE: WB_Equip_Inven Collapsed on the grid, SelfHitTestInvisible on a list; gone on the Hair Salon.
 --   SortIndex: an int of WB_Equip_Inven that SB's sort writes by name before its UpdateSort event (FUN_141dca650,
 --     called by FUN_141dcda10, the UI_FaceButton_Top handler's step) [V Ghidra 29 Nov 2026].
 --   KIND: SlotType 1 NanoSuit, 6 Acc (Face Decorations), 7 EarRing, 8 Drone, 9 Lily, 10 Adam; WB_Equip_LookButton1
 --     NanoSuit, 2 Acc, 3 EarRing, 4 Drone, 5 Lily, 6 Adam, 7 Hair (the Hair Salon). FUN_141dcffd0 binds each LookButton with FUN_141dd08a0's
---     fourth argument as that SlotType (LookButton5, 9; LookButton2, 6) [V Ghidra 30 Nov 2026] [V P4 log]
---     [V log 2026-11-30 13:56:24: SlotType 9, LookButton 5]. The last focused LookButton lags one open behind
---     [V P4 log KIND], so SB's first row's SlotType answers first and the button answers only for an empty list.
+--     fourth argument as that SlotType (LookButton5, 9; LookButton2, 6) [V Ghidra 30 Nov 2026]
+--     [V log 2026-11-30 13:56:24: SlotType 9, LookButton 5]. The last focused LookButton lags one open behind,
+--     so SB's first row's SlotType answers first and the button answers only for an empty list.
 --   HOVER: keys and pad move the selection (BP_GetSelectedItem, GetIndexForItem), the mouse only the hovered entry
---     (GetDisplayedEntryWidgets, IsHovered, UserObjectListEntryLibrary.GetListItemObject) [V P4 log HOVER].
---   DETAIL: SB's WB_DetailSelect shows nothing useful on a DataIndex -1 row [V P4 log DETAIL]. On ours its
+--     (GetDisplayedEntryWidgets, IsHovered, UserObjectListEntryLibrary.GetListItemObject).
+--   DETAIL: SB's WB_DetailSelect shows nothing useful on a DataIndex -1 row. On ours its
 --     Text_ItemName gets the row's text and its Text_Desc the pack's name (WB_DetailSelect > ... > Text_ItemName and
---     VB_Description > ... > Text_Desc [V P4 log P2b detail]) through closet/equip/detail.lua; a panel SB hid is shown
+--     VB_Description > ... > Text_Desc) through closet/equip/detail.lua; a panel SB hid is shown
 --     (SelfHitTestInvisible). SB's other lines there stay from its last row: VB_Skill, SB_Option and WB_EnhanceLevel
---     in VerticalBox_235, and their Arabic layout's VB_Skill_ar, SB_Option_Ar and WB_EnhanceLevel_ar [V P3 log
---     WB_DetailSelect tree, P4 log P2b detail]: hidden while ours shows, given back on SB's rows. On an SB row
+--     in VerticalBox_235, and their Arabic layout's VB_Skill_ar, SB_Option_Ar and WB_EnhanceLevel_ar
+--     (measured in game): hidden while ours shows, given back on SB's rows. On an SB row
 --     SB's texts go back (SB sets the visibility for its row); off the list and
 --     on stop its visibility too.
 --   NAMES: SB's own rows (owned suits, DataIndex 44-47) and its detail title (Text_ItemName, Text_ItemName_Ar) read
@@ -69,7 +69,7 @@ local Pace=require('closet.pace')
 local List={}
 
 List.PROPS={'ItemName','Rarity','Equiped','ShowCount','Count','IconAssetPath','SlotType','DataIndex','EnhanceLevel',
-    'RedDotState','ItemAlias','StoreCount','ChargeCount','OverrideHide','bFavorites'} -- [V P3 log:597-611]
+    'RedDotState','ItemAlias','StoreCount','ChargeCount','OverrideHide','bFavorites'}
 List.MARK=-1 -- Our rows' DataIndex.
 List.BY_SLOT={[1]='suit',[6]='face',[7]='earring'} -- SlotType -> kind [V FUN_141dcffd0].
 List.SLOT={suit=1,face=6,earring=7}
@@ -114,7 +114,7 @@ List.RELIST=5
 -- check, the engine index of our first row, SB's row count, the first row's class and SlotType).
 List.EMPTY='/Script/SB.SBListViewEmptyItem'
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
-local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
+local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject
 
 local function full(x) return U.text(x:GetFullName()) end
 -- An object's address (no string built, no outer walk), else the value itself (the tests' fakes).
@@ -434,8 +434,7 @@ local function still(r,e,say)
     end
     if not live and say and not List.reused_said then
         List.reused_said=true
-        say("equip: an entry's kept Images dropped: the entry or an Image is no longer the widget walked (review of "..
-            '3c50eee8)')
+        say("equip: an entry's kept Images dropped: the entry or an Image is no longer the widget walked")
     end
     return live
 end
@@ -566,8 +565,8 @@ end
 -- tree]; the entry's own star widget is Blueprint data, its name not read: List.dump names it), Hidden on an entry of
 -- ours (hide) and given back on SB's row. An entry's tree is walked on its first row of ours, once while its Images
 -- live (List.GRADES by its address, a record as List.IMAGES's); hid ([Image address] = its visibility, List.STARS by
--- default) keeps what was Hidden: a record made again drops what hid kept at its Images' addresses (review of
--- 3c50eee8: a value kept for a freed Image is never given to the one at its address). How many changed and how many
+-- default) keeps what was Hidden: a record made again drops what hid kept at its Images' addresses (a
+-- value kept for a freed Image is never given to the one at its address). How many changed and how many
 -- grade Images the entry has. say(line): as List.IMAGES's.
 List.GRADE='^grade_%d+$'
 List.GRADES={}
@@ -1168,7 +1167,7 @@ function List.new(o)
                 x.Equiped=row.worn==true
                 x.bFavorites=row.fav==true
                 x.SlotType=List.SLOT[kind]
-                x.RedDotState=2 -- No red dot: SB's normal rows read 2 [V P3 log:556-595, 606].
+                x.RedDotState=2 -- No red dot: SB's normal rows read 2.
                 for prop,fn in pairs(p.marks) do
                     local v=fn(row)==true
                     x[prop]=v
@@ -1534,7 +1533,7 @@ function List.new(o)
     -- still (closet/equip/page.lua: no input for its SENSE s, the pointer and the wheel still): Measured in game (
     -- list 0.3 KB a pass idle on the top screen, the seven LookButtons asked at each read while a tile of ours held the
     -- focus) off a list the focused LookButton is not asked (the focus moves with input; the reads as the page comes
-    -- up count as input: review of fb992dc3).
+    -- up count as input).
     function self.tick(still)
         local t_tick=List.clock() -- A fill step's budget counts the tick's reads before it.
         wb.t0,wb.n,wb.last=t_tick,0,0 -- The tick's entry walks share one budget from here.
@@ -1741,7 +1740,7 @@ function List.new(o)
             List.IMAGES,List.GRADES,List.STARS={},{},{}
             if not List.dropped_said then
                 List.dropped_said=true
-                log("equip: the entries' kept Images and Hidden stars dropped with the list (review of 3c50eee8)")
+                log("equip: the entries' kept Images and Hidden stars dropped with the list")
             end
         end
     end

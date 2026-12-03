@@ -145,8 +145,7 @@ function Layout.stars(d,say)
         if live then return stars end
         if gap and say and not Layout.reused_said then
             Layout.reused_said=true
-            say("equip layout: SB's stars found again: the kept panel or a star is no longer the widget found there "..
-                '(review of 3c50eee8)')
+            say("equip layout: SB's stars found again: the kept panel or a star is no longer the widget found there")
         end
     end
     local out,how,miss,left={at=a,full=full(d),names={},used=now},{},{},0

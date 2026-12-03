@@ -357,8 +357,8 @@ local tests = {
             local said, items = 0, nil
             for _, l in ipairs(given.printed or {}) do
                 ok(not l:find('stopped', 1, true), l)
-                local n = l:match('stock: read in %d+ ms: 0 find%(s%) through object_at, 0 by the walk %(review of '
-                    .. '01c37afe%), (%d+) item%(s%), in %d+ pass%(es%) of %d+ unit%(s%), the longest %d+ ms, the '
+                local n = l:match('stock: read in %d+ ms: 0 find%(s%) through object_at, 0 by the walk, '
+                    .. '(%d+) item%(s%), in %d+ pass%(es%) of %d+ unit%(s%), the longest %d+ ms, the '
                     .. 'slowest unit %d+ ms %(%a+%) %(no coroutine%)')
                 if n then said, items = said + 1, tonumber(n) end
             end
@@ -462,7 +462,7 @@ local tests = {
             eq(walks, 1, 'object_at cannot tell: the walk')
             local said = 0
             for _, l in ipairs(given.printed or {}) do
-                if l:find('stock: read in %d+ ms: 1 find%(s%) through object_at, 0 by the walk %(review of 01c37afe%)') then
+                if l:find('stock: read in %d+ ms: 1 find%(s%) through object_at, 0 by the walk') then
                     said = said + 1
                 end
             end
@@ -596,7 +596,7 @@ local tests = {
     -- Review of 083f44eb (tests/lua/main/idle_test.lua: 10 StaticFindObject calls at the title, one a key icon, each
     -- with a LoadAsset on a miss): the hints' key icons load in a world once the catalogue is in, asked async with EVE
     -- as world context, then held one a pass, each found through object_at's soft path (the Image class too). Nothing
-    -- at the title or in a world without EVE. No StaticFindObject, no LoadAsset (review of 57f3c169: about 55 ms in a
+    -- at the title or in a world without EVE. No StaticFindObject, no LoadAsset (about 55 ms in a
     -- world is a frame over 16 ms in play).
     the_key_icons_load_async_in_a_world_and_are_held_through_the_soft_path = function()
         local U, Hints = require('core.unreal'), require('closet.equip.hints')
@@ -667,7 +667,7 @@ local tests = {
             local said = false
             for _, l in ipairs(given.printed or {}) do
                 if l:find(('equip hints: key icons preloaded: %d of %d in %%d+ ms, one a frame, found by their soft path '
-                    .. 'after an async load in a world %%(review of 083f44eb%%)'):format(#Hints.KEYS, #Hints.KEYS)) then
+                    .. 'after an async load in a world'):format(#Hints.KEYS, #Hints.KEYS)) then
                     said = true
                 end
             end
@@ -835,7 +835,7 @@ local tests = {
             'thumbs'})
         same(logged, {}, 'nothing raised')
     end,
-    -- (review of 451064ef and 26889b36: a restore or mix again frame of set 10-11 with options 3-4 and
+    -- (a restore or mix again frame of set 10-11 with options 3-4 and
     -- colour 6): in a frame the dress holds (a stage wore), the options, colour and shape layers wait for the next.
     the_paint_layers_wait_for_the_frame_after_a_held_one = function()
         local M, _, logged, given = wire({})

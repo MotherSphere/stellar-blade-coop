@@ -274,8 +274,8 @@ local function note(why)
     last_why=why
 end
 local function none(why) note(why); grid=nil; return nil end
--- No pause menu needed: SB takes WB_GameMenu_Master out while the Hair Salon shows [V P4 log 15:09:49.974: no master,
--- no LookButton, indicator HairSalon_Back].
+-- No pause menu needed: SB takes WB_GameMenu_Master out while the Hair Salon shows (measured in game: no master,
+-- no LookButton, indicator HairSalon_Back).
 salon=Salon.new({log=log,rows=function(owned) return rows_of('hair',owned) end,icon=icons.row,
     hiding=function() return M.closet_equip.showing()==true end,
     find=function()
@@ -403,7 +403,7 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     -- SB's input device 5 drew DualSense glyphs (game logs user39 and: uidev=5 with SB's btn_ps_r_v and
     -- KeyIcon_DualSense_Gamepad_DPad_Left). shortcut: the bytes of other PlayStation pads are not seen in a log: they
     -- get SB's PlayStation textures drawn by closet/equip/hints.lua as any other pad does; add one once a log shows it.
-    -- A keyboard (1, 2) or no report reads nil: its hints keep SB's key glyphs (review of 8b687a1b).
+    -- A keyboard (1, 2) or no report reads nil: its hints keep SB's key glyphs.
     ps=function()
         local d=M.link and M.link.uidev and M.link.uidev()
         if not d or d<3 or d>6 then return nil end
@@ -550,7 +550,7 @@ local function build_stock()
         local t0,n=os.clock(),{soft=0,walk=0}
         with_pc(read_stock,stock_env(n)) -- read_stock raises nothing: its pcall says why.
         -- The next game check times the read (the preload's probe has its own line).
-        log(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe)')
+        log(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk')
             :format((os.clock()-t0)*1000,n.soft,n.walk))
     end)
 end
@@ -584,9 +584,10 @@ local function stock_steps()
         local count=0
         for _ in pairs(stock) do count=count+1 end
         local st=stock_stats
-        log(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe), %d item(s), in '
+        log(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk, %d item(s), in '
             ..'%d pass(es) of %d unit(s), the longest %.0f ms, the slowest unit %.0f ms (%s) (no '
-            ..'coroutine); %d path(s) gone since the preload asked async again, the slowest unit on %s'):format((os.clock()-stock_t0)*1000,stock_n.soft,stock_n.walk,count,st.steps,st.units,
+            ..'coroutine); %d path(s) gone since the preload asked async again, the slowest unit on %s')
+            :format((os.clock()-stock_t0)*1000,stock_n.soft,stock_n.walk,count,st.steps,st.units,
             stock_worst*1000,st.slowest*1000,tostring(st.kind),stock_n.again,tostring(st.what or 'no path')))
     end)
     if stock_work==nil and not ended then build_stock(); ended=true end
@@ -740,7 +741,7 @@ local function packs_tick()
         if not stock_ok then log('closet stock: the read begins a pass after the preload ended') end
     elseif phase=='stock read' and hud then
         if not stock_ok and not stock_steps() then return end
-        -- (review of c36bb66e): the merge in a pass of its own, the restore (it waits for ready) after.
+        -- The merge in a pass of its own, the restore (it waits for ready) after.
         phase='merge'
     elseif phase=='merge' then
         merging=merging or Fits.use_steps(merged_catalogue())

@@ -189,7 +189,7 @@ function F.page(o)
     p.lv = F.view(o.items or {})
     p.inven = F.widget('WB_Equip_Inven', o.list == false and 1 or 4)
     p.inven.ListView_Inven = p.lv
-    -- WB_Equip_Inven's tree [V P3 log:363, names cut short]: Overlay_1 > the header 'Nano Suit', the sort label
+    -- WB_Equip_Inven's tree (measured in game: names cut short): Overlay_1 > the header 'Nano Suit', the sort label
     -- 'Default' (the fakes' names) and Overlay_2 > ListView_Inven; put in with no call logged.
     p.header, p.label = F.text('Text_ListName', 'Nano Suit'), F.text('Text_SortLabel', 'Default')
     p.overlay, p.list_root = F.panel('Overlay_2'), F.panel('Overlay_1')
@@ -229,7 +229,7 @@ function F.page(o)
     -- SB's icons: LookButton1 the worn suit's, LookButton3 the earring's, on the same icon Image.
     F.button_tree(p.buttons[1], F.obj('Texture2D_Suit'))
     F.button_tree(p.buttons[3], F.obj('Texture2D_Earring'))
-    -- VerticalBox_0's Exterior and Comrades children [V P3 log], added with no call logged.
+    -- VerticalBox_0's Exterior and Comrades children, added with no call logged.
     local function row(name, a, b)
         local hb = F.panel(name)
         for _, x in ipairs({a, b}) do if x then hb.children[#hb.children + 1] = x; x.parent = hb end end

@@ -174,7 +174,7 @@ run('comrade_world_test', {
         eq(path(w.lily.body), LSUIT, 'worn after the preload')
         eq(count(w, 'lily: world l.suit asked async before it is worn'), 1)
     end),
-    -- (review of 63d0962f: the preload's state outlived a map change, so the second load of the same fit
+    -- (the preload's state outlived a map change, so the second load of the same fit
     -- in a Lua load wore it with a synchronous load, 'lily world 108 ms' after a warp): the Lily found again after a
     -- map change has her outfit's mesh asked again first; its skeleton too when Dress.SKELETONS puts one on it.
     her_choice_is_asked_async_again_after_a_map_change = done(function()

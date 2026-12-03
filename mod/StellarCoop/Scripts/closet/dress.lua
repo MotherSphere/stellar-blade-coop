@@ -1321,7 +1321,7 @@ function Dress.new(o)
                 return
             elseif not paused() then
                 local a=again
-                -- (review of 26889b36: set 11 with head 6, options 3 and colour 6 in one frame): with
+                -- (set 11 with head 6, options 3 and colour 6 in one frame): with
                 -- o.frame its head pieces go on a frame before the body (apply's head.wear of the same list then
                 -- changes nothing). The paint layers wait for the frame after each stage (self.held).
                 if o.frame and not a.headed and #(a.plan.head or {})>0 then
@@ -1469,7 +1469,7 @@ function Dress.new(o)
     -- How many times her look was put on or given back (each apply, off): closet/colour.lua
     -- puts its palette on again when it grows, closet/shape.lua its shape.
     function self.applied() return applied end
-    -- (review of 451064ef: set 10 and pin 1 with options 4 and colour 6, about 21 ms): true in the frame
+    -- (set 10 and pin 1 with options 4 and colour 6, about 21 ms): true in the frame
     -- (o.frame) of a restore or mix again stage. closet/wiring.lua then ticks the options, colour and shape layers at
     -- the next frame: the look shows one frame unpainted. Always false with no o.frame (the studio dress).
     function self.held() return o.frame~=nil and stage_at~=nil and stage_at==o.frame() end

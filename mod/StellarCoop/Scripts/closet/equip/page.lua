@@ -253,9 +253,9 @@ local SHOWN=4
 -- ESlateVisibility::HitTestInvisible [V Ghidra: enum table 0x1461f6f20 pairs the name at 0x1461f3e28 with 3]: SB's
 -- Equipment grid drawn under a region page, the mouse passing it (no click reaches SB's grid buttons there).
 local DRAWN=3
-local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar [V P4 log SALON_UP; research: WB_Common_Indicator].
-local MENU='WB_GameMenu_Master_C' -- SB's pause menu class [V P3 log step 5: master WB_GameMenu_Master_C].
-local SET='WB_Equip_Set_C' -- The Equipment page's class in the pause menu [V P3 log step 5: WB_Equip_Set_C].
+local INDICATOR='WB_Common_Indicator_C' -- SB's hint bar.
+local MENU='WB_GameMenu_Master_C' -- SB's pause menu class.
+local SET='WB_Equip_Set_C' -- The Equipment page's class in the pause menu.
 local TEXT='/Script/UMG.TextBlock' -- UMG's text widget class (SB's sort label is one; its name is not read).
 local WALK_CAP=500 -- Widgets read at most by one walk of WB_Equip_Inven's tree.
 
@@ -464,7 +464,7 @@ function EquipPage.new(o)
         if p.at+EquipPage.HOVER_WEAR<at then at=p.at+EquipPage.HOVER_WEAR end
         return false
     end
-    -- (review of 2dbaa8da): the rested row's pack assets go into memory first (studio.warm, one load a
+    -- The rested row's pack assets go into memory first (studio.warm, one load a
     -- frame between the reads), then it wears: the wear's frame loads nothing. A selected row (rested) wears at once.
     -- True: wear now.
     function pace.ready(row)
@@ -622,7 +622,7 @@ function EquipPage.new(o)
                 base_alias=alias
             end
         else base_kind,base_alias=nil,nil end
-        -- A running fill: aim has not taken a rebuild's old SB badge off yet (review of 23e461c9), so wait for it.
+        -- A running fill: aim has not taken a rebuild's old SB badge off yet, so wait for it.
         if salon.shown() and salon.filling and salon.filling() then return end
         if salon.shown() then
             local alias=salon.worn_alias()
@@ -742,7 +742,7 @@ function EquipPage.new(o)
         local set=m and U.valid(m.WB_Equip_Set)
         if not set then -- The Hair Salon (no pause menu): its grid and SelectDetail Hidden while our page shows
             -- over it. SelectDetail is the name, desc and swatch panel that drew through the colour page
-            -- [V P5 log 15:38:29: WB_HairSalon_SelectDetail vis 0 shown, RichTextBlock_Item 'Standard Long'].
+            -- (measured in game: WB_HairSalon_SelectDetail vis 0 shown, RichTextBlock_Item 'Standard Long').
             -- The grid is hidden the same way; put_back restores each saved visibility (game check of 7fa3a457:
             -- a second hide of the grid that was not put back left the icons gone).
             local g=salon.shown() and salon.grid and U.valid(salon.grid())
@@ -1150,7 +1150,7 @@ function EquipPage.new(o)
     -- its selection: nothing given back.
     -- Review of a9b2b694: SB writes its type only on a selection move [V Ghidra 26123051: SBO_EquipInven_SetIndicator's
     -- one caller is SBO_EquipInven_SelectRow; FUN_141dc9560 calls it on 'ListFocusChanged' at 0x141dc9722]. The mouse
-    -- moves only the hover [V P4 log HOVER]: nothing given back only when SB's selection (sel, list.hovered's third
+    -- moves only the hover: nothing given back only when SB's selection (sel, list.hovered's third
     -- value) moved since the bar was set (pace.bar.sel).
     function pace.sb_equip(row,sb_row,on_list,sel)
         local b=pace.bar
@@ -1252,7 +1252,7 @@ function EquipPage.new(o)
         closed()
         return true
     end
-    -- SB's detail panel (WB_Equip_Set > WB_DetailSelect [V P3 log:364]) on our small tile id (focused or under the
+    -- SB's detail panel (WB_Equip_Set > WB_DetailSelect) on our small tile id (focused or under the
     -- mouse): the tile's name (ui/text's closet.tabs) and one line about it (closet.equip.tiles), SB's other lines
     -- Hidden (List.detail). SB writes the panel on its own tiles only, so its last item stayed there (Schizo: the
     -- Exospine's name under Presets). id nil: SB's texts, lines and visibility back.
@@ -1433,7 +1433,7 @@ function EquipPage.new(o)
             if not first(e) then return false end
         end
         if top and top.region then popped(top,'a page opened over it'); region.close(); e.over=true end
-        -- SB's detail panel (WB_Equip_Set > WB_DetailSelect [V P3 log:364]) Hidden under the page as a first entry,
+        -- SB's detail panel (WB_Equip_Set > WB_DetailSelect) Hidden under the page as a first entry,
         -- after the region list gave SB's texts back (game check of 28aab25a: SB's item title and text over the Colour page).
         if e.hid then
             pcall(function()
@@ -2866,7 +2866,7 @@ function EquipPage.new(o)
             if not up then sense.at=t
             elseif not was and not pace.up_said then
                 pace.up_said=true
-                log('equip: the reads as the page comes up count as input (review of fb992dc3)')
+                log('equip: the reads as the page comes up count as input')
             end
             -- Our buttons from the first read (their rows before SB fills its Comrades tiles); the build spreads
             -- its tiles. Our buttons never stop the page's reads: one line a Lua load when they raise.
@@ -3078,7 +3078,7 @@ function EquipPage.new(o)
             -- Measured in game (idle: top screen f_focus 0.5, f_reads, f_cam, f_tile 0.1 each; Custom list f_sb,
             -- f_reads, f_cam, f_tile 0.1 each, KB a pass). What stays, and why. f_focus: buttons.focus_seen's one
             -- engine call a frame (closet/equip/buttons.lua): a focus move no input showed (a stick move, a key tap
-            -- under a frame) is seen at the next frame (review of 807ecca5: the hold before an Enter or A reaches SB's
+            -- under a frame) is seen at the next frame (the hold before an Enter or A reaches SB's
             -- Confirm on our tile; the top view). f_reads: SB's list shown read at each list read with no input (one
             -- IsVisible a TICK: SB's list closed with no input seen within a read) and closet/reads.lua's pad levels.
             -- f_sb: SB's list under a closet page read once a TICK with no input (shown again by SB, it
@@ -3508,8 +3508,7 @@ function EquipPage.new(o)
                         if i==1 then log('equip: '..c..' left click(s) counted on the grid') end
                         self.click('left',true)
                         -- A late bind of this click presses nothing on the page it opened. A click that opened none
-                        -- arms no guard: the late hint hover (hint_wait) and the next hint click act (review of
-                        -- bdd97964).
+                        -- arms no guard: the late hint hover (hint_wait) and the next hint click act.
                         if #stack>0 then clicks_at=clock()
                         else log('equip: grid click opened no page: no CLICK_SAME guard') end
                     end

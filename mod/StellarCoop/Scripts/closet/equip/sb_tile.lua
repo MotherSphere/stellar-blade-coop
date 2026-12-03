@@ -21,7 +21,7 @@ local EMPTY = {} -- Never written: no choices.
 
 -- SB's tile -> the closet's kind (Rows.SLOTS). closet/equip/buttons.lua's header: HorizontalBox_3 holds LookButton1
 -- and 2, HorizontalBox_4 LookButton3 and 7 (SB's last Exterior row is 'Earring, Hair'); LookButton1's icon is the worn
--- suit's, LookButton3's the earring's [V P3 log tree]. closet/equip/comrades.lua: LookButton4 the Drone, LookButton5
+-- suit's, LookButton3's the earring's. closet/equip/comrades.lua: LookButton4 the Drone, LookButton5
 -- Lily, LookButton6 Adam [V Ghidra 26123051: FUN_141dcffd0's binds]. closet/equip/list.lua's List.BUTTONS: 1 suit,
 -- 2 face, 3 earring, LookButton7 the salon (hair).
 -- LookButton2 = face comes from the row order (Nano Suit, Face Decorations, Earring, Hair) and List.BUTTONS. The game

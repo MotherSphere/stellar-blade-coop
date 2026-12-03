@@ -588,7 +588,7 @@ local LOOKUP = {'find', 'load', 'found'}
 -- User pak files are never written. nil and why: 'off' (framing is off for this Lua load), 'no texture' (the image
 -- did not load: the tile keeps its pack icon), 'no world' (try again later), 'later' (stage only: the next step waits
 -- for the next call) or the frame's error.
--- stage (review of 8a2c3e45: each failing lookup still took 120 to 170 ms in one call): a table the caller keeps
+-- stage (each failing lookup still took 120 to 170 ms in one call): a table the caller keeps
 -- per fit. With it, one step a call: the find, LoadAsset, the second find, then the frame, each on its own call.
 -- Without it, all steps in one call. stage.steps counts the lookup steps taken.
 function Thumbs.ensure_framed(root, id, source, world, stage)
@@ -733,7 +733,7 @@ function Thumbs.new(o)
     -- rt=its target, crop, line=its 'preview made' words, view, look, ticks, press=the press's s, drawn=its square
     -- drawn, draw=the draw's s}.
     local pending
-    -- Make preview's written square waiting for its answer at the next tick (review of 7b2611da): {fit, done, file}.
+    -- Make preview's written square waiting for its answer at the next tick: {fit, done, file}.
     local answering
     -- Make preview's capture warming up while the framing mode is open (warm): {world, a, c, rt, look, volumes,
     -- n=its captures, ticks since the last, at=the last's s, ms=the slowest's ms}.
@@ -1043,7 +1043,7 @@ function Thumbs.new(o)
         pending=nil
         make_failed(p,why)
     end
-    -- Make preview's answer, the tick after its export (review of 7b2611da:'s thumbs lap was 2 ms over the
+    -- Make preview's answer, the tick after its export (the thumbs lap was 2 ms over the
     -- export with the answer's icon import and reicons in the same tick): done(true, file) and its time in one line.
     local function answer_make()
         local a=answering
@@ -1051,7 +1051,7 @@ function Thumbs.new(o)
         local t0=clock()
         local ok,err=pcall(a.done,true,a.file)
         if not ok then log('closet thumbs: the preview picture\'s answer failed: '..tostring(err)) end
-        log(('closet thumbs: %s preview answered at the tick after its export in %.0f ms (review of 7b2611da)')
+        log(('closet thumbs: %s preview answered at the tick after its export in %.0f ms')
             :format(a.fit,(clock()-t0)*1000))
     end
     -- Make preview's third part, the tick after its draw: the square written (Thumbs.frame_export), last.png while

@@ -552,7 +552,7 @@ local function say(env, line)
     pcall(env.log, line)
 end
 
--- Measured in game (review of df6390bc): ran Stock.build in a coroutine, paused before a load. In
+-- Measured in game: ran Stock.build in a coroutine, paused before a load. In
 -- game UE4SS v4.0.0 refused each of its functions called there ("[process_lua_function] The lua state ... has no
 -- instance inside lua_instances", a stack traceback built each time: about 4 ms a call). Its first step (90 ms) was
 -- about 24 such refusals with the tables never read. Each later step (18 to 22 ms) was one of the cut hairs' 7
@@ -851,7 +851,7 @@ local OTHER_STRINGS = {'StringTable_UI', 'CharacterStringTable', 'StringTable_Se
 local TABLE_LIB = '/Script/Engine.Default__KismetStringTableLibrary'
 local TEXT_LIB = '/Script/Engine.Default__KismetTextLibrary'
 -- Copy of core/unreal.lua's U.game_text: the string table and the two libraries are found through find, not UE4SS's
--- StaticFindObject (review of 083f44eb: tests/lua/main/idle_test.lua counted 18 StaticFindObject calls with EVE in a
+-- StaticFindObject (tests/lua/main/idle_test.lua counted 18 StaticFindObject calls with EVE in a
 -- world, the cut hairs' names asked in ItemStringTable and the 8 other tables). With closet/wiring.lua's find each
 -- one is the soft path: FSoftObjectPath::ResolveObject 0x142b82f40 calls StaticFindObject 0x142b957b0 at 0x142b82f9a
 -- with UObject's class (0x142bb0670), no outer and the whole path, so a library's default object is found as a table
@@ -866,7 +866,7 @@ local function game_text(find, lib, key, path)
     end)
     return good and text ~= '' and text or nil
 end
--- find (review of 01c37afe: closet/wiring.lua gives core/unreal.lua's object_at, a name-hash find) -> the object in
+-- find (closet/wiring.lua gives core/unreal.lua's object_at, a name-hash find) -> the object in
 -- memory or nil, for the find, the load, the string tables and their libraries; nil: UE4SS's StaticFindObject, a walk
 -- of the object array, with the libraries found once a Lua load (core/unreal.lua's U.find).
 -- async (closet/wiring.lua's read in steps): {ask = fn(path) (raises: no async route), loaded =
@@ -903,7 +903,7 @@ function Stock.env(log,find,async)
                 if given and not text_said then
                     text_said = true
                     if log then
-                        log('stock: string tables and their libraries found through the find given (review of 083f44eb)')
+                        log('stock: string tables and their libraries found through the find given')
                     end
                 end
                 local words = game_text(find, lib, v, ITEM_STRINGS)

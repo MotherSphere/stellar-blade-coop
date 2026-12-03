@@ -79,8 +79,8 @@
 --     the yaw and keeps their RelativeLocation [V pass2]. Z+20 on them holds and moves the camera after a 0.002
 --     TargetSplineProgress nudge [V probe log P5 PAN, NUDGE].
 --   RectLightComponents CH_Hair_RectLight, Hair_RectLight_Right, Hair_Rim_RectLight_Left, Hair_Rim_RectLight_Right on
---     the studio, Intensity 15/10/5/5, LightColor bytes, Mobility 2 [V P3 log:106-109].
---   SpotLightComponents on the studio under Ch_Light_Root, Light and Mesh_Frindge, Mobility 2 [V P3 log:138-160]; BODY
+--     the studio, Intensity 15/10/5/5, LightColor bytes, Mobility 2.
+--   SpotLightComponents on the studio under Ch_Light_Root, Light and Mesh_Frindge, Mobility 2; BODY
 --     names those that light EVE (not BG_Light, Stage_*, SpotLight_Item_*, SpotLight_ACC*, *_notuse).
 --   ULightComponent.SetIntensity (params 0x146e52ca0) and SetLightColor(FLinearColor, bSRGB) (params 0x146e52cf0)
 --     [R closet/ui/lights.lua, read in Ghidra 26 Nov 2026]; bSRGB false keeps the bytes given (FLinearColor
@@ -98,14 +98,14 @@
 --     USceneComponent.K2_SetWorldLocationAndRotation(NewLocation, NewRotation, bSweep, SweepHitResult, bTeleport)
 --     [R core/actors.lua:141, closet/thumbs.lua:278]. EVE's place: the studio's MeshBody (+0x358, Mesh_Body
 --     [V pass2]) by K2_GetComponentLocation (native entry 0x14664bb30 [R closet/thumbs.lua]).
---   The studio camera: the CineCameraComponent named CineCamera under Root, FieldOfView 29.8629 [V P3 log:90-91];
+--   The studio camera: the CineCameraComponent named CineCamera under Root, FieldOfView 29.8629;
 --     class registered by FUN_143d90260 in /Script/CinematicCamera [V pass2]. UCameraComponent.FieldOfView (name
 --     0x145b2b848, next to SetFieldOfView and GetFieldOfView) and USceneComponent.GetForwardVector (native entry
 --     0x14664b980, name 0x14657c500) read in Ghidra on 29 Nov 2026; K2_GetComponentLocation (native entry
---     0x14664bb30) [R closet/thumbs.lua]. A SceneCapture2D there wrote a 512x640 PNG while paused [V P4 log P9].
+--     0x14664bb30) [R closet/thumbs.lua]. A SceneCapture2D there wrote a 512x640 PNG while paused.
 --   UCineCameraComponent.Filmback (FCameraFilmbackSettings, name 0x14620f5a0, property record 0x14620ffb0, offset
 --     0x8ec; the older FilmbackSettings, name 0x145b50b40, is at 0x8e0) read in Ghidra on 29 Nov 2026; its
---     SensorWidth 24 and SensorHeight 13.5 read by these names in Lua [V P3 log:91]. FUN_1424c5fe0 writes
+--     SensorWidth 24 and SensorHeight 13.5 read by these names in Lua. FUN_1424c5fe0 writes
 --     SensorHeight (+0x8f0) 13.5 and SensorWidth (+0x8ec) 13.5*min(aspect, UIStudioAspectRatioMaxium, default
 --     1.7778) (Ghidra, 29 Nov 2026).
 local U=require('core.unreal')
@@ -129,18 +129,18 @@ Cam.MOUSE,Cam.MPAN=0.25,0.05 -- degrees a right drag turns, cm a middle drag pan
 Cam.NUDGE,Cam.NUDGE_BY=true,0.002 -- [P5 NUDGE yes]
 Cam.NUDGE_T=0.1 -- s the nudge stays on after the last carrier write (about 6 frames).
 Cam.TAG='Spline_Root' -- [V pass2 string 0x145d00998]
-Cam.LIGHT_ROOT='Ch_Light_Root' -- The Spline_Root component SB's lights hang under [V P3 log:92,139].
+Cam.LIGHT_ROOT='Ch_Light_Root' -- The Spline_Root component SB's lights hang under.
 Cam.SCENE='/Script/Engine.SceneComponent'
-Cam.RECT='/Script/Engine.RectLightComponent' -- [V P3 log:106-109]
-Cam.SPOT='/Script/Engine.SpotLightComponent' -- [V P3 log:138-160]
+Cam.RECT='/Script/Engine.RectLightComponent'
+Cam.SPOT='/Script/Engine.SpotLightComponent'
 Cam.CINE='/Script/CinematicCamera.CineCameraComponent' -- The studio camera's class [V pass2 FUN_143d90260].
 Cam.POINT='/Script/Engine.PointLightComponent' -- [R closet/ui/lights.lua: FUN_1448e6280]
 Cam.MATH='/Script/Engine.Default__KismetMathLibrary' -- MakeTransform [R closet/ui/lights.lua: params 0x146e42e90]
 Cam.LOOK=100 -- cm along the camera's front: the look point closet/thumbs.lua's aim turns the capture to.
-Cam.SENSOR=13.5/24 -- SensorHeight over SensorWidth when the Filmback does not read [V P3 log:91].
+Cam.SENSOR=13.5/24 -- SensorHeight over SensorWidth when the Filmback does not read.
 Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_Left=true,
-    Hair_Rim_RectLight_Right=true} -- [V P3 log:106-109]
--- SB's body lights whose parent is Ch_Light_Root [V P3 log:156-165]: Ch_Fill_SpotLight1, Ch_Main_Sub_SpotLight and
+    Hair_Rim_RectLight_Right=true}
+-- SB's body lights whose parent is Ch_Light_Root: Ch_Fill_SpotLight1, Ch_Main_Sub_SpotLight and
 -- Ch_R_Rim_SpotLight1 hang under them and go along.
 Cam.HELD={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_L_Rim_SpotLight=true,Ch_Main_SpotLight=true,
     Ch_R_Rim_SpotLight=true}
@@ -162,8 +162,8 @@ Cam.HEAD=0.85
 -- view gave a head close-up).
 -- shortcut: the end of the spline, not SB's own top view read; tune at the game check from the 'top view' line.
 Cam.TOP=0
--- The spline SB's studio camera goes along for EVE (tag Spline_Eve, an SBCineCameraSplineComponent under Spline_Root
--- [V P3 log:100,112]). SB's studio tick (FUN_1424c3960) re-poses through FUN_1424c5380(studio, &LastSplineComponentTag
+-- The spline SB's studio camera goes along for EVE (tag Spline_Eve, an SBCineCameraSplineComponent under Spline_Root).
+-- SB's studio tick (FUN_1424c3960) re-poses through FUN_1424c5380(studio, &LastSplineComponentTag
 -- +0x818, progress), which finds the spline by that tag (FUN_1424c51d0: component by tag) and does nothing for None,
 -- LastSplineProgress (+0x814) left as is [V Ghidra 1 Dec 2026]. On the slot grid and our pages the tag is None (game
 -- log: 'spline None', 'progress 1.000 last 0.000'), so a framing names it until LastSplineProgress reaches it.
@@ -221,7 +221,7 @@ local FACE,SKINNED='Mesh_Face_Jali','/Script/Engine.SkeletalMeshComponent'
 Cam.SPIN,Cam.RAISE,Cam.SPIN_RATE,Cam.LIFT_RATE,Cam.MSPIN,Cam.MLIFT,Cam.LIFT=15,10,90,40,0.5,0.2,100
 Cam.BODY={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_Fill_SpotLight1=true,Ch_L_Rim_SpotLight=true,
     Ch_Main_SpotLight=true,Ch_Main_Sub_SpotLight=true,Ch_R_Rim_SpotLight=true,Ch_R_Rim_SpotLight1=true,
-    Leg_Rim_SpotLight=true,Leg_Rim_SpotLight1=true,Hair_SpotLight_Left=true} -- [V P3 log:139-150]
+    Leg_Rim_SpotLight=true,Leg_Rim_SpotLight1=true,Hair_SpotLight_Left=true}
 -- Our lights: a SOURCE cm source, radius 2.5 REACH. Candelas in the old closet's tested range (closet/ui/lights.lua:
 -- 8 to 40), placed near her so they light the whole body. Starting values to tune in game (SB uses auto exposure).
 Cam.SOURCE,Cam.REACH=20,300
@@ -231,9 +231,9 @@ Cam.ADDED={game={},
     cool={{'key',{0.55,0.75,1},40},{'fill',{0.6,0.8,1},12}},
     rim={{'rim_l',{1,1,1},40},{'rim_r',{1,1,1},40},{'key',{1,1,1},8}}} -- {place, colour R G B, candelas}
 -- Each place in cm from the light pivot (Ch_Light_Root's base, about her chest) in SB's frame at yaw 0: the camera on
--- -X [V P3 log: CineCamera relLoc (-294.2, 24.7, 581.9), Ch_Light_Root relLoc (-31.0, 15.5, 559.0)], so X away from
--- the camera, Y its right, Z up. The key in front of her, left and above; the fill in front and right at her height;
--- the rims behind her, high, either side. Starting values to tune in game.
+-- -X (measured in game: CineCamera relLoc (-294.2, 24.7, 581.9), Ch_Light_Root relLoc (-31.0, 15.5, 559.0)),
+-- so X away from the camera, Y its right, Z up. The key in front of her, left and above; the fill in front and right
+-- at her height; the rims behind her, high, either side. Starting values to tune in game.
 local PLACES={key={-120,-100,40},fill={-110,130,-20},rim_l={90,-80,60},rim_r={90,80,60}}
 local RIM={Hair_Rim_RectLight_Left=true,Hair_Rim_RectLight_Right=true}
 local WHITE={255,255,255}
@@ -500,7 +500,7 @@ function Cam.new(o)
                 end
             end
             if framed~=nil and hold and not zero and dyaw==0 and dzoom==0 and not base then
-                -- On a restore the yaw is the kept one: the hold corrects from it (review of 4d837e12: not twice).
+                -- On a restore the yaw is the kept one: the hold corrects from it (not twice).
                 local yw=restore and kept or a.TargetCameraRotationYaw
                 if math.abs(tsp-hold.tsp)>0.001 or math.abs(yw-hold.yaw)>0.01 then
                     if not hold_said then

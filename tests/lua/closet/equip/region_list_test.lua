@@ -24,7 +24,7 @@ local function rows()
     return out
 end
 -- The fill's budget reads the clock (RegionList.BUDGET): a test that does not time it gets a clock that stands still,
--- so a collector cycle or a busy machine never splits its fill (os.clock is wall time on Windows; review of 930afdca:
+-- so a collector cycle or a busy machine never splits its fill (os.clock is wall time on Windows:
 -- under_reads_the_row_under_the_pointer_only and no_row_class_logs_and_fills_later failed 20 runs of 24 in parallel).
 local function still() return 0 end
 local function make(p, o)
@@ -58,7 +58,7 @@ return run('region_list', {
         eq(#lv.items, 8) eq(spy.made, 8, 'made through make_row')
         for _, x in ipairs(lv.items) do eq(x.DataIndex, -1) eq(x.ItemAlias, 'None') end
         -- The selected style of SB's row reads the row's other fields: all 15 are set as SB's suit rows have them
-        -- (Rarity 3, counts 0 [V P3 log:596-611]), not left at a new object's defaults.
+        -- (Rarity 3, counts 0), not left at a new object's defaults.
         for _, x in ipairs(lv.items) do
             eq(x.Rarity, 3) eq(x.ShowCount, false) eq(x.Count, 0) eq(x.EnhanceLevel, 0) eq(x.StoreCount, 0)
             eq(x.ChargeCount, 0) eq(x.OverrideHide, false)
@@ -386,7 +386,7 @@ return run('region_list', {
             then follow = follow + 1 end end
         eq(follow, 1, 'one line a Lua load')
     end,
-    -- At the list's end (review of de823340: with the last row selected no click acted on the bottom 8 rows): past
+    -- At the list's end (with the last row selected no click acted on the bottom 8 rows): past
     -- the last item the engine back-fills the offset to the items less the rows its view holds, a part of a row. A
     -- click by layout reads the rows from both ends of the span RegionList.ROWS.bottom gives: the row under the pointer
     -- at both, else none. The middle of each of the bottom 8 rows reads its row for a view anywhere in the span, with
@@ -466,7 +466,7 @@ return run('region_list', {
             end
         end
     end,
-    -- After a scroll (review of de823340: SB's asset may give our ListView a fixed line offset): its three scroll
+    -- After a scroll (SB's asset may give our ListView a fixed line offset): its three scroll
     -- properties are logged once a Lua load. With bEnableFixedLineOffset our offset x lands at x less
     -- FixedLineScrollOffset: a click by layout reads the rows from there, at the list's end too.
     a_fixed_line_offset_moves_the_rows_a_click_reads = function()

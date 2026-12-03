@@ -15,9 +15,9 @@
 --   WB_Equip_InvenList_C (the class of SB's live WB_Equip_Inven) made by WidgetBlueprintLibrary's Create(pc, class,
 --     pc): it draws in SB's list style, its ListView_Inven takes the pad's and the arrows' moves after SetUserFocus
 --     (which answers nil), a click or double-click on its row 0 changed no worn suit, Confirm and Cancel reach SB's
---     equip logic (held by the native hold) [V P4 log P15, REGION_LIST pick]. CLICK_PATH: a click reaches SB's equip
+--     equip logic (held by the native hold). CLICK_PATH: a click reaches SB's equip
 --     only from the ListView bound to the Inven logic, SB's own [V Ghidra task 6: FUN_141dc89d0, FUN_141dc0f20].
---   BOX: no readable geometry while paused [V P4 log P11]: it goes in the pause menu's root canvas at fixed numbers.
+--   BOX: no readable geometry while paused: it goes in the pause menu's root canvas at fixed numbers.
 --   HOVER: the mouse moves only the hovered entry (IsHovered, UserObjectListEntryLibrary.GetListItemObject); not seen
 --     on this list in the probe (P15 ourHover 0x): the selection then counts alone.
 --
@@ -43,7 +43,7 @@
 --   INTO: the Custom sort stands in for SB's own Nano Suit list (game check of 70c7d235: our whole copy of SB's list
 --     drawn in the root canvas at AT showed a second list over SB's place, its own header 'Gear' and sort label, sat
 --     higher than SB's list and needed SB's tab strip and hint bar hidden). open(..., into) with SB's ListView_Inven
---     puts only our ListView_Inven in that ListView's parent panel (WB_Equip_Inven > ... > Overlay_2 [V P3 log:363]),
+--     puts only our ListView_Inven in that ListView's parent panel (WB_Equip_Inven > ... > Overlay_2),
 --     with SB's ListView's slot alignment and padding: it draws at SB's list's place under SB's own header and sort
 --     label. Our copy of SB's list widget is never drawn. Hiding SB's ListView is closet/equip/page.lua's job.
 --
@@ -74,7 +74,7 @@ local RegionList={}
 -- [R ui/kit/online_page.lua Page.AT, from SB's Settings layout]. At y 300 the list ran up over the tab strip in game.
 -- The list clips to its box (SetClipping 1, ClipToBounds), so a long list scrolls inside it. At w 1640 SB's detail
 -- title drew over the list's right edge (game check of 1f93a90): 1240 ends left of it.
--- shortcut: SB's Nano Suit list box has no readable geometry while paused [V P4 log P11], tune at the game check.
+-- shortcut: SB's Nano Suit list box has no readable geometry while paused, tune at the game check.
 RegionList.AT={x=100,y=452,w=1240,h=1448}
 -- Rows put in at an open and at each fill_step; false: all at the open. Measured in game (region 22
 -- ms for 40 rows, about 0.5 ms a row): 12.
@@ -87,7 +87,7 @@ RegionList.BUDGET=0.004
 RegionList.ICONS=0.002
 local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
-local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
+local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject
 local SHOWN=4 -- ESlateVisibility SelfHitTestInvisible.
 local HIDDEN=2 -- ESlateVisibility Hidden.
 local REFOCUS=5 -- Focus retakes an open at most: a focus read that never answers true must not refocus each frame.
@@ -127,7 +127,7 @@ RegionList.LIT_FOR=1
 -- 818,1413) wore two rows that fall in neighbouring rows by these numbers.
 -- shortcut: read from two screenshots and one game log, not from geometry (FGeometry reaches Lua empty); tune them at
 -- the game check from the 'a click at' line.
--- At the list's end (review of de823340): bottom the view's bottom edge, its least and most as measured. The view
+-- At the list's end: bottom the view's bottom edge, its least and most as measured. The view
 -- holds (bottom - y) / pitch rows (between 8.30 and 8.65). The least: the last row's end with the top row cut after a
 -- key move (a 1456 by 819 screenshot: y 714 to 718). The most: the cut of the ninth row with the list at its top (a
 -- 510 by 286 screenshot: y 257.5; an 874 by 491 one: y 441.5).
@@ -365,7 +365,7 @@ function RegionList.new(o)
                 x.ItemAlias=FName('None')
                 x.IconAssetPath=placeholder(row) or x.IconAssetPath -- Its icon at its turn (ahead).
                 x.Equiped=row.worn==true
-                -- SB's suit rows: Rarity 3, counts 0 [V P3 log:596-611]. A new object has Rarity 0: the selected
+                -- SB's suit rows: Rarity 3, counts 0. A new object has Rarity 0: the selected
                 -- row drew its stars only, no name (game check of c01782e7).
                 x.Rarity=3
                 x.ShowCount=false
@@ -373,7 +373,7 @@ function RegionList.new(o)
                 x.OverrideHide=false
                 x.bFavorites=row.fav==true -- SB's favourite mark (a region piece marked by G or R3).
                 x.SlotType=1 -- NanoSuit's: the row draws as SB's suit rows [V research slot table].
-                x.RedDotState=2 -- No red dot [V P3 log:556-595, 606].
+                x.RedDotState=2 -- No red dot.
                 lv:AddItem(x)
             end) end
             if not fine then once('region list: '..tostring(cur.region)..': row '..tostring(row.id)..' left out: '..
@@ -401,8 +401,8 @@ function RegionList.new(o)
         cur.next,cur.first,cur.picked,cur.picked_at=1,nil,nil,nil
         -- Measured in game (the Custom sort's open of 238 rows took 31 ms, one row made and added at a time): the
         -- open puts in RegionList.CHUNK rows; fill_step the rest, a chunk a frame. false: every row at the open.
-        -- The open's row (at) further down (cur.late): no row selected until a fill_step puts it in (review of
-        -- 45e465d3: putting every row down to it in at the open was about 0.5 ms a row, over 16 ms past 30 rows).
+        -- The open's row (at) further down (cur.late): no row selected until a fill_step puts it in
+        -- (putting every row down to it in at the open was about 0.5 ms a row, over 16 ms past 30 rows).
         local upto=#cur.rows
         cur.late=nil
         if RegionList.CHUNK then upto=math.min(upto,RegionList.CHUNK) end
@@ -624,7 +624,7 @@ function RegionList.new(o)
     -- drawn row; two clicks on AiK Ocean String acted on nothing, as the layout read only a list at its top): the drawn
     -- rows start at the list's scroll offset when it is known (cur.off, follow below), else no row. Each click by layout
     -- logs the row of the list it found with coop closet debug on, once a Lua load otherwise.
-    -- At the list's end (review of de823340): the offset may be a part of a row known only within a span (follow).
+    -- At the list's end: the offset may be a part of a row known only within a span (follow).
     -- The row under the pointer is read from each end of the span: two rows or the space between rows read none.
     local function index_of(lv)
         local sel=U.valid(lv:BP_GetSelectedItem())
@@ -667,7 +667,7 @@ function RegionList.new(o)
     -- panel's first line moves by the offset's fraction (its +0x348, at 0x142e251fb): the offset counts rows. A fixed
     -- line offset of SB's asset moves where our offset lands (fixed_of below).
     -- SetScrollAnimationEnabled (pair 0x1461eee50, exec 0x143d4c660) writes +0x410: off at the first set of a fill.
-    -- At the list's end (review of de823340: with the last row selected no click acted on the bottom 8 rows): past
+    -- At the list's end (with the last row selected no click acted on the bottom 8 rows): past
     -- the last item the view's tick sets the offset its regeneration answers (SetScrollOffset FUN_142e27730 at
     -- 0x142e2519d). SListView<UObject*>'s ReGenerateItems (vtable 0x1461d2978 +0x290: 0x143ccf870) back-fills: the
     -- item index plus the part of it hidden (0x143ccfb02), i.e. n - h for n items in a view of h rows (0x143ccfb2a).
@@ -680,7 +680,7 @@ function RegionList.new(o)
     -- shortcut: a scroll by a part of a row that moves neither the selection nor the first drawn row is not seen (none
     -- of our input does: the click line read our ListView v3, HitTestInvisible, so the wheel does not reach it);
     -- check the click line if a game check shows a wrong row.
-    -- After a scroll (review of de823340: whether the offset counts whole rows in SB's list): UListViewBase's
+    -- After a scroll (whether the offset counts whole rows in SB's list): UListViewBase's
     -- RebuildWidget (FUN_143cb0190, at 0x143cb06d8) gives the view its scroll animation (+0x410) from
     -- bEnableScrollAnimation (+0x114) and its fixed line offset (+0x400, set at +0x408: FUN_142e27790, 0x142e27796)
     -- from FixedLineScrollOffset (+0x118) while bEnableFixedLineOffset (+0x115) [V Ghidra 26123051: params

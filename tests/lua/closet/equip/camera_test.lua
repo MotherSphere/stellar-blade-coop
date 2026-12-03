@@ -57,14 +57,14 @@ local function light(name, i, col)
     end
     return c
 end
--- The studio as the probe log read it [V P3 log:92-109].
+-- The studio as the probe log read it.
 local function studio()
     local a = obj('BP_Studio_GameMenu_2', {TargetSplineProgress = 0, TargetCameraRotationYaw = 0})
     a.roots = {root('Spline_Root', 559), root('Ch_Light_Root', 559)}
     a.lights = {light('CH_Hair_RectLight', 15, {255, 255, 255}), light('Hair_RectLight_Right', 10, {255, 255, 255}),
         light('Hair_Rim_RectLight_Left', 5, {255, 222, 199}), light('Hair_Rim_RectLight_Right', 5, {255, 222, 199}),
         light('Other_RectLight', 3, {1, 2, 3})}
-    -- Two of SB's body spot lights and a background one [V P3 log:138-140].
+    -- Two of SB's body spot lights and a background one.
     a.spots = {light('Ch_Fill_SpotLight', 400, {203, 222, 255}), light('Ch_Main_SpotLight', 30, {255, 255, 255}),
         light('BG_Light', 300, {184, 202, 255})}
     a.splines = {} -- Spline_Eve components (none unless a check adds one).
@@ -73,7 +73,7 @@ local function studio()
         assert(cls == SCENE and tag == 'Spline_Root', 'the Spline_Root scene components')
         return self.roots
     end
-    -- The CineCamera at (1, 2, 3) facing +X, FieldOfView 29.86 [V P3 log:90-91] (closet/thumbs.lua's shot).
+    -- The CineCamera at (1, 2, 3) facing +X, FieldOfView 29.86 (closet/thumbs.lua's shot).
     a.camera = obj('CineCamera', {FieldOfView = 29.86, Filmback = {SensorWidth = 24, SensorHeight = 13.5}})
     function a.camera:K2_GetComponentLocation() return {X = 1, Y = 2, Z = 3} end
     function a.camera:GetForwardVector() return {X = 1, Y = 0, Z = 0} end

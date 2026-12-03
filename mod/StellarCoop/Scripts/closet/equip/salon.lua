@@ -19,12 +19,12 @@
 -- Facts:
 --   SALON: grid WB_HairSalonGridList_C (in WB_HairSalon_Master_C), child TileView_ItemList (a UMG TileView), tiles
 --     BP_HairSalonItemData_Tile_C with ItemName, IconAssetPath, Purchased, ItemAlias, Equiped (SB's spelling), Index,
---     RedDotState, bAddedByFriendShipLevelUp, bNeedPlayAddGoods, bIsEnableSelect [V P4 log P16] [R closet/ui/view.lua:73-81].
---   SALON_INDEX: SB's Index 0..21; a copy with Index = highest SB Index + 1000 was accepted and got an entry [V P4 log].
+--     RedDotState, bAddedByFriendShipLevelUp, bNeedPlayAddGoods, bIsEnableSelect [R closet/ui/view.lua:73-81].
+--   SALON_INDEX: SB's Index 0..21; a copy with Index = highest SB Index + 1000 was accepted and got an entry.
 --   SALON_UP: a visible WB_HairSalonGridList_C with a TileView_ItemList AND the hint bar WB_Common_Indicator_C's
---     IndicatorType HairSalon or HairSalon_Back [V P4 log].
---   SALON_HOVER: the pad moves the selection (BP_GetSelectedItem, GetIndexForItem); compare indices [V P4 log].
---   The copy tile drew empty when its icon texture was collected [V P4 log P16]: closet/equip/icons.lua keeps them.
+--     IndicatorType HairSalon or HairSalon_Back.
+--   SALON_HOVER: the pad moves the selection (BP_GetSelectedItem, GetIndexForItem); compare indices.
+--   The copy tile drew empty when its icon texture was collected: closet/equip/icons.lua keeps them.
 --   DETAIL: the salon's detail panel keeps SB's last style name on our tiles (game check of e25f8d7). Its TextBlock's
 --     name is not known, so it is found once a salon view: the TextBlock under this WB_HairSalon_Master_C (its full
 --     name holds the master's) whose text is the name of the SB tile the cursor was on last. One FindAllOf walk (25 to
@@ -40,8 +40,8 @@ local List=require('closet.equip.list')
 local Salon={}
 
 Salon.PROPS={'ItemName','IconAssetPath','Purchased','ItemAlias','Equiped','Index','RedDotState',
-    'bAddedByFriendShipLevelUp','bNeedPlayAddGoods','bIsEnableSelect'} -- [V P4 log P16]
-Salon.BASE=1000 -- SALON_INDEX: our tiles' Index is at least this (SB's are 0..21) [V P4 log].
+    'bAddedByFriendShipLevelUp','bNeedPlayAddGoods','bIsEnableSelect'}
+Salon.BASE=1000 -- SALON_INDEX: our tiles' Index is at least this (SB's are 0..21).
 -- Tiles a fill adds a step (the salon's open took 73 ms in one pass). The page steps a running
 -- fill each frame (filling, step). math.huge: the whole fill in one step (tests of the result).
 Salon.CHUNK=8
@@ -49,12 +49,12 @@ Salon.CHUNK=8
 -- Salon.clock; at least one tile a step.
 Salon.BUDGET=0.004
 Salon.clock=os.clock
-Salon.GRID='WB_HairSalonGridList_C' -- [V P4 log P16]
-Salon.INDICATOR='WB_Common_Indicator_C' -- The hint bar; its IndicatorType read in the probe [V P4 log SALON_UP].
--- [V P4 log SALON_UP] HairSalon and HairSalon_Back, kept lower case: an FName's text is its name entry's first spelling
+Salon.GRID='WB_HairSalonGridList_C'
+Salon.INDICATOR='WB_Common_Indicator_C' -- The hint bar; its IndicatorType read in the probe.
+-- HairSalon and HairSalon_Back, kept lower case: an FName's text is its name entry's first spelling
 -- (closet/equip/page.lua's casing [V Ghidra 26123051: FNamePool store FUN_14293d130 compares without case]).
 Salon.UP={hairsalon=true,hairsalon_back=true}
-local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
+local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject
 
 local function full(x) return U.text(x:GetFullName()) end
 local function ours(t) return (tonumber(t.Index) or -1)>=Salon.BASE end
@@ -62,7 +62,7 @@ local function ours(t) return (tonumber(t.Index) or -1)>=Salon.BASE end
 function Salon.id_of(x) local ok,a=pcall(U.address,x); return ok and a or x end
 local HIDDEN,SHOWN=1,4 -- ESlateVisibility Collapsed, SelfHitTestInvisible.
 Salon.COLOR_GROUP='OL_ColorSlot_Group' -- The swatch row under the description [V Ghidra FUN_141e2b3d0].
-Salon.DETAIL='WB_HairSalon_SelectDetail' -- The name, desc and swatch panel [V P5 log 15:37:58].
+Salon.DETAIL='WB_HairSalon_SelectDetail' -- The name, desc and swatch panel.
 -- Proven name and desc (game check of eb84151f: RichTextBlock_Item / RichTextBlock_Desc on SelectDetail, text
 -- 'Planet Diving Tail'; Text_Name was not in the tree, so custom tiles kept SB's last style).
 Salon.ITEM_TITLE,Salon.ITEM_DESC='RichTextBlock_Item','RichTextBlock_Desc'
@@ -183,7 +183,7 @@ function Salon.make_tile(cls,tv,src,index)
     t.Equiped=false
     t.Purchased=true
     -- No red dot and no add-goods play: SB's worn tile 0 reads RedDotState 2, bAddedByFriendShipLevelUp and
-    -- bNeedPlayAddGoods false [V P4 log P16 item 0 props].
+    -- bNeedPlayAddGoods false.
     t.RedDotState=2
     pcall(function() t.bAddedByFriendShipLevelUp=false; t.bNeedPlayAddGoods=false end)
     return t
@@ -577,8 +577,8 @@ function Salon.new(o)
             names.block(box and named(box,Salon.ITEM_TITLE))
             return
         end
-        -- Proven detail widgets on WB_HairSalon_SelectDetail: RichTextBlock_Item and RichTextBlock_Desc
-        -- [V P5 log 15:37:58]. The master's properties do not reach a child UserWidget's tree, so the
+        -- Proven detail widgets on WB_HairSalon_SelectDetail: RichTextBlock_Item and RichTextBlock_Desc.
+        -- The master's properties do not reach a child UserWidget's tree, so the
         -- SelectDetail is asked first. Older Text_Name / Text_Desc / Text_ItemName guesses are last. Never match
         -- a block only by the last SB ItemName: that locked onto a tile label (game check of aae42b6a).
         local live_title=title and U.valid(title.w) and full(title.w)==title.full
@@ -739,7 +739,7 @@ function Salon.new(o)
         return n
     end
     -- The WB_HairSalon_Master_C that holds the live grid (the first outer of its view with that class), or nil: the
-    -- closet's pages show in it while SB has no pause menu [V P4 log 15:09:49.974: no master while the salon shows].
+    -- closet's pages show in it while SB has no pause menu (measured in game: no master while the salon shows).
     -- The master found is kept by its address for the view (Salon.NAMED: its full name checked again).
     local m_kept={}
     function self.master()
@@ -925,7 +925,7 @@ function Salon.new(o)
         if lit then light(tv,sb,fit) end -- Our mark on SB's tile off: a closet tile is worn.
         lit_fit=nil
         -- SB's badge goes off once a fill: a later badge on that tile is SB's Apply, which the page's SB-equip rule
-        -- must read (review of a0bc1184: re-applying that hair kept the closet hair on).
+        -- must read (re-applying that hair kept the closet hair on).
         if not marked then
             for _,x in ipairs(sb) do
                 local a=U.text(x.o.ItemAlias)

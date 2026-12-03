@@ -1436,7 +1436,7 @@ local tests = {
             end
         end)
     end,
-    -- (review of 26889b36: set 11 with head 6, options 3 and colour 6 in one frame): with o.frame a mix
+    -- (set 11 with head 6, options 3 and colour 6 in one frame): with o.frame a mix
     -- again wears its head pieces a frame before the body. The paint layers wait in each of those frames (held).
     a_mix_again_wears_its_head_pieces_a_frame_before_the_body = function()
         with_head(function(w, h)

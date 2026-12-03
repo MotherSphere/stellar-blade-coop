@@ -748,7 +748,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- SB's detail panel is blank on our rows [V P4 log DETAIL]: our row's name and its pack go into it; SB's texts
+    -- SB's detail panel is blank on our rows: our row's name and its pack go into it; SB's texts
     -- come back on an SB row unless SB wrote its own first; a panel SB hid is shown and its visibility put back off
     -- the list.
     our_row_shows_its_name_in_sbs_detail = function()
@@ -1122,7 +1122,7 @@ return run('list', {
         local _, at = l.worn_alias()
         eq(at, 3, 'the engine index of SB\'s worn row')
     end,
-    -- Measured in game (review of 76f2e4e0): the Equiped flags are read once a pass; a new pass reads them again.
+    -- Measured in game: the Equiped flags are read once a pass; a new pass reads them again.
     worn_alias_reads_the_rows_once_a_pass = function()
         F.reset()
         local p = F.page({items = sb(6), focused = 1})
@@ -1611,7 +1611,7 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
-    -- Final check: the rest line and the hover line (review of 240e9ec5) each have a
+    -- Final check: the rest line and the hover line each have a
     -- flag of their own, so the first one said does not keep the other from the log.
     the_rest_line_and_the_hover_line_are_both_said = function()
         local clock, t, pass = List.clock, 0, 0
@@ -2055,8 +2055,8 @@ return run('list', {
         other(g2)
         List.stars(e3, true, nil, say)
         eq(g3.vis, 2, "the third entry's stars Hidden") eq(g2.vis, 0, "none at the second entry's star address")
-        same(said, {"equip: an entry's kept Images dropped: the entry or an Image is no longer the widget walked "
-            .. '(review of 3c50eee8)'}, 'one line a Lua load')
+        same(said, {"equip: an entry's kept Images dropped: the entry or an Image is no longer the widget walked"},
+            'one line a Lua load')
     end,
     -- Review of 3c50eee8: the entries' kept Images, grade stars and Hidden stars end with the list (stop: coop off; a
     -- new pause menu runs the same forget). A new entry at the address of one freed with the old menu then hides its
@@ -2092,7 +2092,7 @@ return run('list', {
             eq(next(List.IMAGES), nil, 'Images dropped') eq(next(List.GRADES), nil, 'grade stars dropped')
             eq(next(List.STARS), nil, 'Hidden stars dropped')
             local log = table.concat(spy.logs, ' | ')
-            ok(log:find("equip: the entries' kept Images and Hidden stars dropped with the list (review of 3c50eee8)",
+            ok(log:find("equip: the entries' kept Images and Hidden stars dropped with the list",
                 1, true), log)
             -- The next menu: another widget at the old star's address, a new entry at the old entry's.
             g3.GetFullName = function() return 'TextBlock /Engine/Transient.Other' end

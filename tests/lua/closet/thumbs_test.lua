@@ -672,7 +672,7 @@ local tests = {
     -- read back logged. (game check of f629afd4: Take picture stalled the game 904 to 2357 ms): one capture into
     -- a view only as big as the square needs; the square is drawn MAKE_WAIT ticks later and written at the tick after
     -- (draw and export in one tick of 18-23 ms), done(true, file) at the tick after its export
-    -- (review of 7b2611da: the answer's icon import and reicons 2 ms over the export); no pixel read and no last.png
+    -- (the answer's icon import and reicons 2 ms over the export); no pixel read and no last.png
     -- (coop closet debug off); the press's time logged with its draw, its export, last.png and the mark apart.
     make_crops_the_box_from_the_full_view = function()
         local r = game({no_dirs = true})
@@ -704,7 +704,7 @@ local tests = {
         eq(#framed, 1, 'framed once') eq(framed[1][1], r.rt, 'from the full view')
         same(framed[1][4], Thumbs.crop(box), 'the guide square cropped by UV')
         eq(framed[1][2], Thumbs.framed_folder('M')) eq(framed[1][3], Thumbs.key(MAID) .. '.png')
-        eq(#answers, 0, 'review of 7b2611da: no answer in the tick of its export')
+        eq(#answers, 0, 'no answer in the tick of its export')
         eq(r.stamps[Thumbs.made_file('M', MAID)], 'make', 'marked as a Make preview picture')
         eq(#named(r, 'release'), 1, 'the target released') eq(#named(r, 'destroy'), 1, 'the capture gone')
         ok(r.log[#r.log - 1]:find('preview view: capture at 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, FOVAngle '
@@ -721,8 +721,8 @@ local tests = {
         r.thumbs.tick()
         eq(#framed, 1, 'no export in the tick of its answer')
         same(answers, {{true, Thumbs.framed_file('M', MAID)}}, 'answered with the file at the tick after its export')
-        ok(r.log[#r.log]:find('closet thumbs: ' .. MAID .. ' preview answered at the tick after its export in 0 ms '
-            .. '(review of 7b2611da)', 1, true), r.log[#r.log])
+        ok(r.log[#r.log]:find('closet thumbs: ' .. MAID .. ' preview answered at the tick after its export in 0 ms',
+            1, true), r.log[#r.log])
         r.thumbs.tick() eq(#answers, 1, 'answered once')
         -- No rotation in the shot: the camera's front (Thumbs.aim); no fov: the tanv view's width.
         r.actor.valid = true
@@ -974,7 +974,7 @@ local tests = {
         r.thumbs.tick() eq(#named(r, 'capture'), 2, 'the second after WARM_GAP ticks')
         for _ = 1, Thumbs.WARM_GAP * Thumbs.WARM_N do r.thumbs.tick() end
         eq(#named(r, 'capture'), Thumbs.WARM_N, 'WARM_N in all')
-        eq(#r.warmed, 1, ', review of e62c7514: the framing draws no canvas (it made a 33 ms tick)')
+        eq(#r.warmed, 1, 'the framing draws no canvas (it made a 33 ms tick)')
         ok(logged(r, 'preview warm-up: 5 captures, the slowest 0 ms'))
         r.t = 0.25
         local moved = {at = {X = 310, Y = 0, Z = 100}, look = shot.look, tanv = 0.15, fov = 20,

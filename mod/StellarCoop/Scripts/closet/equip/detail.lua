@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- Stellar Closet inside SB's Equipment page: our row's or tile's name in SB's detail panel. SB fills the panel from
--- its own data, so on our rows (DataIndex -1) it shows nothing useful [V P4 log DETAIL]. put writes our texts into the
+-- its own data, so on our rows (DataIndex -1) it shows nothing useful. put writes our texts into the
 -- panel's TextBlocks whose text differs from ours and keeps SB's own text of each (the first read). give_back puts SB's text back on each block that still shows
 -- ours (SB may have written its next row's text first: that one is left alone). A freed block is never read (U.valid
 -- then the full name). hide makes SB's other detail lines (its stats, skills, enhance level) Hidden while ours shows;

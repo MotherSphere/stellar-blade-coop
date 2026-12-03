@@ -274,7 +274,7 @@ function ComradeWorld.new(o)
             if actor then -- Gone with the map.
                 actor,named,comp,painted,seek=nil,nil,nil,nil,nil
                 new_dress()
-                -- (review of 63d0962f): the next map's comrade asks her outfit async again (a map
+                -- The next map's comrade asks her outfit async again (a map
                 -- change can unload it). One line a Lua load.
                 if pre then
                     pre=nil

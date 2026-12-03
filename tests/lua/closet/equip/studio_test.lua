@@ -66,9 +66,9 @@ local function component(w, path, owner)
 end
 
 local LEVEL = '/Game/Art/BG/WorldMap/Level_P/E04.E04:PersistentLevel.'
-local OWN = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29.CH_P_EVE_29' -- The studio body's own mesh [V P3 log:24].
-local SB_SUIT = '/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09.CH_P_EVE_09' -- SB's re-dress [V P3 log:623].
-local SB_HAIR = '/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01.EVE_HR_01' -- Mesh_Frindge's own [V P3 log:27].
+local OWN = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29.CH_P_EVE_29' -- The studio body's own mesh.
+local SB_SUIT = '/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09.CH_P_EVE_09' -- SB's re-dress.
+local SB_HAIR = '/Game/Art/Character/PC/00_HR/EVE_HR_01/EVE_HR_01.EVE_HR_01' -- Mesh_Frindge's own.
 local SUIT, HAIR, EAR = '/Game/P/V1.V1', '/Game/H/Hair.Hair', '/Game/E/Ear.Ear'
 -- Lily's studio body mesh on her Clothes list [game log 30 Nov 2026 18:36:12]; a Lily pack outfit's mesh.
 local LILY_OWN = '/Game/Art/Character/NPC/CH_NPC_Lily_02/CH_NPC_Lily_02_TypeB.CH_NPC_Lily_02_TypeB'
@@ -143,7 +143,7 @@ end
 
 local function actor(w, name)
     local s = obj(LEVEL .. name)
-    s.StudioTag = {ToString = function() return 'GameMenu' end} -- FName [V P3 log:4].
+    s.StudioTag = {ToString = function() return 'GameMenu' end} -- FName.
     s.comps = {}
     local function add(field, cname, mesh_path)
         local c = component(w, s.path .. '.' .. cname, s)
@@ -223,7 +223,7 @@ local SUIT_LOOK, HAIR_LOOK, EAR_LOOK = {{fit = 'p.suit'}}, {{fit = 'h.hair', slo
     {{fit = 'e.ear', slots = {'EarringL'}}}
 
 run('studio_test', {
-    -- (review of 2dbaa8da): warm loads a fit's assets one a call; true once all are in and it loaded none.
+    -- Warm loads a fit's assets one a call; true once all are in and it loaded none.
     warm_loads_one_asset_a_call = done(function()
         local w = world()
         local loads = {}
@@ -440,7 +440,7 @@ run('studio_test', {
         local w = world()
         ok(w.studio.show(SUIT_LOOK))
         w.studio.tick()
-        w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB's re-dress on a list move [V P3 log:623].
+        w.s1.MeshBody.SkeletalMesh = w.assets[SB_SUIT] -- SB's re-dress on a list move.
         w.L.paints = {}
         w.studio.tick()
         eq(path(w.s1.MeshBody), SUIT, 'the suit back')
@@ -1023,7 +1023,7 @@ run('studio_test', {
         local w = world()
         ok(w.studio.show(EAR_LOOK))
         w.studio.tick()
-        w.s1.Mesh_Acc1.SkeletalMesh = nil -- SB's own: none [V P3 log:34].
+        w.s1.Mesh_Acc1.SkeletalMesh = nil -- SB's own: none.
         for _ = 1, TURN do w.studio.tick() end
         eq(path(w.s1.Mesh_Acc1), EAR, 'our earring back')
     end),
@@ -1154,7 +1154,7 @@ run('studio_test', {
         w.studio.tick()
         eq(path(w.s1.MeshBody), SUIT, "EVE's look kept")
     end),
-    -- (review of 9b653e71: 'Asset loaded' 83 ms into the pass, then 'drone: SB's own
+    -- ('Asset loaded' 83 ms into the pass, then 'drone: SB's own
     -- Drone back'): a comrade's own mesh out of memory was loaded synchronously by its put-back. It is asked async:
     -- our mesh stays on the comrade until SB's own is in, then it goes back with no synchronous load.
     a_comrades_own_mesh_out_of_memory_comes_back_async = done(function()

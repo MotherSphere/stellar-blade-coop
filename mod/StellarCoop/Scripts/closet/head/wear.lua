@@ -353,7 +353,7 @@ local function foreign(body,mesh) return body_skeleton(body,mesh)==false end
 -- base.lua's M.tell: an on-screen text built from ui/text), her (the actor dressed, default EVE), body(actor) (its
 -- body component, default actor.Mesh), names ({[known name]=component name}, default EVE's own). The Equipment page's
 -- studio (BP_Studio_GameMenu_C) names them {SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face=
--- 'Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'} and has no SBPonytailShort [V P3 log:104-125]. preload(paths, what) (or nil):
+-- 'Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'} and has no SBPonytailShort. preload(paths, what) (or nil):
 -- closet/wiring.lua's async route (closet/dress.lua's o.preload), its step or nil. frame (or nil): a number that
 -- changes once a frame (closet/wiring.lua's, as closet/dress.lua's o.frame): self.held.
 function Head.new(o)

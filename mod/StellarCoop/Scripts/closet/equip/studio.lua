@@ -11,10 +11,10 @@
 -- The studio is kept with its full name and asked U.valid plus GetFullName before each use: SB may free it with the
 -- level, and another object may sit at a freed one's address. A missing studio is said once until one is found.
 -- Facts:
---   BP_Studio_GameMenu_C, one actor, StudioTag 'GameMenu' [V P3 log:4]; StudioTag is an FName at +0x3b0 [V pass2].
---   MeshBody (+0x358) is the default subobject Mesh_Body [V pass2]; its own mesh CH_P_EVE_29 [V P3 log:24].
+--   BP_Studio_GameMenu_C, one actor, StudioTag 'GameMenu'; StudioTag is an FName at +0x3b0 [V pass2].
+--   MeshBody (+0x358) is the default subobject Mesh_Body [V pass2]; its own mesh CH_P_EVE_29.
 --   The head components Mesh_Face_Jali, Mesh_Frindge (socket Bip001-Head), Mesh_Ponytail, Mesh_Acc1; no short
---   ponytail component [V P3 log:26-34, 104-125].
+--   ponytail component.
 -- tests/lua/closet/equip/studio_test.lua covers it over fakes.
 local U=require('core.unreal')
 local Dress=require('closet.dress')
@@ -103,13 +103,13 @@ function Studio.done_loading(obj)
     if not (i and f and i.AsyncLoading and f.RF_NeedLoad) then return nil end
     return not obj:HasAnyInternalFlags(i.AsyncLoading) and not obj:HasAnyFlags(f.RF_NeedLoad)
 end
-Studio.CLASS='BP_Studio_GameMenu_C' -- [V P3 log:4]
-Studio.TAG='GameMenu' -- StudioTag [V P3 log:4]
--- EVE's head component names -> the studio's (closet/head/wear.lua's o.names) [V P3 log:104-125].
+Studio.CLASS='BP_Studio_GameMenu_C'
+Studio.TAG='GameMenu' -- StudioTag
+-- EVE's head component names -> the studio's (closet/head/wear.lua's o.names).
 Studio.NAMES={SBHair='Mesh_Frindge',SBPonytail='Mesh_Ponytail',Mesh_Face='Mesh_Face_Jali',SBAccSlot1='Mesh_Acc1'}
 -- The comrades' bodies on the studio: SBSkeletalMeshComponent Blueprint components of BP_Studio_GameMenu by name
--- (closet/equip/comrades.lua: Lily_Mesh_Body [V P3 log:118-119; game log 30 Nov 2026 18:36:12: CH_NPC_Lily_02_TypeB,
--- 4 slots], Adam_Mesh_Body and Drone_Mesh_Body [game log 1 Dec 2026 03:00:14]). Each keeps its closet choice (its worn
+-- (closet/equip/comrades.lua: Lily_Mesh_Body (measured in game: CH_NPC_Lily_02_TypeB,
+-- 4 slots), Adam_Mesh_Body and Drone_Mesh_Body [game log 1 Dec 2026 03:00:14]). Each keeps its closet choice (its worn
 -- fit id, or no file) and its own palette (a closet/colour.lua of its own) in its files.
 Studio.LILY=Comrades.lily.body
 Studio.FILE=Comrades.lily.file
@@ -220,7 +220,7 @@ function Studio.new(o)
         pcall(head.give_back)
         if not loose_said then
             loose_said=true
-            log('studio: the head pieces of a first look with no body on given back (review of b7c0530e)')
+            log('studio: the head pieces of a first look with no body on given back')
         end
     end
     local function never() return false end
@@ -395,7 +395,7 @@ function Studio.new(o)
                 -- is dropped with no engine call, so it never puts an older costume over SB's.
                 local plan=c.dress.plan()
                 local ours=plan and plan.body and mesh_of(body)==plan.body.mesh
-                -- (review of 9b653e71: 'Asset loaded' 83 ms into the pass, then 'drone:
+                -- ('Asset loaded' 83 ms into the pass, then 'drone:
                 -- SB's own Drone back'): the put-back loaded SB's own mesh synchronously. It is asked async first, as
                 -- SB's suit on Mesh_Body (sb_body): ours stays on until it is in. review: past ASYNC_WAIT it
                 -- is asked again (route.ask), never loaded here. With no async route, the put-back loads it as before.
@@ -710,7 +710,7 @@ function Studio.new(o)
         return true,why
     end
     function self.showing() return choices end
-    -- (review of 2dbaa8da: a rested hover still loaded its pack's assets in the wear's frame, 50-109 ms
+    -- (a rested hover still loaded its pack's assets in the wear's frame, 50-109 ms
     -- in): fit's mesh, physics asset, AnimBP and materials found in memory, or one of them loaded (closet/dress.lua's
     -- resolve), a call. True once every one is in memory and this call loaded none. The page then wears it.
     -- Measured in game (warm 175-192 ms, one frame): the materials first (each brings its textures), then the
@@ -718,7 +718,7 @@ function Studio.new(o)
     -- the whole outfit. A path is looked up by its soft object path (core/unreal.lua U.object_at: a name-hash find,
     -- never a load or a walk) once that is proven, else by StaticFindObject; a missing one is loaded with no second
     -- find (Dress.resolve's cold).
-    -- Each load here is one synchronous LoadAsset in its frame (review of 989101e8).: the async route
+    -- Each load here is one synchronous LoadAsset in its frame: the async route
     -- (Studio.ASYNC above) goes first; this is its fallback. SB's async UKismetSystemLibrary::LoadAsset (Ghidra
     -- 26123051: name table 0x1465b5ca0, exec 0x14482ba40) takes an FOnAssetLoaded delegate and an FLatentActionInfo,
     -- whose Lua marshalling is not checked in game yet. StaticFindObject

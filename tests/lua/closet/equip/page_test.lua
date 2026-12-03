@@ -1355,7 +1355,7 @@ return run('page', {
         for i = 1, #bstills do eq(bstills[i], false, 'buttons read ' .. i .. ' after the page came up') end
         step(EquipPage.SENSE)
         eq(stills[#stills], true, 'still again after SENSE s') eq(bstills[#bstills], true)
-        eq(count(s.logs, 'equip: the reads as the page comes up count as input (review of fb992dc3)'), 1)
+        eq(count(s.logs, 'equip: the reads as the page comes up count as input'), 1)
     end,
     -- forget on a tab change (or the menu closing) closes the region list and puts SB's widgets back.
     a_tab_change_closes_the_region_page = function()
@@ -1624,8 +1624,8 @@ return run('page', {
     end,
     -- S5 (sweep of c972e17c): after leaving a list one click on the Presets tile read no hover and no focus, and SB
     -- opened its own Nano Suit list for it. A left click on the grid that reads nothing hovered (ours or SB's): our
-    -- tile hovered a frame later (CLICK_FOCUS s at most) opens its page. No hold is sent for it (review of 2b7293a7:
-    -- the click bind runs after SB may have taken the press). SB's list opened by the same click: no page over it,
+    -- tile hovered a frame later (CLICK_FOCUS s at most) opens its page. No hold is sent for it
+    -- (the click bind runs after SB may have taken the press). SB's list opened by the same click: no page over it,
     -- logged.
     a_click_on_our_tile_with_no_hover_opens_it_a_frame_later = function()
         local p, s, L, _, _, B, R = make({})
@@ -4102,7 +4102,7 @@ return run('page', {
         eq(R.ticks, before + 1, 'the page read at the next pass')
         eq(count(s.logs, "equip: a sort step that opened a page ends its pass's list read there"), 1)
     end,
-    -- (review of 2dbaa8da): a rested row's pack assets load one a frame (studio.warm) before the wear, so
+    -- A rested row's pack assets load one a frame (studio.warm) before the wear, so
     -- the wear's frame loads nothing; a row left while warming stops its loads; select wears at once.
     a_rested_row_wears_once_its_assets_are_in = function()
         EquipPage.HOVER_WEAR, EquipPage.TICK = HOVER_WEAR, 0.1
@@ -4319,7 +4319,7 @@ return run('page', {
         same(map(ST.showing()), {FullOutfit = 'x'}, 'the worn look again')
     end,
     -- An SB suit row in SB's own sort: the Global colours alone, by the D-pad, the Right arrow and the Colour & options
-    -- hint's click (review of 5ceba273: only Stock loses them).
+    -- hint's click (only Stock loses them).
     an_sb_row_opens_the_global_colours = function()
         local p, s, L, _, ST = make({FullOutfit = 'x'})
         L.sb(); p.tick()
@@ -5950,10 +5950,10 @@ return run('page', {
     -- while the plain-table fakes made none): idle on the grid over engine-like objects (fakes.lua F.engine), with six
     -- tiles of ours with their inner buttons, SB's list closed and SB's sort label learned, the frame part of a pass
     -- (its f_* sub-laps) allocates under 0.5 KB.
-    -- (review of f8cdcb06: f_focus 0.275 KB a frame with our tile focused, 0.157 before;: 1.2 KB a
+    -- (f_focus 0.275 KB a frame with our tile focused, 0.157 before; 1.2 KB a
     -- pass idle on the top screen with our Presets tile focused): an idle grid frame with our tile focused. Each lap
     -- named is bounded (the next game check sees the same names).
-    -- (review of f8cdcb06): with the focus on a widget inside our tile (HasFocusedDescendants), the tile
+    -- With the focus on a widget inside our tile (HasFocusedDescendants), the tile
     -- asks that call first: one engine call a frame, not two (f_focus 0.297 KB a frame here before, 0.157 after).
     an_idle_grid_frame_with_our_tile_focused_allocates_little = function()
         local Buttons = require('closet.equip.buttons')
@@ -5984,7 +5984,7 @@ return run('page', {
             step(n)
             collectgarbage('restart')
             -- f_focus: one engine call a frame stays (focus_seen asks our focused tile: a focus move no input showed
-            -- is seen at once, review of 807ecca5), about 0.14 KB in these fakes; the reads once an EquipPage.IDLE s.
+            -- is seen at once), about 0.14 KB in these fakes; the reads once an EquipPage.IDLE s.
             -- f_tile: SB's detail panel on our tile written again once a List.QUIET s (SB's refill writes over it).
             for k, most in pairs({f_focus = 0.2, f_tile = 0.07, f_reads = 0.02, f_sb = 0.02, f_cam = 0.02}) do
                 ok(laps[k], 'the ' .. k .. ' lap')
@@ -6171,7 +6171,7 @@ return run('page', {
     -- Measured in game (f_send 0.5 KB, l_hover and read 0.3 KB a pass on the idle Drone list): on SB's list with
     -- our row selected and no input, the hold's level keeps the list's last read of the selection, the reads keep the
     -- hover; a Down reads them again.
-    -- (review of 240e9ec5): a move then a press (pad, keys or a click) before the next list tick reads
+    -- A move then a press (pad, keys or a click) before the next list tick reads
     -- the row under the cursor now, not the last still tick's: idle on our row Y, then Up (or the mouse) onto SB's
     -- row and the press with no list tick between wears nothing.
     a_press_after_a_move_reads_the_row_under_the_cursor_now = function()
