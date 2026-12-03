@@ -295,8 +295,8 @@ tagged `SBO_Aurora`, so a Lua reload finds it. A new host (a new world, a dome's
 again. A host where it cannot be made gets one log line and no retry.
 
 Its transform is absolute (`USceneComponent.SetAbsolute`, natives table entry 0x14664BC50): a dome's scale of 350 to
-25000 would stretch it. `K2_SetWorldLocationAndRotation` (0x14664BBC0) and `SetWorldScale3D` (0x14664BCB0) put it 5.6
-km ahead of EVE on +X and 1.3 km above her, pitch 6, scale (1, 4.53, 8.97): SB's placement of `001_A_SM2_8` in
+25000 would stretch it. `K2_SetWorldLocationAndRotation` (0x14664BBC0) and `SetWorldScale3D` (0x14664BCB0) put it 5.5
+km ahead of EVE on +X and 1.2 km above her, pitch 6, scale (1, 4.53, 8.97): SB's placement of `001_A_SM2_8` in
 `C05_ENV_Ending_Night`. It moves after EVE each time she is 20 m from where it was placed. On the Wasteland the star
 sphere is 14.3 km in radius around its centre: a curtain end can pass behind it far from that centre.
 

@@ -52,7 +52,7 @@ from 05:00 to 06:00.
 
 On about 1 night in 8, from 22:00 to 02:00 with no spell over that time, an aurora shows on the Wasteland, the Great
 Desert, Eidos 7, Eidos 9, Xion, Matrix 11 and Spire 4. It is SB's own aurora curtain from the Nest's night ending: 22 km
-long, 2.7 km tall, 5.6 km ahead of EVE. It fades in and out with the stars, so it shows only in a dark sky. It follows
+long, 2.7 km tall, 5.5 km ahead of EVE. It fades in and out with the stars, so it shows only in a dark sky. It follows
 EVE as she moves. There is none on the halls or in Matrix XIII. Spire 4's Area 08 already has SB's own aurora at any
 hour: SBO adds one more on its nights.
 

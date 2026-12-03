@@ -24,13 +24,13 @@ Aurora.MESH='/Game/Art/BG/Actor/Nature/Aurora/001_A_SM.001_A_SM'
 Aurora.MI='/Game/Art/BG/Actor/Nature/Aurora/001_A_MI2.001_A_MI2'
 Aurora.PATHS={Aurora.MESH,Aurora.MI}
 Aurora.INTENSITY=100 -- 001_A_MI2's own Intensity (its Opacity is 1).
--- SB's placement in C05_ENV_Ending_Night (001_A_SM2_8): 5.6 km out, its base 1.2 km up, pitch 6, scale (1, 4.53, 8.97):
--- a curtain 22 km long and 2.7 km tall. Yaw 0 runs it across the line from EVE (the mesh is long on its Y axis). The
+-- SB's placement in C05_ENV_Ending_Night (001_A_SM2_8, pak 2026-12-03): 5.5 km out, its base 1.2 km up, pitch 6,
+-- scale (1, 4.53, 8.97): a curtain 22 km long and 2.7 km tall. Here they are taken from EVE. Yaw 0 runs it across the line from EVE (the mesh is long on its Y axis). The
 -- Wasteland's star sphere is 14.3 km in radius: this stays inside it around its centre.
-Aurora.OFFSET={X=560000,Y=0,Z=130000}
+Aurora.OFFSET={X=551000,Y=0,Z=119000}
 Aurora.ROT={Pitch=6,Yaw=0,Roll=0}
 Aurora.SCALE={X=1,Y=4.5295,Z=8.9659}
-Aurora.MOVE=2000 -- 20 m: 0.2 degree at 5.6 km.
+Aurora.MOVE=2000 -- 20 m: 0.2 degree at 5.5 km.
 
 function Aurora.new(o)
     local self={}
