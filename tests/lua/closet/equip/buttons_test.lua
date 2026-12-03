@@ -429,6 +429,45 @@ return run('buttons', {
         p.focused = nil
         eq(b.focus_seen(nil), nil) eq(b.sb_tile(), nil, 'the focus left SB tiles')
     end,
+    -- Review of eef0b5f0: the page's read frames ask focused() only. A move between SB's tiles then names the new
+    -- tile, not the one focus_seen saw last; a focus that left SB's tiles names none.
+    sb_tile_follows_a_move_between_sbs_tiles_on_read_frames = function()
+        F.reset()
+        local p = F.page({})
+        local b = make(p, {'head', 'body'})
+        b.tick() b.tick()
+        p.focused = 1
+        eq(b.focus_seen(nil), nil, 'no tile of ours')
+        eq(b.sb_tile(), 'WB_Equip_LookButton1', "SB's suit tile")
+        p.focused = 2
+        eq(b.focused(), nil, 'no tile of ours')
+        eq(b.sb_tile(), 'WB_Equip_LookButton2', "SB's face tile, seen by focused() alone")
+        eq(b.focused(), nil)
+        eq(b.sb_tile(), 'WB_Equip_LookButton2', 'it keeps the focus')
+        p.focused = nil
+        eq(b.focused(), nil)
+        eq(b.sb_tile(), nil, 'the focus left SB tiles')
+    end,
+    -- Review of eef0b5f0: a new menu and stop() drop SB's tile of the old menu (its widgets may be freed).
+    a_new_menu_or_stop_drops_sbs_tile = function()
+        F.reset()
+        local p = F.page({})
+        local cur = p
+        local b = Buttons.new({master = function() return cur.master end, shown = function() return {'head'} end,
+            controller = function() return PC end, log = function() end})
+        b.tick() b.tick()
+        p.focused = 1
+        b.focus_seen(nil)
+        eq(b.sb_tile(), 'WB_Equip_LookButton1')
+        cur = F.page({})
+        b.tick()
+        eq(b.sb_tile(), nil, 'a new menu')
+        cur.focused = 3
+        b.tick() b.focus_seen(nil)
+        eq(b.sb_tile(), 'WB_Equip_LookButton3', "the new menu's tile")
+        b.stop()
+        eq(b.sb_tile(), nil, 'stop')
+    end,
     -- Perf round 9 (run23: f_focus 0.9 KB a pass idle): focused() reads our rows first, no tile while the focus is on
     -- SB's tiles; a tile of ours focused is still found.
     focused_reads_no_tile_while_sb_has_the_focus = function()

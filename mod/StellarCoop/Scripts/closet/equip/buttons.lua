@@ -311,6 +311,9 @@ function Buttons.new(o)
     local mname=nil -- The pause menu's full name at the last tick.
     local rows={} -- {w, full}: our HorizontalBoxes.
     local kept={} -- {id, w, full}: our buttons in order.
+    -- SB's tile with the keys' focus at the last look ({w, name, inside}, false: none, nil: not looked) and SB's tile
+    -- under the mouse at the last hover read (focus_seen, focused, sb_tile). A new menu and stop() drop both.
+    local sbf,sb_hov=nil,nil
     local per_row=PER_ROW -- Our tiles to a row at the last build.
     local icon=false -- The icon Image's name read from SB's buttons (false: not read in this menu yet, nil: none).
     local sb_rules={} -- {w, full, dir, rule (nil: not read)} by full name and direction: SB's rules before ours.
@@ -816,6 +819,7 @@ function Buttons.new(o)
         if not (at~=nil and at==m_named.at and now<m_named.t+Buttons.NAMED) then m_named.at,m_named.full,m_named.t=at,full(m),now end
         if m_named.full~=mname then
             mname,rows,kept,icon,sb_rules,found,nav_n,build=m_named.full,{},{},false,{},{},nil,nil
+            sbf,sb_hov=nil,nil
             m_tab.at=nil
         end
         for _,r in ipairs(rows) do if not live(r) then rows,kept,build={},{},nil; break end end
@@ -876,23 +880,9 @@ function Buttons.new(o)
     -- of ours a frame): focus_seen asks SB's tile that held the keys' focus at its last look first (sbf: {w, inside}),
     -- one engine call a frame while it keeps it. false: none of SB's tiles held it; looked for again after the page's
     -- next full read (focused).
-    local sbf=nil
     local SB_TILES,SB_INNER={},{}
     for i=1,7 do SB_TILES[i]='WB_Equip_LookButton'..i; SB_INNER[i]='inner '..SB_TILES[i] end
-    function self.focused()
-        if sbf==false then sbf=nil end
-        if not row_focused() then return nil end
-        for _,k in ipairs(kept) do
-            if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
-        end
-    end
-    -- Review of 807ecca5 (a stick move or a key tap shorter than a frame moves the focus with no input the page sees):
-    -- the page's frames between its reads ask this, not focused(). Our focused button, or nil, with one read a row of
-    -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
-    -- Perf round 14 (run33: f_focus 0.5 KB a pass idle on the top screen with our Presets tile focused): prev's tile
-    -- is asked first; while it keeps the focus no row is read (one or two engine calls a frame, not three or four).
-    -- Perf round 14 (review of f8cdcb06): prev's tile asks first the call that found its focus last (k.inside: a
-    -- widget inside the tile held it), so a kept focus is one engine call a frame.
+    -- A tile that held the keys' focus at its last look keeps it (k.inside: which call found it; see below).
     local function keeps(k)
         if k.inside then
             if k.w:HasFocusedDescendants() then return true end
@@ -910,6 +900,38 @@ function Buttons.new(o)
         end
         return false
     end
+    -- SB's tile that holds the keys' focus into sbf (false: none), on the tiles found under the main tab (find_kept),
+    -- no walk.
+    local function sb_find()
+        sbf=false
+        for _,name in ipairs(SB_TILES) do
+            local w=U.valid(found[name])
+            local k=w and {w=w,name=name}
+            if k and keeps(k) then sbf=k; break end
+        end
+    end
+    -- Review of eef0b5f0 (a pad move from SB's suit tile to its face tile on read frames kept sb_tile() at the suit
+    -- tile for EquipPage.SENSE): SB's tile in sbf is asked whether it keeps the focus (one engine call while it does);
+    -- one that lost it is dropped and SB's tiles are looked at once for the new one.
+    function self.focused()
+        if sbf==false then sbf=nil end
+        local moved=sbf and not (U.valid(sbf.w) and keeps(sbf))
+        if moved then sbf=nil end
+        if not row_focused() then
+            if moved then sb_find() end
+            return nil
+        end
+        for _,k in ipairs(kept) do
+            if live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
+        end
+    end
+    -- Review of 807ecca5 (a stick move or a key tap shorter than a frame moves the focus with no input the page sees):
+    -- the page's frames between its reads ask this, not focused(). Our focused button, or nil, with one read a row of
+    -- ours (HasFocusedDescendants) while the focus is on SB's tiles, and one read of prev while prev keeps it.
+    -- Perf round 14 (run33: f_focus 0.5 KB a pass idle on the top screen with our Presets tile focused): prev's tile
+    -- is asked first; while it keeps the focus no row is read (one or two engine calls a frame, not three or four).
+    -- Perf round 14 (review of f8cdcb06): prev's tile asks first the call that found its focus last (k.inside: a
+    -- widget inside the tile held it), so a kept focus is one engine call a frame.
     function self.focus_seen(prev)
         if #rows==0 then return nil end
         if prev~=nil then
@@ -941,14 +963,7 @@ function Buttons.new(o)
                 if k.id~=prev and live(k) and (k.w:HasKeyboardFocus() or k.w:HasFocusedDescendants()) then return k.id end
             end
         end
-        if sbf==nil then -- SB's tiles found under the main tab (find_kept), no walk.
-            sbf=false
-            for _,name in ipairs(SB_TILES) do
-                local w=U.valid(found[name])
-                local k=w and {w=w,name=name}
-                if k and keeps(k) then sbf=k; break end
-            end
-        end
+        if sbf==nil then sb_find() end
     end
     -- The region of our button under the mouse, or nil: the user widget's IsHovered, else its inner UMG Button's (the
     -- game check of 1f93a90: a click on our button read no hover on the user widget). info() logs each read at a click
@@ -970,7 +985,6 @@ function Buttons.new(o)
     -- ours (the tile's IsHovered, else its inner UMG Buttons'), on the widgets found under the main tab (no walk); else
     -- the last read's answer stands. The focus is the tile focus_seen saw keep it (sbf), no engine call. No table or
     -- string is made.
-    local sb_hov=nil
     local function sb_hover_read()
         for i=1,#SB_TILES do
             local w=U.valid(found[SB_TILES[i]])
@@ -1114,6 +1128,7 @@ function Buttons.new(o)
         give_back()
         remove_all()
         mname,rows,kept,menu,icon,build=nil,{},{},nil,false,nil
+        sbf,sb_hov=nil,nil
     end
     return self
 end
