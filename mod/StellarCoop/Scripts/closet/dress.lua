@@ -81,7 +81,9 @@ local function her() return U.her(valid(UE.GetPlayer())) end
 -- class_of asks it again once its Blueprint's package loaded.
 Dress.GONE={}
 local gone=Dress.GONE
-Dress.log=function(m) print('[StellarCoop][CL] '..m..'\n') end
+-- The module's own lines (resolve's 'is not in this game'): closet/wiring.lua sets it to main.lua's masking print
+-- (review of round 16: the global print skipped it). Until then they are dropped.
+Dress.log=function() end
 local function resolve(path,cold)
     if gone[path] then return nil end
     local o=not cold and valid(StaticFindObject(path))

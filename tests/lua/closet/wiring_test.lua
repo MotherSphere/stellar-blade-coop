@@ -153,6 +153,7 @@ local function wire(raising, real)
         ['core.link'] = {files = {}},
     }
     for name in pairs(real or {}) do stubs[name] = nil end
+    given.dress_mod = stubs['closet.dress']
     for name, stub in pairs(stubs) do package.loaded[name] = stub end
     package.loaded['closet.wiring'] = nil
     local M = {print = ue4ss(function(m) given.printed = given.printed or {}; given.printed[#given.printed + 1] = m end)}
@@ -732,6 +733,13 @@ local tests = {
             ok(contains(given.ticked, p), p .. ' at the next frame')
         end
         same(logged, {}, 'nothing raised')
+    end,
+    -- Review of round 16: closet/dress.lua's module lines (its resolve's 'is not in this game') go through main.lua's
+    -- masking print (M.print), never the global print.
+    the_dress_module_lines_go_through_the_masking_print = function()
+        local _, _, _, given = wire({})
+        given.dress_mod.log('dress: /Game/X.X is not in this game')
+        eq(given.printed and given.printed[#given.printed], '[StellarCoop][CL] dress: /Game/X.X is not in this game\n')
     end,
     -- P5 Make preview: a made icon (o.made) is read again from its framed file, goes on its salon tile with its
     -- texture and on SB's list rows in place (B29: a refill moved the selection to SB's first row), with its texture

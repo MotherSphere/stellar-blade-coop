@@ -33,6 +33,8 @@ exports={'closet','closet_thumbs','closet_colour','closet_shape','closet_packs',
 new=function(M)
 local print=M.print
 stopped=false -- Each Lua load's new: a Closet row again.
+-- closet/dress.lua's module lines (its resolve's) through main.lua's masking print, as every [CL] line.
+require('closet.dress').log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
 local busy=function() return busy_of(M) end
 local world_tint -- closet/tints.lua's world stock paint, made after the colour layer.
 -- The pause menu shows its Equipment page (tab 1; M.pause_page answers nil and why without the DLL export): the dress,
