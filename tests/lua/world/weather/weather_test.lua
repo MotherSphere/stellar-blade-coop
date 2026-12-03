@@ -118,7 +118,7 @@ do
     assert(ask[#ask]=='weather want on 1 0' and not got[3].stopped)
     line='wx=on r=desert k=toxic a=1.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1\n'
     sb=true; Q.slow(false)
-    assert(ask[#ask]=='weather want on 1 0' and got[4].sand==0,'SB\'s sandstorm stands only a sandstorm down')
+    assert(ask[#ask]=='weather want on 1 1' and got[4].sand==0,'SB\'s sandstorm stands only a sandstorm down')
     assert(got[4].toxic==1 and got[4].clouds==0 and got[1].toxic==0,'The toxic amount goes to the parts')
 end
 -- coop weather bench, solo only: each kind set for 2 game hours, 60 s of ramp, then weather bench starts the measured
@@ -149,5 +149,31 @@ do
     assert(bl[#bl]=='weather bench: stopped (solo ended)')
     n=#ba; t=t+600; B.slow(false); assert(#ba==n)
     solo=true
+end
+-- The toxic storm: while one can hurt her, the want carries exposed 1 (no roof yet: the roof rule waits for Task 3.3)
+-- and goes every pass, so the native part sees a fresh exposure; the parts get hurts. None in Xion (no toxic
+-- weight): the want goes on change only, exposed 0. coop off: exposed 0.
+do
+    local line='wx=on r=desert k=toxic a=1.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1 tox=0\n'
+    local ask,got,tells={},{},0
+    local Q=Weather.new(setmetatable({status=function() return line end,
+        ask=function(l) ask[#ask+1]=l; return true end,tell=function() tells=tells+1 end,
+        parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
+    why='clock'; solo=true; settings.weather=true
+    eve={at=0x600,map='/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p'}
+    Q.slow(false); Q.slow(false); Q.slow(false)
+    assert(#ask==3 and ask[1]=='weather want on 1 1' and ask[3]=='weather want on 1 1','Each pass during toxic')
+    assert(got[3].hurts==true)
+    why='photo mode'; Q.slow(false); assert(ask[#ask]=='weather want held 1 1' and got[4].hurts)
+    why='pinned'; Q.slow(false); Q.slow(false)
+    assert(#ask==5 and ask[5]=='weather want still 1 0' and not got[6].hurts,'still: no damage, on change only')
+    why='clock'
+    line='wx=on r=xion k=rain a=0.500 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1 tox=0\n'
+    eve={at=0x610,map='/game/sbo_world/xion_p'}; Q.slow(false); Q.slow(false)
+    assert(#ask==6 and ask[6]=='weather want on 4 0' and not got[8].hurts,'Xion: exposed 0, on change only')
+    line='wx=on r=desert k=toxic a=1.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1 tox=0\n'
+    eve={at=0x620,map='/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p'}; Q.slow(false)
+    assert(ask[#ask]=='weather want on 1 1')
+    Q.slow(true); assert(ask[#ask]=='weather want none 127 0','coop off: exposed 0')
 end
 print('weather weather_test ok')

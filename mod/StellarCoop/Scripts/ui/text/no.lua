@@ -137,7 +137,8 @@ return {
             ..'kasse. Sett den til 0 (verdien i Stellar Blade UE4SS 1.3).',
         cache='I UE4SS-settings.ini er bUseUObjectArrayCache slått på: det kan gi hakking og krasj ved oppstart. Sett '
             ..'den til false (verdien i Stellar Blade UE4SS 1.3).'},
-    weather={lock='Vær og dag/natt forblir på i en nettøkt.'},
+    weather={lock='Vær og dag/natt forblir på i en nettøkt.',
+        toxic='Giftig storm. Søk ly under et tak.'},
     module_off='%s: lasting mislyktes, slått av til modden lastes inn på nytt. UE4SS.log sier hvorfor.',
     modules={['online.partner']='Spøkelset',['online.modes.nightop']='Nattoperasjon',
         ['fight.bosses']='Fjernede fiender',['online.group']='Gruppespill',['online.modes.race']='Doro-løp',

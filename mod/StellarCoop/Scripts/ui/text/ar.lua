@@ -129,7 +129,8 @@ return {
             ..'0 (قيمة Stellar Blade UE4SS 1.3).',
         cache='bUseUObjectArrayCache مفعّل في UE4SS-settings.ini: قد يسبب تقطعًا وأعطالًا عند البدء. اضبطه على false '
             ..'(قيمة Stellar Blade UE4SS 1.3).'},
-    weather={lock='يبقى الطقس ودورة النهار والليل مفعّلين في الجلسة عبر الإنترنت.'},
+    weather={lock='يبقى الطقس ودورة النهار والليل مفعّلين في الجلسة عبر الإنترنت.',
+        toxic='عاصفة سامة. احتمِ تحت سقف.'},
     module_off='تعذر تحميل وحدة %s، فهي متوقفة حتى إعادة تحميل التعديل. يذكر UE4SS.log السبب.',
     modules={['online.partner']='الشبح',['online.modes.nightop']='التشغيل الليلي',['fight.bosses']='الأعداء المحذوفين',
         ['online.group']='اللعب الجماعي',['online.modes.race']='سباقات دورو',['eve']='حركات EVE المحذوفة',

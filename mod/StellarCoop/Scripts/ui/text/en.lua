@@ -146,7 +146,9 @@ return {
         cache='In UE4SS-settings.ini, bUseUObjectArrayCache is on: it can cause stutter and crashes at startup. Set it '
             ..'to false (the Stellar Blade UE4SS 1.3 value).'},
     -- The notice when a session starts with weather=off or daynight=off (world/weather/weather.lua): both stay on.
-    weather={lock='Weather and day/night stay on in an online session.'},
+    -- toxic: the notice when a toxic storm starts where she is (world/weather/toxic/toxic.lua).
+    weather={lock='Weather and day/night stay on in an online session.',
+        toxic='Toxic storm. Get under a roof.'},
     -- The notice for a module that failed to load (main/loader.lua), said once by main/pass.lua: %s is its name in
     -- modules, which holds one for each module of main.lua's list.
     module_off='%s is off until the mod reloads: it failed to load. UE4SS.log says why.',

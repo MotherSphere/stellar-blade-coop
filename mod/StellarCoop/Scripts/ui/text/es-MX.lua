@@ -137,7 +137,8 @@ return {
             ..'una caja móvil. Cámbialo a 0 (el valor de Stellar Blade UE4SS 1.3).',
         cache='En UE4SS-settings.ini, bUseUObjectArrayCache está activado: puede causar tirones y cierres al iniciar. '
             ..'Cámbialo a false (el valor de Stellar Blade UE4SS 1.3).'},
-    weather={lock='El clima y el ciclo de día y noche siguen activos en una sesión en línea.'},
+    weather={lock='El clima y el ciclo de día y noche siguen activos en una sesión en línea.',
+        toxic='Tormenta tóxica. Ponte bajo techo.'},
     module_off='%s: no se pudo cargar. Fuera de servicio hasta que el mod se recargue. UE4SS.log dice por qué.',
     modules={['online.partner']='El fantasma',['online.modes.nightop']='Operación nocturna',
         ['fight.bosses']='Enemigos cortados',['online.group']='Juego en grupo',['online.modes.race']='Carreras de Doro',

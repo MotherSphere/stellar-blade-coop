@@ -136,7 +136,8 @@ return {
             ..'0, как в Stellar Blade UE4SS 1.3.',
         cache='В UE4SS-settings.ini включен bUseUObjectArrayCache: возможны фризы и вылеты при запуске. Поставьте '
             ..'false, как в Stellar Blade UE4SS 1.3.'},
-    weather={lock='В онлайн-сессии погода и смена дня и ночи остаются включены.'},
+    weather={lock='В онлайн-сессии погода и смена дня и ночи остаются включены.',
+        toxic='Ядовитая буря. Укройтесь под крышей.'},
     module_off='%s: ошибка загрузки, отключено до перезагрузки мода. Причина в UE4SS.log.',
     modules={['online.partner']='Призрак',['online.modes.nightop']='Ночная операция',
         ['fight.bosses']='Вырезанные враги',['online.group']='Групповая игра',['online.modes.race']='Гонки Доро',

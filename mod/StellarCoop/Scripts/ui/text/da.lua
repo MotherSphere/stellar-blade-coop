@@ -135,7 +135,8 @@ return {
             ..'kasse. Sæt den til 0 (værdien i Stellar Blade UE4SS 1.3).',
         cache='I UE4SS-settings.ini er bUseUObjectArrayCache slået til: det kan give hak og nedbrud ved start. Sæt den '
             ..'til false (værdien i Stellar Blade UE4SS 1.3).'},
-    weather={lock='Vejr og dag/nat forbliver slået til i en onlinesession.'},
+    weather={lock='Vejr og dag/nat forbliver slået til i en onlinesession.',
+        toxic='Giftig storm. Søg ly under et tag.'},
     module_off='%s: indlæsningen fejlede, slået fra, indtil modden genindlæses. UE4SS.log forklarer hvorfor.',
     modules={['online.partner']='Spøgelset',['online.modes.nightop']='Natmission',['fight.bosses']='Fjernede fjender',
         ['online.group']='Gruppespil',['online.modes.race']='Doro-løb',['eve']='EVEs fjernede bevægelser',
