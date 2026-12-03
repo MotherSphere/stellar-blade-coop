@@ -470,6 +470,28 @@ local tests = {
         w.paused = true
         tick() same(w.eve.hair.cut, {}, 'paused: no call')
     end,
+    -- Game check of 68a56f21 (Schizo, 3 Dec 2026: the ponytail stayed after it was turned off). A closet hair taken off
+    -- by a wear that keeps another piece on (the file's line reads SB's look back at once), SB's salon's own hair with
+    -- no ponytail (Poppin' Twin Tails: EVE_HR_Nikke_06, SBPonytail hidden), a closet hair again: taking that one off
+    -- gives back SB's look as it was before it, not the earlier read.
+    sbs_own_look_changed_between_two_wears_is_the_one_given_back = function()
+        local w = world()
+        local nikke = mesh('00_HR/EVE_HR_Nikke_06/EVE_HR_Nikke_06', {material('00_HR/EVE_HR_Nikke_06/MI_Nikke_06')})
+        local ear = {fit = 'SB.Earring_001', slot = 'EarringL'}
+        ok(w.wear({hair('p.tri'), ear}))
+        ok(w.wear({ear}))
+        eq(w.eve.pony.visible, true, 'the first look back: its ponytail shown')
+        eq(w.eve.hair.SkeletalMesh, hr01)
+        w.eve.hair.SkeletalMesh, w.eve.pony.visible = nikke, false -- SB's salon.
+        ok(w.wear({hair('p.tri'), ear}))
+        eq(count(w.logs, "head: SB's own look of a component the closet does not wear is read again before each wear"), 1)
+        local n = #calls
+        ok(w.wear({ear}))
+        ok(since(n):find('SBHair mesh EVE_HR_Nikke_06 true', 1, true), since(n))
+        ok(not since(n):find('SBHair mesh CH_P_EVE_Hair01', 1, true), 'not the hair first read: ' .. since(n))
+        eq(w.eve.pony.visible, false, "SB's ponytail stays hidden")
+        eq(w.eve.hair.SkeletalMesh, nikke)
+    end,
     -- SB's ponytail as she shows it now (a preset's snapshot): long, short (its mesh's name), none while hidden; nil
     -- with no EVE.
     ponytail_reads_her_ponytail_as_shown = function()

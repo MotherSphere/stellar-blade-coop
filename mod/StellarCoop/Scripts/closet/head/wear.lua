@@ -416,15 +416,31 @@ function Head.new(o)
     -- SB's face mesh on this EVE as first read (path), or nil. Game log b15: the studio's Mesh_Face_Jali read with no
     -- mesh gave none back on Face: None ('Mesh_Face shown back', then 'face no mesh'): a black face.
     local face_own=nil
-    -- The game's own look of each head component not read yet (all again on a new EVE).
-    local function capture(eve)
+    local reread_said=false
+    -- The game's own look of each head component the closet does not wear (all again on a new EVE). keep: names left
+    -- as read (the watchdog's re-wear).
+    local function capture(eve,keep)
         local path=path_of(eve)
         if path~=eve_path then
             for n in pairs(Head.MADE) do if parts[n] then pcall(Made.destroy,parts[n].c) end end -- The old EVE's.
             parts,eve_path,face_own={},path,nil
         end
         for n,c in pairs(components(eve)) do
-            if not parts[n] then parts[n]={c=c,c_path=path_of(c),own=read(c,n)} end
+            local p=parts[n]
+            if not p then parts[n]={c=c,c_path=path_of(c),own=read(c,n)}
+            elseif not p.worn and not p.made and not (keep and keep[n]) then
+                -- Game check of 68a56f21 (Schizo, 3 Dec 2026: a ponytail stayed after it was turned off): a wear took a
+                -- closet hair off with other pieces kept on, the file's line read SB's look back at once (EVE_HR_01,
+                -- the ponytail shown), then SB's salon put Poppin' Twin Tails on (SBHair EVE_HR_Nikke_06, SBPonytail
+                -- hidden). The next closet hair gave back that earlier read: SB's ponytail showed over SB's hair. A
+                -- component the closet does not wear is read again at each capture. keep: the watchdog's re-wear
+                -- (dress_up's force), whose components still show the closet's pieces (tick read them with read's was).
+                if not reread_said then
+                    reread_said=true
+                    log("head: SB's own look of a component the closet does not wear is read again before each wear")
+                end
+                p.c,p.c_path,p.own=c,path_of(c),read(c,n)
+            end
         end
         -- SB's face kept from the first read that has one (no closet face on it then), for a Face: None.
         local f=parts[FACE]
@@ -675,7 +691,7 @@ function Head.new(o)
     local function dress_up(eve,force,say)
         -- Perf round 18 (run35: the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases.
         local t0=Dress.now()
-        capture(eve)
+        capture(eve,force)
         local t1=Dress.now()
         local targets,why,skipped,no_face=plan(eve)
         if not targets then return nil,why end
