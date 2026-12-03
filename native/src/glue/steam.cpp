@@ -909,6 +909,10 @@ bool step() {
       event(coop::pose::ask_sboxion(coop::parse_request(request)));
       request.clear();
       break;
+    case coop::Command::sprun: // SP's run: SB's save, its stage entry and the way back, the game thread's.
+      event(coop::pose::ask_sprun(coop::parse_request(request)));
+      request.clear();
+      break;
     case coop::Command::roxanne: // Roxanne's Night Operation choices or Lily's signal choice: the game thread's.
       event(coop::pose::ask_roxanne(coop::parse_request(request)));
       request.clear();
@@ -1104,6 +1108,7 @@ bool step() {
     coop::pose::hud_pass();
     coop::pose::teamshop_pass();
     coop::pose::sboxion_pass();
+    coop::pose::sprun_pass();
     coop::pose::photohunt_pass();
     coop::pose::loading_pass();
     coop::pose::sky_pass();

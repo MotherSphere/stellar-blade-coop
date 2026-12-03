@@ -23,6 +23,8 @@ std::string ask_sprun(const coop::Request &request) {
   ask.asks = ++sprun_count;
   ask.verb = sprun::verb_of(request.sprun);
   ask.tier = request.number;
+  // A longer word would be cut here and could name another stage.
+  static_assert(coop::kMaxStage <= sprun::kStageChars, "the parse's cap must fit the stage word's room");
   std::snprintf(ask.stage, sizeof ask.stage, "%s", request.stage.c_str()); // At most kStageChars, cut by the parse.
   const std::string head = std::string("sprun ") + sprun::verb_word(ask.verb);
   if (!game_pinned || sprun_faulted || blocked || ask.verb == sprun::Verb::none) {

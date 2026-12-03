@@ -1081,13 +1081,17 @@ inline std::string masked(std::string_view text) {
 // Complete) and "signal next" (a test word: the task of On Time's active group); for the Xion guard's lines
 // (online/modes/nightop/guard_text.lua, online/modes/nightop/guard_text.h) "guardtext <culture>" and his seven lines,
 // each after a tab, checked in the glue and never logged. No console argument reaches any of them: the words are fixed,
-// and so are each word's quest ID and group.
+// and so are each word's quest ID and group. For SP's run (online/modes/sp/run.h) "sprun list" (the stages SB knows,
+// in the log), "sprun start <tier 1-6> <stage word>" (SB's save, then SB's stage entry for the stage whose key text is
+// that word: 1 to kMaxStage letters, digits or underscores, read by Lua from SP's catalogue) and "sprun back" (SB's
+// reload of the co-op slot from a run or from a type-5 zone, SBO Xion).
 enum class Command {
   none, host, invite, join, leave, report, off, loopback, record, replay, nightop, fight, freeze, saves, allow, deny,
   remove, copy, quests, camps, travel, mark, rows, gate, anim, shortcut, devinfo, gift, items, nightshop, roxanne,
   signal, match, mute, sbo, guardtext, hud, loading, world, scenes, bike, block, unblock, list, where, rules, sky,
-  pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet
+  pausetab, popups, teamshop, score, spot, rest, mode, fishbook, dr, race, photohunt, spectate, sboxion, closet, sprun
 };
+constexpr size_t kMaxStage = 40; // sprun start: the stage word's bytes at most (online/modes/sp/run.h's kStageChars).
 // match: "match search <mode> <room> <hall>" (quick match: join an open Public lobby of that mode and hall, or host
 // one), "match create <mode> <room> <hall>" (a private match lobby joined with its code), "match cancel" (forget the
 // search) and "match end" (the host ends the round in play). The mode is one word; the link checks it against kModes.
@@ -1217,6 +1221,8 @@ struct Request {
   bool spot = false;            // travel spot: SB's position warp to at, no camp.
   Spot at{};                    // travel spot, sboxion enter: the place in whole centimetres and the yaw in whole
                                 // degrees.
+  uint8_t sprun = 0;            // sprun: 1 list, 2 start (number: the tier), 3 back.
+  std::string stage;            // sprun start: the stage word.
   uint32_t ask = 0;             // items, fishbook, photohunt: Lua's number for its answer.
   std::array<uint64_t, 3> names{}; // photohunt: the rows' FNames (number << 32 | index), name_count of them.
   uint8_t name_count = 0;
@@ -1670,6 +1676,14 @@ inline Request parse_request(std::string text) {
       ok = signed_number(w[3 + i], i < 3 ? kMaxSpotAt : kMaxSpotYaw, r.at[i]);
     if (ok)
       r.command = Command::sboxion, r.on = enter, r.index = static_cast<uint32_t>(index);
+  } else if (text == "sprun list" || text == "sprun back") {
+    r.command = Command::sprun, r.sprun = text[6] == 'l' ? 1 : 3;
+  } else if (text.rfind("sprun start ", 0) == 0) {
+    std::string w[4];
+    uint64_t tier = 0;
+    if (split(text, w, 4, nullptr) && number(w[2], tier) && tier >= 1 && tier <= 6 && alias_word(w[3]) &&
+        w[3].size() <= kMaxStage)
+      r.command = Command::sprun, r.sprun = 2, r.number = static_cast<uint32_t>(tier), r.stage = w[3];
   } else if (text == "roxanne on" || text == "roxanne off") {
     r.command = Command::roxanne;
     r.on = text.size() == 10;

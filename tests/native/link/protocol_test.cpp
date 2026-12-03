@@ -1763,6 +1763,26 @@ int main() {
         "sboxion enter 4294967296 1 2 3 4", "sboxion enter 4660 1 2 3 4 5", "sboxion leave", "sboxion leave 0",
         "sboxion leave 4660 1", "sboxion leave  4660", "sboxion status 4660", "sboxion go 4660 1 2 3 4"})
     assert(parse_request(bad).command != Command::sboxion);
+  // SP's run (online/modes/sp/run.h): list, start with a tier 1-6 and a stage word of 1 to 40 letters, digits or
+  // underscores, back. The tier goes in number, the word in stage.
+  const Request pl = parse_request("sprun list\r\n");
+  assert(pl.command == Command::sprun && pl.sprun == 1 && pl.number == 0 && pl.stage.empty());
+  const Request ps = parse_request("sprun start 3 Stage_A2\n");
+  assert(ps.command == Command::sprun && ps.sprun == 2 && ps.number == 3 && ps.stage == "Stage_A2");
+  assert(parse_request("sprun start 1 x").number == 1 && parse_request("sprun start 6 x").number == 6);
+  const std::string stage40(40, 'a');
+  assert(parse_request("sprun start 6 " + stage40).stage == stage40);
+  const Request pb = parse_request("sprun back");
+  assert(pb.command == Command::sprun && pb.sprun == 3 && pb.stage.empty());
+  for (const std::string &bad :
+       {std::string("sprun"), std::string("sprun start"), std::string("sprun start 1"), std::string("sprun start 0 x"),
+        std::string("sprun start 7 x"), std::string("sprun start x Stage_A"), std::string("sprun start -1 x"),
+        std::string("sprun start 1.5 x"), std::string("sprun start 4294967299 x"), std::string("sprun start 1 Stage-A"),
+        std::string("sprun start 1 Stage.A"), std::string("sprun start 1 Stage A"), std::string("sprun start 1  x"),
+        std::string("sprun start  1 x"), std::string("sprun start 1 \xc3\xa9"), std::string("sprun start 1 a\tb"),
+        std::string("sprun start 1 ") + stage40 + "a", std::string("sprun list 1"), std::string("sprun back 1"),
+        std::string("sprun go"), std::string("sprun stop"), std::string("sprun  list"), std::string("sprunlist")})
+    assert(parse_request(bad).command != Command::sprun);
   assert(parse_request("roxanne on").command == Command::roxanne && parse_request("roxanne on").on &&
          parse_request("roxanne off\n").command == Command::roxanne && !parse_request("roxanne off").on &&
          !parse_request("roxanne on").lily);
