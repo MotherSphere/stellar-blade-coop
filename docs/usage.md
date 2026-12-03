@@ -14,7 +14,7 @@ The keys work with or without the console. They need the native part (`StellarCo
 | Key (default) | Action | Console equivalent |
 | --- | --- | --- |
 | F5 | Open the [SBO menu](players/interface.md#sbo-menu) on its Online tab, or close it from any tab. In the [SBO lobby](online/lobby.md#the-lobby-menu), open the lobby menu, or sit on a hall seat within 1.5 m that has no chair | (none) |
-| View held 1 s, on a [controller](players/interface.md#controller) | With the SBO menu open, close it. On the pause menu's [Equipment page](players/interface.md#equipment-page), take the preview picture of the outfit under the cursor. In the SBO lobby, sit on a hall seat or stand up | (none) |
+| View held 1 s, on a [controller](players/interface.md#controller) | With the SBO menu open, close it. On the pause menu's [Equipment page](players/interface.md#equipment-page), take the preview picture of the outfit under the cursor. In the SBO lobby, sit on a hall seat or stand up. In the [Xion lift](world/xionlift.md#the-ride)'s cabin, start the ride | (none) |
 | LB, RB, on a controller | Change the tab of the SBO menu, of the SBO lobby's Settings screen or of the [Sessions screen](players/interface.md#sessions-screen). Q (A on an AZERTY keyboard) and E do the same in the SBO menu | (none) |
 | RB or E on the Settings tab of the game's pause menu, or a click on its Online tab | Open the Online page: host, find or join an online session, the settings, the guide and the bug report ([Pause menu](players/interface.md#pause-menu)) | (none) |
 | Y, on a controller | Refresh the Sessions screen's list, or stop the search that runs | `coop list public\|friends` |

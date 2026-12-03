@@ -522,12 +522,12 @@ from the game.
   its range, released under 30 %), a D-pad diagonal read as up or down and the stick along its main axis (up or down
   when both are equal; an axis already pressed stays until the other is more than 10 % larger, so a stick held near 45
   degrees does not switch at each read), up and down repeating after 400 ms then every 120 ms, A for select, B for back,
-  View held 1000 ms (it closes the SBO menu, takes the Equipment page's Preview picture or sits EVE near a lobby seat), once
-  a hold, LB and RB for the tab to the left and right and Y for the Sessions screen's Refresh, once a press. D-pad Right
-  held 1000 ms gives the function wheel's event (10), once a hold, after its right. `coop_held` returns 3 while D-pad
-  Right is held alone, so the function wheel stays open until its release. It returns 4 while D-pad Left and Right are
-  both held: either wheel then closes with nothing played. D-pad Left held 300 ms gives the
-  emote wheel's event (13), once a hold, after its left. While Lua asks `closet on`, D-pad Left let go before 300 ms,
+  View held 1000 ms (it closes the SBO menu, takes the Equipment page's Preview picture, sits EVE near a lobby seat or
+  starts the Xion lift's ride in its cabin), once a hold, LB and RB for the tab to the left and right and Y for the
+  Sessions screen's Refresh, once a press. D-pad Right held 1000 ms gives the function wheel's event (10), once a hold,
+  after its right. `coop_held` returns 3 while D-pad Right is held alone, so the function wheel stays open until its
+  release. It returns 4 while D-pad Left and Right are both held: either wheel then closes with nothing played. D-pad
+  Left held 300 ms gives the emote wheel's event (13), once a hold, after its left. While Lua asks `closet on`, D-pad Left let go before 300 ms,
   with no other D-pad direction held since its press, gives event 14 at the release: it opens the chat keyboard.
   `main/pass.lua` asks `closet on` at the first 250 ms pass while the kit is up, `closet off` once the kit is off.
   Before the first ask and after `closet off`, a tap of D-pad
