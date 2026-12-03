@@ -485,18 +485,27 @@ function EquipPage.new(o)
     -- rested read whose kind, row, index, the closet's choices (o.closet.choices_key) and shown look are the same as
     -- at its last show, which showed it, shows nothing: same_look is true. A preset row is shown each time (a save may
     -- change it under the same row). looked() keeps what the show answered.
+    -- Round 16 review (Minor f): a new studio actor (closet/equip/studio.lua's make() at its replacement) drops each
+    -- comrade's preview (c.hover). The studio's actor (studio.actor(), kept by studio.lua while it lives, a new object
+    -- once replaced) is part of the key: the read after a replacement runs hover() again, so studio.comrade(kind, fit)
+    -- puts the comrade's preview back on the same row. One line the first time.
     function pace.same_look(kind,row,i)
         local key=o.closet.choices_key and o.closet.choices_key()
+        local a=studio.actor and studio.actor() or nil
         local h=pace.hv
         if key~=nil and h and h.ok and h.key==key and h.kind==kind and h.row==row and h.i==i and h.sig==shown_sig
-            and not (row and row.preset) then
+            and rawequal(h.a,a) and not (row and row.preset) then
             if not pace.look_said then
                 pace.look_said=true
                 log('equip: a rested read with the same row and choices shows nothing again (perf round 16)')
             end
             return true
         end
-        pace.hv={key=key,kind=kind,row=row,i=i}
+        if h and h.ok and h.key==key and h.kind==kind and h.row==row and not rawequal(h.a,a) and not pace.actor_said then
+            pace.actor_said=true
+            log('equip: a new studio actor shows the rested row again (its comrade preview back)')
+        end
+        pace.hv={key=key,kind=kind,row=row,i=i,a=a}
         return false
     end
     function pace.looked()

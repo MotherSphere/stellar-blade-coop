@@ -3142,6 +3142,29 @@ return run('page', {
         collectgarbage('restart')
         ok((laps.f_line or 0) / n < 0.05, ('f_line %.3f KB a frame'):format((laps.f_line or 0) / n))
     end,
+    -- Round 16 review (Minor f): studio.lua's make() drops each comrade's preview (c.hover) when the studio actor is
+    -- replaced. The next rested read on the same row and choices hands the preview again (studio.actor() in the key).
+    a_new_studio_actor_shows_the_rested_row_again = function()
+        local p, s, L, _, ST = make({})
+        s.D.choices_key = function() return s.worn end
+        local actor = {}
+        function ST.actor() return actor end
+        L.kind = 'lily'
+        L.on('custom:x')
+        local function step(n) for _ = 1, n do s.now = s.now + 0.11; p.tick() end end
+        step(5)
+        eq(ST.lily_at, 'x', "the row's preview on Lily")
+        local n = #ST.lilies
+        step(5)
+        eq(#ST.lilies, n, 'rested: not handed again')
+        ST.lily_at = nil -- studio.lua's make() at the replacement: the comrade's preview dropped.
+        actor = {} -- The new studio actor.
+        step(2)
+        eq(ST.lily_at, 'x', "the row's preview back on the new studio")
+        step(5)
+        eq(#ST.lilies, n + 1, 'once: rested again on the new studio')
+        eq(count(s.logs, 'equip: a new studio actor shows the rested row again (its comrade preview back)'), 1)
+    end,
     -- Perf round 16 (run34: hover 0.1 KB a pass idle on the top screen and the Drone list, region 0.2 on the Custom
     -- list): a rested read shows its look once; the closet's choices are not copied again while the read, the choices
     -- (D.choices_key) and the shown look stay. New choices show again; a look the studio refused is asked again.
