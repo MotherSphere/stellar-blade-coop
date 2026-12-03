@@ -95,15 +95,18 @@ function Contract.bought_text(set)
 end
 
 local STATE={pending=true,done=true,dropped=true,unclear=true}
+-- The lines, then the count of lines that do not parse (skipped).
 function Contract.ledger(text)
-    local out={}
+    local out,skipped={},0
     for line in (text or ''):gmatch('[^\r\n]+') do
         local kind,key,amount,before,state=line:match('^(%a+) (%S+) (%-?%d+) (%-?%d+) (%a+)$')
         if (kind=='pay' or kind=='buy') and STATE[state] then
             out[#out+1]={kind=kind,key=key,amount=math.tointeger(tonumber(amount)),before=math.tointeger(tonumber(before)),state=state}
+        else
+            skipped=skipped+1
         end
     end
-    return out
+    return out,skipped
 end
 
 function Contract.ledger_text(entries)

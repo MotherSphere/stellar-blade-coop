@@ -115,4 +115,16 @@ assert(f.files.L=='pay r1 40 10 pending\n',f.files.L)
 f.refuse=nil
 assert(f.ledger.buy('x',15)==35 and f.wallet==35 and C.bought(f.files.B).x)
 assert(f.files.L=='pay r1 40 10 done\nbuy x 15 50 done\n',f.files.L)
+
+-- a line that cannot be read: settle, pay and buy change nothing and say the ledger needs a look
+local BAD='pay r1 40 10 pending\npay r2 5 6 pen\n'
+f=fake(10,BAD)
+local n
+n,why=f.ledger.settle()
+assert(n==0 and why:find('needs a look') and f.wallet==10 and f.files.L==BAD,why)
+v,why=f.ledger.pay('r3',40)
+assert(v==nil and why:find('needs a look') and f.wallet==10,why)
+v,why=f.ledger.buy('x',5)
+assert(v==nil and why:find('needs a look') and f.wallet==10 and f.files.B==nil and f.files.L==BAD,why)
+assert(#f.logs==0)
 print('ledger_test ok')

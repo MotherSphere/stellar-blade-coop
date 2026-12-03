@@ -14,7 +14,8 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Dusk\nitem=acc1|
 
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
 -- f.refuse makes change refuse with that why; f.fail makes every write fail; f.export=nil is Night Operation off.
--- f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13).
+-- f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13). f.norename makes every
+-- rename fail.
 local function fake()
     local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
     f.export={points=function() return f.wallet end,
@@ -36,7 +37,11 @@ local function fake()
                 return true
             end,
             remove=function(p) f.files[p]=nil return true end,
-            rename=function(a,b) f.files[b],f.files[a]=f.files[a],nil return true end},
+            rename=function(a,b)
+                if f.norename then return nil,'denied' end
+                f.files[b],f.files[a]=f.files[a],nil
+                return true
+            end},
         folder='F',sp_folder='S',tell=function(build) f.told[#f.told+1]=build(T) end,
         log=function(m) f.logs[#f.logs+1]=m end,clock=function() return f.now end})
     return f
@@ -205,4 +210,28 @@ assert(f.wallet==90 and #f.told==1)
 f.export.points=function() error('a bug') end
 ok,said=pcall(f.e.buy,1)
 assert(not ok and tostring(said):find('a bug',1,true),said)
+
+-- a rename that fails keeps the complete .tmp and never writes the file in place; the .tmp is read until a rename works
+f=fake()
+f.files[R]=result()
+f.norename=true
+f.e.tick()
+assert(f.wallet==50 and f.files[L]==nil and f.files[L..'.tmp']=='pay r1 40 50 pending\n',f.files[L])
+f.norename=nil
+f.now=2 f.e.tick()
+assert(f.wallet==90 and f.files[L]=='pay r1 40 50 done\n' and f.files[L..'.tmp']==nil,f.wallet)
+f.now=4 f.e.tick()
+assert(f.wallet==90)
+
+-- a ledger line that cannot be read: nothing paid or sold, logged once, the words say the ledger needs a look
+f=fake()
+f.files[R]=result()
+f.files['S\\sbo-catalogue.txt']=CATALOGUE
+f.files[L]='pay r0 5 45 done\npay r9 4 pen\n'
+f.e.tick() f.now=2 f.e.tick()
+assert(f.wallet==50 and #f.told==0 and logged('needs a look')==1 and f.files[L]=='pay r0 5 45 done\npay r9 4 pen\n')
+ok,said=f.e.buy(1)
+assert(ok==false and said:find('needs a look') and f.wallet==50 and f.files[B]==nil,said)
+ok,said=f.e.pay()
+assert(ok==false and said:find('needs a look'),said)
 print('economy_test ok')

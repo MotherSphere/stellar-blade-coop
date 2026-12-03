@@ -46,6 +46,10 @@ local l=C.ledger(led)
 assert(#l==2 and l[1].kind=='pay' and l[1].key=='run1' and l[1].amount==12 and l[1].before==30 and l[1].state=='pending')
 assert(C.ledger_text(l)==led)
 assert(#C.ledger(nil)==0)
+-- lines that cannot be parsed are counted
+local l2,skipped=C.ledger('pay r1 1 2 done\npay r2 5 6 pen\nnot a line\n')
+assert(#l2==1 and skipped==2,skipped)
+assert(select(2,C.ledger(led))==0 and select(2,C.ledger(nil))==0)
 
 -- request_text
 local q=C.request_text({run='r1',steamid='7656',slot=1,tier=3,role='guest'})

@@ -11,7 +11,14 @@ local Ledger={}
 -- log(m); ledger_name and bought_name: the two file names. change is never pcalled: a raise leaves the line pending.
 function Ledger.new(io)
     local self={}
-    local function load() return Contract.ledger(io.read(io.ledger_name)) end
+    -- The lines, or nil and why when a line does not parse: a rewrite would drop it, so nothing is written then.
+    local function load()
+        local list,skipped=Contract.ledger(io.read(io.ledger_name))
+        if skipped>0 then
+            return nil,string.format('%s needs a look: %d of its lines cannot be read',io.ledger_name,skipped)
+        end
+        return list
+    end
     local function save(list) return io.write(io.ledger_name,Contract.ledger_text(list)) end
     local function own(id)
         local set=Contract.bought(io.read(io.bought_name))
@@ -33,9 +40,12 @@ function Ledger.new(io)
         return 'unclear'
     end
 
-    -- Settles every pending line, oldest first; stops at the first one that cannot be decided yet. Returns the count.
+    -- Settles every pending line, oldest first; stops at the first one that cannot be decided yet. Returns the count,
+    -- or 0 and why when a line does not parse.
     function self.settle()
-        local list,n=load(),0
+        local list,why=load()
+        if not list then return 0,why end
+        local n=0
         for _,e in ipairs(list) do
             if e.state=='pending' then
                 local now=io.points()
@@ -51,7 +61,8 @@ function Ledger.new(io)
     end
 
     local function step(kind,key,amount)
-        local list=load()
+        local list,why=load()
+        if not list then return nil,why end
         for _,e in ipairs(list) do
             if e.kind==kind and e.key==key and (e.state=='done' or e.state=='pending') then
                 return nil,kind=='pay' and 'already paid' or 'already bought'
@@ -59,11 +70,13 @@ function Ledger.new(io)
         end
         -- settle() reads a pending line by the wallet alone: a second change while one is pending makes it unclear.
         self.settle()
-        list=load()
+        list,why=load()
+        if not list then return nil,why end
         for _,e in ipairs(list) do
             if e.state=='pending' then return nil,'ledger busy' end
         end
-        local before,why=io.points()
+        local before
+        before,why=io.points()
         if not before then return nil,why end
         local e={kind=kind,key=key,amount=amount,before=before,state='pending'}
         list[#list+1]=e

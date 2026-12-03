@@ -45,12 +45,13 @@ function Economy.new(o)
             return false,r[2][1],true
         end
     end
-    -- Through a .tmp file and a rename, as Night Operation's records are written.
+    -- Through a .tmp file and a rename, as Night Operation's records are written. A rename that fails leaves the
+    -- complete .tmp, which read() takes while the file is missing; the file is never written in place.
     local function write(name,text)
         local p=o.folder..'\\'..name
         if not files.write(p..'.tmp',text) then return false end
         files.remove(p) -- rename never replaces on Windows.
-        return files.rename(p..'.tmp',p)==true or not files.read(p) and files.write(p,text)
+        return files.rename(p..'.tmp',p)==true
     end
     -- This player's SteamID and co-op slot index from the status text, as Night Operation's wallet reads them.
     function self.ids()
@@ -104,7 +105,11 @@ function Economy.new(o)
         local id,index=self.ids()
         if not id then return false,index end
         local L=ledger(id,index)
-        L.settle()
+        local _,sw=L.settle()
+        if sw then -- A ledger line that does not parse: nothing is paid until someone looks at the file.
+            if not said[sw] then said[sw]=true o.log(sw) end
+            return false,sw
+        end
         local r,why,key=result(id,index)
         if not r then
             if key~=nil and key~=bad then bad=key o.log(why) end
