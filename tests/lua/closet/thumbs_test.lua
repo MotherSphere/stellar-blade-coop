@@ -1352,6 +1352,38 @@ local tests = {
         Thumbs.find, LoadAsset = find, la
         f.done()
     end,
+    -- Run35c crash (the second Take picture of a session, ~100 s after the first: BeginDrawCanvasToRenderTarget on a
+    -- freed square target): the square target is made on the game instance (never a world) and held by a root-set
+    -- UImage's brush, so a collection between two calls or between a draw and its export frees nothing we use. The
+    -- old target lived only in a Lua table: the collection freed it while its pointer still passed IsValid.
+    the_square_target_is_rooted_and_outlives_a_collection = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        local warmed = frame_warm(f.world)
+        f.gc()
+        local icon = Thumbs.ensure_framed('M', 'a', f.tex, f.world)
+        local drew = Thumbs.frame_draw(f.world, f.tex)
+        f.gc()
+        local file = Thumbs.frame_export('M', 'mai.png')
+        f.done()
+        ok(warmed, 'warmed') ok(icon, 'an icon framed after a collection') ok(drew, 'a Take picture square drawn')
+        eq(file, 'M\\mai.png', 'written after a collection between its draw and its export')
+        eq(f.count('freed'), 0, 'no engine call on a freed target')
+        eq(f.count('rt'), 1, 'one target kept')
+        eq(f.ctx, f.gi, 'made on the game instance, never on a world')
+        eq(#f.holders, 1, 'one holder')
+        local h = f.holders[1]
+        eq(h.internal, 0x40000000, 'in the root set') eq(h.flags, 0x1, 'RF_Public')
+        eq(h.cls.path, '/Script/UMG.Image', 'a UImage') eq(h.brush, f.made[1], 'its brush holds the target')
+        eq(h.outer, f.gi, 'beside the target, no world')
+        eq(f.said('held by a root-set image'), 1, 'said once')
+        -- No game instance to make it on: framing off, one line, no target.
+        f = frame_fake(function() end)
+        f.world.OwningGameInstance = nil
+        local none, why = frame_warm(f.world)
+        f.done()
+        eq(none, nil) eq(why, 'no game instance') eq(f.count('rt'), 0)
+    end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
         local dirs = {}
@@ -1374,29 +1406,62 @@ frame_fake = function(begin)
     local function call(n) f.calls[#f.calls + 1] = n end
     function f.count(n) local k = 0 for _, c in ipairs(f.calls) do if c == n then k = k + 1 end end return k end
     function f.said(s) local k = 0 for _, l in ipairs(f.logs) do if l:find(s, 1, true) then k = k + 1 end end return k end
-    f.world = obj({})
-    f.tex = obj({SizeX = 256, SizeY = 512})
+    -- SB's game instance (UWorld.OwningGameInstance): the square target's world context (run35c crash).
+    f.gi = obj({})
+    f.world = obj({OwningGameInstance = f.gi})
+    f.tex = obj({SizeX = 256, SizeY = 512, GetFullName = function() return 'Texture2D /Game/Pack/Icon.Icon' end})
     f.canvas = obj({})
     function f.canvas:K2_DrawTexture(tex, at, size, uv, uvs, color, blend)
-        call('draw'); f.blend, f.at, f.size, f.uv, f.uvs = blend, at, size, uv, uvs
+        call('draw'); f.drawn, f.blend, f.at, f.size, f.uv, f.uvs = tex, blend, at, size, uv, uvs
     end
+    -- Run35c: the targets made (f.made) and the holders StaticConstructObject made (f.holders). f.gc() is the
+    -- engine's collection: a target no root-set holder's brush holds is freed. Its pointer still passes IsValid (the
+    -- game's: another object took it); an engine call on it is counted as 'freed' and raises.
+    f.made, f.holders = {}, {}
+    local image = obj({path = '/Script/UMG.Image'})
+    function f.gc()
+        for _, rt in ipairs(f.made) do
+            local held = false
+            for _, h in ipairs(f.holders) do held = held or (h.internal == 0x40000000 and h.brush == rt) end
+            if not held then rt.freed = true end
+        end
+    end
+    local function live(rt) if rt and rt.freed then call('freed'); error('a freed render target', 0) end end
     local lib = obj({})
-    function lib:CreateRenderTarget2D() call('rt'); return obj({IsValid = function() return true end}) end
-    function lib:BeginDrawCanvasToRenderTarget(...) call('begin'); return begin(self, ...) end
+    function lib:CreateRenderTarget2D(ctx)
+        call('rt'); f.ctx = ctx
+        local rt = obj({})
+        function rt:GetOuter() return ctx end
+        f.made[#f.made + 1] = rt
+        return rt
+    end
+    function lib:BeginDrawCanvasToRenderTarget(w, rt, ...) live(rt); call('begin'); return begin(self, w, rt, ...) end
     function lib:EndDrawCanvasToRenderTarget(w, ctx) call('end'); f.ended_ctx = ctx end
-    function lib:ExportRenderTarget(w, rt, dir, name) call('export'); f.now = f.now + f.step; f.files[dir .. '\\' .. name] = true end
+    function lib:ExportRenderTarget(w, rt, dir, name)
+        live(rt); call('export'); f.now = f.now + f.step; f.files[dir .. '\\' .. name] = true
+    end
     function lib:ReleaseRenderTarget2D() call('release') end
-    function lib:ClearRenderTarget2D(w, rt, color) call('clear'); f.cleared = color end
-    function lib:ReadRenderTargetPixel(w, rt, x, y) call('pixel'); return {R = 1, G = 2, B = 3, A = 255} end
-    local find, fs, clock, pr = U.find, Thumbs.fs, Thumbs.clock, print
-    U.find = function(p) if p == RENDER then return lib end return find(p) end
+    function lib:ClearRenderTarget2D(w, rt, color) live(rt); call('clear'); f.cleared = color end
+    function lib:ReadRenderTargetPixel(w, rt, x, y) live(rt); call('pixel'); return {R = 1, G = 2, B = 3, A = 255} end
+    local find, fs, clock, pr, sco = U.find, Thumbs.fs, Thumbs.clock, print, StaticConstructObject
+    U.find = function(p) if p == RENDER then return lib elseif p == image.path then return image end return find(p) end
+    StaticConstructObject = function(cls, outer, name, flags, internal)
+        call('holder')
+        local h = obj({cls = cls, outer = outer, name = name, flags = flags, internal = internal})
+        function h:SetBrushResourceObject(x) h.brush = x end
+        f.holders[#f.holders + 1] = h
+        return h
+    end
     Thumbs.fs = {exists = function(p) return f.files[p] == true end, mkdir = function(d) f.dirs[#f.dirs + 1] = d end,
         read = function(p) local v = f.files[p]; return type(v) == 'string' and v or nil end,
         write = function(p, v) f.files[p] = v; return true end}
     Thumbs.clock = function() return f.now end
     print = function(s) f.logs[#f.logs + 1] = s end
     Thumbs.frame_reset()
-    function f.done() U.find, Thumbs.fs, Thumbs.clock, print = find, fs, clock, pr; Thumbs.frame_reset() end
+    function f.done()
+        U.find, Thumbs.fs, Thumbs.clock, print, StaticConstructObject = find, fs, clock, pr, sco
+        Thumbs.frame_reset()
+    end
     return f
 end
 

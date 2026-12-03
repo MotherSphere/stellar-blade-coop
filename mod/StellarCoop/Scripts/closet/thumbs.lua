@@ -347,8 +347,9 @@ function Thumbs.none_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thum
 -- failed frame). The caller frames at most one icon a frame (closet/equip/icons.lua's frame_next), never on the frame
 -- a menu opens. Game check of 77d1e14c: the first frame took 4520 ms on the salon's open frame (a mkdir through
 -- cmd.exe, a new render target per icon). The folder is made at Lua load (Thumbs.prepare), the render target kept
--- and cleared for each icon. The first frame of a Lua load is the engine's warm-up: it is logged with its parts and
--- framing stays on. A later frame over Thumbs.SLOW s is logged with its parts and turns framing off for this Lua load.
+-- (rooted, see kept) and cleared for each icon. The first frame of a Lua load is the engine's warm-up: it is logged
+-- with its parts and framing stays on. A later frame over Thumbs.SLOW s is logged with its parts and turns framing
+-- off for this Lua load.
 Thumbs.SLOW=0.25 -- s.
 Thumbs.clock=os.clock
 local frame={}
@@ -380,13 +381,38 @@ function Thumbs.prepare(root)
     if f then f:close(); return end
     Thumbs.fs.mkdir(Thumbs.framed_folder(root))
 end
--- The render target kept for every icon while it lives, cleared to transparent; a failure raises.
+-- The square target's holder: closet/equip/icons.lua's (a UImage; RF_Public; EInternalObjectFlags::RootSet).
+local IMAGE='/Script/UMG.Image'
+local PUBLIC,ROOT_SET=0x1,0x40000000
+-- The render target kept for every icon while the Lua load lives, cleared to transparent; a failure raises.
+-- Run35c crash (16:16:24, the second Take picture of a session): EXCEPTION_ACCESS_VIOLATION in the begin draw's body
+-- FUN_1442b2cd0. It reads the target's resource at +0xa0 (0x1442b376b) for the FCanvas ctor FUN_144653350 (CALL at
+-- 0x1442b37b7); FUN_144653580 calls that resource's vtable +0x18 at 0x1446535ba: garbage. The target lived only in
+-- this Lua table. Read in Ghidra (build 26123051): CreateRenderTarget2D (exec 0x1447feae0) makes it with
+-- FUN_14105aec0, which sets only the class and the world context as its outer: no object flag, no internal flag.
+-- Nothing in the engine referenced it. A collection freed it while U.valid still passed on the pointer.
+-- Now the target is held by the brush of a root-set UImage, as icons.lua holds its textures: SetBrushResourceObject
+-- (native entry 0x1461e9e90, exec 0x143d46900, body 0x143caa9b0) stores it with FUN_142c649c0 at the brush's +0x48,
+-- FSlateBrush.ResourceObject (Object record 0x145fe2038). Its world context (its outer) is SB's game instance, never a
+-- world: a rooted target with a world as its outer could hold that world past a map change, which LoadMap's check
+-- FUN_144639e00 reports ('Previously active world %s not cleaned up by garbage collection!', at 0x14463a17c). The game
+-- instance is UWorld.OwningGameInstance (Object record 0x146693da0, offset 0x228). CreateRenderTarget2D asks the
+-- context for its world through vtable +0x158 (FUN_144632260): SB's game instance (vtable 0x145e602e0, set by
+-- FUN_142710cd0) answers with FUN_1441f07f0, its world context's world.
+-- shortcut: a Lua reload makes one more rooted 256x256 target (the old one stays held); find the old holder by name
+-- if reloads in play become common.
 local function kept(lib, world)
-    local rt=U.valid(frame.rt)
+    local rt=frame.rt
     if not rt then
-        rt=lib:CreateRenderTarget2D(world,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=0},false)
-        if not rt then error('no render target',0) end
+        local gi=U.valid(world.OwningGameInstance) or error('no game instance',0)
+        rt=U.valid(lib:CreateRenderTarget2D(gi,Thumbs.SIZE,Thumbs.SIZE,RGBA8,{R=0,G=0,B=0,A=0},false))
+            or error('no render target',0)
+        local holder=U.valid(StaticConstructObject(U.find(IMAGE),rt:GetOuter(),FName('None'),PUBLIC,ROOT_SET))
+            or error('no root-set holder for the render target',0)
+        holder:SetBrushResourceObject(rt)
         frame.rt=rt
+        print('[StellarCoop][CL] closet thumbs: the square target made on the game instance, held by a root-set '
+            ..'image (run35c crash)\n')
     end
     -- ClearRenderTarget2D(WorldContextObject, TextureRenderTarget, ClearColor) [V Ghidra, build 26123051:
     -- param array 0x1465a2f20, records 0x1465a2ef0 object +0x0, 0x1465a2f68 object +0x8, 0x1465a2f38 struct +0x10].
