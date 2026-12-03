@@ -4,6 +4,8 @@
 // world/weather/weather.h on the build machine: the state words, the wx= and wxf= status lines.
 #include "world/weather/weather.h"
 
+#include "game/poise.h"
+
 #include <cassert>
 #include <cstring>
 #include <string>
@@ -21,14 +23,14 @@ int main() {
   worldclock::Weather w;
   w.kind = worldclock::Kind::storm, w.amount = 0.75f, w.wind = 0.525f, w.mist = 0, w.aurora = false;
   w.bolt = worldclock::Bolt{170000123, 2500, 1029};
-  assert(weather::line(State::on, 4, w, worldclock::Src::steam) ==
-         "wx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=0 bolt=170000123,2500,1029 src=steam cal=1");
+  assert(weather::line(State::on, 4, w, worldclock::Src::steam, 0) ==
+         "wx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=0 bolt=170000123,2500,1029 src=steam cal=1 tox=0");
   worldclock::Weather clear;
-  assert(weather::line(State::none, 127, clear, worldclock::Src::pc) ==
-         "wx=none r=none k=clear a=0.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1");
+  assert(weather::line(State::none, 127, clear, worldclock::Src::pc, 0) ==
+         "wx=none r=none k=clear a=0.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1 tox=0");
   clear.src = worldclock::Src::test, clear.aurora = true, clear.mist = 1;
-  assert(weather::line(State::held, 0, clear, worldclock::Src::steam) ==
-         "wx=held r=wasteland k=clear a=0.000 w=0.000 m=1.000 au=1 bolt=0,0,0 src=test cal=1");
+  assert(weather::line(State::held, 0, clear, worldclock::Src::steam, 4294967295u) ==
+         "wx=held r=wasteland k=clear a=0.000 w=0.000 m=1.000 au=1 bolt=0,0,0 src=test cal=1 tox=4294967295");
 
   // 3. The wxf= line: none, one, two entries, in UTC seconds.
   assert(weather::forecast_line(nullptr, 0) == "wxf=");
@@ -90,6 +92,41 @@ int main() {
     assert(!due(p, i));
     i.exposed_at_ms = 9000; // 1000 ms old: still fresh.
     assert(due(p, i));
+  }
+
+  // 6. Why no tick runs: the first reason in the order of the log line, none while one may run.
+  {
+    using weather::toxic::Stop;
+    using weather::toxic::stop;
+    weather::toxic::Tick p{};
+    auto i = fresh(10000);
+    assert(stop(p, i) == Stop::calm); // Not armed yet.
+    assert(due(p, i) && stop(p, i) == Stop::none);
+    i.theater = i.photo = true;
+    assert(stop(p, i) == Stop::scene); // The first of two.
+    i = fresh(10000);
+    i.exposed = false, i.eve_present = false;
+    assert(stop(p, i) == Stop::covered);
+    i = fresh(10000);
+    i.exposed_at_ms = 8999;
+    assert(stop(p, i) == Stop::stale);
+    const char *words[] = {"none",          "calm",  "covered", "stale exposure", "no EVE", "pending death",
+                           "scene",         "talk",  "photo mode", "paused",       "fault",  "coop off"};
+    for (int k = 0; k < 12; ++k)
+      assert(std::strcmp(weather::toxic::word(Stop(k)), words[k]) == 0);
+  }
+
+  // 7. The damage: SB's LV_FireZone_Damage at 1 % of max HP, its life left to the row; the poison show's row.
+  static_assert(weather::toxic::kEffect == 7000013 && weather::toxic::kShow == 6100025);
+  static_assert(weather::toxic::kLife == 0.0f && weather::toxic::kValue == -1.0f);
+  {
+    uint8_t ctx[poise::kContextSize] = {};
+    std::memset(ctx, 0x55, sizeof ctx);
+    poise::fill_context(ctx, weather::toxic::kLife, weather::toxic::kValue);
+    float life = 1, value = 0;
+    std::memcpy(&life, ctx + 0x0c, sizeof life);
+    std::memcpy(&value, ctx + 0x10, sizeof value);
+    assert(life == 0.0f && value == -1.0f);
   }
   return 0;
 }

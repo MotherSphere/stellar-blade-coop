@@ -47,6 +47,11 @@
 // coop off and the first fault put SB's values back. sky_status() gives coop-status.txt's sky line; the worker logs
 // each change of state.
 //
+// The toxic storm's damage (world/weather/weather_game.inc, world/weather/weather.h): each frame coop_tick runs the
+// damage clock over the toxic amount, Lua's exposure, SB's theater, dialogue box, photo mode and pause tags. A due
+// tick pushes one job on SB's logic list as the shared fight arms its own. In the logic turn the job starts SB's
+// LV_FireZone_Damage at 1 % of max HP on EVE, under its own SEH latch.
+//
 // The SBO lobby arrival's black (online/lobby/arrival.lua): at Lua's loading lift, coop_tick sets the lifetime of each
 // LoadingScreenFadeAuto entry of tag Load to 0 in SB's UI manager (online/lobby/loading.h), under its own SEH latch, so
 // SB's loading controller ends that black with its own end fade.
@@ -478,6 +483,7 @@
 #include "online/lobby/loading_worker.inc" // Likewise.
 #include "world/daynight/sky_worker.inc" // Likewise.
 #include "world/weather/weather_worker.inc" // After worker.inc and the shared clock: its say and now_ms.
+#include "world/weather/weather_game.inc" // After weather_worker.inc and theater_game.inc: their handover fields.
 #include "online/session/options_worker.inc" // After options_game.inc and world_worker_shared.inc: its flags and hex.
 #include "glue/tick/status.inc"
 #include "ui/pad_game.inc"
@@ -657,6 +663,10 @@ extern "C" __declspec(dllexport) int coop_tick(void *) noexcept {
   // that array holds our values.
   if (game_pinned && !sky_faulted && (!blocked || sky_holding()))
     sky_tick();
+  // The toxic storm's damage, its own latch: the clock each frame and a job on SB's logic list when a tick is due.
+  // After coop off it only says so. A queued job then does nothing.
+  if (game_pinned && !toxic_faulted)
+    weather_tick();
   // SB's theater for the status line, its own latch: a read each 100 ms, none after coop off or its first fault.
   if (game_pinned && !theater_faulted && !blocked)
     theater_tick(clock_us() / 1000);
