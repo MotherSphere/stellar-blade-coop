@@ -1006,6 +1006,9 @@ function Dress.new(o)
                 pcall(undo_kept,eve,f)
                 restore_head(f)
             end
+            -- Review of round 16: an off between the restore's head-pieces frame and its body frame gives those pieces
+            -- back (no state holds them yet).
+            if head_on then head_on=false; pcall(head.give_back) end
             restored,pending=true,{}
             if #f>0 then
                 store.clear()

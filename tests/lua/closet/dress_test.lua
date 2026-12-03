@@ -1445,6 +1445,24 @@ local tests = {
             ok(not d2.held(), 'the paint layers at the frame after')
         end)
     end,
+    -- Review of round 16: a coop closet off between the restore's head-pieces frame and its body frame gives the head
+    -- pieces back; the body is never worn after it.
+    an_off_between_the_restore_head_and_body_frames_gives_the_head_back = function()
+        with_head(function(w, h, d)
+            assert(d.wear({{fit = 'p.suit'}, {fit = 'h.hair'}}))
+            local frame, heads = 0, #h.worn
+            local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+                clock = function() return w.now end, head = h, frame = function() return frame end})
+            local function a_frame() frame = frame + 1; d2.restore(); d2.tick() end
+            a_frame() a_frame()
+            eq(#h.worn, heads + 1, 'the head pieces worn') eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'the body not yet')
+            local back = h.gave_back
+            assert(d2.off())
+            eq(h.gave_back, back + 1, 'the head pieces given back')
+            a_frame() a_frame()
+            eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'no body after the off') eq(#h.worn, heads + 1, 'no head again')
+        end)
+    end,
     -- Perf round 16 (review of 26889b36: set 11 with head 6, options 3 and colour 6 in one frame): with o.frame a mix
     -- again wears its head pieces a frame before the body. The paint layers wait in each of those frames (held).
     a_mix_again_wears_its_head_pieces_a_frame_before_the_body = function()
