@@ -118,8 +118,8 @@ int main() {
     assert(F.data[L][kProofKey] == "ok.x.sig");
   }
 
-  // friends_untouched: a Friends only and an Invitation session ask no proof: a joiner with none links, no sbo_proof is
-  // written, and every hello has its 5 fields.
+  // friends_untouched: a Friends only and an Invitation session ask no proof: a joiner with none links. No sbo_proof is
+  // written. Every hello has its 5 fields.
   for (const char *how : {"friends", "invitation"}) {
     reset();
     Mesh m(2);

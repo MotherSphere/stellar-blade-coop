@@ -36,7 +36,7 @@ category folders (`online/`, `online/modes/`, `fight/`, `world/`, `world/maps/`,
 | `online.lobby` | The SBO lobby | `online/lobby/` | `online/lobby/` | [SBO lobby and matches](../online/lobby.md) | Its rows in `online/lobby/halls_rows.h`; its own copy of `coop join` for `coop match join` |
 | `vehicles.bike` | The bike | `vehicles/bike/` | `vehicles/bike/` | [The bike](../vehicles/bike.md) | `vehicles/bike/drive.lua` and `vehicles/bike/drive_model.lua`, its copies |
 | `world.daynight` | Day and night | `world/daynight/` | `world/daynight/` | [Day and night](../world/daynight-internals.md) | `Rule.solo` in `world/daynight/rule.lua`, its copy of the weather's solo rule; `world/daynight/weather_light.h`, the weather's factors on the env values it writes |
-| `world.weather` | Weather | `world/weather/` | `world/weather/` | [Weather](../world/weather.md), [Weather: how it works](../world/weather-internals.md) | |
+| `world.weather` | Weather | `world/weather/` | `world/weather/` | [Weather](../world/weather.md), [Weather: how it works](../world/weather-internals.md) | `world/weather/effect_job.h`, its copy of the shared fight's effect start and job push |
 | `cutmenus` | Cut menus | `cutmenus/` | `cutmenus/` (`items.h` and its part) | [Cut menus and the mailbox](../cutmenus/menus.md) | |
 | `online.saves` | Co-op saves | `online/saves/` | `online/saves/` | [Saves](../players/saves.md) | |
 | `world.teamshop` | Team shop | `world/teamshop/` | `world/teamshop/` | [Team shop](../world/teamshop.md) | Its rows in `world/teamshop/teamshop_rows.h` |

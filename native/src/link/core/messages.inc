@@ -51,7 +51,7 @@ private:
       // checked again. In a Public match lobby a guest checks each other guest's the same way: every guest greets every
       // member there. A fail refuses her: she is never a peer of ours again in this lobby, even where she reads a
       // guest's reject as junk. A wait leaves this hello unanswered: ours goes again each kHelloAgainMs while hers is
-      // missing, and her answer to it is checked then. A guest who holds her own hellos (holds_hello()) waits too: her
+      // missing. Her answer to it is checked then. A guest who holds her own hellos (holds_hello()) waits too: her
       // login may not have the keys yet.
       if (proofs_ && first && (host_ || (match() && peer.id != host_id_)))
         switch (holds_hello(peer) ? ProofCheck::wait : check_proof(peer.id, message.proof)) {
