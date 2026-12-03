@@ -428,8 +428,20 @@ function Options.new(o)
         return true,'closet: '..fit..' variant '..v
     end
     -- {[fit]={[slot]=shown}}: every toggle's value, a follower's its leader's, for the outfits with a kept toggle in
-    -- the variant they wear or a follower.
+    -- the variant they wear or a follower. Callers only read it.
+    -- Round 21 (run37c 19:21:56: 'head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): each call
+    -- walked every pack's toggles and made a table a toggle (Fits.leader's), about 320 KB and 1.8 ms a call on 402
+    -- packs in lua5.4; a wear asks it three or four times. The map is kept until a value changes (changed), a variant
+    -- or parts read changes a fit (Fits.REV) or the catalogue changes (Fits.PACKS).
+    local kept_toggles,kept_at,kept_rev,kept_packs,toggles_said=nil,nil,nil,nil,false
     function self.toggles()
+        if kept_toggles and kept_at==changed and kept_rev==Fits.REV and kept_packs==Fits.PACKS then
+            if not toggles_said then
+                toggles_said=true
+                log('options: the toggles map kept until a value, a variant or the catalogue changes (round 21)')
+            end
+            return kept_toggles
+        end
         local out={}
         for id,fit in pairs(Fits.PACKS) do
             local list=fit.Controls and fit.Controls.MaterialToggles or {}
@@ -458,6 +470,7 @@ function Options.new(o)
                 out[id]=map
             end
         end
+        kept_toggles,kept_at,kept_rev,kept_packs=out,changed,Fits.REV,Fits.PACKS
         return out
     end
     -- The kept values of an outfit in variant v as file words ('<key>=<value>', sorted): closet/presets.lua keeps them.

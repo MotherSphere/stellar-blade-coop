@@ -857,6 +857,25 @@ local tests = {
             same(r.o.toggles().s, {[3] = false, [4] = true, [5] = false, [6] = false}, 'and follows it off')
         end)
     end,
+    -- Round 21 (run37c 19:21:56: 'head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): toggles()
+    -- keeps its map (callers only read it) until a value, a variant or parts read (Fits.REV) or the catalogue changes.
+    toggles_are_kept_until_something_changes = function()
+        with_suit(function()
+            local r = rig()
+            local a = r.o.toggles()
+            ok(rawequal(r.o.toggles(), a), 'asked again: the same map, no new table')
+            eq(count(r.log, 'options: the toggles map kept until a value, a variant or the catalogue changes (round 21)'),
+                1)
+            ok(r.o.set('s', 1, 'toggle:3', false))
+            local b = r.o.toggles()
+            ok(not rawequal(b, a), 'a value changed: made again') eq(b.s[3], false)
+            ok(Fits.choose('s', 2))
+            local c = r.o.toggles()
+            ok(not rawequal(c, b), 'a fit made again (Fits.REV): made again')
+            Fits.use({s = suit('s')})
+            ok(not rawequal(r.o.toggles(), c), 'a new catalogue: made again')
+        end)
+    end,
     values_are_saved_per_fit_and_variant_and_only_when_changed = function()
         with_suit(function()
             local r = rig()
