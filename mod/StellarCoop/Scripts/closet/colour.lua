@@ -432,8 +432,16 @@ function Colour.new(o)
     function self.painter(options)
         local own={slots={},options=options}
         local drawn_key,n,run,run_key=nil,0,nil,nil
+        -- The last whole paint's inputs: the same parts table (closet/tints.lua makes a new one for a new body or
+        -- mesh), palette, look and options revision answer at once, with no key built (the world tint each frame).
+        local same_parts,same_w,same_gen,same_rev=nil,nil,nil,nil
         return function(parts,again,go_on)
-            local key=paint_key(parts,options or o.options)
+            local opt=options or o.options
+            local gen=dress.applied and dress.applied()
+            local rev=opt and opt.revision and opt.revision()
+            if not again and not go_on and run==nil and parts==same_parts and wanted==same_w and gen==same_gen
+                and rev==same_rev then return n,false end
+            local key=paint_key(parts,opt)
             if not (go_on and run and key==run_key) then
                 if not again and key==drawn_key then return n,false end -- Nothing changed: no engine call, no line.
                 if again then
@@ -453,6 +461,7 @@ function Colour.new(o)
             local got=paint_in(own,parts,run)
             if got==nil then return n,'budget' end
             n,drawn_key,run=got,key,nil
+            same_parts,same_w,same_gen,same_rev=parts,wanted,gen,rev
             return n,false
         end
     end

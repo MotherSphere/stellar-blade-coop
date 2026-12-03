@@ -120,6 +120,27 @@ local tests = {
         ok(studio.mats[3].mid, 'the studio top has an instance')
         same(studio.mats[3].values, r.body.mats[3].values, 'tinted as the tick tinted the pawn')
     end,
+    -- The world tint calls its painter with the same parts table each frame: with the palette, the look and the
+    -- options' revision unchanged the call makes no key and asks no address.
+    a_painter_called_again_unchanged_reads_nothing = function()
+        local r = rig()
+        r.c.set('primary', 'crimson')
+        local paint = r.c.painter()
+        local parts = r.parts
+        eq(paint(parts), 1)
+        local asked = 0
+        local addr = r.body.GetAddress
+        r.body.GetAddress = function(self) asked = asked + 1; return addr(self) end
+        eq(paint(parts), 1, 'the same count') eq(asked, 0, 'no address read')
+        r.c.set('primary', 'silver')
+        paint(parts)
+        ok(asked > 0, 'a palette change paints again')
+        asked = 0
+        paint(parts) eq(asked, 0)
+        r.gen = r.gen + 1
+        paint(parts)
+        ok(asked > 0, 'a new look paints again')
+    end,
     -- Perf round 7: inside a closet/pace.lua span the painter stops at the budget, answers 'budget' and goes on at the
     -- next call with go_on; the split paint ends as one paint does.
     a_paced_painter_goes_on_over_calls = function()
