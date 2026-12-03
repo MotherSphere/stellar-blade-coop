@@ -16,6 +16,9 @@ Run.SAVE=60    -- Seconds for its answer to sprun start, which comes after SB's 
 Run.WAIT=3     -- Seconds from SP's result to sprun back.
 Run.RETRY=2    -- Seconds between two sprun back the native part refused.
 Run.RETURN=120 -- Seconds for SB's reload to bring EVE back to the co-op save.
+-- Seconds from returned=1 out of SBO Xion to SP's request and sprun start. returned=1 comes on the frame SB's map
+-- load ends. A start on that frame crashed SB in the stage's load on 3 December (a null object at +0x1371).
+Run.SETTLE=5
 -- SBO Xion's map, as world/maps/sboxion/data.lua's D.MAP names it (core/unreal.lua's map_of).
 local XION='/game/sbo_world/xion_p'
 local ROLE={solo='none',host='host',guest='guest'} -- The link mode each role needs.
@@ -184,7 +187,14 @@ function Run.new(o)
             t.due=o.clock()+Run.RETURN
             return
         end
-        if s and s.returned=='1' then return start_now() end
+        if s and s.returned=='1' then
+            if not t.home then
+                t.home=o.clock()
+                o.log('EVE is back on the co-op save: the run starts in '..Run.SETTLE..' s')
+            end
+            if o.clock()-t.home>=Run.SETTLE then start_now() end
+            return
+        end
         if s and s.left=='1' then
             return finish("SB's reload out of SBO Xion ended on the title: load the co-op save")
         end

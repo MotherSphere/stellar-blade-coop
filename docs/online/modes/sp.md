@@ -87,7 +87,8 @@ run she stands where that save put her, not at the cabinet.
    does not list or has locked, while a run is under way, while Night Operation's shop screen is open or its run is
    on, while an SBO lobby session record is open or while `sbo-result.txt` holds an unpaid run. It also refuses when
    `coop-status.txt` has no `sprun` line (the native part is off or older).
-2. In SBO Xion, EVE first goes back to the co-op save (`sprun back`). The start goes on once she is there.
+2. In SBO Xion, EVE first goes back to the co-op save (`sprun back`). The start goes on 5 s after she is there
+   (`Run.SETTLE`). A start on the frame her map load ended crashed SB in the stage's load.
 3. SBO writes SP's run request `coop-sp-request.txt` with a new run id, then asks `sprun start <tier> <stage>`. The
    stage word is the tier's stage in SP's catalogue.
 4. The native part checks the game state, makes SB's full save of the co-op save and waits for its write. It then

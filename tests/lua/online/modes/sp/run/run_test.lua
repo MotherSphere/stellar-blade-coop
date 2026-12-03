@@ -263,6 +263,11 @@ events(f,'ask sprun back')
 f.status=st({asks=1,verb='back',back='1',returned='1'})
 f.me=nil
 f.run.tick()
+-- Back on the co-op save: the start waits Run.SETTLE s for SB's arrival (a start on the arrival's frame crashed SB).
+events(f,'ask sprun back')
+f.now=20+Run.SETTLE-0.25 f.run.tick()
+events(f,'ask sprun back')
+f.now=20+Run.SETTLE f.run.tick()
 events(f,'ask sprun back','request 1 solo','ask sprun start 1 Stage_a')
 assert(phase(f)=='start')
 -- the way out refused: nothing written
