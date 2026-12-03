@@ -93,7 +93,8 @@ private:
   // listed twice or past kMaxRows, or its host is one we blocked on Steam or on our block list. Its ping is Steam's
   // estimate from the host's ping location, -1 when unknown. Its friend mark needs Steam's word, not the row's: the
   // SteamID in sbo_owner is our Steam friend and Steam puts that friend in this lobby (GetFriendGamePlayed), so a row
-  // that writes a friend's SteamID over a stranger's lobby gets no mark.
+  // that writes a friend's SteamID over a stranger's lobby gets no mark. The Public tab also hides a row whose SBO peer
+  // proof (kProofKey) does not pass for the SteamID in sbo_owner; the Friends tab checks none.
   void row(uint64_t lobby) {
     const auto data = [&](const char *key) {
       const char *v = api_.lobby_data(mm_, lobby, key);
@@ -109,7 +110,8 @@ private:
         number(std::string_view(players).substr(slash + 1), max) && n < max && max <= kMatchMembers &&
         list_.size() < kMaxRows &&
         std::none_of(list_.begin(), list_.end(), [lobby](const Row &r) { return r.lobby == lobby; }) &&
-        !blocked_.count(block_hash(owner));
+        !blocked_.count(block_hash(owner)) &&
+        (!kSignIn || list_tab_ != "public" || check_proof(owner, data(kProofKey)) == ProofCheck::pass);
     const int rel = shown ? api_.relationship(friends_, owner) : 0;
     if (!shown || rel == kBlocked || rel == kIgnored || rel == kIgnoredFriend) {
       ++list_hidden_;

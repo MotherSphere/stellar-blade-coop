@@ -144,7 +144,8 @@ return {
         ['online.saves']='Sparfiler för co-op',
         ['world.teamshop']='Lagets butik',['fight.gunmode']='Gevärsläge',['online.modes.scoreattack']='Poängjakt',
         ['online.modes.fishing']='Fisketävling',['online.modes.photohunt']='Fotojakt',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-hissen'},
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-hissen',
+        ['online.auth']='SBO-inloggning',['online.mmo']='Delad värld'},
     fight={on='Delade fiender på: %d fiender länkade.',one='Delade fiender på: 1 fiende länkad.',
         scale='Fiendernas hälsa %d %%, balans %d %% (värdens inställning).',
         off='Delade fiender av. coop-link.log säger varför.',
@@ -610,4 +611,31 @@ return {
         plate_resident_a='Invånare',plate_resident_a_hello='Kom gärna in. Håll dig bara borta från darttavlan.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Ge mig det som gatorna där uppe har slängt.',
         plate_resident_b='Invånare',plate_resident_b_hello='Vi kom ner när trappan var klar.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Loggar in på SBO för offentligt spel.',
+        ok='Inloggad på SBO: offentligt spel är öppet.',
+        banned='SBO har stängt av det här kontot från offentligt spel: %s',
+        no_reason='ingen anledning angiven',
+        unreachable='SBO-servern svarar inte: offentligt spel förblir stängt tills den svarar. Sessioner med Bara '
+            ..'vänner och Inbjudan fungerar fortfarande.',
+        expired='Din SBO-inloggning har gått ut: offentligt spel förblir stängt tills servern svarar. Sessioner med '
+            ..'Bara vänner och Inbjudan fungerar fortfarande.',
+        host_bad='Kunde inte gå med: värden för den offentliga sessionen har ingen giltig SBO-inloggning.',
+        player_refused='En spelare utan giltig SBO-inloggning nekades.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Du är i den delade världen, kanal %d.',
+        refused='SBO-servern nekade inträdet.',
+        banned='SBO har stängt av det här kontot från den delade världen. Avstängningen slutar: %s.',
+        no_end='aldrig',
+        update='Uppdatera SBO för att gå in i den delade världen.',
+        no_region='Ingen delad värld på den här kartan.',
+        host_absent='Din värd är inte i den delade världen.',
+        full='Den delade världen är full.',
+        unreachable='SBO-servern går inte att nå. Sessioner med Bara vänner och Inbjudan fungerar fortfarande.',
+        replaced='Du gick in i den delade världen från ett annat spel.',
+        lost='Tappade SBO-servern. Ditt spel fortsätter ensamt.'},
 }

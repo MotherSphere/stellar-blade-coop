@@ -94,7 +94,8 @@ sounds and Write a bug report (`coop report`).
 Search asks Steam for an open public lobby of the mode picked with a free place, made by a game on the same Stellar Blade
 Online protocol and game build and with the same lobby maps: players without the hall lobby pak only find lobbies made
 without it. Steam limits the search to your region and the regions near it. Search joins the first lobby found, and
-tries the next one if that join fails.
+tries the next one if that join fails. Search needs an [SBO sign-in](auth.md). It waits for one when you hold none.
+It skips a lobby whose owner has no valid one.
 
 When no lobby is open, you host a public one: `No scoreattack match found (SBO protocol 32, build 26123051): hosting
 one.` A

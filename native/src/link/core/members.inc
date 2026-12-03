@@ -74,6 +74,7 @@ public:
 
   // This account's SteamID: 0 until Steam is ready.
   uint64_t me() const { return me_; }
+  uint32_t build() const { return build_; } // The game's Steam build, from Steam's ready pass on.
 
   uint64_t lobby() const { return lobby_; }
   bool host() const { return host_; }
@@ -119,9 +120,11 @@ private:
   // lobby to one of them. Any other loss of her lobby may be ours (a network cut): the guest leaves and tries to get
   // back in for 60 s. A guest greets only the host and the members the host's let line names (held()); one the host
   // no longer names loses her link with us. In a match lobby, Steam's owner is the host: an owner change ends the
-  // round (owner_changed()); a guest no longer listed leaves with no rejoin.
+  // round (owner_changed()); a guest no longer listed leaves with no rejoin. In a Public lobby a guest checks the
+  // host's SBO peer proof before her first hello to the host (check_host()); in a Public match lobby her hellos to the
+  // other guests wait for that check too (holds_hello()).
   void poll_members() {
-    if (!read_mode())
+    if (!read_mode() || !check_host())
       return;
     const int cap = match() ? kMatchMembers : kMaxMembers;
     int n = api_.member_count(mm_, lobby_);
@@ -319,8 +322,8 @@ private:
                        : "Left " + peer.name + "'s game: Steam would not set relay only.");
         return leave("Steam refused relay only");
       }
-      if (!peer.hello_sent && !peer.asking) {
-        send(peer, hello(kProtocol, mod_, build_), kReliable);
+      if (!peer.hello_sent && !peer.asking && !holds_hello(peer)) {
+        send(peer, my_hello(peer), kReliable);
         peer.hello_sent = true;
         peer.next_hello = now_ + kHelloAgainMs;
       }

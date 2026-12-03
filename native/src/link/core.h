@@ -4,12 +4,12 @@
 // The Steam link's logic, free of Windows: lobby, invites, join codes, match lobbies (quick match, a private match
 // lobby by code, relay only, the host's countdown and round lines), the session list (the rows an online session's host
 // writes, the Public search, the friends' lobbies), members, the host's approval of a joiner who is not her Steam
-// friend (or of any joiner with friends_ask=on), handshake, liveness and status, the synced photo mode's line, the chat
-// and vitals lines, the follow's camps lines, Night Operation's night line, each player's parked bike line, channel 1,
-// where the pose path's tables and poses and the pilot's enemy roots (SBE) travel, then channel 2, where the shared
-// enemies' lines and the pilot's show lines travel. Every Steam call goes through the Api table, so
-// tests/native/link/core_test.cpp drives this file with a fake Steam on the build machine; glue/steam.cpp fills the
-// table from the game's steam_api64.dll (flat API, SDK 1.59).
+// friend (or of any joiner with friends_ask=on), handshake (with the SBO peer proofs of Public lobbies), liveness and
+// status, the synced photo mode's line, the chat and vitals lines, the follow's camps lines, Night Operation's night
+// line, each player's parked bike line, channel 1, where the pose path's tables and poses and the pilot's enemy roots
+// (SBE) travel, then channel 2, where the shared enemies' lines and the pilot's show lines travel. Every Steam call
+// goes through the Api table, so tests/native/link/core_test.cpp drives this file with a fake Steam on the build
+// machine; glue/steam.cpp fills the table from the game's steam_api64.dll (flat API, SDK 1.59).
 // Class Link's member functions are in link/core/<concern>.inc, included in the class below; its data stays here.
 #pragma once
 
@@ -147,6 +147,15 @@ constexpr uint64_t kCampsEveryMs = 2000;
 // The names in each of the status's mods_ lines and in the log line of hers we lack, in bytes at most.
 constexpr size_t kModsLine = 400, kModsLog = 300;
 
+// The glue's answer for an SBO peer proof (online/auth/ in glue/auth.h): fail, pass, or wait while the glue fetches the
+// key its kid names (asked again at a later pass).
+enum class ProofCheck : uint8_t { fail, pass, wait };
+// Players kept out by the proof check: hosts whose proof failed before our hello, joiners we refused as host or, in a
+// Public match lobby, as a guest.
+struct ProofCounts {
+  uint32_t hosts = 0, players = 0;
+};
+
 // The notice for a join Steam refused, by its EChatRoomEnterResponse (Steamworks marks 12 to 14 no longer used).
 // ui/text.lua's join_refused holds the same lines in every menu language: change both together.
 inline std::string join_refusal(uint32_t response) {
@@ -191,6 +200,7 @@ class Link {
 #include "link/core/lobby.inc"
 #include "link/core/list.inc"
 #include "link/core/requests.inc"
+#include "link/core/proofs.inc"
 
 private:
   const Api &api_;
@@ -366,5 +376,11 @@ private:
   std::string bike_; // Our parked bike's payload from Lua (empty: none came yet), for send_bike().
   Window night_window_;
   bool night_logged_ = false;
+  // SBO peer proofs: whether our lobby asks them (a Public online session or a Public match lobby), whether we checked
+  // its host's as a guest; our proof (empty: none), the glue's checker (none: every proof fails) and the counts.
+  bool proofs_ = false, host_checked_ = false;
+  std::string proof_;
+  std::function<ProofCheck(uint64_t, const std::string &)> proof_check_;
+  ProofCounts proof_counts_;
 };
 } // namespace coop

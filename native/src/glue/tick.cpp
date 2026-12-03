@@ -335,6 +335,7 @@
 #include "game/sbo.h"
 #include "world/daynight/sky.h"
 #include "world/weather/weather.h"
+#include "online/mmo/world.h" // The SBO relay's weather lines (glue/tick/weather_worker_shared.inc).
 #include "game/travel.h"
 #include "glue/tick.h"
 #include "link/protocol.h"
@@ -378,6 +379,11 @@
 #include "glue/tick/pose_game_shared.inc"
 // After pose_game_shared.inc (base, objects, fault_filter, Live) and before pose_game.inc, which drains its rings.
 #include "online/partner/sound_game.inc"
+// The map's hash Lua last sent (online/mmo/hash.lua, through the realm map request): the pose header's map field.
+namespace coop::pose {
+std::atomic<uint32_t> map_hash_now{0};
+void set_map_hash(uint32_t hash) { map_hash_now.store(hash, std::memory_order_relaxed); }
+} // namespace coop::pose
 #include "online/partner/pose_game.inc"
 #include "online/partner/bench_game.inc" // After pose_game.inc: its current_part and raise_max; its game_tick calls it.
 #include "glue/tick/fight_game_shared.inc"
