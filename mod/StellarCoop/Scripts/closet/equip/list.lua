@@ -450,9 +450,12 @@ end
 -- 26123051: exec 0x143d46db0 (native pair 0x1461e9ec0, name 0x1461df248), MOVUPS [RDI+0x1d0] at 0x143d46e6c; its
 -- param InColorAndOpacity, record 0x1461fb218, is an FLinearColor (0x142bb0340) at 0; the property ColorAndOpacity,
 -- record 0x1461ea198, an FLinearColor at +0x1d0]. st: {imgs (the Images found by the first call's walk; later calls
--- read only them), lit ([Image address] = {w, was}: the ones changed, List.unlit gives them back)}. say: one line a
--- Lua load with the colour read and the brush tint (FSlateBrush.TintColor, an FSlateColor at +0x20, record
--- 0x145fe2008; its SpecifiedColor an FLinearColor at 0, record 0x145fe1f60). How many changed.
+-- read only them; the caller drops them when the selection or its entry changes)}. say: one line a Lua load with the
+-- colour read and the brush tint (FSlateBrush.TintColor, an FSlateColor at +0x20, record 0x145fe2008; its
+-- SpecifiedColor an FLinearColor at 0, record 0x145fe1f60). How many changed.
+-- Review of round 18 (B42 moved to the row left behind): no colour is given back. SB's own style sets the unselected
+-- look when the selection leaves (run35: the picture drew lit on a row not selected); a colour of ours written after
+-- it drew the row left behind dark. Nothing is written at stop either: the freed entries draw SB's rows next.
 local function rgba(c) return tonumber(c.R),tonumber(c.G),tonumber(c.B),tonumber(c.A) end
 local function color_of(v) return rgba(v.ColorAndOpacity) end
 local function tint_of(v) return rgba(v.Brush.TintColor.SpecifiedColor) end
@@ -468,8 +471,6 @@ function List.lit(e,icon,st,say)
     for _,v in ipairs(st.imgs) do
         local ok,r,g,b,a=pcall(color_of,v)
         if ok and r~=nil and not lit_now(r,g,b) and U.valid(v) then
-            local at=id_of(v)
-            if st.lit[at]==nil then st.lit[at]={w=v,was={R=r,G=g,B=b,A=a or 1}} end
             if pcall(set_color,v,{R=1,G=1,B=1,A=a or 1}) then n=n+1 end
             if say and not List.lit_said then
                 List.lit_said=true
@@ -480,14 +481,6 @@ function List.lit(e,icon,st,say)
         end
     end
     return n
-end
--- The colours List.lit changed given back on the Images that still live; st's Images and changes dropped.
-function List.unlit(st)
-    for at,k in pairs(st.lit) do
-        if U.valid(k.w) then pcall(set_color,k.w,k.was) end
-        st.lit[at]=nil
-    end
-    st.imgs=nil
 end
 -- Stars (run35: each row of ours drew SB's three stars, as SB's rows): the Images of entry e whose brush draws SB's
 -- grade texture, grade_<n> (the detail panel's 'grade' Image draws grade_3 [V run35 log 16:31:03, WB_DetailSelect
@@ -609,9 +602,9 @@ function List.new(o)
     -- pass (p, at: the pass and the list's address; e: the valid entries), shared by name_rows and hovered.
     local de={e={}}
     local function each_entry(_,e) e=U.valid(e); if e then de.e[#de.e+1]=e end end
-    -- B42 (light below): List.lit's state {lit, imgs, s (the selection's index), e (its entry's address), till}; due: the
+    -- B42 (light below): List.lit's state {imgs, s (the selection's index), e (its entry's address), till}; due: the
     -- drawn entries changed since.
-    local lk,lit_due={lit={},till=-math.huge},false
+    local lk,lit_due={till=-math.huge},false
     local pass=o.pass or function() return nil end
     -- Perf round 10: closet/timer.lua's lap, the open list read's parts (l_split, l_names, l_hover, l_detail).
     local lap=o.lap or function() end
@@ -952,8 +945,7 @@ function List.new(o)
     local function off(set)
         up,aimed=false,false
         show_detail(set)
-        if next(lk.lit) then List.unlit(lk) end -- B42: SB's entries get their colours back off the list.
-        lk.s,lk.e=nil,nil
+        lk.imgs,lk.s,lk.e=nil,nil,nil -- B42: off the list SB's style draws its entries; no colour written.
         return nil
     end
     -- The focused SB LookButton (only WB_Equip_LookButton1..7 by name), noted off a list.
@@ -1381,8 +1373,8 @@ function List.new(o)
     end
     -- B42 (List.lit): the selected entry of our row whose icon is a picture draws it white, at each change of the
     -- selection or of the drawn entries (name_rows), then at each read for List.LIT_FOR s (SB's selected style may come
-    -- over a few frames). The last entry's Images are given back first. A still list reads nothing. With coop closet
-    -- debug on the first selected entry of ours is dumped once a Lua load (List.dump).
+    -- over a few frames). The entry left behind keeps SB's style (List.lit). A still list reads nothing. With coop
+    -- closet debug on the first selected entry of ours is dumped once a Lua load (List.dump).
     local function light(lv)
         local now=List.clock()
         if still_read or lk.s==last_sel and not lit_due and now>=lk.till then return end
@@ -1401,8 +1393,11 @@ function List.new(o)
         end
         local eat=entry and id_of(entry)
         if lk.s~=s or lk.e~=eat then
-            List.unlit(lk)
-            lk.s,lk.e,lk.till=s,eat,now+List.LIT_FOR
+            if lk.imgs and #lk.imgs>0 and not List.left_said then
+                List.left_said=true
+                log("equip: the entry our picture left keeps SB's style, no colour given back (B42, review of round 18)")
+            end
+            lk.imgs,lk.s,lk.e,lk.till=nil,s,eat,now+List.LIT_FOR
         end
         if not entry then return end
         if Debug.on and not List.dumped then List.dumped=true; List.dump(entry,tostring(kind)..' list',log) end
@@ -1589,7 +1584,7 @@ function List.new(o)
         hv,sl,nm_memo={},{},nil
         aimed,marked,gone=false,false,nil
         sel_id,rf=nil,{n=0,at=-math.huge}
-        lk,lit_due={lit={},till=-math.huge},false -- No engine call: the master and its entries may be freed.
+        lk,lit_due={till=-math.huge},false -- No engine call: the master and its entries may be freed.
         star_q,star_i={},1
     end
     -- Our rows out of SB's live list, its detail panel's visibility back, then forget.
@@ -1602,7 +1597,6 @@ function List.new(o)
             end
         end
         if set then show_detail(set) end
-        List.unlit(lk)
         self.forget()
     end
     return self

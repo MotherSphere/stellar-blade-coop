@@ -1701,15 +1701,15 @@ return run('list', {
         if not good then error(why, 0) end
     end,
     -- B42 (run35: Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
-    -- draws our picture white (List.lit) and gives the colour back when the selection moves to SB's row; no read on
-    -- still reads. Stars: our row's entry hides its grade_<n> Image, SB's rows keep theirs, an entry of ours that
-    -- comes back with SB's row shows them again.
+    -- draws our picture white (List.lit); no read on still reads. Review of round 18: the row left behind keeps SB's
+    -- unselected style (no dark colour given back), at stop too. Stars: our row's entry hides its grade_<n> Image, SB's
+    -- rows keep theirs, an entry of ours that comes back with SB's row shows them again.
     our_selected_picture_keeps_its_look_on_sbs_list = function()
         local clock, t, pass = List.clock, 0, 0
         List.clock = function() return t end
         local good, why = pcall(function()
             F.reset()
-            List.lit_said, List.stars_said, List.stars_none_said = nil, nil, nil
+            List.lit_said, List.stars_said, List.stars_none_said, List.left_said = nil, nil, nil, nil
             local p = F.page({items = sb(2, 9), focused = 5})
             local spy = {logs = {}}
             local l = List.new({master = function() return p.master end, log = function(m) spy.logs[#spy.logs + 1] = m end,
@@ -1750,15 +1750,26 @@ return run('list', {
             eq(i3.ColorAndOpacity.R, 0.2, 'no read on still reads') eq(walks, 0)
             e3.WidgetTree = get
             p.lv.select(0) -- SB's row.
+            i3.ColorAndOpacity = {R = 1, G = 1, B = 1, A = 1} -- SB's unselected style as the selection leaves.
             read(1)
-            eq(i3.ColorAndOpacity.R, 0.1, 'the colour read first given back')
+            eq(i3.ColorAndOpacity.R, 1, 'the row left behind is not darkened')
             e3.item = p.lv.items[1] -- SB's list draws SB's row in the entry that drew ours.
             shown = {e3, e1}
             read(1)
             eq(g3.vis, 0, "SB's row in our old entry: its stars back")
+            -- Our row back in that entry and selected: white again; stop writes nothing on the entries it frees.
+            e3.item = p.lv.items[3]
+            p.lv.select(2)
+            i3.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+            read(1)
+            eq(i3.ColorAndOpacity.R, 1)
+            i3.ColorAndOpacity = {R = 1, G = 1, B = 1, A = 1}
+            l.stop()
+            eq(i3.ColorAndOpacity.R, 1, 'stop leaves the freed entry as SB draws it')
             local log = table.concat(spy.logs, ' | ')
             ok(log:find("equip: SB's grade stars hidden on our rows' entries (1 Image(s) an entry)", 1, true), log)
             ok(log:find('(B42)', 1, true), log)
+            ok(log:find("equip: the entry our picture left keeps SB's style, no colour given back", 1, true), log)
         end)
         List.clock = clock
         if not good then error(why, 0) end

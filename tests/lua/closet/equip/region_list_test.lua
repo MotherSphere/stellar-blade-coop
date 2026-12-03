@@ -840,8 +840,9 @@ return run('region_list', {
         eq(F.count('RegenerateAllEntries'), n0 + 1, 'no Image drew the old icon: made again')
     end,
     -- B42 (run35: Mai's selected row on the Custom list drew her picture almost black): the selected entry's Images of
-    -- our picture draw white again while SB's selected style comes (RegionList.LIT_FOR s after the change), the colour
-    -- goes back when the selection moves on; a glyph keeps SB's style. Stars: each entry of ours hides its grade_<n>
+    -- our picture draw white again while SB's selected style comes (RegionList.LIT_FOR s after the change); the row
+    -- left behind keeps SB's unselected style (review of round 18: no dark colour given back); a glyph keeps SB's
+    -- style. Stars: each entry of ours hides its grade_<n>
     -- Image. With coop closet debug on the selected entry's tree is dumped once a Lua load.
     our_selected_picture_keeps_its_look_and_no_stars = function()
         F.reset()
@@ -885,13 +886,15 @@ return run('region_list', {
         now = now + 0.05; r.tick()
         eq(i1.ColorAndOpacity.R, 0.3, 'no write past LIT_FOR with the same selection')
         lv.select(1) -- The glyph row.
+        i1.ColorAndOpacity = {R = 1, G = 1, B = 1, A = 1} -- SB's unselected style as the selection leaves.
         for _ = 1, 3 do now = now + 0.05; r.tick() end
-        eq(i1.ColorAndOpacity.R, 0.1, 'the colour read first given back')
+        eq(i1.ColorAndOpacity.R, 1, 'the row left behind is not darkened')
         eq(i2.ColorAndOpacity.R, 0.1, "a glyph keeps SB's style")
         local log = table.concat(spy.logs, ' | ')
         ok(log:find('equip: our picture on the selected entry drew ColorAndOpacity 0.10,0.10,0.10 (brush tint ?): white '
             .. '(B42)', 1, true), log)
         ok(log:find("region list: SB's grade stars hidden on our entries (1 Image(s) an entry)", 1, true), log)
+        ok(log:find("region list: the entry our picture left keeps SB's style, no colour given back", 1, true), log)
         ok(log:find('equip: region list selected entry tree, 3 widget(s)', 1, true), log)
         ok(log:find('1 Image_Icon ? v0 c0.10,0.10,0.10,1.00 tint nil brush Texture2D', 1, true), log)
         Debug.on = false

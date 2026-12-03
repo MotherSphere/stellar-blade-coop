@@ -876,12 +876,12 @@ function RegionList.new(o)
     end
     -- B42 (closet/equip/list.lua List.lit): the selected entry of ours whose row's icon is a picture draws it white, at
     -- each change of the selected row, its entry or the drawn entries (cur.gen), then at each tick for
-    -- RegionList.LIT_FOR s (SB's selected style may come over a few frames). The last entry's Images given back first.
-    -- With coop closet debug on the first selected entry's tree is dumped once a Lua load (List.dump).
+    -- RegionList.LIT_FOR s (SB's selected style may come over a few frames). The entry left behind keeps SB's style
+    -- (List.lit). With coop closet debug on the first selected entry's tree is dumped once a Lua load (List.dump).
     local function icon_of(x) return U.text(x.IconAssetPath) end
     local function light(lv)
         local lk=cur.lk
-        if not lk then lk={lit={},gen=-1,till=-math.huge}; cur.lk=lk end
+        if not lk then lk={gen=-1,till=-math.huge}; cur.lk=lk end
         local now=clock()
         local sel=U.valid(lv:BP_GetSelectedItem())
         local at=sel and address_of(sel)
@@ -896,8 +896,11 @@ function RegionList.new(o)
         end
         local eat=entry and address_of(entry)
         if lk.at~=at or lk.gen~=cur.gen or lk.e~=eat then
-            List.unlit(lk)
-            lk.at,lk.gen,lk.e,lk.till=at,cur.gen,eat,now+RegionList.LIT_FOR
+            if lk.imgs and #lk.imgs>0 then
+                once("region list: the entry our picture left keeps SB's style, no colour given back (B42, review of "..
+                    'round 18)')
+            end
+            lk.imgs,lk.at,lk.gen,lk.e,lk.till=nil,at,cur.gen,eat,now+RegionList.LIT_FOR
         end
         if not entry then return end
         if Debug.on and not RegionList.dumped then RegionList.dumped=true; List.dump(entry,'region list',log) end
