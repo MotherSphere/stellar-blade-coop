@@ -492,6 +492,30 @@ local tests = {
         eq(w.eve.pony.visible, false, "SB's ponytail stays hidden")
         eq(w.eve.hair.SkeletalMesh, nikke)
     end,
+    -- Game check of 216ba002 (Schizo, 3 Dec 2026: SB's default ponytail stayed over SB's Poppin' Twin Tails). SB's
+    -- salon puts its own hair on SBHair under a closet hair. Taking the closet hair off: SB's ponytails stay hidden
+    -- when that hair has none (HidePonytail); the ponytail read before comes back when it has one.
+    sbs_new_hair_under_ours_decides_the_ponytail = function()
+        local w = world()
+        local ear = {fit = 'SB.Earring_001', slot = 'EarringL'}
+        ok(w.wear({hair('p.tri'), ear}))
+        eq(w.eve.pony.visible, false) eq(w.eve.short.visible, false)
+        w.eve.hair.SkeletalMesh = nier -- SB's salon: a hair with no ponytail under ours.
+        local n = #calls
+        ok(w.wear({ear}))
+        eq(w.eve.pony.visible, false, "SB's new hair has no ponytail: it stays hidden")
+        eq(w.eve.short.visible, false, 'its short ponytail too')
+        ok(not since(n):find('SBPonytail mesh', 1, true), since(n))
+        ok(w.last():find("SBPonytail left hidden: SB's new hair", 1, true), w.last())
+        eq(w.eve.hair.SkeletalMesh, nier, "SB's hair stays")
+        -- A hair with a ponytail (SB.Hair_001) under ours: the ponytail read before (shown) comes back.
+        w = world()
+        ok(w.wear({hair('p.tri'), ear}))
+        eq(w.eve.pony.visible, false)
+        w.eve.hair.SkeletalMesh = h07
+        ok(w.wear({ear}))
+        eq(w.eve.pony.visible, true, 'a hair with a ponytail: shown')
+    end,
     -- SB's ponytail as she shows it now (a preset's snapshot): long, short (its mesh's name), none while hidden; nil
     -- with no EVE.
     ponytail_reads_her_ponytail_as_shown = function()

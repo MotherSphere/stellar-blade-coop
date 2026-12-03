@@ -647,6 +647,19 @@ function Head.new(o)
             table.concat(t.off or {},',')},'\n')
     end
 
+    -- Game check of 216ba002 (Schizo, 3 Dec 2026: SB's default ponytail stayed over SB's Poppin' Twin Tails). With a
+    -- closet hair on, SB's salon put its own hair on SBHair (EVE_HR_Nikke_06, a hair with no ponytail). Taking the
+    -- closet hair off then gave the ponytail back as read under SB's earlier hair (CH_P_EVE_Hair_PonyTail_2 shown): the
+    -- game had left SBPonytail as the closet hid it. game_hair: the mesh SB put on SBHair under the closet's hair, set by
+    -- take_off(SBHair) for the take-offs after it in NAMES order. Its stock hair fit says whether SB hides the ponytail.
+    local game_hair=nil
+    local function hides_pony(mesh)
+        for _,id in ipairs(fits.heads and fits.heads('Hair') or {}) do
+            local f=fits.get(id)
+            if f and f.Origin=='original' and f.Mesh==mesh then return f.HidePonytail==true or not f.Ponytail end
+        end
+        return false
+    end
     -- The game's own look back on component n when it still shows the closet's piece. Returns the words.
     local function take_off(n,p)
         if not p.worn then return nil end
@@ -659,7 +672,17 @@ function Head.new(o)
         -- sections can stay on the component after a mesh swap).
         local c=p.worn.off and Doro.same(p.c,p.c_path)
         if c then pcall(cut,c,0,{}) end
-        if not holds(n,p) then return n..': nothing to give back (the game set its own meanwhile, or EVE is gone)' end
+        if not holds(n,p) then
+            if n==HAIR then
+                local cc=Doro.same(p.c,p.c_path)
+                game_hair=cc and mesh_of(cc) or nil
+            end
+            return n..': nothing to give back (the game set its own meanwhile, or EVE is gone)'
+        end
+        if (n==PONY or n==SHORT) and game_hair and hides_pony(game_hair) then
+            p.worn=nil -- Left hidden, as SB's new hair has it.
+            return n.." left hidden: SB's new hair "..name_of(game_hair)..' has no ponytail'
+        end
         if n==FACE and not p.own.mesh then -- Never an empty face: SB's as first read, else her stock face.
             p.own.mesh=face_own or Stock.FACE_MESH
             log('head: Mesh_Face was read with no mesh: '..name_of(p.own.mesh)..' given back')
@@ -691,6 +714,7 @@ function Head.new(o)
     local function dress_up(eve,force,say)
         -- Perf round 18 (run35: the restore's head-pieces frame 17 ms): a wear over Dress.SLOW names its phases.
         local t0=Dress.now()
+        game_hair=nil
         capture(eve,force)
         local t1=Dress.now()
         local targets,why,skipped,no_face=plan(eve)
@@ -856,6 +880,7 @@ function Head.new(o)
     end
 
     function self.give_back()
+        game_hair=nil
         if next(face_hidden) then show_faces(); log("head: SB's face accessory shown again") end
         hide_face=false
         local lines,failed={},nil
