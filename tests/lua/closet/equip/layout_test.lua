@@ -89,6 +89,53 @@ return run('layout', {
         det.give_back()
         eq(eg.vis, 4, "SB's visibility back") eq(ea.vis, 4)
     end,
+    -- Review of 3c50eee8 (closet/thumbs.lua's run35c note: IsValid passes on a reused pointer): the first call after
+    -- Layout.GAP s with none (the pause menu closed) uses the kept stars only while the panel and each star keep their
+    -- full names. A new panel at the freed one's address, a new star on the same panel: found again, nothing written at
+    -- the old stars' addresses. A call within Layout.GAP s reads no full name (an idle tile's rest).
+    the_kept_stars_are_checked_by_name_after_a_gap = function()
+        local clock, t = Layout.clock, 100
+        Layout.clock = function() return t end
+        local good, why = pcall(function()
+            Layout.reused_said = nil
+            local said = {}
+            local function say(m) said[#said + 1] = m end
+            local d, grade, grade_ar = sb_panel()
+            d.OR_Grade, d.OR_Grade_Ar = grade, grade_ar
+            eq(Layout.stars(d, say)[1], grade)
+            local names = 0
+            for _, w in ipairs({d, grade, grade_ar}) do
+                local get = w.GetFullName
+                w.GetFullName = function(s) names = names + 1; return get(s) end
+            end
+            t = t + Layout.GAP / 2
+            eq(Layout.stars(d, say)[1], grade) eq(names, 0, 'a call within Layout.GAP s reads no full name')
+            -- The menu closed and the engine freed the panel: a new panel at its address, other widgets at the stars'.
+            local e, eg, ea = sb_panel()
+            e.OR_Grade, e.OR_Grade_Ar, e.GetAddress = eg, ea, d.GetAddress
+            for _, w in ipairs({grade, grade_ar}) do
+                w.GetFullName = function() return 'TextBlock /Engine/Transient.Other' end
+            end
+            t = t + Layout.GAP
+            local s = Layout.stars(e, say)
+            eq(s[1], eg, "the new panel's star") eq(s[2], ea)
+            eq(require('closet.equip.detail').new().hide(s), 2) eq(grade.vis, 4, 'none at the old address')
+            -- The same panel with a new star, another widget at the old star's address.
+            local g2 = F.widget('grade', 4)
+            e.OR_Grade = g2
+            eg.GetFullName = function() return 'TextBlock /Engine/Transient.Other' end
+            t = t + Layout.GAP
+            eq(Layout.stars(e, say)[1], g2, 'a star of another name: found again')
+            local n = 0
+            for _, m in ipairs(said) do
+                if m == "equip layout: SB's stars found again: the kept panel or a star is no longer the widget found "
+                    .. 'there (review of 3c50eee8)' then n = n + 1 end
+            end
+            eq(n, 1, 'one line a Lua load')
+        end)
+        Layout.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B37 stars (run34: our tiles and Custom rows drew the three stars of SB's last item; the stars' widget is
     -- Blueprint data): with coop closet debug on, a Layout.LEARN s after the first send of a Lua load, WB_DetailSelect's
     -- whole tree is dumped once: each widget's depth, name, class, visibility, a text's text and an image's brush.

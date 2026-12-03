@@ -121,16 +121,35 @@ end
 -- tree), kept by d's address: a later call on the same panel reads no tree. closet/equip/list.lua's List.detail hides
 -- them with SB's other detail lines on our tiles and rows; closet/equip/detail.lua gives each back when SB's own item
 -- shows. say(line): one line a Lua load names how each was found (none while a panel has no tree to read).
+-- Review of 3c50eee8 (closet/thumbs.lua's run35c note: IsValid passes on a reused pointer): the panel's and each
+-- star's full names are kept when found. The first call after Layout.GAP s with none uses them only while each still
+-- has its name (closet/thumbs.lua's same): a widget the engine put at a freed panel's address is read again, one line a
+-- Lua load through say. The calls of an idle tile (one a List.QUIET s) and of each pass after a change read no name.
+-- shortcut: the panel lives as long as its pause menu, so a freed one comes after the calls stopped. A panel freed and
+-- replaced within Layout.GAP s of a call keeps the old stars: check at each call if a game log shows one.
 Layout.STARS={'OR_Grade','OR_Grade_Ar'}
-local stars={} -- The last panel's stars; at: its address.
+Layout.GAP=1 -- s: twice closet/equip/list.lua's List.QUIET.
+Layout.clock=os.clock
+local stars={} -- The last panel's stars; at: its address; full, names: its and their full names when found; used: s.
+local function full(x) return U.text(x:GetFullName()) end
 function Layout.stars(d,say)
-    local a=addr(d)
+    local a,now=addr(d),Layout.clock()
+    local gap=now>=(stars.used or -math.huge)+Layout.GAP
+    stars.used=now
     if a~=nil and a==stars.at then
-        local live=true
-        for i=1,#stars do live=live and U.valid(stars[i])~=nil end
+        local live=not gap or full(d)==stars.full
+        for i=1,live and #stars or 0 do
+            local w=U.valid(stars[i])
+            if not (w and (not gap or full(w)==stars.names[i])) then live=false; break end
+        end
         if live then return stars end
+        if gap and say and not Layout.reused_said then
+            Layout.reused_said=true
+            say("equip layout: SB's stars found again: the kept panel or a star is no longer the widget found there "..
+                '(review of 3c50eee8)')
+        end
     end
-    local out,how,miss,left={at=a},{},{},0
+    local out,how,miss,left={at=a,full=full(d),names={},used=now},{},{},0
     for _,name in ipairs(Layout.STARS) do
         local ok,w=pcall(function() return U.valid(d[name]) end)
         if ok and w then out[#out+1]=w; how[#how+1]=name..' by property'
@@ -149,6 +168,7 @@ function Layout.stars(d,say)
     end
     if left>0 then pcall(function() go(U.valid(d.WidgetTree).RootWidget) end) end
     for _,name in ipairs(Layout.STARS) do if miss[name] then how[#how+1]=name..' not found' end end
+    for i,w in ipairs(out) do out.names[i]=full(w) end
     stars=out
     if say and (n>0 or #out>0) and not Layout.stars_said then -- A panel with no tree read says nothing.
         Layout.stars_said=true
