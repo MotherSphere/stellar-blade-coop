@@ -520,6 +520,35 @@ local tests = {
                 'every shown section: its hint, else FullOutfit')
         end)
     end,
+    -- A toggle past the worn mesh's slot count can neither show nor hide (ShowMaterialSection, Ghidra FUN_14412c640,
+    -- writes only below the count at the mesh's +0xe8): said once per outfit and mesh, at the wear or at a reshow.
+    a_toggle_past_the_mesh_slots_is_said_once = function()
+        with_packs(function(w)
+            local item = pack_item('p.suit')
+            local list = item.UserConfigs.MaterialToggles
+            list[#list + 1] = {MaterialIndex = 8, Value = true}
+            require('closet.fits').use({['p.suit'] = item, p2 = pack_item('p2', PV2)})
+            local t = {}
+            local d = toggled(w, t)
+            local function said(needle)
+                local n = 0
+                for _, line in ipairs(w.log) do if line:find(needle, 1, true) then n = n + 1 end end
+                return n
+            end
+            assert(d.wear({{fit = 'p.suit'}}))
+            eq(said("closet: p.suit on " .. PV1 .. ": toggle 8 is past the mesh's 6 slots"), 1, 'said at the wear')
+            t['p.suit'] = {[8] = false}
+            ok(d.reshow())
+            eq(said('is past the mesh'), 1, 'said once')
+            assert(d.wear({{fit = 'p2'}}))
+            eq(said('closet: p2 on'), 0, 'every toggle within the slots: nothing said')
+            t.p2 = {[9] = true, [7] = false}
+            ok(d.reshow())
+            eq(said("closet: p2 on " .. PV2 .. ": toggles 7, 9 are past the mesh's 6 slots"), 1, 'said at a reshow')
+            ok(d.reshow())
+            eq(said('closet: p2 on'), 1, 'once')
+        end)
+    end,
     a_live_toggle_reshows_without_bumping_applied = function()
         with_packs(function(w)
             local t = {}

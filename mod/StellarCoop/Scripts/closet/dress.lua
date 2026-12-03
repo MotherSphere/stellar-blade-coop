@@ -576,6 +576,28 @@ function Dress.new(o)
     local shown=0 -- Each reshow (self.shown).
     local function toggles() return o.toggles and o.toggles() end
     local said={} -- Asset paths of a variant that did not load, said once.
+    -- The sections a planned outfit worn whole (a: plan.body or an added one) shows on its mesh of count slots
+    -- (Fits.shows). A toggle at or past count can neither show nor hide: ShowMaterialSection (Ghidra, build 26123051:
+    -- FUN_14412c640) writes a LOD's hidden flag only for 0 <= MaterialID < its array's Num, sized to the count at the
+    -- skeletal mesh's +0xe8. Said once per outfit and mesh.
+    local past_said={}
+    local function shows_of(a,count)
+        local key=a.fit..' '..tostring(a.mesh)
+        if count>0 and not past_said[key] then
+            local past
+            for index in pairs(a.whole.Toggles or {}) do
+                if index>=count then past=past or {}; past[#past+1]=index end
+            end
+            if past then
+                past_said[key]=true
+                table.sort(past)
+                log(("closet: %s on %s: %s %s %s past the mesh's %d slots (no effect)"):format(a.fit,
+                    tostring(a.mesh),#past==1 and 'toggle' or 'toggles',table.concat(past,', '),
+                    #past==1 and 'is' or 'are',count))
+            end
+        end
+        return Fits.shows(a.whole,count)
+    end
     local function asset(path)
         local got=path~='' and resolve(path)
         if not got and path~='' and not said[path] then
@@ -840,7 +862,7 @@ function Dress.new(o)
             sweep(eve,paths)
             lap('sweep')
             local _,count=own_materials(body_mesh)
-            if plan.body.whole then plan.body.show=Fits.shows(plan.body.whole,count) end
+            if plan.body.whole then plan.body.show=shows_of(plan.body,count) end
             body:SetSkeletalMesh(body_mesh,true)
             clear(body) -- Hers, an earlier mix's variant and the colour layer's instances: only the look's own go on.
             lap('set') -- Perf round 8: the body lap in parts (set, pin, variant, show), each named in the slow line.
@@ -868,7 +890,7 @@ function Dress.new(o)
                 pcall(function() c.bUseBoundsFromMasterPoseComponent=true end) -- No culling pop.
                 local _,n=own_materials(added_meshes[i])
                 wear_variant(c,a.whole)
-                if a.whole then a.show=Fits.shows(a.whole,n) end
+                if a.whole then a.show=shows_of(a,n) end
                 show_only(c,n,a.show)
                 state.added[i]={mesh=a.mesh,c=c,count=n,show=a.show}
             end
@@ -1548,12 +1570,12 @@ function Dress.new(o)
         local eve=her()
         local body=eve and valid(body_of(eve))
         if not body then return false,'no EVE in the world' end
-        if plan.body and plan.body.whole then plan.body.show=Fits.shows(plan.body.whole,state.count) end
+        if plan.body and plan.body.whole then plan.body.show=shows_of(plan.body,state.count) end
         if plan.body then show_only(body,state.count,plan.body.show) end
         for i,a in ipairs(plan.added) do
             local s=state.added[i]
             if s.c then -- None with o.parts==false: the added outfit was never made.
-                if a.whole then a.show=Fits.shows(a.whole,s.count) end
+                if a.whole then a.show=shows_of(a,s.count) end
                 s.show=a.show
                 if valid(s.c) then show_only(s.c,s.count,a.show) end
             end
