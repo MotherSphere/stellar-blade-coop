@@ -86,5 +86,5 @@ status (`gm: http 200`). It never holds the token.
 
 `tests/native/online/staff/staff_test.cpp` checks every request against `docs/api.md`, the refusals before a request,
 every answer and the desk. `tests/lua/online/staff/staff_test.lua` checks the words, the confirmations, the notices,
-the teleport's answer and the block. `tests/lua/online/group/travel_test.lua` checks `travel.place`. `tests/lua/online/staff/off_test.lua` checks that a failure of this module at load turns this module off
-alone.
+the teleport's answer and the block. `tests/lua/online/group/travel_test.lua` checks `travel.place`.
+`tests/lua/online/staff/off_test.lua` checks that a failure of this module at load turns this module off alone.

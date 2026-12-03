@@ -267,8 +267,8 @@ inline std::string build(std::string_view line, const std::function<uint64_t(int
 
 // An answer read: word (me, profile, done, refused, world, unknown, rate_limited, bad_request, not_staff,
 // unreachable; for tp also tp, absent, no_seat, no_place, elsewhere, move) and its message (the role, a profile as
-// name TAB sanctions, the server's lines or message; tp: <map hex8> <x> <y> <z> <yaw> <1 moved, else 0>; elsewhere:
-// <region hex8> <channel>; move: the relay's why), cleaned.
+// name TAB sanctions, the server's lines or message; tp: <map hex8> <x> <y> <z> <yaw> <1 moved, else 0> <the target's
+// channel>; elsewhere: <region hex8> <channel>; move: the relay's why), cleaned.
 struct Result {
   std::string word, message;
 };
@@ -323,11 +323,12 @@ inline Result read(const Call &c, int status, std::string_view body) {
     const auto moved = f.find("moved");
     if (status == 200 && json && integer(f, "map", 0, UINT32_MAX, map) && integer(f, "x", INT32_MIN, INT32_MAX, x) &&
         integer(f, "y", INT32_MIN, INT32_MAX, y) && integer(f, "z", INT32_MIN, INT32_MAX, z) &&
-        integer(f, "yaw", 0, 359, yaw) && moved != f.end() && moved->second.kind == 'l' &&
-        moved->second.text != "null") {
+        integer(f, "yaw", 0, 359, yaw) && integer(f, "channel", 0, 65535, channel) && moved != f.end() &&
+        moved->second.kind == 'l' && moved->second.text != "null") {
       std::snprintf(hex, sizeof hex, "%08x", unsigned(map));
       return {"tp", std::string(hex) + " " + std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(z) +
-                        " " + std::to_string(yaw) + (moved->second.text == "true" ? " 1" : " 0")};
+                        " " + std::to_string(yaw) + (moved->second.text == "true" ? " 1 " : " 0 ") +
+                        std::to_string(channel)};
     }
     if (status == 404 && error == "absent")
       return {"absent", ""};

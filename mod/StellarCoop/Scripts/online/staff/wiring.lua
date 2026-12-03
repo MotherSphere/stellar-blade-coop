@@ -26,9 +26,7 @@ local staff=require('online.staff.staff').new({
     end,
     map=function()
         local r=realm()
-        if not r then return 0,0 end
-        local st=r.state()
-        return st.region,st.channel
+        return r and r.state().region or 0
     end})
 M.staff_tick=staff.tick
 M.staff_block=staff.block

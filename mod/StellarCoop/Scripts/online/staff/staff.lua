@@ -11,7 +11,7 @@
 -- session (it moves her to the target's channel first when needed). That answer is acted on once: on the same map,
 -- within TP_FRESH s of the ask, through online.group's travel.place.
 -- o: ask(line) -> ok, why; status() -> the native status text; tell(fn(words) -> text); now() -> seconds;
--- log(text); place(x, y, z, yaw) -> ok, how or why; map() -> her realm map hash (0 when off), her channel.
+-- log(text); place(x, y, z, yaw) -> ok, how or why; map() -> her realm map hash (0 when off).
 local Hash=require('online.staff.hash')
 local Regions=require('core.regions')
 local Staff={}
@@ -74,12 +74,12 @@ function Staff.new(o)
     local self={}
     local seen,last=nil,nil
     local pending,pending_at=nil,nil
-    local tp=nil -- The last teleport asked: {at=, who=, channel=}.
+    local tp=nil -- The last teleport asked: {at=, who=}.
     -- A teleport's place, once: on her realm map, within TP_FRESH s of the ask, then online.group's travel.place.
     local function arrive(msg)
         local asked=tp
         tp=nil
-        local map,x,y,z,yaw=(msg or ''):match('^(%x+) (%-?%d+) (%-?%d+) (%-?%d+) (%d+) [01]$')
+        local map,x,y,z,yaw,channel=(msg or ''):match('^(%x+) (%-?%d+) (%-?%d+) (%-?%d+) (%d+) [01] (%d+)$')
         if not map or not asked then return o.log('staff: a teleport answer with no ask or no place: '..tostring(msg)) end
         if o.now()-asked.at>Staff.TP_FRESH then
             return o.log('staff: the teleport answer came '..(o.now()-asked.at)..' s after the ask: nothing moved')
@@ -88,7 +88,7 @@ function Staff.new(o)
         if map~=(o.map()) then
             o.log('staff: the teleport answer is for map '..Hash.hex(map)..', not her realm map: nothing moved')
             return o.tell(function(w)
-                return w.staff and w.staff.tp_elsewhere:format(Staff.region(map),asked.channel)
+                return w.staff and w.staff.tp_elsewhere:format(Staff.region(map),tonumber(channel))
             end)
         end
         local ok,how=o.place(tonumber(x),tonumber(y),tonumber(z),tonumber(yaw))
@@ -148,7 +148,7 @@ function Staff.new(o)
             local who=#target==17 and target or slot_name(target)
             local line='gm tp '..target
             local ok,said=confirm(line,'teleport to '..who..', watch '..(info.watch and 'on' or 'off'))
-            if said==line then tp={at=o.now(),who=who,channel=select(2,o.map()) or 0} end
+            if said==line then tp={at=o.now(),who=who} end
             return ok,said
         end
         local verb,why

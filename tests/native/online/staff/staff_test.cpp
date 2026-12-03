@@ -120,14 +120,18 @@ int main() {
     assert(build(bad, slots, c) == "usage" && c.path.empty());
   assert(build("tp 5", slots, c) == "slot");
   r = read(tp, 200, R"({"map":3735928559,"x":-120050,"y":4000,"z":-7,"yaw":359,"age_ms":120,"channel":2,"moved":true})");
-  assert(r.word == "tp" && r.message == "deadbeef -120050 4000 -7 359 1");
+  assert(r.word == "tp" && r.message == "deadbeef -120050 4000 -7 359 1 2");
   r = read(tp, 200, R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"age_ms":0,"channel":1,"moved":false})");
-  assert(r.word == "tp" && r.message == "00000007 0 0 0 0 0");
-  for (const char *bad : {R"({"map":7,"x":0.5,"y":0,"z":0,"yaw":0,"moved":false})",
-                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":360,"moved":false})",
-                          R"({"map":-1,"x":0,"y":0,"z":0,"yaw":0,"moved":false})",
-                          R"({"map":7,"x":2147483648,"y":0,"z":0,"yaw":0,"moved":false})",
-                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":0})", R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"moved":null})"})
+  assert(r.word == "tp" && r.message == "00000007 0 0 0 0 0 1");
+  for (const char *bad : {R"({"map":7,"x":0.5,"y":0,"z":0,"yaw":0,"channel":1,"moved":false})",
+                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":360,"channel":1,"moved":false})",
+                          R"({"map":-1,"x":0,"y":0,"z":0,"yaw":0,"channel":1,"moved":false})",
+                          R"({"map":7,"x":2147483648,"y":0,"z":0,"yaw":0,"channel":1,"moved":false})",
+                          R"({"map":7,"x":99999999999999999999,"y":0,"z":0,"yaw":0,"channel":1,"moved":false})",
+                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"moved":false})",
+                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"channel":65536,"moved":false})",
+                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"channel":1})",
+                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"channel":1,"moved":null})"})
     assert(read(tp, 200, bad).word == "unreachable");
   assert(read(tp, 404, R"({"error":"absent"})").word == "absent" && read(who, 404, R"({"error":"absent"})").word == "bad_request");
   assert(read(tp, 409, R"({"error":"no_seat"})").word == "no_seat" &&
