@@ -49,12 +49,22 @@ local function component(name)
     function c:K2_SetRelativeRotation(r,sweep,hit,teleport)
         assert(sweep==false and teleport==false); self.RelativeRotation={Pitch=r.Pitch,Yaw=r.Yaw,Roll=r.Roll}
     end
+    function c:K2_SetRelativeLocation(l,sweep,hit,teleport)
+        assert(sweep==false and teleport==false); self.RelativeLocation={X=l.X,Y=l.Y,Z=l.Z}
+    end
     c.OverrideMaterials={}
     function c:SetMaterial(i,m) self.OverrideMaterials[i+1]=m or false end
     function c:CreateDynamicMaterialInstance(i,parent,name)
         local mid=obj(parent.path..'_MID'); mid.class=MID_CLASS; mid.Parent=parent; mid.made={}
-        function mid:SetVectorParameterValue(n,v) self.made[n]=v end
-        function mid:SetScalarParameterValue(n,v) self.made[n]=v end
+        mid.ScalarParameterValues,mid.VectorParameterValues,mid.TextureParameterValues={},{},{}
+        function mid:SetVectorParameterValue(n,v)
+            self.made[n]=v
+            self.VectorParameterValues[#self.VectorParameterValues+1]={ParameterInfo={Name=n},ParameterValue=v}
+        end
+        function mid:SetScalarParameterValue(n,v)
+            self.made[n]=v
+            self.ScalarParameterValues[#self.ScalarParameterValues+1]={ParameterInfo={Name=n},ParameterValue=v}
+        end
         self.OverrideMaterials[i+1]=mid
         return mid
     end
@@ -131,7 +141,8 @@ local ok,line=w.c.put('tachy')
 assert(ok and line=="EVE plays as Tachy. coop character off gives her own look back.",line)
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==nil,'Tachy has no physics asset of her own: none set')
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001\t',tostring(w.file))
+-- Fields 7 to 11 (SBHair) empty for a row without hair, field 12 (material overrides) empty for none.
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001\t'..('\t'):rep(6),tostring(w.file))
 assert(w.c.worn()=='tachy')
 ok,line=w.c.status()
 assert(ok and line=='coop character: tachy, worn',line)
@@ -159,7 +170,7 @@ ok,line=w.c.put('tachy')
 assert(ok,line)
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[OWN_PHYSICS],"EVE's physics asset back under Tachy")
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101\t',tostring(w.file))
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101\t'..('\t'):rep(6),tostring(w.file))
 w.c.off()
 assert(path(w.eve.Mesh)==OWN and path(w.eve.Mesh_Face)==FACE and w.eve.SBHair.bHiddenInGame==true
     and w.eve.SBPonytail.bHiddenInGame==false and w.eve.SBPonytailShort.bHiddenInGame==true,'Exactly as kept')
@@ -438,12 +449,14 @@ local function own_hair(w)
     return path(hair)==OWN_HAIR and hair.AnimClass==w.assets[OWN_HAIR_ANIM]
         and hair.PhysicsAssetOverride==w.assets[OWN_HAIR_PHYSICS] and hair.RelativeRotation.Pitch==90
         and hair.RelativeRotation.Yaw==180 and hair.RelativeRotation.Roll==90 and hair.bHiddenInGame==false
+        and hair.RelativeLocation.X==0 and hair.RelativeLocation.Y==-6 and hair.RelativeLocation.Z==0
 end
 local function kaya_hair(w)
     local hair=w.eve.SBHair
     return path(hair)==KAYA.hair.mesh and hair.AnimClass==w.assets[KAYA.hair.anim]
         and hair.PhysicsAssetOverride==nil and hair.RelativeRotation.Pitch==-90 and hair.RelativeRotation.Yaw==0
         and hair.RelativeRotation.Roll==-90 and hair.bHiddenInGame==false
+        and hair.RelativeLocation.X==0 and hair.RelativeLocation.Y==0 and hair.RelativeLocation.Z==0
         and w.eve.SBPonytail.bHiddenInGame==true and w.eve.SBPonytailShort.bHiddenInGame==true
 end
 -- A second resized row on the same skeleton, made up: Kaya is the only one in the roster yet.
@@ -473,6 +486,7 @@ local function sized_world(path)
     hair.SkeletalMesh,hair.AnimClass,hair.PhysicsAssetOverride=w.assets[OWN_HAIR],w.assets[OWN_HAIR_ANIM],
         w.assets[OWN_HAIR_PHYSICS]
     hair.RelativeRotation={Pitch=90,Yaw=180,Roll=90}
+    hair.RelativeLocation={X=0,Y=-6,Z=0} -- EveHair_Old_Base's RelativePosition: Kaya's hair clears it.
     return w
 end
 local function scaled(w)
@@ -555,7 +569,7 @@ w=sized_world()
 ok,line=w.c.put('kaya')
 assert(ok,line)
 assert(kaya_hair(w),'Kaya wears her hair on SBHair')
-local tail='\t001\t\t'..OWN_HAIR..'\t'..OWN_HAIR_ANIM..'\t'..OWN_HAIR_PHYSICS..'\t90,180,90'
+local tail='\t001\t\t'..OWN_HAIR..'\t'..OWN_HAIR_ANIM..'\t'..OWN_HAIR_PHYSICS..'\t90,180,90\t0,-6,0\t'
 assert(w.file:sub(-#tail)==tail,'The file keeps EVE\'s hair: '..tostring(w.file))
 w.c.off()
 own_look(w)
@@ -588,6 +602,22 @@ ok,line=w.c.put('kaya')
 assert(not ok and line=='EVE could not play as Kaya: boom',line)
 own_look(w)
 assert(own_hair(w) and w.file==nil,"A failed put gives EVE's hair back")
+-- A hair the game put on SBHair while Kaya is on (the salon): off leaves it.
+w=sized_world()
+w.c.put('kaya')
+local SALON=obj('/Game/Art/Character/PC/00_HR/EVE_HR_05/EVE_HR_05.EVE_HR_05')
+w.eve.SBHair.SkeletalMesh=SALON
+w.c.off()
+assert(w.eve.SBHair.SkeletalMesh==SALON,"off leaves a hair the game put on since")
+-- Kaya on, the game puts a suit on, a Lua reload before a tick, Kaya again: SBHair still wears Kaya's hair, so EVE's
+-- hair comes from the file. off gives EVE's hair back, never Kaya's.
+w=sized_world()
+w.c.put('kaya')
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT]
+w.c=w.new()
+assert(w.c.put('kaya'))
+w.c.off()
+assert(own_hair(w),"EVE's hair back after a reload under a game body: "..tostring(path(w.eve.SBHair)))
 -- Tachy in Kaya's place: EVE's hair back on SBHair under Tachy's hide_hair; off shows it again.
 w=sized_world()
 w.c.put('kaya')
@@ -731,9 +761,13 @@ assert(count(w,'tachy: suit material slot 2: /Game/Art/Character/PC/CH_P_EVE_46/
     'Each override is logged with its path')
 ok,line=w.c.off()
 assert(ok and w.eve.Mesh.OverrideMaterials[3]==TYPEB,'off gives the suit override back')
+ok,line=w.c.put('tachy')
+w.c=w.new() -- A Lua reload: the override comes back from the file.
+ok,line=w.c.off()
+assert(ok and w.eve.Mesh.OverrideMaterials[3]==TYPEB,'After a reload off gives the suit override back')
 ok,line=w.c.put('tachy',true)
 assert(ok and line=="EVE plays as Tachy in her suit's materials. coop character off gives her own look back.",line)
-assert(w.eve.Mesh.OverrideMaterials[3]==TYPEB and w.file:sub(-4)=='\tmix','mix: the override stays, saved')
+assert(w.eve.Mesh.OverrideMaterials[3]==TYPEB and w.file:find('\tmix\t',1,true),'mix: the override stays, saved')
 ok,line=w.c.status()
 assert(line=='coop character: tachy mix, worn',line)
 w.c=w.new() -- A Lua reload: the mix comes back from the file.
@@ -767,5 +801,32 @@ ok,line=w.c.off()
 local again=w.eve.Mesh.OverrideMaterials[2]
 assert(ok and again and again~=made and again.Parent==w.assets[PARENT_PATH] and again.made.Tint.R==0.5,
     'off makes the instance again from its parent with its value')
+-- The same after a Lua reload: the file holds the instance's parent and values.
+ok,line=w.c.put('tachy')
+w.c=w.new()
+ok,line=w.c.off()
+local thrice=w.eve.Mesh.OverrideMaterials[2]
+assert(ok and thrice and thrice~=again and thrice.Parent==w.assets[PARENT_PATH] and thrice.made.Tint.R==0.5
+    and thrice.made.Tint.A==1,'After a reload off makes the instance again from the file')
+-- mix: the dynamic override never leaves the body, so off leaves it as it is.
+made=obj('/Engine/Transient.MaterialInstanceDynamic_8')
+made.class,made.Parent=MID_CLASS,w.assets[PARENT_PATH]
+made.ScalarParameterValues,made.VectorParameterValues,made.TextureParameterValues={},{},{}
+w.eve.Mesh.OverrideMaterials={false,made}
+ok,line=w.c.put('tachy',true)
+assert(ok and w.eve.Mesh.OverrideMaterials[2]==made)
+ok,line=w.c.off()
+assert(ok and w.eve.Mesh.OverrideMaterials[2]==made,'mix: off leaves the instance the body kept')
+-- mats_text and mats_of: one asset and one dynamic instance back as they were.
+local Wear=w.Wear
+local mats={{slot=2,path='/Game/A/MI_X.MI_X'},{slot=0,dyn={parent='/Game/A/MI_P.MI_P',scalars={{'Rough',0.25}},
+    vectors={{'Tint',{R=0.5,G=0.1,B=0.1,A=1}}},textures={{'Base','/Game/A/T_B.T_B'},{'Mask',nil}}}}}
+local back=Wear.mats_of(Wear.mats_text(mats))
+assert(#back==2 and back[1].slot==2 and back[1].path=='/Game/A/MI_X.MI_X' and back[2].slot==0
+    and back[2].dyn.parent=='/Game/A/MI_P.MI_P' and back[2].dyn.scalars[1][2]==0.25
+    and back[2].dyn.vectors[1][2].G==tonumber(string.format('%.9g',0.1))
+    and back[2].dyn.textures[1][2]=='/Game/A/T_B.T_B'
+    and back[2].dyn.textures[2][1]=='Mask' and back[2].dyn.textures[2][2]==nil,Wear.mats_text(mats))
+assert(#Wear.mats_of('')==0 and #Wear.mats_of(nil)==0 and #Wear.mats_of('x|y=z')==0)
 StaticFindObject=plain_find
 print('characters_wear_test ok')

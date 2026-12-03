@@ -12,7 +12,7 @@ work folder you name.
 | --- | --- |
 | `blender/rebind.py` | Blender 5.x, background. Builds an armature with EVE's bone names, parents and local rotations and with the character's joint positions. Moves the weights by bone name through the map, copies EVE's breast and hip spring weights onto the body, keeps materials, shape keys and vertex colours. With `--hair`, cuts the hair slot out of the body and rebinds it on an SB hair rig (see below). Writes `<asset>.fbx` per mesh, `manifest.json` and `rebind.log`. Exits 1 when its self-check fails |
 | `maps/<id>.json` | One file per character: output asset names and folder, material slots in order, bones to drop, bones EVE lacks and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the spring weight settings |
-| `maps/<id>_hair.json` | The hair mesh: its asset name, the body slot it comes from, its material slot, the SB hair rig's skeleton, the socket and relative rotation the game wears that rig with on `SBHair`, the rig's AnimBP class, the rig root for her head bone and one rig chain per hair chain of hers |
+| `maps/<id>_hair.json` | The hair mesh: its asset name, the body slot it comes from, its material slot, the SB hair rig's skeleton, the socket and relative rotation the hair rows of `EquipmentTable` use on `SBHair` (all 14 `Hair_*_Part1` rows: `Bip001-Head`, position 0, rotation -90, 0, -90; no row wears `EVE_HR_Nier_03`), the rig's AnimBP class, the rig root for her head bone and one rig chain per hair chain of hers |
 | `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` from an empty output folder. A cook whose log does not end in `Success - 0 error(s)` stops the run |
 | `unreal/refpatch.py` | Called by `import_cook.py` after the cook. Writes the manifest's local bone transforms into each cooked mesh's RefSkeleton. Unreal's import turns some spine and head bones by up to 1.6 degrees and drops the scale of 16 EVE helper bones |
 | `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder into `zSBO_Characters_P` with retoc. Nothing outside that folder goes in. With `--install`, copies its three files into `SB/Content/Paks/~mods` (refused while the game runs) |
@@ -40,8 +40,9 @@ work folder you name.
 ## How the hair is rebuilt (`--hair`)
 
 - The hair map's slot leaves the body. The body keeps its other slots in order.
-- The hair goes into the hair component's space: the rebuilt `Bip001-Head` frame turned by the rotation the game's
-  equipment row gives the rig (`RelativeRotation` on `SBHair`).
+- The hair goes into the hair component's space: the rebuilt `Bip001-Head` frame turned by the rotation of the
+  `Hair_*_Part1` equipment rows (`RelativeRotation` on `SBHair`). The mod sets that rotation and a zero
+  `RelativeLocation` on `SBHair`.
 - Bones: every bone of the rig's skeleton, with its names, parents, local rotations and scales. The rig chain mapped to
   one of her chains (by position, in the map) lies on her strand: its bones sit at equal arc lengths from her chain's
   first joint to its last one. Every other bone keeps the rig's local offset.
