@@ -6,7 +6,8 @@
 -- back in mm:ss, locked, arena, not available now). Select asks, a second Select of the same row within 3 s starts the
 -- raid. While a raid is on, Leave the raid (twice within 3 s) and Co-op menu come first. Never an empty page.
 -- Names come from SP's catalogue at run time. The rows are made anew at each draw from cached values: SP's catalogue
--- (2 s cache in online.modes.sp) and the ledger lines (2 s cache here). Words: the raids table of ui/text/.
+-- (2 s cache in online.modes.sp), the ledger lines and the wallet (2 s cache here). Words: the raids table of
+-- ui/text/.
 local Line=require('core.line')
 local Clock=require('world.raids.clock')
 local Rules=require('world.raids.rules')
@@ -20,11 +21,11 @@ local function mmss(s) return s//60,s%60 end
 function Page.new(o)
     local self={}
     local asked=nil -- {id=, at=}: the first Select of a row that runs on a second one.
-    local cache=nil -- {at=clock, lines=}: sp_raid.keys('raid')'s lines, or nil when not read.
-    local function lines()
+    local cache=nil -- {at=clock, lines=, points=}: sp_raid.keys('raid')'s lines and the wallet, or nil when not read.
+    local function read()
         local now=o.clock()
-        if not cache or now-cache.at>=EVERY then cache={at=now,lines=o.keys('raid')} end
-        return cache.lines
+        if not cache or now-cache.at>=EVERY then cache={at=now,lines=o.keys('raid'),points=o.points()} end
+        return cache
     end
     local function twice(id,ask,fn)
         return function()
@@ -47,7 +48,7 @@ function Page.new(o)
             add(rows,'leave',r.leave,'',twice('leave',r.confirm_leave,function() return o.leave() end))
             add(rows,'menu',r.menu,'',once(function() return o.menu() end))
         end
-        local points=o.points()
+        local points=read().points
         head(rows,'h_seeds',points and r.seeds:format(points) or r.title)
         local list,why=o.list()
         if not list then
@@ -58,7 +59,7 @@ function Page.new(o)
             add(rows,'none',r.no_raid,'',once(function() return false,r.no_raid end))
             return rows
         end
-        local ledger,now,world=lines(),o.unix(),nil
+        local ledger,now,world=read().lines,o.unix(),nil
         for _,raid in ipairs(list) do
             local spot=Spots.of(raid.tier,o.spots)
             if spot and spot.world~=world then
