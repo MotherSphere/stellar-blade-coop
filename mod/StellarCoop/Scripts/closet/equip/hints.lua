@@ -496,7 +496,7 @@ function Hints.new(o)
             end
         end
     end
-    -- SB's shown hint bar's width in menu m (SB_BAR widgets found once a menu): 0 none shown, nil shown and not
+    -- SB's shown hint bar's width in menu m (its bar found once a menu): 0 none shown, nil shown and not
     -- measured or wider than our half. One line a width a Lua load names the bar, its desired size and its slot.
     local bars,bars_in={},nil
     local bars_at,bars_till=nil,-math.huge -- The menu's address and when its full name is read again.
@@ -508,10 +508,15 @@ function Hints.new(o)
             bars_at,bars_till=m_at,now+Hints.NAMED
             if bars_in~=menu then
                 bars,bars_in={},menu
-                U.each(FindAllOf and FindAllOf(Hints.SB_BAR) or {},function(_,w)
+                -- The menu's WB_Common_Indicator, read by name as SB reads it (closet/equip/page.lua's hint_bars);
+                -- the walk only for a menu without it.
+                local okb,named=pcall(function() return U.valid(m.WB_Common_Indicator) end)
+                local function add(_,w)
                     w=U.valid(w)
                     if w then bars[#bars+1]={w=w,full=full(w),at=id_of(w),named=now+Hints.NAMED} end
-                end)
+                end
+                if okb and named then add(nil,named)
+                else U.each(FindAllOf and FindAllOf(Hints.SB_BAR) or {},add) end
             end
         end
         local most=0

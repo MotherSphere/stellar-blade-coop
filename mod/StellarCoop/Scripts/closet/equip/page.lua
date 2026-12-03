@@ -689,9 +689,12 @@ function EquipPage.new(o)
         end
         return best
     end
-    -- SB's hint bars in master m: the last walk's while each lives and m is the same menu, else a FindAllOf walk (25 to
-    -- 80 ms).
+    -- SB's hint bars in master m: its WB_Common_Indicator, the one SB reads by name (Ghidra, build 26123051: the
+    -- Equipment logic FUN_141db82b0 gets it through FUN_1425369d0, the widget's name map at +0x388 and +0x3d8). A menu
+    -- without it: the last walk's while each lives and m is the same menu, else a FindAllOf walk (25 to 80 ms).
     local function hint_bars(m)
+        local okb,named=pcall(function() return U.valid(m.WB_Common_Indicator) end)
+        if okb and named then return {named} end
         local live,menu={},full(m)
         for _,b in ipairs(bars) do if U.valid(b.w) and full(b.w)==b.full then live[#live+1]=b.w end end
         if #live>0 and #live==#bars and menu==bars_in then return live end

@@ -4545,6 +4545,23 @@ return run('page', {
         FindAllOf = nil
         if not good then error(why, 0) end
     end,
+    -- SB reads its hint bar by name from the pause menu (the master's WB_Common_Indicator): the page does the same,
+    -- with no walk; the walk stays only for a menu without that property.
+    sbs_hint_bar_is_read_by_name = function()
+        local walks = 0
+        local bar = F.widget('WB_Common_Indicator_C', 4)
+        FindAllOf = function(cls) if cls == 'WB_Common_Indicator_C' then walks = walks + 1; return {bar} end end
+        local good, why = pcall(function()
+            local p, s, L = make({})
+            s.master.WB_Common_Indicator = bar
+            L.on('custom:x'); p.tick()
+            p.key('right') eq(bar.vis, HIDDEN, 'hidden under the page')
+            p.key('back') eq(bar.vis, 4, 'its own visibility back')
+            eq(walks, 0, 'no walk')
+        end)
+        FindAllOf = nil
+        if not good then error(why, 0) end
+    end,
     -- B20 (game check of 635127f9): in the camera mode the keyboard line took three rows with SB's bar. The camera
     -- mode holds every SB action (hold 1), so SB's bar (Favorite, Equip, View Stats, Back) is Hidden while it is on
     -- and our line takes its row; its own visibility back on leaving, at once on SB's grid, its list and the Custom

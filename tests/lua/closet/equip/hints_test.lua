@@ -205,6 +205,28 @@ return run('hints', {
         package.loaded['closet.equip.hints'] = Hints
         if not good then error(why, 0) end
     end,
+    -- SB's bar is read by name from the menu (its WB_Common_Indicator, as SB reads it), with no walk.
+    sbs_bar_is_read_by_name = function()
+        F.reset()
+        local p = F.page({})
+        local walks, logs = 0, {}
+        local bar = F.widget('WB_Common_Indicator', 4)
+        function bar:GetDesiredSize() return {X = 500, Y = 60} end
+        p.master.WB_Common_Indicator = bar
+        local find = FindAllOf
+        FindAllOf = function() walks = walks + 1; return {} end
+        local good, why = pcall(function()
+            local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+                log = function(m) logs[#logs + 1] = m end})
+            h.show({{'Select', 'Positive'}})
+            eq(walks, 0, 'no walk')
+            local said = false
+            for _, l in ipairs(logs) do said = said or l:find("SB's bar", 1, true) ~= nil end
+            ok(said, 'its width read')
+        end)
+        FindAllOf = find
+        if not good then error(why, 0) end
+    end,
     -- On a pad with no PlayStation glyphs a quiet line makes no string a frame (the page's frame laps make none).
     a_quiet_pad_line_makes_no_garbage = function()
         F.reset()
