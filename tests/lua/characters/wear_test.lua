@@ -497,17 +497,21 @@ Roster.list[#Roster.list]=nil
 
 -- The wiring: M.characters with the link, none without; the late reads of the closet and coop wear.
 local made
-package.loaded['characters.wear']={new=function(o) made=o; return {put=function(id) return true,'put '..id end} end}
+package.loaded['characters.wear']={new=function(o) made=o
+    return {put=function(id) return true,'put '..id end,worn=function() end} end}
 package.loaded['characters.wiring']=nil
-local M={print=function() end,closet={worn=function() return 'mix' end},wear={worn=function() return 'suit' end},
-    link={store=function(name) return 'store '..name end,status=function() return 'theater=none' end}}
+local mix='mix'
+local M={print=function() end,closet={worn=function() return mix end},wear={worn=function() return 'suit' end},
+    link={store=function(name) return 'store '..name end,status=function() return 'theater=none' end},
+    tell=function() end}
 local cmd=require('characters.wiring').new(M)
 assert(made.store=='store coop-character.txt' and made.status()=='theater=none')
 assert(made.closet_worn()=='mix' and made.wear_worn()=='suit')
+mix=nil -- No closet look from here: the front sets none aside (characters/front_test tests that).
 ok,line=cmd.character('tachy')
 assert(ok and line=='put tachy',line)
 made=nil
-local bare={print=function() end}
+local bare={print=function() end,tell=function() end}
 cmd=require('characters.wiring').new(bare)
 assert(made==nil and bare.characters==nil)
 ok,line=cmd.character('tachy')
