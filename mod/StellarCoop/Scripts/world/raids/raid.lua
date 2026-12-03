@@ -5,8 +5,9 @@
 -- nothing on a refusal. Open world: leave SBO Xion (sp_raid.leave_xion), travel to the spot, 5 s on its map, spend 10
 -- seeds, raid spawn to the native part, watch its raid line, pay a kill by EVE. Arena: spend, SP's raid trip, pay its
 -- result. The ledger keys are clock.lua's. The pending file (coop-raid-<steamid>-<index>.txt) holds the money step
--- under way: kill <tier> <kill id>, trip <tier> <unix> <run id> or back <tier> <unix>. It is written before the pay,
--- the trip or the refund and removed after, so a Lua reload finishes the step with the same key and pays once.
+-- under way: kill <tier> <kill id>, trip <tier> <unix> [<run id>] or back <tier> <unix>. It is written before the
+-- spend, the pay or the refund and removed after, so a Lua reload finishes the step with the same key and pays once.
+-- It is written through a .tmp and a rename, as the ledger is. A refund is paid only for a warp the ledger spent.
 local Clock=require('world.raids.clock')
 local Rules=require('world.raids.rules')
 local Spots=require('world.raids.spots')
@@ -45,11 +46,17 @@ function Raid.new(o)
     local function note(text)
         if text~=said then said=text; o.log(text) end
     end
+    -- The pending file: text written whole (true once on disk), or nil removes it and its .tmp.
     local function pending(text)
         local p=o.path()
         if not p then return false end
-        if text then return o.files.write(p,text) end
+        if text then
+            if not o.files.write(p..'.tmp',text) then return false end
+            o.files.remove(p) -- rename never replaces on Windows.
+            return o.files.rename(p..'.tmp',p)==true
+        end
         o.files.remove(p)
+        o.files.remove(p..'.tmp')
         return true
     end
     local function refund(why)
@@ -94,11 +101,15 @@ function Raid.new(o)
             t={phase='leave',tier=tier,unix=now,spot=spot,boss=r}
             return true,'EVE leaves SBO Xion for the raid'
         end
-        -- Arena: the spend right before the trip, the trip in the pending file before arena().
+        -- Arena: the trip in the pending file, then the spend, then arena(). A reload between the write and the spend
+        -- finds no warp in the ledger and gives nothing back.
+        if not pending('trip '..tier..' '..now) then return false,'the raid file cannot be written: nothing spent' end
         local spent,sw=o.sp.spend(Clock.warp_key(tier,now),Rules.PRICE)
-        if not spent then return false,sw end
+        if not spent or sw then -- sw: the key was spent already, by a raid started in this same second.
+            pending(nil)
+            return false,spent and 'a raid started a moment ago: try again in a moment' or sw
+        end
         t={phase='trip',tier=tier,unix=now}
-        pending('trip '..tier..' '..now)
         local run,rw=o.sp.arena(tier)
         if not run then
             refund(rw)
@@ -146,6 +157,7 @@ function Raid.new(o)
             if now-t.landed<Raid.SETTLE then return end
             local spent,sw=o.sp.spend(Clock.warp_key(t.tier,t.unix),Rules.PRICE)
             if not spent then return finish(sw) end
+            if sw then return finish('a raid started a moment ago: try again in a moment') end
             local s,b,at=parse(o.status()),t.boss,t.spot.at
             t.before=s and s.line
             local ok,aw=o.ask(table.concat({'raid spawn',t.tier,b.char,b.spawn,b.index,at[1],at[2],at[3],
@@ -204,7 +216,9 @@ function Raid.new(o)
                 pending(nil)
                 return finish('lost')
             end
-            t.kill=t.run
+            t.kill,t.phase=t.run,'pay'
+            -- The kill goes to the pending file first: the pay no longer needs SP's result, which a new run replaces.
+            pending('kill '..t.tier..' '..t.kill)
             return steps.pay()
         end
         if not t.run then return refund('norun') end
@@ -217,6 +231,14 @@ function Raid.new(o)
         end
     end
     function steps.back()
+        local lines,kw=o.sp.keys('raid')
+        if not lines then return note('raid: refund not paid yet: '..tostring(kw)) end
+        local spent=Clock.spent(lines,t.tier,t.unix)
+        if spent=='pending' then return note('raid: refund waits: the warp is being settled') end
+        if not spent then -- Nothing was spent (a reload before the spend): nothing to give back.
+            pending(nil)
+            return finish(t.why)
+        end
         local total,why=o.sp.pay(Clock.back_key(t.tier,t.unix),Rules.PRICE)
         if not total then return note('raid: refund not paid yet: '..tostring(why)) end
         pending(nil)
@@ -228,7 +250,7 @@ function Raid.new(o)
     local function resume()
         local p=o.path()
         if not p then return false end
-        local text=o.files.read(p)
+        local text=o.files.read(p) or o.files.read(p..'.tmp') -- The .tmp: a rename that failed after the remove.
         if not text then return true end
         local kind,tier,a,b=text:match('^(%a+) (%d) (%S+) ?(%S*)%s*$')
         tier=Rules.tier(math.tointeger(tonumber(tier)))
@@ -241,7 +263,7 @@ function Raid.new(o)
             t={phase='back',tier=tier,unix=unix}
         else
             o.log('raid: bad pending file removed: '..text)
-            o.files.remove(p)
+            pending(nil)
             return true
         end
         o.log('raid: pending step taken up: '..text)

@@ -170,8 +170,6 @@ function C.new(o)
         end
         return s
     end
-    function self.role() local m=self.status.mode; return (m=='host' or m=='guest') and m or nil end
-    function self.linked() return self.status.linked==true end
     -- 'host' alone means friends. A host line ends in 2: the session holds two players.
     -- friends_ask=on adds ask on public and invitation, as coop host does.
     function self.request(word)
