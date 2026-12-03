@@ -23,8 +23,9 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
     frame while it is open: the right stick's 5 degree sector at the pads' last read, whether D-pad Left is held, and
     the lowest F-key held (`GetAsyncKeyState`). Each answers how many of its arguments it hands back (73, 2 and 13
     arguments), with its last value when no window of the game's is in front. `coop_stick` and `coop_held` answer 73
-    and 2 ("not in front") while another window is in front, and after each change of focus until the next fresh
-    D-pad press (`PadFocus::cancels`, so a wheel held across it closes and plays nothing). They read no game memory.
+    and 2 ("not in front") while another window is in front. They answer the same after each change of focus until the
+    next fresh D-pad press (`PadFocus::cancels`, so a wheel held across it closes and plays nothing). They read no game
+    memory.
   - `coop_padbits` and `coop_levels`, exported functions for the closet's pad reads (`closet/native.lua`'s `M.pad_bits`
     and `M.pad_levels`): X, L3 and R3 held as `1 +` bits (1 X, 2 L3, 4 R3; 8 arguments). Six levels come one a call in
     turn as `1 + 65 * which + level` (390 arguments), so each answer says which it is: the right stick's x and y, the

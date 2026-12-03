@@ -6114,7 +6114,7 @@ return run('page', {
         for k, most in pairs({f_focus = 0.2, list = 0.05, f_tile = 0.02, f_reads = 0.02}) do
             ok(laps[k] / n < most, ('%s %.3f KB a frame'):format(k, laps[k] / n))
         end
-        -- Measured in game (hints 0.2 KB a pass idle, equip 3.8 in all): the real hint line rests, and the whole
+        -- Measured in game (hints 0.2 KB a pass idle, equip 3.8 in all): the real hint line rests. The whole
         -- equip pass (every lap) stays under 0.5 KB. The studio, the dress and the world Lily have their own bounds
         -- (studio_test, dress_test, comrade_world_test); wiring_test bounds the closet pass's other parts.
         ok(hints.shown(), 'a hint line shown')

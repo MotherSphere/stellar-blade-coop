@@ -185,7 +185,7 @@ return run('buttons', {
     head_has_no_hair_or_earring = function()
         same(Buttons.slots('head', Slots), {'Face', 'Eyes', 'Glasses', 'Headwear', 'Mask'})
     end,
-    -- Measured in game (buttons 199 ms in one pass): a build makes at most one tile a tick, in id order, and ends
+    -- Measured in game (buttons 199 ms in one pass): a build makes at most one tile a tick, in id order. It ends
     -- with the same tiles, rows and moves as a build in one tick. building() answers while it runs.
     a_build_is_spread_one_tile_a_tick = function()
         local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
