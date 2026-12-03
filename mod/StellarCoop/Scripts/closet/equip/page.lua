@@ -2557,8 +2557,12 @@ function EquipPage.new(o)
             -- B40 (run34: a click on the VIP Guard row with SB's window behind another one wore Mai, the selected row):
             -- a click acts on the row under the pointer now only, never on the selection. The click that brought SB's
             -- window to the front acts on nothing.
+            -- Run35 (a click on the VIP Guard row acted on nothing: IsHovered is never true on our region list): the
+            -- row is the one drawn under px, py, the pointer read at this click (pace.pointer: WidgetLayoutLibrary's
+            -- GetMousePositionOnViewport [V Ghidra 26123051: native pair 0x14620d6a0, exec 0x143d861a0], the
+            -- viewport's layout units of EquipPage.AT and RegionList.AT).
             local front=pace.came_front()
-            local row=not front and region.under and region.under() or nil
+            local row=not front and region.under and region.under(px,py) or nil
             if not row then
                 why('b40 '..(front and 'front' or 'none'),('a click on the %s page acts on nothing: %s (B40)'):format(
                     tostring(on_region()),front and "it brought SB's window to the front" or 'no row under the pointer'))

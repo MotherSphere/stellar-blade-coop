@@ -178,8 +178,18 @@ local function make(w, real, opts)
     function R.close() if R.up then R.closes = R.closes + 1 end R.up = false end
     function R.shown() return R.up end
     function R.selected() return R.sel end
-    -- B40: the row under the pointer at a click: R.pointer (false: none, a row: that row), else the selected row.
-    function R.under() if R.pointer == false then return nil end return R.pointer or R.sel end
+    -- B40: the row under the pointer at a click. Run35: by place when R.spots is set ({row, x, y, w, h} each, in the
+    -- pointer's units: the row drawn under x, y, else none); else R.pointer (false: none, a row: that row), else the
+    -- selected row.
+    function R.under(x, y)
+        if R.spots then
+            for _, sp in ipairs(R.spots) do
+                if x and y and x >= sp.x and x < sp.x + sp.w and y >= sp.y and y < sp.y + sp.h then return sp.row end
+            end
+            return nil
+        end
+        if R.pointer == false then return nil end return R.pointer or R.sel
+    end
     function R.seen() return R.selected() end -- The last read: the fake reads at once.
     function R.tick() R.ticks = R.ticks + 1 end
     function R.filling() return R.up and (R.left or 0) > 0 end
@@ -2797,24 +2807,27 @@ return run('page', {
     -- Mai, the selected row; the pointer had jumped onto the row with no move the list saw). A click acts on the row
     -- under the pointer only: none under it, nothing (no select, no wear). The click that brought SB's window to the
     -- front (left_clicks read nil, then a count) acts on nothing for EquipPage.FRONT s.
+    -- Run35 (a click on the VIP Guard row acted on nothing: the list's IsHovered is never true there): the region list
+    -- is asked for the row drawn under the pointer read at the click (region.under(x, y)).
     a_click_acts_only_on_the_row_under_the_pointer = function()
         local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
         L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
         eq(p.sort(), 'custom')
         local mai, vip = R.rows[2], R.rows[1]
-        R.sel, R.pointer = mai, false -- Mai selected; the pointer over no row the list reads.
+        R.spots = {{row = vip, x = 300, y = 500, w = 1400, h = 120}, {row = mai, x = 300, y = 620, w = 1400, h = 120}}
+        R.sel, s.mouse = mai, {900, 1500} -- Mai selected; the pointer below the rows.
         s.now = 0.1; p.tick()
         local wears = #s.wears
         eq(p.click('left'), true) eq(#s.wears, wears, 'no row under the pointer: nothing worn')
         eq(count(s.logs, 'equip: a click on the custom page acts on nothing: no row under the pointer (B40)'), 1)
-        R.pointer = vip
+        s.mouse = {900, 560} -- On VIP Guard.
         p.click('left')
         eq(#s.wears, wears, 'the worn VIP Guard row clicked: taken off, Mai never worn')
         eq(s.offs, 1, 'the row under the pointer acted (VIP Guard off)')
         -- SB's window behind another one, then a click brings it to the front.
         s.clicking = true; s.now = 1; p.tick()
         s.clicking = nil; s.now = 2; p.tick()
-        R.pointer = mai
+        s.mouse = {900, 680} -- On Mai.
         p.click('left')
         eq(#s.wears, wears, 'away: nothing') eq(s.offs, 1)
         s.clicking = true; s.now = 3; p.tick()
