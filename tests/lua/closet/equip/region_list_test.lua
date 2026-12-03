@@ -896,6 +896,41 @@ return run('region_list', {
         ok(log:find('1 Image_Icon ? v0 c0.10,0.10,0.10,1.00 tint nil brush Texture2D', 1, true), log)
         Debug.on = false
     end,
+    -- Stars: an entry's first walk costs (2 to 4 ms in game, 3 ms a walk here): a tick stops at RegionList.BUDGET after
+    -- one entry; the next ticks read on (no rest) until every drawn entry hid its stars.
+    the_star_walks_spread_over_ticks = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local now = 0
+        local r = make(p, {clock = function() return now end})
+        local many = {}
+        for i = 1, 5 do many[i] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many)
+        local lv = ours(p).ListView_Inven
+        local grades, shown = {}, {}
+        for i = 1, 5 do
+            local grade = F.panel('Image_Grade')
+            grade.Brush = {ResourceObject = F.obj('grade_3')}
+            local root = F.panel('Overlay')
+            root:AddChild(grade)
+            local count = root.GetChildrenCount
+            function root:GetChildrenCount() now = now + 0.003; return count(self) end -- A walk's cost.
+            grades[i] = grade
+            shown[i] = F.obj('Entry', {item = lv.items[i], IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+        end
+        function lv:GetDisplayedEntryWidgets() return shown end
+        local function hidden() local n = 0 for _, g in ipairs(grades) do if g.vis == 2 then n = n + 1 end end return n end
+        local most, before, ticks = 0, 0, 0
+        while hidden() < 5 and ticks < 40 do
+            now = now + 0.05; r.tick(true); ticks = ticks + 1
+            most = math.max(most, hidden() - before)
+            before = hidden()
+        end
+        eq(hidden(), 5, 'every entry in the end (' .. ticks .. ' ticks)')
+        ok(most <= 1, most .. ' entries walked in one tick')
+    end,
     -- Perf round 18 (run35: region 0.1 KB a pass idle on the Custom list): our list's and ListView's full names are
     -- checked once a RegionList.NAMED s (1 s), not each tick.
     still_ticks_read_full_names_once_a_second = function()

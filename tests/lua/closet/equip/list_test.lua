@@ -1767,6 +1767,41 @@ return run('list', {
     -- on it) while the closet dressed Lily in Cindy; Space on a CNS row did not move the badge. The comrade's closet
     -- outfit is the worn one: our row badged, SB's badge off, the list opens on our row (once a list open); a mark
     -- moves the badge at once (the drawn entries made again); the closet outfit off gives SB's badge back.
+    -- Stars: an entry's first walk costs (2 to 4 ms in game, 3 ms here): the next entry waits for the next read once
+    -- the time so far and the last walk reach List.BUDGET; the next reads go on, still ones too.
+    the_star_walks_spread_over_reads = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock, List.BUDGET = function() return t end, BUDGET
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(1, 9), focused = 5})
+            local l = List.new({master = function() return p.master end, log = function() end,
+                pass = function() return pass end, rows = function() return F.rows(5) end})
+            local function read(still) pass = pass + 1; t = t + 0.05; l.tick(still) end
+            read() read()
+            eq(ours(p.lv), 5)
+            local grades, shown = {}, {}
+            for i = 2, 6 do
+                local grade = F.panel('Image_Grade')
+                grade.Brush = {ResourceObject = F.obj('grade_3')}
+                local root = F.panel('Overlay')
+                root:AddChild(grade)
+                local count = root.GetChildrenCount
+                function root:GetChildrenCount() t = t + 0.003; return count(self) end -- A walk's cost.
+                grades[#grades + 1] = grade
+                shown[#shown + 1] = F.obj('Entry', {item = p.lv.items[i], IsHovered = function() return false end,
+                    WidgetTree = F.obj('WidgetTree', {RootWidget = root})})
+            end
+            function p.lv:GetDisplayedEntryWidgets() return shown end
+            local function hidden() local n = 0 for _, g in ipairs(grades) do if g.vis == 2 then n = n + 1 end end return n end
+            read()
+            eq(hidden(), 1, 'one walk a read')
+            for _ = 1, 10 do read(true) end
+            eq(hidden(), 5, 'the still reads go on')
+        end)
+        List.clock, List.BUDGET = clock, math.huge
+        if not good then error(why, 0) end
+    end,
     a_comrade_list_opens_on_its_worn_closet_outfit = function()
         F.reset()
         local items = sb(3, 9)

@@ -907,19 +907,26 @@ function RegionList.new(o)
         if k and ok and List.picture(icon,placeholder(k.row)) then List.lit(entry,icon,lk,log) end
     end
     -- Stars (closet/equip/list.lua List.stars): each drawn entry of our list hides SB's grade stars once a set of drawn
-    -- entries (cur.gen); one line a Lua load says how many star Images an entry had.
+    -- entries (cur.gen); one line a Lua load says how many star Images an entry had. true while entries are left.
     local function unstar(lv)
         cur.starred=cur.starred or {}
+        local t0,last=clock(),nil
         for _,e in ipairs(displayed(lv)) do
             local at=address_of(e)
             if at~=nil and cur.starred[at]~=cur.gen then
+                -- An entry's first walk is about 2 to 4 ms: the next entry waits for the next tick once the time so far
+                -- and the last entry's reach RegionList.BUDGET.
+                local t1=clock()
+                if last and t1-t0+last>=RegionList.BUDGET then return true end
                 cur.starred[at]=cur.gen
                 local _,found=List.stars(e,true)
+                last=clock()-t1
                 once(found>0 and ("region list: SB's grade stars hidden on our entries (%d Image(s) an entry)"):format(
                     found) or "region list: no grade_<n> Image in our entry: SB's stars stay (coop closet debug on "..
                     'dumps it)')
             end
         end
+        return false
     end
     -- Rows put in once our ListView exists; the row under the cursor in SB's detail panel. After a scroll the entry
     -- widgets SB's list reuses drew the old row's text over the new one (game check of 1f93a90): a scroll makes them
@@ -1040,8 +1047,13 @@ function RegionList.new(o)
             if not fine then once('region list: the selected entry not named: '..tostring(e)) end
             fine,e=pcall(light,lv)
             if not fine then once('region list: our picture not lit on the selected entry: '..tostring(e)) end
-            fine,e=pcall(unstar,lv)
-            if not fine then once("region list: SB's stars not hidden: "..tostring(e)) end
+            -- A tick that put rows in, read icons or made the entries again hides no stars; entries left keep the
+            -- next ticks reading (no rest).
+            if not busy then
+                fine,e=pcall(unstar,lv)
+                if not fine then once("region list: SB's stars not hidden: "..tostring(e)) end
+                if fine and e then cur.calm=false end
+            end
         end
         local row=self.selected()
         if last_hover==false then cur.calm=false end -- No entry drawn yet: the next tick reads them.

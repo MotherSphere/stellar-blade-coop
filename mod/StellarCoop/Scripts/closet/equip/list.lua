@@ -663,24 +663,39 @@ function List.new(o)
             end
         end
     end
-    -- Stars (List.stars): on a new set of drawn entries each entry of our row hides SB's grade stars and each entry of
-    -- SB's row gets back what was Hidden there. One line a Lua load says how many star Images our entry had.
-    local function star_entries(shown)
+    -- Stars (List.stars): on a new set of drawn entries (star_q) each entry of our row hides SB's grade stars and each
+    -- entry of SB's row gets back what was Hidden there. An entry's first walk is about 2 to 4 ms: the next entry
+    -- waits for the next read once the time so far and the last entry's reach List.BUDGET (star_i). One line a Lua load says how many star Images our
+    -- entry had.
+    local star_q,star_i={},1
+    local function star_step()
         local found,lib=pcall(U.find,ENTRY_LIB)
-        if not (found and lib) then return end
-        for _,e in ipairs(shown) do
+        if not (found and lib) then star_i=#star_q+1; return end
+        local t0,last=List.clock(),nil
+        while star_i<=#star_q do
+            local t1=List.clock()
+            if last and t1-t0+last>=List.BUDGET then return end
+            local e=star_q[star_i]
+            star_i=star_i+1
             local ok,it=pcall(item_of,lib,e)
             if ok and it then
                 local mine=ours(it)
-                local _,n=List.stars(e,mine)
-                local said=n>0 and 'stars_said' or 'stars_none_said'
+                local _,g=List.stars(e,mine)
+                local said=g>0 and 'stars_said' or 'stars_none_said'
                 if mine and not List[said] then
                     List[said]=true
-                    log(n>0 and ("equip: SB's grade stars hidden on our rows' entries (%d Image(s) an entry)"):format(n)
+                    log(g>0 and ("equip: SB's grade stars hidden on our rows' entries (%d Image(s) an entry)"):format(g)
                         or "equip: no grade_<n> Image in our row's entry: SB's stars stay (coop closet debug on dumps it)")
                 end
             end
+            last=List.clock()-t1
         end
+    end
+    local function stars_go() -- A raise ends this set's step, said once a Lua load.
+        local fine,e=pcall(star_step)
+        if fine then return end
+        star_i=#star_q+1
+        if not List.stars_failed then List.stars_failed=true; log("equip: SB's stars: "..tostring(e)) end
     end
     local function name_rows(lv,sb,k)
         local changed=false
@@ -717,7 +732,8 @@ function List.new(o)
         -- Perf round 14 (run33: l_names 0.5 KB a pass on the idle Drone list, its drawn entries read at each list
         -- read): a still read over the same rows (the split's memo kept) reads no drawn entry. A scroll is input; SB's
         -- rebuild or our fill makes a new memo. A walk or icon read a budget stopped still reads them.
-        if still_read and not changed and nm_memo==memo and walk_i>#walk_q and not (filled and icons_left) then
+        if still_read and not changed and nm_memo==memo and walk_i>#walk_q and not (filled and icons_left)
+            and star_i>#star_q then
             if not List.still_said then
                 List.still_said=true
                 log('equip: still list reads read no drawn entry and keep the hover over the same rows (perf round 14)')
@@ -735,11 +751,13 @@ function List.new(o)
         if same and not changed then
             if walk_i<=#walk_q then walk_step() end -- The walks a budget stopped go on.
             if filled and icons_left then icons_ahead(lv,shown) end -- The reads a budget stopped go on.
+            if star_i<=#star_q then stars_go() end -- The stars a budget stopped go on.
             return
         end
         lit_due=true -- B42: the selected entry looked at again.
-        local fine,e=pcall(star_entries,shown)
-        if not fine and not List.stars_failed then List.stars_failed=true; log("equip: SB's stars: "..tostring(e)) end
+        star_q,star_i={},1
+        for i,e in ipairs(shown) do star_q[i]=e end
+        stars_go()
         if keyed[k or false] then
             walk_q,walk_i={},1
             for i,e in ipairs(shown) do walk_q[i]=e end
@@ -1572,6 +1590,7 @@ function List.new(o)
         aimed,marked,gone=false,false,nil
         sel_id,rf=nil,{n=0,at=-math.huge}
         lk,lit_due={lit={},till=-math.huge},false -- No engine call: the master and its entries may be freed.
+        star_q,star_i={},1
     end
     -- Our rows out of SB's live list, its detail panel's visibility back, then forget.
     function self.stop()
