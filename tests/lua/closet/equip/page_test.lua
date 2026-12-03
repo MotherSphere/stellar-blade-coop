@@ -5061,7 +5061,7 @@ return run('page', {
         same(line, {{h.leave, 'Negative', id = 'leave'}, {h.reset, 'UI_RightThumbstick', id = 'reset'},
             {h.light, 'UI_DPad_Right', id = 'light'}, {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
             {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick'}, {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick'},
-            {h.bright_hold, 'UI_FaceButton_Left', id = 'bright'}}, 'right to left: Leave first')
+            {h.bright_hold, 'UI_FaceButton_Left', id = 'bright', short = h.bright}}, 'right to left: Leave first')
         eq(h.rotate .. '/' .. h.zoom, 'Rotate/Zoom') eq(h.pan, 'Pan/Height')
         eq(h.bright_hold, 'Hold + triggers: Brightness', 'no Zoom hint on the triggers any more')
         eq(h.camera, 'Camera/Lighting')

@@ -1916,7 +1916,8 @@ function EquipPage.new(o)
             if not cam_on then return {{h.camera,'UI_LeftThumbstick',id='camera'}} end
             -- B20: in an order that fills two rows (closet/equip/hints_test.lua the_busiest_lines_take_the_fewest_rows).
             -- Schizo 3 Dec 2026: the right stick turns and zooms, LT held + the right stick pans and raises.
-            return {{h.bright_hold,'UI_FaceButton_Left',id='bright'},{h.rotate..'/'..h.zoom,'UI_RightThumbstick'},
+            -- Review of 3e1797be: Brightness is the short label (Hints.layout S2). Without it fi, pl and ru took three rows.
+            return {{h.bright_hold,'UI_FaceButton_Left',id='bright',short=h.bright},{h.rotate..'/'..h.zoom,'UI_RightThumbstick'},
                 {h.pan,'UI_LeftTrigger','UI_RightThumbstick'},
                 {h.move,'UI_FaceButton_Left','UI_RightThumbstick'},{h.light,'UI_DPad_Right',id='light'},
                 {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative',id='leave'}}

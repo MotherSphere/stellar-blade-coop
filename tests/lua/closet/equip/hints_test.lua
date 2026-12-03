@@ -130,7 +130,7 @@ return run('hints', {
                     {h.preview, 'UI_SpecialLeft'}},
                 salon_keys = {bar, {h.colour, 'None', key = 'F', short = h.colour_short},
                     {h.preview, 'None', key = 'P'}},
-                camera_pad = {0, {custom, 'UI_FaceButton_Top'}, {h.bright_hold, 'UI_FaceButton_Left'},
+                camera_pad = {0, {custom, 'UI_FaceButton_Top'}, {h.bright_hold, 'UI_FaceButton_Left', short = h.bright},
                     {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick'}, {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick'},
                     {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right'},
                     {h.reset, 'UI_RightThumbstick'}, {h.leave, 'Negative'}},
@@ -156,6 +156,21 @@ return run('hints', {
                     local real = function(x) return width(x) * (x.key and 0.86 or 0.77) end
                     local at2 = Hints.layout(line, {width = real, bar = 0})
                     eq(at2.rows, 2, name .. ': two rows') eq(at2.over, false, name)
+                end
+                -- Review of 3e1797be: the pad's camera line (closet/equip/page.lua pace.camera_items) took three rows in
+                -- fi, pl and ru (pt and pt-BR with the Sort hint) at those widths. Two rows in every language, with and
+                -- without the Sort hint (a region page has none). de, fr and nl took three with it before 3e1797be.
+                if name == 'camera_pad' then
+                    for _, f in ipairs({0.71, 0.77}) do
+                        local real = function(x) return width(x) * (x.key and 0.86 or f) end
+                        for _, sort in ipairs({true, false}) do
+                            local l2 = sort and line or {table.unpack(line, 1, #line - 1)} -- The Sort hint is last.
+                            local at2 = Hints.layout(l2, {width = real, bar = 0})
+                            local most = (sort and (lang == 'de' or lang == 'fr' or lang == 'nl')) and 3 or 2
+                            ok(at2.rows <= most, lang .. ' camera_pad x' .. f .. (sort and ' with' or ' without') ..
+                                ' the Sort hint: ' .. at2.rows .. ' rows, at most ' .. most)
+                        end
+                    end
                 end
                 if lang == 'en' and name:find('^head') then
                     eq(at.rows, 2, 'the Head page: two rows') eq(at.over, false)
