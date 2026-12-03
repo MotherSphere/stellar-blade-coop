@@ -65,11 +65,11 @@ CnsImport.PIECE_WORDS = {
     {'eyebrow', 'BrowPiercing'}, {'lip piercing', 'LipPiercing'}, {'lip ring', 'LipPiercing'},
     {'lipstick', 'Makeup'}, {'makeup', 'Makeup'}, {'earring', 'EarringL'},
     {'dermal', 'Dermal'}, {'glow', 'Dermal'}, {'leds', 'Dermal'}, {'pubic', 'PubicHair'},
-    {'toenail', 'Toenails'}, {'nails foot', 'Toenails'}, {'nail', 'Fingernails'},
+    {'toenail', 'Toenails'}, {'nails foot', 'Toenails'}, {'nail-foot', 'Toenails'}, {'nail', 'Fingernails'},
     {'tan line', 'TanLines'}, {'tanline', 'TanLines'}, {'oil', 'SkinShine'}, {'tattoo', 'TattooFull'},
-    {'choker', 'Collar'}, {'collar', 'Collar'}, {'necklace', 'Necklace'}, {'neck', 'Collar'},
+    {'choker', 'Collar'}, {'chocker', 'Collar'}, {'collar', 'Collar'}, {'necklace', 'Necklace'}, {'neck', 'Collar'},
     {'harness', 'ChestHardware'}, {'harnais', 'ChestHardware'}, {'garter', 'Garter'}, {'anklet', 'AnkletL'},
-    {'stocking', 'Legs'}, {'tights', 'Legs'}, {'sock', 'Legs'}, {'leggings', 'Legs'},
+    {'stocking', 'Legs'}, {'pantyhose', 'Legs'}, {'tights', 'Legs'}, {'sock', 'Legs'}, {'leggings', 'Legs'},
     {'panties', 'UndergarmentBottom'}, {'panty', 'UndergarmentBottom'}, {'thong', 'UndergarmentBottom'},
     {'boot', 'Shoes'}, {'heel', 'Shoes'}, {'shoe', 'Shoes'}, {'sandal', 'Shoes'}, {'sneaker', 'Shoes'},
     {'glove', 'Gloves'}, {'gauntlet', 'Gloves'}, {'bracer', 'Gloves'}, {'bracelet', 'BraceletL'},
@@ -103,13 +103,18 @@ local function strings(v)
     return out
 end
 
--- The slot a toggle's name suggests, or nil.
-function CnsImport.piece_slot(name)
-    name = (text(name) or ''):lower()
+local function first_word(name)
     for _, pair in ipairs(CnsImport.PIECE_WORDS) do
         if name:find(pair[1], 1, true) then return pair[2] end
     end
     return nil
+end
+
+-- The slot a toggle's name suggests, or nil. The words outside brackets first: 'Hot pants(Offset-cooperate anal
+-- plug)' (TK_REKU251226A) is the pants, not the plug. The whole name only when they name nothing.
+function CnsImport.piece_slot(name)
+    name = (text(name) or ''):lower()
+    return first_word((name:gsub('%b()', ' '))) or first_word(name)
 end
 
 -- True for files Stellar Closet may read: any .dekcns.json except the ones that ship with DekCNS itself

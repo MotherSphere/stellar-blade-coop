@@ -116,6 +116,13 @@ local tests={
         eq(CnsImport.piece_slot('Pussy Piercing'), nil, 'no guess where the place is unclear')
         eq(CnsImport.piece_slot('Pubic Hair'), 'PubicHair') eq(CnsImport.piece_slot('Necklace'), 'Necklace')
         eq(CnsImport.piece_slot('Earrings'), 'EarringL')
+        -- TK_REKU251226A's names: the words outside the brackets first, the bracket text only when they name nothing.
+        eq(CnsImport.piece_slot('Hot pants(Offset-cooperate anal plug)'), 'Pants', 'hot pants are not a plug')
+        eq(CnsImport.piece_slot('(anal plug)'), 'AnalPlug', 'the bracket text when nothing is outside')
+        eq(CnsImport.piece_slot('Sparkles (Heels)'), 'Shoes', 'the bracket text when the words outside name nothing')
+        eq(CnsImport.piece_slot('Individual Pantyhose'), 'Legs', 'pantyhose is legwear, not a panty')
+        eq(CnsImport.piece_slot('Nail-Foot'), 'Toenails', 'a foot nail is not a fingernail')
+        eq(CnsImport.piece_slot('Chocker'), 'Collar', "the pack's spelling of choker")
         -- Every hint names a slot that exists.
         for _, pair in ipairs(CnsImport.PIECE_WORDS) do ok(Slots.known(pair[2]), pair[2]) end
     end,
