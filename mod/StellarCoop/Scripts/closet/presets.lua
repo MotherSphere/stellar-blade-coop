@@ -43,7 +43,7 @@
 -- as v2. A copy that is not written leaves the file as it is (the presets read in memory, logged once).
 -- o: {store=link.store(Presets.FILE), backup=link.store(Presets.BACKUP), options=closet/options.lua's (variant,
 --     set_variant, words, take), dress=closet/dress.lua's (choices, installed, wear, off), colour=closet/colour.lua's
---     (words, take), shape=closet/shape.lua's (words, take), sb=fn -> text|nil, why (main/boot.lua's M.closet_sb),
+--     (words, take), shape=closet/shape.lua's (words, take), sb=fn -> text|nil, why (closet/native.lua's M.closet_sb),
 --     ponytail=fn -> fit id|nil, why (closet/head/wear.lua's ponytail), log=}.
 local Fits=require('closet.fits')
 local Slots=require('closet.slots')

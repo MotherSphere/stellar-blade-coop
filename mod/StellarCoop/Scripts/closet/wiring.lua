@@ -11,7 +11,7 @@
 -- (M.closet_equip, closet/equip/page.lua, built at main/ui.lua's step equip with the native part loaded (M.link)),
 -- coop closet thumbs (M.closet_thumbs, closet/thumbs.lua), the pack catalogue (M.closet_packs, closet/packs.lua, coop
 -- closet rescan) and the SBO menu's Closet row (M.closet_open, which opens the pause menu on its Equipment page
--- through main/boot.lua's M.pause_open_equip). main/frame.lua runs its restore at the first tick and its tick each
+-- through closet/native.lua's M.pause_open_equip). main/frame.lua runs its restore at the first tick and its tick each
 -- frame; coop off stops it.
 local stopped=false -- M.closet.stop ran: closet_open.shown answers nil, so the SBO menu drops the Closet row.
 local equip -- The Equipment page's parts made in new ({list, salon, studio, model, rows, log, read_parts}), handed to build.equip.
@@ -29,8 +29,12 @@ end
 return {
 uses={'eve','fight.gunmode','online.modes.race'},
 exports={'closet','closet_thumbs','closet_colour','closet_shape','closet_packs','closet_options',
-    'closet_presets','closet_open','closet_equip'},
+    'closet_presets','closet_open','closet_equip',
+    -- The closet's own DLL entry points (closet/native.lua).
+    'pad_bits','pad_levels','held_keys','nav_held','nav_presses','nav_presses_drop','left_clicks',
+    'pause_hold','pause_top','top_presses','pause_sticks','pause_open_equip','closet_sb'},
 new=function(M)
+require('closet.native')(M)
 local print=M.print
 -- Every [CL] line, through main.lua's masking print.
 local function log(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end
@@ -145,7 +149,7 @@ M.closet_shape=shape
 local Presets=require('closet.presets')
 M.closet_presets=Presets.new({store=M.link and M.link.store(Presets.FILE),
     backup=M.link and M.link.store(Presets.BACKUP),options=options,dress=M.closet,colour=colour,shape=shape,
-    -- SB's equipped suit, hair, earring and face accessory (main/boot.lua's M.closet_sb, read only).
+    -- SB's equipped suit, hair, earring and face accessory (closet/native.lua's M.closet_sb, read only).
     sb=function() if M.closet_sb then return M.closet_sb() end return nil,'no native part' end,
     ponytail=head.ponytail, -- Her ponytail as shown: SB's goes into a preset whose look has no ponytail of its own.
     log=log})
@@ -780,10 +784,10 @@ M.closet_packs.once=function(wait)
     return ready
 end
 -- The SBO menu's Closet row (ui/kit/hub_online.lua's has.closet, main/ui.lua) and coop closet menu: open closes the
--- SBO menu, then the next closet tick (the game thread) asks main/boot.lua's M.pause_open_equip once for the pause menu
--- on its Equipment page. 'opened' (SB took the request; its next UI tick may still refuse, SB's own behaviour) and
--- 'shown' (the open menu now on Equipment) tell nothing; any other answer, or no
--- export, tells closet.equip.no_open. shown answers true until coop off's M.closet.stop.
+-- SBO menu, then the next closet tick (the game thread) asks closet/native.lua's M.pause_open_equip once for the pause
+-- menu on its Equipment page. 'opened' (SB took the request; its next UI tick may still refuse, SB's own behaviour) and
+-- 'shown' (the open menu now on Equipment) tell nothing; any other answer, or no export, tells closet.equip.no_open.
+-- shown answers true until coop off's M.closet.stop.
 local open_asked=false
 M.closet_open={shown=function() if not stopped then return true end end,
     open=function()
@@ -874,17 +878,18 @@ end,
 build={
 -- The Equipment page's controller (closet/equip/page.lua) over the parts new made: hover, select, wear and favourite
 -- on our rows and tiles; main/input.lua's pad_event and main/keys.lua's binds hand it their words while it shows.
--- R3 and the D-pad Right press come from main/boot.lua's pad_bits and coop_held (M.wheel_reads.held), the arrow
--- presses on a closet page from its nav_presses, the left clicks there from its left_clicks. The native hold
--- on SB's input goes through its M.pause_hold. The closet's pages (closet/equip/page_model.lua over the four layers,
--- presets, thumbs and the studio) show on a ui/kit/online_page.lua page in the paused pause menu; their notices go
--- through M.tell. The studio camera and lights (closet/equip/camera.lua) write the studio actor, keep their preset in
--- coop-closet-studio.txt and read main/boot.lua's pad bits and levels, held keys and mouse wheel and the kit's mouse.
+-- R3 and the D-pad Right press come from closet/native.lua's pad_bits and main/boot.lua's coop_held
+-- (M.wheel_reads.held), the arrow presses on a closet page from its nav_presses, the left clicks there from its
+-- left_clicks. The native hold on SB's input goes through its M.pause_hold. The closet's pages
+-- (closet/equip/page_model.lua over the four layers, presets, thumbs and the studio) show on a ui/kit/online_page.lua
+-- page in the paused pause menu; their notices go through M.tell. The studio camera and lights
+-- (closet/equip/camera.lua) write the studio actor, keep their preset in coop-closet-studio.txt and read
+-- closet/native.lua's pad bits and levels and held keys, main/boot.lua's mouse wheel and the kit's mouse.
 equip=function(M,Ui)
     -- SB's own list close for Back on the Custom list (native/src/closet/equip_hold.h close_verdict), the closet's own
     -- export (Schizo 1 Dec 2026): 'asked' (SB's next Equipment tick closes its list), 'off' (not the pinned game build,
     -- coop off, or after its fault), or nil and why (an older DLL, no native part). How many of two arguments come back
-    -- is the answer, as main/boot.lua's M.pause_hold.
+    -- is the answer, as closet/native.lua's M.pause_hold.
     local function list_close(M)
         local f,no=nil,'no native part'
         if M.folder and package and package.loadlib then

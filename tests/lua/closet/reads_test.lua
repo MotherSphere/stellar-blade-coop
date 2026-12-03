@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- The closet's native input reads (closet/reads.lua): reads shaped as main/boot.lua's (1024 and 390 arguments
+-- The closet's native input reads (closet/reads.lua): reads shaped as closet/native.lua's (1024 and 390 arguments
 -- through select), each frame on a fresh Lua thread as UE4SS's frame callback runs. The mod holds no coroutine
 -- (tests/lua/online/partner/puppet_test.lua), so the reads run on that thread: an idle frame inside REST s of a read at
 -- rest makes no native call and its stack does not grow (11.3 KB a pass in). The reads that do not
@@ -12,7 +12,7 @@ local Reads=require('closet.reads')
 local zeros={}
 for i=1,1024 do zeros[i]=0 end
 local function sink(...) return select('#',...) end
--- main/boot.lua's shapes: the bits are how many arguments come back.
+-- closet/native.lua's shapes: the bits are how many arguments come back.
 local function boot(calls)
     local B={}
     local function count(k) calls[k]=(calls[k] or 0)+1 end

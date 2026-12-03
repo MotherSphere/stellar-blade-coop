@@ -61,7 +61,7 @@
 -- stays and goes on again at the next tick. A studio that changed (by full name) is read again. The first engine
 -- error logs once.
 -- o: {studio=fn -> actor|nil, store (save, load, clear; nil: no file), pad_bits=fn -> bits (1 X: Square, 2 L3),
--- pad_levels=fn -> right stick x, y, LT, RT, left stick x, y (main/boot.lua's; the left stick is never read here),
+-- pad_levels=fn -> right stick x, y, LT, RT, left stick x, y (closet/native.lua's; the left stick is never read here),
 -- held_keys=fn -> bits (1 right mouse, 2 middle, 4 Shift, 8 I, 16 J, 32 K, 64 L, 512 left mouse), mouse_wheel=fn ->
 -- notches since the last call, pointer=fn -> x, y, log}
 -- shot(): the studio's CineCamera for closet/thumbs.lua's snap and make: {at=its world location, look=LOOK cm along
@@ -757,7 +757,7 @@ function Cam.new(o)
         end
         if not loaded then load() end
         local bits=o.pad_bits and o.pad_bits() or 0
-        local now=bits//2%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
+        local now=bits//2%2 -- L3 [R closet/native.lua M.pad_bits: 2 L3]
         if now==1 and l3==0 then set_mode(not on) end
         l3=now
         local sx,sy,l,r=0,0,0,0
@@ -766,8 +766,8 @@ function Cam.new(o)
         sx,sy,l,r=dead(sx),dead(sy),dead(l),dead(r)
         local aiming=false -- A held input moved the light this tick (the file waits until it stops).
         if on then
-            if held(bits,1) then -- Square (pad X) held [R main/boot.lua M.pad_bits: 1 X]: the triggers step the factor
-                -- and the right stick moves the light (X around her, Y up and down). Square wins over LT.
+            if held(bits,1) then -- Square (pad X) held [R closet/native.lua M.pad_bits: 1 X]: the triggers step the
+                -- factor and the right stick moves the light (X around her, Y up and down). Square wins over LT.
                 if not square then square=true; log('camera: Square held') end
                 if pr and not rt then step(1) end
                 if pl and not lt then step(-1) end
@@ -783,7 +783,7 @@ function Cam.new(o)
             local ky=(held(keys,8) and 1 or 0)-(held(keys,32) and 1 or 0) -- I up, K down.
             move(kx*Cam.SLIDE*dt,ky*Cam.SLIDE*dt)
         end
-        local rmb,mmb,lmb=held(keys,1),held(keys,2),held(keys,512) -- 512 left mouse [R main/boot.lua]
+        local rmb,mmb,lmb=held(keys,1),held(keys,2),held(keys,512) -- 512 left mouse [R closet/native.lua]
         if lmb then top=truth(top); lmb=top end
         local x,y
         if (rmb or mmb or lmb) and o.pointer then x,y=o.pointer() end

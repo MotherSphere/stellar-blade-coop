@@ -1199,14 +1199,14 @@ local tests = {
         eq(holds[#holds], 1) eq(p.inven.vis, 2, 'SB list Hidden') eq(p.main.vis, 2) eq(given.page_up, true)
         M.closet.tick()
         eq(p.inven.vis, 2, 'still Hidden') eq(F.count('AddItem'), 3, 'the list keeps its state: no refill')
-        -- The native arrow presses (main/boot.lua's M.nav_presses) walk the page's rows; the open dropped the older
+        -- The native arrow presses (closet/native.lua's M.nav_presses) walk the page's rows; the open dropped the older
         -- ones (M.nav_presses_drop).
         eq(given.drops, 1, 'dropped at the open')
         M.nav_presses = function() return 1, 2 end
         M.closet.tick()
         M.nav_presses = nil
         eq(given.navs, 'up down down ', 'one row a press')
-        -- The native left clicks (main/boot.lua's M.left_clicks) press the row under the mouse, one press a click.
+        -- The native left clicks (closet/native.lua's M.left_clicks) press the row under the mouse, one press a click.
         M.left_clicks = function() return 2 end
         M.closet.tick()
         M.left_clicks = nil

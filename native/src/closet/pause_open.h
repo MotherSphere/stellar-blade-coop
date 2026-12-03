@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // The SBO menu's Closet row opens SB's pause menu on its Equipment page (tab 1), where Stellar Closet lives
-// (closet/wiring.lua's closet_open, main/boot.lua's M.pause_open_equip, closet/pause_open_game.inc's call).
+// (closet/wiring.lua's closet_open, closet/native.lua's M.pause_open_equip, closet/pause_open_game.inc's call).
 // SB's pause key opens the menu through FUN_141fca5c0(UI manager): it builds a 0x80-byte request on its stack (vtable
 // 0x145c0f6a0 at +0, zero but the tab at +0x18, which is the GameMenu_OpenShortCut setting, 1 by default) and calls
 // FUN_141fcaa50(manager, &request, 0, 0, 0) at 0x141fca8d7, with no destructor after. FUN_141fcaa50 opens nothing: it

@@ -11,7 +11,7 @@
 using namespace coop::pause_open;
 
 int main() {
-  // The codes coop_pause_open_equip hands Lua as its result count (main/boot.lua's M.pause_open_equip).
+  // The codes coop_pause_open_equip hands Lua as its result count (closet/native.lua's M.pause_open_equip).
   static_assert(int(Open::opened) == 1 && int(Open::shown) == 2 && int(Open::locked) == 3 && int(Open::off) == 4);
   // plan(logic, entry, current, lock, playing, pending, pending tab). No pause menu entry, the client playing, no
   // request waiting: SB's request is asked for.

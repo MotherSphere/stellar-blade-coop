@@ -1788,7 +1788,8 @@ return run('page', {
         t.page, S.up = nil, true
         q.tick() eq(B2.ticks, 0, 'not on the Hair Salon')
     end,
-    -- The native hold (main/boot.lua's M.pause_hold) goes back to 0 on forget, stop, the menu closing and a tab change.
+    -- The native hold (closet/native.lua's M.pause_hold) goes back to 0 on forget, stop, the menu closing
+    -- and a tab change.
     forget_drops_the_hold = function()
         local p, s, _, S = make({})
         p.tick()

@@ -210,7 +210,7 @@ return run('camera', {
     -- page) the right stick moves nothing of ours (SB's own right stick turn and zoom paused natively by the page).
     the_right_stick_turns_and_zooms_lt_held_pans = function()
         local cam, s = make()
-        s.levels = {1, 1, 0, 0, 0, 0} -- The right stick (main/boot.lua's 1st and 2nd levels).
+        s.levels = {1, 1, 0, 0, 0, 0} -- The right stick (closet/native.lua's 1st and 2nd levels).
         for _ = 1, 10 do cam.tick(0.1) end
         near(pan(s), 0, 'mode off') near(height(s), 0) near(yaw(s), 0) near(zoom(s), 0)
         cam.toggle()

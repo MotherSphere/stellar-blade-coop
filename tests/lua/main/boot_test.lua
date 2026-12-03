@@ -1342,7 +1342,7 @@ do
     assert(pe.calls==0 and pp.calls==0 and ps.calls==0 and pa.calls==0)
 end
 pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
--- The closet's hold (main/boot.lua's M.pause_hold): one export a level, 0 off, 1 all, 2 camera, 3 pick, each called
+-- The closet's hold (closet/native.lua's M.pause_hold): one export a level, 0 off, 1 all, 2 camera, 3 pick, each called
 -- with 2 arguments; 1 back is 'set', 2 'off', any other count nil and why. An older DLL without them: nil and why, nothing
 -- called.
 ;(function()
@@ -1398,7 +1398,7 @@ pe.missing,pp.missing,ps.missing,pa.missing=false,false,false,false
     assert(word==nil and why=='the native part has no coop_equip_sticks_on (not exported)',tostring(why))
     eh.missing=false
 end)()
--- pause_open_equip_maps_the_answers (main/boot.lua's M.pause_open_equip): coop_pause_open_equip called with 4
+-- pause_open_equip_maps_the_answers (closet/native.lua's M.pause_open_equip): coop_pause_open_equip called with 4
 -- arguments; 1 back is 'opened', 2 'shown', 3 'locked', 4 'off', any other count nil and why. An older DLL without it:
 -- nil and why, nothing called.
 ;(function()
@@ -1428,8 +1428,8 @@ end)()
     po.missing=false
 end)()
 
--- closet_sb_reads_the_text (main/boot.lua's M.closet_sb): coop_closet_sb called with 129 arguments until it answers 1;
--- each answer before is 1 + a character. Off (0 back): nil and why. An older DLL without it: nil and why.
+-- closet_sb_reads_the_text (closet/native.lua's M.closet_sb): coop_closet_sb called with 129 arguments until it
+-- answers 1; each answer before is 1 + a character. Off (0 back): nil and why. An older DLL without it: nil and why.
 ;(function()
     local Loader=require('main.loader')
     local run=Loader.run

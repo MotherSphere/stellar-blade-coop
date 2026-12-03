@@ -321,6 +321,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'closet/equip/buttons', 'closet/equip/region_list', 'closet/equip/detail',
                               'closet/equip/camera', 'closet/equip/hints', 'closet/equip/names', 'closet/equip/comrades',
                               'closet/equip/frame_guide', 'closet/equip/layout', 'closet/equip/sb_tile',
+                              'closet/equip/widget', 'closet/native',
                               'closet/cache/index', 'closet/debug', 'closet/pace', 'closet/reads', 'closet/timer',
                               'world/maps/sboxion/npcs/npcs',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',

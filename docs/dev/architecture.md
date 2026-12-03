@@ -22,11 +22,10 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
   - `coop_stick`, `coop_held` and `coop_fkey`, exported functions that the emote wheel (`ui/kit/wheel.lua`) calls each
     frame while it is open: the right stick's 5 degree sector at the pads' last read, whether D-pad Left is held, and
     the lowest F-key held (`GetAsyncKeyState`). Each answers how many of its arguments it hands back (73, 2 and 13
-    arguments), with its last value when no window of the game's is in front. With the hooks as the pad source
-    `coop_stick` and `coop_held` answer 73 and 2 ("not in front") after each change of focus until the next fresh
-    D-pad press (`PadFocus::cancels`, so a wheel held across it closes and plays nothing), else the real read
-    (`pad_reads_live`). They read no game memory.
-  - `coop_padbits` and `coop_levels`, exported functions for the closet's pad reads (`main/boot.lua`'s `M.pad_bits`
+    arguments), with its last value when no window of the game's is in front. `coop_stick` and `coop_held` answer 73
+    and 2 ("not in front") while another window is in front, and after each change of focus until the next fresh
+    D-pad press (`PadFocus::cancels`, so a wheel held across it closes and plays nothing). They read no game memory.
+  - `coop_padbits` and `coop_levels`, exported functions for the closet's pad reads (`closet/native.lua`'s `M.pad_bits`
     and `M.pad_levels`): X, L3 and R3 held as `1 +` bits (1 X, 2 L3, 4 R3; 8 arguments). Six levels come one a call in
     turn as `1 + 65 * which + level` (390 arguments), so each answer says which it is: the right stick's x and y, the
     left and right triggers, the left stick's x and y (which 0 to 5). Lua makes six calls a read. The studio camera
@@ -34,8 +33,8 @@ Stellar Blade Online has two parts, both in the mod folder `Mods/StellarCoop/`:
     (Square) held, for the light's intensity, in its camera mode only. Not in front: nothing held, at rest. They read
     no game memory.
   - `coop_keys`, `coop_nav` and `coop_wheel`, exported functions for the closet's keyboard and mouse reads
-    (`main/boot.lua`'s `M.held_keys`, `M.nav_held` and `M.mouse_wheel`): the keys and mouse buttons the closet camera
-    holds as `1 +` bits (right mouse, middle mouse, Shift, I, J, K, L, U, O; 512 arguments) and the menu's held up and
+    (`closet/native.lua`'s `M.held_keys` and `M.nav_held`, `main/boot.lua`'s `M.mouse_wheel`): the keys and mouse
+    buttons the closet camera holds as `1 +` bits (right mouse, middle mouse, Shift, I, J, K, L, U, O; 512 arguments) and the menu's held up and
     down keys as `1 +` bits (4 arguments), both from `GetAsyncKeyState`, then the mouse wheel's whole notches since the
     last call as `65 +` notches (-64 to 64; 130 arguments). Not in front: nothing held, no notch. Their code is in
     `native/src/closet/`.

@@ -9,14 +9,14 @@
 --     closet=M.closet (choices, wear, off), presets=M.closet_presets (save, choices, fav, is_fav),
 --     thumbs=M.closet_thumbs (run, snap, clear),
 --     pause_page=fn -> the pause menu's tab or nil, pad_bits=fn -> X/L3/R3/Back bits (4 R3, 8 Back), dpad_held=fn -> coop_held's
---     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (main/boot.lua's M.pause_hold), log, clock,
+--     answer (3 D-pad Right alone), pause_hold=fn(n) -> 'set'|'off'|nil (closet/native.lua's M.pause_hold), log, clock,
 --     page_model=closet/equip/page_model.lua's, master=fn -> the pause menu (M.pause_tab.master) or nil,
 --     words, guide_words, theme, pointer, sound (ui/kit/online_page.lua's inputs), online_page=nil (the kit's),
---     nav_presses=fn -> the Up and Down arrow presses since the last call (main/boot.lua's M.nav_presses) or nil,
+--     nav_presses=fn -> the Up and Down arrow presses since the last call (closet/native.lua's M.nav_presses) or nil,
 --     nav_drop=fn (M.nav_presses_drop: every press counted so far forgotten, the left clicks too) or nil,
---     left_clicks=fn -> the left mouse button presses since the last call (main/boot.lua's M.left_clicks) or nil,
---     held_keys=fn -> main/boot.lua's M.held_keys bits (512 left mouse) or nil, nav_held=fn -> M.nav_held bits (4 left,
---     8 right) or nil, pad_levels=fn -> M.pad_levels or nil (a closet page's slider drag and held repeat),
+--     left_clicks=fn -> the left mouse button presses since the last call (closet/native.lua's M.left_clicks) or nil,
+--     held_keys=fn -> closet/native.lua's M.held_keys bits (512 left mouse) or nil, nav_held=fn -> M.nav_held bits
+--     (4 left, 8 right) or nil, pad_levels=fn -> M.pad_levels or nil (a closet page's slider drag and held repeat),
 --     read_parts=fn(fit) (closet/head/parts.lua's read: a hair's parts before its options page) or nil,
 --     buttons=closet/equip/buttons.lua's (our Exterior buttons) or nil, region_list=closet/equip/region_list.lua's or
 --     nil, cam=closet/equip/camera.lua's or nil,
@@ -26,8 +26,8 @@
 --     costume on its list: closet/comrade_world.lua seeks Lily again) or nil,
 --     pad_device=fn -> true while SB reads a pad, or nil,
 --     custom_rows=fn -> Rows.list rows of the Custom sort (the custom outfits) or nil, pause_top=fn(on) ->
---     'set'|'off'|nil (main/boot.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call or
---     nil, pause_sticks=fn(on) -> 'set'|'off'|nil (main/boot.lua's M.pause_sticks),
+--     'set'|'off'|nil (closet/native.lua's M.pause_top), top_presses=fn -> SB's kept sort presses since the last call
+--     or nil, pause_sticks=fn(on) -> 'set'|'off'|nil (closet/native.lua's M.pause_sticks),
 --     list_close=fn -> 'asked'|'off'|nil, why (closet/wiring.lua's coop_equip_list_close: SB's own list close) or nil,
 --     room=fn -> true while the closet pass so far leaves room for the rested row's studio wear (none: always)}
 -- EquipPage.new(o) -> {shown, showing, sorting, pad, key, click, tick, forget, stop, filter, sort, hold}
@@ -2119,8 +2119,9 @@ function EquipPage.new(o)
         elseif t[1]=='name' then open(function() pm.open_name(t[2]) end,pm.pressed())
         elseif t[1]=='confirm' then open(function() pm.open_confirm(t[2]) end,pm.pressed()) end
     end
-    -- The direction held now for a slider's repeat: the keys (nav_held: 4 left, 8 right [R main/boot.lua coop_nav]),
-    -- the D-pad (h, coop_held: 1 Left alone, 3 Right alone) or the left stick's x past half (pad_levels' fifth).
+    -- The direction held now for a slider's repeat: the keys (nav_held: 4 left, 8 right
+    -- [R closet/native.lua coop_nav]), the D-pad (h, coop_held: 1 Left alone, 3 Right alone) or the left stick's x
+    -- past half (pad_levels' fifth).
     local function held_dir(h)
         local n=o.nav_held and o.nav_held() or 0
         local x=0
@@ -3087,7 +3088,7 @@ function EquipPage.new(o)
             -- in these laps (page_test's idle grid bounds).
             lap('f_sb')
             local bits=o.pad_bits and o.pad_bits() or 0
-            local r=(bits//4)%2 -- R3 [R main/boot.lua M.pad_bits: 4 R3]
+            local r=(bits//4)%2 -- R3 [R closet/native.lua M.pad_bits: 4 R3]
             local h=o.dpad_held and o.dpad_held() or 0
             -- Measured in game (every grid read frame of each minute came 'from input or a wait'): coop_held's 2
             -- means no D-pad read (no window of SB's in front, or a change of focus with no fresh D-pad press since
@@ -3153,8 +3154,8 @@ function EquipPage.new(o)
             -- reads.
             if o.pad_levels and not cam_where() then o.pad_levels() end
             lap('f_reads')
-            local l=(bits//2)%2 -- L3 [R main/boot.lua M.pad_bits: 2 L3]
-            local v=(bits//8)%2 -- Back (View) [R main/boot.lua M.pad_bits: 8 Back]
+            local l=(bits//2)%2 -- L3 [R closet/native.lua M.pad_bits: 2 L3]
+            local v=(bits//8)%2 -- Back (View) [R closet/native.lua M.pad_bits: 8 Back]
             if v==1 and view_bit==0 then save_preset("the pad's View") end
             view_bit=v
             -- The lighting set in Camera/Lighting holds everywhere (Schizo 1 Dec 2026): no page, list or row of ours
