@@ -231,7 +231,10 @@ function Tints.new(o)
 end
 
 -- The world EVE's stock paint. o: {log, fits, dress (closet/dress.lua's: parts, plan), colour (closet/colour.lua's:
--- painter), her=fn -> EVE or nil (default the player pawn when EVE), game_looks (closet/dress.lua's GAME_LOOKS)}. Returns {tick, unpaint, stop}.
+-- painter), her=fn -> EVE or nil (default the player pawn when EVE), game_looks (closet/dress.lua's GAME_LOOKS),
+-- room=fn -> bool (round 21: whether the closet pass has room for a new suit's read; none: always)}. Returns {tick,
+-- unpaint, stop}.
+Tints.ROOM_WAIT=30
 function Tints.world(o)
     local tints=Tints.new({log=o.log,fits=o.fits,label='world stock'})
     -- Read in pcall (main/ui.lua's way): no player, no EVE.
@@ -247,6 +250,7 @@ function Tints.world(o)
     -- The body's and mesh's addresses at the last stock read, the mesh path, that read and its key. Perf round 4 (run18:
     -- about 3.8 KB of garbage a closet pass idle on the grid): a tick on the same body and mesh builds no string or table.
     local sig_b,sig_m,path,parts,key=nil,nil,nil,{},nil
+    local room_waits,room_said=0,false -- Round 21: passes a new suit's read waited for room; its line said.
     local self={}
     -- SB's values back: given back while the body still wears the mesh painted, else only forgotten (a new mesh:
     -- an old material never goes on it).
@@ -267,6 +271,18 @@ function Tints.world(o)
         if not mesh then return self.unpaint() end
         local b,m=Tints.address(body),Tints.address(mesh)
         if b~=sig_b or m~=sig_m then
+            -- Round 21 (run37a 19:18:29.48: 'restore 14.0, packs 1.0, world tint 4.0, lily world 2.0' in a 21 ms
+            -- pass at a world entry): a new suit's read and first paint wait for a pass with room (o.room:
+            -- closet/wiring.lua's), Tints.ROOM_WAIT passes at most.
+            if o.room and not o.room() and room_waits<Tints.ROOM_WAIT then
+                room_waits=room_waits+1
+                return
+            end
+            if room_waits>0 and not room_said and o.log then
+                room_said=true
+                o.log('closet world tint: a new suit read and painted in a pass with room (round 21)')
+            end
+            room_waits=0
             sig_b,sig_m,path=b,m,Made.path_of(mesh)
             if path and not (o.game_looks or {})[path] then
                 parts=tints.stock_parts(body,'world')

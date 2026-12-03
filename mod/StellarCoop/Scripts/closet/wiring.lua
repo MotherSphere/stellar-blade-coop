@@ -122,7 +122,9 @@ M.closet_colour=colour
 -- Global colours on SB's own suit on the world EVE while she wears no closet body (closet/tints.lua): its own
 -- painter, ticked right after the colour layer's, given back before a closet body and at coop off.
 local Tints=require('closet.tints')
-world_tint=Tints.world({dress=M.closet,colour=colour,fits=require('closet.fits'),
+local room -- Below (perf round 17). Perf round 19: a world comrade's wear waits for a pass with room too; round 21:
+-- the world tint's read of a new suit too.
+world_tint=Tints.world({dress=M.closet,colour=colour,fits=require('closet.fits'),room=function() return room() end,
     game_looks=require('closet.dress').GAME_LOOKS,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 -- The shape layer (closet/shape.lua): its values in coop-closet-shape.txt; its tick runs each frame right after the
 -- colour layer's, page open or not. The Shape page and coop closet shape set it. A name its row lets go of gets
@@ -175,7 +177,6 @@ local world_characters=ComradeWorld.characters(closet_pass)
 -- none outside a world (run35a: 'lily: a world walk took 17.0 ms' on the title).
 local world_turn=ComradeWorld.turns(closet_pass)
 local world_parts={} -- {timer part, guard name, comrade world} in Comrades.KINDS order (no string made a pass).
-local room -- Below (perf round 17). Perf round 19: a world comrade's wear waits for a pass with room too.
 for _,k in ipairs(Comrades.KINDS) do
     comrade_worlds[k]=ComradeWorld.new({kind=k,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
         fits=require('closet.fits'),packs=function(wait) return M.closet_packs.once(wait) end,toggles=options.toggles,

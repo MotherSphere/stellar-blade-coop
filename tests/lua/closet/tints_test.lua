@@ -33,7 +33,7 @@ local SB_SUIT = '/Game/Art/Character/PC/CH_P_EVE_29/CH_P_EVE_29_TypeB.CH_P_EVE_2
 local OTHER = '/Game/Art/Character/PC/CH_P_EVE_09/CH_P_EVE_09.CH_P_EVE_09'
 local TACHY = '/Game/Art/Character/PC/CH_P_EVE_10/CH_P_EVE_10.CH_P_EVE_10'
 
-local function world(quiet)
+local function world(quiet, room)
     package.path = 'mod/StellarCoop/Scripts/?.lua;' .. package.path
     FName = function(s) return s end
     package.loaded['closet.tints'] = nil
@@ -49,12 +49,33 @@ local function world(quiet)
         return function(parts, again) w.paints[#w.paints + 1] = {parts = parts, again = again} end
     end}
     w.tints = require('closet.tints').world({log = function(m) w.log[#w.log + 1] = m end, dress = dress,
-        colour = colour, her = function() return w.eve end, game_looks = {[TACHY] = true}})
+        colour = colour, her = function() return w.eve end, game_looks = {[TACHY] = true}, room = room})
     return w
 end
 local function last(w) return w.paints[#w.paints] end
 
 run('tints_test', {
+    -- Round 21 (run37a 19:18:29.48: 'restore 14.0, packs 1.0, world tint 4.0, lily world 2.0' in a 21 ms pass at a
+    -- world entry): a new suit's read and first paint wait for a pass with room (o.room), Tints.ROOM_WAIT passes at most.
+    a_new_suit_waits_for_a_pass_with_room = function()
+        local has = false
+        local w = world(false, function() return has end)
+        local Tints = require('closet.tints')
+        w.tints.tick()
+        eq(#w.paints, 0, 'no room: no read, no paint') eq(#w.log, 0, 'nothing read')
+        has = true
+        w.tints.tick()
+        eq(#w.paints, 1, 'a pass with room: read and painted')
+        eq(w.log[1], 'closet world tint: a new suit read and painted in a pass with room (round 21)')
+        has = false
+        w.tints.tick()
+        eq(#w.paints, 2, 'the same suit: its paint needs no room')
+        w.body.SkeletalMesh = suit(OTHER)
+        for _ = 1, Tints.ROOM_WAIT do w.tints.tick() end
+        eq(#w.paints, 2, 'a new suit waits')
+        w.tints.tick()
+        eq(#w.paints, 3, 'after ROOM_WAIT passes: read with no room') eq(last(w).parts[1].mesh, OTHER)
+    end,
     -- Perf round 7: inside a closet/pace.lua span a tint read stops at the budget (nil) and goes on at the next call;
     -- the parts it ends with are the ones a read run through gives.
     a_paced_tint_read_goes_on_over_calls = function()
