@@ -196,6 +196,15 @@ local v=lb.o.view()
 assert(v.role=='guest' and v.code=='ABC-1234' and v.me.id==ME and v.me.name=='Eve' and v.owner==HER)
 assert(v.version=='v' and v.proto==3 and v.now==clock and v.settings==sb.o.settings and v.last==nil)
 assert(type(v.members)=='table' and v.match==nil and lb.o.words().lobby)
+-- Survival Protocol's row (v.sp): only while SP's sbo-catalogue.txt has an sbo= line (read at most every 2 s).
+local CATALOGUE='mod/StellarCoop\\..\\RoguelikeMode\\sbo-catalogue.txt'
+assert(v.sp==nil,'No SP installed: no SP row')
+disk.files[CATALOGUE]='version=1\nsbo=1\ntier=1|1|Stage_a|One\n'
+clock=clock+2.5
+assert(type(lb.o.view().sp)=='table','SP installed: its row')
+disk.files[CATALOGUE]=nil
+clock=clock+2.5
+assert(lb.o.view().sp==nil,'SP removed: no row')
 link_mode=nil
 assert(lb.o.view().role=='none','None before Steam is ready')
 link_mode='none'

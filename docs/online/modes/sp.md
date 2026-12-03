@@ -20,12 +20,12 @@ holds an `sbo=` line of 1 or more (`economy.installed()`). Otherwise:
 
 The check reads the catalogue at most every 2 s. Installing or removing SP shows at the next menu draw after that.
 
-Two cases still show SP's parts without a working SP:
+The SBO lobby's match mode list shows its Survival Protocol row on the same check (see
+[SBO lobby and matches](../lobby.md)).
 
-- SP turned off in UE4SS's `Mods\mods.txt` while its catalogue file stays. The row, page and spots show. A start
-  goes to SP's stage without SP's scripts: no result comes. The game's own Exit or `coop sp back` bring EVE back.
-- The SBO lobby's match mode list offers Survival Protocol whenever this module is on (see
-  [SBO lobby and matches](../lobby.md)).
+One case still shows SP's parts without a working SP: SP turned off in UE4SS's `Mods\mods.txt` while its catalogue
+file stays. The row, page, lobby row and spots show. A start goes to SP's stage without SP's scripts: no result comes.
+The game's own Exit or `coop sp back` bring EVE back.
 
 ## What players see
 
@@ -292,7 +292,6 @@ they open the normal menu.
 - With this module off in SBO's settings, an old `link=up` left in `coop-sp-link-in.txt` by a crash stays until the
   module is on again.
 - SP turned off in UE4SS with its catalogue file kept: see [Without Survival Protocol](#without-survival-protocol).
-  The SBO lobby's match mode list offers Survival Protocol without SP too.
 - The page's words are English in every language file until they are translated.
 
 ## Tests

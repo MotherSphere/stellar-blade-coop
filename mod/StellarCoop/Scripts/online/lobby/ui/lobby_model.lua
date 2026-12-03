@@ -87,12 +87,15 @@ function M.view(o)
         or o.sa and o.pick~='ffa' and 'scoreattack' or 'ffa')
     local rows={}
     for _,id in ipairs(m and OWN[m.mode] or MODES) do
+        -- Survival Protocol's row only while the view holds sp (online.modes.sp on, SP's SBO mode installed).
+        if id=='sp' and not o.sp and not (m and m.mode=='sp') then goto next end
         local locked=id=='more' or (id=='ffa' or CAN[id]) and (state~='idle' or CAN[id] and not o[CAN[id]])
         if PICK[id] then
             local can=o[PICK[id]]
             locked=o.role~='host' or not can
             rows[#rows+1]={id=id,locked=locked,value=o.role=='host' and (can and can.pick or 'random') or 'host'}
         else rows[#rows+1]={id=id,locked=locked,picked=id==mode or nil} end
+        ::next::
     end
     for _,id in ipairs(ROWS[state]) do -- The code row only while we hold a code (a guest by code has none).
         if id~='code' then rows[#rows+1]={id=id}

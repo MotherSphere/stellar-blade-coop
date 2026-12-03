@@ -64,7 +64,7 @@ The menu opens by itself at each arrival. Waiting room closes it so you can walk
 | Free-for-all | A mode. Its line gives the rules planned for it: 2 to 8 players, first to 20 kills or the best score after 10 minutes, a respawn after 4 s. No round plays them yet |
 | Score attack | A mode: every player plays the same challenge at once, the best score first (see [Score attack](modes/scoreattack.md)). Locked while `scoreattack=off` |
 | Doro race | A mode: every player races the same track at once as a Doro, the shortest time first (see [Races in a match](modes/race.md#races-in-a-match)). Locked while `race_match=off` |
-| Survival Protocol | A mode for 2 players. The match plays in the lobby room (see [Survival Protocol](modes/sp.md)). Locked while `online.modes.sp` is off |
+| Survival Protocol | A mode for 2 players. The match plays in the lobby room (see [Survival Protocol](modes/sp.md)). Shown only while `online.modes.sp` is on and Survival Protocol is installed |
 | Search | A quick match: see [Search](#search) |
 | Private match | Host a match lobby that only a join code opens: see [Private match](#private-match) |
 | Join with a code | Type a match lobby's join code |

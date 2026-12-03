@@ -9,10 +9,10 @@ local M=require('online.lobby.ui.lobby_model')
 local function ids(v) local t={} for i,r in ipairs(v.rows) do t[i]=r.id..(r.locked and '*' or '') end return table.concat(t,',') end
 local me={id='76561198000000002',name='Eve'}
 local idle=M.view({role='none',me=me,now=0})
-assert(idle.state=='idle' and ids(idle)=='ffa,scoreattack*,race*,sp*,search,private,join_code,room,settings,leave'
+assert(idle.state=='idle' and ids(idle)=='ffa,scoreattack*,race*,search,private,join_code,room,settings,leave'
     and idle.status.key=='status.idle')
 local s=M.view({match={state='searching',mode='ffa'},role='none',me=me,last='search',now=0})
-assert(s.state=='public' and ids(s)=='ffa*,scoreattack*,race*,sp*,cancel,room,settings,leave'
+assert(s.state=='public' and ids(s)=='ffa*,scoreattack*,race*,cancel,room,settings,leave'
     and s.status.key=='status.searching')
 assert(M.act(s,'cancel').request=='match cancel')
 local mem={{id='76561198000000001',linked=true,lost=false,muted=false,rtt=90,name='Ann'},
@@ -34,10 +34,10 @@ assert(play.status.key=='status.open' and play.status.args[1]==3)
 local made=M.view({match={state='open',mode='ffa',members=1,limit=8},role='host',me=me,last='search',now=0})
 assert(made.status.key=='status.created')
 local code=M.view({match={state='open',mode='ffa',members=2,limit=8},role='host',code='ABC-1234',me=me,last='create',now=0})
-assert(ids(code)=='ffa*,scoreattack*,race*,sp*,code,cancel,room,settings,leave' and code.status.key=='status.private'
+assert(ids(code)=='ffa*,scoreattack*,race*,code,cancel,room,settings,leave' and code.status.key=='status.private'
     and M.act(code,'code').copy)
 local joined=M.view({match={state='open',mode='ffa',members=2,limit=8},role='guest',me=me,last='join',now=0})
-assert(ids(joined)=='ffa*,scoreattack*,race*,sp*,cancel,room,settings,leave')
+assert(ids(joined)=='ffa*,scoreattack*,race*,cancel,room,settings,leave')
 -- An online session: its member count over its host's max_players (limit), over 4 (the most) while it is not known.
 local coop=M.view({role='guest',me=me,now=0})
 assert(coop.state=='code' and coop.status.key=='status.private' and coop.status.args[1]==1 and coop.status.args[2]==4)
@@ -55,12 +55,12 @@ assert(M.act(idle,'search').request=='match search ffa' and M.act(idle,'private'
 assert(M.act(idle,'search').lobby and M.act(idle,'private').lobby and not M.act(s,'cancel').lobby)
 assert(M.act(idle,'join_code').open=='join' and M.act(idle,'room').close=='room' and M.act(idle,'settings').open=='settings')
 assert(M.act(idle,'leave').popup=='leave' and M.act(idle,'sp')==nil and M.act(s,'ffa')==nil)
-assert(M.move(idle.rows,1,1)==2 and M.move(idle.rows,10,1)==1 and M.move(idle.rows,1,-1)==10)
+assert(M.move(idle.rows,1,1)==2 and M.move(idle.rows,9,1)==1 and M.move(idle.rows,1,-1)==9)
 -- Score attack (online.modes.scoreattack): picked by default while it can play (sa); a mode row's Select picks its
 -- mode and marks it; Search and Private ask for the mode picked. Without sa (module off or scoreattack=off) its row is
 -- locked and free-for-all is the mode, a pick of score attack too.
 local sa_idle=M.view({role='none',me=me,now=0,sa={pick='random'}})
-assert(ids(sa_idle)=='ffa,scoreattack,race*,sp*,search,private,join_code,room,settings,leave'
+assert(ids(sa_idle)=='ffa,scoreattack,race*,search,private,join_code,room,settings,leave'
     and sa_idle.mode=='scoreattack')
 assert(sa_idle.rows[2].picked and not sa_idle.rows[1].picked and not sa_idle.rows[3].picked
     and not sa_idle.rows[4].picked)
@@ -90,7 +90,7 @@ assert(ids(sa_off)=='scoreattack*,challenge*,more*,cancel,room,settings,leave' a
 -- default; with dr its Select picks it, marked. Search and Private then ask for it. Score attack stays the default.
 assert(M.act(sa_idle,'race')==nil and sa_idle.rows[3].locked)
 local dr_idle=M.view({role='none',me=me,now=0,sa={pick='random'},dr={pick='random'}})
-assert(ids(dr_idle)=='ffa,scoreattack,race,sp*,search,private,join_code,room,settings,leave'
+assert(ids(dr_idle)=='ffa,scoreattack,race,search,private,join_code,room,settings,leave'
     and dr_idle.mode=='scoreattack' and M.act(dr_idle,'race').mode=='race')
 local dr_pick=M.view({role='none',me=me,now=0,sa={pick='random'},dr={pick='random'},pick='race'})
 assert(dr_pick.mode=='race' and dr_pick.rows[3].picked and not dr_pick.rows[2].picked)
@@ -113,9 +113,9 @@ assert(ids(dr_guest)=='race*,track*,more*,cancel,room,settings,leave' and dr_gue
 assert(M.act(dr_guest,'track')==nil)
 local dr_off=dr_lobby('host',nil)
 assert(ids(dr_off)=='race*,track*,more*,cancel,room,settings,leave' and dr_off.rows[2].value=='random')
--- Survival Protocol (online.modes.sp): its row stays locked without sp. With sp, Select picks it. Search and Private
--- then ask for a 2-player match. In an SP match lobby the cap shown is 2.
-assert(M.act(dr_idle,'sp')==nil and dr_idle.rows[4].locked)
+-- Survival Protocol (online.modes.sp): no row without sp (module off or SP's SBO mode not installed). With sp, Select
+-- picks it. Search and Private then ask for a 2-player match. In an SP match lobby the cap shown is 2.
+assert(M.act(dr_idle,'sp')==nil and #dr_idle.rows==9 and dr_idle.rows[4].id=='search')
 local sp_idle=M.view({role='none',me=me,now=0,sa={pick='random'},dr={pick='random'},sp={}})
 assert(ids(sp_idle)=='ffa,scoreattack,race,sp,search,private,join_code,room,settings,leave'
     and sp_idle.mode=='scoreattack' and M.act(sp_idle,'sp').mode=='sp')
@@ -148,7 +148,7 @@ local blank=M.view({match={state='open',mode='ffa',members=2,limit=8},members={{
     lost=false,muted=false,rtt=20,name=''}},role='guest',me={id=me.id},last='search',now=0})
 assert(blank.members[2].name=='' and blank.members[1].name==nil and blank.members[1].you)
 -- The code row carries the code; tones (my call 11).
-assert(code.rows[5].args[1]=='ABC-1234' and not code.rows[5].locked)
+assert(code.rows[4].args[1]=='ABC-1234' and not code.rows[4].locked)
 assert(idle.status.tone=='grey' and made.status.tone=='grey' and s.status.tone=='warn' and o.status.tone=='teal'
     and code.status.tone=='teal' and cd.status.tone=='teal' and copied.status.tone=='teal')
 -- The copied word lasts 3 s.

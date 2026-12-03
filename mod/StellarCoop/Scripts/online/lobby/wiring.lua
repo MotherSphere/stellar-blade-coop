@@ -244,7 +244,8 @@ screens=function(M,Ui)
     -- mode: the mode picked on B ('ffa', 'scoreattack', 'race' or 'sp', nil: the model's default) for this Lua load.
     local last,copied_at,room,mode=nil,nil,'random',nil
     -- Score attack's round (online.modes.scoreattack) and the Doro race's match round (online.modes.race) while their
-    -- module is on, nil while it is off or has no link. Survival Protocol unlocks when online.modes.sp is on.
+    -- module is on, nil while it is off or has no link. Survival Protocol's row shows while online.modes.sp is on and
+    -- its installed() is true (SP's SBO mode in SP's folder).
     local score=require('main.loader').get(M,'online.modes.scoreattack','scoreattack')
     local race=require('main.loader').get(M,'online.modes.race','race_match')
     local sp=require('main.loader').get(M,'online.modes.sp','sp')
@@ -262,7 +263,7 @@ screens=function(M,Ui)
             me={id=(M.link.saves() or {}).steamid,name=M.link.me()},owner=M.link.owner(),last=last,copied_at=copied_at,
             now=os.clock(),version=version,proto=tonumber(proto),settings=M.settings,halls=M.sbo.hall()~='xion',
             room=room,pick=mode,sa=sa and {pick=sa.pick()} or nil,dr=dr and {pick=dr.pick()} or nil,
-            sp=sp() and {} or nil}
+            sp=sp() and sp().installed() and {} or nil}
     end
     local function act(a)
         if a.request then -- Search (with the SBO lobby's room and hall words), Private, Cancel, and C's mute rows.

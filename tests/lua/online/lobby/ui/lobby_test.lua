@@ -159,7 +159,7 @@ local function texts(group)
 end
 
 local me={id='76561198000000002',name='Eve'}
-local input={role='none',me=me,now=0,settings={menu_key={name='F5'}}}
+local input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sp={}}
 local acts,logs={},{}
 -- The lines that say what the screens did (B or C opened, closed, the question and its answer, C's Back) go to states,
 -- in order; logs keeps the rest (refusals, parts left out, the parts check).
@@ -192,8 +192,8 @@ for _,p in ipairs(hints) do assert(p.y==1990 and has(p,'SetButtonClickable',fals
 assert(hints[1].calls[2][2].text=='Back' and hints[1].calls[3][2].name=='Negative')
 assert(hints[1].calls[4][2].name=='None')
 assert(hints[3].calls[3][2].name=='UI_DPad_Up' and hints[3].calls[4][2].name=='UI_DPad_Down')
--- Labels (R24): mode.<id>, row.<id> for the others. Score attack, the Doro race and Survival Protocol cannot play
--- here (no sa, dr or sp in the view): their rows locked, free-for-all picked, with tag.picked beside it.
+-- Labels (R24): mode.<id>, row.<id> for the others. Score attack and the Doro race cannot play here (no sa or dr in
+-- the view): their rows locked, free-for-all picked, with tag.picked beside it. Survival Protocol's row is open (sp).
 local labels={}
 for i,p in ipairs(rows) do labels[i]=p.props.Text_Value.text end
 local joined=table.concat(labels,',')
@@ -203,7 +203,8 @@ assert(text_at('lobby_top',772,L.rows[4]+32).s=='' and text_at('lobby_top',772,L
     and text_at('lobby_top',772,L.rows[3]+32).s=='')
 assert(text_at('lobby_top',772,L.rows[1]+32).s=='picked')
 -- A locked row is disabled before it enters the canvas; an open one is not.
-assert(names(rows[4])=='SetVisibility =Text_Value SetIsEnabled AddChild' and rows[4].calls[3][2]==false,names(rows[4]))
+assert(names(rows[2])=='SetVisibility =Text_Value SetIsEnabled AddChild' and rows[2].calls[3][2]==false,names(rows[2]))
+assert(not has(rows[4],'SetIsEnabled'),names(rows[4]))
 assert(has(rows[2],'SetIsEnabled',false) and has(rows[3],'SetIsEnabled',false) and not has(rows[1],'SetIsEnabled'))
 -- The cursor starts on the first action row (Search): its select look; the status beside it.
 assert(count_of(rows[5],'SelectAnimation')==1 and not has(rows[1],'SelectAnimation'))
@@ -227,13 +228,13 @@ sounds={}
 lobby.nav('select')
 assert(#acts==1 and acts[1].request=='match search ffa',#acts)
 assert(count_of(rows[5],'EventNotification','PressAccept')==1 and #sounds==0)
--- Up to Survival Protocol (locked): no look on a locked row, its mode text; Select there does nothing.
+-- Up to Survival Protocol (open: sp in the view): its select look and mode text; Select picks it.
 lobby.nav('up')
-assert(count_of(rows[5],'NormalAnimation')==2 and not has(rows[4],'SelectAnimation'))
+assert(count_of(rows[5],'NormalAnimation')==2 and count_of(rows[4],'SelectAnimation')==1)
 assert(text_at('lobby_top',233,1234).s==T.en.lobby.desc.sp)
-sounds={}
 lobby.nav('select')
-assert(#acts==1 and not has(rows[4],'EventNotification') and #sounds==0)
+assert(#acts==2 and acts[2].mode=='sp' and count_of(rows[4],'EventNotification','PressAccept')==1,#acts)
+acts={acts[1]}
 -- Up to the Doro race and Score attack (locked here): their mode texts; up again to Free-for-all: its text, Select
 -- picks it.
 lobby.nav('up')
@@ -543,7 +544,7 @@ fail_class=nil
 -- for it; in its match lobby the host's Challenge row with the pick beside it (Random, then a challenge's name) and
 -- Select asks the cycle; a guest's Challenge locked, reading the host's pick, in tab match too.
 for _,p in ipairs(parts) do p.alive=false end
-local sa_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'}}
+local sa_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'},sp={}}
 local acts4={}
 local lobby4=Lobby.new({kit=kit,words=function() return T.en end,view=function() return sa_input end,
     act=function(a) acts4[#acts4+1]=a end,log=function() end})
@@ -590,7 +591,7 @@ assert(pane_head,'The right pane names the mode')
 -- columns) and Select asks the race's cycle; the cursor on Search before stays on the first action row, Cancel; a
 -- guest's Track locked, reading the host's pick; in tab match the whole name.
 for _,p in ipairs(parts) do p.alive=false end
-local dr_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'},dr={pick='random'}}
+local dr_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'},dr={pick='random'},sp={}}
 local acts5={}
 local lobby5=Lobby.new({kit=kit,words=function() return T.en end,view=function() return dr_input end,
     act=function(a) acts5[#acts5+1]=a end,log=function() end})

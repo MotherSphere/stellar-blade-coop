@@ -61,6 +61,8 @@ M.sp=require('online.modes.sp.coop').new({
     log=log,
     after=function() run.tick() end,
 })
+-- The SBO lobby's B screen shows its Survival Protocol row only while this is true (online/lobby/wiring.lua).
+M.sp.installed=economy.installed
 -- SP's page: its rows run the coop sp words through M.run (the console's checks and log line).
 M.sp_page=require('online.modes.sp.ui.page').new({
     installed=economy.installed,
