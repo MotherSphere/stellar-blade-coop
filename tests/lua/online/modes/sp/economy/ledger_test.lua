@@ -127,4 +127,11 @@ assert(v==nil and why:find('needs a look') and f.wallet==10,why)
 v,why=f.ledger.buy('x',5)
 assert(v==nil and why:find('needs a look') and f.wallet==10 and f.files.B==nil and f.files.L==BAD,why)
 assert(#f.logs==0)
+
+-- a payout of 0: the done line at once, change never called
+f=fake(10)
+f.raise=true
+assert(f.ledger.pay('r1',0)==10 and f.wallet==10 and f.files.L=='pay r1 0 10 done\n',f.files.L)
+v,why=f.ledger.pay('r1',0)
+assert(v==nil and why=='already paid')
 print('ledger_test ok')

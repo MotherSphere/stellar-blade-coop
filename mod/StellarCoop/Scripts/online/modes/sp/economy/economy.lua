@@ -120,7 +120,7 @@ function Economy.new(o)
         local amount=Rules.earned(r)
         local total,pw=L.pay(r.run,amount)
         if total then
-            o.tell(function(t) return t.spseeds.paid:format(amount,total) end)
+            if amount>0 then o.tell(function(t) return t.spseeds.paid:format(amount,total) end) end
             return true,string.format('run %s paid: +%d Beta Seeds, %d in all',r.run,amount,total)
         end
         why='run '..r.run..' not paid yet: '..tostring(pw)

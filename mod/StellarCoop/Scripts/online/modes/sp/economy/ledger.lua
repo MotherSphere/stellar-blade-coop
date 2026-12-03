@@ -78,9 +78,11 @@ function Ledger.new(io)
         local before
         before,why=io.points()
         if not before then return nil,why end
-        local e={kind=kind,key=key,amount=amount,before=before,state='pending'}
+        -- A payout of 0 (a quit, a run with no wave) changes no wallet: its line is done at once.
+        local e={kind=kind,key=key,amount=amount,before=before,state=kind=='pay' and amount==0 and 'done' or 'pending'}
         list[#list+1]=e
         if not save(list) then return nil,'ledger not written' end
+        if e.state=='done' then io.log(text(e)..': done, nothing to change') return before end
         local total,cw=io.change(kind=='pay' and amount or -amount)
         if not total then
             -- Nothing spent while the wallet still holds before: the line goes. Otherwise settle() decides it.

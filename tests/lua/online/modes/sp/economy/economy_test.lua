@@ -234,4 +234,14 @@ ok,said=f.e.buy(1)
 assert(ok==false and said:find('needs a look') and f.wallet==50 and f.files[B]==nil,said)
 ok,said=f.e.pay()
 assert(ok==false and said:find('needs a look'),said)
+
+-- a payout of 0 (a quit, or a run that reached no wave): the done line, no wallet change, no notice
+for _,r in ipairs({{ended='quit'},{waves='0',subboss='0',final='0',ended='fail'}}) do
+    f=fake()
+    f.export.change=function() error('change called') end
+    f.files[R]=result(r)
+    f.e.tick()
+    assert(f.wallet==50 and #f.told==0 and f.files[L]=='pay r1 0 50 done\n',f.files[L])
+    assert(f.e.request(3,'solo'))
+end
 print('economy_test ok')
