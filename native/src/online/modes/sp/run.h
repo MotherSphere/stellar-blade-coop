@@ -21,7 +21,7 @@
 // pauses the world. From a run it follows nine writes taken from SB's own exits: +0x3688 = 0 (0x141ce46cf), +0x36f0 =
 // 0 (StartLobby re-enters a run while +0x3688 and +0x36f0 are 1: 0x141cca6d0, 0x141cca6dd), word +0x3696 = 3
 // (0x141cdaadd; byte +0x3696 must stay non-zero, lobby state 3 removes the result pause only then: 0x141cd4779),
-// client +0xa4 = 0 (0x141cdaaeb) and +0xe4 = 0 on the object at 0x1470373c8 (0x141cdaaf6; the entry set both to the
+// client +0xa4 = 0 (0x141cdaaeb) and the registry's +0xe4 = 0 (0x141cdaaf6; the entry set both to the
 // newest save's count when it is above 0), +0x3b90 = 0 (0x141cdaafc), +0x3ec1 = 0 (0x141cdab02), the photo manager's
 // +0x41 = 0 (0x141ab4667; the Boss Challenge finish sets it) and the resource cache's +0x8c1 = 0 (0x141ab4675; the
 // entry set it to 1 at 0x141ce4528). The exit 0x141cdaa70 also restores the loadout (0x141ab6e10 through 0x141ab4620)
@@ -70,10 +70,9 @@ constexpr uint64_t kNamesReady = 0x146fb0aaa;     // Byte: the FName pool is mad
 constexpr uint64_t kNoneIndex = 0x147017b00;
 constexpr uint64_t kResourceCache = 0x147037418;  // The resource cache's pointer (getter 0x141a984c0; never made here).
 constexpr size_t kCacheByte = 0x8c1;              // Its byte the entry sets (0x141ce4528) and 0x141ab4675 clears.
-// The object 0x141a98bc0 returns (never made here) and its int32 the entry sets to the save's count (0x141ce4150) and
-// the exit zeroes (0x141cdaaf6).
-constexpr uint64_t kCountHolder = 0x1470373c8;
-constexpr size_t kHolderCount = 0xe4;
+// The registry's int32 (game/travel.h's kRegistryAt, getter 0x141a98bc0) the entry sets to the save's count
+// (0x141ce4150) and the exit zeroes (0x141cdaaf6).
+constexpr size_t kRegistryCount = 0xe4;
 constexpr size_t kPhotoPause = 0x41; // u8 of the photo manager (fight::kPhotoMode), cleared at 0x141ab4667.
 // ---- Client fields (client = u64 [0x1470373f8]) ----
 constexpr uint64_t kStageMap = 0x3628; // TMap stage key -> stage value (0x141ab1f00 finds a key in it).

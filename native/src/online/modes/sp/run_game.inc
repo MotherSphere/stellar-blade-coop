@@ -265,8 +265,8 @@ __declspec(noinline) sprun::Why sprun_back() {
     *reinterpret_cast<uint8_t *>(client + sprun::kRetry) = 0;      // +0x36f0 = 0 (StartLobby's gate 0x141cca6dd).
     *reinterpret_cast<uint16_t *>(client + sprun::kStep) = 0x0003; // Word +0x3696 = 3 (0x141cdaadd).
     *reinterpret_cast<int32_t *>(client + sprun::kCount) = 0;      // +0xa4 = 0 (0x141cdaaeb).
-    if (const uintptr_t holder = sprun_global(sprun::kCountHolder); game::plausible(holder))
-      *reinterpret_cast<int32_t *>(holder + sprun::kHolderCount) = 0; // [0x1470373c8]+0xe4 = 0 (0x141cdaaf6).
+    if (const uintptr_t registry = sprun_global(travel::kRegistryAt); game::plausible(registry))
+      *reinterpret_cast<int32_t *>(registry + sprun::kRegistryCount) = 0; // [0x1470373c8]+0xe4 = 0 (0x141cdaaf6).
     *reinterpret_cast<int32_t *>(client + sprun::kNgCopy) = 0;     // +0x3b90 = 0 (0x141cdaafc).
     *reinterpret_cast<uint8_t *>(client + sprun::kLoadout) = 0;    // +0x3ec1 = 0 (0x141cdab02).
     if (const uintptr_t cache = sprun_global(sprun::kResourceCache); game::plausible(cache))
