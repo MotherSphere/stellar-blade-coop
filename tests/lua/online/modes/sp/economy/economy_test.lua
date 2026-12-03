@@ -72,12 +72,19 @@ for _,other in ipairs({{steamid='1111'},{slot='3'}}) do
     f.e.tick()
     assert(f.wallet==50 and #f.told==0 and f.files[L]==nil)
 end
+-- the other slot's run stays for its own save: loading co-op slot 3 pays it there
+f.status='mod=x steamid=7656\nslot=coop index=3\n'
+f.now=2 f.e.tick()
+assert(f.wallet==90 and f.files['F\\coop-sp-ledger-7656-3.txt']=='pay r1 40 50 done\n',f.wallet)
 
--- a file of another version is not paid and is logged once
+-- a file of another version is not paid and is logged once; a later good file is read
 f=fake()
 f.files[R]=result({version='2'})
 f.e.tick() f.now=2 f.e.tick() f.now=4 f.e.tick()
 assert(f.wallet==50 and #f.told==0 and logged('sbo-result.txt')==1,#f.logs)
+f.files[R]=result()
+f.now=6 f.e.tick()
+assert(f.wallet==90 and #f.told==1 and f.told[1]==T.spseeds.paid:format(40,90),f.wallet)
 
 -- a refused change pays nothing, logged once; the next tick after change works pays it
 f=fake()
