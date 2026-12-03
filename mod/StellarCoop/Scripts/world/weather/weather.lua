@@ -42,7 +42,7 @@ function Weather.new(o)
     local bench=nil -- The running bench: i (its kind), at (when its step began), measuring.
     local aurora_test=false -- coop weather aurora: Lua only, solo only, never saved.
     local now=o.now or os.time
-    -- The test aurora counts only on an aurora region: a test started there does not follow EVE to another map.
+    -- The test aurora counts only on an aurora region: it follows EVE to another aurora region, never elsewhere.
     local function tested() return aurora_test and region~=nil and AURORA[region.name]==true end
 
     local function bench_pass()

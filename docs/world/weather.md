@@ -56,14 +56,13 @@ long, 2.7 km tall, 5.5 km from EVE. It always stands on the same side of the map
 way she looks: turn around to find it. It fades in over a minute when the aurora starts and out over a minute when it
 ends. It also follows the stars, so it shows only in a dark sky. It follows EVE as she moves. On the Wasteland it
 gets smaller away from the middle of the map, so it stays inside the night sky. There is none on the halls or in
-Matrix XIII. Spire 4's Area 08 already has SB's own aurora at any
-hour: SBO adds one more on its nights.
+Matrix XIII. Spire 4's Area 08 already has SB's own aurora at any hour: SBO adds one more on its nights.
 
 To see one without waiting for the calendar, in solo on one of those regions: `coop daynight hour 23`, then
 `coop weather aurora`. The same word again, `coop weather clear` or the end of solo takes it away. It shows only on
-those regions: it does not follow EVE to another map. This build is untested in game: which of the
-material's two values (`Intensity`, `Opacity`) fades it on screen is not proven yet, so both are written. If the curtain
-looks too faint, too strong or flat, say so with the map and a screenshot.
+those regions: it follows EVE to another of them, never to NIKKE, a hall or Matrix XIII. This build is untested in
+game: which of the material's two values (`Intensity`, `Opacity`) fades it on screen is not proven yet, so both are
+written. If the curtain looks too faint, too strong or flat, say so with the map and a screenshot.
 
 ## Sandstorms and toxic storms
 

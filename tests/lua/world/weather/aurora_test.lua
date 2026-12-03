@@ -9,7 +9,7 @@
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Aurora=require('world.weather.aurora.aurora')
 local RAMP=Aurora.RAMP
-Aurora.RAMP=1 -- One pass from none to full, but in the ramp's own case.
+Aurora.RAMP=1 -- One pass from none to full, except in the ramp's own case, which puts RAMP back.
 local logs,made,places,sets,destroyed,wheres={},0,{},{},{},0
 local fade,host,dome,eve=0,nil,nil,{X=0,Y=0,Z=0}
 local MESH,MI={name='mesh'},{name='mi'}

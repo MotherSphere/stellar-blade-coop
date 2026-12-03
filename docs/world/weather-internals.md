@@ -315,9 +315,8 @@ goes from 0 to 1 over 60 s while the aurora runs, back to 0 over 60 s once it st
 curtain shows while r, the state draws (not `stopped`) and day/night's star fade (its export's `stars()`, 0 at -4
 degrees, 1 at -8) give a value above 0. Its own dynamic material instance gets `Intensity = 100 * fade * r` and
 `Opacity = fade * r` on a change: 100 and 1 are `001_A_MI2`'s own values. EVE's place is read only after those checks
-pass. The parent `001_A_MM` lists only `EmissiveColor`
-and `WorldPositionOffset` as connected pins, so which of the two reaches the screen is not proven from the pak. Never on
-an engine map. `coop off` removes the component.
+pass. The parent `001_A_MM` lists only `EmissiveColor` and `WorldPositionOffset` as connected pins, so which of the
+two reaches the screen is not proven from the pak. Never on an engine map. `coop off` removes the component.
 
 ## Sandstorm
 
