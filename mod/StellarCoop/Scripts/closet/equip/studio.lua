@@ -1156,8 +1156,6 @@ function Studio.new(o)
     end
     function self.comrade_worn(kind) local c=comrade_of(kind); return c and c.worn end
     function self.lily(fit) return self.comrade('lily',fit) end
-    function self.lily_wear(fit) return self.comrade_wear('lily',fit) end
-    function self.lily_worn() return self.comrade_worn('lily') end
     -- How many slots of the stock look on the side shown (a comrade on its Clothes list, else EVE) have a tint
     -- parameter (nil: none read yet): closet/equip/page_model.lua's Global colours, else its no-tint line.
     function self.stock_tints()

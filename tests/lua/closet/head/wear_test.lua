@@ -1381,7 +1381,6 @@ local tests = {
         local c = w.eve.made[1]
         eq(#w.eve.made, 1) eq(c.SkeletalMesh, glasses)
         same(w.head.worn(), {['SB.Hair_001'] = 'Hair', ['SB.FaceAccessory_001'] = 'Glasses'})
-        same(w.head.unworn(), {})
         local parts = w.head.parts()
         same(parts[#parts], {c = c, fit = 'SB.FaceAccessory_001', mesh = glasses.at_path,
             slots = {[0] = 'Glasses', [1] = 'Glasses'}, head = true})
@@ -1555,16 +1554,6 @@ local tests = {
         same(w.told, {'FACE_RIG'}, 'the watchdog says nothing')
     end,
 
-    -- The menu shows closet.head.face_rig on a face the part found on another skeleton: foreign_faces says which.
-    a_face_on_another_skeleton_is_remembered_for_the_menu = function()
-        local w = world()
-        same(w.head.foreign_faces(), {}, 'nothing worn: none known')
-        ok(w.wear({{fit = 'p.raven', slot = 'Face'}}))
-        same(w.head.foreign_faces(), {['p.raven'] = true})
-        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
-        same(w.head.foreign_faces(), {['p.raven'] = true}, 'an own-skeleton face is never listed')
-    end,
-
     -- EVE's own eyes: a colour-only part on Mesh_Face (its controls paint slots 4 and 7), while her face is her own.
     the_eyes_part_paints_mesh_face_slot_4 = function()
         local w = world()
@@ -1572,7 +1561,6 @@ local tests = {
         eq(since(0), 'save|save', 'no mesh call')
         same(w.head.parts(), {{c = w.eve.face, fit = 'SB.Eyes_Own', mesh = jali.at_path, slots = {[4] = 'Eyes',
             [7] = 'Eyes'}, head = true}})
-        eq(w.head.eyes_locked(), false)
         -- Off: a slot painted since gets the mesh's own material.
         w.eve.face:SetMaterial(4, material('P/MID_eyes'))
         local n = #calls
@@ -1587,17 +1575,15 @@ local tests = {
         same(parts[2].slots, {[4] = 'Eyes', [7] = 'Eyes'}) eq(parts[2].c, w.eve.face)
         -- Another face mesh locks them: the eyes skipped and said once, the face worn.
         w = world()
-        eq(w.head.eyes_locked('p.fitface'), true) eq(w.head.eyes_locked('p.klukai'), false)
         ok(w.wear({{fit = 'p.fitface', slot = 'Face'}, {fit = 'SB.Eyes_Own', slot = 'Eyes'}}))
         eq(w.eve.face.SkeletalMesh, fit_face)
-        same(w.head.worn(), {['p.fitface'] = 'Face'}) same(w.head.unworn(), {['SB.Eyes_Own'] = 'Eyes'})
+        same(w.head.worn(), {['p.fitface'] = 'Face'}, 'the eyes left unworn')
         eq(#w.head.parts(), 1, 'no Eyes part')
         local count = 0
         w.eve.face.SkeletalMesh = jali
         w.tick(1) w.tick(1)
         for _, l in ipairs(w.logs) do if l:find('not worn: SB.Eyes_Own', 1, true) then count = count + 1 end end
         eq(count, 1, 'said once: ' .. table.concat(w.logs, ' / '))
-        eq(w.head.eyes_locked(), true, 'the worn face is not hers')
     end,
     -- Round 21 (run37a 19:18:42.22: 'plan 7.0' in the restore's head frame, the hair's parts read in it): prepare reads
     -- the parts of a list's hair (read_parts) for a wear at a later frame; no other slot is read, nothing is worn.

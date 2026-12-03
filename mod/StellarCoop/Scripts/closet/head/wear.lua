@@ -18,8 +18,8 @@
 --     as it is (see below). A face mesh on another skeleton than the body mesh's is worn and said once per wear
 --     (closet.head.face_rig).
 --   Eyes: a colour-only part on Mesh_Face (no call here): parts() lists it with the slots its controls paint (4 and 7
---     on EVE's own face), the options layer paints them. Only while the face worn is EVE's own (eyes_locked); else
---     left unworn (unworn()) and logged once per wear.
+--     on EVE's own face), the options layer paints them. Only while the face worn is EVE's own; else left unworn and
+--     logged once per wear.
 --   SBAccSlot1: an EarringL fit's mesh, AnimBP class (a stock row's AnimAssetPath) and physics asset by SBHair's rule.
 --     An EarringL fit with no mesh (closet/head/stock.lua's EARRING_NONE, a preset's empty earring slot) hides it by
 --     SetVisibility: SB's own earring stays on it unseen until the piece goes (give_back shows it again).
@@ -387,7 +387,6 @@ function Head.new(o)
     local read_parts=o.read_parts
     local own_cut=nil
     local unworn={} -- 'fit:slot' -> slot: the choices of list the last wear left off (plan's skipped).
-    local foreign_faces={} -- fit -> true: faces found on another skeleton (the menu's note).
     -- SB's face accessories hidden while a Glasses fit with no mesh is worn (hide_face): path -> component.
     local face_hidden,hide_face={},false
     -- Each face accessory of SB's on eve that shows, hidden (see the header). Returns how many.
@@ -808,7 +807,6 @@ function Head.new(o)
             if say then log('head: not worn: '..s.fit..' ('..s.slot..'): '..s.why) end
         end
         if rig then
-            foreign_faces[rig]=true
             log('head: '..rig..'\'s face mesh is not on EVE\'s skeleton: it may not move')
             tell(function(t) return t.closet.head.face_rig end)
         end
@@ -1007,23 +1005,6 @@ function Head.new(o)
         return out
     end
 
-    -- Whether the Eyes row is locked (no tile wears): the face worn (face, a Face fit's id; else the closet's Face
-    -- piece, else her Mesh_Face's mesh now) is not EVE's own.
-    function self.eyes_locked(face)
-        local mesh
-        if face then
-            local f=fits.get(face)
-            mesh=f and f.Mesh
-        else
-            local w=parts[FACE] and parts[FACE].worn
-            mesh=w and not w.colour_only and w.mesh
-            local eve=not mesh and her()
-            local c=eve and components(eve)[FACE]
-            if c then mesh=mesh_of(c) end
-        end
-        return not own_face(mesh or nil)
-    end
-
     -- Once a second while a piece is worn (see the header).
     local function check(now)
         local eve=her()
@@ -1192,19 +1173,6 @@ function Head.new(o)
         for _,choice in ipairs(list) do
             if not unworn[choice.fit..':'..choice.slot] then out[choice.fit]=choice.slot end
         end
-        return out
-    end
-    -- {[fit]=true} for each face a wear found on another skeleton than EVE's: the mesh is read at the wear, so the menu
-    -- knows no face before it was worn once.
-    function self.foreign_faces()
-        local out={}
-        for fit in pairs(foreign_faces) do out[fit]=true end
-        return out
-    end
-    -- {[fit]=slot} for each choice of the list worn that is not on her (a made slot, Eyes on another face).
-    function self.unworn()
-        local out={}
-        for k,slot in pairs(unworn) do out[k:sub(1,-#slot-2)]=slot end
         return out
     end
     return self

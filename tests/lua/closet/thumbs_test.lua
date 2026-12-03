@@ -1168,7 +1168,6 @@ local tests = {
         eq(Thumbs.SIZE, 256)
         eq(Thumbs.framed_file('M', 'AiK_SplitHair_Classic_6300'),
             'M\\closet-thumbs\\framed-alpha\\AiK_SplitHair_Classic_6300.png')
-        eq(Thumbs.framed_originals('M'), 'M\\closet-thumbs\\framed-originals')
     end,
 
     -- The square cache (ensure_framed, frame_texture) on a fake rendering library. f.calls lists the engine calls,

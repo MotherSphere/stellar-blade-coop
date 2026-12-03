@@ -29,16 +29,13 @@
 -- suit) pauses the mix (the added meshes hidden) until it goes; any other changed look for 2 s (a map load, a game
 -- reset, CNS) gets the mix again; a hidden section the game showed again (Tachy Mode's end) is hidden again. The body
 -- mesh put on from outside becomes her own look, which off gives back; a closet mesh never does. The closet's own
--- changes (wear, preview, revert) set the plan the watchdog compares with, so they never count. After off nothing is
+-- changes (wear, off) set the plan the watchdog compares with, so they never count. After off nothing is
 -- watched until the next wear. An outside fight (FIGHT: something undoes every mix) ends. When the look holds the
 -- outside body's outfit and no body is picked, that outfit is worn as the body. Otherwise the mix stops until the next
--- wear or preview, with its added meshes hidden. Her body is never removed.
--- Preview (the closet menu's live look): preview(choices) puts a look on without saving it. The first call remembers the
--- confirmed choices (state.kept, false when none). During a preview coop-closet.txt holds EVE's leftovers to sweep and
--- the confirmed words, so a reload gives the confirmed look. confirm() saves the previewed look, revert() wears the
--- confirmed one again (her own look when none). wear and off end a preview. preview({}) while a look is on previews
--- her own look; confirm() of it clears the file, as off does.
--- wear and preview refuse while o.busy() names SBO's own state that holds EVE's body (closet/wiring.lua: the bike
+-- wear, with its added meshes hidden. Her body is never removed.
+-- state.kept (nil: the worn choices): the words coop-closet.txt keeps in place of the worn ones (the restore's while a
+-- pack did not open), until the next wear.
+-- wear refuses while o.busy() names SBO's own state that holds EVE's body (closet/wiring.lua: the bike
 -- ride, the Doro look, the rifle out, an emote, a coop wear suit): its key, then the words for the line.
 local UE=require('UEHelpers')
 local U=require('core.unreal')
@@ -577,9 +574,9 @@ function Dress.new(o)
     local pending,tries,retry_at=nil,0,0 -- The kept line's fields once read; restore's failed wears; its next try.
     local bare,left_out=false,{} -- Restore wears without head pieces (after RETRIES head refusals); the ones said.
     local mode='auto' -- Dress.plan's body rule for this Lua load (body_mode).
-    local fights={} -- The clock of each mix again since the last wear or preview (an outside fight, Dress.FIGHT).
+    local fights={} -- The clock of each mix again since the last wear (an outside fight, Dress.FIGHT).
     local kept_fields,undo_kept -- Set with restore below; off uses them too.
-    local applied=0 -- Each apply, her own look previewed and off (self.applied).
+    local applied=0 -- Each apply and off (self.applied).
     local shown=0 -- Each reshow (self.shown).
     local function toggles() return o.toggles and o.toggles() end
     local said={} -- Asset paths of a variant that did not load, said once.
@@ -759,7 +756,7 @@ function Dress.new(o)
         for _,fit in pairs(fits.all and fits.all() or fits.BY_ID or {}) do if fit.Mesh==path then return true end end
         return false
     end
-    -- kept: the confirmed choices of a preview (or false), nil when none is going. split (the restore's and the mix
+    -- kept: the words the file keeps in place of choices (the restore's while a pack did not open), or nil. split (the restore's and the mix
     -- again's stages, with o.frame): a look with a body stops before it, answering 'body' and the function that wears
     -- it at a later frame (perf round 18, run35: the restore's body frame 37-40 ms, 'head 14-15' of it before 'set
     -- 17-20'). That function answers as apply does. It wears nothing once another look went on or EVE is gone.
@@ -793,8 +790,8 @@ function Dress.new(o)
             if not added_meshes[i] then return nil,why end
         end
         lap('loads')
-        -- Her own look first, kept across a mix that changes (the first mix's). With no body mixed (a head-only look,
-        -- her own look previewed) no watchdog read an outside change: her body is read again unless it wears a closet
+        -- Her own look first, kept across a mix that changes (the first mix's). With no body mixed (a head-only look)
+        -- no watchdog read an outside change: her body is read again unless it wears a closet
         -- mesh.
         local own,materials,dynamic=state and state.own,state and state.materials,state and state.dynamic
         if not (state and state.plan and state.plan.body) then
@@ -918,23 +915,6 @@ function Dress.new(o)
         if state.plan and not state.plan.body then return sweep(eve,paths) end
         return give_back(eve,state.own,state.materials,paths,state.dynamic)
     end
-    -- Her own look as a preview (the menu's None tile on the last piece worn): the added meshes off, her body's own
-    -- mesh and materials back, no plan; kept stays, so the file keeps the confirmed words.
-    local function own_look(kept)
-        local eve=her()
-        if not eve then return false,'no EVE in the world' end
-        local paths={}
-        for _,a in ipairs(state.added) do paths[#paths+1]=a.mesh end
-        local removed=hand_back(eve,paths)
-        head.give_back()
-        state={choices={},kept=kept,eve_path=path_of(eve),own=state.own,materials=state.materials,dynamic=state.dynamic,
-            added={},paused=false,wrong=0}
-        applied=applied+1
-        local saved,e=keep()
-        if saved==false then return false,'coop-closet.txt not written: '..tostring(e) end
-        log('preview: her own look, '..removed..' added mesh(es) removed')
-        return true,'closet: previewing her own look'
-    end
     -- What the body rule did, for the log lines: the switch and the regions whose skin shows under a piece.
     local function body_notes(plan)
         local heads={}
@@ -944,7 +924,7 @@ function Dress.new(o)
             (#heads>0 and ', head '..table.concat(heads,' ') or '')
     end
     -- A kept look restore has not worn again yet (it waits while the game is paused, shows a loading screen or is in its
-    -- retry window): its leftovers off EVE and her own look back now. Then restore is done. So a wear or preview right
+    -- retry window): its leftovers off EVE and her own look back now. Then restore is done. So a wear right
     -- after records her own look, never the kept look's mesh. No later restore puts the kept look over it. With no EVE
     -- it waits: the apply fails anyway.
     local function settle()
@@ -959,7 +939,7 @@ function Dress.new(o)
         end
         restored,pending=true,{}
     end
-    -- The line that refuses a wear or preview while SBO's own state holds EVE's body, or nil.
+    -- The line that refuses a wear while SBO's own state holds EVE's body, or nil.
     local function held()
         local key,why=nil,nil
         if o.busy then key,why=o.busy() end
@@ -984,58 +964,6 @@ function Dress.new(o)
         log(line)
         return true,line
     end
-    -- A look put on without saving it: the confirmed choices stay in the file until confirm. No choices while a look is
-    -- on: her own look (own_look). Gives true, the line and the plan (the menu tells its switched and clips).
-    function self.preview(choices)
-        local busy=held()
-        if busy then return false,busy end
-        self.restore()
-        settle()
-        fights={}
-        local kept=state and state.kept
-        if kept==nil then kept=state and state.choices or false end
-        if #choices==0 and state then return own_look(kept) end
-        local plan,why=Dress.plan(choices,fits,mode,toggles(),character)
-        if not plan then return false,why end
-        local ok,e=apply(plan,choices,kept)
-        if not ok then return false,e end
-        local line=string.format('closet: previewing %d pieces, body %s%s, %d added mesh%s',plan.pieces,
-            plan.body and plan.body.fit or 'none',body_notes(plan),plan.parts,plan.parts==1 and '' or 'es')
-        log('preview: '..line)
-        return true,line,plan
-    end
-    function self.previewing() return state~=nil and state.kept~=nil end
-    -- Ends the preview and saves the worn choices.
-    function self.confirm()
-        if not self.previewing() then return true,'closet: nothing to confirm' end
-        if not state.plan then -- Her own look kept: as coop closet off.
-            self.off()
-            log('confirm: her own look is saved, the kept look is cleared')
-            return true,'closet: confirmed'
-        end
-        local was=state.kept
-        state.kept=nil
-        local saved,e=keep()
-        if saved==false then state.kept=was; return false,'coop-closet.txt not written: '..tostring(e) end
-        log('confirm: the previewed look is saved')
-        return true,'closet: confirmed'
-    end
-    -- Ends the preview: the confirmed look worn again, her own look when none was confirmed or it no longer plans. A
-    -- wear that fails now (no EVE during a map change, a mesh that does not load) keeps the preview going. The file
-    -- keeps the confirmed words: the next revert or Lua load wears them.
-    function self.revert()
-        if not self.previewing() then return true,'closet: nothing to revert' end
-        local was=state.kept
-        if was and Dress.plan(was,fits,mode,toggles(),character) then
-            local ok,line=self.wear(was)
-            if ok then log('revert: the confirmed look is back'); return true,line end
-            log('revert: the confirmed look could not be worn now: '..tostring(line))
-            return false,line
-        end
-        local ok,line=self.off()
-        log('revert: the confirmed look is gone: her own look')
-        return ok,line
-    end
     -- Perf round 16: the worn choices' own table (a new one with each new look, never changed in place), false with
     -- none: a key the Equipment page compares, no copy made (closet/equip/page.lua's same_look).
     function self.choices_key() return state and state.choices or false end
@@ -1046,14 +974,6 @@ function Dress.new(o)
             out[i]={fit=c.fit,slots=c.slots and {table.unpack(c.slots)} or nil}
         end
         return out
-    end
-    -- The body mesh path when the game put one of GAME_LOOKS on EVE (Tachy Mode), else nil.
-    function self.game_look()
-        local eve=her()
-        local body=eve and valid(body_of(eve))
-        local mesh=body and valid(body.SkeletalMesh)
-        local path=mesh and path_of(mesh)
-        return path and Dress.GAME_LOOKS[path] and path or nil
     end
     -- Whether a mesh loads here, cached per path; one that does not load is logged once (what(why) gives the line).
     -- A mesh whose skeleton did not read is asked again RETRY s later, never kept as not installed: the Succubus
@@ -1389,7 +1309,7 @@ function Dress.new(o)
     function self.tick()
         if not restored then self.restore() end
         if body_due then return end -- Perf round 18: the restore's body comes at the next frame, then the watchdog.
-        -- No plan: her own look previewed, nothing mixed. Stopped: an outside fight over the body (below).
+        -- No plan: nothing mixed. Stopped: an outside fight over the body (below).
         if not state or not state.plan or state.stopped then again=nil; return end
         -- Perf round 15: a mix again waits each frame for its preload, then goes on at the frame after it ended (a wear
         -- or off since drops it).
@@ -1479,7 +1399,7 @@ function Dress.new(o)
             end
             -- Something outside undoes every mix: the look's outfit it keeps putting on her body is worn as the body
             -- unless a body is picked (no switch, the menu warns of the clipping). Otherwise the mix stops until the next
-            -- wear or preview.
+            -- wear.
             fights[#fights+1]=now
             while now-fights[1]>Dress.FIGHT.within do table.remove(fights,1) end
             if #fights>=Dress.FIGHT.mixes then
@@ -1497,12 +1417,12 @@ function Dress.new(o)
                         if valid(a.c) then pcall(function() a.c:SetHiddenInGame(true,false) end) end
                     end
                     log(string.format('something outside keeps changing her body (%s): the closet stops mixing until '
-                        ..'the next wear or preview, its added meshes hidden',tostring(path)))
+                        ..'the next wear, its added meshes hidden',tostring(path)))
                     return
                 end
                 plan=forced
                 log('something outside keeps putting '..insisted..' on her body: the look is worn on that body until '
-                    ..'the next wear or preview')
+                    ..'the next wear')
             end
             -- Perf round 15 (run34 12:44:10.6: 'loads 94.0' in a 213 ms pass, the head part's own re-wear in it too):
             -- the look's meshes asked async first (o.preload, the restore's route), worn at a frame after they are in.
@@ -1533,7 +1453,6 @@ function Dress.new(o)
     end
     function self.status()
         if not state then return 'closet: nothing worn' end
-        if not state.plan then return 'closet: previewing her own look' end
         local p=state.plan
         return string.format('closet: %d pieces, body %s, %d added mesh%s%s',p.pieces,p.body and p.body.fit or 'none',
             p.parts,p.parts==1 and '' or 'es',state.stopped and ', stopped (something outside keeps changing her body)'
@@ -1544,10 +1463,10 @@ function Dress.new(o)
     function self.worn() return state~=nil or not restored and #kept_fields()>0 end
     -- Her own body mesh path that off gives back, or nil with nothing worn (probe 10 reads its SC_HairACC).
     function self.own() return state and state.own or nil end
-    -- The plan on EVE now (Dress.plan's, the preview's or the confirmed look's), or nil: the menu shows its body and
+    -- The plan on EVE now (Dress.plan's), or nil: the menu shows its body and
     -- its switched and clips.
     function self.plan() return state and state.plan end
-    -- How many times her look was put on or given back (each apply, her own look previewed, off): closet/colour.lua
+    -- How many times her look was put on or given back (each apply, off): closet/colour.lua
     -- puts its palette on again when it grows, closet/shape.lua its shape.
     function self.applied() return applied end
     -- Perf round 16 (review of 451064ef: set 10 and pin 1 with options 4 and colour 6, about 21 ms): true in the frame
@@ -1558,7 +1477,7 @@ function Dress.new(o)
     -- keeping its instances.
     function self.shown() return shown end
     -- The look on EVE planned again with the toggles of now (closet/options.lua's tick, after a variant change): put
-    -- on as a new look (applied grows), the preview and the confirmed words kept. true when nothing is mixed or the
+    -- on as a new look (applied grows), the kept words kept. true when nothing is mixed or the
     -- mix is stopped (the next wear plans anew); false and why while paused (asked again) or when it fails.
     function self.again()
         if not (state and state.plan) or state.stopped then return true end

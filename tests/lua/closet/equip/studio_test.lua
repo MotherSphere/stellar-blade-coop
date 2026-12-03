@@ -1198,8 +1198,8 @@ run('studio_test', {
             clear = function() file.line = nil end}
         local w = world({lily_store = store})
         local lily = w.s1.Lily_Mesh_Body
-        ok(w.studio.lily_wear('l.suit'))
-        eq(file.line, 'l.suit', 'kept in its file') eq(w.studio.lily_worn(), 'l.suit')
+        ok(w.studio.comrade_wear('lily', 'l.suit'))
+        eq(file.line, 'l.suit', 'kept in its file') eq(w.studio.comrade_worn('lily'), 'l.suit')
         eq(count(w, 'lily: worn l.suit'), 1)
         eq(count(w, 'lily: only the studio'), 0, 'the world Lily is closet/comrade_world.lua\'s')
         w.studio.lily(nil)
@@ -1209,12 +1209,12 @@ run('studio_test', {
         eq(path(lily), LILY_OWN, "SB's row hovered: SB's Lily")
         w.studio.lily(nil) w.studio.tick()
         eq(path(lily), LSUIT)
-        ok(w.studio.lily_wear(nil))
+        ok(w.studio.comrade_wear('lily', nil))
         w.studio.tick()
         eq(path(lily), LILY_OWN, "Unequip: SB's Lily back") eq(file.line, nil, 'the file cleared')
         file.line = 'l.suit'
         local w2 = world({lily_store = store})
-        eq(w2.studio.lily_worn(), 'l.suit', 'read at new')
+        eq(w2.studio.comrade_worn('lily'), 'l.suit', 'read at new')
         w2.studio.actor() w2.studio.tick()
         eq(path(w2.s1.Lily_Mesh_Body), LSUIT, 'the kept choice on a new studio')
     end),
@@ -1258,7 +1258,7 @@ run('studio_test', {
         end
         ok(w.studio.comrade_wear('adam', 'a.suit'))
         eq(file.line, 'a.suit', 'kept in his file') eq(w.studio.comrade_worn('adam'), 'a.suit')
-        eq(w.studio.lily_worn(), nil, "Lily's choice unchanged")
+        eq(w.studio.comrade_worn('lily'), nil, "Lily's choice unchanged")
         w.studio.comrade('adam', nil) w.studio.tick()
         eq(path(adam), LSUIT, 'off his list: his worn choice shows')
         ok(w.studio.comrade_wear('adam', nil))
@@ -1273,7 +1273,7 @@ run('studio_test', {
         local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
         adam.SkeletalMesh = w.assets[LILY_OWN]
         w.s1.Adam_Mesh_Body = adam
-        ok(w.studio.lily_wear('l.suit')) ok(w.studio.comrade_wear('adam', 'a.suit'))
+        ok(w.studio.comrade_wear('lily', 'l.suit')) ok(w.studio.comrade_wear('adam', 'a.suit'))
         ok(w.studio.show(SUIT_LOOK))
         for _ = 1, 8 do w.studio.tick() end
         eq(path(w.s1.Lily_Mesh_Body), LSUIT) eq(path(adam), LSUIT)
@@ -1342,7 +1342,7 @@ run('studio_test', {
     -- waiting: Lily's wear still goes on.
     a_failed_eve_wear_keeps_the_comrades_going = done(function()
         local w = world({split = true})
-        ok(w.studio.lily_wear('l.suit'))
+        ok(w.studio.comrade_wear('lily', 'l.suit'))
         ok(w.studio.show(SUIT_LOOK))
         for _ = 1, 8 do w.studio.tick() end
         eq(path(w.s1.Lily_Mesh_Body), LSUIT)

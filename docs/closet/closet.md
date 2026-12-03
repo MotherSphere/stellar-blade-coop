@@ -429,7 +429,7 @@ role's hue. A piece whose glow is off keeps it off. The glow of a piece in anoth
 watch's) keeps the pack's colour. A piece whose material has no such parameter keeps its look. A slot with a colour
 control of its pack outfit belongs to the outfit's options (see [Outfit options](#outfit-options)): the palette never
 paints it.
-The palette goes on again after every wear, preview, revert and mix again, in the same frame. A role set back to Off
+The palette goes on again after every wear and mix again, in the same frame. A role set back to Off
 gives each slot its own material back. Nothing changes while Tachy Mode pauses the mix. `coop off` and
 `coop closet off` give EVE her own materials back. Reset Stellar Closet sets every role back to Off.
 
@@ -536,7 +536,7 @@ A mesh without morph targets cannot be refitted at run time.
 
 A name EVE's body has goes on her body with `SetMorphTarget`. Every added piece whose mesh has the same name follows
 it: the engine adds the body's morphs to each follower by name. A name her body lacks goes on each added piece that
-has it. A value of 0 takes the name off. The shape goes on again in the same frame after every wear, preview, revert
+has it. A value of 0 takes the name off. The shape goes on again in the same frame after every wear
 and mix again. It also goes on again when a value changes. Once a second the closet reads its names back with
 `GetMorphTarget`. Gun mode rebuilds her body by putting another body mesh on and hers back in one frame, which empties
 the morph curves. A name that reads 0 is gone and puts the whole shape on again. So does a name that reads the value

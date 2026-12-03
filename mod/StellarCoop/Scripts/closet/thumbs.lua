@@ -79,7 +79,6 @@ Thumbs.FRAMED='framed-alpha'
 -- left every custom tile blank. shortcut: SB's own glyph inset is not measured (closet/equip/salon.lua logs SB's
 -- brush once), tune INSET at the game check.
 Thumbs.INSET=0.8
-Thumbs.FRAMED_ORIG='framed-originals' -- Backups of source PNGs, never pack files.
 Thumbs.UP=5000 -- cm above EVE.
 Thumbs.WAIT=1 -- s after an outfit's mesh goes on, for its textures to stream in.
 Thumbs.CHECK=1 -- s between two looks at the waits during a run.
@@ -327,7 +326,6 @@ end
 function Thumbs.folder(root,id) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.key(id) end
 function Thumbs.file(root,id,slot) return Thumbs.folder(root,id)..'\\'..slot..'.png' end
 function Thumbs.framed_folder(root) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.FRAMED end
-function Thumbs.framed_originals(root) return root..'\\'..Thumbs.DIR..'\\'..Thumbs.FRAMED_ORIG end
 function Thumbs.framed_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.png' end
 -- The mark make writes next to the framed square: that square is a Make preview picture, not a framed pack image.
 function Thumbs.made_file(root,id) return Thumbs.framed_folder(root)..'\\'..Thumbs.key(id)..'.made' end

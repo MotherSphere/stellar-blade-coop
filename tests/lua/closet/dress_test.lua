@@ -411,7 +411,7 @@ local tests = {
     -- Her dynamic instances (CNS colours, the game's) come back as new instances of their parents with her values,
     -- after off and after a preview turned down. A parent on her mesh's own material is given back too.
     her_dynamic_instances_come_back_with_their_values = function()
-        for _, how in ipairs({'off', 'revert'}) do
+        for _, how in ipairs({'off'}) do
             local w = world()
             local body = w.eve.Mesh
             local MIDC = '/Script/Engine.MaterialInstanceDynamic'
@@ -442,7 +442,7 @@ local tests = {
                 VectorParameterValues = {{ParameterInfo = {Name = 'Tint'}, ParameterValue = {R = 1, G = 0, B = 0, A = 1}}},
                 ScalarParameterValues = {{ParameterInfo = {Name = 'Rough'}, ParameterValue = 0.25}},
                 TextureParameterValues = {{ParameterInfo = {Name = 'Lace'}, ParameterValue = w.assets[TEX]}}}))
-            if how == 'off' then assert(w.d.wear(B)) else assert(w.d.preview(B)) end
+            assert(w.d.wear(B))
             eq(body:GetMaterial(3).path, KS .. ':M3', how .. ': the look\'s own material on slot 3')
             eq(fields(w.file)[3], '3=' .. own3.path, how .. ': the slot kept by its parent')
             assert(w.d[how]())
@@ -663,14 +663,14 @@ local tests = {
     end,
     variant_one_is_worn_by_default = function()
         with_packs(function(w)
-            assert(w.d.preview({{fit = 'p.suit'}}))
+            assert(w.d.wear({{fit = 'p.suit'}}))
             eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the first variant\'s mesh')
         end)
     end,
     -- SBO's own state that holds EVE's body (closet/wiring.lua's busy: the bike, the Doro look, the rifle, an emote, a
-    -- coop wear suit): wear and preview refuse with its words, nothing on EVE and no file; once it ends they wear.
+    -- coop wear suit): wear refuses with its words, nothing on EVE and no file; once it ends it wears.
     -- worn() (eve/wear.lua refuses on it) also says yes for a kept look the next Lua load has not worn again yet.
-    wear_and_preview_refuse_while_sbo_holds_her_body = function()
+    wear_refuses_while_sbo_holds_her_body = function()
         local w = world()
         local key
         local d = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
@@ -678,8 +678,6 @@ local tests = {
         key = 'rifle'
         local good, line = d.wear(B)
         eq(good, false, 'wear refused') eq(line, 'closet: not while the rifle is out', 'its line')
-        good, line = d.preview(B)
-        eq(good, false, 'preview refused') eq(line, 'closet: not while the rifle is out', 'its line')
         eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'her own look') eq(w.file, nil, 'no file')
         ok(not d.worn(), 'nothing worn')
         key = nil
@@ -732,20 +730,6 @@ local tests = {
             ok(logged(w, '/Game/Gone/G.G'), 'it names the mesh')
         end)
     end,
-    preview_keeps_the_confirmed_words = function()
-        local w = world()
-        assert(w.d.wear(A))
-        local ok_, line, plan = w.d.preview(B)
-        ok(ok_, line)
-        eq(plan and plan.body.fit, 'AiK_CH46_xSH_14462', 'the plan for the menu (its body switch notice)')
-        ok(w.d.previewing())
-        eq(fields(w.file)[5], 'AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes', 'the file holds the confirmed words')
-        eq(w.eve.Mesh.SkeletalMesh.path, KS, 'EVE wears B')
-        eq(#w.eve.comps, 1, 'B has no added mesh')
-        ok(logged(w, 'preview:'))
-        ok(w.d.preview(B)) -- A second preview keeps the first confirmed look.
-        eq(fields(w.file)[5], 'AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes')
-    end,
     -- Perf round 16: choices_key is the worn choices' own table (no copy): the same while the look stays, another with
     -- each new look, false with none.
     choices_key_follows_the_worn_look = function()
@@ -755,171 +739,10 @@ local tests = {
         local k = w.d.choices_key()
         ok(type(k) == 'table' and k == w.d.choices_key(), 'the same table while the look stays')
         ok(w.d.choices() ~= w.d.choices(), 'choices() still copies')
-        assert(w.d.preview(B))
+        assert(w.d.wear(B))
         ok(w.d.choices_key() ~= k, 'another look: another key')
         assert(w.d.off())
         eq(w.d.choices_key(), false, 'off: none')
-    end,
-    revert_wears_the_confirmed_look_again = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview(B))
-        local ok_, line = w.d.revert()
-        ok(ok_, line)
-        ok(not w.d.previewing())
-        eq(#w.eve.comps, 2, 'A again, one added mesh')
-        eq(w.d.choices()[1].fit, 'AiK_CH27_14595')
-        eq(fields(w.file)[5], 'AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes')
-    end,
-    -- A failed write of coop-closet.txt changes nothing on EVE: the preview and its added mesh stay. off() still works.
-    a_failed_save_keeps_the_preview_on_eve = function()
-        local w = world()
-        assert(w.d.preview(A))
-        eq(#w.eve.comps, 2, 'one added mesh')
-        local added = w.eve.comps[2]
-        local save = w.store.save
-        w.store.save = function() return false, 'disk full' end
-        local ok_, line = w.d.preview(B)
-        eq(ok_, false, 'the preview failed') ok(line:find('disk full', 1, true), line)
-        ok(w.d.previewing(), 'still previewing')
-        eq(#w.eve.comps, 2, 'the added mesh stays') ok(w.eve.comps[2] == added, 'the same added mesh')
-        w.store.save = save
-        assert(w.d.off())
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'her own body mesh') eq(#w.eve.comps, 1, 'no added mesh')
-    end,
-    a_revert_without_eve_keeps_the_confirmed_words = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview(B))
-        local eve = w.eve
-        w.eve = nil -- A map change: no EVE.
-        local ok_, line = w.d.revert()
-        eq(ok_, false, 'the revert failed')
-        ok(line:find('no EVE', 1, true), line)
-        eq(fields(w.file)[5], 'AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes', 'the file keeps the confirmed words')
-        ok(w.d.previewing(), 'still previewing')
-        eq(w.d.choices()[1].fit, 'AiK_CH46_xSH_14462', 'the preview stays')
-        ok(logged(w, 'revert:'), 'logged')
-        w.eve = eve
-        assert(w.d.revert())
-        ok(not w.d.previewing())
-        eq(#w.eve.comps, 2, 'A again')
-    end,
-    a_revert_to_a_look_that_no_longer_plans_gives_her_own_look = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview(B))
-        local Fits = require('closet.fits')
-        local get = Fits.get
-        Fits.get = function(id) if id ~= 'AiK_CH27_14595' then return get(id) end end
-        local done, why = pcall(w.d.revert)
-        Fits.get = get
-        ok(done, why)
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN) eq(#w.eve.comps, 1) eq(w.file, nil)
-        ok(not w.d.previewing() and not w.d.worn())
-    end,
-    an_empty_preview_shows_her_own_look = function()
-        local w = world()
-        assert(w.d.wear(A))
-        local ok_, line = w.d.preview({})
-        ok(ok_, line)
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'her own body mesh') eq(#w.eve.comps, 1, 'no added mesh')
-        ok(w.d.previewing(), 'previewing')
-        same(w.d.choices(), {}, 'nothing chosen')
-        eq(fields(w.file)[5], 'AiK_CH27_14595:Chest AiK_CH46_xSH_14462:Shoes', 'the file keeps the confirmed words')
-        eq(fields(w.file)[4], '', 'no added mesh to sweep')
-        local ticked, why = pcall(function() second(w) second(w) second(w) end)
-        ok(ticked, 'the watchdog runs: ' .. tostring(why))
-        ok(w.d.status():find('own look', 1, true), w.d.status())
-        ok(w.d.previewing(), 'still previewing after the ticks')
-        -- A preview after it, then the revert: the confirmed look again.
-        assert(w.d.preview(B))
-        assert(w.d.preview({}))
-        assert(w.d.revert())
-        ok(not w.d.previewing())
-        eq(#w.eve.comps, 2, 'A again') eq(w.d.choices()[1].fit, 'AiK_CH27_14595')
-    end,
-    confirming_an_empty_preview_clears_the_file = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview({}))
-        local ok_, line = w.d.confirm()
-        ok(ok_, line)
-        eq(w.file, nil, 'the file cleared')
-        ok(not w.d.previewing() and not w.d.worn(), 'nothing worn')
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN) eq(#w.eve.comps, 1)
-    end,
-    a_reload_mid_empty_preview_gives_the_confirmed_look = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview({}))
-        w.d = w.new()
-        second(w)
-        eq(w.eve.Mesh.SkeletalMesh.path, KS, 'A: the shoes outfit on the body')
-        eq(#w.eve.comps, 2, 'one added mesh')
-        ok(not w.d.previewing())
-    end,
-    revert_with_nothing_confirmed_gives_her_own_look_and_clears_the_file = function()
-        local w = world()
-        assert(w.d.preview(A))
-        ok(w.d.previewing())
-        eq(fields(w.file)[5], '', 'nothing confirmed')
-        assert(w.d.revert())
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN) eq(#w.eve.comps, 1) eq(w.file, nil)
-        ok(not w.d.previewing() and not w.d.worn())
-    end,
-    confirm_saves_the_previewed_words = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview(B))
-        local ok_, line = w.d.confirm()
-        ok(ok_, line)
-        ok(not w.d.previewing())
-        eq(fields(w.file)[5], 'AiK_CH46_xSH_14462')
-        ok(w.d.revert()) -- Nothing to revert now.
-        eq(w.eve.Mesh.SkeletalMesh.path, KS)
-        local ok2, line2 = w.d.confirm()
-        ok(ok2 and line2 == 'closet: nothing to confirm', line2)
-    end,
-    a_reload_mid_preview_gives_the_confirmed_look = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview({{fit = 'AiK_CH27_14595'}}))
-        w.d = w.new() -- A new Lua state reads the file.
-        second(w)
-        eq(w.eve.Mesh.SkeletalMesh.path, KS, 'A: the shoes outfit on the body')
-        eq(#w.eve.comps, 2, 'one added mesh')
-        ok(not w.d.previewing())
-    end,
-    a_map_change_mid_preview_keeps_the_preview_going = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview(B))
-        w.eve.Mesh:SetSkeletalMesh(w.assets[OWN])
-        second(w) second(w)
-        ok(w.d.previewing(), 'still previewing after the re-mix')
-        eq(w.eve.Mesh.SkeletalMesh.path, KS)
-        assert(w.d.revert())
-        eq(#w.eve.comps, 2) eq(w.d.choices()[1].fit, 'AiK_CH27_14595')
-    end,
-    wear_and_off_end_the_preview = function()
-        local w = world()
-        assert(w.d.wear(A))
-        assert(w.d.preview(B))
-        assert(w.d.wear(A))
-        ok(not w.d.previewing())
-        assert(w.d.preview(B))
-        w.d.off()
-        ok(not w.d.previewing())
-        local ok_, line = w.d.revert()
-        ok(ok_ and line:find('nothing'), line)
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN)
-    end,
-    game_look_names_the_tachy_suit = function()
-        local w = world()
-        eq(w.d.game_look(), nil)
-        w.eve.Mesh:SetSkeletalMesh(w.assets[TACHY])
-        eq(w.d.game_look(), TACHY)
     end,
     installed_is_cached_per_fit = function()
         local w = world()
@@ -1264,7 +1087,7 @@ local tests = {
         eq(body.SkeletalMesh.path, KS, 'the plan\'s body mesh back') ok(w.d.worn(), 'still worn')
     end,
     -- Stellar Closet keeps control over CNS (design 9): a look changed from outside while one is kept is worn again.
-    -- A change the closet made itself (a preview, its own mesh still on her body) is never taken as her own look.
+    -- A change the closet made itself (a wear, its own mesh still on her body) is never taken as her own look.
     an_outside_body_change_remixes_a_kept_look = function()
         local w = world()
         local function mixes()
@@ -1281,11 +1104,11 @@ local tests = {
         second(w)
         eq(w.eve.Mesh.SkeletalMesh.path, KS, 'the kept look again') eq(#w.eve.comps, 2, 'one added mesh')
         eq(mixes(), 1, 'mixed again once')
-        -- The closet's own preview is not an outside change.
-        assert(w.d.preview({{fit = MAID}}))
+        -- The closet's own wear is not an outside change.
+        assert(w.d.wear({{fit = MAID}}))
         second(w) second(w) second(w)
-        eq(mixes(), 1, 'the preview is left alone') eq(w.eve.Mesh.SkeletalMesh.path, OM)
-        assert(w.d.revert())
+        eq(mixes(), 1, 'the wear is left alone') eq(w.eve.Mesh.SkeletalMesh.path, OM)
+        assert(w.d.wear(A))
         -- Its added mesh gone while her body still wears the closet's mesh: mixed again, the closet's mesh is not hers.
         w.eve.comps[2]:K2_DestroyComponent()
         second(w) second(w)
@@ -1356,7 +1179,7 @@ local tests = {
         local n = 0
         for _, line in ipairs(w.log) do if line:find('mix again', 1, true) then n = n + 1 end end
         eq(n, w.Dress.FIGHT.mixes, 'the mixes stop') ok(not logged(w, 'keeps putting'), 'no false line')
-        ok(logged(w, 'the closet stops mixing until the next wear or preview'))
+        ok(logged(w, 'the closet stops mixing until the next wear, its added meshes hidden'))
         eq(w.eve.comps[2].hidden_in_game, true, 'the added mesh hidden')
         ok(w.d.status():find('stopped', 1, true), 'status says so')
     end,
@@ -1384,9 +1207,6 @@ local tests = {
         assert(w.d.wear(GLOVES))
         change() change()
         ok(not logged(w, 'stops mixing'), 'counted from the wear') eq(w.eve.Mesh.SkeletalMesh.path, KS)
-        assert(w.d.preview(GLOVES))
-        for _ = 1, w.Dress.FIGHT.mixes - 1 do change() end
-        ok(not logged(w, 'stops mixing'), 'counted from the preview')
     end,
     -- off on an EVE whose body component is gone still removes the closet's added meshes.
     off_without_her_body_removes_the_added_meshes = function()
@@ -1409,7 +1229,6 @@ local tests = {
     after_off_an_outside_change_is_left_alone = function()
         local w = world()
         assert(w.d.wear(A))
-        assert(w.d.preview(B)) -- Reset Stellar Closet from the menu: coop closet off mid-preview.
         w.d.off()
         local other = '/Game/Art/Character/PC/CH_P_EVE_31/CH_P_EVE_31.CH_P_EVE_31'
         w.assets[other] = mesh(other, 6)
@@ -1728,10 +1547,10 @@ local tests = {
         w2.d.tick()
         eq(w2.eve.Mesh.SkeletalMesh.path, KS)
     end,
-    -- A wear or preview while restore waits (a Lua reload while the game is paused): the kept look's leftovers go and
+    -- A wear while restore waits (a Lua reload while the game is paused): the kept look's leftovers go and
     -- her own look comes back first, so the new look records her own suit and the kept look never comes back over it.
     a_wear_while_restore_waits_records_her_own_look = function()
-        for _, put in ipairs({'wear', 'preview'}) do
+        for _, put in ipairs({'wear'}) do
             local w = world()
             assert(w.d.wear(B)) -- Kunoichi kept: her body wears its mesh, the file holds her own suit.
             w.paused = true
@@ -2133,8 +1952,8 @@ local tests = {
         w.d.off()
         eq(w.eve.Mesh.SkeletalMesh.path, OWN) eq(#w.eve.comps, 1)
     end,
-    -- closet/colour.lua puts its palette on again when applied() changes: at every apply (wear, preview, revert, the
-    -- watchdog's mix again), her own look previewed and off.
+    -- closet/colour.lua puts its palette on again when applied() changes: at every apply (a wear, the watchdog's mix
+    -- again) and off.
     applied_grows_with_every_change_of_her_look = function()
         local w = world()
         eq(w.d.applied(), 0, 'nothing yet')
@@ -2142,18 +1961,14 @@ local tests = {
         eq(w.d.applied(), 1, 'a wear')
         ok(not w.d.wear({{fit = 'nope'}}))
         eq(w.d.applied(), 1, 'a wear that fails changes nothing')
-        assert(w.d.preview(B))
-        eq(w.d.applied(), 2, 'a preview')
-        assert(w.d.preview({}))
-        eq(w.d.applied(), 3, 'her own look previewed')
-        assert(w.d.revert())
-        eq(w.d.applied(), 4, 'the confirmed look worn again')
+        assert(w.d.wear(B))
+        eq(w.d.applied(), 2, 'another wear')
         w.eve.Mesh:SetSkeletalMesh(w.assets[OWN])
         second(w) second(w)
         eq(w.eve.Mesh.SkeletalMesh.path, KS, 'mixed again')
-        eq(w.d.applied(), 5, 'the watchdog\'s mix again')
+        eq(w.d.applied(), 3, 'the watchdog\'s mix again')
         w.d.off()
-        eq(w.d.applied(), 6, 'off')
+        eq(w.d.applied(), 4, 'off')
     end,
     -- The worn components with their shown material slots and the closet slot each belongs to (closet/colour.lua's
     -- read): her body first, its skin slots as BaseBody; nil while the mix is paused.
@@ -2273,23 +2088,12 @@ local tests = {
             eq(parts[2].head, true)
         end)
     end,
-    off_and_revert_give_the_head_back = function()
+    off_gives_the_head_back = function()
         with_head(function(w, h, d)
             assert(d.wear(HAIR_ONLY))
             assert(d.off())
             eq(h.gave_back, 1, 'off')
-            assert(d.preview(HAIR_ONLY))
-            assert(d.revert())
-            eq(h.gave_back, 2, 'revert with nothing confirmed')
             ok(not w.file, 'nothing kept')
-        end)
-    end,
-    confirm_of_a_hair_only_look_keeps_it = function()
-        with_head(function(w, h, d)
-            assert(d.preview(HAIR_ONLY))
-            eq(fields(w.file)[5], '', 'nothing confirmed yet')
-            assert(d.confirm())
-            eq(fields(w.file)[5], 'h.hair:Hair', 'the hair kept') ok(d.worn()) eq(h.gave_back, 0, 'no off')
         end)
     end,
     -- No watchdog runs on a head-only look: her own look is read again at the next wear, so off gives the new one back.
