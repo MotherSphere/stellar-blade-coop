@@ -151,6 +151,54 @@ return run('hints', {
         eq(Hints.asset_path("Texture2D'/Game/A/B.B'"), '/Game/A/B.B') eq(Hints.asset_path('None'), nil)
         F.paths[Parts.CLASS.hint].make = made
     end,
+    -- Schizo 3 Dec 2026 ('the glyph for make preview isn't showing up properly', a DualSense screenshot): SB's hint
+    -- has no glyph of its own for UI_SpecialLeft (Make preview, Save preset) and draws its blank white dot. The
+    -- DualSense touchpad sends Gamepad_Special_Left (Ghidra, build 26123051: ScePad slot table FUN_1412e9f00); its
+    -- Default_PS5_ row names KeyIcon_DualSense_Gamepad_Special_Left, the touchpad. Its icon_ps then gets that
+    -- texture on every pad, a DualSense included. A glyph SB drew itself on a DualSense stays SB's.
+    the_touchpad_glyph_replaces_sbs_blank_dot = function()
+        F.reset()
+        local p = F.page({})
+        local DS = '/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_'
+        local function glyph(path)
+            return F.obj('Texture2D', {GetFullName = function() return 'Texture2D ' .. path end})
+        end
+        local made = F.paths[Parts.CLASS.hint].make
+        F.paths[Parts.CLASS.hint].make = function()
+            local w = made()
+            local root, img = F.panel('Overlay'), F.panel('Image_ps')
+            function img:SetBrushFromTexture(t) self.tex = t end
+            root:AddChild(img)
+            w.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+            w.glyph, w.icon_ps = img, img
+            -- SB's own glyph for an action it knows; none (its white dot) for UI_SpecialLeft.
+            function w:SetResourceAction(a)
+                self.icon = a
+                self.InputAction1 = ({Positive = 'UI_FaceButton_Bottom'})[a] or a
+                img.Brush = {ResourceObject = a ~= 'UI_SpecialLeft' and glyph(DS .. 'Gamepad_FaceButton_Bottom') or nil}
+            end
+            return w
+        end
+        local KEYS = {UI_FaceButton_Bottom = 'Gamepad_FaceButton_Bottom', UI_SpecialLeft = 'Gamepad_Special_Left'}
+        local tex = {}
+        local function drawn(img, key) return img.tex ~= nil and img.tex == tex[DS .. key] end
+        local ps = true
+        local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
+            sb_bar = function() return 0 end, ps = function() return ps end, key_texture = function() return nil end,
+            hold = function() end, pad_key = function(a) return KEYS[a] end,
+            ps_path = function(k) return DS .. k end,
+            ps_texture = function(path) tex[path] = tex[path] or glyph(path); return tex[path] end})
+        local line = {{'Make preview', 'UI_SpecialLeft', id = 'preview'}, {'Equip', 'Positive'}}
+        h.show(line)
+        local k = p.root.children
+        ok(drawn(k[1].glyph, 'Gamepad_Special_Left'), 'a DualSense: the touchpad on the blank dot')
+        eq(k[2].glyph.tex, nil, "a DualSense: SB's own Cross stays")
+        ps = false; h.show(line)
+        k = p.root.children
+        ok(drawn(k[1].glyph, 'Gamepad_Special_Left'), 'any other pad: the touchpad on the blank dot')
+        ok(drawn(k[2].glyph, 'Gamepad_FaceButton_Bottom'), 'any other pad: Cross')
+        F.paths[Parts.CLASS.hint].make = made
+    end,
     -- The readers over the game's objects (probe 11, 3 Dec 2026): a UI action's first Gamepad_ key in InputSettings'
     -- ActionMappings (the keyboard's before it skipped), the AssetPath of SB's Default_PS5_<key> row.
     the_readers_take_the_pad_key_and_the_ps5_row = function()

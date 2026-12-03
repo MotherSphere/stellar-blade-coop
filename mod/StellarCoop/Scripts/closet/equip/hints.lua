@@ -430,9 +430,13 @@ function Hints.new(o)
         return c and c.o or nil
     end
     -- After SB filled hint w of h: SB's PlayStation textures on its pad glyph Images, icon_ps for action 1 and
-    -- icon_ps_2 for action 2 (the widget's fields, probe 11). An Image is used only while shown with an Interaction
-    -- glyph; without those fields the shown glyph Images in name order are used.
-    local function ps_draw(w,h)
+    -- icon_ps_2 for action 2 (the widget's fields, probe 11). A field's Image is used while shown with an Interaction
+    -- glyph or with none: SB has no glyph of its own for UI_SpecialLeft (Make preview, Save preset) and draws a blank
+    -- white dot there on every pad (Schizo's DualSense screenshot, 3 Dec 2026; SB's touchpad textures are a dotted
+    -- trapezoid, read from the game's paks). A keyboard key Image is never used. Without those fields the shown glyph
+    -- Images in name order are used. blank (a DualSense): only a field's Image with no Interaction glyph is drawn on,
+    -- SB's own glyphs stay.
+    local function ps_draw(w,h,blank)
         local acts={}
         local ok1,a1=pcall(function() return U.text(w.InputAction1) end)
         acts[1]=ok1 and a1 and a1~='' and a1~='None' and a1 or nil
@@ -451,11 +455,16 @@ function Hints.new(o)
             -- The field's Image by its name in the tree (a UE4SS object read twice is two Lua values).
             local okf,fname=pcall(function() local f=U.valid(w[field[i]]) return f and U.text(f:GetFName()) end)
             local img
-            if okf and fname then img=glyph[fname] and all[fname] or nil
-            else img=names[i] and all[names[i]] end
+            if okf and fname then
+                img=all[fname]
+                local r=img and resource(img) or ''
+                if r:find('KeyIcon_KeyBoard_',1,true) or (blank and glyph[fname]) then img=nil end
+            elseif not blank then img=names[i] and all[names[i]] end
             local t=img and ps_glyph(a)
             if t then img:SetBrushFromTexture(t,false)
-            elseif not img then once('equip hints: no pad glyph Image '..i..' in our hint for '..a..": SB's glyph") end
+            elseif not img and not blank then
+                once('equip hints: no pad glyph Image '..i..' in our hint for '..a..": SB's glyph")
+            end
         end
     end
     -- The drawn widths (GetDesiredSize) by a hint's label and glyphs; the estimate until one is measured.
@@ -585,7 +594,9 @@ function Hints.new(o)
         local v=version(list)
         -- A pad with no PlayStation glyphs: the line is drawn again with SB's PlayStation textures (ps_draw).
         local psd=list and o.ps and o.ps()==false or false
-        local s=list and v*2+(psd and 1 or 0) or nil
+        -- A DualSense: SB's glyphs stay, a blank one (SB's white dot) gets SB's PlayStation texture (ps_draw's blank).
+        local psb=list and not psd and o.ps and o.ps()==true or false
+        local s=list and v*3+(psd and 1 or psb and 2 or 0) or nil
         if psd then once(PS_LINE) end
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
@@ -629,7 +640,7 @@ function Hints.new(o)
             glyphs_menu=menu
             for a,c in pairs(glyphs) do if c==false then glyphs[a]=nil end end
         end
-        rest={i=1,at=at,list=list,s=s,menu=menu,m=m,psd=psd}
+        rest={i=1,at=at,list=list,s=s,menu=menu,m=m,psd=psd,psb=psb}
         return build()
     end
     -- The line's next hints from rest.i until BUDGET s passed; the last one sets the line drawn (sig, mname).
@@ -659,8 +670,8 @@ function Hints.new(o)
                     slot:SetPosition({X=spec.x,Y=spec.y})
                     slot:SetAutoSize(true)
                     spec.fill(w)
-                    if r.psd and h[2]~='None' then
-                        local okd,e=pcall(ps_draw,w,h)
+                    if (r.psd or r.psb) and h[2]~='None' then
+                        local okd,e=pcall(ps_draw,w,h,r.psb)
                         if not okd then once('equip hints: PlayStation glyphs: '..tostring(e)) end
                     end
                     if h[2]=='None' and not name then
