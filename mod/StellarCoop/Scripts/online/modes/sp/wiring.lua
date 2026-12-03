@@ -4,7 +4,8 @@
 -- The wiring of Survival Protocol (online/modes/sp/): the Link bridge (coop.lua) on mode line word sp.
 -- Ghosts, revive and shared enemies stay in online.partner, online.group and fight.enemies.
 -- main/pass.lua ticks M.sp every 250 ms. The run env is empty until a run script passes one to tick.
--- The economy (economy/economy.lua) works after each tick: it pays SP's runs in Beta Seeds and sells SP's rewards.
+-- The economy (economy/economy.lua) pays SP's runs in Beta Seeds and sells SP's rewards. The run (run/run.lua) ticks
+-- after the bridge and runs the economy's payout while no trip is on.
 return {
 uses={'online.modes.nightop','online.lobby'},
 exports={'sp'},
@@ -29,13 +30,26 @@ local economy=require('online.modes.sp.economy.economy').new({
     log=log,
     clock=os.clock,
 })
+-- coop sp start <tier> and coop sp back: SP's run from the co-op save through the native part's sprun words. Its tick
+-- runs the economy's payout only while no trip is on.
+local run=require('online.modes.sp.run.run').new({
+    status=function() return M.link and M.link.status() end,
+    ask=function(line) return M.ask(line)() end,
+    slot=M.coop_slot,
+    mode=function() return M.link and M.link.mode() end,
+    off=function() return M.off end,
+    me=require('core.where').me,
+    economy=economy,
+    log=log,
+    clock=os.clock,
+})
 M.sp=require('online.modes.sp.coop').new({
     link=M.link,
     settings=M.settings,
     log=log,
     clock=os.clock,
-    after=function() economy.tick() end,
+    after=function() run.tick() end,
 })
-return require('online.modes.sp.commands').new({sp=M.sp,economy=economy})
+return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,
 }
