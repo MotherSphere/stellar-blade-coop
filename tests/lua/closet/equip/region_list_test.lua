@@ -23,6 +23,10 @@ local function rows()
     end
     return out
 end
+-- The fill's budget reads the clock (RegionList.BUDGET): a test that does not time it gets a clock that stands still,
+-- so a collector cycle or a busy machine never splits its fill (os.clock is wall time on Windows; review of 930afdca:
+-- under_reads_the_row_under_the_pointer_only and no_row_class_logs_and_fills_later failed 20 runs of 24 in parallel).
+local function still() return 0 end
 local function make(p, o)
     o = o or {}
     local spy = {made = 0, icons = {}, logs = {}}
@@ -30,7 +34,7 @@ local function make(p, o)
         make_row = function(cls, lv, src) spy.made = spy.made + 1; return List.make_row(cls, lv, src) end,
         row_class = function() return F.CLASS end, controller = function() return PC end,
         icon = o.icon or function(row) spy.icons[#spy.icons + 1] = row.id; return "Texture2D'/G/" .. row.id .. "'" end,
-        title = o.title, message = o.message, clock = o.clock, room = o.room,
+        title = o.title, message = o.message, clock = o.clock or still, room = o.room,
         log = function(m) spy.logs[#spy.logs + 1] = m end})
     return r, spy
 end
@@ -393,7 +397,7 @@ return run('region_list', {
         local spy = {logs = {}}
         local r = RegionList.new({master = function() return p.master end, class = function() return F.LIST_CLASS end,
             make_row = List.make_row, row_class = function() return cls end, controller = function() return PC end,
-            icon = function() end, log = function(m) spy.logs[#spy.logs + 1] = m end})
+            icon = function() end, log = function(m) spy.logs[#spy.logs + 1] = m end, clock = still})
         r.open('head', rows())
         eq(#ours(p).ListView_Inven.items, 0)
         eq(#spy.logs, 2) eq(spy.logs[2], 'region list: no row class yet (open an SB list first)')
