@@ -97,6 +97,10 @@ assert(#C.ledger(nil)==0)
 local l2,skipped=C.ledger('pay r1 1 2 done\npay r2 5 6 pen\nnot a line\n')
 assert(#l2==1 and skipped==2,skipped)
 assert(select(2,C.ledger(led))==0 and select(2,C.ledger(nil))==0)
+-- a spend line (a buy with no bought list) parses and writes back; an unknown kind does not
+local sp='spend w1 10 42 pending\n'
+local l3,sk3=C.ledger(sp..'take w2 10 42 done\n')
+assert(#l3==1 and sk3==1 and l3[1].kind=='spend' and l3[1].amount==10 and C.ledger_text(l3)==sp)
 
 -- request_text
 local q=C.request_text({run='r1',steamid='7656',slot=1,tier=3,role='guest'})

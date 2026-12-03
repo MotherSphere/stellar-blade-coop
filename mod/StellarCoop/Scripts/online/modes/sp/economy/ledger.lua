@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/modes/sp/economy/ledger.lua: pays a run and sells a reward exactly once, crash or not. Each wallet change
--- has a ledger line (pay <run id> or buy <item id>, the amount, the wallet count before, the state). The line is
+-- has a ledger line (pay <run id>, buy <item id> or spend <key>, the amount, the wallet count before, the state). The line is
 -- written pending before the change and done after it. settle() decides a pending line by the wallet alone.
 local Contract=require('online.modes.sp.economy.contract')
 -- UNWRITTEN: pay's and buy's third value when a file or the wallet was not written (the seeds export's change gives
@@ -36,7 +36,7 @@ function Ledger.new(io)
             if e.kind=='buy' and not own(e.key) then return nil end
             return 'done'
         elseif now==e.before then
-            if e.kind=='buy' then return 'dropped' end
+            if e.kind~='pay' then return 'dropped' end
             if not io.change(e.amount) then return nil end
             return 'done'
         end
@@ -106,6 +106,8 @@ function Ledger.new(io)
     -- A reward bought for price, written into the bought list: the new total, or nil and why (and UNWRITTEN, as
     -- pay).
     function self.buy(id,price) return step('buy',id,price) end
+    -- Seeds spent on key with nothing bought: settled as a buy, with no bought list. Same returns as buy.
+    function self.spend(key,amount) return step('spend',key,amount) end
     return self
 end
 

@@ -154,4 +154,34 @@ assert(v==nil and why=='the disk said no' and mark=='unwritten',why)
 f.refuse,f.mark='screen is open',nil
 v,why,mark=f.ledger.pay('r1',40)
 assert(v==nil and mark==nil,why)
+-- spend: a buy with no bought list
+f=fake(50)
+assert(f.ledger.spend('w1',10)==40 and f.wallet==40 and f.files.B==nil)
+assert(f.files.L=='spend w1 10 50 done\n',f.files.L)
+v,why=f.ledger.spend('w1',10)
+assert(v==nil and why=='already bought' and f.wallet==40)
+-- the same key as a pay line is a separate line
+assert(f.ledger.pay('w1',10)==50 and f.wallet==50)
+
+-- spend refused by the wallet: no line left, nothing bought
+f=fake(50)
+f.refuse='screen is open'
+v,why=f.ledger.spend('w1',10)
+assert(v==nil and why=='screen is open' and f.wallet==50 and #C.ledger(f.files.L)==0 and f.files.B==nil)
+
+-- a pending spend is settled as a buy with no bought list: charged is done, not charged is dropped
+f=fake(40,'spend w1 10 50 pending\n')
+assert(f.ledger.settle()==1 and f.wallet==40 and f.files.L=='spend w1 10 50 done\n' and f.files.B==nil)
+f=fake(50,'spend w1 10 50 pending\n')
+local _,_,paid=f.ledger.settle()
+assert(f.wallet==50 and f.files.L=='spend w1 10 50 dropped\n' and f.files.B==nil and #paid==0,f.files.L)
+f=fake(33,'spend w1 10 50 pending\n')
+assert(f.ledger.settle()==1 and f.wallet==33 and f.files.L=='spend w1 10 50 unclear\n')
+
+-- a crash after the pending spend write: settle with the wallet untouched drops it, never charges
+f=fake(50)
+f.raise=true
+assert(not pcall(f.ledger.spend,'w1',10))
+f.raise=nil
+assert(f.ledger.settle()==1 and f.wallet==50 and f.files.L=='spend w1 10 50 dropped\n')
 print('ledger_test ok')
