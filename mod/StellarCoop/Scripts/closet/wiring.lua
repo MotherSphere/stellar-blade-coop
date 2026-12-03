@@ -472,15 +472,37 @@ local function with_pc(f,...)
     step_pc=got and pc or nil
     return pc_dropped(f(...))
 end
--- Stock.env over stock_find, the walk where it cannot tell; n.soft and n.walk count the finds of each.
-local function stock_env(n)
+-- Stock.env over stock_find, the walk where it cannot tell; n.soft and n.walk count the finds of each. async: Stock.env's.
+local function stock_env(n,async)
     local U=require('core.unreal')
     return Stock.env(say,function(p)
         local x,told=stock_find(p,step_pc)
         if told then n.soft=n.soft+1; return x end
         n.walk=n.walk+1
         return U.valid(StaticFindObject(p))
-    end)
+    end,async)
+end
+-- Perf round 19 (run36a 18:16:53.8 to 55.9: 37 'Asset loaded' lines in the read in steps, its mesh units 22 to 27 ms):
+-- a path the preload brought in that is gone again when its unit runs is asked async again, EVE as world context and
+-- callback target as in the preload (closet/equip/studio.lua's Studio.load_async, polled by Studio.done_loading). Its
+-- unit waits for it, STOCK_AGAIN_WAIT s at most. No EVE or no route: loaded at once as before. n.again counts them.
+local STOCK_AGAIN_WAIT=2
+local again_uuid=2000000 -- LatentInfo UUIDs of their own (the stock preload's count from 1, the restore's from 1000000).
+local function stock_async(n)
+    local U=require('core.unreal')
+    return {clock=os.clock,wait=STOCK_AGAIN_WAIT,
+        ask=function(p)
+            local eve=assert(step_pc and U.valid(step_pc:K2_GetPawn()),'no EVE')
+            again_uuid=again_uuid+1
+            Studio.load_async(p,eve,again_uuid)
+            n.again=n.again+1
+        end,
+        loaded=function(p)
+            local x,told=stock_find(p,step_pc)
+            if not told then return nil end
+            if not x then return false end
+            return Studio.done_loading(x)
+        end}
 end
 local function read_stock(env)
     local ok,items,why=pcall(function() return Stock.build(env) end)
@@ -509,8 +531,8 @@ local function stock_steps()
     local ended=false
     timer.part('stock',function()
         if not stock_work then
-            stock_n,stock_t0,stock_worst={soft=0,walk=0},os.clock(),0
-            stock_work,stock_stats=Stock.steps(stock_env(stock_n))
+            stock_n,stock_t0,stock_worst={soft=0,walk=0,again=0},os.clock(),0
+            stock_work,stock_stats=Stock.steps(stock_env(stock_n,stock_async(stock_n)))
         end
         local t=os.clock()
         local fine,done,items,why=pcall(with_pc,stock_work,STOCK_BUDGET)
@@ -529,8 +551,9 @@ local function stock_steps()
         local st=stock_stats
         say(('stock: read in %.0f ms: %d find(s) through object_at, %d by the walk (review of 01c37afe), %d item(s), in '
             ..'%d pass(es) of %d unit(s), the longest %.0f ms, the slowest unit %.0f ms (%s) (perf round 15: no '
-            ..'coroutine)'):format((os.clock()-stock_t0)*1000,stock_n.soft,stock_n.walk,count,st.steps,st.units,
-            stock_worst*1000,st.slowest*1000,tostring(st.kind)))
+            ..'coroutine); %d path(s) gone since the preload asked async again, the slowest unit on %s (perf round '
+            ..'19)'):format((os.clock()-stock_t0)*1000,stock_n.soft,stock_n.walk,count,st.steps,st.units,
+            stock_worst*1000,st.slowest*1000,tostring(st.kind),stock_n.again,tostring(st.what or 'no path')))
     end)
     if stock_work==nil and not ended then build_stock(); ended=true end
     return ended

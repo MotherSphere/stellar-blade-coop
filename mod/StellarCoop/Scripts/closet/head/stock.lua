@@ -566,7 +566,12 @@ end
 --   units for up to budget s (none: to the end). Before a unit after the first, the step stops when that unit's kind
 --   has no time yet or the step's time and the slowest unit of that kind so far reach budget: a slow kind (a load)
 --   runs one a step, a new kind starts a step. A unit that raises raises out of step (Stock.build raised so too).
---   stats = {steps, units, slowest = s, kind = the slowest unit's kind}.
+--   stats = {steps, units, slowest = s, kind = the slowest unit's kind, what = its path or nil}.
+-- Perf round 19 (run36a 18:16:53.8 to 55.9: 37 'Asset loaded' lines in the read, one a pass, its mesh units 22 to 27
+-- ms, 939 finds where run35's reads made 199): paths the preload brought in were gone again when their units ran,
+-- each loaded synchronously in its pass. A material or mesh whose env.load answers false (Stock.env's async ask: not in
+-- yet) answers Stock.WAIT: the step ends before that unit and runs it again at its next call.
+Stock.WAIT = {}
 function Stock.steps(env, o)
     o = o or {}
     local mode, clock = o.mode or 'build', o.clock or os.clock
@@ -666,6 +671,7 @@ function Stock.steps(env, o)
     local function material_unit(path)
         if rows.mats[path] then return end -- Read already as an earlier material's parent.
         local ok, object = pcall(env.load, path)
+        if ok and object == false then return Stock.WAIT end
         if ok and object ~= nil then
             add_chain(rows.mats, path, object)
         else
@@ -680,6 +686,7 @@ function Stock.steps(env, o)
     local function mesh_unit(mesh)
         if rows.mesh_mats[mesh] then return end
         local ok, object = pcall(env.load, mesh)
+        if ok and object == false then return Stock.WAIT end
         local slots = {}
         if ok and object ~= nil then
             pcall(U.each, object.Materials, function(index, slot)
@@ -761,6 +768,7 @@ function Stock.steps(env, o)
     local function cut_material(path)
         if cut_mats[path] then return end
         local ok, object = pcall(env.load, path)
+        if ok and object == false then return Stock.WAIT end
         if ok and object ~= nil then add_chain(cut_mats, path, object) end
     end
     local function cut_end()
@@ -797,9 +805,9 @@ function Stock.steps(env, o)
     for i = 1, #Stock.TABLES do push('find', find_unit, i) end
     push('names', names_unit, 1)
 
-    local stats = {steps = 0, units = 0, slowest = 0, kind = nil}
+    local stats = {steps = 0, units = 0, slowest = 0, kind = nil, what = nil}
     local slow = {} -- Each kind's slowest unit so far, in s.
-    local function run(u) u[2](u[3], u[4]) end
+    local function run(u) return u[2](u[3], u[4]) end
     local function step(budget)
         if not ended then
             budget = budget or math.huge
@@ -813,9 +821,13 @@ function Stock.steps(env, o)
                 local t = clock()
                 local ran, e = pcall(run, u)
                 if not ran then found = {}; error(e, 0) end
+                if e == Stock.WAIT then at = at - 1; break end -- Its path is not in yet: again at the next step.
                 local d = clock() - t
                 if s == nil or d > s then slow[u[1]] = d end
-                if stats.kind == nil or d > stats.slowest then stats.slowest, stats.kind = d, u[1] end
+                if stats.kind == nil or d > stats.slowest then
+                    stats.slowest, stats.kind = d, u[1]
+                    stats.what = type(u[3]) == 'string' and u[3] or nil
+                end
                 n, stats.units = n + 1, stats.units + 1
             end
             found = {}
@@ -857,14 +869,32 @@ end
 -- find (review of 01c37afe: closet/wiring.lua gives core/unreal.lua's object_at, a name-hash find) -> the object in
 -- memory or nil, for the find, the load, the string tables and their libraries; nil: UE4SS's StaticFindObject, a walk
 -- of the object array, with the libraries found once a Lua load (core/unreal.lua's U.find).
+-- async (perf round 19, closet/wiring.lua's read in steps): {ask = fn(path) (raises: no async route), loaded =
+-- fn(path) -> true | false | nil (nil: cannot be told), clock = fn -> s, wait = s}. load then asks a path not in memory
+-- async and answers false (its unit waits: Stock.WAIT) until it is in, for at most wait s. Then, or with no route, it
+-- loads as before.
 local text_said = false -- One line a Lua load: the string tables found through the find given.
-function Stock.env(log,find)
+function Stock.env(log,find,async)
     local given, lib = find ~= nil, find or U.find
     find=find or function(path) return U.valid(StaticFindObject(path)) end
+    local asked = {} -- Each path asked async and not in yet: when it was asked.
     return {find = find, log = log,
         load = function(path)
+            local t = asked[path]
+            if t then
+                local fine, l = pcall(async.loaded, path)
+                if not fine then l = nil end
+                if l == false and async.clock() - t < async.wait then return false end
+                asked[path] = nil
+                if l ~= true then pcall(LoadAsset, path) end -- The wait out, or a load that cannot be told.
+                return find(path)
+            end
             local o = find(path)
             if o then return o end
+            if async and pcall(async.ask, path) then
+                asked[path] = async.clock()
+                return false
+            end
             pcall(LoadAsset, path)
             return find(path)
         end,

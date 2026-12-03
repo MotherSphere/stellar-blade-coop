@@ -327,7 +327,9 @@ local tests = {
             [Stock.TABLES[3]] = dt({order = {'EM_H_V0'}, EM_H_V0 = {Group = name('EM_H'), VariationIndex = 0,
                 MaterialIndex = 0, MaterialAssetPath = name('/Game/A/MI_H.MI_H')}}),
         }
-        Stock.env = function(log)
+        local routes = {}
+        Stock.env = function(log, _, async)
+            routes[#routes + 1] = async or false
             return {log = log, find = ue4ss(function(p) return tables[p] end),
                 text = ue4ss(function(v) if type(v) == 'string' then return nil end return v:ToString() end),
                 load = ue4ss(function()
@@ -361,6 +363,18 @@ local tests = {
             end
             eq(said, 1, 'one line with the passes and units')
             ok(items and items > 3, 'the stock hair, the stock ponytails, the cut hairs: ' .. tostring(items))
+            -- Perf round 19: the read in steps asks a path gone since its preload async again (no EVE here: none).
+            eq(#routes, 1, 'one env for the read')
+            local r = routes[1]
+            ok(r and type(r.ask) == 'function' and type(r.loaded) == 'function' and r.wait > 0, 'its async route')
+            eq(r.loaded('/Game/X.X'), nil, 'no pawn for the soft path: cannot be told')
+            local again = 0
+            for _, l in ipairs(given.printed or {}) do
+                if l:find('; 0 path(s) gone since the preload asked async again, the slowest unit on ', 1, true) then
+                    again = again + 1
+                end
+            end
+            eq(again, 1, 'the line says how many were asked again')
             same(logged, {}, 'no part raised')
         end)
         Stock.env = env_of

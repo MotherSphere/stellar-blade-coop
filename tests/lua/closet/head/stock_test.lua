@@ -186,6 +186,56 @@ local tests = {
         same(items, Stock.build(live()), "Stock.build's items")
         eq(step(0.004), true, 'done stays done')
     end,
+    -- Perf round 19 (run36a: the preload's paths gone again when their units ran, 37 synchronous loads, mesh units of
+    -- 22 to 27 ms): a unit whose load answers false (not in yet) ends its step and runs again at the next one; the read
+    -- ends with Stock.build's items.
+    the_unit_of_a_path_not_in_waits_for_the_next_step = function()
+        local env = live()
+        local load, calls, now = env.load, {}, 0
+        env.load = function(p)
+            calls[p] = (calls[p] or 0) + 1
+            if calls[p] <= 2 then return false end
+            now = now + 0.005
+            return load(p)
+        end
+        local step, stats = Stock.steps(env, {clock = function() return now end})
+        local steps, done, items, why = 0, false, nil, nil
+        repeat done, items, why = step(0.004); steps = steps + 1 until done or steps > 500
+        ok(done, 'it ends') eq(why, nil)
+        ok(next(calls) ~= nil, 'loads asked')
+        for p, n in pairs(calls) do eq(n, 3, p .. ': two waits, then its read') end
+        same(items, Stock.build(live()), "Stock.build's items")
+        eq(stats.what ~= nil and type(stats.what), 'string', "the slowest unit's path")
+    end,
+    -- Perf round 19: with an async route the env asks a path not in memory async and answers false until it is in
+    -- (loaded true), for at most its wait; then, or with no route, LoadAsset as before.
+    the_env_asks_a_path_not_in_memory_async = function()
+        local saved = LoadAsset
+        local loads, asks, mem, now, done = {}, {}, {}, 0, false
+        local obj = {}
+        LoadAsset = function(p) loads[#loads + 1] = p; mem[p] = obj end
+        local good, why = pcall(function()
+            local function route(ask)
+                return {ask = ask or function(p) asks[#asks + 1] = p end, clock = function() return now end, wait = 2,
+                    loaded = function(p) if not mem[p] then return false end return done end}
+            end
+            local env = Stock.env(function() end, function(p) return mem[p] end, route())
+            eq(env.load('/Game/M.M'), false, 'asked, not in yet') same(asks, {'/Game/M.M'})
+            eq(env.load('/Game/M.M'), false, 'not in yet') eq(#asks, 1, 'asked once')
+            mem['/Game/M.M'] = obj
+            eq(env.load('/Game/M.M'), false, 'in memory, still loading')
+            done = true
+            ok(env.load('/Game/M.M') == obj, 'in') same(loads, {}, 'no LoadAsset')
+            done = false
+            eq(env.load('/Game/N.N'), false)
+            now = 2
+            ok(env.load('/Game/N.N') == obj, 'the wait out: loaded') same(loads, {'/Game/N.N'})
+            env = Stock.env(function() end, function(p) return mem[p] end, route(function() error('no EVE') end))
+            ok(env.load('/Game/P.P') == obj, 'no route: loaded at once') same(loads, {'/Game/N.N', '/Game/P.P'})
+        end)
+        LoadAsset = saved
+        ok(good, why)
+    end,
     -- Review of 01c37afe: the env's find and load go through the find given (closet/wiring.lua: core/unreal.lua's
     -- object_at, the soft path), never UE4SS's StaticFindObject (a walk of the object array); a miss loads, then finds
     -- again through it.
