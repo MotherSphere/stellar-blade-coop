@@ -35,6 +35,24 @@ assert(#k.items[2].needs==4 and k.items[2].needs[4]=='d')
 assert(k.items[3].owned==true)
 assert(k.items[4].name=='Name | with bar' and k.items[4].needs[1]=='c1')
 assert(C.catalogue('version=2\n')==nil and C.catalogue(nil)==nil)
+-- no sbo line: an SP without its SBO mode, no tiers
+assert(k.sbo==nil and #k.tiers==0)
+-- sbo=<n> and the tier lines: sorted by tier; a bad line or a second line of a tier is skipped
+local long=('x'):rep(40)
+local tiers='version=1\nsbo=1\ntier=2|0|Stage_B2|Second tier\ntier=1|1|stage_a1|First | tier\n'
+    ..'tier=6|1|'..long..'|Long\ntier=3|1|bad-word|Bad\ntier=3|1|S 3|Space\ntier=3|1|S\195\169|Accent\n'
+    ..'tier=7|1|S7|Seven\ntier=0|1|S0|Zero\n'
+    ..'tier=4|2|S4|Four\ntier=5|1|S5|\ntier=5|1|'..long..'x|Too long\ntier=5|1||No stage\ntier=5|1|S5\n'
+    ..'tier=1|0|again|Again\n'
+local t=assert(C.catalogue(tiers))
+assert(t.sbo==1 and #t.tiers==3 and t.skipped==11,t.skipped)
+local t1,t2=t.tiers[1],t.tiers[2]
+assert(t1.tier==1 and t1.open==true and t1.stage=='stage_a1' and t1.name=='First | tier')
+assert(t2.tier==2 and t2.open==false and t2.stage=='Stage_B2' and t2.name=='Second tier')
+assert(t.tiers[3].tier==6 and t.tiers[3].stage==long)
+assert(assert(C.catalogue('version=1\nsbo=2\n')).sbo==2)
+local v,vw=C.catalogue('version=1\nsbo=x\n')
+assert(v==nil and vw=='bad sbo line',vw)
 
 -- bought
 assert(C.bought_text(C.bought('b\n#c\n\na\n'))=='a\nb\n')

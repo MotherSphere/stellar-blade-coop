@@ -6,11 +6,14 @@
 -- main/pass.lua ticks M.sp every 250 ms. The run env is empty until a run script passes one to tick.
 -- The economy (economy/economy.lua) works after each tick: it pays SP's runs in Beta Seeds and sells SP's rewards.
 return {
-uses={'online.modes.nightop'},
+uses={'online.modes.nightop','online.lobby'},
 exports={'sp'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
+-- The SBO lobby (online.lobby's sbo export): its active() is true while the session record is not closed. nil while
+-- that module is off or has no Steam link: no record then.
+local lobby=require('main.loader').get(M,'online.lobby','sbo')
 local economy=require('online.modes.sp.economy.economy').new({
     status=function() return M.link and M.link.status() end,
     -- Night Operation's wallet; nil while that module is off: no Beta Seeds are paid or spent.
@@ -18,6 +21,10 @@ local economy=require('online.modes.sp.economy.economy').new({
     files=require('core.link').files,
     folder=M.folder,
     sp_folder=M.folder and M.folder..'\\..\\RoguelikeMode',
+    lobby=function()
+        local s=lobby()
+        return s~=nil and s.active()
+    end,
     tell=M.tell,
     log=log,
     clock=os.clock,

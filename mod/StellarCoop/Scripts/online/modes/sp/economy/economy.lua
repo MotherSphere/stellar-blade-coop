@@ -12,11 +12,12 @@ local Shop=require('online.modes.sp.economy.shop')
 local Economy={}
 Economy.EVERY=2 -- Seconds between two ticks that read the files.
 local OFF='Night Operation is off until the mod reloads: no Beta Seeds wallet'
+local NO_SBO='this Survival Protocol has no SBO mode: update it'
 local ROLE={solo=true,host=true,guest=true}
 
--- o: status() the native part's status text; seeds() Night Operation's {points, change}, nil while it is off; files
--- (core/link.lua's read, write, remove, rename); folder (the mod's) and sp_folder (SP's); tell(build) a notice;
--- log(m); clock() in seconds.
+-- o: status() the native part's status text; seeds() Night Operation's {points, change, busy}, nil while it is off;
+-- files (core/link.lua's read, write, remove, rename); folder (the mod's) and sp_folder (SP's); lobby() true while an
+-- SBO lobby record is not closed; tell(build) a notice; log(m); clock() in seconds.
 function Economy.new(o)
     local files=o.files
     local self={}
@@ -73,6 +74,12 @@ function Economy.new(o)
         if not s then return nil,OFF end
         return s.points()
     end
+    -- Night Operation's why while its shop screen is open or its run is on (the wallet file is not the count then), or
+    -- nil.
+    local function busy()
+        local s=o.seeds()
+        return s and s.busy()
+    end
     local function ledger(id,index)
         return Ledger.new({points=points,
             change=function(delta)
@@ -107,6 +114,8 @@ function Economy.new(o)
     local work=guard(function()
         local id,index=self.ids()
         if not id then return false,index end
+        local nb=busy()
+        if nb then return false,nb end
         local L=ledger(id,index)
         local _,sw,done=L.settle()
         if sw then -- A ledger line that does not parse: nothing is paid until someone looks at the file.
@@ -165,16 +174,62 @@ function Economy.new(o)
         if not n then return false,pw end
         return true,string.format('Survival Protocol: %d Beta Seeds on this co-op save.',n)
     end
-    -- The offers (economy/shop.lua's) of SP's catalogue with this SteamID's bought list, or nil and why.
-    local function offers(id)
+    -- SP's sbo-catalogue.txt (economy/contract.lua's table), read at most every EVERY seconds, or nil and why.
+    local cat=nil -- The last read: {at=clock, c=the table, why}.
+    local function catalogue()
+        local now=o.clock()
+        if cat and now-cat.at<Economy.EVERY then return cat.c,cat.why end
+        if not o.sp_folder then return nil,'the mod cannot read its files' end
         local text,e,code=files.read(o.sp_folder..'\\sbo-catalogue.txt')
+        local c,why
         if text==nil then
-            return nil,code==2 and 'no reward list yet: start Survival Protocol once' or 'sbo-catalogue.txt not read: '
+            why=code==2 and 'no reward list yet: start Survival Protocol once' or 'sbo-catalogue.txt not read: '
                 ..tostring(e)
+        else
+            c,why=Contract.catalogue(text)
+            if not c then why='sbo-catalogue.txt ignored: '..why end
         end
-        local c,why=Contract.catalogue(text)
-        if not c then return nil,'sbo-catalogue.txt ignored: '..why end
-        return Shop.offers(c,Contract.bought(read(bought_name(id))))
+        cat={at=now,c=c,why=why}
+        return c,why
+    end
+    -- SP's tiers ({tier, open, stage, name}, sorted by tier) from an SP with its SBO mode (sbo=1 or more), or nil and
+    -- why.
+    function self.tiers()
+        local c,why=catalogue()
+        if c and not (c.sbo and c.sbo>=1) then c,why=nil,NO_SBO end
+        return c and c.tiers,why
+    end
+    -- Survival Protocol with its SBO mode: true, or false and why. Without it SBO shows no SP row, page or spot.
+    function self.installed()
+        local t,why=self.tiers()
+        return t~=nil,why
+    end
+    -- The offers (economy/shop.lua's) of SP's catalogue with this SteamID's bought list, then the catalogue; or nil and
+    -- why.
+    local function offers(id)
+        local c,why=catalogue()
+        if not c then return nil,why end
+        return Shop.offers(c,Contract.bought(read(bought_name(id)))),c
+    end
+    -- The pages' view: true and {tiers, cleared, offers, points (nil while there is no wallet), why (points' why)}, or
+    -- false and why.
+    local view=guard(function()
+        local id,why=self.ids()
+        if not id then return false,why end
+        local list,c=offers(id)
+        if not list then return false,c end
+        local n,pw=points()
+        return true,{tiers=c.tiers,cleared=c.cleared,offers=list,points=n,why=pw}
+    end)
+    local shown=nil -- view()'s last answer: {at=clock, ok, view or why}. A buy or a request drops it.
+    -- The pages' view, read at most every EVERY seconds: the pages draw it many times a second.
+    function self.list()
+        local now=o.clock()
+        if not (shown and now-shown.at<Economy.EVERY) then
+            local ok,v=view()
+            shown={at=now,ok,v}
+        end
+        return shown[1],shown[2]
     end
     -- coop sp shop: one offer a line, <n> <name> (tier <t>) <price> and owned, locked or needs <names>. An offer with
     -- no price says not for sale in place of the price.
@@ -195,6 +250,9 @@ function Economy.new(o)
     end)
     -- coop sp buy <n|id>: offer n of coop sp shop, or the offer of that id, for its price in Beta Seeds.
     self.buy=guard(function(n)
+        shown=nil
+        local nb=busy()
+        if nb then return false,nb end
         local id,index=self.ids()
         if not id then return false,index end
         local list,why=offers(id)
@@ -217,6 +275,14 @@ function Economy.new(o)
     self.request=guard(function(tier,role)
         if math.type(tier)~='integer' or tier<1 or tier>6 then return false,'the tier is a whole number from 1 to 6' end
         if not ROLE[role] then return false,'the role is solo, host or guest' end
+        shown=nil
+        local nb=busy()
+        if nb then return false,nb end
+        -- The run's save, made while the lobby's record is not closed, is put back at the title (game/sbo.h
+        -- title_action).
+        if o.lobby() then
+            return false,'an SBO lobby session is still open: quit to the title to restore the co-op save'
+        end
         local id,index=self.ids()
         if not id then return false,index end
         local r,why,key,other=result(id,index)

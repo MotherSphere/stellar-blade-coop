@@ -60,12 +60,38 @@ local function item(v)
     return {id=id,tier=tier,kind=kind,name=name,owned=owned,needs=list}
 end
 
+-- tier=<1-6>|<open 0/1>|<stage row name>|<display name>: the stage's row name is what the native part looks up, so
+-- only ASCII letters, digits and _ (1 to 40).
+local function tier(v)
+    local t,open,stage,name=v:match('^([^|]*)|([^|]*)|([^|]*)|(.*)$')
+    if not t then return nil end
+    t,open=int(t,1,6),flag(open)
+    if not (t and open~=nil and #stage>=1 and #stage<=40 and not stage:find('[^A-Za-z0-9_]') and name~='') then
+        return nil
+    end
+    return {tier=t,open=open,stage=stage,name=name}
+end
+
+-- sbo: SP's SBO-mode version (nil from an SP without it); tiers: SP's tier lines sorted by tier. A bad item or tier
+-- line, or a second line of a tier, is counted in skipped.
 function Contract.catalogue(text)
     local ls,why=lines(text)
     if not ls then return nil,why end
-    local c={cleared={},items={},skipped=0}
+    local c={cleared={},items={},tiers={},skipped=0}
+    local seen={}
     for _,p in ipairs(ls) do
-        if p[1]=='cleared' then
+        if p[1]=='sbo' then
+            c.sbo=int(p[2],0,1000000)
+            if not c.sbo then return nil,'bad sbo line' end
+        elseif p[1]=='tier' then
+            local t=tier(p[2])
+            if t and not seen[t.tier] then
+                seen[t.tier]=true
+                c.tiers[#c.tiers+1]=t
+            else
+                c.skipped=c.skipped+1
+            end
+        elseif p[1]=='cleared' then
             local t,n=p[2]:match('^(%d+):(%d+)$')
             t,n=int(t,1,6),int(n,0,1000000)
             if not (t and n) then return nil,'bad cleared line' end
@@ -75,6 +101,7 @@ function Contract.catalogue(text)
             if it then c.items[#c.items+1]=it else c.skipped=c.skipped+1 end
         end
     end
+    table.sort(c.tiers,function(a,b) return a.tier<b.tier end)
     return c
 end
 

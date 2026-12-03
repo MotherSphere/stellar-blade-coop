@@ -15,10 +15,11 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Colour 1\nitem=a
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
 -- f.refuse makes change refuse with that why and f.mark; f.fail makes every write fail; f.export=nil is Night
 -- Operation off. f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13).
--- f.norename makes every rename fail. f.raise: a value every read raises.
+-- f.norename makes every rename fail. f.raise: a value every read raises. f.busy: Night Operation's why while its
+-- shop screen is open or its run is on. f.lobby: an SBO lobby record not closed.
 local function fake()
     local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
-    f.export={points=function() return f.wallet end,
+    f.export={points=function() return f.wallet end,busy=function() return f.busy end,
         change=function(d)
             if f.refuse then return nil,f.refuse,f.mark end
             f.wallet=f.wallet+d
@@ -43,7 +44,8 @@ local function fake()
                 f.files[b],f.files[a]=f.files[a],nil
                 return true
             end},
-        folder='F',sp_folder='S',tell=function(build) f.told[#f.told+1]=build(T) end,
+        folder='F',sp_folder='S',lobby=function() return f.lobby end,
+        tell=function(build) f.told[#f.told+1]=build(T) end,
         log=function(m) f.logs[#f.logs+1]=m end,clock=function() return f.now end})
     return f
 end
@@ -328,4 +330,107 @@ for _,wallet in ipairs({90,50}) do
     assert(f.wallet==90 and f.files[L]=='pay r1 40 50 done\n',f.wallet)
     assert(#f.told==1 and f.told[1]==T.spseeds.paid:format(40,90),#f.told)
 end
+
+-- installed: sbo-catalogue.txt with sbo=1 or more, read at most every 2 s; tiers: its tier lines
+local C='S\\sbo-catalogue.txt'
+local TIERS='sbo=1\ntier=1|1|Stage_one|One\ntier=2|0|Stage_two|Two\n'
+local NO_SBO='this Survival Protocol has no SBO mode: update it'
+f=fake()
+local yes,why=f.e.installed()
+assert(yes==false and why=='no reward list yet: start Survival Protocol once',why)
+f.files[C]=CATALOGUE..TIERS
+assert(f.e.installed()==false,'Read again only after 2 s')
+f.now=2
+assert(f.e.installed()==true)
+local tiers=assert(f.e.tiers())
+assert(#tiers==2 and tiers[1].tier==1 and tiers[1].open==true and tiers[1].stage=='Stage_one' and tiers[1].name=='One')
+assert(tiers[2].open==false and tiers[2].stage=='Stage_two')
+-- an SP without its SBO mode (no sbo line, or sbo=0), or a catalogue that cannot be read: not installed, no tiers
+for _,text in ipairs({CATALOGUE,CATALOGUE..'sbo=0\ntier=1|1|Stage_one|One\n'}) do
+    f=fake()
+    f.files[C]=text
+    yes,why=f.e.installed()
+    assert(yes==false and why==NO_SBO,why)
+    tiers,why=f.e.tiers()
+    assert(tiers==nil and why==NO_SBO,why)
+end
+f=fake()
+f.locked={[C]=true}
+yes,why=f.e.installed()
+assert(yes==false and why=='sbo-catalogue.txt not read: locked',why)
+f=fake()
+f.files[C]='version=2\nsbo=1\n'
+tiers,why=f.e.tiers()
+assert(tiers==nil and why=='sbo-catalogue.txt ignored: version is not 1',why)
+-- no mod folder (main.lua found none): nothing read, no raise
+yes,why=Economy.new({files={read=function() error('read called') end},clock=function() return 0 end}).installed()
+assert(yes==false and why=='the mod cannot read its files',why)
+
+-- list (the pages'): the tiers, the offers and the wallet, read at most every 2 s, at once again after a buy or a
+-- request
+f=fake()
+f.files[C]=CATALOGUE..TIERS
+local l
+ok,l=f.e.list()
+assert(ok and l.points==50 and l.why==nil and #l.tiers==2 and #l.offers==3 and l.offers[1].id=='col1')
+assert(l.cleared[1]==2 and l.offers[1].owned==false)
+f.wallet=60
+assert(select(2,f.e.list())==l,'The same answer within 2 s')
+f.now=2
+ok,l=f.e.list()
+assert(ok and l.points==60,l.points)
+assert(f.e.buy(1))
+ok,l=f.e.list()
+assert(ok and l.points==45 and l.offers[1].owned==true,'Read again after a buy')
+assert(f.e.request(1,'solo'))
+f.wallet=70
+ok,l=f.e.list()
+assert(ok and l.points==70,'Read again after a request')
+-- Night Operation off: the tiers and the offers, no wallet and why
+f=fake()
+f.files[C]=CATALOGUE..TIERS
+f.export=nil
+ok,l=f.e.list()
+assert(ok and l.points==nil and l.why:find('Night Operation is off',1,true) and #l.offers==3 and #l.tiers==2)
+-- not on a co-op save, no catalogue, or a bought list that cannot be opened: false and why
+f=fake()
+f.files[C]=CATALOGUE..TIERS
+f.status='mod=x steamid=7656\n'
+ok,l=f.e.list()
+assert(ok==false and l=='Beta Seeds are paid and spent on a co-op save only',l)
+f=fake()
+ok,l=f.e.list()
+assert(ok==false and l=='no reward list yet: start Survival Protocol once',l)
+f=fake()
+f.files[C]=CATALOGUE..TIERS
+f.locked={[B]=true}
+ok,l=f.e.list()
+assert(ok==false and l=='coop-sp-bought-7656.txt not read: locked',l)
+
+-- Night Operation busy (its shop screen open or its run on): nothing paid, bought or requested, nothing written
+f=fake()
+f.files[R]=result()
+f.files[C]=CATALOGUE
+f.busy='a Night Operation run is on'
+f.e.tick()
+assert(f.wallet==50 and f.files[L]==nil and #f.told==0 and #f.logs==0,#f.logs)
+ok,said=f.e.pay()
+assert(ok==false and said=='Survival Protocol: a Night Operation run is on',said)
+ok,said=f.e.buy(1)
+assert(ok==false and said=='a Night Operation run is on' and f.files[B]==nil,said)
+ok,said=f.e.request(1,'solo')
+assert(ok==false and said=='a Night Operation run is on' and f.files[Q]==nil,said)
+assert(f.wallet==50 and f.files[L]==nil)
+f.busy=nil
+f.now=2 f.e.tick()
+assert(f.wallet==90 and f.files[L]=='pay r1 40 50 done\n',f.wallet)
+
+-- an SBO lobby record not closed: no request, since the run's save would be undone at the title
+f=fake()
+f.lobby=true
+ok,said=f.e.request(1,'solo')
+assert(ok==false and said=='an SBO lobby session is still open: quit to the title to restore the co-op save'
+    and f.files[Q]==nil,said)
+f.lobby=false
+assert(f.e.request(1,'solo'))
 print('economy_test ok')
