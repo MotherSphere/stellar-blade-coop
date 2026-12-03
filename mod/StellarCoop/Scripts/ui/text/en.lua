@@ -732,6 +732,20 @@ return {
         host='Host (2 players)',join='Join a friend',unavailable='Not available now',seeds='Beta Seeds: %d',
         tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',
         confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
-        restart='Outfits show after a game restart',
-        cabinet='Survival Protocol',vending='Beta Seeds shop',no_tier='Survival Protocol lists no tier'},
+        restart='Outfits show after a game restart',cabinet='Survival Protocol',vending='Beta Seeds shop',
+        no_tier='Survival Protocol lists no tier'},
+    -- World tiers (fight/tiers/tiers.lua): the name of the module and of its page; paid, a batch of kills paid (the
+    -- seeds, the new total, SP's name of the best kill); cap, the hourly cap of respawned enemies' seeds reached.
+    tiers={title='World tiers',paid='World tiers: +%d Beta Seeds, %d in all (%s).',
+        cap='World tiers: the Beta Seeds cap of this hour is reached. Respawned enemies pay again next hour.'},
+    -- Raid bosses (world/raids/ui/page.lua): the page's title (also the kiosk's hint in SBO Xion), its headings, a
+    -- raid's row and state, the Leave the raid and Co-op menu rows, the confirm notes and why a row refuses.
+    raids={title='Raid bosses',seeds='Beta Seeds: %d',wasteland='Wasteland',desert='Great Desert',tier='Tier %d  %s',
+        price='%d Beta Seeds',back='Back in %d:%02d',locked='Locked',arena='Arena',unavailable='Not available now',
+        missing='Survival Protocol is not installed',no_raid='No raid boss in Survival Protocol',
+        under_way='Raid under way',leave='Leave the raid',menu='Co-op menu',
+        confirm='Select again within 3 s to warp for %d Beta Seeds.',
+        confirm_leave='Select again within 3 s to leave the raid.',
+        locked_why='This raid is locked: clear its tier in Survival Protocol first.',
+        down_why='This boss is back in %d:%02d.'},
 }

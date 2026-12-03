@@ -124,7 +124,7 @@ end
 local function notices(w)
     local lines={}
     for _,group in ipairs({'fight','spawns','group','ghost','refused','quests','world','story','travel','ue4ss',
-        'join_refused','bike','gun','gift','spseeds'}) do
+        'join_refused','bike','gun','gift','spseeds','tiers'}) do
         for _,text in pairs(w[group]) do if text~=w.group.places then lines[#lines+1]=fill(text) end end
     end
     -- A member in a solo area (online/group/group.lua): each place with a 32-byte name.
@@ -623,6 +623,16 @@ for name in pairs(R.TEXT) do
     for _,k in ipairs({'locked_why','confirm','bought'}) do fits(name..'.spmenu.'..k,fill(sp[k]),78) end
     -- Its two spots' hint in SBO Xion (online/modes/sp/xion/spots.lua), in the booth hint's place.
     for _,k in ipairs({'cabinet','vending'}) do fits(name..'.spmenu.'..k,'Shift+F12  '..sp[k],700//UNIT) end
+    -- The world tiers' and the raid bosses' module rows under MODES; the raid page (world/raids/ui/page.lua): its
+    -- headings and row labels, its values, its notes; the raid kiosk's hint in SBO Xion (world/raids/kiosk.lua).
+    fits(name..'.tiers.title',w.tiers.title,LABEL)
+    local r=w.raids
+    for _,k in ipairs({'title','seeds','wasteland','desert','under_way','leave','menu','missing','no_raid'}) do
+        fits(name..'.raids.'..k,fill(r[k]),LABEL)
+    end
+    for _,k in ipairs({'price','back','locked','arena','unavailable'}) do fits(name..'.raids.'..k,fill(r[k]),VALUE) end
+    for _,k in ipairs({'confirm','confirm_leave','locked_why','down_why'}) do fits(name..'.raids.'..k,fill(r[k]),78) end
+    fits(name..'.raids.title','Shift+F12  '..r.title,700//UNIT)
 end
 local n=0
 for _ in pairs(T.en.emote.names) do n=n+1 end
