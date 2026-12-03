@@ -465,6 +465,9 @@ run('studio_test', {
             w.L.paints = {}
             return table.concat(out, ' ')
         end
+        -- Perf round 18: a first look on the studio goes on in a tick of its own.
+        eq(path(w.s1.MeshBody), OWN, 'the show wears nothing')
+        w.studio.tick() eq(layers_of(), '', 'tick 0: the wear, no paint') eq(path(w.s1.MeshBody), SUIT)
         w.studio.tick() eq(layers_of(), 'options!', 'tick 1: options from scratch')
         w.studio.tick() eq(layers_of(), 'options colour!', 'tick 2: colour from scratch')
         w.studio.tick() eq(layers_of(), 'options colour shape!', 'tick 3: shape from scratch')
@@ -494,6 +497,8 @@ run('studio_test', {
         local w = world({split = true, options = slow})
         slow.w = w
         ok(w.studio.show(SUIT_LOOK))
+        w.studio.tick() -- Perf round 18: the first look's wear has its tick.
+        eq(path(w.s1.MeshBody), SUIT, 'worn in its tick') eq(slow.slots, 0, 'no paint in it')
         local ticks, most = 0, 0
         while slow.slots < 20 and ticks < 50 do
             local t0 = w.now
@@ -509,6 +514,52 @@ run('studio_test', {
         eq(#colour, 1, 'the colour painter next') eq(colour[1].again, true, 'its first paint')
         eq(slow.slots, 20, 'the options painter not again')
         eq(count(w, 'studio: eve steps'), 0, 'no tick slow')
+    end),
+    -- Perf round 18 (run35d 16:30:14: 'dress: wear took 15.0 ms: loads 0.0, head 12.0, sweep 0.0, set 3.0' in the
+    -- hover's pass of the menu open): with SPLIT a look shown on a studio dress with no plan goes on in the studio's
+    -- ticks, none in the pass of its show: its head pieces in one tick, its body in the next, then its paint. A look
+    -- shown over one worn is worn in its show, as before.
+    a_first_look_goes_on_over_ticks = done(function()
+        local pass = 1
+        local w = world({split = true, pass = function() return pass end})
+        ok(w.studio.show({{fit = 'p.suit'}, {fit = 'h.hair', slots = {'Hair'}}}))
+        eq(#w.sets, 0, 'the show wears nothing')
+        w.studio.tick()
+        eq(#w.sets, 0, 'the tick in the pass of the show: nothing') eq(#eves(w), 0)
+        pass = pass + 1; w.studio.tick()
+        eq(path(w.s1.Mesh_Frindge), HAIR, 'the next pass: the head pieces')
+        eq(path(w.s1.MeshBody), OWN, 'not the body') eq(#eves(w), 0, 'no paint')
+        pass = pass + 1; w.studio.tick()
+        eq(path(w.s1.MeshBody), SUIT, 'then the body') eq(#eves(w), 0, 'no paint in its tick')
+        pass = pass + 1; w.studio.tick()
+        ok(#eves(w) > 0, 'then the paint')
+        eq(count(w, "studio: a first look goes on in the studio's ticks: its head pieces, then its body"), 1)
+        local sets = #w.sets
+        ok(w.studio.show({{fit = 'p.suit'}, {fit = 'e.ear', slots = {'EarringL'}}}))
+        ok(#w.sets > sets, 'a look over one worn: worn in its show')
+        eq(path(w.s1.Mesh_Acc1), EAR)
+    end),
+    -- Perf round 18: a first wear that fails in a tick is tried again after Studio.FIND s, not each tick (the page
+    -- asked a failed show again each EquipPage.RETRY s).
+    a_failed_first_wear_waits = done(function()
+        local w = world({split = true})
+        local Studio = require('closet.equip.studio')
+        local Fits = require('closet.fits')
+        local kept = Fits.get('p.suit')
+        Fits.PACKS['p.suit'] = nil -- Its pack gone: no fit map.
+        ok(w.studio.show(SUIT_LOOK))
+        w.studio.tick()
+        eq(count(w, 'studio: not dressed again: no fit map for p.suit'), 1, 'tried and said')
+        local plan = Fits.get
+        local plans = 0
+        Fits.get = function(id) if id == 'p.suit' then plans = plans + 1 end; return plan(id) end
+        for _ = 1, 5 do w.studio.tick() end
+        eq(plans, 0, 'not tried again within Studio.FIND s')
+        Fits.PACKS['p.suit'] = kept
+        w.now = w.now + Studio.FIND
+        w.studio.tick()
+        Fits.get = plan
+        eq(path(w.s1.MeshBody), SUIT, 'tried again after it: worn')
     end),
     -- A slow step names itself: an EVE tick of Studio.SLOW s or more logs the time of each step it ran.
     a_slow_eve_tick_names_its_steps = done(function()

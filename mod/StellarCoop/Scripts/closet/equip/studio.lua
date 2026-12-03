@@ -179,6 +179,12 @@ function Studio.new(o)
         return live_a
     end
     local dress,head
+    -- Perf round 18 (run35d 16:30:14: 'dress: wear took 15.0 ms: loads 0.0, head 12.0, sweep 0.0, set 3.0' in the
+    -- hover's pass of the menu open, 23 ms): with SPLIT a look shown on a studio dress with no plan (the menu open,
+    -- SB's row before) goes on in the studio's ticks, none in the pass of its show (wait_pass, nil outside a pass):
+    -- its head pieces in one tick, its body in the next, as closet/dress.lua's restore does. headed: the choices whose
+    -- head pieces went on this dress. wear_at: no first wear before this clock (a failed one waits Studio.FIND s).
+    local headed,wait_pass,wear_at=nil,nil,-math.huge
     local function never() return false end
     -- A comrade on the studio (kind: closet/equip/comrades.lua's): its own dress (its pack outfit on its body component,
     -- the body only: no added parts, no head), its own options and colour painters (its parts never mix with EVE's or
@@ -221,6 +227,7 @@ function Studio.new(o)
             packs=o.packs,toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
         for _,c in ipairs(comrades) do c.reset() end
         painted,stock_painted,look_sig,job.on,pend=nil,nil,nil,false,false
+        headed,wear_at=nil,-math.huge
     end
     make()
     -- The studio: the kept one, else a new one found (at most once a FIND s while none is found). A kept one that went
@@ -532,12 +539,14 @@ function Studio.new(o)
     -- once.
     local full_i,full_n=0,0
     local t_found,t_read=0,0
+    local later_said=false -- Perf round 18's line said.
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
-    -- again. true and the line, or false and why ('no studio': none found).
+    -- again. true and the line, or false and why ('no studio': none found). With SPLIT a first look (no plan) answers
+    -- true at once: it goes on in the ticks (headed above), a failed wear tried again there.
     function self.show(c)
         if c==nil then
-            choices=nil
+            choices,headed=nil,nil
             if live() then dress.off() end
             return true,'studio: SB look'
         end
@@ -548,6 +557,15 @@ function Studio.new(o)
         said=false
         pcall(sb_body,actor,true) -- SB's suit read before ours goes on.
         seen_all=true -- Perf round 5: every watched mesh read at the next tick.
+        if Studio.SPLIT and not dress.plan() then
+            choices,wait_pass,wear_at=c,pass(),-math.huge
+            if not later_said then
+                later_said=true
+                log("studio: a first look goes on in the studio's ticks: its head pieces, then its body"
+                    .." (perf round 18)")
+            end
+            return true,'studio: the look goes on at the next ticks'
+        end
         local ok,why=dress.wear(c)
         if not ok then return false,why end
         choices=c
@@ -784,7 +802,7 @@ function Studio.new(o)
         local eve=nil
         if Studio.SPLIT and choices and not dress.plan() then
             eve=eve_tick(a)
-            if dress.plan() then return false end
+            if dress.plan() or wore then return false end -- Worn, or its head pieces or its wait (perf round 18).
         end
         local stock=0
         for _,c in ipairs(comrades) do
@@ -865,7 +883,23 @@ function Studio.new(o)
         local first=not dress.plan()
         local ran_again=false
         -- wore only when the wear held: a failed one does not keep the comrades' wears waiting.
-        if first then lap('wear'); what='eve wear'; ok,why=dress.wear(choices); wore=wore or ok
+        if first then
+            if clock()<wear_at then return false end
+            if wait_pass~=nil and wait_pass==pass() then wore,what=true,'eve waits'; return false end
+            if Studio.SPLIT and headed~=choices then -- Perf round 18: the head pieces first, in a tick of their own.
+                headed=choices
+                local f=o.fits or Fits
+                -- 'auto': the studio dress's body rule (nothing sets another on it).
+                local plan=Dress.plan(choices,f,'auto',o.toggles and o.toggles())
+                if plan and #plan.head>0 then
+                    lap('wear'); wore,what=true,'eve head'
+                    local suit=plan.body and f.get(plan.body.fit)
+                    pcall(head.wear,plan.head,{hide_ponytail=suit~=nil and suit.HidePonytail==true})
+                    return false
+                end
+            end
+            lap('wear'); what='eve wear'; ok,why=dress.wear(choices); wore=wore or ok
+            if not ok then wear_at=clock()+Studio.FIND end
         else
             lap('differs')
             if differs(a) then lap('again'); what='eve again'; ran_again=true; ok,why=dress.again() end
