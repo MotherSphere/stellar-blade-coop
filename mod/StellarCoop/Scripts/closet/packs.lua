@@ -15,9 +15,11 @@
 --   loader.begin(check, quiet) -> starts a read in steps (check: the load check first: each listed pack's size again;
 --                           quiet: a read that ends with a why says no line, the caller reads again later)
 --   loader.step(budget)  -> true, catalogue, report once the read ended; false while it goes on. Each call does at
---                           least one pack, then more while its time stays under budget s. A pack over ALONE_BYTES
---                           not kept from the last read starts no later than first in a step; the end (the index
---                           write) is a step of its own. A pack that raises is left out of the catalogue and index.
+--                           least one pack, then more while its time stays under budget s (checked before each). The
+--                           index file is opened in steps of its own first (closet/cache/index.lua's open_step). A
+--                           pack file to read and parse (not kept from the last read, not in the index) is the first
+--                           of its step (perf round 18: a pack file a step); the end (the index write) is a step of
+--                           its own. A pack that raises is left out of the catalogue and index.
 --   loader.busy()        -> whether a read in steps goes on
 --   report {packs = listed packs, reused = of them kept from the last read, indexed = of them from the index,
 --           read = of them read and parsed, new, changed, removed = against what the last read or the index knew,
@@ -37,7 +39,9 @@ local CnsImport = require('closet.cns_import')
 local Packs = {}
 
 Packs.MAX_BYTES = 1 << 20 -- the DLL's kMaxCnsBytes (link/pak_list.h): a longer pack is skipped, not parsed cut
-Packs.ALONE_BYTES = 32 << 10 -- a pack this large to parse or decode is the only pack of its step (113 KB: 8.6 ms)
+-- Perf round 18 (run35a 16:09:00-03: 'packs' passes of 16-67 ms for about 3 s after an install): every pack file to
+-- parse starts a step (113 KB took 8.6 ms), so no step parses two. A step goes on with packs kept or in the index
+-- while under its budget.
 
 -- The list's lines CnsImport.should_read accepts, as {path=, size=, time=, copy=}, sorted by path. Other lines are
 -- dropped. copy: the name of the DLL's copy beside the list (coop-cns-pack-<n>.json), or nil; another name is no copy.
@@ -107,16 +111,38 @@ function Packs.new(env)
             text = env.list and env.read(env.list)
             if not text then report.why = 'no pack list' end
         end
-        -- What was known before: the last read's packs, else (the first read of a Lua load) the index's.
+        -- What was known before: the last read's packs, else (the first read of a Lua load) the index's, once the
+        -- steps opened it (opening).
         local before = {}
-        if next(cache) then
-            for path, known in pairs(cache) do before[path] = known.stamp end
-        elseif env.index then
-            env.index.open()
-            for path, stamp in pairs(env.index.known()) do before[path] = stamp end
-        end
+        for path, known in pairs(cache) do before[path] = known.stamp end
         job = {entries = Packs.entries(text), i = 1, catalogue = {}, seen = {}, report = report, before = before,
-            spent = 0, checking = check and 1 or nil, quiet = quiet or nil}
+            spent = 0, checking = check and 1 or nil, quiet = quiet or nil,
+            opening = next(cache) == nil and env.index ~= nil or nil}
+    end
+    -- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, the index file read whole in one pass): one step of
+    -- the index's open; true once it is open and its packs are what was known before.
+    local function open_one()
+        local index = env.index
+        job.opened = (job.opened or 0) + 1
+        if index.open_step then
+            if not index.open_step() then return false end
+            if job.opened > 1 then -- A file read over several steps (none: a step, quiet).
+                env.log(('closet index: opened in %d steps, %d pack(s) known (perf round 18)'):format(job.opened,
+                    index.count or 0))
+            end
+        else
+            index.open()
+        end
+        for path, stamp in pairs(index.known()) do job.before[path] = stamp end
+        job.opening = nil
+        return true
+    end
+    -- Whether a pack is to be read and parsed: not kept from the last read with its stamp, not in the index with it.
+    local function to_parse(e)
+        local stamp = e.size .. ':' .. e.time
+        local known = cache[e.path]
+        if known and known.stamp == stamp then return false end
+        return not (env.index and env.index.has and env.index.has(e.path, stamp))
     end
     -- The load check's step: one listed pack's size; a pack gone leaves the list, one of another size is read again.
     local function check_one(e)
@@ -175,7 +201,10 @@ function Packs.new(env)
         local did, wait = false, budget < math.huge -- did: a pack this step; wait: a later step may take the rest.
         job.report.steps = job.report.steps + 1
         repeat
-            if job.checking then
+            if job.opening then
+                open_one()
+                did = true
+            elseif job.checking then
                 local e = job.entries[job.checking]
                 if e then
                     check_one(e)
@@ -193,11 +222,8 @@ function Packs.new(env)
                     job.spent = job.spent + clock() - began
                     return true, finish()
                 end
-                -- A large pack not kept from the last read (a parse or an index literal that cannot be split) is the
-                -- only pack of its step.
-                local known = cache[e.path]
-                if did and wait and e.size > Packs.ALONE_BYTES
-                    and not (known and known.stamp == e.size .. ':' .. e.time) then break end
+                -- A pack file to read and parse (it cannot be split) is the first of its step.
+                if did and wait and to_parse(e) then break end
                 local ok, why = pcall(one, e)
                 if not ok then -- A pack that raised (a bad index line, a bad item) is left out of this read.
                     cache[e.path], job.seen[e.path] = nil, nil

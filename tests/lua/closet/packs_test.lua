@@ -244,9 +244,10 @@ local tests={
         local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{clock=function() now=now+0.003; return now end})
         eq(env.loader.step(0.004),false,'one pack, then the budget is spent') ok(env.loader.busy())
         same(env.loader.catalogue(),{},'no catalogue before the read ends')
+        eq(env.loader.step(0.004),false,'the second pack, then the end waits')
         local done,cat,report=env.loader.step(0.004)
-        eq(done,true,'the second pack ends it') eq(cat.b.DisplayName,'B') eq(report.steps,2)
-        ok(not env.loader.busy()) eq(count(env.logs,'in 2 steps'),1,'one line for the read')
+        eq(done,true,'the end') eq(cat.b.DisplayName,'B') eq(report.steps,3)
+        ok(not env.loader.busy()) eq(count(env.logs,'in 3 steps'),1,'one line for the read')
         -- A page that cannot wait ends a read in steps at once.
         env.loader.begin()
         eq(env.loader.scan().a.DisplayName,'A','scan ends it') ok(not env.loader.busy())
@@ -262,16 +263,62 @@ local tests={
         ok(done,'the read ended') eq(cat.a,nil,'the raising pack left out') eq(cat.b.DisplayName,'B')
         ok(report.failed[A]:find('bad item'),'its why') eq(count(env.logs,'left out: '),1,'said once')
     end,
-    -- Review of 32806452: a large pack to parse starts a step; the index write is a step of its own.
-    a_large_pack_is_alone_in_its_step=function()
+    -- Review of 32806452: the index write is a step of its own. Perf round 18 (run35a 16:09:00-03: 'packs' passes of
+    -- 16-67 ms after an install): any pack file to parse starts a step, however small, so no step parses two. Packs in
+    -- the index go on in a step while it is under its budget.
+    a_pack_file_to_parse_starts_a_step=function()
         local now=0
         local files={[A]=pack('a','A'),[B]=pack('b','B')}
-        local big=Packs.ALONE_BYTES+1
-        local env=fake('1 1 '..A..'\n'..big..' 2 '..B..'\n',files,nil,{clock=function() now=now+0.0001; return now end})
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{clock=function() now=now+0.0001; return now end})
         eq(env.loader.step(0.004),false,'A, then B waits') eq(env.reads[PAKS..'\\'..B],nil,'B not read yet')
         eq(env.loader.step(0.004),false,'B alone, the end waits') eq(env.reads[PAKS..'\\'..B],1)
         local done,cat,report=env.loader.step(0.004)
         ok(done,'the end on its own step') eq(cat.b.DisplayName,'B') eq(report.steps,3)
+        -- A next session: both packs from the index, in one step under the budget.
+        local disk={}
+        local function index()
+            return Index.new({file='I',version='v1',read=function(p) return disk[p] end,
+                write=function(p,t) disk[p]=t; return true end,log=function() end})
+        end
+        env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index(),clock=function() now=now+0.0001; return now end})
+        env.loader.scan()
+        env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index(),clock=function() now=now+0.0001; return now end})
+        eq(env.loader.step(0.004),false,'the index opened, both packs from it, the end waits')
+        eq(env.reads[PAKS..'\\'..A],nil,'no pack read') same(env.loader.catalogue(),{},'not ended yet')
+        done,cat,report=env.loader.step(0.004)
+        ok(done) eq(report.indexed,2) eq(report.steps,2)
+    end,
+    -- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, closet-index.txt read whole in one pass): the index
+    -- file is opened in steps of closet/cache/index.lua's CHUNK bytes before the packs.
+    the_index_opens_in_steps=function()
+        local disk={}
+        local reads=0
+        local function index()
+            return Index.new({file='I',version='v1',read=function(p,limit,at)
+                    reads=reads+1
+                    local t=disk[p]
+                    if t and limit then return t:sub((at or 0)+1,(at or 0)+limit) end
+                    return t
+                end,write=function(p,t) disk[p]=t; return true end,log=function() end})
+        end
+        local files={[A]=pack('a','A'),[B]=pack('b','B')}
+        fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index()}).loader.scan()
+        local chunk=Index.CHUNK
+        Index.CHUNK=64
+        local good,why=pcall(function()
+            local now=0
+            local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index(),
+                clock=function() now=now+0.003; return now end})
+            reads=0
+            local steps=0
+            repeat steps=steps+1 until env.loader.step(0.004) or steps>100
+            ok(reads>2,'read in chunks: '..reads) ok(steps>2,'over several steps: '..steps)
+            eq(env.reads[PAKS..'\\'..A],nil,'both packs from the index')
+            eq(env.loader.catalogue().b.DisplayName,'B')
+            eq(count(env.logs,'steps, 2 pack(s) known (perf round 18)'),1,'its line')
+        end)
+        Index.CHUNK=chunk
+        ok(good,why)
     end,
     load_check_drops_a_gone_pack_and_reads_a_resized_one=function()
         local sizes={}

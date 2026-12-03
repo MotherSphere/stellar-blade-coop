@@ -12,8 +12,13 @@
 -- time, when the pack's turn comes in closet/packs.lua's steps. The header holds the mod's version (version.lua): any
 -- other version, a missing file or a bad header reads as an empty index (everything is parsed again and the file
 -- written anew); a bad line reads as that pack missing. The file is written to a temporary name, then renamed.
--- Index.new{file=, version=, read=fn(path) -> text|nil, write=fn(path, text) -> true|nil, why, log=fn(line)} ->
---   open()                -> how many packs it holds (reads the file once; later calls do nothing)
+-- Index.new{file=, version=, read=fn(path, limit, offset) -> text|nil, write=fn(path, text) -> true|nil, why,
+-- log=fn(line)} ->
+--   open_step()           -> true once the file is read: each call reads Index.CHUNK bytes of it (read's limit and
+--                            offset; a read that gives more takes it as the whole file) and keeps its whole lines
+--   open()                -> how many packs it holds (reads the file once, the rest of an open in steps with it; later
+--                            calls do nothing)
+--   has(path, stamp)      -> whether get would find a line or a kept rec with that stamp (no decode)
 --   known()               -> {[path] = stamp} of the file as read (what the last session saw)
 --   get(path, stamp)      -> {items=, why=} | nil (another stamp, no line or a bad one)
 --   put(path, stamp, rec) -> rec kept for the next save (a rec that cannot be written is said once and left out)
@@ -23,6 +28,9 @@ local Json = require('closet.json')
 local Index = {}
 
 Index.HEADER = 'sbo-closet-index 1'
+-- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, the 1.3 MB file read and scanned in one pass): bytes
+-- of the file read at each open step.
+Index.CHUNK = 128 << 10
 Index.DEPTH = 40 -- deeper tables are no pack's (a cycle): such a rec is not written
 
 -- A string as a one-line literal: %q writes a line end as a backslash and the line end itself; every other control
@@ -91,32 +99,57 @@ function Index.new(o)
     local said = {}
     local self = {}
 
-    function self.open()
-        if opened then return self.count end
-        opened = true
-        local text = o.read(o.file)
-        local head = Index.HEADER .. '\t' .. tostring(o.version) .. '\n'
-        local n = 0
-        if text and text:sub(1, #head) == head then
-            -- Plain finds only (1.3 MB for 155 packs): each literal stays a range of text until its pack's turn.
-            local at = #head + 1
-            while true do
-                local stop = text:find('\n', at, true)
-                if not stop then break end
-                local t1 = text:sub(at, at + 1) == 'P\t' and text:find('\t', at + 2, true)
-                local t2 = t1 and t1 < stop and text:find('\t', t1 + 1, true)
-                if t2 and t2 < stop then
-                    local path, stamp = text:sub(at + 2, t1 - 1), text:sub(t1 + 1, t2 - 1)
-                    lines[path], known[path] = {stamp = stamp, text = text, from = t2 + 1, to = stop - 1}, stamp
-                    n = n + 1
-                end
-                at = stop + 1
+    -- The open in steps: {at = bytes read, rest = the last chunk's line not ended, n = lines, headed = the header
+    -- read}.
+    local reading = nil
+    function self.open_step()
+        if opened then return true end
+        local r = reading
+        if not r then r = {at = 0, rest = '', n = 0}; reading = r end
+        local chunk = o.read(o.file, Index.CHUNK, r.at)
+        -- A read that ignores the limit gives the whole file: it is the last chunk.
+        local last = chunk == nil or #chunk ~= Index.CHUNK
+        local text, at = r.rest .. (chunk or ''), 1
+        if not r.headed then
+            local head = Index.HEADER .. '\t' .. tostring(o.version) .. '\n'
+            if #text < #head and not last then -- The header goes on in the next chunk.
+                r.rest, r.at = text, r.at + #chunk
+                return false
             end
-        elseif text then
-            o.log(('closet index: %s is of another version or not ours: every pack is read again'):format(o.file))
+            r.headed = true
+            if text:sub(1, #head) ~= head then
+                if chunk then
+                    o.log(('closet index: %s is of another version or not ours: every pack is read again'):format(o.file))
+                end
+                text, last = '', true
+            end
+            at = #head + 1
         end
-        self.count = n
-        return n
+        -- Plain finds only (1.3 MB for 155 packs): each literal stays a range of its chunk until its pack's turn.
+        while true do
+            local stop = text:find('\n', at, true)
+            if not stop then break end
+            local t1 = text:sub(at, at + 1) == 'P\t' and text:find('\t', at + 2, true)
+            local t2 = t1 and t1 < stop and text:find('\t', t1 + 1, true)
+            if t2 and t2 < stop then
+                local path, stamp = text:sub(at + 2, t1 - 1), text:sub(t1 + 1, t2 - 1)
+                lines[path], known[path] = {stamp = stamp, text = text, from = t2 + 1, to = stop - 1}, stamp
+                r.n = r.n + 1
+            end
+            at = stop + 1
+        end
+        r.rest, r.at = text:sub(at), r.at + #(chunk or '')
+        if not last then return false end
+        opened, reading, self.count = true, nil, r.n
+        return true
+    end
+    function self.open()
+        while not self.open_step() do end
+        return self.count
+    end
+    function self.has(path, stamp)
+        local r, l = recs[path], lines[path]
+        return (r ~= nil and r.stamp == stamp) or (l ~= nil and l.stamp == stamp)
     end
 
     function self.known() return known end

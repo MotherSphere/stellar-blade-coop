@@ -71,6 +71,35 @@ local tests={
         env.disk.I='garbage'
         eq(env.index('v1').open(),0,'no header: empty')
     end,
+    -- Perf round 18 (run35d 16:28:36: 'restore 40.0' on the title, the 1.3 MB file read and scanned in one pass):
+    -- open_step reads CHUNK bytes a call (read's limit and offset); a line over two chunks reads whole. has answers
+    -- with no decode.
+    open_in_steps_reads_chunks=function()
+        local env=store(nil)
+        local a=env.index()
+        a.put('~mods\\A\\a.dekcns.json','10:20',REC) a.put('P2','2:2',{items={},why='no outfit'})
+        a.save({['~mods\\A\\a.dekcns.json']=true,P2=true})
+        local chunk,reads=Index.CHUNK,{}
+        Index.CHUNK=7
+        local good,why=pcall(function()
+            local b=Index.new({file='I',version='v1',log=function() end,write=function() return true end,
+                read=function(p,limit,at)
+                    reads[#reads+1]=at
+                    return env.disk[p]:sub(at+1,at+limit)
+                end})
+            local steps=1
+            while not b.open_step() do steps=steps+1 end
+            eq(steps,#reads) ok(steps>3,'several steps: '..steps)
+            eq(reads[2],7,'the next chunk from its offset')
+            ok(b.open_step(),'open') eq(#reads,steps,'no read once open') eq(b.open(),2)
+            ok(b.has('~mods\\A\\a.dekcns.json','10:20')) ok(not b.has('~mods\\A\\a.dekcns.json','10:21'))
+            ok(not b.has('P9','1:1'))
+            same(b.get('~mods\\A\\a.dekcns.json','10:20'),REC,'a line over chunks reads whole')
+            same(b.get('P2','2:2'),{items={},why='no outfit'})
+        end)
+        Index.CHUNK=chunk
+        ok(good,why)
+    end,
     write_file_renames_a_temporary_file=function()
         local path=os.tmpname()
         ok(Index.write_file(path,'one'))
