@@ -163,7 +163,7 @@ The module is `online.auth` (see [Structure](../dev/structure.md)):
 
 The headers under `native/src/online/auth/` make no Windows call and build on Linux for their tests. The link carries
 proofs as opaque text and asks the glue's checker, which answers pass, fail or wait. With no checker set, every proof
-fails. The hello's sixth field and `sbo_proof` came with protocol 32 (see
+fails. The hello's sixth field and `sbo_proof` came with protocol 33 (see
 [The Steam link: Handshake](steam-link-internals.md#handshake)).
 
 The native part writes one line to `coop-status.txt`:
