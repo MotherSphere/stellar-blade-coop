@@ -17,18 +17,21 @@ bool sprun_fault_logged = false;
 // "sprun list", "sprun start <tier 1-6> <stage word>" and "sprun back" (link/protocol.h's Request::sprun 1, 2 or 3,
 // the tier in Request::number and the stage word in Request::stage), for the game thread's next frame. A request it
 // has not taken yet is replaced. Refused off the pinned build, after coop off and after the latch's fault: the answer
-// then reads off, build or fault with no call made.
+// then reads off, build or fault with no call made. Another number than 1 to 3 is refused with verb, no call made.
 std::string ask_sprun(const coop::Request &request) {
   sprun::Ask ask;
   ask.asks = ++sprun_count;
-  ask.verb = request.sprun == 1 ? sprun::Verb::list : request.sprun == 2 ? sprun::Verb::start : sprun::Verb::back;
+  ask.verb = sprun::verb_of(request.sprun);
   ask.tier = request.number;
   std::snprintf(ask.stage, sizeof ask.stage, "%s", request.stage.c_str()); // At most kStageChars, cut by the parse.
   const std::string head = std::string("sprun ") + sprun::verb_word(ask.verb);
-  if (!game_pinned || sprun_faulted || blocked) {
+  if (!game_pinned || sprun_faulted || blocked || ask.verb == sprun::Verb::none) {
     sprun::Answer a;
     a.asks = ask.asks, a.verb = ask.verb;
-    a.why = blocked ? sprun::Why::off : sprun_faulted ? sprun::Why::fault : sprun::Why::build;
+    a.why = blocked         ? sprun::Why::off
+            : sprun_faulted ? sprun::Why::fault
+            : !game_pinned  ? sprun::Why::build
+                            : sprun::Why::verb;
     sprun_done = sprun::pack(a);
     sprun_logged = a.asks;
     return head + ": refused " + sprun::why_word(a.why);

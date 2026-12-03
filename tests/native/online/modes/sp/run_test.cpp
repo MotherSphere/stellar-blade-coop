@@ -19,11 +19,12 @@ using namespace coop::sprun;
 
 namespace {
 constexpr uint32_t kNone = 0x1d; // NAME_None's index in these cases.
-// On a co-op save, in game and playing on slot 2 (the newest), EVE there, SB's save manager idle, not in a type-5
-// zone, no screen open.
+// On a co-op save, in game and playing on slot 2 (the newest), EVE there and alive, SB's save manager idle, not in a
+// type-5 zone, no screen open.
 Reads clear() {
   Reads r;
   r.ready = r.names = r.coop = r.logic = true;
+  r.life = 1;
   r.flow = coop::travel::kInGame, r.phase = coop::travel::kPlaying, r.slot = 2, r.newest = 2;
   r.manager = 0x500000;
   return r;
@@ -191,7 +192,29 @@ int main() {
   assert(start_guard(r, true) == Why::theater);
   r = clear(), r.photo = true;
   assert(start_guard(r, true) == Why::photo);
+  // EVE down (2 Coma, 3 Dead, 4 Despawn, 5 Destroy): SB's save would write her so and the way back would load it.
+  for (int32_t life : {2, 3, 4, 5}) {
+    r = clear(), r.life = life;
+    assert(start_guard(r, true) == Why::dying);
+  }
+  for (int32_t life : {1, 6}) {
+    r = clear(), r.life = life;
+    assert(start_guard(r, true) == Why::none);
+  }
+  // The death screen past its state 0, whatever the life read says.
+  for (int state : {1, 2, 3, 4, 5, 7, 8, 9}) {
+    r = clear(), r.death = state;
+    assert(start_guard(r, true) == Why::dying);
+  }
+  r = clear(), r.death = 0;
+  assert(start_guard(r, true) == Why::none);
+  r = clear(), r.death = 0, r.life = 3; // State 0 before the dead animation: EVE is already dead.
+  assert(start_guard(r, true) == Why::dying);
+  r = clear(), r.source = 1; // The way back refuses a reload from another source: the trip could not come back.
+  assert(start_guard(r, true) == Why::source);
   r = clear(), r.no_save = 1;
+  assert(start_guard(r, true) == Why::nosave);
+  r = clear(), r.save_block = 1; // Byte +0xa18: SB's own deferred save refuses.
   assert(start_guard(r, true) == Why::nosave);
   r = clear(), r.zone_nosave = true;
   assert(start_guard(r, true) == Why::nosave);
@@ -226,6 +249,12 @@ int main() {
   r = arena(), r.death = kDeathPrompt;
   assert(trip_guard(r, 2) == Why::none);
   r = arena(), r.death = 0;
+  assert(trip_guard(r, 2) == Why::none);
+  r = arena(), r.death = 0, r.life = 3; // State 0 before the dead animation: EVE is already dead.
+  assert(trip_guard(r, 2) == Why::dying);
+  r = arena(), r.life = 3; // EVE dead with no death screen in the list.
+  assert(trip_guard(r, 2) == Why::dying);
+  r = arena(), r.death = kDeathPrompt, r.life = 3; // The prompts while EVE is dead: the back acts.
   assert(trip_guard(r, 2) == Why::none);
   // The result screen: not in its Retry, Exit or closing state.
   for (int state : {3, 4, 5}) {
@@ -269,6 +298,9 @@ int main() {
   p = back_plan(arena(), Trip::started, 2); // Arrived by the reads, not yet by the watch.
   assert(p.why == Why::none && p.call == Call::trip);
   r = arena(), r.death = 1;
+  p = back_plan(r, Trip::arrived, 2);
+  assert(p.why == Why::dying && p.call == Call::none);
+  r = arena(), r.death = 0, r.life = 3;
   p = back_plan(r, Trip::arrived, 2);
   assert(p.why == Why::dying && p.call == Call::none);
   p = back_plan(arena(), Trip::saving, 2);
@@ -390,12 +422,18 @@ int main() {
   u.put<int32_t>(kManager + kUiCount, kMaxScreens + 1); // Not SB's list.
   assert(screens_of(u).death == -1);
 
+  // ---- The request's verb: 1 list, 2 start, 3 back; any other number is no verb (never a way back) ----
+  assert(verb_of(1) == Verb::list && verb_of(2) == Verb::start && verb_of(3) == Verb::back);
+  for (int n : {0, 4, 255})
+    assert(verb_of(uint8_t(n)) == Verb::none);
+
   // ---- The answer word, the status line, the log ----
   Answer a;
   a.asks = 7, a.verb = Verb::back, a.why = Why::notarena;
   const Answer b = unpack(pack(a));
   assert(b.asks == 7 && b.verb == Verb::back && b.why == Why::notarena);
   assert(std::string(why_word(Why::stuck)) == "stuck" && std::string(why_word(Why::none)) == "none");
+  assert(std::string(why_word(Why::verb)) == "verb");
   Snap snap;
   Steps t;
   assert(status_line(0, false, "", snap, t) == "sprun=off");

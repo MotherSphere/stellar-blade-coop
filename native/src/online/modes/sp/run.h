@@ -29,9 +29,14 @@
 // camp request +0xb60. The phase is set only by 0x141cd2c80 (0x141cd2c88), called by the load, warp, leave and lobby
 // flows; the client's constructor 0x141cc7e00 and reset 0x141cc9740 zero it. The camp request is set by 0x141cdbbc0
 // (0x141cdbbcc) once a respawn is asked (0x141cdb440); the client tick 0x141cd5270 and others only zero it. EVE stays
-// in the actor map: the respawn looks her up there (0x141cdb484). So the guards hold on that screen. The back acts
-// only in its prompt state 2: its input handler 0x141e46860 takes Left (respawn, state 3) and Right (Exit, state 9
-// then ExitToLobby) only in state 2 (0x141e4688e, 0x141e469bb). The result screen (UI type 0xef, controller vtable
+// in the actor map: the respawn looks her up there (0x141cdb484). So the guards above hold on that screen. SB's save
+// has no death test of its own. So a start reads EVE's life state +0x2600 on the actor 0x141aae0d0 finds by the
+// client's +0x58, as SB reads it at 0x141cd5f93 (2 to 5 refused there). SB's own deferred save test 0x141cd5e20
+// refuses 2 and 3 (0x141cd5ed3) and a set byte +0xa18 (0x141cd5ee3). A start is refused while she is down, while the
+// death screen is past its state 0 and while +0xa18 is set. The screen opens in state 0 (0x141e452bc) and keeps it
+// while its float +0xb4 is above 0 (0x141e46750). The life state covers that time. The back acts on a down EVE only
+// in the screen's prompt state 2: its input handler 0x141e46860 takes Left (respawn, state 3) and Right (Exit, state
+// 9 then ExitToLobby) only in state 2 (0x141e4688e, 0x141e469bb). The result screen (UI type 0xef, controller vtable
 // 0x145c1fc98) runs LeaveKeepActive or ExitToLobby from its states 3 and 4 and closes in 5 (0x141d60810): the back
 // waits while it is in one of them.
 //
@@ -70,6 +75,7 @@ constexpr uint64_t kLoadout = 0x3ec1;  // u8: the generic exit zeroes it (0x141c
 constexpr uint64_t kKeep = 0x13d0;     // u8: SB's DontDestroy record is held (backup 0x141ce6647 sets it; restore
                                        // 0x141ce72d9 needs it). Read for the status line only, never written.
 constexpr uint64_t kUi = 0x48;         // SB's UI manager (0x141fc93f0 walks it for a screen of a type).
+constexpr uint64_t kSaveBlock = 0xa18; // u8: SB's deferred save test 0x141cd5e20 refuses while it is set (0x141cd5ee3).
 constexpr uint64_t kSlotList = 0xa08;  // The title's slot list (0xa8-byte entries); its count is slot::kCacheCount.
 // ---- The title's slot list entry, as 0x141cf3750 reads it: two times (the newest has the largest of the two) and
 // the slot's number ----
@@ -95,6 +101,10 @@ constexpr size_t kStageChars = 40; // The longest stage word (link/protocol.h ch
 constexpr uint64_t kSnapMs = 500;  // The status line's plain reads, this often.
 
 enum class Verb : uint8_t { none, list, start, back };
+// link/protocol.h's Request::sprun: 1 list, 2 start, 3 back. Any other number is no verb.
+inline Verb verb_of(uint8_t n) {
+  return n == 1 ? Verb::list : n == 2 ? Verb::start : n == 3 ? Verb::back : Verb::none;
+}
 inline const char *verb_word(Verb v) {
   static const char *const kWords[] = {"none", "list", "start", "back"};
   return size_t(v) < std::size(kWords) ? kWords[size_t(v)] : "?";
@@ -107,25 +117,27 @@ inline const char *verb_word(Verb v) {
 // retry: SB's retry is armed. flow, phase, warp, camp, reload: not in game, not playing, a warp written, the death
 // screen's camp request, SB's reload under way. logic: our EVE is not in the world's actor map. theater: a cutscene
 // or talk plays, or its read stopped. photo: SB's photo mode is active. nosave: SB's save refuses here (+0x100, or a
-// zone of type 3 or 6). inzone: already in a type-5 zone. manager: SB's save manager is not there or changed. queue:
+// zone of type 3 or 6), or SB's own deferred save would (+0xa18). inzone: already in a type-5 zone. manager: SB's save
+// manager is not there or changed. queue:
 // a save is queued. unsaved: the save was not queued, or its write did not move the time of the last save. timeout:
 // the write took more than 30 s. key: no usable stage, or more than one, has the asked word. game: SB's entry returned
-// 0. nostart: back with no start this game run. left: the game left the run on its own. dying: the death screen is in
-// another state than its prompts. exiting: the result screen runs its Retry or Exit. source: the reload would take
-// another source than the slot's file. notrun: back while the run byte is 0. notarena: back outside a type-5 zone.
-// stuck: SB's reload returned 0 after the run's six writes, which stay: quit to the title without saving.
+// 0. nostart: back with no start this game run. left: the game left the run on its own. dying: (start) EVE is down or
+// the death screen is past its state 0; (back) EVE is down or the death screen is open past its state 0, out of its
+// prompts. exiting: the result screen runs its Retry or Exit. source: the reload would take another source than the
+// slot's file. notrun: back while the run byte is 0. notarena: back outside a type-5 zone. stuck: SB's reload returned
+// 0 after the run's six writes, which stay: quit to the title without saving. verb: the request's number is no verb.
 enum class Why : uint8_t {
   none, off, build, fault, client, names, coop, slot, newest, busy, run, retry, flow, phase, warp, camp, reload, logic,
   theater, photo, nosave, inzone, manager, queue, unsaved, timeout, key, game, nostart, left, dying, exiting, source,
-  notrun, notarena, stuck
+  notrun, notarena, stuck, verb
 };
 inline const char *why_word(Why w) {
   static const char *const kWords[] = {
       "none",    "off",    "build",  "fault",   "client",  "names",   "coop",  "slot",    "newest",  "busy",
       "run",     "retry",  "flow",   "phase",   "warp",    "camp",    "reload", "logic",  "theater", "photo",
       "nosave",  "inzone", "manager", "queue",  "unsaved", "timeout", "key",   "game",    "nostart", "left",
-      "dying",   "exiting", "source", "notrun", "notarena", "stuck"};
-  static_assert(std::size(kWords) == size_t(Why::stuck) + 1);
+      "dying",   "exiting", "source", "notrun", "notarena", "stuck",  "verb"};
+  static_assert(std::size(kWords) == size_t(Why::verb) + 1);
   return size_t(w) < std::size(kWords) ? kWords[size_t(w)] : "?";
 }
 
@@ -133,14 +145,15 @@ inline const char *why_word(Why w) {
 // FName pool byte. coop: the saves read slot::Saves::coop (the worker's, at the ask). slot +0x54; newest: the title
 // list's newest slot (-1 for none). flow +0xa00, phase +0xb9c, warp +0xa20, camp +0xb60, reload +0x2f9c, run
 // +0x3688, retry +0x36f0, source: +0x3fc8 or +0x2f9f set. no_save +0x100 and zone_nosave (the zone row's type 3 or 6):
-// SB's save refuses. type5: 0x141cf7630's answer. logic: our EVE in the actor map. theater, photo: as SBO Xion reads
-// them. manager: SB's save manager (0 when not there); queue: its count. death, results: each screen's state, -1
-// while it is not open.
+// SB's save refuses. save_block +0xa18: SB's deferred save test 0x141cd5e20 refuses. type5: 0x141cf7630's answer.
+// logic: our EVE in the actor map; life: her life state +0x2600 there (0 when not read). theater, photo: as SBO Xion
+// reads them. manager: SB's save manager (0 when not there); queue: its count. death, results: each screen's state,
+// -1 while it is not open.
 struct Reads {
   bool ready = false, names = false, coop = false, logic = false, theater = false, photo = false, type5 = false,
        zone_nosave = false;
-  int32_t flow = 0, phase = 0, slot = -1, newest = -1, no_save = 0, death = -1, results = -1;
-  uint8_t run = 0, retry = 0, reload = 0, source = 0, warp = 0, camp = 0;
+  int32_t flow = 0, phase = 0, slot = -1, newest = -1, no_save = 0, death = -1, results = -1, life = 0;
+  uint8_t run = 0, retry = 0, reload = 0, source = 0, warp = 0, camp = 0, save_block = 0;
   uint32_t queue = 0;
   uint64_t manager = 0;
 };
@@ -170,6 +183,8 @@ inline Why common_guard(const Reads &r) {
     return Why::photo;
   return Why::none;
 }
+// EVE down: life state 2 Coma, 3 Dead, 4 Despawn or 5 Destroy (game/types.h's fight::kLife; SB's test 0x141cd5f93).
+inline bool down(int32_t life) { return life >= 2 && life <= 5; }
 // A start refused by the trip alone: one under way, or a run on.
 inline Why trip_refusal(Trip t) {
   return t == Trip::saving || t == Trip::back       ? Why::busy
@@ -193,9 +208,13 @@ inline Why start_guard(const Reads &r, bool key_ok) {
     return Why::run;
   if (r.retry)
     return Why::retry;
+  if (r.source)
+    return Why::source;
   if (const Why w = common_guard(r); w != Why::none)
     return w;
-  if (r.no_save || r.zone_nosave)
+  if (down(r.life) || r.death > 0)
+    return Why::dying;
+  if (r.no_save || r.zone_nosave || r.save_block)
     return Why::nosave;
   if (r.type5)
     return Why::inzone;
@@ -207,9 +226,10 @@ inline Why start_guard(const Reads &r, bool key_ok) {
     return Why::key;
   return Why::none;
 }
-// The death screen in another state than its prompts, or the result screen in its Retry, Exit or closing state.
+// EVE down or the death screen past its state 0, out of its prompts; or the result screen in its Retry, Exit or
+// closing state.
 inline Why screen_guard(const Reads &r) {
-  if (r.death > 0 && r.death != kDeathPrompt)
+  if ((down(r.life) || r.death > 0) && r.death != kDeathPrompt)
     return Why::dying;
   if (r.results >= 3 && r.results <= 5)
     return Why::exiting;

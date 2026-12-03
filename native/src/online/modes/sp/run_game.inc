@@ -8,11 +8,12 @@ namespace {
 // ---- coop sp start and coop sp back (online/modes/sp/run.h), the game thread's reads and SB's calls ----
 // The worker hands over a request with its number. While no start waits for its save, each frame takes the newest
 // request with try_lock only and runs its step in that frame, out of line under this part's own latch. A start that
-// passed its guards saves first: the next frames wait for the write without taking another request, then make the
-// start, and only then answer. Once a request was taken, each frame also steps the trip (the arrival, the game leaving
-// the run, the way back) and every sprun::kSnapMs makes the status line's plain reads. Every game read and SB call
-// goes into locals first; sprun_view_m is taken only to copy them (no game read under it, so a fault never leaves it
-// held). The first fault ends the part for the run. After coop off the tick is not called: no reload comes from here.
+// passed its guards saves first: the next frames wait for the write without taking another request. Then they make
+// the start. Only then do they answer. Once a request was taken, each frame also steps the trip (the arrival, the game
+// leaving the run, the way back) and every sprun::kSnapMs makes the status line's plain reads. Every game read and SB
+// call goes into locals first; sprun_view_m is taken only to copy them (no game read under it, so a fault never leaves
+// it held). The first fault ends the part for the run. After coop off the tick is not called: no reload comes from
+// here.
 // SB's functions, each called as SB's own code calls it (addresses in run.h and game/sbo.h): the Boss Challenge entry
 // 0x141ce4150 (RCX the client, RDX and R8 pointers into this frame, R9B the difficulty), the full save 0x141ce8050,
 // the type-5 test 0x141cf7630, the zone row 0x141d01910, the difficulty of an alias 0x141cf41e0 (FName by value) and
@@ -73,14 +74,17 @@ uintptr_t sprun_manager() {
   const uintptr_t manager = game::plausible(instance) ? at<uintptr_t>(instance + sbo::kSaveManager) : 0;
   return game::plausible(manager) ? manager : 0;
 }
-// Our EVE in the world's actor map (world +0xc8), found as SB's save 0x141ce8050 finds her (0x141ce80ee).
-bool sprun_logic(uintptr_t client) {
+// Our EVE's actor in the world's actor map (world +0xc8), found as SB's save 0x141ce8050 finds her (0x141ce80ee), or 0.
+uintptr_t sprun_eve(uintptr_t client) {
   const uintptr_t world = sprun_global(travel::kWorldAt);
   if (!game::plausible(world))
-    return false;
+    return 0;
   const uintptr_t actors = at<uintptr_t>(world + travel::kActors);
-  return game::plausible(actors) && game_function<FindFsb>(kFindFsb)(reinterpret_cast<void *>(actors),
-                                                                    at<int32_t>(client + slot::kPlayerGuid));
+  if (!game::plausible(actors))
+    return 0;
+  const uintptr_t eve = reinterpret_cast<uintptr_t>(game_function<FindFsb>(kFindFsb)(
+      reinterpret_cast<void *>(actors), at<int32_t>(client + slot::kPlayerGuid)));
+  return game::plausible(eve) ? eve : 0;
 }
 // The death and result screens in SB's UI manager (client +0x48).
 sprun::Screens sprun_screens(uintptr_t client) {
@@ -109,6 +113,7 @@ sprun::Reads sprun_reads(uintptr_t client, bool coop_saves) {
   r.camp = at<uint8_t>(client + travel::kAsked);         // +0xb60: the death screen's camp request.
   r.reload = at<uint8_t>(client + slot::kReloading);     // +0x2f9c: SB's reload under way.
   r.no_save = at<int32_t>(client + sbo::kNoSave);        // +0x100: 0x141ce8050 saves only on 0.
+  r.save_block = at<uint8_t>(client + sprun::kSaveBlock); // +0xa18: SB's deferred save test 0x141cd5e20 needs 0.
   r.run = at<uint8_t>(client + sbo::kBc);                // +0x3688: a run is on.
   r.retry = at<uint8_t>(client + sprun::kRetry);         // +0x36f0: StartLobby's retry.
   r.source = at<uint8_t>(client + sbo::kNoReturnA) | at<uint8_t>(client + sbo::kNoReturnB); // +0x3fc8, +0x2f9f.
@@ -116,7 +121,9 @@ sprun::Reads sprun_reads(uintptr_t client, bool coop_saves) {
   const uint64_t zone = at<uint64_t>(client + sbo::kZone); // A copy, as 0x141ce8050 passes its local.
   if (const uint8_t *row = game_function<SprunZoneRowOf>(sbo::kCurrentZoneRow)(&zone))
     r.zone_nosave = row[sbo::kZoneType] == 3 || row[sbo::kZoneType] == 6;
-  r.logic = sprun_logic(client);
+  const uintptr_t eve = sprun_eve(client);
+  r.logic = eve != 0;
+  r.life = eve ? at<int32_t>(eve + fight::kLife) : 0; // +0x2600, as SB reads it at 0x141cd5f93.
   r.theater = theater_was.plays || theater_faulted;     // theater_game.inc's last read, or its fault.
   const uintptr_t photo = sprun_global(fight::kPhotoMode); // Read from its global, never made (its getter allocates).
   r.photo = game::plausible(photo) && at<uint8_t>(photo + fight::kPhotoActive);
@@ -195,9 +202,12 @@ __declspec(noinline) sprun::Why sprun_save() {
   sprun_trip = sprun::Trip::saving;
   return sprun::Why::none;
 }
-// Each frame while the save is written (the copy of the lobby's E5): nothing until the queue reads 0 again or 30 s
-// passed; then the time of SB's last save must have moved, the guards and the key hold again in this frame, and SB's
-// entry runs with preset 0 and D. done: the start's answer is ready in why.
+// Each frame while the save is written (a partial copy of the lobby's E5): nothing until the queue reads 0 again or
+// 30 s passed. Then the time of SB's last save must have moved. The guards and the key must hold again in this frame.
+// Then SB's entry runs with preset 0 and D. done: the start's answer is ready in why. shortcut: the lobby's E5 also
+// reads the .sav back and compares it with the copy before the save. This copy checks the time alone (R5 3.2, G1 6).
+// A failed first save of a game run leaves the time moved (G1 3) and passes here. Copy the read-back when the trip
+// gets a file reader of its own.
 __declspec(noinline) bool sprun_start(sprun::Why &why) {
   const uintptr_t manager = sprun_manager();
   if (manager != sprun_manager_at) {
@@ -282,11 +292,11 @@ __declspec(noinline) void sprun_step(uintptr_t client) {
   const int32_t phase = at<int32_t>(client + travel::kPhase);
   sprun::Trip next = sprun_trip;
   if (sprun_trip == sprun::Trip::back) {
-    const bool logic = flow == travel::kInGame && phase == travel::kPlaying && sprun_logic(client);
+    const bool logic = flow == travel::kInGame && phase == travel::kPlaying && sprun_eve(client);
     next = sprun::back_step(
         sprun_watch.step(at<uint8_t>(client + slot::kReloading), flow, phase, logic, GetTickCount64()), flow);
   } else if (sprun_trip == sprun::Trip::started || sprun_trip == sprun::Trip::arrived) {
-    const bool logic = phase == travel::kPlaying && sprun_logic(client);
+    const bool logic = phase == travel::kPlaying && sprun_eve(client);
     next = sprun::run_step(sprun_trip, sprun_saw_travel, at<uint8_t>(client + sbo::kBc), flow, phase, logic);
   }
   if (next == sprun_trip)
@@ -305,7 +315,9 @@ __declspec(noinline) bool sprun_frame(bool fresh, sprun::Why &why) {
     why = sprun_save();
     answered = why != sprun::Why::none;
   } else if (fresh) {
-    why = sprun_work.verb == sprun::Verb::list ? sprun_list() : sprun_back();
+    why = sprun_work.verb == sprun::Verb::list   ? sprun_list()
+          : sprun_work.verb == sprun::Verb::back ? sprun_back()
+                                                 : sprun::Why::verb; // ask_sprun hands over no other verb.
     answered = true;
   } else if (sprun_trip == sprun::Trip::saving) {
     answered = sprun_start(why);
