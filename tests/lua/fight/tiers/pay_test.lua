@@ -58,6 +58,13 @@ got=again.take(7,{ev(1,2,0,11,0),ev(2,3,1,12,0)})
 assert(#got==0 and again.open()==32)
 got=again.take(7,{ev(2,3,1,12,0),ev(3,1,0,13,0)})
 assert(#got==1 and got[1].seq==3 and again.open()==33)
+-- a ring with nothing new (the 250 ms pass after a kill): nothing taken, the state not copied or parsed, no clock read
+local nows=0
+local clock=f.io.now
+f.io.now=function() nows=nows+1 return clock() end
+got,why=again.take(7,{ev(2,3,1,12,0),ev(3,1,0,13,0)})
+assert(#got==0 and why==0 and nows==0 and again.open()==33,nows)
+f.io.now=clock
 -- a new DLL run numbers from 1 again: its events are taken
 got=again.take(8,{ev(1,1,0,14,0)})
 assert(#got==1 and again.open()==34)
