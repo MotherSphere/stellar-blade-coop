@@ -1820,7 +1820,8 @@ return run('list', {
             local pass = 0
             local l = make(p, {n = 20, pass = function() return pass end})
             pass = pass + 1; l.tick()
-            ok(kinds >= 100, 'the first read reads every kind: ' .. kinds)
+            -- Review of perf round 20: the fill's start and its remove stage keep the tables (no memo={}).
+            eq(kinds, 100, 'the first read reads every kind once, the fill started in it too')
             local first = kinds
             local reads = 0
             while l.filling() and reads < 20 do pass = pass + 1; l.tick(); reads = reads + 1 end
@@ -1839,6 +1840,22 @@ return run('list', {
         end)
         List.CHUNK = chunk
         if not good then error(why, 0) end
+    end,
+    -- Review of perf round 20: an SB item replaced after the kept ones ([A, B] read, then [A, C]) is read. SB's rows are
+    -- A and C, not the B of the last read.
+    an_sb_item_replaced_after_kept_ones_is_read = function()
+        F.reset()
+        local a, b, c = F.row(0), F.row(1), F.row(2)
+        b.Equiped = true
+        local p = F.page({items = {a, b}, focused = 1})
+        local pass = 1
+        local l = make(p, {pass = function() return pass end, rows = function() return {} end})
+        l.tick()
+        pass = 2
+        eq(l.worn_alias(), 'BS_1')
+        p.lv.items = {a, c}
+        pass = 3
+        eq(l.native(), 2) eq(l.worn_alias(), nil, 'B left the list: none worn')
     end,
     -- B42 after a picture (run36b 18:18:42: Take picture on the selected row, a glyph until then, drew its new picture
     -- dark until the selection moved): the selected entry's Images that took the picture draw white at once, then at the
