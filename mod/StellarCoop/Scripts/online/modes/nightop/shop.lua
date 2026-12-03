@@ -147,8 +147,9 @@ function Shop.new(o)
         if not w then return nil,e end
         return w.points
     end
-    -- The wallet changed by delta (a whole number) for another module: the new total, or nil and why. Refused while
-    -- the screen runs (its count is the truth then), during a run or below 0.
+    -- The wallet changed by delta (a whole number) for another module: the new total, or nil and why, then 'unwritten'
+    -- when the wallet file was not written. Refused while the screen runs (its count is the truth then), during a run
+    -- or below 0.
     function self.change(delta)
         assert(math.type(delta)=='integer','not a seed count')
         if ui then return nil,'the Night Operation shop screen is open' end
@@ -158,7 +159,7 @@ function Shop.new(o)
         local total=w.points+delta
         if total<0 then return nil,'not enough Beta Seeds' end
         local saved,se=w.save(total)
-        if not saved then return nil,'Beta Seeds not written: '..tostring(se) end
+        if not saved then return nil,'Beta Seeds not written: '..tostring(se),'unwritten' end
         log(string.format('seeds change %+d = %d (%s)',delta,total,w.name))
         return total
     end

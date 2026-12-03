@@ -623,12 +623,14 @@ assert(shop.points()==40)
 assert(shop.change(5)==45 and files[FILE]=='45\n')
 assert(lines[#lines]=='seeds change +5 = 45 ('..FILE..')',lines[#lines])
 before=#lines
-got,text=shop.change(-50)
-assert(got==nil and text=='not enough Beta Seeds' and files[FILE]=='45\n',tostring(text))
+local mark
+got,text,mark=shop.change(-50)
+assert(got==nil and text=='not enough Beta Seeds' and mark==nil and files[FILE]=='45\n',tostring(text))
 assert(not pcall(shop.change,1.5) and files[FILE]=='45\n','A whole count only')
 write_fails='disk full'
-got,text=shop.change(1)
+got,text,mark=shop.change(1)
 assert(got==nil and text=='Beta Seeds not written: disk full' and files[FILE]=='45\n',tostring(text))
+assert(mark=='unwritten','A wallet not written is marked')
 write_fails=nil
 assert(#lines==before,'No line for a refused change')
 -- While the screen runs (open): refused, the wallet as the screen left it.
