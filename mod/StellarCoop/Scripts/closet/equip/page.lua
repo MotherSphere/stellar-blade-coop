@@ -1964,11 +1964,37 @@ function EquipPage.new(o)
         if row and row.slot and (row.fit or row.none) then return model.choose(w,row.slot,row.fit) end
         return w
     end
+    -- Perf round 20 (run36b 18:18:17: a click on the VIP Guard row, never hovered, wore it in 161 ms, 'loads 142'): a
+    -- Select or a click on a row whose assets are not in memory (studio.warmed: a row never rested on, or its warm-up
+    -- still running) asks them first, as the rested row's studio wear does (studio.warm: SB's async LoadAsset, one load
+    -- a frame past its wait). pace.due keeps the wear {fit, go, where}: the frames between two list reads step the warm
+    -- (pace.due_step), the frame after the one that found every asset in wears (go), on the page or list it was asked
+    -- on (where). The last Select wins. true: the wear waits. One line a Lua load.
+    function pace.where() return stack[#stack] or cur and cur.kind or nil end
+    function pace.cold(fit,go)
+        pace.due=nil
+        if not (fit and studio.warm and studio.warmed) or studio.warmed(fit) then return false end
+        pace.due={fit=fit,go=go,where=pace.where()}
+        if not pace.cold_said then
+            pace.cold_said=true
+            log('equip: a Select or a click on a row whose assets are not in memory asks them first, worn at a '..
+                'later pass (perf round 20)')
+        end
+        return true
+    end
+    function pace.due_step()
+        local d=pace.due
+        if d.where~=pace.where() then pace.due=nil; return end -- Another page or list: no wear.
+        if d.ready then pace.due=nil; return d.go() end
+        local fine,done=pcall(studio.warm,d.fit)
+        if not fine or done then d.ready=true end
+    end
     -- Select on the region page's row under the cursor (at: a click's row, B40): a piece or None worn, the Shape row
-    -- opens its page.
-    local function region_select(at)
+    -- opens its page. warm: its assets are in (pace.cold's wear).
+    local function region_select(at,warm)
         local row=at or region.selected()
         if not row or row.header then return true end
+        pace.due=nil -- Perf round 20: the last Select wins.
         if row.action=='shape' then return open(function() pm.open_shape() end) end
         if row.action=='save' then -- Save current look: saved, then its name page over the Presets list.
             local n,why=o.presets.save(nil)
@@ -1989,6 +2015,7 @@ function EquipPage.new(o)
                 return true
             end
         end
+        if not warm and pace.cold(row.fit,function() return region_select(row,true) end) then return true end
         local c=region_look(row)
         if #c==0 then o.closet.off() else o.closet.wear(c) end
         if region.mark then region.mark(row.slot,row.fit) end -- Equiped on the slot's rows now.
@@ -2042,11 +2069,12 @@ function EquipPage.new(o)
         return true
     end
 
-    -- now: a click's read (B40), else the cursor's read now.
-    local function select(now)
+    -- now: a click's read (B40), else the cursor's read now. warm: its assets are in (pace.cold's wear).
+    local function select(now,warm)
         now=now or read(cur and cur.kind)
         local row=now.row
         if not row then return false end
+        pace.due=nil -- Perf round 20: the last Select wins.
         if row.action=='make_thumbs' then
             local good,line=o.thumbs.run(false,nil,true) -- menu: the run skips the SBO menu's wait.
             bulk=bulk or good==true
@@ -2063,6 +2091,10 @@ function EquipPage.new(o)
             local on=false
             if now.target==list and not Comrades.is(now.kind) then
                 for _,x in ipairs(worn()) do on=on or x.fit==row.fit end
+            end
+            -- Perf round 20: a row whose assets are not in memory asks them first (pace.cold), worn at a later pass.
+            if not (warm or on or Comrades.is(now.kind)) and pace.cold(row.fit,function() return select(now,true) end) then
+                return true
             end
             if Comrades.is(now.kind) then
                 studio.comrade_wear(now.kind,studio.comrade_worn(now.kind)~=row.fit and row.fit or nil)
@@ -2792,7 +2824,12 @@ function EquipPage.new(o)
             -- Perf round 6: a region page's or the Custom sort's rows after the open's chunk (RegionList.CHUNK).
             if region.filling and region.filling() then pcall(region.fill_step); lap('region') end
             -- The rested row's assets, one load a frame; all in: a read at the next frame wears it (pace.ready).
-            if pace.warm then
+            -- Perf round 20: a Select's waiting wear first (pace.due_step), its wear in a frame of its own.
+            if pace.due then
+                local fine,e=pcall(pace.due_step)
+                if not fine then pace.due=nil; log('equip: the waiting wear stopped: '..tostring(e)) end
+                lap(pace.due and 'warm' or 'wear')
+            elseif pace.warm then
                 local fine,done=pcall(studio.warm,pace.warm)
                 if not fine or done then pace.warm,at=nil,t end
                 lap('warm')
@@ -3368,7 +3405,7 @@ function EquipPage.new(o)
         todo=nil
         up,cur,base_kind,base_alias,salon_base,salon_alias,r3,dpad,shown_sig=false,nil,nil,nil,false,nil,nil,nil,nil
         reselect,asked,release_at=nil,0,-math.huge
-        pace.pend,pace.warm,pace.hv=nil,nil,nil
+        pace.pend,pace.warm,pace.hv,pace.due=nil,nil,nil,nil
         cam_on,l3,cam_said,cam_at=false,nil,nil,nil
         sort,sort_last,sort_seen,sort_kind=nil,nil,{},nil
         pcall(label_show,nil) -- SB's sort label back while it lives.

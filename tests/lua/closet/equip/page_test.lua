@@ -2872,6 +2872,48 @@ return run('page', {
         eq(#s.wears, wears + 1, 'a click after it: the row under the pointer worn')
         same(map(s.wears[#s.wears]), {FullOutfit = 'y'}, 'Mai, the row under the pointer')
     end,
+    -- Perf round 20 (run36b 18:18:17: a click on the VIP Guard row, never hovered, wore it in 161 ms, 'loads 142'): the
+    -- click selects the row at once; its assets are asked first (studio.warm), its wear comes at a later frame. A page
+    -- left before they are in wears nothing.
+    a_click_on_a_cold_region_row_wears_it_once_its_assets_are_in = function()
+        local p, s, L, _, ST, _, R = make({FullOutfit = 'x'})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            local loads, mem = {}, {}
+            function ST.warm(fit)
+                if mem[fit] then return true end
+                loads[#loads + 1] = fit
+                mem[fit] = #loads >= 2 -- Two loads to bring y in.
+                return false
+            end
+            function ST.warmed(fit) return mem[fit] == true end
+            local vip, mai = R.rows[1], R.rows[2]
+            R.spots = {{row = vip, x = 300, y = 500, w = 1400, h = 120}, {row = mai, x = 300, y = 620, w = 1400, h = 120}}
+            R.sel, s.mouse = vip, {900, 680} -- On Mai, VIP Guard selected.
+            s.now = 1; p.tick()
+            local wears = #s.wears
+            eq(p.click('left'), true)
+            eq(R.sel, mai, 'selected at once') eq(#s.wears, wears, 'its assets not in: no wear in the click')
+            s.now = 1.01; p.tick() s.now = 1.02; p.tick()
+            eq(#loads, 2, 'one load a frame') eq(#s.wears, wears)
+            s.now = 1.03; p.tick() eq(#s.wears, wears, 'all in: the wear waits for the next frame')
+            s.now = 1.04; p.tick() eq(#s.wears, wears + 1, 'worn') same(map(s.wears[#s.wears]), {FullOutfit = 'y'})
+            eq(#loads, 2, 'the wear loads nothing') same(R.marked, {'FullOutfit', 'y'}, 'its row marked worn')
+            -- A page left before the assets are in: no wear.
+            mem = {}
+            s.mouse = {900, 560} -- On VIP Guard, no longer worn.
+            s.now = 1.2; p.tick()
+            eq(p.click('left'), true) eq(R.sel, vip) eq(s.offs, 0, 'not worn: no take-off')
+            s.now = 1.21; p.tick() eq(#loads, 3) same(loads, {'y', 'y', 'x'})
+            eq(p.pad('back'), true) -- Back: the Custom page closes.
+            for i = 1, 4 do s.now = 1.21 + i / 100; p.tick() end
+            eq(#s.wears, wears + 1, 'the page left: nothing worn')
+        end)
+        EquipPage.TICK = 0
+        if not good then error(why, 0) end
+    end,
     -- B40 on SB's list: a click on our selected row wears it only while the pointer is over it.
     a_click_on_sbs_list_acts_only_on_the_row_under_the_pointer = function()
         local p, s, L = make({})
@@ -3829,10 +3871,23 @@ return run('page', {
             s.now = 2.23; L.at = 3; p.tick() -- The next read: another row.
             s.now = 2.24; p.tick() s.now = 2.25; p.tick()
             eq(#loads, 3, 'left: no more loads for y2')
-            -- Select wears at once, loads or not.
+            -- Perf round 20 (run36b: a click wear of a row never rested on loaded 142 ms in its frame): Select on a row
+            -- whose assets are not in asks them first; worn at the frame after the one that found them in, then
+            -- shown at the next read.
             s.now = 3; L.at = 5; p.tick()
+            local wears = #s.wears
             eq(p.pad('select'), true)
+            eq(#s.wears, wears, 'its assets not in: no wear in the press')
+            s.now = 3.01; p.tick() eq(#loads, 4, "the warm's last load in a frame of its own") eq(#s.wears, wears)
+            s.now = 3.02; p.tick() eq(#s.wears, wears, 'all in: the wear waits for the next frame')
+            s.now = 3.03; p.tick() eq(#s.wears, wears + 1, 'worn') same(map(s.wears[#s.wears]), {FullOutfit = 'y2'})
+            eq(#loads, 4, 'the wear loads nothing')
             s.now = 3.11; p.tick() same(map(ST.showing()), {FullOutfit = 'y2'}, 'select: shown at the next read')
+            -- Its assets in: Select wears at once.
+            eq(p.pad('select'), true) eq(#s.wears, wears + 1, 'the worn row: taken off at once') eq(s.offs, 1)
+            eq(p.pad('select'), true) eq(#s.wears, wears + 2, 'worn at once') eq(count(s.logs, 'equip: a Select or a '
+                .. 'click on a row whose assets are not in memory asks them first, worn at a later pass (perf round '
+                .. '20)'), 1)
         end)
         EquipPage.HOVER_WEAR, EquipPage.TICK = 0, 0
         if not good then error(why, 0) end
