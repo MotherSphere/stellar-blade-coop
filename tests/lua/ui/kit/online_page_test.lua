@@ -5,8 +5,8 @@
 -- the co-op menu draws them; the cursor over ui/kit/online_model.lua's categories in solo and while hosting (the list
 -- wraps, right and select land on the first row, the rows skip headers and wrap, select and left in the rows
 -- move nothing, back goes to the list, back in the list closes, a long category scrolls by height inside SB's rows
--- window with the cursor's line shown); a Test tools category with one row per titled module page, each opening a
--- sub-page; no row that opens the co-op menu; what a press asks of each kind of row (Page.press) and which press a
+-- window with the cursor's line shown); no Test tools category, even with module pages in the ctx; no row that opens
+-- the co-op menu; what a press asks of each kind of row (Page.press) and which press a
 -- click makes on a row's value part (Page.word_at); what is under the mouse in the boxes where SB draws the page's
 -- parts (a list item, a row, never a header, a band or a line past the window, edges exclusive). Engine: the build adds
 -- one collapsed canvas last to the master's root, nothing in it before the show; each of the six SB classes says once
@@ -126,9 +126,9 @@ do
         assert(said(row,'select')=='select nil' and said(row,'left')=='nil nil' and said(row,'right')=='nil nil',what)
     end
     for _,word in ipairs({'select','left','right'}) do assert(said(mute,word)=='select nil','A mute row: '..word) end
-    -- Test tools last, one row per titled page; no row opens the co-op menu.
+    -- No Test tools category, even with module pages in the ctx (they stay in F5's menu); no row opens the co-op menu.
     for _,cats in ipairs({solo,hosting}) do
-        assert(cats[#cats].id=='tools' and cats[#cats].sections[1].rows[1].page==PAGE,'Test tools last')
+        for _,cat in ipairs(cats) do assert(cat.id~='tools','A Test tools category') end
         for _,cat in ipairs(cats) do for _,sec in ipairs(cat.sections) do for _,row in ipairs(sec.rows) do
             assert(said(row,'select')~='open_menu nil','A row that opens the co-op menu') end end end
     end
@@ -372,12 +372,12 @@ assert(page.build(m)==true and #root.props.children==1,'The same master: built o
 -- Show: SelfHitTestInvisible; solo's Session drawn from SB's six classes, each said once; the first item focused.
 page.show(true)
 assert(page.shown() and canvas.props.visibility==4,'Shown, hit tests to its children only')
-assert(made_n('tab')==11 and made_n('header')==2 and made_n('option')==3 and made_n('rolling')==2
+assert(made_n('tab')==10 and made_n('header')==2 and made_n('option')==3 and made_n('rolling')==2
     and made_n('slider')==1 and made_n('detail')==1,'Solo\'s Session: '..#made..' parts')
 for _,kind in ipairs(Page.KINDS) do
     assert(lines_with(Parts.CLASS[kind]:match('[^.]+$')..' built from SB\'s class')==1,kind)
 end
-assert(logged('online page: built in ') and logged(': 20 SB parts, 0 drawn by the kit'),table.concat(logs,'|'))
+assert(logged('online page: built in ') and logged(': 19 SB parts, 0 drawn by the kit'),table.concat(logs,'|'))
 -- Where the parts sit, as SB's Settings page puts its own: the list items from 200, 452 every 120; Session's lines from
 -- 736, 452, each header 100 high with a band of 100 above it but the first, each row 130; the pane at 2556, 452.
 local function placed(x)
@@ -392,7 +392,7 @@ do
             n=n+1
         elseif m.kind~='detail' then rows[#rows+1]=x..','..y end
     end
-    assert(n==11 and table.concat(rows,' ')=='736,452 736,552 736,682 736,812 736,1042 736,1142 736,1272 736,1402',
+    assert(n==10 and table.concat(rows,' ')=='736,452 736,552 736,682 736,812 736,1042 736,1142 736,1272 736,1402',
         table.concat(rows,' '))
     local x,y=placed(first_made('detail'))
     assert(x==2556 and y==452,'The pane at '..x..', '..y)
@@ -633,7 +633,7 @@ do
     local want={'H:Guide'}
     for i,p in ipairs(gw.pages) do want[i+1]=p.title..'=' end
     assert(#gw.pages==9 and rows_shown()==table.concat(want,'|'),rows_shown())
-    assert(tabs_shown()==11 and tab_part('Help').calls[#tab_part('Help').calls][1]=='Select','The list stays')
+    assert(tabs_shown()==10 and tab_part('Help').calls[#tab_part('Help').calls][1]=='Select','The list stays')
     assert(pane()==gw.pages[1].title and desc()==gw.pages[1].body,pane())
     page.nav('down',15); assert(pane()==gw.pages[2].title and desc()==gw.pages[2].body,'Down: the next page')
     assert(page.nav('select',15)==nil and heard()=='refuse' and #acts==n and desc()==gw.pages[2].body,
@@ -655,25 +655,6 @@ do
     to('Write a bug report')
     assert(page.nav('select',15)==nil and acts[#acts]=='report nil nil' and heard()=='confirm','The report in place')
     n=#acts
-    -- Test tools: pad and keyboard send the same nav words (main/keys.lua and pad_event, pinned in input_test); the
-    -- mouse clicks.
-    local flip,ran=false,0
-    local function step() flip=not flip; return true,nil end
-    local TOOL={title=function() return 'Dev' end,rows=function() return {{id='head a',head=true,label='A'},
-        {id='flip',label='Flip',value=flip and 'On' or 'Off',select=function() return step() end,step=step},
-        {id='go',label='Go',value='',select=function() ran=ran+1; return true,'Asked' end}} end}
-    ctx.pages={PAGE,TOOL}
-    page.nav('back',16); to('Test tools'); page.nav('right',16)
-    to('Tools'); assert(page.nav('select',16)==nil and heard()=='refuse','A page with no row: refused')
-    to('Dev'); assert(page.nav('select',16)==nil and heard()=='tab' and rows_shown()=='H:A|Flip=Off|Go=',rows_shown())
-    page.nav('right',16); assert(flip and rows_shown()=='H:A|Flip=On|Go=','Right steps')
-    page.nav('left',16); assert(not flip,'Left steps back')
-    to('Go'); page.nav('select',16)
-    assert(ran==1 and desc()=='Asked' and heard()=='confirm','Select runs, its note in the pane')
-    assert(page.nav('back',16)==nil and pane()=='Dev','Back: on its row')
-    mouse={row_at(3,{1})}; page.click(16); assert(rows_shown()=='H:A|Flip=Off|Go=','A click opens it')
-    mouse={2126,select(2,row_at(2,{1}))}; page.click(16); assert(flip,"A click on the value part's right half steps")
-    mouse=nil; page.nav('back',16)
     -- Version: an info row, select refused, left and right nothing; Lobby menu leaves the pause menu.
     ctx.version='0.9.0'; ctx.lobby=true
     page.nav('back',16); to('Help'); page.nav('right',16); to('Version')
@@ -683,7 +664,7 @@ do
     local a,b=page.nav('select',16); assert(a=='away' and b=='lobby_menu' and heard()=='confirm',tostring(a))
     mouse={row_at(5,{1})}; a,b=page.click(16); assert(a=='away' and b=='lobby_menu','A click too'); mouse=nil
     ctx.version,ctx.lobby,ctx.pages=nil,nil,{PAGE}
-    assert(tab_part('Test tools'),'A Test tools item')
+    assert(not tab_part('Test tools'),'No Test tools item')
     -- The Online tab written off on the page: 'close', the pause menu closes as Back closes it.
     page.nav('back',8)
     to('Display')
@@ -862,12 +843,12 @@ do
     -- An online session begins: Players shows second, the cursor stays on Who can join.
     ctx.mode,ctx.code,ctx.chat,ctx.members='host','0CS-CBMH',true,{{id='7',name='A',linked=true,muted=false}}
     page.tick(100)
-    assert(#list()==12 and list()[2]=='Players' and pane()=='Who can join' and #sounds==s and #acts==a,
+    assert(#list()==11 and list()[2]=='Players' and pane()=='Who can join' and #sounds==s and #acts==a,
         table.concat(list(),' ')..' / '..pane())
     -- The next change shows at the next read only.
     ctx.members={}
-    page.tick(100.1); assert(#list()==12 and Page.REFRESH==0.25,'Read again before REFRESH s')
-    page.tick(100.25); assert(#list()==11 and pane()=='Who can join','Read again: no other player, no Players')
+    page.tick(100.1); assert(#list()==11 and Page.REFRESH==0.25,'Read again before REFRESH s')
+    page.tick(100.25); assert(#list()==10 and pane()=='Who can join','Read again: no other player, no Players')
     -- The cursor's row goes (Host a session once the online session began): the category's first row, no note.
     ctx.mode,ctx.code,ctx.members='none',nil,nil
     page.tick(101); to('Host a session')
@@ -915,7 +896,7 @@ do
     assert(page.nav('select',1)==nil and table.concat(fs.calls,'|')=='enter' and #acts==0 and heard()=='tab')
     assert(rows_shown()=='H:Find a session|Search=Public|Refresh=nil|H:Public|Host1=Xion · 1/2 · 41 ms'
         ..'|Host2=f01 · 1/2 · 42 ms',rows_shown())
-    assert(pane()=='Search' and desc()=='Our version' and tabs_shown()==11,pane()..' / '..desc())
+    assert(pane()=='Search' and desc()=='Our version' and tabs_shown()==10,pane()..' / '..desc())
     page.nav('down',1); page.nav('down',1)
     assert(pane()=='Host1' and desc()=='Xion\n1/2 · 41 ms','A session: its details in the pane')
     -- Right on Search: the other tab (the screen's), SB's change cue.
@@ -993,7 +974,7 @@ do
     assert(page.nav('select',1)==nil and heard()=='tab' and #acts==0 and #fc.joins==0,'Opened: nothing run')
     assert(places()=='1=_|2=_|3=_|4=_|5=_|6=_|7=_|Join=___-____' and rows_shown():find('^H:Join with a code|'),
         rows_shown())
-    assert(pane()=='1' and desc()==w.join.bad and tabs_shown()==11,pane()..' / '..desc())
+    assert(pane()=='1' and desc()==w.join.bad and tabs_shown()==10,pane()..' / '..desc())
     assert(page.nav('right',1)==nil and heard()=='change' and places():find('^1=0|2=_'),places())
     page.nav('down',1)
     assert(page.nav('left',1)==nil and heard()=='change' and places():find('^1=0|2=Z|3=_'),places())
@@ -1071,7 +1052,7 @@ local public=false
 for _,child in ipairs(m4.props.WidgetTree.props.RootWidget.props.children[1].props.children) do
     if child.props.text=='Public' or child.props.text=='Who can join' then public=true end
 end
-assert(public and logged(': 18 SB parts, 2 drawn by the kit'),table.concat(logs,'|'))
+assert(public and logged(': 17 SB parts, 2 drawn by the kit'),table.concat(logs,'|'))
 page.nav('down')
 assert(page.shown() and not page.off(),'The kit\'s drawing moves with the cursor')
 
@@ -1158,13 +1139,12 @@ end
 
 -- Pad audit (the HARD RULE: every step has a pad path and a keyboard and mouse path). The pad and the keys send the
 -- same nav words (main/keys.lua and pad_event, pinned in input_test). Solo, hosting and as a guest, then the Shop page:
--- every category and row reached with nav words alone (no mouse), each select answering with a sound or an answer,
--- left and right on a value row too; a confirm (Host, Leave, Remove, Reset all keys) runs at a second select; a key
--- row's wait stopped by back; each sub-page (Guide, Find a session, Join with a code, Invite a friend, a Test tools
--- page) walked row by row the same way, then back on its row. The mouse: a click on each row shown from the top of
--- its category, on each half of a value part, on each row of a sub-page, a click on the list item leaving it. Rows
--- past the rows window (Controls) are reached by the mouse wheel (it walks the cursor, the window follows) and by the
--- keys and the pad.
+-- every category and row reached with nav words alone (no mouse), each select answering with a sound or an answer, left
+-- and right on a value row too; a confirm (Host, Leave, Remove, Reset all keys) runs at a second select; a key row's
+-- wait stopped by back; each sub-page (Guide, Find a session, Join with a code, Invite a friend) walked row by row the
+-- same way, then back on its row. The mouse: a click on each row shown from the top of its category, on each half of a
+-- value part, on each row of a sub-page, a click on the list item leaving it. Rows past the rows window (Controls) are
+-- reached by the mouse wheel (it walks the cursor, the window follows) and by the keys and the pad.
 do
     local Shop=require('ui.kit.shop_model')
     local flip=false
@@ -1337,7 +1317,7 @@ do
     local cats=O.new().categories({mode='host',chat=true,code='0CS-CBMH',stranger={id='9',name='S'},
         values=Model.read(''),pages={PAGE},version='0.9.0',lobby=true,
         members={{id='7',name='A',linked=true,muted=false}}})
-    assert(#cats==12,#cats..' categories while hosting')
+    assert(#cats==11,#cats..' categories while hosting')
     for _,n in ipairs({#cats,#O.CATEGORIES}) do
         assert(L.y+(n-1)*L.pitch+L.h<=Page.AT.rows.bottom,
             n..' categories: the last list item ends below the rows window')
@@ -1378,23 +1358,6 @@ do
     os.clock=real
     flink=nil
 end
--- A Test tools page whose rows raise, or a row whose select raises: refused with one line, the page on.
-do
-    local BAD={title=function() return 'Bad' end,rows=function() error('dev page broke') end}
-    local BOOM={title=function() return 'Boom page' end,rows=function()
-        return {{id='boom',label='Boom',value='',select=function() error('row broke') end}} end}
-    local pane,to=opened({mode='none',values=Model.read(''),pages={BAD,BOOM}})
-    to('Test tools'); page.nav('right',0)
-    to('Bad')
-    assert(page.nav('select',0)==nil and sounds[#sounds]=='refuse' and page.shown() and not page.off()
-        and lines_with('online page: test tools page Bad raised: dev page broke')==1,table.concat(logs,'|'))
-    to('Boom page'); page.nav('select',0); assert(pane()=='Boom')
-    assert(page.nav('select',0)==nil and sounds[#sounds]=='refuse' and page.shown() and not page.off()
-        and lines_with('online page: test tools row boom raised: row broke')==1,table.concat(logs,'|'))
-    page.nav('back',0); assert(pane()=='Boom page' and not page.off())
-    ctx=SOLO
-end
-
 -- The mouse wheel (main/boot.lua's mouse_wheel, read each tick): the cursor walks the rows one row a notch, from the
 -- list onto the first row, no wrap; the window follows, so the mouse reaches Controls' rows below the window. A click
 -- on the last row then acts on it. Turns made while hidden or while a key row waits are dropped.
@@ -1464,8 +1427,7 @@ do
     ctx=SOLO
 end
 -- The wheel inside a sub-page moves that sub-page's own cursor (its rows are the shown category's lines): Invite a
--- friend with 15 friends, Find a session with 15 sessions and a Test tools page with 15 rows, each longer than the
--- window. Down reaches the last row, drawn inside the window; up returns to the first; back lands on the opener row.
+-- friend with 15 friends and Find a session with 15 sessions, each longer than the window. Down reaches the last row, drawn inside the window; up returns to the first; back lands on the opener row.
 do
     local BIG={title=function() return 'Big page' end,rows=function()
         local rows={}
@@ -1504,9 +1466,6 @@ do
     walk('Find','none','Find a session','Search','Room 15',function(_,to)
         fs.texts.rows=rooms
         page.nav('right',0); to('Find a session'); page.nav('select',0)
-    end)
-    walk('Test tools','none','Big page','Tool 1','Tool 15',function(_,to)
-        to('Test tools'); page.nav('right',0); to('Big page'); page.nav('select',0)
     end)
     ctx=SOLO
 end

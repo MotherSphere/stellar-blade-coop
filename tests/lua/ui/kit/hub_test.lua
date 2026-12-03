@@ -27,7 +27,10 @@ local b={panel=function() end,text=function() return widget() end}
 local kit={add=function(name,_,build) views[name]=build(b) end,
     view=function(name) return kit_ready and views[name] or nil end,
     show=function(name,on) calls[#calls+1]='show '..name..' '..tostring(on) end,
-    input=function(on,who) calls[#calls+1]='input '..tostring(on)..' '..tostring(who) end,
+    -- again (the input taken back each time the game takes it) is the closet holder's only, never the SBO menu's.
+    input=function(on,who,_,again)
+        calls[#calls+1]='input '..tostring(on)..' '..tostring(who)..(again and ' again' or '')
+    end,
     sound=function(s) calls[#calls+1]='sound '..s end,
     ready=function() return kit_ready end,off=function() return kit_off end,paused=function() return kit_paused end,
     holding=function(who) if who then return holder==who end return holder~=nil end}

@@ -653,8 +653,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   `quests_asks`, `world_asks`, `scenes_asks`, `puppet.active`, `ghost_start`, `race.armed` (in the pass and in the
   frame), `sbo.active` (before and after `coop off`), `group.photo`, `group.cut`, `booth.near`, `hud.marking`,
   `photo_pause` and `puppet.rebuild` each raise in two runs of their loop: no error leaves the loop and one line is
-  logged under the module's name. `closet on` is asked at the load's first pass while the kit is up, with the closet
-  module on or off, `closet off` once the kit is off, each change once, nothing after `coop off`;
+  logged under the module's name. `closet off` is asked at the load's first pass and never `closet on`, whether the kit
+  or the closet module is up or not, nothing after `coop off`;
 - `main/boot_test` checks that the usage line names `coop guide`, `coop teamshop` and `coop spectate`, which
   `docs/usage.md` lists as player commands;
 - `main/loader_test` covers `main/loader.lua` alone with fake modules: every export the stub before any `new` runs (also
@@ -672,10 +672,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
 - `main/input_test` covers the controller's events from a fake `coop_pad` (routed to the menu, the co-op saves'
   question, the two boxes and the host's question, which ignores them for 1 s and never takes View held; LB, RB and Y
   taken and doing nothing there; the Online tab's event 12 going to the pause tab only, the open menu and the host's
-  question keeping their focus; at most 8 a frame; an older DLL without it; event 14 (D-pad Left tapped) opening the
-  chat keyboard, closed under the bike's refusals and not while spectate watches, chat's own refusal said on screen,
-  nothing while the menu is open (the tab's left), the chat box's left while it is open, nothing under the host's
-  question, the same with the closet module off; View held opening nothing with nothing open), the Online tab's
+  question keeping their focus; at most 8 a frame; an older DLL without it; event 14 (D-pad Left tapped) opening
+  nothing and saying nothing, only a log line, the chat box's left while it is open; View held opening nothing with nothing open), the Online tab's
   close from a fake
   `coop_pause_close` (its three answers, an older DLL without it), the mouse in the menu and on the host's question (a
   left click going to the pause menu's Online tab while a pause menu holds it), the focus watchdog's reset, the Lua
@@ -703,8 +701,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   reason. For spectate it covers the pad's left and right that nothing else took switching the member watched (the co-op
   menu open takes them first), the Left and Right arrows the same way (never A, Q or D, nothing while it does not watch)
   and the camera's frame call right after the ghost's place;
-- `main/functions_test` covers the function wheel's page (an off, absent or raising entry blank), the open on a pad and
-  a key, its refusals, the run at the release and an entry off since the open;
+- `main/functions_test` covers the function wheel's page (an off, absent or raising entry blank, Chat in slot 5), the
+  open on a pad and a key, its refusals, the run at the release and an entry off since the open;
 - `main/match_test` covers `coop match` (search, create, cancel, end, join with a code, leave), search and create with
   the SBO lobby's room and hall words, `coop mute` and `coop unmute` with their usage line, `coop block`,
   `coop unblock` (a SteamID or `all`) with their usage lines and `coop blocked` (the count from the status for one
@@ -935,7 +933,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   second warp under the hold (a guest following her host), which keeps the black and counts the cap from its own
   controller; a disarm (a refused warp, coop off); the 60 s arm cap; a black that does not show; and a lift the native
   part cannot take, which still removes the veil;
-- `online/session/chat_test` covers the Thai leading vowels at a row's end;
+- `online/session/chat_test` covers the Thai leading vowels at a row's end and the function wheel's Chat entry (its
+  title, the box opened on its keyboard, a refusal's words, no box);
 - `online/session/join_test` covers the code box, then the join popups on a fake SB popup and on the kit panel that
   stands in for it. For the host's question: the popup filled before its Construct, SB's Accept and Decline, the cursor
   as its hover look, the seconds and a late name written on change only, the alert then SB's popup cues, the 1 s with no

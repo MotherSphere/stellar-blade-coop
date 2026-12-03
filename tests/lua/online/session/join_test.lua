@@ -599,4 +599,12 @@ menu.open,menu.on,clock=true,'shop',200
 n=#calls
 pc.slow(true)
 assert(pc.is_open() and menu.open==false,'the Shop tab closes under the question: '..since(n))
+-- No tab keeps the SBO menu open under the question: the hub has no Closet tab (the closet is SB's Equipment page).
+local pc2=Join.ask({kit=kit,link=link,settings=settings,run=run,say=function(t) said[#said+1]=t end,log=log,
+    game_text=function(key) return sb[key] end,menu=menu,chat=chat})
+link.m,link.at,link.joined,link.waiting='host','7600',nil,{id='76561198000000022',name='Closet'}
+menu.open,menu.on,clock=true,'closet',300
+n=#calls
+pc2.slow(true)
+assert(pc2.is_open() and menu.open==false,'a tab named closet closes too: '..since(n))
 print('join_test ok')

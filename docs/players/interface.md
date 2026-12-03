@@ -16,7 +16,7 @@ The [Online page](#pause-menu) of the game's pause menu stays as it was.
 | --- | --- | --- |
 | The [function wheel](#function-wheel) | F1 held (`closet_key`, the Settings row "Function wheel") | D-pad Right held 1 s |
 | The SBO menu on its Online tab | F5 (`menu_key`, the Settings row "Online menu") | (none) |
-| [Chat](#session-chat) on its keyboard | Enter opens the box without the strip | A tap of D-pad Left (let go within 0.3 s, no other D-pad direction held) |
+| [Chat](#session-chat) on its keyboard | Enter opens the box without the strip | The Chat entry of the function wheel |
 
 Within 3 m of a camp phone booth every opener of the menu opens the Online tab ([Co-op line](#co-op-line)). In the
 [SBO lobby](../online/lobby.md#the-lobby-menu) world F5 opens the lobby menu. There View held sits EVE down on a hall
@@ -46,8 +46,8 @@ The key hints at the bottom of the menu (Move, Select, Back) are the game's own 
 the icons are the keys the game's own key map gives those actions. If that widget cannot be made, the menu shows its
 own key images instead and `UE4SS.log` says that the part is left out until the mod reloads.
 
-The HUD's item column shows the menu's entry: a chat glyph (a speech bubble), then the D-pad Left glyph on a
-controller or Enter's key cell on a keyboard. The entry shows with the Stellar Closet module on or off.
+The HUD's item column shows the menu's entry: a chat glyph (a speech bubble), then Enter's key cell on a keyboard. On
+a controller it shows the chat glyph alone. The entry shows with the Stellar Closet module on or off.
 
 ### Online tab
 
@@ -295,8 +295,8 @@ yet.
 ### Controller
 
 A controller drives the SBO menu, the [chat](#session-chat) box, the [join popups](#join-popups) and the [co-op saves'
-question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left opens chat on its keyboard, in a world with the
-game's HUD shown. View is also the game's Scan button: the game still gets the press. The controller in the menu has not
+question](playing-with-a-friend.md#co-op-saves). A tap of D-pad Left stays the game's: it opens nothing of the mod.
+Chat on a controller is the Chat entry of the [function wheel](#function-wheel). View is also the game's Scan button: the game still gets the press. The controller in the menu has not
 been tested in game yet. Outside the menu, D-pad Right held for 1 s opens the [function wheel](#function-wheel), in a
 world with none of the mod's screens or the game's menus open; the game still gets the press as D-pad Right.
 
@@ -343,8 +343,7 @@ it sees: `pad: XInput pads connected: 0` (the slots, 0 to 3), `pad: no XInput pa
 `pad: no XInput in System32: the controller works only through Slate's handler`. At coop off the mod gives the game's
 input back and reads XInput: `pad: Slate's handler given back (coop off); XInput instead`. The `engine=` line of
 `coop-status.txt` says which one it reads, `pad=slate` or `pad=xinput`. `UE4SS.log` says `[StellarCoop] pad: menu` each
-time a View hold reaches an open screen of the mod; `[StellarCoop] pad: chat` each time a tap of D-pad Left asks for
-chat; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
+time a View hold reaches an open screen of the mod; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
 `[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the [emote wheel](#emote-wheel), or
 `pad: wheel ignored: <why>`. With an older `StellarCoop.dll` it says
 `Native pad unavailable (no controller in the co-op menu): <why>` once, and the keyboard works as before.
@@ -483,8 +482,7 @@ The watchdog has not been tested in game yet.
 Hold F2 to open the emote wheel at the centre of the screen, in the look of the game's own item wheel. Point at an
 emote with the mouse and release F2: EVE plays it, as `coop emote <name>` does. On a controller, hold D-pad Left for
 0.3 s, point with the right stick and release D-pad Left. The game keeps running and the camera stays still while the
-wheel is open. A tap of D-pad Left (let go before 0.3 s) opens [chat](#chat-on-a-controller) on its keyboard, with
-the Stellar Closet module on or off.
+wheel is open. A tap of D-pad Left (let go before 0.3 s) stays the game's.
 
 | Input | Keyboard and mouse | Controller |
 | --- | --- | --- |
@@ -524,7 +522,7 @@ nothing pointed at closes it. A tap of D-pad Right is still gun mode. The slots,
 2. Bike: the same as F3 or `coop bike`.
 3. Warp to Xion: `coop xion`.
 4. Warp to last camp.
-5. Blank.
+5. Chat: the chat box on its on-screen keyboard (see [Chat on a controller](#chat-on-a-controller)).
 6. Blank.
 
 Warp to Xion needs the optional `zSBO_Xion` test pak. Without it the entry says so and travels nowhere.
@@ -559,7 +557,7 @@ typed while the strip shows.
 
 ### Chat on a controller
 
-A tap of D-pad Left opens the box on its keyboard. Its Replies key opens the quick-reply strip. The mouse cursor shows,
+The Chat entry of the [function wheel](#function-wheel) opens the box on its keyboard. Its Replies key opens the quick-reply strip. The mouse cursor shows,
 so the keys and the chips take clicks too. The box opened by Enter shows the strip at the first controller button, at
 Tab or at a left click.
 
@@ -599,8 +597,8 @@ keeps working. Other scripts than the Latin one need the keyboard and the input 
   the lines typed before. With nobody connected, leaving the lobby world clears the history as the end of a session
   does, and a warp to another hall, the hop to an arena or the return to Xion each leave it.
 - While you host or have joined an online session and nobody is connected yet, the box opens too. Your lines stay on
-  your screen, with the same grey notice once. The pad chat (the D-pad Left tap, the quick-reply strip, the on-screen
-  keyboard) works then.
+  your screen, with the same grey notice once. The pad chat (the function wheel's Chat, the quick-reply strip, the
+  on-screen keyboard) works then.
 - Outside an online session and the PvP lobby, Enter shows `Chat needs a session or the PvP lobby.`, at most once every 10 s.
 - `chat=off` in [coop-settings.txt](settings.md#coop-settingstxt), or the Chat section of the Settings tab, hides your
   friend's lines and sends none. Enter then shows `Chat is off (SBO menu, Settings, Chat).`
@@ -711,8 +709,8 @@ Settings rows do. The page and the SBO menu's Settings tab run the same code: a 
 the same line of [coop-settings.txt](settings.md#coop-settingstxt). Host a session and Write a bug
 report run with the pause menu open. Find a session, Join with a code, Guide and Invite a friend open their own rows
 on the page ([below](#find-a-session-join-with-a-code-and-guide)). Chat and Lobby menu close the pause menu first,
-then run once the game runs. The test tools pages of the [SBO menu](#sbo-menu)'s Help tab are on the page too, under
-Test tools.
+then run once the game runs. The test tools pages stay in the [SBO menu](#sbo-menu)'s Help tab (F5): the page has
+none.
 
 ### Opening the page
 
@@ -729,8 +727,7 @@ tab row still skip Online and Shop: the game runs them without the key path the 
 ### What the page shows
 
 The left list depends on the state. With no online session: Session, Shared world, Combat, Game modes, Controls,
-Display, Other players, Photo mode, Saves, Help and Test tools. Test tools shows while a module with a test tools
-page is on (the same pages as the SBO menu's Help tab). A host sets her rules before she hosts, as on the SBO menu's
+Display, Other players, Photo mode, Saves and Help. A host sets her rules before she hosts, as on the SBO menu's
 Settings tab. In an online session the list also has Players, second. Each category has sections with a header, as in
 the game's Settings page. With no online session, Session starts with Play online: Host a session, Find a session and
 Join with a code. In the SBO lobby's world Play online also has Lobby menu. Help ends with Version, our version. In
@@ -775,8 +772,6 @@ In the rows, up and down skip the headers and wrap around. A long category scrol
 | Chat | Nothing | Closes the pause menu, then opens the chat box once the game runs | Settings confirm |
 | Lobby menu | Nothing | Closes the pause menu, then opens the SBO lobby's menu, as the SBO menu's Lobby menu row | Settings confirm |
 | Version | Nothing | Nothing: the row shows our version | The refusal beep |
-| A Test tools page (Developer menu, Cut models) | Nothing | Shows the page's rows in place of the category's. Esc (B) goes back to its row. A page with no row now plays the refusal beep | Settings focus |
-| A row on a Test tools page | A row with values: its previous or next value. Any other row: nothing | A row with values: its next value. Any other row: runs it. The pane shows what it answered | Settings select for a value; Settings confirm for a run; the refusal beep when refused |
 
 A press the SBO menu would refuse changes nothing and plays the refusal beep of the game's Settings rows
 (`ui_beep`): a number at its end, a row that is no longer shown (the session ended, the code went), a key another
@@ -907,8 +902,8 @@ working. The steps below check the rows that change a value, run or show their o
 build when the game is closed. After each step keep `UE4SS.log` (the `[PT]`, `menu:` and `sessions:` lines) and
 `coop-link.log`. The steps go from the least risky to the most.
 
-1. Pause and open Online with no online session. Expect: Shared world, Combat and Game modes in the list, Test tools
-   last. Session starts with Play online and Host a session. Close the pause menu, press F5. Expect: the co-op menu
+1. Pause and open Online with no online session. Expect: Shared world, Combat and Game modes in the list, Help last
+   and no Test tools. Session starts with Play online and Host a session. Close the pause menu, press F5. Expect: the co-op menu
    with every row, its Test tools included.
 2. Help: Guide. Expect: the nine page titles in the rows, each page's text in the pane as you move, Help lit in the
    list. Night Operation and Doro races show `<n>` and `<name>` with their brackets. The text of Doro races shows to
@@ -950,14 +945,11 @@ build when the game is closed. After each step keep `UE4SS.log` (the `[PT]`, `me
     Another time click the row. Expect the same.
 16. Help: Version. Expect: the mod's version as the value. A, Enter and a click give the refusal beep. Left and right
     do nothing.
-17. Test tools: open a page with A, then with a click. Expect: its rows in place of the category's rows. Left and right
-    on a rolling row step it, A runs a row, its note in the pane. B and Esc: back on the page's row. A click on Test
-    tools in the list leaves the page too.
-18. The Shop tab: from Online press RB, then from Equipment press LB. Expect: Shop each time, with the team shop
+17. The Shop tab: from Online press RB, then from Equipment press LB. Expect: Shop each time, with the team shop
     and Night Operation's shop. A on a shop row, then a click on one. Expect: the pause menu closes, the shop opens.
     On a save that is not a co-op save: the refusal beep, the pane says Co-op save only. B and Esc twice close the
     pause menu.
-19. The friend picker on the pad, then with the mouse, in the pause menu's Online tab and in the F5 menu's Online tab.
+18. The friend picker on the pad, then with the mouse, in the pause menu's Online tab and in the F5 menu's Online tab.
     Pad: D-pad and stick move, A invites, B goes back. Mouse: the friend under the mouse takes the focus, a click
     invites. Esc goes back. A or a click on Reading… or No Steam friend is online. gives the refusal beep in both
     menus. Leave the picker open for 30 s with a friend online. Expect: the friend stays listed.

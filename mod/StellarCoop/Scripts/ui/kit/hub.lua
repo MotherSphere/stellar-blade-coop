@@ -122,7 +122,7 @@ function Hub.new(o)
         local e=target(id)
         open,back_at,pending=true,nil,nil
         kit.show(GROUP,true,os.clock())
-        kit.input(true,WHO,true,true)
+        kit.input(true,WHO,true)
         if kit.off() then -- It turned off as it took the input: the menu would be open unseen.
             cur=e
             finish()

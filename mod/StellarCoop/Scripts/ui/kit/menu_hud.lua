@@ -4,18 +4,18 @@
 -- Copied from closet/ui/hud.lua (November 2026), the SBO menu's entry: the chat glyph (icons/chat.png), then the key
 -- that opens the chat.
 -- The SBO menu's entry in the HUD's item column, where gun mode's entry would start (gun mode's moves right of it by
--- lead()): the chat glyph (a speech bubble), then the button that opens the chat (D-pad Left on a pad, Enter on the
--- keyboard). The glyph is imported at run time with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The
--- button follows the game's own D-pad marker: on a gamepad the D-pad Left glyph of the pad the game shows (its DPad_Up
--- glyph's Left twin), on the keyboard the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker
--- shows Q and R. Sizes come from the game's own widgets (the key icon from btn_up, the hanger from the heal item's
--- icon), so the entry scales with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the
--- HUD. Its parts are found by name in the HUD's widget trees (Hud.PARTS, ed6385e6), so the look for the HUD on screen
--- is the only walk of the object array, made again only when no HUD was usable, every Hud.RETRY s. While the keep holds
--- SB's HUD class, a hook on its Construct names each new HUD: the entry is built at the first tick that HUD is on
--- screen, with no walk (d2de021b). An earlier Lua load's widgets in that HUD (Ctrl+R) are taken again, never made over.
--- Every widget kept is checked by its path before it is used, as a map change frees them and another object can then
--- sit at a freed address and pass IsValid (ed6385e6).
+-- lead()): the chat glyph (a speech bubble), then the key that opens the chat on the keyboard (Enter). A pad shows no
+-- button: D-pad Left tapped opens nothing, the chat is the function wheel's Chat there. The glyph is imported at run
+-- time with ImportFileAsTexture2D as closet/ui/view.lua imports its glyphs. The key follows the game's own D-pad
+-- marker: the chat key's icon on the game's own key cell (btn_PcEmpty), the way the marker shows Q and R. Sizes come
+-- from the game's own widgets (the key icon from btn_up, the hanger from the heal item's icon), so the entry scales
+-- with the HUD. It is the HUD's own child (Overlay_ItemSlot), so it shows and hides with the HUD. Its parts are found
+-- by name in the HUD's widget trees (Hud.PARTS, ed6385e6), so the look for the HUD on screen is the only walk of the
+-- object array, made again only when no HUD was usable, every Hud.RETRY s. While the keep holds SB's HUD class, a hook
+-- on its Construct names each new HUD: the entry is built at the first tick that HUD is on screen, with no walk
+-- (d2de021b). An earlier Lua load's widgets in that HUD (Ctrl+R) are taken again, never made over. Every widget kept is
+-- checked by its path before it is used, as a map change frees them and another object can then sit at a freed address
+-- and pass IsValid (ed6385e6).
 local Keep=require('core.keep')
 local U=require('core.unreal')
 local Hud={}
@@ -59,12 +59,11 @@ Hud.ICON_FILE=HERE..'icons'..HERE:sub(-1)..Hud.ICON..'.png'
 -- with GetFullName (Ghidra, build 26123051, 26 Nov 2026).
 local RENDER='/Script/Engine.Default__KismetRenderingLibrary'
 
--- The glyph texture for our entry from the one the game shows on its D-pad marker's up button: a pad's DPad_Up becomes
--- its DPad_Left; a keyboard key icon becomes the closet key's (KeyIcon_KeyBoard_<key>). nil: no change known, or no
--- closet key on the keyboard.
+-- The glyph texture for our entry from the one the game shows on its D-pad marker's up button: a keyboard key icon
+-- becomes the chat key's (KeyIcon_KeyBoard_<key>). nil: a pad (no button opens the chat there), no change known, or no
+-- key on the keyboard.
 function Hud.glyph_path(up_path,key)
     if type(up_path)~='string' then return nil end
-    if up_path:find('DPad_Up',1,true) then return (up_path:gsub('DPad_Up','DPad_Left')) end
     local dir=up_path:match('^(.*/)KeyIcon_KeyBoard_[%w_]+%.KeyIcon_KeyBoard_[%w_]+$')
     if dir and key then return dir..'KeyIcon_KeyBoard_'..key..'.KeyIcon_KeyBoard_'..key end
     return nil
@@ -256,7 +255,7 @@ function Hud.new(g)
             ui.k,ui.i=Hud.KEY_SIZE,Hud.ICON_SIZE
             -- what follow last applied was applied to the last HUD's widgets: a new HUD gets its glyph, cell, icon,
             -- sizes and place at once. The pad glyph found is kept for its HUD (0e51255f).
-            ui.up_path,ui.sized,ui.x,ui.placed,ui.follow_at,ui.pad,ui.pad_up,ui.icon=nil,nil,nil,nil,nil,nil,nil,nil
+            ui.up_path,ui.sized,ui.x,ui.placed,ui.follow_at,ui.icon=nil,nil,nil,nil,nil,nil
         end)
         if not ok then error(err,0) end
     end
@@ -318,34 +317,16 @@ function Hud.new(g)
                 ui.icon_logged=true; g.log('hud: no hanger icon: '..tostring(t))
             end
         end
-        -- the glyph: the Left twin of what the game's marker shows. The marker's keyboard icons stay set while a
-        -- gamepad is used (its gamepad layer, Overlay_ps, is shown instead), so a shown gamepad layer picks the pad
-        -- glyph: the loaded DPad_Up of the pad the game shows (DualShock or Xbox), else the Xbox one. It is a walk of
-        -- every texture, made once each time the layer comes up until one is found (0e51255f, ed6385e6).
+        -- the glyph: the chat key's twin of what the game's marker shows. The marker's keyboard icons stay set while a
+        -- gamepad is used (its gamepad layer, Overlay_ps, is shown instead), so a shown gamepad layer shows no glyph:
+        -- no pad button opens the chat.
         local up=g.try(function()
             local r=ui.up.Brush.ResourceObject
             return r and r:GetFullName():match('^%S+ (.+)$')
         end)
         local vis=ui.pad_layer and g.try(function() return ui.pad_layer:GetVisibility() end)
-        local pad=vis~=nil and vis~=1 and vis~=2 -- not Collapsed or Hidden: the gamepad layer is up
-        if pad and not ui.pad and not ui.pad_up then
-            ui.pad_up=g.try(function()
-                local best
-                for _,t in ipairs(FindAllOf('Texture2D') or {}) do
-                    local n=t:GetFullName():match('^%S+ (.+)$') or ''
-                    if n:find('Gamepad_DPad_Up',1,true) then
-                        if n:find('DualShock',1,true) and ui.dualshock then best=n end
-                        best=best or n
-                        if n:find('XboxOne',1,true) and not ui.dualshock then best=n; break end
-                    end
-                end
-                return best
-            end) or false
-        end
-        ui.pad=pad
-        if pad then
-            up=ui.pad_up or up
-        end
+        -- not Collapsed or Hidden: the gamepad layer is up; glyph_path gives no glyph for 'pad'
+        if vis~=nil and vis~=1 and vis~=2 then up='pad' end
         if up and (up~=ui.up_path or key~=ui.key) then
             ui.up_path,ui.key=up,key
             local path=Hud.glyph_path(up,key)

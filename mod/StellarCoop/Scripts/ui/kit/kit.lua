@@ -166,7 +166,7 @@ function Ui.kit(opts)
     local built,pending,off,said,hidden,swept,lost,holder=nil,nil,false,nil,false,false,0,nil
     local veiled=false -- veil(): the root collapsed under SB's black while the lobby gets ready.
     local pointing=false -- The holder asked for the mouse cursor (the guide's, input's mouse).
-    local retaking=false -- The holder asked for the input to be taken again (input's again: the closet menu's only).
+    local retaking=false -- The holder asked for the input to be taken again (input's again: the closet holder's only).
     local quiet,no_color,sounding,tweens,inputting=false,false,opts.sounds~=false,{},false
     local screen,projecting=nil,true -- The viewport in layout units, read once a second; the engine's projection.
     local titled=false -- The title screen shows (slow's title): the input given back there is the title menu's.

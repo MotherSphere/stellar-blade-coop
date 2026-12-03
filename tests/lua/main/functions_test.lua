@@ -9,6 +9,7 @@ local runs,said,logs={},{},{}
 local M={gunmode_wheel={title=function(w) return w.row.gun_mode end,run=function() runs[#runs+1]='gun'; return true,'on' end},
     bike_wheel=STUB,sboxion_wheel={title=function() return 'X' end,run=function() return false,'no pak','Needs pak' end}}
 local function entry(n) return M[n] end
+assert(F.NAMES[5]=='chat_wheel','the chat keyboard has its slot')
 local p=F.page(entry,T.en)
 assert(#p.slots==6 and p.slots[1].id=='gunmode_wheel' and p.slots[1].label=='Gun mode')
 assert(p.slots[2]==false,'An off module: blank')
