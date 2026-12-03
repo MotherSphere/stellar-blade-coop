@@ -16,7 +16,12 @@
 -- and the sand part's (SpawnSystemAttached on the camera manager's root as the rain part does, SetVariableFloat,
 -- SpawnSound2D, SB's story sandstorm volume found once per world by StaticFindObject, its bActiveVolume read by
 -- reflection) and the toxic look's (SpawnSound2D, SetScalarParameterValue on the kept MPC_ScreenNoiseParam). The toxic
--- part only tells: its notice goes through M.tell, its damage is the native part's.
+-- part only tells: its notice goes through M.tell, its damage is the native part's. The aurora's host and fade are
+-- day/night's (its export's sky_host() and stars(), read late); its engine calls are the star layer's
+-- (AActor.AddComponentByClass, K2_GetComponentsByClass, ComponentHasTag, UStaticMeshComponent.SetStaticMesh,
+-- UPrimitiveComponent.CreateDynamicMaterialInstance, UMaterialInstanceDynamic.SetScalarParameterValue) plus
+-- USceneComponent.SetAbsolute (natives table entry 0x14664BC50, exec 0x14490AB00), K2_SetWorldLocationAndRotation
+-- (0x14664BBC0, exec 0x14490A790) and SetWorldScale3D (0x14664BCB0, exec 0x14490E000), read on build 26123051.
 return {
 uses={'world.daynight','online.mmo'},
 exports={'weather'},
@@ -31,12 +36,14 @@ local Wind=require('world.weather.air.wind')
 local Clouds=require('world.weather.air.clouds')
 local Sand=require('world.weather.air.sand')
 local Look=require('world.weather.air.toxic_look')
+local Aurora=require('world.weather.aurora.aurora')
 Keep.want({Rain.SYSTEM,Rain.DROPS})
 Keep.want(Storm.PATHS)
 Keep.want(Wet.PATHS)
 Keep.want(Wind.PATHS)
 Keep.want(Sand.PATHS)
 Keep.want(Look.PATHS)
+Keep.want(Aurora.PATHS)
 local names={} -- FNames made once.
 local function name(text) names[text]=names[text] or FName(text); return names[text] end
 local function try(f,...) local ok,v=pcall(f,...); return ok and v or nil end
@@ -171,6 +178,65 @@ local look=Look.new({log=M.log,asset=kept,
     destroy=function(c) pcall(function() c:Stop(); c:K2_DestroyComponent(c) end) end})
 local toxic=require('world.weather.toxic.toxic').new({log=M.log,tell=M.tell})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
+local MESH_COMPONENT='/Script/Engine.StaticMeshComponent'
+local mid_of,mid=nil,nil -- The aurora component's address and its dynamic material instance.
+local aurora=Aurora.new({log=M.log,asset=kept,
+    host=function()
+        local d=daynight()
+        return d and d.sky_host and d.sky_host() or nil
+    end,
+    fade=function()
+        local d=daynight()
+        return d and d.stars and d.stars() or 0
+    end,
+    address=function(a) return try(U.address,a) end,
+    where=function() return try(function()
+        local v=U.value_of(eve():K2_GetActorLocation())
+        return {X=v.X,Y=v.Y,Z=v.Z}
+    end) end,
+    find=function(h) return try(function()
+        local found=nil
+        U.each(h:K2_GetComponentsByClass(U.find(MESH_COMPONENT)),function(_,c)
+            c=U.valid(c)
+            if not found and c and c:ComponentHasTag(name(Aurora.TAG))==true then found=c end
+        end)
+        return found
+    end) end,
+    make=function(h,mesh)
+        local identity=U.find('/Script/Engine.Default__KismetMathLibrary'):MakeTransform({X=0,Y=0,Z=0},
+            {Pitch=0,Yaw=0,Roll=0},{X=1,Y=1,Z=1})
+        local c=assert(U.valid(h:AddComponentByClass(U.find(MESH_COMPONENT),false,identity,false)),
+            'no component added')
+        local ok,e=pcall(function()
+            c:SetStaticMesh(mesh)
+            c:SetCollisionEnabled(0)
+            c:SetCastShadow(false)
+            c:SetAbsolute(true,true,true) -- World location, rotation and scale: the dome's scale is not its.
+            -- A new component's ComponentTags is empty: UE4SS lands a write at 1 there (the star layer's way).
+            c.ComponentTags[1]=name(Aurora.TAG)
+            assert(c:ComponentHasTag(name(Aurora.TAG))==true,'untagged')
+        end)
+        if not ok then
+            pcall(function() c:K2_DestroyComponent(c) end)
+            error(e,0)
+        end
+        return c
+    end,
+    place=function(c,at,rot,scale) pcall(function()
+        c:K2_SetWorldLocationAndRotation(at,rot,false,{},true) -- No sweep, teleport.
+        c:SetWorldScale3D(scale)
+    end) end,
+    set=function(c,mi,values) pcall(function()
+        local at=U.address(c)
+        if at~=mid_of or not U.valid(mid) then
+            mid=assert(U.valid(c:CreateDynamicMaterialInstance(0,mi,name('None'))),'no dynamic material instance')
+            mid_of=at
+        end
+        for k,v in pairs(values) do mid:SetScalarParameterValue(name(k),v) end
+    end) end,
+    show=function(c,on) pcall(function() c:SetVisibility(on,false) end) end,
+    valid=function(c) return try(U.valid,c)~=nil end,
+    destroy=function(c) pcall(function() c:K2_DestroyComponent(c) end) end})
 -- The SBO shared world's joined flag (online/mmo/mmo.lua's state()): the realm counts as not solo.
 local realm=require('main.loader').get(M,'online.mmo','realm')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
@@ -186,7 +252,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand,look,toxic}})
+    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand,look,toxic,aurora}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }
