@@ -113,13 +113,16 @@ struct Slot {
   uint64_t slot;  // A vtable's slot 14: the logic's UI action input.
   uint64_t input; // What SB put there.
 };
+constexpr uint64_t kEquipInput = 0x141db2c60; // FUN_141db2c60, the Equipment logic's dispatcher, in 0x145c285e0.
+constexpr uint64_t kSalonInput = 0x141e25f10; // FUN_141e25f10, the Hair Salon logic's dispatcher, in 0x145c31ee8.
 constexpr std::array<Slot, 2> kSlots{{
-    {kEquipVtable + 14 * 8, 0x141db2c60}, // 0x145c285e0: FUN_141db2c60, the Equipment logic's dispatcher.
-    {kSalonVtable + 14 * 8, 0x141e25f10}, // 0x145c31ee8: FUN_141e25f10, the Hair Salon logic's dispatcher.
+    {kEquipVtable + 14 * 8, kEquipInput},
+    {kSalonVtable + 14 * 8, kSalonInput},
 }};
 // The stick hold's slot: the Equipment logic's tick (0x145c285b8, slot 9: FUN_141db2960, SB's per-frame update of the
 // page, which calls the studio's input read FUN_141dbe790).
-constexpr Slot kEquipTick{kEquipVtable + 9 * 8, 0x141db2960};
+constexpr uint64_t kEquipTickFn = 0x141db2960; // FUN_141db2960, the Equipment logic's tick, in 0x145c285b8.
+constexpr Slot kEquipTick{kEquipVtable + 9 * 8, kEquipTickFn};
 constexpr uint64_t kInputSingleton = 0x1470375a8; // DAT_1470375a8: FUN_1421343b0's input singleton, null until made.
 constexpr size_t kInputSingletonSize = 0x588;      // FUN_1421343b0 allocates 0x588 bytes for it.
 constexpr size_t kRightStickX = 0x410;             // float: UI_RightStick_XAxis (FUN_142500bc0 writes it).
