@@ -14,10 +14,13 @@
 -- once: EVE's own body back (the end of Tachy Mode) brings her back, any other body (a suit from SB's menu, coop wear,
 -- a closet mix) keeps her aside until coop character <id> is typed again. The character's own body handed back (coop
 -- wear off, the closet's mix off) brings her back too. The game's body keeps the physics asset the game gave it.
+-- A row with resize=true keeps her own size through characters/size.lua, applied before anything changes (a refusal
+-- leaves EVE untouched); it is taken off by coop character off, coop off and a row without resize in her place.
 -- FIGHT, copy of closet/head/wear.lua's Head.FIGHT: five re-puts within 15 s stop it until the next coop character.
 local UE=require('UEHelpers')
 local U=require('core.unreal')
 local Roster=require('characters.roster')
+local Size=require('characters.size')
 local valid,text=U.valid,U.text
 local Wear={}
 Wear.HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
@@ -63,7 +66,8 @@ local function give_back(p,k,with_body)
 end
 
 -- o: log (the [CH] lines), store (coop-character.txt through link.store), status (the link's status line),
--- closet_worn (Stellar Closet has a look on EVE), wear_worn (a coop wear suit is on her body), clock (seconds).
+-- closet_worn (Stellar Closet has a look on EVE), wear_worn (a coop wear suit is on her body), clock (seconds), size
+-- (characters/size.lua's object, made here when nil).
 -- coop-character.txt: the id, EVE's body path, face path, physics asset path ('' for none) and one 0 or 1 per hair
 -- component in Wear.HAIRS order (1: hidden), tab-separated.
 function Wear.new(o)
@@ -73,6 +77,7 @@ function Wear.new(o)
     local status=o.status or function() end
     local closet_worn=o.closet_worn or function() end
     local wear_worn=o.wear_worn or function() end
+    local size=o.size or Size.new()
     local self={}
     local choice -- The roster id chosen, nil for none.
     local kept -- EVE's look while a character is chosen.
@@ -116,11 +121,19 @@ function Wear.new(o)
         for _,key in ipairs({'body','face','physics'}) do
             if row[key] and not a[key] then return false,name_of(row[key])..' is missing on this PC' end
         end
+        local sized,said
+        if row.resize then sized,said=size.apply(valid(a.body.Skeleton),p.body)
+        else sized,said=size.restore() end
+        if not sized then return false,row.name..': '..said end
+        if row.resize then log(row.id..': '..said) end
         local addr=U.address(p.body)
         local k=kept
         if at~=addr and not (kept and is_roster_body(mesh_path(p.body))) then k=read(p) end
         local saved,why=store.save(line(row.id,k))
-        if saved==false then return false,'coop-character.txt not written ('..tostring(why)..')' end
+        if saved==false then
+            if row.resize and choice~=row.id then size.restore() end -- Put on by this call: EVE untouched.
+            return false,'coop-character.txt not written ('..tostring(why)..')'
+        end
         local ok,e=pcall(function()
             p.body:SetSkeletalMesh(a.body,true)
             p.face:SetSkeletalMesh(a.face,true)
@@ -129,10 +142,11 @@ function Wear.new(o)
         end)
         if not ok then
             local back,missed=pcall(give_back,p,k)
+            local _,unsized=size.restore()
             choice,kept,at,aside=nil,nil,nil,nil
             if back then store.clear() end -- Else the next Lua load tries again.
-            log(string.format('%s failed: %s; %s',row.id,tostring(e),back and "EVE's own look back"
-                or "EVE's own look not given back: "..tostring(missed)))
+            log(string.format('%s failed: %s; %s; %s',row.id,tostring(e),back and "EVE's own look back"
+                or "EVE's own look not given back: "..tostring(missed),unsized))
             return false,'EVE could not play as '..row.name..': '..tostring(e)
         end
         choice,kept,at,aside,foreign=row.id,k,addr,nil,nil
@@ -166,10 +180,12 @@ function Wear.new(o)
             ok,why=pcall(give_back,p,kept)
             said=ok and "EVE's own look back" or 'not given back: '..tostring(why)
         end
-        log('off '..choice..': '..said)
+        local sized,unsized=size.restore()
+        log('off '..choice..': '..said..'; '..unsized)
         if not ok then return false,row.name..' is off: EVE\'s own look not given back: '..tostring(why) end
         store.clear()
         choice,kept,at,aside,foreign,stopped=nil,nil,nil,nil,nil,false
+        if not sized then return false,row.name.." is off: EVE's own look is back; "..unsized end
         return true,row.name.." is off: EVE's own look is back."
     end
     function self.tick()

@@ -10,7 +10,8 @@
 -- Tachy Mode) brings her back; any other body keeps her aside until the next coop character; five re-puts in 15 s stop
 -- it. The character's body handed back by coop wear or the closet brings her back. The game's body keeps its physics
 -- asset. A failing call in put gives EVE's look back. stop (coop off) is off under a guard. An id in the file is put on again at the first tick in the world, with the
--- file's kept look when the body still shows the character (a Lua reload). Then the wiring.
+-- file's kept look when the body still shows the character (a Lua reload). A row with resize=true puts the real size
+-- on before anything changes and takes it off at off, stop and a row without resize in its place. Then the wiring.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local Roster=require('characters.roster')
@@ -395,6 +396,84 @@ w.file='nobody\tx\ty\t\t000'
 tick(w)
 assert(w.file==nil and count(w,'coop-character.txt: unknown character nobody, dropped')==1)
 own_look(w)
+
+-- Real size (characters/size.lua) for a row with resize=true, a made-up row: no roster row has it yet. Its body is on
+-- EVE's skeleton; the bone names are read on EVE's body before it changes.
+local fake=dofile('tests/lua/characters/skeleton_fake.lua')
+local KAYA={id='kaya',name='Kaya',body='/Game/Art/Character/SBO/Kaya/Kaya_Body.Kaya_Body',face=TACHY.face,
+    resize=true,hide_hair=true}
+local roster_get=Roster.get
+Roster.get=function(id) if id=='kaya' then return KAYA end return roster_get(id) end
+Roster.list[#Roster.list+1]='kaya'
+local function sized_world(path)
+    local w=world()
+    w.f=fake(path)
+    w.before=w.f.modes()
+    w.assets[KAYA.body]=obj(KAYA.body)
+    w.assets[KAYA.body].Skeleton=w.f.skeleton
+    for k,v in pairs(w.f.body) do w.eve.Mesh[k]=v end
+    return w
+end
+local function scaled(w)
+    for i,b in ipairs(w.f.bones) do if w.f.picked[i-1] and b.mode~=2 then return false end end
+    return true
+end
+local function unscaled(w)
+    for i,b in ipairs(w.f.bones) do if b.mode~=w.before[i] then return false end end
+    return true
+end
+-- put: the size on before the meshes, logged; off takes it off.
+w=sized_world()
+ok,line=w.c.put('kaya')
+assert(ok,line)
+wears(w,KAYA)
+assert(scaled(w) and count(w,'kaya: real size on 4 bones')==1)
+-- A new EVE (a map load): Kaya on again, the size still on.
+w.eve_new()
+for k,v in pairs(w.f.body) do w.eve.Mesh[k]=v end
+tick(w)
+wears(w,KAYA)
+assert(scaled(w) and count(w,'kaya: real size already on')==1)
+ok,line=w.c.off()
+assert(ok and line=="Kaya is off: EVE's own look is back.",line)
+own_look(w)
+assert(unscaled(w) and count(w,"off kaya: EVE's own look back; real size off")==1)
+-- stop (coop off) takes it off.
+w=sized_world()
+w.c.put('kaya')
+w.c.stop()
+own_look(w)
+assert(unscaled(w),'coop off gives the bytes back')
+-- A row without resize in her place takes it off.
+w=sized_world()
+w.c.put('kaya')
+ok,line=w.c.put('tachy')
+assert(ok,line)
+wears(w,TACHY)
+assert(unscaled(w),'Tachy wears EVE\'s bone lengths')
+w.c.off()
+own_look(w)
+-- A body not on EVE's skeleton: refused, EVE and the bytes untouched, nothing saved.
+w=sized_world('/Game/Art/Character/NPC/CH_NPC_Kaya/CH_NPC_Kaya_Skeleton.CH_NPC_Kaya_Skeleton')
+ok,line=w.c.put('kaya')
+assert(not ok and line=="Kaya: the body is not on EVE's skeleton "
+    ..'(/Game/Art/Character/NPC/CH_NPC_Kaya/CH_NPC_Kaya_Skeleton.CH_NPC_Kaya_Skeleton)',line)
+own_look(w)
+assert(unscaled(w) and w.file==nil and w.eve.Mesh.sets==0)
+-- A file that cannot be written: the size put on by this call comes off.
+w=sized_world()
+w.store.save=function() return false,'disk full' end
+ok,line=w.c.put('kaya')
+assert(not ok and line=='coop-character.txt not written (disk full)',line)
+assert(unscaled(w))
+-- A call that fails in put: the size comes off with EVE's look.
+w=sized_world()
+w.eve.Mesh_Face.SetSkeletalMesh=function() error('boom',0) end
+ok,line=w.c.put('kaya')
+assert(not ok and line=='EVE could not play as Kaya: boom',line)
+assert(unscaled(w) and count(w,'kaya failed: boom; EVE\'s own look not given back: boom; real size off')==1)
+Roster.get=roster_get
+Roster.list[#Roster.list]=nil
 
 -- The wiring: M.characters with the link, none without; the late reads of the closet and coop wear.
 local made
