@@ -196,7 +196,7 @@ parry or dodge does not stop it. `coop pvp status` prints the test's counts and 
 ## Link protocol
 
 The match lobbies and the PvP test added lines to the Steam link in protocol 20 (0.11.0). This version uses protocol 33
-and does not link with 0.11.0 or older versions, with a friend or in a match lobby. Search never finds their
+and does not link with 0.12.1 or older versions, with a friend or in a match lobby. Search never finds their
 lobbies. Every player has to update (see [INSTALL.md: Update](../../INSTALL.md#update)).
 
 ## Test status
