@@ -480,4 +480,6 @@ return {
         plate_resident_a='居民',plate_resident_a_hello='想进来就进来吧。只是离飞镖靶远一点。',
         plate_mechanic='机械师',plate_mechanic_hello='把上面街道扔掉的东西拿给我。',
         plate_resident_b='居民',plate_resident_b_hello='楼梯修好的时候，我们就下来了。'},
+    spseeds={paid='Survival Protocol：+%d Beta Seeds，共%d。',
+        unpaid='Survival Protocol：无法保存Beta Seeds。原因见UE4SS.log。'},
 }

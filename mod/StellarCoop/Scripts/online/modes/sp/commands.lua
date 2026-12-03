@@ -1,10 +1,11 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- coop sp: status, host, join, leave, invite. online/modes/sp/wiring.lua builds it with new(o) at each Lua load.
--- o: sp (online/modes/sp/coop.lua's).
+-- coop sp: status, host, join, leave, invite, seeds, shop, buy <n>, pay. online/modes/sp/wiring.lua builds it with
+-- new(o) at each Lua load.
+-- o: sp (online/modes/sp/coop.lua's), economy (online/modes/sp/economy/economy.lua's).
 local Commands={}
-local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite]'
+local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|seeds|shop|buy <n>|pay]'
 local WHO={public=true,friends=true,invitation=true,closed=true}
 function Commands.new(o)
     local self={}
@@ -28,6 +29,15 @@ function Commands.new(o)
             local ok,why=o.sp.request(sub)
             if not ok then return false,why end
             return true,'Survival Protocol: '..sub
+        end
+        if sub=='seeds' or sub=='shop' or sub=='pay' then
+            if extra~=nil then return false,USE end
+            return o.economy[sub]()
+        end
+        if sub=='buy' then
+            local n=math.tointeger(tonumber(extra))
+            if not n or n<1 then return false,USE end
+            return o.economy.buy(n)
         end
         return false,USE
     end

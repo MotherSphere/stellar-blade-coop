@@ -531,4 +531,6 @@ return {
         plate_resident_a='주민',plate_resident_a_hello='들어오고 싶으면 들어와. 다트판 근처만 조심해.',
         plate_mechanic='정비공',plate_mechanic_hello='위쪽 거리에서 버린 걸 가져와.',
         plate_resident_b='주민',plate_resident_b_hello='계단이 다 지어졌을 때 내려왔어.'},
+    spseeds={paid='Survival Protocol: +%d Beta Seeds, 합계 %d.',
+        unpaid='Survival Protocol: Beta Seeds를 저장하지 못했습니다. 이유는 UE4SS.log에서 확인.'},
 }

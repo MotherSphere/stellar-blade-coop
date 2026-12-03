@@ -721,4 +721,8 @@ return {
         plate_resident_a='Resident',plate_resident_a_hello='Come in if you like. Just keep clear of the dartboard.',
         plate_mechanic='Mechanic',plate_mechanic_hello='Bring me what the upper streets threw away.',
         plate_resident_b='Resident',plate_resident_b_hello='We came down when the stairs were finished.'},
+    -- Survival Protocol's Beta Seeds (online/modes/sp/economy/economy.lua): paid, a run's seeds and the new total;
+    -- unpaid, a run's seeds that could not be credited (UE4SS.log says why).
+    spseeds={paid='Survival Protocol: +%d Beta Seeds, %d in all.',
+        unpaid='Survival Protocol: the Beta Seeds could not be saved. UE4SS.log says why.'},
 }

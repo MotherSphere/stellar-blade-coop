@@ -1,0 +1,156 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- online/modes/sp/economy/economy.lua: a run's payout from sbo-result.txt, once, on its own save; the console words'
+-- bodies; the run request.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+local Economy=require('online.modes.sp.economy.economy')
+local T=require('ui.text').en
+
+local R,L,B,Q='S\\sbo-result.txt','F\\coop-sp-ledger-7656-2.txt','F\\coop-sp-bought-7656.txt','F\\coop-sp-request.txt'
+local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Dusk\nitem=acc1|1|accessory|1|-|Visor\n'
+    ..'item=trk2|2|track|0|-|Night Drive\n'
+
+-- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
+-- f.refuse makes change refuse with that why; f.fail makes every write fail; f.export=nil is Night Operation off.
+local function fake()
+    local f={files={},logs={},told={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
+    f.export={points=function() return f.wallet end,
+        change=function(d)
+            if f.refuse then return nil,f.refuse end
+            f.wallet=f.wallet+d
+            return f.wallet
+        end}
+    f.e=Economy.new({status=function() return f.status end,seeds=function() return f.export end,
+        files={read=function(p)
+                if f.files[p]==nil then return nil,p..': No such file or directory',2 end
+                return f.files[p]
+            end,
+            write=function(p,text) if f.fail then return false end f.files[p]=text return true end,
+            remove=function(p) f.files[p]=nil return true end,
+            rename=function(a,b) f.files[b],f.files[a]=f.files[a],nil return true end},
+        folder='F',sp_folder='S',tell=function(build) f.told[#f.told+1]=build(T) end,
+        log=function(m) f.logs[#f.logs+1]=m end,clock=function() return f.now end})
+    return f
+end
+local function result(t)
+    local kv={version='1',run='r1',steamid='7656',slot='2',tier='1',waves='20',subboss='1',final='1',ended='clear',
+        role='solo',open='1'}
+    for k,v in pairs(t or {}) do kv[k]=v end
+    local out={'version='..kv.version}
+    for _,k in ipairs({'run','steamid','slot','tier','waves','subboss','final','ended','role','open'}) do
+        out[#out+1]=k..'='..kv[k]
+    end
+    return table.concat(out,'\n')..'\n'
+end
+local f
+local function logged(text)
+    local n=0
+    for _,m in ipairs(f.logs) do if m:find(text,1,true) then n=n+1 end end
+    return n
+end
+
+-- this save's run pays 40 once across three ticks
+f=fake()
+assert(f.e.ids()=='7656' and select(2,f.e.ids())=='2')
+f.files[R]=result()
+f.e.tick() f.now=2 f.e.tick() f.now=4 f.e.tick()
+assert(f.wallet==90,f.wallet)
+assert(#f.told==1 and f.told[1]==T.spseeds.paid:format(40,90),f.told[1])
+assert(f.files[L]=='pay r1 40 50 done\n',f.files[L])
+-- at most every 2 s: a new run 1 s later waits for the next tick
+f.files[R]=result({run='r2',tier='3',waves='5',final='0',ended='fail'})
+f.now=5 f.e.tick()
+assert(f.wallet==90)
+f.now=6 f.e.tick()
+assert(f.wallet==110 and f.told[2]==T.spseeds.paid:format(20,110),f.wallet)
+
+-- another SteamID's run or another co-op slot's is not paid here
+for _,other in ipairs({{steamid='1111'},{slot='3'}}) do
+    f=fake()
+    f.files[R]=result(other)
+    f.e.tick()
+    assert(f.wallet==50 and #f.told==0 and f.files[L]==nil)
+end
+
+-- a file of another version is not paid and is logged once
+f=fake()
+f.files[R]=result({version='2'})
+f.e.tick() f.now=2 f.e.tick() f.now=4 f.e.tick()
+assert(f.wallet==50 and #f.told==0 and logged('sbo-result.txt')==1,#f.logs)
+
+-- a refused change pays nothing, logged once; the next tick after change works pays it
+f=fake()
+f.files[R]=result()
+f.refuse='screen is open'
+f.e.tick() f.now=2 f.e.tick()
+assert(f.wallet==50 and #f.told==0 and logged('screen is open')==1)
+f.refuse=nil
+f.now=4 f.e.tick()
+assert(f.wallet==90 and #f.told==1 and f.told[1]==T.spseeds.paid:format(40,90))
+
+-- a ledger that cannot be written: nothing paid, unpaid told once; paid once it can
+f=fake()
+f.files[R]=result()
+f.fail=true
+f.e.tick() f.now=2 f.e.tick()
+assert(f.wallet==50 and #f.told==1 and f.told[1]==T.spseeds.unpaid)
+f.fail=nil
+f.now=4 f.e.tick()
+assert(f.wallet==90 and #f.told==2 and f.told[2]==T.spseeds.paid:format(40,90))
+
+-- pay: a tick now, whatever the clock
+f=fake()
+f.e.tick()
+f.files[R]=result()
+local ok,said=f.e.pay()
+assert(ok and f.wallet==90 and said:find('40'),said)
+
+-- seeds: the count, or Night Operation is off
+f=fake()
+ok,said=f.e.seeds()
+assert(ok and said=='Survival Protocol: 50 Beta Seeds on this co-op save.',said)
+f.export=nil
+ok,said=f.e.seeds()
+assert(not ok and said:find('Night Operation is off'),said)
+f.files[R]=result()
+f.e.tick()
+assert(f.files[L]==nil and #f.told==0)
+
+-- shop and buy: one offer a line; buy 1 takes 15 of 50 and owns it; owned or locked takes nothing
+f=fake()
+f.files['S\\sbo-catalogue.txt']=CATALOGUE
+ok,said=f.e.shop()
+assert(ok and said=='1 Dusk (tier 1) 15\n2 Visor (tier 1) 25 owned\n3 Night Drive (tier 2) 22 locked',said)
+ok,said=f.e.buy(1)
+assert(ok and f.wallet==35 and f.files[B]=='col1\n',said)
+ok,said=f.e.buy(1)
+assert(not ok and f.wallet==35 and said=='already owned',said)
+ok,said=f.e.buy(2)
+assert(not ok and f.wallet==35 and said=='already owned',said)
+ok,said=f.e.buy(3)
+assert(not ok and f.wallet==35 and said=='clear tier 2 first' and f.files[B]=='col1\n',said)
+ok,said=f.e.buy(4)
+assert(not ok and f.wallet==35,said)
+
+-- request: a run id of this save; a second one waits until SP's result of the first is paid
+f=fake()
+local run
+ok,run=f.e.request(3,'solo')
+assert(ok and run:find('^7656%-2%-'),run)
+assert(f.files[Q]:find('\nrun='..run..'\n',1,true) and f.files[Q]:find('\ntier=3\n') and f.files[Q]:find('\nrole=solo\n'))
+f.files[R]=result({run=run})
+ok,said=f.e.request(3,'solo')
+assert(ok==nil and said=='the last run is not paid yet',said)
+f.e.tick()
+local again
+ok,again=f.e.request(3,'solo')
+assert(ok and again~=run,again)
+
+-- not on a co-op save: nothing read, nothing paid
+f=fake()
+f.status='mod=x steamid=7656\n'
+f.files[R]=result()
+f.e.tick()
+assert(f.wallet==50 and not f.e.ids())
+print('economy_test ok')

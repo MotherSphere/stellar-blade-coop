@@ -124,7 +124,7 @@ end
 local function notices(w)
     local lines={}
     for _,group in ipairs({'fight','spawns','group','ghost','refused','quests','world','story','travel','ue4ss',
-        'join_refused','bike','gun','gift'}) do
+        'join_refused','bike','gun','gift','spseeds'}) do
         for _,text in pairs(w[group]) do if text~=w.group.places then lines[#lines+1]=fill(text) end end
     end
     -- A member in a solo area (online/group/group.lua): each place with a 32-byte name.

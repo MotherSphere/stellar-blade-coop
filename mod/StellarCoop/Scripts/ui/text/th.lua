@@ -552,4 +552,6 @@ return {
         plate_resident_a='ผู้อยู่อาศัย',plate_resident_a_hello='เข้ามาได้นะถ้าอยากเข้า แค่อย่าเข้าใกล้กระดานปาเป้าก็พอ',
         plate_mechanic='ช่างเครื่อง',plate_mechanic_hello='เอาของที่ถนนข้างบนทิ้งมาให้ฉัน',
         plate_resident_b='ผู้อยู่อาศัย',plate_resident_b_hello='เราลงมาตอนที่บันไดสร้างเสร็จ'},
+    spseeds={paid='Survival Protocol: +%d Beta Seeds รวม %d',
+        unpaid='Survival Protocol: บันทึก Beta Seeds ไม่ได้ ดูสาเหตุใน UE4SS.log'},
 }

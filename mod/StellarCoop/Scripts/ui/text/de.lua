@@ -625,4 +625,6 @@ return {
         plate_resident_a='Bewohner',plate_resident_a_hello='Komm ruhig rein. Halt dich nur von der Dartscheibe fern.',
         plate_mechanic='Mechaniker',plate_mechanic_hello='Bring mir, was die oberen Straßen weggeworfen haben.',
         plate_resident_b='Bewohnerin',plate_resident_b_hello='Wir sind heruntergekommen, als die Treppe fertig war.'},
+    spseeds={paid='Survival Protocol: +%d Beta Seeds, insgesamt %d.',
+        unpaid='Survival Protocol: Die Beta Seeds konnten nicht gespeichert werden. UE4SS.log nennt den Grund.'},
 }

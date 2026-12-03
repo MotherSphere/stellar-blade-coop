@@ -574,4 +574,6 @@ return {
         plate_resident_a='الساكن',plate_resident_a_hello='تفضّلي بالدخول إن شئتِ. فقط ابتعدي عن لوحة رمي السهام.',
         plate_mechanic='الميكانيكي',plate_mechanic_hello='أحضري لي ما رمته الشوارع العليا.',
         plate_resident_b='الساكنة',plate_resident_b_hello='نزلنا حين اكتمل الدرج.'},
+    spseeds={paid='Survival Protocol: +%d من Beta Seeds، المجموع %d.',
+        unpaid='Survival Protocol: تعذر حفظ Beta Seeds. السبب في UE4SS.log.'},
 }

@@ -609,4 +609,6 @@ return {
         plate_resident_a='Asukas',plate_resident_a_hello='Tule sisään, jos haluat. Pysy vain poissa tikkataulun luota.',
         plate_mechanic='Mekaanikko',plate_mechanic_hello='Tuo minulle se, minkä yläkadut heittivät pois.',
         plate_resident_b='Asukas',plate_resident_b_hello='Tulimme alas, kun portaat valmistuivat.'},
+    spseeds={paid='Survival Protocol: +%d Beta Seeds, yhteensä %d.',
+        unpaid='Survival Protocol: Beta Seeds -siemeniä ei voitu tallentaa. UE4SS.log kertoo syyn.'},
 }

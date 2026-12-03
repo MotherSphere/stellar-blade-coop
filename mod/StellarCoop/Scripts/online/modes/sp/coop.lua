@@ -109,7 +109,8 @@ function C.fromLink(link)
     return s
 end
 
--- o: link (core/link.lua's, or a fake), clock(), log(), settings (main.lua's, optional).
+-- o: link (core/link.lua's, or a fake), clock(), log(), settings (main.lua's, optional), after() (optional: called at
+-- the end of each tick).
 function C.new(o)
     local self={link=o.link,clock=o.clock or os.clock,log=o.log or function() end,settings=o.settings,
         status={online=false},n=0,lastLine=nil,lastSentAt=-100,run=0,state='idle',gstate='idle',heard=nil,
@@ -233,7 +234,10 @@ function C.new(o)
             s.friend and (' with '..s.friend) or '',C.VERSION)
     end
     -- The 250 ms pass (main/pass.lua). env is the run, or empty when no run script is bound.
-    function self.tick(env) return C.step(self,env or {}) end
+    function self.tick(env)
+        C.step(self,env or {})
+        if o.after then o.after() end
+    end
     return self
 end
 

@@ -603,4 +603,6 @@ return {
         plate_resident_a='Sakin',plate_resident_a_hello='İstersen içeri gel. Sadece dart tahtasından uzak dur.',
         plate_mechanic='Makine ustası',plate_mechanic_hello='Yukarı sokakların attığını bana getir.',
         plate_resident_b='Sakin',plate_resident_b_hello='Merdivenler bitince aşağı indik.'},
+    spseeds={paid='Survival Protocol: +%d Beta Seeds, toplam %d.',
+        unpaid='Survival Protocol: Beta Seeds kaydedilemedi. Nedeni UE4SS.log içinde.'},
 }

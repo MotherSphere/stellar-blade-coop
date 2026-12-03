@@ -4,18 +4,31 @@
 -- The wiring of Survival Protocol (online/modes/sp/): the Link bridge (coop.lua) on mode line word sp.
 -- Ghosts, revive and shared enemies stay in online.partner, online.group and fight.enemies.
 -- main/pass.lua ticks M.sp every 250 ms. The run env is empty until a run script passes one to tick.
+-- The economy (economy/economy.lua) works after each tick: it pays SP's runs in Beta Seeds and sells SP's rewards.
 return {
-uses={},
+uses={'online.modes.nightop'},
 exports={'sp'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
+local economy=require('online.modes.sp.economy.economy').new({
+    status=function() return M.link and M.link.status() end,
+    -- Night Operation's wallet; nil while that module is off: no Beta Seeds are paid or spent.
+    seeds=require('main.loader').get(M,'online.modes.nightop','seeds'),
+    files=require('core.link').files,
+    folder=M.folder,
+    sp_folder=M.folder and M.folder..'\\..\\RoguelikeMode',
+    tell=M.tell,
+    log=log,
+    clock=os.clock,
+})
 M.sp=require('online.modes.sp.coop').new({
     link=M.link,
     settings=M.settings,
     log=log,
     clock=os.clock,
+    after=function() economy.tick() end,
 })
-return require('online.modes.sp.commands').new({sp=M.sp})
+return require('online.modes.sp.commands').new({sp=M.sp,economy=economy})
 end,
 }

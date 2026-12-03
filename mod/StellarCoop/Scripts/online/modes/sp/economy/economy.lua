@@ -1,0 +1,198 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- online/modes/sp/economy/economy.lua: pays Survival Protocol runs in Beta Seeds and sells its rewards, through Night
+-- Operation's wallet (its seeds export). SP writes sbo-result.txt and sbo-catalogue.txt in its folder. SBO writes
+-- coop-sp-ledger-<steamid>-<index>.txt, coop-sp-bought-<steamid>.txt and coop-sp-request.txt in the mod folder.
+local Contract=require('online.modes.sp.economy.contract')
+local Ledger=require('online.modes.sp.economy.ledger')
+local Rules=require('online.modes.sp.economy.rules')
+local Shop=require('online.modes.sp.economy.shop')
+local Economy={}
+Economy.EVERY=2 -- Seconds between two ticks that read the files.
+local OFF='Night Operation is off until the mod reloads: no Beta Seeds wallet'
+
+-- o: status() the native part's status text; seeds() Night Operation's {points, change}, nil while it is off; files
+-- (core/link.lua's read, write, remove, rename); folder (the mod's) and sp_folder (SP's); tell(build) a notice;
+-- log(m); clock() in seconds.
+function Economy.new(o)
+    local files=o.files
+    local self={}
+    local last,bad,counter=nil,nil,0 -- The last tick's clock, the last bad sbo-result.txt logged, requests made.
+    local said,unpaid={},{} -- Log lines said once (run and why), unpaid notices told once (run).
+
+    -- This player's SteamID and co-op slot index from the status text, as Night Operation's wallet reads them.
+    function self.ids()
+        if not o.folder then return nil,'the mod cannot write its files' end
+        local raw='\n'..(o.status() or '')
+        local index=raw:match('\nslot=coop index=(%d+)')
+        if not index then return nil,'Beta Seeds are paid and spent on a co-op save only' end
+        local id=raw:match('\nmod=[^\r\n]* steamid=([1-9]%d*)')
+        if not id then return nil,'the Steam link is not ready yet: try again in a moment' end
+        return id,index
+    end
+    local function ledger_name(id,index) return 'coop-sp-ledger-'..id..'-'..index..'.txt' end
+    local function bought_name(id) return 'coop-sp-bought-'..id..'.txt' end
+
+    -- A file of ours: nil when there is none. One that cannot be opened raises, so the ledger never writes over it.
+    -- With no file, its .tmp: the newest text when a write removed the file and then failed to rename the .tmp.
+    local function read(name)
+        local p=o.folder..'\\'..name
+        local text,e,code=files.read(p)
+        if text==nil and code==2 then text,e,code=files.read(p..'.tmp') end
+        if text==nil and code~=2 then error(name..' not read: '..tostring(e)) end
+        return text
+    end
+    -- Through a .tmp file and a rename, as Night Operation's records are written.
+    local function write(name,text)
+        local p=o.folder..'\\'..name
+        if not files.write(p..'.tmp',text) then return false end
+        files.remove(p) -- rename never replaces on Windows.
+        return files.rename(p..'.tmp',p)==true or not files.read(p) and files.write(p,text)
+    end
+    local function points()
+        local s=o.seeds()
+        if not s then return nil,OFF end
+        return s.points()
+    end
+    local function ledger(id,index)
+        return Ledger.new({points=points,
+            change=function(delta)
+                local s=o.seeds()
+                if not s then return nil,OFF end
+                return s.change(delta)
+            end,
+            read=read,write=write,log=o.log,ledger_name=ledger_name(id,index),bought_name=bought_name(id)})
+    end
+    -- The ledger's line of a run, any state, or nil.
+    local function listed(id,index,run)
+        for _,e in ipairs(Contract.ledger(read(ledger_name(id,index)))) do
+            if e.kind=='pay' and e.key==run then return e end
+        end
+    end
+    -- sbo-result.txt's run when it is this save's: the result, or nil, why and what to log once (a file that does not
+    -- parse, or cannot be opened).
+    local function result(id,index)
+        local text,e,code=files.read(o.sp_folder..'\\sbo-result.txt')
+        if text==nil then
+            if code==2 then return nil,'no run to pay' end
+            return nil,'sbo-result.txt not read: '..tostring(e),e
+        end
+        local r,why=Contract.result(text)
+        if not r then return nil,'sbo-result.txt ignored: '..why,text end
+        if r.steamid~=id or r.slot~=tonumber(index) then return nil,'the last run was played on another save' end
+        return r
+    end
+
+    -- The ledger settled, then sbo-result.txt's run paid when it is this save's and not in the ledger yet: true and
+    -- what happened, or false and why it waits.
+    local function work()
+        local id,index=self.ids()
+        if not id then return false,index end
+        local L=ledger(id,index)
+        L.settle()
+        local r,why,key=result(id,index)
+        if not r then
+            if key~=nil and key~=bad then bad=key o.log(why) end
+            return key==nil,why
+        end
+        local e=listed(id,index,r.run)
+        if e then return true,'run '..r.run..' is in the ledger ('..e.state..')' end
+        local amount=Rules.earned(r)
+        local total,pw=L.pay(r.run,amount)
+        if total then
+            o.tell(function(t) return t.spseeds.paid:format(amount,total) end)
+            return true,string.format('run %s paid: +%d Beta Seeds, %d in all',r.run,amount,total)
+        end
+        why='run '..r.run..' not paid yet: '..tostring(pw)
+        if not said[why] then said[why]=true o.log(why) end
+        if tostring(pw):find('not written') and not unpaid[r.run] then
+            unpaid[r.run]=true
+            o.tell(function(t) return t.spseeds.unpaid end)
+        end
+        return false,why
+    end
+    -- The 250 ms tick (coop.lua's after): the work at most every EVERY seconds.
+    function self.tick()
+        local now=o.clock()
+        if last and now-last<Economy.EVERY then return end
+        last=now
+        work()
+    end
+    -- coop sp pay: the work now.
+    function self.pay()
+        last=o.clock()
+        local ok,why=work()
+        return ok,'Survival Protocol: '..why
+    end
+    -- coop sp seeds
+    function self.seeds()
+        local id,why=self.ids()
+        if not id then return false,why end
+        local n,pw=points()
+        if not n then return false,pw end
+        return true,string.format('Survival Protocol: %d Beta Seeds on this co-op save.',n)
+    end
+    -- The offers (economy/shop.lua's) of SP's catalogue with this SteamID's bought list, or nil and why.
+    local function offers(id)
+        local text,e,code=files.read(o.sp_folder..'\\sbo-catalogue.txt')
+        if text==nil then
+            return nil,code==2 and 'no reward list yet: start Survival Protocol once' or 'sbo-catalogue.txt not read: '
+                ..tostring(e)
+        end
+        local c,why=Contract.catalogue(text)
+        if not c then return nil,'sbo-catalogue.txt ignored: '..why end
+        return Shop.offers(c,Contract.bought(read(bought_name(id))))
+    end
+    -- coop sp shop: one offer a line, <n> <name> (tier <t>) <price> and owned, locked or needs <names>.
+    function self.shop()
+        local id,why=self.ids()
+        if not id then return false,why end
+        local list,ow=offers(id)
+        if not list then return false,ow end
+        if #list==0 then return true,'Survival Protocol: the reward list is empty' end
+        local rows={}
+        for _,of in ipairs(list) do
+            local state=of.owned and ' owned' or of.locked and ' locked'
+                or #of.missing>0 and ' needs '..table.concat(of.missing_names,', ') or ''
+            rows[#rows+1]=string.format('%d %s (tier %d) %s%s',of.n,of.name,of.tier,of.price or '-',state)
+        end
+        return true,table.concat(rows,'\n')
+    end
+    -- coop sp buy <n>: offer n of coop sp shop, for its price in Beta Seeds.
+    function self.buy(n)
+        local id,index=self.ids()
+        if not id then return false,index end
+        local list,why=offers(id)
+        if not list then return false,why end
+        local of=list[n]
+        if not of then return false,'coop sp shop lists '..#list..' rewards' end
+        local have,pw=points()
+        if not have then return false,pw end
+        local ok,cw=Shop.check(of,have)
+        if not ok then return false,cw end
+        local total,bw=ledger(id,index).buy(of.id,of.price)
+        if not total then return false,bw end
+        return true,string.format('Survival Protocol: %s bought for %d Beta Seeds, %d left. It shows after a game '
+            ..'restart.',of.name,of.price,total)
+    end
+    -- SP's run request for this save: true and its run id, or nil and why. Refused while sbo-result.txt holds a run of
+    -- this save that the ledger does not hold yet, or cannot be read or parsed, so SP never writes a new result over an
+    -- unpaid one.
+    function self.request(tier,role)
+        local id,index=self.ids()
+        if not id then return nil,index end
+        local r,why,key=result(id,index)
+        if not r and key~=nil then return nil,why end
+        if r and not listed(id,index,r.run) then return nil,'the last run is not paid yet' end
+        counter=counter+1
+        local run=string.format('%s-%s-%d-%d',id,index,os.time(),counter)
+        local text=Contract.request_text({run=run,steamid=id,slot=tonumber(index),tier=tier,role=role})
+        if not write('coop-sp-request.txt',text) then return nil,'coop-sp-request.txt not written' end
+        o.log(string.format('request: run %s, tier %d, %s',run,tier,role))
+        return true,run
+    end
+    return self
+end
+
+return Economy

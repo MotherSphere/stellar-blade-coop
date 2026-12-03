@@ -48,4 +48,27 @@ local asking=require('online.modes.sp.coop').new({link=asked_link,settings={frie
     log=function() end,clock=function() return 0 end})
 ok,said=require('online.modes.sp.commands').new({sp=asking}).sp('host','public')
 assert(ok and asked[#asked]=='host public ask 2',said)
+-- seeds, shop, buy <n> and pay reach the economy; buy needs a number
+local called={}
+local economy={}
+for _,word in ipairs({'seeds','shop','buy','pay'}) do
+    economy[word]=function(n) called[#called+1]=word..(n and ' '..n or '') return true,word end
+end
+local Eco=require('online.modes.sp.commands').new({sp=sp,economy=economy})
+for _,word in ipairs({'seeds','shop','pay'}) do
+    ok,said=Eco.sp(word)
+    assert(ok and said==word and called[#called]==word,said)
+end
+ok,said=Eco.sp('buy','1')
+assert(ok and called[#called]=='buy 1',said)
+local n=#called
+for _,bad in ipairs({{'buy','x'},{'buy'},{'buy','0'},{'seeds','1'}}) do
+    ok,said=Eco.sp(bad[1],bad[2])
+    assert(not ok and said:find('Use: coop sp') and said:find('buy <n>') and #called==n,said)
+end
+-- the tick calls after() once the bridge stepped
+local after=0
+require('online.modes.sp.coop').new({link=link,log=function() end,clock=function() return 0 end,
+    after=function() after=after+1 end}).tick()
+assert(after==1)
 print('sp_test ok')

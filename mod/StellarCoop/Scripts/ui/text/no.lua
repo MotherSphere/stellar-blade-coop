@@ -594,4 +594,6 @@ return {
         plate_resident_a='Beboer',plate_resident_a_hello='Kom gjerne inn. Hold deg bare unna dartskiva.',
         plate_mechanic='Mekaniker',plate_mechanic_hello='Kom med det gatene der oppe har kastet.',
         plate_resident_b='Beboer',plate_resident_b_hello='Vi kom ned da trappen var ferdig.'},
+    spseeds={paid='Survival Protocol: +%d Beta Seeds, %d totalt.',
+        unpaid='Survival Protocol: Beta Seeds kunne ikke lagres. UE4SS.log sier hvorfor.'},
 }

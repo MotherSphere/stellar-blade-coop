@@ -530,4 +530,6 @@ return {
         plate_resident_a='住人',plate_resident_a_hello='入りたければどうぞ。ダーツの的には近づかないでね。',
         plate_mechanic='整備士',plate_mechanic_hello='上の通りが捨てたものを持ってきな。',
         plate_resident_b='住人',plate_resident_b_hello='階段ができあがったときに下りてきたの。'},
+    spseeds={paid='Survival Protocol：+%d Beta Seeds、合計%d。',
+        unpaid='Survival Protocol：Beta Seedsを保存できなかった。理由はUE4SS.logで確認。'},
 }
