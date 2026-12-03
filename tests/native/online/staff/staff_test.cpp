@@ -3,7 +3,7 @@
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // online/staff/staff.h against SBO-Server docs/api.md "Staff routes": the stf claim, each coop gm request with its
 // path and body, every refusal before a request, every answer of the table as its word, one fresh sign-in after a 401,
-// a POST with no answer never sent again, one request at a time, the status line.
+// a POST with no answer never sent again, one request at a time, the status line; G7's teleport (tp) and its answers.
 #include "online/staff/staff.h"
 
 #include <cassert>
@@ -108,6 +108,39 @@ int main() {
          read(act, 502, "<html>").word == "unreachable");
   assert(read(act, 403, std::string(R"({"error":"refused","message":")") + std::string(200, 'm') + "\"}").message.size() ==
          kMaxMessage);
+
+  // G7's teleport: a slot of her channel or a SteamID of 17 digits, its body, its answers.
+  Call tp;
+  assert(build("tp 3", slots, tp).empty() && tp.post && tp.path == "/v1/staff/teleport" && tp.what == "tp" &&
+         tp.body == R"({"target":"76561198100000003"})");
+  assert(build("tp 76561198000000001", slots, c).empty() && c.body == R"({"target":"76561198000000001"})");
+  assert(build("tp 12345678901234567", slots, c).empty() && c.body == R"({"target":"12345678901234567"})");
+  for (const char *bad : {"tp", "tp x", "tp 256", "tp 7656119800000000", "tp 765611980000000011", "tp 06561198000000001",
+                          "tp 7656119800000000x", "tp 3 4"})
+    assert(build(bad, slots, c) == "usage" && c.path.empty());
+  assert(build("tp 5", slots, c) == "slot");
+  r = read(tp, 200, R"({"map":3735928559,"x":-120050,"y":4000,"z":-7,"yaw":359,"age_ms":120,"channel":2,"moved":true})");
+  assert(r.word == "tp" && r.message == "deadbeef -120050 4000 -7 359 1");
+  r = read(tp, 200, R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"age_ms":0,"channel":1,"moved":false})");
+  assert(r.word == "tp" && r.message == "00000007 0 0 0 0 0");
+  for (const char *bad : {R"({"map":7,"x":0.5,"y":0,"z":0,"yaw":0,"moved":false})",
+                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":360,"moved":false})",
+                          R"({"map":-1,"x":0,"y":0,"z":0,"yaw":0,"moved":false})",
+                          R"({"map":7,"x":2147483648,"y":0,"z":0,"yaw":0,"moved":false})",
+                          R"({"map":7,"x":0,"y":0,"z":0,"yaw":0})", R"({"map":7,"x":0,"y":0,"z":0,"yaw":0,"moved":null})"})
+    assert(read(tp, 200, bad).word == "unreachable");
+  assert(read(tp, 404, R"({"error":"absent"})").word == "absent" && read(who, 404, R"({"error":"absent"})").word == "bad_request");
+  assert(read(tp, 409, R"({"error":"no_seat"})").word == "no_seat" &&
+         read(tp, 409, R"({"error":"no_place"})").word == "no_place");
+  r = read(tp, 409, R"({"error":"elsewhere","region":305419896,"channel":3})");
+  assert(r.word == "elsewhere" && r.message == "12345678 3");
+  for (const char *why : {"group", "not_host", "no_channel", "cooldown", "busy", "full"}) {
+    r = read(tp, 409, std::string(R"({"error":"move","why":")") + why + "\"}");
+    assert(r.word == "move" && r.message == why);
+  }
+  assert(read(tp, 409, R"({"error":"move","why":"other"})").word == "unreachable");
+  assert(read(tp, 400, R"({"error":"bad_request"})").word == "bad_request" && read(tp, 0, "").word == "unknown" &&
+         read(tp, 403, R"({"error":"not_staff"})").word == "not_staff" && read(tp, 429, "").word == "rate_limited");
 
   // The desk: not staff, one at a time, a 401 answered once by a fresh sign-in, the notes.
   Desk d;
