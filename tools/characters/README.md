@@ -1,0 +1,60 @@
+# Character rebuild tools
+
+The mod does not run these scripts. They rebuild an SB character's body and face on EVE's skeleton
+(`/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton`) so that the `characters` module can put them on EVE's
+pawn, where EVE's AnimBP and moves drive them. The output is the optional pak `zSBO_Characters_P`. Nothing the scripts
+read or write goes into this repository: the inputs are exports of your own game files and the outputs stay in the
+work folder you name.
+
+## What each script does
+
+| Script | What it does |
+| --- | --- |
+| `blender/rebind.py` | Blender 5.x, background. Builds an armature with EVE's bone names, parents and local rotations and with the character's joint positions. Moves the weights by bone name through the map, copies EVE's breast and hip spring weights onto the body, keeps materials, shape keys and vertex colours. Writes `<asset>.fbx` per mesh, `manifest.json` and `rebind.log`. Exits 1 when its self-check fails |
+| `maps/<id>.json` | One file per character: output asset names and folder, material slots in order, bones to drop, bones EVE lacks and the EVE bone (or bones, with shares) that gets their weight, the slot that goes rigid on one bone, the spring weight settings |
+| `unreal/import_cook.py` | Run with plain Python. Makes a content-only Unreal 4.26 project named `SB` when the folder has none, imports the FBX files on a stand-in of EVE's skeleton into the map's folder, then cooks that folder for `LinuxNoEditor` |
+| `pack.py` | Packs the cooked `/Game/Art/Character/SBO/` folder, and nothing else, into `zSBO_Characters_P` with retoc. Installs nothing |
+| `verify.py` | Reads the meshes back from the pak with eve-extract and checks them against the manifest and EVE's skeleton |
+
+## How a mesh is rebuilt
+
+- Bones: every bone of EVE's two bodies `CH_P_EVE_08` and `CH_P_EVE_01_Body`, every bone a weight uses, and their
+  parents. With all of EVE's body bones the sockets, IK and prop bones the game uses on EVE exist on the character.
+- Rotation and scale of each bone: `CH_P_EVE_08`'s mesh ref pose when the bone is in it, else the skeleton's.
+- Translation of each bone, in this order: `Root` and the 8 breast bones whose retargeting mode is `Skeleton` keep EVE's
+  translation. A bone that also exists in the character's rig, or that the map names for one of her bones, sits at
+  her world position. A bone with no offset in EVE keeps none. Any other bone keeps EVE's offset times the ratio of
+  her limb length to EVE's.
+- Vertex positions come from the glb bytes. Blender's glb importer moves the vertices of joints with a scale (the
+  elbow and knee helpers) and of mirrored joints, so the script writes the bind positions back.
+- Spring weights: EVE's reference body is moved onto the new joints, each vertex by its own bones' offsets. A vertex
+  of the character that already carries weight on the spine, pelvis or thighs gets the `Ab-L/R-Breast` and
+  `Ab-L/R-Hip-Reg` weights of its nearest EVE vertices (inverse distance over 8 neighbours, faded out between 5 and
+  10 cm). Its other weights shrink by the same amount.
+- At most 4 influences per vertex, each vertex summing to 1. The FBX is written by the patched exporter `sbfbx_5`,
+  which restores the mirror of EVE's right breast chain in the bind pose.
+
+## Commands
+
+```
+blender -b --factory-startup --python-exit-code 1 -P tools/characters/blender/rebind.py -- \
+  --body CH_NPC_Kaya_Body.glb --face CH_NPC_Kaya_Facial.glb --eve-skeleton CH_P_EVE_01_Skeleton.json \
+  --eve-body CH_P_EVE_08.glb --eve-ref CH_P_EVE_01_Body.glb --map tools/characters/maps/kaya.json \
+  --sbfbx <folder that holds sbfbx_5/io_scene_fbx> --out <work>/build/kaya
+python3 -I tools/characters/unreal/import_cook.py --engine ~/UE_4.26 --project <work>/ue/SB --manifest <work>/build/kaya/manifest.json
+python3 -I tools/characters/pack.py --cooked <work>/ue/SB/Saved/Cooked/LinuxNoEditor --retoc <retoc> --work <work> --out <work>/out
+python3 -I tools/characters/verify.py --manifest <work>/build/kaya/manifest.json --pak <work>/out --paks <game>/SB/Content/Paks \
+  --eve-extract <eve-extract> --usmap <Mappings.usmap> --oodle <liboodle-data-shared.so> --retoc <retoc> \
+  --cooked <work>/ue/SB/Saved/Cooked/LinuxNoEditor --pak-index <list of the game's pak files> --work <work>/verify
+```
+
+The glb and JSON inputs are eve-extract exports of the game's paks (`export` and `json` modes). Run the heavy steps
+under `nice -n 10 taskset -c 3-7,11-15`. `import_cook.py` stops when another Unreal editor runs or less than 6 GB of
+memory is free. It runs the editor headless only and kills it once a step is done, because the editor hangs at exit.
+
+## What the project and the pak hold
+
+The Unreal project keeps stand-ins at the game's paths: EVE's skeleton (made again on every run from the first FBX of
+the manifest) and one empty material instance per material path of the map. Its `DefaultGame.ini` never cooks `/Game/Art/Character/PC` or
+`/Game/Art/Character/NPC`, so the pak holds only the rebuilt meshes. They reference the game's own skeleton and
+materials by path. The cook is tagged (no `-unversioned`), as for the Matrix XIII cook.
