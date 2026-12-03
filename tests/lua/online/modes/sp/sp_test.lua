@@ -64,7 +64,7 @@ assert(ok and called[#called]=='buy 1',said)
 ok,said=Eco.sp('buy','d1_c2')
 assert(ok and called[#called]=='buy d1_c2',said)
 local n=#called
-for _,bad in ipairs({{'buy','x'},{'buy'},{'buy','0'},{'buy','d1.c2'},{'seeds','1'}}) do
+for _,bad in ipairs({{'buy','x'},{'buy'},{'buy','0'},{'buy','d1.c2'},{'buy','d1c2'},{'buy','d1_c2 x'},{'buy','d1_c2!'},{'seeds','1'}}) do
     ok,said=Eco.sp(bad[1],bad[2])
     assert(not ok and said:find('Use: coop sp') and said:find('buy <n|id>',1,true) and #called==n,said)
 end
