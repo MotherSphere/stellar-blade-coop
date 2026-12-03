@@ -6,7 +6,9 @@
 -- `tiers set <n> <hp> <atk> <e1> <e2> <e3>` per SP world line (1-3 the tier enemies, 4-6 the boss lines up to SP's
 -- highest open tier), then `tiers on`. Off: `tiers off`. The native part holds new rolls by itself (net mode, zone,
 -- theater, photo mode, map load) and says so in its status line: held. It takes the kill events of that line into
--- this save's journal (pay.lua) by run id and seq, and pays the open ones every 30 s (or at pay()) through sp_world.
+-- this save's journal (pay.lua) by run id and seq. It pays the open ones every 30 s (or at pay()) through sp_world.
+-- The native ring outlives a save change: a journal opened on a save change in this Lua run (or one whose last run is
+-- not the native part's) first marks the ring's events as taken, so a kill of the save before is not taken twice.
 -- SP's names stay here: the native part gets numbers only.
 local Pay=require('fight.tiers.pay')
 local Tiers={BATCH=30} -- Seconds between two batches.
@@ -24,9 +26,13 @@ local function parse(status)
     return s
 end
 
+-- A rate in plain digits (no exponent), trailing zeros cut. shortcut: below 0.000001 it reads 0, fine for SP's rates.
+local function num(x)
+    return (string.format('%.6f',x):gsub('0+$',''):gsub('%.$',''))
+end
 local function set_line(n,l)
     local e=l.effects
-    return string.format('tiers set %d %g %g %d %d %d',n,l.hp,l.atk,e[1] or 0,e[2] or 0,e[3] or 0)
+    return string.format('tiers set %d %s %s %d %d %d',n,num(l.hp),num(l.atk),e[1] or 0,e[2] or 0,e[3] or 0)
 end
 
 -- o: status() the native part's status text; ask(line) true, or false and why; world (online.modes.sp's sp_world:
@@ -61,7 +67,7 @@ function Tiers.new(o)
         local name='coop-tiers-'..id..'-'..index..'.txt'
         if name~=pay_name then
             local p=path(name)
-            pay_name,pay=name,Pay.new({
+            local new=Pay.new({
                 -- With no file, its .tmp: a write removed the file and then failed to rename. Any other open error
                 -- raises, so the journal is never written over a file it could not read.
                 read=function()
@@ -77,6 +83,15 @@ function Tiers.new(o)
                 end,
                 now=o.now,
             })
+            local s=parse(o.status())
+            local run=s and math.tointeger(tonumber(s.run))
+            if run and (pay_name or new.took()~=run) then
+                local top=0
+                for _,e in ipairs(s.events) do if e.seq and e.seq>top then top=e.seq end end
+                local ok,why=new.skip(run,top)
+                if not ok then return nil,why end
+            end
+            pay_name,pay=name,new
         end
         return pay
     end
@@ -173,6 +188,7 @@ function Tiers.new(o)
     end
     -- coop tiers pay: the open events now. The seeds paid, or nil and why.
     function self.pay()
+        if o.off() then return nil,'world tiers: refused after coop off, until the game restarts' end
         local p,why=journal()
         if not p then return nil,why end
         return batch(p)

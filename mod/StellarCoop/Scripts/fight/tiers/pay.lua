@@ -128,6 +128,23 @@ function Pay.new(io)
         return n
     end
 
+    -- The last {run, seq} taken: run id and seq, or nil when the file cannot be read.
+    function self.took()
+        local s=load()
+        if s then return s.run,s.seq end
+    end
+    -- Marks the events of DLL run run up to seq as taken without taking them (they belong to another save). Never
+    -- moves back within the same run. True, or false and why.
+    function self.skip(run,seq)
+        run,seq=int(run,0),int(seq,0)
+        if not (run and seq) then return false,'the DLL run id or seq is not a whole number' end
+        local s,why=edit()
+        if not s then return false,why end
+        if s.run==run and s.seq>=seq then return true end
+        s.run,s.seq=run,seq
+        return save(s)
+    end
+
     -- Takes the DLL's kill events {seq, tier 1-3, boss 0|1, id, index} of DLL run run, oldest first (the status ring's
     -- order): those after the last {run, seq} taken, in one file write with their amounts. Returns the events taken (each with its amount) and the count of
     -- bad events skipped, or nil and why when the file cannot be read or written (nothing taken then).

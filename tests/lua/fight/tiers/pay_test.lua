@@ -212,4 +212,16 @@ for _,bad in ipairs({'version=1\nkill=x\n','version=2\non=1\n','version=1\nwhat=
     assert(f.pay.batch(ledger().pay)==nil and f.file==bad)
 end
 
+-- skip: events up to a seq marked taken without taking them; never back within a run; a bad run refused
+f=fake(nil)
+assert(f.pay.took()==0)
+assert(f.pay.skip(6,4))
+local run,seq=f.pay.took()
+assert(run==6 and seq==4 and f.file:find('\ntook=6|4\n',1,true))
+assert(#f.pay.take(6,{ev(4,1,0,1,0),ev(5,1,0,2,0)})==1)
+writes=f.writes
+assert(f.pay.skip(6,2) and f.writes==writes and f.file:find('\ntook=6|5\n',1,true))
+assert(f.pay.skip(7,1) and f.file:find('\ntook=7|1\n',1,true) and f.pay.open()==1)
+assert(not f.pay.skip('x',1) and not f.pay.skip(7,-1))
+
 print('pay_test ok')
