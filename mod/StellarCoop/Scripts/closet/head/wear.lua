@@ -760,8 +760,11 @@ function Head.new(o)
         end
         list=choices or {}
         hide_pony=opts~=nil and opts.hide_ponytail==true
-        -- A new list starts the fight count again; the dress's mix again with the same list does not.
-        if words(list)~=words(before) or hide_pony~=hid then stopped,fights,wrong=false,{},0 end
+        -- A new list starts the fight count again; the dress's mix again with the same list does not. Review of round
+        -- 16: it drops the re-wear's preload too (an old step polled, or an ended one that skips the next ask).
+        if words(list)~=words(before) or hide_pony~=hid then
+            stopped,fights,wrong,waiting,preloaded=false,{},0,nil,false
+        end
         if #list==0 and not hide_pony then return self.give_back() end
         local eve=her()
         if not eve then list,hide_pony=before,hid; return nil,'no EVE in the world' end

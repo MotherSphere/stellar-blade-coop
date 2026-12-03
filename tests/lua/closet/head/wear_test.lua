@@ -903,6 +903,37 @@ local tests = {
         eq(w.eve.hair.SkeletalMesh, h07, 'worn again')
         ok(w.last():find('the game changed her head', 1, true), w.last())
     end,
+    -- Review of round 16: a new wear drops the watchdog's re-wear preload: its old step is not polled again, and an
+    -- ended one does not skip the next re-wear's own ask.
+    a_new_wear_drops_the_rewear_preload = function()
+        local w = world()
+        local asks, steps, ends = 0, 0, false
+        w.head = Head.new({log = function(m) w.logs[#w.logs + 1] = m end, fits = fits,
+            paused = function() return w.paused end, clock = function() return w.now end,
+            preload = function()
+                asks = asks + 1
+                return function() steps = steps + 1; return ends end
+            end})
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier
+        w.tick(1) w.tick(1)
+        eq(asks, 1, 'the re-wear asked its preload')
+        w.head.tick()
+        local polled = steps
+        ok(w.wear({hair('SB.Hair_024'), tail('SB.Ponytail_None')}))
+        w.head.tick() w.head.tick()
+        eq(steps, polled, 'the old step is not polled after the new wear')
+        -- A preload that ended, then a new wear: the next change asks its own preload.
+        ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier
+        ends = true
+        w.tick(1) w.tick(1)
+        eq(asks, 2) w.head.tick()
+        ok(w.wear({hair('SB.Hair_024'), tail('SB.Ponytail_None')}))
+        w.eve.hair.SkeletalMesh = nier
+        w.tick(1) w.tick(1)
+        eq(asks, 3, "the next re-wear asks its own preload, not the ended one's")
+    end,
     the_game_hair_comes_back_after_two_seconds = function()
         local w = world()
         ok(w.wear({hair('SB.Hair_001'), tail('SB.Ponytail_None')}))
