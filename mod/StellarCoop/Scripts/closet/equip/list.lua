@@ -948,28 +948,44 @@ function List.new(o)
         if p~=nil and memo.p==p and memo.at==at then return memo.sb,memo.mine end
         if rests(lv,at) then memo.p,memo.worn=p,nil; return memo.sb,memo.mine end
         local xs=items_of(lv)
-        local all=memo.at==at and memo.all
-        if all and #all==#xs then
-            local same=true
-            for i,x in ipairs(xs) do
-                if all[i].at~=id_of(x) then same=false; break end
+        local all=memo.at==at and memo.all or NONE
+        -- Perf round 20 (run36b: l_split 3 to 7 ms with the collector at list opens; over engine-like fakes 20 KB a
+        -- read of a 276-row list while our fill adds its chunks): the leading items at the same places as at the last
+        -- split keep their tables and their kind (mine, blank), so only the items after them are read for their kind.
+        local keep,n=0,math.min(#all,#xs)
+        while keep<n and all[keep+1].at==id_of(xs[keep+1]) do keep=keep+1 end
+        if keep==#all and keep==#xs and memo.all then
+            memo.p,memo.worn,memo.si,memo.till=p,nil,sort_now(),List.clock()+List.AGAIN
+            if not List.split_said then
+                List.split_said=true
+                log('equip: list rows unchanged since the last read: their tables kept (perf round 12)')
             end
-            if same then
-                memo.p,memo.worn,memo.si,memo.till=p,nil,sort_now(),List.clock()+List.AGAIN
-                if not List.split_said then
-                    List.split_said=true
-                    log('equip: list rows unchanged since the last read: their tables kept (perf round 12)')
-                end
-                return memo.sb,memo.mine
-            end
+            return memo.sb,memo.mine
         end
-        local sb,mine,rows,blanks={},{},{},0
+        if keep>0 and not List.prefix_said then
+            List.prefix_said=true
+            log('equip: the list rows at their places since the last read keep their tables and kinds (perf round 20)')
+        end
+        -- The last split's list of all rows is cut back to the kept ones and goes on (no new list a read); its list of
+        -- SB's rows too when SB's rows are the same.
+        local rows=keep>0 and all or {}
+        for i=#rows,keep+1,-1 do rows[i]=nil end
+        local mine,blanks,nsb,fresh={},0,0,false
         for i,x in ipairs(xs) do
-            local r={o=x,i=i,at=id_of(x)}
-            rows[i]=r
-            if ours(x) then mine[#mine+1]=r
-            elseif blank(x) then blanks=blanks+1
-            else sb[#sb+1]=r end
+            local r=rows[i]
+            if i>keep then
+                r={o=x,i=i,at=id_of(x)}
+                if ours(x) then r.mine=true elseif blank(x) then r.blank=true else fresh=true end
+                rows[i]=r
+            end
+            if r.mine then mine[#mine+1]=r
+            elseif r.blank then blanks=blanks+1
+            else nsb=nsb+1 end
+        end
+        local sb=memo.sb
+        if fresh or not sb or nsb~=#sb or keep==0 then
+            sb={}
+            for _,r in ipairs(rows) do if not (r.mine or r.blank) then sb[#sb+1]=r end end
         end
         memo={p=p,at=at,sb=sb,mine=mine,all=rows,blanks=blanks,si=sort_now(),till=List.clock()+List.AGAIN}
         return sb,mine
@@ -1075,7 +1091,9 @@ function List.new(o)
                 local x=U.valid(m.o)
                 if x then lv:RemoveItem(x) end
             end
-            p.stage,memo='add',{}
+            -- Perf round 20: the next split reads the items again (no rest); the rows still at their places keep their
+            -- tables.
+            p.stage,memo.p,memo.till='add',nil,-math.huge
             if List.clock()-t0>=List.BUDGET then return end
         end
         local src=p.src and U.valid(p.src)
@@ -1118,7 +1136,8 @@ function List.new(o)
             for i,m in ipairs(mine) do local at=id_of(m.o); now[i]=by[at] or {o=m.o,at=at} end
             kept,filled=now,false
         end
-        dirty,memo=false,{}
+        -- Perf round 20: the items read again at the next split (no rest), the rows at their places keep their tables.
+        dirty,memo.p,memo.till=false,nil,-math.huge
         -- B27: our row selected at the last read gets the selection back, unless SB sorted its list since the last
         -- fill (SB's sort selects its own row: the preview follows it).
         -- B27 round 2: that selection starts no rebuild of SB's [V Ghidra 2 Dec 2026]: SBO_EquipInven_SelectRow

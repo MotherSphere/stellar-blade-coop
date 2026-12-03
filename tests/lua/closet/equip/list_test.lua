@@ -1802,6 +1802,44 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Perf round 20 (run36b: l_split 3 to 7 ms with the collector at list opens): while our fill adds its chunks, a
+    -- read keeps the tables and kinds of the items still at their places; only the new items are read for their kind.
+    -- An SB rebuild (other items) is read whole again.
+    a_fill_reads_the_kind_of_new_items_only = function()
+        local chunk = List.CHUNK
+        List.CHUNK = 5
+        local good, why = pcall(function()
+            F.reset()
+            local items = sb(100)
+            local kinds = 0 -- The blank checks of SB's rows (IsA SBListViewEmptyItem): one a row each time its kind is read.
+            for _, x in ipairs(items) do
+                local isa = x.IsA
+                x.IsA = function(s, c) if c == F.EMPTY then kinds = kinds + 1 end return isa(s, c) end
+            end
+            local p = F.page({items = items, focused = 1})
+            local pass = 0
+            local l = make(p, {n = 20, pass = function() return pass end})
+            pass = pass + 1; l.tick()
+            ok(kinds >= 100, 'the first read reads every kind: ' .. kinds)
+            local first = kinds
+            local reads = 0
+            while l.filling() and reads < 20 do pass = pass + 1; l.tick(); reads = reads + 1 end
+            eq(ours(p.lv), 20, 'filled') ok(reads >= 3, reads .. ' reads during the fill')
+            eq(kinds, first, "SB's rows at their places: their kinds not read again")
+            pass = pass + 1; l.tick()
+            eq(kinds, first, 'nor after the fill')
+            eq(l.native(), 100, "SB's rows")
+            -- SB rebuilds its list: new items, read whole.
+            p.lv.items = sb(100)
+            pass = pass + 1; l.tick()
+            eq(l.native(), 100, "SB's new rows read")
+            reads = 0
+            while l.filling() and reads < 20 do pass = pass + 1; l.tick(); reads = reads + 1 end
+            eq(ours(p.lv), 20, 'our rows back after the rebuild') eq(l.native(), 100)
+        end)
+        List.CHUNK = chunk
+        if not good then error(why, 0) end
+    end,
     -- B42 after a picture (run36b 18:18:42: Take picture on the selected row, a glyph until then, drew its new picture
     -- dark until the selection moved): the selected entry's Images that took the picture draw white at once, then at the
     -- next read, a still one too.
