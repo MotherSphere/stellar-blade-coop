@@ -283,6 +283,29 @@ when construction runs again), not each frame. Day/night's `SetTime` (exec 0x141
 calls `FUN_1414F4F20`, which calls no weather or cloud setter. A SkyCreator streamed in after the list is made gets no
 clouds. A Lua reload in bad weather saves the thickened block as SB's.
 
+## Aurora
+
+`aurora/aurora.lua` reads the `au` field of the `wx=` line (or `coop weather aurora`'s test, Lua only, solo only, never
+saved, cleared by `coop weather clear` and the end of solo). It adds SB's aurora curtain
+`/Game/Art/BG/Actor/Nature/Aurora/001_A_SM` (610 m x 4917 m x 300 m, pivot at its base, no collision, no shadow, default
+material `001_A_MI2`, Translucent and Unlit) as one `StaticMeshComponent` of ours. The keep holds the mesh and its
+material. It goes on day/night's sky host (its export's `sky_host()`): the first dome's actor on a real sky, Xion's
+night dome's actor on a painted one, else the first SkyCreator. It is made at the first aurora night of a host and
+tagged `SBO_Aurora`, so a Lua reload finds it. A new host (a new world, a dome's sublevel gone and back) is searched
+again. A host where it cannot be made gets one log line and no retry.
+
+Its transform is absolute (`USceneComponent.SetAbsolute`, natives table entry 0x14664BC50): a dome's scale of 350 to
+25000 would stretch it. `K2_SetWorldLocationAndRotation` (0x14664BBC0) and `SetWorldScale3D` (0x14664BCB0) put it 5.6
+km ahead of EVE on +X and 1.3 km above her, pitch 6, scale (1, 4.53, 8.97): SB's placement of `001_A_SM2_8` in
+`C05_ENV_Ending_Night`. It moves after EVE each time she is 20 m from where it was placed. On the Wasteland the star
+sphere is 14.3 km in radius around its centre: a curtain end can pass behind it far from that centre.
+
+It shows while the aurora runs, the state draws (not `stopped`) and day/night's star fade (its export's `stars()`, 0 at
+-4 degrees, 1 at -8) is above 0. Its own dynamic material instance gets `Intensity = 100 * fade` and
+`Opacity = fade` on a change: 100 and 1 are `001_A_MI2`'s own values. The parent `001_A_MM` lists only `EmissiveColor`
+and `WorldPositionOffset` as connected pins, so which of the two reaches the screen is not proven from the pak. Never on
+an engine map. `coop off` removes the component.
+
 ## Sandstorm
 
 `air/sand.lua` spawns `NS_A_AirThickDust_01` (`/Game/Art/FX/Enviroment/Common/`) and `NS_SandWind_01`
