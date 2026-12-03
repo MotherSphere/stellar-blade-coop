@@ -366,4 +366,46 @@ f.run.tick()
 refused('the kind is raid or none',1,'solo','boss')
 f.noid='Beta Seeds are paid and spent on a co-op save only'
 refused('co-op save only',1,'solo','raid')
+-- leave (world.raids' way out of SBO Xion): sprun back, no request, no start; left() true only Run.SETTLE s after
+-- returned=1. Outside SBO Xion nothing is asked and left() is true at once.
+f=fake()
+f.me=XION
+f.run.tick()
+ok,why=f.run.leave()
+assert(ok and why:find('leaves SBO Xion',1,true) and phase(f)=='xion' and not f.run.left(),why)
+ok,why=f.run.start(1)
+assert(not ok and why:find('under way',1,true),why)
+f.status=st({asks=1,verb='back',back='1',returned='1'})
+f.me=nil
+f.run.tick() f.run.tick()
+assert(not f.run.left() and phase(f)=='xion')
+f.now=Run.SETTLE f.run.tick()
+assert(f.run.left() and phase(f)=='idle' and f.request==nil)
+events(f,'ask sprun back')
+f=fake()
+f.run.tick()
+ok,why=f.run.leave()
+assert(ok and why:find('not in SBO Xion',1,true) and f.run.left() and phase(f)=='idle',why)
+events(f)
+-- leave refused: nothing asked, left() false
+f=fake()
+f.me=XION
+f.off=true
+ok,why=f.run.leave()
+assert(not ok and why:find('coop is off',1,true) and not f.run.left(),why)
+f.off=false f.slot=false
+ok,why=f.run.leave()
+assert(not ok and why:find('co-op save',1,true),why)
+f.slot=true f.status=SLOT
+ok,why=f.run.leave()
+assert(not ok and why:find('no sprun line',1,true),why)
+events(f)
+-- a refused sprun back ends the leave with left() false and the why in state()
+f=fake()
+f.me=XION
+f.run.tick()
+assert(f.run.leave())
+f.status=st({asks=1,verb='back',why='verb'})
+f.run.tick()
+assert(phase(f)=='idle' and not f.run.left() and f.run.state().why:find('refused',1,true),f.run.state().why)
 print('sp_run_test ok')

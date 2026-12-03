@@ -604,4 +604,59 @@ f.files[C]=CATALOGUE..'raid=1|0|10|5|1|1|0|Name A\n'
 f.now=6
 rs,why=f.e.raids()
 assert(rs==nil and why==NO_SBO,why)
+-- world.raids' view (sp_raid): points() this save's wallet; raid_pay and raid_spend through the one ledger, a key
+-- already done counts as done (the wallet total and the ledger's why); refused while busy or off a co-op save
+f=fake()
+assert(f.e.points()==50)
+assert(f.e.raid_spend('raidwarp2#100',10)==40 and f.wallet==40)
+local n,nw=f.e.raid_spend('raidwarp2#100',10)
+assert(n==40 and nw=='already bought' and f.wallet==40,tostring(nw))
+assert(f.e.raid_pay('raidback2#100',10)==50 and f.wallet==50)
+n,nw=f.e.raid_pay('raidback2#100',10)
+assert(n==50 and nw=='already paid' and f.wallet==50,tostring(nw))
+assert(f.e.raid_pay('raid2@2026-12-03#7656-2-1733-1',50)==100)
+assert(f.files[L]=='spend raidwarp2#100 10 50 done\npay raidback2#100 10 40 done\n'
+    ..'pay raid2@2026-12-03#7656-2-1733-1 50 50 done\n',f.files[L])
+for _,bad in ipairs({{'wt-1',3},{'raid 1',3},{'raid1#1\n',3},{'raid1#1',-1},{'raid1#1',1.5},{nil,3},
+    {'raid'..string.rep('1',80),3}}) do
+    ok,said=f.e.raid_pay(bad[1],bad[2])
+    assert(not ok and f.wallet==100,tostring(said))
+end
+ok,said=f.e.raid_spend('raidwarp1#1',0)
+assert(not ok and said=='the amount is a whole number of 1 or more' and f.wallet==100,tostring(said))
+f.trip=true
+ok,said=f.e.raid_spend('raidwarp1#1',10)
+assert(not ok and said=='a Survival Protocol trip is on' and f.wallet==100,said)
+f.trip=nil
+f.status='mod=x steamid=7656\n'
+ok,said=f.e.raid_pay('raid1#1',5)
+assert(not ok and said=='Beta Seeds are paid and spent on a co-op save only',said)
+n,nw=f.e.points()
+assert(n==nil and nw=='Beta Seeds are paid and spent on a co-op save only',nw)
+f.status='mod=x steamid=7656\nslot=coop index=2\n'
+f.export=nil
+n,nw=f.e.points()
+assert(n==nil and nw:find('Night Operation is off',1,true),nw)
+-- ledger_keys(prefix): this save's ledger lines whose key starts with prefix, any state; a file error refuses
+f=fake()
+f.files[L]='pay raid1@2026-12-03#100 25 50 done\nspend raidwarp1#100 10 40 pending\npay raid12@x#1 1 1 done\n'
+    ..'pay r1 40 50 done\n'
+local ks=assert(f.e.ledger_keys('raid1@'))
+assert(#ks==1 and ks[1].key=='raid1@2026-12-03#100' and ks[1].amount==25 and ks[1].state=='done'
+    and ks[1].kind=='pay')
+ks=f.e.ledger_keys('raid')
+assert(#ks==3 and ks[2].key=='raidwarp1#100' and ks[2].state=='pending' and ks[2].kind=='spend')
+assert(#f.e.ledger_keys('raid1%')==0,'A plain prefix, not a pattern')
+f.locked={[L]=true}
+ok,said=f.e.ledger_keys('raid')
+assert(not ok and said:find('not read',1,true),tostring(said))
+-- raid_result(run): sbo-result.txt's kind=raid result of that run ({tier, final, ended}), else nil
+f=fake()
+assert(f.e.raid_result('r1')==nil)
+f.files[R]=result({kind='raid',tier='4',final='0',ended='fail'})
+local rr=f.e.raid_result('r1')
+assert(rr.tier==4 and rr.final==false and rr.ended=='fail')
+assert(f.e.raid_result('r2')==nil)
+f.files[R]=result()
+assert(f.e.raid_result('r1')==nil,'Not a raid run')
 print('economy_test ok')

@@ -36,6 +36,7 @@ function Run.new(o)
     local drop=true -- coop-sp-request.txt is to go: at the Lua load (one a crash left) and after each run.
     local ended_at=nil -- The sprun line's asks when a trip of this Lua load ended: not taken up again by the tick.
     local said_drop=nil -- The last removal's why, logged once.
+    local out=false -- leave()'s way out of SBO Xion settled (left()).
 
     local function line() return Enemy.parse(o.status(),'sprun') end
     -- The native part's trip: 'run' (SB's entry returned 1, no way back asked yet), 'back' (SB's reload under way)
@@ -161,6 +162,33 @@ function Run.new(o)
         if t.phase~='start' then return false,t.why end
         return true,'Survival Protocol: tier '..tier..': SB saves the co-op save, then EVE travels to the arena',run
     end
+    -- world.raids' way out of SBO Xion (sp_raid's leave_xion): sprun back as start's, with no run after it. Outside
+    -- SBO Xion nothing is asked and left() is true at once. True and what happens, or false and why.
+    function self.leave()
+        out=false
+        local s=line()
+        if t.phase~='idle' or native(s) then return false,BUSY end
+        if o.off() then return false,'coop is off until the game restarts' end
+        local ok,why=o.slot('a raid')
+        if not ok then return false,why end
+        local me=o.me()
+        if not (me and me.map==XION) then
+            out=true
+            return true,'EVE is not in SBO Xion: nothing to leave'
+        end
+        if not s then return false,NO_LINE end
+        if s.state=='fault' then return false,'stopped by a fault this game run ('..tostring(s.where)..')' end
+        t={phase='idle',leave=true}
+        local asked,aw=ask('sprun back',Run.ANSWER)
+        if not asked then
+            t={phase='idle'}
+            return false,aw
+        end
+        t.phase='xion'
+        return true,'EVE leaves SBO Xion for the co-op save'
+    end
+    -- True once the last leave() brought EVE out of SBO Xion and Run.SETTLE s passed.
+    function self.left() return out end
     -- coop sp back, and the page's "Leave the run": the way back now. True and what happens, or false and why.
     function self.back()
         if t.phase=='idle' then
@@ -196,7 +224,10 @@ function Run.new(o)
                 t.home=o.clock()
                 o.log('EVE is back on the co-op save: the run starts in '..Run.SETTLE..' s')
             end
-            if o.clock()-t.home>=Run.SETTLE then start_now() end
+            if o.clock()-t.home<Run.SETTLE then return end
+            if not t.leave then return start_now() end
+            o.log('EVE is out of SBO Xion: the raid goes on')
+            t,out={phase='idle'},true
             return
         end
         if s and s.left=='1' then

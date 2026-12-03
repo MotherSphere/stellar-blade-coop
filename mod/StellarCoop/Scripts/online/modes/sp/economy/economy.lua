@@ -183,6 +183,59 @@ function Economy.new(o)
         if not id then return nil,index end
         return ledger(id,index).pay(key,amount)
     end)
+    -- world.raids' wallet (sp_raid's points): this co-op save's Beta Seeds, or nil and why.
+    function self.points()
+        local id,why=self.ids()
+        if not id then return nil,why end
+        return points()
+    end
+    -- world.raids' ledger lines (raid<tier>@<day>#<id> and raidback<tier>#<unix> paid, raidwarp<tier>#<unix> spent):
+    -- the new total; a key already done or pending gives the wallet total and the ledger's why (already paid or already
+    -- bought), so a retry counts as done. Else nil or false and why (Ledger.UNWRITTEN third, true on a file error).
+    local function raid_step(kind,least)
+        return guard(function(key,amount)
+            if type(key)~='string' or #key>80 or not key:match('^raid[%w@#%-]+$') then
+                return nil,'the key is raid followed by letters, digits, @, # or -'
+            end
+            if math.type(amount)~='integer' or amount<least then
+                return nil,'the amount is a whole number of '..least..' or more'
+            end
+            local nb=self.busy()
+            if nb then return nil,nb end
+            local id,index=self.ids()
+            if not id then return nil,index end
+            local total,why,mark=ledger(id,index)[kind](key,amount)
+            if total then return total end
+            if why=='already paid' or why=='already bought' then
+                local n,pw=points()
+                if n then return n,why end
+                return nil,pw
+            end
+            return nil,why,mark
+        end)
+    end
+    self.raid_pay=raid_step('pay',0)
+    self.raid_spend=raid_step('spend',1)
+    -- This save's ledger lines whose key starts with prefix (plain text), any state: {kind, key, amount, state} each.
+    -- Or false and why (true third on a file error).
+    self.ledger_keys=guard(function(prefix)
+        if type(prefix)~='string' then return nil,'the prefix is text' end
+        local id,index=self.ids()
+        if not id then return nil,index end
+        local out={}
+        for _,e in ipairs(Contract.ledger(read(ledger_name(id,index)))) do
+            if e.key:sub(1,#prefix)==prefix then
+                out[#out+1]={kind=e.kind,key=e.key,amount=e.amount,state=e.state}
+            end
+        end
+        return out
+    end)
+    -- sbo-result.txt's kind=raid result of that run: {tier, final, ended}, else nil. world.raids pays it.
+    function self.raid_result(run)
+        local text=o.sp_folder and files.read(o.sp_folder..'\\sbo-result.txt')
+        local r=text and Contract.result(text)
+        if r and r.run==run and r.kind=='raid' then return {tier=r.tier,final=r.final,ended=r.ended} end
+    end
     -- coop sp seeds
     function self.seeds()
         local id,why=self.ids()

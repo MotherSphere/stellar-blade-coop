@@ -11,9 +11,11 @@
 -- The spots (xion/spots.lua, export sp_spots): the cabinet and vending kiosk in SBO Xion open that page on its tier or
 -- shop rows (main/pass.lua shows their hint, main/keys.lua and main/input.lua take the press).
 -- The world export (sp_world): SP's world tier lines and their pay through this save's ledger, for fight.tiers.
+-- The raid export (sp_raid): SP's raid lines, the one ledger, the way out of SBO Xion and the arena trip, for
+-- world.raids.
 return {
 uses={'online.modes.nightop','online.lobby'},
-exports={'sp','sp_page','sp_spots','sp_world'},
+exports={'sp','sp_page','sp_spots','sp_world','sp_raid'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
@@ -90,6 +92,18 @@ M.sp_spots=require('online.modes.sp.xion.spots').new({
 -- SP trip or Night Operation's busy why).
 M.sp_world={installed=economy.installed,lines=economy.world,tiers=economy.tiers,pay=economy.world_pay,
     busy=economy.busy}
+-- world.raids' view: list() SP's raid lines or nil and why; points() the wallet or nil and why; keys(prefix) the
+-- ledger lines of that key prefix; pay and spend(key, amount) through the one ledger (a key already done gives the
+-- total and already paid or bought); busy() as sp_world's; leave_xion() and left() the way out of SBO Xion; arena(tier)
+-- SP's raid trip: its run id, or nil and why; result(run id) SP's kind=raid result of that run or nil.
+M.sp_raid={list=economy.raids,points=economy.points,keys=economy.ledger_keys,pay=economy.raid_pay,
+    spend=economy.raid_spend,busy=economy.busy,leave_xion=run.leave,left=run.left,
+    arena=function(tier)
+        local ok,why,id=run.start(tier,'solo','raid')
+        if not ok then return nil,why end
+        return id,why
+    end,
+    result=economy.raid_result}
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,
 }
