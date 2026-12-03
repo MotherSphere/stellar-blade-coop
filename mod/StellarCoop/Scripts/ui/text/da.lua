@@ -491,7 +491,7 @@ return {
                 move_hold='Hold: Flyt lys',
                 save_preset='Gem forvalg',preset_saved='%s gemt',
                 fav='Favorit',preview='Lav forhåndsvisning',snap='Tag billede',cancel='Annuller',select='Vælg',back='Tilbage',
-                letter='Skift bogstav',value='Skift værdi'}},
+                letter='Skift bogstav',value='Skift værdi',apply='Anvend'}},
         tabs={presets='Forvalg',head='Hoved',torso='Overkrop',arms='Arme',hips='Hofter',intimate='Intimt',legs='Ben',body='Krop',
             colour='Farve',weapon='Våben',full='Hel dragt'},
         slots={Face='Ansigt',Hair='Hår',Ponytail='Hestehale',Ears='Ører',Eyes='Øjne',Makeup='Makeup',

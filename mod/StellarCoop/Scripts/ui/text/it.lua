@@ -509,7 +509,7 @@ return {
                 move_hold='Tieni: Sposta luce',
                 save_preset='Salva preset',preset_saved='%s salvato',
                 fav='Preferito',preview='Crea anteprima',snap='Scatta foto',cancel='Annulla',select='Seleziona',back='Indietro',
-                letter='Cambia lettera',value='Cambia valore'}},
+                letter='Cambia lettera',value='Cambia valore',apply='Applica'}},
         tabs={presets='Preset',head='Testa',torso='Busto',arms='Braccia',hips='Fianchi',intimate='Intimo',legs='Gambe',body='Corpo',
             colour='Colore',weapon='Arma',full='Outfit completo'},
         slots={Face='Viso',Hair='Capelli',Ponytail='Coda di cavallo',Ears='Orecchie',Eyes='Occhi',Makeup='Trucco',

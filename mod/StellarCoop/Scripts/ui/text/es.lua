@@ -505,7 +505,7 @@ return {
                 move_hold='Mantén: Mover luz',
                 save_preset='Guardar preajuste',preset_saved='%s guardado',
                 fav='Favorito',preview='Crear vista previa',snap='Hacer foto',cancel='Cancelar',select='Seleccionar',back='Atrás',
-                letter='Cambiar letra',value='Cambiar valor'}},
+                letter='Cambiar letra',value='Cambiar valor',apply='Aplicar'}},
         tabs={presets='Preajustes',head='Cabeza',torso='Torso',arms='Brazos',hips='Caderas',intimate='Íntimo',legs='Piernas',body='Cuerpo',
             colour='Color',weapon='Arma',full='Traje completo'},
         slots={Face='Cara',Hair='Pelo',Ponytail='Coleta',Ears='Orejas',Eyes='Ojos',Makeup='Maquillaje',

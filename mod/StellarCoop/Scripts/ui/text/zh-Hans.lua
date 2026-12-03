@@ -402,7 +402,7 @@ return {
                 move_hold='按住：移动灯光',
                 save_preset='保存预设',preset_saved='已保存%s',
                 fav='收藏',preview='制作预览',snap='拍摄',cancel='取消',select='选择',back='返回',
-                letter='更改字母',value='更改数值'}},
+                letter='更改字母',value='更改数值',apply='应用'}},
         tabs={presets='预设',head='头部',torso='躯干',arms='手臂',hips='臀部',intimate='私密',legs='腿部',body='身体',colour='颜色',weapon='武器',
             full='整套服装'},
         slots={Face='脸',Hair='头发',Ponytail='马尾',Ears='耳朵',Eyes='眼睛',Makeup='妆容',FaceTattoo='面部纹身',

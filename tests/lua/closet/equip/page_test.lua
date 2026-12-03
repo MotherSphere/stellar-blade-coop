@@ -678,8 +678,9 @@ return run('page', {
         eq(count(s.logs, 'equip: Presets hint letter clicked (right)'), 1)
     end,
     -- B21 (sweep of 519a5db9): the Colour & options page (EVE's, a comrade's), the Shape page and a Yes/No page over
-    -- them showed no hints. The outfit page shows Change value, Select and Back; the Shape page Change value and Back;
-    -- the Yes/No page Select and Back. Each hint's click does its word; the hints are built once while a page stays.
+    -- them showed no hints. The outfit page shows Change value, Select and Back (and Apply on a piece's page: F, Y;
+    -- not on Global colours alone); the Shape page Change value and Back; the Yes/No page Select and Back. Each hint's
+    -- click does its word; the hints are built once while a page stays.
     customize_pages_show_value_select_and_back = function()
         local h = T.en.closet.equip.hints
         local function hint(s, id) for _, x in ipairs(s.hint_line or {}) do if x.id == id then return x end end end
@@ -699,8 +700,9 @@ return run('page', {
         eq(hint(s, 'value'), nil, 'no page: no Change value')
         eq(p.key('right'), true) eq(opened(s)[1], 'open_outfit')
         p.tick()
-        -- The hint line is drawn right to left: Back, Select, Change value in reading order.
-        eq(ids(s), 'back select value', 'the Colour & options page')
+        -- The hint line is drawn right to left: Back, Select, Apply, Change value in reading order.
+        eq(ids(s), 'back select apply value', 'the Colour & options page')
+        same(hint(s, 'apply'), {h.apply, 'None', key = 'F', id = 'apply'}, "F's square key icon")
         same(hint(s, 'value'), {'Left Right  ' .. h.value, 'None', id = 'value'})
         same(hint(s, 'select'), {h.select, 'None', key = 'Enter', id = 'select'})
         same(hint(s, 'back'), {h.back, 'None', key = 'Escape', text = 'Esc', id = 'back'})
@@ -708,13 +710,15 @@ return run('page', {
         p.tick() eq(s.hint_line[1], first, 'the same hint tables a frame later')
         s.pad_dev = true; p.tick()
         same(hint(s, 'value'), {h.value, 'UI_DPad_Left', 'UI_DPad_Right', id = 'value'})
-        same(hint(s, 'back'), {h.back, 'Negative', id = 'back'}); s.pad_dev = false; p.tick()
+        same(hint(s, 'back'), {h.back, 'Negative', id = 'back'})
+        same(hint(s, 'apply'), {h.apply, 'UI_FaceButton_Top', id = 'apply'}, "the pad's Y glyph")
+        s.pad_dev = false; p.tick()
         s.K.at = 'rgb:primary:r'
         local n = #s.K.navs
         click(s, p, 'value') eq(s.K.navs[n + 1], 'right', 'a left click: the next value')
         click(s, p, 'value', 'right') eq(s.K.navs[n + 2], 'left', 'a right click: the one before')
         click(s, p, 'select') eq(s.K.navs[n + 3], 'select', 'a click on Select: the row pressed')
-        eq(count(s.logs, 'equip: page hints: value select back'), 1, 'one line a change')
+        eq(count(s.logs, 'equip: page hints: value apply select back'), 1, 'one line a change')
         eq(count(s.logs, 'equip: page hint value clicked (right)'), 1)
         eq(click(s, p, 'back'), true) eq(p.showing(), false, 'a click on Back closes the page')
         p.tick() eq(hint(s, 'value'), nil, 'off the page')
@@ -5188,6 +5192,123 @@ return run('page', {
         end)
         Fits.PACKS = was
         ok(good, why)
+    end,
+    -- Apply (game check of 7ad8692d: on SB's own Poppin' Twin Tails tile the Colour & options set Part 2 Off and the
+    -- colours; after Back the salon showed the hair without them): pad Y, the F key and a click on its hint close the
+    -- page and wear its hair, SB's own tile as its stock hair fit, the worn marks set (salon.mark). Back wears nothing:
+    -- the look from before stays. A tile already worn keeps its options: no wear again, no reset.
+    salon_apply_wears_the_hair_by_pad_key_and_click = function()
+        local Fits = require('closet.fits')
+        local was = Fits.PACKS
+        local packs = {}
+        for k, v in pairs(was or {}) do packs[k] = v end
+        packs['SB.HR_Poppin'] = {Slot = 'Hair', Origin = 'original', Mesh = '/Game/P.P',
+            Pieces = {{Slot = 'Hair', Name = 'Poppin'}}}
+        Fits.PACKS = packs
+        local line = 'equip: Apply on a Colour & options page: the page closed, its piece worn with the options shown'
+        local function apply_hint(s)
+            for _, x in ipairs(s.hint_line or {}) do if x.id == 'apply' then return x end end
+        end
+        local good, why = pcall(function()
+            for _, how in ipairs({'pad', 'key', 'click'}) do
+                local p, s, L, S = make({FullOutfit = 'x'})
+                L.kind = nil; S.up = true; S.tile = {ItemAlias = 'HR_Poppin'}; p.tick()
+                eq(p.sorting(), false, how .. ': no page, F is the salon\'s Colour & options')
+                eq(p.pad('refresh'), true) eq(opened(s)[2], 'SB.HR_Poppin', how)
+                p.tick()
+                ok(apply_hint(s), how .. ': the Apply hint')
+                local word = T.en.closet.equip.hints.apply
+                s.pad_dev = true; p.tick()
+                same(apply_hint(s), {'Y  ' .. word, 'None', id = 'apply'}, how .. ": the salon's pad hint is text")
+                s.pad_dev = false; p.tick()
+                same(apply_hint(s), {word, 'None', key = 'F', id = 'apply'}, how .. ": F's square key icon")
+                eq(p.sorting(), true, how .. ": F reaches the page (main/keys.lua's F)")
+                local marks = S.marks
+                if how == 'pad' then eq(p.pad('refresh'), true, how)
+                elseif how == 'key' then eq(p.key('refresh'), true, how)
+                else s.hint_hover = 'apply'; eq(p.click('left'), true, how); s.hint_hover = nil end
+                eq(p.showing(), false, how .. ': the page closed')
+                eq(#s.wears, 1, how .. ': one wear')
+                same(map(s.wears[1]), {FullOutfit = 'x', Hair = 'SB.HR_Poppin'}, how .. ': the stock hair worn')
+                ok(S.marks > marks, how .. ': the worn marks set')
+                eq(held(s), 1, how .. ": SB's action of that press held for DROP s")
+                eq(count(s.logs, line), 1, how .. ': one line')
+            end
+            -- Back: nothing worn, the look from before.
+            local p, s, L, S = make({FullOutfit = 'x'})
+            L.kind = nil; S.up = true; S.tile = {ItemAlias = 'HR_Poppin'}; p.tick()
+            p.pad('refresh') eq(p.showing(), true)
+            eq(p.pad('back'), true) eq(p.showing(), false) eq(#s.wears, 0, 'Back: no wear')
+            same(map(s.worn), {FullOutfit = 'x'}, 'Back: the look from before')
+            -- Our tile already worn: Apply closes the page, no wear again, its options never reset.
+            local resets = 0
+            local function reset() resets = resets + 1 end
+            local q, t, M, R2 = make({FullOutfit = 'x', Hair = 'h2'}, nil,
+                {options = {off = reset, reset = reset, variant = function() return 1 end}})
+            M.kind = nil; R2.up = true; R2.sel = row('pack:h2'); q.tick()
+            q.key('refresh') eq(q.showing(), true, 'the worn tile\'s page')
+            eq(q.key('refresh'), true) eq(q.showing(), false, 'Apply closes it')
+            eq(#t.wears, 0, 'worn already: no wear again') eq(resets, 0, 'its options kept')
+            eq(R2.sel.Equiped, true, 'its worn mark')
+        end)
+        Fits.PACKS = was
+        ok(good, why)
+    end,
+    -- The other Colour & options pages with a piece get the same Apply (Y): a region page's piece (the region page
+    -- again, the piece worn and marked), SB's Nano Suit list's custom row, its Earring list's pack earring, a comrade's
+    -- outfit (the comrade's closet choice, never EVE's) and a Custom list row (the Custom list again; the Y press is
+    -- no sort step for DROP s). A Global colours page alone (an SB suit row) has no Apply: its colours are live.
+    apply_on_every_colour_page_with_a_piece = function()
+        -- A region page's piece.
+        local p, s, _, _, _, _, R = on_button({}, 'head')
+        p.pad('select')
+        R.sel = {id = 'Glasses:g', slot = 'Glasses', fit = 'g'}; p.tick()
+        eq(p.key('right'), true) eq(opened(s)[2], 'g')
+        eq(p.pad('refresh'), true)
+        eq(R.up, true, 'the Head page again') same(map(s.wears[#s.wears]), {Glasses = 'g'}, 'the piece worn')
+        same(R.marked, {'Glasses', 'g'}, 'its worn mark')
+        -- SB's Nano Suit list: our custom row.
+        local q, t, L = make({FullOutfit = 'x'})
+        local r = L.on('custom:y'); q.tick()
+        q.key('right') eq(opened(t)[2], 'y')
+        eq(q.pad('refresh'), true) eq(q.showing(), false)
+        same(map(t.wears[#t.wears]), {FullOutfit = 'y'}, 'the suit worn') eq(r.Equiped, true, 'its worn mark')
+        -- SB's Earring list: our pack earring.
+        local e, es, EL = make({FullOutfit = 'x'})
+        EL.kind = 'earring'
+        local er = EL.on('custom:e'); e.tick()
+        e.key('right') eq(opened(es)[2], 'e')
+        eq(e.key('refresh'), true) eq(e.showing(), false)
+        same(map(es.wears[#es.wears]), {FullOutfit = 'x', EarringL = 'e'}, 'the earring worn')
+        eq(er.Equiped, true, 'its worn mark')
+        -- Adam's outfit: his closet choice on the studio, EVE's look untouched.
+        local a, as, AL, _, AST = make({FullOutfit = 'x'})
+        AL.kind = 'adam'
+        AL.on('custom:y'); a.tick()
+        a.key('right') eq(opened(as)[4], 'adam')
+        eq(a.pad('refresh'), true) eq(a.showing(), false)
+        eq(AST.worn.adam, 'y', "Adam's choice") eq(#as.wears, 0, 'never on EVE')
+        -- An SB suit row: Global colours alone, no Apply (Y is taken, the page stays).
+        local g, gs, GL = make({FullOutfit = 'x'})
+        GL.sb(); g.tick()
+        g.key('right') eq(opened(gs)[2], nil) g.tick()
+        for _, x in ipairs(gs.hint_line or {}) do ok(x.id ~= 'apply', 'no Apply hint on Global colours') end
+        eq(g.sorting(), false, 'F stays SB\'s there') eq(g.pad('refresh'), true) eq(g.showing(), true, 'Y: nothing')
+        eq(#gs.wears, 0)
+        -- A Custom list row: the Custom list again, the row worn; the Y press counted by the top hold is no sort step.
+        local c, cs, CL, _, _, _, CR = make({FullOutfit = 'y'})
+        CL.sort = 0; CL.sb(); c.tick() CL.sort = 1; c.tick() CL.sort = 0; c.tick()
+        eq(c.sort(), 'custom')
+        cs.now = cs.now + EquipPage.TOP_SETTLE + 0.01
+        CR.sel = {id = 'custom:x', fit = 'x', slot = 'FullOutfit'}; c.tick()
+        eq(c.key('right'), true) eq(opened(cs)[2], 'x')
+        eq(c.pad('refresh'), true)
+        eq(c.sort(), 'custom', 'the Custom list again') same(map(cs.wears[#cs.wears]), {FullOutfit = 'x'}, 'worn')
+        same(CR.marked, {'FullOutfit', 'x'}, 'its worn mark')
+        cs.top_n = 1; c.tick()
+        eq(c.sort(), 'custom', 'the Y of the Apply: no sort step')
+        cs.now = cs.now + EquipPage.DROP + 0.01; cs.top_n = 1; c.tick()
+        eq(c.sort(), 'stock', 'a later Y steps the sort again')
     end,
     -- Perf round 5: SB's salon tile under the cursor is matched to its hair fit once a read (cur), not each frame.
     a_salon_tile_is_matched_once_a_read = function()

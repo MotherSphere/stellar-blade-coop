@@ -502,7 +502,7 @@ return {
                 move_hold='Tut: Işığı taşı',
                 save_preset='Hazır ayarı kaydet',preset_saved='%s kaydedildi',
                 fav='Favori',preview='Önizleme oluştur',snap='Fotoğraf çek',cancel='İptal',select='Seç',back='Geri',
-                letter='Harfi değiştir',value='Değeri değiştir'}},
+                letter='Harfi değiştir',value='Değeri değiştir',apply='Uygula'}},
         tabs={presets='Hazır ayarlar',head='Baş',torso='Gövde',arms='Kollar',hips='Kalça',intimate='Mahrem',legs='Bacaklar',body='Vücut',
             colour='Renk',weapon='Silah',full='Tüm kıyafet'},
         slots={Face='Yüz',Hair='Saç',Ponytail='At kuyruğu',Ears='Kulaklar',Eyes='Gözler',Makeup='Makyaj',

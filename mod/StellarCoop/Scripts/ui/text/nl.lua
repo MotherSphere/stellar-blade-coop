@@ -501,7 +501,7 @@ return {
                 move_hold='Vasthouden: Licht verplaatsen',
                 save_preset='Voorkeuze opslaan',preset_saved='%s opgeslagen',
                 fav='Favoriet',preview='Voorbeeld maken',snap='Foto maken',cancel='Annuleren',select='Selecteren',back='Terug',
-                letter='Letter wijzigen',value='Waarde wijzigen'}},
+                letter='Letter wijzigen',value='Waarde wijzigen',apply='Toepassen'}},
         tabs={presets='Voorkeuzes',head='Hoofd',torso='Romp',arms='Armen',hips='Heupen',intimate='Intiem',legs='Benen',body='Lichaam',
             colour='Kleur',weapon='Wapen',full='Hele outfit'},
         slots={Face='Gezicht',Hair='Haar',Ponytail='Paardenstaart',Ears='Oren',Eyes='Ogen',Makeup='Make-up',

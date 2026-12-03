@@ -97,8 +97,12 @@
 --     hover rules then show the look again. An online page that turned itself off closes the stack the same way (one
 --     line). Each page shows Back (B, Esc), Select (A, Enter) but on the Shape page, and Change value (D-pad Left
 --     and Right, the arrows) on the Colour and options and Shape pages; a click on each does its word (B21,
---     presets_hints, page_hint). forget and stop close it; stop also takes its canvas (the master root's child its build added) out of the
---     master.
+--     presets_hints, page_hint). A Colour and options page with a piece (a pack or stock fit: a region page's piece,
+--     a Custom list row, a salon tile with SB's own as its stock hair fit, an earring, a Nano Suit or comrade outfit)
+--     also shows Apply (pad Y, F, a click on its hint; pace.apply): the page closes as Back does, then the piece is
+--     worn with the options shown, as Select wears it, its worn mark set. Back alone wears nothing (the look from
+--     before the page). A Global colours page alone has none: its colours are live. forget and stop close it; stop
+--     also takes its canvas (the master root's child its build added) out of the master.
 --   Our Exterior buttons (closet/equip/buttons.lua, ticked with the list): while one has the focus the hold is 3 (pick:
 --     SB's Confirm would open its Nano Suit list; its Cancel leaves the grid as from SB's own buttons). Select on it
 --     (pad A, Enter, Space) or a left click on the button under the mouse (at the click or at the last frame's read:
@@ -1379,8 +1383,9 @@ function EquipPage.new(o)
             end
         end
     end
-    local function open(how,from,same)
-        local e={how=how,from=from,same=same}
+    -- apply: the Colour & options page's Apply (pace.apply), nil on every other page.
+    local function open(how,from,same,apply)
+        local e={how=how,from=from,same=same,apply=apply}
         local top=stack[#stack]
         if not top or top.region then
             local m=host()
@@ -2322,13 +2327,16 @@ function EquipPage.new(o)
             local row=region.selected()
             if not region_options(row) then return false end
             local fit,look=row.fit,region_look(row)
-            return open(function() pm.open_outfit(fit,look) end,row.id)
+            return open(function() pm.open_outfit(fit,look) end,row.id,nil,
+                function() if not pace.on(fit) then region_select(row,true) end end)
         end
         if custom_only() then -- A custom outfit row of the Custom list: its Colour and options page over it.
             local row=region.selected()
             if not (row and row.fit) then return false end
             local fit,look=row.fit,with(worn(),row,sort_kind or 'suit')
-            return open(function() pm.open_outfit(fit,look) end,row.id,true)
+            -- Select on a worn Custom row takes it off: Apply wears only one not worn.
+            return open(function() pm.open_outfit(fit,look) end,row.id,true,
+                function() if not pace.on(fit) then region_select(row,true) end end)
         end
         -- Any hair tile in the Hair Salon (salon_row): its options page (Global colours on top, its hair options and
         -- parts), its parts read first (closet/head/parts.lua).
@@ -2337,7 +2345,11 @@ function EquipPage.new(o)
             if not row then return false end
             if o.read_parts then pcall(o.read_parts,row.fit) end
             local fit,look=row.fit,with(worn(),row,'hair')
-            return open(function() pm.open_outfit(fit,look) end,row.id,true)
+            -- SB's own tile: its stock hair fit worn by the closet, so its options reach the world EVE.
+            return open(function() pm.open_outfit(fit,look) end,row.id,true,function()
+                if not pace.on(fit) then o.closet.wear(with(worn(),row,'hair')) end
+                mark_worn(salon,'hair')
+            end)
         end
         if not (cur and cur.target==list) then return false end
         local row=cur.row
@@ -2353,13 +2365,41 @@ function EquipPage.new(o)
         -- the earring worn with the look on the studio. SB's own row (no row of ours) has none.
         if cur.kind=='earring' and row and row.fit then
             local fit,look=row.fit,with(worn(),row,'earring')
-            return open(function() pm.open_outfit(fit,look) end,row.id,true)
+            return open(function() pm.open_outfit(fit,look) end,row.id,true,function()
+                if not pace.on(fit) then o.closet.wear(with(worn(),row,'earring')) end
+                mark_worn(list,'earring')
+            end)
         end
         if not (has_options(row) and dressed) then return false end
         -- A comrade's outfit's options page uses that outfit alone on the studio's comrade: never mixed into EVE's.
         local look=who and {{fit=row.fit}} or with(worn(),row,'suit')
         local fit=row.fit
-        return open(function() pm.open_outfit(fit,look,who) end,row.id,true)
+        return open(function() pm.open_outfit(fit,look,who) end,row.id,true,function()
+            if who then -- The comrade's closet choice, as Select makes it (never EVE's).
+                if studio.comrade_worn(who)~=fit then studio.comrade_wear(who,fit) end
+            elseif not pace.on(fit) then o.closet.wear(with(worn(),row,'suit')) end
+            mark_worn(list,who or 'suit')
+        end)
+    end
+    -- fit worn by EVE now (its options then show live: the options layer writes every worn outfit).
+    function pace.on(fit)
+        for _,x in ipairs(worn()) do if x.fit==fit then return true end end
+        return false
+    end
+    -- Apply on the Colour & options page (Y, F, a click on its hint; game check of 7ad8692d: the salon's options were
+    -- gone after Back, the hair not worn): the page closes as Back does, then its piece is worn with the options shown,
+    -- as Select wears it (the kept look and coop-closet.txt as any wear), its worn mark on its row or tile. A piece
+    -- already worn shows them live: the page only closes. nil: no Apply on the page on top (a Global colours page, the
+    -- Shape, Presets and Yes/No pages). The Y press's SB sort count is dropped for DROP s (the Custom list under it).
+    function pace.apply()
+        local e=stack[#stack]
+        if not (e and e.apply) then return nil end
+        local wear=e.apply
+        back()
+        pace.top_drop=clock()+EquipPage.DROP
+        wear()
+        why('apply','Apply on a Colour & options page: the page closed, its piece worn with the options shown')
+        return true
     end
     -- The Colour & options hint shows: no closet page, our Nano Suit row or hair tile with options under the cursor
     -- (colour() opens its page).
@@ -2452,8 +2492,12 @@ function EquipPage.new(o)
 
     function self.shown() return up end
     function self.in_salon() return salon.shown() end
-    -- A region page with a sort shows alone (main/keys.lua's F then steps it). No engine call.
-    function self.sorting() local e=region_view() and stack[1]; return e and sortable(e.region) or false end
+    -- F is the page's (main/keys.lua's F then sends refresh): a region page with a sort shown alone (its sort step) or
+    -- a page with an Apply on top (pace.apply). No engine call.
+    function self.sorting()
+        local e=region_view() and stack[1]
+        return e and sortable(e.region) or stack[#stack]~=nil and stack[#stack].apply~=nil
+    end
     function self.showing() return #stack>0 end
     -- The rows' filter (closet/equip/rows.lua) for SB's list: 'stock' in the Stock sort, else 'all' (the Custom sort's
     -- rows are in the closet's own list).
@@ -2466,10 +2510,11 @@ function EquipPage.new(o)
         asked=n
         send(level())
     end
-    -- A word while a closet page shows: back pops one level; select, up, down, left and right are the page's; the
-    -- others are taken and do nothing.
+    -- A word while a closet page shows: back pops one level; select, up, down, left and right are the page's; refresh
+    -- (Y, F) is the Colour & options page's Apply; the others are taken and do nothing.
     local function paged(word)
         if word=='back' then return back() end
+        if word=='refresh' then pace.apply(); return true end
         if word=='select' or word=='up' or word=='down' or word=='left' or word=='right' then return nav(word) end
         return true
     end
@@ -2543,11 +2588,15 @@ function EquipPage.new(o)
         if not (h and h.select and h.back) then return nil end
         local pad=(o.pad_device and o.pad_device()) and true or false
         local kind=stack[#stack].region==nil and pm.kind and pm.kind() or nil
-        -- Built once a change of words, device or page kind: no garbage a frame while a page stays open.
+        local ap=kind=='outfit' and stack[#stack].apply~=nil and h.apply~=nil -- Apply (pace.apply): Y, F.
+        -- In the salon the pad's Apply is text, as its Colour & options hint (game check of aae42b6a: there
+        -- UI_FaceButton_Top drew F beside its glyph).
+        local sal=ap and pad and salon.shown() or false
+        -- Built once a change of words, device, page kind or Apply: no garbage a frame while a page stays open.
         local c=pace.ph
-        if c and c.h==h and c.pad==pad and c.kind==kind then return c.items end
+        if c and c.h==h and c.pad==pad and c.kind==kind and c.ap==ap and c.sal==sal then return c.items end
         local out={}
-        c={h=h,pad=pad,kind=kind,items=out}
+        c={h=h,pad=pad,kind=kind,ap=ap,sal=sal,items=out}
         pace.ph=c
         if (kind=='outfit' or kind=='shape') and h.value then
             out[#out+1]=pad and {h.value,'UI_DPad_Left','UI_DPad_Right',id='value'}
@@ -2556,6 +2605,10 @@ function EquipPage.new(o)
         if kind=='name' and h.letter then
             out[#out+1]=pad and {h.letter,'UI_DPad_Left','UI_DPad_Right',id='letter'}
                 or {'Left Right  '..h.letter,'None',id='letter'}
+        end
+        if ap then
+            out[#out+1]=sal and {'Y  '..h.apply,'None',id='apply'} or pad and {h.apply,'UI_FaceButton_Top',id='apply'}
+                or {h.apply,'None',key='F',id='apply'}
         end
         if kind~='shape' then
             out[#out+1]=pad and {h.select,'Positive',id='select'} or {h.select,'None',key='Enter',id='select'}
@@ -2571,7 +2624,7 @@ function EquipPage.new(o)
     -- A click on a Presets hint: its word, true when taken, nil when h is none of them. counted: the click came from
     -- left_clicks (on a page the bind's own click is then left to it).
     local function page_hint(h,button,counted_click)
-        if not presets_on() or not (h=='select' or h=='back' or h=='letter' or h=='value') then return nil end
+        if not presets_on() or not (h=='select' or h=='back' or h=='letter' or h=='value' or h=='apply') then return nil end
         local on_page=stack[#stack].region==nil -- A page of page_model on top (else the Presets list).
         if on_page and button=='left' and clicks_counted and not counted_click then return true end
         local what=stack[1].region=='presets' and 'Presets' or 'page'
@@ -2585,6 +2638,7 @@ function EquipPage.new(o)
             return back()
         end
         if h=='back' then return back() end
+        if h=='apply' then pace.apply(); return true end
         if on_page then return nav('select') end
         return region_select()
     end
@@ -3200,6 +3254,7 @@ function EquipPage.new(o)
                 local n=o.top_presses() or 0
                 if clock()-top_at<EquipPage.TOP_SETTLE then n=0 end -- Read and dropped: no press of the user yet.
                 if #stack>0 and not custom_only() then n=0 end -- A closet page over the Custom list: not a step.
+                if clock()<(pace.top_drop or -math.huge) then n=0 end -- The Y press of an Apply: not a step.
                 for _=1,math.min(n,2) do if sort then sort_step('top hold presses '..n) end end
             end
             -- B21: a hint whose hover started after a click that found none acts once for that click.

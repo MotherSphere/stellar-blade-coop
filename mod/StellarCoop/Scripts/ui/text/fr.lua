@@ -509,7 +509,7 @@ return {
                 move_hold='Maintenir : Déplacer la lumière',
                 save_preset='Enregistrer un préréglage',preset_saved='%s enregistré',
                 fav='Favori',preview='Créer un aperçu',snap='Prendre la photo',cancel='Annuler',select='Sélectionner',back='Retour',
-                letter='Changer de lettre',value='Changer la valeur'}},
+                letter='Changer de lettre',value='Changer la valeur',apply='Appliquer'}},
         tabs={presets='Préréglages',head='Tête',torso='Torse',arms='Bras',hips='Hanches',intimate='Intime',legs='Jambes',body='Corps',
             colour='Couleur',weapon='Arme',full='Tenue complète'},
         slots={Face='Visage',Hair='Cheveux',Ponytail='Queue de cheval',Ears='Oreilles',Eyes='Yeux',Makeup='Maquillage',

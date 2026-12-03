@@ -517,7 +517,7 @@ return {
                 move_hold='Halten: Licht bewegen',
                 save_preset='Vorlage speichern',preset_saved='%s gespeichert',
                 fav='Favorit',preview='Vorschau erstellen',snap='Bild aufnehmen',cancel='Abbrechen',select='Auswählen',back='Zurück',
-                letter='Buchstabe ändern',value='Wert ändern'}},
+                letter='Buchstabe ändern',value='Wert ändern',apply='Anwenden'}},
         tabs={presets='Vorlagen',head='Kopf',torso='Torso',arms='Arme',hips='Hüfte',intimate='Intim',legs='Beine',body='Körper',
             colour='Farbe',weapon='Waffe',full='Ganzes Outfit'},
         slots={Face='Gesicht',Hair='Haare',Ponytail='Pferdeschwanz',Ears='Ohren',Eyes='Augen',Makeup='Make-up',

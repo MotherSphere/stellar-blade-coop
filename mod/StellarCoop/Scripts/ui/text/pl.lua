@@ -495,7 +495,7 @@ return {
                 move_hold='Przytrzymaj: Przesuń światło',
                 save_preset='Zapisz preset',preset_saved='Zapisano: %s',
                 fav='Ulubione',preview='Utwórz podgląd',snap='Zrób zdjęcie',cancel='Anuluj',select='Wybierz',back='Wstecz',
-                letter='Zmień literę',value='Zmień wartość'}},
+                letter='Zmień literę',value='Zmień wartość',apply='Zastosuj'}},
         tabs={presets='Presety',head='Głowa',torso='Tułów',arms='Ręce',hips='Biodra',intimate='Intymne',legs='Nogi',body='Ciało',
             colour='Kolor',weapon='Broń',full='Cały strój'},
         slots={Face='Twarz',Hair='Włosy',Ponytail='Kucyk',Ears='Uszy',Eyes='Oczy',Makeup='Makijaż',

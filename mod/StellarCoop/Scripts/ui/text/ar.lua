@@ -476,7 +476,7 @@ return {
                 move_hold='اضغط باستمرار: تحريك الإضاءة',
                 save_preset='حفظ إعداد مسبق',preset_saved='تم حفظ %s',
                 fav='مفضل',preview='إنشاء معاينة',snap='التقاط الصورة',cancel='إلغاء',select='اختيار',back='رجوع',
-                letter='تغيير الحرف',value='تغيير القيمة'}},
+                letter='تغيير الحرف',value='تغيير القيمة',apply='تطبيق'}},
         tabs={presets='إعدادات مسبقة',head='الرأس',torso='الجذع',arms='الذراعان',hips='الوركان',intimate='الحميمية',legs='الساقان',
             body='الجسم',colour='اللون',weapon='السلاح',full='الزي كاملًا'},
         slots={Face='الوجه',Hair='الشعر',Ponytail='ذيل الحصان',Ears='الأذنان',Eyes='العينان',Makeup='المكياج',
