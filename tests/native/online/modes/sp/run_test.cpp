@@ -341,7 +341,7 @@ int main() {
   assert(run_step(Trip::started, saw, 0, kInGame, 7, false) == Trip::left); // The run dropped before the arena.
   assert(run_step(Trip::arrived, saw, 1, kInGame, kPlaying, true) == Trip::arrived);
   assert(run_step(Trip::arrived, saw, 0, kInGame, kPlaying, true) == Trip::left); // SB's own exit.
-  for (Trip t : {Trip::idle, Trip::saving, Trip::back, Trip::returned, Trip::left}) // Our own six writes are no leave.
+  for (Trip t : {Trip::idle, Trip::saving, Trip::back, Trip::returned, Trip::left}) // Our own nine writes are no leave.
     assert(run_step(t, saw, 0, kInGame, kPlaying, true) == t);
   using Step = coop::sbo::ReloadWatch::Step;
   assert(back_step(Step::wait, 1) == Trip::back);

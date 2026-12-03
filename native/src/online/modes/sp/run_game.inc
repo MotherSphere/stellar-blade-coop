@@ -250,7 +250,7 @@ __declspec(noinline) bool sprun_start(sprun::Why &why) {
   sprun_publish();
   return why = al == 1 ? sprun::Why::none : sprun::Why::game, true;
 }
-// coop sp back: the plan for this trip state, then from a run the six writes (run.h) and SB's reload, or out of SBO
+// coop sp back: the plan for this trip state, then from a run the nine writes (run.h) and SB's reload, or out of SBO
 // Xion the reload alone, in this frame.
 __declspec(noinline) sprun::Why sprun_back() {
   const uintptr_t client = sprun_global(travel::kClientAt);
@@ -264,10 +264,15 @@ __declspec(noinline) sprun::Why sprun_back() {
     *reinterpret_cast<uint8_t *>(client + sbo::kBc) = 0;           // +0x3688 = 0 (0x141ce46cf).
     *reinterpret_cast<uint8_t *>(client + sprun::kRetry) = 0;      // +0x36f0 = 0 (StartLobby's gate 0x141cca6dd).
     *reinterpret_cast<uint16_t *>(client + sprun::kStep) = 0x0003; // Word +0x3696 = 3 (0x141cdaadd).
+    *reinterpret_cast<int32_t *>(client + sprun::kCount) = 0;      // +0xa4 = 0 (0x141cdaaeb).
+    if (const uintptr_t holder = sprun_global(sprun::kCountHolder); game::plausible(holder))
+      *reinterpret_cast<int32_t *>(holder + sprun::kHolderCount) = 0; // [0x1470373c8]+0xe4 = 0 (0x141cdaaf6).
     *reinterpret_cast<int32_t *>(client + sprun::kNgCopy) = 0;     // +0x3b90 = 0 (0x141cdaafc).
     *reinterpret_cast<uint8_t *>(client + sprun::kLoadout) = 0;    // +0x3ec1 = 0 (0x141cdab02).
     if (const uintptr_t cache = sprun_global(sprun::kResourceCache); game::plausible(cache))
       *reinterpret_cast<uint8_t *>(cache + sprun::kCacheByte) = 0; // [cache]+0x8c1 = 0 (0x141ab4675).
+    if (const uintptr_t photo = sprun_global(fight::kPhotoMode); game::plausible(photo))
+      *reinterpret_cast<uint8_t *>(photo + sprun::kPhotoPause) = 0; // [0x147037440]+0x41 = 0 (0x141ab4667).
   } else {
     // Out of SBO Xion: the difficulty read now (+0x8c), so the reload changes none.
     d = game_function<SprunDifficultyOf>(sbo::kDifficultyOf)(at<uint64_t>(client + sbo::kDifficultyAlias));
@@ -279,7 +284,7 @@ __declspec(noinline) sprun::Why sprun_back() {
   sprun_mine.back = al;
   sprun_publish();
   if (al != 1) {
-    sprun_trip = sprun::Trip::idle; // Nothing is waited for. From a run the six writes stay: the log says so.
+    sprun_trip = sprun::Trip::idle; // Nothing is waited for. From a run the nine writes stay: the log says so.
     return p.call == sprun::Call::trip ? sprun::Why::stuck : sprun::Why::game;
   }
   sprun_trip = sprun::Trip::back;
@@ -296,7 +301,8 @@ __declspec(noinline) void sprun_step(uintptr_t client) {
     next = sprun::back_step(
         sprun_watch.step(at<uint8_t>(client + slot::kReloading), flow, phase, logic, GetTickCount64()), flow);
   } else if (sprun_trip == sprun::Trip::started || sprun_trip == sprun::Trip::arrived) {
-    const bool logic = phase == travel::kPlaying && sprun_eve(client);
+    // run_step reads logic only while started: no FindFsb call each frame of the run.
+    const bool logic = sprun_trip == sprun::Trip::started && phase == travel::kPlaying && sprun_eve(client);
     next = sprun::run_step(sprun_trip, sprun_saw_travel, at<uint8_t>(client + sbo::kBc), flow, phase, logic);
   }
   if (next == sprun_trip)
