@@ -31,7 +31,7 @@ function Rule.read(text)
         far=tonumber(f.far) or 0,err=f.err or '-',note=tonumber(note) or 0,word=word,
         ['until']=tonumber(f['until']) or 0,signin=f.signin~='0'}
 end
--- Lowercase hex of a text's bytes, and the text of such hex (nil for '-' or a bad digit).
+-- Lowercase hex of a text's bytes; the text of such hex (nil for '-' or a bad digit).
 function Rule.hex(text) return (text:gsub('.',function(c) return string.format('%02x',c:byte()) end)) end
 function Rule.unhex(hex)
     if not hex or hex=='-' or #hex%2==1 or hex:find('[^0-9a-f]') then return nil end

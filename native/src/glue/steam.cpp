@@ -1153,6 +1153,10 @@ bool step() {
       request.clear();
       break;
     }
+    case coop::Command::gm: // The staff tools (online/staff/): the worker's own, through the realm's glue.
+      event(realm_link.gm(coop::parse_request(request).text, GetTickCount64()));
+      request.clear();
+      break;
     case coop::Command::weather: // The weather: the worker's own; each change of state is logged.
       coop::pose::ask_weather(coop::parse_request(request));
       request.clear();

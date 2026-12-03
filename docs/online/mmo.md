@@ -4,7 +4,7 @@ The shared world puts players of one map in channels on the SBO server's relay, 
 the owner's local test build only (`tools/install.py --auth-local`, see [SBO sign-in](auth.md)). It talks to her own
 `sbo-api` on 127.0.0.1:8787. Other players are counted, not drawn: drawing strangers comes later.
 
-The server side is SBO-Server's `docs/relay.md`, realm wire revision 3, and `docs/api.md` for SBO names. The mod's
+The server side is SBO-Server's `docs/relay.md` (realm wire revision 3) with `docs/api.md` for SBO names. The mod's
 code is written from those pages.
 
 ## Commands

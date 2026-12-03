@@ -49,6 +49,7 @@ category folders (`online/`, `online/modes/`, `fight/`, `world/`, `world/maps/`,
 | `world.xionlift` | Xion lift | `world/xionlift/` | none | [Xion lift](../world/xionlift.md) | `world/xionlift/spot.lua`, its copy of the bike's record key and read; `world/xionlift/engine.lua`, its copy of SBO Xion's put and black calls |
 | `online.auth` | SBO sign-in | `online/auth/` | `online/auth/` (headers only; its Windows part is in the shared `glue/auth.h` and `glue/steam.cpp`) | [SBO sign-in](../online/auth.md) | |
 | `online.mmo` | Shared world | `online/mmo/` | `online/mmo/` (headers only; its Windows part is in the shared `glue/realm.h`, `glue/realm_crypt.h` and `glue/steam.cpp`) | [SBO shared world](../online/mmo.md) | `online/mmo/json.h`, its copy of online.auth's JSON reader |
+| `online.staff` | Staff tools | `online/staff/` | `online/staff/` (headers only; its Windows part is in the shared `glue/realm.h` and `glue/steam.cpp`) | [Staff tools](../online/staff.md) | `online/staff/json.h`, its copy of online.auth's JSON reader |
 
 ## Shared pieces
 

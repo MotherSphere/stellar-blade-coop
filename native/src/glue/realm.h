@@ -26,11 +26,12 @@
 #include "online/mmo/join.h"
 #include "online/mmo/name.h"
 #include "online/mmo/session.h"
+#include "online/staff/staff.h"
 
 namespace coop::net {
 
 // One request to sbo-api with the API token: the join's POST, then the relay's IPv4 address from its 200 answer; or a
-// name call (verb and path set by the caller). phase 0 idle, 1 running (the thread owns it), 2 done.
+// name call or a staff request (verb and path set by the caller). phase 0 idle, 1 running (the thread owns it), 2 done.
 struct RealmJob {
   const wchar_t *verb = L"POST";
   std::string path = coop::mmo::kJoinPath, body, token;
@@ -66,7 +67,7 @@ inline void work(RealmJob &job) {
   WinHttpCloseHandle(session);
   job.token.clear();
   if (job.path != coop::mmo::kJoinPath)
-    return; // A name call: its answer is all.
+    return; // A name call or a staff request: its answer is all.
   const coop::mmo::Read r = coop::mmo::read_answer(job.answer.status, job.answer.body);
   if (r.answer != coop::mmo::Answer::seat)
     return;
@@ -192,6 +193,8 @@ public:
         return "realm name refused: a name request runs";
       return r.text.empty() ? "realm name asked" : "realm name check asked";
     case coop::RealmAsk::watch: // A staff member's hidden watch: her next joins carry "watch":true.
+      if (r.on && role_.empty())
+        return "realm watch refused: not staff";
       if (watch_ != r.on) {
         watch_ = r.on;
         if (realm_.wanted()) { // A seated session ends with bye and joins again with the new flag.
@@ -240,7 +243,10 @@ public:
            uint64_t leader, const std::vector<uint64_t> &members, int protocol, uint32_t build, const char *version,
            const std::function<void(const std::string &)> &event) {
     Ask ask;
+    if (!token.empty())
+      signed_once_ = true, role_ = coop::staff::role_of(token);
     names(now_ms, token, signing, sign_failed, ask, event);
+    staff(token, signing, sign_failed, ask, event);
     if (coop::mmo::Group g = coop::mmo::group_of(me, leader, members, with_); g != group_) {
       group_ = std::move(g);
       if (realm_.wanted()) {
@@ -284,6 +290,18 @@ public:
     return ask;
   }
 
+  // Lua's coop gm words (online/staff/staff.h). The log line. Her role is the stf claim of the last token held. With no
+  // token yet, the words wait for the sign-in they ask (coop gm on a game that never signed in).
+  std::string gm(const std::string &line, uint64_t) {
+    if (!coop::kSignIn)
+      return "gm refused: the staff tools need the SBO sign-in of the local test build";
+    if (!signed_once_) {
+      gm_wait_ = line;
+      return "gm waits for the SBO sign-in";
+    }
+    return desk_.ask(line, role_, [this](int slot) { return slot_id(slot); });
+  }
+
   // The world lines of wire 2 since the last call (online/mmo/world.h). True when a session opened since: the server's
   // overrides of the old one go first.
   bool take_world(std::vector<std::string> &lines) {
@@ -298,13 +316,15 @@ public:
   uint32_t map() const { return realm_.map(); }
   // Whether the realm wants the sign-in to run: on, with a map, waiting to post; or a name call waits.
   bool wants_sign_in() const {
-    return (realm_.wanted() && realm_.map() && realm_.phase() == coop::mmo::Phase::signing) || namer_.due();
+    return (realm_.wanted() && realm_.map() && realm_.phase() == coop::mmo::Phase::signing) || namer_.due() ||
+           desk_.due() || !gm_wait_.empty();
   }
 
-  // realm=... note=<n>:<word> until=<unix s> signin=<0|1> watch=<0|1>: the status line, with the newest notice and
-  // its count (Lua shows each new count once), a ban's end (0: none), whether this build has the sign-in
-  // (link/protocol.h's kSignIn), so Lua refuses realm on where request() would, and the watch flag. Then the name=
-  // line (online/mmo/name.h) on a line of its own.
+  // realm=... note=<n>:<word> until=<unix s> signin=<0|1> watch=<0|1>: the status line with the newest notice and its
+  // count (Lua shows each new count once), a ban's end (0: none), whether this build has the sign-in (link/protocol.h's
+  // kSignIn: Lua refuses realm on where request() would) and the watch flag. Then the name=
+  // line (online/mmo/name.h) and the gm= line (online/staff/staff.h) on lines of their own; for staff, gmr= with each
+  // roster slot and its name as hex (the staff block and coop gm's confirmations show them).
   std::string status(uint64_t now_ms) const {
     const bool live = socket_.is_open();
     return coop::mmo::status_line(realm_.phase(), realm_.joined(now_ms), realm_.map(), live ? session_.region() : 0,
@@ -313,7 +333,8 @@ public:
                                   realm_.err()) +
            " note=" + std::to_string(note_) + ":" + (note_word_.empty() ? "-" : note_word_) +
            " until=" + std::to_string(realm_.until()) + " signin=" + (coop::kSignIn ? "1" : "0") +
-           " watch=" + (watch_ ? "1" : "0") + "\n" + namer_.status_line();
+           " watch=" + (watch_ ? "1" : "0") + "\n" + namer_.status_line() + "\n" + desk_.status_line(role_) +
+           (role_.empty() ? std::string() : "\n" + roster_line());
   }
 
   // coop off, a quit or realm off: bye three times now when a session lives.
@@ -359,6 +380,61 @@ private:
       name_job_.token.clear();
       namer_.answer(0, "");
     }
+  }
+
+  // The staff requests, as the name calls: an answer taken (a first 401 asks one fresh sign-in), then the next request
+  // posted once a token holds. coop gm words that waited for the first sign-in go to the desk once it came.
+  void staff(const std::string &token, bool signing, bool sign_failed, Ask &ask,
+             const std::function<void(const std::string &)> &event) {
+    if (!gm_wait_.empty() && !token.empty()) {
+      event(desk_.ask(gm_wait_, role_, [this](int slot) { return slot_id(slot); }));
+      gm_wait_.clear();
+    } else if (!gm_wait_.empty() && sign_failed && !signing) {
+      desk_.refuse("unreachable");
+      gm_wait_.clear();
+    }
+    if (staff_job_.phase.load(std::memory_order_acquire) == 2) {
+      staff_job_.phase.store(0, std::memory_order_relaxed);
+      const int status = staff_job_.answer.status;
+      const bool renew = desk_.answer(status, staff_job_.answer.body);
+      staff_job_.answer.body.clear();
+      event("gm: " + (status ? "http " + std::to_string(status) : std::string("no answer")));
+      if (renew) {
+        ask.renew = true;
+        return;
+      }
+    }
+    if (ask.renew || !desk_.due() || staff_job_.phase.load(std::memory_order_acquire) != 0)
+      return;
+    if (token.empty()) {
+      if (sign_failed && !signing)
+        desk_.drop();
+      return;
+    }
+    const coop::staff::Call &call = desk_.next();
+    staff_job_.verb = call.post ? L"POST" : L"GET";
+    staff_job_.path = call.path;
+    staff_job_.body = call.body;
+    staff_job_.token = token;
+    if (!start(staff_job_)) {
+      staff_job_.token.clear();
+      desk_.answer(0, "");
+    }
+  }
+  // The SteamID in a roster slot of her channel, 0 for none.
+  uint64_t slot_id(int slot) const {
+    if (!socket_.is_open() || slot < 0 || slot > 255)
+      return 0;
+    const auto it = session_.members().find(uint8_t(slot));
+    return it == session_.members().end() ? 0 : it->second.id;
+  }
+  // gmr=<slot>:<name as hex>,... for the staff block, - for none.
+  std::string roster_line() const {
+    std::string out;
+    if (socket_.is_open())
+      for (const auto &m : session_.members())
+        out += (out.empty() ? "" : ",") + std::to_string(m.first) + ":" + coop::mmo::hex_of(m.second.name);
+    return "gmr=" + (out.empty() ? std::string("-") : out);
   }
 
   void open(const coop::mmo::Seat &seat, uint64_t now_ms, const std::function<void(const std::string &)> &event) {
@@ -416,8 +492,11 @@ private:
   coop::mmo::Session session_;
   coop::mmo::Replay replay_;
   coop::mmo::Presence place_;
-  RealmJob job_, name_job_;
+  RealmJob job_, name_job_, staff_job_;
   coop::mmo::Namer namer_;
+  coop::staff::Desk desk_;
+  std::string role_, gm_wait_; // The stf claim of the last token; coop gm words that wait for the first sign-in.
+  bool signed_once_ = false;
   RealmCipher cipher_;
   RealmSocket socket_;
   uint32_t sid_ = 0;
