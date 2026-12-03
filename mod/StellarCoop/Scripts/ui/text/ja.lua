@@ -128,7 +128,8 @@ return {
             ..'1.3の値）。',
         cache='UE4SS-settings.iniのbUseUObjectArrayCacheがオンです。カクつきや起動時のクラッシュの原因になります。falseにしてください（Stellar Blade UE4SS '
             ..'1.3の値）。'},
-    weather={lock='オンラインセッション中は天候と昼夜がオンのままです。'},
+    weather={lock='オンラインセッション中は天候と昼夜がオンのままです。',
+        toxic='有毒な嵐です。屋根の下に入ってください。'},
     module_off='%sは読み込みに失敗したため、MODの再読み込みまでオフです。理由はUE4SS.logにあります。',
     modules={['online.partner']='ゴースト',['online.modes.nightop']='夜間オペレーション',['fight.bosses']='カットされた敵',
         ['online.group']='グループプレイ',['online.modes.race']='ドロレース',['eve']='EVEのカットされた動き',['story.scenes']='カットされたシーン',

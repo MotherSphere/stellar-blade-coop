@@ -137,7 +137,8 @@ return {
             ..'krat loslaat. Zet het op 0 (de waarde van Stellar Blade UE4SS 1.3).',
         cache='In UE4SS-settings.ini staat bUseUObjectArrayCache aan: dat kan haperingen en crashes bij het starten '
             ..'geven. Zet het op false (de waarde van Stellar Blade UE4SS 1.3).'},
-    weather={lock='Weer en dag/nacht blijven aan in een onlinesessie.'},
+    weather={lock='Weer en dag/nacht blijven aan in een onlinesessie.',
+        toxic='Giftige storm. Ga onder een dak staan.'},
     module_off='%s: laden mislukt, uit tot de mod opnieuw wordt geladen. UE4SS.log zegt waarom.',
     modules={['online.partner']='De geest',['online.modes.nightop']='Nachtelijke missie',
         ['fight.bosses']='Geschrapte vijanden',['online.group']='Groepsspel',['online.modes.race']='Dororaces',

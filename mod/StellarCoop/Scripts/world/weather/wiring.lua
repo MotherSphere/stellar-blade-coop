@@ -15,7 +15,8 @@
 -- day/night finds them, its WeatherSettings.VolumetricCloudSettings read by reflection, SetVolumetricCloudSettings)
 -- and the sand part's (SpawnSystemAttached on the camera manager's root as the rain part does, SetVariableFloat,
 -- SpawnSound2D, SB's story sandstorm volume found once per world by StaticFindObject, its bActiveVolume read by
--- reflection) and the toxic look's (SpawnSound2D, SetScalarParameterValue on the kept MPC_ScreenNoiseParam).
+-- reflection) and the toxic look's (SpawnSound2D, SetScalarParameterValue on the kept MPC_ScreenNoiseParam). The toxic
+-- part only tells: its notice goes through M.tell, its damage is the native part's.
 return {
 uses={'world.daynight'},
 exports={'weather'},
@@ -168,6 +169,7 @@ local look=Look.new({log=M.log,asset=kept,
     end) end,
     valid=function(c) return try(U.valid,c)~=nil end,
     destroy=function(c) pcall(function() c:Stop(); c:K2_DestroyComponent(c) end) end})
+local toxic=require('world.weather.toxic.toxic').new({log=M.log,tell=M.tell})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
@@ -180,7 +182,7 @@ M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) ret
         local d=daynight()
         return d and d.reason and d.reason() or nil
     end,
-    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand,look}})
+    sb_sand=sand.sb,tell=M.tell,parts={rain,fog,storm,wet,wind,clouds,sand,look,toxic}})
 return require('world.weather.commands').new({weather=M.weather})
 end,
 }

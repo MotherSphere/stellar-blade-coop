@@ -137,7 +137,8 @@ return {
             ..'çökebilir. 0 yapın (Stellar Blade UE4SS 1.3 değeri).',
         cache='UE4SS-settings.ini içinde bUseUObjectArrayCache açık: takılmalara ve açılışta çökmelere yol açabilir. '
             ..'false yapın (Stellar Blade UE4SS 1.3 değeri).'},
-    weather={lock='Çevrim içi oturumda hava durumu ve gündüz/gece açık kalır.'},
+    weather={lock='Çevrim içi oturumda hava durumu ve gündüz/gece açık kalır.',
+        toxic='Zehirli fırtına. Bir çatının altına geç.'},
     module_off='%s yüklenemedi: mod yeniden yüklenene kadar kapalı. Nedeni UE4SS.log içinde.',
     modules={['online.partner']='Hayalet',['online.modes.nightop']='Gece Operasyonu',
         ['fight.bosses']='Kesilmiş düşmanlar',['online.group']='Grup oyunu',['online.modes.race']='Doro yarışları',

@@ -7,10 +7,10 @@ local Rule=require('world.weather.rule')
 
 -- 1. The native lines; an older DLL has none.
 local text='engine=on\nsky=cycle h=12.0000\nwx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=1 '
-    ..'bolt=170000123,2500,1029 src=steam cal=1 tox=0.0\nwxf=desert:sand:1763380920:1763381370;halls:rain:1:2\n'
+    ..'bolt=170000123,2500,1029 src=steam cal=1 tox=12\nwxf=desert:sand:1763380920:1763381370;halls:rain:1:2\n'
 local n=Rule.native(text)
 assert(n.state=='on' and n.r=='xion' and n.k=='storm' and n.a==0.75 and n.w==0.525 and n.m==0 and n.au==true)
-assert(n.bolt.n==170000123 and n.bolt.age==2500 and n.bolt.m==1029 and n.src=='steam' and n.cal==1)
+assert(n.bolt.n==170000123 and n.bolt.age==2500 and n.bolt.m==1029 and n.src=='steam' and n.cal==1 and n.tox==12)
 assert(Rule.native('engine=on\nsky=off\n')==nil and Rule.native(nil)==nil)
 assert(Rule.native('wx=none r=none k=clear a=0.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1').state=='none')
 local f=Rule.forecast(text)

@@ -6,8 +6,8 @@ same spell with no network message. The calendar holds clear days, rain, storms,
 plus a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits; it lasts 3 to 8
 game hours (7.5 to 20 real minutes). Snow comes on about 1 game day in 24, 1 in 12 on Spire 4.
 
-This build draws rain, storms, snow, wind, the dawn mist, sandstorms and the look of toxic storms. A toxic storm does
-no damage yet. The aurora runs in the calendar only: nothing of it shows on screen yet. `coop weather` and the status
+This build draws rain, storms, snow, wind, the dawn mist, sandstorms and toxic storms. A toxic storm hurts EVE. The
+aurora runs in the calendar only: nothing of it shows on screen yet. `coop weather` and the status
 lines show what the calendar gives.
 
 ## Rain
@@ -59,7 +59,15 @@ sandstorm stands down and the log says `SB sandstorm`.
 A toxic storm turns the light green like Matrix 11. The fog gets 3 times denser and the picture takes the colour gain
 of the Altess lab. The lab's gas sound plays. While EVE is out in it the screen gets grain and a dark border, if the
 map's post process uses SB's screen noise values. Once the roof test is in, SB's poison zone step sounds when she walks
-out from cover into the storm. Until then she counts as out everywhere. The damage comes in a later build.
+out from cover into the storm. Until then she counts as out everywhere.
+
+A toxic storm hurts. When one starts where EVE is, a notice says "Toxic storm. Get under a roof." Once the storm is at
+half strength, EVE loses 1 % of her max HP every 2 s while she is out in it: about 200 s from full health to 0. It can
+kill her. Gear that cuts HP damage cuts it too. Dodge frames skip a tick. It pauses in cutscenes, talks, the dialogue
+box, photo mode, the pause menu and while she is dying. Each tick may also give Tachy gauge and cancel an interaction:
+SB's fire zone row that it uses does both. The weather's off switch (solo only) turns the damage off too. Xion and the
+SBO halls get no toxic storm. In an online session each player's game hurts only their own EVE. Until the roof test is
+in, a roof gives no shelter.
 
 On maps with a SkyCreator sky, rain, storms, snow and sandstorms thicken the low clouds. Clear weather and `coop off`
 put SB's clouds back.

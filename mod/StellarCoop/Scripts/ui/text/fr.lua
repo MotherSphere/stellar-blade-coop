@@ -138,7 +138,8 @@ return {
             ..'caisse mobile. Réglez-le sur 0 (valeur de Stellar Blade UE4SS 1.3).',
         cache='Dans UE4SS-settings.ini, bUseUObjectArrayCache est activé : saccades et plantages possibles au '
             ..'démarrage. Réglez-le sur false (valeur de Stellar Blade UE4SS 1.3).'},
-    weather={lock='La météo et le cycle jour/nuit restent actifs en session en ligne.'},
+    weather={lock='La météo et le cycle jour/nuit restent actifs en session en ligne.',
+        toxic='Tempête toxique. Mettez-vous à l\'abri sous un toit.'},
     module_off="%s : échec du chargement, hors service jusqu'au rechargement du mod. UE4SS.log dit pourquoi.",
     modules={['online.partner']='Le fantôme',['online.modes.nightop']='Opération nocturne',
         ['fight.bosses']='Ennemis coupés',['online.group']='Jeu en groupe',['online.modes.race']='Courses de Doro',

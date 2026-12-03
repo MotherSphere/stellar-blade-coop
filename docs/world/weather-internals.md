@@ -1,7 +1,7 @@
 # Weather: how it works
 
-The player's side is in [Weather](weather.md). This page covers stages 1 and 3: the clock, the calendar, the switches,
-the status lines, the rain and the frame time bench. Rain has not run in game yet.
+The player's side is in [Weather](weather.md). This page covers the clock, the calendar, the switches, the status lines,
+the rain, the frame time bench and the parts of the later stages. Rain has not run in game yet.
 
 The code:
 
@@ -13,6 +13,11 @@ The code:
   worker part, copied by the day/night writer;
 - `native/src/world/weather/weather.h`: the state words and the two status lines;
 - `native/src/world/weather/weather_worker.inc`: Lua's requests, the log lines and the status lines;
+- `native/src/world/weather/weather_game.inc`: the toxic storm's damage clock on the game thread and its job on SB's
+  logic thread;
+- `native/src/world/weather/effect_job.h`: the weather's copy of the shared fight's effect start and job push;
+- `mod/StellarCoop/Scripts/world/weather/toxic/toxic.lua`: when a toxic storm can hurt EVE, her exposure, the notice;
+- `mod/StellarCoop/Scripts/world/weather/ui/notice.lua`: the notices' texts;
 - `mod/StellarCoop/Scripts/core/regions.lua` (shared): the map of each weather region;
 - `mod/StellarCoop/Scripts/world/weather/rule.lua`: the lines' parse, solo, the state, the sky bits;
 - `mod/StellarCoop/Scripts/world/weather/weather.lua`: the 250 ms pass and the test commands;
@@ -99,13 +104,13 @@ that took a test spell away. `bench` starts a new frame time window (below).
 The worker writes two lines into `coop-status.txt`, again after each request and at most every 250 ms:
 
 ```
-wx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=0 bolt=170000123,2500,1029 src=steam cal=1
+wx=on r=xion k=storm a=0.750 w=0.525 m=0.000 au=0 bolt=170000123,2500,1029 src=steam cal=1 tox=0
 wxf=desert:sand:1763380920:1763381370;halls:rain:1763384000:1763385000
 ```
 
 `wx=` gives the state, the region, the kind, its amount, the wind, the mist, the aurora, the last bolt (its window
 number, its age in ms, its distance in metres; 0,0,0 for none), the clock's source (`pc` or `steam`, or `test` or
-`server` where an override covers `t`) and the calendar. `wxf=` gives every region's next two spells inside the next
+`server` where an override covers `t`), the calendar and the toxic ticks started on EVE. `wxf=` gives every region's next two spells inside the next
 120 real minutes, in UTC seconds. Both stay out of the `link:` lines of `UE4SS.log`. From the first `weather bench` of
 the run a third line follows: `wxt=p50=16667 p95=17012 p99=33340 n=3598`, the frame time of the window since the last
 `weather bench`, in us, with its frame count.
@@ -125,9 +130,10 @@ finds its region in `core/regions.lua` and decides the state with `Rule.state`. 
 | Day and night's reason is `pinned`, `Night Operation` or `match hour` | `still` |
 | Anything else | `on` |
 
-Talks and cutscenes are no input: the weather keeps running through them. The module asks `weather want` only when the
-line changes. The want carries `exposed 0` in this build. Its export `M.weather` gives `now()` (the parsed `wx=` line)
-and `sky_bits()`, which gives `wx` (true while `on` or `held`) with the region's index. Day and night puts both in its sky request.
+Talks and cutscenes are no input: the weather keeps running through them. The module asks `weather want` when the line
+changes. While a toxic storm can hurt EVE it asks every second pass (see Toxic storm damage). Its export `M.weather`
+gives `now()` (the parsed `wx=` line) and `sky_bits()`, which gives `wx` (true while `on` or `held`) with the region's
+index. Day and night puts both in its sky request.
 With the weather module off, day and night sends 0 and 127.
 
 ## The solo rule
@@ -300,6 +306,37 @@ plays once when EVE goes from covered to exposed in it. While she is exposed it 
 `coop off` write the asset defaults back: `NoiseMult` 1, `VignetteBlend` 0. The exe holds no name of this collection or
 its parameters, so no native code writes them; a Blueprint writer cannot be ruled out in Ghidra. The grain shows only
 where a post process material reads the collection.
+
+## Toxic storm damage
+
+Lua (`toxic/toxic.lua`) counts a toxic storm as running while the state is `on` or `held` and the `wx=` line gives kind
+`toxic` with an amount above 0. While one runs, `weather.lua` sends `weather want <state> <region> <exposed>` every
+second 250 ms pass, with exposed 1 when no roof covers EVE (the roof rule is not in yet, so 1 everywhere). The link
+writes one queued request a pass: a want every pass would keep the other modules' requests waiting. Each time a storm
+starts where she is, one log line and one notice: `toxic: a toxic storm in <region>, notice shown`.
+
+The worker hands the game thread the toxic amount (0 unless the state is `on` or `held`) and the exposure with its
+time. Each frame on the pinned build `weather_game.inc` runs `weather::toxic::due()` (`weather.h`): armed at amount
+0.5, disarmed under 0.4, one tick every 2000 ms. A hold keeps the clock armed, so leaving photo mode does not tick at
+once. No tick while EVE is covered, while the exposure is older than 1500 ms (Lua stopped), while SB's theater plays
+(`theater=`), while the dialogue box is open (the UI root's dialogue widget, block result +0x6a0 below 0), in photo
+mode (the photo manager's +0x38) or while SB holds a pause tag. There is no HP condition.
+
+A due tick pushes one job on SB's logic list with `FUN_141af4b70(nullptr, job, 0)`, the way the shared fight arms its
+own: in net mode 0, once the logic turn moved since the last push, once no logic task is in flight (logic +0x5c0) or
+500 ms later. SB's drain looks the turn key up without the lock (the same for the fight's push). Four job objects take
+turns and are never freed. Each push carries a new generation: a job of an older one, or one SB runs twice, does
+nothing. In the logic turn the job reads EVE's logic actor (`FUN_141ad7d90`), skips her pending death (+0x414) and
+starts SB's `LV_FireZone_Damage` (EffectTable 7000013) on her with `FUN_141ad1af0`. The effect context (filled by
+`FUN_141acb6f0`) keeps the row's 0.01 s life and sets the value to -1.0: MaxHPRate takes value / 100 x MaxHP, so 1 %.
+The same call starts `HitImpactTiny_Poison` (6100025), the tiny poison hit show, while `kToxicShow` is on. SB's own
+death code runs when HP reaches 0. NoDamage and NoDamageNoHit refuse the drop. FinalHPDamageReduceRate cuts it.
+
+The `wx=` line ends with `tox=<n>`, the ticks started since the DLL loaded. `coop-link.log` says `toxic: hurting` when
+ticks may run and `toxic: stopped (<reason>)` when they stop: `calm`, `covered`, `stale exposure`, `no EVE`,
+`pending death`, `scene`, `talk`, `photo mode`, `paused`, `fault` or `coop off`. A fault on either thread turns the
+toxic damage off for the run with one line `toxic fault ...`. After `coop off` no job is pushed. A job still queued then
+does nothing.
 
 ## Ground snow and wet ground
 

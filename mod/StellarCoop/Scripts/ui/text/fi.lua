@@ -136,7 +136,8 @@ return {
             ..'siirrettävästä laatikosta. Aseta arvoksi 0 (Stellar Blade UE4SS 1.3:n arvo).',
         cache='UE4SS-settings.ini: bUseUObjectArrayCache on päällä. Se voi aiheuttaa nykimistä ja kaatumisia '
             ..'käynnistyksessä. Aseta arvoksi false (Stellar Blade UE4SS 1.3:n arvo).'},
-    weather={lock='Sää ja vuorokausirytmi pysyvät päällä verkkoistunnossa.'},
+    weather={lock='Sää ja vuorokausirytmi pysyvät päällä verkkoistunnossa.',
+        toxic='Myrkkymyrsky. Mene katon alle.'},
     module_off='%s: lataus epäonnistui, pois päältä, kunnes modi latautuu uudelleen. UE4SS.log kertoo syyn.',
     modules={['online.partner']='Haamu',['online.modes.nightop']='Yöoperaatio',['fight.bosses']='Poistetut viholliset',
         ['online.group']='Ryhmäpeli',['online.modes.race']='Doro-kilvat',['eve']='EVEn poistetut liikkeet',

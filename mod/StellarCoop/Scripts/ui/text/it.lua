@@ -138,7 +138,8 @@ return {
             ..'una cassa mobile. Impostalo su 0 (il valore di Stellar Blade UE4SS 1.3).',
         cache="In UE4SS-settings.ini, bUseUObjectArrayCache è attivo: può causare scatti e crash all'avvio. Impostalo "
             .."su false (il valore di Stellar Blade UE4SS 1.3)."},
-    weather={lock='Meteo e ciclo giorno/notte restano attivi in una sessione online.'},
+    weather={lock='Meteo e ciclo giorno/notte restano attivi in una sessione online.',
+        toxic='Tempesta tossica. Mettiti al riparo sotto un tetto.'},
     module_off='%s: caricamento non riuscito, fuori servizio fino al prossimo caricamento della mod. Il motivo è in '
         ..'UE4SS.log.',
     modules={['online.partner']='Il fantasma',['online.modes.nightop']='Operazione notturna',

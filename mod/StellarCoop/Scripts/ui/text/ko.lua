@@ -125,7 +125,8 @@ return {
             ..'UE4SS 1.3 값).',
         cache='UE4SS-settings.ini의 bUseUObjectArrayCache가 켜져 있습니다. 끊김이나 시작 시 튕김이 생길 수 있습니다. false로 바꾸세요(Stellar Blade '
             ..'UE4SS 1.3 값).'},
-    weather={lock='온라인 세션에서는 날씨와 낮/밤이 켜진 상태로 유지됩니다.'},
+    weather={lock='온라인 세션에서는 날씨와 낮/밤이 켜진 상태로 유지됩니다.',
+        toxic='독성 폭풍입니다. 지붕 아래로 피하세요.'},
     module_off='%s: 불러오기에 실패해 모드를 다시 불러올 때까지 꺼짐. 이유는 UE4SS.log 참고.',
     modules={['online.partner']='고스트',['online.modes.nightop']='야간 작전',['fight.bosses']='삭제된 적',
         ['online.group']='그룹 플레이',['online.modes.race']='도로 레이스',['eve']='EVE의 삭제된 동작',['story.scenes']='삭제된 장면',

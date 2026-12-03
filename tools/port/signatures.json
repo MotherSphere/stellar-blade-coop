@@ -44,6 +44,7 @@
     "0x141ad24d0": {"kind": "function", "ghidra": "FUN_141ad24d0", "name": "kNewActor", "pattern": "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8d ac 24 78 fd ff ff", "mask": "xxxxxxxxxxxxxxxxxxxxx"},
     "0x141ad7bb0": {"kind": "function", "ghidra": "FUN_141ad7bb0", "name": "kFindSkill", "pattern": "40 53 48 83 ec 20 8b 81 c8 00 00 00", "mask": "xxxxxxxxxxxx"},
     "0x141ad7cf0": {"kind": "function", "ghidra": "FUN_141ad7cf0", "name": "kFindActor", "pattern": "40 53 48 83 ec 20 8b 81 78 01 00 00", "mask": "xxxxxxxxxxxx"},
+    "0x141ad7d90": {"kind": "function", "ghidra": "FUN_141ad7d90", "name": "kToxicFindEve", "pattern": "48 89 5c 24 08 48 89 74 24 10 48 89 7c 24 18 4c 89 74 24 20 55 48 8d 6c 24 a9 48 81 ec 90 00 00 00 45 33 c0 4c 8d 99 70 01 00 00", "mask": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
     "0x141ad8490": {"kind": "function", "ghidra": "FUN_141ad8490", "name": "kBucket", "pattern": "40 53 48 83 ec 20 8b 81 b8 02 00 00", "mask": "xxxxxxxxxxxx"},
     "0x141ae2f70": {"kind": "function", "ghidra": "FUN_141ae2f70", "name": "kWorldRow", "pattern": "e8 ?? ?? ?? ?? 48 85 c0 74 ?? 8b 40 20", "mask": "x????xxxx?xxx", "ref": {"from": "0x141cd834b", "disp": 1, "end": 5, "add": 0}},
     "0x141af4b70": {"kind": "function", "ghidra": "FUN_141af4b70", "name": "kSendJob", "pattern": "48 89 4c 24 08 53 56 57 48 83 ec 20 41 0f b6 f8", "mask": "xxxxxxxxxxxxxxxx"},

@@ -3,13 +3,16 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The weather's engine side (tests/lua/world/weather/weather_test.lua). main/pass.lua's 250 ms loop calls slow(off): it
 -- reads the map when EVE's address changes, decides the state with world/weather/rule.lua and asks the native part
--- "weather want <state> <region> <exposed>" only when it changes. One log line per change. coop off asks none once,
--- then nothing. When solo ends it asks weather clear once. weather=off and daynight=off count in solo only: when an
+-- "weather want <state> <region> <exposed>" when it changes. While a toxic storm can hurt EVE it asks every second
+-- pass: the native part refuses an exposure older than 1.5 s (world/weather/toxic/toxic.lua). One log line per
+-- change. coop off asks none once, then nothing. When solo ends it asks weather clear once. weather=off and
+-- daynight=off count in solo only: when an
 -- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
 -- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/, storm/ and air/:
 -- pass(s) each pass with s={amount (rain's, a storm's off a dry map), snow, sand, toxic (each its amount), wind,
--- clouds (the amount of rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's),
+-- clouds (the amount of rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's), hurts (a toxic
+-- storm can hurt her),
 -- stopped, engine (the map's core/regions.lua flag), world (EVE's address), region (the region's name)},
 -- off() at coop off), sb_sand() (SB's story sandstorm is on: it stands a sandstorm down; optional), now() (seconds,
 -- os.time by default). coop weather bench, solo only: each kind of BENCH set
@@ -17,6 +20,7 @@
 -- again) and BENCH_S later one log line gives its wxt= numbers; the next kind follows. It stops with solo or coop off.
 local Rule=require('world.weather.rule')
 local Regions=require('core.regions')
+local Toxic=require('world.weather.toxic.toxic')
 local Weather={}
 local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | bench]'
 local BENCH,BENCH_S={'clear','rain','storm','snow','sand','toxic'},60
@@ -27,6 +31,9 @@ local REFUSED='refused outside solo: the weather stays on in an online session, 
 function Weather.new(o)
     local self={}
     local asked,told=nil,nil -- The last want the native part took; the last log line.
+    -- The passes since the last want: while a toxic storm can hurt her the want goes again every second pass. The link
+    -- writes one queued request a pass, so a want every pass would keep every other module's request waiting.
+    local since=0
     local eve_at,region=false,nil -- EVE's address (false before the first pass) and her map's region.
     local state,stopped=nil,false
     local was_solo,locked=nil,false -- Solo at the last pass; the lock on a setting that is off, outside solo.
@@ -54,8 +61,10 @@ function Weather.new(o)
         o.ask('weather set '..BENCH[bench.i]..' 2')
     end
 
-    local function send(want,text)
-        if want~=asked then
+    local function send(want,text,again)
+        since=since+1
+        if want~=asked or (again and since>=2) then
+            since=0
             local ok,said=o.ask(want)
             if ok then asked=want else text=text..': not asked: '..tostring(said) end
         end
@@ -96,16 +105,18 @@ function Weather.new(o)
         state,why=Rule.state({region=region,setting_on=o.settings==nil or o.settings.weather~=false,solo=solo,
             why=o.why(),kind=n and n.k,sb_sand=o.sb_sand~=nil and o.sb_sand()})
         local _,index=Rule.sky_bits(state,region)
-        send('weather want '..state..' '..index..' 0',
-            'weather: '..state..(region and ' in '..region.name or '')..' ('..why..')')
+        local covered=false -- The roof rule comes with stage 3's Task 3.3.
+        local hurts=Toxic.running(state,n)
+        send('weather want '..state..' '..index..' '..(Toxic.exposed(hurts,covered) and 1 or 0),
+            'weather: '..state..(region and ' in '..region.name or '')..' ('..why..')',hurts)
         if o.parts then
-            -- covered: the roof rule comes with stage 3's Task 3.3. A storm is heavy rain, none on a dry map.
+            -- A storm is heavy rain, none on a dry map.
             local wet=n and (n.k=='rain' or (n.k=='storm' and not (region and region.dry)))
             local s={amount=wet and tonumber(n.a) or 0,snow=n and n.k=='snow' and tonumber(n.a) or 0,
                 sand=n and n.k=='sand' and tonumber(n.a) or 0,toxic=n and n.k=='toxic' and tonumber(n.a) or 0,
                 region=region and region.name,
-                wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=false,photo=o.why()=='photo mode',
-                held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],
+                wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=covered,photo=o.why()=='photo mode',
+                held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],hurts=hurts,
                 engine=region~=nil and region.engine,world=eve_at}
             for _,p in ipairs(o.parts) do p.pass(s) end
         end
