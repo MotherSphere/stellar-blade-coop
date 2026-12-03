@@ -7,7 +7,7 @@
 -- watchdog and the menu's slow pass. Then each other export the loops call raises in turn: quests_asks, world_asks,
 -- scenes_asks, puppet.active, ghost_start, race.armed (in the pass and in the frame), sbo.active (before and after
 -- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause and puppet.rebuild. After coop off SP's
--- relay still ticks.
+-- relay, the world tiers and the raid flow still tick.
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
 local M -- main.lua's state table, as main.lua hands it to the loader.
@@ -70,11 +70,15 @@ end
 coop('off')
 solid()
 local was,sp_tick,sp_ticks=M.sbo.active,M.sp.tick,0
+local tiers_tick,raid_tick,tiers_ticks,raid_ticks=M.tiers.tick,M.raid.tick,0,0
 M.sbo.active=function() error('sbo.active off boom',0) end
 M.sp.tick=function() sp_ticks=sp_ticks+1 end
+M.tiers.tick=function() tiers_ticks=tiers_ticks+1 end
+M.raid.tick=function() raid_ticks=raid_ticks+1 end
 states_n=#states
 quarter(); quarter()
-M.sbo.active,M.sp.tick=was,sp_tick
+M.sbo.active,M.sp.tick,M.tiers.tick,M.raid.tick=was,sp_tick,tiers_tick,raid_tick
 assert(#states==states_n+2 and errors('sbo','sbo.active off boom')==1,'After coop off: logged once, the state written')
 assert(sp_ticks==2,"After coop off: SP's relay ticks")
+assert(tiers_ticks==2 and raid_ticks==2,'After coop off: the world tiers and the raid flow tick')
 print('pass_test ok')

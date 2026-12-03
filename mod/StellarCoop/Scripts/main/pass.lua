@@ -84,6 +84,11 @@ if M.link then
         -- Survival Protocol's relay (online/modes/sp/coop.lua), after the inbox keeps its mode lines apart.
         -- It logs its own lines. After coop off it only tells SP that the session ended.
         M.guarded('sp',M.sp.tick)
+        -- World tiers (fight/tiers/tiers.lua) and the raid flow (world/raids/raid.lua), after SP's relay: both read
+        -- its exports. Each handles coop off itself. The tiers still take the kills the native ring holds into this
+        -- save's journal. The raid finishes a money step that was under way.
+        M.guarded('tiers',M.tiers.tick)
+        M.guarded('raid',M.raid.tick)
         -- One of ours for the native part, two a second at most; never logged. Alone in the lobby it stays on our
         -- screen only, with one notice until someone is linked.
         local typed=M.guarded('chat',M.chat.take,M.chat_clock)

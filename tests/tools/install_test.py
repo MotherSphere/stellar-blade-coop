@@ -332,7 +332,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                                                    'online/saves', 'world/teamshop',
                                                                    'fight/gunmode', 'online/modes/scoreattack',
                                                                    'online/modes/fishing', 'online/modes/photohunt',
-                                                                   'world/maps/sboxion', 'closet', 'online/modes/sp')),
+                                                                   'world/maps/sboxion', 'closet', 'online/modes/sp',
+                                                                   'fight/tiers', 'world/raids')),
                               'version'))}
     assert set(files) == shipped - docs, sorted(files)
     assert not [rel for rel in files
