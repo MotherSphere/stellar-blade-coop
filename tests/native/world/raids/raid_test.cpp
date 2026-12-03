@@ -126,7 +126,7 @@ int main() {
     assert(r.state() == State::up && r.guid() == kBoss && r.turn(env()) == Do::watch);
   }
 
-  { // The death rule: only life 3 is a death in this build; 1, 4, 5 and 6 are not.
+  { // The death rule: only life 3 (Dead) is a death. 4 (Despawn) and 5 (Destroy) also end a plain despawn.
     assert(dead(3));
     for (const int32_t life : {0, 1, 2, 4, 5, 6})
       assert(!dead(life));
@@ -155,7 +155,7 @@ int main() {
     }
   }
 
-  { // Life 4 or 5 is not a kill yet: the watch goes on.
+  { // Life 4 or 5 is a despawn, not a kill: the watch goes on until FindActor gives null.
     for (const int32_t life : {4, 5}) {
       Raid r = up();
       Seen s = alive();

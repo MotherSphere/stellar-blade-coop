@@ -9,11 +9,13 @@
 // The facts (build 26123051, read in Ghidra):
 // - ZoneTable row byte +0x25 is ESBZoneType (enumerators at 0x145e29730): 0 None, 1 Public, 2 TrainningRoom,
 //   3 SpiritRoom, 4 TestZone, 5 BossChallenge, 6 Nikke. The boss spawns only in a Public zone.
-// - FSBActor +0x2600 is the life state. 0x141a6f32c writes 3 at death. ApplyStat also stops on 4 and 5. Their meaning
-//   is not read yet, so this build counts only 3 as a death (dead(), one line to change).
+// - FSBActor +0x2600 is ESBActorLifeState (enumerators at 0x145e279d0): 0 None, 1 Spawn, 2 Coma, 3 Dead, 4 Despawn,
+//   5 Destroy, 6 Spawning. 0x141a6f32c writes 3 at death. 4 and 5 come only from the despawn path (the actor
+//   manager's list 0x141ab0810, then the actor tick 0x141a590e0), with or without a death before. Only 3 is a death.
 // - Logic actor +0x638 is the logic death's fallback killer GUID (0x141bafd31). EVE's own GUID is client +0x58.
 //   Equal and not 0 is a kill by EVE. A kill whose cause argument was set may read 0 here: killer=0, no pay.
-// - The world's respawn state at world +0x1c4 is 1 at rest once a save has loaded, 2 and up from a respawn request.
+// - World +0x1c4 is the camp process type (ESBInteractCamp at 0x145e2b1a0: 0 Interact, 1 InteractWithResetZone,
+//   2 OnlyResetZone). 0x141ca7040 sets it to 1 at rest. 2 is a respawn request (read in game, game/travel.h).
 #pragma once
 
 #include <cmath>
@@ -25,11 +27,11 @@
 namespace coop::raids {
 
 constexpr uint8_t kZonePublic = 1;   // ESBZoneType Zone_Public (0x145e29730)
-constexpr int32_t kLifeDead = 3;     // FSBActor +0x2600, written at death by 0x141a6f32c
+constexpr int32_t kLifeDead = 3;     // ESBActorLifeState_Dead at FSBActor +0x2600, written at death by 0x141a6f32c
 constexpr int32_t kRespawning = 2;   // world +0x1c4 from a respawn request on
 constexpr float kMaxRate = 50;       // catalogue hp and atk rates: 0 to 50
 
-// The death rule: one function, so reading 4 and 5 in Ghidra later changes one line and its test.
+// The death rule: 4 (Despawn) and 5 (Destroy) also follow a plain despawn, so they are not a kill.
 inline bool dead(int32_t life) { return life == kLifeDead; }
 
 // `raid spawn <tier> <char> <spawn id> <index> <x> <y> <z> <yaw> <hp> <atk>`, the words after `raid spawn`.
