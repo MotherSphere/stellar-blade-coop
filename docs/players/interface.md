@@ -839,10 +839,10 @@ with `coop closet menu`.
 | Back one page | B | Esc or a right click |
 | Preview picture of the outfit under the cursor | View held 1 s | P |
 | Camera mode on and off | L3 | C |
-| Turn, zoom, raise the studio camera | Camera mode: the left stick pans and raises, the mouse wheel zooms | J and L turn, U and O zoom, I and K raise; Shift with I, J, K or L held pans and raises; a right drag turns, a middle drag pans |
+| Turn, zoom, raise the studio camera | Camera mode: the right stick turns and zooms, LT held with the right stick pans and raises, the mouse wheel zooms | J and L turn, U and O zoom, I and K raise; Shift with I, J, K or L held pans and raises; a right drag turns, a middle drag pans |
 | Reset the studio camera | Camera mode: R3 | Backspace |
 | Next light preset | Camera mode: D-pad Left or Right | V (camera mode: the Left and Right arrows too) |
-| Light intensity down and up | Camera mode: LT, RT | Shift+U, Shift+O |
+| Light intensity down and up | Camera mode: Square held with LT, RT | Shift+U, Shift+O |
 
 The closet's pages (Colour and options, a preset's page, the name page, the Yes/No pages, the Shape page) show in
 the game's settings style over the game's list, the studio EVE still visible. Up and down walk the rows, left and

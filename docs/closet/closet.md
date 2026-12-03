@@ -356,8 +356,9 @@ line).
   hints show its keys (see [Hints and clicks](#hints-and-clicks)): pad glyphs while the game reads a pad, else the
   keys. The game's hint bar is hidden while it is on: the native hold keeps every game action away then. Our hints
   take its row, two rows in all. In Camera/Lighting:
-  - Pad: the right stick pans and raises (20 cm/s at full). LT and RT held zoom out and in. Square held with LT or RT
-    steps the light's intensity. Square held with the right stick moves the light around her. D-pad Right takes the
+  - Pad: the right stick turns (left and right) and zooms (up zooms in). LT held with the right stick pans and raises
+    (20 cm/s at full). LT and RT alone zoom nothing: LT is the pan key. Square held with LT or RT steps the light's
+    intensity. Square held with the right stick moves the light around her, with LT held too. D-pad Right takes the
     next light preset in place of the Colour key. R3 resets the camera in place of the favourite.
   - Keyboard: Shift with I, J, K or L pans and raises. Shift+U and Shift+O step the intensity. The Left and Right
     arrows move the light around her. Page Up and Page Down raise and lower it. V takes the next light preset.

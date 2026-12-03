@@ -6,8 +6,9 @@
 -- The keys' words zoom, turn and raise; Shift + I/J/K/L held pan and raise the carrier, followed by a 0.002 nudge; L3
 -- toggles the camera mode on its press; the stick and the wheel move only in the mode; R3 is never read here; the light
 -- presets cycle, the factor steps and both go to the file; forget puts SB's lights back. In the camera mode the right
--- stick pans and raises, LT/RT zoom, Square + LT/RT step the factor; the left stick moves nothing. A preset adds our
--- point lights around EVE; they go on stop and with the studio.
+-- stick turns and zooms, LT held + the right stick pans and raises, Square held + the right stick moves the light,
+-- Square + LT/RT step the factor; LT and RT alone zoom nothing; the left stick moves nothing. A preset adds our point
+-- lights around EVE; they go on stop and with the studio.
 local run = dofile('tests/lua/closet/run.lua')
 local Cam = require('closet.equip.camera')
 
@@ -133,6 +134,10 @@ local function yaw(s) return s.actor.TargetCameraRotationYaw end
 local function pan(s) return s.actor.roots[1].RelativeLocation.Y - 15.5 end
 local function height(s) return s.actor.roots[1].RelativeLocation.Z - 559 end
 local function near(a, b, why) ok(math.abs(a - b) < 1e-6, (why or '') .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)) end
+-- The pad's mapping in the camera mode, logged at the first mode on (Schizo 3 Dec 2026: 'LT + right stick pans').
+local MAP = 'camera: the pad in the camera mode (Schizo 3 Dec 2026): the right stick turns (X) and zooms (Y); ' ..
+    'LT held + the right stick pans (X) and raises (Y); Square held + the right stick moves the light; ' ..
+    'Square held + LT or RT steps the brightness'
 
 return run('camera', {
     -- B19: body() names the studio's Mesh_Body (MeshBody) for Make preview's guide; nil with no studio or no body.
@@ -199,26 +204,125 @@ return run('camera', {
         near(zoom(s), 0.1) near(yaw(s), -10) near(height(s), Cam.MOVE)
         eq(cam.mode(), true)
     end,
-    -- Schizo: the left stick selects outfits. The right stick pans (X) and raises (Y) in the camera mode (SB's own
-    -- right stick turn and zoom paused natively by the page).
-    stick_pans_in_camera_mode_only = function()
+    -- Schizo 3 Dec 2026 ('LT + right stick pans'): in the camera mode the right stick alone turns (X, TURN degrees a
+    -- second: the yaw of J/L and the right drag) and zooms (Y, up in, ZRATE a second from the live value); LT held +
+    -- the right stick pans (X) and raises (Y) at SLIDE cm/s and turns or zooms nothing. Outside the mode (not a region
+    -- page) the right stick moves nothing of ours (SB's own right stick turn and zoom paused natively by the page).
+    the_right_stick_turns_and_zooms_lt_held_pans = function()
         local cam, s = make()
-        s.levels = {1, 0, 0, 0, 0, 0} -- The right stick (main/boot.lua's 1st and 2nd levels).
+        s.levels = {1, 1, 0, 0, 0, 0} -- The right stick (main/boot.lua's 1st and 2nd levels).
         for _ = 1, 10 do cam.tick(0.1) end
-        near(pan(s), 0, 'mode off')
+        near(pan(s), 0, 'mode off') near(height(s), 0) near(yaw(s), 0) near(zoom(s), 0)
         cam.toggle()
-        for _ = 1, 10 do cam.tick(0.1) end
-        near(pan(s), Cam.SLIDE * 1, 'SLIDE cm/s at full stick')
+        s.levels = {1, 0, 0, 0, 0, 0}
+        cam.tick(0.1) near(yaw(s), Cam.TURN * 0.1, 'X turns') near(zoom(s), 0) near(pan(s), 0, 'no pan')
+        s.levels = {-1, 0, 0, 0, 0, 0}
+        cam.tick(0.1) near(yaw(s), 0, 'X left turns back, as J')
+        s.actor.TargetSplineProgress = 0.5
         s.levels = {0, 1, 0, 0, 0, 0}
+        cam.tick(0.1) near(zoom(s), 0.5 + Cam.ZRATE * 0.1, 'Y up zooms in from the live value')
+        near(height(s), 0, 'no raise') near(yaw(s), 0)
+        s.levels = {0, -1, 0, 0, 0, 0}
+        cam.tick(0.1) cam.tick(0.1) near(zoom(s), 0.5 - Cam.ZRATE * 0.1, 'Y down zooms out')
+        local y, z = yaw(s), zoom(s)
+        s.levels = {1, 0, 1, 0, 0, 0} -- LT held.
+        for _ = 1, 10 do cam.tick(0.1) end
+        near(pan(s), Cam.SLIDE * 1, 'LT + X pans SLIDE cm/s at full stick')
+        near(yaw(s), y, 'LT + X turns nothing') near(zoom(s), z, 'LT + the stick zooms nothing')
+        s.levels = {0, 1, 1, 0, 0, 0}
         cam.tick(0.1)
-        near(height(s), Cam.SLIDE * 0.1, 'up raises')
+        near(height(s), Cam.SLIDE * 0.1, 'LT + Y up raises')
+        s.levels = {0, 0, 1, 0, 0, 0}
+        for _ = 1, 3 do cam.tick(0.1) end -- The pan's nudge (NUDGE_BY for NUDGE_T) put back.
+        near(zoom(s), z, 'LT + Y zooms nothing') near(yaw(s), y)
+        s.levels = {1, 1, 0, 0, 0, 0}
+        cam.tick(0.1)
+        near(pan(s), Cam.SLIDE * 1, 'LT let go: no pan') near(yaw(s), y + Cam.TURN * 0.1, 'it turns again')
     end,
+    -- LT and RT alone no longer zoom in the camera mode (the right stick's Y zooms; LT is the pan modifier).
+    triggers_alone_zoom_nothing_in_camera_mode = function()
+        local cam, s = make()
+        cam.toggle()
+        s.actor.TargetSplineProgress = 0.5
+        s.levels = {0, 0, 0, 1, 0, 0}
+        for _ = 1, 5 do cam.tick(0.1) end
+        near(zoom(s), 0.5, 'RT alone') near(yaw(s), 0) near(pan(s), 0) near(height(s), 0)
+        s.levels = {0, 0, 1, 0, 0, 0}
+        for _ = 1, 5 do cam.tick(0.1) end
+        near(zoom(s), 0.5, 'LT alone') near(yaw(s), 0) near(pan(s), 0) near(height(s), 0)
+        s.levels = {0, 0, 1, 1, 0, 0}
+        for _ = 1, 5 do cam.tick(0.1) end
+        near(zoom(s), 0.5, 'both') near(pan(s), 0)
+        local _, f = cam.light() eq(f, 1, 'no factor step without Square')
+    end,
+    -- The left stick walks SB's list (round 22: the closet's hold cannot stop that): never read here, alone, with LT
+    -- held or with Square held.
     the_left_stick_moves_nothing_of_ours = function()
         local cam, s = make()
         cam.toggle()
+        for _, l in ipairs({{0, 0, 0, 0, 1, 1}, {0, 0, 1, 0, -1, 1}, {0, 0, 0, 0, 1, -1}}) do
+            s.levels = l
+            for _ = 1, 5 do cam.tick(0.1) end
+        end
+        s.bits = 1
         s.levels = {0, 0, 0, 0, 1, 1}
         for _ = 1, 5 do cam.tick(0.1) end
         near(pan(s), 0) near(height(s), 0) near(yaw(s), 0) near(zoom(s), 0)
+        local _, _, spin, lift = cam.light()
+        near(spin, 0, 'the light stays') near(lift, 0)
+    end,
+    -- DEAD of each stick axis and trigger: a stick inside it moves nothing (alone, with LT held, with Square held); an
+    -- LT pulled from rest only into it is not held (the stick turns: held past PRESS, let go under RELEASE as the
+    -- factor's press); past it the rest is rescaled to 0..1.
+    the_dead_zone_holds_for_each = function()
+        local cam, s = make()
+        cam.toggle()
+        local d = Cam.DEAD
+        for _, l in ipairs({{d, d, 0, 0, 0, 0}, {-d, -d, 0, 0, 0, 0}, {d, d, 1, 0, 0, 0}, {d, -d, 1, 0, 0, 0}}) do
+            s.levels = l
+            for _ = 1, 5 do cam.tick(0.1) end
+        end
+        s.bits = 1
+        for _ = 1, 5 do cam.tick(0.1) end
+        s.bits = 0
+        near(pan(s), 0) near(height(s), 0) near(yaw(s), 0) near(zoom(s), 0)
+        local _, _, spin, lift = cam.light()
+        near(spin, 0, 'Square + a stick in DEAD: the light stays') near(lift, 0)
+        s.levels = {0, 0, 0, 0, 0, 0}; cam.tick(0.1) -- LT let go.
+        s.levels = {1, 0, d, 0, 0, 0}
+        cam.tick(0.1) near(yaw(s), Cam.TURN * 0.1, 'LT in DEAD is not held: the stick turns') near(pan(s), 0)
+        s.levels = {0, 0, 0, 0, 0, 0}; cam.tick(0.1)
+        local x = d + (1 - d) / 2
+        s.levels = {x, 0, 0, 0, 0, 0}
+        cam.tick(0.1) near(yaw(s), Cam.TURN * 0.1 * 1.5, 'past DEAD: rescaled (half way: half the rate)')
+        s.levels = {0, 0, 0, 0, 0, 0}; cam.tick(0.1)
+        s.levels = {x, -x, 1, 0, 0, 0}
+        cam.tick(0.1) near(pan(s), Cam.SLIDE * 0.05, 'LT + half way pans half') near(height(s), -Cam.SLIDE * 0.05)
+    end,
+    -- Square wins over LT: Square held + LT held + the right stick moves the light (LT's press with Square steps the
+    -- factor down once); no pan, no turn, no zoom.
+    square_with_lt_held_moves_the_light = function()
+        local cam, s = make()
+        cam.toggle()
+        s.bits, s.levels = 1, {1, 1, 1, 0, 0, 0}
+        cam.tick(0.1)
+        local _, f, spin, lift = cam.light()
+        near(spin, Cam.SPIN_RATE * 0.1, 'X turns the light') near(lift, Cam.LIFT_RATE * 0.1, 'Y raises it')
+        eq(f, 0.5, "LT's press with Square: one step down")
+        near(pan(s), 0, 'no pan') near(height(s), 0) near(yaw(s), 0, 'no turn') near(zoom(s), 0, 'no zoom')
+        cam.tick(0.1)
+        _, f, spin = cam.light()
+        near(spin, Cam.SPIN_RATE * 0.2, 'held: on') eq(f, 0.5, 'one step for one press') near(pan(s), 0)
+    end,
+    -- The first mode on logs the pad's mapping, once (one camera a Lua load).
+    the_mapping_is_logged_once = function()
+        local cam, s = make()
+        cam.tick(0.1)
+        same(s.logs, {}, 'not before the mode')
+        cam.toggle()
+        same(s.logs, {MAP}, 'at the first mode on')
+        cam.toggle() cam.toggle()
+        same(s.logs, {MAP}, 'once')
     end,
     -- The game check of 6b1fa8d: 1.5 s of Shift+J pushed EVE to the screen's edge. A tenth of the frame a second now,
     -- the offset within PAN either way.
@@ -231,20 +335,19 @@ return run('camera', {
         for _ = 1, 100 do cam.tick(0.1) end
         near(pan(s), -Cam.PAN, 'clamped')
         cam.toggle()
-        s.keys, s.levels = 0, {0, 1, 0, 0, 0, 0}
+        s.keys, s.levels = 0, {0, 1, 1, 0, 0, 0} -- LT held + the right stick up.
         for _ = 1, 100 do cam.tick(0.1) end
         near(height(s), Cam.PAN, 'the height too')
     end,
-    -- LT and RT held zoom out and in from the live value; with Square (pad X, bit 1) held their press steps the factor.
-    triggers_zoom_and_square_steps_the_light = function()
+    -- With Square (pad X, bit 1) held the press of LT or RT steps the factor (they zoom nothing: the right stick's Y
+    -- zooms).
+    square_and_a_trigger_step_the_light = function()
         local cam, s = make()
         s.levels = {0, 0, 0, 1, 0, 0}
         cam.tick(0.1) near(zoom(s), 0, "mode off: SB's page keys")
         cam.toggle()
         s.actor.TargetSplineProgress = 0.5
-        cam.tick(0.1) near(zoom(s), 0.5 + Cam.ZRATE * 0.1, 'RT zooms in from the live value')
-        s.levels = {0, 0, 1, 0, 0, 0}
-        cam.tick(0.1) cam.tick(0.1) near(zoom(s), 0.5 - Cam.ZRATE * 0.1, 'LT zooms out')
+        s.levels = {0, 0, 0, 0, 0, 0}; cam.tick(0.1)
         local _, f = cam.light() eq(f, 1, 'no factor step without Square')
         local z = zoom(s)
         s.bits, s.levels = 1, {0, 0, 0, 0, 0, 0}; cam.tick(0.1)
@@ -260,14 +363,14 @@ return run('camera', {
         cam.toggle()
         s.bits = 1
         for _ = 1, 30 do cam.tick(1 / 144) end
-        same(s.logs, {'camera: Square held'}, 'logged once')
+        same(s.logs, {MAP, 'camera: Square held'}, 'logged once')
         s.levels = {0, 0, 0, 1, 0, 0}
         for _ = 1, 144 do cam.tick(1 / 144) end
         local _, f = cam.light() eq(f, 2, 'one step for one held press')
         s.levels = {0, 0, 0, 0, 0, 0}; cam.tick(1 / 144)
         s.levels = {0, 0, 0, 1, 0, 0}; cam.tick(1 / 144)
         _, f = cam.light() eq(f, 4, 'the next press steps again')
-        same(s.logs, {'camera: Square held', 'camera: brightness 2', 'camera: brightness 4'})
+        same(s.logs, {MAP, 'camera: Square held', 'camera: brightness 2', 'camera: brightness 4'})
         cam.toggle() cam.toggle() cam.tick(1 / 144)
         eq(s.logs[#s.logs], 'camera: Square held', 'logged again in the next session')
     end,
@@ -299,7 +402,8 @@ return run('camera', {
         for _ = 1, 8 do cam.word('light_up') end
         _, f = cam.light() eq(f, Cam.LEVELS[#Cam.LEVELS], '8 steps from near dark to the top')
         ok(f >= 4, 'strongly lit') near(sp[1].Intensity, 400 * f)
-        eq(s.logs[1], 'camera: brightness 0.5') eq(#s.logs, 13, 'one line a change, none at the ends')
+        eq(s.logs[1], MAP, 'the mode on') eq(s.logs[2], 'camera: brightness 0.5')
+        eq(#s.logs, 14, 'one line a change, none at the ends')
         cam.stop()
         near(sp[1].Intensity, 400, "stop: SB's values back") near(sp[2].Intensity, 30)
     end,
@@ -310,7 +414,7 @@ return run('camera', {
         cam.tick(0.1) -- The studio read: base Y 15.5.
         s.actor.roots[1].RelativeLocation = {X = -31, Y = 40, Z = 600} -- SB moved its carrier.
         cam.toggle()
-        s.levels = {1, 0, 0, 0, 0, 0}
+        s.levels = {1, 0, 1, 0, 0, 0} -- LT held + the right stick.
         for _ = 1, 5 do cam.tick(0.1) end
         near(s.actor.roots[1].RelativeLocation.Y, 40 + Cam.SLIDE * 0.5, 'panned from the live base')
         s.levels = {0, 0, 0, 0, 0, 0}
@@ -327,7 +431,7 @@ return run('camera', {
     pan_reset_tick_leaves_the_carrier_on_its_base = function()
         local cam, s = make()
         cam.toggle()
-        s.levels = {1, 0.5, 0, 0, 0, 0}
+        s.levels = {1, 0.5, 1, 0, 0, 0} -- LT held + the right stick.
         for _ = 1, 5 do cam.tick(0.016) end
         ok(pan(s) > 0 and height(s) > 0, 'panned')
         s.levels = {0, 0, 0, 0, 0, 0}
@@ -349,7 +453,7 @@ return run('camera', {
         for _, fps in ipairs({60, 144}) do
             local cam, s = make()
             cam.toggle()
-            s.levels = {1, 0, 0, 0, 0, 0}
+            s.levels = {1, 0, 1, 0, 0, 0} -- LT held + the right stick.
             local last, posed, frames = 0, 0, 0
             for _ = 1, fps do
                 cam.tick(1 / fps)
@@ -419,7 +523,7 @@ return run('camera', {
         s.actor.GetFullName = function() return 'BP_Studio_GameMenu_C /Game/Other.Level:BP_Studio_GameMenu_3' end
         cam.tick(0.1)
         eq(a.destroyed, was, 'no call on the old studio') eq(#s.actor.added, 3)
-        same(s.logs, {'camera: brightness 2'})
+        same(s.logs, {MAP, 'camera: brightness 2'})
     end,
     -- Perf round 4 (run18: about 3.8 KB of garbage a closet pass idle on the grid): an idle tick on the same studio
     -- reads no full name and allocates next to nothing (no function made a tick).
@@ -617,7 +721,7 @@ return run('camera', {
         s.actor = nil
         cam.toggle()
         cam.word('light_next') cam.word('cam_left') cam.tick(0.1)
-        eq(cam.light(), 'studio') eq(#s.logs, 0)
+        eq(cam.light(), 'studio') same(s.logs, {MAP}, 'the mapping alone: no engine error')
         eq(cam.shot(), nil)
         s.actor = studio()
         cam.tick(0.1)

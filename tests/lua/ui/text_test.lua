@@ -546,11 +546,19 @@ for name in pairs(R.TEXT) do
     -- The Camera/Lighting mode's name and the light's move hints (Schizo 1 Dec 2026): within a label, as the Colour
     -- hint (the hint line lays its hints out by their width, closet/equip/hints.lua's width), clean with the longest
     -- keyboard key names in front.
-    for _,k in ipairs({'camera','move','move_hold'}) do
+    for _,k in ipairs({'camera','move'}) do
         local text=eq.hints[k]
         fits(name..'.closet.equip.hints.'..k,text,LABEL)
         assert(Chat.clean('Left Right PgUp PgDn  '..text)=='Left Right PgUp PgDn  '..text,
             name..'.closet.equip.hints.'..k..': not clean')
+    end
+    -- The camera mode's pad hints (Schizo 3 Dec 2026: 'LT + right stick pans'): the right stick's Rotate/Zoom (rotate
+    -- and zoom joined by '/') and Square held + a trigger's Brightness (bright_hold): each within a label, clean.
+    local joined=(eq.hints.rotate or '?')..'/'..(eq.hints.zoom or '?')
+    for k,text in pairs({rotate=joined,bright_hold=eq.hints.bright_hold}) do
+        assert(type(eq.hints[k])=='string' and eq.hints[k]~='',name..'.closet.equip.hints.'..k..': missing')
+        fits(name..'.closet.equip.hints.'..k,text,LABEL)
+        assert(Chat.clean(text)==text,name..'.closet.equip.hints.'..k..': not clean')
     end
     -- A region page's favourite mark (G, R3) and Make preview's hints (P5): Make preview, Take picture, Cancel. Each
     -- within a label, clean with its keyboard key name in front.

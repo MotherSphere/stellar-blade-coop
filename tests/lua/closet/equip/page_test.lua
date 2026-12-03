@@ -5053,13 +5053,17 @@ return run('page', {
             'L3 Camera on a custom outfit row of SB\'s list, Colour & options, Favorite and Make preview beside it')
         p.key('cam_mode'); p.tick()
         local line = shows[#shows]
-        -- Schizo's pad map: right stick pan, LT/RT zoom, Square held + LT/RT brightness, Square held + right stick the
-        -- light around her, D-pad Right light, R3 reset, B leave (the left stick stays SB's list).
+        -- Schizo's pad map (3 Dec 2026: 'LT + right stick pans'): right stick Rotate/Zoom, LT held + right stick pan
+        -- and height, Square held + LT/RT brightness, Square held + right stick the light around her, D-pad Right
+        -- light, R3 reset, B leave (the left stick stays SB's list). Clickable as before: Brightness, Light, Reset,
+        -- Leave.
         -- B20: ordered to fill two rows (closet/equip/hints_test.lua the_camera_lines_take_two_rows).
         same(line, {{h.leave, 'Negative', id = 'leave'}, {h.reset, 'UI_RightThumbstick', id = 'reset'},
-            {h.light, 'UI_DPad_Right', id = 'light'}, {h.move_hold, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
-            {h.zoom, 'UI_LeftTrigger', 'UI_RightTrigger'}, {h.pan, 'UI_RightThumbstick'},
+            {h.light, 'UI_DPad_Right', id = 'light'}, {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
+            {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick'}, {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick'},
             {h.bright_hold, 'UI_FaceButton_Left', id = 'bright'}}, 'right to left: Leave first')
+        eq(h.rotate .. '/' .. h.zoom, 'Rotate/Zoom') eq(h.pan, 'Pan/Height')
+        eq(h.bright_hold, 'Hold + triggers: Brightness', 'no Zoom hint on the triggers any more')
         eq(h.camera, 'Camera/Lighting')
         s.pad_dev = false; p.tick()
         line = shows[#shows]

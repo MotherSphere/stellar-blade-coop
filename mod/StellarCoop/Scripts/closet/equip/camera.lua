@@ -38,16 +38,21 @@
 -- cm/s); a word made while Shift is held moves nothing (UE4SS may call the plain bind for the same press). A right drag
 -- turns (MOUSE degrees a layout unit), a middle drag pans (MPAN cm). On SB's top Equipment screen (tick's top) a left
 -- drag pans too once it passed DRAG layout units (a shorter press stays a click) and each mouse wheel notch zooms ZOOM
--- (up in), also outside the camera mode. In the camera mode only: the right stick pans (X)
--- and raises (Y) (SLIDE cm/s at full, DEAD ignored; SB's own right stick turn and zoom is paused natively by the page),
--- LT and RT held zoom out and in (ZRATE a second at full, from the live value), with Square (pad X) held they step the
--- factor on their press instead (the first Square seen held in a camera mode session logs once), each mouse wheel
--- notch zooms ZOOM (up in). The left stick is never read (it walks SB's list). L3's press toggles the mode; R3 is
--- read by closet/equip/page.lua only (its camera reset).
+-- (up in), also outside the camera mode. In the camera mode only (Schizo 3 Dec 2026: 'LT + right stick pans'): the
+-- right stick alone turns (X: the yaw of J/L and the right drag, TURN degrees a second at full) and zooms (Y: up in,
+-- ZRATE a second at full, from the live value); LT held (pressed past PRESS, let go under RELEASE) + the right stick
+-- pans (X) and raises (Y) (SLIDE cm/s at full) and turns or zooms nothing. DEAD of each stick axis and trigger is
+-- ignored. LT and RT alone zoom no more: LT is the pan modifier and the right stick's Y zooms. SB's own right stick
+-- turn and zoom is paused natively by the page: the stick hold zeroes UI_RightStick_XAxis (+0x410) and _YAxis (+0x414)
+-- of the input singleton before FUN_141dbe790 reads them in SB's Equipment tick (X its turn, Y its zoom) [V Ghidra
+-- 3 Dec 2026]. With Square (pad X) held LT and RT step the factor on their press instead (the first Square seen held
+-- in a camera mode session logs once); Square wins over LT. Each mouse wheel notch zooms ZOOM (up in). The left stick
+-- is never read (it walks SB's list). L3's press toggles the mode; R3 is read by closet/equip/page.lua only (its
+-- camera reset). The first mode on logs the pad's mapping (once a Lua load: one camera a load).
 -- The light around her (the camera mode only, aim): the words light_left and light_right (the Left and Right arrows)
 -- turn the pivot SPIN degrees, light_raise and light_lower (Page Up, Page Down) raise it RAISE cm; Square held + the
--- right stick turns (X) and raises (Y) it; a Shift + right drag too. Outside the camera mode a Shift + right drag
--- turns the view and the words do nothing.
+-- right stick turns (X) and raises (Y) it, LT held or not; a Shift + right drag too. Outside the camera mode a Shift +
+-- right drag turns the view and the words do nothing.
 -- The preset, factor, spin and lift are written to FILE (preset \t factor \t spin \t lift) at each change (a held
 -- stick or drag once it stops) and read before the first tick or word.
 -- reset(): pose 0; in the camera mode also the lighting back to SB's own (logged, the file written).
@@ -115,7 +120,7 @@ Cam.YAW,Cam.ZOOM,Cam.MOVE=10,0.1,5 -- A J or L press in degrees, a U or O press 
 -- 6b1fa8d): about a tenth of the frame a second now.
 Cam.SLIDE=20
 Cam.PAN=40 -- cm either way, pan and height: EVE stays in the frame. shortcut: by the game check's 100 cm edge.
-Cam.ZRATE=0.5 -- TargetSplineProgress a second, a trigger held at full.
+Cam.ZRATE=0.5 -- TargetSplineProgress a second at full: the right stick's Y (camera mode), a trigger (a region page).
 Cam.DEAD=0.2 -- of each stick axis and trigger; the rest rescaled to 0..1.
 -- A trigger's brightness press (Square held): pressed above PRESS, let go below RELEASE, so a slow pull that wavers
 -- around one level gives one step (game log of b2183eca: one slow press stepped 4 times).
@@ -140,7 +145,7 @@ Cam.NAMES={CH_Hair_RectLight=true,Hair_RectLight_Right=true,Hair_Rim_RectLight_L
 Cam.HELD={Ch_Back_Rim_SpotLight=true,Ch_Fill_SpotLight=true,Ch_L_Rim_SpotLight=true,Ch_Main_SpotLight=true,
     Ch_R_Rim_SpotLight=true}
 Cam.DRAG=8 -- Layout units a left press moves before it pans: a shorter press stays a click.
--- Degrees a second the right stick at full turns the view on a region page (tick's view), outside the camera mode.
+-- Degrees a second the right stick at full turns the view: in the camera mode and on a region page (tick's view).
 -- shortcut: a starting value, not SB's own rate; tune at the game check.
 Cam.TURN=90
 -- TargetSplineProgress the Head page frames her head at (its open; its close puts the zoom from before back): the
@@ -262,6 +267,7 @@ function Cam.new(o)
     local spin,lift=0,0 -- The light pivot's yaw (degrees) and height (cm) from SB's place.
     local said=false -- An engine error logged.
     local square=false -- Square seen held in this camera mode session (logged).
+    local map_said=false -- The pad's mapping in the camera mode logged.
 
     local function full(x) return U.text(x:GetFullName()) end
     -- A trigger level pressed (was: pressed at the last tick: released only under RELEASE).
@@ -624,6 +630,12 @@ function Cam.new(o)
         on=v
         if not v then return end
         square=false
+        if not map_said then
+            map_said=true
+            log('camera: the pad in the camera mode (Schizo 3 Dec 2026): the right stick turns (X) and zooms (Y); '..
+                'LT held + the right stick pans (X) and raises (Y); Square held + the right stick moves the light; '..
+                'Square held + LT or RT steps the brightness')
+        end
         local s=studio()
         if not s then return end
         local ran,why=pcall(function()
@@ -662,16 +674,14 @@ function Cam.new(o)
         local aiming=false -- A held input moved the light this tick (the file waits until it stops).
         if on then
             if held(bits,1) then -- Square (pad X) held [R main/boot.lua M.pad_bits: 1 X]: the triggers step the factor
-                -- and the right stick moves the light (X around her, Y up and down).
+                -- and the right stick moves the light (X around her, Y up and down). Square wins over LT.
                 if not square then square=true; log('camera: Square held') end
                 if pr and not rt then step(1) end
                 if pl and not lt then step(-1) end
                 aim(sx*Cam.SPIN_RATE*dt,sy*Cam.LIFT_RATE*dt)
                 aiming=sx~=0 or sy~=0
-            else
-                move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt)
-                if r~=l then turn(0,(r-l)*Cam.ZRATE*dt) end
-            end
+            elseif pl then move(sx*Cam.SLIDE*dt,sy*Cam.SLIDE*dt) -- LT held: the right stick pans (X) and raises (Y).
+            else turn(sx*Cam.TURN*dt,sy*Cam.ZRATE*dt) end -- The right stick alone: X turns, Y zooms (up in).
         elseif view and (sx~=0 or r~=l) then turn(sx*Cam.TURN*dt,(r-l)*Cam.ZRATE*dt) end
         lt,rt=pl,pr
         local keys=o.held_keys and o.held_keys() or 0

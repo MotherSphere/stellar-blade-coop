@@ -153,11 +153,11 @@
 --     while it is on (its actions held; B20).
 --     In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
 --     D-pad Right press (coop_held 3) steps the light preset in place of the Colour key, the Right and Left arrows move
---     the light around her (light_right, light_left); the
---     right stick pans (closet/equip/camera.lua), so SB's own right stick turn and zoom is paused natively
---     (o.pause_sticks, on a change; off at the first tick, on leaving and on forget). Its keys show in a hint line of
---     SB's key hints above SB's hint bar (closet/equip/hints.lua, o.hints): the pad's glyphs while SB reads a pad
---     (o.pad_device), else the keyboard's key names; out of camera mode only its L3 or C.
+--     the light around her (light_right, light_left); the right stick turns and zooms, LT held + the right stick pans
+--     (closet/equip/camera.lua), so SB's own right stick turn and zoom is paused natively (o.pause_sticks, on a change;
+--     off at the first tick, on leaving and on forget). Its keys show in a hint line of SB's key hints above SB's hint
+--     bar (closet/equip/hints.lua, o.hints): the pad's glyphs while SB reads a pad (o.pad_device), else the keyboard's
+--     key names; out of camera mode only its L3 or C.
 --   Make preview (Schizo 1 Dec 2026, closet/thumbs.lua's make): P, the pad's View held (the pad word menu) or a click
 --     on its hint on a row of ours (a custom or pack row of SB's lists, our salon tile, a region piece, a Custom list
 --     row; no closet page, not the camera mode) opens the framing mode: its square guide (closet/equip/frame_guide.lua)
@@ -1882,7 +1882,8 @@ function EquipPage.new(o)
     -- The camera's mode handed to the hold: 1 on (every SB action held: R3 is SB's favourite, Triangle its sort,
     -- Square its stats, Confirm its equip [V Ghidra FUN_141db0f80 state 2 handlers]; Lua takes Back), 0 off. Its keys
     -- show in the hint line (camera_hints), never as a notice.
-    -- SB's right stick turn and zoom paused natively while the camera mode is on (the right stick pans then).
+    -- SB's right stick turn and zoom paused natively while the camera mode is on (our camera turns, zooms and pans
+    -- with it then: closet/equip/camera.lua).
     local function sticks(on)
         if on==sticks_on then return end
         sticks_on=on
@@ -1914,9 +1915,10 @@ function EquipPage.new(o)
         if pad then
             if not cam_on then return {{h.camera,'UI_LeftThumbstick',id='camera'}} end
             -- B20: in an order that fills two rows (closet/equip/hints_test.lua the_busiest_lines_take_the_fewest_rows).
-            return {{h.bright_hold,'UI_FaceButton_Left',id='bright'},{h.pan,'UI_RightThumbstick'},
-                {h.zoom,'UI_LeftTrigger','UI_RightTrigger'},
-                {h.move_hold,'UI_FaceButton_Left','UI_RightThumbstick'},{h.light,'UI_DPad_Right',id='light'},
+            -- Schizo 3 Dec 2026: the right stick turns and zooms, LT held + the right stick pans and raises.
+            return {{h.bright_hold,'UI_FaceButton_Left',id='bright'},{h.rotate..'/'..h.zoom,'UI_RightThumbstick'},
+                {h.pan,'UI_LeftTrigger','UI_RightThumbstick'},
+                {h.move,'UI_FaceButton_Left','UI_RightThumbstick'},{h.light,'UI_DPad_Right',id='light'},
                 {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative',id='leave'}}
         end
         -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); a hint of several keys is their

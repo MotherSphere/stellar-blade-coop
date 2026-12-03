@@ -607,15 +607,16 @@ return {
             -- its glyph (the pad) or its key name (the keyboard); sort: the closet's sort shown (%s its name); colour:
             -- the D-pad Right or Right arrow hint on a highlighted suit row or salon tile (its Colour and options page);
             -- colour_short: the same hint where the line does not fit two rows (Schizo 1 Dec 2026: 'Customize').
-            -- camera: the Camera/Lighting mode's name; move: the keys and Shift + right drag that move the light
-            -- around her in it; move_hold: Square held with the right stick (the pad's glyphs before it). save_preset:
+            -- camera: the Camera/Lighting mode's name; move: the keys, Shift + right drag and Square held with the
+            -- right stick (the pad's glyphs before it) that move the light around her in it. rotate: the right stick's
+            -- turn in it, shown as rotate/zoom (Y zooms); pan: LT held with the right stick there too; bright_hold:
+            -- Square held with a trigger press (the Square glyph before it). save_preset:
             -- the top Equipment screen's Save preset (N, the pad's View); preset_saved: its line after a save (%s the
             -- preset's name). fav: a region piece's favourite mark (G, R3); preview: Make preview on a row of ours;
             -- snap and cancel: its framing mode's picture and way out. sorts.fav: a region page's Favorites sort.
             -- apply: the Colour & options page's Apply (Y, F): its piece worn with the options shown.
             hints={colour='Colour & options',colour_short='Customize',camera='Camera/Lighting',pan='Pan/Height',light='Light',bright='Brightness',reset='Reset',leave='Leave',sort='Sort: %s',
-                zoom='Zoom',bright_hold='Hold + Zoom: Brightness',move='Move light',
-                move_hold='Hold: Move light',
+                zoom='Zoom',rotate='Rotate',bright_hold='Hold + triggers: Brightness',move='Move light',
                 save_preset='Save preset',preset_saved='%s saved',
                 fav='Favorite',preview='Make preview',snap='Take picture',cancel='Cancel',select='Select',back='Back',
                 letter='Change letter',value='Change value',apply='Apply'}},
