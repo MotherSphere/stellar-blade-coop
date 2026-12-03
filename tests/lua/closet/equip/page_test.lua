@@ -2872,6 +2872,28 @@ return run('page', {
         eq(#s.wears, wears + 1, 'a click after it: the row under the pointer worn')
         same(map(s.wears[#s.wears]), {FullOutfit = 'y'}, 'Mai, the row under the pointer')
     end,
+    -- Perf round 20 (run36b 18:17:57: 'sort 12.0' with 'hints 3.0' in the 18 ms pass that opened the Custom list): the
+    -- new page's hints show at the next pass. The open's parts are laps of their own (s_rows, s_menu, s_open).
+    the_hints_of_a_page_a_sort_opened_wait_a_pass = function()
+        local shows, laps = {}, {}
+        local p, s, L = make({FullOutfit = 'x'}, nil, {hints = {show = function(l) shows[#shows + 1] = l end,
+            stop = function() end, hovered = function() return nil end},
+            lap = function(name) laps[#laps + 1] = name end})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick()
+        local n = #shows
+        ok(n > 0, 'hints shown on the list')
+        laps = {}
+        L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        local order = table.concat(laps, ' ')
+        ok(order:find('s_rows s_menu s_open sort', 1, true), order)
+        eq(#shows, n, 'the pass that opened the page shows no hints')
+        p.tick()
+        eq(#shows, n + 1, 'shown at the next pass')
+        p.tick()
+        eq(#shows, n + 2, 'then each pass')
+        eq(count(s.logs, 'equip: the hints of a page a sort step opened show at the next pass (perf round 20)'), 1)
+    end,
     -- Perf round 20 (run36b 18:18:17: a click on the VIP Guard row, never hovered, wore it in 161 ms, 'loads 142'): the
     -- click selects the row at once; its assets are asked first (studio.warm), its wear comes at a later frame. A page
     -- left before they are in wears nothing.

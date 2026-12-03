@@ -1585,11 +1585,17 @@ function EquipPage.new(o)
             why('no custom earrings',"no CNS earring installed: the Earring list keeps SB's own sorts")
             return false
         end
+        -- Perf round 20 (run36b 18:17:57: 'sort 12.0' as the Custom list opened): the open's parts in laps of their
+        -- own in the slow pass line (s_rows the rows, s_menu the menu found, s_open our list made and filled).
+        lap('s_rows')
         -- B23 (game check of 9c3b2088): no 'Sort: Stock' row (it drew as an outfit row with a hanger glyph); the
         -- 'Sort: Custom' hint steps to Stock (Triangle, F, a click on it).
         local m=drawn_menu()
         pinned=m and {m=m,full=full(m)} or nil
-        if not open_region('custom',rows) then pinned=nil; return false end
+        lap('s_menu')
+        local opened=open_region('custom',rows)
+        lap('s_open')
+        if not opened then pinned=nil; return false end
         if not said_custom then -- One line a Lua load: what the Custom open left on screen.
             said_custom=true
             local hid={}
@@ -1829,6 +1835,8 @@ function EquipPage.new(o)
     -- Perf round 17 (run34: 'sort 9.0, region 5.0' in the 21 ms pass that opened the Custom sort; the 'region' lap was
     -- the rest of SB's list's read after the open): SB's list's sort read (lap 'sort'); true when it opened a page, whose
     -- pass then reads no more of SB's list (rules, hover, wear). One line a Lua load.
+    -- Perf round 20 (run36b 18:17:57: 'sort 12.0' with 'hints 3.0' in the 18 ms pass that opened the Custom list): the
+    -- hint line of the new page waits for the next pass (pace.hints_wait).
     function pace.sort_opened(kind)
         sort_read(kind)
         lap('sort')
@@ -1837,6 +1845,7 @@ function EquipPage.new(o)
             pace.opened_said=true
             log("equip: a sort step that opened a page ends its pass's list read there (perf round 17)")
         end
+        pace.hints_wait=true
         return true
     end
     -- Why the camera does nothing here, or nil on SB's list with no closet page.
@@ -1930,6 +1939,14 @@ function EquipPage.new(o)
         end
         lap('f_line')
         if out and not pace.ok(2) then return end -- A first show: the hints wait their frame.
+        if pace.hints_wait then -- Perf round 20: a pass that opened a page shows its hints at the next pass.
+            pace.hints_wait=nil
+            if not pace.hints_said then
+                pace.hints_said=true
+                log('equip: the hints of a page a sort step opened show at the next pass (perf round 20)')
+            end
+            return
+        end
         -- Perf round 13 (run32: hints 0.3 KB a pass idle on the top screen): still with no input for EquipPage.SENSE s.
         local ok,e=pcall(hints.show,out,clock()-pace.sense.at>=EquipPage.SENSE)
         lap('hints')
