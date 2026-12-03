@@ -118,14 +118,14 @@ function Economy.new(o)
         local e=listed(id,index,r.run)
         if e then return true,'run '..r.run..' is in the ledger ('..e.state..')' end
         local amount=Rules.earned(r)
-        local total,pw=L.pay(r.run,amount)
+        local total,pw,mark=L.pay(r.run,amount)
         if total then
             if amount>0 then o.tell(function(t) return t.spseeds.paid:format(amount,total) end) end
             return true,string.format('run %s paid: +%d Beta Seeds, %d in all',r.run,amount,total)
         end
         why='run '..r.run..' not paid yet: '..tostring(pw)
         if not said[why] then said[why]=true o.log(why) end
-        if tostring(pw):find('not written') and not unpaid[r.run] then
+        if mark==Ledger.UNWRITTEN and not unpaid[r.run] then
             unpaid[r.run]=true
             o.tell(function(t) return t.spseeds.unpaid end)
         end

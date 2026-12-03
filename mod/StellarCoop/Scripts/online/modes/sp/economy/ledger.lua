@@ -5,10 +5,13 @@
 -- has a ledger line (pay <run id> or buy <item id>, the amount, the wallet count before, the state). The line is
 -- written pending before the change and done after it. settle() decides a pending line by the wallet alone.
 local Contract=require('online.modes.sp.economy.contract')
-local Ledger={}
+-- UNWRITTEN: pay's and buy's third value when a file or the wallet was not written (the seeds export's change gives
+-- the same).
+local Ledger={UNWRITTEN='unwritten'}
 
--- io: points() -> n | nil,why; change(delta) -> total | nil,why; read(name) -> text | nil; write(name,text) -> bool;
--- log(m); ledger_name and bought_name: the two file names. change is never pcalled: a raise leaves the line pending.
+-- io: points() -> n | nil,why; change(delta) -> total | nil,why[,'unwritten']; read(name) -> text | nil;
+-- write(name,text) -> bool; log(m); ledger_name and bought_name: the two file names. change is never pcalled: a raise
+-- leaves the line pending.
 function Ledger.new(io)
     local self={}
     -- The lines, or nil and why when a line does not parse: a rewrite would drop it, so nothing is written then.
@@ -81,23 +84,24 @@ function Ledger.new(io)
         -- A payout of 0 (a quit, a run with no wave) changes no wallet: its line is done at once.
         local e={kind=kind,key=key,amount=amount,before=before,state=kind=='pay' and amount==0 and 'done' or 'pending'}
         list[#list+1]=e
-        if not save(list) then return nil,'ledger not written' end
+        if not save(list) then return nil,'ledger not written',Ledger.UNWRITTEN end
         if e.state=='done' then io.log(text(e)..': done, nothing to change') return before end
-        local total,cw=io.change(kind=='pay' and amount or -amount)
+        local total,cw,cm=io.change(kind=='pay' and amount or -amount)
         if not total then
             -- Nothing spent while the wallet still holds before: the line goes. Otherwise settle() decides it.
             if io.points()==before then list[#list]=nil save(list) end
-            return nil,cw
+            return nil,cw,cm
         end
-        if kind=='buy' and not own(key) then return nil,'bought list not written' end
+        if kind=='buy' and not own(key) then return nil,'bought list not written',Ledger.UNWRITTEN end
         e.state='done'
-        if not save(list) then return nil,'ledger not written' end
+        if not save(list) then return nil,'ledger not written',Ledger.UNWRITTEN end
         io.log(string.format('%s: done = %d',text(e),total))
         return total
     end
-    -- A run's payout: the new total, or nil and why.
+    -- A run's payout: the new total, or nil and why, then Ledger.UNWRITTEN when a file or the wallet was not written.
     function self.pay(run,amount) return step('pay',run,amount) end
-    -- A reward bought for price, written into the bought list: the new total, or nil and why.
+    -- A reward bought for price, written into the bought list: the new total, or nil and why (and UNWRITTEN, as
+    -- pay).
     function self.buy(id,price) return step('buy',id,price) end
     return self
 end

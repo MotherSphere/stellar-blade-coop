@@ -13,14 +13,14 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Dusk\nitem=acc1|
     ..'item=trk2|2|track|0|-|Night Drive\n'
 
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
--- f.refuse makes change refuse with that why; f.fail makes every write fail; f.export=nil is Night Operation off.
--- f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13). f.norename makes every
--- rename fail.
+-- f.refuse makes change refuse with that why and f.mark; f.fail makes every write fail; f.export=nil is Night
+-- Operation off. f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13).
+-- f.norename makes every rename fail.
 local function fake()
     local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
     f.export={points=function() return f.wallet end,
         change=function(d)
-            if f.refuse then return nil,f.refuse end
+            if f.refuse then return nil,f.refuse,f.mark end
             f.wallet=f.wallet+d
             return f.wallet
         end}
@@ -244,4 +244,17 @@ for _,r in ipairs({{ended='quit'},{waves='0',subboss='0',final='0',ended='fail'}
     assert(f.wallet==50 and #f.told==0 and f.files[L]=='pay r1 0 50 done\n',f.files[L])
     assert(f.e.request(3,'solo'))
 end
+
+-- the unpaid notice follows the 'unwritten' mark, not the why's words: told once a run
+f=fake()
+f.files[R]=result()
+f.refuse,f.mark='the disk said no','unwritten'
+f.e.tick() f.now=2 f.e.tick()
+assert(f.wallet==50 and #f.told==1 and f.told[1]==T.spseeds.unpaid and logged('the disk said no')==1,#f.told)
+f.refuse,f.mark='not written, but no mark',nil
+f.now=4 f.e.tick()
+assert(f.wallet==50 and #f.told==1)
+f.refuse=nil
+f.now=6 f.e.tick()
+assert(f.wallet==90 and #f.told==2 and f.told[2]==T.spseeds.paid:format(40,90))
 print('economy_test ok')

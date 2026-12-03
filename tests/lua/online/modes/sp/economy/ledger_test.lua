@@ -6,15 +6,16 @@ package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Ledger=require('online.modes.sp.economy.ledger')
 local C=require('online.modes.sp.economy.contract')
 
--- An in-memory io: files by name and a wallet. f.refuse makes change refuse with that why (f.moved: after it changed
--- the wallet), f.raise makes it raise, f.fail_after_change makes the next write after a change fail once.
+-- An in-memory io: files by name and a wallet. f.refuse makes change refuse with that why and f.mark (f.moved: after
+-- it changed the wallet), f.raise makes it raise, f.fail_after_change makes the next write after a change fail once.
+-- f.fails: the next writes that fail.
 local function fake(wallet,ledger)
     local f={files={L=ledger},wallet=wallet,logs={},fails=0}
     f.io={ledger_name='L',bought_name='B',
         points=function() return f.wallet end,
         change=function(d)
             if f.moved then f.wallet=f.wallet+d end
-            if f.refuse then return nil,f.refuse end
+            if f.refuse then return nil,f.refuse,f.mark end
             if f.raise then error('crash') end
             f.wallet=f.wallet+d
             if f.fail_after_change then f.fails=1 end
@@ -134,4 +135,22 @@ f.raise=true
 assert(f.ledger.pay('r1',0)==10 and f.wallet==10 and f.files.L=='pay r1 0 10 done\n',f.files.L)
 v,why=f.ledger.pay('r1',0)
 assert(v==nil and why=='already paid')
+
+-- a file or a wallet not written is marked 'unwritten', whatever the why says; other refusals are not
+local mark
+f=fake(10)
+f.fail_after_change=true
+v,why,mark=f.ledger.pay('r1',40)
+assert(v==nil and mark=='unwritten',why)
+f=fake(10)
+f.fails=1
+v,why,mark=f.ledger.pay('r1',40)
+assert(v==nil and mark=='unwritten' and f.wallet==10,why)
+f=fake(10)
+f.refuse,f.mark='the disk said no','unwritten'
+v,why,mark=f.ledger.pay('r1',40)
+assert(v==nil and why=='the disk said no' and mark=='unwritten',why)
+f.refuse,f.mark='screen is open',nil
+v,why,mark=f.ledger.pay('r1',40)
+assert(v==nil and mark==nil,why)
 print('ledger_test ok')
