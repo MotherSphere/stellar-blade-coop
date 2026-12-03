@@ -2836,24 +2836,36 @@ function EquipPage.new(o)
         -- A fill of our rows or salon tiles adds its next chunk each frame (closet/equip/list.lua List.CHUNK,
         -- closet/equip/salon.lua Salon.CHUNK), not one a list read.
         if up and not clean then -- A read frame stepped them in its ticks.
-            if list.filling and list.filling() then pcall(list.fill_step); lap('list') end
-            if salon.filling and salon.filling() then pcall(salon.fill_step); lap('salon') end
+            -- Review of perf round 20 (run36b: the VIP Guard wear without its loads about 19 ms; one icon read can
+            -- import a picture for about 12 ms): a frame that steps a fill, a warm or a wear reads no region icon.
+            local busy=false
+            if list.filling and list.filling() then pcall(list.fill_step); lap('list'); busy=true end
+            if salon.filling and salon.filling() then pcall(salon.fill_step); lap('salon'); busy=true end
             -- Perf round 6: a region page's or the Custom sort's rows after the open's chunk (RegionList.CHUNK).
-            if region.filling and region.filling() then pcall(region.fill_step); lap('region') end
+            if region.filling and region.filling() then pcall(region.fill_step); lap('region'); busy=true end
             -- The rested row's assets, one load a frame; all in: a read at the next frame wears it (pace.ready).
             -- Perf round 20: a Select's waiting wear first (pace.due_step), its wear in a frame of its own.
             if pace.due then
                 local fine,e=pcall(pace.due_step)
                 if not fine then pace.due=nil; log('equip: the waiting wear stopped: '..tostring(e)) end
                 lap(pace.due and 'warm' or 'wear')
+                busy=true
             elseif pace.warm then
                 local fine,done=pcall(studio.warm,pace.warm)
                 if not fine or done then pace.warm,at=nil,t end
                 lap('warm')
+                busy=true
             end
             -- Perf round 20 (run36b 18:17:57: region passes of 16 to 18 ms, icon reads then a picture's import): a
-            -- region page's next icon, one a frame between two list reads (region.icon_step), after the wear above.
-            if on_region() and region.icon_step then
+            -- region page's next icon, one a frame between two list reads (region.icon_step), in a frame with no step
+            -- above. One line a Lua load.
+            if busy then
+                if on_region() and region.icon_step and not pace.icon_said then
+                    pace.icon_said=true
+                    log('equip: a frame that steps a fill, a warm or a wear reads no region icon (review of perf round '..
+                        '20)')
+                end
+            elseif on_region() and region.icon_step then
                 local fine,e=pcall(region.icon_step)
                 if not fine then why('icon step',"the region list's icon step: "..tostring(e)) end
                 if e then lap('region') end -- A read or a raise.

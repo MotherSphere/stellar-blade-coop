@@ -2956,6 +2956,50 @@ return run('page', {
         EquipPage.TICK = 0
         if not good then error(why, 0) end
     end,
+    -- Review of perf round 20 (run36b: the VIP Guard wear without its loads about 19 ms; one icon read can import a
+    -- picture's full.png for about 12 ms): a frame that steps a waiting wear, a warm or a fill reads no region icon.
+    a_frame_that_steps_a_wear_a_warm_or_a_fill_reads_no_icon = function()
+        local p, s, L, _, ST, _, R = make({FullOutfit = 'x'})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        eq(p.sort(), 'custom')
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            local loads, mem, icons = 0, {x = true}, 0
+            function ST.warm(fit)
+                if mem[fit] then return true end
+                loads = loads + 1
+                mem[fit] = loads >= 2 -- Two loads to bring y in.
+                return false
+            end
+            function ST.warmed(fit) return mem[fit] == true end
+            function R.icon_step() icons = icons + 1; return true end
+            local vip, mai = R.rows[1], R.rows[2]
+            R.spots = {{row = mai, x = 300, y = 620, w = 1400, h = 120}}
+            R.sel, s.mouse = vip, {900, 680} -- On Mai, VIP Guard selected.
+            s.now = 1; p.tick()
+            local wears = #s.wears
+            eq(p.click('left'), true)
+            for i = 1, 4 do -- Two loads, the frame that finds them in, the wear.
+                s.now = 1 + i / 100; p.tick()
+                eq(icons, 0, 'frame ' .. i .. ' steps the waiting wear: no icon')
+            end
+            eq(#s.wears, wears + 1, 'worn in the fourth frame') eq(loads, 2)
+            s.now = 1.05; p.tick() eq(icons, 1, 'the frame after the wear reads one')
+            R.left = 1 -- One fill step left: none in its frame, the last one too.
+            s.now = 1.06; p.tick() eq(R.steps, 1) eq(icons, 1, 'a fill step: no icon')
+            s.now = 1.07; p.tick() eq(icons, 2)
+            -- The rested row's warm (pace.warm): none in its frames.
+            mem.x = nil
+            R.sel = vip; s.now = 1.1; p.tick() -- A list read: VIP Guard rested, its assets not in.
+            local n = icons
+            s.now = 1.11; p.tick() s.now = 1.12; p.tick()
+            eq(loads, 3, 'one load, then all in') eq(icons, n, "the rested row's warm: no icon in its frames")
+            eq(count(s.logs, 'equip: a frame that steps a fill, a warm or a wear reads no region icon (review of perf '
+                .. 'round 20)'), 1)
+        end)
+        EquipPage.TICK = 0
+        if not good then error(why, 0) end
+    end,
     -- B40 round 4: a click's selection that raises (BP_SetSelectedItem) still leaves the clicked row worn.
     a_click_wears_its_row_when_its_selection_raises = function()
         local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
