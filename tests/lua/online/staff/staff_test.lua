@@ -101,4 +101,84 @@ assert(select(2,Cmd.staff())=='gm=moderator note=6:profile msg=4c797261096368617
 assert(not Cmd.staff('nope'))
 status='realm=off watch=0 signin=0\ngm=- note=0:- msg=- busy=0\n'
 assert(select(2,Cmd.gm(''))==Staff.REFUSED)
+-- G7's teleport. The answers' texts: elsewhere names the region of core/regions.lua (else the hash), the others theirs.
+assert(Staff.region(0x77c240fe)=='xion' and Staff.region(0x398d75b1)=='matrix13' and Staff.region(5)=='00000005')
+assert(says('elsewhere','77c240fe 2')=='That player is on another map (xion, channel 2). Go there first, then try again.')
+assert(says('absent')==W.tp_absent and says('no_seat')==W.tp_no_seat and says('no_place')==W.tp_no_place)
+for _,why in ipairs({'group','not_host','no_channel','cooldown','busy','full'}) do
+    assert(says('move',why)==W['tp_move_'..why] and W['tp_move_'..why],why)
+end
+assert(says('tp','77c240fe 1 2 3 4 0 1')==nil) -- A place is acted on, never said.
+-- coop gm tp <slot|steamid>: confirmed as an action, named with the hidden watch; then its answer acted on once.
+local clock,places,logs,map=5000,{},{},0x77c240fe
+local placed=true
+local p=Staff.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
+    tell=function(build) told[#told+1]=build(T.en) end,now=function() return clock end,
+    log=function(m) logs[#logs+1]=m end,map=function() return map end,
+    place=function(x,y,z,yaw) places[#places+1]={x,y,z,yaw}; return placed,placed and 'spot' or 'a cutscene plays' end})
+local P=require('online.staff.commands').new({staff=p,status=function() return status end})
+local function staff_line(note,word,msg)
+    return 'realm=on watch=0 signin=1\ngm=moderator note='..note..':'..word..' msg='..(msg and msg:gsub('.',function(c) return ('%02x'):format(c:byte()) end) or '-')
+        ..' busy=0\ngmr=3:4c797261\n'
+end
+status=staff_line(9,'tp','77c240fe 10 20 30 40 0 1')
+p.tick() -- A new Lua load: the place the native part holds is not acted on.
+assert(#places==0)
+asks,told={},{}
+-- A tp not confirmed sends nothing: a place that comes then is not acted on.
+assert(P.gm('tp 3') and #asks==0)
+status=staff_line(100,'tp','77c240fe 10 20 30 40 0 1')
+p.tick()
+assert(#places==0 and logs[#logs]:find('no ask'))
+clock=clock+11
+told={}
+assert(P.gm('tp 3') and #asks==0 and told[1]=='teleport to slot 3 (Lyra), watch off: type the same command again '
+    ..'within 10 s to confirm.',told[1])
+assert(select(2,P.gm('tp 3'))=='gm tp 3' and asks[1]=='gm tp 3')
+clock=clock+3
+status=staff_line(101,'tp','77c240fe -1200 20 -30 359 1 3')
+p.tick()
+p.tick()
+assert(#places==1 and places[1][1]==-1200 and places[1][2]==20 and places[1][3]==-30 and places[1][4]==359)
+assert(told[#told]=='Teleport to slot 3 (Lyra) asked.',told[#told])
+-- The same answer again (a new note with no ask since) moves nothing.
+status=staff_line(11,'tp','77c240fe 1 2 3 4 0 1')
+p.tick()
+assert(#places==1 and logs[#logs]:find('no ask'))
+-- A SteamID of 17 digits, the hidden watch on; travel.place refuses: tp_busy.
+status='realm=on watch=1 signin=1\ngm=admin note=11:tp msg=- busy=0\ngmr=3:4c797261\n'
+p.tick()
+told={}
+P.gm('tp 76561198000000001')
+assert(told[1]=='teleport to 76561198000000001, watch on: type the same command again within 10 s to confirm.')
+assert(select(2,P.gm('tp 76561198000000001'))=='gm tp 76561198000000001')
+placed=false
+status=staff_line(12,'tp','77c240fe 1 2 3 4 0 1')
+p.tick()
+assert(#places==2 and told[#told]==W.tp_busy)
+-- Later than 15 s after the ask: nothing moves.
+placed=true
+P.gm('tp 3'); P.gm('tp 3')
+clock=clock+16
+status=staff_line(13,'tp','77c240fe 1 2 3 4 0 1')
+p.tick()
+assert(#places==2 and logs[#logs]:find('nothing moved'))
+-- Her realm map changed since the ask: elsewhere with the answer's map and the player's channel, nothing moves.
+P.gm('tp 3'); P.gm('tp 3')
+map=0x398d75b1
+status=staff_line(14,'tp','77c240fe 1 2 3 4 1 6')
+told={}
+p.tick()
+assert(#places==2 and told[1]=='That player is on another map (xion, channel 6). Go there first, then try again.')
+-- The server's refusals said as text; no place.
+status=staff_line(15,'elsewhere','398d75b1 7')
+p.tick()
+assert(told[2]=='That player is on another map (matrix13, channel 7). Go there first, then try again.' and #places==2)
+status=staff_line(16,'move','cooldown')
+p.tick()
+assert(told[3]==W.tp_move_cooldown)
+-- tp with a bad word: usage.
+for _,bad in ipairs({'tp','tp x','tp 3 4'}) do assert(select(2,P.gm(bad))==Staff.USE,bad) end
+-- The block's player row names both commands.
+assert(s.block(T.en).rows[3].desc=="Type coop gm who 3 for this player's profile. Type coop gm tp 3 to teleport to them.")
 print('staff_test ok')

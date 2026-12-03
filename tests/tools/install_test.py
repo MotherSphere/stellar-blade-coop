@@ -331,7 +331,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'world/maps/sboxion/npcs/npcs',
                               'world/xionlift/commands', 'world/xionlift/data', 'world/xionlift/engine',
                               'world/xionlift/lift', 'world/xionlift/spot',
-                              'online/staff/commands', 'online/staff/staff',
+                              'online/staff/commands', 'online/staff/hash', 'online/staff/staff',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',
                                                                    'online/modes/race', 'eve', 'story/scenes',

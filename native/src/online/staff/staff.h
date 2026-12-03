@@ -23,7 +23,8 @@
 
 namespace coop::staff {
 
-constexpr char kMePath[] = "/v1/staff/me", kPlayersPath[] = "/v1/staff/players/", kActionsPath[] = "/v1/staff/actions";
+constexpr char kMePath[] = "/v1/staff/me", kPlayersPath[] = "/v1/staff/players/", kActionsPath[] = "/v1/staff/actions",
+               kTeleportPath[] = "/v1/staff/teleport";
 // A reason of 1 to kMaxWhy bytes (the server takes 1000; Lua's request line holds 2048 bytes, the reason as hex). A
 // server message shown at most kMaxMessage bytes, a profile's sanctions kMaxList (ui/text's feed holds 200).
 constexpr size_t kMaxWhy = 400, kMaxMessage = 80, kMaxList = 64;
@@ -57,7 +58,7 @@ inline std::string role_of(std::string_view token) {
              : std::string();
 }
 
-// One staff request. what: me, who (a profile) or act (POST /v1/staff/actions).
+// One staff request. what: me, who (a profile), act (POST /v1/staff/actions) or tp (POST /v1/staff/teleport).
 struct Call {
   bool post = false;
   std::string path, body, what;
@@ -91,8 +92,8 @@ inline std::vector<std::string> words(std::string_view line) {
   }
   return out;
 }
-inline bool whole(const std::string &w, uint64_t lo, uint64_t hi, uint64_t &out) {
-  if (w.empty() || w.size() > 16 || (w.size() > 1 && w[0] == '0'))
+inline bool whole(const std::string &w, uint64_t lo, uint64_t hi, uint64_t &out, size_t digits = 16) {
+  if (w.empty() || w.size() > digits || (w.size() > 1 && w[0] == '0'))
     return false;
   uint64_t n = 0;
   for (char c : w) {
@@ -152,6 +153,23 @@ inline bool one_of(const std::string &w, std::initializer_list<const char *> lis
       return true;
   return false;
 }
+// A JSON number of the answer that is a whole number within lo to hi (no fraction, no exponent).
+inline bool integer(const std::map<std::string, Value> &f, const char *key, int64_t lo, int64_t hi, int64_t &out) {
+  const auto it = f.find(key);
+  if (it == f.end() || it->second.kind != 'n' || it->second.text.empty() || it->second.text.size() > 11)
+    return false;
+  const std::string &t = it->second.text;
+  int64_t n = 0;
+  for (size_t i = t[0] == '-'; i < t.size(); ++i) {
+    if (t[i] < '0' || t[i] > '9')
+      return false;
+    n = n * 10 + (t[i] - '0');
+  }
+  if (t[0] == '-' && (t.size() == 1 || !n))
+    return false;
+  out = t[0] == '-' ? -n : n;
+  return out >= lo && out <= hi;
+}
 } // namespace staff_detail
 
 // Lua's coop gm words as one request. who(slot): the SteamID in that roster slot of her channel, 0 for none.
@@ -162,6 +180,7 @@ inline bool one_of(const std::string &w, std::initializer_list<const char *> lis
 //   ban <slot> 24h|3d|7d|30d|permanent <rule> <why>
 //   unban <sanction id> <why>             weather_end <override id> <why>
 //   weather <region> <kind> <minutes 1-360> <peak 0-100, 0 for none> <why>
+//   tp <slot>|<steamid of 17 digits>       (G7: the staff's teleport to a player)
 // <why>: the reason's bytes as lowercase hex. "" when out is set, else why not: usage, slot (no player in that slot)
 // or reason.
 inline std::string build(std::string_view line, const std::function<uint64_t(int)> &who, Call &out) {
@@ -191,6 +210,18 @@ inline std::string build(std::string_view line, const std::function<uint64_t(int
     if (std::string bad = target(w[1], id); !bad.empty())
       return bad;
     out.path = kPlayersPath + id, out.what = "who";
+    return "";
+  }
+  if (verb == "tp" && n == 2) {
+    uint64_t steamid = 0;
+    if (w[1].size() == 17) {
+      if (!whole(w[1], 1, UINT64_MAX, steamid, 17))
+        return "usage";
+      id = w[1];
+    } else if (std::string bad = target(w[1], id); !bad.empty()) {
+      return bad;
+    }
+    out.post = true, out.path = kTeleportPath, out.body = "{\"target\":\"" + id + "\"}", out.what = "tp";
     return "";
   }
   const bool slotted = one_of(verb, {"kick", "name_reset", "warn", "note", "mute", "ban"});
@@ -235,7 +266,9 @@ inline std::string build(std::string_view line, const std::function<uint64_t(int
 }
 
 // An answer read: word (me, profile, done, refused, world, unknown, rate_limited, bad_request, not_staff,
-// unreachable) and its message (the role, a profile as name TAB sanctions, the server's lines or message), cleaned.
+// unreachable; for tp also tp, absent, no_seat, no_place, elsewhere, move) and its message (the role, a profile as
+// name TAB sanctions, the server's lines or message; tp: <map hex8> <x> <y> <z> <yaw> <1 moved, else 0> <the target's
+// channel>; elsewhere: <region hex8> <channel>; move: the relay's why), cleaned.
 struct Result {
   std::string word, message;
 };
@@ -282,6 +315,33 @@ inline Result read(const Call &c, int status, std::string_view body) {
           said += (said.empty() ? "" : "; ") + one["l"].text;
       }
     return {"done", tidy(said.empty() ? std::string("ok") : said, kMaxMessage)};
+  }
+  if (c.what == "tp") {
+    using staff_detail::integer;
+    int64_t map = 0, x = 0, y = 0, z = 0, yaw = 0, channel = 0;
+    char hex[16];
+    const auto moved = f.find("moved");
+    if (status == 200 && json && integer(f, "map", 0, UINT32_MAX, map) && integer(f, "x", INT32_MIN, INT32_MAX, x) &&
+        integer(f, "y", INT32_MIN, INT32_MAX, y) && integer(f, "z", INT32_MIN, INT32_MAX, z) &&
+        integer(f, "yaw", 0, 359, yaw) && integer(f, "channel", 0, 65535, channel) && moved != f.end() &&
+        moved->second.kind == 'l' && moved->second.text != "null") {
+      std::snprintf(hex, sizeof hex, "%08x", unsigned(map));
+      return {"tp", std::string(hex) + " " + std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(z) +
+                        " " + std::to_string(yaw) + (moved->second.text == "true" ? " 1 " : " 0 ") +
+                        std::to_string(channel)};
+    }
+    if (status == 404 && error == "absent")
+      return {"absent", ""};
+    if (status == 409 && (error == "no_seat" || error == "no_place"))
+      return {error, ""};
+    if (status == 409 && error == "elsewhere" && integer(f, "region", 0, UINT32_MAX, map) &&
+        integer(f, "channel", 0, 65535, channel)) {
+      std::snprintf(hex, sizeof hex, "%08x", unsigned(map));
+      return {"elsewhere", std::string(hex) + " " + std::to_string(channel)};
+    }
+    if (status == 409 && error == "move" &&
+        staff_detail::one_of(text("why"), {"group", "not_host", "no_channel", "cooldown", "busy", "full"}))
+      return {"move", text("why")};
   }
   if (status == 403 && error == "not_staff")
     return {"not_staff", ""};
