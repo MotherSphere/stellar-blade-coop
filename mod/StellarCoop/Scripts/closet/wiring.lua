@@ -106,6 +106,7 @@ M.closet=require('closet.dress').new({
 -- it.
 local Options=require('closet.options')
 local options=Options.new({dress=M.closet,store=M.link and M.link.store(Options.FILE),head=head,
+    gone=require('closet.dress').GONE, -- Round 21: a finish the game does not have is never loaded.
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end})
 M.closet_options=options
 -- The colour layer (closet/colour.lua): its palette in coop-closet-colour.txt; its tick runs each frame right after the

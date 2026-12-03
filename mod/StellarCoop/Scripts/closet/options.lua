@@ -167,6 +167,8 @@ function Options.new(o)
     local seen_head=nil -- head.applied() as last painted.
     local clock,due=o.clock or os.clock,0 -- The next read back of the shape keys written.
     local names,textures={},{} -- FNames by text; finish textures by path (false: does not load).
+    -- Round 21: closet/dress.lua's Dress.GONE (closet/wiring.lua gives it): paths the game does not have, never loaded.
+    local gone=o.gone or {}
     local function fname(text)
         names[text]=names[text] or FName(text)
         return names[text]
@@ -266,14 +268,25 @@ function Options.new(o)
     -- {find=fn(path)->obj|nil, a lookup with no load; ask=fn(path)->true while an async load of it is under way}.
     -- A texture not in memory is then asked and left for a later paint (route.waiting); one still not in after the
     -- ask's wait is loaded here as before (said in the log).
+    -- Round 21 (run37c 19:21:57: 'not in after its async load: loaded in this frame', then 'does not load' in studio
+    -- ticks of 112 and 110 ms): a path in Dress.GONE, or one the route says its async load ended without ('gone'), is
+    -- left out with no load.
     local function texture(path,route)
         local t=textures[path]
         if t==false then return nil end
         if t and U.valid(t) then return t end
         local found=route and route.find(path)
-        if route and not found then
-            if route.ask(path) then route.waiting=true; return nil end
-            log('options: '..tostring(path)..' not in after its async load: loaded in this frame')
+        local left=not found and gone[path] and 'it is in Dress.GONE'
+        if route and not found and not left then
+            local asked,why=route.ask(path)
+            if asked then route.waiting=true; return nil end
+            if why=='gone' then left='its async load ended without it'
+            else log('options: '..tostring(path)..' not in after its async load: loaded in this frame') end
+        end
+        if left then
+            textures[path]=false
+            log('options: '..tostring(path)..' left out with no load: '..left..' (round 21)')
+            return nil
         end
         local ok,got=pcall(function()
             local x=found or U.valid(StaticFindObject(path))

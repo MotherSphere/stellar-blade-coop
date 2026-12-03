@@ -634,6 +634,33 @@ local tests = {
             ok(n)
         end)
     end,
+    -- Round 21 (run37c 19:21:57: 'not in after its async load: loaded in this frame' for a texture the game does not
+    -- have, in studio ticks of 112 and 110 ms): a finish the route says its async load ended without ('gone'), or one
+    -- in Dress.GONE (o.gone, with or without a route), is left out with no load.
+    a_gone_finish_is_left_out_with_no_load = function()
+        dyed_rig(function(r)
+            local loads, gets = 0, 0
+            LoadAsset = function() loads = loads + 1 end
+            local get = HELPERS.GetAsset
+            HELPERS.GetAsset = function(...) gets = gets + 1; return get(...) end
+            textures['/Game/P/T0.T0'] = nil
+            local route = {find = function() return nil end, ask = function() return false, 'gone' end}
+            local studio = component('Studio', {3, 4, 5})
+            local _, more = r.o.painter(route)({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(more, false) eq(studio.mats[3].values.BaseColor, nil, 'left out') ok(studio.mats[3].values.Metallic)
+            eq(loads, 0, 'no LoadAsset') eq(gets, 0, 'no GetAsset')
+            eq(count(r.log, 'options: /Game/P/T0.T0 left out with no load: its async load ended without it (round 21)'),
+                1)
+            local o2 = Options.new({store = r.store, dress = r.dress, gone = {['/Game/P/T0.T0'] = true},
+                log = function(m) r.log[#r.log + 1] = m end})
+            local world = component('World', {3, 4, 5})
+            o2.painter()({{c = world, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(world.mats[3].values.BaseColor, nil, 'no route: left out') eq(loads, 0) eq(gets, 0)
+            eq(count(r.log, 'options: /Game/P/T0.T0 left out with no load: it is in Dress.GONE (round 21)'), 1)
+            HELPERS.GetAsset = get
+            LoadAsset = function() end
+        end)
+    end,
     -- assets(fit): the finish textures the current values paint (closet/equip/studio.lua's warm asks them).
     assets_give_the_current_finish_textures = function()
         dyed_rig(function(r)

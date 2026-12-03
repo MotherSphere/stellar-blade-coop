@@ -84,6 +84,15 @@ local gone=Dress.GONE
 -- The module's own lines (resolve's 'is not in this game'): closet/wiring.lua sets it to main.lua's masking print
 -- (review of round 16: the global print skipped it). Until then they are dropped.
 Dress.log=function() end
+-- Round 21 (run37c 19:21:55-57: two textures of AiK_CH48_8866 the game does not have, loaded on the game thread in 54
+-- to 112 ms passes after their async load): path kept in Dress.GONE with one line (why: how it was found missing).
+-- closet/equip/studio.lua calls it for a path its async load ended without (its comment has the engine's route).
+function Dress.missing(path,why)
+    if gone[path] then return end
+    gone[path]=true
+    Dress.log('dress: '..path..' is not in this game'..(why and ' ('..why..')' or '')
+        ..': no load asks it again this Lua load (perf round 15)')
+end
 local function resolve(path,cold)
     if gone[path] then return nil end
     local o=not cold and valid(StaticFindObject(path))
@@ -98,10 +107,7 @@ local function resolve(path,cold)
         return helpers:GetAsset({ObjectPath=FName(path)})
     end)
     o=ok and valid(got) or nil
-    if not o and type(path)=='string' and path~='' and not path:find('_C$') then
-        gone[path]=true
-        Dress.log('dress: '..path..' is not in this game: no load asks it again this Lua load (perf round 15)')
-    end
+    if not o and type(path)=='string' and path~='' and not path:find('_C$') then Dress.missing(path) end
     return o
 end
 -- B24: pack meshes cooked against a skeleton path the game does not have, and the game's skeleton they meant. Both

@@ -659,6 +659,22 @@ local tests = {
         ok(good, why)
     end,
 
+    -- Round 21: an AnimBP whose Blueprint is in Dress.GONE (closet/equip/studio.lua's warm: its class's async load ended
+    -- without it) is neither looked up nor loaded: the hair is not worn, said as before.
+    a_gone_animbp_is_never_loaded = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        Dress.GONE[PACK .. 'PH_BP.PH_BP'] = true
+        assets[ph_anim.at_path] = nil
+        local loads, load = {}, LoadAsset
+        LoadAsset = function(path) loads[#loads + 1] = path; return load(path) end
+        local good, why = w.wear({hair('p.hair')})
+        LoadAsset = load
+        eq(good, nil) ok(tostring(why):find('PH_BP is missing on this PC', 1, true), why)
+        same(loads, {}, 'no load')
+        Dress.GONE[PACK .. 'PH_BP.PH_BP'] = nil
+    end,
+
     a_pack_hair_hides_both_ponytails = function()
         local w = world({pony = pony_short}) -- The length option says short.
         w.eve.short.visible = true

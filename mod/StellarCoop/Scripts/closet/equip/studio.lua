@@ -59,6 +59,23 @@ Studio.SLOW=0.016
 -- after ASYNC_WAIT s or no flag table: the one-load-a-frame warm below. false: that warm only.
 Studio.ASYNC=true
 Studio.ASYNC_WAIT=1.0
+-- Round 21 (run37c 19:21:55-57: two textures of AiK_CH48_8866 the game does not have, then 'warm 59.0', 'warm 54.0'
+-- and options ticks of 112 and 110 ms, each a synchronous load on the game thread): a path asked async is never loaded
+-- on the game thread after its ask. The engine's route, read in Ghidra on build 26123051 (2 Dec 2026):
+--   SBO_Streamable_StreamInternal 0x1445c4fc0 asks SBO_LoadPackageAsync 0x1429c3970 for a path not in memory. The
+--   loader (SBO_InitAsyncThread 0x1429c3690: the zen loader while the IoDispatcher 0x146f91dd0 is set) looks the
+--   package up in its package store in SBO_Zen_LoadPackage 0x1429bfbd0: a package it does not have gets no request and
+--   no package object; its callback is queued (+0xb8) and SBO_Zen_ProcessLoadedPackagesFromGameThread 0x1429bb900
+--   runs it at the next game-thread loading pass with no package and result Failed. SBO_Streamable_AsyncLoadCallback
+--   0x1445c3960 then finds nothing in memory, completes the handle (SBO_StreamableHandle_CompleteLoad 0x1445c2af0:
+--   +0x10) and marks the path failed. SBO_LoadAssetAction_UpdateOperation 0x1442bff40 ends the action on that handle
+--   and SBO_LoadAssetAction_OnLoaded 0x1442c0010 answers FSoftObjectPath::ResolveObject: a find of the path, the
+--   same find Studio.object makes. So such a path's async load ends without its object at once.
+-- The closet cannot see the action's end (no callback is bound; a paused world skips it). It reads the find: a path
+-- in memory waits until it is loaded through (the loader ends a package it took). A path not in memory after
+-- ASYNC_WAIT s whose package is not in memory either is one its async load ended without: Dress.missing keeps it in
+-- Dress.GONE. A package in memory with no object in it waits SLOW_WAIT s, then the same.
+Studio.SLOW_WAIT=5.0
 local KISMET='/Script/Engine.Default__KismetSystemLibrary'
 -- One async load of path asked with the studio actor as world context and callback target (UFunction params
 -- WorldContextObject, Asset, OnLoaded, LatentInfo). Raises when UE4SS cannot make the call.
@@ -365,7 +382,7 @@ function Studio.new(o)
                 -- SB's suit on Mesh_Body (sb_body): ours stays on until it is in. Past ASYNC_WAIT or with no async
                 -- route, the put-back loads it as before.
                 local own=ours and c.dress.own()
-                if own and own~='' and not route.find(own) and route.ask(own) then
+                if own and own~='' and not route.find(own) and route.ask(own,true) then
                     if not back_said then
                         back_said=true
                         log("studio: a comrade's own mesh asked async before it is put back (perf round 14)")
@@ -459,7 +476,7 @@ function Studio.new(o)
         -- Perf round 8 (run22: the full tick 92 and 142 ms on the new studio after the Hair Salon, one synchronous
         -- LoadAsset of SB's suit unloaded meanwhile): a suit not loaded through is asked async and our mesh stays on
         -- until it is in. Past ASYNC_WAIT, or with no async route, the synchronous load below.
-        if not route.find(sb_suit) and route.ask(sb_suit) then sb_wait=true; return end
+        if not route.find(sb_suit) and route.ask(sb_suit,true) then sb_wait=true; return end
         local mesh=Dress.usable(sb_suit)
         if not mesh then return end
         body:SetSkeletalMesh(mesh,true)
@@ -636,9 +653,21 @@ function Studio.new(o)
         return done
     end
     local async=nil -- The async warm going on: {t0, n}, or nil.
-    -- The async warm of warm_fit timed out: the fallback loads each path not loaded through. A path asked async can be
-    -- in memory and still loading (the find above passes internal flags 0): Dress.resolve's LoadAsset gets it whole.
-    local flush=false
+    -- Round 21: the key Dress.GONE keeps for p (an anim class: its Blueprint's asset, closet/head/wear.lua's class_of).
+    local function gone_key(p) return p:match('_C$') and p:sub(1,-3) or p end
+    -- Round 21: whether p, asked async took s ago, is a path its async load ended without (Studio.SLOW_WAIT above):
+    -- kept in Dress.GONE then. One line a Lua load.
+    local missing_said=false
+    local function missing(p,took)
+        if took<Studio.ASYNC_WAIT or object(p) then return false end
+        if took<Studio.SLOW_WAIT and object(p:match('^[^.]+')) then return false end
+        Dress.missing(gone_key(p),'its async load ended without it')
+        if not missing_said then
+            missing_said=true
+            log('studio: a path its async load ended without goes to Dress.GONE: no load on the game thread (round 21)')
+        end
+        return true
+    end
     local async_off=nil -- Why async loads do not go this Lua load (a call raised, no flag table), or nil.
     local uuid=0
     -- Each path of warm_paths not loaded through asked once; the count asked, or nil and why.
@@ -657,9 +686,12 @@ function Studio.new(o)
         return n
     end
     -- The options painter's route: a finish in memory and loaded through, else asked async once (with the studio as
-    -- context) and waited for ASYNC_WAIT s; no studio, async off or a raise: not waited for (loaded in the paint).
+    -- context) and waited for; no studio, async off or a raise: not waited for (loaded in the paint).
     -- Review of 1cd3c7b4: an ask is dropped once its path is found or its wait is out, so a later unload (a second
     -- Hair Salon trip of the same Lua load) is asked async again instead of loaded synchronously.
+    -- Round 21: a finish waits while it is in memory and still loading; one its async load ended without (missing
+    -- above) answers false, 'gone': the caller leaves it out with no load. own (SB's own mesh put back, a cooked asset
+    -- the game has): its wait is ASYNC_WAIT s as before, then the caller loads it.
     local route_asked={}
     function route.find(p)
         if loaded(p)==false then return nil end
@@ -667,12 +699,14 @@ function Studio.new(o)
         if x then route_asked[p]=nil end
         return x
     end
-    function route.ask(p)
+    function route.ask(p,own)
         local t=route_asked[p]
         if t then
-            if clock()-t<Studio.ASYNC_WAIT then return true end
-            route_asked[p]=nil -- Out of wait: the caller loads it synchronously now.
-            return false
+            local took=clock()-t
+            if own and took<Studio.ASYNC_WAIT or not own and not missing(p,took) then return true end
+            route_asked[p]=nil
+            if own then return false end
+            return false,'gone'
         end
         local a=not async_off and live()
         if not a then return false end
@@ -683,11 +717,14 @@ function Studio.new(o)
     end
     function self.warm(fit)
         if fit~=warm_fit then
-            warm_fit,warm_paths,warm_i,async,flush=fit,{},1,nil,false
+            warm_fit,warm_paths,warm_i,async=fit,{},1,nil
             local f=(o.fits or Fits).get(fit)
             local added={}
-            local function add(p)
-                if type(p)=='string' and p~='' and not added[p] then added[p]=true; warm_paths[#warm_paths+1]=p end
+            local function add(p) -- Round 21: a path in Dress.GONE is never asked again.
+                if type(p)=='string' and p~='' and not added[p] and not Dress.GONE[gone_key(p)] then
+                    added[p]=true
+                    warm_paths[#warm_paths+1]=p
+                end
             end
             if f then
                 -- Perf round 7 (run21: the async warm asked TK_REKU251226A's mesh alone, then its first paint loaded
@@ -724,27 +761,21 @@ function Studio.new(o)
             end
         end
         if async then
-            local all=true
-            for _,p in ipairs(warm_paths) do if not loaded(p) then all=false; break end end
-            local took=clock()-async.t0
-            if all then
-                log(('studio: warm async done in %.0f ms (%d paths)'):format(took*1000,async.n))
-                async,warm_i=nil,#warm_paths+1
-                return true
+            -- Round 21: no load on the game thread after the asks. Each path waits until it is loaded through or is one
+            -- its async load ended without (missing above); a path still loading waits on, never loaded here.
+            local took,all=clock()-async.t0,true
+            for _,p in ipairs(warm_paths) do
+                if all and not Dress.GONE[gone_key(p)] and not loaded(p) and not missing(p,took) then all=false end
             end
-            if took<Studio.ASYNC_WAIT then return false end
-            local out={} -- The paths still not in, named so a later miss says which.
-            for _,p in ipairs(warm_paths) do if not loaded(p) then out[#out+1]=p:match('([^/]+)$') or p end end
-            log(('studio: warm fallback: %d paths not in after %.1f s: one load a frame: %s'):format(#out,took,
-                table.concat(out,', ')))
-            async,flush=nil,true
+            if not all then return false end
+            log(('studio: warm async done in %.0f ms (%d paths)'):format(took*1000,async.n))
+            async,warm_i=nil,#warm_paths+1
+            return true
         end
         while warm_i<=#warm_paths do
             local p=warm_paths[warm_i]
             warm_i=warm_i+1
-            local load
-            if flush then load=loaded(p)~=true else load=not Studio.in_memory(p) end
-            if load then
+            if not Studio.in_memory(p) then
                 -- An AnimBP class: its Blueprint's package loaded, as class_of does (the class has no path of its own
                 -- to load).
                 if p:match('_C$') then pcall(LoadAsset,p:sub(1,-3)) else pcall(Dress.resolve,p,true) end
