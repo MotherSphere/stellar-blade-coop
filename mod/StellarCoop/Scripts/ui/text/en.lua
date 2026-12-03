@@ -161,7 +161,8 @@ return {
         ['online.saves']='Co-op saves',
         ['world.teamshop']='Team shop',['fight.gunmode']='Gun mode',['online.modes.scoreattack']='Score attack',
         ['online.modes.fishing']='Fishing tournament',['online.modes.photohunt']='Photo hunt',
-        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion lift'},
+        ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion lift',
+        ['online.auth']='SBO sign-in',['online.mmo']='Shared world'},
     -- The shared enemies' notices (main.lua): on, off, stopped, and what keeps coop fight on from sharing (%s: her
     -- name). The title question's buttons are saves.convert and saves.play.
     fight={on='Shared enemies on: %d enemies linked.',one='Shared enemies on: 1 enemy linked.',
@@ -746,4 +747,31 @@ return {
         plate_resident_a='Resident',plate_resident_a_hello='Come in if you like. Just keep clear of the dartboard.',
         plate_mechanic='Mechanic',plate_mechanic_hello='Bring me what the upper streets threw away.',
         plate_resident_b='Resident',plate_resident_b_hello='We came down when the stairs were finished.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Signing in to SBO for public play.',
+        ok='Signed in to SBO: public play is open.',
+        banned='SBO has banned this account from public play: %s',
+        no_reason='no reason given',
+        unreachable='The SBO server does not answer: public play stays closed until it does. Friends only and '
+            ..'Invitation sessions still work.',
+        expired='Your SBO sign-in expired: public play stays closed until the server answers. Friends only and '
+            ..'Invitation sessions still work.',
+        host_bad="Could not join: that public session's host has no valid SBO sign-in.",
+        player_refused='A player without a valid SBO sign-in was refused.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Joined the shared world, channel %d.',
+        refused='The SBO server refused the join.',
+        banned='SBO has banned this account from the shared world. End of the ban: %s.',
+        no_end='none',
+        update='Update SBO to join the shared world.',
+        no_region='No shared world on this map.',
+        host_absent='Your host is not in the shared world.',
+        full='The shared world is full.',
+        unreachable='The SBO server cannot be reached. Friends only and Invitation sessions still work.',
+        replaced='You joined the shared world from another game.',
+        lost='Lost the SBO server. Your game goes on alone.'},
 }

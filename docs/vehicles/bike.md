@@ -234,8 +234,8 @@ been checked in game yet.
 Getting on or off may show two bikes or none for about 2 s in your friend's game: the copy changes at once while your
 ghost is built again with or without the bike.
 
-The bike stays on EVE while `bike=on`, hidden when you do not ride. The ghost takes at most 16 of her parts. The bike
-counts as one of them only while you ride, ahead of the parts that follow her outfit's main pieces. On an outfit of 16
+The bike stays on EVE while `bike=on`, hidden when you do not ride. The ghost takes at most 32 of her parts. The bike
+counts as one of them only while you ride, ahead of the parts that follow her outfit's main pieces. On an outfit of 32
 parts or more, the last of those leaves the ghost while you ride and comes back when you get off. Getting on or off
 rebuilds your ghost in your friend's game, as an outfit change does. When a large CNS outfit fills the pose, the parts
 listed last are left out first. While you ride, the bike may be one of them.

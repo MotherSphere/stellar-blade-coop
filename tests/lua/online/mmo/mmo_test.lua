@@ -1,0 +1,81 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- online/mmo/mmo.lua and rule.lua on fakes: the realm= line read; the map hash sent once per map, 0 on the title screen;
+-- EVE's place sent only while realm is on; each new notice said once in the player's words, none from the line a new
+-- Lua load finds; state() with the weather region of a realm region; coop realm's words.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+local Rule=require('online.mmo.rule')
+local Mmo=require('online.mmo.mmo')
+local T=require('ui.text')
+
+local r=Rule.read('auth=off 0 0 0\nrealm=on joined=1 map=77c240fe r=77c240fe ch=3 n=20 rtt=4 mid=16 far=4 err=- '
+    ..'note=2:joined until=0\nlast=x\n')
+assert(r.phase=='on' and r.joined and r.map==2009219326 and r.channel==3 and r.roster==20 and r.rtt==4 and r.mid==16 and
+    r.far==4 and r.err=='-' and r.note==2 and r.word=='joined' and r['until']==0 and r.signin)
+assert(not Rule.read('realm=off note=0:- until=0 signin=0').signin and Rule.read('realm=off signin=1').signin)
+assert(Rule.read('mod=x\n')==nil and Rule.read(nil)==nil)
+assert(Rule.map(nil)==0 and Rule.map('/game/lobby/lobby')==0 and Rule.map('/game/sbo_world/xion_p')==2009219326)
+assert(Rule.wx(2009219326)==4 and Rule.wx(3786820721)==4 and Rule.wx(1)==nil) -- Both Xions: weather region xion.
+assert(Rule.yaw(-90)==270 and Rule.yaw(359.6)==0 and Rule.yaw(0.4)==0)
+
+local asks,told,status,map,eve={},{},'',nil,{}
+local function line(phase,note,word,until_)
+    status='realm='..phase..' joined='..(phase=='on' and '1' or '0')..' map=77c240fe r=77c240fe ch=2 n=0 rtt=0 mid=0 '
+        ..'far=0 err=- note='..note..':'..word..' until='..(until_ or 0)
+end
+local m=Mmo.new({ask=function(l) asks[#asks+1]=l return true end,status=function() return status end,
+    her=function() return map and eve or nil end,map_of=function() return map end,
+    place=function() return 100.4,-200.6,3000,-90 end,
+    tell=function(build) told[#told+1]=build(T.en) end,log=print})
+status='realm=off joined=0 map=00000000 r=00000000 ch=0 n=0 rtt=0 mid=0 far=0 err=- note=3:lost until=0'
+m.tick() -- A new Lua load: the native part's last notice is not said again; its map 0 is EVE's (none).
+assert(#asks==0 and #told==0)
+map='/game/sbo_world/xion_p'
+m.tick()
+m.tick()
+assert(#asks==1 and asks[1]=='realm map 2009219326') -- Once per map; no place while realm is off.
+line('signing',3,'lost')
+m.tick()
+assert(asks[2]=='realm at 100 -201 3000 270' and #told==0)
+line('on',4,'joined')
+m.tick()
+assert(told[1]=='Joined the shared world, channel 2.' and m.state().joined and m.state().wx==4 and
+    m.state().region==2009219326 and m.state().channel==2)
+m.tick()
+assert(#told==1)
+line('closed',5,'banned',1798675200)
+m.tick()
+assert(told[2]=='SBO has banned this account from the shared world. End of the ban: 2026-12-31.')
+line('closed',6,'banned',0)
+m.tick()
+assert(told[3]=='SBO has banned this account from the shared world. End of the ban: none.')
+line('closed',7,'no_region')
+m.tick()
+assert(told[4]=='No shared world on this map.' and not m.state().joined)
+map=nil
+m.tick()
+assert(asks[#asks]=='realm map 0')
+
+asks={}
+-- A build without the SBO sign-in (signin=0) refuses realm on here, as its native part does.
+local kept=status
+status=kept..' signin=0'
+local refused,why=m.command('on')
+assert(not refused and why==Mmo.REFUSED and #asks==0)
+status=kept..' signin=1'
+assert(select(2,m.command('on'))=='realm on' and asks[1]=='realm on')
+status=kept
+asks={}
+assert(select(2,m.command('on'))=='realm on' and asks[1]=='realm on')
+assert(m.command('off') and asks[2]=='realm off')
+local ok,text=m.command('status')
+assert(ok and text:match('^realm=closed joined=0 map=77c240fe'))
+assert(not m.command('maybe'))
+-- realm with: a 17-digit SteamID or off, nothing else (the one-PC test of a member bot).
+asks={}
+assert(select(2,m.command('with','76561198100000001'))=='realm with 76561198100000001' and
+    asks[1]=='realm with 76561198100000001')
+assert(m.command('with','off') and asks[2]=='realm with off')
+assert(not m.command('with') and not m.command('with','123') and not m.command('on','x') and #asks==2)
+print('online.mmo mmo_test ok')

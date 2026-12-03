@@ -11,7 +11,10 @@ included ([More than 2 players](#more-than-2-players)); the match lobbies of up 
    many players as Players says (`max_players`, 2 to 4, 4 by default), open as Who can join says:
    - Public (the default): the online session shows in Find a session for every player of your version, with your
      Steam name, region and nearest camp. No dialog opens. A player who is not your Steam friend asks to join and
-     waits for your answer (see [Asking to join](#asking-to-join)).
+     waits for your answer (see [Asking to join](#asking-to-join)). Public play needs an
+     [SBO sign-in](../online/auth.md): hosting a Public session, the Public tab and joining a Public session sign in
+     to the SBO server first, as Search in the [SBO lobby](../online/lobby.md#search) does. Friends only, Invitation
+     and Private sessions never contact the server.
    - Friends only: the Steam invite dialog opens. Pick your friend there. Your Steam friends who have the mod can also
      join from Find a session, from their friends list or with `coop join`.
    - Invitation: the Steam invite dialog opens and a notice gives your [join code](#join-codes). The session shows in
@@ -43,7 +46,7 @@ More about sessions:
 - Your friend's ghost shows only when you are both on the same map. When they are on another map, a notice shows once:
   `<name> is in <map>, you are in <map>.`, with the last segment of each map's path (for example `b07`).
 - Your friend's ghost hides after a second without a pose and shows again with the next one.
-- Both players need the same protocol (29) and game build. A mismatch shows a notice on screen (see
+- Both players need the same protocol (30) and game build. A mismatch shows a notice on screen (see
   [Notices](interface.md#notices)).
 
 The ghost is display only. Items, unlocks and progress are not copied between your two games, except the consumables
@@ -117,7 +120,8 @@ Find a session, on the co-op menu's main page and on the co-op line outside a se
 [Sessions screen](interface.md#sessions-screen). Its Public tab lists the Public online sessions of the players whose
 mod runs your protocol and whose game runs your build. Its Friends tab lists the sessions your Steam friends host with
 Public or Friends only. Neither tab shows an Invitation or Private session, a full one, one whose host you blocked on
-Steam or on your [block list](#block-list), or your own.
+Steam or on your [block list](#block-list), or your own. The Public tab needs an [SBO sign-in](../online/auth.md). It
+also hides a session whose host has no valid one.
 
 Each row shows the host's Steam name, the region, the players (`1/4`) and the ping. The right pane adds the travel
 camp nearest the host and the session rules the host has on. The screen searches when it opens, when you change tabs

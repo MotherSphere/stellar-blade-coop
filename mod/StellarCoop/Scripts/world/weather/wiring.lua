@@ -18,7 +18,7 @@
 -- reflection) and the toxic look's (SpawnSound2D, SetScalarParameterValue on the kept MPC_ScreenNoiseParam). The toxic
 -- part only tells: its notice goes through M.tell, its damage is the native part's.
 return {
-uses={'world.daynight'},
+uses={'world.daynight','online.mmo'},
 exports={'weather'},
 new=function(M)
 local U=require('core.unreal')
@@ -171,12 +171,16 @@ local look=Look.new({log=M.log,asset=kept,
     destroy=function(c) pcall(function() c:Stop(); c:K2_DestroyComponent(c) end) end})
 local toxic=require('world.weather.toxic.toxic').new({log=M.log,tell=M.tell})
 local daynight=require('main.loader').get(M,'world.daynight','daynight')
+-- The SBO shared world's joined flag (online/mmo/mmo.lua's state()): the realm counts as not solo.
+local realm=require('main.loader').get(M,'online.mmo','realm')
 M.weather=require('world.weather.weather').new({log=M.log,ask=function(line) return M.ask(line)() end,
     status=function() return M.link and M.link.status() end,settings=M.settings,
     her=function() return U.her(U.valid(require('UEHelpers').GetPlayer())) end,address=U.address,map_of=U.map_of,
     solo=function()
         local L=M.link
-        return Rule.solo({mode=L and L.mode(),members=L and L.members() or {},match=L and L.match()})
+        local r=realm()
+        return Rule.solo({mode=L and L.mode(),members=L and L.members() or {},match=L and L.match(),
+            realm=r~=nil and r.state~=nil and r.state().joined})
     end,
     why=function()
         local d=daynight()

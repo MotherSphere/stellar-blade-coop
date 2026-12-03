@@ -264,6 +264,7 @@ private:
     case Command::loading:
     case Command::sky:
     case Command::weather:
+    case Command::realm:
     case Command::spectate:
     case Command::race:
       break;

@@ -353,16 +353,28 @@ inline int64_t slew(int64_t current, int64_t target, uint64_t dt_ms) {
   return current - target <= step ? target : current - step;
 }
 
-// The clock offset: the target from the 60 s measures, the one in use slewed toward it.
+// A realm measure holds this long over Steam's: a player who drops out of the shared world for a minute keeps the
+// others' weather (realm-join DESIGN 1.7).
+constexpr uint64_t kRealmHoldMs = 600000;
+
+// The clock offset: the target from the measures, the one in use slewed toward it.
 struct Offset {
   int64_t target = 0, used = 0;
   Src src = Src::pc;
-  uint64_t carry = 0; // The ms of step() not yet turned into slew (dt mod 4).
-  // A whole-second measure of server time minus the PC clock, in ms. True when the source changed.
-  bool measure(int64_t measured_ms) {
+  uint64_t carry = 0;       // The ms of step() not yet turned into slew (dt mod 4).
+  uint64_t realm_until = 0; // Steam's measures are dropped before this time: kRealmHoldMs after the last realm one.
+  // A measure of server time minus the PC clock, in ms, from Steam (every 60 s, whole seconds) or from the SBO relay
+  // (each pong, online/mmo/session.h). now_ms: a monotonic clock. A realm measure sets the source to realm whatever
+  // the offset; a Steam one counts kRealmHoldMs after the last realm one, steam with an offset, pc without. True when
+  // the source changed.
+  bool measure(int64_t measured_ms, Src from = Src::steam, uint64_t now_ms = 0) {
+    if (from == Src::realm)
+      realm_until = now_ms + kRealmHoldMs;
+    else if (now_ms < realm_until)
+      return false;
     target = next_offset(target, measured_ms);
     const Src was = src;
-    src = target != 0 ? Src::steam : Src::pc;
+    src = from == Src::realm ? Src::realm : target != 0 ? from : Src::pc;
     return src != was;
   }
   void step(uint64_t dt_ms) {

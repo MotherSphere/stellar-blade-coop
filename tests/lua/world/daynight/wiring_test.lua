@@ -58,6 +58,15 @@ for _,bad in ipairs({{'hour'},{'on','x'},{'status','x'},{'sometimes'},{'hour','3
     coop('daynight',table.unpack(bad))
     assert(last()==USE and #dn.words==3,last())
 end
+-- The SBO shared world (online/mmo): its joined flag in the status reads as not solo once its pass read it.
+local was=status_text
+assert(o.solo()==true)
+status_text=was..'\nrealm=on joined=1 map=77c240fe r=77c240fe ch=1 n=0 rtt=0 mid=0 far=0 err=- note=0:- until=0\n'
+quarter()
+assert(o.solo()==false)
+status_text=was
+quarter()
+assert(o.solo()==true)
 -- coop off: the next passes give off.
 coop('off'); quarter(); assert(dn.slows[#dn.slows]==true)
 io.stdout:write('main daynight_test ok\n')

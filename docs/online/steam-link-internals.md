@@ -31,7 +31,7 @@ runs a pass every 50 ms, or every 5 ms while poses flow (the loopback, a recordi
 
   `ask` after the word (`host public ask`, from `friends_ask=on`) makes the host's Steam friends wait for her answer
   too (see [Players who are not Steam friends](#players-who-are-not-steam-friends)). The lobby carries a tag under the
-  key `stellarcoop`: the protocol and the game's Steam build (`29:<build>`). A lobby from another protocol or game
+  key `stellarcoop`: the protocol and the game's Steam build (`30:<build>`). A lobby from another protocol or game
   build is refused on joining, with both versions in the joiner's log and on screen. A lobby with no tag is another
   game's. It is refused as such.
 - Anyone who has an invisible lobby's id can join it. The host's friends do not see it. Steamworks documents that a
@@ -69,6 +69,9 @@ as `hotel`) and the version of the hall lobby pak `zSBO_Lobby` (its `.utoc` and 
 without the pak). Lua's `online/lobby/sbo.lua` picks both words (`lobby_words()`): the lobby map the player stands in,
 or one drawn at random outside it, and the pak's version. Every member reads both keys each pass, keeps a word only when
 it holds letters, digits and `_` and is 40 bytes at most, and the status shows them after `owner=` on its `link=` line.
+The owner of a Public match lobby also writes her SBO peer proof in `sbo_proof` (see
+[SBO sign-in](auth.md#what-other-players-see)). A new owner writes hers. Search leaves a lobby whose owner's proof fails
+the check and searches again.
 
 - `match search <mode> <room> <hall>` is the quick match. It asks Steam for lobbies whose `stellarcoop` equals this
   game's tag, `sbo_mode` the mode, `sbo_state` `open` and `sbo_hall` the hall word, with a free slot, at Steam's default
@@ -139,6 +142,7 @@ writes these lobby keys beside `stellarcoop` with `SetLobbyData`, each only when
 | `sbo_rules` | The word of Lua's `rules <word>`: the session rules that are on | At create, at each `rules` |
 | `sbo_ping` | Her ping location, from Steam's `ConvertPingLocationToString` | At create (again every 5 s while Steam does not know it yet), then every 5 minutes when it changed |
 | `sbo_ask` | `1` on any online session whose Steam friends wait for her answer too (`host ... ask`) | At create |
+| `sbo_proof` | Her SBO peer proof, on a Public session only, 440 bytes at most (see [SBO sign-in](auth.md)); empty while she has none | At create, at each new proof |
 
 An Invitation or Private session writes none of these keys but `sbo_ask`. `where` and `rules` take words of letters,
 digits and `_`, 32 bytes at most (24 for the camp alias). The game keeps the last ones for the next session it hosts. The log has one line for
@@ -160,7 +164,8 @@ printable ASCII without spaces, 1023 bytes at most.
 - Either search keeps its rows and joins none of them. A row is hidden when the lobby runs another version, is a match
   lobby (`sbo_mode`), has no `sbo_owner` (an Invitation or Private session), is the player's own, is full by its
   `sbo_players`, or when the player blocked its host on Steam (`GetFriendRelationship` Blocked, Ignored or
-  IgnoredFriend) or with `coop block`. Each row's ping is Steam's estimate from the host's `sbo_ping`
+  IgnoredFriend) or with `coop block`. The Public tab also hides a row whose `sbo_proof` does not pass the SBO proof
+  check for the SteamID in its `sbo_owner`. Each row's ping is Steam's estimate from the host's `sbo_ping`
   (`EstimatePingTimeFromLocalHost`). Once the search ends, the rows go best ping first, those without one last. The
   log line reads `list public done: <n> shown, <n> hidden`.
 - A row's Steam friend mark takes Steam's word, not the row's: the SteamID in `sbo_owner` is the player's Steam friend
@@ -202,7 +207,7 @@ host answers with native requests, which Lua writes to `coop-request.txt` like t
   without a new question for as long as the lobby lasts.
 - `deny <SteamID>`, or 60 s with no answer, refuses the player. So does leaving before the answer. The host's
   questions come one at a time, in the order the players joined: a player's minute starts when her question is the
-  first one waiting. The host's game sends each waiting player `SBC29 wait <seconds>`, reliable, at the start and after
+  first one waiting. The host's game sends each waiting player `SBC33 wait <seconds>`, reliable, at the start and after
   each change: what is left of the minute of the player asked now, plus a minute for each player after that one, hers
   included.
   `remove <SteamID>` refuses any player already in (friends included) and puts them on the block list.
@@ -238,7 +243,7 @@ Apart from the wait line, this uses the hello's timing, the ping and the reject.
 
 An online session holds up to 4 players (`max_players`). The host leads every guest:
 
-- The host's game sends each guest past its handshake `SBC29 let <pair> <id>,<id>,... <max>`, reliable, again after
+- The host's game sends each guest past its handshake `SBC33 let <pair> <id>,<id>,... <max>`, reliable, again after
   each change and after each hello of hers. It names the pair, then the guests past the host's handshake in the order
   they came, then the host's `max_players` (2 to 4). A guest greets, reads and accepts a session from the host and the members this line names only. A joiner who
   waits for the host's answer gets nothing from the guests and sends them nothing. A member the line no longer names
@@ -264,7 +269,7 @@ An online session holds up to 4 players (`max_players`). The host leads every gu
   Same-place enemies' `SBE` on channel 1 goes to the pair only. The shared quests run with every member: the host's game
   runs one quest side per guest past the handshake, all fed by one read of its quests each pass. Each guest gets her own
   lines (see [Group play: how it works](group-internals.md#shared-quests)). A guest sends her `SBQ` lines to the host
-  only and reads the host's only. Lines from any other member are dropped. A quest step a guest makes first (`SBQ29
+  only and reads the host's only. Lines from any other member are dropped. A quest step a guest makes first (`SBQ33
   step`) is story together's: the host's game takes it from the pair only and logs any other guest's as `a step line
   from guest <SteamID> not taken: her game is not the pair`. A guest out of the pair sends none.
 - In a shared boss fight the pair's `SBF` lines go both ways: the game that runs a boss sends its `bstart`, `phase`
@@ -338,7 +343,7 @@ there:
 Once both games are in the lobby, they exchange a hello on channel 0:
 
 ```
-SBC hello <protocol> <mod version> <game build>
+SBC hello <protocol> <mod version> <game build> [<SBO peer proof>]
 SBC accept
 SBC reject <reason>
 ```
@@ -348,6 +353,18 @@ peer whose protocol or game build differs from yours is rejected, with both vers
 the lobby. The side that rejects shows `Version mismatch with <name>: ...`, the other `<name> refused the link: ...`.
 The mod version is reported but does not have to match. In a match lobby only the owner rejects, and it keeps the
 lobby (see [In a match lobby](#in-a-match-lobby)).
+
+In a Public online session or a Public match lobby, a joiner's hello to the host carries her SBO peer proof as a sixth
+field: 1 to 440 bytes of letters, digits, `-`, `_` and `.`. A hello with a sixth field of any other text is invalid. The
+joiner holds her hello until she has a proof of her own and the host's proof in `sbo_proof` passes. The host checks the
+joiner's proof at her first hello only. A proof that fails gets `SBC reject this public session needs a valid SBO
+sign-in`. A proof whose key the host lacks leaves the hello unanswered until the host has fetched the server's keys
+again. In a Public match lobby every guest greets every member: each of her hellos carries her proof and waits for the
+host's check. A guest checks another guest's proof at that guest's first hello the same way. One that fails gets the
+same reject, which her game counts as junk. She stays out of every link with that guest while the lobby lasts. In a
+Public online session the guests' hellos to each other carry no proof and are not checked: the host's let line names
+only members whose proof passed at the host. Other lobbies send hellos of five fields. See
+[SBO sign-in](auth.md#what-other-players-see).
 
 A friend who passed the handshake both ways is linked (`peer linked: poses and tables go over Steam` in
 `coop-link.log`) while the native pose path is on (`engine=on`) and no loopback or replay runs. The ghost turns on with
@@ -360,40 +377,40 @@ Channel 0 carries short text messages over Steam's relayed P2P messages (SteamNe
 handshake, every message carries the protocol number, and a peer that runs another protocol drops it:
 
 ```
-SBC29 ping <seq> <ms>
-SBC29 pong <seq> <ms>
-SBC29 photo <0|1|s|c> <both|notice>
-SBC29 say <text>
-SBC29 vit <hp> <max hp> <shield> <max shield> <shield blocks> <beta> <max beta> <burst> <max burst> <tachy> <max tachy> <life> <zone type>
-SBC29 pak <hash> <name>
-SBC29 paks <count> <hash>
-SBC29 dlc <app id> <name>
-SBC29 dlcs
-SBC29 cycle <count> <difficulty>
-SBC29 camps? <id>
-SBC29 camps <id> <world> <camp>:<m> ...
-SBC29 camps <id> none <title|loading|nocamp|busy>
-SBC29 spot? <id>
-SBC29 spot <id> <x> <y> <z> <yaw>
-SBC29 spot <id> none <title|loading|air|busy|solo|boss>
-SBC29 rest <zone> <SteamID>
-SBC29 night h <n> <run> <seed> <phase> <wave> <run time ms> <score> <kills> <clears> <found> <x> <y> <z> <yaw> <map> <end> <level> <down> <help>
-SBC29 night g <n> <run> <state> <up> <killed> <done> <why> <down> <help>
-SBC29 mark <n> [<text>]
-SBC29 race <text>
-SBC29 score <text>
-SBC29 mode <word> <text>
-SBC29 dr <text>
-SBC29 gift s <id> <item> <count>
-SBC29 gift a <id>
-SBC29 gift n <id> <why>
-SBC29 bike park <map> <x> <y> <z> <pitch> <yaw> <roll>
-SBC29 bike none
-SBC29 start <mode> <map> <seed> <id>,<id>,...
-SBC29 count <1-10|stop>
-SBC29 end
-SBC29 let <pair> <id>,<id>,... <max>
-SBC29 wait <seconds>
+SBC33 ping <seq> <ms>
+SBC33 pong <seq> <ms>
+SBC33 photo <0|1|s|c> <both|notice>
+SBC33 say <text>
+SBC33 vit <hp> <max hp> <shield> <max shield> <shield blocks> <beta> <max beta> <burst> <max burst> <tachy> <max tachy> <life> <zone type>
+SBC33 pak <hash> <name>
+SBC33 paks <count> <hash>
+SBC33 dlc <app id> <name>
+SBC33 dlcs
+SBC33 cycle <count> <difficulty>
+SBC33 camps? <id>
+SBC33 camps <id> <world> <camp>:<m> ...
+SBC33 camps <id> none <title|loading|nocamp|busy>
+SBC33 spot? <id>
+SBC33 spot <id> <x> <y> <z> <yaw>
+SBC33 spot <id> none <title|loading|air|busy|solo|boss>
+SBC33 rest <zone> <SteamID>
+SBC33 night h <n> <run> <seed> <phase> <wave> <run time ms> <score> <kills> <clears> <found> <x> <y> <z> <yaw> <map> <end> <level> <down> <help>
+SBC33 night g <n> <run> <state> <up> <killed> <done> <why> <down> <help>
+SBC33 mark <n> [<text>]
+SBC33 race <text>
+SBC33 score <text>
+SBC33 mode <word> <text>
+SBC33 dr <text>
+SBC33 gift s <id> <item> <count>
+SBC33 gift a <id>
+SBC33 gift n <id> <why>
+SBC33 bike park <map> <x> <y> <z> <pitch> <yaw> <roll>
+SBC33 bike none
+SBC33 start <mode> <map> <seed> <id>,<id>,...
+SBC33 count <1-10|stop>
+SBC33 end
+SBC33 let <pair> <id>,<id>,... <max>
+SBC33 wait <seconds>
 ```
 
 ### The photo line
@@ -502,7 +519,7 @@ pass 200 bytes, the notice cuts that name. Nothing is refused.
 
 ### The cycle line
 
-The cycle line gives your game's New Game+ count and difficulty: `SBC29 cycle 1 2` is New Game+ 1 on Hard. The count
+The cycle line gives your game's New Game+ count and difficulty: `SBC33 cycle 1 2` is New Game+ 1 on Hard. The count
 is 0 on a first playthrough and goes up to 99; the difficulty is 0 for Normal, 1 for Story and 2 for Hard. Any other
 value makes the line invalid. The game thread reads both once a second while you are in game: the count is the int32 at
 `+0xe4` of the game object at 0x1470373c8 (the value SB's IsPlayNewGamePlus tests); the difficulty is the one SB gives
@@ -731,7 +748,7 @@ is ignored.
 
 ## Channel 1: tables and poses
 
-Channel 1 carries the pose path's bytes unchanged: the component table as text starting `SBT 29` (sent reliable) and
+Channel 1 carries the pose path's bytes unchanged: the component table as text starting `SBT 33` (sent reliable) and
 each pose as a binary message starting `SBP` (a keyframe) or `SBD` (a delta), then the protocol byte (sent unreliable,
 without Nagle delay). Same-place enemies add a binary message starting `SBE` and the protocol byte, at most 30 a
 second (sent unreliable): the place, rotation and animation speed of up to 16 enemies that the sender moves on the
@@ -766,7 +783,7 @@ A ghost's events name what her game played by an asset key, 1 to 4096 in a link 
 member:
 
 ```
-SBA29 <k> <kind> <asset> <a> <b>[ <params>]
+SBA33 <k> <kind> <asset> <a> <b>[ <params>]
 ```
 
 - `kind` is `sound`, `niagara`, `cascade`, `decal` or `trail`. A sound's `a` and `b` are its sound class and
@@ -837,7 +854,9 @@ is refused instead of misread:
 | 26 | The [mode line](#the-mode-line) on channel 0 in online sessions, first for the fishing tournament (go, ready, catch, board, rank and void), which a protocol-25 peer would count invalid. Never released |
 | 27 | [Doro races in matches](modes/race-internals.md#races-in-a-match): the `race` match mode under `sbo_mode` and the [dr line](#the-dr-line) on channel 0 (track, cps, go, ready, cp, done, rank and void), which a protocol-26 peer would count invalid. Never released |
 | 28 | The ghost's fidelity: her drone (a free part placed by the pose), six effect slots, four event slots and her morph weights in the pose and the table, with the [asset names](#channel-2-asset-names) (`SBA28 <k> <kind> <asset> <a> <b>`) on channel 2 to every member, which a protocol-27 peer would refuse. Never released |
-| 29 | Shared boss fights ([Shared enemies: how they work](../fight/enemies-internals.md#shared-bosses)): the `fin`, `qte-own` and `spec` lines on channel 2, the host's `boss_finish` as the `bosses` line's last word and a summon's owner in its key. A guest sends the boss lines of a boss her game runs and story together's `SBS` lines of a [boss QTE scene](../story/together-internals.md#boss-qte-scenes) she leads. A protocol-28 peer would count the new lines invalid (this version) |
+| 29 | Shared boss fights ([Shared enemies: how they work](../fight/enemies-internals.md#shared-bosses)): the `fin`, `qte-own` and `spec` lines on channel 2, the host's `boss_finish` as the `bosses` line's last word and a summon's owner in its key. A guest sends the boss lines of a boss her game runs and story together's `SBS` lines of a [boss QTE scene](../story/together-internals.md#boss-qte-scenes) she leads. A protocol-28 peer would count the new lines invalid. 0.12.0 and 0.12.1 |
+| 32 | Ghosts of up to 32 parts: `kMaxParts` (`native/src/game/core.h`) goes from 16 to 32 in the component table (`SBT 32`), for outfits worn as pieces. A protocol-31 parser refuses a table of more than 16 parts whole. Never released |
+| 33 | The SBO peer proofs of public play ([SBO sign-in](auth.md)): the joiner's proof as the hello's sixth field and the host's in the lobby key `sbo_proof`, both in Public lobbies only (a Public online session, a Public match lobby). A protocol-32 game never reads either, since the lobby tag turns it away first (this version) |
 
 ## Link health in the log
 

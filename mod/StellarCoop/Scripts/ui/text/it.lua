@@ -152,7 +152,8 @@ return {
         ['world.teamshop']='Negozio della squadra',['fight.gunmode']='Modalità fucile',
         ['online.modes.scoreattack']='Caccia ai punti',['online.modes.fishing']='Torneo di pesca',
         ['online.modes.photohunt']='Caccia alle foto',['world.maps.sboxion']='SBO Xion',
-        ['closet']='Stellar Closet',['world.xionlift']='Ascensore di Xion'},
+        ['closet']='Stellar Closet',['world.xionlift']='Ascensore di Xion',['online.auth']='Accesso a SBO',
+        ['online.mmo']='Mondo condiviso'},
     fight={on='Nemici condivisi attivi: %d nemici collegati.',one='Nemici condivisi attivi: 1 nemico collegato.',
         scale="PS dei nemici %d %%, equilibrio %d %% (impostazione dell'host).",
         off='Nemici condivisi disattivati. Il motivo è in coop-link.log.',
@@ -641,4 +642,31 @@ return {
         plate_resident_a='Abitante',plate_resident_a_hello='Entra pure, se vuoi. Stai solo lontana dal bersaglio delle freccette.',
         plate_mechanic='Meccanico',plate_mechanic_hello='Portami quello che le strade di sopra hanno buttato via.',
         plate_resident_b='Abitante',plate_resident_b_hello='Siamo scesi quando hanno finito le scale.'},
+    -- The SBO sign-in's notices (online/auth/auth.lua): each state of the sign-in, a public session's host
+    -- without a valid sign-in, a player refused for want of one. %s in banned: the server's reason (60 bytes at
+    -- most) or no_reason.
+    auth={signing='Accesso in corso a SBO per il gioco pubblico.',
+        ok='Accesso a SBO riuscito: il gioco pubblico è aperto.',
+        banned='SBO ha bandito questo account dal gioco pubblico: %s',
+        no_reason='nessun motivo indicato',
+        unreachable='Il server SBO non risponde: il gioco pubblico resta chiuso finché non risponde. Le sessioni Solo '
+            ..'amici e Invito funzionano ancora.',
+        expired='Il tuo accesso a SBO è scaduto: il gioco pubblico resta chiuso finché il server non risponde. Le '
+            ..'sessioni Solo amici e Invito funzionano ancora.',
+        host_bad="Impossibile unirsi: l'host di quella sessione pubblica non ha un accesso a SBO valido.",
+        player_refused='Un giocatore senza un accesso a SBO valido è stato rifiutato.'},
+    -- The SBO shared world's notices (online/mmo/mmo.lua): joined with its channel, each refusal of the join, banned
+    -- with the ban's end date (YYYY-MM-DD) or no_end, the loss of the server after 60 s.
+    mmo={
+        joined='Sei entrata nel mondo condiviso, canale %d.',
+        refused="Il server SBO ha rifiutato l'ingresso.",
+        banned='SBO ha bandito questo account dal mondo condiviso. Fine del bando: %s.',
+        no_end='nessuna',
+        update='Aggiorna SBO per entrare nel mondo condiviso.',
+        no_region='Nessun mondo condiviso su questa mappa.',
+        host_absent='La tua host non è nel mondo condiviso.',
+        full='Il mondo condiviso è pieno.',
+        unreachable='Il server SBO non è raggiungibile. Le sessioni Solo amici e Invito funzionano ancora.',
+        replaced='Sei entrata nel mondo condiviso da un altro gioco.',
+        lost='Server SBO perso. La tua partita continua da sola.'},
 }

@@ -3,9 +3,9 @@
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // Part of glue/tick.cpp, one translation unit with it (see there). What the day/night writer (world/daynight/
 // sky_game.inc) reads of the weather's worker part (world/weather/weather_worker.inc): the one table of weather
-// overrides (game/worldclock.h's Overrides: the test spells now, the server's later). Only the worker writes it, with
-// the sequence counter odd while it writes; the game thread copies it when the counter is even and the same across
-// the copy, so it never draws a table torn between two writes.
+// overrides (game/worldclock.h's Overrides: the test spells, the SBO relay's from weather_world). Only the worker
+// writes it, with the sequence counter odd while it writes; the game thread copies it when the counter is even and the
+// same across the copy, so it never draws a table torn between two writes.
 namespace coop::pose {
 namespace {
 worldclock::Overrides weather_overrides;
@@ -33,4 +33,18 @@ bool weather_overrides_copy(worldclock::Overrides &out, uint32_t &seen) {
   return true;
 }
 } // namespace
+
+// Worker thread: the SBO relay's world lines (online/mmo/world.h) under the counter, after the old session's server
+// overrides when fresh. Test spells stay.
+std::vector<std::string> weather_world(bool fresh, const std::vector<std::string> &lines) {
+  std::vector<std::string> said;
+  const uint64_t now = now_ms();
+  weather_overrides_write([&](worldclock::Overrides &t) {
+    if (fresh)
+      t.clear(worldclock::Src::server);
+    for (const std::string &line : lines)
+      said.push_back(mmo::apply_world(t, line, now));
+  });
+  return said;
+}
 } // namespace coop::pose
