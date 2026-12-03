@@ -114,6 +114,18 @@ RegionList.SETTLE=5
 RegionList.ROOM_WAIT=30
 -- B42: s after a change of the selected row in which its picture is made white again at each tick.
 RegionList.LIT_FOR=1
+-- B40 round 3 (review of round 18: a click on a region row still did nothing, no entry of ours reads hovered): our
+-- ListView in SB's list (INTO) draws its rows where SB's list draws its own. Their place in the pointer's units
+-- (GetMousePositionOnViewport, closet/equip/page.lua pace.pointer; screen fractions of 3881 by 2160, as
+-- closet/equip/buttons.lua Buttons.VIEW): x, w the rows' left edge and width, y the first row's top, pitch a row's
+-- step, gap the space under a row that is no row, full the rows wholly drawn with the list at its top. Measured on
+-- SB's Nano Suit list (Bridge inbox_for_vera SBO_equipment_probe_02.jpg, 512 by 288: rows from x 61 to 165, the first
+-- at y 61, 23 px apart, 8 whole rows) and on our Presets rows in SB's list frame (scratchpad presets_page.jpg, 874 by
+-- 491: x 106 to 279, y 104, 39 px apart). Run35d's two clicks on Lily's list (SB's list, pointer 818,1229 then
+-- 818,1413) wore two rows that fall in neighbouring rows by these numbers.
+-- shortcut: read from two screenshots and one game log, not from geometry (FGeometry reaches Lua empty); tune them at
+-- the game check from the 'a click at' line.
+RegionList.ROWS={x=471,y=457,w=768,pitch=172,gap=10,full=8}
 
 local function full(x) return U.text(x:GetFullName()) end
 local function address_of(x) local ok,a=pcall(U.address,x); return ok and a or nil end
@@ -135,6 +147,7 @@ function RegionList.new(o)
     local log=o.log or function() end
     local placeholder=o.placeholder or function() return nil end -- A row's glyph until ahead reads its icon.
     local ahead -- Below: the lazy icons of the rows from one on.
+    local top -- Below: the index of the first row our ListView draws.
     local controller=o.controller or U.controller
     local cur=nil -- {w, full, rows, kept={{o, full, row}}, lv, lfull}: the page shown.
     local detail=Detail.new()
@@ -583,6 +596,9 @@ function RegionList.new(o)
             end
         elseif h~=last_hover then last_hover=h; if h then by_mouse=true end end
         if s~=last_sel then last_sel=s; by_mouse=false end
+        -- B40 round 3: a selection at or past RegionList.ROWS.full scrolled the list by a part of a row maybe (a key
+        -- move down shows the next row whole: custom_ghost.jpg drew the top row cut); back on row 0 it is at its top.
+        if s>=RegionList.ROWS.full then cur.deep=true elseif s==0 then cur.deep=false end
         local at=(by_mouse and h) or s
         local k=at and at>=0 and cur.kept[at+1]
         cur.seen_ok,cur.seen_row=true,k and k.row or nil
@@ -601,6 +617,36 @@ function RegionList.new(o)
     -- GetMousePositionOnViewport reads that geometry natively. A click that finds no hovered entry logs, once a Lua load
     -- (each click with coop closet debug on), what reads hovered from our ListView up to the pause menu (IsHovered,
     -- visibility, GetIsEnabled: exec 0x143d757b0, pair 0x146202ec0), for the next game check.
+    -- B40 round 3 (review of round 18): with no entry hovered, the row under x, y by layout (RegionList.ROWS) in our
+    -- ListView in SB's list (INTO), only while the list reads at its top: its first drawn row is row 0 and no row at or
+    -- past ROWS.full was selected since it was last on row 0 (cur.deep, selected). UListViewBase has no read of its
+    -- scroll offset in this build [V Ghidra 26123051: its native table at 0x1461eede0 holds AddScrollOffset,
+    -- GetDisplayedEntryWidgets, IsEndOfList, RegenerateAllEntries, RequestRefresh, ScrollToBottom, ScrollToTop,
+    -- SetScrollAnimationEnabled, SetScrollbarVisibility, SetScrollOffset and SetWheelScrollMultiplier; GetScrollOffset
+    -- (exec 0x143d59dd0, pair 0x1461f0390) is UScrollBox's, beside its GetScrollOffsetOfEnd], so a list scrolled by a
+    -- part of a row reads no row here. Rows past ROWS.full, the space between rows and a pointer off the rows read none.
+    -- Each click by layout logs its pointer and row, for the game check.
+    -- shortcut: a mouse wheel scroll is not seen here (closet/equip/page.lua reads the wheel), so a list the wheel
+    -- moved by a part of a row with its first drawn row still 0 answers the row the numbers give; read the offset when
+    -- a getter is found.
+    local function by_layout(lv,x,y)
+        local R=RegionList.ROWS
+        if not cur.moved then return nil,"not in SB's list: no layout" end
+        if type(x)~='number' or type(y)~='number' then return nil,'no pointer' end
+        if x<R.x or x>=R.x+R.w or y<R.y then return nil,'off the rows' end
+        local t=top(lv)
+        if t~=0 or cur.deep then
+            return nil,('the list scrolled (first drawn row %s%s): no layout'):format(tostring(t),
+                cur.deep and ', a row past the whole ones selected' or '')
+        end
+        local d=y-R.y
+        local i=math.floor(d/R.pitch)
+        if i>=R.full then return nil,('row %d is past the whole rows'):format(i) end
+        if d-i*R.pitch>=R.pitch-R.gap then return nil,('between rows %d and %d'):format(i,i+1) end
+        local k=cur.kept[i+1]
+        if not k then return nil,('row %d: none of ours'):format(i) end
+        return k.row,('row %d (%s) by layout'):format(i,tostring(k.row.id))
+    end
     local function hovered_of(w) return w:IsHovered() end
     local function enabled_of(w) return w:GetIsEnabled() end
     local function visibility_of(w) return w:GetVisibility() end
@@ -637,10 +683,15 @@ function RegionList.new(o)
                 if k then return k.row end
             end
         end
+        local row,how=by_layout(lv,x,y)
+        if row then
+            log(('region list: a click at %s,%s: %s (B40 round 3)'):format(tostring(x),tostring(y),how))
+            return row
+        end
         if Debug.on or not told.under then
             told.under=true
-            log(('region list: no drawn entry reads hovered at the click (pointer %s,%s; %d drawn): %s (B40)'):format(
-                tostring(x),tostring(y),#shown,hover_chain(lv)))
+            log(('region list: no drawn entry reads hovered at the click (pointer %s,%s; %d drawn; %s): %s (B40)')
+                :format(tostring(x),tostring(y),#shown,how,hover_chain(lv)))
         end
         return nil
     end
@@ -790,7 +841,7 @@ function RegionList.new(o)
         return late,read,false
     end
     -- The index of the first row our ListView draws, or nil.
-    local function top(lv)
+    function top(lv)
         local t=nil
         local found,lib=pcall(U.find,ENTRY_LIB)
         if not found or not lib then return nil end

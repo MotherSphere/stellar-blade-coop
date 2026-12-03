@@ -271,8 +271,8 @@ return run('region_list', {
         local said = {}
         for _, m in ipairs(spy.logs) do if m:find('no drawn entry reads hovered', 1, true) then said[#said + 1] = m end end
         eq(#said, 1, 'once a Lua load with debug off')
-        ok(said[1]:find('region list: no drawn entry reads hovered at the click (pointer 300,900; 8 drawn): '
-            .. 'ListView_Inven h? v0 e? (B40)', 1, true), said[1])
+        ok(said[1]:find("region list: no drawn entry reads hovered at the click (pointer 300,900; 8 drawn; not in SB's "
+            .. "list: no layout): ListView_Inven h? v0 e? (B40)", 1, true), said[1])
         local Debug = require('closet.debug')
         Debug.on = true
         r.under(1, 2)
@@ -280,6 +280,43 @@ return run('region_list', {
         local again = 0
         for _, m in ipairs(spy.logs) do if m:find('(pointer 1,2;', 1, true) then again = again + 1 end end
         eq(again, 1, 'each click with coop closet debug on')
+    end,
+    -- B40 round 3 (review of round 18: a click on a region row still did nothing): in SB's list (INTO) with no entry
+    -- hovered, the row under the pointer by layout (RegionList.ROWS) while the list is at its top; nothing between
+    -- rows, off the rows, past the whole rows or on a scrolled list. A hovered entry still answers first. Each click by
+    -- layout is logged.
+    under_finds_the_row_by_layout_in_sbs_list = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local r, spy = make(p)
+        local many = {}
+        for i = 0, 11 do many[#many + 1] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many, nil, p.lv)
+        local lv = p.overlay.children[2]
+        lv.select(1) r.selected()
+        local R = RegionList.ROWS
+        local x = R.x + R.w / 2
+        local function at(i) return R.y + i * R.pitch + (R.pitch - R.gap) / 2 end
+        eq(r.under(x, at(2)).id, 'custom:2', 'row 2 by layout, not the selection')
+        eq(r.under(R.x + 1, at(0)).id, 'custom:0')
+        eq(r.under(x, at(R.full - 1)).id, 'custom:' .. (R.full - 1), 'the last whole row')
+        eq(r.under(x, at(R.full)), nil, 'past the whole rows')
+        eq(r.under(x, R.y + 3 * R.pitch - R.gap / 2), nil, 'between rows')
+        eq(r.under(R.x - 1, at(2)), nil, 'left of the rows') eq(r.under(R.x + R.w, at(2)), nil, 'right of them')
+        eq(r.under(x, R.y - 1), nil, 'above the rows') eq(r.under(nil, nil), nil, 'no pointer')
+        lv.hover(5) eq(r.under(x, at(2)).id, 'custom:5', 'a hovered entry first') lv.hover(nil)
+        lv.first = 1 -- Scrolled: the first drawn row is row 1.
+        eq(r.under(x, at(2)), nil, 'a scrolled list: no row by layout')
+        lv.first = nil
+        lv.select(R.full) r.selected() -- A key move down past the whole rows: scrolled by a part of a row maybe.
+        lv.select(3) r.selected()
+        eq(r.under(x, at(2)), nil, 'after a row past the whole ones: no row by layout')
+        lv.select(0) r.selected() -- Back on row 0: the list is at its top.
+        eq(r.under(x, at(2)).id, 'custom:2', 'back at the top')
+        local log = table.concat(spy.logs, ' | ')
+        ok(log:find(('region list: a click at %s,%s: row 2 (custom:2) by layout (B40 round 3)'):format(tostring(x),
+            tostring(at(2))), 1, true), log)
     end,
     mark_sets_equiped_on_the_slot_rows = function()
         F.reset()
