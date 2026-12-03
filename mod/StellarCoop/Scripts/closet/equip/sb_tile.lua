@@ -24,8 +24,8 @@ local EMPTY = {} -- Never written: no choices.
 -- suit's, LookButton3's the earring's [V P3 log tree]. closet/equip/comrades.lua: LookButton4 the Drone, LookButton5
 -- Lily, LookButton6 Adam [V Ghidra 26123051: FUN_141dcffd0's binds]. closet/equip/list.lua's List.BUTTONS: 1 suit,
 -- 2 face, 3 earring, LookButton7 the salon (hair).
--- shortcut: LookButton2 = face comes from the row order (Nano Suit, Face Decorations, Earring, Hair) and List.BUTTONS,
--- not from a read of SB's bind. Confirm it at the game check: the page logs the tile and kind it wrote.
+-- LookButton2 = face comes from the row order (Nano Suit, Face Decorations, Earring, Hair) and List.BUTTONS. The game
+-- check of ac43021d confirmed it: glasses worn, the Face Decorations tile logged WB_Equip_LookButton2 (face).
 SbTile.KIND = {WB_Equip_LookButton1 = 'suit', WB_Equip_LookButton2 = 'face', WB_Equip_LookButton3 = 'earring',
     WB_Equip_LookButton7 = 'hair', WB_Equip_LookButton4 = 'drone', WB_Equip_LookButton5 = 'lily',
     WB_Equip_LookButton6 = 'adam'}
