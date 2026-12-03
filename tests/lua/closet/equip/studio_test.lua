@@ -78,8 +78,8 @@ local SKIN_PARENT = '/Game/Art/Character/Common/MA_Skin_EVE.MA_Skin_EVE'
 local MESH = {['h.hair'] = HAIR, ['e.ear'] = EAR}
 local SLOT_PART = {Hair = 'SBHair', EarringL = 'SBAccSlot1'}
 
-local function item(id, slot, path)
-    return {UniqueFitID = id, DisplayName = id, Slot = slot, File = '~mods\\P\\p.dekcns.json',
+local function item(id, slot, path, character)
+    return {UniqueFitID = id, DisplayName = id, Slot = slot, File = '~mods\\P\\p.dekcns.json', CharacterID = character,
         Variants = {{Mesh = path, HiddenMats = {}}}, UserConfigs = {MaterialToggles = {}}}
 end
 
@@ -178,7 +178,8 @@ local function world(o)
     require('closet.dress').log = function(m) w.gone_said = (w.gone_said or '') .. m .. '\n' end
     local Fits = require('closet.fits')
     Fits.use({['p.suit'] = item('p.suit', 'FullOutfit', SUIT), ['h.hair'] = item('h.hair', 'Hair', HAIR),
-        ['e.ear'] = item('e.ear', 'EarringL', EAR), ['l.suit'] = item('l.suit', 'FullOutfit', LSUIT)})
+        ['e.ear'] = item('e.ear', 'EarringL', EAR), ['l.suit'] = item('l.suit', 'FullOutfit', LSUIT, 'LILY'),
+        ['a.suit'] = item('a.suit', 'FullOutfit', LSUIT, 'ADAM')})
     w.s1 = actor(w, 'BP_Studio_GameMenu_2')
     w.found = w.s1
     w.finds = 0
@@ -1228,7 +1229,7 @@ run('studio_test', {
         w.studio.comrade('adam', false)
         w.studio.actor() w.studio.tick() w.studio.tick()
         same(told, {'adam=' .. LILY_OWN}, "SB's costume on Adam_Mesh_Body, once")
-        w.studio.comrade('adam', 'l.suit') w.studio.tick() w.studio.tick()
+        w.studio.comrade('adam', 'a.suit') w.studio.tick() w.studio.tick()
         same(told, {'adam=' .. LILY_OWN}, 'our outfit is never told')
     end),
     -- Adam (closet/equip/comrades.lua): his outfit previews and is worn on Adam_Mesh_Body only, painted by his own
@@ -1248,15 +1249,15 @@ run('studio_test', {
         local p = by(w, 'adam1')
         eq(p[#p].parts[1].c, adam, "SB's row: his stock look on his own painter")
         eq(w.studio.stock_tints(), 1, "Adam's side: his stock tint slots")
-        w.studio.comrade('adam', 'l.suit') w.studio.tick()
+        w.studio.comrade('adam', 'a.suit') w.studio.tick()
         eq(path(adam), LSUIT, 'the outfit on Adam_Mesh_Body')
         eq(path(w.s1.Lily_Mesh_Body), LILY_OWN, 'Lily untouched') eq(path(w.s1.MeshBody), OWN, 'EVE untouched')
-        eq(count(w, 'adam: preview l.suit on Adam_Mesh_Body'), 1)
+        eq(count(w, 'adam: preview a.suit on Adam_Mesh_Body'), 1)
         for _, x in ipairs(by(w, 'lily1')) do
             for _, part in ipairs(x.parts) do ok(part.c ~= adam, "Lily's painter never paints Adam") end
         end
-        ok(w.studio.comrade_wear('adam', 'l.suit'))
-        eq(file.line, 'l.suit', 'kept in his file') eq(w.studio.comrade_worn('adam'), 'l.suit')
+        ok(w.studio.comrade_wear('adam', 'a.suit'))
+        eq(file.line, 'a.suit', 'kept in his file') eq(w.studio.comrade_worn('adam'), 'a.suit')
         eq(w.studio.lily_worn(), nil, "Lily's choice unchanged")
         w.studio.comrade('adam', nil) w.studio.tick()
         eq(path(adam), LSUIT, 'off his list: his worn choice shows')
@@ -1272,7 +1273,7 @@ run('studio_test', {
         local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
         adam.SkeletalMesh = w.assets[LILY_OWN]
         w.s1.Adam_Mesh_Body = adam
-        ok(w.studio.lily_wear('l.suit')) ok(w.studio.comrade_wear('adam', 'l.suit'))
+        ok(w.studio.lily_wear('l.suit')) ok(w.studio.comrade_wear('adam', 'a.suit'))
         ok(w.studio.show(SUIT_LOOK))
         for _ = 1, 8 do w.studio.tick() end
         eq(path(w.s1.Lily_Mesh_Body), LSUIT) eq(path(adam), LSUIT)
@@ -1346,7 +1347,7 @@ run('studio_test', {
         for _ = 1, 8 do w.studio.tick() end
         eq(path(w.s1.Lily_Mesh_Body), LSUIT)
         local Fits = require('closet.fits')
-        Fits.use({['l.suit'] = item('l.suit', 'FullOutfit', LSUIT)}) -- The suit's pack removed.
+        Fits.use({['l.suit'] = item('l.suit', 'FullOutfit', LSUIT, 'LILY')}) -- The suit's pack removed.
         w.s1.alive = false
         local s2 = actor(w, 'BP_Studio_GameMenu_3')
         w.found = s2

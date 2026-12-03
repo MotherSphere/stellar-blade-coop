@@ -25,7 +25,7 @@ Clean-room rules for this code (`mod/StellarCoop/Scripts/closet/cns_import.lua`)
 | `UniqueFitID` | item `Id` = `cns:<UniqueFitID>` |
 | `OutfitPaths` / `OutfitDatas` | `Variants` (OutfitDatas wins when it has entries) |
 | `UserConfigs` | kept as is; missing lists become empty |
-| `CharacterID` | `EVE` in any case is imported; `LILY`, `ADAM` and `DRONE` only for `Body` entries; other characters are skipped |
+| `CharacterID` | `EVE` in any case is imported; `LILY`, `ADAM` and `DRONE` only for `Body` entries; other characters are skipped. A fit is worn only by its own character: EVE's dress, `coop closet wear`, presets and the restore refuse a comrade's fit, a comrade refuses EVE's |
 
 ## The pack catalogue
 

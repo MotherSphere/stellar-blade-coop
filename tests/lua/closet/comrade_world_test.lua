@@ -87,10 +87,10 @@ local function world(o)
     package.loaded['closet.tints'] = nil
     package.loaded['closet.comrade_world'] = nil
     local Fits = require('closet.fits')
-    Fits.use({['l.suit'] = {UniqueFitID = 'l.suit', DisplayName = 'l.suit', Slot = 'FullOutfit',
+    Fits.use({['l.suit'] = {UniqueFitID = 'l.suit', DisplayName = 'l.suit', Slot = 'FullOutfit', CharacterID = 'LILY',
         File = '~mods\\P\\p.dekcns.json', Variants = {{Mesh = LSUIT, HiddenMats = {}}},
         UserConfigs = {MaterialToggles = {}}},
-        ['a.suit'] = {UniqueFitID = 'a.suit', DisplayName = 'a.suit', Slot = 'FullOutfit',
+        ['a.suit'] = {UniqueFitID = 'a.suit', DisplayName = 'a.suit', Slot = 'FullOutfit', CharacterID = 'ADAM',
         File = '~mods\\P\\a.dekcns.json', Variants = {{Mesh = ASUIT, HiddenMats = {}}},
         UserConfigs = {MaterialToggles = {}}}})
     w.eve = character(w, 'EVE', 1, EVE_SUIT)

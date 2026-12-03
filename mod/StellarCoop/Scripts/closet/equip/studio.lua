@@ -237,6 +237,7 @@ function Studio.new(o)
         -- A new dress drops the old one's state with no engine call.
         function c.new()
             c.dress=Dress.new({log=log,her=live,body=c.body_of,watch=false,parts=false,fits=o.fits,packs=o.packs,
+                character=Comrades[kind].id,
                 toggles=o.toggles,clock=clock,paused=never,busy=function() return nil end})
         end
         -- Its state of an earlier studio dropped: hover (a fit, false for SB's row, nil off its list), on (the fit its

@@ -1830,6 +1830,22 @@ local tests = {
         assert(w.d.wear({{fit = 'AiK_CH46_xSH_14462'}}))
         eq(fields(w.file)[5], 'AiK_CH46_xSH_14462', 'a later wear writes its own look')
     end,
+    -- A comrade's fit (closet/cns_import.lua's CharacterID) never goes on another character's dress, typed or kept.
+    a_fit_is_worn_by_its_own_character_only = function()
+        with_packs(function(w)
+            local Fits = require('closet.fits')
+            local lily = pack_item('l.suit')
+            lily.CharacterID = 'Lily'
+            Fits.use({['p.suit'] = pack_item('p.suit'), ['l.suit'] = lily})
+            local okd, why = w.d.wear({{fit = 'l.suit'}})
+            eq(okd, false, 'EVE refuses it') eq(why, 'l.suit is for LILY')
+            eq(select(2, w.Dress.plan({{fit = 'p.suit'}}, nil, nil, nil, 'LILY')), 'p.suit is for EVE', 'and Lily EVE\'s')
+            local comrade = w.Dress.new({log = function() end, character = 'LILY', watch = false})
+            ok(w.Dress.plan({{fit = 'l.suit'}}, nil, nil, nil, 'LILY'), 'Lily plans her own')
+            ok(comrade, 'a comrade dress takes its character')
+            ok(w.Dress.plan({{fit = 'AiK_CH46_xSH_14462'}}, nil, nil, nil, 'LILY'), 'a fit with no character: any')
+        end)
+    end,
     -- The packs read in steps: the restore waits (packs(true) false), the file untouched, then wears.
     the_restore_waits_for_the_packs = function()
         local w = world()

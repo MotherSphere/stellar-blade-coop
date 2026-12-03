@@ -349,13 +349,17 @@ end
 -- the Shoes' outfit, then choice order). slots: material index -> the closet slot of its piece (BaseBody for the
 -- body's skin slots), shown or not. toggles: {[fit]={[material index]=shown}} (closet/options.lua's toggles()), put
 -- over the Toggles of a Whole fit worn whole (the fit itself is not changed); a fit worn as pieces keeps its pieces.
-function Dress.plan(choices,fits,mode,toggles)
+-- character: the dress's ('EVE', 'LILY', ...): a fit of another CharacterID is refused (a fit with none: any).
+function Dress.plan(choices,fits,mode,toggles,character)
     fits=fits or Fits
     if #choices==0 then return nil,'nothing to wear' end
     local taken,by_fit,order,picked,head={},{},{},nil,{}
     for _,choice in ipairs(choices) do
         local fit=fits.get(choice.fit)
         if not fit then return nil,'no fit map for '..tostring(choice.fit) end
+        if character and fit.CharacterID and fit.CharacterID~=character then
+            return nil,choice.fit..' is for '..fit.CharacterID
+        end
         if by_fit[choice.fit] then return nil,choice.fit..' named twice' end
         -- A head choice (its slots all of group head, or a head fit worn with none named) goes to plan.head for the
         -- head part: never on her body, an added mesh or the sweep (which would destroy SBHair).
@@ -526,9 +530,12 @@ end
 -- parts=false (no added meshes: a plan's added outfits are left out, said once). o.unpaint (or nil): called before her
 -- own look is read for a wear (closet/tints.lua's world stock paint gives SB's materials back). o.frame (or nil): a
 -- number that changes once a frame (closet/wiring.lua's): the restore's stages then take a frame each. o.world (or
--- nil): false while no game world is loaded (the title screen): the restore waits.
+-- nil): false while no game world is loaded (the title screen): the restore waits. o.character (default 'EVE'): the
+-- character it dresses (closet/equip/comrades.lua's id): a pack fit of another CharacterID is refused (Dress.plan).
+-- o.unread (or nil): how many packs the last read could not open (closet/packs.lua's unread): the restore.
 function Dress.new(o)
     local log=o.log
+    local character=o.character or 'EVE'
     local her=o.her or her
     local body_of=o.body or function(eve) return eve.Mesh end
     local no_parts_said=false
@@ -965,7 +972,7 @@ function Dress.new(o)
         self.restore()
         settle()
         fights={}
-        local plan,why=Dress.plan(choices,fits,mode,toggles())
+        local plan,why=Dress.plan(choices,fits,mode,toggles(),character)
         if not plan then return false,why end
         local ok,e=apply(plan,choices,nil)
         if not ok then return false,e end
@@ -988,7 +995,7 @@ function Dress.new(o)
         local kept=state and state.kept
         if kept==nil then kept=state and state.choices or false end
         if #choices==0 and state then return own_look(kept) end
-        local plan,why=Dress.plan(choices,fits,mode,toggles())
+        local plan,why=Dress.plan(choices,fits,mode,toggles(),character)
         if not plan then return false,why end
         local ok,e=apply(plan,choices,kept)
         if not ok then return false,e end
@@ -1019,7 +1026,7 @@ function Dress.new(o)
     function self.revert()
         if not self.previewing() then return true,'closet: nothing to revert' end
         local was=state.kept
-        if was and Dress.plan(was,fits,mode,toggles()) then
+        if was and Dress.plan(was,fits,mode,toggles(),character) then
             local ok,line=self.wear(was)
             if ok then log('revert: the confirmed look is back'); return true,line end
             log('revert: the confirmed look could not be worn now: '..tostring(line))
@@ -1223,7 +1230,7 @@ function Dress.new(o)
         local words={}
         for x in kept:gmatch('%S+') do words[#words+1]=x end
         local choices=Dress.parse(words)
-        local ok,plan=pcall(Dress.plan,choices or {},fits,mode,toggles())
+        local ok,plan=pcall(Dress.plan,choices or {},fits,mode,toggles(),character)
         return paths_of(choices,ok and plan or nil)
     end
     function self.restore()
@@ -1343,7 +1350,7 @@ function Dress.new(o)
             if (heads or missing) and #rest==0 then return done(false,'nothing of '..kept..' can be worn now') end
             if not (missing and unread) then all=nil end
             choices,bare=rest,bare or not heads -- bare: a later refusal is not a head's.
-            plan,why=Dress.plan(choices,fits,mode,toggles())
+            plan,why=Dress.plan(choices,fits,mode,toggles(),character)
         end
         if not plan then return done(true,'could not wear '..kept..' again: '..tostring(why)) end
         -- Round 21 (run37a 19:18:42.22: 'restore 17.0' in a 20 ms pass, 'head: wear took 10.0 ms: capture 1.0, plan
@@ -1483,7 +1490,7 @@ function Dress.new(o)
                     if fit and fit.Mesh==path then insisted=c.fit end
                 end
                 -- A picked body (BaseBody) wins over the mode, so that plan may keep the body the outside undoes.
-                local forced=insisted and insisted~=plan.body.fit and Dress.plan(choices,fits,insisted,toggles())
+                local forced=insisted and insisted~=plan.body.fit and Dress.plan(choices,fits,insisted,toggles(),character)
                 if not (forced and forced.body.fit==insisted) then
                     state.stopped=true
                     for _,a in ipairs(state.added) do
@@ -1556,7 +1563,7 @@ function Dress.new(o)
     function self.again()
         if not (state and state.plan) or state.stopped then return true end
         if state.paused then return false,'paused while a game look is on' end
-        local plan,why=Dress.plan(state.choices,fits,mode,toggles())
+        local plan,why=Dress.plan(state.choices,fits,mode,toggles(),character)
         if not plan then return false,why end
         return apply(plan,state.choices,state.kept)
     end
@@ -1567,7 +1574,7 @@ function Dress.new(o)
     function self.reshow()
         if not (state and state.plan) or state.stopped then return true end
         if state.paused then return false,'paused while a game look is on' end
-        local plan,why=Dress.plan(state.choices,fits,mode,toggles())
+        local plan,why=Dress.plan(state.choices,fits,mode,toggles(),character)
         if not plan then return false,why end
         local same=(plan.body and plan.body.mesh)==(state.plan.body and state.plan.body.mesh)
             and #plan.added==#state.added

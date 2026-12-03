@@ -174,6 +174,7 @@ function ComradeWorld.new(o)
     end
     local function new_dress()
         dress=Dress.new({log=log,her=live,body=function() return U.valid(comp) end,watch=false,parts=false,
+            character=Comrades[kind].id,
             fits=o.fits,packs=o.packs,toggles=o.toggles,clock=clock,paused=function() return false end,
             busy=function() return nil end,unpaint=unpaint})
         on=nil
