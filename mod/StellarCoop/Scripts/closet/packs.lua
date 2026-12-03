@@ -39,6 +39,11 @@ local CnsImport = require('closet.cns_import')
 local Packs = {}
 
 Packs.MAX_BYTES = 1 << 20 -- the DLL's kMaxCnsBytes (link/pak_list.h): a longer pack is skipped, not parsed cut
+-- Perf round 19 (run36a 18:16:04-09: an install's new mod version made closet-index.txt another version's, 155 packs
+-- parsed again in passes of 16 to 51 ms): the format of what a pack's read gives (closet/json.lua's values,
+-- closet/cns_import.lua's items, this file's {items, why}), the version closet/wiring.lua keys the index by. Raise it
+-- with any change of that output: every pack is then parsed again once.
+Packs.FORMAT = 1
 -- Perf round 18 (run35a 16:09:00-03: 'packs' passes of 16-67 ms for about 3 s after an install): every pack file to
 -- parse starts a step (113 KB took 8.6 ms), so no step parses two. A step goes on with packs kept or in the index
 -- while under its budget.

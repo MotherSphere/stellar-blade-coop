@@ -20,8 +20,8 @@ local function ue4ss(f)
 end
 
 -- Each part a stub whose stop is counted; raising: the parts whose stop raises; real: the closet modules not stubbed
--- (given.rows_out: what the Rows stub gives).
-local function wire(raising, real)
+-- (given.rows_out: what the Rows stub gives); fields: M's fields at new (folder, VERSION).
+local function wire(raising, real, fields)
     local stopped, logged, given = {}, {}, {}
     local function part(name)
         return {tick = function()
@@ -141,7 +141,7 @@ local function wire(raising, real)
         ['closet.ui.probe'] = {new = function() return part('probe') end},
         ['closet.thumbs'] = {FILE = 't', new = function(o) given.thumbs = o; return part('thumbs') end},
         -- The read in steps: given.step_done ends it at the next step (a load check: given.report).
-        ['closet.packs'] = {new = function(o)
+        ['closet.packs'] = {FORMAT = 7, new = function(o)
             given.packs = o
             return {scan = function() given.scans = (given.scans or 0) + 1 end,
                 begin = function(check, quiet)
@@ -165,6 +165,7 @@ local function wire(raising, real)
     for name, stub in pairs(stubs) do package.loaded[name] = stub end
     package.loaded['closet.wiring'] = nil
     local M = {print = ue4ss(function(m) given.printed = given.printed or {}; given.printed[#given.printed + 1] = m end)}
+    for k, v in pairs(fields or {}) do M[k] = v end
     function M.guarded(name, f, ...)
         local good, why = pcall(f, ...)
         if not good then logged[#logged + 1] = name .. ': ' .. tostring(why) end
@@ -378,6 +379,21 @@ local tests = {
             same(logged, {}, 'no part raised')
         end)
         Stock.env = env_of
+        ok(good, why)
+    end,
+    -- Perf round 19 (run36a 18:16:04-09: an install's new mod version made closet-index.txt another version's, 155
+    -- packs parsed again): the index is keyed by the pack parser's format (closet/packs.lua's Packs.FORMAT), never by
+    -- the mod's version.
+    the_index_is_keyed_by_the_parser_format = function()
+        local was = package.loaded['closet.cache.index']
+        local made
+        package.loaded['closet.cache.index'] = {new = function(o) made = o; return {} end, write_file = function() end}
+        local good, why = pcall(function()
+            wire({}, nil, {folder = 'MOD', VERSION = '9.9.9'})
+            ok(made, 'an index with a folder')
+            eq(made.version, 'parser 7', "the stub's Packs.FORMAT")
+        end)
+        package.loaded['closet.cache.index'] = was
         ok(good, why)
     end,
     -- Perf round 15 (run34: 'stock 90.0, packs 92.0' in the pass of the preload's last poll, the read's first step

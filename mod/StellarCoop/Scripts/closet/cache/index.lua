@@ -9,9 +9,10 @@
 -- the catalogue built from this file is all their lookups need.
 -- One text file beside closet-thumbs (closet-index.txt): a header line, then one line a pack,
 -- "P\t<path>\t<stamp>\t<Lua table literal>". The literal is loaded with no globals (Json.null as N), one pack at a
--- time, when the pack's turn comes in closet/packs.lua's steps. The header holds the mod's version (version.lua): any
--- other version, a missing file or a bad header reads as an empty index (everything is parsed again and the file
--- written anew); a bad line reads as that pack missing. The file is written to a temporary name, then renamed.
+-- time, when the pack's turn comes in closet/packs.lua's steps. The header holds the version given (closet/wiring.lua:
+-- the pack parser's format, closet/packs.lua's Packs.FORMAT): any other version, a missing file or a bad header reads
+-- as an empty index (everything is parsed again and the file written anew); a bad line reads as that pack missing.
+-- The file is written to a temporary name, then renamed.
 -- Index.new{file=, version=, read=fn(path, limit, offset) -> text|nil, write=fn(path, text) -> true|nil, why,
 -- log=fn(line)} ->
 --   open_step()           -> true once the file is read: each call reads Index.CHUNK bytes of it (read's limit and
