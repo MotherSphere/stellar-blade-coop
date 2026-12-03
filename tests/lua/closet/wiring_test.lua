@@ -546,6 +546,53 @@ local tests = {
         package.loaded['closet.head.stock'], package.loaded['closet.equip.studio'] = stock, studio
         ok(good, why)
     end,
+    -- Review of round 21 (run37a 19:18:46.92: one key icon the game lacks held its preload 5 s): the look's async
+    -- preload (the restore's, the key icons') gives Stock.preload o.late: closet/equip/studio.lua's Studio.late over its
+    -- find (object_at, no walk). The poll goes past a path not in after its wait; nothing loads it.
+    the_look_preload_goes_past_a_late_path = function()
+        local U = require('core.unreal')
+        package.loaded['closet.head.stock'] = nil
+        local Real = require('closet.head.stock')
+        local saved = {U.controller, U.object_at, StaticFindObject, LoadAsset}
+        local stock, studio = package.loaded['closet.head.stock'], package.loaded['closet.equip.studio']
+        local pawn = {type = function() return 'UObject' end, IsValid = function() return true end}
+        local pc = {K2_GetPawn = function() return pawn end}
+        local mem, lates, walks, loads = {}, {}, 0, 0
+        U.controller = function() return pc end
+        U.object_at = function(p, ctx) if ctx == pc then return mem[p], true end end -- The soft path, proven.
+        StaticFindObject = function() walks = walks + 1 end
+        LoadAsset = function() loads = loads + 1 end
+        package.loaded['closet.head.stock'] = {loc_key = function() end, env = function() return {} end,
+            steps = function() return function() return true, {} end, {steps = 1, units = 1, slowest = 0} end,
+            preload = Real.preload}
+        package.loaded['closet.equip.studio'] = {done_loading = function() return true end,
+            load_async = function(p) if p == '/Game/B.B' then mem[p] = {} end end, -- '/Game/A.A' never comes in.
+            late = function(p, _, find) lates[#lates + 1] = p; return find(p) == nil end,
+            new = function()
+                local function none() end
+                return {tick = none, stop = none, show = function() return true end, forget = none, lily_worn = none,
+                    comrade_worn = function(k) return k .. '.fit' end}
+            end}
+        local good, why = pcall(function()
+            local _, _, logged, given = wire({}, {['closet.head.stock'] = true, ['closet.equip.studio'] = true})
+            local step = given.dress.preload({'/Game/A.A', '/Game/B.B'})
+            eq(type(step), 'function', 'EVE: an async preload')
+            local ended = false
+            for _ = 1, 10 do if step() then ended = true; break end end
+            ok(ended, 'ended at once past the late path') same(lates, {'/Game/A.A'}, 'its verdict through Studio.late')
+            eq(walks, 0, 'no StaticFindObject') eq(loads, 0, 'no LoadAsset')
+            local said = 0
+            for _, l in ipairs(given.printed or {}) do
+                if l:find('closet restore: 1 of 2 path(s) in after ', 1, true) and l:find(' ms, 1 not in after their '
+                    .. 'wait: found once in, never loaded on the game thread (round 21)', 1, true) then said = said + 1 end
+            end
+            eq(said, 1, 'its line')
+            same(logged, {}, 'no part raised')
+        end)
+        U.controller, U.object_at, StaticFindObject, LoadAsset = table.unpack(saved)
+        package.loaded['closet.head.stock'], package.loaded['closet.equip.studio'] = stock, studio
+        if not good then error(why, 0) end
+    end,
     -- Review of 083f44eb (tests/lua/main/idle_test.lua: 10 StaticFindObject calls at the title, one a key icon, each
     -- with a LoadAsset on a miss): the hints' key icons load in a world once the catalogue is in, asked async with EVE
     -- as world context, then held one a pass, each found through object_at's soft path (the Image class too). Nothing

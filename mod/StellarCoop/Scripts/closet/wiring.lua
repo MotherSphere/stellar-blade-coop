@@ -659,6 +659,9 @@ function look_preload(paths,what)
             if not x then return false end
             return Studio.done_loading(x)
         end,
+        -- Review of round 21: a path not in after its wait goes to Dress.LATE (Studio.late); the poll goes past it and
+        -- the wear never loads it on the game thread.
+        late=Studio.late and function(p,took) return Studio.late(p,took,find) end,
         clock=os.clock,budget=STOCK_BUDGET,wait=RESTORE_WAIT,log=say})
 end
 local ready=false -- The catalogue was merged into Fits at least once this Lua load.

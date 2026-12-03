@@ -940,10 +940,16 @@ function Stock.wanted(env) return to_end(env, 'wanted') end
 -- o.what names its lines (default 'closet stock'; the restore's preload, closet/wiring.lua, is 'closet restore').
 -- Perf round 15 (run34: 'probe 43 ms' in one pass, the stock's tables read whole with every name looked up): wanted
 -- may answer false while its probe goes on in steps (Stock.steps' 'wanted' mode): the probe is then a step a call.
+-- Review of round 21 (run37a 19:18:46.92: 'closet key icons: 5 of 5 path(s) not in after 5 s', 9 of 10 found 190 ms
+-- later: one path the game lacks held the poll): o.late(path, s) -> true for a path not in after its wait
+-- (closet/wiring.lua's look_preload: closet/equip/studio.lua's Studio.late, kept in Dress.LATE). The poll goes past
+-- such a path. At the wait's end each path left gets that verdict, a budget a step. Such paths are found once in and
+-- never loaded on the game thread. No o.late (the stock read): the read loads what is missing, as before.
 function Stock.preload(o)
     local what = o.what or 'closet stock'
     local stage, paths, i, t0 = 'probe', nil, 1, nil
     local probe_s, probes = 0, 0 -- The probe's time and steps.
+    local late, loading = 0, 0 -- Paths not in after their wait (o.late); paths still loading at the wait's end.
     local function done(line)
         if line then o.log(line) end
         stage = 'done'
@@ -974,17 +980,32 @@ function Stock.preload(o)
             if i > #paths then stage, i, t0 = 'wait', 1, o.clock() end
             return false
         end
+        local out = stage == 'out' -- Past the wait (o.late): each path left gets its verdict.
         while i <= #paths do
             local l = o.loaded(paths[i])
             if l == nil then return done(what .. ': a load cannot be told: the read loads what is missing') end
-            if not l then break end
+            if not l then
+                if o.late and o.late(paths[i], o.clock() - t0) then late = late + 1
+                elseif out then loading = loading + 1
+                else break end
+            end
             i = i + 1
             if o.clock() - began >= o.budget then break end
         end
-        if i > #paths then
-            return done(('%s: %d path(s) in after %.0f ms'):format(what, #paths, (o.clock() - t0) * 1000))
+        local never = ': found once in, never loaded on the game thread (round 21)'
+        if i > #paths and out then
+            return done(('%s: %d of %d path(s) not in after %.0f s, %d of them still loading%s'):format(what,
+                late + loading, #paths, o.wait, loading, never))
         end
-        if o.clock() - t0 >= o.wait then
+        if i > #paths then
+            if late == 0 then
+                return done(('%s: %d path(s) in after %.0f ms'):format(what, #paths, (o.clock() - t0) * 1000))
+            end
+            return done(('%s: %d of %d path(s) in after %.0f ms, %d not in after their wait%s'):format(what,
+                #paths - late, #paths, (o.clock() - t0) * 1000, late, never))
+        end
+        if not out and o.clock() - t0 >= o.wait then
+            if o.late then stage = 'out'; return false end
             return done(('%s: %d of %d path(s) not in after %.0f s: the read loads them'):format(what, #paths - i + 1,
                 #paths, o.wait))
         end

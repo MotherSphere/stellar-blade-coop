@@ -339,6 +339,40 @@ local tests = {
         restore() eq(restore(), true)
         ok(lines[#lines]:find('^closet restore: 1 path%(s%) in after'), lines[#lines])
     end,
+    -- Review of round 21 (run37a 19:18:46.92: 'closet key icons: 5 of 5 path(s) not in after 5 s', then 9 of 10 found
+    -- 190 ms later): with o.late the poll goes past a path not in after its wait; the others are counted. At the wait's
+    -- end each path left gets the verdict, a budget a step; the line says no load follows. Without o.late, as before.
+    the_preload_polls_past_a_late_path = function()
+        local now, lines, in_mem, verdicts = 0, {}, {}, {}
+        local function make(late)
+            return Stock.preload({what = 'closet key icons', wanted = function() return {'/a', '/b', '/c'} end,
+                ask = function() end, loaded = function(p) now = now + 0.001; return in_mem[p] or false end,
+                late = late, clock = function() return now end, budget = 0.004, wait = 5,
+                log = function(m) lines[#lines + 1] = m end})
+        end
+        local step = make(function(p, took)
+            verdicts[#verdicts + 1] = p
+            return p == '/a' and took >= 1 -- '/a' the game lacks: not in after a 1 s wait.
+        end)
+        step() step() -- The probe, the asks.
+        in_mem['/b'], in_mem['/c'] = true, true
+        eq(step(), false, "'/a' within its wait holds the poll") same(verdicts, {'/a'})
+        now = now + 1
+        eq(step(), true, "past '/a' once it is late: '/b' and '/c' counted")
+        eq(lines[#lines]:match('^closet key icons: 2 of 3 path%(s%) in after %d+ ms, 1 not in after their wait: found '
+            .. 'once in, never loaded on the game thread %(round 21%)$') ~= nil, true, lines[#lines])
+        -- The wait's end: each path left gets the verdict; one still loading is counted.
+        in_mem, verdicts, now = {['/c'] = true}, {}, 0
+        step = make(function(p) verdicts[#verdicts + 1] = p; return p == '/a' and now >= 5 end)
+        step() step()
+        eq(step(), false) same(verdicts, {'/a'}, 'held at the first path')
+        now = now + 5
+        eq(step(), false, "'/a' late, '/b' still loading at the wait out: its verdict at the next step")
+        eq(step(), true)
+        same(verdicts, {'/a', '/a', '/b', '/b'}, "each path left asked, '/c' in")
+        eq(lines[#lines], 'closet key icons: 2 of 3 path(s) not in after 5 s, 1 of them still loading: found once in, '
+            .. 'never loaded on the game thread (round 21)')
+    end,
     -- Perf round 15 (run34: 'probe 43 ms' in one pass): the probe runs in steps. wanted answers false while it goes on,
     -- each call a step of the preload; the asks start at the step after it ended; its line gives its time and steps.
     -- Stock.steps' wanted mode is that probe: Stock.wanted's paths, a 5 ms find one a step, no name looked up.
