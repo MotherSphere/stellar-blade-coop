@@ -917,11 +917,12 @@ return run('camera', {
     end,
     -- B6c (game log b15: 'progress 1.000 last 0.000; spline None', the camera never moved): SB's studio tick re-poses
     -- along the spline named by LastSplineComponentTag and finds none for None [V Ghidra FUN_1424c5380, FUN_1424c51d0].
-    -- While the framing is not reached the tag is Spline_Eve; one line says when LastSplineProgress reaches it; after
-    -- the framing off is reached the tag from before is back. A view change of SB's (sort, second open) is re-posed.
+    -- While the framing is not reached the tag is Spline_Eve; one line says when LastSplineProgress reaches it. The
+    -- tag stays named after (game check of 31ad7ca8: SB writes a tag only when it finds its spline, never None back).
+    -- A view change of SB's (sort, second open) is re-posed.
     -- Game check of 5e6f7a7f (Schizo: wheel up zooms in): a wheel notch on the top screen set TargetSplineProgress
-    -- but SB did not re-pose with the tag None. The step names the spline until reached, then the tag from before.
-    top_screen_wheel_names_the_spline_until_reached = function()
+    -- but SB did not re-pose with the tag None. The step names the spline and it stays named.
+    top_screen_wheel_names_the_spline_and_keeps_it = function()
         local cam, s = make()
         local a = s.actor
         a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0.5, 0.5, 'None'
@@ -929,7 +930,7 @@ return run('camera', {
         near(zoom(s), 0.5 + Cam.ZOOM, 'wheel up: closer')
         eq(a.LastSplineComponentTag, Cam.SPLINE, 'the spline named so SB re-poses')
         a.LastSplineProgress = 0.5 + Cam.ZOOM; cam.tick(0.016, true)
-        eq(a.LastSplineComponentTag, 'None', 'reached: the tag from before')
+        eq(a.LastSplineComponentTag, Cam.SPLINE, 'reached: still named')
     end,
     -- Game check of 9c3b2088: the first notch jumped from SB's top view (not on Spline_Eve) to a farther spline point.
     -- The step starts from the Spline_Eve point nearest the CineCamera: key / (points - 1), written to
@@ -948,7 +949,7 @@ return run('camera', {
         near(a.LastSplineProgress, 0.4, 'SB starts from its view: key 1.6 of 4')
         near(zoom(s), 0.4 + Cam.ZOOM, 'one notch closer than the view')
         eq(a.LastSplineComponentTag, Cam.SPLINE, 'named')
-        ok(s.logs[#s.logs]:find("zoom from SB's view: progress 0.400", 1, true), s.logs[#s.logs])
+        ok(s.logs[#s.logs]:find("camera: Spline_Eve named from SB's view at progress 0.400", 1, true), s.logs[#s.logs])
         -- On the way (the tag named): the next notch goes from the target.
         s.wheel = 1; cam.tick(0.016, true)
         near(zoom(s), 0.4 + 2 * Cam.ZOOM, 'from the target') near(a.LastSplineProgress, 0.4, 'not read again')
@@ -958,8 +959,8 @@ return run('camera', {
         s.wheel = -1; cam.tick(0.016, true)
         near(a.LastSplineProgress, 1.6 / 5, 'closed: key / points') near(zoom(s), 1.6 / 5 - Cam.ZOOM)
     end,
-    -- B26: top_view() frames her whole body from SB's view (the nearest Spline_Eve point), naming the spline until reached,
-    -- then the tag from before; one line says it. A view already at TOP starts a nudge off it. The Head page's framing
+    -- B26: top_view() frames her whole body from SB's view (the nearest Spline_Eve point), naming the spline (it stays
+    -- named); one line says it. A view already at TOP starts a nudge off it. The Head page's framing
     -- wins. The wheel then zooms from there (up in).
     top_view_frames_her_whole_body = function()
         local cam, s = make()
@@ -976,7 +977,7 @@ return run('camera', {
         ok(s.logs[#s.logs]:find('camera: top view on our Presets tile (B26): progress 0.800 to 0.000', 1, true),
             s.logs[#s.logs])
         a.LastSplineProgress = Cam.TOP; cam.tick(0.016, true)
-        eq(a.LastSplineComponentTag, 'None', 'reached: the tag from before')
+        eq(a.LastSplineComponentTag, Cam.SPLINE, 'reached: still named')
         cam.tick(0.016, true) near(zoom(s), Cam.TOP, 'held: no second write')
         -- The wheel up zooms in from there.
         function sp:FindInputKeyClosestToWorldLocation() return 0 end
@@ -1010,11 +1011,11 @@ return run('camera', {
         cam.tick(0.016, false, true)
         near(zoom(s), Cam.HEAD, 'the framing put back') eq(a.LastSplineComponentTag, Cam.SPLINE, 'named again')
         a.LastSplineProgress = Cam.HEAD cam.tick(0.016, false, true) eq(reached(), 2, 'reached again')
-        -- Leaving the page: back to the zoom from before, then the tag from before.
+        -- Leaving the page: back to the zoom from before; the tag stays named.
         cam.frame(false) cam.tick(0.016, false, true)
         near(zoom(s), 0) eq(a.LastSplineComponentTag, Cam.SPLINE, 'kept until back')
         a.LastSplineProgress = 0 cam.tick(0.016, false, true)
-        eq(reached(), 3, 'back reached') eq(a.LastSplineComponentTag, 'None', 'the tag from before')
+        eq(reached(), 3, 'back reached') eq(a.LastSplineComponentTag, Cam.SPLINE, 'still named')
         -- The second open frames again.
         cam.frame(true) cam.tick(0.016, false, true)
         near(zoom(s), Cam.HEAD) eq(a.LastSplineComponentTag, Cam.SPLINE, 'second open named')
@@ -1109,6 +1110,66 @@ return run('camera', {
         for _ = 1, 10 do cam.tick(0.1, false, true) end
         ok(s.logs[n + 1] and s.logs[n + 1]:find('camera: probe none:Face +1 s:', 1, true), tostring(s.logs[n + 1]))
         eq(#s.logs, n + 1, 'once')
+    end,
+    -- Game check of 31ad7ca8 (run44 04:53:38-04:55:29): the first camera mode after the menu opened (the tag None)
+    -- logged a 'zoom from SB's view' and a 'head framing reached' line each frame of the right stick; each frame read
+    -- the view again and put the tag back, so the zoom never added up and the turn never re-posed. One owner: the first
+    -- input names Spline_Eve from SB's view (one line a Lua load), the stick's zoom adds up from the target, no line a
+    -- frame.
+    the_first_stick_entry_names_the_spline_once = function()
+        local cam, s = make()
+        local a = s.actor
+        a.TargetSplineProgress, a.LastSplineProgress, a.LastSplineComponentTag = 0, 0, 'None'
+        local sp = obj('Spline_Eve', {asks = 0})
+        function sp:GetNumberOfSplinePoints() return 5 end
+        function sp:IsClosedLoop() return false end
+        function sp:FindInputKeyClosestToWorldLocation() self.asks = self.asks + 1; return 3.2 end
+        a.splines = {sp}
+        cam.toggle()
+        local n0 = #s.logs
+        s.levels = {0.5, 0.3, 0, 0, 0, 0} -- Mostly a turn, a little zoom (under 0.001 a frame).
+        for _ = 1, 10 do cam.tick(0.008) end
+        eq(sp.asks, 1, 'the view read once') eq(a.LastSplineComponentTag, Cam.SPLINE, 'named')
+        near(a.LastSplineProgress, 0.8, 'SB starts from its view')
+        local dz = (0.3 - Cam.DEAD) / (1 - Cam.DEAD) * Cam.ZRATE * 0.008
+        ok(dz < 0.001, 'a frame zooms under 0.001: ' .. dz)
+        near(zoom(s), 0.8 + 10 * dz, 'the zoom adds up')
+        near(yaw(s), 10 * (0.5 - Cam.DEAD) / (1 - Cam.DEAD) * Cam.TURN * 0.008, 'the turn adds up')
+        eq(#s.logs, n0 + 1, 'one line: ' .. table.concat(s.logs, ' | ', n0 + 1))
+        ok(s.logs[n0 + 1]:find("camera: Spline_Eve named from SB's view at progress 0.800", 1, true), s.logs[n0 + 1])
+        -- A turn alone on the tag None names it too (SB re-poses the camera only through a named spline).
+        local cam2, s2 = make()
+        s2.actor.LastSplineComponentTag, s2.actor.splines = 'None', {sp}
+        cam2.word('cam_right') eq(s2.actor.LastSplineComponentTag, Cam.SPLINE, 'a turn names it')
+    end,
+    -- Game check of 31ad7ca8: the yaw set in the camera mode jumped between menus. SB's camera set of a list open or
+    -- close writes 0 to TargetCameraRotationYaw and LastCameraRotationYaw at once [V Ghidra FUN_1424c3ee0]: the kept
+    -- yaw goes back at once (Last SNAP off it: SB turns there with no damping), one line a Lua load. A yaw SB's own
+    -- right stick turned is kept; a reset forgets it.
+    the_kept_yaw_holds_over_sb_camera_sets = function()
+        local cam, s = make()
+        local a = s.actor
+        a.LastCameraRotationYaw = 0
+        cam.toggle()
+        for _ = 1, 3 do cam.word('cam_right') end
+        cam.toggle()
+        near(yaw(s), 3 * Cam.YAW, 'turned')
+        a.LastCameraRotationYaw = 3 * Cam.YAW
+        cam.tick(0.016) near(yaw(s), 3 * Cam.YAW, 'nothing to do')
+        a.TargetCameraRotationYaw, a.LastCameraRotationYaw = 0, 0 -- SB's list open.
+        cam.tick(0.016)
+        near(yaw(s), 3 * Cam.YAW, 'the kept yaw back') near(a.LastCameraRotationYaw, 3 * Cam.YAW + Cam.SNAP, 'at once')
+        a.TargetCameraRotationYaw, a.LastCameraRotationYaw = 0, 0 cam.keep()
+        near(yaw(s), 3 * Cam.YAW, 'on a closet page too')
+        local n = 0
+        for _, l in ipairs(s.logs) do if l:find('the kept yaw 30.0 back at once', 1, true) then n = n + 1 end end
+        eq(n, 1, 'one line')
+        a.TargetCameraRotationYaw, a.LastCameraRotationYaw = 12, 5 -- SB's own right stick on its list.
+        cam.tick(0.016) near(yaw(s), 12, 'kept as turned')
+        a.TargetCameraRotationYaw, a.LastCameraRotationYaw = 0, 0
+        cam.tick(0.016) near(yaw(s), 12, 'that yaw back')
+        cam.reset()
+        a.LastCameraRotationYaw = 0 cam.tick(0.016) near(yaw(s), 0, 'a reset forgets it')
     end,
     -- A region page (tick's view): the pad turns and zooms outside the camera mode, as SB's own right stick on a list
     -- (SB's sticks paused there by the page). Elsewhere the right stick turns nothing outside the mode.

@@ -176,6 +176,26 @@ Cam.SPLINE='Spline_Eve'
 -- (+0x538) from a world place; GetNumberOfSplinePoints (exec 0x14494d050) reads +0x540, IsClosedLoop (exec
 -- 0x14494fec0) +0x619 [V Ghidra 2 Dec 2026]. Spline_Eve is found by its tag as FUN_1424c51d0 finds it.
 Cam.SPLINE_CLASS='/Script/Engine.SplineComponent'
+-- One owner of the zoom (game check of 31ad7ca8: the first camera mode after the menu opened logged a 'zoom from SB's
+-- view' and a 'head framing reached' line each frame of the right stick; its turn and pan did not follow). SB's studio
+-- tick turns the Spline_Roots on a yaw change (FUN_1424c41c0) and then re-poses the camera through FUN_1424c5380 by
+-- LastSplineComponentTag, which writes the tag only when it finds that spline (FUN_1424c51d0) [V Ghidra FUN_1424c3960
+-- at 0x1424c3ae1 and 0x1424c3b4b; FUN_1424c5380 skips at 0x1424c53fb, writes +0x818 at 0x1424c542f; 3 Dec 2026]: SB
+-- never writes None back once a spline is named. With the tag None no turn, zoom or pan of ours moves the camera. So
+-- the first turn, zoom, pan, reset or kept yaw of ours on the tag None names Spline_Eve from SB's view (Last and Target
+-- the view's progress) and the tag stays named: no read of the view each frame, no tag put back. The entries that
+-- worked came after SB's list had named its spline (the 04:56 entry of run44, after the suit list at 04:55:32). The
+-- kept yaw: the yaw of our last turn (camera mode, the keys, a drag, a region page's stick) or of SB's own right stick
+-- on its list holds on every menu. SB's camera set of a list open or close (FUN_141dbeed0 from FUN_141dc0110 and
+-- FUN_141db6680) and of a studio show (FUN_1424bfaa0) call FUN_1424c3ee0 (0x141dbefcd, 0x1424bfc46), which turns the
+-- Spline_Roots to 0 keeping their RelativeLocation and writes 0 to TargetCameraRotationYaw and LastCameraRotationYaw
+-- (+0x820, +0x824) in one 8-byte write (0x1424c419a, RBP zeroed at 0x1424c3f1c) [V Ghidra 3 Dec 2026]. A yaw at 0 with
+-- its Last at 0 while ours is kept is that reset: the kept yaw goes back with LastCameraRotationYaw SNAP off it, so
+-- SB's tick turns to it at once (a gap over 0.001 turns, one over 0.01 is damped: FUN_1424c3960 at 0x1424c3ab2 and
+-- 0x1424c3abb, 0.001 at 0x14674f274, 0.01 at 0x14674f354) and re-poses. Any other yaw SB wrote is kept. The pan and
+-- height stay on the carrier (SB keeps its RelativeLocation); the zoom is the menu's (SB's list, the head framing, the
+-- top view, SB's zoom).
+Cam.SNAP=0.005
 Cam.REACH_N=300 -- applies (frames) a framing may take before one 'not reached' line names the values.
 -- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
 Cam.PROBE_T=1
@@ -243,10 +263,12 @@ function Cam.new(o)
     -- 8ed5d184: the Head page's 'Face: None' row moved the framing). shortcut: who writes it is not read in Ghidra;
     -- the one-shot line names the values.
     local hold,hold_said=nil,false
-    -- A framing (on or off) until LastSplineProgress reaches it: {goal, n applies, done (reached said), tag (the tag
-    -- text before ours, nil: not written)}.
+    -- A framing (on or off) or the top view until LastSplineProgress reaches it: {goal, n applies, done (reached
+    -- said)}.
     local want=nil
     local top=false -- B26: the whole-body view due (top_view()).
+    local kept=nil -- The kept yaw (Cam.SNAP's note), nil before our first turn and after a reset.
+    local named_said,kept_said=false,false -- The spline named, the kept yaw put back: one line each a Lua load.
     local carrier_said=false -- The carrier hold's line said (once while framed).
     local probe_t,probe_tag=nil,nil -- The probe's second line due in probe_t s.
     local said_studio -- probe's line (below).
@@ -421,11 +443,37 @@ function Cam.new(o)
         if type(key)~='number' or key~=key then return nil end
         return clamp(key/span,0,1)
     end
+    -- Cam.SNAP's note: on the tag None, Spline_Eve named, from SB's view where it reads (Last and Target its
+    -- progress). The progress to go from.
+    local function own(a,tsp)
+        local t=a.LastSplineComponentTag
+        if t==nil then return tsp end
+        t=U.text(t)
+        if not (t==nil or t=='' or t=='None') then return tsp end
+        local read,p=pcall(view_progress,a)
+        if not read then fail(p); p=nil end
+        if not named_said then
+            named_said=true
+            log(("camera: Spline_Eve named from SB's view at progress %s; it stays named for our turns, zooms and "..
+                'pans (SB writes a tag only when it finds its spline)'):format(p and ('%.3f'):format(p) or 'unread'))
+        end
+        a.LastSplineComponentTag=FName(Cam.SPLINE)
+        if not p then return tsp end
+        a.LastSplineProgress,a.TargetSplineProgress=p,p
+        return p
+    end
     -- The writes due on the studio; base: SB's own values back (carrier and lights) and our lights off.
     -- apply's engine writes, made once (perf round 4: a function made each frame was garbage).
     local function apply_writes(s,base)
             local a=s.a
             local tsp=nudged and saved or a.TargetSplineProgress -- The live progress, the nudge left out.
+            local restore=false -- SB's camera set reset the kept yaw (Cam.SNAP's note).
+            if kept and not base and not zero and dyaw==0 then
+                local yw=a.TargetCameraRotationYaw
+                if math.abs(yw-kept)>0.01 then
+                    if yw==0 and a.LastCameraRotationYaw==0 then restore=true else kept=yw end
+                end
+            end
             if framed~=nil and hold and not zero and dyaw==0 and dzoom==0 and not base then
                 local yw=a.TargetCameraRotationYaw
                 if math.abs(tsp-hold.tsp)>0.001 or math.abs(yw-hold.yaw)>0.01 then
@@ -455,25 +503,26 @@ function Cam.new(o)
                     end
                 end
             end
+            if not base and (zero or dyaw~=0 or dzoom~=0 or carrier or back or restore or top and framed==nil) then
+                tsp=own(a,tsp)
+            end
+            if restore then
+                a.TargetCameraRotationYaw,a.LastCameraRotationYaw=kept,kept+Cam.SNAP
+                if not kept_said then
+                    kept_said=true
+                    log(("camera: SB's camera set put the yaw at 0: the kept yaw %.1f back at once (one line a Lua "..
+                        'load)'):format(kept))
+                end
+            end
             if zero then
                 a.TargetCameraRotationYaw,tsp=0,0
                 a.TargetSplineProgress=0
+                kept=nil
             elseif dyaw~=0 or dzoom~=0 then
                 a.TargetCameraRotationYaw=a.TargetCameraRotationYaw+dyaw
-                if dzoom~=0 and framed==nil then -- From SB's view (Cam.SPLINE_CLASS): no jump at the first step.
-                    local read,p=pcall(view_progress,a)
-                    if not read then fail(p)
-                    elseif p then
-                        log(('camera: zoom from SB\'s view: progress %.3f (target was %.3f)'):format(p,tsp))
-                        tsp=p
-                        a.LastSplineProgress=p
-                    end
-                end
-                tsp=clamp(tsp+dzoom,0,1)
+                if dyaw~=0 then kept=a.TargetCameraRotationYaw end
+                tsp=clamp(tsp+dzoom,0,1) -- From SB's view on the tag None (own): no jump at the first step.
                 a.TargetSplineProgress=tsp
-                -- A zoom step (wheel, U/O, triggers) on the top screen: SB re-poses only while LastSplineComponentTag
-                -- names a spline (None there), as for the head framing: reached through want, its tag put back after.
-                if dzoom~=0 and framed==nil then want={goal=tsp,n=0,done=false,tag=want and want.tag} end
             elseif top and framed==nil then
                 -- B26: SB damps from the view (Cam.SPLINE_CLASS) to TOP. A view already at TOP starts a nudge off it:
                 -- SB re-poses only while LastSplineProgress differs from the target.
@@ -487,7 +536,7 @@ function Cam.new(o)
                 a.LastSplineProgress=p
                 tsp=Cam.TOP
                 a.TargetSplineProgress=tsp
-                want={goal=tsp,n=0,done=false,tag=want and want.tag}
+                want={goal=tsp,n=0,done=false}
             end
             if back and Cam.NUDGE then -- The carrier put back: a nudge re-poses the camera from it.
                 flip=not (nudged and flip)
@@ -534,16 +583,10 @@ function Cam.new(o)
                         want.done=true
                         log(('camera: head framing reached: last %.3f'):format(last))
                     end
-                    if framed==nil then -- Back at the zoom from before: the tag from before back.
-                        if want.tag and tag==Cam.SPLINE then a.LastSplineComponentTag=FName(want.tag) end
-                        want=nil
-                    end
+                    if framed==nil then want=nil end -- Reached: the tag stays named (Cam.SNAP's note).
                 else
                     if want.done then want.done,want.n=false,0 end -- SB moved it (a view change): reach it again.
-                    if tag==nil or tag=='' or tag=='None' then
-                        want.tag=want.tag or tag or 'None'
-                        a.LastSplineComponentTag=FName(Cam.SPLINE)
-                    end
+                    if tag==nil or tag=='' or tag=='None' then a.LastSplineComponentTag=FName(Cam.SPLINE) end
                     want.n=want.n+1
                     if want.n==Cam.REACH_N then
                         log(('camera: head framing not reached: progress %.3f last %.3f spline %s')
@@ -801,7 +844,7 @@ function Cam.new(o)
             elseif framed~=nil then
                 dzoom,framed=framed-live,nil
             else return end
-            want={goal=live+dzoom,n=0,done=false,tag=want and want.tag}
+            want={goal=live+dzoom,n=0,done=false}
             local c=self.shot()
             log(('camera: head framing %s: progress %.3f to %.3f; camera at %s'):format(head and 'on' or 'off',live,
                 live+dzoom,c and ('%.0f %.0f %.0f looking %.2f %.2f %.2f'):format(c.at.X,c.at.Y,c.at.Z,
@@ -884,7 +927,7 @@ function Cam.new(o)
         if at then carrier,lit=true,true; apply(true); unrig(at) end
         pan,height=0,0
         carrier,nudged,saved=false,false,nil
-        framed,hold,want=nil,nil,nil -- No Head page framing held over SB's own views after the page stops.
+        framed,hold,want,kept=nil,nil,nil,nil -- No Head page framing or kept yaw over SB's views after the page stops.
         carrier_said,probe_t=false,nil
         at=nil -- Read again next time: SB's values are back.
         px,py=nil,nil
