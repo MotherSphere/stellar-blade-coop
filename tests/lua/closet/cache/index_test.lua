@@ -33,6 +33,16 @@ local tests={
         ok(not Index.encode(t),'a cycle is refused')
         ok(not Index.decode('os.exit()'),'no globals: a call is no table')
     end,
+    -- An edited or broken closet-index.txt line is data only: a call or a function in it is refused before it runs
+    -- (('x'):rep(2^40) would take the game thread's memory, a loop would hang the title screen).
+    a_line_with_code_is_refused_unrun=function()
+        local v,why=Index.decode("{items={},why=('x'):rep(2^40)}")
+        eq(v,nil,'refused') ok(tostring(why):find('not a literal',1,true),tostring(why))
+        ok(not Index.decode('{f=function() while true do end end}'),'a function refused')
+        ok(not Index.decode('{s="a(b"}..("x"):rep(9)'),'a call after a string refused')
+        same(Index.decode('{s="a(b\\"(",k={1,-2.5e+3,true,N}}'),{s='a(b"(',k={1,-2.5e+3,true,Json.null}},
+            'brackets inside strings are text')
+    end,
     -- Perf round 19 (run36a: a large pack's index line made in one pass): encode_steps writes to its budget a call and
     -- gives encode's literal; put_steps keeps the rec as put does once its literal is made.
     a_literal_is_made_in_steps=function()

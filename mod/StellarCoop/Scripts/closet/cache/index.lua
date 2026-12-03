@@ -106,8 +106,13 @@ function Index.encode(v)
     return lit, why
 end
 
--- A literal of encode back as its value, or nil and why. No globals: only N (Json.null).
+-- A literal of encode back as its value, or nil and why. No globals: only N (Json.null). A text with a '(' outside its
+-- strings is refused before it runs: without one no function can be called or made, so an edited line cannot hang
+-- the game thread or take its memory.
 function Index.decode(text)
+    if text:find('(', 1, true) and text:gsub('\\.', ''):gsub('"[^"]*"', ''):find('(', 1, true) then
+        return nil, 'not a literal: a call'
+    end
     local f, why = load('return ' .. text, '=closet index', 't', {N = Json.null})
     if not f then return nil, why end
     local ok, v = pcall(f)
