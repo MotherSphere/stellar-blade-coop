@@ -101,7 +101,10 @@ function C.new(o)
     -- SP's new lines on mode line sp. up: someone is linked.
     local function relay(up)
         if not outPath then return end
-        local p=C.parse(read(outPath))
+        local text=read(outPath)
+        -- No file: SP has written none yet (its first lines are new) or it is between its remove and its rename.
+        if text==nil then outLast=outLast or 0 return end
+        local p=C.parse(text)
         if outLast==nil or not up then outLast=p.top return end
         if p.top<outLast then outLast=0 end -- SP started its seq over.
         local n=0

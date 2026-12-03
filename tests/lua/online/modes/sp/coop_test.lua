@@ -3,10 +3,11 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- online/modes/sp/coop.lua, the relay of SP's lines, over a fake Link and in-memory files: SP's out file to mode line
 -- sp (the first read sends none, each later line once in seq order, 2 a pass, a bad line dropped, nothing while no one
--- is linked, the .tmp while the file is missing, SP's seq starting over); mode line sp to coop-sp-link-in.txt (the
--- link line, a seq that goes on after the old file's, the newest 64, link=down at the first pass, at the session's
--- end and at coop off, a failed write tried again); the start on mode word spstart (the host's once SB's entry
--- returned 1, the guest's own run with role guest); the host words. The lines here are made up.
+-- is linked, the .tmp while the file is missing, SP's seq kept while neither is there, SP's seq starting over, no out
+-- file at the first pass); mode line sp to coop-sp-link-in.txt (the link line, a seq that goes on after the old
+-- file's, the newest 64, link=down at the first pass, at the session's end and at coop off, a failed write tried
+-- again); the start on mode word spstart (the host's once SB's entry returned 1, the guest's own run with role guest);
+-- the host words. The lines here are made up.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local C=require('online.modes.sp.coop')
 
@@ -113,10 +114,14 @@ disk[OUT..'.tmp'],disk[OUT]='16|g sp line 16\n',nil
 R.tick()
 assert(L._sent[9]=='sp g sp line 16',tostring(L._sent[9]))
 disk[OUT..'.tmp']=nil
+-- A read between SP's remove and rename finds neither file: SP's seq is kept. Only the next new line goes.
+R.tick()
+out(1,17); R.tick()
+assert(#L._sent==10 and L._sent[10]=='sp g sp line 17',table.concat(L._sent,','))
 -- SP's seq starts over: every line of its file counts.
 disk[OUT]='1|g sp again\n'
 R.tick()
-assert(L._sent[10]=='sp g sp again',tostring(L._sent[10]))
+assert(L._sent[11]=='sp g sp again',tostring(L._sent[11]))
 -- The in file keeps the newest 64, seq rising.
 for n=1,70 do hear('sp','h sp n '..n) end
 R.tick()
@@ -198,6 +203,14 @@ assert(#L._sent==sent and disk[IN]=='link=up role=host\n',disk[IN])
 hear('sp','g sp one'); S.tick()
 assert(disk[IN]=='link=up role=host\n1|g sp one\n',disk[IN])
 assert(S.status_line():find('sp: host linked with Ada') and S.status_line():find('1 in'),S.status_line())
+-- No out file at the first pass: SP has not written one in this game run. Its first lines are new and go.
+disk[OUT]=nil
+local T=C.new({link=L,files=files,folder='SBO',sp_folder='SP',run=run,log=function() end})
+sent=#L._sent
+T.tick()
+assert(#L._sent==sent)
+out(1,1); T.tick()
+assert(#L._sent==sent+1 and L._sent[#L._sent]=='sp g sp line 1',tostring(L._sent[#L._sent]))
 -- Linked with no role (no host or guest): down for SP.
 L._mode='none'; S.tick()
 assert(lines(disk[IN])[1]=='link=down role=none',disk[IN])
