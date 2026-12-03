@@ -85,9 +85,11 @@ M.sp_spots=require('online.modes.sp.xion.spots').new({
         if why then M.report(ok,why); M.say(shown or why,en) end
     end,
 })
--- fight.tiers' view: installed() as SP's row; lines() the world tier lines or nil and why; pay(key, amount) a wt-<n>
--- batch through the ledger, refused while busy() (an SP trip or Night Operation's busy why).
-M.sp_world={installed=economy.installed,lines=economy.world,pay=economy.world_pay,busy=economy.busy}
+-- fight.tiers' view: installed() as SP's row; lines() the world tier lines or nil and why; tiers() SP's tier lines (the
+-- highest open one picks the boss lines); pay(key, amount) a wt-<n> batch through the ledger, refused while busy() (an
+-- SP trip or Night Operation's busy why).
+M.sp_world={installed=economy.installed,lines=economy.world,tiers=economy.tiers,pay=economy.world_pay,
+    busy=economy.busy}
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,
 }
