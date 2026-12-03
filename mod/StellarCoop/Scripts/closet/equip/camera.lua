@@ -196,6 +196,19 @@ Cam.SPLINE_CLASS='/Script/Engine.SplineComponent'
 -- height stay on the carrier (SB keeps its RelativeLocation); the zoom is the menu's (SB's list, the head framing, the
 -- top view, SB's zoom).
 Cam.SNAP=0.005
+-- SB's camera glide (game check of 42fd72e1, a trace build on 3 Dec 2026): at a list open and at its close SB moves
+-- the CineCamera itself (its parent is the studio's Root, not a Spline_Root) back to its yaw 0 place over about a
+-- second. TargetCameraRotationYaw, LastCameraRotationYaw, both progresses and every Spline_Root stay as they were. At
+-- the open SB's camera set follows and the kept yaw goes back (above); at the close nothing follows, so the view stayed
+-- at yaw 0 with the kept yaw written. No Blueprint call moves it (hooks on MoveComponentTo and the SceneComponent
+-- K2_Set*/K2_Add* rotation calls logged none). shortcut: the native mover is not read in Ghidra; read it if the
+-- re-pose below shows a wobble in game. With a kept yaw and SB's studio still (Target and Last equal, yaw and
+-- progress, no turn, zoom, pan or nudge of ours), a CineCamera RelativeRotation yaw that moved more than GLIDE degrees
+-- since the last pass is SB's glide: LastCameraRotationYaw goes SNAP off the yaw, so SB's tick turns the Spline_Roots
+-- there and re-poses the camera on the spline (FUN_1424c3960 calls FUN_1424c41c0, then FUN_1424c5380, which writes
+-- the camera's relative place and rotation from the spline [V Ghidra 3 Dec 2026]). With yaw 0 the glide ends where
+-- SB's own pose is, so nothing is done without a kept yaw.
+Cam.GLIDE=0.05
 Cam.REACH_N=300 -- applies (frames) a framing may take before one 'not reached' line names the values.
 -- s after a Head page row's probe line (probe) that the second line reads the studio again: SB's damping has moved it.
 Cam.PROBE_T=1
@@ -270,6 +283,9 @@ function Cam.new(o)
     local kept=nil -- The kept yaw (Cam.SNAP's note), nil before our first turn and after a reset.
     local named_said,kept_said=false,false -- The spline named, the kept yaw put back: one line each a Lua load.
     local took_said=false -- A yaw of SB's taken as the kept one: one line a Lua load.
+    -- The CineCamera's RelativeRotation yaw at the last still pass (Cam.GLIDE), nil when that pass was not still; its
+    -- line said (one a Lua load).
+    local glide_y,glide_said=nil,false
     local carrier_said=false -- The carrier hold's line said (once while framed).
     local probe_t,probe_tag=nil,nil -- The probe's second line due in probe_t s.
     local said_studio -- probe's line (below).
@@ -524,6 +540,30 @@ function Cam.new(o)
                         'load)'):format(kept))
                 end
             end
+            -- SB's camera glide (Cam.GLIDE's note): the camera back on the spline at the kept yaw.
+            local gy=nil
+            if kept and not base and not restore and not zero and dyaw==0 and dzoom==0 and not carrier and not back
+                and not nudged and a.TargetCameraRotationYaw==kept
+                and math.abs(a.LastCameraRotationYaw-kept)<=0.001
+                and math.abs(a.TargetSplineProgress-(a.LastSplineProgress or a.TargetSplineProgress))<=0.001 then
+                local c=s.cam
+                if c==nil or (c and not U.valid(c)) then
+                    c=false
+                    U.each(a:K2_GetComponentsByClass(U.find(Cam.CINE)),function(_,x) c=c or U.valid(x) or false end)
+                    s.cam=c
+                end
+                local r=c and c.RelativeRotation
+                gy=r and r.Yaw
+                if gy and glide_y and math.abs(gy-glide_y)>Cam.GLIDE then
+                    a.LastCameraRotationYaw=kept+Cam.SNAP
+                    if not glide_said then
+                        glide_said=true
+                        log(("camera: SB moved its camera with the studio still (yaw %.1f to %.1f): back on the "..
+                            'spline at the kept yaw %.1f (one line a Lua load)'):format(glide_y,gy,kept))
+                    end
+                end
+            end
+            glide_y=gy
             if zero then
                 a.TargetCameraRotationYaw,tsp=0,0
                 a.TargetSplineProgress=0

@@ -1191,6 +1191,45 @@ return run('camera', {
         a.LastCameraRotationYaw = yaw(s) cam.tick(0.016, false, true)
         near(yaw(s), 3 * Cam.YAW, 'steady after')
     end,
+    -- Game check of 42fd72e1: at SB's list close the view went back to yaw 0 with the kept yaw written. SB moves the
+    -- CineCamera itself there while its yaw, progress and Spline_Roots stay (Cam.GLIDE's note). The camera goes back
+    -- on the spline at the kept yaw: LastCameraRotationYaw SNAP off it, so SB's tick re-poses. One line a Lua load.
+    sb_camera_glide_goes_back_to_the_kept_yaw = function()
+        local cam, s = make()
+        local a = s.actor
+        a.LastCameraRotationYaw, a.TargetSplineProgress, a.LastSplineProgress = 0, 0.5, 0.5
+        a.camera.RelativeRotation = {Pitch = 0, Yaw = 20, Roll = 0}
+        cam.toggle()
+        for _ = 1, 3 do cam.word('cam_right') end
+        cam.toggle()
+        a.LastCameraRotationYaw = yaw(s) -- SB's tick turned there.
+        cam.tick(0.016) cam.tick(0.016)
+        near(a.LastCameraRotationYaw, 3 * Cam.YAW, 'a still camera: nothing written')
+        a.camera.RelativeRotation = {Pitch = 0, Yaw = 15, Roll = 0} -- SB's glide.
+        cam.tick(0.016)
+        near(a.LastCameraRotationYaw, 3 * Cam.YAW + Cam.SNAP, 're-posed at the kept yaw')
+        near(yaw(s), 3 * Cam.YAW, 'the yaw as kept')
+        a.LastCameraRotationYaw = yaw(s) a.camera.RelativeRotation = {Pitch = 0, Yaw = 20, Roll = 0} -- SB re-posed.
+        cam.tick(0.016) a.LastCameraRotationYaw = yaw(s) cam.tick(0.016)
+        near(a.LastCameraRotationYaw, 3 * Cam.YAW, 'still again: nothing written')
+        local n = 0
+        for _, l in ipairs(s.logs) do if l:find('SB moved its camera with the studio still', 1, true) then n = n + 1 end end
+        eq(n, 1, 'one line')
+        -- SB's own damped turn moves the camera: not a glide.
+        a.TargetCameraRotationYaw, a.LastCameraRotationYaw = 50, 40
+        a.camera.RelativeRotation = {Pitch = 0, Yaw = 25, Roll = 0}
+        cam.tick(0.016) near(a.LastCameraRotationYaw, 40, "SB's turn left alone")
+        -- A zoom damping (progress Target and Last apart): not a glide either.
+        a.LastCameraRotationYaw = 50 cam.tick(0.016)
+        a.LastSplineProgress = 0.4 a.camera.RelativeRotation = {Pitch = 0, Yaw = 30, Roll = 0}
+        cam.tick(0.016) near(a.LastCameraRotationYaw, 50, "SB's zoom left alone")
+        -- No kept yaw: SB's glide ends at SB's own pose.
+        cam.reset()
+        a.TargetCameraRotationYaw, a.LastCameraRotationYaw, a.LastSplineProgress = 0, 0, 0
+        a.TargetSplineProgress = 0
+        cam.tick(0.016) a.camera.RelativeRotation = {Pitch = 0, Yaw = 0, Roll = 0}
+        cam.tick(0.016) near(a.LastCameraRotationYaw, 0, 'no kept yaw: nothing written')
+    end,
     -- A region page (tick's view): the pad turns and zooms outside the camera mode, as SB's own right stick on a list
     -- (SB's sticks paused there by the page). Elsewhere the right stick turns nothing outside the mode.
     a_region_page_turns_and_zooms_by_the_pad = function()
