@@ -879,4 +879,44 @@ end)()
     key('ESCAPE')
     in_world,kit_ready,status_text=false,false,plain
 end)()
+-- Survival Protocol's spots in SBO Xion (online/modes/sp/xion/spots.lua for real; its coordinates made up here, the
+-- shipped ones are nil): at the cabinet the hint reads "F5  Survival Protocol" and F5 or View held opens SP's page on
+-- its first tier row; at the vending kiosk "F5  Beta Seeds shop" and its first shop row. Out of reach, without SP or
+-- with the spots' shipped nil coordinates: no hint and F5 opens the main page.
+;(function()
+    local Spots=require('online.modes.sp.xion.spots')
+    local function pad(...) for _,e in ipairs({...}) do pd.q[#pd.q+1]=e end; loops[1].f() end
+    local CATALOGUE='mod/StellarCoop\\..\\RoguelikeMode\\sbo-catalogue.txt'
+    local MAP='/game/sbo_world/xion_p'
+    disk.files[CATALOGUE]='version=1\nsbo=1\ntier=1|1|Stage_a|One\ntier=2|0|Stage_b|Two\n'
+        ..'item=a_one|1|colour|0|-|Red\n'
+    settings_text,link_mode,photo_mode,bt.world='','none',false,{}
+    status_text=with_slot('slot=coop index=4 marker=4\n'):gsub('steam=ready','steam=ready steamid=7')
+    bt.me={at={X=1000,Y=2000,Z=-100},map=MAP}
+    load_main(true)
+    in_world,kit_ready=true,true; clock=clock+2.5; quarter()
+    assert(not kit_shown.line_hint,'Shipped spots: no coordinates, no hint')
+    key('F5'); assert(menu_view.title.s=='CO-OP','Shipped spots: F5 opens the main page'); key('F5')
+    clock=clock+1
+    Spots.LIST[1].at,Spots.LIST[2].at={1000,2000,-100},{1600,2000,-100}
+    quarter()
+    assert(kit_shown.line_hint and kit_views.line_hint.text.s=='F5  Survival Protocol',kit_views.line_hint.text.s)
+    key('F5')
+    assert(menu_view.title.s=='Survival Protocol' and focus()=='One' and not kit_shown.line_hint,screen())
+    key('F5'); clock=clock+1
+    pad(7); assert(menu_view.title.s=='Survival Protocol' and focus()=='One','View held: the same page')
+    pad(7); clock=clock+1
+    bt.me.at.X=1600; quarter()
+    assert(kit_views.line_hint.text.s=='F5  Beta Seeds shop',kit_views.line_hint.text.s)
+    key('F5'); assert(menu_view.title.s=='Survival Protocol' and focus()=='Red',screen())
+    key('ESCAPE'); assert(menu_view.title.s=='CO-OP' and focus()=='Survival Protocol','Back: on its row')
+    key('ESCAPE'); clock=clock+1
+    bt.me.at.X=3000; quarter(); assert(not kit_shown.line_hint,'Out of reach: no hint')
+    key('F5'); assert(menu_view.title.s=='CO-OP'); key('F5'); clock=clock+1
+    bt.me.at.X=1000; disk.files[CATALOGUE]=nil; clock=clock+2.5; quarter()
+    assert(not kit_shown.line_hint,'Without SP: no hint')
+    key('F5'); assert(menu_view.title.s=='CO-OP' and not screen():find('MODES',1,true),screen()); key('F5')
+    Spots.LIST[1].at,Spots.LIST[2].at=nil,nil
+    in_world,kit_ready,status_text,bt.me=false,false,plain,{at={X=0,Y=0,Z=0},map='/game/e04'}
+end)()
 io.stdout:write('menu_test ok\n')

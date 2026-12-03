@@ -171,7 +171,8 @@ if M.link then
             end
             M.guarded('menu',M.menu.slow,shown,not (M.box.is_open() or M.code_box.is_open() or M.approval.is_open()
                 or M.saves_ui.is_open() or M.open_screen())
-                and (M.guarded('booth',M.booth.near,require('core.where').me()) or M.guarded('sbo',M.seat_hint))
+                and (M.guarded('booth',M.booth.near,require('core.where').me()) or M.guarded('sbo',M.seat_hint)
+                    or M.guarded('sp',M.sp_spots.hint)) -- Survival Protocol's spots in SBO Xion.
                 or nil)
             M.guarded('wheel',M.wheel.slow,shown)
             M.guarded('lobby',M.lobby.slow)

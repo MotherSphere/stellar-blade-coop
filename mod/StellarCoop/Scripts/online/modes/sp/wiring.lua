@@ -7,9 +7,11 @@
 -- The economy (economy/economy.lua) pays SP's runs in Beta Seeds and sells SP's rewards. The run (run/run.lua) ticks
 -- after the bridge and runs the economy's payout while no trip is on.
 -- The page (ui/page.lua, export sp_page) is SP's row under MODES in the co-op menu (main/ui.lua hands it over).
+-- The spots (xion/spots.lua, export sp_spots): the cabinet and vending kiosk in SBO Xion open that page on its tier or
+-- shop rows (main/pass.lua shows their hint, main/keys.lua and main/input.lua take the press).
 return {
 uses={'online.modes.nightop','online.lobby'},
-exports={'sp','sp_page'},
+exports={'sp','sp_page','sp_spots'},
 new=function(M)
 local print=M.print
 local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
@@ -60,6 +62,15 @@ M.sp_page=require('online.modes.sp.ui.page').new({
     who=function() return M.settings and M.settings.who_can_join end,
     run=function(...) return M.run(...) end,
     clock=os.clock,
+})
+-- SP's spots in SBO Xion: the menu on SP's page, its cursor on the spot's rows; a refusal logged and said as F5's.
+M.sp_spots=require('online.modes.sp.xion.spots').new({
+    me=require('core.where').me,
+    installed=economy.installed,
+    open=function(pick)
+        local ok,why,shown,en=M.menu.toggle(nil,M.sp_page,pick)
+        if why then M.report(ok,why); M.say(shown or why,en) end
+    end,
 })
 return require('online.modes.sp.commands').new({sp=M.sp,economy=economy,run=run})
 end,

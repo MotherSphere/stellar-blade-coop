@@ -317,6 +317,7 @@ with tempfile.TemporaryDirectory() as tmp:
                               'online/modes/sp/economy/contract', 'online/modes/sp/economy/economy',
                               'online/modes/sp/economy/ledger', 'online/modes/sp/economy/rules',
                               'online/modes/sp/economy/shop', 'online/modes/sp/run/run', 'online/modes/sp/ui/page',
+                              'online/modes/sp/xion/spots',
                               *(f'{module}/wiring' for module in ('online/partner', 'online/modes/nightop',
                                                                   'fight/bosses', 'online/group',
                                                                    'online/modes/race', 'eve', 'story/scenes',

@@ -726,11 +726,13 @@ return {
     spseeds={paid='Survival Protocol: +%d Beta Seeds, %d in all.',
         unpaid='Survival Protocol: the Beta Seeds could not be saved. UE4SS.log says why.'},
     -- Survival Protocol's page under MODES (online/modes/sp/ui/page.lua): its headings, a tier's state, the
-    -- online rows, the wallet heading, an offer's state or price, the buy's confirm and done notes.
+    -- online rows, the wallet heading, an offer's state or price, the buy's confirm and done notes. cabinet and
+    -- vending: the menu's hint at SP's two spots in SBO Xion (online/modes/sp/xion/spots.lua).
     spmenu={runs='Runs',online='Online',shop='Shop',open='Open',locked='Locked',
         locked_why='This tier is locked: clear the one before it in Survival Protocol.',back='Leave the run',
         host='Host (2 players)',join='Join a friend',unavailable='Not available now',seeds='Beta Seeds: %d',
         tier='Tier %d',price='%d Beta Seeds',owned='Owned',no_sale='Not for sale',needs='Needs another reward',
         confirm='Select again within 3 s to buy for %d Beta Seeds.',bought='Bought. It shows after a game restart.',
-        restart='Outfits show after a game restart'},
+        restart='Outfits show after a game restart',
+        cabinet='Survival Protocol',vending='Beta Seeds shop'},
 }

@@ -1,0 +1,45 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- Survival Protocol's two spots in SBO Xion: the cabinet opens SP's page on its tier rows, the vending kiosk on its
+-- shop rows. EVE within a spot's radius (3D, cm) on SBO Xion's map with SP's SBO mode installed: the menu's hint shows
+-- the spot's word (main/pass.lua) and menu_key or View held opens the page (main/keys.lua, main/input.lua).
+local Spots={}
+-- SBO Xion's map. Copy of world.maps.sboxion's D.MAP (world/maps/sboxion/data.lua).
+Spots.MAP='/game/sbo_world/xion_p'
+-- at={x,y,z} in cm, read in game with coop xion status (the same actor read as core/where.lua's me()). nil until that
+-- reading walk is done: a spot with no at is inactive. rows: the page's row ids the cursor lands on (ui/page.lua).
+Spots.LIST={
+    {name='cabinet',map=Spots.MAP,at=nil,radius=200,rows='^tier%d'},
+    {name='vending',map=Spots.MAP,at=nil,radius=200,rows='^buy '},
+}
+-- o: me (core/where.lua's), installed (economy.installed), open(pick) (the menu on SP's page, its cursor on the first
+-- row pick is true for), list (tests only; default Spots.LIST).
+function Spots.new(o)
+    local self={}
+    local function near()
+        local m=o.me()
+        if not (m and o.installed()) then return nil end
+        for _,s in ipairs(o.list or Spots.LIST) do
+            local a=s.at
+            if a and m.map==s.map then
+                local dx,dy,dz=m.at.X-a[1],m.at.Y-a[2],m.at.Z-a[3]
+                if dx*dx+dy*dy+dz*dz<=s.radius*s.radius then return s end
+            end
+        end
+    end
+    -- The menu's hint at a spot ({say=function(words)}), else nil.
+    function self.hint()
+        local s=near()
+        if s then return {say=function(w) return w.spmenu[s.name] end} end
+    end
+    -- menu_key or View held: true when EVE stands at a spot (SP's page opens on its rows), else false.
+    function self.press()
+        local s=near()
+        if not s then return false end
+        o.open(function(row) return row.id~=nil and row.id:match(s.rows)~=nil end)
+        return true
+    end
+    return self
+end
+return Spots

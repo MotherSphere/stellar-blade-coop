@@ -110,9 +110,16 @@ function M.bike_press(by)
     M.report(ok,message)
     if not ok then M.say(tostring(message)) end
 end
+-- menu_key or View held at one of Survival Protocol's spots in SBO Xion (online/modes/sp/xion/spots.lua) with the
+-- co-op menu shut: SP's page opens on the spot's rows. true when EVE stands at a spot (the press was SP's).
+function M.sp_press()
+    return not M.menu.is_open() and M.guarded('sp',M.sp_spots.press)==true
+end
 -- menu_key's path with nothing open in a world: B in the lobby world, the co-op menu elsewhere, its refusals said.
-local function open_menu()
+-- by_pad: View held, which opens SP's page at its spots; the pause tab's way never does.
+local function open_menu(by_pad)
     if M.sbo.in_lobby() then return M.lobby_key() end
+    if by_pad and M.sp_press() then return end
     local ok,why,shown,en=M.menu.toggle(M.booth.near(require('core.where').me()))
     if why then M.report(ok,why); M.say(shown or why,en) end
 end
@@ -194,7 +201,7 @@ function M.pad_event(what)
         if what=='up' or what=='down' or what=='select' or what=='back' then M.saves_ui.nav(what) end
     elseif what=='menu' and M.hud_shown then
         log('pad: menu')
-        open_menu()
+        open_menu(true)
     elseif (what=='left' or what=='right') and M.spectate and M.spectate.watching() then
         M.spectate.switch(what)
     end

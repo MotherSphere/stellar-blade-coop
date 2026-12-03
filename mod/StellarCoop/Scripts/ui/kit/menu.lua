@@ -231,8 +231,9 @@ function Menu.new(o)
     -- menu_key: open, or close; when it cannot open, false, why for the log, the same for the screen in the menu's
     -- words and in English (the kit off when it took the game's input: the menu would be open unseen). at: the camp
     -- phone booth within reach (booth.near's {id, class, d}), which opens the co-op line; nil, the main page. p: a
-    -- module page (o.pages' entry or o.sp's), opened as Select on its row opens it.
-    function self.toggle(at,p)
+    -- module page (o.pages' entry or o.sp's), opened as Select on its row opens it. pick: with p, the cursor goes to
+    -- the page's first row pick(row) is true for (Survival Protocol's spots: its tier or shop rows); none, its top.
+    function self.toggle(at,p,pick)
         if open then return self.close() end
         if o.guide and o.guide.is_open() then return end -- Its keys are the guide's.
         local culture=kit.language()
@@ -258,6 +259,9 @@ function Menu.new(o)
                 model.point(ctx,row)
                 model.select(ctx,os.clock(),values)
             end
+        end
+        for _,row in ipairs(pick and model.module() and model.rows(ctx) or {}) do
+            if not row.head and pick(row) then model.point(ctx,row); break end
         end
         kit.sound('open')
         draw()
@@ -360,8 +364,9 @@ function Menu.new(o)
     -- Each 250 ms: whether our HUD may show (a world, not our photo mode); closed when not, or when the game pauses or
     -- shows the mouse cursor. Closed, the game's input is given back again while still due (no player controller at the
     -- close: a map change). at: the booth within reach, or in the SBO lobby a hall seat's {word='sit'|'stand'} (nil
-    -- while a box, a question, the Sessions screen or the Create a session screen is open): its hint shows while the
-    -- menu is closed, the HUD may show and the game is not paused, with the co-op line's word, or that word.
+    -- while a box, a question, the Sessions screen or the Create a session screen is open), or a Survival Protocol
+    -- spot's {say=function(words)}: its hint shows while the menu is closed, the HUD may show and the game is not
+    -- paused, with the co-op line's word, that word or what say gives.
     function self.slow(shown,at)
         world=shown==true
         local hint=world and at~=nil and not open and not kit.off() and not kit.paused()
@@ -369,7 +374,7 @@ function Menu.new(o)
         local h=hint and kit.view('line_hint')
         if h then
             local w=T.pick(kit.language(),settings.ui_language)
-            h.text.set(settings.menu_key.name..'  '..(at.word and w[at.word] or w.line.prompt))
+            h.text.set(settings.menu_key.name..'  '..(at.say and at.say(w) or at.word and w[at.word] or w.line.prompt))
         end
         if open and (not world or kit.off() or kit.paused()) then return self.close() end
         if not (open or back_at) then kit.input(false) end

@@ -621,6 +621,8 @@ for name in pairs(R.TEXT) do
     end
     for _,k in ipairs({'open','locked','price','owned','no_sale','needs'}) do fits(name..'.spmenu.'..k,fill(sp[k]),VALUE) end
     for _,k in ipairs({'locked_why','confirm','bought'}) do fits(name..'.spmenu.'..k,fill(sp[k]),78) end
+    -- Its two spots' hint in SBO Xion (online/modes/sp/xion/spots.lua), in the booth hint's place.
+    for _,k in ipairs({'cabinet','vending'}) do fits(name..'.spmenu.'..k,'Shift+F12  '..sp[k],700//UNIT) end
 end
 local n=0
 for _ in pairs(T.en.emote.names) do n=n+1 end
