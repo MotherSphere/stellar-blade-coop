@@ -48,8 +48,8 @@ for _,row in ipairs(M.OPTIONS) do if row.key then ROW[row.key]=row end end
 -- o: {kit=ui.kit.kit's, link=, settings= (main.lua's, changed in place), look= (the ghost's), puppet=,
 -- run=function(name, arg) -> ok, message (main.lua's: the console's checks and log line), log=, version=,
 -- chat=online/session/chat.lua's view or nil, code=online/session/join.lua's code box, guide=ui/kit/guide.lua's,
--- sessions=online/session/ui/sessions.lua's, pages=function() -> the module pages (ui/kit/model.lua says their
--- shape), sp=function() -> Survival Protocol's page or nil (its row under MODES while its title is not nil)}.
+-- sessions=online/session/ui/sessions.lua's, modes=function() and pages=function() -> the module pages under MODES
+-- and under TEST TOOLS (ui/kit/model.lua says their shape)}.
 function Menu.new(o)
     local kit,link,settings=o.kit,o.link,o.settings
     local self,open,world,model,capturing,note,top,page,back_at={},false,false,nil,nil,nil,0,nil,nil
@@ -79,11 +79,13 @@ function Menu.new(o)
     end)
     local function context()
         local code=link.code()
-        local pages={}
-        for _,p in ipairs(o.pages and o.pages() or {}) do if p.title(words) then pages[#pages+1]=p end end
-        local sp=o.sp and o.sp()
+        local function listed(all)
+            local out={}
+            for _,p in ipairs(all and all() or {}) do if p.title(words) then out[#out+1]=p end end
+            return out
+        end
         return {mode=link.mode(),chat=o.chat~=nil and o.chat.can(),code=code,stranger=link.stranger(),values=values,
-            members=link.members(),pages=pages,sp=sp and sp.title(words) and sp or false,words=words}
+            members=link.members(),modes=listed(o.modes),pages=listed(o.pages),words=words}
     end
     local function stranger(ctx) return Join.name(ctx.stranger.name) or words.ask.someone end
     -- The co-op line's state: free (no session), open (hosting, no friend linked or her connection lost), linked (her
@@ -231,8 +233,8 @@ function Menu.new(o)
     -- menu_key: open, or close; when it cannot open, false, why for the log, the same for the screen in the menu's
     -- words and in English (the kit off when it took the game's input: the menu would be open unseen). at: the camp
     -- phone booth within reach (booth.near's {id, class, d}), which opens the co-op line; nil, the main page. p: a
-    -- module page (o.pages' entry or o.sp's), opened as Select on its row opens it. pick: with p, the cursor goes to
-    -- the page's first row pick(row) is true for (Survival Protocol's spots: its tier or shop rows); none, its top.
+    -- module page (an entry of o.modes or o.pages), opened as Select on its row opens it. pick: with p, the cursor goes
+    -- to the page's first row pick(row) is true for (a module's spot: its rows there); none, its top.
     function self.toggle(at,p,pick)
         if open then return self.close() end
         if o.guide and o.guide.is_open() then return end -- Its keys are the guide's.
@@ -255,9 +257,10 @@ function Menu.new(o)
         if at then o.log(string.format('line: booth %s (%s) at %.1f m',at.id,at.class,at.d)) end
         local ctx=p and context()
         for _,row in ipairs(p and model.rows(ctx) or {}) do -- A page no longer listed: the main page.
-            if row.page==p or row.id=='sp' and ctx.sp==p then
+            if row.page==p then
                 model.point(ctx,row)
                 model.select(ctx,os.clock(),values)
+                break
             end
         end
         for _,row in ipairs(pick and model.module() and model.rows(ctx) or {}) do

@@ -36,21 +36,20 @@ if M.settings then
                 or M.saves_ui.is_open() or M.open_screen()~=nil
         end})
     require('main.loader').build(M,'online.session','sessions',Ui)
+    -- The pages of these export names that a module set.
+    local function exported(names)
+        local list={}
+        for _,name in ipairs(names) do if type(M[name])=='table' then list[#list+1]=M[name] end end
+        return list
+    end
     -- While the online sessions are off, Find a session's open refuses: the menu logs why.
     M.menu=require('ui.kit.menu').new({kit=M.kit,link=M.link,settings=M.settings,look=M.look,
         puppet=require('main.loader').view(M,'puppet'),run=M.run,log=log,version=M.VERSION,
         chat=require('main.loader').view(M,'box'),code=require('main.loader').view(M,'code_box'),guide=M.guide,
-        -- Survival Protocol's page under MODES (online/modes/sp/ui/page.lua): no title while SP has no SBO mode, or
-        -- the module is off (the loader's stub), so no row.
-        sp=function() return M.sp_page end,
-        -- The modules' TEST TOOLS pages, read at each draw: an off module's stub gives no title, so no row.
-        pages=function()
-            local list={}
-            for _,name in ipairs({'eve_page','devmenu_page','viewer_page'}) do
-                if type(M[name])=='table' then list[#list+1]=M[name] end
-            end
-            return list
-        end,
+        -- The modules' MODES and TEST TOOLS pages, read at each draw: an off module's stub gives no title, so no
+        -- row. Survival Protocol's, the world tiers' and the raid bosses' have no title without SP's SBO mode.
+        modes=function() return exported({'sp_page','tiers_page','raid_page'}) end,
+        pages=function() return exported({'eve_page','devmenu_page','viewer_page'}) end,
         sessions=setmetatable({open=function(...)
             if M.off_modules['online.session'] then return false,'online sessions are off until the mod reloads' end
             return M.sessions.open(...)

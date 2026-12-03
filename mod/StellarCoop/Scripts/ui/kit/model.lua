@@ -15,9 +15,8 @@ local M={}
 -- lobby too), code=our join code while we host with one (link.code), stranger=a player we let in who is not our Steam
 -- friend ({id=, name=}, link.stranger), values=the settings' values (M.read), for a row shown by another one's value,
 -- members=the online session's other players past the handshake (link.members()'s), for their mute rows,
--- pages=the modules' TEST TOOLS pages (see below) whose title in these words is not nil, sp=Survival Protocol's page
--- (online.modes.sp's, a module page) while its title is not nil, else false (its row under MODES), words=the player's
--- words}.
+-- modes=the modules' MODES pages and pages=their TEST TOOLS pages (see below), each listed while its title in these
+-- words is not nil, words=the player's words}.
 -- A module's page: {title=function(words) -> its name or nil (off: not listed), rows=function(words) -> its rows, made
 -- anew at each draw from the module's state: {id= (unique on the page: the cursor follows it), label=, value= ('' for
 -- a button), head=true (a heading: grey, the cursor skips it), select=function() -> ok, note (Enter, Space, A, a left
@@ -35,13 +34,12 @@ M.MAIN={
     {id='find',show=none}, -- Find a session: the Sessions screen (online/session/ui/sessions.lua).
     {id='join_code',show=none},
     {id='chat',show=function(c) return c.chat end},
-    -- Survival Protocol (online.modes.sp): Select opens its page (ctx.sp), Back comes back to this row.
     {head='modes'},
-    {id='sp',show=function(c) return c.sp end},
+    {pages='modes'}, -- One row a module page (ctx.modes): Select opens it, Back comes back to its row.
     {head='settings'},
     {id='options'},
     {head='tools'},
-    {pages=true}, -- One row a module page (ctx.pages): Select opens it, Back comes back to its row.
+    {pages='pages'}, -- The same for ctx.pages.
     {head='help'},
     {id='guide'}, -- The first-launch guide (ui/kit/guide.lua); its word is ui/text/guide.lua's.
     {id='report'},
@@ -225,7 +223,7 @@ end
 -- start: the page it opens on, 'main' (the default) or 'line'.
 function M.new(start)
     local self,page,id,index,asked={},start or 'main',nil,1,nil -- asked: {id=, at=} the first Select of a confirm row.
-    local mod,from=nil,nil -- The module page open (page 'module'), the main page row that opened it.
+    local mod=nil -- The module page open (page 'module').
     local function name(row)
         return row.member and 'mute '..row.member or row.page and 'page '..row.n or row.id or row.key
     end
@@ -241,9 +239,9 @@ function M.new(start)
         for _,row in ipairs(page=='main' and M.MAIN or page=='line' and M.LINE or M.OPTIONS) do
             if row.head and rows[#rows] and rows[#rows].head then rows[#rows]=nil end
             if row.pages then
-                for n,p in ipairs(ctx.pages or {}) do
+                for n,p in ipairs(ctx[row.pages] or {}) do
                     local r=pages[p] or {id='page',page=p}
-                    r.n,pages[p]=n,r
+                    r.n,pages[p]=row.pages..n,r
                     rows[#rows+1]=r
                 end
             elseif not row.show or row.show(ctx) then rows[#rows+1]=row end
@@ -302,22 +300,18 @@ function M.new(start)
         return 'set',row.key,new
     end
     -- Select (now in seconds): the row's id for the caller ('host', 'leave', 'invite', 'copy', 'remove', 'find',
-    -- 'join_code', 'chat', 'guide', 'report', 'close', which Hang up gives too, 'reset_keys'); 'mute', her
-    -- SteamID and
+    -- 'join_code', 'chat', 'guide', 'report', 'close', which Hang up gives too, 'reset_keys'); 'mute', her SteamID and
     -- whether she is muted now (the caller mutes or unmutes her); 'confirm_leave',
     -- 'confirm_remove' or 'confirm_reset_keys' (the row runs on a second Select of it within 3 s); 'options' or
     -- 'main' (the page changed: Co-op menu gives 'main'); 'rebind', key; or a setting's next value, as change(). nil
     -- when a first Select on Leave or Remove is pending (under 3 s old) and that row went (the session ended, the
     -- player left): the press was meant for it, not for its place.
-    -- On a module page: 'run' and its row (the caller runs its select). On a module page's row of the main page, or
-    -- Survival Protocol's: 'page' (the page changed).
+    -- On a module page: 'run' and its row (the caller runs its select). On a module page's row of the main page:
+    -- 'page' (the page changed).
     function self.select(ctx,now,values)
         local row=self.current(ctx)
         if page=='module' then return 'run',row end
-        if row.page or row.id=='sp' then
-            from,page,mod,id,index=name(row),'module',row.page or ctx.sp,nil,1
-            return 'page'
-        end
+        if row.page then page,mod,id,index='module',row.page,nil,1; return 'page' end
         if asked and asked.id~=name(row) then
             local live=now-asked.at<=3
             asked=nil
@@ -342,7 +336,8 @@ function M.new(start)
     -- from the main page or the line, 'close'.
     function self.back()
         if page=='module' then
-            id,page,mod,asked=from,'main',nil,nil
+            for p,r in pairs(pages) do if p==mod then id=name(r) end end
+            page,mod,asked='main',nil,nil
             return nil
         end
         if page~='options' then self.close(); return 'close' end

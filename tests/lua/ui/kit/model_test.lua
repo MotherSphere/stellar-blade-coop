@@ -38,23 +38,28 @@ assert(ids(menu,HOST)=='head:session leave invite chat head:settings options hea
 assert(ids(menu,{mode='host'})=='head:session leave invite head:settings options head:help guide report close',
     'Hosting with no friend linked yet: no chat')
 assert(ids(menu,GUEST)=='head:session leave chat head:settings options head:help guide report close')
--- Survival Protocol (online.modes.sp): a MODES row while ctx.sp holds its page (SP's SBO mode installed), in every
--- session state (the page holds the session rows). Select opens the page; Back comes back to the row.
+-- MODES: one row a module page (ctx.modes, Survival Protocol's while SP's SBO mode is installed), in every session
+-- state (the page holds the session rows), before Options. Select opens the page; Back comes back to its row. A
+-- TEST TOOLS page beside it keeps its own row.
 local sp_menu=M.new()
 local SPP={title=function() return 'SP' end,rows=function() return {{id='t1',label='T',value=''}} end}
-local SP={mode='none',sp=SPP}
-assert(ids(sp_menu,SP)=='head:session host find join_code head:modes sp head:settings options head:help guide '
-    ..'report close',ids(sp_menu,SP))
-assert(ids(sp_menu,{mode='host',sp=SPP}):find('head:modes sp ',1,true),'The row stays in a session')
+local TOOL={title=function() return 'Tool' end,rows=function() return {{id='x1',label='X',value=''}} end}
+local SP={mode='none',modes={SPP},pages={TOOL}}
+assert(ids(sp_menu,SP)=='head:session host find join_code head:modes page head:settings options head:tools page '
+    ..'head:help guide report close',ids(sp_menu,SP))
+assert(ids(sp_menu,{mode='host',modes={SPP}}):find('head:modes page ',1,true),'The row stays in a session')
 assert(not ids(sp_menu,NONE):find('modes',1,true),'No row without the page')
-assert(not ids(sp_menu,{mode='none',sp=false}):find('modes',1,true),'No row without SP')
+assert(not ids(sp_menu,{mode='none',modes={}}):find('modes',1,true),'No row without SP')
 assert(sp_menu.select(SP,0)=='host')
 sp_menu.move(SP,1); sp_menu.move(SP,1); sp_menu.move(SP,1)
-assert(sp_menu.current(SP).id=='sp' and sp_menu.select(SP,0)=='page' and sp_menu.page()=='module'
+assert(sp_menu.current(SP).page==SPP and sp_menu.select(SP,0)=='page' and sp_menu.page()=='module'
     and sp_menu.module()==SPP and sp_menu.current(SP).id=='t1')
 assert(sp_menu.select(SP,0)=='run','Its rows run as a TEST TOOLS page\'s')
-assert(sp_menu.back()==nil and sp_menu.page()=='main' and sp_menu.module()==nil and sp_menu.current(SP).id=='sp',
+assert(sp_menu.back()==nil and sp_menu.page()=='main' and sp_menu.module()==nil and sp_menu.current(SP).page==SPP,
     'Back: on its row')
+sp_menu.move(SP,1); sp_menu.move(SP,1)
+assert(sp_menu.current(SP).page==TOOL and sp_menu.select(SP,0)=='page' and sp_menu.module()==TOOL)
+assert(sp_menu.back()==nil and sp_menu.current(SP).page==TOOL,'Back: on the tool\'s row, not the mode\'s')
 
 -- The cursor: the first row that is not a header, then down and up over headers, wrapping both ways.
 assert(menu.current(NONE).id=='host')

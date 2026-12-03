@@ -110,16 +110,31 @@ function M.bike_press(by)
     M.report(ok,message)
     if not ok then M.say(tostring(message)) end
 end
--- menu_key or View held at one of Survival Protocol's spots in SBO Xion (online/modes/sp/xion/spots.lua) with the
--- co-op menu shut: SP's page opens on the spot's rows. true when EVE stands at a spot (the press was SP's).
-function M.sp_press()
-    return not M.menu.is_open() and M.guarded('sp',M.sp_spots.press)==true
+-- The modules' spots, in this order: Survival Protocol's cabinet and vending kiosk (online/modes/sp/xion/spots.lua)
+-- and the raid kiosk (world/raids/kiosk.lua). Each export has hint() ({say=function(words)} at the spot, else nil)
+-- and press() (true when the press was its own). An export no module set is skipped.
+M.SPOTS={'sp_spots','raid_kiosk'}
+-- The menu's hint of the first spot EVE stands at, or nil.
+function M.spot_hint()
+    for _,name in ipairs(M.SPOTS) do
+        local h=M[name] and M.guarded(name,M[name].hint)
+        if h then return h end
+    end
+end
+-- menu_key or View held with the co-op menu shut: the first spot that takes the press opens its module's page. true
+-- when one took it.
+function M.spot_press()
+    if M.menu.is_open() then return false end
+    for _,name in ipairs(M.SPOTS) do
+        if M[name] and M.guarded(name,M[name].press)==true then return true end
+    end
+    return false
 end
 -- menu_key's path with nothing open in a world: B in the lobby world, the co-op menu elsewhere, its refusals said.
--- by_pad: View held, which opens SP's page at its spots; the pause tab's way never does.
+-- by_pad: View held, which a module's spot takes first; the pause tab's way never does.
 local function open_menu(by_pad)
     if M.sbo.in_lobby() then return M.lobby_key() end
-    if by_pad and M.sp_press() then return end
+    if by_pad and M.spot_press() then return end
     local ok,why,shown,en=M.menu.toggle(M.booth.near(require('core.where').me()))
     if why then M.report(ok,why); M.say(shown or why,en) end
 end
