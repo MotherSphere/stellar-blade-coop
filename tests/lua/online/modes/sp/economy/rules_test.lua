@@ -11,6 +11,8 @@ for t=1,6 do assert(run(t,20,true,true,'clear')==full[t],'full '..t..' '..run(t,
 assert(run(3,12,true,false,'fail')==34,'t3 fail')
 assert(run(2,9,false,false,'fail')==18,'t2 fail')
 assert(run(4,20,true,true,'quit')==0,'quit')
+-- a raid run pays 0 here: world.raids pays the raid itself
+assert(R.earned({tier=4,waves=0,subboss=false,final=true,ended='clear',kind='raid'})==0,'raid')
 assert(R.price('colour',1)==15 and R.price('accessory',2)==37 and R.price('track',4)==37)
 assert(R.price('colour',6)==60 and R.price('prime',6)==150 and R.price('prime',1)==150)
 assert(R.price('hat',1)==nil and R.price('colour',7)==nil and R.price('colour',0)==nil)

@@ -224,6 +224,13 @@ function Economy.new(o)
         if c and not c.world then return nil,'this Survival Protocol has no world tier lines' end
         return c and c.world,why
     end
+    -- SP's raid lines ({tier, open, char, spawn, index, hp, atk, name}, sorted by tier; economy/contract.lua's raids)
+    -- from an SP with its SBO mode, or nil and why. An SP with no raid line gives an empty list.
+    function self.raids()
+        local c,why=catalogue()
+        if c and not (c.sbo and c.sbo>=1) then return nil,NO_SBO end
+        return c and c.raids,why
+    end
     -- Survival Protocol with its SBO mode: true, or false and why. Without it SBO shows no SP row, page or spot.
     function self.installed()
         local t,why=self.tiers()
@@ -321,18 +328,27 @@ function Economy.new(o)
         if not id then return false,why end
         return true
     end)
-    -- SP's run request for this save (tier 1 to 6; role solo, host or guest): true and its run id, or false and why.
-    -- Refused while sbo-result.txt holds a run of this save or of another save of this SteamID that the save's ledger
-    -- does not hold yet, or cannot be read or parsed, so SP never writes a new result over an unpaid one.
-    self.request=guard(function(tier,role)
+    -- A new run id of this save (<steamid>-<index>-<unix>-<counter>), or nil and why. run/run.lua takes it at the start
+    -- so the caller has it before the request is written.
+    function self.run_id()
+        local id,index=self.ids()
+        if not id then return nil,index end
+        counter=counter+1
+        return string.format('%s-%s-%d-%d',id,index,os.time(),counter)
+    end
+    -- SP's run request for this save (tier 1 to 6; role solo, host or guest; kind nil or raid; run: run_id()'s, or nil
+    -- for a new one): true and its run id, or false and why. Refused while sbo-result.txt holds a run of this save or
+    -- of another save of this SteamID that the save's ledger does not hold yet, or cannot be read or parsed, so SP
+    -- never writes a new result over an unpaid one.
+    self.request=guard(function(tier,role,kind,run)
         shown=nil
+        if kind~=nil and kind~='raid' then return false,'the kind is raid or none' end
         local id,index=ready(tier,role)
         if not id then return false,index end
-        counter=counter+1
-        local run=string.format('%s-%s-%d-%d',id,index,os.time(),counter)
-        local text=Contract.request_text({run=run,steamid=id,slot=tonumber(index),tier=tier,role=role})
+        run=run or self.run_id()
+        local text=Contract.request_text({run=run,steamid=id,slot=tonumber(index),tier=tier,role=role,kind=kind})
         if not write('coop-sp-request.txt',text) then return false,'coop-sp-request.txt not written' end
-        o.log(string.format('request: run %s, tier %d, %s',run,tier,role))
+        o.log(string.format('request: run %s, tier %d, %s%s',run,tier,role,kind and ', '..kind or ''))
         return true,run
     end)
     -- The request on disk (economy/contract.lua's request), or nil: online/modes/sp/run/run.lua takes a run up with it

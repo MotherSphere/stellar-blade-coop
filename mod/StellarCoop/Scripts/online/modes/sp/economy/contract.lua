@@ -25,6 +25,11 @@ end
 local ENDED={clear=true,fail=true,quit=true}
 local ROLE={solo=true,host=true,guest=true}
 local function flag(v) if v=='0' then return false elseif v=='1' then return true end end
+-- kind= of a request or a result: none (a run SBO pays) or raid (world.raids pays). Any other value is bad.
+local function kind(kv,r)
+    r.kind=kv.kind
+    if kv.kind~=nil and kv.kind~='raid' then return 'missing or bad kind' end
+end
 
 function Contract.result(text)
     local ls,why=lines(text)
@@ -40,6 +45,8 @@ function Contract.result(text)
     for _,key in ipairs({'run','steamid','slot','tier','waves','subboss','final','ended','role','open'}) do
         if r[key]==nil then return nil,'missing or bad '..key end
     end
+    local kw=kind(kv,r)
+    if kw then return nil,kw end
     return r
 end
 
@@ -72,11 +79,24 @@ local function tier(v)
     return {tier=t,open=open,stage=stage,name=name}
 end
 
--- A decimal 0 to 10 in plain digits (no sign, exponent, hex, inf or nan).
-local function rate(v)
+-- A decimal 0 to max (10 by default) in plain digits (no sign, exponent, hex, inf or nan).
+local function rate(v,max)
     if not (v:match('^%d+%.?%d*$') or v:match('^%.%d+$')) then return nil end
     local n=tonumber(v)
-    if n and n<=10 then return n end
+    if n and n<=(max or 10) then return n end
+end
+
+-- raid=<1-6>|<open 0/1>|<char id>|<spawn id>|<spawn index>|<hp rate add 0-50>|<attack rate add 0-50>|<display name>
+-- char id: CharacterTable row of SP's boss (1 or more). spawn id and index: its EventSpawnTable key, 0 0 for none.
+local function raid(v)
+    local t,open,char,spawn,index,hp,atk,name=v:match('^([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|(.*)$')
+    if not t then return nil end
+    local r={tier=int(t,1,6),open=flag(open),char=int(char,1,0x7fffffff),spawn=int(spawn,0,0x7fffffff),
+        index=int(index,0,0x7fffffff),hp=rate(hp,50),atk=rate(atk,50),name=name}
+    for _,key in ipairs({'tier','open','char','spawn','index','hp','atk'}) do
+        if r[key]==nil then return nil end
+    end
+    if name~='' then return r end
 end
 
 -- wtier= and wboss=<1-3>|<hp rate add>|<attack rate add>|<1 to 3 effect ids, comma-separated, or ->|<display name>
@@ -97,13 +117,14 @@ local function world_line(v)
 end
 
 -- sbo: SP's SBO-mode version (nil from an SP without it); tiers: SP's tier lines sorted by tier. world: with world=1
--- and all three wtier lines, {tiers={[1..3]=line}, bosses={[tier]=line}} (bosses may be empty), else nil. A bad item,
--- tier, wtier or wboss line, or a second line of a tier, is counted in skipped.
+-- and all three wtier lines, {tiers={[1..3]=line}, bosses={[tier]=line}} (bosses may be empty), else nil. raids: SP's
+-- raid lines sorted by tier. A bad item, tier, wtier, wboss or raid line, or a second line of a tier, is counted in
+-- skipped.
 function Contract.catalogue(text)
     local ls,why=lines(text)
     if not ls then return nil,why end
-    local c={cleared={},items={},tiers={},skipped=0}
-    local seen={}
+    local c={cleared={},items={},tiers={},raids={},skipped=0}
+    local seen,raided={},{}
     local world,wtiers,wbosses=false,{},{}
     for _,p in ipairs(ls) do
         if p[1]=='world' then
@@ -123,6 +144,14 @@ function Contract.catalogue(text)
             else
                 c.skipped=c.skipped+1
             end
+        elseif p[1]=='raid' then
+            local r=raid(p[2])
+            if r and not raided[r.tier] then
+                raided[r.tier]=true
+                c.raids[#c.raids+1]=r
+            else
+                c.skipped=c.skipped+1
+            end
         elseif p[1]=='cleared' then
             local t,n=p[2]:match('^(%d+):(%d+)$')
             t,n=int(t,1,6),int(n,0,1000000)
@@ -135,6 +164,7 @@ function Contract.catalogue(text)
     end
     if world and wtiers[1] and wtiers[2] and wtiers[3] then c.world={tiers=wtiers,bosses=wbosses} end
     table.sort(c.tiers,function(a,b) return a.tier<b.tier end)
+    table.sort(c.raids,function(a,b) return a.tier<b.tier end)
     return c
 end
 
@@ -177,10 +207,12 @@ function Contract.ledger_text(entries)
     return table.concat(out)
 end
 
+-- r.kind: nil, or raid for a kind=raid line.
 function Contract.request_text(r)
-    return string.format('version=1\nrun=%s\nsteamid=%s\nslot=%d\ntier=%d\nrole=%s\n',r.run,r.steamid,r.slot,r.tier,r.role)
+    return string.format('version=1\nrun=%s\nsteamid=%s\nslot=%d\ntier=%d\nrole=%s\n%s',r.run,r.steamid,r.slot,r.tier,
+        r.role,r.kind and 'kind='..r.kind..'\n' or '')
 end
--- request_text's file read back: {run, steamid, slot, tier, role}, or nil and why.
+-- request_text's file read back: {run, steamid, slot, tier, role, kind}, or nil and why.
 function Contract.request(text)
     local ls,why=lines(text)
     if not ls then return nil,why end
@@ -191,6 +223,8 @@ function Contract.request(text)
     for _,key in ipairs({'run','steamid','slot','tier','role'}) do
         if r[key]==nil then return nil,'missing or bad '..key end
     end
+    local kw=kind(kv,r)
+    if kw then return nil,kw end
     return r
 end
 

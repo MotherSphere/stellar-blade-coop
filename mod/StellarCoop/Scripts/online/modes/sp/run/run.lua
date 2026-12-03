@@ -32,7 +32,7 @@ local FINAL={left=true,nostart=true,notrun=true,stuck=true,off=true,fault=true,b
 -- me() EVE's {at, map} or nil (core/where.lua); economy (economy/economy.lua's); log(m); clock() in seconds.
 function Run.new(o)
     local self={}
-    local t={phase='idle'} -- The trip: phase (idle, xion, start, run, back), tier, role, stage, run, why.
+    local t={phase='idle'} -- The trip: phase (idle, xion, start, run, back), tier, role, kind, stage, run, why.
     local drop=true -- coop-sp-request.txt is to go: at the Lua load (one a crash left) and after each run.
     local ended_at=nil -- The sprun line's asks when a trip of this Lua load ended: not taken up again by the tick.
     local said_drop=nil -- The last removal's why, logged once.
@@ -82,7 +82,7 @@ function Run.new(o)
     end
     -- SP's request, then sprun start. A refusal ends the trip.
     local function start_now()
-        local ok,run=o.economy.request(t.tier,t.role)
+        local ok,run=o.economy.request(t.tier,t.role,t.kind,t.run)
         if not ok then return finish('the run did not start: '..tostring(run)) end
         t.run,drop=run,false
         local asked,why=ask('sprun start '..t.tier..' '..t.stage,Run.SAVE)
@@ -109,11 +109,13 @@ function Run.new(o)
     end
 
     -- coop sp start <tier>, and the page's and the cabinet's start. role: solo (the default), host or guest (an online
-    -- session's; a guest's tier is not checked here, SP decides). True and what happens, or false and why.
-    function self.start(tier,role)
+    -- session's; a guest's tier is not checked here, SP decides). kind: nil, or raid (world.raids' arena trip). True,
+    -- what happens and the run id the request carries (taken now, written to SP's request later), or false and why.
+    function self.start(tier,role,kind)
         role=role or 'solo'
         if math.type(tier)~='integer' or tier<1 or tier>6 then return false,'the tier is a whole number from 1 to 6' end
         if not ROLE[role] then return false,'the role is solo, host or guest' end
+        if kind~=nil and kind~='raid' then return false,'the kind is raid or none' end
         local s=line()
         if t.phase~='idle' or native(s) then return false,BUSY end
         if o.off() then return false,'coop sp start: coop is off until the game restarts' end
@@ -140,7 +142,9 @@ function Run.new(o)
         -- Night Operation busy, an SBO lobby record open, an unpaid result: before EVE leaves SBO Xion for nothing.
         ok,why=o.economy.check(tier,role)
         if not ok then return false,why end
-        t={phase='idle',tier=tier,role=role,stage=entry.stage}
+        local run,rw=o.economy.run_id()
+        if not run then return false,rw end
+        t={phase='idle',tier=tier,role=role,kind=kind,stage=entry.stage,run=run}
         local me=o.me()
         if me and me.map==XION then
             -- SB's save does nothing in SBO Xion: the reload brings EVE to the co-op save's place first.
@@ -151,11 +155,11 @@ function Run.new(o)
             end
             t.phase='xion'
             return true,'Survival Protocol: tier '..tier..': EVE leaves SBO Xion for the co-op save, then the run '
-                ..'starts'
+                ..'starts',run
         end
         start_now()
         if t.phase~='start' then return false,t.why end
-        return true,'Survival Protocol: tier '..tier..': SB saves the co-op save, then EVE travels to the arena'
+        return true,'Survival Protocol: tier '..tier..': SB saves the co-op save, then EVE travels to the arena',run
     end
     -- coop sp back, and the page's "Leave the run": the way back now. True and what happens, or false and why.
     function self.back()

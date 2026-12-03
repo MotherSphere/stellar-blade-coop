@@ -9,10 +9,11 @@ local FINAL={15,20,25,30,35,60}
 local FACTOR={1,1.5,2,2.5,3,4}
 local BASE={colour=15,accessory=25,track=15}
 
--- result: {tier=1..6, waves=0..20, subboss=bool, final=bool, ended='clear'|'fail'|'quit'}
+-- result: {tier=1..6, waves=0..20, subboss=bool, final=bool, ended='clear'|'fail'|'quit', kind=nil|'raid'}. A raid
+-- run earns 0 here: world.raids pays it.
 function Rules.earned(result)
     local t=result.tier
-    if result.ended=='quit' or not WAVE[t] then return 0 end
+    if result.ended=='quit' or result.kind=='raid' or not WAVE[t] then return 0 end
     local n=result.waves*WAVE[t]
     if result.subboss then n=n+SUB[t] end
     if result.final then n=n+FINAL[t] end

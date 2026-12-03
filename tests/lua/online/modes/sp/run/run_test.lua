@@ -35,12 +35,16 @@ local function fake()
             if f.refuse then return false,f.refuse end
             return true
         end,
-        request=function(tier,role)
-            if f.refuse then return false,f.refuse end
+        run_id=function()
+            if f.noid then return nil,f.noid end
             f.n=f.n+1
-            f.request={run='run'..f.n,tier=tier,role=role}
-            event('request '..tier..' '..role)
-            return true,f.request.run
+            return 'run'..f.n
+        end,
+        request=function(tier,role,kind,run)
+            if f.refuse then return false,f.refuse end
+            f.request={run=run,tier=tier,role=role,kind=kind}
+            event('request '..tier..' '..role..(kind and ' '..kind or ''))
+            return true,run
         end,
         unrequest=function()
             if f.stuck and f.stuck>0 then
@@ -331,4 +335,35 @@ for _,s in ipairs({st({asks=3,verb='back',start='1',back='1',returned='1'}),st({
     f.run.tick()
     assert(phase(f)=='idle',s)
 end
+
+-- kind raid: start returns the run id, passed with kind to the request; the same id from SBO Xion, written later
+f=fake()
+f.run.tick()
+local id
+ok,why,id=f.run.start(2,'solo','raid')
+assert(ok and id=='run1' and f.request.run=='run1' and f.request.kind=='raid',tostring(id))
+events(f,'request 2 solo raid','ask sprun start 2 Stage_b')
+f=fake()
+f.me=XION
+f.run.tick()
+ok,why,id=f.run.start(1,'solo','raid')
+assert(ok and id=='run1' and f.request==nil and f.run.state().run=='run1',tostring(id))
+f.status=st({asks=1,verb='back',back='1',returned='1'})
+f.me=nil
+f.run.tick() -- the answer to sprun back
+f.run.tick() -- back on the co-op save: the start waits Run.SETTLE s
+assert(f.request==nil)
+f.now=Run.SETTLE f.run.tick()
+events(f,'ask sprun back','request 1 solo raid','ask sprun start 1 Stage_a')
+assert(f.request.run=='run1' and f.run.state().run=='run1')
+-- a start with no kind returns its run id too; a bad kind or no run id refuses, nothing asked
+f=fake()
+f.run.tick()
+ok,why,id=f.run.start(1)
+assert(ok and id=='run1' and f.request.kind==nil)
+f=fake()
+f.run.tick()
+refused('the kind is raid or none',1,'solo','boss')
+f.noid='Beta Seeds are paid and spent on a co-op save only'
+refused('co-op save only',1,'solo','raid')
 print('sp_run_test ok')

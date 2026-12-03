@@ -24,6 +24,11 @@ bad(with('ended','won'),'ended won')
 bad('','empty')
 bad(nil,'nil')
 bad('run=a\nversion=1\n','version not first')
+-- kind: none, or raid (a raid run, paid by world.raids); any other word refuses the file
+assert(r.kind==nil)
+assert(assert(C.result(full..'kind=raid\n')).kind=='raid')
+bad(full..'kind=boss\n','kind boss')
+bad(full..'kind=\n','kind empty')
 
 -- catalogue
 local cat='version=1\ncleared=1:3\ncleared=4:1\nitem=c1|1|colour|0|-|Colour 1\nitem=a2|2|accessory|0|a,b,c,d|Accessory 1\nitem=t3|3|track|1|-|Track 1\nitem=p4|4|prime|0|c1|Name | with bar\nitem=bad|9|colour|0|-|Nope\n'
@@ -80,6 +85,24 @@ assert(dup.skipped==1 and dup.world.tiers[1].hp==0.5)
 local wb=assert(C.catalogue(wl..'wboss=2|3|1.5|9|Boss B\nwboss=1|1|1|-|Boss A\nwboss=5|1|1|-|Five\nwboss=2|1|1|-|Again\n'))
 assert(wb.skipped==2 and wb.world.bosses[2].hp==3 and wb.world.bosses[2].effects[1]==9 and wb.world.bosses[2].name=='Boss B')
 assert(wb.world.bosses[1].name=='Boss A' and wb.world.bosses[3]==nil)
+-- raid lines: <tier>|<open>|<char id>|<spawn id>|<spawn index>|<hp rate>|<atk rate>|<name>, sorted by tier; a bad
+-- line or a second line of a tier is skipped; none gives an empty list
+assert(#k.raids==0 and #assert(C.catalogue(wl)).raids==0)
+local rl='version=1\nraid=4|0|123|0|0|50|0.5|Name | D\nraid=2|1|7|45|3|1.5|.25|Name B\n'
+local ra=assert(C.catalogue(rl..'raid=2|0|8|0|0|1|1|Again\n'))
+assert(#ra.raids==2 and ra.skipped==1,ra.skipped)
+local r2,r4=ra.raids[1],ra.raids[2]
+assert(r2.tier==2 and r2.open==true and r2.char==7 and r2.spawn==45 and r2.index==3 and r2.hp==1.5 and r2.atk==0.25
+    and r2.name=='Name B')
+assert(r4.tier==4 and r4.open==false and r4.char==123 and r4.spawn==0 and r4.index==0 and r4.hp==50
+    and r4.name=='Name | D')
+for _,b in ipairs({'raid=0|1|1|0|0|1|1|Zero','raid=7|1|1|0|0|1|1|Seven','raid=1|2|1|0|0|1|1|Open 2',
+    'raid=1|1|0|0|0|1|1|Char 0','raid=1|1|x|0|0|1|1|Char x','raid=1|1|1|-1|0|1|1|Minus','raid=1|1|1|0|1.5|1|1|Half',
+    'raid=1|1|1|0|0|50.5|1|Over','raid=1|1|1|0|0|1|-1|Minus atk','raid=1|1|1|0|0|inf|1|Inf','raid=1|1|1|0|0|1|1|',
+    'raid=1|1|1|0|0|1|1','raid=1|1|2147483648|0|0|1|1|Big'}) do
+    local c=assert(C.catalogue('version=1\n'..b..'\n'))
+    assert(#c.raids==0 and c.skipped==1,b)
+end
 -- unknown keys stay ignored
 assert(assert(C.catalogue(wl..'wfuture=1|2\n')).skipped==0)
 
@@ -116,5 +139,10 @@ for _,b in ipairs({{'run','a b'},{'steamid','x'},{'slot','5'},{'tier','0'},{'rol
     local v2,why=C.request((q:gsub(b[1]..'=[^\n]*',b[1]..'='..b[2])))
     assert(v2==nil and type(why)=='string' and why~='',b[1])
 end
+assert(rq.kind==nil and not q:find('kind=',1,true))
+-- kind=raid: written and read back; any other kind refuses
+local qr=C.request_text({run='r1',steamid='7656',slot=1,tier=3,role='solo',kind='raid'})
+assert(qr:find('\nkind=raid\n',1,true) and assert(C.request(qr)).kind=='raid')
+assert(C.request(q..'kind=boss\n')==nil)
 assert(C.request((q:gsub('tier=[^\n]*\n','')))==nil and C.request(nil)==nil and C.request('')==nil)
 print('contract_test ok')

@@ -62,6 +62,7 @@ local function result(t)
     for _,k in ipairs({'run','steamid','slot','tier','waves','subboss','final','ended','role','open'}) do
         out[#out+1]=k..'='..kv[k]
     end
+    if kv.kind then out[#out+1]='kind='..kv.kind end
     return table.concat(out,'\n')..'\n'
 end
 local f
@@ -559,4 +560,48 @@ f=fake()
 f.export=nil
 ok,said=f.e.world_pay('wt-1',3)
 assert(not ok and said:find('Night Operation is off',1,true),said)
+
+-- a raid result (kind=raid) pays 0 here: its ledger line is done, no notice; the next request is not held back
+f=fake()
+f.files[R]=result({kind='raid'})
+f.e.tick()
+assert(f.wallet==50 and #f.told==0 and f.files[L]=='pay r1 0 50 done\n',f.files[L])
+assert(f.e.request(3,'solo','raid'))
+
+-- run_id: a new run id of this save; request(tier, role, kind, run) writes kind=raid and that run id
+f=fake()
+local id1,id2=f.e.run_id(),f.e.run_id()
+assert(id1:find('^7656%-2%-%d+%-%d+$') and id2~=id1,id1)
+ok,run=f.e.request(2,'solo','raid',id1)
+assert(ok and run==id1 and f.files[Q]:find('\nrun='..id1..'\n',1,true) and f.files[Q]:find('\nkind=raid\n',1,true))
+assert(f.e.requested().kind=='raid')
+ok,run=f.e.request(2,'solo')
+assert(ok and run~=id1 and run~=id2 and not f.files[Q]:find('kind=',1,true))
+f.files[Q]=nil
+for _,bad in ipairs({'boss',1}) do
+    ok,said=f.e.request(2,'solo',bad)
+    assert(ok==false and said=='the kind is raid or none' and f.files[Q]==nil,tostring(said))
+end
+f.status='mod=x steamid=7656\n'
+local none,nw=f.e.run_id()
+assert(none==nil and nw=='Beta Seeds are paid and spent on a co-op save only',nw)
+
+-- raids: SP's raid lines from an SP with its SBO mode, read at most every 2 s; an empty list without raid lines
+f=fake()
+local rs
+rs,why=f.e.raids()
+assert(rs==nil and why=='no reward list yet: start Survival Protocol once',why)
+f.files[C]=CATALOGUE..TIERS
+f.now=2
+rs=assert(f.e.raids())
+assert(#rs==0)
+f.files[C]=CATALOGUE..TIERS..'raid=3|1|11|0|0|2|1|Name C\nraid=1|0|10|5|1|1|0|Name A\n'
+assert(#f.e.raids()==0,'Read again only after 2 s')
+f.now=4
+rs=f.e.raids()
+assert(#rs==2 and rs[1].tier==1 and rs[1].char==10 and rs[1].spawn==5 and rs[2].name=='Name C')
+f.files[C]=CATALOGUE..'raid=1|0|10|5|1|1|0|Name A\n'
+f.now=6
+rs,why=f.e.raids()
+assert(rs==nil and why==NO_SBO,why)
 print('economy_test ok')
