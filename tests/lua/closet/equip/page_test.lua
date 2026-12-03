@@ -1020,6 +1020,38 @@ return run('page', {
         p.tick()
         eq(sent[#sent], 'InfoDetail', 'the page keeps it') eq(#sent, 4)
     end,
+    -- Game check of ac43021d: the closet's glasses worn, SB's Face Decorations tile (LookButton2, SB's slot empty) kept
+    -- 'No equipped Face Decorations.' over the closet's text. SB's empty-slot layout ('UnEquipedDetail') under SB's
+    -- tile with a closet fit worn there gets SB's worn-item layout ('EquipedDetail'). SB's layout comes back when the
+    -- tile goes. SB's tile over a real item of SB's keeps SB's layout.
+    sbs_empty_tile_with_a_closet_fit_takes_the_worn_layout = function()
+        local p, s, L, _, _, B = make({FullOutfit = 'x'})
+        L.kind = nil
+        local W = s.W
+        W.inven.vis = 1
+        local PATH = '/Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C:EventNotification'
+        W.detail.GetClass = function() return F.obj('X', {GetFullName = function()
+            return 'WidgetBlueprintGeneratedClass /Game/UI/Equip/WB_DetailSelect.WB_DetailSelect_C' end}) end
+        local sent = {}
+        local function sb(name)
+            s.hooks[PATH](W.detail, {get = function() return {ToString = function() return name end} end})
+        end
+        function W.detail:EventNotification(name) sent[#sent + 1] = name; sb(name) end
+        function B.sb_tile() return B.sb_id end
+        p.tick()
+        sb('UnEquipedDetail') -- SB's empty slot focused.
+        B.sb_id = 'WB_Equip_LookButton1'; s.now = s.now + 0.1; p.tick()
+        same(sent, {'EquipedDetail'}, "the worn layout over SB's empty one") eq(W.title.t, 'X')
+        for _ = 1, 30 do s.now = s.now + 0.1; p.tick() end
+        eq(#sent, 1, 'idle: nothing more sent')
+        B.sb_id = nil; s.now = s.now + 0.1; p.tick()
+        eq(sent[#sent], 'UnEquipedDetail', "SB's layout back with the tile gone")
+        -- SB's tile on a real item of SB's: SB's own layout stays.
+        sb('EquipedDetail')
+        local n = #sent
+        B.sb_id = 'WB_Equip_LookButton1'; s.now = s.now + 0.1; p.tick()
+        eq(#sent, n, "SB's item layout kept") eq(W.title.t, 'X')
+    end,
     -- B32 (game check of ffff77e3): with the Presets tile focused, the console (F10) took the focus and gave it back;
     -- SB's 'No equipped Earrings.' stayed. Our give-back at the focus loss leaves the panel in SB's empty layout; SB's
     -- events come in any order: its empty layout and 'Refresh' before or after the focus comes back, an

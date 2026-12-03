@@ -1321,7 +1321,14 @@ function EquipPage.new(o)
             local m=menu()
             local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
             if not d then return end
-            if #stack==0 and not pace.lsent then lay.back(d,"SB's tile again",'B32') end
+            -- Game check of ac43021d: SB's empty Face Decorations tile kept 'No equipped Face Decorations.' over the
+            -- closet's glasses. SB's empty-slot layout takes SB's worn-item one (the closet's fit is worn there).
+            if #stack==0 and not pace.lsent then
+                lay.hook(d)
+                if lay.sb_layout()=='UnEquipedDetail' then
+                    lay.want(d,'EquipedDetail',"SB's empty tile with the closet's worn fit",'B32')
+                else lay.back(d,"SB's tile again",'B32') end
+            end
             if not (tile_on and List.holds(d,sbt,log)) then
                 List.detail(d,tile_detail,sbt,function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end,
                     'tile',log)

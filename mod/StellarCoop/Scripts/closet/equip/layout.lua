@@ -286,6 +286,8 @@ function Layout.new(o)
                 'Equipped badge found by its toggle)'):format(labels(e,i),labels(i,e)))
         end
     end
+    -- SB's last layout on the panel (a name of Layout.NAMES), or nil: none seen since the panel was hooked.
+    function self.sb_layout() return s.sb end
     -- true when the panel needs name sent (no engine call).
     function self.stale(name)
         return s.now~=name or s.touched and clock()>=(s.sent_at or -math.huge)+Layout.AGAIN
