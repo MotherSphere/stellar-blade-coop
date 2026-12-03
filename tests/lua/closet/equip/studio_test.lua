@@ -300,12 +300,14 @@ run('studio_test', {
         ok(f, 'the hair fit')
     end),
     -- Round 21 (run37c 19:21:55: 'warm fallback: 2 paths not in after 1.0 s: one load a frame', then passes of 59 and
-    -- 54 ms): a path not in memory after ASYNC_WAIT s with no package in memory is one its async load ended without.
-    -- It goes to Dress.GONE with no load on the game thread; the warm ends. A gone path is never asked again.
-    warm_keeps_a_path_its_async_load_ended_without_in_gone = done(function()
+    -- 54 ms): a path not in memory after ASYNC_WAIT s with no package in memory goes to Dress.LATE with no load on the
+    -- game thread; the warm ends. Review of round 21: that is no proof the game lacks it (a package still queued looks
+    -- the same). A later warm asks it again with no wait for it; once it is in, Dress.resolve finds it with no load.
+    warm_keeps_a_path_not_in_after_its_wait_in_late = done(function()
         local w = world()
         local Studio = require('closet.equip.studio')
         local Dress = require('closet.dress')
+        local kept = w.assets[HAIR]
         w.assets[HAIR] = nil
         local sync, asked = {}, 0
         LoadAsset = function(p) sync[#sync + 1] = p end
@@ -316,16 +318,22 @@ run('studio_test', {
         w.now = w.now + Studio.ASYNC_WAIT / 2
         eq(w.studio.warm('h.hair'), false) eq(#sync, 0, 'waiting')
         w.now = w.now + Studio.ASYNC_WAIT
-        eq(w.studio.warm('h.hair'), true, 'its async load ended without it: the warm ends')
-        eq(#sync, 0, 'no load on the game thread') eq(Dress.GONE[HAIR], true, 'kept in Dress.GONE')
-        eq(count(w, 'studio: a path its async load ended without goes to Dress.GONE: no load on the game thread '
-            .. '(round 21)'), 1)
-        ok(w.gone_said:find(HAIR .. ' is not in this game (its async load ended without it)', 1, true), 'its line')
-        eq(w.studio.warm('p.suit'), true) eq(w.studio.warm('h.hair'), true, 'warmed again')
-        eq(asked, 1, 'a gone path is never asked again') eq(#sync, 0)
+        eq(w.studio.warm('h.hair'), true, 'not in after its wait: the warm ends')
+        eq(#sync, 0, 'no load on the game thread') eq(Dress.LATE[HAIR], true, 'kept in Dress.LATE')
+        eq(Dress.GONE[HAIR], nil, 'never kept as not in this game')
+        eq(count(w, 'studio: a path not in after its async wait goes to Dress.LATE: found once it is in, never loaded '
+            .. 'on the game thread (round 21)'), 1)
+        ok(w.gone_said:find(HAIR .. ' not in after 1.5 s: found once it is in, never loaded on the game thread '
+            .. '(round 21)', 1, true), 'its line')
+        eq(Dress.resolve(HAIR), nil, 'not in: no load') eq(#sync, 0)
+        eq(w.studio.warm('p.suit'), true) eq(w.studio.warm('h.hair'), true, 'asked again, not waited for')
+        eq(asked, 2, 'asked again') eq(#sync, 0)
+        w.assets[HAIR] = kept -- The slow load comes in.
+        eq(Dress.resolve(HAIR), kept, 'a later find brings it back') eq(Dress.LATE[HAIR], nil, 'out of Dress.LATE')
+        eq(#sync, 0, 'never a load')
     end),
     -- Round 21: a path whose package is in memory with no object in it yet waits SLOW_WAIT s before it goes to
-    -- Dress.GONE (an empty package another load left); never a load.
+    -- Dress.LATE (an empty package another load left); never a load.
     warm_waits_longer_for_a_path_whose_package_is_in = done(function()
         local w = world()
         local Studio = require('closet.equip.studio')
@@ -339,9 +347,9 @@ run('studio_test', {
         w.studio.actor()
         eq(w.studio.warm('h.hair'), false)
         w.now = w.now + Studio.ASYNC_WAIT * 2
-        eq(w.studio.warm('h.hair'), false, 'its package in: waits on') eq(Dress.GONE[HAIR], nil)
+        eq(w.studio.warm('h.hair'), false, 'its package in: waits on') eq(Dress.LATE[HAIR], nil)
         w.now = w.now + Studio.SLOW_WAIT
-        eq(w.studio.warm('h.hair'), true, 'after SLOW_WAIT s: gone') eq(Dress.GONE[HAIR], true) eq(#sync, 0, 'no load')
+        eq(w.studio.warm('h.hair'), true, 'after SLOW_WAIT s: late') eq(Dress.LATE[HAIR], true) eq(#sync, 0, 'no load')
     end),
     -- Perf round 7 (run21: every BG3Hair warm waited ASYNC_WAIT s, then a 49 ms sync load): a pack names its AnimBP
     -- by the Blueprint's path, which a cooked package never holds; only its class '<path>_C' comes in. The warm asks
@@ -368,9 +376,9 @@ run('studio_test', {
         eq(count(w, 'warm fallback'), 0, 'no fallback')
         f.AnimationBP, f.PonyPhysics = nil, nil
     end),
-    -- Round 21: an anim class its async load ended without keeps its Blueprint's asset in Dress.GONE (closet/head/
-    -- wear.lua's class_of then neither looks it up nor loads it); nothing is loaded.
-    warm_keeps_a_gone_anim_class_by_its_blueprint = done(function()
+    -- Round 21: an anim class not in after its wait is kept in Dress.LATE by its class path (closet/head/wear.lua's
+    -- class_of then finds it, never loads it); nothing is loaded.
+    warm_keeps_a_late_anim_class_by_its_class_path = done(function()
         local w = world()
         local Studio = require('closet.equip.studio')
         local Dress = require('closet.dress')
@@ -386,8 +394,9 @@ run('studio_test', {
         w.now = w.now + Studio.ASYNC_WAIT * 2
         eq(w.studio.warm('h.hair'), true)
         same(sync, {}, 'no load')
-        eq(Dress.GONE['/Game/H/Hair_AnimBP.Hair_AnimBP'], true, "the class's Blueprint kept")
-        eq(Dress.GONE['/Game/H/Hair_AnimBP.Hair_AnimBP_C'], nil) eq(Dress.GONE[HAIR], true)
+        eq(Dress.LATE['/Game/H/Hair_AnimBP.Hair_AnimBP_C'], true, 'the class path kept')
+        eq(Dress.LATE['/Game/H/Hair_AnimBP.Hair_AnimBP'], nil) eq(Dress.LATE[HAIR], true)
+        eq(next(Dress.GONE), nil, 'nothing kept as not in this game')
         f.AnimationBP = nil
     end),
     -- Review of 26e4967e: SetSkeletalMesh never gets a mesh still loading. Round 21: a path in memory and still loading
@@ -407,7 +416,7 @@ run('studio_test', {
         w.now = w.now + Studio.ASYNC_WAIT * 2
         eq(w.studio.warm('h.hair'), false, 'still loading at the timeout: no wear')
         w.now = w.now + Studio.SLOW_WAIT * 2
-        eq(w.studio.warm('h.hair'), false, 'still loading: waits on') eq(require('closet.dress').GONE[HAIR], nil)
+        eq(w.studio.warm('h.hair'), false, 'still loading: waits on') eq(require('closet.dress').LATE[HAIR], nil)
         same(sync, {}, 'no load on the game thread')
         loading[HAIR] = nil
         eq(w.studio.warm('h.hair'), true) eq(w.studio.warmed('h.hair'), true)
@@ -666,7 +675,7 @@ run('studio_test', {
         f.Parameters = nil
     end),
     -- The options painter's route on the studio: a finish in memory is found with no load; a missing one is asked
-    -- async once and waited for. Round 21: past ASYNC_WAIT s with nothing in memory it answers 'gone'.
+    -- async once and waited for. Round 21: past ASYNC_WAIT s with nothing in memory it answers 'late'.
     the_studio_route_asks_a_finish_async_then_stops_waiting = done(function()
         local L = {tick = function() end, toggles = function() end}
         function L.painter(route) L.route = L.route or route; return function() return 0, false end, {} end
@@ -686,15 +695,15 @@ run('studio_test', {
         eq(L.route.ask(T6), true)
         w.now = w.now + Studio.ASYNC_WAIT * 2
         -- Round 21 (run37c 19:21:57: the options tick's load of a texture the game does not have, 112 ms): past its
-        -- wait with no object and no package in memory its async load ended without it: 'gone', kept in Dress.GONE.
-        same({L.route.ask(T6)}, {false, 'gone'}, 'after the wait: gone, never loaded in the paint')
-        eq(require('closet.dress').GONE[T6], true, 'kept in Dress.GONE')
+        -- wait with no object and no package in memory it is not in after its wait: 'late', kept in Dress.LATE.
+        same({L.route.ask(T6)}, {false, 'late'}, 'after the wait: late, never loaded in the paint')
+        eq(require('closet.dress').LATE[T6], true, 'kept in Dress.LATE') eq(require('closet.dress').GONE[T6], nil)
         -- SB's own mesh put back (own): its wait ends as before and the caller loads it.
         local OWN6 = '/Game/P/Own6.Own6'
         eq(L.route.ask(OWN6, true), true)
         w.now = w.now + Studio.ASYNC_WAIT * 2
         same({L.route.ask(OWN6, true)}, {false}, 'own: loaded by the caller')
-        eq(require('closet.dress').GONE[OWN6], nil, 'own: never gone')
+        eq(require('closet.dress').LATE[OWN6], nil, 'own: never late')
         -- Review of 1cd3c7b4: an ask found in, or past its wait, is dropped: a later unload is asked async again.
         w.assets[T] = nil
         eq(L.route.ask(T), true, 'found, then unloaded: asked again') same(asked, {T, T6, OWN6, T}, 'T asked twice')
@@ -713,7 +722,7 @@ run('studio_test', {
         eq(L.route.ask(T), true, 'asked')
         w.now = w.now + Studio.SLOW_WAIT * 2
         eq(L.route.find(T), nil, 'still loading: not found') eq(L.route.ask(T), true, 'waits on')
-        eq(require('closet.dress').GONE[T], nil, 'never gone')
+        eq(require('closet.dress').LATE[T], nil, 'never late')
         loading[T] = nil
         eq(L.route.find(T), w.assets[T], 'in')
     end),

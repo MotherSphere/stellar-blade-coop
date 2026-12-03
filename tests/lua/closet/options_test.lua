@@ -635,22 +635,42 @@ local tests = {
         end)
     end,
     -- Round 21 (run37c 19:21:57: 'not in after its async load: loaded in this frame' for a texture the game does not
-    -- have, in studio ticks of 112 and 110 ms): a finish the route says its async load ended without ('gone'), or one
-    -- in Dress.GONE (o.gone, with or without a route), is left out with no load.
-    a_gone_finish_is_left_out_with_no_load = function()
+    -- have, in studio ticks of 112 and 110 ms): a finish in Dress.GONE (o.gone, with or without a route) is left out
+    -- with no load. Review of round 21: one the route says is not in after its async wait ('late'), or one in
+    -- Dress.LATE (o.late) with no route, is left out of the paint with no load and nothing kept: a later paint finds it.
+    a_gone_or_late_finish_is_left_out_with_no_load = function()
         dyed_rig(function(r)
             local loads, gets = 0, 0
             LoadAsset = function() loads = loads + 1 end
             local get = HELPERS.GetAsset
             HELPERS.GetAsset = function(...) gets = gets + 1; return get(...) end
             textures['/Game/P/T0.T0'] = nil
-            local route = {find = function() return nil end, ask = function() return false, 'gone' end}
+            local here = {}
+            local route = {find = function(p) return here[p] end, ask = function() return false, 'late' end}
             local studio = component('Studio', {3, 4, 5})
-            local _, more = r.o.painter(route)({{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            local parts = {{c = studio, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}
+            local paint = r.o.painter(route)
+            local _, more = paint(parts, true)
             eq(more, false) eq(studio.mats[3].values.BaseColor, nil, 'left out') ok(studio.mats[3].values.Metallic)
             eq(loads, 0, 'no LoadAsset') eq(gets, 0, 'no GetAsset')
-            eq(count(r.log, 'options: /Game/P/T0.T0 left out with no load: its async load ended without it (round 21)'),
-                1)
+            local LATE_LINE = 'options: /Game/P/T0.T0 left out of this paint: not in after its async wait, found once '
+                .. 'it is in, never loaded on the game thread (round 21)'
+            eq(count(r.log, LATE_LINE), 1)
+            here['/Game/P/T0.T0'] = r.t0 -- Its slow load came in.
+            paint(parts, true)
+            eq(studio.mats[3].values.BaseColor, r.t0, 'nothing kept: a later paint finds it') eq(loads, 0) eq(gets, 0)
+            -- No route: a path in Dress.LATE is found through o.found (no load), left out until it is in.
+            local found = nil
+            local o3 = Options.new({store = r.store, dress = r.dress, late = {['/Game/P/T0.T0'] = true},
+                found = function() return found end, log = function(m) r.log[#r.log + 1] = m end})
+            local w3 = component('World3', {3, 4, 5})
+            local paint3 = o3.painter()
+            paint3({{c = w3, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(w3.mats[3].values.BaseColor, nil, 'no route: left out') eq(loads, 0) eq(gets, 0)
+            eq(count(r.log, LATE_LINE), 2, 'said once a painter')
+            found = r.t0
+            paint3({{c = w3, fit = 's', mesh = '/Game/P/V1.V1', slots = {}}}, true)
+            eq(w3.mats[3].values.BaseColor, r.t0, 'no route: found once in') eq(loads, 0) eq(gets, 0)
             local o2 = Options.new({store = r.store, dress = r.dress, gone = {['/Game/P/T0.T0'] = true},
                 log = function(m) r.log[#r.log + 1] = m end})
             local world = component('World', {3, 4, 5})

@@ -153,9 +153,11 @@ end
 local function class_of(path)
     local cls=path:match('_C$') and path or path..'_C'
     local bp=cls:sub(1,-3)
-    -- Round 21: a Blueprint in Dress.GONE (closet/equip/studio.lua's warm: its class's async load ended without it) is
-    -- never looked up or loaded again; three lookups of a class not in memory each walked and loaded before.
+    -- Round 21: a Blueprint in Dress.GONE (Dress.resolve's load found nothing) is never looked up or loaded again; three
+    -- lookups of a class not in memory each walked and loaded before. Review of round 21: a class not in after its
+    -- async wait (Dress.LATE, closet/equip/studio.lua's warm) is found once it is in (Dress.resolve), never loaded.
     if Dress.GONE[bp] then return nil end
+    if Dress.LATE[cls] then return resolve(cls,CLASS) end
     local c=resolve(cls,CLASS)
     if c then return c end
     pcall(LoadAsset,bp)

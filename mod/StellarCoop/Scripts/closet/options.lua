@@ -169,6 +169,9 @@ function Options.new(o)
     local names,textures={},{} -- FNames by text; finish textures by path (false: does not load).
     -- Round 21: closet/dress.lua's Dress.GONE (closet/wiring.lua gives it): paths the game does not have, never loaded.
     local gone=o.gone or {}
+    -- Review of round 21: closet/dress.lua's Dress.LATE and Dress.found (closet/wiring.lua gives them): paths not in
+    -- after their async wait, found with no load. late_said: their line said once a path.
+    local late,found_late,late_said=o.late or {},o.found or function() return nil end,{}
     local function fname(text)
         names[text]=names[text] or FName(text)
         return names[text]
@@ -269,23 +272,34 @@ function Options.new(o)
     -- A texture not in memory is then asked and left for a later paint (route.waiting); one still not in after the
     -- ask's wait is loaded here as before (said in the log).
     -- Round 21 (run37c 19:21:57: 'not in after its async load: loaded in this frame', then 'does not load' in studio
-    -- ticks of 112 and 110 ms): a path in Dress.GONE, or one the route says its async load ended without ('gone'), is
-    -- left out with no load.
+    -- ticks of 112 and 110 ms): a path in Dress.GONE is left out with no load. Review of round 21: one not in after its
+    -- async wait (the route's 'late', or in Dress.LATE: o.late, found with no load by o.found) is left out of this paint
+    -- with no load and nothing kept, so a later paint finds it once it is in.
     local function texture(path,route)
         local t=textures[path]
         if t==false then return nil end
         if t and U.valid(t) then return t end
         local found=route and route.find(path)
+        if not found and not route and late[path] then found=found_late(path) end
         local left=not found and gone[path] and 'it is in Dress.GONE'
-        if route and not found and not left then
-            local asked,why=route.ask(path)
+        local why=not found and late[path] and 'late'
+        if route and not found and not left and not why then
+            local asked
+            asked,why=route.ask(path)
             if asked then route.waiting=true; return nil end
-            if why=='gone' then left='its async load ended without it'
-            else log('options: '..tostring(path)..' not in after its async load: loaded in this frame') end
+            if why~='late' then log('options: '..tostring(path)..' not in after its async load: loaded in this frame') end
         end
         if left then
             textures[path]=false
             log('options: '..tostring(path)..' left out with no load: '..left..' (round 21)')
+            return nil
+        end
+        if why=='late' then
+            if not late_said[path] then
+                late_said[path]=true
+                log('options: '..tostring(path)..' left out of this paint: not in after its async wait, found once '
+                    ..'it is in, never loaded on the game thread (round 21)')
+            end
             return nil
         end
         local ok,got=pcall(function()

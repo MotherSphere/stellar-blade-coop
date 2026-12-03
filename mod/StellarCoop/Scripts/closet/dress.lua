@@ -84,17 +84,39 @@ local gone=Dress.GONE
 -- The module's own lines (resolve's 'is not in this game'): closet/wiring.lua sets it to main.lua's masking print
 -- (review of round 16: the global print skipped it). Until then they are dropped.
 Dress.log=function() end
--- Round 21 (run37c 19:21:55-57: two textures of AiK_CH48_8866 the game does not have, loaded on the game thread in 54
--- to 112 ms passes after their async load): path kept in Dress.GONE with one line (why: how it was found missing).
--- closet/equip/studio.lua calls it for a path its async load ended without (its comment has the engine's route).
+-- Round 21: path kept in Dress.GONE with one line (why: how it was found missing).
 function Dress.missing(path,why)
     if gone[path] then return end
     gone[path]=true
     Dress.log('dress: '..path..' is not in this game'..(why and ' ('..why..')' or '')
         ..': no load asks it again this Lua load (perf round 15)')
 end
+-- Review of round 21 (run37c 19:21:55-57: two textures of AiK_CH48_8866 loaded on the game thread in 54 to 112 ms
+-- passes after their async load): paths not in after their async load's wait (closet/equip/studio.lua's Studio.late:
+-- the warm, the options route, closet/wiring.lua's look_preload). The wait is no proof the game lacks them: a package
+-- the zen loader has is only queued in that call (SBO_Zen_LoadPackage 0x1429bfbd0: a 0x40 request at +0x48, no
+-- package object), so a real one behind other loads looks the same. Dress.resolve finds such a path (Dress.found) and
+-- never loads it on the game thread; once found it leaves the table.
+Dress.LATE={}
+local late=Dress.LATE
+function Dress.late(path,s)
+    if late[path] or gone[path] then return end
+    late[path]=true
+    Dress.log(('dress: %s not in after %.1f s: found once it is in, never loaded on the game thread (round 21)')
+        :format(path,s))
+end
+-- The object at path while it is in memory, never a load: core/unreal.lua's object_at (FSoftObjectPath::ResolveObject
+-- 0x142b82f40: a name-hash find, no walk) once proven, else StaticFindObject. A path found leaves Dress.LATE.
+function Dress.found(path)
+    local ok,x,proven=pcall(function() return U.object_at(path,U.controller()) end)
+    if not (ok and proven~=nil) then x=StaticFindObject(path) end
+    x=valid(x)
+    if x then late[path]=nil end
+    return x
+end
 local function resolve(path,cold)
     if gone[path] then return nil end
+    if late[path] then return Dress.found(path) end
     local o=not cold and valid(StaticFindObject(path))
     if o then return o end
     if type(LoadAsset)=='function' then
@@ -135,7 +157,7 @@ local skeleton_said=false -- Round 21: usable's skip of the LoadAsset said once 
 -- catches. Copy of online/partner/puppet.lua's guard. A third value names a skeleton put on it (Dress.SKELETONS).
 local function usable(path)
     local mesh=resolve(path)
-    if not mesh then return nil,path..' not found' end
+    if not mesh then return nil,path..(late[path] and ' not in after its async load' or ' not found') end
     local ok,skeleton=pcall(function() return mesh.Skeleton end)
     local meant=Dress.SKELETONS[path]
     -- Round 21 (run37a 19:18:42.20: 'Asset loaded' in the restore's head frame for the Bayonetta Earrings, preloaded
@@ -997,9 +1019,11 @@ function Dress.new(o)
         if installed_cache[path]==nil and (skeleton_at[path] or 0)<=os.clock() then
             local mesh,why,fixed=usable(path)
             if fixed then log(fixed) end
-            local again=not mesh and tostring(why):find('has no skeleton',1,true)~=nil
+            local skeleton=not mesh and tostring(why):find('has no skeleton',1,true)~=nil
+            -- Review of round 21: a mesh in Dress.LATE is asked again too, never kept as not loading.
+            local again=skeleton or not mesh and late[path]==true
             if again then skeleton_at[path]=os.clock()+Dress.RETRY else installed_cache[path]=mesh~=nil end
-            broken[path]=again or nil
+            broken[path]=skeleton or nil
             if not mesh and not said[path] then said[path]=true; log(what(tostring(why))) end
             if again then return false end
         end

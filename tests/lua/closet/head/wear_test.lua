@@ -342,6 +342,7 @@ local function world(o)
     -- Each world's fakes have their own assets: the paths closet/dress.lua kept as gone go with the last one.
     local Dress = require('closet.dress')
     for p in pairs(Dress.GONE) do Dress.GONE[p] = nil end
+    for p in pairs(Dress.LATE) do Dress.LATE[p] = nil end
     Dress.log = function() end
     local w = {logs = {}, now = 0, paused = false, told = {}}
     w.eve = eve_of('EVE_1', o)
@@ -659,8 +660,27 @@ local tests = {
         ok(good, why)
     end,
 
-    -- Round 21: an AnimBP whose Blueprint is in Dress.GONE (closet/equip/studio.lua's warm: its class's async load ended
-    -- without it) is neither looked up nor loaded: the hair is not worn, said as before.
+    -- Review of round 21: an AnimBP class in Dress.LATE (closet/equip/studio.lua's warm: not in after its async wait) is
+    -- found once it is in, never loaded: not in, the hair is not worn, said as before; in, it is worn with no load.
+    a_late_animbp_is_found_never_loaded = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        Dress.LATE[ph_anim.at_path] = true
+        assets[ph_anim.at_path] = nil
+        local loads, load = {}, LoadAsset
+        LoadAsset = function(path) loads[#loads + 1] = path; return load(path) end
+        local good, why = w.wear({hair('p.hair')})
+        eq(good, nil) ok(tostring(why):find('PH_BP is missing on this PC', 1, true), why)
+        same(loads, {}, 'not in: no load')
+        assets[ph_anim.at_path] = ph_anim -- Its async load came in.
+        good, why = w.wear({hair('p.hair')})
+        LoadAsset = load
+        ok(good, why) same(loads, {}, 'found: no load') eq(Dress.LATE[ph_anim.at_path], nil, 'out of Dress.LATE')
+        assets[ph_anim.at_path] = nil
+    end,
+
+    -- Round 21: an AnimBP whose Blueprint is in Dress.GONE (Dress.resolve's load found nothing) is neither looked up nor
+    -- loaded: the hair is not worn, said as before.
     a_gone_animbp_is_never_loaded = function()
         local w = world()
         local Dress = require('closet.dress')

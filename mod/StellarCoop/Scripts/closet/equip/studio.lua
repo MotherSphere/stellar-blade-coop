@@ -72,10 +72,22 @@ Studio.ASYNC_WAIT=1.0
 --   and SBO_LoadAssetAction_OnLoaded 0x1442c0010 answers FSoftObjectPath::ResolveObject: a find of the path, the
 --   same find Studio.object makes. So such a path's async load ends without its object at once.
 -- The closet cannot see the action's end (no callback is bound; a paused world skips it). It reads the find: a path
--- in memory waits until it is loaded through (the loader ends a package it took). A path not in memory after
--- ASYNC_WAIT s whose package is not in memory either is one its async load ended without: Dress.missing keeps it in
--- Dress.GONE. A package in memory with no object in it waits SLOW_WAIT s, then the same.
+-- in memory waits until it is loaded through (the loader ends a package it took). Review of round 21: that is no proof
+-- the game lacks a path. SBO_Zen_LoadPackage only queues a package it has (a 0x40 request at +0x48, no package object
+-- in that call), so one behind other loads (fast row browsing, the stock preload at a world entry, a slow disk) has no
+-- object and no package either. Studio.late below: a path not in memory after ASYNC_WAIT s whose package is not in
+-- memory either, or whose package is in with no object after SLOW_WAIT s, goes to Dress.LATE. A later find brings it
+-- back (Dress.resolve, the route's find); nothing loads it on the game thread.
 Studio.SLOW_WAIT=5.0
+-- Whether p, asked async took s ago, is not in after its wait (find: a lookup with no load). Kept in Dress.LATE then.
+-- A path already there and not in memory answers true at once: asked again, it is not waited for.
+function Studio.late(p,took,find)
+    local known=Dress.LATE[p]
+    if not known and took<Studio.ASYNC_WAIT or find(p) then return false end
+    if not known and took<Studio.SLOW_WAIT and find(p:match('^[^.]+')) then return false end
+    Dress.late(p,took)
+    return true
+end
 local KISMET='/Script/Engine.Default__KismetSystemLibrary'
 -- One async load of path asked with the studio actor as world context and callback target (UFunction params
 -- WorldContextObject, Asset, OnLoaded, LatentInfo). Raises when UE4SS cannot make the call.
@@ -655,16 +667,15 @@ function Studio.new(o)
     local async=nil -- The async warm going on: {t0, n}, or nil.
     -- Round 21: the key Dress.GONE keeps for p (an anim class: its Blueprint's asset, closet/head/wear.lua's class_of).
     local function gone_key(p) return p:match('_C$') and p:sub(1,-3) or p end
-    -- Round 21: whether p, asked async took s ago, is a path its async load ended without (Studio.SLOW_WAIT above):
-    -- kept in Dress.GONE then. One line a Lua load.
-    local missing_said=false
-    local function missing(p,took)
-        if took<Studio.ASYNC_WAIT or object(p) then return false end
-        if took<Studio.SLOW_WAIT and object(p:match('^[^.]+')) then return false end
-        Dress.missing(gone_key(p),'its async load ended without it')
-        if not missing_said then
-            missing_said=true
-            log('studio: a path its async load ended without goes to Dress.GONE: no load on the game thread (round 21)')
+    -- Round 21: whether p, asked async took s ago, is not in after its wait (Studio.late above, kept in Dress.LATE by
+    -- the path asked: an anim class by its '_C' path, as closet/head/wear.lua's class_of finds it). One line a Lua load.
+    local late_said=false
+    local function late(p,took)
+        if not Studio.late(p,took,object) then return false end
+        if not late_said then
+            late_said=true
+            log('studio: a path not in after its async wait goes to Dress.LATE: found once it is in, never loaded on '
+                ..'the game thread (round 21)')
         end
         return true
     end
@@ -689,9 +700,9 @@ function Studio.new(o)
     -- context) and waited for; no studio, async off or a raise: not waited for (loaded in the paint).
     -- Review of 1cd3c7b4: an ask is dropped once its path is found or its wait is out, so a later unload (a second
     -- Hair Salon trip of the same Lua load) is asked async again instead of loaded synchronously.
-    -- Round 21: a finish waits while it is in memory and still loading; one its async load ended without (missing
-    -- above) answers false, 'gone': the caller leaves it out with no load. own (SB's own mesh put back, a cooked asset
-    -- the game has): its wait is ASYNC_WAIT s as before, then the caller loads it.
+    -- Round 21: a finish waits while it is in memory and still loading; one not in after its wait (late above) answers
+    -- false, 'late': the caller leaves it out with no load and keeps nothing (a later find brings it back). own (SB's
+    -- own mesh put back, a cooked asset the game has): its wait is ASYNC_WAIT s as before, then the caller loads it.
     local route_asked={}
     function route.find(p)
         if loaded(p)==false then return nil end
@@ -703,10 +714,10 @@ function Studio.new(o)
         local t=route_asked[p]
         if t then
             local took=clock()-t
-            if own and took<Studio.ASYNC_WAIT or not own and not missing(p,took) then return true end
+            if own and took<Studio.ASYNC_WAIT or not own and not late(p,took) then return true end
             route_asked[p]=nil
             if own then return false end
-            return false,'gone'
+            return false,'late'
         end
         local a=not async_off and live()
         if not a then return false end
@@ -720,7 +731,9 @@ function Studio.new(o)
             warm_fit,warm_paths,warm_i,async=fit,{},1,nil
             local f=(o.fits or Fits).get(fit)
             local added={}
-            local function add(p) -- Round 21: a path in Dress.GONE is never asked again.
+            -- Round 21: a path in Dress.GONE is never asked again. One in Dress.LATE is (a slow one, or one freed since)
+            -- with no wait for it (Studio.late).
+            local function add(p)
                 if type(p)=='string' and p~='' and not added[p] and not Dress.GONE[gone_key(p)] then
                     added[p]=true
                     warm_paths[#warm_paths+1]=p
@@ -761,11 +774,11 @@ function Studio.new(o)
             end
         end
         if async then
-            -- Round 21: no load on the game thread after the asks. Each path waits until it is loaded through or is one
-            -- its async load ended without (missing above); a path still loading waits on, never loaded here.
+            -- Round 21: no load on the game thread after the asks. Each path waits until it is loaded through or is not
+            -- in after its wait (late above); a path still loading waits on, never loaded here.
             local took,all=clock()-async.t0,true
             for _,p in ipairs(warm_paths) do
-                if all and not Dress.GONE[gone_key(p)] and not loaded(p) and not missing(p,took) then all=false end
+                if all and not Dress.GONE[gone_key(p)] and not loaded(p) and not late(p,took) then all=false end
             end
             if not all then return false end
             log(('studio: warm async done in %.0f ms (%d paths)'):format(took*1000,async.n))

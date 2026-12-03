@@ -923,6 +923,30 @@ local tests = {
         for _, line in ipairs(w.log) do if line:find('has no skeleton', 1, true) then said = said + 1 end end
         ok(said <= 1, 'said once')
     end,
+    -- Review of round 21: a mesh in Dress.LATE (not in after its async wait: no proof the game lacks it) is found, never
+    -- loaded and never kept as not loading. Asked again RETRY s later, its row unlocks once it is in.
+    a_late_mesh_is_found_never_loaded_never_locked = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        local retry = Dress.RETRY
+        Dress.RETRY = 0
+        local kept = w.assets[KS]
+        w.assets[KS] = nil
+        Dress.late(KS, 1)
+        ok(w.gone_said:find('dress: ' .. KS .. ' not in after 1.0 s: found once it is in, never loaded on the game '
+            .. 'thread (round 21)', 1, true), 'its line')
+        local loads = {}
+        LoadAsset = function(p) loads[#loads + 1] = p end
+        ok(not w.d.installed('AiK_CH46_xSH_14462'), 'not in: locked for now')
+        same(loads, {}, 'no load') eq(Dress.GONE[KS], nil, 'never kept as not in this game')
+        ok(not w.d.broken('AiK_CH46_xSH_14462'), 'not a broken skeleton')
+        w.assets[KS] = kept -- Its async load came in.
+        local now = w.d.installed('AiK_CH46_xSH_14462')
+        Dress.RETRY = retry
+        ok(now, 'asked again: found, unlocked') same(loads, {}, 'still no load')
+        eq(Dress.LATE[KS], nil, 'out of Dress.LATE')
+        LoadAsset = function() end
+    end,
     a_mesh_found_half_loaded_is_loaded_whole = function()
         -- In game the Succubus Horns were found in memory with their Skeleton not valid: a LoadAsset of the mesh
         -- loads it whole (its skeleton with it).
