@@ -1394,6 +1394,24 @@ local tests = {
         d3.tick()
         ok(logged(w, 'worn again: AiK_CH27_14595:Chest'), 'no route: worn at once')
     end,
+    -- Perf round 18 (run35a 'restore 27.0', run35d 'restore 40.0' on the title: its first call began the pack read):
+    -- with o.world false (the title screen) the restore reads nothing, asks no catalogue and wears nothing; in a world
+    -- it wears the kept look.
+    the_restore_waits_for_a_world = function()
+        local w = world()
+        assert(w.d.wear(A))
+        local in_world, asked = false, 0
+        local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+            clock = function() return w.now end, world = function() return in_world end,
+            packs = function() asked = asked + 1; return true end})
+        w.eve.Mesh:SetSkeletalMesh(w.assets[OWN])
+        for _ = 1, 3 do d2.restore(); d2.tick(); w.now = w.now + 1.01 end
+        eq(asked, 0, 'no catalogue asked at the title') eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'nothing worn')
+        eq(count_of(w, 'restore: waits for a world (perf round 18)'), 1, 'said once')
+        in_world = true
+        d2.restore()
+        ok(asked > 0, 'the catalogue asked in a world') eq(w.eve.Mesh.SkeletalMesh.path, KS, 'the kept look worn')
+    end,
     -- Perf round 15 (review of run34's restore pass): a path the game does not have is kept as gone for the Lua load.
     -- No synchronous load asks it again (each ask was a walk, a LoadAsset and a walk again), one line says it. A class
     -- path (_C) is asked each time: its Blueprint may load since.

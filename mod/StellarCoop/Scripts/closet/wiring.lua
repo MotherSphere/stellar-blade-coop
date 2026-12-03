@@ -80,6 +80,9 @@ local look_preload -- Below: the restore's async preload of the kept look (perf 
 -- it again inside the pass: frames counts the first, so both calls of a frame read one number (the dress's o.frame, the
 -- head part's too).
 local frames=0
+-- Perf round 18: a game world loaded (our HUD may show: never at the title screen). The restore and the world comrades'
+-- walks wait for one.
+local function in_world() return M.hud_shown==true end
 local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     preload=function(paths,what) if look_preload then return look_preload(paths,what) end end, -- Perf round 15.
     frame=function() return frames end, -- Perf round 18: its held.
@@ -88,7 +91,7 @@ local head=require('closet.head.wear').new({log=function(m) print('[StellarCoop]
     tell=function(build) if M.tell then M.tell(build) end end})
 M.closet=require('closet.dress').new({
     preload=function(paths,what) if look_preload then return look_preload(paths,what) end end,
-    frame=function() return frames end,
+    frame=function() return frames end,world=in_world,
     log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,
     store=M.link and M.link.store('coop-closet.txt'),paused=paused,
     packs=function(wait) return M.closet_packs.once(wait) end,toggles=function() return M.closet_options.toggles() end,head=head,
@@ -170,7 +173,6 @@ local world_characters=ComradeWorld.characters(closet_pass)
 -- Perf round 18 (run35d: 'lily world 72.0, adam world 25.0, drone world 6.0' in one pass): one comrade's walk a pass,
 -- none outside a world (run35a: 'lily: a world walk took 17.0 ms' on the title).
 local world_turn=ComradeWorld.turns(closet_pass)
-local function in_world() return M.hud_shown==true end
 local world_parts={} -- {timer part, guard name, comrade world} in Comrades.KINDS order (no string made a pass).
 for _,k in ipairs(Comrades.KINDS) do
     comrade_worlds[k]=ComradeWorld.new({kind=k,log=function(m) print('[StellarCoop][CL] '..tostring(m)..'\n') end,

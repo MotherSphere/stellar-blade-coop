@@ -647,6 +647,7 @@ local tests = {
         end
         eq(type(given.world_pass), 'function', 'walked once a closet pass')
         eq(given.turn_pass, given.world_pass, 'one turn a closet pass')
+        eq(given.dress.world, given.worlds.lily.world, "perf round 18: the dress's restore waits for a world too")
         given.studio.sb_mesh('adam', '/Game/A/Adam.Adam') given.studio.sb_mesh('eve', '/Game/E/E.E')
         eq(given.learnt, 'adam=/Game/A/Adam.Adam ', "the studio's costume reaches the world Adam only")
         -- Each comrade (closet/equip/comrades.lua) has a palette of its own on the studio: never EVE's, never another's.

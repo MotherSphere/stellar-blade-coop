@@ -463,7 +463,8 @@ end
 -- Equipment page's studio dress passes the studio actor and its Mesh_Body, with watch=false (no watchdog in tick) and
 -- parts=false (no added meshes: a plan's added outfits are left out, said once). o.unpaint (or nil): called before her
 -- own look is read for a wear (closet/tints.lua's world stock paint gives SB's materials back). o.frame (or nil): a
--- number that changes once a frame (closet/wiring.lua's): the restore's stages then take a frame each.
+-- number that changes once a frame (closet/wiring.lua's): the restore's stages then take a frame each. o.world (or
+-- nil): false while no game world is loaded (the title screen): the restore waits.
 function Dress.new(o)
     local log=o.log
     local her=o.her or her
@@ -496,6 +497,7 @@ function Dress.new(o)
     local stage_at,undone,head_on=nil,false,false
     -- Perf round 18: the restore's wear stopped before its body (apply's split): {run, plan} for the next frame, or nil.
     local body_due=nil
+    local world_said=false -- Perf round 18: the restore's wait for a world said.
     -- Perf round 15: the watchdog's mix again waiting for its preload ({plan, choices, kept, of=state, step,
     -- headed}), or nil.
     local again=nil
@@ -1136,6 +1138,13 @@ function Dress.new(o)
         if restored then return end
         local f=kept_fields()
         if #f==0 then restored=true; return end
+        -- Perf round 18 (run35a 16:08:59 'restore 27.0', run35d 16:28:36 'restore 40.0' on the title): the title's EVE
+        -- is no world's (o.world: closet/wiring.lua's M.hud_shown). Nothing is read for the restore before a world:
+        -- its first call there began the pack read (closet-index.txt, 1.3 MB) in the restore's part.
+        if o.world and not o.world() then
+            if not world_said then world_said=true; log('restore: waits for a world (perf round 18)') end
+            return
+        end
         if paused() then return end
         local found,eve=pcall(her)
         if not (found and eve) then return end
