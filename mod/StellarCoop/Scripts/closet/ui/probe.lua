@@ -922,7 +922,12 @@ Probe.TESTS['11']={timeout=120,steps={
                         local fields={}
                         pcall(function() rs:ForEachProperty(function(p) fields[#fields+1]=text(p:GetFName()) end) end)
                         local rows=0
-                        rows_of(t,function() rows=rows+1; return rows<=80 end,function(row_name,row)
+                        -- SB's key image table: every row of a pad platform (its first 80 rows are the keyboard's).
+                        local keyimg=tname:find('UIKeyImageAssetTable',1,true)
+                        rows_of(t,function(row_name)
+                            if keyimg then return not row_name:find('_StandardKeyboard_',1,true) end
+                            rows=rows+1; return rows<=80
+                        end,function(row_name,row)
                             local out={}
                             for _,f in ipairs(fields) do out[#out+1]=f..'='..field(row,f) end
                             ctx.log('NOTE 11 row '..row_name..' '..table.concat(out,' '))
