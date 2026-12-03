@@ -1675,6 +1675,27 @@ run('studio_test', {
         ok(w.studio.show(SUIT_LOOK))
         eq(count(w, 'pieces of p.suit'), 1) eq(#w.sets, sets)
     end),
+    -- Game check of ca0b5a4d: 'coop closet option <fit> toggle 3 off' typed while the Equipment page showed hid the
+    -- jacket on EVE in the world. The studio body kept it until the next page press (no show call). A toggle change
+    -- now shows at the studio's next tick (options.changes() wakes a full tick), with no wear.
+    a_toggle_change_with_no_show_shows_at_the_next_tick = done(function()
+        local map, changes = {}, 0
+        local w = world({toggles = function() return map end})
+        w.L.options.changes = function() return changes end
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 3 do w.studio.tick() end
+        local sets = #w.sets
+        map, changes = {['p.suit'] = {[1] = false}}, 1
+        w.studio.tick()
+        eq(w.s1.MeshBody.hidden['0:1'], true, 'the section turned off hidden with no show')
+        eq(count(w, 'pieces of p.suit'), 1, 'not worn again')
+        eq(#w.sets, sets, 'no SetSkeletalMesh')
+        map, changes = {}, 2
+        w.studio.tick()
+        eq(w.s1.MeshBody.hidden['0:1'], nil, 'shown again')
+        ok(w.studio.show(SUIT_LOOK)) -- The page's show after the tick finds nothing to show again.
+        eq(count(w, 'pieces of p.suit'), 1)
+    end),
     -- A variant pick of the look shown puts the look on again (dress.again): no wear, the variant's mesh on.
     the_same_look_with_a_variant_change_puts_it_on_again = done(function()
         local V2 = '/Game/P/V2.V2'

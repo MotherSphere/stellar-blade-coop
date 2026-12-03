@@ -605,7 +605,7 @@ function Studio.new(o)
     -- (dress.again), a colour or number step changes nothing here (options.changes() is in the quiet values: the
     -- painters repaint).
     local worn_look=nil
-    local function look_of(c,words)
+    local function worn_of(c,words)
         local f=o.fits or Fits
         local out={words=words,fits={},toggles={}}
         for _,x in ipairs(c) do out.fits[x.fit],out.toggles[x.fit]=f.get(x.fit),Dress.copy_toggles(toggles_of(x.fit)) end
@@ -638,6 +638,28 @@ function Studio.new(o)
         end
         return true,'studio: the same look'
     end
+    -- Game check of ca0b5a4d: 'coop closet option <fit> toggle 3 off' typed while the Equipment page showed hid the
+    -- jacket on EVE in the world. The studio body kept it until the next page press, since only show() compared the
+    -- look. A full tick (options.changes() is in the quiet values) now compares too. No table is made unless a fit's
+    -- table or toggles moved.
+    local moved_said=false
+    local function look_moved()
+        if not (worn_look and choices and dress.plan()) then return end
+        local f=o.fits or Fits
+        local moved=false
+        for _,x in ipairs(choices) do
+            moved=moved or f.get(x.fit)~=worn_look.fits[x.fit]
+                or not Dress.same_toggles(toggles_of(x.fit),worn_look.toggles[x.fit])
+        end
+        if not moved then return end
+        local now=worn_of(choices,worn_look.words)
+        if not show_again(worn_look,now) then return end -- worn_look kept: the next full tick or show tries again.
+        worn_look=now
+        if not moved_said then
+            moved_said=true
+            log('studio: a toggle or variant set with no page press shows at the next tick (game check of ca0b5a4d)')
+        end
+    end
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found). With SPLIT a first look (no plan) answers
@@ -663,7 +685,7 @@ function Studio.new(o)
         pcall(sb_body,actor,true) -- SB's suit read before ours goes on.
         seen_all=true -- Perf round 5: every watched mesh read at the next tick.
         local words=Dress.words(c)
-        local was,now=worn_look,look_of(c,words)
+        local was,now=worn_look,worn_of(c,words)
         worn_look=nil -- Kept again once the look is on (or waits for the ticks).
         if was and was.words==words and choices and dress.plan() then
             local ok,why=show_again(was,now)
@@ -935,6 +957,7 @@ function Studio.new(o)
             local sig=look_of(a)
             if sig~=look_sig then look_sig=sig; scan_actor(a,'look') end
         end
+        look_moved()
         -- EVE's wear on a tick of its own (SPLIT): the comrades wait for the next tick.
         -- A wear that failed (no plan) leaves the tick to the comrades, as before the split: EVE's tick is not run twice.
         local eve=nil
