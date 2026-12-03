@@ -1691,7 +1691,7 @@ run('studio_test', {
         eq(path(w.s1.MeshBody), V2, 'the variant on')
         eq(count(w, 'pieces of p.suit'), 1, 'put on again, not worn')
     end),
-    -- Another look still wears, and the same look after SB's own look (show(nil)) wears again.
+    -- Another look still wears. The same look after SB's own look (show(nil)) wears again too.
     a_new_look_still_wears = done(function()
         local w = world()
         ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
