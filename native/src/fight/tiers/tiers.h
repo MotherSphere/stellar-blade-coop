@@ -154,14 +154,19 @@ public:
   Rng rng;
   bool boss_hp = false; // the boss MaxHP raise: off until game test 6 shows percent HP triggers (G3)
 
-  // `tiers set <n> ...`; false for n outside 1-6.
+  // `tiers set <n> ...`; false for n outside 1-6, a rate outside 0-10 (NaN too) or a negative effect id.
   bool set(int n, const Line &l) {
-    if (n < 1 || n > 6)
+    if (n < 1 || n > 6 || !(l.hp >= 0 && l.hp <= 10) || !(l.atk >= 0 && l.atk <= 10))
       return false;
+    for (const int32_t id : l.effects)
+      if (id < 0)
+        return false;
     lines_[size_t(n - 1)] = l;
     lines_[size_t(n - 1)].set = true;
     return true;
   }
+  // Drops every line: Lua sends this before each full group of `tiers set`, so a tier SP no longer marks open stops.
+  void reset_lines() { lines_ = {}; }
   void force(uint8_t f) { force_ = f <= kForceBoss ? f : kForceNone; }
   // A map change (the arm generation moved): no actor of the old map counts.
   void clear() { seen_.clear(), kept_.clear(); }
@@ -185,7 +190,7 @@ public:
         continue;
       if (!alive(a.life) && !gone(a.life))
         continue; // not made yet: look again next census
-      seen_[a.guid] = false;
+      seen_[a.guid] = gone(a.life); // seen dead at first sight: it rolls when it comes back alive
       if (gone(a.life) || a.pending || a.controlled || a.player || a.spawn_id == 0 || !a.row.found)
         continue;
       uint8_t tier = 0;
@@ -199,7 +204,8 @@ public:
           tier = force_;
         else
           tier = roll(rng);
-        force_ = kForceNone;
+        if (tier != 0)
+          force_ = kForceNone; // force boss with no boss line waits for one
       }
       if (tier == 0 || kept(a.guid))
         continue;

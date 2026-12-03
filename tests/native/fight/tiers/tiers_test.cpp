@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 // SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 // World tiers' decisions on the build machine: the spawn row read from fake memory, the roll's odds over a fixed seed,
-// who rolls and who is skipped, the boss swap, one raise per GUID, the kill watch and the kill ring. Neutral numbers.
+// who rolls and who is skipped, the boss swap, one raise per GUID, the line checks and reset, the kill watch and the
+// kill ring. Neutral numbers.
 #include "fight/tiers/tiers.h"
 
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <map>
 
 using namespace coop::fight::tiers;
@@ -193,6 +195,44 @@ int main() {
     assert(t.census({boss(1, 9)}, true, hp100).size() == 1);
     assert(t.seen() == 1 && t.raised() == 2);
   }
+  { // pooled_dead_first: a GUID whose first census finds it dead rolls when it comes back alive.
+    Tiers t = armed();
+    Actor d = monster(1);
+    d.life = 3;
+    assert(t.census({d}, true, hp100).empty() && t.seen() == 1);
+    t.force(1);
+    assert(t.census({monster(1)}, true, hp100).size() == 1);
+  }
+  { // kept_once: a kept actor seen dead, then alive again before watch() runs, is not raised a second time.
+    Tiers t = armed();
+    t.force(1);
+    assert(t.census({monster(1)}, true, hp100).size() == 1);
+    Actor d = monster(1);
+    d.life = 3;
+    assert(t.census({d}, true, hp100).empty());
+    t.force(1);
+    assert(t.census({monster(1)}, true, hp100).empty());
+    assert(t.kept() == 1 && t.raised() == 1);
+  }
+  { // reset_lines: dropped lines no longer count; a boss gets the highest boss line set after the reset.
+    Tiers t = armed();
+    t.set(6, line(3, 3));
+    t.reset_lines();
+    t.set(4, line(1, 1));
+    const auto out = t.census({boss(1, 9)}, true, hp100);
+    assert(out.size() == 1 && out[0].boss && out[0].tier == 1);
+    t.reset_lines();
+    assert(t.census({boss(2, 9)}, true, hp100).empty());
+  }
+  { // force_boss_waits: force boss with no boss line raises nothing and stays for the next Monster.
+    Tiers t;
+    t.set(1, line(1, 1));
+    t.force(kForceBoss);
+    assert(t.census({monster(1)}, true, hp100).empty());
+    t.set(4, line(1, 1));
+    const auto out = t.census({monster(2)}, true, hp100);
+    assert(out.size() == 1 && out[0].boss && out[0].tier == 1);
+  }
   { // watch: our kill counts; a death with no player or another player's, despawn, destroy and a vanished actor do
     // not.
     Tiers t = armed();
@@ -254,6 +294,11 @@ int main() {
   { // set: n outside 1-6 is refused.
     Tiers t;
     assert(!t.set(0, line(1, 1)) && !t.set(7, line(1, 1)) && t.set(6, line(1, 1)));
+    // rates outside 0-10, NaN or infinity, and negative effect ids are refused; 0 and 10 pass.
+    assert(t.set(1, line(0, 10)) && t.set(1, line(10, 0)));
+    assert(!t.set(1, line(10.5f, 1)) && !t.set(1, line(1, -0.5f)));
+    assert(!t.set(1, line(std::numeric_limits<float>::infinity(), 1)) && !t.set(1, line(1, std::numeric_limits<float>::quiet_NaN())));
+    assert(!t.set(1, line(1, 1, {11, -1, 0})));
   }
   std::puts("tiers_test ok");
   return 0;
