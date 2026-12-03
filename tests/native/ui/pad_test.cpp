@@ -4,8 +4,9 @@
 // The pad's events for the co-op menu, checked on the build machine (no Windows, no XInput): edges, the held
 // direction's repeats (up and down only), diagonals, the stick's thresholds, the View hold, LB, RB and Y, a disconnect,
 // the ring and the Online tab's event posted into it, the slots asked at each poll and PadKeys (the game's
-// controller events as one read), PadFocus (the focus rule of pad_game.inc's poll_pad); the emote wheel's D-pad Left hold, right stick sector and held buttons; the closet's
-// D-pad Left tap (with Lua's closet on) and the X, L3, R3 and trigger reads (closet/keys.h hands them to Lua).
+// controller events as one read), PadFocus (the focus rule of pad_game.inc's poll_pad); the emote wheel's D-pad Left
+// hold, right stick sector and held buttons; the closet's D-pad Left tap (with Lua's closet on) and the X, L3, R3 and
+// trigger reads (closet/keys.h hands them to Lua).
 #include "ui/pad.h"
 
 #include <cassert>
@@ -464,81 +465,69 @@ int main() {
     pad.step(keys.state(), 48), pad.step(keys.state(), 1048);
     assert(drain(pad) == V{Pad::kMenu});
   }
-  { // PadFocus (pad_game.inc's poll_pad): the hooks are read with another window in front; XInput is not; each change
-    // of focus forgets the holds once.
+  { // PadFocus (pad_game.inc's poll_pad): read only with SB's window in front, the hooks as XInput; each change of
+    // focus forgets the holds once.
     const auto key = [](PadKeys::Key k) { return uint64_t(1000 + k); };
     PadKeys keys;
     for (int i = 0; i < PadKeys::kKeys; ++i)
       keys.names[i] = key(PadKeys::Key(i));
     Pad pad;
     coop::PadFocus focus;
-    const auto poll = [&](bool slate, bool in_front, uint64_t now) {
-      if (focus.poll(slate, in_front, pad, keys, now))
+    const auto poll = [&](bool in_front, uint64_t now) {
+      if (focus.poll(in_front, pad, keys, now))
         pad.step(keys.state(), now);
     };
-    // The hooks, the game in front, then behind another window: the focus change reads nothing, the next poll does.
-    poll(true, true, 0);
-    poll(true, false, 16);
+    // The game in front, then behind another window: a press there acts on nothing.
+    poll(true, 0);
+    poll(false, 16);
     keys.press(key(PadKeys::kA), 0, false);
-    poll(true, false, 32);
-    assert(drain(pad) == V{Pad::kSelect});
-    keys.release(key(PadKeys::kA), 0);
-    poll(true, false, 48);
-    // A View hold behind the other window still gives the menu.
-    keys.press(key(PadKeys::kView), 0, false);
-    poll(true, false, 64), poll(true, false, 1064);
-    assert(drain(pad) == V{Pad::kMenu});
-    keys.release(key(PadKeys::kView), 0);
-    poll(true, false, 1080);
-    // A View hold across a focus change (its release never delivered) gives no menu.
-    keys.press(key(PadKeys::kView), 0, false);
-    poll(true, false, 1096);
-    poll(true, true, 1112); // Focus back: the hold forgotten.
-    for (uint64_t t = 1128; t < 3000; t += 16)
-      poll(true, true, t);
+    poll(false, 32);
     assert(drain(pad).empty());
+    keys.release(key(PadKeys::kA), 0);
+    poll(false, 48);
+    // A View hold behind the other window gives no menu.
+    keys.press(key(PadKeys::kView), 0, false);
+    poll(false, 64), poll(false, 1064);
+    assert(drain(pad).empty());
+    // A View hold across a focus change (its release never delivered) gives no menu either.
+    poll(true, 1112); // Focus back: the hold forgotten.
+    for (uint64_t t = 1128; t < 3000; t += 16)
+      poll(true, t);
+    assert(drain(pad).empty());
+    keys.release(key(PadKeys::kView), 0);
     // A press once the focus came back counts.
     keys.press(key(PadKeys::kB), 0, false);
-    poll(true, true, 3000);
+    poll(true, 3000);
     assert(drain(pad) == V{Pad::kBack});
     keys.release(key(PadKeys::kB), 0);
-    poll(true, true, 3016);
+    poll(true, 3016);
     // Losing the focus forgets a hold too.
     keys.press(key(PadKeys::kView), 0, false);
-    poll(true, true, 3032);
-    poll(true, false, 3048);
+    poll(true, 3032);
+    poll(false, 3048);
     for (uint64_t t = 3064; t < 5000; t += 16)
-      poll(true, false, t);
+      poll(false, t);
     assert(drain(pad).empty());
-    // XInput: read with the game in front only.
+    // Read with the game in front only; the change itself reads nothing.
     coop::PadFocus x;
-    assert(x.poll(false, true, pad, keys, 5000));
-    assert(!x.poll(false, false, pad, keys, 5016));
-    assert(!x.poll(false, false, pad, keys, 5032));
-    assert(!x.poll(false, true, pad, keys, 5048)); // The change itself reads nothing.
-    assert(x.poll(false, true, pad, keys, 5064));
-    // The wheels' reads: real answers unfocused with the hooks, "not in front" (73, 2) with XInput.
-    assert(coop::pad_reads_live(true, true) && coop::pad_reads_live(true, false));
-    assert(coop::pad_reads_live(false, true) && !coop::pad_reads_live(false, false));
+    assert(x.poll(true, pad, keys, 5000));
+    assert(!x.poll(false, pad, keys, 5016));
+    assert(!x.poll(false, pad, keys, 5032));
+    assert(!x.poll(true, pad, keys, 5048));
+    assert(x.poll(true, pad, keys, 5064));
     { // A wheel held across a change of focus is cancelled (the held read is 2, not 0, the stick's 73) however late
-      // the reads come, until a fresh D-pad press; then the reads are live. Lost and gained alike.
+      // the reads come, until a fresh D-pad press with the game in front; then the reads are live.
       PadKeys k;
       for (int i = 0; i < PadKeys::kKeys; ++i)
         k.names[i] = key(PadKeys::Key(i));
       Pad p;
       coop::PadFocus f;
       const auto step = [&](bool front, uint64_t now) {
-        if (f.poll(true, front, p, k, now))
+        if (f.poll(front, p, k, now))
           p.step(k.state(), now);
       };
       const auto held = [&] { return f.cancels(0) ? 2 : coop::dpad_held(p.held()); };
       const auto sector = [&] { return f.cancels(1) ? 73 : p.sector(); };
-      const auto fresh_press = [&](bool front, uint64_t &t) {
-        k.release(key(PadKeys::kDpadLeft), 0);
-        step(front, t += 16);
-        k.press(key(PadKeys::kDpadLeft), 0, false);
-        step(front, t += 16), step(front, t += 16);
-      };
       uint64_t t = 0;
       step(true, t);
       k.press(key(PadKeys::kDpadLeft), 0, false);
@@ -549,14 +538,15 @@ int main() {
         step(false, t += 16);
         assert(held() == 2 && sector() == 73);
       }
-      fresh_press(false, t); // A new hold, opened while unfocused: live.
-      assert(held() == 1 && sector() == 0);
-      step(true, t += 16); // Gained while held.
+      step(true, t += 16); // Gained while held: still cancelled.
       for (int i = 0; i < 100; ++i) {
         step(true, t += 16);
         assert(held() == 2 && sector() == 73);
       }
-      fresh_press(true, t);
+      k.release(key(PadKeys::kDpadLeft), 0); // A fresh press in front: live.
+      step(true, t += 16);
+      k.press(key(PadKeys::kDpadLeft), 0, false);
+      step(true, t += 16), step(true, t += 16);
       assert(held() == 1 && sector() == 0);
     }
   }

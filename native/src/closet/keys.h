@@ -4,10 +4,11 @@
 // The closet's native reads as glue/tick.cpp's exports hand them to Lua, free of Windows: the keyboard keys and mouse
 // buttons held now (coop_keys), the keys that walk the menu's rows (coop_nav) and their presses (coop_navpress), the
 // mouse wheel's notches (coop_wheel) with the game window's subclass that gets the presses and the notches (WheelHook)
-// and the pad's X, L3, R3, Back, right stick and triggers (coop_padbits, coop_levels). UE4SS's binds see a key's press only:
-// the closet camera reads its held keys here (right mouse drag orbits, middle mouse drag pans, I, J, K, L, U and O held
-// orbit and zoom, Shift + I, J, K, L pans, a left mouse drag on SB's top Equipment screen pans). It reads the mouse wheel here too, which GetAsyncKeyState cannot see.
-// tests/native/closet/keys_test.cpp checks this file on the build machine.
+// and the pad's X, L3, R3, Back, right stick and triggers (coop_padbits, coop_levels). UE4SS's binds see a key's press
+// only: the closet camera reads its held keys here (right mouse drag orbits, middle mouse drag pans, I, J, K, L, U and
+// O held orbit and zoom, Shift + I, J, K, L pans, a left mouse drag on SB's top Equipment screen pans). It reads the
+// mouse wheel here too, which GetAsyncKeyState cannot see. tests/native/closet/keys_test.cpp checks this file on the
+// build machine.
 #pragma once
 
 #include <array>

@@ -504,10 +504,9 @@
 // ignored. The DLL links no Lua, so the event is the result count: Lua passes 14 arguments and gets that many of them
 // back, 0 for none or ui/pad.h's event 1 to 14, so this never returns more than 14. Event 12 is the SBO tabs' (RB or LB
 // at an end of the pause menu's ring, pause_tab_game.inc's hook; coop_pause_asked names the tab), posted before the
-// pads' next one; event 13
-// is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left tapped (ui/pad.h's kCloset), made only while Lua
-// asks closet on: it opens chat's keyboard (main/input.lua). The name stays from the closet. Polls the pads at most once
-// per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
+// pads' next one; event 13 is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left tapped (ui/pad.h's
+// kCloset), made only while Lua asks closet on. Polls the pads at most once per 8 ms, so Lua can take several events in
+// one frame. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
   using namespace coop::pose;
   const uint64_t now = GetTickCount64();
@@ -527,21 +526,21 @@ extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
 // result count of the arguments Lua passes. They read the pads' last poll (coop_pad's) and the keyboard, never the
 // game's memory. Never throw, never wait.
 // coop_stick (Lua passes 73): the right stick's 5 degree sector, ui/pad.h's stick_sector (0 in its dead zone, 1 to 72
-// clockwise from up); 73 when no window of SB's is in front and the pad source is XInput, and after each change of
-// focus until the next fresh D-pad press (ui/pad.h's PadFocus::cancels). With the Slate hooks the pad is otherwise read live
-// (pad_reads_live).
+// clockwise from up); 73 when no window of SB's is in front. Also 73 after each change of focus until the next fresh
+// D-pad press (ui/pad.h's PadFocus::cancels).
 extern "C" __declspec(dllexport) int coop_stick(void *) noexcept {
   using namespace coop::pose;
-  if (pad_focus.cancels(1) || !coop::pad_reads_live(pad_slate, game_in_front()))
+  if (pad_focus.cancels(1) || !game_in_front())
     return 73;
   return pad.sector();
 }
 // coop_held (Lua passes 4): ui/pad.h's dpad_held, 1 while D-pad Left is held alone, 3 while D-pad Right is, 4 while
-// both are (a wheel open closes and plays nothing), 0 when neither; 2 when no window of SB's is in front and the pad source is XInput, and after each change of
-// focus until the next fresh D-pad press (a wheel held across it closes and plays nothing, as the holds are forgotten).
+// both are (a wheel open closes and plays nothing), 0 when neither. 2 when no window of SB's is in front. Also 2 after
+// each change of focus until the next fresh D-pad press: the holds are forgotten, so a wheel held across it closes and
+// plays nothing.
 extern "C" __declspec(dllexport) int coop_held(void *) noexcept {
   using namespace coop::pose;
-  if (pad_focus.cancels(0) || !coop::pad_reads_live(pad_slate, game_in_front()))
+  if (pad_focus.cancels(0) || !game_in_front())
     return 2;
   return coop::dpad_held(pad.held());
 }
@@ -559,16 +558,16 @@ extern "C" __declspec(dllexport) int coop_fkey(void *) noexcept {
 
 // The closet's reads (closet/), in the same shape: the pads' last poll (coop_pad's), the keyboard and the mouse, never
 // the game's memory. Never throw, never wait.
-// coop_padbits (Lua passes 16): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3, 8 Back); 1 when no window of
-// SB's is in front.
+// coop_padbits (Lua passes 16): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3, 8 Back); 1 when no
+// window of SB's is in front.
 extern "C" __declspec(dllexport) int coop_padbits(void *) noexcept {
   using namespace coop::pose;
   return 1 + (game_in_front() ? coop::closet::pad_bits(pad.held()) : 0);
 }
 // coop_levels (Lua passes 390): one of six levels a call, in turn: closet/keys.h's pad_level, 1 + 65 * which + the
 // level (which 0 the right stick's x, 1 its y, 2 the left trigger, 3 the right one, 4 the left stick's x, 5 its y), so
-// each answer says which it is and six calls give all six. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0 to 64 (0 at rest); at rest
-// when no window of SB's is in front. Called by Lua on the game thread only.
+// each answer says which it is and six calls give all six. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0
+// to 64 (0 at rest); at rest when no window of SB's is in front. Called by Lua on the game thread only.
 extern "C" __declspec(dllexport) int coop_levels(void *) noexcept {
   using namespace coop::pose;
   static int which = 0;
@@ -638,11 +637,11 @@ extern "C" __declspec(dllexport) int coop_wheel(void *) noexcept {
 }
 
 // Called by Lua on the game thread while its closet page shows in SB's Equipment page or Hair Salon
-// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera", "_pick"), in lua_CFunction's shape, the Lua state ignored.
-// One export a level, as the DLL links no Lua and cannot read its arguments: each sets closet/equip_hold.h's Hold.
-// The answer is the result count: Lua passes 2 arguments and gets back 1 when the level is set, 2 when the hold is off
-// (not the pinned build, coop off, a slot that held another value, or after the hook's fault). Never throws, never
-// waits.
+// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera", "_pick"), in lua_CFunction's shape, the Lua state
+// ignored. One export a level, as the DLL links no Lua and cannot read its arguments: each sets closet/equip_hold.h's
+// Hold. The answer is the result count: Lua passes 2 arguments and gets back 1 when the level is set, 2 when the hold
+// is off (not the pinned build, coop off, a slot that held another value, or after the hook's fault). Never throws,
+// never waits.
 extern "C" __declspec(dllexport) int coop_equip_hold_off(void *) noexcept {
   return coop::pose::equip_hold_set(coop::equip_hold::Hold::off);
 }

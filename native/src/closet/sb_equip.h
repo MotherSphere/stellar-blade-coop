@@ -159,8 +159,8 @@ size_t text(Read &read, uint64_t world_at, uint64_t pool, uint64_t none, char *o
 }
 
 // One character a call (coop_closet_sb's result count, main/boot.lua's M.closet_sb): at the start of a text the
-// caller reads it into buf; each call then hands 1 + the next character (2 to 128), and 1 at its end (the next call
-// starts a new text).
+// caller reads it into buf. Each call then hands 1 + the next character (2 to 128). At its end a call hands 1; the
+// next call starts a new text.
 struct Stream {
   char buf[512] = {};
   size_t len = 0, at = 0;

@@ -10,8 +10,8 @@
 // fault give both slots back at the next coop_tick (compare-and-swap from our hook only) and the level goes back to
 // off. The stick hold (closet/equip_hold.h) swaps the Equipment logic's slot 9 the same way at the first
 // coop_equip_sticks_* call, alone, with its own state and SEH latch; coop off and its fault give it back the same way.
-// coop_equip_list_close swaps slot 9 the same way; its ask is acted on in that hook (SB's live logic) under its own
-// latch.
+// coop_equip_list_close swaps slot 9 the same way; its ask is read in that hook (SB's live logic) under its own latch,
+// then SB's state change runs outside it.
 // Its hook runs SB's tick each time, so a map change, a cutscene or photo mode (no Equipment page ticking) calls it
 // not at all. The DLL is pinned, so a call still inside a hook after the give-back is safe. Nothing is logged here: the
 // worker's log is not the game thread's, so Lua logs the exports' answer (closet/equip/page.lua).
@@ -95,30 +95,35 @@ uint64_t equip_close_asked = 0;
 std::atomic<bool> equip_close_faulted{false};
 std::atomic<uint64_t> equip_close_fault_code{0}, equip_close_fault_rva{0}, equip_close_fault_address{0};
 using SetState = void (*)(void *logic, int state); // FUN_141db5360.
-// SB's live logic (slot 9's this) read as SB's Cancel would; SB's state change when it acts. A map change, a cutscene
-// or photo mode (no Equipment tick) lets the ask run out; coop off drops it.
-__declspec(noinline) void equip_close_try(void *logic) {
+// SB's live logic (slot 9's this) read as SB's Cancel would. True when SB's state change is due. A map change, a
+// cutscene or photo mode (no Equipment tick) lets the ask run out; coop off drops it.
+__declspec(noinline) bool equip_close_try(void *logic) {
   using namespace coop::equip_hold;
   const uintptr_t p = reinterpret_cast<uintptr_t>(logic);
   const uint64_t now = clock_us();
   const Close c = close_verdict(!blocked, now >= equip_close_asked ? now - equip_close_asked : 0,
                                 at<int32_t>(p + kState), at<float>(p + kStateDelay), at<uint8_t>(p + kInputOff) != 0);
   if (c == Close::wait)
-    return;
+    return false;
   equip_close_asked = 0;
-  if (c == Close::act)
-    game_function<SetState>(kSetState)(logic, kGridState);
+  return c == Close::act;
 }
+// The verdict under the latch; SB's state change (FUN_141db5360: the old state's exit, +0x1e8, the new state's enter,
+// +0x240) after it, as SB makes it, so a fault in SB's own handlers is never swallowed here.
 void equip_close_tick(void *logic) {
   if (!equip_close_asked || equip_close_faulted)
     return;
+  bool act = false;
   __try {
-    equip_close_try(logic);
+    act = equip_close_try(logic);
   } __except (fault_filter(GetExceptionInformation(), equip_close_fault_code, equip_close_fault_rva,
                            equip_close_fault_address)) {
     equip_close_faulted = true;
     equip_close_asked = 0;
+    act = false;
   }
+  if (act)
+    game_function<SetState>(coop::equip_hold::kSetState)(logic, coop::equip_hold::kGridState);
 }
 void equip_sticks_tick(void *logic, float dt) { // In 0x145c285b8, the Equipment logic's slot 9.
   equip_close_tick(logic); // Before SB's tick, as SB's input dispatch runs its Cancel.

@@ -22,7 +22,7 @@ coop::pause_open::Open pause_open_equip() {
   if (pause_open_faulted)
     return Open::off;
   uintptr_t manager = 0, logic = 0, entry = 0;
-  int32_t current = 0, pending = 0;
+  int32_t current = 0, pending = 0, pending_tab = 0;
   uint8_t lock = 0;
   bool playing = false;
   __try {
@@ -31,6 +31,7 @@ coop::pause_open::Open pause_open_equip() {
     if (playing) {
       manager = r.manager;
       pending = at<int32_t>(manager + kPending);
+      pending_tab = at<int32_t>(manager + kPendingTab); // The waiting request's tab (FUN_141fcaa50 at 0x141fcab3a).
       // The type 0x51 entry as FUN_141fcaa50 finds it: one with no live logic is never asked over.
       entry = reinterpret_cast<uintptr_t>(game_function<FindUi>(devinfo::kFindUi)(reinterpret_cast<void *>(manager),
                                                                                 kMenuType));
@@ -46,7 +47,7 @@ coop::pause_open::Open pause_open_equip() {
   }
   if (pause_open_faulted)
     return Open::off;
-  const Plan p = plan(logic != 0, entry != 0, current, lock, playing, pending);
+  const Plan p = plan(logic != 0, entry != 0, current, lock, playing, pending, pending_tab);
   if (p.step == Step::enter)
     game_function<TabChange>(kTabChange)(reinterpret_cast<void *>(logic), kEquipment);
   if (p.step != Step::ask)
