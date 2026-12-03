@@ -26,7 +26,7 @@ local Wear={}
 Wear.HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
 Wear.FIGHT={puts=5,within=15}
 -- A new EVE (a load, a respawn) is dressed by the game in steps after she appears (seen on 2026-12-03: two suits
--- within 2 s of the load). The character waits until her body path has not changed for SETTLE seconds, and a body
+-- within 2 s of the load). The character waits until her body path has not changed for SETTLE seconds. A body
 -- the game puts on within GRACE seconds after that re-put counts as EVE's own look (the character goes on again).
 Wear.SETTLE,Wear.GRACE=3,8
 
@@ -127,7 +127,7 @@ function Wear.new(o)
             if row[key] and not a[key] then return false,name_of(row[key])..' is missing on this PC' end
         end
         local was,sized,said=size.on()
-        if row.resize then sized,said=size.apply(valid(a.body.Skeleton),p.body)
+        if row.resize then sized,said=size.apply(valid(a.body.Skeleton))
         else sized,said=size.restore() end
         if not sized then return false,row.name..': '..said end
         if row.resize then log(row.id..': '..said) end
@@ -138,7 +138,7 @@ function Wear.new(o)
         if saved==false then
             -- The size as it was before this call: on for a resized character still worn, off for EVE.
             if was and not size.on() then
-                local back,line=size.apply(was,p.body)
+                local back,line=size.apply(was)
                 if not back then log(row.id..': real size not put back: '..line) end
             elseif not was and size.on() then size.restore() end
             return false,'coop-character.txt not written ('..tostring(why)..')'

@@ -401,8 +401,8 @@ tick(w)
 assert(w.file==nil and count(w,'coop-character.txt: unknown character nobody, dropped')==1)
 own_look(w)
 
--- Real size (characters/size.lua) for Kaya, the roster's row with resize=true. Her body is on EVE's skeleton; the bone
--- names are read on EVE's body before it changes.
+-- Real size (characters/size.lua) for Kaya, the roster's row with resize=true. Her body is on EVE's skeleton; the slots
+-- come from the skeleton fake's own table, not from the body.
 local fake=dofile('tests/lua/characters/skeleton_fake.lua')
 local KAYA=Roster.get('kaya')
 assert(KAYA and KAYA.resize and KAYA.hide_hair,'Kaya keeps her size and hides EVE\'s hair')
@@ -415,6 +415,9 @@ Roster.list[#Roster.list+1]='lily'
 local function sized_world(path)
     local w=world()
     w.f=fake(path)
+    require('characters.size').BONES=w.f.table
+    -- EVE's worn body: fewer bones than the skeleton, in another order (CH_P_EVE_08 has 182 of 3765).
+    w.f.order={'Root','Bip001','Link_Camera','Bip001-Pelvis'}
     w.before=w.f.modes()
     w.assets[KAYA.body]=obj(KAYA.body)
     w.assets[KAYA.body].Skeleton=w.f.skeleton

@@ -11,21 +11,18 @@
 -- The bones: Bip001 and every bone under it whose byte is Animation, except names with Hair, Skirt, Cape or Tail.
 -- Root, the 8 breast helper bones (Skeleton) and Bip001-Prop1 (AnimationRelative) stay. A cooked BoneTree holds no
 -- bone names (FBoneNode's Name_DEPRECATED is zero: USkeleton builds it with AddZeroed, Skeleton.cpp:646 and :719).
--- BoneTree index i is the skeleton's ReferenceSkeleton bone i, which UE4SS cannot read. The names come from the
--- body component's GetBoneName(i) and GetParentBone(name), which read the worn mesh's own RefSkeleton. Its order equals
--- the skeleton's only when the mesh was built in that order (a merged mesh's new bones go at the end,
--- Skeleton.cpp:700-720).
--- So apply refuses unless every non-Animation byte of the skeleton sits on a name that fits it: Skeleton on a Breast
--- bone, AnimationRelative on Bip001-Prop1. Every old byte is kept; restore writes them back.
--- CH_P_EVE_01_Skeleton in the paks of build 26123051 has no AnimationScaled byte (3756 Animation, 8 Skeleton,
--- 1 AnimationRelative). A 2 found on it is ours from an earlier Lua load: apply keeps it as Animation, the first
--- restore of a Lua load with nothing kept puts every 2 back to Animation.
+-- BoneTree index i is the skeleton's ReferenceSkeleton bone i, which UE4SS cannot read. The worn mesh's own bone order
+-- is not the skeleton's (CH_P_EVE_08 differs from bone 26 on), so its names cannot stand in. The slots come from
+-- characters/eve_bones.lua, written by tools/characters/bonetree.py from the skeleton of build 26123051.
+-- apply refuses unless the live skeleton has that file's slot count and its non-Animation bytes where the file has
+-- them (Skeleton at 193-200, AnimationRelative at 312, 0-based), with every slot to set at Animation. Every old byte is
+-- kept; restore writes them back.
 local U=require('core.unreal')
 local valid,text=U.valid,U.text
 local Size={}
 Size.SKELETON='/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton.CH_P_EVE_01_Skeleton'
 Size.ANIMATION,Size.SKELETAL,Size.SCALED,Size.RELATIVE=0,1,2,3
-Size.PHYSICS={'Hair','Skirt','Cape','Tail'}
+Size.BONES=require('characters.eve_bones')
 local function path_of(o) return text(o:GetFullName()):match('^%S+ (.+)$') end
 local function tree_of(skeleton)
     local tree=U.value_of(skeleton.BoneTree)
@@ -33,32 +30,27 @@ local function tree_of(skeleton)
 end
 -- On UE4SS 3.0.1 a read past the end grows the array: only 1..n is read.
 local function mode(tree,i) return U.value_of(tree[i].TranslationRetargetingMode) end
-local function physics(name)
-    for _,word in ipairs(Size.PHYSICS) do if name:find(word,1,true) then return true end end
-    return false
-end
--- The BoneTree indexes (1-based) to set, or nil, why.
-local function pick(tree,n,body)
-    local count=math.min(n,body:GetNumBones())
-    local names,under,picked={},{},{}
-    for i=1,count do names[i]=text(body:GetBoneName(i-1)) end
-    for i=1,n do
+-- The BoneTree slots (1-based) to set, or nil, why.
+local function pick(tree,n)
+    local b=Size.BONES
+    if n~=b.count then return nil,"EVE's skeleton has "..n..' bones, '..b.count..' expected' end
+    local function at(i,want)
         local m=mode(tree,i)
-        if m==Size.SKELETAL or m==Size.RELATIVE then
-            local name=names[i]
-            if not name then return nil,'bone '..(i-1)..' has no name on the body' end
-            if m==Size.SKELETAL and not name:find('Breast',1,true) or m==Size.RELATIVE and name~='Bip001-Prop1' then
-                return nil,"the body's bone order is not the skeleton's ("..name..' at '..(i-1)..')'
-            end
+        if m~=want and not (want==Size.ANIMATION and m==Size.SCALED) then
+            return 'bone '..(i-1)..' has byte '..tostring(m)..', '..want..' expected'
         end
     end
-    for i=1,count do
-        local name=names[i]
-        under[name]=name=='Bip001' or i>1 and under[text(body:GetParentBone(FName(name)))]==true
-        local m=mode(tree,i)
-        if under[name] and (m==Size.ANIMATION or m==Size.SCALED) and not physics(name) then picked[#picked+1]=i end
+    for want,slots in pairs(b.modes) do
+        for _,i in ipairs(slots) do local why=at(i,want) if why then return nil,why end end
     end
-    if #picked==0 then return nil,'no Bip001 bone on the body' end
+    local picked={}
+    for _,run in ipairs(b.scaled) do
+        for i=run[1],run[2] do
+            local why=at(i,Size.ANIMATION)
+            if why then return nil,why end
+            picked[#picked+1]=i
+        end
+    end
     return picked
 end
 
@@ -75,15 +67,15 @@ function Size.new()
         end
         return first==nil,first
     end
-    -- Sets AnimationScaled on the body bones of sk, reading the bone names on body. Returns ok, line.
-    function self.apply(sk,body)
+    -- Sets AnimationScaled on the body bones of sk. Returns ok, line.
+    function self.apply(sk)
         sk=valid(sk)
         if not sk then return false,'the body has no skeleton' end
         local path=path_of(sk)
         if path~=Size.SKELETON then return false,'the body is not on EVE\'s skeleton ('..tostring(path)..')' end
         if skeleton and valid(skeleton)==sk then return true,'real size already on' end
         if skeleton then self.restore() end
-        local ok,picked,why=pcall(function() local tree,n=tree_of(sk); return pick(tree,n,body) end)
+        local ok,picked,why=pcall(function() local tree,n=tree_of(sk); return pick(tree,n) end)
         if not ok then return false,'bones not read: '..tostring(picked) end
         if not picked then return false,why end
         local tree=tree_of(sk)
