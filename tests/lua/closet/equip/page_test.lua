@@ -182,7 +182,7 @@ local function make(w, real, opts)
     function P.save(name) s.saves[#s.saves + 1] = name == nil and 'nil' or name; return 1 end
     function P.wear(n) s.preset_wears[#s.preset_wears + 1] = n; return true end
     function P.choices(n) return s.preset_choices[n] end
-    function P.list() return {{n = 1, fit = 'x'}} end
+    function P.list() s.lists = (s.lists or 0) + 1; return {{n = 1, fit = 'x'}} end
     function P.rename(n, name) s.renames = (s.renames or 0) + 1; return true end
     function P.delete(n) s.deletes = (s.deletes or 0) + 1 end
     -- Our Exterior buttons: B.focus_id has the focus, B.hover_id the mouse.
@@ -4677,8 +4677,12 @@ return run('page', {
         L.kind = nil; s.W.inven.vis = 1; p.tick()
         same(hint(), {h.save_preset, 'None', key = 'N', id = 'save_preset'}, "the keyboard hint: SB's N icon")
         eq(p.key('preset_save'), true) same(s.saves, {'nil'}, 'N: a new preset, no name')
+        local lists = s.lists or 0
         s.now = s.now + 0.2; p.tick()
         eq(hint()[1], h.preset_saved:format('Preset 1'), 'the confirmation')
+        -- Game check of 35f4859c: presets.list() asks dress.installed of every preset's fits, a synchronous load of each
+        -- mesh not read yet (760 ms on the first save). A new preset has no name: the hint never lists the presets.
+        eq(s.lists or 0, lists, 'the confirmation lists no preset')
         eq(hint().base, h.save_preset, 'B18: in the place of Save preset, never on a row more')
         s.now = s.now + EquipPage.SAVED + 0.1; p.tick()
         eq(hint()[1], h.save_preset, 'back after SAVED s') eq(hint().base, nil)

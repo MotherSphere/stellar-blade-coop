@@ -2202,9 +2202,9 @@ function EquipPage.new(o)
         if not (h and h.save_preset) then return nil end
         local label,base=h.save_preset,nil
         if saved and clock()-saved.at<EquipPage.SAVED then
-            local name=nil
-            for _,x in ipairs(o.presets.list and o.presets.list() or {}) do if x.n==saved.n then name=x.name end end
-            label=h.preset_saved:format(name or t.presets.name:format(saved.n))
+            -- Game check of 35f4859c: presets.list() asks dress.installed of every preset's fits, a synchronous load
+            -- of each mesh not read yet (760 ms on the first save). presets.save(nil) makes a preset with no name.
+            label=h.preset_saved:format(t.presets.name:format(saved.n))
             base=h.save_preset -- The message in place of its label: no row more (closet/equip/hints.lua).
         end
         -- Perf round 4: the same hint table while its label, base and device stay (a new one a frame was garbage).
