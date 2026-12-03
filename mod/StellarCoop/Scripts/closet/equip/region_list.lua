@@ -59,13 +59,14 @@
 --     each one whose text differs from ours; close gives back SB's text from the open.
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
---     under() -> the row under the pointer now|nil,
+--     under(x, y) -> the row under the pointer at x, y now|nil,
 --     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
 local Pace=require('closet.pace')
+local Debug=require('closet.debug')
 local RegionList={}
 
 -- In the pause menu's root canvas units (3840 by 2160): left of the studio EVE, where SB's list draws, from below the
@@ -576,18 +577,57 @@ function RegionList.new(o)
     end
     -- B40 (run34: with SB's window behind another one a click on the VIP Guard row wore Mai, the selected row; the
     -- pointer had jumped onto the row with no move the list saw): a click's row is the one whose drawn entry the
-    -- pointer hovers now (IsHovered read at the click), nil over none. The selection never stands in for it.
-    function self.under()
+    -- pointer hovers now (IsHovered read at the click: UWidget's exec 0x1437d49b0 answers the widget's virtual +0x280
+    -- [V Ghidra 26123051, native pair 0x146202fe0]), nil over none. The selection never stands in for it.
+    -- B40 round 2 (run35: a click on the VIP Guard row of the Custom list, the pointer on it, read no row): x, y the
+    -- pointer at the click (closet/equip/page.lua's pace.pointer, GetMousePositionOnViewport's units). The row is not
+    -- found from the drawn entries' geometry: UWidget.GetCachedGeometry (exec 0x143d73210, pair 0x146202e80) answers
+    -- an FGeometry, a struct with no reflected property [V Ghidra 26123051: its FStructParams 0x146ddfa80,
+    -- NumProperties 0 at +0x38, PropertyArray null at +0x30, size 0x38], so it reaches Lua empty: every 'grid click by
+    -- place' of runs 12 to 35 read 'empty (0,0 0,0)' (closet/equip/buttons.lua), the viewport's geometry too, while
+    -- GetMousePositionOnViewport reads that geometry natively. A click that finds no hovered entry logs, once a Lua load
+    -- (each click with coop closet debug on), what reads hovered from our ListView up to the pause menu (IsHovered,
+    -- visibility, GetIsEnabled: exec 0x143d757b0, pair 0x146202ec0), for the next game check.
+    local function hovered_of(w) return w:IsHovered() end
+    local function enabled_of(w) return w:GetIsEnabled() end
+    local function visibility_of(w) return w:GetVisibility() end
+    local function flag(f,w)
+        local ok,y=pcall(f,w)
+        return ok and (y==true and '1' or '0') or '?'
+    end
+    local function hover_chain(lv)
+        local out,w={},lv
+        while w and #out<24 do -- 24 widgets at most, as info's chain.
+            local okv,v=pcall(visibility_of,w)
+            out[#out+1]=('%s h%s v%s e%s'):format(U.text(w:GetFName()) or '?',flag(hovered_of,w),okv and tostring(v)
+                or '?',flag(enabled_of,w))
+            local up=nil
+            pcall(function() up=U.valid(w:GetParent()) end)
+            if not up then pcall(function()
+                local t=U.valid(w:GetOuter())
+                if t and U.text(t:GetFName()):find('^WidgetTree') then up=U.valid(t:GetOuter()) end
+            end) end
+            w=up
+        end
+        return table.concat(out,' < ')
+    end
+    function self.under(x,y)
         local lv=list_live()
         local found,lib=pcall(U.find,ENTRY_LIB)
         if not (lv and found and lib) then return nil end
-        for _,e in ipairs(displayed(lv)) do
+        local shown=displayed(lv)
+        for _,e in ipairs(shown) do
             if e:IsHovered() then
                 local it=U.valid(lib:GetListItemObject(e))
                 local i=it and tonumber(lv:GetIndexForItem(it))
                 local k=i and i>=0 and cur.kept[i+1]
                 if k then return k.row end
             end
+        end
+        if Debug.on or not told.under then
+            told.under=true
+            log(('region list: no drawn entry reads hovered at the click (pointer %s,%s; %d drawn): %s (B40)'):format(
+                tostring(x),tostring(y),#shown,hover_chain(lv)))
         end
         return nil
     end

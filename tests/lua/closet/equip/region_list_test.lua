@@ -252,18 +252,34 @@ return run('region_list', {
     end,
     -- B40 (run34: a click on the VIP Guard row with the pointer jumped onto it wore Mai, the selected row): a click's
     -- row is the entry the pointer hovers now; the selection never stands in for it.
+    -- B40 round 2 (run35: a click on the VIP Guard row, the pointer on it, read no row): under(x, y) takes the pointer;
+    -- a click over no hovered entry logs once what reads hovered from our ListView up (no row from geometry: FGeometry
+    -- has no reflected property and reaches Lua empty).
     under_reads_the_row_under_the_pointer_only = function()
         F.reset()
+        require('closet.debug').on = false -- An earlier check may have turned it on.
         local p = F.page({})
-        local r = make(p)
+        local r, spy = make(p)
         r.open('head', rows())
         local lv = ours(p).ListView_Inven
         lv.select(2)
-        eq(r.under(), nil, 'no hover: no row, the selection not used')
+        eq(r.under(300, 900), nil, 'no hover: no row, the selection not used')
         lv.hover(6)
-        eq(r.under().id, 'Eyes:f2', 'the row under the pointer')
+        eq(r.under(300, 900).id, 'Eyes:f2', 'the row under the pointer')
         lv.hover(nil)
-        eq(r.under(), nil)
+        eq(r.under(300, 950), nil)
+        local said = {}
+        for _, m in ipairs(spy.logs) do if m:find('no drawn entry reads hovered', 1, true) then said[#said + 1] = m end end
+        eq(#said, 1, 'once a Lua load with debug off')
+        ok(said[1]:find('region list: no drawn entry reads hovered at the click (pointer 300,900; 8 drawn): '
+            .. 'ListView_Inven h? v0 e? (B40)', 1, true), said[1])
+        local Debug = require('closet.debug')
+        Debug.on = true
+        r.under(1, 2)
+        Debug.on = false
+        local again = 0
+        for _, m in ipairs(spy.logs) do if m:find('(pointer 1,2;', 1, true) then again = again + 1 end end
+        eq(again, 1, 'each click with coop closet debug on')
     end,
     mark_sets_equiped_on_the_slot_rows = function()
         F.reset()
