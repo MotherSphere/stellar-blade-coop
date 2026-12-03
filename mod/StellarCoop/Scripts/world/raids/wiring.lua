@@ -20,10 +20,12 @@ local function ids()
     local raw='\n'..(M.link and M.link.status() or '')
     return raw:match('\nmod=[^\r\n]* steamid=([1-9]%d*)'),raw:match('\nslot=coop index=(%d+)')
 end
--- The raid notices (the raids words of ui/text/): near; paid and back with the amount and the total.
+-- The raid notices in the raids words of ui/text/: near; paid and refund with the amount and the total. The flow's
+-- back is the refund: the page's back is the boss's time until it is back.
+local WORD={near='near',paid='paid',back='refund'}
 local function tell(id,...)
     local args=table.pack(...)
-    M.tell(function(t) return t.raids[id]:format(table.unpack(args,1,args.n)) end)
+    M.tell(function(t) return t.raids[WORD[id]]:format(table.unpack(args,1,args.n)) end)
 end
 M.raid=require('world.raids.raid').new({
     sp=sp,
