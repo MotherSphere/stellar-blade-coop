@@ -200,7 +200,7 @@ do
     assert(f.raid.leave()==false,'Nothing to leave')
 end
 
--- EVE's kill: the pending file is written before the pay, the first kill of the day pays 25 x tier once, and a Lua
+-- EVE's kill: the pending file is written before the pay. The first kill of the day pays 25 x tier once. A Lua
 -- reload with the pending file left pays nothing more.
 do
     local f=arrive()
