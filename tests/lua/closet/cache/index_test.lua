@@ -33,6 +33,34 @@ local tests={
         ok(not Index.encode(t),'a cycle is refused')
         ok(not Index.decode('os.exit()'),'no globals: a call is no table')
     end,
+    -- Perf round 19 (run36a: a large pack's index line made in one pass): encode_steps writes to its budget a call and
+    -- gives encode's literal; put_steps keeps the rec as put does once its literal is made.
+    a_literal_is_made_in_steps=function()
+        local items={}
+        for i=1,200 do items[i]={UniqueFitID='a'..i,DisplayName='N'..i,Parameters={Json.null,i+0.5,-i,true}} end
+        local v={items=items}
+        local now=0
+        local function clock() now=now+0.001; return now end
+        local step=Index.encode_steps(v)
+        local steps,done,lit=0,false,nil
+        repeat done,lit=step(0.004,clock); steps=steps+1 until done or steps>1000
+        ok(done,'it ends') ok(steps>3,'over several calls: '..steps)
+        eq(lit,Index.encode(v),"encode's literal") same(Index.decode(lit),v)
+        eq(select(2,step(0.004,clock)),lit,'done stays done')
+        local t={} t.t=t
+        local d,none,why=Index.encode_steps(t)(math.huge)
+        eq(d,true) eq(none,nil) ok(why:find('deeper'),why)
+        local env=store(nil)
+        local a=env.index()
+        local put=a.put_steps('P1','1:1',{items=items})
+        steps=0
+        repeat steps=steps+1 until put(0.004,clock) or steps>1000
+        ok(steps>3,'kept over several calls: '..steps)
+        ok(a.save({P1=true}),'written')
+        local b=env.index()
+        eq(b.open(),1)
+        same(b.get('P1','1:1'),{items=items},'kept as put keeps it')
+    end,
     put_save_open_get=function()
         local env=store(nil)
         local a=env.index()

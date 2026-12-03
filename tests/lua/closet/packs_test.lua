@@ -320,6 +320,30 @@ local tests={
         Index.CHUNK=chunk
         ok(good,why)
     end,
+    -- Perf round 19 (run36a 18:16:04-09: 'packs' passes of 16 to 51 ms, each a pack file parsed whole): a large pack's
+    -- decode and its index line go on over steps to the budget; the file is read once; its catalogue is the scan's.
+    a_large_pack_is_parsed_over_steps=function()
+        local parts={}
+        for i=1,200 do parts[#parts+1]=pack('o'..i,'Outfit '..i):sub(2,-2) end
+        local files={[A]='['..table.concat(parts,',')..']',[B]=pack('b','B')}
+        local disk={}
+        local function index()
+            return Index.new({file='I',version='v1',read=function(p) return disk[p] end,
+                write=function(p,t) disk[p]=t; return true end,log=function() end})
+        end
+        local now=0
+        local env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index(),
+            clock=function() now=now+0.001; return now end})
+        local steps,done,cat=0,false,nil
+        repeat done,cat=env.loader.step(0.004); steps=steps+1 until done or steps>1000
+        ok(done,'it ends') ok(steps>6,'over several steps: '..steps)
+        eq(env.reads[PAKS..'\\'..A],1,'read once')
+        same(cat,fake('1 1 '..A..'\n2 2 '..B..'\n',files).loader.scan(),"the scan's catalogue")
+        -- Its index line kept: a next session reads no pack.
+        env=fake('1 1 '..A..'\n2 2 '..B..'\n',files,nil,{index=index()})
+        local _,report=env.loader.scan()
+        eq(report.indexed,2) eq(env.reads[PAKS..'\\'..A],nil,'no pack read')
+    end,
     load_check_drops_a_gone_pack_and_reads_a_resized_one=function()
         local sizes={}
         local files={[A]=pack('a','A'),[B]=pack('b','B')}

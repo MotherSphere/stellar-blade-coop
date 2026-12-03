@@ -23,6 +23,7 @@
 --   known()               -> {[path] = stamp} of the file as read (what the last session saw)
 --   get(path, stamp)      -> {items=, why=} | nil (another stamp, no line or a bad one)
 --   put(path, stamp, rec) -> rec kept for the next save (a rec that cannot be written is said once and left out)
+--   put_steps(path, stamp, rec) -> step(budget, clock): put with its literal made in steps (true once kept)
 --   save(paths)           -> writes the file with the packs of paths only ({[path]=true}) when anything changed
 local Json = require('closet.json')
 
@@ -38,10 +39,16 @@ Index.DEPTH = 40 -- deeper tables are no pack's (a cycle): such a rec is not wri
 -- byte as \ddd.
 local function q(s) return (('%q'):format(s):gsub('\\\n', '\\n')) end
 
--- v as a Lua literal on one line, or nil and why.
-function Index.encode(v)
-    local out = {}
-    local function put(x, depth)
+-- Index.encode_steps(v) -> step(budget, clock): v as a Lua literal on one line, in steps (perf round 19: a 929 KB
+-- pack's items took about 66 ms in one call). A loop over its own stack of open tables (no recursion), each table's
+-- keys in next's order (pairs'). Each call writes values until budget s went by (clock: default os.clock, read every
+-- Index.EVERY values) and answers false while values are left, else true and the literal, or nil and why (again at
+-- each later call). v must not change between its calls.
+Index.EVERY = 64
+function Index.encode_steps(v)
+    local out, ts, ks, d = {}, {}, {}, 0 -- The literal's parts; the open tables and the last key of each.
+    local answer, started = nil, false
+    local function value(x)
         local t = type(x)
         if x == Json.null then out[#out + 1] = 'N'
         elseif t == 'string' then
@@ -52,22 +59,51 @@ function Index.encode(v)
             else out[#out + 1] = ('%.17g'):format(x) end
         elseif t == 'boolean' then out[#out + 1] = tostring(x)
         elseif t == 'table' then
-            if depth > Index.DEPTH then error('tables nested deeper than ' .. Index.DEPTH, 0) end
+            if d > Index.DEPTH then error('tables nested deeper than ' .. Index.DEPTH, 0) end
             out[#out + 1] = '{'
-            for k, val in pairs(x) do
+            d = d + 1
+            ts[d], ks[d] = x, nil
+            return -- Its comma comes after its '}'.
+        else error('a ' .. t .. ' value', 0) end
+        if d > 0 then out[#out + 1] = ',' end
+    end
+    local function run(budget, clock)
+        if not started then started = true; value(v) end
+        local began, n = clock(), 0
+        while d > 0 do
+            local k, x = next(ts[d], ks[d])
+            if k == nil then
+                out[#out + 1] = '}'
+                ts[d], ks[d], d = nil, nil, d - 1
+                if d > 0 then out[#out + 1] = ',' end
+            else
+                ks[d] = k
                 local kt = type(k)
                 if kt == 'string' then out[#out + 1] = '[' .. q(k) .. ']='
                 elseif kt == 'number' and math.type(k) == 'integer' then out[#out + 1] = '[' .. k .. ']='
                 else error('a ' .. kt .. ' key', 0) end
-                put(val, depth + 1)
-                out[#out + 1] = ','
+                value(x)
+                n = n + 1
+                if n % Index.EVERY == 0 and clock() - began >= budget then return false end
             end
-            out[#out + 1] = '}'
-        else error('a ' .. t .. ' value', 0) end
+        end
+        return true
     end
-    local ok, why = pcall(put, v, 0)
-    if not ok then return nil, why end
-    return table.concat(out)
+    return function(budget, clock)
+        if not answer then
+            local ok, done = pcall(run, budget or math.huge, clock or os.clock)
+            if ok and not done then return false end
+            answer = ok and {table.concat(out)} or {nil, done}
+            out, ts, ks = nil, nil, nil
+        end
+        return true, answer[1], answer[2]
+    end
+end
+
+-- v as a Lua literal on one line, or nil and why.
+function Index.encode(v)
+    local _, lit, why = Index.encode_steps(v)()
+    return lit, why
 end
 
 -- A literal of encode back as its value, or nil and why. No globals: only N (Json.null).
@@ -170,17 +206,25 @@ function Index.new(o)
         return v
     end
 
-    function self.put(path, stamp, rec)
-        local lit, why = Index.encode({items = rec.items, why = rec.why})
-        if not lit then
-            if not said[path] then said[path] = true; o.log(('closet index: %s not kept: %s'):format(path, why)) end
-            lines[path] = nil
-            return
+    -- put in steps (perf round 19): step(budget, clock) -> true once rec is kept as put keeps it (its literal made by
+    -- Index.encode_steps), false while its literal goes on.
+    function self.put_steps(path, stamp, rec)
+        local step = Index.encode_steps({items = rec.items, why = rec.why})
+        return function(budget, clock)
+            local done, lit, why = step(budget, clock)
+            if not done then return false end
+            if not lit then
+                if not said[path] then said[path] = true; o.log(('closet index: %s not kept: %s'):format(path, why)) end
+                lines[path] = nil
+                return true
+            end
+            recs[path] = {stamp = stamp, rec = rec}
+            lines[path] = {stamp = stamp, lit = lit}
+            dirty = true
+            return true
         end
-        recs[path] = {stamp = stamp, rec = rec}
-        lines[path] = {stamp = stamp, lit = lit}
-        dirty = true
     end
+    function self.put(path, stamp, rec) self.put_steps(path, stamp, rec)() end
 
     function self.save(paths)
         for path in pairs(lines) do

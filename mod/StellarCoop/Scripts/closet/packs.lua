@@ -35,6 +35,7 @@
 -- shortcut: the DLL lists packs only at game start, so a pack added in play shows after a restart; a native re-list
 -- (a new closet export, registered in the shared glue/) would add it at the next save load.
 local CnsImport = require('closet.cns_import')
+local Json = require('closet.json')
 
 local Packs = {}
 
@@ -90,21 +91,44 @@ function Packs.new(env)
     end
 
     local beside = env.list and env.list:match('^(.*)[\\/]') -- The folder of the list and of the DLL's copies.
-    local function load(entry, stamp)
+    -- A pack file's read: {rec} when it gives no text, else {text, decode = closet/json.lua's Json.steps over it}.
+    local function read_pack(entry, stamp)
         local file = entry.copy and beside and beside .. '\\' .. entry.copy or env.paks .. '\\' .. entry.path
         local text, message = env.read(file, Packs.MAX_BYTES + 1)
         local why = not text and 'cannot open: ' .. tostring(message)
             or #text > Packs.MAX_BYTES and ('larger than %d bytes'):format(Packs.MAX_BYTES)
         if why then
             say(stamp .. ' ' .. entry.path, entry.path .. ': ' .. why)
-            return {stamp = stamp, items = {}, why = why}
+            return {rec = {stamp = stamp, items = {}, why = why}}
         end
-        local out = CnsImport.parse(text, entry.path)
-        for _, line in ipairs(out.errors) do say(stamp .. ' ' .. line, line) end
-        return {stamp = stamp, items = out.items, why = #out.items == 0 and out.errors[1] or nil}
+        return {text = text, decode = Json.steps(text)}
     end
 
     local clock = env.clock or os.clock
+    -- Perf round 19 (run36a 18:16:04-09: 'packs' passes of 16 to 51 ms, each a pack file parsed whole; a 929 KB pack
+    -- decodes in about 156 ms and its index line takes about 66 ms): a pack's parse goes on over steps, to the budget
+    -- left (left s) a step: its decode, then CnsImport.parse (it takes that decode: closet/json.lua keeps it), then its
+    -- index line (the index's put_steps). p: read_pack's. true once p.rec is made and kept.
+    local function parse_step(p, entry, stamp, left)
+        local began = clock()
+        if p.decode then
+            if not p.decode(left, clock) then return false end
+            p.decode = nil
+            local out = CnsImport.parse(p.text, entry.path)
+            p.text = nil
+            for _, line in ipairs(out.errors) do say(stamp .. ' ' .. line, line) end
+            p.rec = {stamp = stamp, items = out.items, why = #out.items == 0 and out.errors[1] or nil}
+        end
+        if env.index and p.put == nil then
+            if env.index.put_steps then p.put = env.index.put_steps(entry.path, stamp, p.rec)
+            else env.index.put(entry.path, stamp, p.rec); p.put = true end
+        end
+        if p.put and p.put ~= true then
+            if not p.put(left - (clock() - began), clock) then return false end
+            p.put = true
+        end
+        return true
+    end
     local job = nil -- the read in steps: {entries, i, catalogue, seen, report, before, spent, checking, quiet}
     local function begin(check, quiet)
         local report = {packs = 0, reused = 0, indexed = 0, read = 0, new = 0, changed = 0, removed = 0, items = 0,
@@ -155,29 +179,33 @@ function Packs.new(env)
         local size = env.size(env.paks .. '\\' .. e.path)
         if size == nil then e.gone = true elseif size ~= e.size then e.size, e.time = size, 0 end
     end
-    local function one(entry)
+    -- One listed pack into the catalogue: true, or false while its parse goes on (job.parse, at the next step; left: s
+    -- of this step's budget left).
+    local function one(entry, left)
         local stamp = entry.size .. ':' .. entry.time
         local report, known = job.report, cache[entry.path]
-        local was = job.before[entry.path]
-        if was == nil then report.new = report.new + 1 elseif was ~= stamp then report.changed = report.changed + 1 end
         if known and known.stamp == stamp then
             report.reused = report.reused + 1
         else
-            local rec = env.index and env.index.get(entry.path, stamp)
+            local rec = not job.parse and env.index and env.index.get(entry.path, stamp)
             if rec then
                 known = {stamp = stamp, items = rec.items, why = rec.why}
                 report.indexed = report.indexed + 1
             else
-                known = load(entry, stamp)
+                job.parse = job.parse or read_pack(entry, stamp)
+                if not parse_step(job.parse, entry, stamp, left or math.huge) then return false end
+                known, job.parse = job.parse.rec, nil
                 report.read = report.read + 1
-                if env.index then env.index.put(entry.path, stamp, known) end
             end
             cache[entry.path] = known
         end
+        local was = job.before[entry.path]
+        if was == nil then report.new = report.new + 1 elseif was ~= stamp then report.changed = report.changed + 1 end
         job.seen[entry.path] = true
         report.packs = report.packs + 1
         report.failed[entry.path] = known.why
         for _, line in ipairs(CnsImport.merge(job.catalogue, known.items, entry.path)) do say(line, line) end
+        return true
     end
     local function finish()
         local report, catalogue = job.report, job.catalogue
@@ -227,14 +255,17 @@ function Packs.new(env)
                     job.spent = job.spent + clock() - began
                     return true, finish()
                 end
-                -- A pack file to read and parse (it cannot be split) is the first of its step.
+                -- A pack file to read and parse is the first of its step; its parse goes on over the next steps.
                 if did and wait and to_parse(e) then break end
-                local ok, why = pcall(one, e)
+                local ok, why = pcall(one, e, budget - (clock() - began))
                 if not ok then -- A pack that raised (a bad index line, a bad item) is left out of this read.
-                    cache[e.path], job.seen[e.path] = nil, nil
+                    cache[e.path], job.seen[e.path], job.parse = nil, nil, nil
                     job.report.failed[e.path] = tostring(why)
                     say('raised ' .. e.path .. ' ' .. e.size .. ':' .. e.time,
                         'closet packs: ' .. e.path .. ' left out: ' .. tostring(why))
+                elseif why == false then -- Its parse goes on at the next step.
+                    job.spent = job.spent + clock() - began
+                    return false
                 end
                 job.i = job.i + 1
                 did = true
