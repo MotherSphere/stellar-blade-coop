@@ -1171,6 +1171,26 @@ return run('camera', {
         cam.reset()
         a.LastCameraRotationYaw = 0 cam.tick(0.016) near(yaw(s), 0, 'a reset forgets it')
     end,
+    -- Review of 4d837e12: SB's camera set while the Head page framing is held put the kept yaw back. The framing hold
+    -- then added its own yaw on top (twice the kept yaw). It stays the kept yaw.
+    the_kept_yaw_holds_once_under_the_head_framing = function()
+        local cam, s = make()
+        local a = s.actor
+        a.LastCameraRotationYaw = 0
+        cam.toggle()
+        for _ = 1, 3 do cam.word('cam_right') end
+        cam.toggle()
+        a.LastCameraRotationYaw = 3 * Cam.YAW
+        cam.frame(true) cam.tick(0.016, false, true)
+        a.LastSplineProgress = Cam.HEAD cam.tick(0.016, false, true)
+        near(yaw(s), 3 * Cam.YAW, 'framed at the kept yaw')
+        a.TargetCameraRotationYaw, a.LastCameraRotationYaw = 0, 0 -- SB's camera set while framed.
+        cam.tick(0.016, false, true)
+        near(yaw(s), 3 * Cam.YAW, 'the kept yaw back once')
+        near(a.LastCameraRotationYaw, 3 * Cam.YAW + Cam.SNAP, 'at once')
+        a.LastCameraRotationYaw = yaw(s) cam.tick(0.016, false, true)
+        near(yaw(s), 3 * Cam.YAW, 'steady after')
+    end,
     -- A region page (tick's view): the pad turns and zooms outside the camera mode, as SB's own right stick on a list
     -- (SB's sticks paused there by the page). Elsewhere the right stick turns nothing outside the mode.
     a_region_page_turns_and_zooms_by_the_pad = function()

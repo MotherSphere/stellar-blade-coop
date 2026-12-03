@@ -475,7 +475,8 @@ function Cam.new(o)
                 end
             end
             if framed~=nil and hold and not zero and dyaw==0 and dzoom==0 and not base then
-                local yw=a.TargetCameraRotationYaw
+                -- On a restore the yaw is the kept one: the hold corrects from it (review of 4d837e12: not twice).
+                local yw=restore and kept or a.TargetCameraRotationYaw
                 if math.abs(tsp-hold.tsp)>0.001 or math.abs(yw-hold.yaw)>0.01 then
                     if not hold_said then
                         hold_said=true
