@@ -4550,20 +4550,36 @@ return run('page', {
         ok(o.at.rows.x and o.at.rows.bottom, 'rows in the list box') eq(o.mouse_wheel, nil)
         eq(s.K.builds, 1)
     end,
-    -- Studio camera (closet/equip/camera.lua): camera mode on SB's list only, B or C leaves it there.
+    -- Studio camera (closet/equip/camera.lua): B, Esc, C, L3 or a click on Leave leave the camera mode only, on SB's
+    -- list and on its top screen. Game check of 7ad8692d: B in the mode on SB's top screen closed the pause menu (the
+    -- hold went to 0 at once, so SB's Cancel of that press passed). The hold stays 1 for DROP s after the press, then 0;
+    -- the camera is neither reset nor stopped (its pose and lights stay).
     back_in_camera_mode_stays_on_the_list = function()
-        for _, how in ipairs({'pad', 'key', 'c'}) do
-            local c = fake_cam()
-            local p, s, L = make({}, nil, {cam = c})
-            L.sb(); p.tick()
-            eq(p.key('cam_mode'), true, how) eq(c.on, true) eq(held(s), 1, 'camera: every SB action held')
-            same(s.tells, {}, 'no notice: the keys show in the hint line')
-            local r
-            if how == 'pad' then r = p.pad('back')
-            elseif how == 'key' then r = p.key('back') else r = p.key('cam_mode') end
-            eq(r, true, how) eq(c.on, false, how)
-            eq(s.holds[#s.holds - 1], 1, 'the hold was camera when B came') eq(held(s), 0, 'leaving: hold 0')
-            p.tick() eq(c.ticks > 0, true, 'the camera ticks on SB\'s list')
+        for _, where in ipairs({'list', 'top'}) do
+            for _, how in ipairs({'pad', 'key', 'c', 'l3', 'click'}) do
+                local at = where .. ' ' .. how
+                local c = fake_cam()
+                local p, s, L = make({}, nil, {cam = c})
+                if where == 'list' then L.sb() else L.kind = nil; s.W.inven.vis = 1 end
+                p.tick()
+                eq(p.key('cam_mode'), true, at) eq(c.on, true) eq(held(s), 1, 'camera: every SB action held')
+                same(s.tells, {}, 'no notice: the keys show in the hint line')
+                p.tick()
+                local r
+                if how == 'pad' then r = p.pad('back')
+                elseif how == 'key' then r = p.key('back')
+                elseif how == 'c' then r = p.key('cam_mode')
+                elseif how == 'l3' then c.on = false; p.tick(); r = true -- The camera's own L3 toggle in its tick.
+                else s.hint_hover = 'leave'; r = p.click('left'); s.hint_hover = nil end
+                eq(r, true, at) eq(c.on, false, at) eq(p.showing(), false, at .. ': no page')
+                eq(held(s), 1, at .. ": hold 1 after the press: SB's Cancel of it stays held")
+                s.now = s.now + EquipPage.DROP / 2; p.tick() eq(held(s), 1, at .. ': still within DROP s')
+                s.now = s.now + EquipPage.DROP; p.tick() eq(held(s), 0, at .. ': then hold 0')
+                eq(c.resets, 0, at .. ': the pose kept') eq(c.stops, 0, at .. ': the lights kept')
+                eq(c.ticks > 0, true, at .. ': the camera ticks')
+                eq(count(s.logs, "equip: the camera mode left by a press: hold 1 for " .. EquipPage.DROP ..
+                    " s, so SB's Cancel of that press stays held"), 1, at .. ': one line')
+            end
         end
         -- The Hair Salon coming up turns the mode off.
         local c = fake_cam()
@@ -4974,7 +4990,7 @@ return run('page', {
                 for i = 0, 7 do items[#items + 1] = F.row(i) end
                 local W = F.page({items = items, list = where == 'list'})
                 W.lv.select(where == 'list' and 2 or nil)
-                local bits, holds, logs = 0, {}, {}
+                local bits, holds, logs, now = 0, {}, {}, 0
                 local list = List.new({log = function(m) logs[#logs + 1] = m end,
                     master = function() return W.master end, rows = function() return {} end})
                 local cam = Cam.new({studio = function() return nil end, pad_bits = function() return bits end})
@@ -4987,14 +5003,15 @@ return run('page', {
                     closet = {choices = function() return {} end}, presets = {}, thumbs = {},
                     pause_page = function() return 1 end, pad_bits = function() return bits end,
                     dpad_held = function() return 0 end, log = function(m) logs[#logs + 1] = m end,
-                    pause_hold = function(n) holds[#holds + 1] = n; return 'set' end, clock = function() return 0 end,
+                    pause_hold = function(n) holds[#holds + 1] = n; return 'set' end, clock = function() return now end,
                     cam = cam, master = function() return W.master end})
                 p.tick()
                 eq(list.tick() == 'suit', where == 'list', where)
                 if how == 'pad' then bits = 2; p.tick() else eq(p.key('cam_mode'), true) end
                 eq(cam.mode(), true, where .. ' ' .. how) eq(holds[#holds], 1, 'camera mode: hold 1')
                 if how == 'pad' then bits = 0; p.tick(); bits = 2; p.tick() else p.key('cam_mode') end
-                eq(cam.mode(), false, 'off again') eq(holds[#holds], 0)
+                eq(cam.mode(), false, 'off again') eq(holds[#holds], 1, 'hold 1 for DROP s after the press')
+                now = EquipPage.DROP + 1; p.tick() eq(holds[#holds], 0)
                 for _, l in ipairs(logs) do ok(not l:find('^camera: only'), l) end
             end
         end

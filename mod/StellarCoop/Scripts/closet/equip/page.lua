@@ -144,7 +144,9 @@
 --     on its hint marks the piece under the cursor a favourite (presets.fav, the Nano Suit list's), SB's favourite
 --     mark on its row. Camera mode (L3 in the camera, C, cam_mode) asks hold 1 (every SB action: R3 is SB's favourite, Triangle
 --     its sort, Square its stats [V Ghidra FUN_141db0f80]); leaving it (L3, C, B, Esc, a page or the salon) asks hold
---     0, 1 under a closet page. SB's hint bar is Hidden while it is on (its actions held; B20).
+--     0, 1 under a closet page. A press that leaves it (L3, C, B, Esc, a click on Leave) leaves the mode only: the
+--     hold stays 1 for DROP s, so SB's Cancel of that B or Esc never closes SB's page (sync). SB's hint bar is Hidden
+--     while it is on (its actions held; B20).
 --     In camera mode (Camera/Lighting) R3 resets the camera in place of the favourite, the
 --     D-pad Right press (coop_held 3) steps the light preset in place of the Colour key, the Right and Left arrows move
 --     the light around her (light_right, light_left); the
@@ -1882,11 +1884,19 @@ function EquipPage.new(o)
         if o.pause_sticks then o.pause_sticks(on) end
     end
     -- SB's right stick paused in the camera mode and on a region page (our view turns and zooms there: cam.tick's view).
-    local function sync()
+    -- press: a press left the mode (B, Esc, C, L3, a click on Leave). The hold stays 1 for DROP s, as after a page's
+    -- Back (ended): SB's Cancel of that same press, read after ours in the frame, never reaches SB's page (game check
+    -- of 7ad8692d: B in the camera mode on SB's top screen closed the pause menu; the mode was left with hold 0 at once).
+    local function sync(press)
         local m=cam.mode()==true
         sticks(m or region_view() or framing~=nil)
         if m==cam_on then return end
         cam_on=m
+        if press and not m then
+            release_at=clock()+EquipPage.DROP
+            why('cam leave','the camera mode left by a press: hold 1 for '..EquipPage.DROP..
+                " s, so SB's Cancel of that press stays held")
+        end
         self.hold((m or #stack>0) and 1 or 0)
     end
     -- The hint line (closet/equip/hints.lua) in reading order, or nil: in camera mode its keys, else the key that turns
@@ -1952,9 +1962,10 @@ function EquipPage.new(o)
         lap('hints')
         if not ok then log('equip: hints: '..tostring(e)) end
     end
-    local function leave()
+    -- press: B, Esc or a click on Leave (sync's DROP); nil: a page or the salon came.
+    local function leave(press)
         if cam.mode() then cam.toggle() end
-        sync()
+        sync(press)
         return true
     end
     -- A camera word of the keys, or a camera-mode word (back leaves, the Right and Left arrows move the light around
@@ -1962,11 +1973,11 @@ function EquipPage.new(o)
     local function cam_word(word)
         if CAM_WORDS[word] then
             if refused() then return true end
-            if word=='cam_mode' then cam.toggle(); sync() else cam.word(word) end
+            if word=='cam_mode' then cam.toggle(); sync(true) else cam.word(word) end
             return true
         end
         if not cam_on then return nil end
-        if word=='back' then return leave() end
+        if word=='back' then return leave(true) end
         -- Left and Right no longer step the light presets (note 36): they move the light around her (its hint shows
         -- them). V and the D-pad Right step the presets.
         if word=='right' or word=='left' then cam.word(word=='right' and 'light_right' or 'light_left'); return true end
@@ -2466,7 +2477,7 @@ function EquipPage.new(o)
         if not up then return false end
         pace.sense.at,pace.sense.settle=clock(),nil -- B25: an input ends the grid's settle.
         if framing then return frame_word(word) end
-        if cam_on and word=='back' then return leave() end
+        if cam_on and word=='back' then return leave(true) end
         if on_region() then return region_word(word,true) end
         local b=on_button(word)
         if b~=nil then return b end
@@ -2592,7 +2603,7 @@ function EquipPage.new(o)
             return cam_word(h=='light' and 'light_next' or h=='reset' and 'cam_reset'
                 or button=='right' and 'light_down' or 'light_up')
         end
-        if cam_on and h=='leave' then return leave() end
+        if cam_on and h=='leave' then return leave(true) end
         local ph=page_hint(h,button)
         if ph~=nil then return ph end
         if button~='left' then return nil end
@@ -3077,7 +3088,7 @@ function EquipPage.new(o)
                 -- Perf round 13: a wheel notch the camera read is input (it scrolls a list under a still pointer).
                 if cam.wheel and (cam.wheel() or 0)~=0 then sense.at=t end
                 cam_at=t
-                sync()
+                sync(true) -- L3 toggles the mode in cam.tick.
             else
                 cam_at=nil
                 if cam_on then leave() end
