@@ -123,4 +123,11 @@ f.nolist=nil; f.raids={}
 rows=f.page.rows(W)
 assert(ids(rows)=='head:Beta Seeds: 40\nnone|No raid boss in Survival Protocol|',ids(rows))
 
+-- No title (no row under MODES) while SP has no raid line.
+local here=false
+local q=Page.new({installed=function() return here end})
+assert(q.title(W)==nil)
+here=true
+assert(q.title(W)=='Raid bosses' and f.page.title(W)=='Raid bosses')
+
 print('raids_page_test ok')

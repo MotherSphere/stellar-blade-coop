@@ -15,9 +15,10 @@ local Spots=require('world.raids.spots')
 local Page={}
 local LABEL,CONFIRM,EVERY=34,3,2 -- The menu's label columns; seconds for a second Select; seconds the ledger is kept.
 local function mmss(s) return s//60,s%60 end
--- o: list, points and keys (online.modes.sp's sp_raid), state() (the raid flow's {phase}, idle when none), go(tier)
--- and leave() (the flow's start and leave: ok and why), menu() (closes this page, opens the co-op menu), clock() in
--- seconds, unix() the unix time, log(m) (optional), spots (tests only; default Spots.LIST).
+-- o: installed() (optional: true while SP has a raid line), list, points and keys (online.modes.sp's sp_raid), state()
+-- (the raid flow's {phase}, idle when none), go(tier) and leave() (the flow's start and leave: ok and why), menu()
+-- (closes this page, opens the co-op menu), clock() in seconds, unix() the unix time, log(m) (optional), spots (tests
+-- only; default Spots.LIST).
 function Page.new(o)
     local self={}
     local asked=nil -- {id=, at=}: the first Select of a row that runs on a second one.
@@ -40,7 +41,8 @@ function Page.new(o)
     local function add(rows,id,label,value,select)
         rows[#rows+1]={id=id,label=Line.wrap(label,LABEL)[1],value=value or '',select=select}
     end
-    function self.title(w) return w.raids.title end
+    -- No title (no row under MODES) while o.installed() says SP has no raid line.
+    function self.title(w) if not o.installed or o.installed() then return w.raids.title end end
     function self.rows(w)
         local r,rows=w.raids,{}
         if o.state().phase~='idle' then
