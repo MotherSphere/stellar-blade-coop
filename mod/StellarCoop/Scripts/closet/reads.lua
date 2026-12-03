@@ -13,9 +13,13 @@
 -- grows it; the next game check reads the f_reads lap. The mouse wheel and arrow presses consume: never kept for a
 -- pass, a read that found nothing waits REST s. The left clicks consume: each call reads.
 local M={}
+-- Run36 (88f40fb2: equip/f_rd_in 3.4 KB a pass idle at 0.03 s): with no coroutine each native read grows the
+-- frame's fresh thread. The at-rest keep is 0.1 s now (closet only): a press or a stick move starts up to 0.1 s
+-- later. shortcut: StellarCoop.dll's reads push up to 1024 arguments (main/boot.lua, a shared piece). A read that
+-- hands its value back would end this keep. That needs a shared-piece change with MotherSphere's permission.
 -- Perf round 11 (run31: f_reads 0.4 KB a pass idle): s the six pad levels stay kept while all of them read at rest
 -- (main/boot.lua's M.pad_levels makes a table each read). A push is seen within it.
-M.REST=0.03
+M.REST=0.1
 -- Perf round 13 (run32: f_reads 0.3 KB a pass idle): levels each within DRIFT of rest (a stick a level or two off its
 -- centre) are kept REST s as at rest, the values read handed back. Every reader has a larger dead zone: the camera's
 -- Cam.DEAD 0.2 and trigger release 0.15 (closet/equip/camera.lua), the page's slider repeat 0.5 (closet/equip/page.lua).

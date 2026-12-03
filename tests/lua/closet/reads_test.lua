@@ -69,7 +69,7 @@ local tests={
         ok(worst<1,('an idle frame inside REST s allocated %.2f KB'):format(worst))
         eq(calls.held_keys,1,'held keys at rest: kept inside REST s')
         eq(calls.pad_bits,1,'pad bits at rest: kept inside REST s')
-        eq(said[1],"closet reads: keys and pad bits at rest kept 0.03 s, read on the frame's thread (no coroutine in the"
+        eq(said[1],"closet reads: keys and pad bits at rest kept 0.10 s, read on the frame's thread (no coroutine in the"
             ..' mod)')
         n=4; now=now+Reads.REST; frame(r)
         eq(calls.held_keys,2,'read again after REST s')
@@ -148,7 +148,7 @@ local tests={
         r.pad_levels()
         for p=2,4 do n=p; now=now+0.009; r.pad_levels() end
         eq(calls.pad_levels,1,'at rest: kept inside REST s')
-        eq(said[1],'closet reads: pad levels at rest kept 0.03 s (perf round 11)')
+        eq(said[1],'closet reads: pad levels at rest kept 0.10 s (perf round 11)')
         n=5; now=now+Reads.REST; r.pad_levels()
         eq(calls.pad_levels,2,'read again after REST s')
         local lv=B.pad_levels
