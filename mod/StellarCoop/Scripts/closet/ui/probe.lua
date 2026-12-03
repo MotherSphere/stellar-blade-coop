@@ -831,7 +831,8 @@ Probe.TESTS['10']={timeout=60,steps={
 -- Test 11: where SB keeps its pad glyph per hint action (closet/equip/hints.lua draws PlayStation glyphs on every
 -- pad). The exe holds no glyph texture name (Ghidra, build 26123051, 3 Dec 2026: no KeyIcon or btn_ps string). The
 -- map is Blueprint or table data, read here at run time: the hint widget's own fields and functions (one set to
--- Positive), the loaded data tables and data assets whose name or row struct reads like an input or icon table (their
+-- Positive) and the action each hint action resolves to (InputAction1), the engine's gamepad and UI_ action mappings
+-- (InputSettings), the loaded data tables whose name or row struct reads like an input or icon table (their
 -- rows), every loaded Texture2D under /Game/Art/UI/Texture/Interaction/ and which KeyIcon_DualSense_<key> textures
 -- load for the engine's gamepad key names (EKeys; the DualSense_Item folder names its two seen textures that way:
 -- KeyIcon_DualSense_Gamepad_DPad_Left and _Right, game logs user39 and run44). A miss is logged, never assumed. It
@@ -844,6 +845,9 @@ local PAD_KEYS={'Gamepad_FaceButton_Bottom','Gamepad_FaceButton_Right','Gamepad_
     'Gamepad_RightThumbstick','Gamepad_Special_Left','Gamepad_Special_Right','Gamepad_DPad_Up','Gamepad_DPad_Down',
     'Gamepad_DPad_Left','Gamepad_DPad_Right','Gamepad_LeftX','Gamepad_LeftY','Gamepad_RightX','Gamepad_RightY',
     'Gamepad_Left2D','Gamepad_Right2D'}
+-- The resource actions closet/equip/hints.lua's hints set.
+local HINT_ACTIONS={'Positive','Negative','UI_FaceButton_Top','UI_FaceButton_Left','UI_LeftThumbstick',
+    'UI_RightThumbstick','UI_LeftTrigger','UI_SpecialLeft','UI_DPad_Left','UI_DPad_Right'}
 local TABLE_WORDS={'input','key','icon','button','glyph','resource','action','pad','dualsense'}
 local function wordy(s)
     s=s:lower()
@@ -882,9 +886,31 @@ Probe.TESTS['11']={timeout=120,steps={
         end
         return n>0,n..' fields'
     end),
+    soft('hint actions',function(ctx)
+        local w,n=ctx.data.hint,0
+        for _,a in ipairs(HINT_ACTIONS) do
+            w:SetResourceAction(FName(a))
+            n=n+1
+            ctx.log('NOTE 11 action '..a..' InputAction1='..word_of(w.InputAction1))
+        end
+        return true,n..' actions'
+    end),
+    soft('input settings',function(ctx)
+        local s=assert(live(StaticFindObject('/Script/Engine.Default__InputSettings')),'no InputSettings')
+        local n=0
+        each(s.ActionMappings,function(_,m)
+            m=U.value_of(m)
+            local a,k=word_of(m.ActionName),word_of(m.Key.KeyName)
+            if a:find('^UI_') or k:find('^Gamepad') then
+                n=n+1
+                ctx.log('NOTE 11 mapping '..a..' '..k)
+            end
+        end)
+        return true,n..' mappings'
+    end),
     soft('icon tables',function(ctx)
         local n=0
-        for _,kind in ipairs({'DataTable','DataAsset','PrimaryDataAsset'}) do
+        for _,kind in ipairs({'DataTable'}) do
             for _,t in ipairs(FindAllOf(kind) or {}) do
                 local tname=name_of(t)
                 local rs=kind=='DataTable' and live(t.RowStruct) or nil
