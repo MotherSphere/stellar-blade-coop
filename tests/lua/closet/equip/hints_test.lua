@@ -88,6 +88,10 @@ return run('hints', {
         for _, x in ipairs(line) do
             if x[2] ~= 'None' then ok(Hints.PS[x[2]], 'a PlayStation name: ' .. x[2]) end
         end
+        -- Review of 8b687a1b: a keyboard (ps nil, closet/wiring.lua) keeps SB's key glyph on its sort hint.
+        ps = nil; h.show({{'Sort: Name', 'UI_FaceButton_Top'}})
+        local w = p.root.children[#p.root.children]
+        eq(w.icon, 'UI_FaceButton_Top', "SB's key glyph") eq(w.text, 'Sort: Name', 'no PlayStation name')
     end,
     a_line_shows_once_and_goes = function()
         local h, p = make()

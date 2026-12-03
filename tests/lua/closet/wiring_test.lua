@@ -1323,5 +1323,22 @@ local tests = {
         M.menu = nil
         eq((given.commands.closet_open.open()), true, 'no SBO menu: the open still asks')
     end,
+    -- Review of 8b687a1b: the hints' ps reads a pad's glyphs only. A keyboard (SB's input device 1 or 2) or no report
+    -- reads nil, so its hints keep SB's key glyphs. Device 5 draws PlayStation glyphs; another pad does not.
+    hints_read_playstation_glyphs_of_a_pad_only = function()
+        local seen
+        package.loaded['closet.equip.hints'] = {new = function(o)
+            seen = o
+            return setmetatable({}, {__index = function() return function() end end})
+        end}
+        local M = wire({})
+        package.loaded['closet.equip.hints'] = nil
+        local dev
+        M.link.uidev = function() return dev end
+        for _, c in ipairs({{nil, nil}, {0, nil}, {1, nil}, {2, nil}, {3, false}, {5, true}, {6, false}}) do
+            dev = c[1]
+            eq(seen.ps(), c[2], 'device ' .. tostring(c[1]))
+        end
+    end,
 }
 run('wiring_test', tests)

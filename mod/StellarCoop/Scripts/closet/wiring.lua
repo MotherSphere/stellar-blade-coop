@@ -398,7 +398,12 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     -- SB's input device 5 drew DualSense glyphs (game logs user39 and run44: uidev=5 with SB's btn_ps_r_v and
     -- KeyIcon_DualSense_Gamepad_DPad_Left). shortcut: the bytes of other PlayStation pads are not seen in a log: they
     -- get the PlayStation names as text (closet/equip/hints.lua Hints.PS); add one once a log shows it.
-    ps=function() return (M.link and M.link.uidev and M.link.uidev())==5 end}),
+    -- A keyboard (1, 2) or no report reads nil: its hints keep SB's key glyphs (review of 8b687a1b).
+    ps=function()
+        local d=M.link and M.link.uidev and M.link.uidev()
+        if not d or d<3 or d>6 then return nil end
+        return d==5
+    end}),
     lap=timer.lap, -- The page's parts of a closet pass (closet/timer.lua): list, salon, buttons and the rest.
     room=room, -- Perf round 17: the rested row's studio wear waits for a pass with room.
     -- The pause menu's tab, asked only while a paused pause menu lives (never each frame in a world).
