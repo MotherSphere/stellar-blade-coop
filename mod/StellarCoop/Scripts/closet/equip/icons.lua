@@ -45,7 +45,9 @@ local HERE=(package.searchpath('closet.equip.icons',package.path) or ''):match('
 local SEP=HERE:sub(-1)~='' and HERE:sub(-1) or '\\'
 local GLYPHS=HERE..'..'..SEP..'ui'..SEP..'icons'..SEP
 -- KismetRenderingLibrary's ImportFileAsTexture2D(WorldContextObject, Filename) [R closet/ui/view.lua:301-316]: a new
--- transient texture, its object path read with GetFullName.
+-- transient texture, its object path read with GetFullName. Run35c review [V Ghidra, build 26123051]: its exec
+-- 0x1447fc790 (native entry 0x1465a3180) hands only the file name to its body FUN_144267a10: the controller we pass
+-- as the world context never becomes the texture's outer (closet/thumbs.lua's kept: a rooted holder keeps no world).
 local RENDER='/Script/Engine.Default__KismetRenderingLibrary'
 local IMAGE='/Script/UMG.Image' -- UImage; SetBrushFromTexture native entry 0x1461e9e70 [R closet/ui/view.lua:87].
 local PUBLIC,ROOT_SET=0x1,0x40000000 -- RF_Public; EInternalObjectFlags::RootSet [R ui/kit/pause_tab.lua:51].
