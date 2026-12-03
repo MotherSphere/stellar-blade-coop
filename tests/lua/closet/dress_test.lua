@@ -962,6 +962,31 @@ local tests = {
         local m = Dress.usable('/Game/OutfitMods/P/Other.Other')
         eq(m, nil, 'a mesh not in the list keeps the guard')
     end,
+    -- Round 21 (run37a 19:18:42.20: 'Asset loaded' in the restore's head frame for the preloaded Bayonetta Earrings): a
+    -- mesh loaded through whose skeleton import is known broken (Dress.SKELETONS) gets its skeleton with no LoadAsset;
+    -- one still loading is loaded whole first, as before.
+    a_loaded_mesh_with_a_known_broken_skeleton_needs_no_load = function()
+        local w = world()
+        local Dress = require('closet.dress')
+        local path = '/Game/OutfitMods/SrPoolStrange_CNS_Bayonetta/Earrings/Bayonetta_Earrings.Bayonetta_Earrings'
+        local m, loading = obj(path), false
+        function m:HasAnyInternalFlags() return loading end
+        function m:HasAnyFlags() return false end
+        w.assets[path] = m
+        w.assets[Dress.SKELETONS[path]] = obj(Dress.SKELETONS[path])
+        local loads = {}
+        LoadAsset = function(p) loads[#loads + 1] = p end
+        EInternalObjectFlags, EObjectFlags = {AsyncLoading = 1}, {RF_NeedLoad = 2}
+        ok(Dress.usable(path), 'usable')
+        same(loads, {}, 'no LoadAsset of a loaded mesh')
+        ok(w.gone_said:find('dress: a loaded mesh with a known broken skeleton gets it with no LoadAsset of its own '
+            .. '(round 21)', 1, true), 'said')
+        m.Skeleton, loading = nil, true
+        ok(Dress.usable(path))
+        same(loads, {path}, 'a mesh still loading is loaded whole first')
+        EInternalObjectFlags, EObjectFlags = nil, nil
+        LoadAsset = function() end
+    end,
     plan_puts_the_shoes_outfit_on_the_body = function()
         local Dress = require('closet.dress')
         local plan = assert(Dress.plan({{fit = 'AiK_CH27_14595', slots = {'Chest', 'Legs'}},

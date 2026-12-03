@@ -120,18 +120,37 @@ Dress.SKELETONS={
     ['/Game/OutfitMods/SrPoolStrange_CNS_Bayonetta/Earrings/Bayonetta_Earrings.Bayonetta_Earrings']=EAR01,
     ['/Game/OutfitMods/SrPoolStrange_CNS_SerenaSuccubus/Horns/Serena_Horns.Serena_Horns']=EAR01,
 }
+-- Whether obj is loaded through (closet/equip/studio.lua's Studio.done_loading: no AsyncLoading internal flag, no
+-- RF_NeedLoad); false when UE4SS has no flag tables.
+local function loaded_through(obj)
+    local i,f=rawget(_G,'EInternalObjectFlags'),rawget(_G,'EObjectFlags')
+    if not (i and f and i.AsyncLoading and f.RF_NeedLoad) then return false end
+    local ok,done=pcall(function()
+        return not obj:HasAnyInternalFlags(i.AsyncLoading) and not obj:HasAnyFlags(f.RF_NeedLoad)
+    end)
+    return ok and done==true
+end
+local skeleton_said=false -- Round 21: usable's skip of the LoadAsset said once a Lua load.
 -- A mesh safe for SetSkeletalMesh, which reads its Skeleton unchecked: a null one is an access violation no pcall
 -- catches. Copy of online/partner/puppet.lua's guard. A third value names a skeleton put on it (Dress.SKELETONS).
 local function usable(path)
     local mesh=resolve(path)
     if not mesh then return nil,path..' not found' end
     local ok,skeleton=pcall(function() return mesh.Skeleton end)
-    if not (ok and valid(skeleton)) and type(LoadAsset)=='function' then
+    local meant=Dress.SKELETONS[path]
+    -- Round 21 (run37a 19:18:42.20: 'Asset loaded' in the restore's head frame for the Bayonetta Earrings, preloaded
+    -- async): a mesh loaded through whose skeleton import is known broken gets its skeleton below with no LoadAsset
+    -- (a load cannot mend the import).
+    if not (ok and valid(skeleton)) and meant and loaded_through(mesh) then
+        if not skeleton_said then
+            skeleton_said=true
+            Dress.log('dress: a loaded mesh with a known broken skeleton gets it with no LoadAsset of its own (round 21)')
+        end
+    elseif not (ok and valid(skeleton)) and type(LoadAsset)=='function' then
         -- Found in memory before it was loaded whole (the Succubus Horns, 27 Nov 2026): a LoadAsset loads it whole.
         pcall(LoadAsset,path)
         ok,skeleton=pcall(function() return mesh.Skeleton end)
     end
-    local meant=Dress.SKELETONS[path]
     if not (ok and valid(skeleton)) and meant then
         local s=resolve(meant)
         if s then
