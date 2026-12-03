@@ -92,6 +92,20 @@ local function near(got, want, what)
 end
 
 local tests = {
+    -- A palette file refused at the first read (a lock, errno not 2) is read again before a change: one change never
+    -- writes over the roles the file holds. While it stays unread the change is refused.
+    a_palette_file_not_read_is_never_overwritten = function()
+        local r = rig('primary=on:0,1,0 secondary=on:1,0,0')
+        local locked = true
+        local load = r.store.load
+        r.store.load = function() if locked then return nil, 'Permission denied', 13 end return load() end
+        r.c = r.Colour.new({dress = r.dress, store = r.store, log = function(m) r.log[#r.log + 1] = m end})
+        local okd = r.c.set('primary', 'off')
+        eq(okd, false, 'refused while unread') eq(r.file, 'primary=on:0,1,0 secondary=on:1,0,0', 'the file kept')
+        locked = false
+        ok(r.c.set('primary', 'off'))
+        eq(r.file, 'primary=off:0,1,0 secondary=on:1,0,0', 'read first, then the one change written')
+    end,
     -- painter(): the palette on another parts list (the Equipment page's studio), as the tick puts it on dress.parts().
     painter_paints_the_given_parts = function()
         local r = rig()

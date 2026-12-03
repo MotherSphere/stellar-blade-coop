@@ -195,7 +195,27 @@ function Colour.new(o)
             end
         end
     end
-    parse(store.load())
+    -- The file read once it reads (closet/presets.lua's rule): a read refused (a lock of another program, errno not 2)
+    -- leaves the palette unread, logged once. It is read again before each change; until then a change is refused, so
+    -- the file is never overwritten by the one role changed.
+    local unread=false
+    local function load()
+        local line,why,code=store.load()
+        if line==nil and code~=nil and code~=2 then
+            if not unread then
+                log('colour: '..Colour.FILE..' not read ('..tostring(why)..'): read again at the next change')
+            end
+            unread=true
+            return false
+        end
+        if unread then log('colour: '..Colour.FILE..' read') end
+        unread=false
+        parse(line)
+        return true
+    end
+    local UNREAD='closet: '..Colour.FILE..' is not read yet: try again'
+    local function ready() return not unread or load() end
+    load()
     wanted=words()
     local function keep()
         wanted=words()
@@ -208,6 +228,7 @@ function Colour.new(o)
     function self.words() return words() end
     function self.wanted() return wanted end -- The palette's words as kept (no rebuild): the studio's signature.
     function self.take(text)
+        if not ready() then return false,UNREAD end
         parse(text)
         keep()
         return true
@@ -476,6 +497,7 @@ function Colour.new(o)
     -- A role on or off (its colour kept), kept in the file at once.
     function self.turn(role,on)
         if not IS_ROLE[role] then return false,Colour.USE end
+        if not ready() then return false,UNREAD end
         record(role).on=on==true
         return changed(role)
     end
@@ -483,6 +505,7 @@ function Colour.new(o)
     function self.channel(role,ch,x)
         local key=({r='R',g='G',b='B'})[ch]
         if not (IS_ROLE[role] and key and type(x)=='number') then return false,Colour.USE end
+        if not ready() then return false,UNREAD end
         local p=record(role)
         p.on,p[key]=true,tidy(x)
         return changed(role)
@@ -514,11 +537,13 @@ function Colour.new(o)
                     ', on, off or R G B)'
             end
         end
+        if not ready() then return false,UNREAD end
         palette[role]={on=true,R=tidy(r),G=tidy(g),B=tidy(b)}
         return changed(role)
     end
     -- Every role off and the file cleared (Reset Stellar Closet, coop closet colour off).
     function self.off()
+        if not ready() then return false,UNREAD end
         palette={}
         keep()
         log('colour: every role off')
