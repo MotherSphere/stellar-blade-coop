@@ -179,7 +179,7 @@ local function world(o)
     local Fits = require('closet.fits')
     Fits.use({['p.suit'] = item('p.suit', 'FullOutfit', SUIT), ['h.hair'] = item('h.hair', 'Hair', HAIR),
         ['e.ear'] = item('e.ear', 'EarringL', EAR), ['l.suit'] = item('l.suit', 'FullOutfit', LSUIT, 'LILY'),
-        ['a.suit'] = item('a.suit', 'FullOutfit', LSUIT, 'ADAM')})
+        ['a.suit'] = item('a.suit', 'FullOutfit', LSUIT, 'ADAM'), ['v.suit'] = item('v.suit', 'FullOutfit', SUIT, 'EVE')})
     w.s1 = actor(w, 'BP_Studio_GameMenu_2')
     w.found = w.s1
     w.finds = 0
@@ -1229,6 +1229,17 @@ run('studio_test', {
         same(told, {'adam=' .. LILY_OWN}, "SB's costume on Adam_Mesh_Body, once")
         w.studio.comrade('adam', 'a.suit') w.studio.tick() w.studio.tick()
         same(told, {'adam=' .. LILY_OWN}, 'our outfit is never told')
+    end),
+    -- A comrade's dress is its own character's (Dress.plan's character): Adam wears an ADAM pack fit, never EVE's.
+    a_comrade_refuses_an_eve_pack_fit = done(function()
+        local w = world()
+        local adam = component(w, w.s1.path .. '.Adam_Mesh_Body', w.s1)
+        adam.SkeletalMesh = w.assets[LILY_OWN]
+        w.s1.Adam_Mesh_Body = adam
+        w.studio.comrade('adam', 'v.suit')
+        w.studio.actor() w.studio.tick() w.studio.tick()
+        eq(path(adam), LILY_OWN, "EVE's fit refused on Adam_Mesh_Body")
+        ok(count(w, 'v.suit is for EVE') > 0, 'the refusal is said')
     end),
     -- Adam (closet/equip/comrades.lua): his outfit previews and is worn on Adam_Mesh_Body only, painted by his own
     -- painters; Lily and EVE stay untouched. The Drone has no palette given: left out, no error.

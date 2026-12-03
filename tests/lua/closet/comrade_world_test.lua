@@ -92,6 +92,9 @@ local function world(o)
         UserConfigs = {MaterialToggles = {}}},
         ['a.suit'] = {UniqueFitID = 'a.suit', DisplayName = 'a.suit', Slot = 'FullOutfit', CharacterID = 'ADAM',
         File = '~mods\\P\\a.dekcns.json', Variants = {{Mesh = ASUIT, HiddenMats = {}}},
+        UserConfigs = {MaterialToggles = {}}},
+        ['v.suit'] = {UniqueFitID = 'v.suit', DisplayName = 'v.suit', Slot = 'FullOutfit', CharacterID = 'EVE',
+        File = '~mods\\P\\v.dekcns.json', Variants = {{Mesh = EVE_SUIT, HiddenMats = {}}},
         UserConfigs = {MaterialToggles = {}}}})
     w.eve = character(w, 'EVE', 1, EVE_SUIT)
     w.npc = character(w, 'NPC', 2, NPC)
@@ -440,6 +443,17 @@ run('comrade_world_test', {
         eq(path(w.adam.body), ADAM_OWN, 'his costume kept')
         local c = colours(w)
         ok(#c > 0, 'painted') eq(c[#c].parts[1].c, w.adam.body, 'his costume painted, from the kept file')
+    end),
+    -- A world comrade's dress is its own character's (Dress.plan's character): an EVE pack fit is refused on him.
+    a_world_comrade_refuses_an_eve_pack_fit = done(function()
+        local w = world({kind = 'adam', worn = 'v.suit'})
+        w.L.learn(ADAM_OWN)
+        w.L.tick() w.L.tick()
+        eq(path(w.adam.body), ADAM_OWN, "EVE's fit refused on Adam")
+        ok(count(w, 'v.suit is for EVE') > 0, 'the refusal is said')
+        w.worn = 'a.suit'
+        w.L.tick() w.L.tick()
+        eq(path(w.adam.body), ASUIT, 'his own fit worn')
     end),
     the_player_is_never_adam = done(function()
         local w = world({kind = 'adam', worn = 'a.suit'})
