@@ -504,10 +504,9 @@
 // ignored. The DLL links no Lua, so the event is the result count: Lua passes 14 arguments and gets that many of them
 // back, 0 for none or ui/pad.h's event 1 to 14, so this never returns more than 14. Event 12 is the SBO tabs' (RB or LB
 // at an end of the pause menu's ring, pause_tab_game.inc's hook; coop_pause_asked names the tab), posted before the
-// pads' next one; event 13
-// is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left tapped (ui/pad.h's kCloset), made only while Lua
-// asks closet on: it opens chat's keyboard (main/input.lua). The name stays from the closet. Polls the pads at most once
-// per 8 ms, so Lua can take several events in one frame. Never throws, never waits.
+// pads' next one; event 13 is D-pad Left held 300 ms (the emote wheel); event 14 is D-pad Left tapped (ui/pad.h's
+// kCloset), made only while Lua asks closet on. Polls the pads at most once per 8 ms, so Lua can take several events in
+// one frame. Never throws, never waits.
 extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
   using namespace coop::pose;
   const uint64_t now = GetTickCount64();
@@ -527,21 +526,21 @@ extern "C" __declspec(dllexport) int coop_pad(void *) noexcept {
 // result count of the arguments Lua passes. They read the pads' last poll (coop_pad's) and the keyboard, never the
 // game's memory. Never throw, never wait.
 // coop_stick (Lua passes 73): the right stick's 5 degree sector, ui/pad.h's stick_sector (0 in its dead zone, 1 to 72
-// clockwise from up); 73 when no window of SB's is in front and the pad source is XInput, and after each change of
-// focus until the next fresh D-pad press (ui/pad.h's PadFocus::cancels). With the Slate hooks the pad is otherwise read live
-// (pad_reads_live).
+// clockwise from up); 73 when no window of SB's is in front. Also 73 after each change of focus until the next fresh
+// D-pad press (ui/pad.h's PadFocus::cancels).
 extern "C" __declspec(dllexport) int coop_stick(void *) noexcept {
   using namespace coop::pose;
-  if (pad_focus.cancels(1) || !coop::pad_reads_live(pad_slate, game_in_front()))
+  if (pad_focus.cancels(1) || !game_in_front())
     return 73;
   return pad.sector();
 }
 // coop_held (Lua passes 4): ui/pad.h's dpad_held, 1 while D-pad Left is held alone, 3 while D-pad Right is, 4 while
-// both are (a wheel open closes and plays nothing), 0 when neither; 2 when no window of SB's is in front and the pad source is XInput, and after each change of
-// focus until the next fresh D-pad press (a wheel held across it closes and plays nothing, as the holds are forgotten).
+// both are (a wheel open closes and plays nothing), 0 when neither. 2 when no window of SB's is in front. Also 2 after
+// each change of focus until the next fresh D-pad press: the holds are forgotten, so a wheel held across it closes and
+// plays nothing.
 extern "C" __declspec(dllexport) int coop_held(void *) noexcept {
   using namespace coop::pose;
-  if (pad_focus.cancels(0) || !coop::pad_reads_live(pad_slate, game_in_front()))
+  if (pad_focus.cancels(0) || !game_in_front())
     return 2;
   return coop::dpad_held(pad.held());
 }

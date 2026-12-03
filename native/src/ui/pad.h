@@ -5,9 +5,9 @@
 // reads the pads through PadKeys (the game's own controller events, while Slate's handler is hooked) or XInput's
 // PadSlots (the fallback), steps Pad at each poll and hands Lua one event per coop_pad call.
 // The menu and the co-op saves' question take the game's input (UIOnly), so the game ignores the pad then, and UE4SS
-// binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left opens chat's keyboard (while
-// Lua asks closet on: the kit is up), View held opens nothing outside our screens, D-pad Right held opens the function
-// wheel and D-pad Left held opens the emote wheel. Both wheels read the right stick's direction and whether their D-pad
+// binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left makes the closet event only
+// while Lua asks closet on (SB binds the tap to CrossKey_Left). View held opens nothing outside our screens. D-pad Right
+// held opens the function wheel. D-pad Left held opens the emote wheel. Both wheels read the right stick's direction and whether their D-pad
 // button is still held (dpad_held) from the last step. The closet reads X, L3 and R3, the right stick and the triggers
 // (closet/keys.h).
 // tests/native/ui/pad_test.cpp checks this file on the build machine.
@@ -73,7 +73,7 @@ public:
     kNone = 0, kUp, kDown, kLeft, kRight, kSelect, kBack, kMenu, kTabLeft, kTabRight, kBike, kRefresh,
     kPauseTab, // RB on the pause menu's last tab or LB on its first (ui/pause_tab.h): only posted, never made by step.
     kWheel,    // D-pad Left held kPadWheelHoldMs: the emote wheel.
-    kCloset    // D-pad Left tapped (let go before kPadWheelHoldMs): chat's keyboard (14).
+    kCloset    // D-pad Left tapped (let go before kPadWheelHoldMs), only with Lua's closet on (14).
   };
 
   // Each poll. Directions (the D-pad or the left stick) on their press; up and down again after kPadRepeatDelayMs
@@ -81,9 +81,8 @@ public:
   // (the stick: its main axis, and near 45 degrees the axis already pressed, so noise does not flip it), so a move
   // never changes a value too. A, B, LB, RB and Y (the session list's Refresh) on their press only; View (kMenu) and
   // D-pad Right (kBike, after its kRight) once each was held kPadMenuHoldMs, D-pad Left (kWheel, after its kLeft) once
-  // it was held kPadWheelHoldMs, once a hold. With closet (Lua's closet on: the closet module is on), D-pad Left let
-  // go before that, with no other D-pad direction held since its press, is kCloset at the release (LB is the game's
-  // combat: the closet takes D-pad Left alone). Without it, D-pad Left makes only its own events. One step's events go
+  // it was held kPadWheelHoldMs, once a hold. With closet (Lua's closet on), D-pad Left let go before that, with no
+  // other D-pad direction held since its press, is kCloset at the release. Without it, D-pad Left makes only its own events. One step's events go
   // in event order. No pad connected forgets what was held, so the next press is a new one; the events already made
   // stay.
   void step(const PadState &s, uint64_t now_ms, bool closet = false) {
@@ -396,10 +395,9 @@ private:
   std::array<std::atomic<uint8_t>, kIds> lt_{}, rt_{};
 };
 
-// coop_pad's focus rule (ui/pad_game.inc), one call a poll; true when the source is read this poll. The hooks' events
-// are the game's own, so they are read whether or not SB's window is in front, as the game reads the pad. XInput answers
-// whatever window is in front: with another program's there, nothing is read and the held state counts as released (a
-// disconnect for Pad). Slate may never deliver the release of a button held across an alt-tab, so each change of focus
+// coop_pad's focus rule (ui/pad_game.inc), one call a poll; true when the pad is read this poll. With another
+// program's window in front, nothing is read from the hooks or XInput and the held state counts as released (a
+// disconnect for Pad), so nothing acts on a screen the player cannot see. Slate may never deliver the release of a button held across an alt-tab, so each change of focus
 // (lost or gained) forgets every hold in PadKeys and Pad once. A wheel held across that change would then read "not
 // held" and play its slot: each change arms cancels(), which stays true (no timer: a game that hitches after an
 // alt-tab still gets it) until a fresh D-pad press, a hold that began after the change. coop_held and coop_stick then
@@ -407,7 +405,7 @@ private:
 // new D-pad hold, so it starts clean.
 class PadFocus {
 public:
-  bool poll(bool slate, bool in_front, Pad &pad, PadKeys &keys, uint64_t now_ms) {
+  bool poll(bool in_front, Pad &pad, PadKeys &keys, uint64_t now_ms) {
     const bool dpad = (pad.held() & (PadState::DPAD_LEFT | PadState::DPAD_RIGHT)) != 0;
     if (dpad && !dpad_)
       armed_ = false; // A fresh press (the last poll's state).
@@ -420,7 +418,7 @@ public:
       pad.step(PadState{}, now_ms);
       return false;
     }
-    if (slate || in_front)
+    if (in_front)
       return true;
     pad.step(PadState{}, now_ms);
     return false;
@@ -434,11 +432,6 @@ private:
   bool armed_ = false;
   bool dpad_ = false;
 };
-
-// Whether the wheels' reads (coop_stick, coop_held) give the pad's real answer: the hooks' events are the game's own
-// and are read with another window in front (PadFocus), so a pad wheel stays open there. XInput reads nothing with
-// another window in front: the reads answer "not in front" (73, 2) and the wheel closes.
-inline bool pad_reads_live(bool slate, bool in_front) { return slate || in_front; }
 
 // Slate's message handler on the pinned build (26123051): the application global, the handler inside it (its vtable at
 // +0x118, which the ctor FUN_142cc87e0 writes) and the handler's controller slots: analog +0x88, button pressed +0x90
