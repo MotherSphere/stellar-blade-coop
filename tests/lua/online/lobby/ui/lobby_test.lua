@@ -159,7 +159,7 @@ local function texts(group)
 end
 
 local me={id='76561198000000002',name='Eve'}
-local input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sp={}}
+local input={role='none',me=me,now=0,settings={menu_key={name='F5'}}}
 local acts,logs={},{}
 -- The lines that say what the screens did (B or C opened, closed, the question and its answer, C's Back) go to states,
 -- in order; logs keeps the rest (refusals, parts left out, the parts check).
@@ -192,19 +192,18 @@ for _,p in ipairs(hints) do assert(p.y==1990 and has(p,'SetButtonClickable',fals
 assert(hints[1].calls[2][2].text=='Back' and hints[1].calls[3][2].name=='Negative')
 assert(hints[1].calls[4][2].name=='None')
 assert(hints[3].calls[3][2].name=='UI_DPad_Up' and hints[3].calls[4][2].name=='UI_DPad_Down')
--- Labels (R24): mode.<id>, row.<id> for the others. Score attack and the Doro race cannot play here (no sa or dr in
--- the view): their rows locked, free-for-all picked, with tag.picked beside it. Survival Protocol's row is open (sp).
+-- Labels (R24): mode.<id>, row.more with tag.soon beside it, row.<id> for the others. Score attack and the Doro race
+-- cannot play here (no sa or dr in the view): their rows locked, free-for-all picked, with tag.picked beside it.
 local labels={}
 for i,p in ipairs(rows) do labels[i]=p.props.Text_Value.text end
 local joined=table.concat(labels,',')
-assert(joined=='Free-for-all,Score attack,Doro race,Survival Protocol,Search,Private match,Join with a code,'
-    ..'Waiting room,Settings,Leave',joined)
-assert(text_at('lobby_top',772,L.rows[4]+32).s=='' and text_at('lobby_top',772,L.rows[2]+32).s==''
+assert(joined=='Free-for-all,Score attack,Doro race,More modes,Search,Private match,Join with a code,Waiting room,'
+    ..'Settings,Leave',joined)
+assert(text_at('lobby_top',772,L.rows[4]+32).s=='soon' and text_at('lobby_top',772,L.rows[2]+32).s==''
     and text_at('lobby_top',772,L.rows[3]+32).s=='')
 assert(text_at('lobby_top',772,L.rows[1]+32).s=='picked')
 -- A locked row is disabled before it enters the canvas; an open one is not.
-assert(names(rows[2])=='SetVisibility =Text_Value SetIsEnabled AddChild' and rows[2].calls[3][2]==false,names(rows[2]))
-assert(not has(rows[4],'SetIsEnabled'),names(rows[4]))
+assert(names(rows[4])=='SetVisibility =Text_Value SetIsEnabled AddChild' and rows[4].calls[3][2]==false,names(rows[4]))
 assert(has(rows[2],'SetIsEnabled',false) and has(rows[3],'SetIsEnabled',false) and not has(rows[1],'SetIsEnabled'))
 -- The cursor starts on the first action row (Search): its select look; the status beside it.
 assert(count_of(rows[5],'SelectAnimation')==1 and not has(rows[1],'SelectAnimation'))
@@ -228,13 +227,13 @@ sounds={}
 lobby.nav('select')
 assert(#acts==1 and acts[1].request=='match search ffa',#acts)
 assert(count_of(rows[5],'EventNotification','PressAccept')==1 and #sounds==0)
--- Up to Survival Protocol (open: sp in the view): its select look and mode text; Select picks it.
+-- Up to More (locked): no look on a locked row, the mode text says more modes come later; Select there does nothing.
 lobby.nav('up')
-assert(count_of(rows[5],'NormalAnimation')==2 and count_of(rows[4],'SelectAnimation')==1)
-assert(text_at('lobby_top',233,1234).s==T.en.lobby.desc.sp)
+assert(count_of(rows[5],'NormalAnimation')==2 and not has(rows[4],'SelectAnimation'))
+assert(text_at('lobby_top',233,1234).s==T.en.lobby.desc.more)
+sounds={}
 lobby.nav('select')
-assert(#acts==2 and acts[2].mode=='sp' and count_of(rows[4],'EventNotification','PressAccept')==1,#acts)
-acts={acts[1]}
+assert(#acts==1 and not has(rows[4],'EventNotification') and #sounds==0)
 -- Up to the Doro race and Score attack (locked here): their mode texts; up again to Free-for-all: its text, Select
 -- picks it.
 lobby.nav('up')
@@ -527,7 +526,7 @@ for _,name in ipairs({'lobby_top','lobby'}) do
         focus=focus+(z.state=='focus' and 1 or 0)
     end
 end
-assert(labels[T.en.lobby.mode.ffa] and labels[T.en.lobby.mode.sp] and focus==1 and #live(ROW)==rows_before)
+assert(labels[T.en.lobby.mode.ffa] and labels[T.en.lobby.row.more] and focus==1 and #live(ROW)==rows_before)
 assert(#logs3==1 and logs3[1]:find('left out until the mod reloads',1,true))
 fail_class=OPTION
 assert(lobby3.open('settings'))
@@ -544,7 +543,7 @@ fail_class=nil
 -- for it; in its match lobby the host's Challenge row with the pick beside it (Random, then a challenge's name) and
 -- Select asks the cycle; a guest's Challenge locked, reading the host's pick, in tab match too.
 for _,p in ipairs(parts) do p.alive=false end
-local sa_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'},sp={}}
+local sa_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'}}
 local acts4={}
 local lobby4=Lobby.new({kit=kit,words=function() return T.en end,view=function() return sa_input end,
     act=function(a) acts4[#acts4+1]=a end,log=function() end})
@@ -555,7 +554,7 @@ local function row_labels()
     for i,p in ipairs(live(ROW)) do t[i]=p.props.Text_Value.text end
     return table.concat(t,',')
 end
-assert(top_tag(1)=='' and top_tag(2)=='picked' and top_tag(3)=='' and top_tag(4)=='',top_tag(2))
+assert(top_tag(1)=='' and top_tag(2)=='picked' and top_tag(3)=='' and top_tag(4)=='soon',top_tag(2))
 assert(text_at('lobby_top',233,1234).s==T.en.lobby.desc.scoreattack,'The mode picked: its text')
 lobby4.nav('select') -- Search, the first action row.
 assert(acts4[1].request=='match search scoreattack' and acts4[1].lobby)
@@ -591,7 +590,7 @@ assert(pane_head,'The right pane names the mode')
 -- columns) and Select asks the race's cycle; the cursor on Search before stays on the first action row, Cancel; a
 -- guest's Track locked, reading the host's pick; in tab match the whole name.
 for _,p in ipairs(parts) do p.alive=false end
-local dr_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'},dr={pick='random'},sp={}}
+local dr_input={role='none',me=me,now=0,settings={menu_key={name='F5'}},sa={pick='random'},dr={pick='random'}}
 local acts5={}
 local lobby5=Lobby.new({kit=kit,words=function() return T.en end,view=function() return dr_input end,
     act=function(a) acts5[#acts5+1]=a end,log=function() end})

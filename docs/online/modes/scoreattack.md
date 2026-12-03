@@ -11,8 +11,8 @@ Score attack has not been tested in game yet. Its code has run only in the tests
 ## Starting a round
 
 1. In the SBO lobby, open the lobby menu (F5, or View held for 1 s). Its first four rows are the modes: Free-for-all,
-   Score attack, Doro race and Survival Protocol. Score attack is picked when the menu first opens, marked `picked`.
-   Select on a mode picks it for Search and Private match until the mod reloads.
+   Score attack, Doro race and More modes. Score attack is picked when the menu first opens, marked `picked`. Select on
+   Free-for-all, Score attack or Doro race picks that mode for Search and Private match until the mod reloads.
 2. Search joins an open public score attack lobby, or hosts one
    (`No scoreattack match found (SBO protocol <n>, build 26123051): hosting one.`). Private match hosts one that only
    its join code opens (`Hosting a private scoreattack match. Your join code is <code>.`). Search for one mode never

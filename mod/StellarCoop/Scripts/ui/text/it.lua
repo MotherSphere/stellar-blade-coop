@@ -335,9 +335,8 @@ return {
             leave='Impossibile tornare a Xion. Torna al menu principale: lì il salvataggio co-op viene ripristinato.'}},
     lobby={sub='LOBBY PvP · SBO',page='LOBBY · SBO',mode={race='Gara di Doro',
             scoreattack='Caccia ai punti',
-            ffa='Tutti contro tutti',sp='Survival Protocol'},
+            ffa='Tutti contro tutti'},
         desc={
-            sp='2 players. The match plays in the lobby room.',
             race='Da 2 a 8 giocatori gareggiano come Doro sullo stesso percorso. Vince il tempo più breve.',
             scoreattack='Da 2 a 8 giocatori giocano la stessa sfida insieme. Vince il punteggio migliore, poi il '
                 ..'tempo più breve.',
@@ -365,7 +364,7 @@ return {
             race_ranking='Tempo più breve, pari entro 0,01 s',
             ranking='Punteggio migliore, poi tempo più breve',
             damage='Nessuno',host_pick="Scelta dell'host",
-            random='Casuale',players='Da 2 a 8',sp_players='2',finish='20 uccisioni o 10 min',
+            random='Casuale',players='Da 2 a 8',finish='20 uccisioni o 10 min',
             tie='Morte improvvisa, al massimo 60 s',respawn='4 s',protection='6 s, finisce se attacchi',
             difficulty='Modalità normale per tutti',equipment='La stessa per tutti',
             start='10 s da 2 giocatori, 5 s se piena',public='Pubblica',private='Privata, codice %s',

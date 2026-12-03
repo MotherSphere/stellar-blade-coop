@@ -343,9 +343,8 @@ return {
                 ..'Koop-Speicherstand wiederhergestellt.'}},
     lobby={sub='PvP-LOBBY · SBO',page='LOBBY · SBO',mode={race='Doro-Rennen',
             scoreattack='Punktejagd',
-            ffa='Jeder gegen jeden',sp='Survival Protocol'},
+            ffa='Jeder gegen jeden'},
         desc={
-            sp='2 players. The match plays in the lobby room.',
             race='2 bis 8 Spieler fahren als Doro auf derselben Strecke. Die kürzeste Zeit gewinnt.',
             scoreattack='2 bis 8 Spieler spielen gleichzeitig dieselbe Herausforderung. Die beste Punktzahl gewinnt, '
                 ..'danach die kürzeste Zeit.',
@@ -372,7 +371,7 @@ return {
             race_ranking='Kürzeste Zeit, gleichauf bis 0,01 Sek.',
             ranking='Beste Punktzahl, dann kürzeste Zeit',
             damage='Keiner',host_pick='Wahl des Hosts',
-            random='Zufällig',players='2 bis 8',sp_players='2',finish='20 Kills oder 10 Min.',
+            random='Zufällig',players='2 bis 8',finish='20 Kills oder 10 Min.',
             tie='Sudden Death, höchstens 60 Sek.',respawn='4 Sek.',protection='6 Sek., endet, wenn du angreifst',
             difficulty='Normaler Modus für alle',equipment='Für alle gleich',
             start='10 Sek. ab 2 Spielern, 5 Sek. wenn voll',public='Öffentlich',private='Privat, Code %s',
