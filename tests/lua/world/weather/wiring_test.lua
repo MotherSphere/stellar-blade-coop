@@ -7,11 +7,16 @@ package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local got
 package.loaded['world.weather.weather']={new=function(o) got=o; return {slow=function() end} end}
 local aur -- The aurora part's o: its host and fade read late from day/night's export.
-package.loaded['world.weather.aurora.aurora']={PATHS={},new=function(x) aur=x; return {pass=function() end,
+local AURORA_PATH='/Game/Art/BG/Actor/Nature/Aurora/001_A_SM.001_A_SM'
+package.loaded['world.weather.aurora.aurora']={PATHS={AURORA_PATH},new=function(x) aur=x; return {pass=function() end,
     off=function() end} end}
 package.loaded['core.unreal']={her=function(x) return x end,valid=function(x) return x end,address=function() end,
-    map_of=function() end}
+    map_of=function() end,value_of=function(v) return v end}
 package.loaded['UEHelpers']={GetPlayer=function() return nil end}
+local wanted={} -- The keep's paths the wiring asks for.
+local Keep=require('core.keep')
+local want=Keep.want
+Keep.want=function(paths) for _,p in ipairs(paths) do wanted[p]=true end; return want(paths) end
 local wiring=require('world.weather.wiring')
 assert(#wiring.uses==2 and wiring.uses[1]=='world.daynight' and wiring.uses[2]=='online.mmo')
 assert(#wiring.exports==1 and wiring.exports[1]=='weather')
@@ -31,6 +36,13 @@ assert(#got.parts==10 and got.parts[1].pass and got.parts[2].off and got.parts[3
     'The rain, engine fog, storm, wet, wind, cloud, sand, toxic look, toxic notice and aurora parts')
 assert(got.sb_sand()==false,'SB\'s story sandstorm read from the sand part')
 assert(aur.fade()==0.5 and aur.host()=='dome','The aurora reads the star fade and the host from day/night')
+assert(wanted[AURORA_PATH],'The keep holds the aurora\'s mesh')
+M.daynight.sky_host=function() return 'dome','root' end
+assert(select(2,aur.host())=='root','The dome\'s root comes with the host')
+-- A dome's sphere: its root's place and its smallest scale (B07's X is negative) times the mesh's 4096.
+local root={RelativeScale3D={X=-24000,Y=24000,Z=12000},K2_GetComponentLocation=function() return {X=1,Y=2,Z=3} end}
+local room=aur.room(root)
+assert(room.X==1 and room.Y==2 and room.R==4096*12000,'The dome\'s sphere')
 M.off_modules['world.daynight']=true
 assert(got.why()==nil,'Day/night off: no reason')
 assert(aur.fade()==0 and aur.host()==nil,'Day/night off: no aurora')

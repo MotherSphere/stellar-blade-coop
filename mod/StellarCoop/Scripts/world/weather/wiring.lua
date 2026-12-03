@@ -21,7 +21,9 @@
 -- (AActor.AddComponentByClass, K2_GetComponentsByClass, ComponentHasTag, UStaticMeshComponent.SetStaticMesh,
 -- UPrimitiveComponent.CreateDynamicMaterialInstance, UMaterialInstanceDynamic.SetScalarParameterValue) plus
 -- USceneComponent.SetAbsolute (natives table entry 0x14664BC50, exec 0x14490AB00), K2_SetWorldLocationAndRotation
--- (0x14664BBC0, exec 0x14490A790) and SetWorldScale3D (0x14664BCB0, exec 0x14490E000), read on build 26123051.
+-- (0x14664BBC0, exec 0x14490A790) and SetWorldScale3D (0x14664BCB0, exec 0x14490E000), read on build 26123051. A
+-- dome's sphere: USceneComponent.K2_GetComponentLocation (entry 0x14664BB30, exec 0x14490CF80) on its root with that
+-- root's RelativeScale3D (property params 0x146649188, offset +0x154): the root has no parent.
 return {
 uses={'world.daynight','online.mmo'},
 exports={'weather'},
@@ -183,13 +185,18 @@ local mid_of,mid=nil,nil -- The aurora component's address and its dynamic mater
 local aurora=Aurora.new({log=M.log,asset=kept,
     host=function()
         local d=daynight()
-        return d and d.sky_host and d.sky_host() or nil
+        if d and d.sky_host then return d.sky_host() end
     end,
     fade=function()
         local d=daynight()
         return d and d.stars and d.stars() or 0
     end,
     address=function(a) return try(U.address,a) end,
+    -- SB's dome mesh /Game/Art/BG/Actor/Sky/001_A_SM (001_A_SM1 in E04) has a bounds radius of 4096 (pak 2026-12-03).
+    room=function(dome) return try(function()
+        local v,s=U.value_of(dome:K2_GetComponentLocation()),dome.RelativeScale3D
+        return {X=v.X,Y=v.Y,R=4096*math.min(math.abs(s.X),math.abs(s.Y),math.abs(s.Z))}
+    end) end,
     where=function() return try(function()
         local v=U.value_of(eve():K2_GetActorLocation())
         return {X=v.X,Y=v.Y,Z=v.Z}

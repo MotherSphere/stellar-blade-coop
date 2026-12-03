@@ -26,6 +26,8 @@ local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clea
 local BENCH,BENCH_S={'clear','rain','storm','snow','sand','toxic'},60
 local DRAWN={on=true,held=true,still=true}
 local CLOUDY={rain=true,storm=true,snow=true,sand=true} -- The kinds that thicken a SkyCreator's clouds.
+-- Copy of native/src/game/worldclock.h's kRegionTable aurora column: the regions where the calendar gives an aurora.
+local AURORA={wasteland=true,desert=true,eidos7=true,eidos9=true,xion=true,matrix11=true,spire4=true}
 local REFUSED='refused outside solo: the weather stays on in an online session, a match and the realm'
 
 function Weather.new(o)
@@ -40,6 +42,8 @@ function Weather.new(o)
     local bench=nil -- The running bench: i (its kind), at (when its step began), measuring.
     local aurora_test=false -- coop weather aurora: Lua only, solo only, never saved.
     local now=o.now or os.time
+    -- The test aurora counts only on an aurora region: a test started there does not follow EVE to another map.
+    local function tested() return aurora_test and region~=nil and AURORA[region.name]==true end
 
     local function bench_pass()
         if not bench or now()-bench.at<BENCH_S then return end
@@ -121,7 +125,7 @@ function Weather.new(o)
                 region=region and region.name,
                 wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=covered,photo=o.why()=='photo mode',
                 held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],hurts=hurts,
-                aurora=(n~=nil and n.au==true) or aurora_test,
+                aurora=(n~=nil and n.au==true) or tested(),
                 engine=region~=nil and region.engine,world=eve_at}
             for _,p in ipairs(o.parts) do p.pass(s) end
         end
@@ -143,7 +147,7 @@ function Weather.new(o)
         if not n then return 'weather: '..tostring(state or 'no pass yet')..'; the native part gives no wx line' end
         return string.format('weather: %s in %s, %s %.2f, wind %.2f, mist %.2f, aurora %s, clock %s',
             tostring(n.state),tostring(n.r),tostring(n.k),n.a or 0,n.w or 0,n.m or 0,
-            n.au and 'yes' or aurora_test and 'yes (test)' or 'no',tostring(n.src))
+            n.au and 'yes' or tested() and 'yes (test)' or 'no',tostring(n.src))
     end
 
     -- coop weather forecast: every coming spell inside 120 real minutes, local time.
@@ -185,7 +189,9 @@ function Weather.new(o)
             return true,'weather: back to the calendar'
         elseif word=='aurora' then
             if not o.solo() then return false,'coop weather aurora: '..REFUSED end
-            if not region then return false,'coop weather aurora: no weather region on this map' end
+            if not (region and not region.engine and AURORA[region.name]) then
+                return false,'coop weather aurora: no aurora on this map'
+            end
             aurora_test=not aurora_test
             return true,aurora_test and 'weather: aurora on, a test until coop weather aurora or clear; it shows in '
                 ..'a dark sky' or 'weather: aurora test off, back to the calendar'

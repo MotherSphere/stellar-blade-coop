@@ -292,17 +292,30 @@ material `001_A_MI2`, Translucent and Unlit) as one `StaticMeshComponent` of our
 material. It goes on day/night's sky host (its export's `sky_host()`): the first dome's actor on a real sky, Xion's
 night dome's actor on a painted one, else the first SkyCreator. It is made at the first aurora night of a host and
 tagged `SBO_Aurora`, so a Lua reload finds it. A new host (a new world, a dome's sublevel gone and back) is searched
-again. A host where it cannot be made gets one log line and no retry.
+again. The old host's component is destroyed then, so hidden ones never pile up. `sky_host()` returns only a valid
+actor: the parts it reads are looked at again only every 2 s, a freed host is never called. A host where it cannot be
+made gets one log line and no retry until the host or EVE changes.
 
 Its transform is absolute (`USceneComponent.SetAbsolute`, natives table entry 0x14664BC50): a dome's scale of 350 to
-25000 would stretch it. `K2_SetWorldLocationAndRotation` (0x14664BBC0) and `SetWorldScale3D` (0x14664BCB0) put it 5.5
-km ahead of EVE on +X and 1.2 km above her, pitch 6, scale (1, 4.53, 8.97): SB's placement of `001_A_SM2_8` in
-`C05_ENV_Ending_Night`. It moves after EVE each time she is 20 m from where it was placed. On the Wasteland the star
-sphere is 14.3 km in radius around its centre: a curtain end can pass behind it far from that centre.
+25000 would stretch it. `K2_SetWorldLocationAndRotation` (0x14664BBC0) and `SetWorldScale3D` (0x14664BCB0) put it
+5.5 km from EVE on world +X and 1.2 km above her, yaw 0, pitch 6, scale (1, 4.53, 8.97). These are SB's values for
+`001_A_SM2_8` in `C05_ENV_Ending_Night`, read from that level's origin and reused as an offset from EVE: the curtain
+stays on the map's +X side whichever way she or the camera faces. It moves after EVE each time she is 20 m from where
+it was placed.
 
-It shows while the aurora runs, the state draws (not `stopped`) and day/night's star fade (its export's `stars()`, 0 at
--4 degrees, 1 at -8) is above 0. Its own dynamic material instance gets `Intensity = 100 * fade` and
-`Opacity = fade` on a change: 100 and 1 are `001_A_MI2`'s own values. The parent `001_A_MM` lists only `EmissiveColor`
+The star layer is opaque. On the Wasteland its sphere is 14.3 km in radius, while the curtain's far ends are 12.4 km
+from EVE. On a dome host the wiring reads the sphere once a host: the root's `K2_GetComponentLocation` (entry
+0x14664BB30) and its `RelativeScale3D` (offset +0x154) times 4096, the bounds radius of SB's dome mesh `001_A_SM`
+(and `001_A_SM1` in E04), with the smallest of the three scales. The offset and the scale are then multiplied by
+`k = clamp((R - d - 500 m) / 12.4 km, 0.3, 1)`, d being EVE's distance from the sphere's centre across the ground. The
+curtain keeps its size on screen. The other domes (41 to 1024 km) keep `k = 1`. A SkyCreator host has no sphere read.
+
+The calendar's `au` turns on at 22:00 and off at 02:00 with no ramp, when the star fade is already 1. A Lua ramp r
+goes from 0 to 1 over 60 s while the aurora runs, back to 0 over 60 s once it stops (0.25/60 a 250 ms pass). The
+curtain shows while r, the state draws (not `stopped`) and day/night's star fade (its export's `stars()`, 0 at -4
+degrees, 1 at -8) give a value above 0. Its own dynamic material instance gets `Intensity = 100 * fade * r` and
+`Opacity = fade * r` on a change: 100 and 1 are `001_A_MI2`'s own values. EVE's place is read only after those checks
+pass. The parent `001_A_MM` lists only `EmissiveColor`
 and `WorldPositionOffset` as connected pins, so which of the two reaches the screen is not proven from the pak. Never on
 an engine map. `coop off` removes the component.
 
