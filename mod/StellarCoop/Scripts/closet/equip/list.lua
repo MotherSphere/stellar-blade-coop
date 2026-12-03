@@ -1564,6 +1564,12 @@ function List.new(o)
         if named(lv,l_named)~=lname then
             kept,filled,lname,pend,named_at,listed,keyed=({}),false,l_named.full,nil,{},nil,{}
             walk_q,walk_i={},1
+            -- Round 20 review: List.lit's Images kept by the old list's entry address are dropped with that list.
+            if lk.imgs and not List.lk_said then
+                List.lk_said=true
+                log("equip: SB's list changed: our lit picture's Images go with the old list (round 20 review)")
+            end
+            lk,lit_due={till=-math.huge},false
         end
         l_at=id_of(lv)
         local sb,mine=split(lv)

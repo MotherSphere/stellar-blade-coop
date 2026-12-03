@@ -1904,6 +1904,56 @@ return run('list', {
         List.clock = clock
         if not good then error(why, 0) end
     end,
+    -- Round 20 review: SB's ListView changed within one pause menu (a new list, its entry at the old entry's address,
+    -- the same selected index): List.lit's Images kept for the old entry go with the old list; the new entry's picture
+    -- is walked and drawn white, the old Image is not written.
+    a_new_sb_list_drops_the_lit_images = function()
+        local clock, t, pass = List.clock, 0, 0
+        List.clock = function() return t end
+        local good, why = pcall(function()
+            F.reset()
+            local p = F.page({items = sb(2, 9), focused = 5})
+            local l = List.new({master = function() return p.master end, log = function() end,
+                pass = function() return pass end, rows = function() return {{id = 'custom:cindy', text = 'Cindy'}} end,
+                icon = function(row) return "Texture2D'/G/" .. row.id .. "'" end,
+                placeholder = function() return "Texture2D'/G/glyph'" end})
+            local function read(n) for _ = 1, n do pass = pass + 1; t = t + 0.05; l.tick() end end
+            local function image()
+                local img = F.panel('Image_Icon')
+                img.Brush = {ResourceObject = F.obj('Texture2D', {GetFullName = function() return 'Texture2D /G/custom:cindy' end})}
+                img.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+                function img:SetColorAndOpacity(c) self.ColorAndOpacity = c end
+                return img
+            end
+            read(3)
+            local name, root, i1 = 'Entry A', F.panel('Overlay'), image()
+            root:AddChild(i1)
+            local e = F.obj('Entry', {item = p.lv.items[3], IsHovered = function() return false end,
+                WidgetTree = F.obj('WidgetTree', {RootWidget = root}), GetFullName = function() return name end})
+            function p.lv:GetDisplayedEntryWidgets() return {e} end
+            read(2)
+            p.lv.select(2)
+            read(1)
+            eq(i1.ColorAndOpacity.R, 1, 'our picture lit on the first list')
+            -- SB's new ListView in the same pause menu: the entry at the old one's address draws our row (selected, the
+            -- same index) from the new list's first read.
+            local lv2 = F.view(sb(2, 9))
+            local i2 = image()
+            e.item, name, root.children = nil, 'Entry B', {i2}
+            setmetatable(e, {__index = function(_, k) if k == 'item' then return lv2.items[3] end end})
+            function lv2:GetDisplayedEntryWidgets() return {e} end
+            function lv2:BP_GetSelectedItem() return self.items[3] end
+            i1.ColorAndOpacity = {R = 0.1, G = 0.1, B = 0.1, A = 1}
+            p.inven.ListView_Inven = lv2
+            t = t + List.QUIET -- The page's widgets read again.
+            read(3)
+            eq(ours(lv2), 1, 'our row in the new list')
+            eq(i2.ColorAndOpacity.R, 1, "the new list's picture drawn white")
+            eq(i1.ColorAndOpacity.R, 0.1, "the old list's Image not written")
+        end)
+        List.clock = clock
+        if not good then error(why, 0) end
+    end,
     -- B42 (run35: Lily - FFXV Cindy selected on Lily's list drew its picture almost black): our selected row's entry
     -- draws our picture white (List.lit); no read on still reads. Review of round 18: the row left behind keeps SB's
     -- unselected style (no dark colour given back), at stop too. Stars: our row's entry hides its grade_<n> Image, SB's
