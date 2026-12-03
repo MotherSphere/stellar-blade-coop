@@ -3000,6 +3000,79 @@ return run('page', {
         EquipPage.TICK = 0
         if not good then error(why, 0) end
     end,
+    -- Review of perf round 20: the last click wins. A click that takes the worn row off drops the wear a click on a cold
+    -- row left waiting.
+    a_take_off_click_drops_a_waiting_wear = function()
+        local p, s, L, _, ST, _, R = make({FullOutfit = 'x'})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            local mem = {x = true}
+            function ST.warm(fit) if mem[fit] then return true end mem[fit] = true; return false end
+            function ST.warmed(fit) return mem[fit] == true end
+            local vip, mai = R.rows[1], R.rows[2]
+            R.spots = {{row = vip, x = 300, y = 500, w = 1400, h = 120}, {row = mai, x = 300, y = 620, w = 1400, h = 120}}
+            R.sel = vip
+            s.now = 1; p.tick()
+            local wears = #s.wears
+            s.mouse = {900, 680}; eq(p.click('left'), true) eq(#s.wears, wears, 'Mai: its assets asked first')
+            s.now = 1.01; p.tick()
+            s.mouse = {900, 560}; eq(p.click('left'), true) eq(s.offs, 1, 'the worn VIP Guard taken off')
+            for i = 2, 5 do s.now = 1 + i / 100; p.tick() end
+            eq(#s.wears, wears, 'the last click wins: Mai never worn')
+        end)
+        EquipPage.TICK = 0
+        if not good then error(why, 0) end
+    end,
+    -- Review of perf round 20 on SB's list: a take-off is never asked first (its assets need not be in). The last
+    -- Select wins: a take-off after a waiting wear drops it. The wear is dropped on another list (pace.due's where) and
+    -- at a forget.
+    a_selects_waiting_wear_follows_the_last_select_and_its_list = function()
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            local p, s, L, _, ST = make({FullOutfit = 'x'})
+            local mem = {}
+            function ST.warm(fit) if mem[fit] then return true end mem[fit] = true; return false end
+            function ST.warmed(fit) return mem[fit] == true end
+            L.rows = {row('custom:x'), row('custom:y')}
+            s.now = 1; L.at = 3; p.tick() -- On x, worn, its assets not in.
+            eq(p.pad('select'), true) eq(s.offs, 1, 'the worn row taken off at once')
+            local wears = #s.wears
+            -- y asked first, then x (not worn now) the last Select: y never worn.
+            mem = {}
+            s.now = 2; L.at = 4; p.tick()
+            eq(p.pad('select'), true) eq(#s.wears, wears, 'y: its assets asked first')
+            s.now = 2.01; L.at = 3; p.tick()
+            eq(p.pad('select'), true) eq(#s.wears, wears, 'x: its assets asked first')
+            for i = 2, 5 do s.now = 2 + i / 100; p.tick() end
+            eq(#s.wears, wears + 1, 'the last Select worn') same(map(s.wears[#s.wears]), {FullOutfit = 'x'})
+            -- x worn: Select on y asked first, then Select on the worn x takes it off. y never worn.
+            wears = #s.wears
+            mem = {x = true}
+            s.now = 3; L.at = 4; p.tick()
+            eq(p.pad('select'), true) eq(#s.wears, wears, 'y: its assets asked first')
+            s.now = 3.01; L.at = 3; p.tick()
+            eq(p.pad('select'), true) eq(s.offs, 2, 'the worn x taken off')
+            for i = 2, 5 do s.now = 3 + i / 100; p.tick() end
+            eq(#s.wears, wears, 'the take-off was the last Select: y never worn')
+            -- Another list at the next read: no wear.
+            mem = {}
+            s.now = 4; L.at = 4; p.tick()
+            s.now = 4.09; eq(p.pad('select'), true)
+            s.now = 4.1; L.kind = 'earring'; p.tick()
+            for i = 1, 4 do s.now = 4.1 + i / 100; p.tick() end
+            eq(#s.wears, wears, 'another list: no wear')
+            -- A forget: no wear on the same list after it.
+            mem = {}
+            L.kind = 'suit'; s.now = 5; L.at = 4; p.tick()
+            eq(p.pad('select'), true)
+            p.forget()
+            for i = 1, 30 do s.now = 5 + i / 100; p.tick() end
+            eq(#s.wears, wears, 'forgotten: no wear')
+        end)
+        EquipPage.TICK = 0
+        if not good then error(why, 0) end
+    end,
     -- B40 round 4: a click's selection that raises (BP_SetSelectedItem) still leaves the clicked row worn.
     a_click_wears_its_row_when_its_selection_raises = function()
         local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
