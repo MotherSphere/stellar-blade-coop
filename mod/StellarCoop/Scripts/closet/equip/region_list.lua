@@ -515,7 +515,8 @@ function RegionList.new(o)
             end
             pcall(function() w:SetClipping(CLIP_TO_BOUNDS) end)
         end
-        if not told.lists then -- One line a Lua load: the lists of SB's list class drawn now, ours included.
+        -- coop closet debug: one line a Lua load, the lists of SB's list class drawn now, ours included (a walk).
+        if Debug.on and not told.lists then
             told.lists=true
             local mine,theirs=0,{}
             local ours=full(w)

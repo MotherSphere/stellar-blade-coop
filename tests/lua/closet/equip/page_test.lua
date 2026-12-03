@@ -2604,8 +2604,8 @@ return run('page', {
         FindAllOf = nil
         if not good then error(why, 0) end
     end,
-    -- Perf round 5 (run19: two walks of every object at each Custom open): after the first open's walk (its line
-    -- said), o.master's menu drawn in the viewport with its WB_Equip_Set shown is taken with no walk.
+    -- Two walks of every object at each Custom open were measured in game: o.master's menu drawn in the viewport with
+    -- its WB_Equip_Set shown is taken with no walk, the first open too.
     a_later_custom_open_walks_no_object = function()
         local walks = 0
         local good, why = pcall(function()
@@ -2626,12 +2626,12 @@ return run('page', {
                 eq(p.sort(), 'custom')
             end
             custom()
-            eq(walks, 1, 'the first open walks once')
+            eq(walks, 0, 'the first open walks none')
             s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
             s.top_n = 1; s.now = s.now + EquipPage.TOP_SETTLE + 0.01; p.tick()
             eq(p.sort(), nil)
             custom()
-            eq(walks, 1, 'a later open: no walk')
+            eq(walks, 0, 'a later open: no walk')
             eq(W.lv.vis, HIDDEN, "SB's list hidden in the kept menu")
         end)
         FindAllOf = nil

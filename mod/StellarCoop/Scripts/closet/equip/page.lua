@@ -660,9 +660,9 @@ function EquipPage.new(o)
         local best,score=kept,-1
         local menus,sets={},{}
         local function yes(f) local ok,v=pcall(f); return ok and v==true end
-        -- Perf round 5 (run19: two walks of every object at each Custom open): o.master's menu drawn in the viewport with
-        -- its WB_Equip_Set shown scores the walk's best (3): taken with no walk once the walk's line was said.
-        if said_menu and kept and yes(function()
+        -- o.master's menu drawn in the viewport with its WB_Equip_Set shown scores the walk's best (3): taken with no
+        -- walk (two walks of every object at each Custom open were measured in game).
+        if kept and yes(function()
             local set=U.valid(kept.WB_Equip_Set)
             return set~=nil and kept:IsVisible() and kept:IsInViewport() and set:IsVisible()
         end) then return kept end

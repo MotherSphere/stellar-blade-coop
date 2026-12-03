@@ -605,18 +605,28 @@ return run('region_list', {
         r.open('head', rows()) r.close() r.open('torso', rows()) eq(lists(), 1)
         F.free(ours(p)) F.reset() r.forget() eq(F.touched, 0, 'a freed list is not touched')
     end,
+    -- coop closet debug on: one line names the lists drawn at the first open (a walk); off: no walk.
     open_logs_the_visible_lists_once = function()
         F.reset()
         local p = F.page({})
         local r, spy = make(p)
         local was = FindAllOf
         local sb = F.widget('WB_Equip_Inven', 4)
+        local walks = 0
         FindAllOf = function(c)
             if c ~= 'WB_Equip_InvenList_C' then return nil end
+            walks = walks + 1
             return {p.root.children[#p.root.children], sb}
         end
-        r.open('head', rows()) r.open('torso', rows())
+        local Debug = require('closet.debug')
+        r.open('head', rows())
+        eq(walks, 0, 'debug off: no walk')
+        r.close()
+        Debug.on = true
+        local good, why = pcall(function() r.open('head', rows()) r.open('torso', rows()) end)
+        Debug.on = false
         FindAllOf = was
+        if not good then error(why, 0) end
         local n = 0
         for _, m in ipairs(spy.logs) do
             if m:find('WB_Equip_InvenList_C visible', 1, true) then
@@ -669,7 +679,7 @@ return run('region_list', {
             icon = function() end, log = function(m) spy.logs[#spy.logs + 1] = m end, clock = still})
         r.open('head', rows())
         eq(#ours(p).ListView_Inven.items, 0)
-        eq(#spy.logs, 2) eq(spy.logs[2], 'region list: no row class yet (open an SB list first)')
+        eq(#spy.logs, 1) eq(spy.logs[1], 'region list: no row class yet (open an SB list first)')
         cls = F.CLASS
         r.tick() eq(#ours(p).ListView_Inven.items, 8)
     end,
