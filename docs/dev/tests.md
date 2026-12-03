@@ -731,7 +731,8 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   guard on the pass line, `photohunt=off` and a save that is not a co-op one refusing the start;
 - `online/modes/sp/coop_test` covers the relay of SP's lines on a fake link and in-memory files (the seq rules, the
   lines not sent, the per-pass cap, the `link=` line, the host's `spstart` and the guest's start). `run/run_test`
-  covers a run from the co-op save (each refusal with no file written, the way out of SBO Xion, the request right
+  covers a run from the co-op save (each Lua refusal with no file written, a native refusal removing the request on
+  the next tick, the way out of SBO Xion, the request right
   before `sprun start`, the result and the way back, a Lua reload mid-run). `ui/page_test` covers SP's page and
   `xion/spots_test` the SBO Xion spots.
   `online/modes/sp/sp_test` covers `coop sp` including a public host with `friends_ask=on`. It also covers the four

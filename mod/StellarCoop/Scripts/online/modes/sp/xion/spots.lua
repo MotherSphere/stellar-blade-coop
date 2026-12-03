@@ -19,7 +19,12 @@ function Spots.new(o)
     local self={}
     local function near()
         local m=o.me()
-        if not (m and o.installed()) then return nil end
+        if not m then return nil end
+        local here=nil -- The spots on EVE's map; the catalogue is read only there.
+        for _,s in ipairs(o.list or Spots.LIST) do
+            if s.at and m.map==s.map then here=true end
+        end
+        if not (here and o.installed()) then return nil end
         for _,s in ipairs(o.list or Spots.LIST) do
             local a=s.at
             if a and m.map==s.map then

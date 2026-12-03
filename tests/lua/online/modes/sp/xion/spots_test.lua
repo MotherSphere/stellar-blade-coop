@@ -15,11 +15,12 @@ for _,s in ipairs(Spots.LIST) do
     assert(s.map=='/game/sbo_world/xion_p' and s.at==nil and s.radius>0 and s.radius<=300,s.name)
 end
 
-local f={installed=true,me=nil,opened={}}
+local f={installed=true,me=nil,opened={},reads=0}
 local function new(list)
     return Spots.new({
         me=function() return f.me end,
         installed=function()
+            f.reads=f.reads+1
             if f.installed then return true end
             return false,'Survival Protocol is not installed'
         end,
@@ -47,7 +48,9 @@ at(1150,2100,-100); assert(said()==W.spmenu.cabinet,'Within 2 m flat')
 at(1000,2000,150); assert(said()==nil,'2.5 m above: out of reach (3D)')
 at(1000,2201,-100); assert(said()==nil,'Just past the radius')
 at(1600,2000,-100); assert(said()==W.spmenu.vending,'On the vending spot')
+f.reads=0
 at(1000,2000,-100,'/game/e04'); assert(said()==nil and s.press()==false,'Another map')
+assert(f.reads==0,'Off SBO Xion: the catalogue is not read')
 f.me=nil; assert(said()==nil and s.press()==false,'No EVE read yet')
 at(1000,2000,-100); f.installed=false
 assert(said()==nil and s.press()==false and #f.opened==0,'Without SP: no hint, no press')
