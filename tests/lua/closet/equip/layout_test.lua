@@ -69,6 +69,7 @@ return run('layout', {
         Layout.stars_said = nil
         local said = {}
         local function say(m) said[#said + 1] = m end
+        eq(#Layout.stars(F.widget('WB_DetailSelect', 4), say), 0, 'no tree: none') eq(#said, 0, 'no tree: no line')
         local d, grade, grade_ar, walks = sb_panel()
         local s = Layout.stars(d, say)
         eq(#s, 2) eq(s[1], grade) eq(s[2], grade_ar) eq(walks(), 1, 'one walk')

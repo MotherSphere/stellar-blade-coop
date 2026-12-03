@@ -120,7 +120,7 @@ end
 -- Layout.stars(d, say) -> {OR_Grade, OR_Grade_Ar} found on panel d (each as d's property, else by one walk of d's own
 -- tree), kept by d's address: a later call on the same panel reads no tree. closet/equip/list.lua's List.detail hides
 -- them with SB's other detail lines on our tiles and rows; closet/equip/detail.lua gives each back when SB's own item
--- shows. say(line): one line a Lua load names how each was found.
+-- shows. say(line): one line a Lua load names how each was found (none while a panel has no tree to read).
 Layout.STARS={'OR_Grade','OR_Grade_Ar'}
 local stars={} -- The last panel's stars; at: its address.
 function Layout.stars(d,say)
@@ -150,7 +150,7 @@ function Layout.stars(d,say)
     if left>0 then pcall(function() go(U.valid(d.WidgetTree).RootWidget) end) end
     for _,name in ipairs(Layout.STARS) do if miss[name] then how[#how+1]=name..' not found' end end
     stars=out
-    if say and not Layout.stars_said then
+    if say and (n>0 or #out>0) and not Layout.stars_said then -- A panel with no tree read says nothing.
         Layout.stars_said=true
         say(("equip layout: SB's stars on WB_DetailSelect: %s (%d widgets walked), Hidden with SB's other detail "..
             'lines on ours (B37 stars)'):format(table.concat(how,', '),n))
