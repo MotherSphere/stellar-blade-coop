@@ -289,9 +289,9 @@ they open the normal menu.
 
 ## Not done yet
 
-- Nothing of a run from SBO was tested in game yet: the save, the start, the arena, the way back from a clear, a death
-  and SP's leave, the payout after it, two players over the link.
-- The spots' places in SBO Xion: read in game with `coop xion status`, then set in `xion/spots.lua`.
+- Tested in game on 3 December 2026, solo by keyboard: SP's leave, a death paid once, the page's start and leave, no
+  second payout, both spots in SBO Xion and the cabinet's start. Not tested yet: the way back from a clear, a buy, the
+  pad, two players over the link.
 - No on-screen notice for a run's end, a refused start after the save or a refused guest start. They go to
   `UE4SS.log`. The page does not show a run's last outcome.
 - The guest answers nothing to the host's start. Only SP's own lines tell the host the guest's state.

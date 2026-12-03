@@ -107,12 +107,12 @@ function Run.new(o)
             return
         end
         local r=o.economy.requested()
-        t={phase='run',tier=r and r.tier or tonumber(s.tier),role=r and r.role,run=r and r.run}
+        t={phase='run',tier=r and r.tier or tonumber(s.tier),role=r and r.role,run=r and r.run,kind=r and r.kind}
         if r then drop=false else t.seen=o.clock() end
         o.log('a run is on: watched again ('..(r and 'run '..r.run or 'no request on disk: EVE goes back')..')')
     end
 
-    -- coop sp start <tier>, and the page's and the cabinet's start. role: solo (the default), host or guest (an online
+    -- coop sp start <tier>, the page's start and the cabinet's start. role: solo (the default), host or guest (an online
     -- session's; a guest's tier is not checked here, SP decides). kind: nil, or raid (world.raids' arena trip). True,
     -- what happens and the run id the request carries (taken now, written to SP's request later), or false and why.
     function self.start(tier,role,kind)
@@ -195,7 +195,7 @@ function Run.new(o)
     -- (kind raid) ended, whatever its end. False while either goes on; false and why after a leave that failed after
     -- its ask (a refusal, no answer, the title).
     function self.left() return out,out_why end
-    -- coop sp back, and the page's "Leave the run": the way back now. True and what happens, or false and why.
+    -- coop sp back and the page's "Leave the run": the way back now. True and what happens, or false and why.
     function self.back()
         if t.phase=='idle' then
             local s=line()

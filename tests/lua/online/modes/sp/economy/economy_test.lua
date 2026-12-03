@@ -234,7 +234,7 @@ f.files[R]=result()
 f.e.tick()
 assert(f.wallet==50 and not f.e.ids() and f.files[P]==nil)
 
--- without SP installed (no catalogue): the tick writes nothing, coop-sp-player.txt included, and pays nothing
+-- without SP installed (no catalogue): the tick writes nothing (coop-sp-player.txt included) and pays nothing
 f=fake()
 f.files['S\\sbo-catalogue.txt']=nil
 f.files[R]=result()
