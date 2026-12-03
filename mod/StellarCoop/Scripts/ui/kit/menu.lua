@@ -65,7 +65,8 @@ function Menu.new(o)
     kit.add('menu',{x=180,y=330,w=1500,h=1500,hit=true,pivot={X=0,Y=0.5}},function(b)
         b.panel(0,0,1500,1500)
         local v={title=b.text(48,36,'','title'),rows={}}
-        b.text(300,58,o.version or '','num')
+        -- The version at the title row's right end: a module page's long title runs under it at x=300.
+        b.text(1452,58,o.version or '','num',nil,{X=1,Y=0})
         for i=1,ROWS do v.rows[i]=b.row(24,130+(i-1)*76,1452,600) end
         v.status,v.note=b.text(48,1290,'','status'),b.text(48,1340,'','status')
         v.hints=b.hints(48,1400,320,{{'move',''},{'enter',''},{'escape',''}})
