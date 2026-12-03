@@ -133,13 +133,6 @@ local raven = asset(PACK .. 'CH_M_NA_53_Facial.CH_M_NA_53_Facial', {'/Script/Eng
     {Skeleton = raven_skeleton, Materials = {{MaterialInterface = material('P/MI_raven')}}})
 local ear01 = mesh('00_ACC/ACC_EAR_01/ACC_EAR_01M', {material('00_ACC/ACC_EAR_01/MI_EAR_01')})
 local ear01_anim = asset(p('00_ACC/ACC_EAR_01/ACC_EAR_01M_AnimBP') .. '_C', ANIM)
-ear01.Skeleton = asset(p('00_ACC/ACC_EAR_01/ACC_EAR_01M_Skeleton'), {'/Script/Engine.Skeleton'})
--- Pack earrings that name no AnimBP: SrPoolStrange's Bayonetta earrings on SB's ACC_EAR_01M_Skeleton (probe 8, 3 Dec
--- 2026), and one on a skeleton no stock earring row uses.
-local bayo = mesh('P/Bayonetta_Earrings', {material('P/MI_Bayonetta_Earrings')})
-bayo.Skeleton = ear01.Skeleton
-local loose = mesh('P/Loose_Earrings', {material('P/MI_Loose_Earrings')})
-loose.Skeleton = asset(PACK .. 'Loose_Skeleton.Loose_Skeleton', {'/Script/Engine.Skeleton'})
 -- Stock glasses on their own one-bone skeleton (ACC_GLA_01M_Skeleton), two of them, and a pack hat on the body's.
 local glasses = mesh('00_ACC/ACC_GLA_01/ACC_GLA_01M', {material('00_ACC/ACC_GLA_01/MI_GLA_01'),
     material('00_ACC/ACC_GLA_01/MI_ACC_Glass_Base')})
@@ -191,10 +184,6 @@ local ITEMS = {
         Variants = {{Mesh = raven.at_path, Materials = {}}}},
     ['SB.Earring_001'] = {Slot = 'EarringL', Origin = 'original', Mesh = ear01.at_path,
         AnimationBP = ear01_anim.at_path, Variants = {{Mesh = ear01.at_path, Materials = {}}}},
-    ['p.bayo'] = {Slot = 'EarringL', Origin = 'custom', Mesh = bayo.at_path, AnimationBP = '',
-        Variants = {{Mesh = bayo.at_path, Materials = {}}}},
-    ['p.loose'] = {Slot = 'EarringL', Origin = 'custom', Mesh = loose.at_path, AnimationBP = '',
-        Variants = {{Mesh = loose.at_path, Materials = {}}}},
     ['SB.Eyes_Own'] = {Slot = 'Eyes', Origin = 'original', Mesh = '', Variants = {{Mesh = '', Materials = {}}},
         Controls = {VectorControls = {{ParamName = 'IrisHueTint', MaterialIndex = 4},
             {ParamName = 'BaseColour', MaterialIndex = 7}}, ScalarControls = {{ParamName = 'IrisBrightness',
@@ -1313,21 +1302,6 @@ local tests = {
             .. 'SBAccSlot1 material 0 MI_EAR_01|save')
         same(w.head.parts(), {{c = w.eve.acc, fit = 'SB.Earring_001', mesh = ear01.at_path, slots = {[0] = 'EarringL'},
             head = true}})
-        -- Game check (Schizo, 3 Dec 2026: brown chunks flashing around her face and chest for a frame with
-        -- SrPoolStrange's Bayonetta earrings on; none in 60 s without them). A pack earring that names no AnimBP
-        -- takes the one of SB's own earring row on its skeleton, as SB's rows give it to their meshes.
-        w = world()
-        ok(w.wear({{fit = 'p.bayo', slot = 'EarringL'}}))
-        eq(since(0), 'save|SBAccSlot1 mesh Bayonetta_Earrings true|SBAccSlot1 anim ACC_EAR_01M_AnimBP_C|'
-            .. 'SBAccSlot1 material 0 MI_Bayonetta_Earrings|save')
-        eq(w.eve.acc.AnimClass, ear01_anim)
-        eq(count(w.logs, "head: p.bayo names no AnimBP: SB.Earring_001's on its skeleton"), 1)
-        ok(w.wear({{fit = 'p.bayo', slot = 'EarringL'}}))
-        eq(count(w.logs, "head: p.bayo names no AnimBP: SB.Earring_001's on its skeleton"), 1, 'said once')
-        -- No stock earring on its skeleton: none, as before.
-        w = world()
-        ok(w.wear({{fit = 'p.loose', slot = 'EarringL'}}))
-        ok(since(0):find('SBAccSlot1 anim none', 1, true), since(0))
         -- A pack face on her own face mesh: its material, her mesh's own on every other slot.
         w = world()
         ok(w.wear({{fit = 'p.klukai', slot = 'Face'}}))

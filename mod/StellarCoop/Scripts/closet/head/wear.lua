@@ -21,9 +21,6 @@
 --     on EVE's own face), the options layer paints them. Only while the face worn is EVE's own (eyes_locked); else
 --     left unworn (unworn()) and logged once per wear.
 --   SBAccSlot1: an EarringL fit's mesh, AnimBP class (a stock row's AnimAssetPath) and physics asset by SBHair's rule.
---     A pack earring that names no AnimBP takes the AnimAssetPath of SB's own earring row whose folder holds its mesh's
---     skeleton (SrPoolStrange's Bayonetta earrings on ACC_EAR_01M_Skeleton take ACC_EAR_01M_AnimBP, probe 8 on 3 Dec
---     2026). With none, its pieces flashed around her face and chest for a frame (Schizo's game check, 3 Dec 2026).
 --     An EarringL fit with no mesh (closet/head/stock.lua's EARRING_NONE, a preset's empty earring slot) hides it by
 --     SetVisibility: SB's own earring stays on it unseen until the piece goes (give_back shows it again).
 --   Glasses, Headwear, Mask: one component each that the closet makes (closet/head/made.lua): on the head socket, or
@@ -518,18 +515,6 @@ function Head.new(o)
         return out,nil,skipped,no_face
     end
 
-    -- The AnimAssetPath of SB's own earring row (a stock EarringL fit) in the folder of mesh's skeleton, and that fit's
-    -- id; nil when none.
-    local function stock_anim(mesh)
-        local ok,dir=pcall(function() return path_of(valid(mesh.Skeleton)):match('^(.*)/[^/]+$') end)
-        if not (ok and dir) then return nil end
-        for _,id in ipairs(fits.heads and fits.heads('EarringL') or {}) do
-            local f=fits.get(id)
-            local anim=f and f.Origin=='original' and f.AnimationBP or ''
-            if anim~='' and anim:match('^(.*)/[^/]+$')==dir then return anim,id end
-        end
-    end
-
     -- A target's assets, loaded before anything changes: {mesh=, anim=, physics=, cloth=, materials={[slot]=obj}},
     -- or nil and why. The cloth and a variant's material that do not load are left out.
     local function assets_of(t)
@@ -544,13 +529,6 @@ function Head.new(o)
         if t.anim and t.anim~='' then
             a.anim=class_of(t.anim)
             if not a.anim then return nil,name_of(t.anim)..' is missing on this PC' end
-        elseif t.slot=='EarringL' and a.mesh then
-            local anim,row=stock_anim(a.mesh)
-            a.anim=anim and class_of(anim)
-            if a.anim and not said['anim '..t.fit] then
-                said['anim '..t.fit]=true
-                log('head: '..t.fit..' names no AnimBP: '..row.."'s on its skeleton")
-            end
         end
         if t.physics and t.physics~='' then
             a.physics=resolve(t.physics,PHYSICS)
