@@ -6,9 +6,8 @@ same spell with no network message. The calendar holds clear days, rain, storms,
 plus a dawn mist and a night aurora. Rain or a storm comes on about 1 game day in 6 where rain fits; it lasts 3 to 8
 game hours (7.5 to 20 real minutes). Snow comes on about 1 game day in 24, 1 in 12 on Spire 4.
 
-This build draws rain, storms, snow, wind, the dawn mist, sandstorms and toxic storms. A toxic storm hurts EVE. The
-aurora runs in the calendar only: nothing of it shows on screen yet. `coop weather` and the status
-lines show what the calendar gives.
+This build draws rain, storms, snow, wind, the dawn mist, sandstorms, toxic storms and the aurora. A toxic storm hurts
+EVE. `coop weather` and the status lines show what the calendar gives.
 
 ## Rain
 
@@ -48,6 +47,22 @@ snow. Above a wind of 0.6 a howling wind sound plays. Storms, sandstorms and sno
 
 On the regions with a dawn mist the fog gets 4 times denser and hugs the ground between 04:00 and 07:30, strongest
 from 05:00 to 06:00.
+
+## Aurora
+
+On about 1 night in 8, from 22:00 to 02:00 with no spell over that time, an aurora shows on the Wasteland, the Great
+Desert, Eidos 7, Eidos 9, Xion, Matrix 11 and Spire 4. It is SB's own aurora curtain from the Nest's night ending: 22 km
+long, 2.7 km tall, 5.5 km from EVE. It always stands on the same side of the map, along the map's X axis, whichever
+way she looks: turn around to find it. It fades in over a minute when the aurora starts and out over a minute when it
+ends. It also follows the stars, so it shows only in a dark sky. It follows EVE as she moves. On the Wasteland it
+gets smaller away from the middle of the map, so it stays inside the night sky. There is none on the halls or in
+Matrix XIII. Spire 4's Area 08 already has SB's own aurora at any hour: SBO adds one more on its nights.
+
+To see one without waiting for the calendar, in solo on one of those regions: `coop daynight hour 23`, then
+`coop weather aurora`. The same word again, `coop weather clear` or the end of solo takes it away. It shows only on
+those regions: it follows EVE to another of them, never to NIKKE, a hall or Matrix XIII. This build is untested in
+game: which of the material's two values (`Intensity`, `Opacity`) fades it on screen is not proven yet, so both are
+written. If the curtain looks too faint, too strong or flat, say so with the map and a screenshot.
 
 ## Sandstorms and toxic storms
 
@@ -102,7 +117,8 @@ session, a match or the realm the weather stays on, as does day and night. When 
 | `coop weather` or `coop weather status` | The weather here: its state, region, kind, amount, wind, mist, aurora and the clock's source. |
 | `coop weather forecast` | Every region's spells in the next 120 real minutes, in local time. |
 | `coop weather set <kind> [hours]` | A test spell on this map's region: `clear`, `rain`, `storm`, `snow`, `sand`, `toxic` or `wind`, for 1 to 24 game hours (4 by default). Solo only. |
-| `coop weather clear` | The test spells taken away. Solo only. Leaving solo clears them too. |
+| `coop weather clear` | The test spells and the test aurora taken away. Solo only. Leaving solo clears them too. |
+| `coop weather aurora` | A test aurora on the regions that get one, until the same word again, `coop weather clear` or the end of solo. It shows only in a dark sky: `coop daynight hour 23` gives one. Lua only: the calendar and the other players are left as they are. Solo only. |
 | `coop weather bench` | A frame time test of 12 minutes: clear, rain, storm, snow, sand and toxic, 2 minutes each (1 to ramp in, 1 measured). Stand still. Each kind writes one line in `UE4SS.log`: `weather bench: rain frame p50 16667 us p95 17012 us p99 33340 us, 3598 frames`. Solo only; it stops when solo ends. |
 
 How it works: [Weather: how it works](weather-internals.md).

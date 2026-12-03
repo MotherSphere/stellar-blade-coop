@@ -145,6 +145,10 @@ How each kind of sky is dressed:
   second one. When the material has a scalar parameter whose name holds `Emissive`, `Bright`, `Intens` or `Opacity`,
   the layer shows from -4 degrees with a dynamic instance faded in down to -8. Without one it shows from -8 degrees,
   when the sky is already dark.
+- The export gives the weather's aurora two reads. `stars()` is the star fade of the last pass on every map with a
+  cycle (0 while the sky is not ours). `sky_host()` is the actor the aurora goes on: the first dome's, Xion's night
+  dome's or the first SkyCreator. It returns only a valid actor, nil once its sublevel is gone. A dome's root
+  component comes second, so the aurora can read the dome's sphere.
 - Painted (Xion): the day dome stays. At -4 degrees and below it hides and SB's own night dome (`SM_SkySphere_NIGHT`)
   shows. SB ships that dome with its actor hidden (`bHidden`) and its mesh visible, so it shows and hides through
   `SetActorHiddenInGame`; its mesh is never touched. After Xion's story night, which sets both domes, the next pass

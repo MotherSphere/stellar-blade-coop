@@ -67,6 +67,7 @@ function Daynight.new(o)
     local kept=nil -- The originals of one world: {key=where, v={name -> list of numbers}}.
     local unsaved=false -- kept has values coop-sky.txt lacks.
     local store=o.store or {save=function() return true end,load=function() end}
+    local star_now=0 -- The star fade of the last pass (Rule.star_fade), 0 while the sky is not ours.
 
     -- The story-night flag of a row that has one: looked up once per world, read every 2 s. A miss or a read that
     -- raises is logged once and leaves the cycle running in that world.
@@ -609,6 +610,7 @@ function Daynight.new(o)
                 asked=nil -- Asked once more whatever came before: the native part may have missed it.
                 send('sky off','coop off')
             end
+            star_now=0
             return
         end
         local her=o.her()
@@ -644,13 +646,26 @@ function Daynight.new(o)
         end
         send(want,reason)
         if row and row.cycle=='on' then
-            dress(row,line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil,n,
-                why=='Xion story night')
-        else leftover=false end
+            local live=line~='sky off' and n~=nil and LIVE[n.state]==true and n.el~=nil and n.h~=nil
+            dress(row,live,n,why=='Xion story night')
+            star_now=live and Rule.star_fade(n.el) or 0
+        else leftover=false; star_now=0 end
     end
 
     -- The reason of the last decision (clock, pinned, photo mode, ...), nil before the first pass.
     function self.reason() return why end
+    -- The star fade of the last pass, 0 to 1, on every map with a cycle (not only star-layer ones); 0 while the sky is
+    -- not ours. The weather's aurora fades with it.
+    function self.stars() return star_now end
+    -- The actor the weather's aurora goes on: the first dome's (a real sky), else Xion's night dome's, else the first
+    -- SkyCreator; nil before the first live pass of a world, on a map with none or once it is no longer valid (its
+    -- sublevel gone: these parts are looked at again only every 2 s). A dome's root component comes second.
+    function self.sky_host()
+        local d=w and (w.domes[1] or w.night or w.creators[1])
+        local a=d and U.valid(d.actor or d.c)
+        if not a then return nil end
+        return a,d.actor and U.valid(d.c) or nil
+    end
 
     -- coop daynight status: the decision, the map's row, the native part's hour, sun and volumes, the next night.
     function self.status()

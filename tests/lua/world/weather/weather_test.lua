@@ -176,4 +176,42 @@ do
     assert(ask[#ask]=='weather want on 1 1')
     Q.slow(true); assert(ask[#ask]=='weather want none 127 0','coop off: exposed 0')
 end
+-- The aurora: the wx= line's au goes to the parts; coop weather aurora, solo only, on a weather map, forces it until
+-- the same word again, coop weather clear or the end of solo; never saved.
+do
+    local line='wx=on r=xion k=clear a=0.000 w=0.000 m=0.000 au=1 bolt=0,0,0 src=pc cal=1\n'
+    local got,ask={},{}
+    local Q=Weather.new(setmetatable({status=function() return line end,
+        ask=function(l) ask[#ask+1]=l; return true end,
+        parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
+    why='clock'; solo=true; settings.weather=true
+    eve={at=0x700,map='/game/sbo_world/xion_p'}; Q.slow(false)
+    assert(got[1].aurora==true,'au=1: the aurora')
+    assert(Q.status():find('aurora yes',1,true))
+    line=line:gsub('au=1','au=0'); Q.slow(false); assert(got[2].aurora==false)
+    local ok,text=Q.command('aurora'); assert(ok and text:find('aurora',1,true),text)
+    Q.slow(false); assert(got[3].aurora==true,'Forced')
+    assert(Q.status():find('aurora yes (test)',1,true),Q.status())
+    ok=Q.command('aurora'); Q.slow(false); assert(ok and got[4].aurora==false,'The same word again ends it')
+    Q.command('aurora'); Q.command('clear'); Q.slow(false); assert(got[5].aurora==false,'clear ends it')
+    Q.command('aurora'); solo=false; Q.slow(false); assert(got[6].aurora==false,'The end of solo ends it')
+    ok,text=Q.command('aurora'); assert(not ok and text:find('online session',1,true),text)
+    solo=true; Q.slow(false); assert(got[7].aurora==false,'Not back with solo')
+    eve={at=0x710,map='/game/art/bg/worldmap/level_p/c05'}; Q.slow(false)
+    ok,text=Q.command('aurora'); assert(not ok and text:find('no aurora on this map',1,true),text)
+    -- Only where the calendar gives one: not on NIKKE (no aurora column), not on a hall (engine).
+    eve={at=0x720,map='/game/dlc_2/art/bg/worldmap_nk_minigame/nk_minigame_p'}; Q.slow(false)
+    ok,text=Q.command('aurora'); assert(not ok and text:find('no aurora on this map',1,true),text)
+    eve={at=0x730,map='/game/sbo_lobby/lobby_hotel'}; Q.slow(false)
+    ok,text=Q.command('aurora'); assert(not ok and text:find('no aurora on this map',1,true),text)
+    -- A test started on the Wasteland does not follow EVE to NIKKE; it is back on the Wasteland.
+    eve={at=0x740,map='/game/art/bg/worldmap/e03_wasteland_p/e03_wasteland_p'}; Q.slow(false)
+    ok=Q.command('aurora'); Q.slow(false); assert(ok and got[#got].aurora==true,'Wasteland: forced')
+    eve={at=0x750,map='/game/dlc_2/art/bg/worldmap_nk_minigame/nk_minigame_p'}; Q.slow(false)
+    assert(got[#got].aurora==false and Q.status():find('aurora no',1,true),'NIKKE: none')
+    eve={at=0x760,map='/game/art/bg/worldmap/e03_wasteland_p/e03_wasteland_p'}; Q.slow(false)
+    assert(got[#got].aurora==true,'Back on the Wasteland')
+    Q.command('aurora')
+    for _,l in ipairs(ask) do assert(not l:find('aurora',1,true),'Lua only: nothing asked of the native part') end
+end
 print('weather weather_test ok')

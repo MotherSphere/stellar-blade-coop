@@ -12,7 +12,7 @@
 -- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/, storm/ and air/:
 -- pass(s) each pass with s={amount (rain's, a storm's off a dry map), snow, sand, toxic (each its amount), wind,
 -- clouds (the amount of rain, a storm, snow or sand), covered, photo, held, bolt (the wx= line's), hurts (a toxic
--- storm can hurt her),
+-- storm can hurt her), aurora (the wx= line's au, or coop weather aurora's test),
 -- stopped, engine (the map's core/regions.lua flag), world (EVE's address), region (the region's name)},
 -- off() at coop off), sb_sand() (SB's story sandstorm is on: it stands a sandstorm down; optional), now() (seconds,
 -- os.time by default). coop weather bench, solo only: each kind of BENCH set
@@ -22,10 +22,12 @@ local Rule=require('world.weather.rule')
 local Regions=require('core.regions')
 local Toxic=require('world.weather.toxic.toxic')
 local Weather={}
-local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | bench]'
+local USE='Use: coop weather [status | forecast | set <kind> [game hours] | clear | aurora | bench]'
 local BENCH,BENCH_S={'clear','rain','storm','snow','sand','toxic'},60
 local DRAWN={on=true,held=true,still=true}
 local CLOUDY={rain=true,storm=true,snow=true,sand=true} -- The kinds that thicken a SkyCreator's clouds.
+-- Copy of native/src/game/worldclock.h's kRegionTable aurora column: the regions where the calendar gives an aurora.
+local AURORA={wasteland=true,desert=true,eidos7=true,eidos9=true,xion=true,matrix11=true,spire4=true}
 local REFUSED='refused outside solo: the weather stays on in an online session, a match and the realm'
 
 function Weather.new(o)
@@ -38,7 +40,10 @@ function Weather.new(o)
     local state,stopped=nil,false
     local was_solo,locked=nil,false -- Solo at the last pass; the lock on a setting that is off, outside solo.
     local bench=nil -- The running bench: i (its kind), at (when its step began), measuring.
+    local aurora_test=false -- coop weather aurora: Lua only, solo only, never saved.
     local now=o.now or os.time
+    -- The test aurora counts only on an aurora region: it follows EVE to another aurora region, never elsewhere.
+    local function tested() return aurora_test and region~=nil and AURORA[region.name]==true end
 
     local function bench_pass()
         if not bench or now()-bench.at<BENCH_S then return end
@@ -88,7 +93,10 @@ function Weather.new(o)
             region=her and Regions.of(o.map_of(her)) or nil
         end
         local solo=o.solo()
-        if was_solo and not solo then o.ask('weather clear') end -- A test spell never outlives solo.
+        if was_solo and not solo then -- A test spell never outlives solo.
+            o.ask('weather clear')
+            aurora_test=false
+        end
         was_solo=solo
         local off=o.settings~=nil and (o.settings.weather==false or o.settings.daynight==false)
         if (off and not solo)~=locked then
@@ -117,6 +125,7 @@ function Weather.new(o)
                 region=region and region.name,
                 wind=n and tonumber(n.w) or 0,clouds=n and CLOUDY[n.k] and tonumber(n.a) or 0,covered=covered,photo=o.why()=='photo mode',
                 held=state=='held',bolt=n and n.bolt,stopped=not DRAWN[state],hurts=hurts,
+                aurora=(n~=nil and n.au==true) or tested(),
                 engine=region~=nil and region.engine,world=eve_at}
             for _,p in ipairs(o.parts) do p.pass(s) end
         end
@@ -137,8 +146,8 @@ function Weather.new(o)
         local n=self.now()
         if not n then return 'weather: '..tostring(state or 'no pass yet')..'; the native part gives no wx line' end
         return string.format('weather: %s in %s, %s %.2f, wind %.2f, mist %.2f, aurora %s, clock %s',
-            tostring(n.state),tostring(n.r),tostring(n.k),n.a or 0,n.w or 0,n.m or 0,n.au and 'yes' or 'no',
-            tostring(n.src))
+            tostring(n.state),tostring(n.r),tostring(n.k),n.a or 0,n.w or 0,n.m or 0,
+            n.au and 'yes' or tested() and 'yes (test)' or 'no',tostring(n.src))
     end
 
     -- coop weather forecast: every coming spell inside 120 real minutes, local time.
@@ -153,7 +162,9 @@ function Weather.new(o)
         return 'weather: '..table.concat(parts,'; ')
     end
 
-    -- coop weather set <kind> [hours] and clear: a test tool, solo only, never saved. ok and the line to show.
+    -- coop weather set <kind> [hours], clear and aurora: test tools, solo only, never saved. ok and the line to show.
+    -- aurora turns the aurora on here until the same word, clear or the end of solo: Lua only, the calendar is left
+    -- as it is. It shows only in a dark sky (day/night's star fade): coop daynight hour 23 gives one.
     function self.command(word,kind,hours)
         if word=='set' then
             local h=hours==nil and 4 or (type(hours)=='string' and hours:match('^%d+$') and tonumber(hours))
@@ -174,7 +185,16 @@ function Weather.new(o)
             if not o.solo() then return false,'coop weather clear: '..REFUSED end
             local ok,why=o.ask('weather clear')
             if not ok then return false,'coop weather clear: not asked: '..tostring(why) end
+            aurora_test=false
             return true,'weather: back to the calendar'
+        elseif word=='aurora' then
+            if not o.solo() then return false,'coop weather aurora: '..REFUSED end
+            if not (region and not region.engine and AURORA[region.name]) then
+                return false,'coop weather aurora: no aurora on this map'
+            end
+            aurora_test=not aurora_test
+            return true,aurora_test and 'weather: aurora on, a test until coop weather aurora or clear; it shows in '
+                ..'a dark sky' or 'weather: aurora test off, back to the calendar'
         end
         return false,USE
     end
