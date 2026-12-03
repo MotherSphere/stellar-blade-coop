@@ -494,6 +494,13 @@ function Studio.new(o)
     local seen,seen_of,seen_all,turn={},nil,true,0
     -- Perf round 9 (run23: studio 0.6 KB a pass idle, two SkeletalMesh reads a frame): the meshes are read at most
     -- once a Studio.HOT s (fresh); the frames between compare the meshes read last.
+    -- Perf round 18 (round 16 review: 'equip/studio' 0.1 KB a pass idle on every screen): that rest stays. A quiet tick
+    -- builds no string or table. UE4SS makes a new object at each read of an object property (tests/lua/closet/equip/
+    -- fakes.lua F.engine): Mesh_Body (a look of ours shown) and each comrade body that wears ours or is previewed, once
+    -- a Studio.HOT s, one other watched component in turn, the studio's full name once a Studio.NAMED s and the
+    -- RECHECK's reads once up to Studio.RECHECK_MAX s. With a look shown that is two reads a Studio.HOT s, under half a
+    -- read a pass at about 110 passes a second. They are how a quiet studio sees SB's re-dress within Studio.HOT s, a
+    -- freed studio and a material SB set: fewer reads would show SB's own look longer.
     local fresh,read_at=true,-math.huge
     local function mesh_seen(a,field,i,hot)
         if seen_all or fresh and (hot or i==turn) or seen[field]==nil then seen[field]=mesh_at(a,field) end
