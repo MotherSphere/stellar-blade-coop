@@ -42,7 +42,8 @@ int main() {
   // Open on another tab (SBO's Online page 9 among them): SB's tab change to Equipment.
   p = plan(true, true, 5, 0, true, 0, kEquipment);
   assert(p.step == Step::enter && p.answer == Open::shown);
-  p = plan(true, true, 9, 2, false, 0, kEquipment); // A lock byte other than 1 lets SB change the tab (ui/pause_tab.h's Gate).
+  // A lock byte other than 1 lets SB change the tab (ui/pause_tab.h's Gate).
+  p = plan(true, true, 9, 2, false, 0, kEquipment);
   assert(p.step == Step::enter && p.answer == Open::shown);
   // Open with SB's tab lock on: nothing changes.
   p = plan(true, true, 5, 1, true, 0, kEquipment);
@@ -51,7 +52,8 @@ int main() {
   assert(asked(1) == Open::opened && asked(0) == Open::locked && asked(2) == Open::locked);
   // The pinned build's addresses, read in Ghidra on build 26123051.
   static_assert(kAsk == 0x141fcaa50 && kAskVtable == 0x145c0f6a0 && kTabChange == 0x141d91780);
-  static_assert(kAskSize == 0x80 && kAskTab == 0x18 && kPending == 0xc0 && kPendingTab == 0xe0 && kEquipment == 1 && kMenuType == 0x51);
+  static_assert(kAskSize == 0x80 && kAskTab == 0x18 && kPending == 0xc0 && kPendingTab == 0xe0);
+  static_assert(kEquipment == 1 && kMenuType == 0x51);
   std::puts("closet_pause_open_test ok");
   return 0;
 }

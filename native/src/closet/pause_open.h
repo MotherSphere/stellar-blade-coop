@@ -8,15 +8,15 @@
 // FUN_141fcaa50(manager, &request, 0, 0, 0) at 0x141fca8d7, with no destructor after. FUN_141fcaa50 opens nothing: it
 // returns while the manager's +0xc0 holds a request; it refuses unless the client may pause (FUN_141cd5e20) and photo
 // mode is off (FUN_141add5a0's +0x38); else it writes 1 at +0xc0 and copies the request to +0xc8. The manager's tick
-// (FUN_141fc9660) later runs FUN_141fcac70(manager, manager + 0xc8, ...), which opens the menu (type 0x51) and hands the
-// request to the logic's FUN_141d90750, whose tab change FUN_141d926d0 reads the tab at +0x18 (0x141d926fa). With the
-// menu already open FUN_141fcac70 closes it instead, so the call is made only with no pause menu open. With the menu
-// open on another tab, SB's tab change by number FUN_141d91780(logic, tab) moves it to Equipment, as FUN_141b893a0 and
-// FUN_141fcac70 call it. 'opened' means only that SB took the request: its manager tick checks again
+// (FUN_141fc9660) later runs FUN_141fcac70(manager, manager + 0xc8, ...), which opens the menu (type 0x51) and hands
+// the request to the logic's FUN_141d90750, whose tab change FUN_141d926d0 reads the tab at +0x18 (0x141d926fa). With
+// the menu already open FUN_141fcac70 closes it instead, so the call is made only with no pause menu open. With the
+// menu open on another tab, SB's tab change by number FUN_141d91780(logic, tab) moves it to Equipment, as FUN_141b893a0
+// and FUN_141fcac70 call it. 'opened' means only that SB took the request: its manager tick checks again
 // (FUN_141fc9660, then FUN_141fcac70's own guard) and may still open nothing, which is SB's own behaviour. A request
 // already waiting answers 'opened' only when its tab, which FUN_141fcaa50 copies from the request's +0x18 to the
-// manager's +0xe0 (0x141fcab37, 0x141fcab3a), is Equipment. The addresses are for Stellar Blade's Steam build
-// 26123051. This part has no Windows call; tests/native/closet/pause_open_test.cpp checks it.
+// manager's +0xe0 (0x141fcab37, 0x141fcab3a), is Equipment. The addresses are for Stellar Blade's Steam build 26123051.
+// This part has no Windows call; tests/native/closet/pause_open_test.cpp checks it.
 #pragma once
 
 #include <cstddef>

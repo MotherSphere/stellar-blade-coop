@@ -21,14 +21,14 @@
 // The stick hold (the closet camera mode, where the right stick pans the studio): SB's studio turns and zooms from its
 // input singleton's right stick floats, +0x410 (written by FUN_142500bc0, bound to UI_RightStick_XAxis by
 // FUN_1425002f0) and +0x414 (FUN_142500c00, UI_RightStick_YAxis), read on a pad by FUN_141dbe790. Only the Equipment
-// logic's tick, its vtable slot 9 FUN_141db2960, calls FUN_141dbe790. While the stick hold is on, a hook in slot 9 writes
-// both floats 0 and then runs SB's tick, so SB's read sees a still stick; the next axis event writes them again. The
-// singleton is DAT_1470375a8, made by FUN_1421343b0 (0x588 bytes); the hook only reads the global, a null one is skipped.
-// equip_hold_game.inc swaps both slots for one hook each, both asking decide below. Neither logic compares UI_GameMenu
-// (the pause key), so passing it changes nothing in them. The mouse reaches neither slot: a list click goes through
-// the list's own listeners (FUN_141df1220, FUN_141df12c0) and a salon tile through Blueprint events. The addresses are
-// for Stellar Blade's Steam build 26123051. This part has no Windows call; tests/native/closet/equip_hold_test.cpp
-// checks it.
+// logic's tick, its vtable slot 9 FUN_141db2960, calls FUN_141dbe790. While the stick hold is on, a hook in slot 9
+// writes both floats 0 and then runs SB's tick, so SB's read sees a still stick; the next axis event writes them again.
+// The singleton is DAT_1470375a8, made by FUN_1421343b0 (0x588 bytes); the hook only reads the global, a null one is
+// skipped. equip_hold_game.inc swaps both slots for one hook each, both asking decide below. Neither logic compares
+// UI_GameMenu (the pause key), so passing it changes nothing in them. The mouse reaches neither slot: a list click goes
+// through the list's own listeners (FUN_141df1220, FUN_141df12c0) and a salon tile through Blueprint events. The
+// addresses are for Stellar Blade's Steam build 26123051. This part has no Windows call;
+// tests/native/closet/equip_hold_test.cpp checks it.
 #pragma once
 
 #include <array>

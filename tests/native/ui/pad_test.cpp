@@ -5,7 +5,8 @@
 // direction's repeats (up and down only), diagonals, the stick's thresholds, the View hold, LB, RB and Y, a disconnect,
 // the ring and the Online tab's event posted into it, the slots asked at each poll and PadKeys (the game's
 // controller events as one read), PadFocus (the focus rule of pad_game.inc's poll_pad); the emote wheel's D-pad Left
-// hold, right stick sector and held buttons; the closet's D-pad Left tap (with Lua's closet on) and the X, L3, R3 and trigger reads (closet/keys.h hands them to Lua).
+// hold, right stick sector and held buttons; the closet's D-pad Left tap (with Lua's closet on) and the X, L3, R3 and
+// trigger reads (closet/keys.h hands them to Lua).
 #include "ui/pad.h"
 
 #include <cassert>

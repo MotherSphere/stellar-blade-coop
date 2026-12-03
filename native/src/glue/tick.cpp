@@ -558,16 +558,16 @@ extern "C" __declspec(dllexport) int coop_fkey(void *) noexcept {
 
 // The closet's reads (closet/), in the same shape: the pads' last poll (coop_pad's), the keyboard and the mouse, never
 // the game's memory. Never throw, never wait.
-// coop_padbits (Lua passes 16): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3, 8 Back); 1 when no window of
-// SB's is in front.
+// coop_padbits (Lua passes 16): 1 + closet/keys.h's pad_bits of the buttons held (1 X, 2 L3, 4 R3, 8 Back); 1 when no
+// window of SB's is in front.
 extern "C" __declspec(dllexport) int coop_padbits(void *) noexcept {
   using namespace coop::pose;
   return 1 + (game_in_front() ? coop::closet::pad_bits(pad.held()) : 0);
 }
 // coop_levels (Lua passes 390): one of six levels a call, in turn: closet/keys.h's pad_level, 1 + 65 * which + the
 // level (which 0 the right stick's x, 1 its y, 2 the left trigger, 3 the right one, 4 the left stick's x, 5 its y), so
-// each answer says which it is and six calls give all six. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0 to 64 (0 at rest); at rest
-// when no window of SB's is in front. Called by Lua on the game thread only.
+// each answer says which it is and six calls give all six. A stick axis's level is 0 to 64 (32 at rest), a trigger's 0
+// to 64 (0 at rest); at rest when no window of SB's is in front. Called by Lua on the game thread only.
 extern "C" __declspec(dllexport) int coop_levels(void *) noexcept {
   using namespace coop::pose;
   static int which = 0;
@@ -637,11 +637,11 @@ extern "C" __declspec(dllexport) int coop_wheel(void *) noexcept {
 }
 
 // Called by Lua on the game thread while its closet page shows in SB's Equipment page or Hair Salon
-// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera", "_pick"), in lua_CFunction's shape, the Lua state ignored.
-// One export a level, as the DLL links no Lua and cannot read its arguments: each sets closet/equip_hold.h's Hold.
-// The answer is the result count: Lua passes 2 arguments and gets back 1 when the level is set, 2 when the hold is off
-// (not the pinned build, coop off, a slot that held another value, or after the hook's fault). Never throws, never
-// waits.
+// (package.loadlib(dll, "coop_equip_hold_off"), "_all", "_camera", "_pick"), in lua_CFunction's shape, the Lua state
+// ignored. One export a level, as the DLL links no Lua and cannot read its arguments: each sets closet/equip_hold.h's
+// Hold. The answer is the result count: Lua passes 2 arguments and gets back 1 when the level is set, 2 when the hold
+// is off (not the pinned build, coop off, a slot that held another value, or after the hook's fault). Never throws,
+// never waits.
 extern "C" __declspec(dllexport) int coop_equip_hold_off(void *) noexcept {
   return coop::pose::equip_hold_set(coop::equip_hold::Hold::off);
 }

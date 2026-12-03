@@ -109,8 +109,8 @@ int main() {
   // the_stick_hold_pauses_sbs_right_stick: in the closet camera mode SB's studio rotate and zoom axes are zeroed just
   // before SB's Equipment tick reads them, only while coop is on. The tick is the Equipment logic's vtable slot 9
   // (0x145c285b8, FUN_141db2960, which calls FUN_141dbe790); the axes are the input singleton's floats +0x410
-  // (UI_RightStick_XAxis, FUN_142500bc0) and +0x414 (UI_RightStick_YAxis, FUN_142500c00); the singleton is DAT_1470375a8
-  // (FUN_1421343b0 makes it, 0x588 bytes).
+  // (UI_RightStick_XAxis, FUN_142500bc0) and +0x414 (UI_RightStick_YAxis, FUN_142500c00); the singleton is
+  // DAT_1470375a8 (FUN_1421343b0 makes it, 0x588 bytes).
   assert(pauses_sticks(true, true));
   assert(!pauses_sticks(true, false));
   assert(!pauses_sticks(false, true));

@@ -6,11 +6,10 @@
 // PadSlots (the fallback), steps Pad at each poll and hands Lua one event per coop_pad call.
 // The menu and the co-op saves' question take the game's input (UIOnly), so the game ignores the pad then, and UE4SS
 // binds only keyboard keys: this is the pad's only way in. In play, a tap of D-pad Left makes the closet event only
-// while Lua asks closet on (SB binds the tap to CrossKey_Left). View held opens nothing outside our screens. D-pad Right
-// held opens the function wheel. D-pad Left held opens the emote wheel. Both wheels read the right stick's direction and whether their D-pad
-// button is still held (dpad_held) from the last step. The closet reads X, L3 and R3, the right stick and the triggers
-// (closet/keys.h).
-// tests/native/ui/pad_test.cpp checks this file on the build machine.
+// while Lua asks closet on (SB binds the tap to CrossKey_Left). View held opens nothing outside our screens. D-pad
+// Right held opens the function wheel. D-pad Left held opens the emote wheel. Both wheels read the right stick's
+// direction and whether their D-pad button is still held (dpad_held) from the last step. The closet reads X, L3 and R3,
+// the right stick and the triggers (closet/keys.h). tests/native/ui/pad_test.cpp checks this file on the build machine.
 #pragma once
 
 #include <algorithm>
@@ -82,9 +81,9 @@ public:
   // never changes a value too. A, B, LB, RB and Y (the session list's Refresh) on their press only; View (kMenu) and
   // D-pad Right (kBike, after its kRight) once each was held kPadMenuHoldMs, D-pad Left (kWheel, after its kLeft) once
   // it was held kPadWheelHoldMs, once a hold. With closet (Lua's closet on), D-pad Left let go before that, with no
-  // other D-pad direction held since its press, is kCloset at the release. Without it, D-pad Left makes only its own events. One step's events go
-  // in event order. No pad connected forgets what was held, so the next press is a new one; the events already made
-  // stay.
+  // other D-pad direction held since its press, is kCloset at the release. Without it, D-pad Left makes only its own
+  // events. One step's events go in event order. No pad connected forgets what was held, so the next press is a new
+  // one; the events already made stay.
   void step(const PadState &s, uint64_t now_ms, bool closet = false) {
     last_ = s.connected ? s : PadState{};
     if (!s.connected) {
@@ -397,12 +396,12 @@ private:
 
 // coop_pad's focus rule (ui/pad_game.inc), one call a poll; true when the pad is read this poll. With another
 // program's window in front, nothing is read from the hooks or XInput and the held state counts as released (a
-// disconnect for Pad), so nothing acts on a screen the player cannot see. Slate may never deliver the release of a button held across an alt-tab, so each change of focus
-// (lost or gained) forgets every hold in PadKeys and Pad once. A wheel held across that change would then read "not
-// held" and play its slot: each change arms cancels(), which stays true (no timer: a game that hitches after an
-// alt-tab still gets it) until a fresh D-pad press, a hold that began after the change. coop_held and coop_stick then
-// answer "not in front" (2 and 73), so a wheel held across the change closes with nothing played. A new wheel needs a
-// new D-pad hold, so it starts clean.
+// disconnect for Pad), so nothing acts on a screen the player cannot see. Slate may never deliver the release of a
+// button held across an alt-tab, so each change of focus (lost or gained) forgets every hold in PadKeys and Pad once. A
+// wheel held across that change would then read "not held" and play its slot: each change arms cancels(), which stays
+// true (no timer: a game that hitches after an alt-tab still gets it) until a fresh D-pad press, a hold that began
+// after the change. coop_held and coop_stick then answer "not in front" (2 and 73), so a wheel held across the change
+// closes with nothing played. A new wheel needs a new D-pad hold, so it starts clean.
 class PadFocus {
 public:
   bool poll(bool in_front, Pad &pad, PadKeys &keys, uint64_t now_ms) {
