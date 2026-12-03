@@ -48,7 +48,7 @@ function Rule.forecast(text)
 end
 
 -- Solo, for s={mode, members (link.members()), match (link.match()), realm}: no member linked (hosting with nobody
--- linked counts), no match, no realm join (false until a realm module exists).
+-- linked counts), no match, no realm join (online/mmo's joined flag).
 function Rule.solo(s)
     for _,m in ipairs(s.members or {}) do if m.linked then return false end end
     return s.match==nil and not s.realm
