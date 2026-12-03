@@ -18,7 +18,7 @@ enemies and watches their deaths is not built yet: `native/src/fight/tiers/tiers
 - a race is armed;
 - EVE is not on a co-op save.
 
-The native part also holds new rolls by itself in a zone, a cutscene, photo mode and a map load.
+The native part also holds new rolls by itself in a zone, in a theater scene, in photo mode and during a map load.
 
 Lua sends the native part its lines one a pass: `tiers off`, one `tiers set <n> <hp> <atk> <e1> <e2> <e3>` per SP line
 (1 to 3 for the tier enemies, 4 to 6 for the boss lines up to SP's highest open tier), then `tiers on`.
