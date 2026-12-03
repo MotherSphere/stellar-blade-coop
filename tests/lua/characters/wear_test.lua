@@ -26,10 +26,12 @@ local SUIT='/Game/Art/Character/PC/CH_P_EVE_03/CH_P_EVE_03_Body.CH_P_EVE_03_Body
 -- A real EVE body PhysicsAsset path, used as a made-up override EVE has before the character goes on.
 local OWN_PHYSICS='/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Body_Physics_ETC.CH_P_EVE_01_Body_Physics_ETC'
 local HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
+local MID_CLASS={} -- The fake /Script/Engine.MaterialInstanceDynamic class.
 
 local function obj(path)
     local o={path=path,alive=true}
     o.type=function() return 'UObject' end
+    function o:IsA(class) return class~=nil and self.class==class end
     function o:IsValid() return self.alive end
     function o:GetFullName() return 'Class '..self.path end
     return o
@@ -45,6 +47,13 @@ local function component(name)
     function c:SetHiddenInGame(h,children) assert(children==false); self.bHiddenInGame=h end
     c.OverrideMaterials={}
     function c:SetMaterial(i,m) self.OverrideMaterials[i+1]=m or false end
+    function c:CreateDynamicMaterialInstance(i,parent,name)
+        local mid=obj(parent.path..'_MID'); mid.class=MID_CLASS; mid.Parent=parent; mid.made={}
+        function mid:SetVectorParameterValue(n,v) self.made[n]=v end
+        function mid:SetScalarParameterValue(n,v) self.made[n]=v end
+        self.OverrideMaterials[i+1]=mid
+        return mid
+    end
     return c
 end
 local real_timing=false
@@ -592,6 +601,7 @@ wears(w,TACHY)
 -- overrides off), off gives the suit's back; coop character tachy mix keeps them on her body and in the file.
 w=world()
 local TYPEB=obj('/Game/Art/Character/PC/CH_P_EVE_46/Materials/MI_TypeB.MI_TypeB')
+w.assets[TYPEB.path]=TYPEB -- An asset: off loads it again by its path.
 w.eve.Mesh.OverrideMaterials={false,false,TYPEB} -- Slot 2; a TArray holds empty slots, never holes.
 ok,line=w.c.put('tachy')
 assert(ok and not w.eve.Mesh.OverrideMaterials[3],'Plain: the suit override is off Tachy')
@@ -610,4 +620,31 @@ ok,line=w.c.status()
 assert(line:find('^coop character: tachy mix'),line)
 ok,line=w.c.off()
 assert(ok and w.eve.Mesh.OverrideMaterials[3]==TYPEB and w.file==nil)
+
+-- A dynamic instance on the suit (made at run time): read as data at the put, then the collector frees it once Tachy
+-- is on. off makes it again from its parent with its values, never touching the freed object.
+w=world()
+local PARENT_PATH='/Game/Art/Character/PC/CH_P_EVE_46/Materials/MI_Suit.MI_Suit'
+w.assets[PARENT_PATH]=obj(PARENT_PATH)
+local made=obj('/Engine/Transient.MaterialInstanceDynamic_7')
+made.class,made.Parent=MID_CLASS,w.assets[PARENT_PATH]
+made.ScalarParameterValues={}
+made.VectorParameterValues={{ParameterInfo={Name='Tint'},ParameterValue={R=0.5,G=0.1,B=0.1,A=1}}}
+made.TextureParameterValues={}
+local plain_find=StaticFindObject
+StaticFindObject=function(path)
+    if path=='/Script/Engine.MaterialInstanceDynamic' then return MID_CLASS end
+    return plain_find(path)
+end
+w.eve.Mesh.OverrideMaterials={false,made}
+ok,line=w.c.put('tachy')
+assert(ok and not w.eve.Mesh.OverrideMaterials[2],'Plain: the dynamic override is off')
+assert(count(w,'tachy: suit material slot 1: dynamic of '..PARENT_PATH..' {Tint=(0.5,0.1,0.1,1)}')==1)
+made.alive=false -- Freed: any later read of it would crash the game.
+made.IsA=function() error('read of a freed object') end
+ok,line=w.c.off()
+local again=w.eve.Mesh.OverrideMaterials[2]
+assert(ok and again and again~=made and again.Parent==w.assets[PARENT_PATH] and again.made.Tint.R==0.5,
+    'off makes the instance again from its parent with its value')
+StaticFindObject=plain_find
 print('characters_wear_test ok')

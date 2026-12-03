@@ -60,46 +60,85 @@ local function parts()
     return {body=body,face=face,hairs=hairs}
 end
 -- EVE's look on p: {body=, face=, physics=<path or ''>, hidden={<hair name>=bool}}.
--- The body's material overrides as the game set them for EVE's suit ({slot=<0-based>, mat=}): some suits (the TypeB
--- variants) are overrides on the component. SetSkeletalMesh keeps them, so they would land on the character's slots by
--- number (seen in game on 2026-12-03: Tachy's body wore CH_P_EVE_46_TypeB's materials). Objects, never written to the
--- file: a dynamic instance has no path.
+-- The body's material overrides as the game set them for EVE's suit: some suits (the TypeB variants) are overrides on
+-- the component. SetSkeletalMesh keeps them, so they would land on the character's slots by number (seen in game on
+-- 2026-12-03: Tachy's body wore CH_P_EVE_46_TypeB's materials). overrides gives the 0-based slots that hold one now.
 local function overrides(c)
     local out={}
+    pcall(function() each(c.OverrideMaterials,function(index,m) if valid(m) then out[#out+1]=index-1 end end) end)
+    return out
+end
+-- The overrides as data, read at once: {slot=, path=} for an asset, {slot=, dyn={parent=, scalars={{name,v}},
+-- vectors={{name,{R,G,B,A}}}, textures={{name,path}}}} for a dynamic instance (made at run time, no path). Never the
+-- objects: once taken off the body nothing holds a dynamic instance, the collector frees it, and a later read of it
+-- crashed the game in FName's text read (FUN_14293ea60, build 26123051, seen 2026-12-03 22:23). A nested dynamic
+-- parent goes back to its first asset parent with the top instance's values.
+local function snapshot(c)
+    local out={}
     pcall(function()
-        each(c.OverrideMaterials,function(index,m) m=valid(m); if m then out[#out+1]={slot=index-1,mat=m} end end)
+        local mid=StaticFindObject('/Script/Engine.MaterialInstanceDynamic')
+        each(c.OverrideMaterials,function(index,m)
+            m=valid(m)
+            if not m then return end
+            local rec={slot=index-1}
+            if mid and m:IsA(mid) then
+                local base=valid(m.Parent)
+                while base and base:IsA(mid) do base=valid(base.Parent) end
+                local d={parent=base and path_of(base) or nil,scalars={},vectors={},textures={}}
+                each(m.ScalarParameterValues,function(_,v)
+                    d.scalars[#d.scalars+1]={text(U.value_of(v.ParameterInfo).Name),v.ParameterValue}
+                end)
+                each(m.VectorParameterValues,function(_,v)
+                    local c4=U.value_of(v.ParameterValue)
+                    d.vectors[#d.vectors+1]={text(U.value_of(v.ParameterInfo).Name),{R=c4.R,G=c4.G,B=c4.B,A=c4.A}}
+                end)
+                each(m.TextureParameterValues,function(_,v)
+                    local t=valid(v.ParameterValue)
+                    d.textures[#d.textures+1]={text(U.value_of(v.ParameterInfo).Name),t and path_of(t) or nil}
+                end)
+                rec.dyn=d
+            else rec.path=path_of(m) end
+            out[#out+1]=rec
+        end)
     end)
     return out
 end
--- One override for the log: its path, and for a dynamic instance (made at run time) its parents' paths and the values
--- set on it (UMaterialInstance's reflected ScalarParameterValues, VectorParameterValues, TextureParameterValues), so a
--- look kept with mix can be written down as a fixed outfit.
-local function said(m)
-    local out=path_of(m) or '?'
-    pcall(function()
-        local mid=StaticFindObject('/Script/Engine.MaterialInstanceDynamic')
-        if not (mid and m:IsA(mid)) then return end
-        local parents,p={},valid(m.Parent)
-        while p and #parents<4 do parents[#parents+1]=path_of(p); p=p:IsA(mid) and valid(p.Parent) or nil end
-        local values={}
-        each(m.ScalarParameterValues,function(_,v)
-            values[#values+1]=text(U.value_of(v.ParameterInfo).Name)..'='..tostring(v.ParameterValue) end)
-        each(m.VectorParameterValues,function(_,v)
-            local c=U.value_of(v.ParameterValue)
-            local name=text(U.value_of(v.ParameterInfo).Name)
-            values[#values+1]=string.format('%s=(%.4g,%.4g,%.4g,%.4g)',name,c.R,c.G,c.B,c.A)
-        end)
-        each(m.TextureParameterValues,function(_,v)
-            local t=valid(v.ParameterValue)
-            values[#values+1]=text(U.value_of(v.ParameterInfo).Name)..'='..(t and path_of(t) or 'none') end)
-        out=out..' dynamic of '..table.concat(parents,' < ')..' {'..table.concat(values,'; ')..'}'
-    end)
-    return out
+-- One kept override for the log, so a look kept with mix can be written down as a fixed outfit.
+local function said(rec)
+    if not rec.dyn then return tostring(rec.path) end
+    local values={}
+    for _,x in ipairs(rec.dyn.scalars) do values[#values+1]=x[1]..'='..tostring(x[2]) end
+    for _,x in ipairs(rec.dyn.vectors) do
+        values[#values+1]=string.format('%s=(%.4g,%.4g,%.4g,%.4g)',x[1],x[2].R,x[2].G,x[2].B,x[2].A)
+    end
+    for _,x in ipairs(rec.dyn.textures) do values[#values+1]=x[1]..'='..tostring(x[2]) end
+    return 'dynamic of '..tostring(rec.dyn.parent)..' {'..table.concat(values,'; ')..'}'
+end
+-- The kept overrides put back on the body: an asset by its path, a dynamic instance made again from its parent
+-- (CreateDynamicMaterialInstance with FName('None'), then its values; the calls closet/colour.lua reads in Ghidra).
+local function put_back(c,mats)
+    for _,rec in ipairs(mats or {}) do
+        if rec.dyn then
+            local parent=load(rec.dyn.parent)
+            local mid=parent and valid(c:CreateDynamicMaterialInstance(rec.slot,parent,FName('None')))
+            if mid then
+                for _,x in ipairs(rec.dyn.scalars) do mid:SetScalarParameterValue(FName(x[1]),x[2]) end
+                for _,x in ipairs(rec.dyn.vectors) do mid:SetVectorParameterValue(FName(x[1]),x[2]) end
+                for _,x in ipairs(rec.dyn.textures) do
+                    local t=load(x[2])
+                    if t then mid:SetTextureParameterValue(FName(x[1]),t) end
+                end
+            end
+        else
+            local m=load(rec.path)
+            if m then c:SetMaterial(rec.slot,m) end
+        end
+    end
 end
 local function read(p)
     local physics=valid(p.body.PhysicsAssetOverride)
     local k={body=mesh_path(p.body),face=mesh_path(p.face),physics=physics and path_of(physics) or '',hidden={},
-        mats=overrides(p.body)}
+        mats=snapshot(p.body)}
     for n,c in pairs(p.hairs) do k.hidden[n]=c.bHiddenInGame==true end
     return k
 end
@@ -110,7 +149,8 @@ local function give_back(p,k,with_body)
     if with_body~=false then
         p.body:SetSkeletalMesh(assert(load(k.body),name_of(k.body)..' cannot be loaded'),true)
         p.body:SetPhysicsAsset(load(k.physics),true) -- nil clears the override: the body's own physics asset.
-        for _,o in ipairs(k.mats or {}) do if valid(o.mat) then p.body:SetMaterial(o.slot,o.mat) end end
+        -- The suit's overrides again, unless they never left (mix keeps them on, k.mixed).
+        if not k.mixed then pcall(put_back,p.body,k.mats) end
     end
     p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
     for n,c in pairs(p.hairs) do c:SetHiddenInGame(k.hidden[n]==true,false) end
@@ -192,10 +232,11 @@ function Wear.new(o)
             elseif not was and size.on() then size.restore() end
             return false,'coop-character.txt not written ('..tostring(why)..')'
         end
+        k.mixed=mixed -- Whether the suit's overrides stay on the body: give_back puts them again only when they left.
         local ok,e=pcall(function()
             p.body:SetSkeletalMesh(a.body,true)
             -- Her own materials, unless mix: the suit's overrides off (k.mats, given back by give_back).
-            if not mixed then for _,o in ipairs(overrides(p.body)) do p.body:SetMaterial(o.slot,nil) end end
+            if not mixed then for _,slot in ipairs(overrides(p.body)) do p.body:SetMaterial(slot,nil) end end
             p.face:SetSkeletalMesh(a.face,true)
             p.body:SetPhysicsAsset(a.physics or load(k.physics),true)
             for n,c in pairs(p.hairs) do c:SetHiddenInGame(row.hide_hair or k.hidden[n]==true,false) end
@@ -229,8 +270,8 @@ function Wear.new(o)
         local ok,why=wear(p,row)
         if not ok then mixed=was_mixed; log('put '..id..' refused: '..why); return false,why end
         stopped,fights=false,{}
-        for _,o in ipairs(kept.mats or {}) do
-            log(string.format('%s: suit material slot %d: %s',id,o.slot,said(o.mat)))
+        for _,rec in ipairs(kept.mats or {}) do
+            log(string.format('%s: suit material slot %d: %s',id,rec.slot,said(rec)))
         end
         log(string.format('put %s%s: %s, %s (was %s, %d suit material override(s) %s)',id,mixed and ' mix' or '',
             name_of(row.body),name_of(row.face),name_of(kept.body),#(kept.mats or {}),mixed and 'kept' or 'taken off'))
