@@ -199,7 +199,8 @@ local ITEMS = {
         Variants = {{Mesh = glasses2.at_path, Materials = {}}}},
     ['p.hat'] = {Slot = 'Headwear', Origin = 'custom', Mesh = hat.at_path,
         Variants = {{Mesh = hat.at_path, Materials = {}}, {Mesh = hat.at_path, Materials = {band.at_path}}}},
-    ['p.mask'] = {Slot = 'Mask', Origin = 'custom', Mesh = glasses.at_path,
+    -- A pack mask whose second slot is off by default (its pack's Toggles).
+    ['p.mask'] = {Slot = 'Mask', Origin = 'custom', Mesh = glasses.at_path, Toggles = {[0] = true, [1] = false},
         Variants = {{Mesh = glasses.at_path, Materials = {}}}},
 }
 local fits = {get = function(id)
@@ -441,6 +442,31 @@ local tests = {
         w.on = {}
         n = #calls
         ok(w.wear({hair('p.banded')})) ok(not since(n):find('section', 1, true), 'a hair with no part off: no call')
+    end,
+    -- Map rank 4 (Schizo, 3 Dec 2026: hide options on custom outfits did nothing): a pack Face fit's parts turned off are
+    -- hidden on Mesh_Face after its mesh as a hair's; a toggle on again shows its section; another face fit shows every
+    -- section first. A made piece's pack default off is hidden on its own component. SB's own pieces with none off get
+    -- no section call.
+    a_head_pieces_parts_turned_off_are_hidden = function()
+        local w = world()
+        w.on['p.klukai'] = {[0] = true, [1] = false}
+        ok(w.wear({{fit = 'p.klukai', slot = 'Face'}}))
+        same(w.eve.face.cut, {[1] = true}, 'slot 1 hidden')
+        ok(since(0):find('Mesh_Face sections all 0|Mesh_Face section 1 -1 false 0', 1, true), since(0))
+        ok(w.last():find('Mesh_Face p.klukai (parts 1 hidden)', 1, true), w.last())
+        w.on['p.klukai'] = {[0] = true, [1] = true}
+        ok(w.head.rewear('p.klukai'))
+        same(w.eve.face.cut, {}, 'toggled on again: shown')
+        w.on['p.klukai'] = {[1] = false}
+        ok(w.head.rewear('p.klukai'))
+        same(w.eve.face.cut, {[1] = true})
+        ok(w.wear({{fit = 'p.fitface', slot = 'Face'}}))
+        same(w.eve.face.cut, {}, 'another face fit: every section shows')
+        ok(w.wear({{fit = 'p.mask', slot = 'Mask'}}))
+        same(w.eve.made[1].cut, {[1] = true}, "the pack's default off hidden")
+        w = world()
+        ok(w.wear({{fit = 'SB.Earring_001', slot = 'EarringL'}}))
+        ok(not since(0):find('section', 1, true), 'no part off: no section call')
     end,
     -- SB's own hair (no closet hair, o.own_parts: EVE's head only): the stock hair fit wearing its mesh has its parts
     -- off hidden once a second, again when the game shows one again; shown again once none is off, by a closet hair

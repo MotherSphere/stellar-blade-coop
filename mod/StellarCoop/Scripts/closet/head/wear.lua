@@ -36,6 +36,9 @@
 --     again; write them in line() if that shows in game.
 -- Giving a component back puts the game's own mesh, AnimBP class and materials back: none clears the class and the
 -- closet's material overrides.
+-- Parts turned off: every head piece with a mesh (hair, face, earring, glasses, headwear, mask) has the material slots
+-- its toggles turn off (the options layer's, else its pack's Toggles) hidden after its mesh and materials (cut()).
+-- Every slot shows again for a piece with none off after one with some. A piece with none off after none gets no call.
 -- Before the first change the game's own pieces are read (line(), which the dress writes as field 6 of
 -- coop-closet.txt before each wear), so give_back, coop off and the next Lua load (restore) put them back.
 -- Once a second (tick), unless the game is paused or shows one of its screens: a worn component the game changed (the
@@ -302,8 +305,9 @@ end
 
 -- The material slots a colour-only part paints, from its controls (MaterialIndices, else MaterialIndex):
 -- {[index]=slot id}.
--- A hair fit's parts turned off (closet/head/parts.lua): the options layer's toggles of it (on: {[fit]={[slot]=
--- shown}}, closet/options.lua's toggles()), else its pack's defaults. Sorted slot indices.
+-- A head fit's parts turned off (a hair's read by closet/head/parts.lua, another's its pack's Toggles): the options
+-- layer's toggles of it (on: {[fit]={[slot]=shown}}, closet/options.lua's toggles()), else its pack's defaults. Sorted
+-- slot indices.
 local function parts_off(f,id,on)
     local out={}
     for i,shown in pairs(on[id] or f.Toggles or {}) do if shown==false then out[#out+1]=i end end
@@ -494,12 +498,13 @@ function Head.new(o)
         if no_face then got.Glasses=nil end
         local own={face and {face,'Face',FACE} or false,ear and {ear,'EarringL',ACC1} or false}
         for _,n in ipairs({'Glasses','Headwear','Mask'}) do own[#own+1]=got[n] and {got[n],n,n} or false end
+        local on=toggles()
         for _,x in ipairs(own) do
             if x then
                 local f=x[1].f
                 if (f.Mesh or '')=='' then return nil,x[1].id..' has no mesh' end
                 out[x[3]]={fit=x[1].id,slot=x[2],mesh=f.Mesh,anim=f.AnimationBP,physics=f.PhysicsAsset,
-                    materials=f.Materials or {}}
+                    materials=f.Materials or {},off=parts_off(f,x[1].id,on)}
             end
         end
         if eyes then -- Her eyes' slots exist only on her own face mesh (closet/head/stock.lua's EYES).
@@ -624,11 +629,12 @@ function Head.new(o)
         local count=0
         each(mesh.Materials,function(index) count=math.max(count,index) end)
         w.count=count
-        -- Its parts turned off hidden; shown again for none off after a hair (or SB's own) with some.
+        -- Its parts turned off hidden; shown again for none off after a piece (or SB's own hair) with some. A piece
+        -- with none off after none (SB's own pieces) gets no section call.
         local off=t.off or {}
-        if n==HAIR and (#off>0 or was and was.off or own_cut) then
+        if #off>0 or was and was.off or n==HAIR and own_cut then
             cut(c,count,off)
-            own_cut=nil
+            if n==HAIR then own_cut=nil end
         end
         w.off=#off>0 and off or nil
     end
