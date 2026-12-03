@@ -479,8 +479,13 @@ local function sized_world(path)
     for k,v in pairs(w.f.body) do w.eve.Mesh[k]=v end
     -- Kaya's hair and the NieR hair AnimBP (its Blueprint and generated class); EVE's own hair on SBHair.
     w.assets[KAYA.hair.mesh]=obj(KAYA.hair.mesh)
-    w.assets[KAYA.hair.anim:sub(1,-3)]=obj(KAYA.hair.anim:sub(1,-3))
+    -- A cooked game has no Blueprint object: loading it answers nil, its package brings the class into memory.
     w.assets[KAYA.hair.anim]=obj(KAYA.hair.anim)
+    local plain_load=LoadAsset
+    LoadAsset=function(path)
+        if path==KAYA.hair.anim:sub(1,-3) then w.memory[KAYA.hair.anim]=w.assets[KAYA.hair.anim]; return nil end
+        return plain_load(path)
+    end
     for _,x in ipairs({OWN_HAIR,OWN_HAIR_ANIM,OWN_HAIR_PHYSICS}) do w.assets[x]=obj(x); w.memory[x]=w.assets[x] end
     local hair=w.eve.SBHair
     hair.SkeletalMesh,hair.AnimClass,hair.PhysicsAssetOverride=w.assets[OWN_HAIR],w.assets[OWN_HAIR_ANIM],

@@ -54,11 +54,16 @@ local function load(path)
     end)
     return ok and valid(got) or nil
 end
--- An AnimBP class by its path (..._C): in memory, else its Blueprint's package loaded through load above, whose class
--- then shows (eve/wear.lua's class_of does the same with its own loader). nil when it is not on this PC.
+-- An AnimBP class by its path (..._C): in memory, else its Blueprint's package loaded, then the class looked up again
+-- (closet/head/wear.lua's class_of). A cooked game has no Blueprint object, so loading it gives nothing back while its
+-- package, the class with it, is loaded: the class is looked up whatever the load answered ("EVE_HR_Nier_03_AnimBP_C
+-- is missing on this PC" in game on 2026-12-04 when this waited for an answer). nil when it is not on this PC.
 local function class_of(path)
     if path==nil or path=='' then return nil end
-    return valid(StaticFindObject(path)) or (load(path:sub(1,-3)) and valid(StaticFindObject(path))) or nil
+    local c=valid(StaticFindObject(path))
+    if c then return c end
+    load(path:sub(1,-3))
+    return valid(StaticFindObject(path)) or load(path)
 end
 -- SBHair's look: {mesh=, anim=, physics= (paths, '' for none), rotation={Pitch=, Yaw=, Roll=}, location={X=, Y=, Z=}}.
 local function read_hair(c)
