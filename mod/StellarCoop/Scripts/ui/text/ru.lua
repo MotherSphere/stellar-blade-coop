@@ -149,6 +149,7 @@ return {
         ['world.teamshop']='Магазин команды',['fight.gunmode']='Режим винтовки',
         ['online.modes.scoreattack']='Погоня за очками',['online.modes.fishing']='Рыболовный турнир',
         ['online.modes.photohunt']='Фотоохота',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
+        ['characters']='Персонажи',
         ['world.xionlift']='Лифт Ксиона',['online.auth']='Вход в SBO',['online.mmo']='Общий мир',
         ['online.staff']='Инструменты команды'},
     fight={on='Общие враги включены. Связано врагов: %d.',one='Общие враги включены. Связан 1 враг.',

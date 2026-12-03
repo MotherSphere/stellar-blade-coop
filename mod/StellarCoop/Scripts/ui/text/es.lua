@@ -151,6 +151,7 @@ return {
         ['world.teamshop']='Tienda del equipo',['fight.gunmode']='Modo fusil',
         ['online.modes.scoreattack']='Ataque de puntos',['online.modes.fishing']='Torneo de pesca',
         ['online.modes.photohunt']='Caza de fotos',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
+        ['characters']='Personajes',
         ['world.xionlift']='Ascensor de Xion',['online.auth']='Inicio de sesión en SBO',
         ['online.mmo']='Mundo compartido',['online.staff']='Herramientas del equipo'},
     fight={on='Enemigos compartidos activados: %d enemigos vinculados.',

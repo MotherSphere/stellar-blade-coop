@@ -148,6 +148,7 @@ return {
         ['world.teamshop']='Holdets butik',['fight.gunmode']='Geværtilstand',
         ['online.modes.scoreattack']='Pointjagt',['online.modes.fishing']='Fiskekonkurrence',
         ['online.modes.photohunt']='Fotojagt',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
+        ['characters']='Figurer',
         ['world.xionlift']='Xion-elevator',['online.auth']='SBO-login',['online.mmo']='Delt verden',
         ['online.staff']='Holdets værktøjer'},
     fight={on='Delte fjender slået til: %d fjender forbundet.',one='Delte fjender slået til: 1 fjende forbundet.',

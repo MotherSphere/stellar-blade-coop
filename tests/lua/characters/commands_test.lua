@@ -1,0 +1,46 @@
+-- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
+-- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
+-- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
+-- coop character (characters/commands.lua): a roster id and off go to the wear, the word alone and status to its
+-- status line; list names the roster (characters/roster.lua) with or without the wear; another word or one too many
+-- is refused with the use line; without the wear (no Steam link) every word but list says so. The roster's rows carry
+-- a body and a face path. The wiring (characters/wiring.lua) hands the commands M.characters.
+package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
+local Commands=require('characters.commands')
+local Roster=require('characters.roster')
+local USE='Use: coop character [<name>|off|list]'
+assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven','The roster starts with tachy and raven')
+for _,id in ipairs(Roster.list) do
+    local row=Roster.get(id)
+    assert(row and row.id==id and row.name and row.body:find('^/Game/') and row.face:find('^/Game/'),id)
+end
+assert(Roster.get('nobody')==nil,'An unknown id has no row')
+local calls={}
+local Cmd=Commands.new({wear={put=function(id) calls[#calls+1]='put '..id; return true,'put '..id end,
+    off=function() calls[#calls+1]='off'; return true,'off' end,
+    status=function() calls[#calls+1]='status'; return true,'status' end}})
+for i,w in ipairs({{'tachy','put tachy'},{'raven','put raven'},{'off','off'},{'status','status'},{nil,'status'}}) do
+    local ok,line=Cmd.character(w[1])
+    assert(ok and line==w[2] and calls[i]==w[2],tostring(line))
+end
+for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}}) do
+    local ok,line=Cmd.character(table.unpack(words))
+    assert(not ok and line==USE and #calls==5,tostring(line))
+end
+local ok,line=Cmd.character('list')
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven)' and #calls==5,line)
+local bare=Commands.new({})
+ok,line=bare.character('list')
+assert(ok and line=='coop character: tachy (Tachy), raven (Raven)',line)
+for _,word in ipairs({'tachy','off','status'}) do
+    ok,line=bare.character(word)
+    assert(not ok and line=='coop character needs the Steam link and the native part',line)
+end
+ok,line=bare.character('nobody')
+assert(not ok and line==USE,line)
+-- wiring
+local M={characters={put=function(id) return true,'wired '..id end}}
+local wired=require('characters.wiring').new(M)
+ok,line=wired.character('raven')
+assert(ok and line=='wired raven',line)
+print('characters_commands_test ok')
