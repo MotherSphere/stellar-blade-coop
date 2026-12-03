@@ -2597,6 +2597,8 @@ function EquipPage.new(o)
                     tostring(on_region()),front and "it brought SB's window to the front" or 'no row under the pointer'))
                 return true
             end
+            -- B40 round 4: the row clicked becomes the selection (region.pick); the preview and the bar follow it.
+            if region.pick then region.pick(row) end
             return region_select(row)
         end
         -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;

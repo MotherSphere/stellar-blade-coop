@@ -318,6 +318,33 @@ return run('region_list', {
         ok(log:find(('region list: a click at %s,%s: row 2 (custom:2) by layout (B40 round 3)'):format(tostring(x),
             tostring(at(2))), 1, true), log)
     end,
+    -- B40 round 4 (run36b 18:18:17: a click on the VIP Guard row wore it while SB's selection stayed on A_TK): the row a
+    -- click found (under) becomes the selection; the open's hold puts the open's row back no more after it.
+    a_click_selects_its_row = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local r, spy = make(p)
+        local many = {}
+        for i = 0, 11 do many[#many + 1] = {id = 'custom:' .. i, text = 'Row ' .. i, fit = 'f' .. i} end
+        r.open('custom', many, nil, p.lv, 'custom:1')
+        local lv = p.overlay.children[2]
+        eq(r.selected().id, 'custom:1', "the open's row")
+        local R = RegionList.ROWS
+        local row = r.under(R.x + R.w / 2, R.y + 3 * R.pitch + (R.pitch - R.gap) / 2)
+        eq(row.id, 'custom:3')
+        eq(r.pick(row), true)
+        eq(lv.sel, lv.items[4], 'the row clicked selected') eq(r.seen().id, 'custom:3', 'read again at once')
+        r.tick()
+        eq(r.selected().id, 'custom:3', "the open's hold puts no row back after a click")
+        eq(r.pick({id = 'custom:3'}), false, 'a row not of this list: nothing') eq(r.pick(nil), false)
+        eq(lv.sel, lv.items[4])
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m:find('a click selects its row', 1, true) then said = said + 1 end end
+        eq(said, 1, 'one line a Lua load')
+        r.close()
+        eq(r.pick(row), false, 'no page: nothing')
+    end,
     mark_sets_equiped_on_the_slot_rows = function()
         F.reset()
         local p = F.page({})

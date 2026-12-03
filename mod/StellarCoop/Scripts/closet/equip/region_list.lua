@@ -59,7 +59,7 @@
 --     each one whose text differs from ours; close gives back SB's text from the open.
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
---     under(x, y) -> the row under the pointer at x, y now|nil,
+--     under(x, y) -> the row under the pointer at x, y now|nil, pick(row) -> true when that row became the selection,
 --     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(),
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
@@ -694,6 +694,28 @@ function RegionList.new(o)
                 :format(tostring(x),tostring(y),#shown,how,hover_chain(lv)))
         end
         return nil
+    end
+    -- B40 round 4 (run36b 18:18:17: a click on the VIP Guard row wore it while SB's selection and the studio preview
+    -- stayed on A_TK_1_Street Style): a click's row (under's answer) becomes the selection, as on SB's own lists, so
+    -- the preview, the detail panel and the bar follow it. UListViewBase's BP_SetSelectedItem [V Ghidra 26123051:
+    -- native pair 0x1461e87c0 (name 0x1461e7010), exec 0x143d4ae00 hands its one object to FUN_143cced90 with the
+    -- list's widget at +0x820]. The open's hold (AT_HOLD) ends: the user chose the row. true when it selected the row.
+    -- One line a Lua load.
+    function self.pick(row)
+        local lv=row and list_live()
+        if not lv then return false end
+        for _,k in ipairs(cur.kept) do
+            if k.row==row then
+                local x=row_of(k)
+                if not x then return false end
+                lv:BP_SetSelectedItem(x)
+                cur.hold,cur.seen_ok=0,false
+                once('region list: a click selects its row: the preview, the detail panel and the bar follow it (B40 '..
+                    'round 4)')
+                return true
+            end
+        end
+        return false
     end
     -- Perf round 9 (run23: the page's hint line read the list 2 to 4 times a frame, f_line 12.2 KB a pass): the row
     -- selected() answered last since the last tick (each tick reads it again), else a read now.

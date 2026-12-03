@@ -190,6 +190,8 @@ local function make(w, real, opts)
         end
         if R.pointer == false then return nil end return R.pointer or R.sel
     end
+    -- B40 round 4: a click's row becomes the selection (R.picks counts them).
+    function R.pick(r) R.picks = (R.picks or 0) + 1; R.sel = r; return true end
     function R.seen() return R.selected() end -- The last read: the fake reads at once.
     function R.tick() R.ticks = R.ticks + 1 end
     function R.filling() return R.up and (R.left or 0) > 0 end
@@ -2849,10 +2851,12 @@ return run('page', {
         local wears = #s.wears
         eq(p.click('left'), true) eq(#s.wears, wears, 'no row under the pointer: nothing worn')
         eq(count(s.logs, 'equip: a click on the custom page acts on nothing: no row under the pointer (B40)'), 1)
+        eq(R.picks, nil, 'no row: the selection stays')
         s.mouse = {900, 560} -- On VIP Guard.
         p.click('left')
         eq(#s.wears, wears, 'the worn VIP Guard row clicked: taken off, Mai never worn')
         eq(s.offs, 1, 'the row under the pointer acted (VIP Guard off)')
+        eq(R.sel, vip, 'B40 round 4: the row clicked selected') eq(R.picks, 1)
         -- SB's window behind another one, then a click brings it to the front.
         s.clicking = true; s.now = 1; p.tick()
         s.clicking = nil; s.now = 2; p.tick()
