@@ -45,7 +45,8 @@ local function load(path)
     if a then return a end
     local got
     ok,got=pcall(function()
-        return StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers'):GetAsset({ObjectPath=FName(path)})
+        local helpers=StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers')
+        return helpers:GetAsset({ObjectPath=FName(path)})
     end)
     return ok and valid(got) or nil
 end
@@ -65,7 +66,34 @@ end
 -- file: a dynamic instance has no path.
 local function overrides(c)
     local out={}
-    pcall(function() each(c.OverrideMaterials,function(index,m) m=valid(m); if m then out[#out+1]={slot=index-1,mat=m} end end) end)
+    pcall(function()
+        each(c.OverrideMaterials,function(index,m) m=valid(m); if m then out[#out+1]={slot=index-1,mat=m} end end)
+    end)
+    return out
+end
+-- One override for the log: its path, and for a dynamic instance (made at run time) its parents' paths and the values
+-- set on it (UMaterialInstance's reflected ScalarParameterValues, VectorParameterValues, TextureParameterValues), so a
+-- look kept with mix can be written down as a fixed outfit.
+local function said(m)
+    local out=path_of(m) or '?'
+    pcall(function()
+        local mid=StaticFindObject('/Script/Engine.MaterialInstanceDynamic')
+        if not (mid and m:IsA(mid)) then return end
+        local parents,p={},valid(m.Parent)
+        while p and #parents<4 do parents[#parents+1]=path_of(p); p=p:IsA(mid) and valid(p.Parent) or nil end
+        local values={}
+        each(m.ScalarParameterValues,function(_,v)
+            values[#values+1]=text(U.value_of(v.ParameterInfo).Name)..'='..tostring(v.ParameterValue) end)
+        each(m.VectorParameterValues,function(_,v)
+            local c=U.value_of(v.ParameterValue)
+            local name=text(U.value_of(v.ParameterInfo).Name)
+            values[#values+1]=string.format('%s=(%.4g,%.4g,%.4g,%.4g)',name,c.R,c.G,c.B,c.A)
+        end)
+        each(m.TextureParameterValues,function(_,v)
+            local t=valid(v.ParameterValue)
+            values[#values+1]=text(U.value_of(v.ParameterInfo).Name)..'='..(t and path_of(t) or 'none') end)
+        out=out..' dynamic of '..table.concat(parents,' < ')..' {'..table.concat(values,'; ')..'}'
+    end)
     return out
 end
 local function read(p)
@@ -201,6 +229,9 @@ function Wear.new(o)
         local ok,why=wear(p,row)
         if not ok then mixed=was_mixed; log('put '..id..' refused: '..why); return false,why end
         stopped,fights=false,{}
+        for _,o in ipairs(kept.mats or {}) do
+            log(string.format('%s: suit material slot %d: %s',id,o.slot,said(o.mat)))
+        end
         log(string.format('put %s%s: %s, %s (was %s, %d suit material override(s) %s)',id,mixed and ' mix' or '',
             name_of(row.body),name_of(row.face),name_of(kept.body),#(kept.mats or {}),mixed and 'kept' or 'taken off'))
         return true,'EVE plays as '..row.name..(mixed and ' in her suit\'s materials' or '')

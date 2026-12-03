@@ -596,6 +596,8 @@ w.eve.Mesh.OverrideMaterials={false,false,TYPEB} -- Slot 2; a TArray holds empty
 ok,line=w.c.put('tachy')
 assert(ok and not w.eve.Mesh.OverrideMaterials[3],'Plain: the suit override is off Tachy')
 assert(count(w,'1 suit material override(s) taken off')==1)
+assert(count(w,'tachy: suit material slot 2: /Game/Art/Character/PC/CH_P_EVE_46/Materials/MI_TypeB.MI_TypeB')==1,
+    'Each override is logged with its path')
 ok,line=w.c.off()
 assert(ok and w.eve.Mesh.OverrideMaterials[3]==TYPEB,'off gives the suit override back')
 ok,line=w.c.put('tachy',true)
