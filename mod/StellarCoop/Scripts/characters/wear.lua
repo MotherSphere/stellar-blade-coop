@@ -25,6 +25,10 @@ local valid,text=U.valid,U.text
 local Wear={}
 Wear.HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
 Wear.FIGHT={puts=5,within=15}
+-- A new EVE (a load, a respawn) is dressed by the game in steps after she appears (seen on 2026-12-03: two suits
+-- within 2 s of the load). The character waits until her body path has not changed for SETTLE seconds, and a body
+-- the game puts on within GRACE seconds after that re-put counts as EVE's own look (the character goes on again).
+Wear.SETTLE,Wear.GRACE=3,8
 
 local function path_of(o) return text(o:GetFullName()):match('^%S+ (.+)$') end
 local function name_of(path) return tostring(path):match('[^.]+$') end
@@ -84,6 +88,7 @@ function Wear.new(o)
     local at -- The address of the body component that wears the character; nil while she is not on.
     local aside,foreign -- Why she is not on: 'cutscene', 'game' (foreign: the body it put) or 'outside'.
     local fights,stopped,restored={},false,false
+    local seen,seen_at,grace=nil,0,0 -- The body path a new EVE shows, since when; the end of the grace after a re-put.
     local function line(id,k)
         local bits={}
         for i,n in ipairs(Wear.HAIRS) do bits[i]=k.hidden[n] and '1' or '0' end
@@ -212,7 +217,9 @@ function Wear.new(o)
             if body==row.body then return end
             at=nil
             give_back(p,kept,false) -- The game put a body on: hers stays.
-            if body~=kept.body then
+            if body~=kept.body and clock()<grace then
+                why='the game dressed EVE after the load' -- Her own look now: the re-put below reads it.
+            elseif body~=kept.body then
                 foreign=body
                 if closet_worn() or wear_worn() then
                     aside='outside'
@@ -223,8 +230,7 @@ function Wear.new(o)
                         .." comes back when EVE's own body does")
                 end
                 return
-            end
-            why="EVE's own body is back"
+            else why="EVE's own body is back" end
         elseif (aside=='game' or aside=='outside') and body==row.body then
             -- The character's body handed back (coop wear off, a closet mix off): face and hair go on again.
             if closet_worn() or wear_worn() then return end
@@ -239,7 +245,13 @@ function Wear.new(o)
             why="EVE's own body is back"
         elseif aside=='outside' then return
         elseif aside=='cutscene' then why='the cutscene ended'
-        else why=at and 'a new EVE' or 'coop-character.txt' end
+        else
+            why=at and 'a new EVE' or 'coop-character.txt'
+            -- Wait for the game to finish dressing the new EVE: her body path unchanged for SETTLE seconds.
+            local t=clock()
+            if body~=seen then seen,seen_at=body,t end
+            if t-seen_at<Wear.SETTLE then return end
+        end
         local now=clock()
         fights[#fights+1]=now
         while now-fights[1]>Wear.FIGHT.within do table.remove(fights,1) end
@@ -254,6 +266,7 @@ function Wear.new(o)
             return
         end
         local ok,e=wear(p,row)
+        if ok and (why=='a new EVE' or why=='coop-character.txt') then grace=clock()+Wear.GRACE end
         if ok then log(choice..' on again ('..why..')')
         elseif choice then aside,at='outside',nil; log(choice..' not on again ('..why..'): '..tostring(e)) end
     end

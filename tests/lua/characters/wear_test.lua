@@ -45,6 +45,7 @@ local function component(name)
     function c:SetHiddenInGame(h,children) assert(children==false); self.bHiddenInGame=h end
     return c
 end
+local real_timing=false
 local function world()
     local w={assets={},log={},file=nil,now=100,status='theater=none',closet=false,wear=false}
     for _,p in ipairs({OWN,FACE,MODE,MODE_PHYSICS,SUIT,OWN_PHYSICS,TACHY.body,TACHY.face,RAVEN.body,RAVEN.face,RAVEN.physics}) do
@@ -72,6 +73,8 @@ local function world()
     U.her=function(pawn) return pawn and pawn.is_eve and pawn or nil end
     package.loaded['characters.wear']=nil
     w.Wear=require('characters.wear')
+    -- The tests below this flag's flip check the load's settle and grace; the others want an instant re-put.
+    if not real_timing then w.Wear.SETTLE,w.Wear.GRACE=0,0 end
     w.store={save=function(line) w.file=line; return true end,load=function() return w.file end,
         clear=function() w.file=nil end}
     w.new=function()
@@ -516,4 +519,48 @@ cmd=require('characters.wiring').new(bare)
 assert(made==nil and bare.characters==nil)
 ok,line=cmd.character('tachy')
 assert(not ok and line=='coop character needs the Steam link and the native part',line)
+
+-- A load as seen in game on 2026-12-03: the new EVE shows a body, the game dresses her twice within 2 s. Tachy waits
+-- until the body path has held SETTLE seconds, then goes on once; a suit the game puts on within GRACE after that
+-- re-put is EVE's own look (Tachy goes on again, off gives that suit back); one after GRACE sends her aside.
+real_timing=true
+local SUIT_A,SUIT_B='/Game/Art/Character/PC/CH_P_EVE_46/CH_P_EVE_46_TypeB.CH_P_EVE_46_TypeB',
+    '/Game/Art/Character/PC/CH_P_EVE_20/CH_P_EVE_20_TypeB.CH_P_EVE_20_TypeB'
+w=world()
+w.assets[SUIT_A],w.assets[SUIT_B]=obj(SUIT_A),obj(SUIT_B)
+w.c.put('tachy')
+w.eve=nil
+tick(w)
+w.eve_new()
+tick(w)
+assert(w.eve.Mesh.sets==0,'A new EVE: no put before her body settles')
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT_A]
+tick(w,1)
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT_B]
+tick(w,1.3)
+tick(w,2)
+assert(w.eve.Mesh.sets==0,'Still dressing: SUIT_B held under SETTLE seconds')
+tick(w,1.1)
+wears(w,TACHY)
+assert(count(w,'tachy on again (a new EVE)')==1)
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT_A] -- The game puts her equipped suit on just after.
+tick(w,1)
+wears(w,TACHY)
+assert(count(w,'tachy on again (the game dressed EVE after the load)')==1,'Within GRACE: on again')
+ok,line=w.c.off()
+assert(ok and w.eve.Mesh.SkeletalMesh==w.assets[SUIT_A],'off gives back the suit the game put on last')
+w=world()
+w.assets[SUIT_A]=obj(SUIT_A)
+w.c.put('tachy')
+w.eve=nil
+tick(w)
+w.eve_new()
+tick(w)
+tick(w,3.1)
+wears(w,TACHY)
+tick(w,9) -- Past GRACE.
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT_A]
+tick(w)
+assert(w.eve.Mesh.SkeletalMesh==w.assets[SUIT_A] and count(w,'aside: the game put CH_P_EVE_46_TypeB on EVE')==1,
+    'After GRACE a suit the game puts on sends her aside')
 print('characters_wear_test ok')
