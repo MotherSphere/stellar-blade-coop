@@ -73,6 +73,58 @@ return run('buttons', {
         b.tick()
         eq(F.count('Create'), 1) eq(#vb.children, 7, "SB's six and our row")
     end,
+    -- Perf round 18 (run35: a build's first tick 13-17 ms): with no name of the tab a property, one walk of the tab's
+    -- own tree finds VerticalBox_0, the Comrades title and SB's seven tiles (a walk a name went through every SB tile's
+    -- tree on its way); one line says what it found.
+    the_tab_names_are_found_in_one_walk = function()
+        F.reset()
+        local p = F.page({})
+        local vb = p.main.VerticalBox_0
+        p.main.VerticalBox_0 = nil
+        for i = 1, 7 do p.main['WB_Equip_LookButton' .. i] = nil end
+        local overlay = F.panel('Overlay_MainTab')
+        overlay.children[1] = vb
+        local walks, at = 0, overlay.GetChildAt
+        function overlay:GetChildAt(i) if i == 0 then walks = walks + 1 end return at(self, i) end
+        p.main.WidgetTree = F.obj('WidgetTree', {RootWidget = overlay})
+        p.buttons[5].bLocked = true
+        local b, spy = make(p, {'head'})
+        b.tick()
+        eq(F.count('Create'), 1) eq(walks, 1, 'one walk of the tab')
+        eq(p.buttons[5].bLocked, false, 'Lily found: unlocked')
+        eq(p.buttons[4].nav[Buttons.DIR.Right], p.buttons[5], 'the Comrades moves set')
+        local line = nil
+        for _, m in ipairs(spy.logs) do if m:find('^equip buttons: one walk of') then line = m end end
+        eq(line, 'equip buttons: one walk of WB_Equip_MainTab (16 widgets) found VerticalBox_0, WB_Equip_LookButton1, '
+            .. 'WB_Equip_LookButton2, WB_Equip_LookButton3, WB_Equip_LookButton7, HB_Patrner_Title, '
+            .. 'WB_Equip_LookButton4, WB_Equip_LookButton5, WB_Equip_LookButton6 (perf round 18)')
+    end,
+    -- Perf round 18 (run35: first tick 13-17 ms with the unlock and a walk for the Comrades title; SB's moves above
+    -- 11.0 ms with another): the first tick reads no SB tile's tree. A build reads LookButton1's tree twice: its inner
+    -- Buttons (its unlock, a step after the first tick) and its Images (the icon name).
+    the_first_tick_reads_no_sb_tile_tree = function()
+        F.reset()
+        local p = F.page({})
+        local lb1, reads = p.buttons[1], 0
+        local tree = lb1.WidgetTree
+        lb1.WidgetTree = nil
+        setmetatable(lb1, {__index = function(_, k) if k == 'WidgetTree' then reads = reads + 1; return tree end end})
+        p.buttons[5].bLocked = true
+        local b = make(p, {'presets', 'head', 'body'})
+        Buttons.SPREAD = true
+        local good, why = pcall(function()
+            b.tick()
+            eq(reads, 0, "the first tick: no read of LookButton1's tree")
+            eq(p.buttons[5].bLocked, true, 'the first tick unlocks nothing')
+            local ticks = 1
+            repeat b.tick(); ticks = ticks + 1 until not b.building() or ticks > 60
+            eq(b.building(), false, 'built')
+        end)
+        Buttons.SPREAD = false
+        if not good then error(why, 0) end
+        eq(reads, 2, "LookButton1's tree: its inner Buttons and its Images")
+        eq(p.buttons[5].bLocked, false, 'unlocked in a later step')
+    end,
     each_missing_piece_is_logged_by_name = function()
         F.reset()
         local p = F.page({})
@@ -155,27 +207,28 @@ return run('buttons', {
                 b.tick()
                 ticks = ticks + 1
                 most = math.max(most, F.count('Create') - before)
-                -- Perf round 8 (run22: our moves 41 ms in one step): our moves one tile a tick (ticks 17 to 22, perf
-                -- round 9: each tile over two ticks and SB's moves over two before them); a tile has 4 moves at most
-                -- (no inner Button in the fakes).
-                if ticks >= 17 and ticks <= 22 then
+                -- Perf round 8 (run22: our moves 41 ms in one step): our moves one tile a tick (ticks 33 to 38, perf
+                -- round 18: after the icon name, SB's seven tiles unlocked one a tick, each tile over three ticks, SB's
+                -- rows around ours, then SB's moves one SB tile a tick, two above and two below); a tile has 4 moves at
+                -- most (no inner Button in the fakes).
+                if ticks >= 33 and ticks <= 38 then
                     local n = 0
                     for i = calls + 1, #F.calls do if F.calls[i] == 'WB_Equip_LookButton_C explicit' then n = n + 1 end end
                     ours_most = math.max(ours_most, n)
                     if n > 0 then ours_ticks = ours_ticks + 1 end
                 end
-                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 22) and the
-                -- Comrades rows read (tick 23, perf round 9), one Comrades move a tick: its tile and its inner Buttons.
-                if ticks == 23 then
+                -- Perf round 6 (run20: Comrades moves 135 ms in one step): after SB's moves and ours (tick 38) and the
+                -- Comrades rows read (tick 39, perf round 9), one Comrades move a tick: its tile and its inner Buttons.
+                if ticks == 39 then
                     for i = calls + 1, #F.calls do ok(not F.calls[i]:find('explicit$'), 'the rows read: no move') end
                 end
-                if ticks > 23 then
+                if ticks > 39 then
                     local n = 0
                     for i = calls + 1, #F.calls do if F.calls[i]:find('explicit$') then n = n + 1 end end
                     moves = math.max(moves, n)
                 end
-                -- B15: the first tick takes SB's Comrades rows out and puts them back after ours (the unlock, the
-                -- finds and our rows), as the build in one tick did; no tile yet.
+                -- B15: the first tick takes SB's Comrades rows out and puts them back after ours (the finds and our
+                -- rows), as the build in one tick did; no tile yet.
                 if ticks == 1 then
                     local out = 0
                     for _, c in ipairs(F.calls) do if c:find('^RemoveChild') then out = out + 1 end end
@@ -189,13 +242,14 @@ return run('buttons', {
             -- Review of c0d66a87: one line at the build's end names its slowest step.
             local said = 0
             for _, m in ipairs(spy.logs) do
-                if m:find('^equip buttons: build of 6 tiles in 30 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
+                if m:find('^equip buttons: build of 6 tiles in 45 steps, [%d.]+ ms, first tick [%d.]+ ms, slowest step ') then
                     said = said + 1
                 end
             end
             eq(said, 1, 'one build line')
-            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 28, "unlock, finds and rows, then icon, six tiles in two ticks each, SB's moves above and below, "
-                .. "our six tiles' moves, the Comrades rows, five Comrades moves")
+            eq(F.count('Create'), 6, 'all six tiles') eq(ticks, 44, "finds and rows, then icon, seven unlocks, six tiles "
+                .. "in three ticks each, SB's rows around ours, SB's moves from two tiles above and two below, our six "
+                .. "tiles' moves, the Comrades rows, five Comrades moves")
             local got = {}
             for _, c in ipairs(F.calls) do if c:find('explicit$') or c:find('^AddChild') then got[#got + 1] = c end end
             same(got, whole, 'the same rows and moves as a build in one tick')
@@ -206,8 +260,9 @@ return run('buttons', {
     end,
     -- Perf round 9 (run23: tile steps 11-14 ms, the first Comrades step 80 ms): over a clock that charges each engine
     -- call (Create 7 ms and SetBrushFromTexture 3, run23's tile step split as guessed; SetNavigationRuleExplicit 1.1,
-    -- run22's 41 ms for our six tiles' moves; any other logged call 0.1), every tick of a spread build after its first
-    -- stays under 8 ms.
+    -- run22's 41 ms for our six tiles' moves; any other logged call 0.1), every tick of a spread build stays under
+    -- 8 ms. Perf round 18 (run35: 'slowest step tile 1 glyph 13.0 ms'): the glyph's texture (o.glyph, a 256x256 PNG
+    -- import the first time a Lua load, run35's 96 framed icons in 387 ms) charged 5 ms: its own step.
     a_spread_build_tick_stays_under_8_ms = function()
         local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
         Buttons.SPREAD = true
@@ -221,14 +276,14 @@ return run('buttons', {
             F.calls = setmetatable({}, {__newindex = function(t, k, v) rawset(t, k, v); charge(v) end})
             local p = F.page({})
             local b = Buttons.new({master = function() return p.master end, shown = function() return ids end,
-                glyph = function() return "Texture2D'/T/glyph'" end, controller = function() return PC end,
-                clock = function() return now end, log = function() end})
+                glyph = function() now = now + 0.005; return "Texture2D'/T/glyph'" end,
+                controller = function() return PC end, clock = function() return now end, log = function() end})
             local ticks, worst, at = 0, 0, 0
             repeat
                 local t0 = now
                 b.tick()
                 ticks = ticks + 1
-                if ticks > 1 and now - t0 > worst then worst, at = now - t0, ticks end
+                if now - t0 > worst then worst, at = now - t0, ticks end
             until not b.building() or ticks > 60
             eq(b.building(), false, 'built')
             ok(worst < 0.008, ('tick %d took %.1f ms'):format(at, worst * 1000))
@@ -237,8 +292,9 @@ return run('buttons', {
         F.reset()
         if not good then error(why, 0) end
     end,
-    -- Perf round 6 (run19: the first build's moves step took 21 ms): SB's tiles' moves and ours are two steps.
-    sbs_moves_and_ours_are_two_steps = function()
+    -- Perf round 6 (run19: the first build's moves step took 21 ms): SB's tiles' moves and ours are steps of their
+    -- own. Perf round 18 (run35's second launch: SB's moves above 11.0 ms): one SB tile a step, with its inner Buttons.
+    sbs_moves_one_tile_a_step_then_ours = function()
         local ids = {'presets', 'head', 'torso', 'arms', 'legs', 'body'}
         Buttons.SPREAD = true
         local good, why = pcall(function()
@@ -246,20 +302,29 @@ return run('buttons', {
             local p = F.page({})
             local b = make(p, ids)
             local function moves()
-                local sb, ours = 0, 0
+                local sb, ours, tiles = 0, 0, {}
                 for _, c in ipairs(F.calls) do
                     if c:find('^WB_Equip_LookButton_C explicit$') then ours = ours + 1
-                    elseif c:find('^WB_Equip_LookButton%d explicit$') then sb = sb + 1 end
+                    elseif c:find('^WB_Equip_LookButton%d explicit$') then sb = sb + 1; tiles[c] = true end
                 end
-                return sb, ours
+                return sb, ours, tiles
             end
-            for _ = 1, 14 do b.tick() end -- Unlock, finds and rows, icon name, six tiles in two ticks each.
+            -- Finds and rows, icon name, seven unlocks, six tiles in three ticks each, SB's rows around ours.
+            for _ = 1, 28 do b.tick() end
             eq(F.count('Create'), 6)
             local sb, ours = moves()
             eq(sb, 0) eq(ours, 0)
-            b.tick() b.tick()
-            sb, ours = moves()
-            ok(sb > 0, "SB's moves set") eq(ours, 0, 'ours not yet')
+            local seen = {}
+            for _, name in ipairs({'WB_Equip_LookButton3', 'WB_Equip_LookButton7', 'WB_Equip_LookButton4',
+                    'WB_Equip_LookButton5'}) do
+                b.tick()
+                local _, o2, tiles = moves()
+                eq(o2, 0, 'ours not yet')
+                local n = 0
+                for t in pairs(tiles) do if not seen[t] then n = n + 1; seen[t] = true end end
+                eq(n, 1, 'one SB tile a tick') ok(tiles[name .. ' explicit'], name)
+            end
+            sb = moves()
             b.tick()
             local sb2
             sb2, ours = moves()

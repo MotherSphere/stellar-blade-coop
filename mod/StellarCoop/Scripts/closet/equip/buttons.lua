@@ -55,15 +55,15 @@ local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
 local Buttons={}
 Buttons.UNLOCK=1 -- s between two unlocks of SB's tiles while ours stay (SB may lock one again).
--- Perf round 3 (run17: buttons 199 ms in the first show's pass): a build runs one step a tick (SB's tiles unlocked,
--- the finds, our rows, the icon name, then one tile a step, the moves, the Comrades moves). false: every step in
--- one tick (tests that check the result, not the spread). The page ticks a running build each frame (building()).
+-- Perf round 3 (run17: buttons 199 ms in the first show's pass): a build runs one step a tick (the finds, our rows,
+-- the icon name, SB's tiles unlocked, then the tiles, the moves, the Comrades moves; perf round 18). false: every step
+-- in one tick (tests that check the result, not the spread). The page ticks a running build each frame (building()).
 Buttons.SPREAD=true
 -- s between two full-name checks of one of our kept widgets inside closet passes (perf round 4). Perf round 12
 -- (run31: buttons 0.3 KB, f_focus 3.4 KB a pass idle, a full name a string): 1 s, was 0.25.
 Buttons.NAMED=1
 local EMPTY={} -- Never written: an empty list to walk with no table made.
-Buttons.FIRST=3 -- Steps of a spread build's first tick: the unlock, the finds and our rows (B15).
+Buttons.FIRST=2 -- Steps of a spread build's first tick: the finds and our rows (B15).
 
 Buttons.REGIONS={'head','torso','arms','hips','legs','body'}
 Buttons.PRESETS='presets' -- The Presets button: always shown, first (a fixed place under Earring).
@@ -78,6 +78,19 @@ local SLATE='/Script/UMG.Default__SlateBlueprintLibrary'
 local LAYOUT='/Script/UMG.Default__WidgetLayoutLibrary'
 local BUTTON='/Script/UMG.Button' -- The inner button of a WB_Equip_LookButton_C: Slate's hover lives on it.
 local TITLE='HB_Patrner_Title' -- SB's Comrades title in VerticalBox_0, in SB's spelling [V P3 log].
+-- SB's seven tiles under WB_Equip_MainTab: LookButton1 and 2, 3 and 7 the Exterior rows, 4 and 5, 6 the Comrades rows
+-- [V P3 log tree].
+local LOOK={
+    'WB_Equip_LookButton1','WB_Equip_LookButton2','WB_Equip_LookButton3','WB_Equip_LookButton4',
+    'WB_Equip_LookButton5','WB_Equip_LookButton6','WB_Equip_LookButton7',
+}
+-- Perf round 18 (run35: a build's first tick 13-17 ms): the names a build looks up under the main tab. The first one
+-- that is no property of the tab is read with all of them in one walk of the tab's own tree (VerticalBox_0, its rows,
+-- SB's tiles; the tiles' own trees not entered). find's walk for a name enters every SB tile's tree on its way: the
+-- unlock made seven of them a build, our rows and SB's moves walked for the Comrades title again.
+local WANT={VerticalBox_0=true,[TITLE]=true}
+for _,name in ipairs(LOOK) do WANT[name]=true end
+local COLLECTED=' collected' -- The key in found once the walk ran (no widget name starts with a space).
 local PER_ROW=2 -- Buttons in one of SB's Exterior rows [V P3 log: HorizontalBox_3, HorizontalBox_4].
 local SMALL_ROW=4 -- Our half-width tiles in one row: as wide as SB's row of two.
 -- Our tiles' cells on screen in the kit pointer's units (GetMousePositionOnViewport, the units of EquipPage.AT), for a
@@ -307,10 +320,42 @@ function Buttons.new(o)
     -- inner Buttons, kept for the pause menu (each find walks up to WALK_CAP widgets); the unlock runs at most once
     -- a Buttons.UNLOCK s while our tiles stay, the Comrades moves only when VerticalBox_0's child count changed.
     local found,unlock_at,nav_n={},-math.huge,nil
+    -- One walk of w's own tree (w's WidgetTree when it has one, then panels' children; no other user widget's tree)
+    -- keeps the first widget of each WANT name in found. One line a Lua load says what a walk of the tab found.
+    local function collect(w)
+        found[COLLECTED]=true
+        local seen,hits,tab=0,{},false
+        local function go(v,top)
+            v=U.valid(v)
+            if not v or seen>=WALK_CAP then return end
+            seen=seen+1
+            local ok,n=pcall(function() return U.text(v:GetFName()) end)
+            if ok and not top and WANT[n] and found[n]==nil then found[n]=v; hits[#hits+1]=n end
+            if top then
+                local tree=U.valid(v.WidgetTree)
+                tab=tree~=nil
+                if tree then go(tree.RootWidget) end
+            end
+            local count=0
+            pcall(function() count=tonumber(v:GetChildrenCount()) or 0 end)
+            for i=0,count-1 do go(v:GetChildAt(i)) end
+        end
+        go(w,true)
+        if tab and not told.collect then
+            told.collect=true
+            log(('equip buttons: one walk of %s (%d widgets) found %s (perf round 18)'):format(
+                tostring(U.text(w:GetFName())),seen,#hits>0 and table.concat(hits,', ') or 'none'))
+        end
+    end
     local function find_kept(w,name)
         local x=found[name]
         if x and U.valid(x) then return x end
-        x=w and find(w,name)
+        x=child(w,name)
+        if not x and w and WANT[name] and not found[COLLECTED] then
+            collect(w)
+            x=U.valid(found[name])
+        end
+        x=x or (w and find(w,name))
         found[name]=x
         return x
     end
@@ -353,11 +398,11 @@ function Buttons.new(o)
         end
         return icon
     end
-    local function glyph(btn,id,name)
-        local path=o.glyph and o.glyph(id)
+    -- path, tex: o.glyph's answer (closet/equip/icons.lua gives the texture too; else it is found by path).
+    local function glyph(btn,path,tex,name)
         if not (path and name) then return end
         local ok,e=pcall(function()
-            local tex=assert(U.valid(StaticFindObject(path:match("^%w+'(.*)'$") or path)),'no texture '..path)
+            tex=U.valid(tex) or assert(U.valid(StaticFindObject(path:match("^%w+'(.*)'$") or path)),'no texture '..path)
             local img=assert(images(btn)[name],'no Image '..name..' in the button')
             img:SetBrushFromTexture(tex,false)
         end)
@@ -402,7 +447,7 @@ function Buttons.new(o)
     -- their boxes in order, and tile_images of the rows taken out.
     local function add_rows(main,vb,lb3,n,per)
         local tail,snap={},{}
-        local title=find(vb,TITLE)
+        local title=find_kept(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
         if at>=0 then
             for i=at,(tonumber(vb:GetChildrenCount()) or 0)-1 do
@@ -471,17 +516,19 @@ function Buttons.new(o)
     -- Perf round 8 (run22: our moves 41 ms in one step): only, the moves from our tile only alone; rows, SB's rows
     -- around ours ({top, low}) read once a build and kept for its steps.
     local function around(vb,lb3)
-        local title=find(vb,TITLE)
+        local title=find_kept(vb,TITLE)
         local at=title and tonumber(vb:GetChildIndex(title)) or -1
         return {top=sb_row(lb3:GetParent()),low=at>=0 and sb_row(vb:GetChildAt(at+1)) or {}}
     end
-    local function navigate(vb,lb3,per,part,only,rows)
+    -- acc: a list SB's rules before ours go into (perf round 18: the build says them in one line at its end), else
+    -- they are said here.
+    local function navigate(vb,lb3,per,part,only,rows,acc)
         rows=rows or around(vb,lb3)
         local top,low=rows.top,rows.low
         local ours={}
         for i,k in ipairs(kept) do ours[i]=k.w end
         local list={top=top,low=low,ours=ours}
-        local bad,said=0,{}
+        local bad,said=0,acc or {}
         for _,l in ipairs(Buttons.links(#ours,per,#top,#low)) do
             local a,b=list[l.from[1]][l.from[2]],list[l.to[1]][l.to[2]]
             if a and b and (part==nil or part==l.from[1]) and (not only or l.from[2]==only) then
@@ -493,7 +540,9 @@ function Buttons.new(o)
                 end
             end
         end
-        if #said>0 then log('equip buttons: SB rules before ours (not Escape): '..table.concat(said,', ')) end
+        if not acc and #said>0 then
+            log('equip buttons: SB rules before ours (not Escape): '..table.concat(said,', '))
+        end
         if bad>0 then once('equip buttons: '..bad..' SetNavigationRuleExplicit calls failed') end
         if part~='ours' and (#top==0 or #low==0) then
             once("equip buttons: SB's tiles around ours: "..#top..' above, '..#low..' below')
@@ -524,10 +573,6 @@ function Buttons.new(o)
     -- check of 53f7a686). Clear bLocked and enable the widget and its inner Buttons each tick
     -- (SB may lock them again). Explicit Left/Right on a Comrades row and Up/Down between its
     -- rows, so a move does not depend on SB's nav map.
-    local LOOK={
-        'WB_Equip_LookButton1','WB_Equip_LookButton2','WB_Equip_LookButton3','WB_Equip_LookButton4',
-        'WB_Equip_LookButton5','WB_Equip_LookButton6','WB_Equip_LookButton7',
-    }
     local function unlock_one(w,said)
         w=U.valid(w)
         if not w then return end
@@ -548,17 +593,18 @@ function Buttons.new(o)
         if not inner then inner=inner_buttons(w); found['inner '..name]=inner end
         for _,b in ipairs(inner) do unlock_one(b,said) end
     end
+    -- One of SB's tiles (a build unlocks one a step: the first read of a tile's inner Buttons walks its tree).
+    local function unlock_name(main,name)
+        local w=find_kept(main,name)
+        if not w then return end
+        local said={}
+        unlock(w,said,name)
+        if #said>0 then once('equip buttons: unlocked '..table.concat(said,', ')) end
+    end
     local function unlock_look(main)
         if not main then return end
         unlock_at=clock()+Buttons.UNLOCK
-        for _,name in ipairs(LOOK) do
-            local w=find_kept(main,name)
-            if w then
-                local said={}
-                unlock(w,said,name)
-                if #said>0 then once('equip buttons: unlocked '..table.concat(said,', ')) end
-            end
-        end
+        for _,name in ipairs(LOOK) do unlock_name(main,name) end
     end
     local function set_link(a,dir,b,said)
         if not (a and b) then return end
@@ -601,7 +647,7 @@ function Buttons.new(o)
     end
 
     local self={}
-    -- The running build, or nil: {ids, step, main, vb, lb, lb3, pc, bslot, size, per, boxes, name}.
+    -- The running build, or nil: {ids, step, plan, main, vb, lb, lb3, pc, bslot, size, per, boxes, name, ...}.
     local build=nil
     -- The copy's own SizeBox_0 sized to the tile (one line when it has none or a setter fails).
     local function shrink(btn,size)
@@ -612,115 +658,138 @@ function Buttons.new(o)
         end)
         if not ok then once('equip buttons: no small tile: '..tostring(e)) end
     end
+    -- Perf round 18 (run35: 'build of 6 tiles in 33 steps, 93.0 ms, first tick 17.0 ms, slowest step tile 1 glyph
+    -- 13.0 ms'; the second launch: SB's moves above 11.0 ms): the build is a plan of steps {fn(b, k), what, k}, one a
+    -- tick. The first tick holds the finds and our rows (B15). SB's seven tiles are unlocked one a step after the icon
+    -- name (the first read of a tile's inner Buttons walks its tree). A tile takes three steps: Create, its glyph's
+    -- texture (a PNG import the first time a Lua load), then the glyph and its inner Buttons. SB's moves go one SB tile
+    -- a step. A step may add steps: SB's rows around ours add the moves, the Comrades rows one step a Comrades move.
+    local function add(b,fn,what,k) b.plan[#b.plan+1]={fn=fn,what=what,k=k} end
+    local function finds(b)
+        local main=b.main
+        b.vb,b.lb,b.lb3=find_kept(main,'VerticalBox_0'),find_kept(main,'WB_Equip_LookButton1'),
+            find_kept(main,'WB_Equip_LookButton3')
+        b.pc=controller()
+        local missing={}
+        if not main then missing[#missing+1]='WB_Equip_MainTab' end
+        if not b.vb then missing[#missing+1]='VerticalBox_0' end
+        if not b.lb then missing[#missing+1]='WB_Equip_LookButton1' end
+        if not b.lb3 then missing[#missing+1]='WB_Equip_LookButton3' end
+        if not b.pc then missing[#missing+1]='the player controller' end
+        if #missing>0 then
+            miss_at=clock()+MISS_EVERY
+            once('equip buttons: no '..table.concat(missing,', '))
+            build=nil
+            return
+        end
+        b.bslot=slot_of(b.lb3)
+        local size,why=Buttons.tile(find(b.lb3,'SizeBox_0'),b.bslot)
+        if size then
+            once(('equip buttons: SB tile %gx%g, padding %g: ours %gx%g, %d to a row'):format(size.W,size.H,
+                size.p,size.w,size.h,SMALL_ROW))
+        else once('equip buttons: '..tostring(why)..": ours at SB's size, "..PER_ROW..' to a row') end
+        b.size,b.per=size,size and SMALL_ROW or PER_ROW
+        per_row=b.per
+    end
+    local function our_rows(b)
+        b.boxes,b.snap=add_rows(b.main,b.vb,b.lb3,#b.ids,b.per)
+        b.back={}
+        kept_images(b.snap,b.back)
+    end
+    local function icon_step(b)
+        -- B15: SB's Comrades images read again a step later (a widget built again at its next draw).
+        kept_images(b.snap,b.back)
+        if #b.snap>0 then log(("equip buttons: SB's Comrades images through our rows: %d kept, %d put back%s"):format(
+            #b.snap-#b.back,#b.back,
+            #b.back>0 and ' ('..table.concat(b.back,'; ')..')' or '')) end
+        b.name=icon_name(b.main) or false
+    end
+    local function unlock_step(b,k)
+        unlock_name(b.main,LOOK[k])
+        if k==#LOOK then unlock_at=clock()+Buttons.UNLOCK end
+    end
+    -- One tile in three steps, in id order (under() maps kept's index to its cell). Perf round 9 (run23: a tile step
+    -- 11-14 ms): Create, AddChild and its size in one step.
+    local function tile_step(b,t)
+        local hb=b.boxes[math.ceil(t/b.per)]
+        local btn=hb and U.valid(U.find(WIDGETS):Create(b.pc,b.lb:GetClass(),b.pc))
+        b.made=btn
+        if btn then
+            put_slot(hb:AddChild(btn),b.bslot)
+            if b.size then shrink(btn,b.size) end
+        else once('equip buttons: Create gave no button') end
+    end
+    -- The glyph's texture alone (no icon Image told apart: none asked).
+    local function texture_step(b,t)
+        b.path,b.tex=nil,nil
+        if b.made and b.name and o.glyph then b.path,b.tex=o.glyph(b.ids[t]) end
+    end
+    local function glyph_step(b,t)
+        local btn=b.made
+        b.made=nil
+        if btn then
+            glyph(btn,b.path,b.tex,b.name or nil)
+            kept[#kept+1]={id=b.ids[t],w=btn,full=full(btn),inner=inner_buttons(btn)}
+        end
+        b.path,b.tex=nil,nil
+    end
+    -- Perf round 9: SB's moves from the row above ours, then from the row below. Perf round 18: one SB tile a step.
+    local function above(b,c) navigate(b.vb,b.lb3,b.per,'top',c,b.rows,b.said) end
+    local function below(b,c) navigate(b.vb,b.lb3,b.per,'low',c,b.rows,b.said) end
+    local function ours_step(b,j) navigate(b.vb,b.lb3,b.per,'ours',j,b.rows) end -- One tile's moves a step.
+    -- Perf round 6 (run20: the Comrades moves step took 135 ms after the Hair Salon, each SetNavigationRuleExplicit
+    -- rebuilds the widget's Slate navigation): one Comrades move a step. Perf round 9 (run23: the first Comrades step
+    -- 80 ms): the Comrades rows are read in a step of their own.
+    local function comrades_move(b,i)
+        local l=b.links[i]
+        set_link(l[1],l[2],l[3],b.said)
+    end
+    local function comrades_step(b)
+        b.links=comrades_links(b.vb)
+        for i=1,#b.links do add(b,comrades_move,'Comrades move %d',i) end
+    end
+    local function around_step(b)
+        b.rows,b.said=around(b.vb,b.lb3),{}
+        for c=1,#b.rows.top do add(b,above,"SB's moves above %d",c) end
+        for c=1,#b.rows.low do add(b,below,"SB's moves below %d",c) end
+        for j=1,#b.ids do add(b,ours_step,'our moves %d',j) end
+        add(b,comrades_step,'Comrades rows')
+    end
+    local function plan(b)
+        b.plan={}
+        add(b,finds,'finds') add(b,our_rows,'rows') add(b,icon_step,'icon name')
+        for k=1,#LOOK do add(b,unlock_step,'unlock %d',k) end
+        for t=1,#b.ids do
+            add(b,tile_step,'tile %d',t) add(b,texture_step,'tile %d glyph read',t) add(b,glyph_step,'tile %d glyph',t)
+        end
+        add(b,around_step,"SB's rows around ours")
+    end
     -- One step of the build; build is nil once it ended (done or a piece missing).
     local function step_once()
         local b=build
         b.step=b.step+1
-        local n=b.step
-        if n==1 then unlock_look(b.main); return end
-        if n==2 then
-            local main=b.main
-            b.vb,b.lb,b.lb3=find_kept(main,'VerticalBox_0'),find_kept(main,'WB_Equip_LookButton1'),
-                find_kept(main,'WB_Equip_LookButton3')
-            b.pc=controller()
-            local missing={}
-            if not main then missing[#missing+1]='WB_Equip_MainTab' end
-            if not b.vb then missing[#missing+1]='VerticalBox_0' end
-            if not b.lb then missing[#missing+1]='WB_Equip_LookButton1' end
-            if not b.lb3 then missing[#missing+1]='WB_Equip_LookButton3' end
-            if not b.pc then missing[#missing+1]='the player controller' end
-            if #missing>0 then
-                miss_at=clock()+MISS_EVERY
-                once('equip buttons: no '..table.concat(missing,', '))
-                build=nil
-                return
-            end
-            b.bslot=slot_of(b.lb3)
-            local size,why=Buttons.tile(find(b.lb3,'SizeBox_0'),b.bslot)
-            if size then
-                once(('equip buttons: SB tile %gx%g, padding %g: ours %gx%g, %d to a row'):format(size.W,size.H,
-                    size.p,size.w,size.h,SMALL_ROW))
-            else once('equip buttons: '..tostring(why)..": ours at SB's size, "..PER_ROW..' to a row') end
-            b.size,b.per=size,size and SMALL_ROW or PER_ROW
-            per_row=b.per
-            return
+        local s=b.plan[b.step]
+        b.what,b.k=s.what,s.k
+        s.fn(b,s.k)
+        if build==b and b.step>=#b.plan then
+            said_rules(b.said or EMPTY)
+            build,b.done=nil,true
         end
-        if n==3 then
-            b.boxes,b.snap=add_rows(b.main,b.vb,b.lb3,#b.ids,b.per)
-            b.back={}
-            kept_images(b.snap,b.back)
-            return
-        end
-        if n==4 then
-            -- B15: SB's Comrades images read again a step later (a widget built again at its next draw).
-            kept_images(b.snap,b.back)
-            if #b.snap>0 then log(("equip buttons: SB's Comrades images through our rows: %d kept, %d put back%s"):format(
-                #b.snap-#b.back,#b.back,
-                #b.back>0 and ' ('..table.concat(b.back,'; ')..')' or '')) end
-            b.name=icon_name(b.main) or false
-            return
-        end
-        local i=n-4
-        -- One tile in two steps, in id order (under() maps kept's index to its cell). Perf round 9 (run23: a tile
-        -- step 11-14 ms): Create, AddChild and its size in one, its glyph and its inner Buttons read in the next.
-        if i<=2*#b.ids then
-            local t=math.ceil(i/2)
-            if i%2==1 then
-                local hb=b.boxes[math.ceil(t/b.per)]
-                local btn=hb and U.valid(U.find(WIDGETS):Create(b.pc,b.lb:GetClass(),b.pc))
-                b.made=btn
-                if btn then
-                    put_slot(hb:AddChild(btn),b.bslot)
-                    if b.size then shrink(btn,b.size) end
-                else once('equip buttons: Create gave no button') end
-                return
-            end
-            local btn=b.made
-            b.made=nil
-            if btn then
-                glyph(btn,b.ids[t],b.name or nil)
-                kept[#kept+1]={id=b.ids[t],w=btn,full=full(btn),inner=inner_buttons(btn)}
-            end
-            return
-        end
-        i=i-#b.ids
-        -- Perf round 9: SB's moves from the row above ours, then from the row below, each a step.
-        if i==#b.ids+1 then b.rows=around(b.vb,b.lb3); navigate(b.vb,b.lb3,b.per,'top',nil,b.rows); return end
-        if i==#b.ids+2 then navigate(b.vb,b.lb3,b.per,'low',nil,b.rows); return end
-        local j=i-#b.ids-2
-        if j<=#b.ids then navigate(b.vb,b.lb3,b.per,'ours',j,b.rows); return end -- One tile's moves a step.
-        -- Perf round 6 (run20: the Comrades moves step took 135 ms after the Hair Salon, each
-        -- SetNavigationRuleExplicit rebuilds the widget's Slate navigation): one Comrades move a step. Perf round 9
-        -- (run23: the first Comrades step 80 ms): the Comrades rows are read in a step of their own.
-        if not b.links then b.links,b.link_i,b.said=comrades_links(b.vb),0,{}; return end
-        b.link_i=b.link_i+1
-        local l=b.links[b.link_i]
-        if l then set_link(l[1],l[2],l[3],b.said) end
-        if b.link_i<#b.links then return end
-        said_rules(b.said)
-        build,b.done=nil,true
     end
     -- Review of c0d66a87 (each step's cost not measured): a step timed; at the build's end one line names its slowest
-    -- step (1 unlock, 2 finds, 3 rows, 4 icon name, then the tiles and their glyphs, SB's moves, our moves, the Comrades
-    -- rows and moves) and its ms.
+    -- step (the plan's name for it) and its ms.
     local function step()
         local b=build
         local t0=clock()
         step_once()
         local spent=clock()-t0
-        if spent>=(b.slow or -1) then b.slow,b.slow_n=spent,b.step end
+        if spent>=(b.slow or -1) then b.slow,b.slow_what,b.slow_k=spent,b.what,b.k end
         b.spent=(b.spent or 0)+spent
         -- Running, stopped by a missing piece (its own line) or in one tick (the pass's buttons lap is its time).
         if not (b.done and Buttons.SPREAD) then return end
-        local n,tiles=b.slow_n,#b.ids
-        local what=n==1 and 'unlock' or n==2 and 'finds' or n==3 and 'rows' or n==4 and 'icon name'
-            or n<=4+2*tiles and 'tile '..math.ceil((n-4)/2)..((n-4)%2==0 and ' glyph' or '')
-            or n==5+2*tiles and "SB's moves above" or n==6+2*tiles and "SB's moves below"
-            or n<=6+3*tiles and 'our moves '..(n-6-2*tiles)
-            or n==7+3*tiles and 'Comrades rows' or 'Comrades move '..(n-7-3*tiles)
-        -- Review of 0dacf10f: the first tick (the unlock, the finds and our rows) is the first show's frame 1.
+        -- Review of 0dacf10f: the first tick (the finds and our rows) is the first show's frame 1.
         log(('equip buttons: build of %d tiles in %d steps, %.1f ms, first tick %.1f ms, slowest step %s %.1f ms')
-            :format(tiles,b.step,b.spent*1000,(b.first or 0)*1000,what,b.slow*1000))
+            :format(#b.ids,b.step,b.spent*1000,(b.first or 0)*1000,b.slow_what:format(b.slow_k or 0),b.slow*1000))
     end
     local function same_ids(a,b)
         if #a~=#b then return false end
@@ -785,9 +854,10 @@ function Buttons.new(o)
         if #ids==0 then unlock_look(main); give_back() end -- No tile of ours: SB's tiles move as before.
         if #ids==0 or clock()<miss_at then return end
         build={ids=ids,step=0,main=main}
+        plan(build)
         -- B15 (run18: the Comrades tiles showed SB's dim slot icons once add_rows ran frames after the page's first
-        -- read, c0d66a87 and de54309a): the unlock, the finds and our rows (SB's Comrades rows taken out and put back)
-        -- run in the build's first tick, as before the spread; the tiles and the moves follow one a frame.
+        -- read, c0d66a87 and de54309a): the finds and our rows (SB's Comrades rows taken out and put back) run in the
+        -- build's first tick, as before the spread; the other steps follow one a frame (perf round 18: the unlock too).
         local b=build
         repeat step() until not build or (Buttons.SPREAD and build.step>=Buttons.FIRST)
         b.first=b.spent
