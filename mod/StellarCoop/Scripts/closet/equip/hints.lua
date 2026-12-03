@@ -8,9 +8,9 @@
 -- [V P4 log P11]. The line is made again when the hints, their places or the pause menu change; a freed widget is never read (U.valid then the full name). Never a notice.
 --
 -- o: {master=fn -> the pause menu|nil, controller=fn (default core/unreal.lua's), log, ps=fn -> false while SB reads a
---     pad whose glyphs are not PlayStation's (nil: no such read), and for tests key_texture=fn(key)
---     -> Texture2D|nil, sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets, sb_bar=fn(menu) -> the width of
---     SB's shown hint bar (0: none shown, nil: shown and not measured)}
+--     pad whose glyphs are not PlayStation's (nil: no such read), and for tests key_texture=fn(key) -> Texture2D|nil,
+--     pad_key=fn(ui_action) -> Gamepad_ key|nil, ps_path=fn(key) -> texture path|nil, ps_texture=fn(path),
+--     sb_hints=fn -> SB's WB_Common_IndicatorBtnDefault_C widgets, sb_bar=fn(menu) -> the width of SB's shown hint bar (0: none shown, nil: shown and not measured)}
 -- Hints.new(o) -> {show(list), shown() -> list|nil, hovered() -> id|nil, stop()}: list {{label, icon, icon2, id=,
 -- key=, text=, short=, base=}, ...} right to left from Hints.RIGHT (nil or empty: no line). icon 'None' draws the
 -- label alone (the keyboard's words). A hint with an id is clickable: hovered() gives the id of the one under the
@@ -47,22 +47,65 @@ Hints.BAR_Y=1990
 -- two. The old 78 a glyph and 17 a column [R tests/lua/ui/text_test.lua] ran 'Leave' past the right edge of 3840 and
 -- overlapped the words (game check of 6b1fa8d): about twice that each. shortcut: estimated, no geometry while paused.
 Hints.PAD,Hints.GLYPH,Hints.COLUMN,Hints.GAP=24,96,32,48
--- One button scheme, PlayStation's (Schizo 3 Dec 2026: 'circle, triangle, X and square'). SB draws a pad action's
--- glyph for the pad it reads: PlayStation glyphs for a DualSense (closet/wiring.lua's ps). For any other pad our pad
--- hints say the PlayStation name of each action as text, the way the keyboard's hints say their keys, never an Xbox
--- letter. ps: a hint's own names where its action's do not say it (a stick moved, not pressed). The PlayStation glyph
--- textures for those other pads are not drawn: their asset names are not in the game's code (Ghidra 3 Dec 2026: no
--- KeyIcon_DualSense or btn_ps string) and are not guessed.
-Hints.PS={Positive='Cross',Negative='Circle',UI_FaceButton_Top='Triangle',UI_FaceButton_Left='Square',
-    UI_LeftThumbstick='L3',UI_RightThumbstick='R3',UI_LeftTrigger='L2',UI_SpecialLeft='Touchpad',UI_DPad_Left='Left',
-    UI_DPad_Right='Right'}
--- h as a text hint with the PlayStation names (h itself when it is no pad hint).
-function Hints.spoken(h)
-    local a=h.ps or Hints.PS[h[2]]
-    if not a then return h end
-    if not h.ps and h[3] then a=a..' '..(Hints.PS[h[3]] or h[3]) end
-    local function say(x) return x and a..'  '..x end
-    return {say(h[1]),'None',id=h.id,short=say(h.short),base=say(h.base)}
+-- One button scheme, PlayStation's (Schizo 3 Dec 2026: 'circle, triangle, X and square'; 'I just want the button
+-- icons to reflect the PlayStation button symbols'). SB draws a pad action's glyph for the pad it reads: PlayStation
+-- glyphs for a DualSense (closet/wiring.lua's ps). On any other pad each pad hint of ours gets SB's own PlayStation
+-- texture for its action. The exe names no glyph texture (Ghidra, build 26123051, 3 Dec 2026). The three steps are
+-- game data read at run time (coop closet probe 11, game runs of 5ccd1f7b and afaff191, 3 Dec 2026):
+--   the hint's action -> SB's UI action: the hint's InputAction1 once SetResourceAction ran (Positive gave
+--     UI_FaceButton_Bottom, Negative UI_FaceButton_Right, each UI_ action itself). A second action is a UI_ action.
+--   UI action -> pad key: the engine's InputSettings ActionMappings, the action's first Gamepad_ key
+--     (UI_FaceButton_Bottom Gamepad_FaceButton_Bottom, UI_SpecialLeft Gamepad_Special_Left).
+--   pad key -> texture: the AssetPath of the row Default_PS5_<key> of SB's UIKeyImageAssetTable
+--     (/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_<key>).
+-- The textures go on the hint's shown Images that hold a pad glyph (a texture under Hints.GLYPHS) in name order: the
+-- first takes the first action, the next one the second. A step that gives nothing keeps SB's glyph, with one line.
+-- shortcut: the table's tag SB's own hints use on a DualSense (Default, Item, HUD or ActionAssist rows) is not seen in
+-- a log. Default's is used. Compare with a DualSense log.
+Hints.INPUT='/Script/Engine.Default__InputSettings'
+Hints.KEY_IMAGES='/Game/Local/Data/UIKeyImageAssetTable.UIKeyImageAssetTable'
+Hints.PS_ROW='Default_PS5_'
+Hints.GLYPHS='/Game/Art/UI/Texture/Interaction/'
+-- The pad actions our lines use (closet/equip/page.lua). page_test checks every pad line against it.
+Hints.ACTIONS={Positive=true,Negative=true,UI_FaceButton_Top=true,UI_FaceButton_Left=true,UI_LeftThumbstick=true,
+    UI_RightThumbstick=true,UI_LeftTrigger=true,UI_SpecialLeft=true,UI_DPad_Left=true,UI_DPad_Right=true}
+-- A table AssetPath as UE4SS reads it (Texture2D'/Game/...') to its object path; nil for none.
+function Hints.asset_path(s)
+    s=tostring(s or '')
+    local p=s:match("'(.-)'") or s
+    return p:find('^/') and p or nil
+end
+-- A UI action's Gamepad_ key from InputSettings' ActionMappings (read once a Lua load, at the first need), or nil.
+local pad_keys=nil
+function Hints.pad_key(a)
+    if not pad_keys then
+        pad_keys={}
+        local s=U.valid(StaticFindObject(Hints.INPUT))
+        if s then
+            U.each(s.ActionMappings,function(_,m)
+                m=U.value_of(m)
+                local name,key=U.text(m.ActionName),U.text(m.Key.KeyName)
+                if key:find('^Gamepad_') and not pad_keys[name] then pad_keys[name]=key end
+            end)
+        end
+    end
+    return pad_keys[a]
+end
+-- A pad key's PlayStation texture path: the AssetPath of SB's UIKeyImageAssetTable row Hints.PS_ROW..key, or nil.
+function Hints.ps_path(key)
+    local dt=U.valid(StaticFindObject(Hints.KEY_IMAGES))
+    if not dt and type(LoadAsset)=='function' then
+        pcall(LoadAsset,Hints.KEY_IMAGES)
+        dt=U.valid(StaticFindObject(Hints.KEY_IMAGES))
+    end
+    local row=dt and U.value_of(dt:FindRow(Hints.PS_ROW..key))
+    return row and Hints.asset_path(U.text(row.AssetPath)) or nil
+end
+-- A texture by path: in memory, else after LoadAsset; nil when neither.
+function Hints.ps_texture(p)
+    local t=U.valid(StaticFindObject(p))
+    if not t and type(LoadAsset)=='function' then pcall(LoadAsset,p); t=U.valid(StaticFindObject(p)) end
+    return t
 end
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 -- SB's keyboard key icons [R ui/kit/kit.lua KEY; game logs: KeyIcon_KeyBoard_F8, _Enter, _G].
@@ -349,6 +392,53 @@ function Hints.new(o)
         if not c then once('equip hints: no key icon '..Hints.key_path(k)..': its text kept') end
         return c and c.o or nil
     end
+    -- PlayStation glyphs on a pad that is no DualSense (Hints.pad_key, ps_path, ps_texture; each replaced in tests).
+    local pad_key=o.pad_key or Hints.pad_key
+    local ps_path=o.ps_path or Hints.ps_path
+    local ps_texture=o.ps_texture or Hints.ps_texture
+    -- Each UI action's PlayStation texture {o, full}, or false: none (found once an action, held as the key icons
+    -- are: B3's freed brush resource).
+    local glyphs={}
+    local function ps_glyph(a)
+        local c=glyphs[a]
+        if c and not (U.valid(c.o) and full(c.o)==c.full) then c=nil end
+        if c==nil then
+            local key=pad_key(a)
+            local p=key and ps_path(key)
+            local t=p and U.valid(ps_texture(p))
+            c=t and {o=t,full=full(t)} or false
+            glyphs[a]=c
+            if t then
+                pcall(hold,t)
+                log('equip hints: PlayStation glyph of '..a..': '..key..' '..p)
+            else
+                log('equip hints: no PlayStation glyph for '..a..' (pad key '..tostring(key)..', texture '
+                    ..tostring(p)..'): its glyph stays SB\'s')
+            end
+        end
+        return c and c.o or nil
+    end
+    -- After SB filled hint w of h: SB's PlayStation textures on its shown pad glyph Images in name order (action 1,
+    -- then action 2).
+    local function ps_draw(w,h)
+        local acts={}
+        local ok1,a1=pcall(function() return U.text(w.InputAction1) end)
+        acts[1]=ok1 and a1 and a1~='' and a1~='None' and a1 or nil
+        if not acts[1] then once('equip hints: '..h[2]..' gave no InputAction1: its glyph stays SB\'s') end
+        if h[3] and h[3]:find('^UI_') then acts[2]=h[3] end
+        local all,names=images(w),{}
+        for name,img in pairs(all) do
+            local r=resource(img)
+            if r:find(Hints.GLYPHS,1,true) and not r:find('KeyIcon_KeyBoard_',1,true) then names[#names+1]=name end
+        end
+        table.sort(names)
+        for i,a in pairs(acts) do
+            local img=names[i] and all[names[i]]
+            local t=img and ps_glyph(a)
+            if t then img:SetBrushFromTexture(t,false)
+            elseif not img then once('equip hints: no pad glyph Image '..i..' in our hint for '..a..": SB's glyph") end
+        end
+    end
     -- The drawn widths (GetDesiredSize) by a hint's label and glyphs; the estimate until one is measured.
     -- S2 (sweep of c972e17c): a label never drawn (Customize) kept its raw estimate, wider than the drawn ones
     -- (0.69 to 0.77 of it in the game logs), so the short label never fitted: an unmeasured hint's estimate is scaled
@@ -465,25 +555,16 @@ function Hints.new(o)
         if not same then ver=ver+1 end
         return ver
     end
-    -- The line with the PlayStation names as text (Hints.spoken), made again only when the line or the pad changes.
-    local spoken_s,spoken_list,spoken_said=nil,nil,false
     -- still (closet/equip/page.lua: no input for its SENSE s): a quiet line is checked once a Hints.STILL s.
     function self.show(list,still)
         list=list and #list>0 and list or nil
         local v=version(list)
-        local say=list and o.ps and o.ps()==false or false
-        local s=list and v*2+(say and 1 or 0) or nil
-        if say then
-            if spoken_s~=s then
-                spoken_s,spoken_list=s,{}
-                for i,h in ipairs(list) do spoken_list[i]=Hints.spoken(h) end
-                if not spoken_said then
-                    spoken_said=true
-                    log("equip hints: SB reads a pad with no PlayStation glyphs: our pad hints say the PlayStation "..
-                        'names as text (one scheme, Schizo 3 Dec 2026)')
-                end
-            end
-            list=spoken_list
+        -- A pad with no PlayStation glyphs: the line is drawn again with SB's PlayStation textures (ps_draw).
+        local psd=list and o.ps and o.ps()==false or false
+        local s=list and v*2+(psd and 1 or 0) or nil
+        if psd then
+            once("equip hints: SB reads a pad with no PlayStation glyphs: our pad hints get SB's PlayStation "..
+                'textures (one scheme, Schizo 3 Dec 2026)')
         end
         local m=o.master and U.valid(o.master())
         local m_id=m and id_of(m)
@@ -521,7 +602,7 @@ function Hints.new(o)
         drop()
         now,placed=list,p
         if not (list and m) then return end
-        rest={i=1,at=at,list=list,s=s,menu=menu,m=m}
+        rest={i=1,at=at,list=list,s=s,menu=menu,m=m,psd=psd}
         return build()
     end
     -- The line's next hints from rest.i until BUDGET s passed; the last one sets the line drawn (sig, mname).
@@ -551,6 +632,10 @@ function Hints.new(o)
                     slot:SetPosition({X=spec.x,Y=spec.y})
                     slot:SetAutoSize(true)
                     spec.fill(w)
+                    if r.psd and h[2]~='None' then
+                        local okd,e=pcall(ps_draw,w,h)
+                        if not okd then once('equip hints: PlayStation glyphs: '..tostring(e)) end
+                    end
                     if h[2]=='None' and not name then
                         -- B20: SB's hint draws a white dot on its key Image for the action 'None'; words alone collapse
                         -- that Image's SizeBox (SizeBox_1 > Overlay_0 > icon_ps, dump of 635127f9).

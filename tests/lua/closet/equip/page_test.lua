@@ -74,11 +74,12 @@ local function any(name)
 end
 
 -- Schizo 3 Dec 2026 (one button scheme, PlayStation's): every line a check shows while the pad is SB's device is read
--- here. Each pad action of a hint has a PlayStation name (closet/equip/hints.lua Hints.PS); no label starts with an
--- Xbox letter (A, B, X, Y). The last check (zz_, the checks run in name order) names the hints that fail.
+-- here. Each pad action of a hint is one closet/equip/hints.lua draws SB's PlayStation texture for (Hints.ACTIONS); no
+-- label starts with an Xbox letter (A, B, X, Y) or a PlayStation name as text. The last check (zz_, the checks run in
+-- name order) names the hints that fail.
 local PS_BAD, PS_SEEN = {}, 0
 local function ps_read(s, hints)
-    local PS = require('closet.equip.hints').PS or {} -- None before the one scheme: every pad glyph unnamed.
+    local PS = require('closet.equip.hints').ACTIONS
     local show = hints.show
     hints.show = function(l, ...)
         if s.pad_dev and l then
@@ -86,7 +87,9 @@ local function ps_read(s, hints)
             for _, h in ipairs(l) do
                 local named = h[2] == 'None' or (PS[h[2]] and (h[3] == nil or PS[h[3]]))
                 for _, t in ipairs({h[1], h.short, h.base}) do
-                    if tostring(t):find('^[ABXY]  ') then named = false end
+                    local w = tostring(t)
+                    if w:find('^[ABXY]  ') or w:find('^Cross') or w:find('^Circle') or w:find('^Triangle')
+                        or w:find('^Square') then named = false end
                 end
                 if not named then
                     PS_BAD[#PS_BAD + 1] = tostring(h[1]) .. ' ' .. tostring(h[2]) .. ' ' .. tostring(h[3])
@@ -5150,14 +5153,13 @@ return run('page', {
         -- Schizo's pad map (3 Dec 2026: 'LT + right stick pans'): right stick Rotate/Zoom, LT held + right stick pan
         -- and height, Square held + LT/RT brightness, Square held + right stick the light around her, D-pad Right
         -- light, R3 reset, Circle leave (the left stick stays SB's list). Clickable as before: Brightness, Light,
-        -- Reset, Leave. Game check of 31ad7ca8: Leave shows L3 beside Circle (L3 leaves too). ps: a moved stick's
-        -- names.
+        -- Reset, Leave. Game check of 31ad7ca8: Leave shows L3 beside Circle (L3 leaves too).
         -- B20: ordered to fill two rows (closet/equip/hints_test.lua the_camera_lines_take_two_rows).
         same(line, {{h.leave, 'Negative', 'UI_LeftThumbstick', id = 'leave'},
             {h.reset, 'UI_RightThumbstick', id = 'reset'},
-            {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick', ps = 'L2 + R stick'},
-            {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick', ps = 'Square + R stick'},
-            {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick', ps = 'R stick'}, {h.light, 'UI_DPad_Right', id = 'light'},
+            {h.pan, 'UI_LeftTrigger', 'UI_RightThumbstick'},
+            {h.move, 'UI_FaceButton_Left', 'UI_RightThumbstick'},
+            {h.rotate .. '/' .. h.zoom, 'UI_RightThumbstick'}, {h.light, 'UI_DPad_Right', id = 'light'},
             {h.bright_hold, 'UI_FaceButton_Left', id = 'bright', short = h.bright}}, 'right to left: Leave first')
         eq(h.rotate .. '/' .. h.zoom, 'Rotate/Zoom') eq(h.pan, 'Pan/Height')
         eq(h.bright_hold, 'Hold + triggers: Brightness', 'no Zoom hint on the triggers any more')
@@ -5320,8 +5322,8 @@ return run('page', {
                 ok(apply_hint(s), how .. ': the Apply hint')
                 local word = T.en.closet.equip.hints.apply
                 s.pad_dev = true; p.tick()
-                same(apply_hint(s), {'Triangle  ' .. word, 'None', id = 'apply'},
-                    how .. ": the salon's pad hint is text with PlayStation's name")
+                same(apply_hint(s), {word, 'UI_FaceButton_Top', id = 'apply'},
+                    how .. ": the salon's pad hint is SB's Triangle glyph, no name as text")
                 s.pad_dev = false; p.tick()
                 same(apply_hint(s), {word, 'None', key = 'F', id = 'apply'}, how .. ": F's square key icon")
                 eq(p.sorting(), true, how .. ": F reaches the page (main/keys.lua's F)")
@@ -5440,7 +5442,7 @@ return run('page', {
         end
         ok(has('Colour & options', 'None', 'F'), 'the keyboard salon hint: the F key icon')
         s.pad_dev = true; p.tick()
-        ok(has('Triangle  Colour & options', 'None'), "the pad salon hint (Triangle's name, no crowded glyph)")
+        ok(has('Colour & options', 'UI_FaceButton_Top'), "the pad salon hint: SB's Triangle glyph, no name as text")
         eq(p.key('right'), true) same(S.steps, {'right'}) eq(p.showing(), false, 'Right does not open options')
         eq(p.key('left'), true) eq(p.pad('left'), false, 'the pad\'s Left is SB\'s') eq(p.pad('right'), false)
         eq(p.key('refresh'), true) eq(p.showing(), true)
@@ -6391,6 +6393,6 @@ return run('page', {
     -- Named to run last: every pad line the checks above showed (ps_read).
     zz_every_pad_hint_says_playstation = function()
         ok(PS_SEEN > 20, 'pad lines read: ' .. PS_SEEN)
-        eq(#PS_BAD, 0, 'hints with no PlayStation name or an Xbox letter: ' .. table.concat(PS_BAD, '; '))
+        eq(#PS_BAD, 0, 'hints with an action no PlayStation texture is drawn for, or a button name as text: ' .. table.concat(PS_BAD, '; '))
     end,
 })

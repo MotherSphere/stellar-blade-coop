@@ -895,6 +895,25 @@ Probe.TESTS['11']={timeout=120,steps={
         end
         return true,n..' actions'
     end),
+    -- closet/equip/hints.lua's readers in the game: Positive's PlayStation texture through them, put on the hint's
+    -- icon_ps; a second later it must still be there (SB's widget does not draw its glyph again on its own).
+    soft('ps glyph',function(ctx)
+        local Hints=require('closet.equip.hints')
+        local w=ctx.data.hint
+        w:SetResourceAction(FName('Positive'))
+        local a=word_of(w.InputAction1)
+        local key=assert(Hints.pad_key(a),'no pad key for '..a)
+        local p=assert(Hints.ps_path(key),'no '..Hints.PS_ROW..key..' row')
+        local t=assert(Hints.ps_texture(p),p..' does not load')
+        w.icon_ps:SetBrushFromTexture(t,false)
+        ctx.data.ps=p
+        return true,a..' '..key..' '..p
+    end),
+    {frames=60,name='ps glyph stays',run=function(ctx)
+        if not ctx.data.ps then return 'skip','no glyph put' end
+        local r=name_of(ctx.data.hint.icon_ps.Brush.ResourceObject)
+        return r:find(ctx.data.ps,1,true)~=nil,r
+    end},
     soft('input settings',function(ctx)
         local s=assert(live(StaticFindObject('/Script/Engine.Default__InputSettings')),'no InputSettings')
         local n=0

@@ -55,43 +55,117 @@ local function check(at, ws, bar, what)
 end
 
 return run('hints', {
-    -- Schizo 3 Dec 2026 ('all buttons need one scheme ... playstation'): while SB reads a pad with no PlayStation
-    -- glyphs (o.ps false) each pad hint says the PlayStation names as text, its action 'None', its id kept; one line
-    -- a Lua load. A keyboard hint stays. With PlayStation glyphs (o.ps true) SB's glyph is drawn.
-    pad_hints_say_playstation_names = function()
+    -- Schizo 3 Dec 2026 ('I just want the button icons to reflect the PlayStation button symbols'): while SB reads a
+    -- pad with no PlayStation glyphs (o.ps false) each pad hint keeps its label and actions and gets SB's own
+    -- PlayStation texture on its glyph Images: its InputAction1 (SB's UI action), that action's Gamepad_ key
+    -- (InputSettings), the key's Default_PS5_ row of UIKeyImageAssetTable. A second action is its UI_ action. A
+    -- keyboard hint stays. With PlayStation glyphs (o.ps true) or a keyboard (o.ps nil) SB's glyph stays.
+    pad_hints_draw_sbs_playstation_textures = function()
         F.reset()
         local p = F.page({})
+        local XBOX = '/Game/Art/UI/Texture/Interaction/XBOX_Item/KeyIcon_XboxOne_'
+        local function glyph(path)
+            return F.obj('Texture2D', {GetFullName = function() return 'Texture2D ' .. path end})
+        end
+        local made = F.paths[Parts.CLASS.hint].make
+        F.paths[Parts.CLASS.hint].make = function()
+            local w = made()
+            local root, img, img2 = F.panel('Overlay'), F.panel('Image_ps'), F.panel('Image_ps_2')
+            for _, i in ipairs({img, img2}) do
+                i.Brush = {ResourceObject = glyph(XBOX .. 'Gamepad_FaceButton_Bottom')}
+                function i:SetBrushFromTexture(t) self.tex = t end
+                root:AddChild(i)
+            end
+            w.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+            w.glyph, w.glyph2 = img, img2
+            -- SB's SetResourceAction: the UI action it reads (probe 11), the second glyph's box only with an action.
+            function w:SetResourceAction(a)
+                self.icon = a
+                self.InputAction1 = ({Positive = 'UI_FaceButton_Bottom', Negative = 'UI_FaceButton_Right'})[a] or a
+            end
+            function w:SetResourceAction2(a) self.icon2 = a; img2.vis = a == 'None' and 1 or 0 end
+            return w
+        end
+        local KEYS = {UI_FaceButton_Bottom = 'Gamepad_FaceButton_Bottom', UI_FaceButton_Right = 'Gamepad_FaceButton_Right',
+            UI_FaceButton_Top = 'Gamepad_FaceButton_Top', UI_LeftThumbstick = 'Gamepad_LeftThumbstick',
+            UI_RightThumbstick = 'Gamepad_RightThumbstick'}
+        local tex, loads, held = {}, {}, {}
         local ps, logs = false, {}
         local h = Hints.new({master = function() return p.master end, controller = function() return PC end,
             sb_bar = function() return 0 end, ps = function() return ps end,
-            log = function(m) logs[#logs + 1] = m end, key_texture = function() return nil end})
+            log = function(m) logs[#logs + 1] = m end, key_texture = function() return nil end,
+            hold = function(t) held[#held + 1] = t end,
+            pad_key = function(a) return KEYS[a] end,
+            ps_path = function(k) return '/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_' .. k end,
+            ps_texture = function(path)
+                loads[#loads + 1] = path
+                tex[path] = tex[path] or glyph(path)
+                return tex[path]
+            end})
+        local DS = '/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_'
         local line = {{'Leave', 'Negative', 'UI_LeftThumbstick', id = 'leave'}, {'Apply', 'UI_FaceButton_Top'},
-            {'Rotate/Zoom', 'UI_RightThumbstick', ps = 'R stick'}, {'Select', 'Positive'},
-            {'Customize all', 'UI_FaceButton_Left'}, {'Camera', 'None', key = 'C'}}
+            {'Select', 'Positive'}, {'Pan', 'UI_LeftTrigger', 'UI_RightThumbstick'}, {'Camera', 'None', key = 'C'}}
         h.show(line)
-        local texts = {}
-        for i, w in ipairs(p.root.children) do
-            texts[i] = w.text
-            eq(w.icon, 'None', 'no device glyph: ' .. tostring(w.text)) eq(w.icon2, 'None')
-            ok(not tostring(w.text):find('^[ABXY]  '), 'no Xbox letter: ' .. tostring(w.text))
+        local k = p.root.children
+        same({k[1].text, k[1].icon, k[1].icon2}, {'Leave', 'Negative', 'UI_LeftThumbstick'}, 'label and actions kept')
+        ok(k[1].glyph.tex == tex[DS .. 'Gamepad_FaceButton_Right'], 'Negative: Circle')
+        ok(k[1].glyph2.tex == tex[DS .. 'Gamepad_LeftThumbstick'], 'its second action: L3')
+        ok(k[2].glyph.tex == tex[DS .. 'Gamepad_FaceButton_Top'], 'Triangle') eq(k[2].glyph2.tex, nil, 'one action')
+        ok(k[3].glyph.tex == tex[DS .. 'Gamepad_FaceButton_Bottom'], 'Positive: Cross')
+        eq(k[4].glyph.tex, nil, "no pad key read: SB's glyph stays")
+        ok(k[4].glyph2.tex == tex[DS .. 'Gamepad_RightThumbstick'], 'its second action still drawn')
+        eq(k[5].text, 'C  Camera', 'a keyboard hint stays') eq(k[5].glyph.tex, nil)
+        eq(k[1].clickable, true, 'Leave still clicks')
+        local n = #loads
+        eq(n, 5, 'each action loaded once') eq(#held, 5, 'each texture held')
+        local said, none = 0, 0
+        for _, l in ipairs(logs) do
+            if l:find("get SB's PlayStation textures", 1, true) then said = said + 1 end
+            if l:find('no PlayStation glyph for UI_LeftTrigger', 1, true) then none = none + 1 end
         end
-        same(texts, {'Circle L3  Leave', 'Triangle  Apply', 'R stick  Rotate/Zoom', 'Cross  Select',
-            'Square  Customize all', 'C  Camera'})
-        eq(p.root.children[1].clickable, true, 'Leave still clicks')
-        same(Hints.spoken({'Customize all', 'UI_FaceButton_Left', short = 'All', base = 'Customize'}),
-            {'Square  Customize all', 'None', short = 'Square  All', base = 'Square  Customize'}, 'short and base too')
-        local n = 0
-        for _, l in ipairs(logs) do if l:find('PlayStation names as text', 1, true) then n = n + 1 end end
-        eq(n, 1, 'one line')
+        eq(said, 1, 'one line') eq(none, 1, 'the miss said once')
+        h.show({{'Apply', 'UI_FaceButton_Top'}})
+        eq(#loads, n, 'a texture found again is not loaded again')
         ps = true; h.show(line)
-        eq(p.root.children[#p.root.children - 5].icon, 'Negative', "a DualSense: SB's PlayStation glyph")
-        for _, x in ipairs(line) do
-            if x[2] ~= 'None' then ok(Hints.PS[x[2]], 'a PlayStation name: ' .. x[2]) end
-        end
-        -- Review of 8b687a1b: a keyboard (ps nil, closet/wiring.lua) keeps SB's key glyph on its sort hint.
+        k = p.root.children
+        eq(k[1].icon, 'Negative') eq(k[1].glyph.tex, nil, "a DualSense: SB's own glyph")
         ps = nil; h.show({{'Sort: Name', 'UI_FaceButton_Top'}})
-        local w = p.root.children[#p.root.children]
-        eq(w.icon, 'UI_FaceButton_Top', "SB's key glyph") eq(w.text, 'Sort: Name', 'no PlayStation name')
+        eq(p.root.children[1].glyph.tex, nil, "a keyboard: SB's key glyph") eq(p.root.children[1].text, 'Sort: Name')
+        eq(Hints.asset_path("Texture2D'/Game/A/B.B'"), '/Game/A/B.B') eq(Hints.asset_path('None'), nil)
+        F.paths[Parts.CLASS.hint].make = made
+    end,
+    -- The readers over the game's objects (probe 11, 3 Dec 2026): a UI action's first Gamepad_ key in InputSettings'
+    -- ActionMappings (the keyboard's before it skipped), the AssetPath of SB's Default_PS5_<key> row.
+    the_readers_take_the_pad_key_and_the_ps5_row = function()
+        local find = StaticFindObject
+        local mappings = {
+            {ActionName = 'UI_FaceButton_Bottom', Key = {KeyName = 'SpaceBar'}},
+            {ActionName = 'UI_FaceButton_Bottom', Key = {KeyName = 'Gamepad_FaceButton_Bottom'}},
+            {ActionName = 'UI_FaceButton_Bottom', Key = {KeyName = 'Gamepad_Special_Left'}},
+            {ActionName = 'UI_SpecialLeft', Key = {KeyName = 'Gamepad_Special_Left'}}}
+        local rows = {Default_PS5_Gamepad_FaceButton_Bottom = {AssetPath =
+            "Texture2D'/Game/Art/UI/Texture/Interaction/DualSense/KeyIcon_DualSense_Gamepad_FaceButton_Bottom.KeyIcon_DualSense_Gamepad_FaceButton_Bottom'"}}
+        local asked = {}
+        StaticFindObject = function(p)
+            asked[#asked + 1] = p
+            if p == Hints.INPUT then return F.obj('InputSettings', {ActionMappings = mappings}) end
+            if p == Hints.KEY_IMAGES then
+                return F.obj('UIKeyImageAssetTable', {FindRow = function(_, k) return rows[k] end})
+            end
+        end
+        local good, why = pcall(function()
+            eq(Hints.pad_key('UI_FaceButton_Bottom'), 'Gamepad_FaceButton_Bottom', 'the first pad key')
+            eq(Hints.pad_key('UI_SpecialLeft'), 'Gamepad_Special_Left')
+            eq(Hints.pad_key('UI_Nothing'), nil)
+            local n = 0
+            for _, p in ipairs(asked) do if p == Hints.INPUT then n = n + 1 end end
+            eq(n, 1, 'InputSettings read once')
+            eq(Hints.ps_path('Gamepad_FaceButton_Bottom'), '/Game/Art/UI/Texture/Interaction/DualSense/'
+                .. 'KeyIcon_DualSense_Gamepad_FaceButton_Bottom.KeyIcon_DualSense_Gamepad_FaceButton_Bottom')
+            eq(Hints.ps_path('Gamepad_DPad_Up'), nil, 'no row')
+        end)
+        StaticFindObject = find
+        if not good then error(why, 0) end
     end,
     a_line_shows_once_and_goes = function()
         local h, p = make()

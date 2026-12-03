@@ -397,7 +397,7 @@ equip={list=paced,salon=salon,studio=studio,comrade_colours=comrade_colours,read
     end,log=log,
     -- SB's input device 5 drew DualSense glyphs (game logs user39 and run44: uidev=5 with SB's btn_ps_r_v and
     -- KeyIcon_DualSense_Gamepad_DPad_Left). shortcut: the bytes of other PlayStation pads are not seen in a log: they
-    -- get the PlayStation names as text (closet/equip/hints.lua Hints.PS); add one once a log shows it.
+    -- get SB's PlayStation textures drawn by closet/equip/hints.lua as any other pad does; add one once a log shows it.
     -- A keyboard (1, 2) or no report reads nil: its hints keep SB's key glyphs (review of 8b687a1b).
     ps=function()
         local d=M.link and M.link.uidev and M.link.uidev()

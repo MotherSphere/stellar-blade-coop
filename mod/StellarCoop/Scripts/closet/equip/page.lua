@@ -1945,14 +1945,14 @@ function EquipPage.new(o)
             -- Schizo 3 Dec 2026: the right stick turns and zooms, LT held + the right stick pans and raises.
             -- Review of 3e1797be: Brightness is the short label (Hints.layout S2). Without it fi, pl and ru took three rows.
             -- Game check of 31ad7ca8 (Schizo: 'there should still be an onscreen indicator ... that L3 leaves'): Leave
-            -- shows L3 beside Circle. ps: the PlayStation names of a stick moved (closet/equip/hints.lua Hints.spoken).
+            -- shows L3 beside Circle.
             -- With L3 on Leave it, no and sv took three rows: Light moves second (the only order of the old one with
             -- three hints moved that keeps two rows in every language).
             return {{h.bright_hold,'UI_FaceButton_Left',id='bright',short=h.bright},
                 {h.light,'UI_DPad_Right',id='light'},
-                {h.rotate..'/'..h.zoom,'UI_RightThumbstick',ps='R stick'},
-                {h.move,'UI_FaceButton_Left','UI_RightThumbstick',ps='Square + R stick'},
-                {h.pan,'UI_LeftTrigger','UI_RightThumbstick',ps='L2 + R stick'},
+                {h.rotate..'/'..h.zoom,'UI_RightThumbstick'},
+                {h.move,'UI_FaceButton_Left','UI_RightThumbstick'},
+                {h.pan,'UI_LeftTrigger','UI_RightThumbstick'},
                 {h.reset,'UI_RightThumbstick',id='reset'},{h.leave,'Negative','UI_LeftThumbstick',id='leave'}}
         end
         -- A one-key hint draws SB's square key icon (closet/equip/hints.lua's key); a hint of several keys is their
@@ -2625,14 +2625,11 @@ function EquipPage.new(o)
         local pad=(o.pad_device and o.pad_device()) and true or false
         local kind=stack[#stack].region==nil and pm.kind and pm.kind() or nil
         local ap=kind=='outfit' and stack[#stack].apply~=nil and h.apply~=nil -- Apply (pace.apply): Y, F.
-        -- In the salon the pad's Apply is text, as its Colour & options hint (game check of aae42b6a: there
-        -- UI_FaceButton_Top drew F beside its glyph).
-        local sal=ap and pad and salon.shown() or false
         -- Built once a change of words, device, page kind or Apply: no garbage a frame while a page stays open.
         local c=pace.ph
-        if c and c.h==h and c.pad==pad and c.kind==kind and c.ap==ap and c.sal==sal then return c.items end
+        if c and c.h==h and c.pad==pad and c.kind==kind and c.ap==ap then return c.items end
         local out={}
-        c={h=h,pad=pad,kind=kind,ap=ap,sal=sal,items=out}
+        c={h=h,pad=pad,kind=kind,ap=ap,items=out}
         pace.ph=c
         if (kind=='outfit' or kind=='shape') and h.value then
             out[#out+1]=pad and {h.value,'UI_DPad_Left','UI_DPad_Right',id='value'}
@@ -2643,8 +2640,9 @@ function EquipPage.new(o)
                 or {'Left Right  '..h.letter,'None',id='letter'}
         end
         if ap then
-            out[#out+1]=sal and {'Triangle  '..h.apply,'None',id='apply'}
-                or pad and {h.apply,'UI_FaceButton_Top',id='apply'}
+            -- Schizo 3 Dec 2026: SB's Triangle glyph in the salon too, never its name as text (the F beside its glyph
+            -- of the game check of aae42b6a was the keyboard's). shortcut: not seen in the salon with a pad yet.
+            out[#out+1]=pad and {h.apply,'UI_FaceButton_Top',id='apply'}
                 or {h.apply,'None',key='F',id='apply'}
         end
         if kind~='shape' then
@@ -3328,11 +3326,13 @@ function EquipPage.new(o)
                 if c then
                     line=line or {}
                     if salon.shown() then
-                        -- UI_FaceButton_Top also paints the keyboard F next to its glyph (game check of
-                        -- aae42b6a: a white circle and F crowded together). A text-only hint matches SB's
-                        -- own salon prompts (ESC Back). Schizo 3 Dec 2026: PlayStation's name, never Xbox's Y.
+                        -- UI_FaceButton_Top also paints the keyboard F next to its glyph on the keyboard (game
+                        -- check of aae42b6a: a white circle and F crowded together): the keyboard's hint is F's key
+                        -- icon alone. Schizo 3 Dec 2026: on a pad SB's Triangle glyph ('I just want the button icons
+                        -- to reflect the PlayStation button symbols'), never a name as text.
+                        -- shortcut: the salon's Triangle hint on a pad is not seen in game, check it with a pad.
                         line[#line+1]=o.pad_device and o.pad_device()
-                            and pace.hint('colour','Triangle  '..c,'None','colour',nil,nil,cs and 'Triangle  '..cs)
+                            and pace.hint('colour',c,'UI_FaceButton_Top','colour',nil,nil,cs)
                             or pace.hint('colour',c,'None','colour','F',nil,cs)
                     else
                         line[#line+1]=o.pad_device and o.pad_device() and pace.hint('colour',c,'UI_DPad_Right','colour',nil,nil,cs)
