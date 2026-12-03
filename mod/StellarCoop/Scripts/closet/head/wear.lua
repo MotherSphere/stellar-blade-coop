@@ -647,6 +647,21 @@ function Head.new(o)
             ..(#missed>0 and ' ('..table.concat(missed,', ')..' not found)' or '')
     end
 
+    -- Whether each target is on with its key (put_on's) and no other piece is worn: dress_up has nothing to change.
+    -- A target with no component (the studio's SBPonytailShort) changes nothing either.
+    local function unchanged(targets)
+        for _,n in ipairs(NAMES) do
+            local p,t=parts[n],targets[n]
+            local w=p and p.worn
+            if t and p then
+                if not (w and w.fit==t.fit and w.hidden==(t.hide or nil) and (w.colour_only or not t.colour_only)
+                    and w.key==key(t) and holds(n,p)) then return false end
+            elseif t and n~=SHORT or not t and w then
+                return false
+            end
+        end
+        return true
+    end
     -- list on EVE: force names the components put on again even when they hold the same piece (rewear, the
     -- watchdog); say: a face put on that is not on the body's skeleton is said on screen (a wear, once).
     -- Returns true and whether anything changed, or nil and why (nothing changed then).
@@ -654,58 +669,64 @@ function Head.new(o)
         capture(eve)
         local targets,why,skipped,no_face=plan(eve)
         if not targets then return nil,why end
-        local assets={}
-        for n,t in pairs(targets) do
-            if not parts[n] and Head.MADE[n] then parts[n]={made=true,own={materials={}}} end
-            if not parts[n] then
-                if n~=SHORT then return nil,'EVE has no '..n end
-                if not no_short_said then no_short_said=true; log('head: the target has no '..n..': it is left as it is') end
-                targets[n]=nil
-            else
-                assets[n],why=assets_of(t)
-                if not assets[n] then return nil,why end
-            end
-        end
         local changed,lines,rig=false,{},nil
-        local ok,e=pcall(function()
-            for _,n in ipairs(NAMES) do
-                local p,t=parts[n],targets[n]
-                if t and t.colour_only and p.worn and not p.worn.colour_only then
-                    lines[#lines+1]=take_off(n,p) -- Her own face mesh back under her eyes.
-                    changed=true
-                end
-                if t then
-                    t.key=key(t)
-                    local same_piece=p.worn and p.worn.fit==t.fit and p.worn.hidden==(t.hide or nil) and holds(n,p)
-                    if not same_piece or p.worn.key~=t.key or (force and force[n] and not t.hide) then
-                        local only_paint=same_piece and not t.hide and p.worn.mesh==t.mesh
-                        put_on(eve,n,p,t,assets[n],only_paint)
-                        p.worn.key=t.key
-                        changed=true
-                        if say and n==FACE and not only_paint and assets[n].mesh and foreign(body_of(eve),assets[n].mesh) then
-                            rig=t.fit
-                        end
-                        lines[#lines+1]=n..' '..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))
-                            ..(t.off and #t.off>0 and ' (parts '..table.concat(t.off,',')..' hidden)' or '')
+        -- Perf round 18 (run35: the restore's body frame 'head 14-15' right after its head-pieces frame wore the same
+        -- list): with each target on with its key and nothing to take off, no asset is found and nothing called.
+        if force or not unchanged(targets) then
+            local assets={}
+            for n,t in pairs(targets) do
+                if not parts[n] and Head.MADE[n] then parts[n]={made=true,own={materials={}}} end
+                if not parts[n] then
+                    if n~=SHORT then return nil,'EVE has no '..n end
+                    if not no_short_said then
+                        no_short_said=true
+                        log('head: the target has no '..n..': it is left as it is')
                     end
-                elseif p and p.worn then
-                    lines[#lines+1]=take_off(n,p)
-                    parts[n]=nil -- Read again before the next change.
-                    changed=true
+                    targets[n]=nil
+                else
+                    assets[n],why=assets_of(t)
+                    if not assets[n] then return nil,why end
                 end
             end
-        end)
-        if not ok then
-            local back={}
-            for _,n in ipairs(NAMES) do
-                local p=parts[n]
-                if p and p.worn then
-                    local done,w=pcall(take_off,n,p)
-                    back[#back+1]=done and w or n..' not given back: '..tostring(w)
+            local ok,e=pcall(function()
+                for _,n in ipairs(NAMES) do
+                    local p,t=parts[n],targets[n]
+                    if t and t.colour_only and p.worn and not p.worn.colour_only then
+                        lines[#lines+1]=take_off(n,p) -- Her own face mesh back under her eyes.
+                        changed=true
+                    end
+                    if t then
+                        t.key=key(t)
+                        local same_piece=p.worn and p.worn.fit==t.fit and p.worn.hidden==(t.hide or nil) and holds(n,p)
+                        if not same_piece or p.worn.key~=t.key or (force and force[n] and not t.hide) then
+                            local only_paint=same_piece and not t.hide and p.worn.mesh==t.mesh
+                            put_on(eve,n,p,t,assets[n],only_paint)
+                            p.worn.key=t.key
+                            changed=true
+                            local m=assets[n].mesh
+                            if say and n==FACE and not only_paint and m and foreign(body_of(eve),m) then rig=t.fit end
+                            lines[#lines+1]=n..' '..(t.hide and 'hidden' or t.fit..(only_paint and ' (materials)' or ''))
+                                ..(t.off and #t.off>0 and ' (parts '..table.concat(t.off,',')..' hidden)' or '')
+                        end
+                    elseif p and p.worn then
+                        lines[#lines+1]=take_off(n,p)
+                        parts[n]=nil -- Read again before the next change.
+                        changed=true
+                    end
                 end
+            end)
+            if not ok then
+                local back={}
+                for _,n in ipairs(NAMES) do
+                    local p=parts[n]
+                    if p and p.worn then
+                        local done,w=pcall(take_off,n,p)
+                        back[#back+1]=done and w or n..' not given back: '..tostring(w)
+                    end
+                end
+                log('head: wear failed: '..tostring(e)..(back[1] and '; '..table.concat(back,'; ') or ''))
+                return nil,'EVE could not wear the head pieces: '..tostring(e)
             end
-            log('head: wear failed: '..tostring(e)..(back[1] and '; '..table.concat(back,'; ') or ''))
-            return nil,'EVE could not wear the head pieces: '..tostring(e)
         end
         if changed then log('head: '..table.concat(lines,', ')) end
         hide_face=no_face==true

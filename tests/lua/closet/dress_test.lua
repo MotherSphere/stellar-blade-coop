@@ -315,7 +315,8 @@ local tests = {
             local line = nil
             for _, m in ipairs(w.log) do if m:find('^dress: wear took') then line = m end end
             ok(line ~= nil, table.concat(w.log, '\n'))
-            ok(line:find('loads 3.0, head 3.0, sweep 3.0, set 3.0, pin 3.0, variant 3.0, show 3.0, parts 3.0', 1, true) ~= nil, line)
+            ok(line:find('loads 3.0, own 3.0, keep 3.0, head 3.0, sweep 3.0, set 3.0, pin 3.0, variant 3.0, show 3.0, parts 3.0', 1,
+                true) ~= nil, line)
             w.log = {}
             w.Dress.now = function() return now end
             assert(w.d.wear(B))
@@ -1159,7 +1160,7 @@ local tests = {
         end
         second(w) second(w)
         ok(logged(w, 'mix again'))
-        eq(fields(lines[1])[2], OWN, 'the first save keeps her own look')
+        eq(#lines, 0, 'perf round 18: the line the file holds is not written again')
         eq(fields(w.file)[2], OWN, 'the file keeps her own look')
         w.d.off()
         eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'off gives her own look')
@@ -1437,8 +1438,13 @@ local tests = {
                 .. '15)'))
             ok(d2.held(), 'perf round 16: the paint layers wait in the head frame')
             a_frame()
-            ok(logged(w, worn), 'the body') eq(#h.worn, heads + 2, "apply's head.wear of the same list")
-            same(h.worn[#h.worn], h.worn[#h.worn - 1])
+            eq(#h.worn, heads + 2, "apply's head.wear of the same list") same(h.worn[#h.worn], h.worn[#h.worn - 1])
+            ok(not logged(w, worn), 'perf round 18: her own look read and the file written a frame before the body')
+            eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'the body not yet')
+            ok(logged(w, 'restore: her own look read and the file written a frame before the body (perf round 18)'))
+            ok(d2.held(), 'the paint layers wait in that frame')
+            a_frame()
+            ok(logged(w, worn), 'the body') eq(#h.worn, heads + 2, 'no head wear in the body frame')
             eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the suit on her body')
             ok(d2.held(), 'perf round 16: the paint layers wait in the body frame')
             frame = frame + 1
@@ -1463,6 +1469,31 @@ local tests = {
             eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'no body after the off') eq(#h.worn, heads + 1, 'no head again')
         end)
     end,
+    -- Perf round 18: an off in the frame between the restore's file write and its body ends the restore: no body and
+    -- no try again after it. A wear there puts its own look on; the restore's body then wears nothing.
+    an_off_or_a_wear_before_the_restore_body_ends_it = function()
+        with_head(function(w, h)
+            for _, how in ipairs({'off', 'wear'}) do
+                assert(headed(w, h).wear({{fit = 'p.suit'}, {fit = 'h.hair'}})) -- The look an earlier Lua load kept.
+                local frame = 0
+                local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+                    clock = function() return w.now end, head = h, frame = function() return frame end})
+                local function a_frame() frame = frame + 1; d2.restore(); d2.tick() end
+                a_frame() a_frame() a_frame()
+                eq(w.eve.Mesh.SkeletalMesh.path, OWN, how .. ': the body not yet') ok(d2.worn(), how .. ': its state set')
+                if how == 'off' then
+                    assert(d2.off())
+                else
+                    assert(d2.wear({{fit = 'h.hair', slots = {'Hair'}}}))
+                end
+                for _ = 1, 3 do a_frame(); w.now = w.now + 1.01 end
+                eq(w.eve.Mesh.SkeletalMesh.path, OWN, how .. ': no body after it')
+                if how == 'off' then ok(not d2.worn(), 'nothing worn after the off') eq(w.file, nil, 'the file cleared') end
+                if how == 'wear' then same(d2.choices(), {{fit = 'h.hair', slots = {'Hair'}}}, 'the wear stays') end
+                assert(d2.off())
+            end
+        end)
+    end,
     -- Perf round 16 (review of 26889b36: set 11 with head 6, options 3 and colour 6 in one frame): with o.frame a mix
     -- again wears its head pieces a frame before the body. The paint layers wait in each of those frames (held).
     a_mix_again_wears_its_head_pieces_a_frame_before_the_body = function()
@@ -1484,9 +1515,13 @@ local tests = {
             eq(#h.worn, heads + 1, 'the head pieces') eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'the body not yet')
             ok(d.held(), 'the paint layers wait in the head frame')
             a_frame()
-            eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the body')
             eq(#h.worn, heads + 2, "apply's head.wear of the same list")
             same(h.worn[#h.worn], h.worn[#h.worn - 1])
+            eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'perf round 18: the file and the head a frame before the body')
+            ok(d.held(), 'the paint layers wait in that frame')
+            a_frame()
+            eq(w.eve.Mesh.SkeletalMesh.path, PV1, 'the body')
+            eq(#h.worn, heads + 2, 'no head wear in the body frame')
             ok(d.held(), 'the paint layers wait in the body frame')
             ok(logged(w, 'mix again: worn a frame after its head pieces. The paint layers at the next frame (perf '
                 .. 'round 16)'))
@@ -1608,24 +1643,27 @@ local tests = {
         assert(w.d.off())
         eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'off gives her own look back') ok(not top.alive, 'the added mesh gone')
     end,
-    -- The watchdog's mix again that fails keeps the look: the next second tries again.
+    -- The watchdog's mix again that fails keeps the look: the next second tries again. Perf round 18: the same line
+    -- is not written again, so the game puts another suit of hers on (a new own look: a new line to write).
     a_failed_mix_again_is_tried_again = function()
         local w = world()
+        local OWN2 = '/Game/Art/Character/PC/CH_P_EVE_08/CH_P_EVE_08.CH_P_EVE_08'
+        w.assets[OWN2] = mesh(OWN2, 6)
         assert(w.d.wear(A))
         local save, fails = w.store.save, 1
         w.store.save = function(line)
             if fails > 0 then fails = fails - 1; return false, 'cannot write coop-closet.txt' end
             return save(line)
         end
-        w.eve.Mesh:SetSkeletalMesh(w.assets[OWN]) -- A map load.
+        w.eve.Mesh:SetSkeletalMesh(w.assets[OWN2]) -- A map load in another suit.
         second(w) second(w)
         ok(logged(w, 'mix again failed: coop-closet.txt not written'), 'said') ok(w.d.worn(), 'still worn')
         second(w)
         eq(w.eve.Mesh.SkeletalMesh.path, KS, 'mixed again the next second')
         eq(#w.eve.comps, 2, 'one added mesh')
-        eq(fields(w.file)[2], OWN, 'her own look kept')
+        eq(fields(w.file)[2], OWN2, 'her new own look kept')
         assert(w.d.off())
-        eq(w.eve.Mesh.SkeletalMesh.path, OWN)
+        eq(w.eve.Mesh.SkeletalMesh.path, OWN2)
     end,
     the_kept_line_is_read_once = function()
         local w = world()

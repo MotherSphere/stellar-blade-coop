@@ -494,6 +494,8 @@ function Dress.new(o)
     -- Perf round 15: the frame (o.frame) the restore's or the mix again's last stage ran in (self.held); its leftovers
     -- taken off and its head pieces worn for the try going on.
     local stage_at,undone,head_on=nil,false,false
+    -- Perf round 18: the restore's wear stopped before its body (apply's split): {run, plan} for the next frame, or nil.
+    local body_due=nil
     -- Perf round 15: the watchdog's mix again waiting for its preload ({plan, choices, kept, of=state, step,
     -- headed}), or nil.
     local again=nil
@@ -573,17 +575,25 @@ function Dress.new(o)
         end
     end
 
+    -- Perf round 18 (run35: apply's 'head' lap of 14-15 ms held two writes of coop-closet.txt): the line the file holds
+    -- as last written by this dress, nil after a clear. The same line is not written again.
+    local written=nil
+    local function clear_file() written=nil; return store.clear() end
     local function keep()
         -- No store (the Equipment page's studio): no line built (perf round 3: Dress.words and the head's line at each
         -- hover wear).
         if not o.store then return nil end
-        if not state then return store.clear() end
+        if not state then return clear_file() end
         local added={}
         for _,a in ipairs(state.added) do added[#added+1]=a.mesh end
         local f={state.eve_path or '',state.own or '',state.materials or '',table.concat(added,';'),
             Dress.words(state.kept==nil and state.choices or (state.kept or {}))}
         f[6]=head.line()
-        return store.save(table.concat(f,'\t'))
+        local line=table.concat(f,'\t')
+        if line==written then return true end
+        local saved,e=store.save(line)
+        written=saved~=false and line or nil
+        return saved,e
     end
     -- Removes every component on EVE but her body that wears one of the given mesh paths: ours, also one an earlier
     -- mix or Lua load left (a map load can make the game set her body twice: each change got the mix again).
@@ -653,17 +663,20 @@ function Dress.new(o)
         for _,fit in pairs(fits.all and fits.all() or fits.BY_ID or {}) do if fit.Mesh==path then return true end end
         return false
     end
-    -- kept: the confirmed choices of a preview (or false), nil when none is going.
-    local function apply(plan,choices,kept)
+    -- kept: the confirmed choices of a preview (or false), nil when none is going. split (the restore's and the mix
+    -- again's stages, with o.frame): a look with a body stops before it, answering 'body' and the function that wears
+    -- it at a later frame (perf round 18, run35: the restore's body frame 37-40 ms, 'head 14-15' of it before 'set
+    -- 17-20'). That function answers as apply does. It wears nothing once another look went on or EVE is gone.
+    local function apply(plan,choices,kept,split)
         local t0=Dress.now()
         local laps={}
         local function lap(name) laps[#laps+1]={name,Dress.now()} end
-        local function timed()
+        local function timed(what)
             local took=Dress.now()-t0
             if took<=Dress.SLOW then return end
             local out,at={},t0
             for _,l in ipairs(laps) do out[#out+1]=('%s %.1f'):format(l[1],(l[2]-at)*1000); at=l[2] end
-            log(('dress: wear took %.1f ms: %s'):format(took*1000,table.concat(out,', ')))
+            log(('dress: %s took %.1f ms: %s'):format(what,took*1000,table.concat(out,', ')))
         end
         local eve=her()
         if not eve then return nil,'no EVE in the world' end
@@ -698,6 +711,7 @@ function Dress.new(o)
                 own,materials=path,current_materials(body,dynamic)
             end
         end
+        lap('own') -- Perf round 18: her own look's read, the file's write and the head part each named.
         -- The new look is written before anything on EVE changes. A save that fails (a virus scanner holding the
         -- temporary file) leaves the look on EVE and the state as they were. The old line is then written again.
         local was=state
@@ -710,6 +724,7 @@ function Dress.new(o)
             if was then keep() end
             return nil,'coop-closet.txt not written: '..tostring(e)
         end
+        lap('keep')
         -- The head first: a head piece that does not load changes nothing. The file goes back to the old look (restore
         -- keeps the kept line it tries again).
         -- A suit whose row hides the ponytail (the Bayonetta suits' bUseHidePonytail, probe 9) hides it, as the game
@@ -732,47 +747,73 @@ function Dress.new(o)
             else sweep(eve,paths) end
             applied=applied+1
             lap('sweep')
-            timed()
+            timed('wear')
             return true
         end
-        sweep(eve,paths)
-        lap('sweep')
-        local _,count=own_materials(body_mesh)
-        if plan.body.whole then plan.body.show=Fits.shows(plan.body.whole,count) end
-        body:SetSkeletalMesh(body_mesh,true)
-        clear(body) -- Hers, an earlier mix's variant and the colour layer's instances: only the look's own go on.
-        lap('set') -- Perf round 8: the body lap in parts (set, pin, variant, show), each named in the slow line.
-        -- Perf round 8 (run22: body 75 ms, a synchronous LoadAsset of the studio's own suit): her own mesh is looked
-        -- up only by a pin that needs it (closet/pin.lua: a body with no SC_HairACC). The studio dress has no pin.
-        if o.pin then pinned(pin.fit,eve,body,function() return own and own~='' and resolve(own) or nil end) end
-        lap('pin')
-        wear_variant(body,plan.body.whole)
-        lap('variant')
-        show_only(body,count,plan.body.show)
-        state.count=count
-        lap('show')
-        for i,a in ipairs(o.parts~=false and plan.added or {}) do
-            local c=valid(eve:AddComponentByClass(StaticFindObject(SKINNED),true,
-                {Translation={X=0,Y=0,Z=0},Rotation={X=0,Y=0,Z=0,W=1},Scale3D={X=1,Y=1,Z=1}},false))
-            if not c then
-                self.off()
-                return nil,'could not add a mesh to EVE: her own look is back'
+        local mine=state
+        local function wear_body(later)
+            if later then
+                -- A frame later: the same look still meant, on the same EVE, its meshes still loaded.
+                if state~=mine then return nil,'another look went on since' end
+                t0,laps=Dress.now(),{}
+                local now=her()
+                local fail=not (now and path_of(now)==mine.eve_path) and 'no EVE in the world'
+                body=not fail and valid(body_of(now))
+                fail=fail or not body and 'EVE has no body mesh'
+                for _,m in ipairs({body_mesh,table.unpack(added_meshes)}) do
+                    fail=fail or not valid(m) and 'a mesh of the look is no longer loaded'
+                end
+                if fail then
+                    state=was
+                    if was or not restoring then keep() end
+                    return nil,fail
+                end
+                eve=now
             end
-            pcall(function() c:SetCollisionEnabled(0) end) -- Never blocks her capsule, the camera or the floor.
-            c:K2_AttachToComponent(body,FName('None'),2,2,2,true)
-            c:SetSkeletalMesh(added_meshes[i],true)
-            c:SetMasterPoseComponent(body,true)
-            pcall(function() c.bUseBoundsFromMasterPoseComponent=true end) -- No culling pop.
-            local _,n=own_materials(added_meshes[i])
-            wear_variant(c,a.whole)
-            if a.whole then a.show=Fits.shows(a.whole,n) end
-            show_only(c,n,a.show)
-            state.added[i]={mesh=a.mesh,c=c,count=n,show=a.show}
+            sweep(eve,paths)
+            lap('sweep')
+            local _,count=own_materials(body_mesh)
+            if plan.body.whole then plan.body.show=Fits.shows(plan.body.whole,count) end
+            body:SetSkeletalMesh(body_mesh,true)
+            clear(body) -- Hers, an earlier mix's variant and the colour layer's instances: only the look's own go on.
+            lap('set') -- Perf round 8: the body lap in parts (set, pin, variant, show), each named in the slow line.
+            -- Perf round 8 (run22: body 75 ms, a synchronous LoadAsset of the studio's own suit): her own mesh is looked
+            -- up only by a pin that needs it (closet/pin.lua: a body with no SC_HairACC). The studio dress has no pin.
+            if o.pin then pinned(pin.fit,eve,body,function() return own and own~='' and resolve(own) or nil end) end
+            lap('pin')
+            wear_variant(body,plan.body.whole)
+            lap('variant')
+            show_only(body,count,plan.body.show)
+            state.count=count
+            lap('show')
+            for i,a in ipairs(o.parts~=false and plan.added or {}) do
+                local c=valid(eve:AddComponentByClass(StaticFindObject(SKINNED),true,
+                    {Translation={X=0,Y=0,Z=0},Rotation={X=0,Y=0,Z=0,W=1},Scale3D={X=1,Y=1,Z=1}},false))
+                if not c then
+                    self.off()
+                    return nil,'could not add a mesh to EVE: her own look is back'
+                end
+                pcall(function() c:SetCollisionEnabled(0) end) -- Never blocks her capsule, the camera or the floor.
+                c:K2_AttachToComponent(body,FName('None'),2,2,2,true)
+                c:SetSkeletalMesh(added_meshes[i],true)
+                c:SetMasterPoseComponent(body,true)
+                pcall(function() c.bUseBoundsFromMasterPoseComponent=true end) -- No culling pop.
+                local _,n=own_materials(added_meshes[i])
+                wear_variant(c,a.whole)
+                if a.whole then a.show=Fits.shows(a.whole,n) end
+                show_only(c,n,a.show)
+                state.added[i]={mesh=a.mesh,c=c,count=n,show=a.show}
+            end
+            applied=applied+1
+            lap('parts')
+            timed(later and 'the body of a wear' or 'wear')
+            return true
         end
-        applied=applied+1
-        lap('parts')
-        timed()
-        return true
+        if split then
+            timed('wear before its body')
+            return 'body',function() return wear_body(true) end
+        end
+        return wear_body(false)
     end
 
     -- The look on EVE taken off: her body's own mesh and materials back, unless a head-only look never changed it.
@@ -811,7 +852,7 @@ function Dress.new(o)
     -- it waits: the apply fails anyway.
     local function settle()
         if restored then return end
-        if state then restored,pending=true,{}; return end
+        if state then restored,pending,body_due=true,{},nil; return end
         local found,eve=pcall(her)
         if not (found and eve) then return end
         local f=kept_fields()
@@ -1011,7 +1052,7 @@ function Dress.new(o)
             if head_on then head_on=false; pcall(head.give_back) end
             restored,pending=true,{}
             if #f>0 then
-                store.clear()
+                clear_file()
                 log('off: the kept look is dropped')
                 return true,'closet: off'
             end
@@ -1023,6 +1064,8 @@ function Dress.new(o)
         local removed=eve and hand_back(eve,paths) or 0
         head.give_back()
         state=nil
+        -- Perf round 18: an off while the restore's body waits for its frame ends the restore.
+        if body_due or not restored then restored,pending,body_due=true,{},nil end
         applied=applied+1
         keep()
         log('off: her own look back, '..removed..' added mesh(es) removed')
@@ -1054,7 +1097,7 @@ function Dress.new(o)
     end
     local function done(clear,line)
         restored,pending=true,{}
-        if clear then store.clear() end
+        if clear then clear_file() end
         log('restore from coop-closet.txt: '..line)
     end
     -- What an earlier Lua load or game left: its leftovers off EVE (undo_kept), then the kept choices worn again (the
@@ -1123,6 +1166,31 @@ function Dress.new(o)
         -- tick's of the same frame, 87 ms): with o.frame each stage waits for a frame after the last one's.
         if o.frame and stage_at~=nil and o.frame()==stage_at then return end
         local kept=f[5] or ''
+        -- A wear's end: done, or tried again a second later (RETRIES times, then without its head pieces).
+        local function tried(ran,worn,e,plan)
+            stage_at=o.frame and o.frame() -- Perf round 16: the paint layers wait for the next frame (self.held).
+            if ran and worn then return done(false,'worn again: '..kept..body_notes(plan)) end
+            undone=false -- The next try takes her leftovers off again.
+            if head_on and not state then pcall(head.give_back) end -- No look on her: none of its head pieces either.
+            head_on=false
+            tries=tries+1
+            if tries<Dress.RETRIES then retry_at=now+1; return end
+            if not bare then
+                bare,tries,retry_at=true,0,now+1
+                log('restore: '..kept..' not worn after '..Dress.RETRIES..' tries: tried without its head pieces')
+                return
+            end
+            done(not state,'could not wear '..kept..' again after '..tries..' tries: '..tostring(ran and e or worn))
+        end
+        -- Perf round 18: the body of the wear the last stage began.
+        if body_due then
+            local due=body_due
+            body_due=nil
+            restoring=true
+            local ran,worn,e=pcall(due.run)
+            restoring=false
+            return tried(ran,worn,e,due.plan)
+        end
         if not undone then
             undone=true
             local ok,removed=pcall(undo_kept,eve,f)
@@ -1170,26 +1238,22 @@ function Dress.new(o)
             stage_at=o.frame()
             return
         end
+        -- Perf round 18 (run35: the body frame 37-40 ms, 'head 14-15' of it before 'set 17-20'): with o.frame her own
+        -- look's read, the file's write and the head part's wear go a frame before the body.
         restoring=true
-        local ran,worn,e=pcall(apply,plan,choices)
+        local ran,worn,e=pcall(apply,plan,choices,nil,o.frame~=nil)
         restoring=false
-        stage_at=o.frame and o.frame() -- Perf round 16: the paint layers wait for the next frame (self.held).
-        if ran and worn then return done(false,'worn again: '..kept..body_notes(plan)) end
-        undone=false -- The next try takes her leftovers off again.
-        if head_on and not state then pcall(head.give_back) end -- No look on her: none of its head pieces either.
-        head_on=false
-        tries=tries+1
-        if tries<Dress.RETRIES then retry_at=now+1; return end
-        if not bare then
-            bare,tries,retry_at=true,0,now+1
-            log('restore: '..kept..' not worn after '..Dress.RETRIES..' tries: tried without its head pieces')
+        if ran and worn=='body' then
+            body_due,stage_at={run=e,plan=plan},o.frame()
+            log('restore: her own look read and the file written a frame before the body (perf round 18)')
             return
         end
-        done(not state,'could not wear '..kept..' again after '..tries..' tries: '..tostring(ran and e or worn))
+        tried(ran,worn,e,plan)
     end
     -- Once a second at most, on the game thread: the watchdog.
     function self.tick()
         if not restored then self.restore() end
+        if body_due then return end -- Perf round 18: the restore's body comes at the next frame, then the watchdog.
         -- No plan: her own look previewed, nothing mixed. Stopped: an outside fight over the body (below).
         if not state or not state.plan or state.stopped then again=nil; return end
         -- Perf round 15: a mix again waits each frame for its preload, then goes on at the frame after it ended (a wear
@@ -1212,8 +1276,14 @@ function Dress.new(o)
                     stage_at=o.frame()
                     return
                 end
+                -- Perf round 18: the file's write and the head part's check a frame before the body (apply's split).
+                local ok,why
+                if a.body then ok,why=a.body()
+                else
+                    ok,why=apply(a.plan,a.choices,a.kept,o.frame~=nil)
+                    if ok=='body' then a.body,a.of,stage_at=why,state,o.frame(); return end
+                end
                 again=nil
-                local ok,why=apply(a.plan,a.choices,a.kept)
                 if not ok then log('mix again failed: '..tostring(why))
                 elseif o.frame then
                     stage_at=o.frame()

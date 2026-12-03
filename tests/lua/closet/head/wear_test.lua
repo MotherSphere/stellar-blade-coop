@@ -1089,6 +1089,24 @@ local tests = {
         ok(w.file:find('|SBHair;+;', 1, true) and w.file:find('|SBPonytail;+;', 1, true), w.file)
         ok(w.file:find('|SBPonytailShort;-;', 1, true), 'hidden by the closet: ' .. w.file)
     end,
+    -- Perf round 18 (run35: the restore's body frame 'head 14-15' right after its head-pieces frame wore the same list):
+    -- the same list again with each piece on finds no asset. The game's change of one piece is found and put back.
+    the_same_list_again_finds_no_asset = function()
+        local w = world()
+        local list = {hair('SB.Hair_001'), tail('SB.Ponytail_None')}
+        ok(w.wear(list))
+        local find, finds = StaticFindObject, 0
+        StaticFindObject = function(p) finds = finds + 1; return find(p) end
+        local good, why = pcall(function()
+            ok(w.head.wear(list))
+            eq(finds, 0, 'no asset found')
+            w.eve.hair.SkeletalMesh = nier -- The game's own hair under the closet's.
+            ok(w.head.wear(list))
+            ok(finds > 0, 'a piece no longer on: its assets found') eq(w.eve.hair.SkeletalMesh, h07, 'put back')
+        end)
+        StaticFindObject = find
+        ok(good, why)
+    end,
 
     a_refusal_changes_nothing = function()
         local w = world()
