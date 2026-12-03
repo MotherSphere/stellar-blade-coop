@@ -501,6 +501,8 @@ function Dress.new(o)
     -- Perf round 15: the frame (o.frame) the restore's or the mix again's last stage ran in (self.held); its leftovers
     -- taken off and its head pieces worn for the try going on.
     local stage_at,undone,head_on=nil,false,false
+    local head_read=false -- Round 21: the restore's head.prepare ran (once a Lua load).
+    local read_at=nil -- Round 21: the frame (o.frame) the restore read the kept line in.
     -- Perf round 18: the restore's wear stopped before its body (apply's split): {run, plan} for the next frame, or
     -- nil.
     local body_due=nil
@@ -1152,6 +1154,18 @@ function Dress.new(o)
             if not world_said then world_said=true; log('restore: waits for a world (perf round 18)') end
             return
         end
+        -- Round 21 (run37a 19:18:29.48: 'restore 14.0' with the world tint and the world Lily in a 21 ms pass at the
+        -- first world frame, no restore line said: its call read the kept line, found EVE and waited for the
+        -- catalogue): with o.frame the kept line's read (coop-closet.txt opened from disk) is a pass of its own.
+        if pending==nil and o.frame then
+            local t0=clock()
+            local f=kept_fields()
+            if #f==0 then restored=true; return end
+            read_at=o.frame()
+            log(('restore: the kept line read in a pass of its own: %.1f ms (round 21)'):format((clock()-t0)*1000))
+            return
+        end
+        if read_at~=nil and o.frame()==read_at then return end -- The dress tick's call in the same frame.
         local f=kept_fields()
         if #f==0 then restored=true; return end
         if paused() then return end
@@ -1246,6 +1260,16 @@ function Dress.new(o)
             plan,why=Dress.plan(choices,fits,mode,toggles())
         end
         if not plan then return done(true,'could not wear '..kept..' again: '..tostring(why)) end
+        -- Round 21 (run37a 19:18:42.22: 'restore 17.0' in a 20 ms pass, 'head: wear took 10.0 ms: capture 1.0, plan
+        -- 7.0', the plan's first read of the hair's parts in it): what the head part reads before a wear (head.prepare:
+        -- the hair's parts) goes a frame before the head pieces.
+        if o.frame and not head_read and not head_on and plan.head and #plan.head>0 and head.prepare then
+            head_read=true
+            pcall(head.prepare,plan.head)
+            log('restore: the head pieces\' parts read a frame before they are worn (round 21)')
+            stage_at=o.frame()
+            return
+        end
         -- Perf round 15 (run34: the restore's wear 19 ms, head 8 of it, with options 4 and colour 6 after it): the head
         -- pieces a frame before the body. apply's head.wear of the same list then changes nothing.
         if o.frame and not head_on and plan.head and #plan.head>0 then

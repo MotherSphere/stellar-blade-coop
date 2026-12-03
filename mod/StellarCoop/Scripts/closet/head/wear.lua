@@ -810,6 +810,13 @@ function Head.new(o)
         if changed then applied=applied+1 end
         return true
     end
+    -- Round 21 (run37a 19:18:42.22: 'plan 7.0' in the restore's head frame): what a wear of choices reads before it plans
+    -- (the hair's parts, closet/head/parts.lua), read now so a wear at a later frame plans with it in memory.
+    function self.prepare(choices)
+        for _,c in ipairs(choices or {}) do
+            if c.slot=='Hair' and read_parts then pcall(read_parts,c.fit) end
+        end
+    end
 
     -- The component(s) wearing fit (a stock ponytail following that hair among them) put on again: its materials only
     -- while its mesh shows.

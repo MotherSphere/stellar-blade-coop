@@ -1507,6 +1507,13 @@ local tests = {
         eq(count, 1, 'said once: ' .. table.concat(w.logs, ' / '))
         eq(w.head.eyes_locked(), true, 'the worn face is not hers')
     end,
+    -- Round 21 (run37a 19:18:42.22: 'plan 7.0' in the restore's head frame, the hair's parts read in it): prepare reads
+    -- the parts of a list's hair (read_parts) for a wear at a later frame; no other slot is read, nothing is worn.
+    prepare_reads_the_hairs_parts = function()
+        local w = world()
+        w.head.prepare({hair('p.hair'), {fit = 'SB.Eyes_Own', slot = 'Eyes'}})
+        same(w.reads, {'p.hair'}, 'the hair alone') eq(#calls, 0, 'no engine call')
+    end,
 }
 
 run('head_wear_test', tests)

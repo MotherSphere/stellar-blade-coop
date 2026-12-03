@@ -1451,6 +1451,9 @@ local tests = {
             local function a_frame() frame = frame + 1; d2.restore(); d2.tick() end
             local worn = 'restore from coop-closet.txt: worn again'
             a_frame()
+            eq(steps, 0, 'round 21: the kept line read in a frame of its own, both calls of the frame')
+            ok(logged(w, 'restore: the kept line read in a pass of its own: '))
+            a_frame()
             eq(steps, 2, 'the preload ended') eq(#h.restored, 0, 'nothing else in its frame')
             a_frame()
             eq(#h.restored, 1, "her leftovers and the head part's restore") eq(#h.worn, heads, 'no head piece yet')
@@ -1473,6 +1476,27 @@ local tests = {
             ok(not d2.held(), 'the paint layers at the frame after')
         end)
     end,
+    -- Round 21 (run37a 19:18:42.22: 'restore 17.0' in a 20 ms pass, the head wear's plan 7 ms of it with the hair's
+    -- parts read): a head part with prepare reads what its wear plans with a frame before the head pieces.
+    a_restore_prepares_the_head_pieces_a_frame_before_they_are_worn = function()
+        with_head(function(w, h, d)
+            assert(d.wear({{fit = 'p.suit'}, {fit = 'h.hair'}}))
+            local prepared, heads, frame = {}, #h.worn, 0
+            h.prepare = function(list) prepared[#prepared + 1] = list end
+            local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
+                clock = function() return w.now end, head = h, frame = function() return frame end})
+            local function a_frame() frame = frame + 1; d2.restore(); d2.tick() end
+            a_frame() a_frame() -- The kept line, then her leftovers.
+            eq(#prepared, 0) eq(#h.worn, heads)
+            a_frame()
+            eq(#prepared, 1, 'prepared') eq(prepared[1][1].fit, 'h.hair', 'with the head pieces')
+            eq(#h.worn, heads, 'no head piece in its frame') ok(d2.held(), 'the paint layers wait')
+            ok(logged(w, "restore: the head pieces' parts read a frame before they are worn (round 21)"))
+            a_frame()
+            eq(#h.worn, heads + 1, 'the head pieces at the next frame') eq(#prepared, 1, 'prepared once')
+            h.prepare = nil
+        end)
+    end,
     -- Review of round 16: a coop closet off between the restore's head-pieces frame and its body frame gives the head
     -- pieces back; the body is never worn after it.
     an_off_between_the_restore_head_and_body_frames_gives_the_head_back = function()
@@ -1482,7 +1506,7 @@ local tests = {
             local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
                 clock = function() return w.now end, head = h, frame = function() return frame end})
             local function a_frame() frame = frame + 1; d2.restore(); d2.tick() end
-            a_frame() a_frame()
+            a_frame() a_frame() a_frame() -- Round 21: the kept line's read first.
             eq(#h.worn, heads + 1, 'the head pieces worn') eq(w.eve.Mesh.SkeletalMesh.path, OWN, 'the body not yet')
             local back = h.gave_back
             assert(d2.off())
@@ -1501,7 +1525,7 @@ local tests = {
                 local d2 = w.Dress.new({log = function(m) w.log[#w.log + 1] = m end, store = w.store,
                     clock = function() return w.now end, head = h, frame = function() return frame end})
                 local function a_frame() frame = frame + 1; d2.restore(); d2.tick() end
-                a_frame() a_frame() a_frame()
+                a_frame() a_frame() a_frame() a_frame() -- Round 21: the kept line's read first.
                 eq(w.eve.Mesh.SkeletalMesh.path, OWN, how .. ': the body not yet') ok(d2.worn(), how .. ': its state set')
                 if how == 'off' then
                     assert(d2.off())
