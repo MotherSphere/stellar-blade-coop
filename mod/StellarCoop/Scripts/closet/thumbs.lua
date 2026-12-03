@@ -114,7 +114,7 @@ Thumbs.MAKE_LAST='last.png'
 -- B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms: 3 captures at 1920x1080, last.png
 -- written as a 1080p PNG, a pixel read on the 1080p target): make captures once into a view only as big as the square
 -- needs (view_size). The square is drawn MAKE_WAIT ticks later (tick), when the capture has rendered, so the export's
--- flush does not wait for it on the press's frame; it is written at the tick after its draw (task A).
+-- flush does not wait for it on the press's frame; it is written at the tick after its draw (perf round 16).
 Thumbs.VIEW_SS=2 -- Capture pixels per pixel of the drawn square, each way: the draw filters 2x2 into 1.
 Thumbs.MAKE_WAIT=3 -- Ticks from the capture to the square's draw (its export: the tick after).
 -- The full view's size, 16:9 in steps of 16 by 9 and at most VIEW_W x VIEW_H, whose crop (Thumbs.crop) holds VIEW_SS
@@ -490,7 +490,7 @@ local function frame_failed(why)
         ..frame.n..' framed before)\n')
     return nil,why
 end
--- Task A (run34: Take picture's tick 18-23 ms, the square's draw and its PNG export in one tick): a frame in two
+-- Perf round 16 (run34: Take picture's tick 18-23 ms, the square's draw and its PNG export in one tick): a frame in two
 -- halves a caller may run in two ticks. frame_draw draws tex into the kept square target and holds it (frame.held):
 -- ensure_framed and frame_warm wait until frame_export wrote it. crop (Make preview, B30): {x, y, w, h} the part of
 -- tex drawn, as UV (Thumbs.crop); nil the whole texture. true, or nil and why.
@@ -508,11 +508,12 @@ end
 -- The held square written to dest_dir\dest_name (ExportRenderTarget). Read in Ghidra (build 26123051): its impl
 -- FUN_1442b04f0 writes PNG through FUN_144267590 (CALL at 0x1442b152e), which reads the pixels with FUN_144265e30
 -- (CALL at 0x144267605) then compresses them (ImageWrapper, GetCompressed(100) at 0x1442676f1). FUN_144265e30 calls
--- ReadPixels FUN_14461d020 (CALL at 0x144265fc2): its command FUN_14461d230 (CALL at 0x14461d1a7) runs a scope named
--- 'FlushRHIThreadTotal' (0x14592a638, LEA at 0x14461d27b), then reads the surface through GDynamicRHI's vtable +0x310
--- (CALL at 0x14461d2f8); then FUN_143a042c0 (CALL at 0x14461d1ae) begins a render fence (FUN_143a038f0). The game
--- thread waits in that one call: it cannot be split in Lua. The file, nil, the frame's s (draw and export), its parts,
--- the export's s; or nil and why.
+-- ReadPixels FUN_14461d020 (CALL at 0x144265fc2). ReadPixels runs its command FUN_14461d230 inline (CALL at
+-- 0x14461d1a7) or enqueues it for the render thread (FUN_144647480 at 0x14461d1cd, FUN_1431b9100 at 0x14461d20f).
+-- Both paths then wait in FUN_143a042c0(0) (CALL at 0x14461d1ae), which begins a render fence (FUN_143a038f0). The
+-- command runs a scope named 'FlushRHIThreadTotal' (0x14592a638, LEA at 0x14461d27b), then reads the surface through
+-- GDynamicRHI's vtable +0x310 (CALL at 0x14461d2f8). The game thread waits in that one call: it cannot be split in
+-- Lua. The file, nil, the frame's s (draw and export), its parts, the export's s; or nil and why.
 function Thumbs.frame_export(dest_dir, dest_name)
     local h=frame.held
     frame.held=nil
@@ -562,7 +563,7 @@ function Thumbs.frame_texture(world, tex, dest_dir, dest_name, crop)
     return Thumbs.frame_export(dest_dir,dest_name)
 end
 function Thumbs.framing_off() return frame.off end
--- A square drawn by frame_draw waits for its export (task A); frame_drop lets it go unwritten (coop off).
+-- A square drawn by frame_draw waits for its export (perf round 16); frame_drop lets it go unwritten (coop off).
 function Thumbs.framing_held() return frame.held~=nil end
 function Thumbs.frame_drop() frame.held=nil end
 
@@ -1022,9 +1023,9 @@ function Thumbs.new(o)
         end
     end
     -- Make preview's second part, MAKE_WAIT ticks after its capture: the guide square drawn from it into the kept
-    -- target (Thumbs.frame_draw). Task A (run34: draw 9 ms and export 11-21 ms in one tick of 18-23 ms): the export
-    -- waits for the next tick (finish_make). Run35c review: drawn only while the capture is still the one spawned
-    -- (U.valid passes on a pointer whose object went; its full name then differs).
+    -- target (Thumbs.frame_draw). Perf round 16 (run34: draw 9 ms and export 11-21 ms in one tick of 18-23 ms): the
+    -- export waits for the next tick (finish_make). Run35c review: drawn only while the capture is still the one
+    -- spawned (U.valid passes on a pointer whose object went; its full name then differs).
     local function draw_make()
         local p=pending
         local t0=clock()
@@ -1057,15 +1058,18 @@ function Thumbs.new(o)
         local p=pending
         pending=nil
         local t0=clock()
-        local file
+        local file,export,last_s=nil,0,0
         local ran,why=pcall(function()
             if not same(p.a,p.path) then
                 Thumbs.frame_drop()
                 error('the capture went before its export',0)
             end
-            local made,err=Thumbs.frame_export(Thumbs.framed_folder(o.folder),Thumbs.key(p.fit)..'.png')
+            local t1=clock()
+            local made,err,_,_,alone=Thumbs.frame_export(Thumbs.framed_folder(o.folder),Thumbs.key(p.fit)..'.png')
+            export=tonumber(alone) or clock()-t1
             file=made or error(tostring(err),0)
             if Debug.on then
+                local t2=clock()
                 local dir=o.folder..'\\'..Thumbs.DIR..'\\'..Thumbs.MAKE_VIEW
                 local last=dir..'\\'..Thumbs.MAKE_LAST
                 find(RENDER):ExportRenderTarget(p.world,p.rt,dir,Thumbs.MAKE_LAST)
@@ -1074,18 +1078,21 @@ function Thumbs.new(o)
                     find(RENDER):ExportRenderTarget(p.world,p.rt,dir,Thumbs.MAKE_LAST)
                 end
                 if not fs.exists(last) then log('closet thumbs: '..last..' not written') end
+                last_s=clock()-t2
             end
         end)
         if not ran then return make_failed(p,why) end
         drop(p)
+        local t3=clock()
         if not fs.write(Thumbs.made_file(o.folder,p.fit),'make') then
             log('closet thumbs: '..p.fit..' mark not written')
         end
-        local export=clock()-t0
-        -- B35's check: the press's game-thread time in its three ticks; task A: the export alone.
-        log(('%s; took %.0f ms on the game thread (press %.0f, draw %.0f, export %.0f, %d ticks apart); %s\\%s %s')
-            :format(p.line,(p.press+p.draw+export)*1000,p.press*1000,p.draw*1000,export*1000,p.ticks,
-            Thumbs.MAKE_VIEW,Thumbs.MAKE_LAST,
+        local mark_s=clock()-t3
+        -- B35's check: the press's game-thread time in its three ticks. Round 16 review: the export is frame_export's
+        -- own figure; last.png and the mark have theirs.
+        log(('%s; took %.0f ms on the game thread (press %.0f, draw %.0f, export %.0f, last.png %.0f, mark %.0f, %d '
+            ..'ticks apart); %s\\%s %s'):format(p.line,(p.press+p.draw+clock()-t0)*1000,p.press*1000,p.draw*1000,
+            export*1000,last_s*1000,mark_s*1000,p.ticks,Thumbs.MAKE_VIEW,Thumbs.MAKE_LAST,
             Debug.on and 'written (coop closet debug on)' or 'off (coop closet debug on writes it)'))
         log(p.view)
         log(p.look)

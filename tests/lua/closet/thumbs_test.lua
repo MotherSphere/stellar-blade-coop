@@ -166,8 +166,8 @@ local function cache(r, id)
     r.stamps[Thumbs.folder('M', id) .. '\\stamp.txt'] = Thumbs.stamp(Fits.get(id))
 end
 
--- Make preview's two frame halves (task A) faked: fn(world, tex, dir, name, crop) answers the export; draws lists
--- each draw {world, tex, crop}. Returns the function that puts the real ones back.
+-- Make preview's two frame halves (perf round 16) faked: fn(world, tex, dir, name, crop) answers the export; draws
+-- lists each draw {world, tex, crop}. Returns the function that puts the real ones back.
 local function fake_frame(fn, draws)
     local draw, export = Thumbs.frame_draw, Thumbs.frame_export
     local held
@@ -671,9 +671,9 @@ local tests = {
     -- FieldOfView), then the box cropped from it by UV into the fit's square icon; the capture and its target go; the
     -- read back logged. B35 (game check of f629afd4: Take picture stalled the game 904 to 2357 ms): one capture into
     -- a view only as big as the square needs; the square is drawn MAKE_WAIT ticks later and written at the tick after
-    -- (task A, run34: draw and export in one tick of 18-23 ms), done(true, file) at the tick after its export (review
-    -- of 7b2611da: the answer's icon import and reicons 2 ms over the export); no pixel read and no last.png
-    -- (coop closet debug off); the press's time logged with its draw and its export apart.
+    -- (perf round 16, run34: draw and export in one tick of 18-23 ms), done(true, file) at the tick after its export
+    -- (review of 7b2611da: the answer's icon import and reicons 2 ms over the export); no pixel read and no last.png
+    -- (coop closet debug off); the press's time logged with its draw, its export, last.png and the mark apart.
     make_crops_the_box_from_the_full_view = function()
         local r = game({no_dirs = true})
         local framed, draws = {}, {}
@@ -696,10 +696,10 @@ local tests = {
         for i = 1, Thumbs.MAKE_WAIT - 1 do r.thumbs.tick() end
         eq(#draws, 0, 'not drawn before MAKE_WAIT ticks') eq(#named(r, 'release'), 0, 'the target kept meanwhile')
         r.thumbs.tick()
-        eq(#draws, 1, 'drawn at MAKE_WAIT ticks') eq(#framed, 0, 'task A: not written in the tick of its draw')
+        eq(#draws, 1, 'drawn at MAKE_WAIT ticks') eq(#framed, 0, 'perf round 16: not written in the tick of its draw')
         eq(#answers, 0, 'no answer yet') eq(#named(r, 'release'), 0, 'the capture kept until its export')
         r.thumbs.tick()
-        eq(#draws, 1, 'task A: no draw in the tick of its export')
+        eq(#draws, 1, 'perf round 16: no draw in the tick of its export')
         eq(#named(r, 'export'), 0, 'no last.png') eq(#named(r, 'mkdir'), 0) eq(#named(r, 'pixel'), 0, 'no pixel read')
         eq(#framed, 1, 'framed once') eq(framed[1][1], r.rt, 'from the full view')
         same(framed[1][4], Thumbs.crop(box), 'the guide square cropped by UV')
@@ -711,7 +711,8 @@ local tests = {
             .. '29.9; asked 300.0 0.0 100.0, pitch -3.0 yaw 180.0 roll 0.0, fov 29.9; controller camera ? fov ?', 1,
             true), r.log[#r.log - 1])
         ok(r.log[#r.log - 2]:find('uv 0.396 0.000 0.562 1.000 of a 736x414 view; took 0 ms on the game thread (press '
-            .. '0, draw 0, export 0, 4 ticks apart); make-view\\last.png off (coop closet debug on writes it)', 1, true),
+            .. '0, draw 0, export 0, last.png 0, mark 0, 4 ticks apart); make-view\\last.png off (coop closet debug on '
+            .. 'writes it)', 1, true),
             r.log[#r.log - 2])
         ok(r.log[#r.log]:find('preview look: 1 capture, camera cut true, warm-up none; no camera; capture weight nil',
             1, true), r.log[#r.log])
@@ -753,8 +754,8 @@ local tests = {
     -- B35: last.png only while coop closet debug is on (closet/debug.lua), its folder made when the export did not
     -- make it; a second Make preview waits for the first's export; coop off drops a capture not yet written; a
     -- capture gone before its draw (a map change) answers false.
-    -- Task A: coop off between the square's draw and its export lets the held square go (Thumbs.frame_drop); a canvas
-    -- warm-up due while a square is held waits for the tick after its export.
+    -- Perf round 16: coop off between the square's draw and its export lets the held square go (Thumbs.frame_drop); a
+    -- canvas warm-up due while a square is held waits for the tick after its export.
     make_lets_a_held_square_go_at_coop_off = function()
         local r = game()
         local drop, held = Thumbs.frame_drop, Thumbs.framing_held
@@ -840,6 +841,21 @@ local tests = {
         restore()
         Thumbs.frame_drop = drop
         if not good then error(why, 0) end
+    end,
+    -- Round 16 review: the 'preview made' line's export is frame_export's own figure (its fifth value), not the
+    -- third part's whole time.
+    make_logs_the_export_alone = function()
+        local r = game()
+        local restore = fake_frame(function(_, _, dir, name)
+            r.t = r.t + 0.020
+            return dir .. '\\' .. name, nil, 0.020, 'parts', 0.015
+        end)
+        local shot = {at = {X = 300, Y = 0, Z = 100}, look = {X = 0, Y = 0, Z = 100}, tanv = 0.15, fov = 29.9}
+        ok(r.thumbs.make(MAID, shot, {x = 1520, y = 0, s = 2160}))
+        for _ = 1, Thumbs.MAKE_WAIT + 1 do r.thumbs.tick() end
+        restore()
+        ok(logged(r, 'took 20 ms on the game thread (press 0, draw 0, export 15, last.png 0, mark 0, 4 ticks apart)'),
+            r.log[#r.log - 2])
     end,
     make_keeps_last_png_behind_the_debug_switch = function()
         local Debug = require('closet.debug')
@@ -1282,7 +1298,7 @@ local tests = {
         eq(again, nil) ok(tostring(why):find('5 parameters', 1, true), tostring(why))
         ok(off, 'a failed warm-up turns framing off')
     end,
-    -- Task A (run34: Take picture's tick 18-23 ms, 'draw 9 ms, export 11 ms' in one tick): frame_draw draws the
+    -- Perf round 16 (run34: Take picture's tick 18-23 ms, 'draw 9 ms, export 11 ms' in one tick): frame_draw draws the
     -- square into the kept target and writes nothing; it holds the target: a pack icon's frame waits ('later', no
     -- engine call) and the canvas warm-up says 'held'. frame_export reads the centre pixel (once a Lua load) and
     -- writes it, its time apart. frame_drop lets a held square go.
