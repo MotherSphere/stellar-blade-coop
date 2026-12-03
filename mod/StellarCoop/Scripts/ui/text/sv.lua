@@ -598,7 +598,7 @@ return {
         wear_on='Ta först av coop wear-dräkten: coop wear off suit.',
         cutscene='Vänta tills mellansekvensen är slut och försök igen.',no_eve='EVE är inte i världen än.',
         missing='%s saknas på den här datorn.',failed='EVE kunde inte spela som %s.',
-        no_link='coop character behöver Steam-anslutningen.',use='Användning: coop character [namn|off|list]',
+        no_link='coop character behöver Steam-anslutningen.',use='Användning: coop character [namn [mix]|off|list]',
         closet_aside='Stellar Closet-utseendet är undanlagt. coop character off tar tillbaka det.',
         closet_back='Stellar Closet-utseendet är tillbaka.',
         closet_lost='Stellar Closet-utseendet kunde inte komma tillbaka nu. coop character off försöker igen.',

@@ -538,7 +538,7 @@ return {
         none='선택된 캐릭터가 없습니다.',list='캐릭터: %s',wear_on='먼저 coop wear 슈트를 벗으세요: coop wear off suit',
         cutscene='컷신이 끝난 뒤 다시 시도하세요.',no_eve='EVE가 아직 월드에 없습니다.',missing='이 PC에 %s이(가) 없습니다.',
         failed='EVE가 %s(으)로 플레이할 수 없었습니다.',no_link='coop character는 Steam 연결이 필요합니다.',
-        use='사용법: coop character [이름|off|list]',closet_aside='Stellar Closet 룩을 잠시 해제했습니다. coop character off로 돌아옵니다.',
+        use='사용법: coop character [이름 [mix]|off|list]',closet_aside='Stellar Closet 룩을 잠시 해제했습니다. coop character off로 돌아옵니다.',
         closet_back='Stellar Closet 룩이 돌아왔습니다.',
         closet_lost='지금은 Stellar Closet 룩을 되돌리지 못했습니다. coop character off로 다시 시도합니다.',
         closet_stuck='Stellar Closet 룩을 해제하지 못했습니다. 먼저 coop closet off를 사용하세요.',said='%s'},

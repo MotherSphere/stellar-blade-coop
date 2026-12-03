@@ -44,7 +44,7 @@ function Front.new(o)
         return why
     end
     function self.character(sub,extra)
-        local row=extra==nil and sub~=nil and Roster.get(sub)
+        local row=(extra==nil or extra=='mix') and sub~=nil and Roster.get(sub)
         local took,why=nil,nil
         if row and o.aside and o.wear then took,why=o.aside.take() end
         if took==false then

@@ -612,7 +612,7 @@ return {
         wear_on='Doe eerst het coop wear-pak uit: coop wear off suit.',
         cutscene='Wacht tot de tussenscène voorbij is en probeer het opnieuw.',no_eve='EVE is nog niet in de wereld.',
         missing='%s ontbreekt op deze pc.',failed='EVE kon niet als %s spelen.',
-        no_link='coop character heeft de Steam-verbinding nodig.',use='Gebruik: coop character [naam|off|list]',
+        no_link='coop character heeft de Steam-verbinding nodig.',use='Gebruik: coop character [naam [mix]|off|list]',
         closet_aside='De Stellar Closet-look is opzijgezet. coop character off brengt hem terug.',
         closet_back='De Stellar Closet-look is terug.',
         closet_lost='De Stellar Closet-look kon nu niet terugkomen. coop character off probeert het opnieuw.',

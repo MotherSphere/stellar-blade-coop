@@ -43,6 +43,8 @@ local function component(name)
     function c:SetSkeletalMesh(m,reset) assert(reset==true); self.SkeletalMesh=m; self.sets=self.sets+1 end
     function c:SetPhysicsAsset(p,reinit) assert(reinit==true); self.PhysicsAssetOverride=p end
     function c:SetHiddenInGame(h,children) assert(children==false); self.bHiddenInGame=h end
+    c.OverrideMaterials={}
+    function c:SetMaterial(i,m) self.OverrideMaterials[i+1]=m or false end
     return c
 end
 local real_timing=false
@@ -110,7 +112,7 @@ local ok,line=w.c.put('tachy')
 assert(ok and line=="EVE plays as Tachy. coop character off gives her own look back.",line)
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==nil,'Tachy has no physics asset of her own: none set')
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001',tostring(w.file))
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t\t001\t',tostring(w.file))
 assert(w.c.worn()=='tachy')
 ok,line=w.c.status()
 assert(ok and line=='coop character: tachy, worn',line)
@@ -138,7 +140,7 @@ ok,line=w.c.put('tachy')
 assert(ok,line)
 wears(w,TACHY)
 assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[OWN_PHYSICS],"EVE's physics asset back under Tachy")
-assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101',tostring(w.file))
+assert(w.file=='tachy\t'..OWN..'\t'..FACE..'\t'..OWN_PHYSICS..'\t101\t',tostring(w.file))
 w.c.off()
 assert(path(w.eve.Mesh)==OWN and path(w.eve.Mesh_Face)==FACE and w.eve.SBHair.bHiddenInGame==true
     and w.eve.SBPonytail.bHiddenInGame==false and w.eve.SBPonytailShort.bHiddenInGame==true,'Exactly as kept')
@@ -585,4 +587,25 @@ FName=FName or function(x) return x end
 ok,line=w.c.put('tachy')
 assert(ok and helper_calls==1,'A mod pak asset loads through GetAsset: '..tostring(line))
 wears(w,TACHY)
+
+-- A suit whose materials are overrides on the body (the TypeB variants): plain Tachy wears her own materials (the
+-- overrides off), off gives the suit's back; coop character tachy mix keeps them on her body and in the file.
+w=world()
+local TYPEB=obj('/Game/Art/Character/PC/CH_P_EVE_46/Materials/MI_TypeB.MI_TypeB')
+w.eve.Mesh.OverrideMaterials={false,false,TYPEB} -- Slot 2; a TArray holds empty slots, never holes.
+ok,line=w.c.put('tachy')
+assert(ok and not w.eve.Mesh.OverrideMaterials[3],'Plain: the suit override is off Tachy')
+assert(count(w,'1 suit material override(s) taken off')==1)
+ok,line=w.c.off()
+assert(ok and w.eve.Mesh.OverrideMaterials[3]==TYPEB,'off gives the suit override back')
+ok,line=w.c.put('tachy',true)
+assert(ok and line=="EVE plays as Tachy in her suit's materials. coop character off gives her own look back.",line)
+assert(w.eve.Mesh.OverrideMaterials[3]==TYPEB and w.file:sub(-4)=='\tmix','mix: the override stays, saved')
+ok,line=w.c.status()
+assert(line=='coop character: tachy mix, worn',line)
+w.c=w.new() -- A Lua reload: the mix comes back from the file.
+ok,line=w.c.status()
+assert(line:find('^coop character: tachy mix'),line)
+ok,line=w.c.off()
+assert(ok and w.eve.Mesh.OverrideMaterials[3]==TYPEB and w.file==nil)
 print('characters_wear_test ok')

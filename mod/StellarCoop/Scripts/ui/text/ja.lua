@@ -536,7 +536,7 @@ return {
     characters={on='%sになりました。coop character off でEVEに戻ります。',off='%sを解除しました。EVEの見た目に戻りました。',none='キャラクターは選ばれていません。',
         list='キャラクター: %s',wear_on='先に coop wear のスーツを外してください: coop wear off suit',cutscene='カットシーンが終わってから、もう一度試してください。',
         no_eve='EVEはまだワールドにいません。',missing='%sがこのPCにありません。',failed='EVEは%sになれませんでした。',
-        no_link='coop character にはSteam接続が必要です。',use='使い方: coop character [名前|off|list]',
+        no_link='coop character にはSteam接続が必要です。',use='使い方: coop character [名前 [mix]|off|list]',
         closet_aside='Stellar Closetの見た目を一時的に外しました。coop character off で戻ります。',closet_back='Stellar Closetの見た目が戻りました。',
         closet_lost='Stellar Closetの見た目を今は戻せませんでした。coop character off でもう一度試します。',
         closet_stuck='Stellar Closetの見た目を外せませんでした。先に coop closet off を使ってください。',said='%s'},

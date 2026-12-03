@@ -628,7 +628,7 @@ return {
         list='Personaggi: %s.',wear_on='Togli prima la tuta di coop wear: coop wear off suit.',
         cutscene='Attendi la fine della scena, poi riprova.',no_eve='EVE non è ancora nel mondo.',
         missing='%s manca su questo PC.',failed='EVE non ha potuto giocare come %s.',
-        no_link='coop character richiede il collegamento Steam.',use='Uso: coop character [nome|off|list]',
+        no_link='coop character richiede il collegamento Steam.',use='Uso: coop character [nome [mix]|off|list]',
         closet_aside='Il look di Stellar Closet è messo da parte. coop character off lo riporta.',
         closet_back='Il look di Stellar Closet è tornato.',
         closet_lost='Il look di Stellar Closet non è potuto tornare ora. coop character off riprova.',

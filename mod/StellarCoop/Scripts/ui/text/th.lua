@@ -560,7 +560,7 @@ return {
         off='ยกเลิก %s แล้ว EVE กลับเป็นลุคเดิม',none='ไม่ได้ใช้ตัวละครใด',list='ตัวละคร: %s',
         wear_on='ถอดชุด coop wear ก่อน: coop wear off suit',cutscene='รอให้คัตซีนจบ แล้วลองอีกครั้ง',
         no_eve='EVE ยังไม่อยู่ในโลก',missing='ไม่มี %s ในพีซีนี้',failed='EVE เล่นเป็น %s ไม่ได้',
-        no_link='coop character ต้องใช้การเชื่อมต่อ Steam',use='วิธีใช้: coop character [ชื่อ|off|list]',
+        no_link='coop character ต้องใช้การเชื่อมต่อ Steam',use='วิธีใช้: coop character [ชื่อ [mix]|off|list]',
         closet_aside='พักลุค Stellar Closet ไว้ก่อน coop character off จะนำกลับมา',
         closet_back='ลุค Stellar Closet กลับมาแล้ว',
         closet_lost='นำลุค Stellar Closet กลับมาตอนนี้ไม่ได้ coop character off จะลองอีกครั้ง',

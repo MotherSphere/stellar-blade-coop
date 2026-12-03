@@ -483,7 +483,7 @@ return {
     -- The Xion lift (world/xionlift/lift.lua): its notices.
     characters={on='已切换为%s。coop character off 可换回 EVE。',off='已取消%s。EVE 恢复原本外观。',none='没有使用任何角色。',list='角色：%s',
         wear_on='请先脱下 coop wear 服装：coop wear off suit',cutscene='请等过场动画结束后再试。',no_eve='EVE 尚未进入世界。',missing='此电脑缺少%s。',
-        failed='EVE 无法扮演%s。',no_link='coop character 需要 Steam 连接。',use='用法：coop character [名称|off|list]',
+        failed='EVE 无法扮演%s。',no_link='coop character 需要 Steam 连接。',use='用法：coop character [名称 [mix]|off|list]',
         closet_aside='Stellar Closet 外观已暂时收起。coop character off 会恢复它。',closet_back='Stellar Closet 外观已恢复。',
         closet_lost='Stellar Closet 外观暂时无法恢复。coop character off 会再试一次。',
         closet_stuck='无法收起 Stellar Closet 外观。请先使用 coop closet off。',said='%s'},

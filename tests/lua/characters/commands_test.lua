@@ -8,7 +8,7 @@
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local Commands=require('characters.commands')
 local Roster=require('characters.roster')
-local USE='Use: coop character [<name>|off|list]'
+local USE='Use: coop character [<name> [mix]|off|list]'
 assert(Roster.list[1]=='tachy' and Roster.list[2]=='raven' and Roster.list[3]=='kaya','The roster: tachy, raven, kaya')
 -- Kaya is rebuilt on EVE's skeleton in SBO's pak, keeps her own size and hides EVE's hair (hers is in her body).
 local kaya=Roster.get('kaya')
@@ -22,7 +22,7 @@ for _,id in ipairs(Roster.list) do
 end
 assert(Roster.get('nobody')==nil,'An unknown id has no row')
 local calls={}
-local Cmd=Commands.new({wear={put=function(id) calls[#calls+1]='put '..id; return true,'put '..id end,
+local Cmd=Commands.new({wear={put=function(id,mix) calls[#calls+1]='put '..id..(mix and ' mix' or ''); return true,'put '..id end,
     off=function() calls[#calls+1]='off'; return true,'off' end,
     status=function() calls[#calls+1]='status'; return true,'status' end}})
 for i,w in ipairs({{'tachy','put tachy'},{'raven','put raven'},{'off','off'},{'status','status'},{nil,'status'}}) do
@@ -35,6 +35,10 @@ for _,words in ipairs({{'nobody'},{'tachy','now'},{'off','now'},{'list','now'}})
 end
 local ok,line=Cmd.character('list')
 assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya)' and #calls==5,line)
+ok,line=Cmd.character('tachy','mix')
+assert(ok and calls[6]=='put tachy mix','mix reaches the wear')
+ok,line=Cmd.character('off','mix')
+assert(not ok and line==USE and #calls==6,'mix only follows a name')
 local bare=Commands.new({})
 ok,line=bare.character('list')
 assert(ok and line=='coop character: tachy (Tachy), raven (Raven), kaya (Kaya)',line)

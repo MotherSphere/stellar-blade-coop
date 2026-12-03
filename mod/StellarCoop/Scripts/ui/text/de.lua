@@ -636,7 +636,7 @@ return {
         cutscene='Warte, bis die Zwischensequenz endet. Versuch es dann erneut.',
         no_eve='EVE ist noch nicht in der Welt.',missing='%s fehlt auf diesem PC.',
         failed='EVE konnte nicht als %s spielen.',no_link='coop character braucht die Steam-Verbindung.',
-        use='Verwendung: coop character [Name|off|list]',
+        use='Verwendung: coop character [Name [mix]|off|list]',
         closet_aside='Der Stellar-Closet-Look ist beiseitegelegt. coop character off bringt ihn zurück.',
         closet_back='Der Stellar-Closet-Look ist zurück.',
         closet_lost='Der Stellar-Closet-Look konnte gerade nicht zurück. coop character off versucht es erneut.',

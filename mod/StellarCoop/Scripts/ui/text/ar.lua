@@ -583,7 +583,7 @@ return {
         none='لا توجد شخصية مفعّلة.',list='الشخصيات: %s.',wear_on='اخلع بدلة coop wear أولاً: coop wear off suit.',
         cutscene='انتظر نهاية المشهد ثم حاول مجدداً.',no_eve='EVE ليست في العالم بعد.',
         missing='%s غير موجودة على هذا الحاسوب.',failed='تعذّر على EVE اللعب بدور %s.',
-        no_link='يحتاج coop character إلى اتصال Steam.',use='الاستخدام: coop character [الاسم|off|list]',
+        no_link='يحتاج coop character إلى اتصال Steam.',use='الاستخدام: coop character [الاسم [mix]|off|list]',
         closet_aside='تم وضع مظهر Stellar Closet جانباً. الأمر coop character off يعيده.',
         closet_back='عاد مظهر Stellar Closet.',
         closet_lost='تعذّرت إعادة مظهر Stellar Closet الآن. الأمر coop character off يحاول مجدداً.',

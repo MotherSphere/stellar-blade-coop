@@ -619,7 +619,7 @@ return {
         wear_on='Riisu ensin coop wear -asu: coop wear off suit.',
         cutscene='Odota välianimaation loppuun. Yritä sitten uudelleen.',no_eve='EVE ei ole vielä maailmassa.',
         missing='%s puuttuu tältä PC:ltä.',failed='EVE ei voinut pelata hahmona %s.',
-        no_link='coop character tarvitsee Steam-yhteyden.',use='Käyttö: coop character [nimi|off|list]',
+        no_link='coop character tarvitsee Steam-yhteyden.',use='Käyttö: coop character [nimi [mix]|off|list]',
         closet_aside='Stellar Closet -tyyli on pantu sivuun. coop character off palauttaa sen.',
         closet_back='Stellar Closet -tyyli on palannut.',
         closet_lost='Stellar Closet -tyyli ei voinut palata nyt. coop character off yrittää uudelleen.',

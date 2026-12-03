@@ -21,7 +21,7 @@ local UE=require('UEHelpers')
 local U=require('core.unreal')
 local Roster=require('characters.roster')
 local Size=require('characters.size')
-local valid,text=U.valid,U.text
+local valid,text,each=U.valid,U.text,U.each
 local Wear={}
 Wear.HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
 Wear.FIGHT={puts=5,within=15}
@@ -59,9 +59,19 @@ local function parts()
     return {body=body,face=face,hairs=hairs}
 end
 -- EVE's look on p: {body=, face=, physics=<path or ''>, hidden={<hair name>=bool}}.
+-- The body's material overrides as the game set them for EVE's suit ({slot=<0-based>, mat=}): some suits (the TypeB
+-- variants) are overrides on the component. SetSkeletalMesh keeps them, so they would land on the character's slots by
+-- number (seen in game on 2026-12-03: Tachy's body wore CH_P_EVE_46_TypeB's materials). Objects, never written to the
+-- file: a dynamic instance has no path.
+local function overrides(c)
+    local out={}
+    pcall(function() each(c.OverrideMaterials,function(index,m) m=valid(m); if m then out[#out+1]={slot=index-1,mat=m} end end) end)
+    return out
+end
 local function read(p)
     local physics=valid(p.body.PhysicsAssetOverride)
-    local k={body=mesh_path(p.body),face=mesh_path(p.face),physics=physics and path_of(physics) or '',hidden={}}
+    local k={body=mesh_path(p.body),face=mesh_path(p.face),physics=physics and path_of(physics) or '',hidden={},
+        mats=overrides(p.body)}
     for n,c in pairs(p.hairs) do k.hidden[n]=c.bHiddenInGame==true end
     return k
 end
@@ -72,6 +82,7 @@ local function give_back(p,k,with_body)
     if with_body~=false then
         p.body:SetSkeletalMesh(assert(load(k.body),name_of(k.body)..' cannot be loaded'),true)
         p.body:SetPhysicsAsset(load(k.physics),true) -- nil clears the override: the body's own physics asset.
+        for _,o in ipairs(k.mats or {}) do if valid(o.mat) then p.body:SetMaterial(o.slot,o.mat) end end
     end
     p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
     for n,c in pairs(p.hairs) do c:SetHiddenInGame(k.hidden[n]==true,false) end
@@ -97,10 +108,11 @@ function Wear.new(o)
     local aside,foreign -- Why she is not on: 'cutscene', 'game' (foreign: the body it put) or 'outside'.
     local fights,stopped,restored={},false,false
     local seen,seen_at,grace=nil,0,0 -- The body path a new EVE shows, since when; the end of the grace after a re-put.
+    local mixed=false -- coop character <name> mix: EVE's suit overrides stay on the character's body.
     local function line(id,k)
         local bits={}
         for i,n in ipairs(Wear.HAIRS) do bits[i]=k.hidden[n] and '1' or '0' end
-        return table.concat({id,k.body or '',k.face or '',k.physics,table.concat(bits)},'\t')
+        return table.concat({id,k.body or '',k.face or '',k.physics,table.concat(bits),mixed and 'mix' or ''},'\t')
     end
     -- The file's id and kept look, once a Lua load.
     local function restore()
@@ -116,6 +128,7 @@ function Wear.new(o)
         end
         choice,kept=f[1],{body=f[2],face=f[3],physics=f[4] or '',hidden={}}
         for i,n in ipairs(Wear.HAIRS) do kept.hidden[n]=(f[5] or ''):sub(i,i)=='1' end
+        mixed=f[6]=='mix'
         log('coop-character.txt: '..choice..' goes on again once EVE is in the world')
     end
     local function theater()
@@ -153,6 +166,8 @@ function Wear.new(o)
         end
         local ok,e=pcall(function()
             p.body:SetSkeletalMesh(a.body,true)
+            -- Her own materials, unless mix: the suit's overrides off (k.mats, given back by give_back).
+            if not mixed then for _,o in ipairs(overrides(p.body)) do p.body:SetMaterial(o.slot,nil) end end
             p.face:SetSkeletalMesh(a.face,true)
             p.body:SetPhysicsAsset(a.physics or load(k.physics),true)
             for n,c in pairs(p.hairs) do c:SetHiddenInGame(row.hide_hair or k.hidden[n]==true,false) end
@@ -169,7 +184,8 @@ function Wear.new(o)
         choice,kept,at,aside,foreign=row.id,k,addr,nil,nil
         return true
     end
-    function self.put(id)
+    -- mix true: EVE's suit materials stay on the character's body (coop character <name> mix).
+    function self.put(id,mix)
         restore()
         local row=Roster.get(id)
         if not row then return false,'no character '..tostring(id) end
@@ -180,11 +196,15 @@ function Wear.new(o)
         if theater() then return false,'a cutscene plays: coop character works again after it' end
         local p=parts()
         if not p then return false,'no EVE in the world' end
+        local was_mixed=mixed
+        mixed=mix==true
         local ok,why=wear(p,row)
-        if not ok then log('put '..id..' refused: '..why); return false,why end
+        if not ok then mixed=was_mixed; log('put '..id..' refused: '..why); return false,why end
         stopped,fights=false,{}
-        log(string.format('put %s: %s, %s (was %s)',id,name_of(row.body),name_of(row.face),name_of(kept.body)))
-        return true,'EVE plays as '..row.name..'. coop character off gives her own look back.'
+        log(string.format('put %s%s: %s, %s (was %s, %d suit material override(s) %s)',id,mixed and ' mix' or '',
+            name_of(row.body),name_of(row.face),name_of(kept.body),#(kept.mats or {}),mixed and 'kept' or 'taken off'))
+        return true,'EVE plays as '..row.name..(mixed and ' in her suit\'s materials' or '')
+            ..'. coop character off gives her own look back.'
     end
     -- EVE's kept look back when her body still shows the character; the file goes once it is.
     function self.off()
@@ -201,7 +221,7 @@ function Wear.new(o)
         log('off '..choice..': '..said..'; '..unsized)
         if not ok then return false,row.name..' is off: EVE\'s own look not given back: '..tostring(why) end
         store.clear()
-        choice,kept,at,aside,foreign,stopped=nil,nil,nil,nil,nil,false
+        choice,kept,at,aside,foreign,stopped,mixed=nil,nil,nil,nil,nil,false,false
         if not sized then return false,row.name.." is off: EVE's own look is back; "..unsized end
         return true,row.name.." is off: EVE's own look is back."
     end
@@ -290,7 +310,7 @@ function Wear.new(o)
             or aside=='cutscene' and 'aside for a cutscene'
             or aside=='game' and 'aside while the game shows '..name_of(foreign)
             or aside=='outside' and 'aside until coop character '..choice or 'waiting for EVE in the world'
-        return true,'coop character: '..choice..', '..state
+        return true,'coop character: '..choice..(mixed and ' mix' or '')..', '..state
     end
     -- The id worn on EVE now, or nil.
     function self.worn() return at and choice or nil end

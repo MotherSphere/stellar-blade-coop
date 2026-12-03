@@ -607,7 +607,7 @@ return {
         wear_on='Сначала снимите костюм coop wear: coop wear off suit.',
         cutscene='Дождитесь конца заставки и попробуйте снова.',no_eve='EVE ещё нет в мире.',
         missing='%s нет на этом ПК.',failed='EVE не смогла играть за %s.',
-        no_link='coop character нужно подключение Steam.',use='Использование: coop character [имя|off|list]',
+        no_link='coop character нужно подключение Steam.',use='Использование: coop character [имя [mix]|off|list]',
         closet_aside='Образ Stellar Closet отложен. coop character off вернёт его.',
         closet_back='Образ Stellar Closet вернулся.',
         closet_lost='Образ Stellar Closet сейчас не удалось вернуть. coop character off попробует снова.',

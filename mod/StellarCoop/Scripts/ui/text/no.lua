@@ -604,7 +604,7 @@ return {
         wear_on='Ta av coop wear-drakten først: coop wear off suit.',
         cutscene='Vent til mellomsekvensen er over. Prøv så igjen.',no_eve='EVE er ikke i verden ennå.',
         missing='%s mangler på denne PC-en.',failed='EVE kunne ikke spille som %s.',
-        no_link='coop character trenger Steam-tilkoblingen.',use='Bruk: coop character [navn|off|list]',
+        no_link='coop character trenger Steam-tilkoblingen.',use='Bruk: coop character [navn [mix]|off|list]',
         closet_aside='Stellar Closet-utseendet er lagt til side. coop character off henter det tilbake.',
         closet_back='Stellar Closet-utseendet er tilbake.',
         closet_lost='Stellar Closet-utseendet kunne ikke komme tilbake nå. coop character off prøver igjen.',

@@ -613,7 +613,7 @@ return {
         wear_on='Önce coop wear kıyafetini çıkar: coop wear off suit.',
         cutscene='Ara sahnenin bitmesini bekle, sonra tekrar dene.',no_eve='EVE henüz dünyada değil.',
         missing='%s bu bilgisayarda yok.',failed='EVE, %s olarak oynayamadı.',
-        no_link='coop character için Steam bağlantısı gerekir.',use='Kullanım: coop character [ad|off|list]',
+        no_link='coop character için Steam bağlantısı gerekir.',use='Kullanım: coop character [ad [mix]|off|list]',
         closet_aside='Stellar Closet görünümü bir kenara alındı. coop character off onu geri getirir.',
         closet_back='Stellar Closet görünümü geri geldi.',
         closet_lost='Stellar Closet görünümü şu an geri gelemedi. coop character off yeniden dener.',
