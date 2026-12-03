@@ -84,6 +84,9 @@ return run('list', {
             local l, spy = make(p, {n = 10})
             eq(l.tick(), 'suit')
             eq(ours(p.lv), 0, 'the reads took the budget: no row in this tick') eq(l.filling(), true)
+            -- Review of ea93153b: a running fill stepped in a later tick counts that tick's reads too.
+            l.tick()
+            eq(ours(p.lv), 0, 'a later tick whose reads took the budget adds no row') eq(l.filling(), true)
             local steps = 0
             while l.filling() and steps < 20 do l.fill_step(); steps = steps + 1 end
             eq(ours(p.lv), 10, 'the frame steps add them')
