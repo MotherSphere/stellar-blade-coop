@@ -214,10 +214,13 @@ function Tiers.new(o)
         if not n then return false,'world tiers force takes 1, 2, 3 or boss' end
         return o.ask('tiers force '..n)
     end
-    -- {want: on|off, why: why off, native: the status word or nil, held: the native part's why while held}.
+    -- {want: on|off, why: why off, native: the status word or nil, held: the native part's why while held, save: this
+    -- save's setting, open: the seeds of the kills not paid yet}.
     function self.state()
+        local p=journal()
         return {want=want.on and 'on' or 'off',why=want.why,native=native and native.state,
-            held=native and native.state=='held' and native.why or nil}
+            held=native and native.state=='held' and native.why or nil,save=p and p.on() or false,
+            open=p and p.open() or 0}
     end
     -- coop tiers' line.
     function self.line()
