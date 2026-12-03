@@ -15,7 +15,7 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Colour 1\nitem=a
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
 -- f.refuse makes change refuse with that why and f.mark; f.fail makes every write fail; f.export=nil is Night
 -- Operation off. f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13).
--- f.norename makes every rename fail. f.raise: a value every read raises. f.busy: Night Operation's why while its
+-- f.norename makes every rename fail, f.noremove every remove. f.raise: a value every read raises. f.busy: Night Operation's why while its
 -- shop screen is open or its run is on. f.lobby: an SBO lobby record not closed.
 local function fake()
     local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
@@ -38,7 +38,12 @@ local function fake()
                 f.writes[p]=(f.writes[p] or 0)+1
                 return true
             end,
-            remove=function(p) f.files[p]=nil return true end,
+            remove=function(p)
+                if f.noremove then return nil,'denied',13 end
+                if f.files[p]==nil then return nil,p..': No such file or directory',2 end
+                f.files[p]=nil
+                return true
+            end,
             rename=function(a,b)
                 if f.norename then return nil,'denied' end
                 f.files[b],f.files[a]=f.files[a],nil
@@ -433,4 +438,56 @@ assert(ok==false and said=='an SBO lobby session is still open: quit to the titl
     and f.files[Q]==nil,said)
 f.lobby=false
 assert(f.e.request(1,'solo'))
+
+-- check: request's refusals without its write (coop sp start asks it before EVE leaves SBO Xion)
+f=fake()
+assert(f.e.check(1,'solo')==true and f.files[Q]==nil)
+for _,bad in ipairs({{0,'solo'},{7,'solo'},{2.5,'solo'},{1,'boss'},{1,nil}}) do
+    ok,said=f.e.check(bad[1],bad[2])
+    assert(ok==false and type(said)=='string' and f.files[Q]==nil,tostring(said))
+end
+f.busy='a Night Operation run is on'
+ok,said=f.e.check(1,'solo')
+assert(ok==false and said=='a Night Operation run is on',said)
+f.busy=nil
+f.lobby=true
+ok,said=f.e.check(1,'solo')
+assert(ok==false and said:find('SBO lobby session',1,true),said)
+f.lobby=false
+f.status='mod=x steamid=7656\n'
+ok,said=f.e.check(1,'solo')
+assert(ok==false and said=='Beta Seeds are paid and spent on a co-op save only',said)
+f.status='mod=x steamid=7656\nslot=coop index=2\n'
+f.files[R]=result()
+ok,said=f.e.check(1,'solo')
+assert(ok==false and said=='the last run is not paid yet' and f.files[Q]==nil,said)
+f.locked={[R]=true}
+ok,said=f.e.check(1,'solo')
+assert(ok==false and said:find('sbo-result.txt not read',1,true),said)
+
+-- requested: the request on disk read back; ended(run): sbo-result.txt's ended word for that run only
+f=fake()
+assert(f.e.requested()==nil)
+ok,run=f.e.request(4,'host')
+local rq=f.e.requested()
+assert(rq.run==run and rq.tier==4 and rq.role=='host' and rq.slot==2 and rq.steamid=='7656')
+f.files[Q]='version=1\nrun=x\n'
+assert(f.e.requested()==nil)
+assert(f.e.ended('r1')==nil)
+f.files[R]=result({ended='quit'})
+assert(f.e.ended('r1')=='quit' and f.e.ended('r2')==nil)
+f.files[R]='version=1\nrun=r1\n'
+assert(f.e.ended('r1')==nil)
+
+-- unrequest: coop-sp-request.txt and its .tmp removed; true once neither is there, false and why while one stays
+f=fake()
+assert(f.e.unrequest()==true)
+f.files[Q]='x' f.files[Q..'.tmp']='y'
+assert(f.e.unrequest()==true and f.files[Q]==nil and f.files[Q..'.tmp']==nil)
+f.files[Q]='x'
+f.noremove=true
+ok,said=f.e.unrequest()
+assert(ok==false and said=='coop-sp-request.txt not removed: denied' and f.files[Q]=='x',said)
+f.noremove=nil
+assert(f.e.unrequest()==true and f.files[Q]==nil)
 print('economy_test ok')

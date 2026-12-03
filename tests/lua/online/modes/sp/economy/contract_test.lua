@@ -75,4 +75,13 @@ assert(q:sub(1,10)=='version=1\n')
 local kv={}
 for a,b in q:gmatch('([^\n=]+)=([^\n]*)') do kv[a]=b end
 assert(kv.run=='r1' and kv.steamid=='7656' and kv.slot=='1' and kv.tier=='3' and kv.role=='guest')
+
+-- request: request_text's file read back; a bad or missing field gives nil and why
+local rq=assert(C.request(q))
+assert(rq.run=='r1' and rq.steamid=='7656' and rq.slot==1 and rq.tier==3 and rq.role=='guest')
+for _,b in ipairs({{'run','a b'},{'steamid','x'},{'slot','5'},{'tier','0'},{'role','boss'},{'version','2'}}) do
+    local v2,why=C.request((q:gsub(b[1]..'=[^\n]*',b[1]..'='..b[2])))
+    assert(v2==nil and type(why)=='string' and why~='',b[1])
+end
+assert(C.request((q:gsub('tier=[^\n]*\n','')))==nil and C.request(nil)==nil and C.request('')==nil)
 print('contract_test ok')

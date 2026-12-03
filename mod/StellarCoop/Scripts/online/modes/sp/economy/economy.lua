@@ -269,13 +269,10 @@ function Economy.new(o)
         return true,string.format('Survival Protocol: %s bought for %d Beta Seeds, %d left. It shows after a game '
             ..'restart.',of.name,of.price,total)
     end)
-    -- SP's run request for this save (tier 1 to 6; role solo, host or guest): true and its run id, or false and why.
-    -- Refused while sbo-result.txt holds a run of this save or of another save of this SteamID that the save's ledger
-    -- does not hold yet, or cannot be read or parsed, so SP never writes a new result over an unpaid one.
-    self.request=guard(function(tier,role)
+    -- request()'s refusals: this save's SteamID and index, or false and why.
+    local function ready(tier,role)
         if math.type(tier)~='integer' or tier<1 or tier>6 then return false,'the tier is a whole number from 1 to 6' end
         if not ROLE[role] then return false,'the role is solo, host or guest' end
-        shown=nil
         local nb=busy()
         if nb then return false,nb end
         -- The run's save, made while the lobby's record is not closed, is put back at the title (game/sbo.h
@@ -291,6 +288,21 @@ function Economy.new(o)
         if other and other.steamid==id and not listed(id,other.slot,other.run) then
             return false,'another save has an unpaid Survival Protocol run'
         end
+        return id,index
+    end
+    -- Whether request() would write now: true, or false and why. coop sp start asks it before EVE leaves SBO Xion.
+    self.check=guard(function(tier,role)
+        local id,why=ready(tier,role)
+        if not id then return false,why end
+        return true
+    end)
+    -- SP's run request for this save (tier 1 to 6; role solo, host or guest): true and its run id, or false and why.
+    -- Refused while sbo-result.txt holds a run of this save or of another save of this SteamID that the save's ledger
+    -- does not hold yet, or cannot be read or parsed, so SP never writes a new result over an unpaid one.
+    self.request=guard(function(tier,role)
+        shown=nil
+        local id,index=ready(tier,role)
+        if not id then return false,index end
         counter=counter+1
         local run=string.format('%s-%s-%d-%d',id,index,os.time(),counter)
         local text=Contract.request_text({run=run,steamid=id,slot=tonumber(index),tier=tier,role=role})
@@ -298,6 +310,28 @@ function Economy.new(o)
         o.log(string.format('request: run %s, tier %d, %s',run,tier,role))
         return true,run
     end)
+    -- The request on disk (economy/contract.lua's request), or nil: online/modes/sp/run/run.lua takes a run up with it
+    -- after a Lua reload.
+    function self.requested()
+        local text=o.folder and files.read(o.folder..'\\coop-sp-request.txt')
+        return text and Contract.request(text) or nil
+    end
+    -- How SP ended that run: sbo-result.txt's ended (clear, fail or quit) when the file holds that run, else nil.
+    function self.ended(run)
+        local text=o.sp_folder and files.read(o.sp_folder..'\\sbo-result.txt')
+        local r=text and Contract.result(text)
+        return r and r.run==run and r.ended or nil
+    end
+    -- coop-sp-request.txt and its .tmp removed: true once neither is on disk, or false and why. A request left there
+    -- arms SP at the next map load.
+    function self.unrequest()
+        if not o.folder then return true end
+        for _,p in ipairs({o.folder..'\\coop-sp-request.txt',o.folder..'\\coop-sp-request.txt.tmp'}) do
+            local gone,e,code=files.remove(p)
+            if not gone and code~=2 then return false,'coop-sp-request.txt not removed: '..tostring(e) end
+        end
+        return true
+    end
     return self
 end
 

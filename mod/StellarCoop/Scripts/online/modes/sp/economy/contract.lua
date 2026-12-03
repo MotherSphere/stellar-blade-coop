@@ -147,5 +147,18 @@ end
 function Contract.request_text(r)
     return string.format('version=1\nrun=%s\nsteamid=%s\nslot=%d\ntier=%d\nrole=%s\n',r.run,r.steamid,r.slot,r.tier,r.role)
 end
+-- request_text's file read back: {run, steamid, slot, tier, role}, or nil and why.
+function Contract.request(text)
+    local ls,why=lines(text)
+    if not ls then return nil,why end
+    local kv={}
+    for _,p in ipairs(ls) do kv[p[1]]=p[2] end
+    local r={run=word(kv.run),steamid=kv.steamid and kv.steamid:match('^%d+$'),slot=int(kv.slot,0,4),
+        tier=int(kv.tier,1,6),role=ROLE[kv.role] and kv.role}
+    for _,key in ipairs({'run','steamid','slot','tier','role'}) do
+        if r[key]==nil then return nil,'missing or bad '..key end
+    end
+    return r
+end
 
 return Contract
