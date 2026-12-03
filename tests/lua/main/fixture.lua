@@ -1087,6 +1087,8 @@ USAGE='Use: coop puppet | host [public|friends|invitation|closed] | invite | lis
     ..'scoreattack [status|pick <challenge>] | '
     ..'fish [status|start [<minutes>]|stop] | '
     ..'photohunt [start [<minutes>]|stop|try [<row> ...]|status] | '
+    ..'sp [status|host [public|friends|invitation|closed]|join|leave|invite|start <tier>|back|seeds|shop|buy <n|id>|pay] | '
+    ..'tiers [on|off|pay|force <1-3|boss>] | raid [status|list|go <tier>|leave|spot] | '
     ..'recruiter [off] | '
     ..'gift [send <item> [count]|take [n]] | '
     ..'race record <name>|cp|save [laps]|cancel|start <name>|quit|match [status|pick <track>] | '
