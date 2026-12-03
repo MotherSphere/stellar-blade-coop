@@ -2851,6 +2851,13 @@ function EquipPage.new(o)
                 if not fine or done then pace.warm,at=nil,t end
                 lap('warm')
             end
+            -- Perf round 20 (run36b 18:17:57: region passes of 16 to 18 ms, icon reads then a picture's import): a
+            -- region page's next icon, one a frame between two list reads (region.icon_step), after the wear above.
+            if on_region() and region.icon_step then
+                local fine,e=pcall(region.icon_step)
+                if not fine then why('icon step',"the region list's icon step: "..tostring(e)) end
+                if e then lap('region') end -- A read or a raise.
+            end
         end
         -- A build of our buttons runs one step a frame (closet/equip/buttons.lua Buttons.SPREAD), not one a list read.
         if up and pace.bt~=t and o.pause_page()==1 and buttons.building and buttons.building() then

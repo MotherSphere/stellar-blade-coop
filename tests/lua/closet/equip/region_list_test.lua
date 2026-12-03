@@ -1334,6 +1334,43 @@ return run('region_list', {
         until drawn or ticks > 30
         ok(drawn, 'drawn')
     end,
+    -- Perf round 20 (run36b 18:17:57: region passes of 16 to 18 ms; the icon reads ran 3 to 4 ms, then one more read
+    -- imported a preview picture for about 12 ms): a tick's reads after the first go on only while the tick is under
+    -- RegionList.ICONS s from its start (its own reads before the icons count); icon_step reads one icon a call
+    -- between ticks; the entries are made again at a tick once the drawn rows have theirs.
+    a_tick_reads_icons_for_its_budget_and_a_frame_one = function()
+        F.reset()
+        require('closet.debug').on = false
+        local p = F.page({})
+        local now, calls = 0, 0
+        local r, spy = make(p, {clock = function() return now end,
+            room = function() now = now + 0.0015; return true end, -- The tick's reads before its icons: 1.5 ms.
+            icon = function(row) calls = calls + 1; now = now + 0.0005; return "Texture2D'/G/" .. row.id .. "'" end})
+        local many = {}
+        for i = 1, 40 do many[i] = {id = 'r' .. i, text = 'R' .. i, fit = 'f' .. i} end
+        r.open('head', many)
+        eq(r.icon_step(), false, 'no icon before the first draw') eq(calls, 0)
+        r.tick()
+        eq(r.icon_step(), false, 'none while rows are put in (fill_step has the frame)')
+        calls = 0
+        while r.filling() do r.fill_step() end
+        r.open('head', many) -- Again, every row in at once.
+        while r.filling() do r.fill_step() end
+        r.tick()
+        eq(calls, 1, "the tick's reads took its budget: one icon")
+        for i = 1, 4 do eq(r.icon_step(), true) eq(calls, 1 + i, 'one icon a step') end
+        local regen = F.count('RegenerateAllEntries')
+        while calls < 12 do r.icon_step() end
+        r.tick()
+        eq(F.count('RegenerateAllEntries'), regen + 1, 'the drawn rows have their icons: made again at the tick')
+        while r.icon_step() do end
+        eq(calls, 24, 'two pages of icons') eq(r.icon_step(), false, 'none left in the window')
+        eq(calls, 24)
+        local said = 0
+        for _, m in ipairs(spy.logs) do if m:find('the frames between ticks one each (perf round 20)', 1, true) then
+            said = said + 1 end end
+        eq(said, 1, 'one line a Lua load')
+    end,
     -- Perf round 6 (run19: the Custom sort's open of 238 rows took 31 ms): the open puts in RegionList.CHUNK rows;
     -- fill_step puts in a chunk a frame, the selection kept. Review of 45e465d3: the open's row further down is put in
     -- by the ticks, a chunk each and no draw, and selected once in; no other row is selected meanwhile.

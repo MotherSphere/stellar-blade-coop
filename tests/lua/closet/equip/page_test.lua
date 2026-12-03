@@ -506,6 +506,26 @@ return run('page', {
         eq(R.left, 0, 'all in') eq(R.filling(), false)
         EquipPage.TICK = tick
     end,
+    -- Perf round 20 (run36b 18:17:57: region passes of 16 to 18 ms, icon reads then a picture's import): a region
+    -- page's frames between two list reads read its next icon (region.icon_step), one a frame; none off a region page.
+    a_region_page_reads_an_icon_a_frame_between_reads = function()
+        local tick = EquipPage.TICK
+        EquipPage.TICK = 0.1
+        local good, why = pcall(function()
+            local p, s, _, _, _, _, R = on_button({FullOutfit = 'x'}, 'head')
+            local steps = 0
+            function R.icon_step() steps = steps + 1; return true end
+            s.now = s.now + 0.01; p.tick()
+            eq(steps, 0, 'no region page: no icon step')
+            eq(p.pad('select'), true) eq(R.up, true)
+            s.now = s.now + 0.2; p.tick() -- The list read.
+            eq(steps, 0, 'none in the frame of the list read')
+            for _ = 1, 3 do s.now = s.now + 0.01; p.tick() end
+            eq(steps, 3, 'one a frame between the reads')
+        end)
+        EquipPage.TICK = tick
+        if not good then error(why, 0) end
+    end,
     a_button_opens_its_region_by_pad_key_and_click = function()
         local p, s, _, _, ST, B, R = on_button({FullOutfit = 'x'}, 'head')
         eq(held(s), 3, "our button: pick holds SB's Confirm, its Cancel passes")

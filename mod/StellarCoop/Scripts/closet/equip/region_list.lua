@@ -60,12 +60,11 @@
 --
 -- RegionList.new(o) -> {open(region, rows, menu, into, at, label), close(), shown() -> bool, selected() -> row|nil,
 --     under(x, y) -> the row under the pointer at x, y now|nil, pick(row) -> true when that row became the selection,
---     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(),
+--     mark(slot, fit), reicon(fit) -> rows changed, tick(), filling() -> bool, fill_step(), icon_step() -> bool,
 --     info() -> text (our list's visibility, canvas slot, focus), forget(), stop()}
 local U=require('core.unreal')
 local List=require('closet.equip.list')
 local Detail=require('closet.equip.detail')
-local Pace=require('closet.pace')
 local Debug=require('closet.debug')
 local RegionList={}
 
@@ -82,6 +81,9 @@ RegionList.CHUNK=12
 -- Perf round 9 (run23: region 11-22 ms a fill step, about 0.5 ms a row in game): a step also ends once its rows took
 -- BUDGET s (at least one row a step), as closet/equip/list.lua's fill.
 RegionList.BUDGET=0.004
+-- Perf round 20 (run36b: a preview picture's import is about 12 ms and cannot be split): s of a tick, from its start,
+-- in which icon reads after the first go on (ahead below); the frames between two ticks read one each (icon_step).
+RegionList.ICONS=0.002
 local CLIP_TO_BOUNDS=1 -- EWidgetClipping.
 local WIDGETS='/Script/UMG.Default__WidgetBlueprintLibrary' -- Create(pc, class, pc) [R ui/kit/online_page.lua:462]
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
@@ -854,13 +856,19 @@ function RegionList.new(o)
     -- Lazy icons (perf round, feature 3): rows from (0-based) from to 2 * AHEAD on read their icon (o.icon) once;
     -- true when one of the first AHEAD (drawn now) got one, then true when any row read its icon, then true when one
     -- of the first AHEAD is still to read. Perf round 8 (run22: region 59 ms, 24 icon reads and a redraw in one tick):
-    -- inside a closet/pace.lua span the reads stop at the budget after one row and go on at the next tick.
+    -- the reads stop at a budget after one row and go on at the next tick.
+    -- Perf round 20 (run36b 18:17:57: four region passes of 16 to 18 ms as the Custom list opened; in each the icon
+    -- reads ran 3 to 4 ms, then one more read imported a preview picture's full.png for about 12 ms): the reads after
+    -- the first go on only while the tick is under RegionList.ICONS s from its start (wb.t0). one: a single read (the
+    -- frames between two ticks, icon_step).
     local AHEAD=12
-    function ahead(from)
+    function ahead(from,one)
         local late,read=false,false
         for i=from+1,math.min(#cur.kept,from+2*AHEAD) do
             local k=cur.kept[i]
-            if not k.iconed and read and Pace.over() then return late,read,i<=from+AHEAD end
+            if not k.iconed and read and (one or clock()-wb.t0>=RegionList.ICONS) then
+                return late,read,i<=from+AHEAD
+            end
             if not k.iconed and not read and o.room and not o.room() and (cur.room_waits or 0)<RegionList.ROOM_WAIT then
                 cur.room_waits=(cur.room_waits or 0)+1
                 once('region list: icon reads wait for a pass with room (perf round 17)')
@@ -879,6 +887,27 @@ function RegionList.new(o)
             end
         end
         return late,read,false
+    end
+    -- Perf round 20: the next lazy icon of the rows the last tick drew (ahead with one read), for the frames between
+    -- two ticks (closet/equip/page.lua); the next tick makes the entries again once the drawn rows have theirs. No
+    -- engine call while rows are put in, before the first draw or with every row of the window read. true when it
+    -- read one.
+    function self.icon_step()
+        if not (cur and cur.top and not cur.late and not self.filling()) then return false end
+        local due=false
+        for i=cur.top+1,math.min(#cur.kept,cur.top+2*AHEAD) do
+            if not cur.kept[i].iconed then due=true; break end
+        end
+        if not (due and list_live()) then return false end
+        local fine,late,read,left=pcall(ahead,cur.top,true)
+        if not fine then error(late,0) end
+        if late then cur.regen=true end
+        if read then
+            cur.vis_left,cur.calm=left,false
+            once(('region list: a tick reads icons for %.0f ms, the frames between ticks one each (perf round 20)')
+                :format(RegionList.ICONS*1000))
+        end
+        return read
     end
     -- The index of the first row our ListView draws, or nil.
     function top(lv)
@@ -1145,9 +1174,7 @@ function RegionList.new(o)
                 cur.regen,busy=false,true
                 regen(lv)
             elseif t then
-                Pace.start(o.clock)
                 local fine,late,read,left=pcall(ahead,t)
-                Pace.stop()
                 if not fine then error(late,0) end
                 cur.vis_left=left
                 if cur.top and t~=cur.top or late then cur.regen=true end
