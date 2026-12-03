@@ -1646,4 +1646,80 @@ run('studio_test', {
         ok(w.studio.show(HAIR_LOOK)) w.studio.tick()
         eq(path(w.s1.MeshBody), OWN, "SB's own suit back after a variant pick")
     end),
+    -- Rank 1 of the hide-option map (UE4SS-user39.log: each Equipment page option press logged 'closet: N pieces of',
+    -- the whole look worn again, the body shown a frame without its options, colours and shape): the same look shown
+    -- again wears nothing. A toggle change shows the sections again on the mesh worn, applied() kept: the painters go
+    -- on with no paint from scratch.
+    the_same_look_with_a_toggle_change_wears_nothing = done(function()
+        local map, changes = {}, 0
+        local w = world({toggles = function() return map end})
+        w.L.options.changes = function() return changes end
+        ok(w.studio.show(SUIT_LOOK))
+        for _ = 1, 3 do w.studio.tick() end
+        eq(count(w, 'pieces of p.suit'), 1, 'the look worn once')
+        local sets = #w.sets
+        w.L.paints = {}
+        map, changes = {['p.suit'] = {[1] = false}}, 1
+        ok(w.studio.show({{fit = 'p.suit'}})) -- The page's look: the same words in another table.
+        eq(count(w, 'pieces of p.suit'), 1, 'not worn again')
+        eq(#w.sets, sets, 'no SetSkeletalMesh')
+        eq(w.s1.MeshBody.hidden['0:1'], true, 'the section turned off hidden')
+        w.studio.tick()
+        ok(#eves(w) > 0, 'painted at the next tick')
+        for _, p in ipairs(eves(w)) do eq(p.again, false, p.layer .. ' goes on: applied() kept') end
+        map, changes = {}, 2
+        ok(w.studio.show(SUIT_LOOK))
+        eq(w.s1.MeshBody.hidden['0:1'], nil, 'shown again')
+        eq(count(w, 'pieces of p.suit'), 1, 'still not worn again')
+        changes = 3 -- A colour or number step: the painters repaint, nothing is shown again.
+        ok(w.studio.show(SUIT_LOOK))
+        eq(count(w, 'pieces of p.suit'), 1) eq(#w.sets, sets)
+    end),
+    -- A variant pick of the look shown puts the look on again (dress.again): no wear, the variant's mesh on.
+    the_same_look_with_a_variant_change_puts_it_on_again = done(function()
+        local V2 = '/Game/P/V2.V2'
+        local w = world()
+        w.assets[V2] = mesh(V2, 4)
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        local Fits = require('closet.fits')
+        local v2 = {}
+        for k, v in pairs(Fits.PACKS['p.suit']) do v2[k] = v end
+        v2.Mesh = V2
+        Fits.PACKS['p.suit'] = v2 -- As Fits.choose puts a variant's fit.
+        Fits.REV = Fits.REV + 1
+        ok(w.studio.show(SUIT_LOOK))
+        eq(path(w.s1.MeshBody), V2, 'the variant on')
+        eq(count(w, 'pieces of p.suit'), 1, 'put on again, not worn')
+    end),
+    -- Another look still wears, and the same look after SB's own look (show(nil)) wears again.
+    a_new_look_still_wears = done(function()
+        local w = world()
+        ok(w.studio.show(SUIT_LOOK)) w.studio.tick()
+        ok(w.studio.show({{fit = 'p.suit'}, {fit = 'h.hair', slots = {'Hair'}}}))
+        eq(count(w, 'pieces of p.suit + h.hair'), 1, 'another look worn')
+        eq(path(w.s1.Mesh_Frindge), HAIR, 'its hair on')
+        ok(w.studio.show(nil))
+        ok(w.studio.show(SUIT_LOOK))
+        eq(count(w, 'pieces of p.suit;'), 2, "the same look after SB's own look worn again")
+        eq(path(w.s1.MeshBody), SUIT)
+    end),
+    -- Rank 6 of the hide-option map: a toggle change of a comrade's worn outfit shows its sections again on its body
+    -- (its dress's reshow), with no wear. Before, it took effect only at its next wear.
+    a_comrade_toggle_change_shows_its_sections_again = done(function()
+        local map, changes = {}, 0
+        local w = world({toggles = function() return map end})
+        w.L.options.changes = function() return changes end
+        local lily = w.s1.Lily_Mesh_Body
+        w.studio.lily('l.suit')
+        w.studio.actor() w.studio.tick()
+        eq(path(lily), LSUIT, 'her outfit on')
+        local sets = #w.sets
+        map, changes = {['l.suit'] = {[2] = false}}, 1
+        w.studio.tick()
+        eq(lily.hidden['0:2'], true, 'the section turned off hidden')
+        eq(#w.sets, sets, 'not worn again')
+        map, changes = {}, 2
+        w.studio.tick()
+        eq(lily.hidden['0:2'], nil, 'shown again')
+    end),
 })

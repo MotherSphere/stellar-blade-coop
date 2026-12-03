@@ -126,6 +126,13 @@ function ComradeWorld.new(o)
     local painted=nil -- {key, mesh}: what its painter last covered.
     local said=nil -- The last 'no world comrade' why.
     local dress
+    -- Rank 6 of the hide-option map: the toggles of the worn fit (closet/options.lua's toggles()[fit], copied) at its
+    -- wear or last reshow. A change shows its sections again on the mesh worn, with no wear.
+    local shown_toggles=nil
+    local function toggles_of(fit)
+        local map=o.toggles and o.toggles()
+        return map and map[fit]
+    end
     local read_at=-math.huge -- Until then a tick with nothing changed (held) reads nothing.
     local rested=false -- Its first rest was logged.
     local room_waits,split_said=0,false -- Perf round 19: passes its wear waited for room; its line said.
@@ -350,7 +357,7 @@ function ComradeWorld.new(o)
                     if said~=want then said=want; log(kind..': world '..want..' not shown: '..tostring(why)) end
                     return
                 end
-                on,said=want,nil
+                on,said,shown_toggles=want,nil,Dress.copy_toggles(toggles_of(want))
                 log(kind..': world '..want..' on '..Tints.full_name(comp))
                 if not split_said then
                     split_said=true
@@ -362,6 +369,8 @@ function ComradeWorld.new(o)
             local plan=dress.plan()
             -- SB dressed it again: ours dropped with no engine call, worn again over SB's new costume next tick.
             if m and plan and plan.body and m~=plan.body.mesh then new_dress(); return end
+            local now=toggles_of(on)
+            if not Dress.same_toggles(now,shown_toggles) and dress.reshow() then shown_toggles=Dress.copy_toggles(now) end
         end
         local parts,key,b1,b2
         if on then

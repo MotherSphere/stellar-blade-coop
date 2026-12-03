@@ -241,10 +241,10 @@ function Studio.new(o)
         end
         -- Its state of an earlier studio dropped: hover (a fit, false for SB's row, nil off its list), on (the fit its
         -- dress wears, nil: SB's own), retry and failed (a failed wear: tried again after FIND s, said once a fit),
-        -- painted (what its painters last covered).
+        -- painted (what its painters last covered), toggles (on's toggles at its wear or last reshow, rank 6).
         function c.reset()
             c.new()
-            c.hover,c.on,c.retry,c.failed,c.painted,c.hidden=nil,nil,-math.huge,nil,nil,nil
+            c.hover,c.on,c.retry,c.failed,c.painted,c.hidden,c.toggles=nil,nil,-math.huge,nil,nil,nil,nil
         end
         c.reset()
         return c
@@ -253,6 +253,11 @@ function Studio.new(o)
     for _,k in ipairs(Comrades.KINDS) do
         local palette=(o.colours or {})[k] or (k=='lily' and o.lily_colour)
         if palette then comrades[#comrades+1]=comrade(k,palette,(o.stores or {})[k] or (k=='lily' and o.lily_store)) end
+    end
+    -- closet/options.lua's toggles()[fit], or nil. The map is kept until a value changes: no table made here.
+    local function toggles_of(fit)
+        local map=o.toggles and o.toggles()
+        return map and map[fit]
     end
     local function comrade_of(kind) for _,c in ipairs(comrades) do if c.kind==kind then return c end end end
     -- The comrade whose list shows (a hover set), or nil.
@@ -420,13 +425,19 @@ function Studio.new(o)
                     if c.failed~=want then c.failed=want; log(c.kind..': '..want..' not shown: '..tostring(why)) end
                     return
                 end
-                c.on,c.failed=want,nil
+                c.on,c.failed,c.toggles=want,nil,Dress.copy_toggles(toggles_of(want))
                 log(c.kind..': preview '..want..' on '..c.comp)
             end
         elseif c.on then
             local plan=c.dress.plan()
             local m=mesh_of(body)
-            if m and plan and plan.body and m~=plan.body.mesh then c.dress.again() end -- SB dressed it again.
+            local now=toggles_of(c.on)
+            if m and plan and plan.body and m~=plan.body.mesh then -- SB dressed it again.
+                if c.dress.again() then c.toggles=Dress.copy_toggles(now) end
+            elseif not Dress.same_toggles(now,c.toggles) and c.dress.reshow() then
+                -- Rank 6 of the hide-option map: a toggle change shows its sections again on the mesh it wears.
+                c.toggles=Dress.copy_toggles(now)
+            end
         end
         local parts,key
         if c.on then
@@ -586,12 +597,54 @@ function Studio.new(o)
     local full_i,full_n=0,0
     local t_found,t_read=0,0
     local later_said=false -- Perf round 18's line said.
+    -- Rank 1 of the hide-option map (UE4SS-user39.log: each Equipment page option press re-wore the whole look, a
+    -- 'closet: N pieces of' line a press; the body showed a frame without its options, colours and shape): the look
+    -- show put on, {words (Dress.words), fits={[fit]=its table: a variant pick puts a new one in Fits.PACKS},
+    -- toggles={[fit]=a copy of its toggles}}, or nil. The same words again put nothing on again: a toggle change
+    -- shows the sections again on the meshes worn (dress.reshow, applied() kept), a variant pick puts the look on again
+    -- (dress.again), a colour or number step changes nothing here (options.changes() is in the quiet values: the
+    -- painters repaint).
+    local worn_look=nil
+    local function look_of(c,words)
+        local f=o.fits or Fits
+        local out={words=words,fits={},toggles={}}
+        for _,x in ipairs(c) do out.fits[x.fit],out.toggles[x.fit]=f.get(x.fit),Dress.copy_toggles(toggles_of(x.fit)) end
+        return out
+    end
+    local same_said=false
+    -- The look was (shown before) changed to now with the same words: put on again or shown again as needed.
+    local function show_again(was,now)
+        local heads={}
+        for _,h in ipairs(dress.plan().head or {}) do heads[h.fit]=true end
+        local again,shown,rewear=false,false,{}
+        for fit,t in pairs(now.fits) do
+            local changed=t~=was.fits[fit]
+            local toggled=not Dress.same_toggles(now.toggles[fit],was.toggles[fit])
+            if heads[fit] then
+                if changed or toggled then rewear[#rewear+1]=fit end -- As closet/options.lua's show: head.rewear.
+            else again,shown=again or changed,shown or toggled end
+        end
+        local ok,why=true,nil
+        if again then ok,why=dress.again() elseif shown then ok,why=dress.reshow() end
+        for _,fit in ipairs(ok and head.rewear and rewear or {}) do
+            ok,why=head.rewear(fit)
+            if not ok then break end
+        end
+        if not ok then return false,why end
+        if not same_said then
+            same_said=true
+            log('studio: the same look shown again is not worn again: a toggle shows its sections again, a variant '
+                ..'puts it on again (hide-option map rank 1)')
+        end
+        return true,'studio: the same look'
+    end
     local self={}
     -- The studio EVE dressed with choices (closet/dress.lua's list); nil gives SB's own look back and nothing is put on
     -- again. true and the line, or false and why ('no studio': none found). With SPLIT a first look (no plan) answers
     -- true at once: it goes on in the ticks (headed above), a failed wear tried again there.
     function self.show(c)
         if c==nil then
+            worn_look=nil
             -- Review of b7c0530e: the head pieces of a first look whose body is not on yet have no dress state, so
             -- dress.off() gives nothing back. They come off here (closet/dress.lua's restore guards the same case).
             local loose=headed~=nil and not dress.plan()
@@ -609,7 +662,17 @@ function Studio.new(o)
         said=false
         pcall(sb_body,actor,true) -- SB's suit read before ours goes on.
         seen_all=true -- Perf round 5: every watched mesh read at the next tick.
+        local words=Dress.words(c)
+        local was,now=worn_look,look_of(c,words)
+        worn_look=nil -- Kept again once the look is on (or waits for the ticks).
+        if was and was.words==words and choices and dress.plan() then
+            local ok,why=show_again(was,now)
+            if not ok then return false,why end -- worn_look stays nil: the next show wears it.
+            choices,worn_look=c,now
+            return true,why
+        end
         if Studio.SPLIT and not dress.plan() then
+            worn_look=now
             choices,wait_pass,wear_at=c,pass(),-math.huge
             if not later_said then
                 later_said=true
@@ -620,7 +683,7 @@ function Studio.new(o)
         end
         local ok,why=dress.wear(c)
         if not ok then return false,why end
-        choices=c
+        choices,worn_look=c,now
         return true,why
     end
     function self.showing() return choices end
@@ -1108,7 +1171,7 @@ function Studio.new(o)
             ..(seen>cap and (', first '..cap..' listed') or ''))
     end
     function self.forget()
-        actor,named,choices,live_at=nil,nil,nil,nil
+        actor,named,choices,live_at,worn_look=nil,nil,nil,nil,nil
         full_n=0
         make()
     end

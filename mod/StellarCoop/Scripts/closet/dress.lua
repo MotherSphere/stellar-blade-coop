@@ -496,6 +496,21 @@ function Dress.parse(words)
     end
     return choices
 end
+-- Whether two entries of closet/options.lua's toggles() map ({[slot]=shown}, nil: none kept) hold the same values. No
+-- table is made (the studio and the world comrades ask it on each full tick).
+function Dress.same_toggles(a,b)
+    if a==nil or b==nil then return a==b end
+    for i,v in pairs(a) do if b[i]~=v then return false end end
+    for i,v in pairs(b) do if a[i]~=v then return false end end
+    return true
+end
+-- A copy of such an entry (nil stays nil): the map's entries are made again when a value changes.
+function Dress.copy_toggles(t)
+    if t==nil then return nil end
+    local out={}
+    for i,v in pairs(t) do out[i]=v end
+    return out
+end
 -- choices -> "fit:Slot,Slot fit2", the words parse reads back (split on spaces), each fit id as Fits.word gives it.
 function Dress.words(choices)
     local out={}

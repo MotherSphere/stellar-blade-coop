@@ -109,9 +109,9 @@ local function world(o)
     end
     w.palette = o.palette or ''
     w.L = require('closet.comrade_world').new({log = function(m) w.log[#w.log + 1] = m end, fits = Fits,
-        options = {painter = painter('options')},
+        options = {painter = painter('options'), changes = o.changes},
         colour = {painter = painter('colour'), words = o.words or function() return w.palette end, wanted = o.wanted},
-        toggles = function() end, packs = function() end, worn = function() return w.worn end,
+        toggles = o.toggles or function() end, packs = function() end, worn = function() return w.worn end,
         clock = function() return w.now end, player = function() return w.eve end,
         path = not o.kind and function() return w.path end or nil, kind = o.kind, store = o.store,
         characters = function() return w.chars end, preload = o.preload, world = o.world, turn = o.turn, room = o.room})
@@ -137,6 +137,23 @@ local function done(f)
 end
 
 run('comrade_world_test', {
+    -- Rank 6 of the hide-option map: a toggle change of her worn outfit shows its sections again on the mesh she wears
+    -- (her dress's reshow), with no wear. Before, it took effect only at her next wear.
+    a_toggle_change_shows_her_sections_again = done(function()
+        local map, changes = {}, 0
+        local w = world({worn = 'l.suit', toggles = function() return map end, changes = function() return changes end})
+        w.L.tick() w.L.tick()
+        eq(path(w.lily.body), LSUIT, 'her outfit on')
+        local sets = #w.sets
+        map, changes = {['l.suit'] = {[2] = false}}, 1
+        w.L.tick()
+        eq(w.lily.body.hidden['0:2'], true, 'the section turned off hidden')
+        eq(#w.sets, sets, 'not worn again')
+        map, changes = {}, 2
+        w.L.tick()
+        eq(w.lily.body.hidden['0:2'], nil, 'shown again')
+        eq(#w.sets, sets, 'still not worn again')
+    end),
     -- Perf round 14 (run33: 'lily world 117 ms', its wear's loads 106 ms): with a preload route her outfit's mesh is
     -- asked async first, a step a pass; she wears it at the pass after the preload ended.
     her_choice_is_asked_async_before_it_is_worn = done(function()
