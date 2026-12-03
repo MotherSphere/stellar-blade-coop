@@ -23,16 +23,15 @@ The keys work with or without the console. They need the native part (`StellarCo
 | F8 | Leave the session | `coop leave` |
 | F9 | While you record a [Doro race](online/modes/race.md) track, set a checkpoint where EVE stands; nothing otherwise | `coop race cp` |
 | F3 | Put EVE on the [bike](vehicles/bike.md) or take her off it; a refusal shows its reason on screen | `coop bike` |
-| D-pad Right held 1 s, on a controller | Open the [function wheel](players/interface.md#function-wheel) (gun mode, bike, Warp to Xion, Warp to last camp), in a world with none of the mod's screens or the game's menus open | (none) |
+| D-pad Right held 1 s, on a controller | Open the [function wheel](players/interface.md#function-wheel) (gun mode, bike, Warp to Xion, Warp to last camp, Chat), in a world with none of the mod's screens or the game's menus open | (none) |
 | F4 | Bring the NIKKE rifle out or put it away ([gun mode](fight/gunmode.md), experimental; without the optional `zNGMSpike_P` pak it shows only the notice "Gun mode: rebuilding"). `gun_key` in `coop-settings.txt` sets the key. G is left to Stellar Blade, which binds it to a menu action | `coop gun` |
 | A tap of D-pad Right (released within 0.4 s), on a controller | The same as F4, except while you watch a friend after a fall (spectate): that tap then switches the member you watch | `coop gun` |
 | F2, held | Open the [emote wheel](players/interface.md#emote-wheel). Point at an emote with the mouse and release F2 to play it | `coop emote <name>` |
 | F1, held | Open the [function wheel](players/interface.md#function-wheel), the same as D-pad Right held; pressed while the SBO menu is open, close the menu | (none) |
-| A tap of D-pad Left (released within 0.3 s, no other D-pad direction held), on a controller | Open the [chat](players/interface.md#chat-on-a-controller) box on its keyboard. While the SBO menu is open, the tap is Left in the tab (B closes it). It does nothing while you watch a friend after a fall (spectate). A refusal shows on screen | (none) |
 | J, L, I, K, U, O, C, Backspace, P; L3, the right stick, LT, RT, Square, R3 on a controller | On the pause menu's [Equipment page](players/interface.md#equipment-page), on the Nano Suit or Earring list: turn, zoom and raise [the studio camera](closet/closet.md#the-studio-camera) (J, L, U, O, I, K), camera mode on and off (C, L3; in it the right stick turns and zooms, LT held with the right stick pans and raises, Square with the right stick moves the light, Square with LT or RT steps the light), reset the camera (Backspace; R3 in camera mode), take a preview picture (P) | `coop closet menu` opens the page |
 | V, Shift+U, Shift+O; D-pad Left or Right, LT, RT in camera mode on a controller | On the Equipment page, on the Nano Suit or Earring list: take the next [preview light](closet/closet.md#preview-lighting) preset (V; D-pad Left or Right in camera mode), step its intensity down and up (Shift+U, Shift+O; Square with LT or RT in camera mode) | (none) |
 | G, Right arrow; R3, D-pad Right on a controller | On the Equipment page: favourite the custom outfit under the cursor (G, R3), open its Colour and options page (Right arrow, D-pad Right) | `coop closet favourite <fit>` |
-| D-pad Left held 0.3 s, on a controller | Open the emote wheel. Point with the right stick and release D-pad Left to play. A tap of D-pad Left opens chat | `coop emote <name>` |
+| D-pad Left held 0.3 s, on a controller | Open the emote wheel. Point with the right stick and release D-pad Left to play. A tap of D-pad Left alone stays the game's. Chat on a controller is the Chat entry of the function wheel | `coop emote <name>` |
 | Left and Right arrows; D-pad or left stick left and right | While you watch a friend after a fall in a shared boss fight ([spectate](fight/enemies.md#down-in-a-boss-fight-spectate)) and no menu, screen or box is open, watch the previous or next member alive on your map | (none) |
 | Enter | During a session or in the SBO lobby, open the [chat](players/interface.md#session-chat) box, then send a line; Esc closes the box | (none) |
 | none | Host a session at once (`host_key`) | `coop host` |
@@ -162,7 +161,7 @@ Every command starts with `coop`. Each answer goes to `UE4SS.log` as a `[Stellar
 | `coop revive test` | Solo test of the [revive](players/playing-with-a-friend.md#revive-by-your-friend-experimental): at the death screen, call the game's in-place respawn on your EVE once (co-op save only, no session, with `coop loopback 0 0 0` running so that your life state is read) |
 | `coop guide` | Open the [guide](players/interface.md#guide) on its first page, on the title screen or in the world |
 | `coop keys reset [<name>\|all]` | Put one key back to its default (`menu`, `host`, `status`, `leave`, `follow`, `race` or `bike`), or every key with `all` or no name, as the [Settings tab's Controls rows](players/interface.md#settings-tab) do. A key whose default another action holds stays as it is |
-| `coop ui reset` | Close the SBO menu and the chat box, and give the game its keys back at once |
+| `coop ui reset` | Close the SBO menu and the chat box. The game gets its keys back at once |
 | `coop ui off` | Remove the SBO menu, the chat box, the feed, the partner HUD, Night Operation's card and result panel, the guide and the co-op saves' question until the mod reloads |
 | `coop saves probe` | Log what the mod reads of the save file name and the plan of the next copy pass; writes nothing |
 | `coop saves convert` / `coop saves coop` | At the title: make the [co-op copies](players/playing-with-a-friend.md#co-op-saves); `coop` then switches the game to them |
@@ -384,7 +383,7 @@ word, `coop chainspin`, a scene of `coop scene`, `coop fly on`, `coop slowmo on`
 - the ghost, EVE's capture, the loopback, a recording (which is written), a replay and the
   [ghost bench](#ghost-bench-coop-bench) (its ghosts removed);
 - engine reads and the Steam link;
-- the screen notices, the SBO menu, the chat box, the feed and the partner HUD (the game gets its keys back), and the
+- the screen notices, the SBO menu, the chat box, the feed and the partner HUD (the game gets its keys back) and the
   chat history (cleared);
 - a [score attack](online/modes/scoreattack.md#what-stops-a-round) round (your run ends as aborted and your game
   sends nothing more; the other players count you as a player who left) and a death screen its respawn hid (shown

@@ -29,10 +29,11 @@ The Lua tests (`vehicles/bike/`: `drive`, `drive_model`, `fetch`, `model`, `off`
 `mask`, `pak_gate`, `picks`, `player`, `row_edit`, `settings_file`, `ue4ss_settings`, `unreal`, `where`, `worlds`;
 `fight/bosses/`: `enemy`, `gardener`, `leviathan`, `lion`, `off`, `tendril`; `eve/`: `chainspin`, `emote`, `flight`,
 `glide`, `off`, `wear`, `wiring`;
-`closet/`: `closet`, `cns_import`, `colour`, `dress`, `fits`, `json`, `model`, `off`, `options`,
-`packs`, `pin`, `presets`, `probe`, `shape`, `slots`, `suits`, `thumbs`, `timer`, `wiring`; `closet/cache/`: `index`; `closet/head/`: `made`,
-`stock`, `wear`; `closet/equip/`: `buttons`, `camera`, `icons`, `list`, `page`, `page_model`, `region_list`,
-`rows`, `salon`, `studio`; `cutmenus/`: `devmenu`,
+`closet/`: `closet`, `cns_import`, `colour`, `comrade_world`, `dress`, `fits`, `json`, `model`, `off`, `options`,
+`pace`, `packs`, `pin`, `presets`, `probe`, `reads`, `shape`, `slots`, `suits`, `thumbs`, `timer`, `tints`, `wiring`;
+`closet/cache/`: `index`; `closet/head/`: `made`, `parts`, `stock`, `wear`; `closet/equip/`: `buttons`, `camera`,
+`frame_guide`, `hints`, `icons`, `layout`, `list`, `page`, `page_model`, `region_list`, `rows`, `salon`, `sb_tile`,
+`studio`; `cutmenus/`: `devmenu`,
 `mailbox`, `off`; `story/scenes/`: `lines`, `off`, `scene`; `fight/enemies/`: `off`, `wiring`, `wiring_notices`;
 `online/group/`: `group`, `off`, `region_tabs`, `travel`; `online/lobby/`: `arrival`, `commands`,
 `halls_rows`, `off`, `sbo`, `wiring`; `online/lobby/ui/`: `lobby`, `lobby_model`; `main/`: `bike`, `boot`, `collide`,
@@ -713,7 +714,7 @@ fails the test. The `main/` tests load `main/fixture.lua` first, with UE4SS stub
   title's put-back, coop off) and the recruiter's auto spawn pass every 250 ms on any save; then the lobby's input
   routing (menu_key, the pad's View, LB and RB, the keys with C's tabs on QWERTY and AZERTY, the mouse), the hall seats
   (menu_key and View held 1 s stand EVE up while she sits, sit her near a seat SB's chairs left to menu_key, else
-  menu_key opens B and View held does nothing; the hint says Sit or Stand up, and hides while B is open; a seat read
+  menu_key opens B and View held does nothing; the hint says Sit or Stand up and hides while B is open; a seat read
   that raises is logged once and the rest of the 250 ms pass runs), the engine calls behind SB's chairs (the class
   found in memory or loaded once, with LoadAsset's
   own error when it does not load, the deferred spawn in EVE's world with AlwaysSpawn, EnvActorName set before

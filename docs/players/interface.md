@@ -346,7 +346,7 @@ input back and reads XInput: `pad: Slate's handler given back (coop off); XInput
 time a View hold reaches an open screen of the mod; `[StellarCoop] pad: function wheel` each time a D-pad Right hold asks for the function wheel;
 `[StellarCoop] pad: wheel` each time a D-pad Left hold asks for the [emote wheel](#emote-wheel), or
 `pad: wheel ignored: <why>`. With an older `StellarCoop.dll` it says
-`Native pad unavailable (no controller in the co-op menu): <why>` once, and the keyboard works as before.
+`Native pad unavailable (no controller in the co-op menu): <why>` once. The keyboard works as before.
 
 While you watch a friend after a fall in a shared boss fight
 ([spectate](../fight/enemies.md#down-in-a-boss-fight-spectate)), D-pad or left stick left and right watch the previous
