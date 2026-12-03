@@ -12,8 +12,9 @@
 -- a new EVE (a map load, a respawn) gets the character again. A cutscene (the status line's theater= field other than
 -- none or fault) gives EVE's look back; the character returns after it. A body the game puts on sends her aside, logged
 -- once: EVE's own body back (the end of Tachy Mode) brings her back, any other body (a suit from SB's menu, coop wear,
--- a closet mix) keeps her aside until coop character <id> is typed again. FIGHT, copy of closet/head/wear.lua's
--- Head.FIGHT: five re-puts within 15 s stop it until the next coop character.
+-- a closet mix) keeps her aside until coop character <id> is typed again. The character's own body handed back (coop
+-- wear off, the closet's mix off) brings her back too. The game's body keeps the physics asset the game gave it.
+-- FIGHT, copy of closet/head/wear.lua's Head.FIGHT: five re-puts within 15 s stop it until the next coop character.
 local UE=require('UEHelpers')
 local U=require('core.unreal')
 local Roster=require('characters.roster')
@@ -49,11 +50,15 @@ local function read(p)
     for n,c in pairs(p.hairs) do k.hidden[n]=c.bHiddenInGame==true end
     return k
 end
--- The kept look on p; with_body false leaves the body the game put on. Raises when a call fails.
+-- The kept look on p; with_body false leaves the body the game put on with the physics asset it set for it
+-- (ASBCharacter::SetMeshInfo, 0x1420c0ba0, sets one through vtable +0x908, the SetPhysicsAsset that the exec thunk
+-- 0x14492aea0 calls). Raises when a call fails.
 local function give_back(p,k,with_body)
-    if with_body~=false then p.body:SetSkeletalMesh(assert(load(k.body),name_of(k.body)..' cannot be loaded'),true) end
+    if with_body~=false then
+        p.body:SetSkeletalMesh(assert(load(k.body),name_of(k.body)..' cannot be loaded'),true)
+        p.body:SetPhysicsAsset(load(k.physics),true) -- nil clears the override: the body's own physics asset.
+    end
     p.face:SetSkeletalMesh(assert(load(k.face),name_of(k.face)..' cannot be loaded'),true)
-    p.body:SetPhysicsAsset(load(k.physics),true) -- nil clears the override: the body's own physics asset.
     for n,c in pairs(p.hairs) do c:SetHiddenInGame(k.hidden[n]==true,false) end
 end
 
@@ -176,7 +181,8 @@ function Wear.new(o)
         local addr,body=U.address(p.body),mesh_path(p.body)
         local scene=theater()
         if scene then
-            if body==row.body then give_back(p,kept) end
+            if body==row.body then give_back(p,kept)
+            elseif at==addr then give_back(p,kept,false) end -- The game put a body on in the same tick: hers stays.
             at=nil
             if aside~='cutscene' then aside='cutscene'; log('aside for a cutscene ('..scene..')') end
             return
@@ -199,6 +205,10 @@ function Wear.new(o)
                 return
             end
             why="EVE's own body is back"
+        elseif (aside=='game' or aside=='outside') and body==row.body then
+            -- The character's body handed back (coop wear off, a closet mix off): face and hair go on again.
+            if closet_worn() or wear_worn() then return end
+            why=row.name.."'s body is back"
         elseif aside=='game' then
             if body==foreign then return end
             if body~=kept.body then

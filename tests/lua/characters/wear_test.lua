@@ -8,17 +8,21 @@
 -- was kept and clears the file. The tick: a new EVE gets the character again once; a cutscene gives EVE's look back and
 -- the character returns after it; a body the game puts on sends her aside once, logged; EVE's own body back (the end of
 -- Tachy Mode) brings her back; any other body keeps her aside until the next coop character; five re-puts in 15 s stop
--- it. stop (coop off) is off under a guard. An id in the file is put on again at the first tick in the world, with the
+-- it. The character's body handed back by coop wear or the closet brings her back. The game's body keeps its physics
+-- asset. A failing call in put gives EVE's look back. stop (coop off) is off under a guard. An id in the file is put on again at the first tick in the world, with the
 -- file's kept look when the body still shows the character (a Lua reload). Then the wiring.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 package.loaded.UEHelpers={GetPlayer=function() return nil end}
 local Roster=require('characters.roster')
 local TACHY,RAVEN=Roster.get('tachy'),Roster.get('raven')
 local OWN='/Game/Art/Character/PC/CH_P_EVE_08/CH_P_EVE_08.CH_P_EVE_08'
-local FACE='/Game/Art/Character/PC/CH_P_EVE_Face/CH_P_EVE_Face_Jali3.CH_P_EVE_Face_Jali3'
+local FACE='/Game/Art/Character/PC/CH_P_EVE_Head/CH_P_EVE_Face_Jali3.CH_P_EVE_Face_Jali3'
 local MODE='/Game/Art/Character/PC/CH_P_EVE_10/CH_P_EVE_10.CH_P_EVE_10'
+-- Tachy Mode suit's PhysicsAsset: the one the game sets with the suit in these tests.
+local MODE_PHYSICS='/Game/Art/Character/PC/CH_P_EVE_10/CH_P_EVE_10_Physics.CH_P_EVE_10_Physics'
 local SUIT='/Game/Art/Character/PC/CH_P_EVE_03/CH_P_EVE_03_Body.CH_P_EVE_03_Body'
-local OWN_PHYSICS='/Game/Art/Character/PC/CH_P_EVE_01/EVE_Override_Physics.EVE_Override_Physics'
+-- A real EVE body PhysicsAsset path, used as a made-up override EVE has before the character goes on.
+local OWN_PHYSICS='/Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Body_Physics_ETC.CH_P_EVE_01_Body_Physics_ETC'
 local HAIRS={'SBHair','SBPonytail','SBPonytailShort'}
 
 local function obj(path)
@@ -41,7 +45,7 @@ local function component(name)
 end
 local function world()
     local w={assets={},log={},file=nil,now=100,status='theater=none',closet=false,wear=false}
-    for _,p in ipairs({OWN,FACE,MODE,SUIT,OWN_PHYSICS,TACHY.body,TACHY.face,RAVEN.body,RAVEN.face,RAVEN.physics}) do
+    for _,p in ipairs({OWN,FACE,MODE,MODE_PHYSICS,SUIT,OWN_PHYSICS,TACHY.body,TACHY.face,RAVEN.body,RAVEN.face,RAVEN.physics}) do
         w.assets[p]=obj(p)
     end
     function w.eve_new(short_hidden)
@@ -208,10 +212,12 @@ w.status='theater=none'
 tick(w)
 wears(w,TACHY)
 assert(count(w,'tachy on again (the cutscene ended)')==1)
--- Tachy Mode: the game puts its suit on; Tachy steps aside (face and hair given back, the suit left), logged once.
-w.eve.Mesh.SkeletalMesh=w.assets[MODE]
+-- Tachy Mode: the game puts its suit on with its physics asset; Tachy steps aside (face and hair given back, the suit
+-- and its physics asset left), logged once.
+w.eve.Mesh.SkeletalMesh,w.eve.Mesh.PhysicsAssetOverride=w.assets[MODE],w.assets[MODE_PHYSICS]
 tick(w); tick(w)
 assert(path(w.eve.Mesh)==MODE and path(w.eve.Mesh_Face)==FACE and w.eve.SBHair.bHiddenInGame==false,'Aside')
+assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[MODE_PHYSICS],"The game's physics asset stays")
 assert(count(w,'aside: the game put CH_P_EVE_10 on EVE')==1)
 ok,line=w.c.status()
 assert(line=='coop character: tachy, aside while the game shows CH_P_EVE_10',line)
@@ -280,6 +286,83 @@ w.c.put('raven')
 w.eve.Mesh_Face.SetSkeletalMesh=function() error('boom',0) end
 w.c.stop()
 assert(count(w,'not given back: boom')==1)
+
+-- stop when off itself raises (no world to read): caught, logged, nothing raised.
+w=world()
+w.c.put('tachy')
+package.loaded.UEHelpers.GetPlayer=function() error('no world',0) end
+w.c.stop()
+assert(count(w,'stop: no world')==1)
+
+-- A call that fails in put: EVE's own look back, nothing worn, the file cleared, logged.
+w=world()
+local set_face=w.eve.Mesh_Face.SetSkeletalMesh
+w.eve.Mesh_Face.SetSkeletalMesh=function(c,m,r)
+    if m.path==TACHY.face then error('boom',0) end
+    set_face(c,m,r)
+end
+ok,line=w.c.put('tachy')
+assert(not ok and line=='EVE could not play as Tachy: boom',line)
+own_look(w)
+assert(w.file==nil and w.c.worn()==nil)
+assert(count(w,"tachy failed: boom; EVE's own look back")==1)
+
+-- hide_hair false: EVE's hair components keep their hidden state under the character.
+w=world()
+TACHY.hide_hair=false
+w.c.put('tachy')
+TACHY.hide_hair=true
+assert(path(w.eve.Mesh)==TACHY.body and w.eve.SBHair.bHiddenInGame==false and w.eve.SBPonytailShort.bHiddenInGame==true)
+
+-- A cutscene starts in the tick the game puts a body on (with its physics asset): face and hair given back, the
+-- game's physics asset left. Tachy goes on after it; off gives EVE's own look back.
+w=world()
+w.c.put('tachy')
+w.status='theater=DED04_Sequence'
+w.eve.Mesh.SkeletalMesh,w.eve.Mesh.PhysicsAssetOverride=w.assets[OWN],w.assets[OWN_PHYSICS]
+tick(w)
+own_look(w)
+assert(w.eve.Mesh.PhysicsAssetOverride==w.assets[OWN_PHYSICS],"The game's physics asset stays")
+w.status='theater=none'
+tick(w)
+wears(w,TACHY)
+w.c.off()
+own_look(w)
+
+-- The character's body handed back by coop wear off: Tachy on again (face and hair), not EVE's face on Tachy's body.
+w=world()
+w.c.put('tachy')
+w.wear=true
+w.eve.Mesh.SkeletalMesh=w.assets[SUIT]
+tick(w)
+w.eve.Mesh.SkeletalMesh=w.assets[TACHY.body] -- coop wear still on: she stays aside, nothing more logged.
+tick(w); tick(w)
+assert(path(w.eve.Mesh_Face)==FACE and w.c.worn()==nil and count(w,'EVE wears CH_NPC_TachyNPC_Body')==0)
+w.wear=false -- coop wear off.
+tick(w)
+wears(w,TACHY)
+assert(count(w,"tachy on again (Tachy's body is back)")==1)
+w.c.off()
+own_look(w)
+
+-- A new EVE while a closet mix is on: nothing put, aside logged.
+w=world()
+w.c.put('tachy')
+w.closet=true
+w.eve_new()
+tick(w); tick(w)
+own_look(w)
+assert(w.eve.Mesh.sets==0 and count(w,'aside until coop character tachy: EVE wears CH_P_EVE_08')==1)
+-- A new EVE when Tachy's face cannot be loaded any more: aside, logged once.
+w=world()
+w.c.put('tachy')
+w.memory[TACHY.face],w.assets[TACHY.face]=nil,nil
+w.eve_new()
+tick(w); tick(w); tick(w)
+own_look(w)
+assert(count(w,'tachy not on again (a new EVE): CH_NPC_TachyNPC_Face_Jali2 is missing on this PC')==1)
+ok,line=w.c.status()
+assert(line=='coop character: tachy, aside until coop character tachy',line)
 
 -- The file: an id saved by an earlier Lua load goes on again at the first tick in the world.
 w=world()
