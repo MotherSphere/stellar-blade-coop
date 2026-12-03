@@ -2732,6 +2732,67 @@ return run('page', {
         p.forget('menu')
         eq(bar.IndicatorType, 'UnEquip', "a forget (Esc): SB's type back")
     end,
+    -- B37 casing (run35: "SB's bar reads Unequip on our Custom row: no Equip or UnEquip to set (B37)", then on Lily's
+    -- list "SB's bar reads Unequip ...: read again until it reads Equip or UnEquip" forever). An FName's text is its
+    -- name entry's first spelling: FName('UnEquip') reads back 'Unequip' in this game. The bar's type is compared
+    -- without case: our Custom rows read Equip when not worn and Unequip when worn, the Favorite part is switched on
+    -- Lily's list and SB's type comes back as each row leaves.
+    sbs_bar_type_is_compared_without_case = function()
+        local fname = FName
+        -- The name table: one entry a name without case, its text the spelling stored first.
+        local entries = {unequip = 'Unequip', unequip_favoritesoff = 'UnEquip_FavoritesOff'}
+        FName = function(t) local k = t:lower(); entries[k] = entries[k] or t; return entries[k] end
+        local good, why = pcall(function()
+            local QUIET = require('closet.equip.list').QUIET
+            local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+            local bar = F.widget('WB_Common_Indicator', 4)
+            bar.IndicatorType = 'Unequip' -- SB's hidden row: its worn suit.
+            local refreshes = 0
+            function bar:EventNotification(name) if name == 'Refresh' then refreshes = refreshes + 1 end end
+            s.master.WB_Common_Indicator = bar
+            L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+            eq(p.sort(), 'custom')
+            R.rows[1].worn = true
+            R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'Equip', 'a row not worn: Equip') eq(refreshes, 1)
+            R.sel = R.rows[1]; s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'Unequip', 'the worn row: UnEquip, read back as the name table spells it')
+            local n = refreshes
+            s.now = s.now + QUIET + 0.1; p.tick()
+            eq(refreshes, n, 'read again: ours, nothing written')
+            eq(count(s.logs, "equip: SB's bar reads Unequip on our Custom row: no Equip or UnEquip to set (B37)"), 0)
+            eq(count(s.logs, "equip: SB's bar reads Unequip: taken as UnEquip without case (B37: an FName's text is "
+                .. "its name entry's first spelling)"), 1)
+            R.sel = R.rows[2]; s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'Equip', 'the row not worn again: Equip')
+            p.key('back')
+            s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'Unequip', "Back: SB's type back")
+            -- Lily's list: our worn row past SB's own (SB wrote Equip), then our row not worn on a bar SB left on Unequip.
+            p, s, L = make({})
+            bar = F.widget('WB_Common_Indicator', 4)
+            bar.IndicatorType = 'Equip'
+            function bar:EventNotification() end
+            s.master.WB_Common_Indicator = bar
+            L.kind = 'lily'
+            L.on('custom:x').worn = true
+            s.now = 0.1; p.tick()
+            eq(bar.IndicatorType, 'UnEquip_FavoritesOff', 'the worn row: Unequip with the Favorite part switched')
+            s.now = s.now + QUIET + 0.1; p.tick()
+            eq(bar.IndicatorType, 'UnEquip_FavoritesOff', 'read again: kept')
+            L.on('stock:y'); s.now = s.now + 0.1; p.tick()
+            eq((bar.IndicatorType:gsub('_FavoritesOff$', '')), 'Equip', "off our worn row: SB's Equip back")
+            bar.IndicatorType = 'Unequip'
+            L.on('custom:z'); s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'UnEquip_FavoritesOff', 'a row not worn: the Favorite part switched')
+            eq(count(s.logs, "equip hints: SB's bar reads Unequip on our custom:z row: read again until it reads Equip or "
+                .. 'UnEquip'), 0)
+            L.on('stock:y'); s.now = s.now + 0.1; p.tick()
+            eq(bar.IndicatorType, 'Unequip', "off it: SB's type back")
+        end)
+        FName = fname
+        if not good then error(why, 0) end
+    end,
     -- B40 (run34: with SB's window behind another one a click on the VIP Guard row of the Nano Suit Custom list wore
     -- Mai, the selected row; the pointer had jumped onto the row with no move the list saw). A click acts on the row
     -- under the pointer only: none under it, nothing (no select, no wear). The click that brought SB's window to the

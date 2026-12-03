@@ -50,7 +50,9 @@ Salon.BUDGET=0.004
 Salon.clock=os.clock
 Salon.GRID='WB_HairSalonGridList_C' -- [V P4 log P16]
 Salon.INDICATOR='WB_Common_Indicator_C' -- The hint bar; its IndicatorType read in the probe [V P4 log SALON_UP].
-Salon.UP={HairSalon=true,HairSalon_Back=true} -- [V P4 log SALON_UP]
+-- [V P4 log SALON_UP] HairSalon and HairSalon_Back, kept lower case: an FName's text is its name entry's first spelling
+-- (closet/equip/page.lua's B37 casing [V Ghidra 26123051: FNamePool store FUN_14293d130 compares without case]).
+Salon.UP={hairsalon=true,hairsalon_back=true}
 local ENTRY_LIB='/Script/UMG.Default__UserObjectListEntryLibrary' -- GetListItemObject [V P4 log HOVER]
 
 local function full(x) return U.text(x:GetFullName()) end
@@ -133,7 +135,7 @@ function Salon.find()
             local ok,t=pcall(U.text,w.IndicatorType)
             t=ok and t or '?'
             read[#read+1]=t
-            if Salon.UP[t] then up=true end
+            if Salon.UP[t:lower()] then up=true end
         end
     end)
     if not up then

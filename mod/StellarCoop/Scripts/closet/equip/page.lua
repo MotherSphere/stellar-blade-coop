@@ -238,6 +238,7 @@ EquipPage.LABEL_NAMED=1
 -- list read makes (input, a page change, a click, a settle or a pointer move read them at once).
 EquipPage.IDLE=1
 local HIDDEN=2 -- ESlateVisibility.
+local FAV_PART='_favoritesoff' -- B37 casing: SB's bar type's Favorite part, compared without case (pace.part).
 local EMPTY={} -- Never written: an empty list to walk with no table made.
 -- ESlateVisibility::SelfHitTestInvisible (its name at 0x1461f3e00 in the exe; value as closet/equip/region_list.lua SHOWN):
 -- SB's list frame shown under a region page, its children (our ListView) still take the mouse.
@@ -1036,13 +1037,40 @@ function EquipPage.new(o)
     -- opens on our row reads SB's bar before SB gave it its list type (no Equip or UnEquip), so nothing was switched.
     -- The bar's type is read again each frame while our row stays, for FAV_WAIT s, and switched once it reads one.
     pace.FAV_WAIT=2
+    -- B37 casing (run35: SB's bar read 'Unequip' right after we wrote FName('UnEquip')): an FName's text is the
+    -- spelling its name entry was made with, the first one the game stored. FName(text) finds an entry by a hash of
+    -- the text with A-Z folded to a-z and a compare that folds case through the table at 0x145f62c20. It stores a new
+    -- entry with the text as given only when none matched [V Ghidra 26123051: FName ctor FUN_14293e3b0 ->
+    -- FUN_14293dde0 -> FNamePool store FUN_14293d130 (hash FUN_142952ba0, compare FUN_14281c5d0, new entry
+    -- FUN_142953fe0)]. SB finds its bar's hints by IndicatorType's 8-byte FName value, one entry for every spelling
+    -- [V Ghidra 26123051: USBIndicator::RefreshIndicator FUN_1425157f0, CMP of IndicatorDataMap's key at 0x142515879].
+    -- So the bar's type is compared without case. Its Favorite part (_FavoritesOff) is kept as read.
+    -- pace.part(t): t without its Favorite part (any case), or nil. pace.same(a, b): a and b alike without case.
+    -- pace.listed(t): t's part without the Favorite part is Equip or UnEquip. A spelling other than SB's is said once.
+    function pace.part(t)
+        if t==nil then return nil end
+        local n=#t-#FAV_PART
+        if n>0 and t:sub(n+1):lower()==FAV_PART then return t:sub(1,n) end
+        return t
+    end
+    function pace.same(a,b) return a~=nil and b~=nil and (a==b or a:lower()==b:lower()) end
+    function pace.listed(t)
+        local base=pace.part(t)
+        local l=base and base:lower()
+        if l~='equip' and l~='unequip' then return false end
+        if base~='Equip' and base~='UnEquip' then
+            why('bar case '..base,("SB's bar reads %s: taken as %s without case (B37: an FName's text is its name "
+                ..'entry\'s first spelling)'):format(t,l=='equip' and 'Equip' or 'UnEquip'))
+        end
+        return true
+    end
     function pace.sb_fav(id,sb_row)
         local f=pace.fav_bar
         if f and f.id==id and (f.w or not f.wait or clock()>=f.wait) then return pace.sb_fav_hide(f) end
         local wait=f and f.id==id and f.wait or nil -- Our row stays: its first read's deadline kept.
         pace.fav_bar=nil
         if f and f.root and U.valid(f.root) then pcall(f.root.SetVisibility,f.root,f.root_vis or 3) end -- Its content back.
-        if f and f.w and not sb_row and U.valid(f.w) and full(f.w)==f.full and U.text(f.w.IndicatorType)==f.set then
+        if f and f.w and not sb_row and U.valid(f.w) and full(f.w)==f.full and pace.same(U.text(f.w.IndicatorType),f.set) then
             f.w.IndicatorType=FName(f.was)
             f.w:EventNotification('Refresh')
         end
@@ -1051,8 +1079,8 @@ function EquipPage.new(o)
         local w=m and U.valid(m.WB_Common_Indicator)
         if m and not w then why('fav_bar',"no WB_Common_Indicator in the pause menu: SB's Favorite hint stays") end
         local was=w and U.text(w.IndicatorType)
-        local base=was and was:gsub('_FavoritesOff$','')
-        if base~='Equip' and base~='UnEquip' then
+        local base=pace.part(was)
+        if not pace.listed(was) then
             if w and not wait then
                 log(("equip hints: SB's bar reads %s on our %s row: read again until it reads Equip or UnEquip")
                     :format(tostring(was),id))
@@ -1085,7 +1113,6 @@ function EquipPage.new(o)
     -- one caller is SBO_EquipInven_SelectRow; FUN_141dc9560 calls it on 'ListFocusChanged' at 0x141dc9722]. The mouse
     -- moves only the hover [V P4 log HOVER]: nothing given back only when SB's selection (sel, list.hovered's third
     -- value) moved since the bar was set (pace.bar.sel).
-    function pace.part(t) return t and (t:gsub('_FavoritesOff$','')) end
     function pace.sb_equip(row,sb_row,on_list,sel)
         local b=pace.bar
         local want=row and (row.worn and 'UnEquip' or 'Equip') or nil
@@ -1095,10 +1122,10 @@ function EquipPage.new(o)
             local now=U.valid(b.w) and full(b.w)==b.full and U.text(b.w.IndicatorType) or nil
             local back=pace.part(b.was)
             local moved=sb_row and b.list and sel~=b.sel
-            if moved and now and pace.part(now)==b.want then
+            if moved and now and pace.same(pace.part(now),b.want) then
                 why('bar sb sel',"SB's bar type left to SB: its selection moved from our row to its own (B37b)")
             end
-            if now and not moved and pace.part(now)==b.want and back~=b.want then
+            if now and not moved and pace.same(pace.part(now),b.want) and not pace.same(back,b.want) then
                 local to=back..now:sub(#b.want+1)
                 b.w.IndicatorType=FName(to)
                 b.w:EventNotification('Refresh')
@@ -1110,17 +1137,18 @@ function EquipPage.new(o)
         local w=b and b.w and U.valid(b.w) and full(b.w)==b.full and b.w
         if not w then local m=menu(); w=m and U.valid(m.WB_Common_Indicator) end
         local now=w and U.text(w.IndicatorType)
-        local base=now and now:gsub('_FavoritesOff$','')
-        if base~='Equip' and base~='UnEquip' then
+        local base=pace.part(now)
+        if not pace.listed(now) then
             why('bar type '..tostring(now),("SB's bar reads %s on our Custom row: no Equip or UnEquip to set (B37)")
                 :format(tostring(now)))
             pace.bar={want=want,at=clock()+List.QUIET}
             return
         end
         local set=want..now:sub(#base+1)
-        local was=b and b.w and base==b.want and b.was or now -- SB's own type: the bar's unless it still reads ours.
+        -- SB's own type: the bar's unless it still reads ours.
+        local was=b and b.w and pace.same(base,b.want) and b.was or now
         pace.bar={want=want,w=w,full=b and b.full or full(w),was=was,set=set,at=clock()+List.QUIET,list=on_list,sel=sel}
-        if now==set then return end
+        if pace.same(now,set) then return end
         w.IndicatorType=FName(set)
         w:EventNotification('Refresh')
         why('bar '..set,("SB's bar on our Custom row: %s -> %s, as the row is %s (B37)"):format(now,set,

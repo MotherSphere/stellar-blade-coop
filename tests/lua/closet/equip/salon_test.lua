@@ -699,6 +699,9 @@ return run('salon', {
         eq(Salon.find(), nil, 'the Equipment page')
         bar.IndicatorType = 'HairSalon_Back'
         eq(Salon.find(), g)
+        -- B37 casing: an FName's text is its name entry's first spelling; the type is compared without case.
+        bar.IndicatorType = 'Hairsalon_back'
+        eq(Salon.find(), g, 'another spelling of the same name')
         bar.IndicatorType = 'HairSalon'
         g.vis = 2
         eq(Salon.find(), nil, 'a hidden grid')
