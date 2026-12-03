@@ -877,6 +877,39 @@ return run('page', {
         p.stop()
         eq(W.title.t, 'SB name', 'coop off') eq(skill.vis, 0)
     end,
+    -- Game check (a photo Schizo took): SB's suit tile focused showed SB's worn 'Keyhole Suit' in the detail panel while
+    -- the closet dressed EVE in a pack outfit. SB's tile (buttons' sb_tile) with a closet suit worn: the closet's row
+    -- text and pack line, written again when SB writes its own over it, SB's back when the tile goes. With no closet
+    -- fit in the tile's slots SB's text stays.
+    sbs_tile_names_the_closets_worn_fit = function()
+        local p, s, _, _, _, B = on_button({FullOutfit = 'x'}, nil)
+        local W = s.W
+        local QUIET = require('closet.equip.list').QUIET
+        function B.sb_tile() return B.sb_id end
+        W.title.t, W.desc.t = 'Keyhole Suit', 'SB suit desc'
+        B.sb_id = 'WB_Equip_LookButton1'; s.now = s.now + 0.1; p.tick()
+        eq(W.title.t, 'X', "the closet's suit") eq(W.desc.t, Fits.pack_line(Fits.get('x'), 'x'))
+        eq(count(s.logs, "equip: SB's tile WB_Equip_LookButton1 (suit) names the closet's worn fit: X"), 1)
+        -- SB writes its own panel on its tile's focus: ours again at the rest write.
+        W.title.t = 'Keyhole Suit'
+        s.now = s.now + QUIET; p.tick()
+        eq(W.title.t, 'X', 'written again over SB')
+        -- SB's Earring tile: no closet earring worn, SB's text back.
+        B.sb_id = 'WB_Equip_LookButton3'; s.now = s.now + 0.1; p.tick()
+        eq(W.title.t, 'Keyhole Suit', "SB's text back") eq(W.desc.t, 'SB suit desc')
+        -- Our own tile keeps its texts.
+        B.focus_id = 'presets'; s.now = s.now + 0.1; p.tick()
+        eq(W.title.t, 'Presets')
+        p.stop()
+        -- No closet suit worn: SB's suit tile keeps SB's text; the closet's hair on SB's Hair tile.
+        p, s, _, _, _, B = on_button({Hair = 'h'}, nil)
+        W = s.W
+        function B.sb_tile() return B.sb_id end
+        B.sb_id = 'WB_Equip_LookButton1'; s.now = s.now + 0.1; p.tick()
+        eq(W.title.t, 'SB name', 'no closet suit: SB text stays')
+        B.sb_id = 'WB_Equip_LookButton7'; s.now = s.now + 0.1; p.tick()
+        eq(W.title.t, 'H', "the closet's hair")
+    end,
     -- B25 (game check of 9c3b2088): Delete -> Yes closed the Presets page back to the grid on the Presets tile; SB's
     -- list close then wrote 'No equipped Earrings.' over the tile's texts and they never came back. The tile's texts
     -- are written again while the grid settles after the stack closes.

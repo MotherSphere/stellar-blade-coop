@@ -49,7 +49,7 @@
 --     path), controller=fn -> the player controller (default: core/unreal.lua's, else FindFirstOf('PlayerController'),
 --     else the pause menu's GetOwningPlayer), clock=fn (default os.clock), log}
 -- Buttons.new(o) -> {tick(), focused() -> region|nil, focus_seen(prev) -> region|nil, hovered() -> region|nil, under(x, y) -> region|nil, line,
---     sb_hovered() -> bool, info() -> string,
+--     sb_hovered() -> bool, sb_tile(hover) -> SB's tile name|nil, info() -> string,
 --     focus(region), forget(), stop()}
 local U=require('core.unreal')
 local Rows=require('closet.equip.rows')
@@ -877,8 +877,8 @@ function Buttons.new(o)
     -- one engine call a frame while it keeps it. false: none of SB's tiles held it; looked for again after the page's
     -- next full read (focused).
     local sbf=nil
-    local SB_TILES={}
-    for i=1,7 do SB_TILES[i]='WB_Equip_LookButton'..i end
+    local SB_TILES,SB_INNER={},{}
+    for i=1,7 do SB_TILES[i]='WB_Equip_LookButton'..i; SB_INNER[i]='inner '..SB_TILES[i] end
     function self.focused()
         if sbf==false then sbf=nil end
         if not row_focused() then return nil end
@@ -945,7 +945,7 @@ function Buttons.new(o)
             sbf=false
             for _,name in ipairs(SB_TILES) do
                 local w=U.valid(found[name])
-                local k=w and {w=w}
+                local k=w and {w=w,name=name}
                 if k and keeps(k) then sbf=k; break end
             end
         end
@@ -964,6 +964,30 @@ function Buttons.new(o)
                 end
             end
         end
+    end
+    -- SB's own tile (a name of SB_TILES) under the mouse, else the one with the keys' focus, or nil: the page names the
+    -- closet's worn fit there (closet/equip/sb_tile.lua). hover: read the mouse on SB's tiles now, as hovered() does on
+    -- ours (the tile's IsHovered, else its inner UMG Buttons'), on the widgets found under the main tab (no walk); else
+    -- the last read's answer stands. The focus is the tile focus_seen saw keep it (sbf), no engine call. No table or
+    -- string is made.
+    local sb_hov=nil
+    local function sb_hover_read()
+        for i=1,#SB_TILES do
+            local w=U.valid(found[SB_TILES[i]])
+            if w then
+                local ok,h=pcall(inner_hovered,w)
+                if ok and h then return SB_TILES[i] end
+                for _,b in ipairs(found[SB_INNER[i]] or EMPTY) do
+                    ok,h=pcall(inner_hovered,b)
+                    if ok and h then return SB_TILES[i] end
+                end
+            end
+        end
+        return nil
+    end
+    function self.sb_tile(hover)
+        if hover then sb_hov=sb_hover_read() end
+        return sb_hov or sbf and sbf.name or nil
     end
     -- S5 (game check of 2779a9bc: a click on the still pointer on Presets read 'presets copy 0/1, button 0'): the
     -- region of our tile whose on-screen rectangle holds x, y, and the line for the log. x, y are in

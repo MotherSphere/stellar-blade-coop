@@ -181,6 +181,7 @@ local Detail=require('closet.equip.detail')
 local Layout=require('closet.equip.layout')
 local RegionList=require('closet.equip.region_list')
 local Comrades=require('closet.equip.comrades')
+local SbTile=require('closet.equip.sb_tile')
 local Debug=require('closet.debug')
 local U=require('core.unreal')
 local NONE={} -- A stand-in for o.buttons, o.region_list or o.cam when the wiring gives none.
@@ -1307,11 +1308,30 @@ function EquipPage.new(o)
         if h and not (U.valid(h.d) and full(h.d)==h.full) then tile_hid=nil
         elseif h and h.d:GetVisibility()==SHOWN then h.d:SetVisibility(h.vis); tile_hid=nil end
     end
+    -- SB's own tile (id a name of SbTile.KIND, closet/equip/buttons.lua's sb_tile) while the closet wears a fit of its
+    -- own in that tile's slots: the closet's fit in SB's texts' place (game check: SB's suit tile named SB's worn
+    -- 'Keyhole Suit' over the closet's pack outfit), SB's layout kept. SB writes its panel on its tile's focus: the
+    -- rest write (List.QUIET) writes ours again when SB's text stands (List.holds).
     -- keep: a page opens over the tile (SB's texts back, our layout kept for its rows).
     local function tile_panel(id,keep)
         local t=o.words and o.words() or {}
         local title=id and t.closet and t.closet.tabs and t.closet.tabs[id]
-        if title then
+        local sbt=not title and id and SbTile.text(id,worn(),studio.comrade_worn,model,t.closet and t.closet.equip)
+        if sbt then
+            local m=menu()
+            local d=m and U.valid(m.WB_Equip_Set) and U.valid(m.WB_Equip_Set.WB_DetailSelect)
+            if not d then return end
+            if #stack==0 and not pace.lsent then lay.back(d,"SB's tile again",'B32') end
+            if not (tile_on and List.holds(d,sbt,log)) then
+                List.detail(d,tile_detail,sbt,function(vis) tile_hid=tile_hid or {d=d,full=full(d),vis=vis} end,
+                    'tile',log)
+            end
+            tile_on=true
+            if not lay.said[id] then
+                lay.said[id]=true
+                log(("equip: SB's tile %s (%s) names the closet's worn fit: %s"):format(id,SbTile.KIND[id],sbt.text))
+            end
+        elseif title then
             local d=U.valid(menu() and U.valid(menu().WB_Equip_Set) and menu().WB_Equip_Set.WB_DetailSelect)
             if not d then return end
             lay.want(d,'InfoDetail','our tile '..id,'B32, B37')
@@ -3217,6 +3237,8 @@ function EquipPage.new(o)
                 if px==nil or px~=sense.hx or py~=sense.hy or clicked or click_at or t>=(sense.hdue or -math.huge) then
                     sense.hx,sense.hy,sense.hdue=px,py,t+EquipPage.STILL
                     hov=buttons.hovered and buttons.hovered() or nil
+                    -- SB's tiles' hover read with ours (closet/equip/sb_tile.lua names the closet's fit there).
+                    if not hov and buttons.sb_tile then buttons.sb_tile(true) end
                     if not sense.hsaid then
                         sense.hsaid=true
                         log('equip: grid hover read after a pointer move or once a '..EquipPage.STILL..' s (perf round 11)')
@@ -3250,7 +3272,10 @@ function EquipPage.new(o)
                 elseif sb_click.n>0 or clock()-sb_click.at>EquipPage.CLICK_FOCUS then sb_click=nil end
             end
             lap('f_focus')
-            local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown() and (hov or focus.id) or nil
+            -- No tile of ours: SB's focused or hovered tile by name (its panel names the closet's worn fit there), not
+            -- under the Hair Salon.
+            local tile=#stack==0 and o.pause_page()==1 and not sb_list_shown()
+                and (hov or focus.id or buttons.sb_tile and not salon.shown() and buttons.sb_tile()) or nil
             -- Perf round 5: the panel again on a read frame or a tile change only. Perf round 9 (run23: f_tile 0.4 KB a
             -- pass idle): on the same tile again once a List.QUIET s (SB's refill writing over ours), not each read.
             -- B25: while the grid settles after a page closed, each TICK (SB's list close writes its last tile late).

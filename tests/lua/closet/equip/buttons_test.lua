@@ -393,6 +393,42 @@ return run('buttons', {
         box.children[1].focus = false
         eq(b.focus_seen('head'), nil, 'back on SB')
     end,
+    -- SB's suit tile named SB's worn suit over the closet's pack outfit (game check): sb_tile tells the page which of
+    -- SB's own tiles is hovered (a read on hover=true, kept until the next) or focused (focus_seen's last look), nil
+    -- when none; no table or string made a call.
+    sb_tile_names_sbs_hovered_or_focused_tile = function()
+        F.reset()
+        local p = F.page({})
+        -- SB's tiles read the mouse as a UserWidget does (the fakes' F.obj has no IsHovered).
+        for _, t in ipairs(p.buttons) do t.IsHovered = function(self) return self.hover == true end end
+        local b = make(p, {'head', 'body'})
+        b.tick() b.tick()
+        eq(b.sb_tile(true), nil, 'none hovered, none focused')
+        p.buttons[3].hover = true
+        eq(b.sb_tile(true), 'WB_Equip_LookButton3', "SB's Earring tile hovered")
+        p.buttons[3].hover = false
+        eq(b.sb_tile(), 'WB_Equip_LookButton3', 'no hover read: the last one stands')
+        eq(b.sb_tile(true), nil, 'the mouse left it')
+        p.buttons[1].btn.hover = true
+        eq(b.sb_tile(true), 'WB_Equip_LookButton1', "the inner Button of SB's suit tile hovered")
+        p.buttons[1].btn.hover = false
+        b.sb_tile(true)
+        p.focused = 5
+        eq(b.focus_seen(nil), nil, 'no tile of ours')
+        eq(b.sb_tile(), 'WB_Equip_LookButton5', "SB's Lily tile focused")
+        p.buttons[7].hover = true
+        eq(b.sb_tile(true), 'WB_Equip_LookButton7', 'the hovered tile first')
+        p.buttons[7].hover = false
+        collectgarbage('collect') collectgarbage('stop')
+        local before = collectgarbage('count')
+        for _ = 1, 10 do b.focus_seen(nil); b.sb_tile(true); b.sb_tile() end
+        local kb = (collectgarbage('count') - before) / 10
+        collectgarbage('restart')
+        ok(kb < 0.05, ('%.3f KB a frame'):format(kb))
+        eq(b.sb_tile(), 'WB_Equip_LookButton5')
+        p.focused = nil
+        eq(b.focus_seen(nil), nil) eq(b.sb_tile(), nil, 'the focus left SB tiles')
+    end,
     -- Perf round 9 (run23: f_focus 0.9 KB a pass idle): focused() reads our rows first, no tile while the focus is on
     -- SB's tiles; a tile of ours focused is still found.
     focused_reads_no_tile_while_sb_has_the_focus = function()
