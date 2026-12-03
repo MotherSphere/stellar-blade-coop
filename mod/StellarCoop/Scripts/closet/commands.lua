@@ -28,7 +28,8 @@
 --   coop closet rescan                                reads every installed pack again (closet/packs.lua)
 --   coop closet option <fit> variant <n>              the variant a pack outfit wears (closet/options.lua)
 --   coop closet option <fit> toggle <slot> on|off     shows or hides one piece of a pack outfit in its variant,
---                                                      both kept in coop-closet-options.txt
+--                                                      both kept in coop-closet-options.txt; says when the value
+--                                                      cannot show (a follower, a slot shared with an off toggle)
 --   coop closet preset save [name]                    EVE's whole closet look as a preset (closet/presets.lua)
 --   coop closet preset wear|overwrite|delete <n>      wears preset n, gives it the look now or deletes it
 --   coop closet preset rename <n> [name]              names preset n (no name: "Preset n" again)

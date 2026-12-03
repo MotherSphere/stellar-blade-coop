@@ -877,6 +877,38 @@ local tests = {
             same(r.o.toggles().s, {[3] = false, [4] = true, [5] = false, [6] = false}, 'and follows it off')
         end)
     end,
+    -- coop closet option <fit> toggle <i> on|off: a set value that cannot show says why (a follower's value is its
+    -- leader's; two toggles on one slot show it only when both are on). StageFighter_sf_fighter's 33 follows Collar
+    -- (29) and Top (37).
+    a_set_toggle_that_cannot_show_says_why = function()
+        local s = suit('s')
+        local list = s.UserConfigs.MaterialToggles
+        list[#list + 1] = {DisplayName = 'Collar', MaterialIndex = 29, Value = true}
+        list[#list + 1] = {DisplayName = 'Top', MaterialIndex = 37, Value = false}
+        list[#list + 1] = {DisplayName = 'Collar strap', MaterialIndex = 33, Value = true, ControlledBy = 'Collar'}
+        list[#list + 1] = {DisplayName = 'Top strap', MaterialIndex = 33, Value = false, ControlledBy = 'Top'}
+        Fits.use({s = s})
+        local good, why = pcall(function()
+            local r = rig()
+            local done, line = r.o.set('s', 1, 'toggle:4', false)
+            ok(done) eq(line, 'closet: s variant 1 toggle:4 off', 'a toggle that shows: the plain line')
+            done, line = r.o.set('s', 1, 'toggle:5', false)
+            ok(done, 'a follower is still kept') eq(line, 'closet: s toggle 5 follows Jacket')
+            done, line = r.o.set('s', 1, 'toggle:29', false)
+            eq(line, 'closet: s variant 1 toggle:29 off', 'off always shows')
+            done, line = r.o.set('s', 1, 'toggle:37', true)
+            ok(done) eq(line, 'closet: s toggle 37 shares slot 33 with Collar strap, which is off')
+            eq(r.o.toggles().s[33], false, 'the slot stays hidden')
+            eq(count(r.log, 'options: closet: s variant 1 toggle:37 on'), 1, 'the set is logged as before')
+            eq(count(r.log, 'options: closet: s toggle 37 shares slot 33'), 1, 'and why it cannot show')
+            done, line = r.o.set('s', 1, 'toggle:29', true)
+            eq(line, 'closet: s variant 1 toggle:29 on', 'both on: the slot shows')
+            eq(r.o.toggles().s[33], true)
+        end)
+        Fits.use(nil)
+        Fits.CHOSEN = {}
+        ok(good, why)
+    end,
     -- Round 21 (run37c 19:21:56: 'head: wear took 30.0 ms: ... plan 30.0' in a pass where the collector ran): toggles()
     -- keeps its map (callers only read it) until a value, a variant or parts read (Fits.REV) or the catalogue changes.
     toggles_are_kept_until_something_changes = function()

@@ -234,6 +234,41 @@ function Options.new(o)
         local kind,i=split(key)
         return kind=='toggle' and 'toggle on slot '..tostring(i) or tostring(kind)..' '..tostring(i)
     end
+    -- A toggle's value in the kept set: its leader's (Fits.leader), else the leader's pack value. Also the leader.
+    local function resolved(list,set,t)
+        local lead=Fits.leader(list,t)
+        local on=set and index_of(lead) and set['toggle:'..index_of(lead)]
+        if on==nil then on=lead.Value~=false end
+        return on,lead
+    end
+    -- Why toggle i of fit, just set to on in variant v, cannot show it (toggles()'s rules), or nil: every toggle on
+    -- slot i follows another one, or a slot it leads is shared with a toggle that is off (of two, an off one wins).
+    local function blocked(fit,v,i,on)
+        local f=Fits.get(fit)
+        local list=f and f.Controls and f.Controls.MaterialToggles or {}
+        local set=values[fit..' '..v]
+        local leads,follows=false,nil
+        for _,t in ipairs(list) do
+            local lead=Fits.leader(list,t)
+            if index_of(lead)==i then leads=true elseif index_of(t)==i then follows=follows or lead end
+        end
+        if not leads then
+            return follows and ('closet: %s toggle %d follows %s'):format(fit,i,tostring(follows.DisplayName)) or nil
+        end
+        if not on then return nil end
+        for _,t in ipairs(list) do
+            local s=index_of(t)
+            if s and index_of(Fits.leader(list,t))==i then
+                for _,u in ipairs(list) do
+                    if index_of(u)==s and index_of(Fits.leader(list,u))~=i and not resolved(list,set,u) then
+                        return ('closet: %s toggle %d shares slot %d with %s, which is off'):format(fit,i,s,
+                            tostring(u.DisplayName))
+                    end
+                end
+            end
+        end
+        return nil
+    end
     -- After a pack scan: each kept value whose outfit, variant or control is gone, said once.
     local function check()
         if checked==Fits.PACKS or next(Fits.PACKS)==nil then return end
@@ -345,6 +380,12 @@ function Options.new(o)
         if split(key)=='toggle' then reshow[fit]=true end
         local line=('closet: %s variant %d %s %s'):format(fit,v,key,word(value))
         log('options: '..line)
+        local kind,i=split(key)
+        local why=kind=='toggle' and blocked(fit,v,i,value)
+        if why then
+            log('options: '..why)
+            return true,why
+        end
         return true,line
     end
     -- A key's range and step (a colour's for channel ch: r, g, b or a); nil for a key with no range.
@@ -468,10 +509,7 @@ function Options.new(o)
                 for _,t in ipairs(list) do
                     local i=index_of(t)
                     if i then
-                        local lead=Fits.leader(list,t)
-                        local on=set and index_of(lead) and set['toggle:'..index_of(lead)]
-                        if on==nil then on=lead.Value~=false end
-                        map[i]=map[i]~=false and on
+                        map[i]=map[i]~=false and resolved(list,set,t)
                     end
                 end
                 -- A hair whose parts closet/head/parts.lua has not read yet lists no toggle: its kept ones alone.
