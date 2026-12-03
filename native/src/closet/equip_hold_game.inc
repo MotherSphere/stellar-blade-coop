@@ -6,8 +6,8 @@
 // The closet's hold on SB's Equipment and Hair Salon input (closet/equip_hold.h), all on the game thread: the first
 // coop_equip_hold_* call on the pinned build before coop off swaps both logics' slot 14 for our hooks, both or neither,
 // each by a compare-and-swap from the value the slot holds then: SB's function or another mod's hook
-// (closet/equip_hold.h's may_chain). A hook asks decide under its own SEH latch and runs that value with the same
-// arguments unless the verdict is held. Coop off and a fault give both slots back at the next coop_tick by a
+// (ui/pause_tab.h's may_swap, a shared piece). A hook asks decide under its own SEH latch and runs that value with the
+// same arguments unless the verdict is held. Coop off and a fault give both slots back at the next coop_tick by a
 // compare-and-swap from our hook only, so a mod that swapped in after us is never overwritten: our hook then stays in
 // the chain and passes every action on. The level goes back to off. The stick hold (closet/equip_hold.h) swaps the
 // Equipment logic's slot 9 the same way at the first coop_equip_sticks_* call, alone, with its own state and SEH latch;
@@ -147,7 +147,7 @@ void equip_sticks_install() {
   equip_sticks_state = Filter::refused;
   const uint64_t hook = reinterpret_cast<uintptr_t>(&equip_sticks_tick);
   const uint64_t next = *reinterpret_cast<const volatile uint64_t *>(base + (kEquipTick.slot - game::kImageBase));
-  if (!coop::equip_hold::may_chain(next, hook))
+  if (!coop::pause_tab::may_swap(next, hook))
     return; // 0 or our hook already: left as it is.
   equip_sticks_next = next; // Before the swap: the hook calls it from its first call.
   uint64_t held = 0;
@@ -176,7 +176,7 @@ void equip_hold_install() {
   equip_hold_state = Filter::refused;
   for (size_t i = 0; i < kSlots.size(); ++i) {
     const uint64_t next = *reinterpret_cast<const volatile uint64_t *>(base + (kSlots[i].slot - game::kImageBase));
-    if (!coop::equip_hold::may_chain(next, equip_hold_hook(i)))
+    if (!coop::pause_tab::may_swap(next, equip_hold_hook(i)))
       return; // 0 or our hook already: left as it is.
     equip_hold_next[i] = next; // Before the swap: the hook calls it from its first call.
   }
