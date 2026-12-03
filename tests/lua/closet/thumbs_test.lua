@@ -1468,6 +1468,25 @@ local tests = {
         eq(third, nil) eq(got, Thumbs.framed_file('M', 'packed')) eq(f.drawn, fresh, 'the texture found again')
         eq(f.said('went between two calls'), 1, 'said')
     end,
+    -- Round 18 review of 4ee39db0: the engine's name of the found texture can differ from the pack's OutfitImage text
+    -- (run35's A2Special text 'icon.icon', a texture named 'icon.Icon'). The texture is checked by its own name: it is
+    -- framed at the second call, with no new find and no 'went' line.
+    a_staged_texture_named_apart_from_its_text_is_framed = function()
+        local f
+        f = frame_fake(function(_, _, rt, canvas, _, ctx) canvas.Canvas = f.canvas; ctx.RenderTarget = rt end)
+        local tex = obj({SizeX = 256, SizeY = 256,
+            GetFullName = function() return 'Texture2D /Game/OutfitMods/A2Special/icon.Icon' end})
+        local finds, find = 0, Thumbs.find
+        Thumbs.find = function() finds = finds + 1; return tex end
+        local st, source = {}, '/Game/OutfitMods/A2Special/icon.icon'
+        local _, first = Thumbs.ensure_framed('M', 'A2Special', source, f.world, st)
+        local got, second = Thumbs.ensure_framed('M', 'A2Special', source, f.world, st)
+        Thumbs.find = find
+        f.done()
+        eq(first, 'later', 'found') eq(second, nil, 'framed at the second call')
+        eq(got, Thumbs.framed_file('M', 'A2Special')) eq(f.drawn, tex) eq(finds, 1, 'no new find')
+        eq(f.said('went between two calls'), 0, 'no went line')
+    end,
     -- prepare: the framed folder made once at Lua load, only when a file does not open in it.
     prepare_makes_the_folder_once = function()
         local dirs = {}

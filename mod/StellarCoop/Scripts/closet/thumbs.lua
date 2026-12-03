@@ -608,10 +608,12 @@ function Thumbs.ensure_framed(root, id, source, world, stage)
         -- deleted; check per pak mount if packs ever load their images late.
         if Thumbs.fs.read(none) == path then return nil,'no texture' end
         local st = stage or {}
-        -- Run35c review: a texture found at an earlier call only while it is still the object at path (nothing of the
-        -- engine holds it between two calls: a collection frees it). Gone, the lookup starts again.
+        -- Run35c review: a texture found at an earlier call only while it is still the object it was (nothing of the
+        -- engine holds it between two calls: a collection frees it). Gone, the lookup starts again. Round 18 review:
+        -- checked by its own name at the find (st.at), never by the pack text. The two can differ (letter case, a
+        -- redirector): the check then failed at each call and the fit was never framed.
         if st.tex then
-            local ok, held = pcall(same, st.tex, path)
+            local ok, held = pcall(same, st.tex, st.at)
             tex = ok and held or nil
             if not tex then
                 st.tex, st.n = nil, 0
@@ -626,8 +628,12 @@ function Thumbs.ensure_framed(root, id, source, world, stage)
             if step == 'load' then
                 if type(LoadAsset) == 'function' then pcall(LoadAsset, path) end -- As closet/dress.lua does.
             else
-                local ok, got = pcall(Thumbs.find, path)
+                local ok, got, at = pcall(function()
+                    local t = Thumbs.find(path)
+                    return t, t and path_of(t)
+                end)
                 tex = ok and got or nil
+                st.at = tex and at
             end
             st.tex = tex
             if tex and stage then return nil,'later' end -- Found: framed at the next call.
