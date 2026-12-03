@@ -9,8 +9,8 @@
 // of each window it measures: the frame times start again (glue/tick/worker.inc's frame_bench) and, from the first
 // ask on, the status carries a third line wxt= with that window's frame p50, p95, p99 in us and its frame count.
 // The toxic storm's damage (world/weather/weather_game.inc, after this part): the worker hands the game thread the
-// toxic amount where she is (0 unless the state is on) and Lua's last exposure with its time. The wx= line's tox=
-// counts the ticks the job started. One log line when the damage starts ("toxic: hurting"), one when it stops with its
+// toxic amount where she is (0 unless the state is on or held) and Lua's last exposure with its time. The wx= line's
+// tox= counts the ticks the job started. One log line when the damage starts ("toxic: hurting"), one when it stops with its
 // reason, the toxic part's fault once.
 
 namespace coop::pose {
@@ -116,7 +116,7 @@ std::string weather_status() {
   if (weather_lines_ms && now >= weather_lines_ms && now - weather_lines_ms < kWeatherLinesMs)
     return weather_lines;
   const worldclock::Weather w = worldclock::weather_at(weather_region, now, &weather_overrides);
-  toxic_amount = weather_state == weather::State::on && w.kind == worldclock::Kind::toxic ? w.amount : 0.0f;
+  toxic_amount = weather::toxic::amount(weather_state, w);
   worldclock::Coming all[2 * worldclock::kRegions];
   int n = 0;
   for (uint8_t r = 0; r < worldclock::kRegions; ++r)

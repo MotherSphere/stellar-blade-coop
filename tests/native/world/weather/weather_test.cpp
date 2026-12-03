@@ -88,9 +88,9 @@ int main() {
     i.eve_present = false, i.exposed = true;
     assert(!due(p, i)); // No EVE.
     i = fresh(10000);
-    i.exposed_at_ms = 8999; // Exposure 1001 ms old.
+    i.exposed_at_ms = 8499; // Exposure 1501 ms old.
     assert(!due(p, i));
-    i.exposed_at_ms = 9000; // 1000 ms old: still fresh.
+    i.exposed_at_ms = 8500; // 1500 ms old: still fresh.
     assert(due(p, i));
   }
 
@@ -108,7 +108,7 @@ int main() {
     i.exposed = false, i.eve_present = false;
     assert(stop(p, i) == Stop::covered);
     i = fresh(10000);
-    i.exposed_at_ms = 8999;
+    i.exposed_at_ms = 8499;
     assert(stop(p, i) == Stop::stale);
     const char *words[] = {"none",          "calm",  "covered", "stale exposure", "no EVE", "pending death",
                            "scene",         "talk",  "photo mode", "paused",       "fault",  "coop off"};
@@ -127,6 +127,17 @@ int main() {
     std::memcpy(&life, ctx + 0x0c, sizeof life);
     std::memcpy(&value, ctx + 0x10, sizeof value);
     assert(life == 0.0f && value == -1.0f);
+  }
+
+  // 8. The clock's amount: the toxic storm's while on or held, so a pause keeps it armed; 0 in any other state or kind.
+  {
+    worldclock::Weather w;
+    w.kind = worldclock::Kind::toxic, w.amount = 0.8f;
+    assert(weather::toxic::amount(State::on, w) == 0.8f && weather::toxic::amount(State::held, w) == 0.8f);
+    for (State s : {State::off, State::still, State::none, State::down})
+      assert(weather::toxic::amount(s, w) == 0.0f);
+    w.kind = worldclock::Kind::sand;
+    assert(weather::toxic::amount(State::on, w) == 0.0f);
   }
   return 0;
 }

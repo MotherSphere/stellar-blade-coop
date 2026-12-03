@@ -131,9 +131,9 @@ finds its region in `core/regions.lua` and decides the state with `Rule.state`. 
 | Anything else | `on` |
 
 Talks and cutscenes are no input: the weather keeps running through them. The module asks `weather want` when the line
-changes. While a toxic storm can hurt EVE it asks every pass (see Toxic storm damage). Its export `M.weather` gives
-`now()` (the parsed `wx=` line) and `sky_bits()`, which gives `wx` (true while `on` or `held`) with the region's index.
-Day and night puts both in its sky request.
+changes. While a toxic storm can hurt EVE it asks every second pass (see Toxic storm damage). Its export `M.weather`
+gives `now()` (the parsed `wx=` line) and `sky_bits()`, which gives `wx` (true while `on` or `held`) with the region's
+index. Day and night puts both in its sky request.
 With the weather module off, day and night sends 0 and 127.
 
 ## The solo rule
@@ -311,14 +311,16 @@ where a post process material reads the collection.
 
 Lua (`toxic/toxic.lua`) counts a toxic storm as running while the state is `on` or `held` and the `wx=` line gives kind
 `toxic` with an amount above 0. While one runs, `weather.lua` sends `weather want <state> <region> <exposed>` every
-250 ms pass, with exposed 1 when no roof covers EVE (the roof rule is not in yet, so 1 everywhere). Each time a storm
+second 250 ms pass, with exposed 1 when no roof covers EVE (the roof rule is not in yet, so 1 everywhere). The link
+writes one queued request a pass: a want every pass would keep the other modules' requests waiting. Each time a storm
 starts where she is, one log line and one notice: `toxic: a toxic storm in <region>, notice shown`.
 
-The worker hands the game thread the toxic amount (0 unless the state is `on`) and the exposure with its time. Each
-frame on the pinned build `weather_game.inc` runs `weather::toxic::due()` (`weather.h`): armed at amount 0.5, disarmed
-under 0.4, one tick every 2000 ms. No tick while EVE is covered, while the exposure is older than 1000 ms (Lua stopped),
-while SB's theater plays (`theater=`), while the dialogue box is open (the UI root's dialogue widget, block result
-+0x6a0 below 0), in photo mode (the photo manager's +0x38) or while SB holds a pause tag. There is no HP condition.
+The worker hands the game thread the toxic amount (0 unless the state is `on` or `held`) and the exposure with its
+time. Each frame on the pinned build `weather_game.inc` runs `weather::toxic::due()` (`weather.h`): armed at amount
+0.5, disarmed under 0.4, one tick every 2000 ms. A hold keeps the clock armed, so leaving photo mode does not tick at
+once. No tick while EVE is covered, while the exposure is older than 1500 ms (Lua stopped), while SB's theater plays
+(`theater=`), while the dialogue box is open (the UI root's dialogue widget, block result +0x6a0 below 0), in photo
+mode (the photo manager's +0x38) or while SB holds a pause tag. There is no HP condition.
 
 A due tick pushes one job on SB's logic list with `FUN_141af4b70(nullptr, job, 0)`, the way the shared fight arms its
 own: in net mode 0, once the logic turn moved since the last push, once no logic task is in flight (logic +0x5c0) or

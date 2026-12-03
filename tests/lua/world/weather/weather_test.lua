@@ -151,8 +151,8 @@ do
     solo=true
 end
 -- The toxic storm: while one can hurt her, the want carries exposed 1 (no roof yet: the roof rule waits for Task 3.3)
--- and goes every pass, so the native part sees a fresh exposure; the parts get hurts. None in Xion (no toxic
--- weight): the want goes on change only, exposed 0. coop off: exposed 0.
+-- and goes every second pass, so the native part sees a fresh exposure while the link's one-a-pass queue still drains;
+-- the parts get hurts. None in Xion (no toxic weight): the want goes on change only, exposed 0. coop off: exposed 0.
 do
     local line='wx=on r=desert k=toxic a=1.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1 tox=0\n'
     local ask,got,tells={},{},0
@@ -161,16 +161,16 @@ do
         parts={{pass=function(s) got[#got+1]=s end,off=function() end}}},{__index=o}))
     why='clock'; solo=true; settings.weather=true
     eve={at=0x600,map='/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p'}
-    Q.slow(false); Q.slow(false); Q.slow(false)
-    assert(#ask==3 and ask[1]=='weather want on 1 1' and ask[3]=='weather want on 1 1','Each pass during toxic')
-    assert(got[3].hurts==true)
-    why='photo mode'; Q.slow(false); assert(ask[#ask]=='weather want held 1 1' and got[4].hurts)
+    Q.slow(false); Q.slow(false); Q.slow(false); Q.slow(false); Q.slow(false)
+    assert(#ask==3 and ask[1]=='weather want on 1 1' and ask[3]=='weather want on 1 1','Every second pass during toxic')
+    assert(got[5].hurts==true)
+    why='photo mode'; Q.slow(false); assert(ask[#ask]=='weather want held 1 1' and got[6].hurts)
     why='pinned'; Q.slow(false); Q.slow(false)
-    assert(#ask==5 and ask[5]=='weather want still 1 0' and not got[6].hurts,'still: no damage, on change only')
+    assert(#ask==5 and ask[5]=='weather want still 1 0' and not got[8].hurts,'still: no damage, on change only')
     why='clock'
     line='wx=on r=xion k=rain a=0.500 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1 tox=0\n'
     eve={at=0x610,map='/game/sbo_world/xion_p'}; Q.slow(false); Q.slow(false)
-    assert(#ask==6 and ask[6]=='weather want on 4 0' and not got[8].hurts,'Xion: exposed 0, on change only')
+    assert(#ask==6 and ask[6]=='weather want on 4 0' and not got[10].hurts,'Xion: exposed 0, on change only')
     line='wx=on r=desert k=toxic a=1.000 w=0.000 m=0.000 au=0 bolt=0,0,0 src=pc cal=1 tox=0\n'
     eve={at=0x620,map='/game/art/bg/worldmap/e05_greatdesert_p/e05_greatdesert_p'}; Q.slow(false)
     assert(ask[#ask]=='weather want on 1 1')

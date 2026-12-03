@@ -3,9 +3,10 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The weather's engine side (tests/lua/world/weather/weather_test.lua). main/pass.lua's 250 ms loop calls slow(off): it
 -- reads the map when EVE's address changes, decides the state with world/weather/rule.lua and asks the native part
--- "weather want <state> <region> <exposed>" when it changes. While a toxic storm can hurt EVE it asks every pass: the
--- native part refuses an exposure older than 1 s (world/weather/toxic/toxic.lua). One log line per change. coop off
--- asks none once, then nothing. When solo ends it asks weather clear once. weather=off and daynight=off count in solo only: when an
+-- "weather want <state> <region> <exposed>" when it changes. While a toxic storm can hurt EVE it asks every second
+-- pass: the native part refuses an exposure older than 1.5 s (world/weather/toxic/toxic.lua). One log line per
+-- change. coop off asks none once, then nothing. When solo ends it asks weather clear once. weather=off and
+-- daynight=off count in solo only: when an
 -- online session, a match or the realm starts with one of them off, one log line and one notice say both stay on. o: log, ask(line) -> ok and why, status() -> the native status text, settings (weather), her() -> EVE or
 -- nil, address(eve), map_of(eve), solo() (no online session, match or realm), why() (day/night's reason or nil),
 -- tell(build) (a notice in the menu's language), parts (the drawn parts, world/weather/rain/, storm/ and air/:
@@ -30,6 +31,9 @@ local REFUSED='refused outside solo: the weather stays on in an online session, 
 function Weather.new(o)
     local self={}
     local asked,told=nil,nil -- The last want the native part took; the last log line.
+    -- The passes since the last want: while a toxic storm can hurt her the want goes again every second pass. The link
+    -- writes one queued request a pass, so a want every pass would keep every other module's request waiting.
+    local since=0
     local eve_at,region=false,nil -- EVE's address (false before the first pass) and her map's region.
     local state,stopped=nil,false
     local was_solo,locked=nil,false -- Solo at the last pass; the lock on a setting that is off, outside solo.
@@ -58,7 +62,9 @@ function Weather.new(o)
     end
 
     local function send(want,text,again)
-        if want~=asked or again then
+        since=since+1
+        if want~=asked or (again and since>=2) then
+            since=0
             local ok,said=o.ask(want)
             if ok then asked=want else text=text..': not asked: '..tostring(said) end
         end

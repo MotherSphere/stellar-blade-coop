@@ -77,7 +77,9 @@ struct Tick {
 
 constexpr float kArm = 0.5f, kDisarm = 0.4f; // Two levels, so an amount near one of them does not flap.
 constexpr uint64_t kEveryMs = 2000;          // One tick every 2 s.
-constexpr uint64_t kStaleMs = 1000;          // Lua sends the exposure every 250 ms; older than 1 s means it stopped.
+// Lua sends the exposure every 500 ms (every second pass, so its asks never fill the link's request queue); older
+// than 1.5 s means it stopped.
+constexpr uint64_t kStaleMs = 1500;
 
 // The damage: SB's own environment hit LV_FireZone_Damage (EffectTable 7000013: HP, MaxHPRate, -2.0,
 // IndependentTime 0.01 s, ends by itself; weather/ghidra/damage.md #5, #20), never 7000012 or another Infinite row.
@@ -110,6 +112,12 @@ inline Stop stop(const Tick &t, const Input &in) {
   if (in.photo) return Stop::photo;
   if (in.frozen) return Stop::paused;
   return Stop::none;
+}
+
+// The amount the clock sees: the toxic storm's while the state is on or held, else 0. A hold (photo mode, another
+// player's pause) keeps the clock armed, so the resume does not tick at once; the pause itself stops the ticks.
+inline float amount(State s, const worldclock::Weather &w) {
+  return (s == State::on || s == State::held) && w.kind == worldclock::Kind::toxic ? w.amount : 0.0f;
 }
 
 // True when one damage tick is due now; it then counts from now.

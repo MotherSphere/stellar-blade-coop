@@ -2,8 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The toxic storm's damage asks (tests/lua/world/weather/toxic_test.lua). The native part hurts EVE
--- (native/src/world/weather/weather_game.inc) while the want says she is exposed and that want is under 1 s old, so
--- world/weather/weather.lua sends it every pass while a toxic storm can hurt her. A part of the weather's pass: one
+-- (native/src/world/weather/weather_game.inc) while the want says she is exposed and that want is under 1.5 s old, so
+-- world/weather/weather.lua sends it every second pass while a toxic storm can hurt her. A part of the weather's pass: one
 -- notice and one log line each time such a storm starts where she is. o: log, tell(build).
 local Notice=require('world.weather.ui.notice')
 local Toxic={}
