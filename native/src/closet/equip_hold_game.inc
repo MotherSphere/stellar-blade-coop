@@ -5,14 +5,15 @@
 // Filter.
 // The closet's hold on SB's Equipment and Hair Salon input (closet/equip_hold.h), all on the game thread: the first
 // coop_equip_hold_* call on the pinned build before coop off swaps both logics' slot 14 for our hooks, both or neither,
-// each by a compare-and-swap from SB's function only (another mod's value is never overwritten). A hook asks decide
-// under its own SEH latch and runs SB's function with the same arguments unless the verdict is held. Coop off and a
-// fault give both slots back at the next coop_tick (compare-and-swap from our hook only) and the level goes back to
-// off. The stick hold (closet/equip_hold.h) swaps the Equipment logic's slot 9 the same way at the first
-// coop_equip_sticks_* call, alone, with its own state and SEH latch; coop off and its fault give it back the same way.
-// coop_equip_list_close swaps slot 9 the same way; its ask is read in that hook (SB's live logic) under its own latch,
-// then SB's state change runs outside it.
-// Its hook runs SB's tick each time, so a map change, a cutscene or photo mode (no Equipment page ticking) calls it
+// each by a compare-and-swap from the value the slot holds then: SB's function or another mod's hook
+// (closet/equip_hold.h's may_chain). A hook asks decide under its own SEH latch and runs that value with the same
+// arguments unless the verdict is held. Coop off and a fault give both slots back at the next coop_tick by a
+// compare-and-swap from our hook only, so a mod that swapped in after us is never overwritten: our hook then stays in
+// the chain and passes every action on. The level goes back to off. The stick hold (closet/equip_hold.h) swaps the
+// Equipment logic's slot 9 the same way at the first coop_equip_sticks_* call, alone, with its own state and SEH latch;
+// coop off and its fault give it back the same way. coop_equip_list_close swaps slot 9 the same way; its ask is read in
+// that hook (SB's live logic) under its own latch, then SB's state change runs outside it. Its hook runs the slot's
+// earlier value (SB's tick) each time, so a map change, a cutscene or photo mode (no Equipment page ticking) calls it
 // not at all. The DLL is pinned, so a call still inside a hook after the give-back is safe. Nothing is logged here: the
 // worker's log is not the game thread's, so Lua logs the exports' answer (closet/equip/page.lua).
 
@@ -65,25 +66,28 @@ bool equip_hold_keeps(void *event) {
   }
   return verdict == Verdict::held;
 }
+// What each slot 14 held before our hook (SB's dispatcher or another mod's hook), set before the swap: the hook calls
+// it for every action it does not keep.
+std::array<std::atomic<uint64_t>, 2> equip_hold_next{};
 void equip_hold_equip(void *logic, void *event) { // In 0x145c285e0, the Equipment logic's slot 14.
   if (!equip_hold_keeps(event))
-    game_function<LogicInput>(coop::equip_hold::kSlots[0].input)(logic, event);
+    reinterpret_cast<LogicInput>(equip_hold_next[0].load())(logic, event);
 }
 void equip_hold_salon(void *logic, void *event) { // In 0x145c31ee8, the Hair Salon logic's slot 14.
   if (!equip_hold_keeps(event))
-    game_function<LogicInput>(coop::equip_hold::kSlots[1].input)(logic, event);
+    reinterpret_cast<LogicInput>(equip_hold_next[1].load())(logic, event);
 }
 uint64_t equip_hold_hook(size_t i) {
   return reinterpret_cast<uintptr_t>(i == 0 ? &equip_hold_equip : &equip_hold_salon);
 }
-uint64_t equip_hold_original(size_t i) { return base + (coop::equip_hold::kSlots[i].input - game::kImageBase); }
 
 using LogicTick = void (*)(void *logic, float dt); // FUN_141db2960: (logic, delta seconds).
 std::atomic<bool> equip_sticks_on{false};          // The stick hold: Lua's camera mode is on.
 std::atomic<bool> equip_sticks_live{false}, equip_sticks_faulted{false};
 std::atomic<uint64_t> equip_sticks_fault_code{0}, equip_sticks_fault_rva{0}, equip_sticks_fault_address{0};
 Filter equip_sticks_state = Filter::untried; // The game thread's.
-uint64_t equip_sticks_original() { return base + (coop::equip_hold::kEquipTick.input - game::kImageBase); }
+// What slot 9 held before our hook (SB's tick or another mod's hook), set before the swap: the hook calls it each time.
+std::atomic<uint64_t> equip_sticks_next{0};
 // The singleton's right stick floats written 0 (FUN_1421343b0's global read, never the function: it would make one).
 __declspec(noinline) void equip_sticks_zero() {
   using coop::equip_hold::kInputSingleton;
@@ -135,18 +139,19 @@ void equip_sticks_tick(void *logic, float dt) { // In 0x145c285b8, the Equipment
       equip_sticks_faulted = true;
     }
   }
-  game_function<LogicTick>(coop::equip_hold::kEquipTick.input)(logic, dt);
+  reinterpret_cast<LogicTick>(equip_sticks_next.load())(logic, dt);
 }
-// Once a run: slot 9 ours by a compare-and-swap from SB's function only.
+// Once a run: slot 9 ours by a compare-and-swap from the value it holds then (SB's tick or another mod's hook).
 void equip_sticks_install() {
   using coop::equip_hold::kEquipTick;
   equip_sticks_state = Filter::refused;
-  if (*reinterpret_cast<const volatile uint64_t *>(base + (kEquipTick.slot - game::kImageBase)) !=
-      equip_sticks_original())
-    return; // Another mod's hook, or not SB's function: left as it is.
-  uint64_t held = 0;
   const uint64_t hook = reinterpret_cast<uintptr_t>(&equip_sticks_tick);
-  if (!swap_slot(kEquipTick.slot, equip_sticks_original(), hook, held) || held != equip_sticks_original())
+  const uint64_t next = *reinterpret_cast<const volatile uint64_t *>(base + (kEquipTick.slot - game::kImageBase));
+  if (!coop::equip_hold::may_chain(next, hook))
+    return; // 0 or our hook already: left as it is.
+  equip_sticks_next = next; // Before the swap: the hook calls it from its first call.
+  uint64_t held = 0;
+  if (!swap_slot(kEquipTick.slot, next, hook, held) || held != next)
     return;
   equip_sticks_state = Filter::on;
   equip_sticks_live = true;
@@ -159,24 +164,27 @@ void equip_sticks_give_back() {
   equip_sticks_on = false;
   equip_close_asked = 0;
   equip_sticks_state = Filter::off;
+  // Not ours any more (another mod swapped in after us): left, our hook passes every call on.
   uint64_t held = 0;
-  swap_slot(coop::equip_hold::kEquipTick.slot, reinterpret_cast<uintptr_t>(&equip_sticks_tick),
-            equip_sticks_original(), held);
+  swap_slot(coop::equip_hold::kEquipTick.slot, reinterpret_cast<uintptr_t>(&equip_sticks_tick), equip_sticks_next,
+            held);
 }
 
 // Once a run: both slots ours, or neither (a refused second swap puts the first back).
 void equip_hold_install() {
   using coop::equip_hold::kSlots;
   equip_hold_state = Filter::refused;
-  for (size_t i = 0; i < kSlots.size(); ++i)
-    if (*reinterpret_cast<const volatile uint64_t *>(base + (kSlots[i].slot - game::kImageBase)) !=
-        equip_hold_original(i))
-      return; // Another mod's hook, or not SB's function: left as it is.
+  for (size_t i = 0; i < kSlots.size(); ++i) {
+    const uint64_t next = *reinterpret_cast<const volatile uint64_t *>(base + (kSlots[i].slot - game::kImageBase));
+    if (!coop::equip_hold::may_chain(next, equip_hold_hook(i)))
+      return; // 0 or our hook already: left as it is.
+    equip_hold_next[i] = next; // Before the swap: the hook calls it from its first call.
+  }
   uint64_t held = 0;
-  if (!swap_slot(kSlots[0].slot, equip_hold_original(0), equip_hold_hook(0), held) || held != equip_hold_original(0))
+  if (!swap_slot(kSlots[0].slot, equip_hold_next[0], equip_hold_hook(0), held) || held != equip_hold_next[0])
     return;
-  if (!swap_slot(kSlots[1].slot, equip_hold_original(1), equip_hold_hook(1), held) || held != equip_hold_original(1)) {
-    swap_slot(kSlots[0].slot, equip_hold_hook(0), equip_hold_original(0), held);
+  if (!swap_slot(kSlots[1].slot, equip_hold_next[1], equip_hold_hook(1), held) || held != equip_hold_next[1]) {
+    swap_slot(kSlots[0].slot, equip_hold_hook(0), equip_hold_next[0], held);
     return;
   }
   equip_hold_state = Filter::on;
@@ -192,13 +200,14 @@ void equip_hold_tick() {
   equip_hold_top = false;
   equip_top_presses.hold(false);
   equip_hold_state = Filter::off;
+  // A slot not ours any more (another mod swapped in after us) is left: our hook passes every action on.
   uint64_t held = 0;
   for (size_t i = 0; i < coop::equip_hold::kSlots.size(); ++i)
-    swap_slot(coop::equip_hold::kSlots[i].slot, equip_hold_hook(i), equip_hold_original(i), held);
+    swap_slot(coop::equip_hold::kSlots[i].slot, equip_hold_hook(i), equip_hold_next[i], held);
 }
 } // namespace
 
-// coop_equip_hold_*'s answer: 1 the level is set, 2 off (not the pinned build, coop off, a slot refused or after a
+// coop_equip_hold_*'s answer: 1 the level is set, 2 off (not the pinned build, coop off, a slot that would not swap or after a
 // fault: SB gets every action).
 int equip_hold_set(coop::equip_hold::Hold h) {
   if (!game_pinned || blocked || equip_hold_faulted)

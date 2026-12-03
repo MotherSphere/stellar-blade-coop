@@ -123,6 +123,9 @@ constexpr std::array<Slot, 2> kSlots{{
 // page, which calls the studio's input read FUN_141dbe790).
 constexpr uint64_t kEquipTickFn = 0x141db2960; // FUN_141db2960, the Equipment logic's tick, in 0x145c285b8.
 constexpr Slot kEquipTick{kEquipVtable + 9 * 8, kEquipTickFn};
+// A copy of ui/pause_tab.h's may_swap. Whether a slot that holds held may get our hook, which then calls held for
+// every action it does not keep: SB's function or another mod's hook, never 0 or our hook itself.
+inline bool may_chain(uint64_t held, uint64_t hook) { return held != 0 && held != hook; }
 constexpr uint64_t kInputSingleton = 0x1470375a8; // DAT_1470375a8: FUN_1421343b0's input singleton, null until made.
 constexpr size_t kInputSingletonSize = 0x588;      // FUN_1421343b0 allocates 0x588 bytes for it.
 constexpr size_t kRightStickX = 0x410;             // float: UI_RightStick_XAxis (FUN_142500bc0 writes it).

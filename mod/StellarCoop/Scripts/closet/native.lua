@@ -78,7 +78,8 @@ end
 -- by the native part on the game thread: one export a level, n 0 (coop_equip_hold_off: SB gets every action), 1
 -- (_all: none but the pause key), 2 (_camera: none of the triggers and Cancel) or 3 (_pick: none of Confirm and the
 -- triggers). How many of two arguments come back is the answer: 'set', or 'off' (not the pinned game build, coop off, a
--- slot another mod holds, or after its fault). An older DLL without the export: nil and why.
+-- slot that would not swap, or after its fault). Another mod's hook in a slot stays: ours calls it. An older DLL
+-- without the export: nil and why.
 local HOLDS={[0]='coop_equip_hold_off','coop_equip_hold_all','coop_equip_hold_camera','coop_equip_hold_pick'}
 local native_hold,hold_why={},{}
 if loaded then
@@ -94,11 +95,11 @@ function M.pause_hold(n)
     if got==2 then return 'off' end
     return nil,HOLDS[n]..' answered '..got
 end
--- The closet's top hold (closet/equip/page.lua's Custom and Stock sort, native/src/closet/equip_hold.h keeps_top): while
--- on, SB's UI_FaceButton_Top (its sort) is kept from SB and its presses counted. M.pause_top(on) answers as
--- M.pause_hold (coop_equip_top_on or _off, 2 arguments). M.top_presses() the kept presses since the last call (0 to
--- 16, the rest at the next call; coop_equip_top_read, 18 arguments: 2 + presses, 1 off then nil). An older DLL
--- without them: nil and why.
+-- The closet's top hold (closet/equip/page.lua's Custom and Stock sort, native/src/closet/equip_hold.h keeps_top):
+-- while on, SB's UI_FaceButton_Top (its sort) is kept from SB and its presses counted. M.pause_top(on) answers as
+-- M.pause_hold (coop_equip_top_on or _off, 2 arguments). M.top_presses() the kept presses since the last call (0 to 16,
+-- the rest at the next call; coop_equip_top_read, 18 arguments: 2 + presses, 1 off then nil). An older DLL without
+-- them: nil and why.
 local TOPS={[true]='coop_equip_top_on',[false]='coop_equip_top_off',read='coop_equip_top_read'}
 local native_top,top_why={},{}
 if loaded then
@@ -143,12 +144,12 @@ function M.pause_sticks(on)
     if got==2 then return 'off' end
     return nil,name..' answered '..got
 end
--- The SBO menu's Closet row (closet/wiring.lua's closet_open, native/src/closet/pause_open.h), run by the native part on
--- the game thread: SB's pause menu asked for on its Equipment page. How many of four arguments come back is the
--- answer: 'opened' (SB took the request, or one already waits: the menu opens at its next UI tick unless SB's
--- own check there refuses), 'shown' (the menu was open: now on
--- Equipment), 'locked' (nothing changed: SB's tab lock, not playing, a cutscene or photo mode) or 'off' (not the pinned
--- game build, coop off, or after its fault). An older DLL without the export: nil and why.
+-- The SBO menu's Closet row (closet/wiring.lua's closet_open, native/src/closet/pause_open.h), run by the native part
+-- on the game thread: SB's pause menu asked for on its Equipment page. How many of four arguments come back is the
+-- answer: 'opened' (SB took the request, or one already waits: the menu opens at its next UI tick unless SB's own check
+-- there refuses), 'shown' (the menu was open: now on Equipment), 'locked' (nothing changed: SB's tab lock, not playing,
+-- a cutscene or photo mode) or 'off' (not the pinned game build, coop off, or after its fault). An older DLL without
+-- the export: nil and why.
 local OPEN={'opened','shown','locked','off'}
 local native_open,open_why=nil,why
 if loaded then native_open,open_why=package.loadlib(dll,'coop_pause_open_equip') end

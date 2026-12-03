@@ -1608,7 +1608,7 @@ function EquipPage.new(o)
         -- 26123051: bound at state 2's entry +0x28 by FUN_141db0f80, LEA at 0x141db1259; it calls FUN_141dcbd40 with
         -- the list's selected index (0x141db7164), the function that reads 'BodySuitUnEquip' (0x145c2b610)], is kept
         -- from SB by hold 1.
-        -- Without the native hold (an older DLL, another mod in its slot, a fault: SB gets every action) the list does
+        -- Without the native hold (an older DLL, a slot that would not swap, a fault: SB gets every action) the list does
         -- not open, so no press of ours can reach SB's worn suit.
         if not pace.held then
             why('custom no hold',"the Custom sort needs the native hold (SB's Confirm on its hidden worn row): "..

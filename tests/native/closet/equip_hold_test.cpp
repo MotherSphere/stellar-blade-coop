@@ -146,6 +146,11 @@ int main() {
   assert(close_verdict(false, 0, kListState, 0.f, false) == Close::drop);
   assert(close_verdict(true, kCloseWaitUs + 1, kListState, 0.2f, false) == Close::drop);
   assert(close_verdict(true, kCloseWaitUs, kListState, 0.f, false) == Close::act);
+  // The hooks chain after what each slot holds at the swap: SB's function or another mod's hook. A slot that holds
+  // our hook already, or 0, is left as it is.
+  const uint64_t hook = 0x7ff800001000, foreign = 0x7ff900002000;
+  assert(may_chain(kEquipInput, hook) && may_chain(foreign, hook));
+  assert(!may_chain(hook, hook) && !may_chain(0, hook));
   std::puts("closet_equip_hold_test: ok");
   return 0;
 }

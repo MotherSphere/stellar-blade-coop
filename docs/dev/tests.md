@@ -1939,7 +1939,8 @@ vectors, a flipped tag bit, another session and the other direction refused, the
   Confirm and the two triggers and passes Cancel, `off` and a level never sent keep nothing, coop off keeps nothing at
   any level; the event's FName mapped against the pause key, the two triggers and the Cancel and Confirm names (any
   other name and NAME_None are `other`); both pinned slots (each logic's
-  vtable slot 14), their functions and the FName globals;
+  vtable slot 14), their functions and the FName globals; the hooks chain after the value a slot holds (SB's function
+  or another mod's hook), never 0 or our own hook (`may_chain`);
 - `closet_pause_open_test`: the open of the game's pause menu on its Equipment page for the SBO menu's Closet row
   (`closet/pause_open.h`): the four answer codes Lua reads, the plan for each state (no menu and playing: the game's
   request; not playing or a request waiting: nothing; the menu open on Equipment: nothing; on another tab: the game's
