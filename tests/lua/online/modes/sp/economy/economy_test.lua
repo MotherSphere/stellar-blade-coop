@@ -15,7 +15,7 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Colour 1\nitem=a
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
 -- f.refuse makes change refuse with that why and f.mark; f.fail makes every write fail; f.export=nil is Night
 -- Operation off. f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13).
--- f.norename makes every rename fail.
+-- f.norename makes every rename fail. f.raise: a value every read raises.
 local function fake()
     local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
     f.export={points=function() return f.wallet end,
@@ -26,6 +26,7 @@ local function fake()
         end}
     f.e=Economy.new({status=function() return f.status end,seeds=function() return f.export end,
         files={read=function(p)
+                if f.raise then error(f.raise,0) end
                 if f.locked and f.locked[p] then return nil,'locked',13 end
                 if f.files[p]==nil then return nil,p..': No such file or directory',2 end
                 return f.files[p]
@@ -295,4 +296,36 @@ assert(f.wallet==50 and #f.told==1)
 f.refuse=nil
 f.now=6 f.e.tick()
 assert(f.wallet==90 and #f.told==2 and f.told[2]==T.spseeds.paid:format(40,90))
+-- a payout of 0 whose ledger cannot be written: the unpaid notice is told once
+f=fake()
+f.files[R]=result({ended='quit'})
+f.fail=true
+f.e.tick() f.now=2 f.e.tick()
+assert(#f.told==1 and f.told[1]==T.spseeds.unpaid,#f.told)
+
+-- only a file error is caught: any other raise (a table or a string) goes on unchanged
+f=fake()
+local boom={'not a file error'}
+f.raise=boom
+local ok,err=pcall(f.e.shop)
+assert(ok==false and err==boom,tostring(err))
+f.raise='plain string'
+ok,err=pcall(f.e.shop)
+assert(ok==false and err=='plain string',tostring(err))
+f.raise=nil
+f.locked={[L]='x'}
+f.files[R]=result()
+ok,err=f.e.pay()
+assert(ok==false and err:find('not read'),err)
+
+-- a pending line that settle() finishes (credited in an earlier tick or Lua load): the paid notice once, with the total
+for _,wallet in ipairs({90,50}) do
+    f=fake()
+    f.wallet=wallet
+    f.files[R]=result()
+    f.files[L]='pay r1 40 50 pending\n'
+    f.e.tick() f.now=2 f.e.tick() f.now=4 f.e.tick()
+    assert(f.wallet==90 and f.files[L]=='pay r1 40 50 done\n',f.wallet)
+    assert(#f.told==1 and f.told[1]==T.spseeds.paid:format(40,90),#f.told)
+end
 print('economy_test ok')

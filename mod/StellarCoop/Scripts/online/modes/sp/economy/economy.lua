@@ -22,6 +22,8 @@ function Economy.new(o)
     local self={}
     local last,bad,counter=nil,nil,0 -- The last tick's clock, the last bad sbo-result.txt logged, requests made.
     local said,unpaid={},{} -- Log lines said once (run and why), unpaid notices told once (run).
+    local told={} -- Paid notices told once (run), for a line settle() finished.
+    local FILE={} -- The metatable that marks read()'s raise as a file error.
     local player=nil -- The SteamID in coop-sp-player.txt, once written in this Lua load.
 
     local function ledger_name(id,index) return 'coop-sp-ledger-'..id..'-'..index..'.txt' end
@@ -34,7 +36,7 @@ function Economy.new(o)
         local p=o.folder..'\\'..name
         local text,e,code=files.read(p)
         if text==nil and code==2 then text,e,code=files.read(p..'.tmp') end
-        if text==nil and code~=2 then error({name..' not read: '..tostring(e)}) end
+        if text==nil and code~=2 then error(setmetatable({name..' not read: '..tostring(e)},FILE)) end
         return text
     end
     -- fn wrapped: read()'s raise returns false, why and true (a file error). Any other error raises on.
@@ -42,7 +44,7 @@ function Economy.new(o)
         return function(...)
             local r=table.pack(pcall(fn,...))
             if r[1] then return table.unpack(r,2,r.n) end
-            if type(r[2])~='table' then error(r[2],0) end
+            if getmetatable(r[2])~=FILE then error(r[2],0) end
             return false,r[2][1],true
         end
     end
@@ -106,10 +108,17 @@ function Economy.new(o)
         local id,index=self.ids()
         if not id then return false,index end
         local L=ledger(id,index)
-        local _,sw=L.settle()
+        local _,sw,done=L.settle()
         if sw then -- A ledger line that does not parse: nothing is paid until someone looks at the file.
             if not said[sw] then said[sw]=true o.log(sw) end
             return false,sw
+        end
+        for _,d in ipairs(done or {}) do -- A payout credited in an earlier tick or Lua load: told now, once.
+            local total=points()
+            if total and not told[d.key] then
+                told[d.key]=true
+                o.tell(function(t) return t.spseeds.paid:format(d.amount,total) end)
+            end
         end
         local r,why,key=result(id,index)
         if not r then
@@ -121,6 +130,7 @@ function Economy.new(o)
         local amount=Rules.earned(r)
         local total,pw,mark=L.pay(r.run,amount)
         if total then
+            told[r.run]=true
             if amount>0 then o.tell(function(t) return t.spseeds.paid:format(amount,total) end) end
             return true,string.format('run %s paid: +%d Beta Seeds, %d in all',r.run,amount,total)
         end

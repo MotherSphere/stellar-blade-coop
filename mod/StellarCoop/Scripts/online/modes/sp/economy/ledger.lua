@@ -44,11 +44,11 @@ function Ledger.new(io)
     end
 
     -- Settles every pending line, oldest first; stops at the first one that cannot be decided yet. Returns the count,
-    -- or 0 and why when a line does not parse.
+    -- or 0 and why when a line does not parse. The third value lists the pay lines it made done: {key, amount}.
     function self.settle()
         local list,why=load()
         if not list then return 0,why end
-        local n=0
+        local n,paid=0,{}
         for _,e in ipairs(list) do
             if e.state=='pending' then
                 local now=io.points()
@@ -58,9 +58,10 @@ function Ledger.new(io)
                 if not save(list) then break end
                 io.log(string.format('%s, wallet was %d: %s',text(e),now,state=='unclear' and 'unclear, nothing changed' or state))
                 n=n+1
+                if e.kind=='pay' and state=='done' then paid[#paid+1]={key=e.key,amount=e.amount} end
             end
         end
-        return n
+        return n,nil,paid
     end
 
     local function step(kind,key,amount)
