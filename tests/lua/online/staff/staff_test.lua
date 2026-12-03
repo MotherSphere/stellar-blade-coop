@@ -71,6 +71,8 @@ assert(twice('unban 12 appeal ok')=='gm unban 12 61707065616c206f6b')
 assert(twice('weather end 4 done')=='gm weather_end 4 646f6e65')
 assert(twice('weather xion storm 10 80 event test')=='gm weather xion storm 10 80 6576656e742074657374')
 assert(twice('weather xion storm 10 event')=='gm weather xion storm 10 0 6576656e74')
+-- A first word over 100 is no peak: it stays in the reason.
+assert(twice('weather xion storm 10 150 lux')=='gm weather xion storm 10 0 313530206c7578')
 for _,bad in ipairs({'kick 3','kick x why','who','who x','watch','teleport 3 x','mute 3 24h'}) do
     local okb,whyb=Cmd.gm(bad)
     assert(not okb and whyb==Staff.USE,bad)
@@ -88,6 +90,12 @@ local b=s.block(T.en)
 assert(b.id=='staff' and b.label=='Staff' and #b.rows==3 and b.rows[1].shown=='Moderator' and
     b.rows[2].shown=='On' and b.rows[2].kind=='rolling' and b.rows[3].text=='Slot 3' and b.rows[3].shown=='Lyra')
 assert(b.rows[2].press()==true and asks[1]=='realm watch off' and b.rows[3].press()==true and asks[2]=='gm who 3')
+-- While a staff request runs, a player's row refuses with no request.
+local kept=status
+status='realm=on watch=1 signin=1\ngm=moderator note=6:profile msg=- busy=1\ngmr=3:4c797261\n'
+local busy_ok,busy_note=s.block(T.en).rows[3].press()
+assert(busy_ok==false and busy_note==W.busy and #asks==2)
+status=kept
 -- coop staff: the gm= line. A build without the sign-in refuses coop gm.
 assert(select(2,Cmd.staff())=='gm=moderator note=6:profile msg=4c797261096368617420233720'..'6e6f20656e64 busy=0')
 assert(not Cmd.staff('nope'))

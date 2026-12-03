@@ -116,6 +116,10 @@ local block=m.name_block(T.en)
 assert(block.id=='sboname' and block.label=='SBO name' and block.rows[1].text=='Name' and
     block.rows[1].shown=='Ana Lia' and block.rows[1].desc==W.about)
 assert(block.rows[1].press()==true and asks[#asks]=='realm name')
+-- A change not allowed yet: the row says the day of her next one.
+status='realm=off signin=1\nname=set shown=416e61204c6961 next=4102444800 note=8:set why=- until=0 busy=0'
+m.tick()
+assert(m.name_block(T.en).rows[1].desc==W.about..' '..W.too_soon:format('2100-01-01'))
 status='realm=off signin=1\nname=- shown=- next=0 note=8:set why=- until=0 busy=1'
 m.tick()
 block=m.name_block(T.en)
