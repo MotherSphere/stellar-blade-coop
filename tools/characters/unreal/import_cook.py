@@ -8,17 +8,19 @@
 # Run with plain Python, it is the driver: it makes a small content-only project named SB when the folder has none,
 # then runs the editor headless twice, one process at a time, under nice and taskset: first itself inside the editor
 # (-run=pythonscript, -nullrhi), then the cook commandlet on the dest folder (-COOKDIR; -DisableUnsolicitedPackages
-# would skip cook directories, so the never-cook list below keeps the stand-ins out). The editor hangs at exit, so the driver kills the exact PID
-# once the step's last line is written. It stops when less than 6 GB of memory is available or another Unreal editor
-# runs.
+# would skip cook directories, so the never-cook list below keeps the stand-ins out). The editor hangs at exit, so the
+# driver kills the exact PID once the step's last line is written. It stops when less than 6 GB of memory is available
+# or another Unreal editor runs. The old Saved/Cooked/LinuxNoEditor folder is deleted before the cook. The cook passes
+# only when its log says "Success - 0 error(s)". Then unreal/refpatch.py writes the manifest's bone transforms into
+# the cooked meshes.
 #
 # Inside the editor it makes stand-ins for what the meshes reference but the game already has: one material instance
 # per material path and EVE's skeleton at /Game/Art/Character/PC/CH_P_EVE_01/CH_P_EVE_01_Skeleton (the first FBX
 # imported without a skeleton under that folder). The project's DefaultGame.ini never cooks /Game/Art/Character/PC or
 # /Game/Art/Character/NPC, so only the paths of the stand-ins reach the cooked meshes. Each mesh is imported on that
-# skeleton into the manifest's dest folder with its own ref pose, morph targets and vertex colours, and its material
-# slots are set from the manifest.
-import os, sys, json, time, signal, subprocess
+# skeleton into the manifest's dest folder with its own ref pose, morph targets and vertex colours. Its material slots
+# are set from the manifest.
+import os, sys, json, time, signal, shutil, subprocess
 
 try:
     import unreal
@@ -144,22 +146,26 @@ def driver():
     if os.path.exists(ilog): os.remove(ilog)
     def import_done():
         return os.path.exists(ilog) and ('\n' + DONE in open(ilog).read() or 'ERROR' in open(ilog).read())
-    run([ed, up, '-run=pythonscript', '-script=' + os.path.abspath(__file__), '-unattended', '-nullrhi', '-NoLogTimes', '-stdout'],
+    imported = run([ed, up, '-run=pythonscript', '-script=' + os.path.abspath(__file__), '-unattended', '-nullrhi', '-NoLogTimes', '-stdout'],
         os.path.join(work, 'ue_import_stdout.log'), import_done,
         env={'SBO_CHAR_MANIFEST': manifest, 'SBO_CHAR_LOG': ilog})
     text = open(ilog).read() if os.path.exists(ilog) else ''
     print(text)
-    if DONE not in text: sys.exit('import failed, see ' + ilog)
+    if not imported or DONE not in text: sys.exit('import failed, see ' + ilog)
 
     clog = os.path.join(work, 'ue_cook.log')
     rel = man['dest'].replace('/Game/', 'Content/', 1)
     def cook_done():
         s = open(clog, errors='replace').read() if os.path.exists(clog) else ''
         return 'Success - 0 error(s)' in s or 'Failure - ' in s or 'COMMANDLET' in s and 'exited' in s
-    run([ed, up, '-run=cook', '-targetplatform=LinuxNoEditor', '-COOKDIR=' + os.path.join(project, rel), '-NoDefaultMaps',
+    out_root = os.path.join(project, 'Saved', 'Cooked', 'LinuxNoEditor')
+    if os.path.isdir(out_root): shutil.rmtree(out_root)
+    cooked_ok = run([ed, up, '-run=cook', '-targetplatform=LinuxNoEditor', '-COOKDIR=' + os.path.join(project, rel), '-NoDefaultMaps',
          '-NoGameAlwaysCook', '-unattended', '-NoLogTimes', '-stdout'], clog, cook_done, limit=5400)
     tail = [l for l in open(clog, errors='replace').read().splitlines() if 'error' in l.lower() or 'Success' in l or 'Failure' in l]
     print('\n'.join(tail[-20:]))
+    if not cooked_ok or 'Success - 0 error(s)' not in open(clog, errors='replace').read():
+        sys.exit('cook failed, see ' + clog)
     cooked = os.path.join(project, 'Saved/Cooked/LinuxNoEditor/SB', rel)
     for part in man['parts'].values():
         f = os.path.join(cooked, part['asset'] + '.uasset')
@@ -168,6 +174,9 @@ def driver():
     leaked = [r for r, _, fs in os.walk(os.path.join(project, 'Saved/Cooked/LinuxNoEditor/SB/Content'))
               if fs and not r.startswith(cooked)]
     if leaked: sys.exit('stand-ins were cooked: %s' % leaked)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import refpatch
+    for part in man['parts'].values(): refpatch.patch(os.path.join(cooked, part['asset'] + '.uasset'), man['bones'])
     print('COOK OK', cooked)
 
 if unreal is not None and os.environ.get('SBO_CHAR_MANIFEST'): in_editor()

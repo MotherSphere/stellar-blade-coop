@@ -1,14 +1,15 @@
 # Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 # SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 # SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
-# pack.py - packs the cooked /Game/Art/Character/SBO/ folder, and nothing else, into the IO Store container
-# zSBO_Characters_P (.utoc, .ucas and the small .pak) with retoc.
+# pack.py - packs the cooked /Game/Art/Character/SBO/ folder into the IO Store container zSBO_Characters_P (.utoc,
+# .ucas and the small .pak) with retoc. Nothing outside that folder goes in.
 #
 #   python3 -I pack.py --cooked <project>/Saved/Cooked/LinuxNoEditor --retoc <retoc binary> --work <folder> --out <folder>
 #
-# Run retoc from its own folder (it loads the game's Oodle from there). The stage is a new folder under --work. The
-# script checks that retoc lists only SB/Content/Art/Character/SBO/ paths and that retoc verify passes. It does not
-# install anything.
+# Run retoc from its own folder (it loads the game's Oodle from there). The stage is a new folder under --work, removed
+# once the pack passes. The three old files in --out are deleted first, so a failed run leaves none behind. The
+# script checks that retoc lists only SB/Content/Art/Character/SBO/ paths and that retoc verify passes. This mode
+# writes nothing in the game folder.
 #
 #   python3 -I pack.py --install --out <folder> [--game <Stellar Blade folder>]
 #
@@ -54,6 +55,8 @@ def main(a):
     src = os.path.join(cooked, REL)
     if not os.path.isdir(src): sys.exit('nothing cooked at ' + src)
     os.makedirs(work, exist_ok=True); os.makedirs(out, exist_ok=True)
+    for ext in ('utoc', 'ucas', 'pak'):
+        if os.path.exists(p := os.path.join(out, NAME + '.' + ext)): os.remove(p)
     stage = tempfile.mkdtemp(prefix='stage-', dir=work)
     shutil.copytree(src, os.path.join(stage, REL))
     files = sorted(os.path.relpath(os.path.join(r, f), stage) for r, _, fs in os.walk(stage) for f in fs)
@@ -75,6 +78,7 @@ def main(a):
     outside = [p for p in paths if not p.lstrip('./').replace('../', '').startswith(REL.replace(os.sep, '/') + '/')]
     if not paths or outside: sys.exit('paths outside %s: %s' % (REL, outside or 'none listed'))
     print(retoc_run('verify', utoc))
+    shutil.rmtree(stage)
     print('PACK OK', utoc)
 
 if __name__ == '__main__':

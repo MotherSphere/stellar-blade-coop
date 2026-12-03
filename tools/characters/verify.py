@@ -95,21 +95,21 @@ def main(a):
         check(set(loc) == set(bones), f'{key} 2: {len(loc)} bones, manifest {len(bones)}, missing {sorted(set(bones) - set(loc))[:5]} extra {sorted(set(loc) - set(bones))[:5]}')
         badp = [n for n, (pn, _) in loc.items() if n in bones and pn != bones[n]['parent']]
         check(not badp, f'{key} 2: parents equal EVE skeleton parents (bad: {badp[:5]})')
-        worst_r, worst_t, worst_k = (0, ''), (0, ''), (0, ''); scaled = []
+        worst_r, worst_t, worst_k, worst_s = (0, ''), (0, ''), (0, ''), (0, '')
         for n, (pn, L) in loc.items():
             if n not in bones: continue
             b = bones[n]; E = trs(np.array(b['t']), b['q'], np.array(b['s']))
-            # rotation only: Blender's rest pose has no scale, so EVE's few scaled helper bones come back at scale 1
-            Lr = L[:3, :3] / np.linalg.norm(L[:3, :3], axis=0); Er = E[:3, :3] / np.linalg.norm(E[:3, :3], axis=0)
-            dr = np.abs(Lr - Er).max(); dt = np.linalg.norm(L[:3, 3] - E[:3, 3])
-            if np.abs(np.linalg.norm(E[:3, :3], axis=0) - 1).max() > 1e-3: scaled.append(n)
+            Ls, Es = np.linalg.norm(L[:3, :3], axis=0), np.linalg.norm(E[:3, :3], axis=0)
+            Lr = L[:3, :3] / Ls; Er = E[:3, :3] / Es
+            dr = np.abs(Lr - Er).max(); dt = np.linalg.norm(L[:3, 3] - E[:3, 3]); ds = np.abs(Ls - Es).max()
             if dr > worst_r[0]: worst_r = (dr, n)
+            if ds > worst_s[0]: worst_s = (ds, n)
             if dt > worst_t[0]: worst_t = (dt, n)
             if b['kaya'] is not None:
                 dk = np.linalg.norm(W[n][:3, 3] - np.array(b['kaya']))
                 if dk > worst_k[0]: worst_k = (dk, n)
         check(worst_r[0] < 1e-3, f'{key} 3: local rotation vs manifest, worst {worst_r[0]:.5f} on {worst_r[1]}')
-        print(f'info {key} 3: {len(scaled)} bones with a non-unit scale in EVE come back at scale 1: {scaled}')
+        check(worst_s[0] < 1e-3, f'{key} 3: local scale vs manifest, worst {worst_s[0]:.5f} on {worst_s[1]}')
         mir = ['Dm-R-Breast-Point', 'Dm-R-Breast', 'Ab-R-Breast-Link', 'Ab-R-Breast']
         dets = {n: round(float(np.linalg.det(W[n][:3, :3])), 3) for n in mir if n in W}
         check(all(d < 0 for d in dets.values()) and len(dets) == 4, f'{key} 4: mirrored world frames {dets}')
