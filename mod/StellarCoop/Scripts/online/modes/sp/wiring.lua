@@ -1,9 +1,10 @@
 -- Copyright (C) 2026 MotherSphere and the Stellar Blade Online contributors
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
--- The wiring of Survival Protocol (online/modes/sp/): the Link bridge (coop.lua) on mode line word sp.
+-- The wiring of Survival Protocol (online/modes/sp/): the relay (coop.lua) of SP's lines on mode line word sp and of
+-- SBO's start on word spstart.
 -- Ghosts, revive and shared enemies stay in online.partner, online.group and fight.enemies.
--- main/pass.lua ticks M.sp every 250 ms. The run env is empty until a run script passes one to tick.
+-- main/pass.lua ticks M.sp every 250 ms, also after coop off (the relay then writes link=down once).
 -- The economy (economy/economy.lua) pays SP's runs in Beta Seeds and sells SP's rewards. The run (run/run.lua) ticks
 -- after the bridge and runs the economy's payout while no trip is on.
 -- The page (ui/page.lua, export sp_page) is SP's row under MODES in the co-op menu (main/ui.lua hands it over).
@@ -18,13 +19,14 @@ local log=function(m) print('[StellarCoop][SP] '..tostring(m)..'\n') end
 -- The SBO lobby (online.lobby's sbo export): its active() is true while the session record is not closed. nil while
 -- that module is off or has no Steam link: no record then.
 local lobby=require('main.loader').get(M,'online.lobby','sbo')
+local sp_folder=M.folder and M.folder..'\\..\\RoguelikeMode'
 local economy=require('online.modes.sp.economy.economy').new({
     status=function() return M.link and M.link.status() end,
     -- Night Operation's wallet; nil while that module is off: no Beta Seeds are paid or spent.
     seeds=require('main.loader').get(M,'online.modes.nightop','seeds'),
     files=require('core.link').files,
     folder=M.folder,
-    sp_folder=M.folder and M.folder..'\\..\\RoguelikeMode',
+    sp_folder=sp_folder,
     lobby=function()
         local s=lobby()
         return s~=nil and s.active()
@@ -46,11 +48,17 @@ local run=require('online.modes.sp.run.run').new({
     log=log,
     clock=os.clock,
 })
+-- The relay: SP's lines through SP's sbo-link-out.txt and our coop-sp-link-in.txt; coop sp start's role (solo or
+-- host) and the host's start sent to the guest.
 M.sp=require('online.modes.sp.coop').new({
     link=M.link,
+    files=require('core.link').files,
+    folder=M.folder,
+    sp_folder=sp_folder,
+    run=run,
+    off=function() return M.off end,
     settings=M.settings,
     log=log,
-    clock=os.clock,
     after=function() run.tick() end,
 })
 -- SP's page: its rows run the coop sp words through M.run (the console's checks and log line).

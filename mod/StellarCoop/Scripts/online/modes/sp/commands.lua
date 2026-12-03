@@ -3,7 +3,7 @@
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- coop sp: status, host, join, leave, invite, start <tier>, back, seeds, shop, buy <n|id>, pay.
 -- online/modes/sp/wiring.lua builds it with new(o) at each Lua load.
--- o: sp (online/modes/sp/coop.lua's), economy (online/modes/sp/economy/economy.lua's), run
+-- o: sp (online/modes/sp/coop.lua's: start picks solo or host), economy (online/modes/sp/economy/economy.lua's), run
 -- (online/modes/sp/run/run.lua's).
 local Commands={}
 local USE='Use: coop sp [status|host [public|friends|invitation|closed]|join|leave|invite|start <tier>|back|seeds|shop|'
@@ -35,7 +35,7 @@ function Commands.new(o)
         if sub=='start' then
             local n=math.tointeger(tonumber(extra))
             if not n then return false,USE end
-            return o.run.start(n)
+            return o.sp.start(n)
         end
         if sub=='back' then
             if extra~=nil then return false,USE end

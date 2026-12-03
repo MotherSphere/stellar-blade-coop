@@ -6,7 +6,8 @@
 -- 250 ms pass still says the link's notices, starts the ghost, writes the state and runs the kit's slow pass, the focus
 -- watchdog and the menu's slow pass. Then each other export the loops call raises in turn: quests_asks, world_asks,
 -- scenes_asks, puppet.active, ghost_start, race.armed (in the pass and in the frame), sbo.active (before and after
--- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause and puppet.rebuild.
+-- coop off), group.photo, group.cut, booth.near, hud.marking, photo_pause and puppet.rebuild. After coop off SP's
+-- relay still ticks.
 dofile('tests/lua/main/fixture.lua')
 local Loader=require('main.loader')
 local M -- main.lua's state table, as main.lua hands it to the loader.
@@ -64,13 +65,16 @@ for i,c in ipairs(CASES) do
     t[key]=was
     assert(errors(name,message)==1,key..': one line under '..name)
 end
--- After coop off the pass still writes the state, with the SBO lobby read under guarded() too.
+-- After coop off the pass still writes the state, with the SBO lobby read under guarded() too. SP's relay still
+-- ticks: it tells SP that the session ended (online/modes/sp/coop.lua).
 coop('off')
 solid()
-local was=M.sbo.active
+local was,sp_tick,sp_ticks=M.sbo.active,M.sp.tick,0
 M.sbo.active=function() error('sbo.active off boom',0) end
+M.sp.tick=function() sp_ticks=sp_ticks+1 end
 states_n=#states
 quarter(); quarter()
-M.sbo.active=was
+M.sbo.active,M.sp.tick=was,sp_tick
 assert(#states==states_n+2 and errors('sbo','sbo.active off boom')==1,'After coop off: logged once, the state written')
+assert(sp_ticks==2,"After coop off: SP's relay ticks")
 print('pass_test ok')

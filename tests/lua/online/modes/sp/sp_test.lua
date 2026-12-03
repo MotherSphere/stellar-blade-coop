@@ -18,7 +18,7 @@ local link={
 local sp=require('online.modes.sp.coop').new({link=link,log=function() end,clock=function() return 0 end})
 local Cmd=require('online.modes.sp.commands').new({sp=sp})
 local ok,said=Cmd.sp()
-assert(ok and said:find('sp: none') and said:find('ver 016'),said)
+assert(ok and said:find('sp: none') and said:find('relay 0 out 0 in'),said)
 ok,said=Cmd.sp('status')
 assert(ok and said:find('sp: none'),said)
 ok,said=Cmd.sp('host')
@@ -68,13 +68,16 @@ for _,bad in ipairs({{'buy','x'},{'buy'},{'buy','0'},{'buy','d1.c2'},{'buy','d1c
     ok,said=Eco.sp(bad[1],bad[2])
     assert(not ok and said:find('Use: coop sp') and said:find('buy <n|id>',1,true) and #called==n,said)
 end
--- start <tier> and back reach the run (online/modes/sp/run/run.lua) as a solo start; a bad word is the usage line
+-- start <tier> reaches the run (online/modes/sp/run/run.lua) through the relay, which picks the role; back reaches
+-- the run; a bad word is the usage line
 local runs={}
-local Run=require('online.modes.sp.commands').new({sp=sp,economy=economy,run={
+local trip={
     start=function(tier,role) runs[#runs+1]='start '..tostring(tier)..' '..tostring(role) return true,'started' end,
-    back=function() runs[#runs+1]='back' return true,'back' end}})
+    back=function() runs[#runs+1]='back' return true,'back' end}
+local relay=require('online.modes.sp.coop').new({link=link,run=trip,log=function() end})
+local Run=require('online.modes.sp.commands').new({sp=relay,economy=economy,run=trip})
 ok,said=Run.sp('start','3')
-assert(ok and said=='started' and runs[1]=='start 3 nil',said) -- 3, not 3.0: an integer
+assert(ok and said=='started' and runs[1]=='start 3 solo',said) -- 3, not 3.0: an integer; solo with no session
 ok,said=Run.sp('back')
 assert(ok and said=='back' and runs[2]=='back',said)
 for _,bad in ipairs({{'start'},{'start','x'},{'start','2.5'},{'back','1'},{'start','1','2'}}) do
