@@ -565,4 +565,24 @@ w.eve.Mesh.SkeletalMesh=w.assets[SUIT_A]
 tick(w)
 assert(w.eve.Mesh.SkeletalMesh==w.assets[SUIT_A] and count(w,'aside: the game put CH_P_EVE_46_TypeB on EVE')==1,
     'After GRACE a suit the game puts on sends her aside')
+
+-- An asset of SBO's own pak: LoadAsset finds nothing (the cooked registry does not list it), the asset registry
+-- helpers' GetAsset loads it by object path.
+real_timing=false
+w=world()
+local MOD=TACHY.body
+local plain=LoadAsset
+LoadAsset=function(path) if path==MOD then error('not in the registry') end; return plain(path) end
+local helper_calls=0
+local find=StaticFindObject
+StaticFindObject=function(path)
+    if path=='/Script/AssetRegistry.Default__AssetRegistryHelpers' then
+        return {GetAsset=function(_,data) helper_calls=helper_calls+1; return w.assets[data.ObjectPath] end}
+    end
+    return find(path)
+end
+FName=FName or function(x) return x end
+ok,line=w.c.put('tachy')
+assert(ok and helper_calls==1,'A mod pak asset loads through GetAsset: '..tostring(line))
+wears(w,TACHY)
 print('characters_wear_test ok')

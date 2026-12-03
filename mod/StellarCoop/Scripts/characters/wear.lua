@@ -33,13 +33,21 @@ Wear.SETTLE,Wear.GRACE=3,8
 local function path_of(o) return text(o:GetFullName()):match('^%S+ (.+)$') end
 local function name_of(path) return tostring(path):match('[^.]+$') end
 local function mesh_path(c) local m=valid(c.SkeletalMesh); return m and path_of(m) or nil end
--- An asset by its game path: in memory, else loaded from the paks; nil when '' or not on this PC.
+-- An asset by its game path: in memory, else LoadAsset (the cooked registry), else the asset registry helpers'
+-- GetAsset (an asset of SBO's own pak zSBO_Characters_P, which the cooked registry does not list: LoadAsset alone
+-- refused SBO_Kaya_Body in game on 2026-12-03). Copy of closet/dress.lua's resolve. nil when '' or not on this PC.
 local function load(path)
     if path==nil or path=='' then return nil end
     local a=valid(StaticFindObject(path))
     if a then return a end
     local ok,loaded=pcall(LoadAsset,path)
-    return ok and valid(loaded) or nil
+    a=ok and valid(loaded) or valid(StaticFindObject(path))
+    if a then return a end
+    local got
+    ok,got=pcall(function()
+        return StaticFindObject('/Script/AssetRegistry.Default__AssetRegistryHelpers'):GetAsset({ObjectPath=FName(path)})
+    end)
+    return ok and valid(got) or nil
 end
 -- EVE's components ({body=, face=, hairs={<name>=<component>}}), or nil with no EVE in the world.
 local function parts()
