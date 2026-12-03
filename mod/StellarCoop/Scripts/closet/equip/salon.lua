@@ -207,6 +207,9 @@ function Salon.new(o)
     local dumped={} -- Widget-tree dumps already said this Lua load (the salon, the colour page).
     local aimed,marked=false,false -- aim moved the cursor in this view; aim marked the tiles of this fill.
     local gone=nil -- The ItemAlias of SB's tile whose Equiped badge aim took off.
+    -- lit: the ItemAlias of SB's tile aim marked Equiped for the worn stock hair (nil: none, or SB's own badge was on
+    -- it); lit_fit: the hair fit it marked SB's tiles for in this fill.
+    local lit,lit_fit=nil,nil
     local say_images -- (sb_img, our_img): the one-shot line of both tile Images, defined below.
 
     local grid=nil -- {w, full}: the grid the last find gave.
@@ -303,7 +306,7 @@ function Salon.new(o)
             local a=U.text(s.o.ItemAlias); if a then owned[a]=true end -- nil: not read.
             top=math.max(top,tonumber(s.o.Index) or -1)
         end
-        marked=false
+        marked,lit_fit=false,nil
         local rows=o.rows(owned) or {}
         if #rows==0 then once('salon: no hair row to add') end
         pend={rows=rows,i=1,src=src,base=math.max(top+1000,Salon.BASE),marks={},sb=#sb}
@@ -845,23 +848,64 @@ function Salon.new(o)
         local k=at>=n and kept[at-n+1]
         return k and k.row or nil
     end
+    -- The ItemAlias of SB's tile marked Equiped, or nil. aim's mark for a stock hair (lit) is no SB equip: skipped.
     function self.worn_alias()
         local tv=up and live_view(current)
         if not tv then return nil end
         for _,s in ipairs((split(tv))) do
-            if s.o.Equiped==true then return U.text(s.o.ItemAlias) end
+            if s.o.Equiped==true then
+                local a=U.text(s.o.ItemAlias)
+                if a~=lit then return a end
+            end
+        end
+    end
+    -- fit is the stock hair of SB's tile alias a: its fit id without 'SB.', or its Alias (closet/equip/rows.lua leaves
+    -- that hair out of our tiles while SB's grid holds it).
+    local function stock(fit,a)
+        return a~=nil and ((fit:gsub('^SB%.',''))==a or (Fits.get(fit) or {}).Alias==a)
+    end
+    -- Review of 6cf08ef0 (Apply on SB's own tile wore its stock fit and no tile showed E): with no tile of ours for the
+    -- worn hair fit, SB's tile of its stock alias is marked Equiped (lit) and SB's other badge goes off as aim takes it
+    -- (gone keeps its alias to give back). Once a fit a fill; the drawn entries made again on a change. Display only.
+    local function light(tv,sb,fit)
+        if lit_fit==fit then return end
+        lit_fit=fit
+        local hit=false
+        for _,x in ipairs(sb) do hit=hit or stock(fit,U.text(x.o.ItemAlias)) end
+        local was,changed=lit,false
+        lit=nil
+        for _,x in ipairs(sb) do
+            local a=U.text(x.o.ItemAlias)
+            if hit and stock(fit,a) then
+                if x.o.Equiped~=true or a==was then lit=a end
+                if x.o.Equiped~=true then x.o.Equiped=true; changed=true end
+            elseif x.o.Equiped==true and (a==was or hit and (gone==nil or a==gone)) then
+                if a~=was then gone=a end
+                x.o.Equiped=false; changed=true
+            end
+        end
+        if changed then
+            once("salon: SB's tile of the worn stock hair marked worn, SB's other badge off (display only)")
+            pcall(function() tv:RegenerateAllEntries() end)
         end
     end
     -- The closet hair worn (fit, nil: none) on the salon's tiles, once the tiles are in (Schizo, 1 Dec 2026: the salon
     -- opened on SB's hair): our tile of fit marked Equiped once a fill, SB's Equiped badge taken off once a fill (that
     -- alias again after a rebuild; another alias or a later badge in the same fill is SB's own equip and stays), the cursor on our tile and scrolled into view once a
-    -- view. With no closet hair SB's badge comes back unless SB marks another tile. Only tile props change: display
-    -- only. True when the cursor moved (the page then previews it).
+    -- view. A stock hair with no tile of ours marks SB's tile of its alias instead (light). With no closet hair our
+    -- mark on SB's tile goes off. SB's badge then comes back unless SB marks another tile. Only tile props change:
+    -- display only. True when the cursor moved (the page then previews it).
     function self.aim(fit)
         local tv=up and filled and live_view(current)
         if not tv then return false end
         local sb=split(tv)
         if not fit then
+            lit_fit=nil
+            if lit then -- Our mark on SB's tile off before SB's badge comes back.
+                for _,x in ipairs(sb) do if U.text(x.o.ItemAlias)==lit then x.o.Equiped=false end end
+                lit=nil
+                pcall(function() tv:RegenerateAllEntries() end)
+            end
             if gone then
                 local mark=nil
                 for _,x in ipairs(sb) do
@@ -881,7 +925,9 @@ function Salon.new(o)
                 if not marked then t.Equiped=k.row~=nil and k.row.fit==fit end
             end
         end
-        if not mine then return false end
+        if not mine then light(tv,sb,fit); marked=true; return false end
+        if lit then light(tv,sb,fit) end -- Our mark on SB's tile off: a closet tile is worn.
+        lit_fit=nil
         -- SB's badge goes off once a fill: a later badge on that tile is SB's Apply, which the page's SB-equip rule
         -- must read (review of a0bc1184: re-applying that hair kept the closet hair on).
         if not marked then
@@ -919,8 +965,13 @@ function Salon.new(o)
         end
         if prop=='Equiped' and any then
             for _,x in ipairs((split(tv))) do
-                if x.o.Equiped==true then gone=U.text(x.o.ItemAlias); x.o.Equiped=false; changed=true end
+                if x.o.Equiped==true then
+                    local a=U.text(x.o.ItemAlias)
+                    if a~=lit then gone=a end -- Our mark (lit) is no SB badge to give back.
+                    x.o.Equiped=false; changed=true
+                end
             end
+            lit,lit_fit=nil,nil
         end
         if changed then pcall(function() tv:RegenerateAllEntries() end) end
     end
@@ -932,7 +983,7 @@ function Salon.new(o)
         nk={till=-math.huge,said=nk.said}
         last_hover,last_sel,by_mouse=nil,nil,false
         title,desc,looked,sb_name,color_vis,stepped_at=nil,nil,false,nil,nil,nil
-        aimed,marked,gone=false,false,nil
+        aimed,marked,gone,lit,lit_fit=false,false,nil,nil,nil
         -- said_thumb and said_cols stay: one line a Lua load.
         detail.forget()
         forgot=true

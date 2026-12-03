@@ -538,6 +538,73 @@ return run('salon', {
         s.aim(nil)
         eq(tv.items[4].Equiped, false, 'the old SB badge stays off: SB marks another')
     end,
+    -- Review of 6cf08ef0 (case a): Apply on SB's tile HR_5 wears its stock fit SB.HR_5. rows.lua leaves that hair out
+    -- of our tiles, so SB's HR_5 tile shows it worn and SB's badge on HR_3 goes off (display only). worn_alias skips
+    -- our mark, so the page reads no SB equip. A stock fit by its Alias moves the mark. SB's rebuild gets it again.
+    -- SB's Apply of another hair reads as SB's equip. With no closet hair SB's own badge comes back.
+    sbs_tile_of_the_worn_stock_hair_shows_worn = function()
+        local Fits = require('closet.fits')
+        local was = Fits.PACKS
+        Fits.PACKS = {['SB.Hair_Twin'] = {Slot = 'Hair', Alias = 'HR_7'}}
+        local good, why = pcall(function()
+            F.reset()
+            local items = sb(12)
+            items[4].Equiped = true -- SB's own hair HR_3.
+            local g = grid(items)
+            local tv = g.TileView_ItemList
+            local s, spy = make({now = g}, {rows = function() return {{id = 'pack:a', fit = 'a'}} end})
+            s.tick()
+            F.reset()
+            eq(s.aim('SB.HR_5'), false, 'no cursor move')
+            eq(items[6].Equiped, true, "SB's HR_5 tile marked worn") eq(items[4].Equiped, false, "SB's HR_3 badge off")
+            eq(tv.items[13].Equiped, false, 'our tile not worn')
+            eq(s.worn_alias(), nil, 'our mark is no SB equip')
+            eq(F.count('RegenerateAllEntries'), 1, 'the drawn entries made again')
+            s.aim('SB.HR_5')
+            eq(F.count('RegenerateAllEntries'), 1, 'once a fit')
+            s.aim('SB.Hair_Twin')
+            eq(items[8].Equiped, true, 'the tile of its Alias') eq(items[6].Equiped, false, 'our old mark off')
+            eq(s.worn_alias(), nil)
+            items[4].Equiped, items[8].Equiped = true, false -- SB rebuilt its grid: its own badge back, ours gone.
+            table.remove(tv.items, 13) s.tick() s.aim('SB.Hair_Twin')
+            eq(items[8].Equiped, true, 'marked again after the rebuild') eq(items[4].Equiped, false)
+            items[10].Equiped = true -- SB's Apply of HR_9.
+            eq(s.worn_alias(), 'HR_9', "SB's equip read")
+            items[10].Equiped = false
+            s.aim(nil)
+            eq(items[8].Equiped, false, 'our mark off') eq(items[4].Equiped, true, "SB's own badge back")
+            local said = 0
+            for _, m in ipairs(spy.logs) do
+                if m:find("SB's tile of the worn stock hair", 1, true) then said = said + 1 end
+            end
+            eq(said, 1, 'one line')
+        end)
+        Fits.PACKS = was
+        ok(good, why)
+    end,
+    -- Review of 6cf08ef0 (case b): a closet pack hair worn took SB's HR_3 badge off. Apply on SB's own HR_3 tile wears
+    -- SB.HR_3: that tile shows E again, no SB equip read. A closet tile worn after it takes our mark off, the badge to
+    -- give back still HR_3.
+    apply_on_sbs_own_tile_after_a_closet_hair_marks_it = function()
+        F.reset()
+        local items = sb(12)
+        items[4].Equiped = true -- SB's own hair HR_3 (Poppin' Twin Tails).
+        local g = grid(items)
+        local tv = g.TileView_ItemList
+        local s = make({now = g}, {rows = function() return {{id = 'pack:a', fit = 'a'}} end})
+        s.tick() s.aim('a')
+        eq(items[4].Equiped, false, 'B14: off under the closet hair')
+        s.mark('Equiped', function() return false end) -- Apply on SB's HR_3 tile: our tile a off.
+        s.aim('SB.HR_3')
+        eq(items[4].Equiped, true, 'HR_3 shows E') eq(tv.items[13].Equiped, false)
+        eq(s.worn_alias(), nil, 'no SB equip read')
+        s.mark('Equiped', function(r) return r.fit == 'a' end) -- Select on our tile a.
+        eq(items[4].Equiped, false, 'our mark off') eq(tv.items[13].Equiped, true)
+        s.aim('a')
+        s.mark('Equiped', function() return false end)
+        s.aim(nil)
+        eq(items[4].Equiped, true, "SB's HR_3 badge back")
+    end,
     make_tile_never_uses_minus_one = function()
         F.reset()
         local tv = F.view()
