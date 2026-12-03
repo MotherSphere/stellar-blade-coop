@@ -14,7 +14,7 @@ local CATALOGUE='version=1\ncleared=1:2\nitem=col1|1|colour|0|-|Dusk\nitem=acc1|
 
 -- Files by full path, a wallet behind a fake seeds export, the notices told (in English) and the log.
 -- f.refuse makes change refuse with that why; f.fail makes every write fail; f.export=nil is Night Operation off.
--- f.writes counts the writes of each path.
+-- f.writes counts the writes of each path. f.locked: paths that cannot be opened (errno 13).
 local function fake()
     local f={files={},logs={},told={},writes={},now=0,wallet=50,status='mod=x steamid=7656\nslot=coop index=2\n'}
     f.export={points=function() return f.wallet end,
@@ -25,6 +25,7 @@ local function fake()
         end}
     f.e=Economy.new({status=function() return f.status end,seeds=function() return f.export end,
         files={read=function(p)
+                if f.locked and f.locked[p] then return nil,'locked',13 end
                 if f.files[p]==nil then return nil,p..': No such file or directory',2 end
                 return f.files[p]
             end,
@@ -155,7 +156,7 @@ assert(ok and run:find('^7656%-2%-'),run)
 assert(f.files[Q]:find('\nrun='..run..'\n',1,true) and f.files[Q]:find('\ntier=3\n') and f.files[Q]:find('\nrole=solo\n'))
 f.files[R]=result({run=run})
 ok,said=f.e.request(3,'solo')
-assert(ok==nil and said=='the last run is not paid yet',said)
+assert(ok==false and said=='the last run is not paid yet',said)
 f.e.tick()
 local again
 ok,again=f.e.request(3,'solo')
@@ -181,4 +182,27 @@ f.status='mod=x steamid=9999\nslot=coop index=2\n'
 assert(f.e.request(3,'solo') and f.files[P]=='9999' and f.writes[P..'.tmp']==3,f.files[P])
 f.now=6 f.e.tick()
 assert(f.writes[P..'.tmp']==3)
+
+-- a file of ours that cannot be opened: the tick logs it once and tries again later; the words say why
+f=fake()
+f.files[R]=result()
+f.files['S\\sbo-catalogue.txt']=CATALOGUE
+f.locked={[L]=true,[B]=true}
+f.e.tick() f.now=2 f.e.tick()
+assert(f.wallet==50 and #f.told==0 and logged('coop-sp-ledger-7656-2.txt not read: locked')==1,#f.logs)
+for _,word in ipairs({'pay','shop','buy'}) do
+    ok,said=f.e[word](1)
+    assert(ok==false and said:find('not read: locked',1,true),word..': '..tostring(said))
+end
+assert(f.e.seeds())
+ok,said=f.e.request(3,'solo')
+assert(ok==false and said:find('not read: locked',1,true),said)
+assert(f.wallet==50 and f.files[L]==nil and f.files[B]==nil and f.files[Q]==nil)
+f.locked=nil
+f.now=4 f.e.tick()
+assert(f.wallet==90 and #f.told==1)
+-- any other error still raises
+f.export.points=function() error('a bug') end
+ok,said=pcall(f.e.buy,1)
+assert(not ok and tostring(said):find('a bug',1,true),said)
 print('economy_test ok')

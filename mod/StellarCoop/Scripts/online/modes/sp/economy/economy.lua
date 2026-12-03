@@ -26,14 +26,24 @@ function Economy.new(o)
     local function ledger_name(id,index) return 'coop-sp-ledger-'..id..'-'..index..'.txt' end
     local function bought_name(id) return 'coop-sp-bought-'..id..'.txt' end
 
-    -- A file of ours: nil when there is none. One that cannot be opened raises, so the ledger never writes over it.
-    -- With no file, its .tmp: the newest text when a write removed the file and then failed to rename the .tmp.
+    -- A file of ours: nil when there is none. One that cannot be opened raises {why}, so the ledger never writes over
+    -- it; guard() turns that raise into a refusal. With no file, its .tmp: the newest text when a write removed the
+    -- file and then failed to rename the .tmp.
     local function read(name)
         local p=o.folder..'\\'..name
         local text,e,code=files.read(p)
         if text==nil and code==2 then text,e,code=files.read(p..'.tmp') end
-        if text==nil and code~=2 then error(name..' not read: '..tostring(e)) end
+        if text==nil and code~=2 then error({name..' not read: '..tostring(e)}) end
         return text
+    end
+    -- fn wrapped: read()'s raise returns false, why and true (a file error). Any other error raises on.
+    local function guard(fn)
+        return function(...)
+            local r=table.pack(pcall(fn,...))
+            if r[1] then return table.unpack(r,2,r.n) end
+            if type(r[2])~='table' then error(r[2],0) end
+            return false,r[2][1],true
+        end
     end
     -- Through a .tmp file and a rename, as Night Operation's records are written.
     local function write(name,text)
@@ -90,7 +100,7 @@ function Economy.new(o)
 
     -- The ledger settled, then sbo-result.txt's run paid when it is this save's and not in the ledger yet: true and
     -- what happened, or false and why it waits.
-    local function work()
+    local work=guard(function()
         local id,index=self.ids()
         if not id then return false,index end
         local L=ledger(id,index)
@@ -115,13 +125,15 @@ function Economy.new(o)
             o.tell(function(t) return t.spseeds.unpaid end)
         end
         return false,why
-    end
-    -- The 250 ms tick (coop.lua's after): the work at most every EVERY seconds.
+    end)
+    -- The 250 ms tick (coop.lua's after): the work at most every EVERY seconds. A file error is logged once and tried
+    -- again on the next ticks.
     function self.tick()
         local now=o.clock()
         if last and now-last<Economy.EVERY then return end
         last=now
-        work()
+        local _,why,unread=work()
+        if unread and not said[why] then said[why]=true o.log(why) end
     end
     -- coop sp pay: the work now.
     function self.pay()
@@ -149,7 +161,7 @@ function Economy.new(o)
         return Shop.offers(c,Contract.bought(read(bought_name(id))))
     end
     -- coop sp shop: one offer a line, <n> <name> (tier <t>) <price> and owned, locked or needs <names>.
-    function self.shop()
+    self.shop=guard(function()
         local id,why=self.ids()
         if not id then return false,why end
         local list,ow=offers(id)
@@ -162,9 +174,9 @@ function Economy.new(o)
             rows[#rows+1]=string.format('%d %s (tier %d) %s%s',of.n,of.name,of.tier,of.price or '-',state)
         end
         return true,table.concat(rows,'\n')
-    end
+    end)
     -- coop sp buy <n>: offer n of coop sp shop, for its price in Beta Seeds.
-    function self.buy(n)
+    self.buy=guard(function(n)
         local id,index=self.ids()
         if not id then return false,index end
         local list,why=offers(id)
@@ -179,23 +191,23 @@ function Economy.new(o)
         if not total then return false,bw end
         return true,string.format('Survival Protocol: %s bought for %d Beta Seeds, %d left. It shows after a game '
             ..'restart.',of.name,of.price,total)
-    end
-    -- SP's run request for this save: true and its run id, or nil and why. Refused while sbo-result.txt holds a run of
-    -- this save that the ledger does not hold yet, or cannot be read or parsed, so SP never writes a new result over an
-    -- unpaid one.
-    function self.request(tier,role)
+    end)
+    -- SP's run request for this save: true and its run id, or false and why. Refused while sbo-result.txt holds a run
+    -- of this save that the ledger does not hold yet, or cannot be read or parsed, so SP never writes a new result over
+    -- an unpaid one.
+    self.request=guard(function(tier,role)
         local id,index=self.ids()
-        if not id then return nil,index end
+        if not id then return false,index end
         local r,why,key=result(id,index)
-        if not r and key~=nil then return nil,why end
-        if r and not listed(id,index,r.run) then return nil,'the last run is not paid yet' end
+        if not r and key~=nil then return false,why end
+        if r and not listed(id,index,r.run) then return false,'the last run is not paid yet' end
         counter=counter+1
         local run=string.format('%s-%s-%d-%d',id,index,os.time(),counter)
         local text=Contract.request_text({run=run,steamid=id,slot=tonumber(index),tier=tier,role=role})
-        if not write('coop-sp-request.txt',text) then return nil,'coop-sp-request.txt not written' end
+        if not write('coop-sp-request.txt',text) then return false,'coop-sp-request.txt not written' end
         o.log(string.format('request: run %s, tier %d, %s',run,tier,role))
         return true,run
-    end
+    end)
     return self
 end
 
