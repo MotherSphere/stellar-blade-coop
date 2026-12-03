@@ -269,6 +269,7 @@ function Cam.new(o)
     local top=false -- B26: the whole-body view due (top_view()).
     local kept=nil -- The kept yaw (Cam.SNAP's note), nil before our first turn and after a reset.
     local named_said,kept_said=false,false -- The spline named, the kept yaw put back: one line each a Lua load.
+    local took_said=false -- A yaw of SB's taken as the kept one: one line a Lua load.
     local carrier_said=false -- The carrier hold's line said (once while framed).
     local probe_t,probe_tag=nil,nil -- The probe's second line due in probe_t s.
     local said_studio -- probe's line (below).
@@ -471,7 +472,15 @@ function Cam.new(o)
             if kept and not base and not zero and dyaw==0 then
                 local yw=a.TargetCameraRotationYaw
                 if math.abs(yw-kept)>0.01 then
-                    if yw==0 and a.LastCameraRotationYaw==0 then restore=true else kept=yw end
+                    if yw==0 and a.LastCameraRotationYaw==0 then restore=true
+                    else
+                        if not took_said then
+                            took_said=true
+                            log(("camera: SB's yaw %.1f (last %.1f) taken as the kept yaw over %.1f (one line a Lua "..
+                                'load)'):format(yw,a.LastCameraRotationYaw,kept))
+                        end
+                        kept=yw
+                    end
                 end
             end
             if framed~=nil and hold and not zero and dyaw==0 and dzoom==0 and not base then
