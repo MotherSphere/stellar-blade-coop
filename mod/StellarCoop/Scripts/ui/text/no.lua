@@ -434,12 +434,12 @@ return {
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Økt',players='Spillere',world='Delt verden',combat='Kamp',modes='Spillmoduser',
         controls='Kontroller',display='Skjerm',others='Andre spillere',photo='Fotomodus',saves='Lagringer',
-        help='Hjelp',tools='Testverktøy'},
+        help='Hjelp'},
         sec={play='Spill på nett',current='Denne økten',hosting='Vert',members='Medlemmer',
         sharing='Hva som deles',travel='Reise',difficulty='Vanskelighetsgrad',rules='Regler',modes='Moduser',
         keyboard='Tastatur og mus',controller='Kontroller',features='Funksjoner',all='Alle taster',
         interface='Grensesnitt',names='Navn',sky='Himmel',look='Utseende',sound='Lyd',motion='Bevegelse',chat='Chat',
-        photo='Fotomodus',saves='Lagringer',help='Hjelp',tools='Testverktøy'}},
+        photo='Fotomodus',saves='Lagringer',help='Hjelp'}},
     -- The emote wheel (ui/kit/wheel.lua, eve/ui/wheel.lua): its hints, the centre's word while nothing is pointed at
     -- (after StringTable_UI's UI_HUD_Gesture) and why it did not open.
     wheel={title='Sosial handling',release='Slipp: spill av',point='Pek',next='Neste kategori',

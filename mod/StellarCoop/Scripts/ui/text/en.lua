@@ -540,13 +540,12 @@ return {
         shop_stuck='The game stayed paused, so the shop did not open.'},
     -- The pause menu's Online page (ui/kit/online_page.lua): the left list's categories and the section headers.
     online_page={cat={session='Session',players='Players',world='Shared world',combat='Combat',modes='Game modes',
-        controls='Controls',display='Display',others='Other players',photo='Photo mode',saves='Saves',help='Help',
-        tools='Test tools'},
+        controls='Controls',display='Display',others='Other players',photo='Photo mode',saves='Saves',help='Help'},
         sec={play='Play online',current='This session',hosting='Hosting',members='Members',
         sharing='What is shared',travel='Travel',difficulty='Difficulty',rules='Rules',modes='Modes',
         keyboard='Keyboard and mouse',controller='Controller',features='Features',all='All keys',interface='Interface',
         names='Names',sky='Sky',look='Look',sound='Sound',motion='Motion',chat='Chat',photo='Photo mode',saves='Saves',
-        help='Help',tools='Test tools'}},
+        help='Help'}},
     -- The emote wheel (ui/kit/wheel.lua, eve/ui/wheel.lua): its hints, the centre's word while nothing is pointed at
     -- (after StringTable_UI's UI_HUD_Gesture) and why it did not open.
     wheel={title='Social action',release='Release: play',point='Point',next='Next category',

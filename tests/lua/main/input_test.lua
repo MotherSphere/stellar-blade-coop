@@ -595,7 +595,7 @@ end)()
     Loader.run=run
     local ctx=captured.ctx()
     assert(ctx.mode=='host' and ctx.code=='0CS-CBMH' and ctx.stranger.name=='S' and ctx.values.who_can_join=='friends'
-        and type(ctx.pages)=='table' and type(ctx.members)=='table' and ctx.words==captured.words(),'The page\'s ctx')
+        and ctx.pages==nil and type(ctx.members)=='table' and ctx.words==captured.words(),'The page\'s ctx')
     assert(captured.theme==require('ui.kit.kit').THEME and captured.guide_words().row=='Guide')
     -- The mouse wheel: main/boot.lua's mouse_wheel, read at each call (nil without the native part's coop_wheel).
     local real_wheel=M.mouse_wheel
@@ -701,7 +701,7 @@ end)()
 end)()
 
 -- The Online page's Lobby menu (its away, as the F5 Online tab's row: the lobby's menu, else the why in the log) and
--- its ctx: in the SBO lobby, our version, the modules' Test tools pages and the words, with or without a link.
+-- its ctx: in the SBO lobby, our version and the words, with or without a link; no Test tools pages (F5 keeps them).
 ;(function()
     local page_o
     local real_page=package.loaded['ui.kit.online_page']
@@ -715,7 +715,7 @@ end)()
     assert(lb.calls[#lb.calls]=='open menu' and sb.to_menus==1 and logged('STOP: no room'),'Refused: the why')
     lb.refuse=nil
     local c=page_o.ctx()
-    assert(c.lobby==false and type(c.version)=='string' and type(c.pages)=='table' and type(c.words)=='table',
+    assert(c.lobby==false and type(c.version)=='string' and c.pages==nil and type(c.words)=='table',
         "The page's ctx")
     sb.here=true; assert(page_o.ctx().lobby==true,'In the SBO lobby')
     -- No link (no native part): online_ctx gives no words; the page's ctx still has them for the pages' titles.

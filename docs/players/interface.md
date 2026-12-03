@@ -709,8 +709,8 @@ Settings rows do. The page and the SBO menu's Settings tab run the same code: a 
 the same line of [coop-settings.txt](settings.md#coop-settingstxt). Host a session and Write a bug
 report run with the pause menu open. Find a session, Join with a code, Guide and Invite a friend open their own rows
 on the page ([below](#find-a-session-join-with-a-code-and-guide)). Chat and Lobby menu close the pause menu first,
-then run once the game runs. The test tools pages of the [SBO menu](#sbo-menu)'s Help tab are on the page too, under
-Test tools.
+then run once the game runs. The test tools pages stay in the [SBO menu](#sbo-menu)'s Help tab (F5): the page has
+none.
 
 ### Opening the page
 
@@ -727,8 +727,7 @@ tab row still skip Online and Shop: the game runs them without the key path the 
 ### What the page shows
 
 The left list depends on the state. With no online session: Session, Shared world, Combat, Game modes, Controls,
-Display, Other players, Photo mode, Saves, Help and Test tools. Test tools shows while a module with a test tools
-page is on (the same pages as the SBO menu's Help tab). A host sets her rules before she hosts, as on the SBO menu's
+Display, Other players, Photo mode, Saves and Help. A host sets her rules before she hosts, as on the SBO menu's
 Settings tab. In an online session the list also has Players, second. Each category has sections with a header, as in
 the game's Settings page. With no online session, Session starts with Play online: Host a session, Find a session and
 Join with a code. In the SBO lobby's world Play online also has Lobby menu. Help ends with Version, our version. In
@@ -773,8 +772,6 @@ In the rows, up and down skip the headers and wrap around. A long category scrol
 | Chat | Nothing | Closes the pause menu, then opens the chat box once the game runs | Settings confirm |
 | Lobby menu | Nothing | Closes the pause menu, then opens the SBO lobby's menu, as the SBO menu's Lobby menu row | Settings confirm |
 | Version | Nothing | Nothing: the row shows our version | The refusal beep |
-| A Test tools page (Developer menu, Cut models) | Nothing | Shows the page's rows in place of the category's. Esc (B) goes back to its row. A page with no row now plays the refusal beep | Settings focus |
-| A row on a Test tools page | A row with values: its previous or next value. Any other row: nothing | A row with values: its next value. Any other row: runs it. The pane shows what it answered | Settings select for a value; Settings confirm for a run; the refusal beep when refused |
 
 A press the SBO menu would refuse changes nothing and plays the refusal beep of the game's Settings rows
 (`ui_beep`): a number at its end, a row that is no longer shown (the session ended, the code went), a key another
@@ -905,8 +902,8 @@ working. The steps below check the rows that change a value, run or show their o
 build when the game is closed. After each step keep `UE4SS.log` (the `[PT]`, `menu:` and `sessions:` lines) and
 `coop-link.log`. The steps go from the least risky to the most.
 
-1. Pause and open Online with no online session. Expect: Shared world, Combat and Game modes in the list, Test tools
-   last. Session starts with Play online and Host a session. Close the pause menu, press F5. Expect: the co-op menu
+1. Pause and open Online with no online session. Expect: Shared world, Combat and Game modes in the list, Help last
+   and no Test tools. Session starts with Play online and Host a session. Close the pause menu, press F5. Expect: the co-op menu
    with every row, its Test tools included.
 2. Help: Guide. Expect: the nine page titles in the rows, each page's text in the pane as you move, Help lit in the
    list. Night Operation and Doro races show `<n>` and `<name>` with their brackets. The text of Doro races shows to
@@ -948,14 +945,11 @@ build when the game is closed. After each step keep `UE4SS.log` (the `[PT]`, `me
     Another time click the row. Expect the same.
 16. Help: Version. Expect: the mod's version as the value. A, Enter and a click give the refusal beep. Left and right
     do nothing.
-17. Test tools: open a page with A, then with a click. Expect: its rows in place of the category's rows. Left and right
-    on a rolling row step it, A runs a row, its note in the pane. B and Esc: back on the page's row. A click on Test
-    tools in the list leaves the page too.
-18. The Shop tab: from Online press RB, then from Equipment press LB. Expect: Shop each time, with the team shop
+17. The Shop tab: from Online press RB, then from Equipment press LB. Expect: Shop each time, with the team shop
     and Night Operation's shop. A on a shop row, then a click on one. Expect: the pause menu closes, the shop opens.
     On a save that is not a co-op save: the refusal beep, the pane says Co-op save only. B and Esc twice close the
     pause menu.
-19. The friend picker on the pad, then with the mouse, in the pause menu's Online tab and in the F5 menu's Online tab.
+18. The friend picker on the pad, then with the mouse, in the pause menu's Online tab and in the F5 menu's Online tab.
     Pad: D-pad and stick move, A invites, B goes back. Mouse: the friend under the mouse takes the focus, a click
     invites. Esc goes back. A or a click on Reading… or No Steam friend is online. gives the refusal beep in both
     menus. Leave the picker open for 30 s with a friend online. Expect: the friend stays listed.

@@ -2,9 +2,8 @@
 -- SPDX-License-Identifier: LicenseRef-SBO-1.0-or-later
 -- SBO License 1.0 or later, in LICENSE and at github.com/MotherSphere/stellar-blade-coop; NOTICE adds a permission.
 -- The Online page's arrangement (ui/kit/online_model.lua): its categories in the solo state and in an online session,
--- each with its sections and the rows visible now. A Test tools category last while a module page has a title
--- (main/ui.lua's M.menu_pages, as the F5 Help tab lists them). Every row of today's main page and Options is placed
--- once or left out with a reason. Hidden rows, empty sections and empty categories drop. The order stays the same
+-- each with its sections and the rows visible now. No Test tools category and no row that opens the co-op menu: F5
+-- keeps them. Every row of today's main page and Options is placed once or left out with a reason. Hidden rows, empty sections and empty categories drop. The order stays the same
 -- from call to call. Only ui/kit/online_page.lua requires it.
 package.path='mod/StellarCoop/Scripts/?.lua;'..package.path
 local O=require('ui.kit.online_model')
@@ -67,13 +66,14 @@ end
 assert(O.state({mode='none'})=='solo' and O.state({})=='solo')
 assert(O.state({mode='host'})=='session' and O.state({mode='guest'})=='session')
 
--- The two states' category lists, in the approved order. Test tools last: the ctx has module pages.
+-- The two states' category lists, in the approved order. No Test tools, even with module pages in the ctx: they stay
+-- in the co-op menu (F5).
 local page=O.new()
 local got=ids(page.categories(SOLO))
-assert(got=='session world combat modes controls display others photo saves help tools',got)
+assert(got=='session world combat modes controls display others photo saves help',got)
 assert(not got:find('players',1,true),'Solo: no players category, its rows are the online session\'s')
 got=ids(page.categories(hosting()))
-assert(got=='session players world combat modes controls display others photo saves help tools',got)
+assert(got=='session players world combat modes controls display others photo saves help',got)
 assert(O.OPEN_MENU==nil,'No Open the co-op menu row')
 assert(ids(page.categories(hosting({mode='guest'})))==got,'A guest sees the same categories')
 
@@ -88,7 +88,6 @@ local BOTH={
     'photo(photo:photo_sync photo_freeze_max photo_ghost photo_name_tag photo_pause)',
     'saves(saves:auto_coop_save)',
     'help(help:guide report)',
-    'tools(tools:page:1 page:2)',
 }
 -- Shared world, Combat and Game modes in both states: a host sets her rules before she hosts.
 local RULES={
@@ -141,7 +140,7 @@ assert(placed[O.MUTES]==1,'The mute rows have one place')
 for row in pairs(placed) do assert(today[row],'A placed row that is no row of today: '..tostring(row.id or row.key)) end
 for row in pairs(O.LEFT_OUT) do assert(today[row],'A left-out row that is no row of today') end
 table.sort(left)
-assert(table.concat(left,' ')=='close options',table.concat(left,' '))
+assert(table.concat(left,' ')=='close options pages',table.concat(left,' '))
 -- The rows are model.lua's own tables: their values, defaults and show functions are written once.
 local friends_ask
 for _,row in ipairs(Model.OPTIONS) do if row.key=='friends_ask' then friends_ask=row end end
@@ -172,22 +171,14 @@ assert(dump(page.categories({values=VALUES}))[1]
 assert(dump(page.categories({mode='guest',chat=true,values=VALUES,pages=PAGES}))[1]
     =='session(current:chat leave|hosting:who_can_join friends_ask max_players)','A guest')
 local lone=page.categories({mode='guest',values=VALUES,pages=PAGES,members={}})
-assert(ids(lone)=='session world combat modes controls display others photo saves help tools',
+assert(ids(lone)=='session world combat modes controls display others photo saves help',
     'No other player and no stranger: no players category')
-assert(ids(page.categories({mode='none',values=VALUES}))
-    =='session world combat modes controls display others photo saves help',
-    'No module page: no Test tools')
-assert(not ids(page.categories({mode='none',values=VALUES,
-    pages={{title=function() end,rows=function() return {} end}}})):find('tools'),
-    'A page with no title (its module off): not listed')
+assert(ids(page.categories({mode='none',values=VALUES}))==ids(page.categories(SOLO)),
+    'With module pages or none: the same categories')
 assert(find(page.categories({mode='none',values=VALUES,lobby=true}),'session','play')=='host find join_code lobby_menu',
     'The lobby world: Lobby menu under Play online')
 assert(find(page.categories({mode='none',values=VALUES,version='0.9.0'}),'help','help')=='guide report version',
     'Our version under Help')
--- No link: online_ctx gives no mode. The page titles still get real words (main/input.lua's ctx fills them).
-local T=require('ui.text')
-assert(ids(page.categories({words=T.en,values=VALUES,pages={{title=function(w) return w.tools.dev.title end,
-    rows=function() return {} end}}})):find('tools',1,true),'No link: Test tools with titles from its words')
 
 -- The order is stable: the same rows, the same tables, in the same order from call to call; the mute rows in the
 -- members' order, each the same table for her with her name and mute now; solo's categories in the session's order.

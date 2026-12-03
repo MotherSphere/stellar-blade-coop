@@ -213,8 +213,8 @@ local function pt_log(m) print('[StellarCoop][PT] '..tostring(m)..'\n') end
 -- (ui/kit/menu.lua); a row that still needs the game world runs through the co-op menu's away once the pause tab closed
 -- the pause menu. Find a session shows in its rows through the Sessions screen's own tab, searches and joins
 -- (online/session/ui/sessions.lua), Join with a code through the code box's own check and join
--- (online/session/join.lua): each nil while the online sessions are off. Test tools, Lobby menu and our version in
--- its ctx. Invite a friend lists the online Steam friends through the link.
+-- (online/session/join.lua): each nil while the online sessions are off. Lobby menu and our version in its ctx. Invite
+-- a friend lists the online Steam friends through the link.
 local page_built,page=pcall(function()
     return require('ui.kit.online_page').new({log=pt_log,words=M.words,
         sound=function(name) if M.kit then M.kit.sound(name) end end,
@@ -225,8 +225,7 @@ local page_built,page=pcall(function()
             local c=M.online_ctx()
             c.words=c.words or M.words() -- online_ctx gives no words with no link; the page titles index them.
             -- No M.sbo without the native part.
-            c.pages,c.lobby,c.version=M.menu_pages and M.menu_pages() or nil,M.sbo~=nil and M.sbo.in_lobby()==true,
-                M.VERSION
+            c.lobby,c.version=M.sbo~=nil and M.sbo.in_lobby()==true,M.VERSION
             return c
         end,
         theme=require('ui.kit.kit').THEME,pointer=function() if M.kit then return M.kit.pointer() end end,
