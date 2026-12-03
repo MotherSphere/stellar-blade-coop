@@ -113,6 +113,50 @@ function Layout.tree(d)
     go(d,0)
     return lines
 end
+-- B37 stars, round 3 (run35 dump, debug on): SB draws its last item's three stars on WB_DetailSelect's Image 'grade'
+-- (brush grade_3) in the Overlay 'OR_Grade' (with Grade_Bar and Text_Grade, both Hidden); the Arabic layout has
+-- 'Grade_ar' in 'OR_Grade_Ar'. Both Overlays are Blueprint data: no exe string names them, while 'Text_Grade' is one
+-- [V Ghidra 26123051: search_strings 'OR_Grade' and 'Grade_ar' find none; 'Text_Grade' at 0x145c2aab8].
+-- Layout.stars(d, say) -> {OR_Grade, OR_Grade_Ar} found on panel d (each as d's property, else by one walk of d's own
+-- tree), kept by d's address: a later call on the same panel reads no tree. closet/equip/list.lua's List.detail hides
+-- them with SB's other detail lines on our tiles and rows; closet/equip/detail.lua gives each back when SB's own item
+-- shows. say(line): one line a Lua load names how each was found.
+Layout.STARS={'OR_Grade','OR_Grade_Ar'}
+local stars={} -- The last panel's stars; at: its address.
+function Layout.stars(d,say)
+    local a=addr(d)
+    if a~=nil and a==stars.at then
+        local live=true
+        for i=1,#stars do live=live and U.valid(stars[i])~=nil end
+        if live then return stars end
+    end
+    local out,how,miss,left={at=a},{},{},0
+    for _,name in ipairs(Layout.STARS) do
+        local ok,w=pcall(function() return U.valid(d[name]) end)
+        if ok and w then out[#out+1]=w; how[#how+1]=name..' by property'
+        else miss[name]=true; left=left+1 end
+    end
+    local n=0
+    local function go(w)
+        w=U.valid(w)
+        if left==0 or not w or n>=Layout.DUMP_CAP then return end
+        n=n+1
+        local ok,name=pcall(function() return U.text(w:GetFName()) end)
+        if ok and miss[name] then miss[name]=nil; left=left-1; out[#out+1]=w; how[#how+1]=name..' by a walk' end
+        local c=0
+        pcall(function() c=tonumber(w:GetChildrenCount()) or 0 end)
+        for i=0,c-1 do go(w:GetChildAt(i)) end
+    end
+    if left>0 then pcall(function() go(U.valid(d.WidgetTree).RootWidget) end) end
+    for _,name in ipairs(Layout.STARS) do if miss[name] then how[#how+1]=name..' not found' end end
+    stars=out
+    if say and not Layout.stars_said then
+        Layout.stars_said=true
+        say(("equip layout: SB's stars on WB_DetailSelect: %s (%d widgets walked), Hidden with SB's other detail "..
+            'lines on ours (B37 stars)'):format(table.concat(how,', '),n))
+    end
+    return out
+end
 local function kept(d)
     local function read(f)
         local ok,v=pcall(f)

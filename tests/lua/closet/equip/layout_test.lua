@@ -37,7 +37,57 @@ local function lines(s, needle)
     return out
 end
 
+-- WB_DetailSelect as run35's dump read it (stars_dump_run35.txt, cut short): WidgetSwitcher_408 > Overlay_Root >
+-- SizeBox_Contents > VerticalBox_235 > OR_Grade > Grade_Bar (Hidden), Text_Grade (Hidden), grade (the stars); the
+-- Arabic layout Overlay_Root_Ar > SizeBox_Contents_Ar > VerticalBox > OR_Grade_Ar > Grade_ar. walks counts the reads of
+-- the root's children.
+local function sb_panel()
+    local d = F.widget('WB_DetailSelect', 4)
+    local function box(name, kids)
+        local w = F.panel(name)
+        w.vis = 4
+        w.children = kids
+        return w
+    end
+    local grade = box('OR_Grade', {F.widget('Grade_Bar', 2), F.widget('Text_Grade', 2), F.widget('grade', 4)})
+    local grade_ar = box('OR_Grade_Ar', {F.widget('Grade_ar', 4)})
+    local root = box('WidgetSwitcher_408', {
+        box('Overlay_Root', {box('SizeBox_Contents', {box('VerticalBox_235', {grade, F.widget('ScaleBox_0', 4)})})}),
+        box('Overlay_Root_Ar', {box('SizeBox_Contents_Ar', {box('VerticalBox', {grade_ar})})})})
+    local walks, count = 0, root.GetChildrenCount
+    function root:GetChildrenCount() walks = walks + 1; return count(self) end
+    d.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
+    return d, grade, grade_ar, function() return walks end
+end
+
 return run('layout', {
+    -- B37 stars, round 3 (run35's dump: the stars are the Image 'grade' in the Overlay 'OR_Grade', 'Grade_ar' in
+    -- 'OR_Grade_Ar' in the Arabic layout; Blueprint data): Layout.stars finds both Overlays (by property, else one walk
+    -- of the panel's own tree) once a panel. Detail's hide and give_back (closet/equip/list.lua's List.detail) hide
+    -- them on ours and give SB's visibility back.
+    the_stars_are_found_once_a_panel = function()
+        Layout.stars_said = nil
+        local said = {}
+        local function say(m) said[#said + 1] = m end
+        local d, grade, grade_ar, walks = sb_panel()
+        local s = Layout.stars(d, say)
+        eq(#s, 2) eq(s[1], grade) eq(s[2], grade_ar) eq(walks(), 1, 'one walk')
+        same(said, {"equip layout: SB's stars on WB_DetailSelect: OR_Grade by a walk, OR_Grade_Ar by a walk "
+            .. "(13 widgets walked), Hidden with SB's other detail lines on ours (B37 stars)"})
+        eq(Layout.stars(d, say), s, 'the same panel: kept') eq(walks(), 1, 'no walk again') eq(#said, 1, 'one line')
+        F.free(grade)
+        Layout.stars(d, say)
+        eq(walks(), 2, 'a freed star: found again')
+        local e, eg, ea, ewalks = sb_panel()
+        e.OR_Grade, e.OR_Grade_Ar = eg, ea
+        local es = Layout.stars(e, say)
+        eq(#es, 2, 'another panel') eq(es[1], eg) eq(es[2], ea) eq(ewalks(), 0, 'by property: no walk')
+        local Detail = require('closet.equip.detail')
+        local det = Detail.new()
+        eq(det.hide(Layout.stars(e, say)), 2, 'both Hidden on ours') eq(eg.vis, 2) eq(ea.vis, 2)
+        det.give_back()
+        eq(eg.vis, 4, "SB's visibility back") eq(ea.vis, 4)
+    end,
     -- B37 stars (run34: our tiles and Custom rows drew the three stars of SB's last item; the stars' widget is
     -- Blueprint data): with coop closet debug on, a Layout.LEARN s after the first send of a Lua load, WB_DetailSelect's
     -- whole tree is dumped once: each widget's depth, name, class, visibility, a text's text and an image's brush.
