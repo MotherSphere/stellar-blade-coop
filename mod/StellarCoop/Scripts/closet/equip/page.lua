@@ -2647,7 +2647,7 @@ function EquipPage.new(o)
                 return true
             end
             -- B40 round 4: the row clicked becomes the selection (region.pick); the preview and the bar follow it.
-            if region.pick then region.pick(row) end
+            if region.pick then pcall(region.pick,row) end
             return region_select(row)
         end
         -- The button under the mouse, else the one the click itself just focused (UMG focuses a button on its press;
