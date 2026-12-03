@@ -2956,6 +2956,18 @@ return run('page', {
         EquipPage.TICK = 0
         if not good then error(why, 0) end
     end,
+    -- B40 round 4: a click's selection that raises (BP_SetSelectedItem) still leaves the clicked row worn.
+    a_click_wears_its_row_when_its_selection_raises = function()
+        local p, s, L, _, _, _, R = make({FullOutfit = 'x'})
+        L.sort = 0; L.sb(); p.tick() L.sort = 1; p.tick() L.sort = 0; p.tick()
+        R.spots = {{row = R.rows[2], x = 300, y = 620, w = 1400, h = 120}}
+        s.mouse = {900, 680}
+        function R.pick() error('BP_SetSelectedItem raised') end
+        s.now = 0.1; p.tick()
+        local wears = #s.wears
+        eq(p.click('left'), true)
+        eq(#s.wears, wears + 1, 'worn') same(map(s.wears[#s.wears]), {FullOutfit = 'y'})
+    end,
     -- B40 on SB's list: a click on our selected row wears it only while the pointer is over it.
     a_click_on_sbs_list_acts_only_on_the_row_under_the_pointer = function()
         local p, s, L = make({})
