@@ -140,7 +140,7 @@ return {
         ['world.teamshop']='チームショップ',['fight.gunmode']='ライフルモード',['online.modes.scoreattack']='スコアアタック',
         ['online.modes.fishing']='釣り大会',['online.modes.photohunt']='フォトハント',['world.maps.sboxion']='SBO Xion',
         ['closet']='Stellar Closet',['world.xionlift']='ザイオンのリフト',['online.auth']='SBOサインイン',['online.mmo']='共有ワールド',
-        ['online.staff']='Staff tools'},
+        ['online.staff']='スタッフツール'},
     fight={on='敵の共有：オン。%d体の敵をリンク中。',one='敵の共有：オン。1体の敵をリンク中。',
         scale='敵のHP%d%%、バランス%d%%（ホストの設定）。',
         off='敵の共有：オフ。理由はcoop-link.logにあります。',

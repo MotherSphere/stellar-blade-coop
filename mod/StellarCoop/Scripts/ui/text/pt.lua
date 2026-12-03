@@ -152,7 +152,7 @@ return {
         ['online.modes.scoreattack']='Corrida aos pontos',['online.modes.fishing']='Torneio de pesca',
         ['online.modes.photohunt']='Caça fotográfica',['world.maps.sboxion']='SBO Xion',
         ['closet']='Stellar Closet',['world.xionlift']='Elevador de Xion',['online.auth']='Início de sessão no SBO',
-        ['online.mmo']='Mundo partilhado',['online.staff']='Staff tools'},
+        ['online.mmo']='Mundo partilhado',['online.staff']='Ferramentas da equipa'},
     fight={on='Inimigos partilhados ativados: %d inimigos ligados.',
         one='Inimigos partilhados ativados: 1 inimigo ligado.',
         scale='PV dos inimigos %d %%, equilíbrio %d %% (definição do anfitrião).',

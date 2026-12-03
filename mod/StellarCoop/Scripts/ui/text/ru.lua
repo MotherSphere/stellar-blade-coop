@@ -150,7 +150,7 @@ return {
         ['online.modes.scoreattack']='Погоня за очками',['online.modes.fishing']='Рыболовный турнир',
         ['online.modes.photohunt']='Фотоохота',['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',
         ['world.xionlift']='Лифт Ксиона',['online.auth']='Вход в SBO',['online.mmo']='Общий мир',
-        ['online.staff']='Staff tools'},
+        ['online.staff']='Инструменты команды'},
     fight={on='Общие враги включены. Связано врагов: %d.',one='Общие враги включены. Связан 1 враг.',
         scale='ОЗ врагов %d%%, устойчивость %d%% (настройка хоста).',
         off='Общие враги выключены. Причина в coop-link.log.',

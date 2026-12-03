@@ -139,7 +139,7 @@ return {
         ['world.teamshop']='ร้านค้าทีม',['fight.gunmode']='โหมดปืนไรเฟิล',['online.modes.scoreattack']='ล่าคะแนน',
         ['online.modes.fishing']='การแข่งขันตกปลา',['online.modes.photohunt']='ล่าภาพถ่าย',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='ลิฟต์ไซโยน',
-        ['online.auth']='ล็อกอิน SBO',['online.mmo']='โลกร่วม',['online.staff']='Staff tools'},
+        ['online.auth']='ล็อกอิน SBO',['online.mmo']='โลกร่วม',['online.staff']='เครื่องมือทีมงาน'},
     fight={on='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู %d ตัว',one='ศัตรูร่วมเปิดแล้ว: เชื่อมศัตรู 1 ตัว',
         scale='HP ศัตรู %d%% บาลานซ์ %d%% (ค่าของโฮสต์)',
         off='ปิดศัตรูร่วมแล้ว ดูสาเหตุใน coop-link.log',

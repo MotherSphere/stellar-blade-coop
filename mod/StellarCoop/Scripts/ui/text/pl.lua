@@ -149,7 +149,7 @@ return {
         ['online.modes.scoreattack']='Pogoń za punktami',['online.modes.fishing']='Turniej wędkarski',
         ['online.modes.photohunt']='Polowanie na zdjęcia',['world.maps.sboxion']='SBO Xion',
         ['closet']='Stellar Closet',['world.xionlift']='Winda Xionu',['online.auth']='Logowanie do SBO',
-        ['online.mmo']='Wspólny świat',['online.staff']='Staff tools'},
+        ['online.mmo']='Wspólny świat',['online.staff']='Narzędzia zespołu'},
     fight={on='Wspólni wrogowie: włączono, połączono %d wrogów.',one='Wspólni wrogowie: włączono, połączono 1 wroga.',
         scale='PŻ wrogów %d%%, równowaga %d%% (ustawienie hosta).',
         off='Wspólni wrogowie: wyłączono. coop-link.log podaje powód.',

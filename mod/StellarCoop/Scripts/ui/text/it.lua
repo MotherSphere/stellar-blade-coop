@@ -153,7 +153,7 @@ return {
         ['online.modes.scoreattack']='Caccia ai punti',['online.modes.fishing']='Torneo di pesca',
         ['online.modes.photohunt']='Caccia alle foto',['world.maps.sboxion']='SBO Xion',
         ['closet']='Stellar Closet',['world.xionlift']='Ascensore di Xion',['online.auth']='Accesso a SBO',
-        ['online.mmo']='Mondo condiviso',['online.staff']='Staff tools'},
+        ['online.mmo']='Mondo condiviso',['online.staff']='Strumenti dello staff'},
     fight={on='Nemici condivisi attivi: %d nemici collegati.',one='Nemici condivisi attivi: 1 nemico collegato.',
         scale="PS dei nemici %d %%, equilibrio %d %% (impostazione dell'host).",
         off='Nemici condivisi disattivati. Il motivo è in coop-link.log.',

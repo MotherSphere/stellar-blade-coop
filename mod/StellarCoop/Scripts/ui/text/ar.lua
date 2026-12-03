@@ -142,7 +142,7 @@ return {
         ['world.teamshop']='متجر الفريق',['fight.gunmode']='وضع البندقية',['online.modes.scoreattack']='سباق النقاط',
         ['online.modes.fishing']='بطولة صيد السمك',['online.modes.photohunt']='صيد الصور',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='مصعد زيون',
-        ['online.auth']='تسجيل الدخول إلى SBO',['online.mmo']='العالم المشترك',['online.staff']='Staff tools'},
+        ['online.auth']='تسجيل الدخول إلى SBO',['online.mmo']='العالم المشترك',['online.staff']='أدوات الفريق'},
     fight={on='مشاركة الأعداء مفعّلة: تم ربط %d من الأعداء.',one='مشاركة الأعداء مفعّلة: تم ربط عدو واحد.',
         scale='نقاط صحة الأعداء %d%%، والتوازن %d%% (إعداد المضيف).',
         off='توقفت مشاركة الأعداء. يذكر coop-link.log السبب.',

@@ -149,7 +149,7 @@ return {
         ['world.teamshop']='Tiimin kauppa',['fight.gunmode']='Kivääritila',['online.modes.scoreattack']='Pistejahti',
         ['online.modes.fishing']='Kalastuskilpailu',['online.modes.photohunt']='Valokuvajahti',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xionin hissi',
-        ['online.auth']='SBO-kirjautuminen',['online.mmo']='Jaettu maailma',['online.staff']='Staff tools'},
+        ['online.auth']='SBO-kirjautuminen',['online.mmo']='Jaettu maailma',['online.staff']='Ylläpidon työkalut'},
     fight={on='Jaetut viholliset päällä: %d vihollista yhdistetty.',
         one='Jaetut viholliset päällä: 1 vihollinen yhdistetty.',
         scale='Vihollisten HP %d %%, tasapaino %d %% (isännän asetus).',

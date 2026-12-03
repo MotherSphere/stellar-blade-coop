@@ -150,7 +150,7 @@ return {
         ['world.teamshop']='Lagets butikk',['fight.gunmode']='Geværmodus',['online.modes.scoreattack']='Poengjakt',
         ['online.modes.fishing']='Fiskekonkurranse',['online.modes.photohunt']='Fotojakt',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-heisen',
-        ['online.auth']='SBO-innlogging',['online.mmo']='Delt verden',['online.staff']='Staff tools'},
+        ['online.auth']='SBO-innlogging',['online.mmo']='Delt verden',['online.staff']='Teamverktøy'},
     fight={on='Delte fiender slått på: %d fiender koblet sammen.',one='Delte fiender slått på: 1 fiende koblet sammen.',
         scale='Fiende-HP %d %%, balanse %d %% (vertens innstilling).',
         off='Delte fiender slått av. coop-link.log sier hvorfor.',

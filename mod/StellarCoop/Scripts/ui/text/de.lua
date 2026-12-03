@@ -155,7 +155,7 @@ return {
         ['world.teamshop']='Team-Shop',['fight.gunmode']='Gewehrmodus',['online.modes.scoreattack']='Punktejagd',
         ['online.modes.fishing']='Angelturnier',['online.modes.photohunt']='Fotojagd',
         ['world.maps.sboxion']='SBO Xion',['closet']='Stellar Closet',['world.xionlift']='Xion-Aufzug',
-        ['online.auth']='SBO-Anmeldung',['online.mmo']='Geteilte Welt',['online.staff']='Staff tools'},
+        ['online.auth']='SBO-Anmeldung',['online.mmo']='Geteilte Welt',['online.staff']='Team-Werkzeuge'},
     fight={on='Gemeinsame Gegner aktiv: %d Gegner verbunden.',one='Gemeinsame Gegner aktiv: 1 Gegner verbunden.',
         scale='LP der Gegner %d %%, Gleichgewicht %d %% (Einstellung des Hosts).',
         off='Gemeinsame Gegner aus. Der Grund steht in coop-link.log.',
