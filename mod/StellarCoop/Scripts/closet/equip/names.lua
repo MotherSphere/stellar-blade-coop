@@ -12,7 +12,7 @@
 -- Names.new(o) -> {words(t) -> words|nil (nil: t is no key), item(x) -> bool (x.ItemName set to its words),
 --     block(w) -> bool (a TextBlock's text set to its words), tree(w) -> how many blocks of w's widget tree took words,
 --     desc(t) -> text|nil (nil: t is no wrapped key and holds no wrapped Item_ key; a name key its words; a text that
---     holds Item_ keys with each one read), desc_block(w), desc_tree(w): as block and tree with desc}
+--     holds Item_ keys with each one read), desc_block(w): as block with desc}
 -- log: 'closet names: <key> -> <words>' once a key a Lua load.
 local U=require('core.unreal')
 local Stock=require('closet.head.stock')
@@ -88,7 +88,7 @@ function Names.new(o)
     end
     function self.block(w) return block(w,self.words) end
     function self.desc_block(w) return block(w,self.desc) end
-    -- Every text block in w's widget tree (a list entry, a detail panel): a raw key gets its words.
+    -- Every text block in w's widget tree (a list entry): a raw key gets its words.
     local function tree(w,one)
         local n,seen=0,0
         if not Names.walk_said then
@@ -112,7 +112,6 @@ function Names.new(o)
         return n
     end
     function self.tree(w) return tree(w,self.block) end
-    function self.desc_tree(w) return tree(w,self.desc_block) end
     return self
 end
 

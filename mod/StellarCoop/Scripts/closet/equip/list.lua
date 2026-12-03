@@ -78,7 +78,9 @@ for _,k in ipairs(Comrades.KINDS) do
     List.BY_SLOT[c.slot],List.SLOT[k],List.BUTTONS[c.button]=k,c.slot,k
 end
 List.TITLES={'Text_ItemName','Text_ItemName_Ar'} -- SB's detail title blocks that read a raw key [game logs 1 Dec].
-List.DESCS={'Text_Desc'} -- SB's detail description block (B13: it read <Item_FaceAccessory_Bayonetta_002_Content>).
+-- SB's detail description block (B13: it read <Item_FaceAccessory_Bayonetta_002_Content>) and its Arabic layout's twin
+-- [V run35 log 16:31:03, WB_DetailSelect tree: VB_Description_ar > ScrollBox_Desc_ar > Text_Desc_ar].
+List.DESCS={'Text_Desc','Text_Desc_ar'}
 List.NAME_SLICE=25 -- SB rows whose names a pass over the same rows reads (about 100 rows: all in 4 passes).
 -- Perf round 9 (run23: list 20-55 ms at an open and at SB's sort, every row's ItemName read): on new rows, only the
 -- rows not read before in this list, at most NAME_NEW a pass; the slices read the rest in turn.
@@ -568,9 +570,9 @@ function List.new(o)
         if filled then icons_ahead(lv,shown) end
     end
     -- SB's detail title on its own row: a raw key gets its words; its description: its text or an empty line (B13).
-    -- The Arabic layout's description twin has no name read: the panel's tree is walked for wrapped keys on a new
-    -- panel or SB selection, then once a List.QUIET s.
-    local desc_key,desc_till=nil,-math.huge
+    -- Perf round 18 (run35b 16:11:08 'list 29.0' on a list of no closet kind, run35d 16:31:04 'l_detail 27.0' on
+    -- Lily's list): the walk of the panel's tree (up to 200 widgets) for the Arabic description twin ran on each SB
+    -- selection and once a List.QUIET s. The twin is read by its name now (List.DESCS): no walk.
     -- Perf round 10: the title and description blocks are read at each read for List.QUIET s after the panel, SB's
     -- selection or the hovered row changed (hot), then once a List.QUIET s (next).
     local tk={next=-math.huge,hot=-math.huge}
@@ -586,10 +588,10 @@ function List.new(o)
         tk.next=now+List.QUIET
         for _,name in ipairs(List.TITLES) do names.block(child(d,name)) end
         for _,name in ipairs(List.DESCS) do names.desc_block(child(d,name)) end
-        local key=tostring(id_of(d))..'|'..tostring(last_sel)
-        if key==desc_key and now<desc_till then return end
-        desc_key,desc_till=key,now+List.QUIET
-        names.desc_tree(d)
+        if not List.twin_said then
+            List.twin_said=true
+            log("equip: SB's detail description and its Arabic twin read by name, no walk of the panel (perf round 18)")
+        end
     end
 
     -- The live list of the live master, or nil. No walk.

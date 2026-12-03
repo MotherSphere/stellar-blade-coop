@@ -151,13 +151,16 @@ return run('list', {
     end,
     -- B13 (sweep of a6b17da6): Bayonetta Glasses 02's description read <Item_FaceAccessory_Bayonetta_002_Content>. A
     -- description that is a whole wrapped key gets its string table text, else an empty line; never the key. The
-    -- Arabic layout's twin (its name not read) is found by a walk of the panel; an SB description is left alone.
+    -- Arabic layout's twin Text_Desc_ar [V run35 log: WB_DetailSelect tree] is read by its name; an SB description is
+    -- left alone. Perf round 18 (run35: 'list 29.0', 'l_detail 27.0'): the panel's tree is never walked for it.
     sbs_raw_description_keys_never_show = function()
         F.reset()
         local p = F.page({items = sb(3), focused = 1})
-        local twin = F.text('Text_Desc_Twin', '<Item_FaceAccessory_Bayonetta_002_Content>')
+        local twin = F.text('Text_Desc_ar', '<Item_FaceAccessory_Bayonetta_002_Content>')
+        p.detail.Text_Desc_ar = twin
         local root = F.panel('Overlay_Root')
-        root.children = {twin}
+        local walked = 0
+        function root:GetChildrenCount() walked = walked + 1; return 0 end
         p.detail.WidgetTree = F.obj('WidgetTree', {RootWidget = root})
         p.desc.t = '<Item_FaceAccessory_Bayonetta_002_Content>'
         local table_text = {Item_FaceAccessory_Bayonetta_001_Content = 'Glasses worn by a witch.'}
@@ -173,9 +176,10 @@ return run('list', {
         p.desc.t = 'A stock description.'
         l.tick()
         eq(p.desc.t, 'A stock description.', "SB's own text left alone")
+        eq(walked, 0, "the panel's tree never walked")
     end,
     -- Perf round 17 (run34: the collector ran in l_names and l_detail at list opens, 39-79 ms passes): a walk of a
-    -- drawn entry's or the detail panel's tree makes no closure a widget (it made about 0.56 KB a widget here).
+    -- drawn entry's tree makes no closure a widget (it made about 0.56 KB a widget here).
     a_names_walk_makes_little_garbage_a_widget = function()
         local Names = require('closet.equip.names')
         local said = {}
@@ -193,8 +197,8 @@ return run('list', {
         collectgarbage('collect')
         collectgarbage('stop')
         local before = collectgarbage('count')
-        for _ = 1, 10 do n.tree(e); n.desc_tree(e) end
-        local kb = (collectgarbage('count') - before) / 20 / widgets
+        for _ = 1, 10 do n.tree(e) end
+        local kb = (collectgarbage('count') - before) / 10 / widgets
         collectgarbage('restart')
         ok(kb < 0.35, ('%.3f KB a widget'):format(kb))
         eq(#said, 1, 'one line a Lua load')
@@ -302,7 +306,9 @@ return run('list', {
         l.tick()
         eq(p.lv.items[1].ItemName, 'Bayonetta Glasses 01', "SB's row data")
         eq(label.t, 'Bayonetta Glasses 01', 'the drawn entry') eq(other.t, '1', 'no key: left alone')
-        eq(#spy.logs, 1, 'said once a key')
+        local keys = 0 -- The walk's own line is said once a Lua load, by whichever test walks first.
+        for _, m in ipairs(spy.logs) do if m:find('closet names: Item_', 1, true) then keys = keys + 1 end end
+        eq(keys, 1, 'said once a key')
         F.reset()
         l.tick()
         eq(F.count('SetText Text_Name'), 0, 'no second write')
