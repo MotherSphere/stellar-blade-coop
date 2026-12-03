@@ -226,4 +226,30 @@ local dead=C.new({link=nil})
 dead.poll(); assert(not dead.status.online)
 ok,why=dead.request('find'); assert(not ok and why:find('Steam link'))
 dead.tick()
+
+-- Without SP installed nothing is opened or written: no in file, no read of SP's out file, linked or not, after coop
+-- off too. The pass still goes on to after(). Once SP is there, the first pass writes the link line and sends none of
+-- SP's old lines.
+disk={}
+out(1,3)
+local opened=0
+local spy={read=function(p) opened=opened+1 return files.read(p) end,write=files.write,remove=files.remove,
+    rename=files.rename}
+local sp_here=false
+L._mode,L._linked='host',true
+local before_after=afters
+local D=C.new({link=L,files=spy,folder='SBO',sp_folder='SP',run=run,log=function() end,
+    installed=function() return sp_here end,after=function() afters=afters+1 end})
+hear('sp','g sp dormant')
+D.tick(); D.tick()
+assert(opened==0 and disk[IN]==nil and afters==before_after+2,opened)
+off=true; D.tick(); off=false
+assert(opened==0 and disk[IN]==nil)
+sent=#L._sent
+sp_here=true
+D.tick()
+assert(disk[IN]=='link=up role=host\n' and #L._sent==sent,tostring(disk[IN]))
+out(1,4); D.tick()
+assert(#L._sent==sent+1 and L._sent[#L._sent]=='sp g sp line 4',tostring(L._sent[#L._sent]))
+L._mode,L._linked='none',false
 print('sp_coop_test ok')

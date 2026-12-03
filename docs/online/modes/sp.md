@@ -16,7 +16,8 @@ holds an `sbo=` line of 1 or more (`economy.installed()`). Otherwise:
 - The cabinet and vending spots in SBO Xion show no hint. F5 or View held there opens the normal co-op menu.
 - `coop sp start` refuses: `no reward list yet: start Survival Protocol once` with no catalogue, or `this Survival
   Protocol has no SBO mode: update it` with a catalogue that has no `sbo=` line. Nothing is written.
-- The relay finds no `sbo-link-out.txt` and sends nothing. It still writes the link line of `coop-sp-link-in.txt`.
+- The relay neither reads `sbo-link-out.txt` nor writes `coop-sp-link-in.txt`. The economy writes no file:
+  `coop-sp-player.txt` and the ledger wait for SP. Only the catalogue is looked for, at most every 2 s.
 
 The check reads the catalogue at most every 2 s. Installing or removing SP shows at the next menu draw after that.
 
@@ -145,10 +146,10 @@ The relay's files:
 
 - SP writes `sbo-link-out.txt` in `Mods\RoguelikeMode\`: lines `<seq>|<line>`, the newest 64. SBO sends each line
   with a seq above the last one taken on the mode line with word `sp`, 2 a pass at most. Lines from before the Lua
-  load, or that come while no one is linked, are not sent.
+  load, or that come while no one is linked, are not sent. The file is not read while no one is linked.
 - SBO writes `coop-sp-link-in.txt` in `Mods\StellarCoop\`: first `link=<up|down> role=<host|guest|none>`, then
   `<seq>|<line>` for each `sp` line heard, the newest 64. The seq only rises. The first pass, the session's end and
-  `coop off` write `link=down`.
+  `coop off` write `link=down`. Without SP installed the file is not written.
 
 Both files are rewritten whole through a `.tmp`, a remove and a rename. A reader takes the `.tmp` while the file is
 missing.

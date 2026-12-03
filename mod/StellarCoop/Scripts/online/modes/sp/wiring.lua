@@ -65,6 +65,7 @@ M.sp=require('online.modes.sp.coop').new({
     settings=M.settings,
     log=log,
     after=function() run.tick() end,
+    installed=economy.installed, -- Without SP its two files are neither read nor written.
 })
 -- The SBO lobby's B screen shows its Survival Protocol row only while this is true (online/lobby/wiring.lua).
 M.sp.installed=economy.installed

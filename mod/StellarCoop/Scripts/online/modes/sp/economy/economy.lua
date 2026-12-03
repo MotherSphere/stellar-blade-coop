@@ -153,11 +153,12 @@ function Economy.new(o)
         return false,why
     end)
     -- The 250 ms tick (coop.lua's after): the work at most every EVERY seconds. A file error is logged once and tried
-    -- again on the next ticks.
+    -- again on the next ticks. Without SP installed nothing is read or written.
     function self.tick()
         local now=o.clock()
         if last and now-last<Economy.EVERY then return end
         last=now
+        if not self.installed() then return end
         local _,why,unread=work()
         if unread and not said[why] then said[why]=true o.log(why) end
     end
