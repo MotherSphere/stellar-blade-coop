@@ -162,7 +162,7 @@ constexpr int kProtocol = 34; // Bump on any wire change. 1 was the first link (
                               // proof that passed. An older peer (6: v0.1.1, 7: v0.2.0, 9: v0.3.0,
                               // 10: stage 2's builds, 11: v0.4.0-beta.1, 12: v0.5.0-beta.1, 13: v0.6.0-beta.1 to beta.3,
                               // 14: v0.7.0-beta.1, 17: a v0.7.5 test build, 18: v0.7.5, 19: v0.8.0 to v0.10.0, 20:
-                              // v0.11.0, 29: v0.12.0 and v0.12.1; 15, 16, 21 to 28 and 30 to 32 were never released) is
+                              // v0.11.0, 29: v0.12.0 and v0.12.1; 15, 16, 21 to 28 and 30 to 33 were never released) is
                               // told why: the lobby tag, then the hello's reject, name both.
 constexpr char kLobbyKey[] = "stellarcoop";
 constexpr size_t kMaxMessage = 512; // Longer messages are junk.
@@ -1215,7 +1215,7 @@ enum class WeatherAsk : uint8_t { want, set, clear, bench };
 // join's members or drop it: the one-PC test of a host with a member bot (SBO-Server's sbo-world-bots --host). "realm
 // name" asks her SBO name, "realm name <hex>" sets it (its UTF-8 bytes as 2 to 96 lowercase hex digits, in text;
 // online/mmo/name.h). "realm watch on|off": a staff member's hidden watch at her next joins (realm wire 3). "gm <words>"
-// is the staff module's (online/staff/request.h reads text): printable ASCII.
+// is the staff module's (online/staff/staff.h reads text): printable ASCII.
 enum class RealmAsk : uint8_t { on, off, map, at, with, name, watch };
 enum class Spectate : uint8_t { none, on, off, status, test }; // spectate: what.
 constexpr uint64_t kMaxLoopbackMs = 1000, kMaxJitterMs = 500, kMaxFreezeS = 3600;

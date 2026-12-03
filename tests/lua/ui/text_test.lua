@@ -663,7 +663,7 @@ for name in pairs(CULTURES) do
 end
 -- Her SBO name's answers (online/mmo/rule.lua's name_text) and the staff tools' answers (online/staff/): T.en's keys
 -- in every language, each said within the feed's 200 bytes with its longest arguments (a name of 48 bytes, a day, a
--- server message of 80 bytes, a profile's sanctions of 64: online/staff/request.h's kMaxMessage and kMaxList); the
+-- server message of 80 bytes, a profile's sanctions of 64: online/staff/staff.h's kMaxMessage and kMaxList); the
 -- blocks' headers within a section's 40 columns.
 local NAME,DAY,MSG,LIST=('\xe0\xb8\x81'):rep(16),'2026-12-31',('m'):rep(80),('m'):rep(64)
 for name in pairs(CULTURES) do

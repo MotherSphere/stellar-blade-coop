@@ -1297,7 +1297,7 @@ int main() {
          std::vector<std::string>{"realm name 4", "realm name 4G", "realm name 4A", "realm name " + std::string(98, 'a'),
                                   "realm name  41", "realm name 41 42", "realm watch", "realm watch yes"})
       assert(parse_request(bad).command == Command::none);
-    // gm: the staff module's words (online/staff/request.h reads them), printable ASCII, "" for none.
+    // gm: the staff module's words (online/staff/staff.h reads them), printable ASCII, "" for none.
     r = parse_request("gm kick 3 6c6167\r\n");
     assert(r.command == Command::gm && r.text == "kick 3 6c6167");
     assert(parse_request("gm").command == Command::gm && parse_request("gm").text.empty());

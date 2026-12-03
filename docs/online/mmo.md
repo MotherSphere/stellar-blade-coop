@@ -39,8 +39,8 @@ A first join without a name answers 428 `name_required`. The realm closes with t
 the shared world". Once `coop name <pseudo>` sets a name, the game joins once more on its own.
 
 The Online page shows her name in the SBO category, section SBO name. Select reads it again from the server. The page
-has no text box: she types the name with `coop name` in the console. The game reads her name once after each sign-in
-that the shared world or a name request asked.
+has no text box: she types the name with `coop name` in the console. Until she selects the row or types `coop name`,
+the row shows "Not read yet".
 
 ## What the game sends
 
